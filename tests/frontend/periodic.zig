@@ -20,6 +20,9 @@ const Complex = std.math.Complex(f64);
 
 const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
 
+/// The sidebands on each side that `mixerVolts` works out.
+const mixer_reach = 60;
+
 const clipper =
     \\.model d d is=1e-14 cjo=10p
     \\v1 in 0 sin(0.1 1 1k) ac 1
@@ -77,6 +80,32 @@ fn expectNear(want: Complex, got: Complex, tolerance: f64) !void {
     if (want.sub(got).magnitude() <= tolerance) return;
     std.debug.print("{e} {e}j, not {e} {e}j\n", .{ got.re, got.im, want.re, want.im });
     return error.TestExpectedApproxEqAbs;
+}
+
+/// A volt behind 1 kilohm, at the node of a conductance `g (1 + m cos wt)`, 1 pF and 1 kilohm into 0.2 pF: in each
+/// sideband from -60 to 60. The conductance couples a sideband to its two neighbours by `g m / 2` and nothing else does,
+/// so the currents at the node are one tridiagonal system.
+fn mixerVolts(g: f64, m: f64, hertz: f64) [2 * mixer_reach + 1]Complex {
+    var diagonal: [2 * mixer_reach + 1]Complex = undefined;
+    var volts: [2 * mixer_reach + 1]Complex = @splat(.init(0, 0));
+    volts[mixer_reach] = .init(1e-3, 0);
+    const beside: Complex = .init(g * m / 2, 0);
+    for (&diagonal, 0..) |*one, index| {
+        const w = 2 * std.math.pi * (hertz + (@as(f64, @floatFromInt(index)) - mixer_reach) * 1e8);
+        const behind: Complex = .init(0, w * 0.2e-12);
+        one.* = Complex.init(1e-3 + g, w * 1e-12).add(behind.div(.init(1, w * 0.2e-9)));
+    }
+    for (1..volts.len) |row| {
+        const share = beside.div(diagonal[row - 1]);
+        diagonal[row] = diagonal[row].sub(share.mul(beside));
+        volts[row] = volts[row].sub(share.mul(volts[row - 1]));
+    }
+    volts[volts.len - 1] = volts[volts.len - 1].div(diagonal[volts.len - 1]);
+    for (1..volts.len) |up| {
+        const row = volts.len - 1 - up;
+        volts[row] = volts[row].sub(beside.mul(volts[row + 1])).div(diagonal[row]);
+    }
+    return volts;
 }
 
 // ---- tests ----
@@ -176,6 +205,76 @@ test "a small signal about a period comes out at its sidebands" {
         try testing.expect(want.magnitude() > 0.1);
         try expectNear(want, try at(about.results[1], name, 0), 1e-6);
     }
+}
+
+test "a mixer's gains and its noise are those by hand at the options a deck has" {
+    // Oracle: by hand, `mixerVolts`. The matrix is its own transpose, so the volts the source makes at the node in each
+    // sideband are also what an ampere there makes of the output, and the noise is the sum over them of both resistors'.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][2]f64{ .{ 1e-3, 0.9 }, .{ 1e-2, 0.99 }, .{ 1e-5, 0.5 } }) |conductance| {
+        errdefer std.debug.print("g {e}\n", .{conductance[0]});
+        const deck = "mixer\nvck ck 0 sin(0 1 100meg 0 0 90)\nvs s 0 0 ac 1\nrs s p 1k\nc1 p 0 1p\nb1 p 0 i={e}*v(p)*(1+{d}*v(ck))\nrq p q 1k\nc2 q 0 0.2p\n{s}";
+        for ([_][]const u8{ ".pac 100meg dec 1 1meg 1g\n.pnoise v(p) vs lin 1 1meg 1meg 100meg\n", ".hb 100meg 16\n.hbac dec 1 1meg 1g\n.hbnoise v(p) vs lin 1 1meg 1meg\n" }) |cards| {
+            const told = try answer(arena.allocator(), try arena.allocator().print(deck, .{ conductance[0], conductance[1], cards }));
+            const gains, const noise = told.results[told.results.len - 2 ..][0..2].*;
+            try testing.expectEqual(4, gains.npoints);
+            for (0..gains.npoints) |point| {
+                const hertz = (try at(gains, "frequency", point)).re;
+                const volts = mixerVolts(conductance[0], conductance[1], hertz);
+                for ([_][]const u8{ "v(p)_h-3", "v(p)_h-2", "v(p)_h-1", "v(p)_h0", "v(p)_h1", "v(p)_h2", "v(p)_h3" }, mixer_reach - 3..) |name, row| {
+                    errdefer std.debug.print("{s} at {e} Hz: {s}", .{ name, hertz, cards });
+                    try expectNear(volts[row], try at(gains, name, point), @max(1e-6 * volts[row].magnitude(), 1e-13));
+                }
+            }
+            var density: f64 = 0;
+            for (mixerVolts(conductance[0], conductance[1], 1e6), 0..) |volts, index| {
+                const ohms = 1e3 * volts.magnitude();
+                const w = 2 * std.math.pi * (1e6 + (@as(f64, @floatFromInt(index)) - mixer_reach) * 1e8);
+                const behind: Complex = .init(0, w * 0.2e-12);
+                const reached = ohms * behind.div(.init(1, w * 0.2e-9)).magnitude();
+                density += 4 * 1.380649e-23 * 300.15 * (ohms * ohms / 1e3 + reached * reached * 1e3);
+            }
+            try testing.expectApproxEqRel(@sqrt(density), (try at(noise, "onoise_spectrum", 0)).re, 1e-6);
+        }
+    }
+}
+
+test "a resistor's noise through a clocked pair is what a current across it does from every sideband" {
+    // Oracle: the other way round. The noise is one transposed solve; here it is summed from forward ones, 4 k T / R times
+    // the squared volts at the output from an ampere across the resistor at each sideband: those above by a sweep from
+    // the output's own frequency in steps of the clock, those below by one from the clock less it, which come out at
+    // minus the output's. Past the fourth they add 4e-4 of the whole. The tail is off for a part of the period: its conductances have no mean that says anything.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const pair = "pair\n.model n nmos level=1 vto=0.4 kp=300u lambda=0.1 cgso=0.3n cgdo=0.3n\nvdd vdd 0 1.5\nvs s1 0 0.75\nrs s1 ip 1k\nvb in 0 0.75\n" ++
+        "vc ck 0 sin(0.7 0.5 100meg)\nm1 a ip t 0 n w=5u l=0.2u\nm2 b in t 0 n w=5u l=0.2u\nmt t ck 0 0 n w=4u l=0.2u\nr1 vdd a 3k\nr2 vdd b 5k\nc1 a 0 50f\nc2 b 0 20f\n.hb 100meg 12\n";
+    const told = try answer(arena.allocator(), pair ++ "i1 s1 ip ac 1\n.hbac lin 5 1meg 401meg\n.hbac lin 4 99meg 399meg\n.hbnoise v(a) vs lin 1 1meg 1meg\n");
+    const above, const below, const noise = .{ told.results[1], told.results[2], told.results[3] };
+    var sum: f64 = 0;
+    for (0..5) |k| {
+        const name = if (k == 0) "v(a)_h0" else try arena.allocator().print("v(a)_h-{d}", .{k});
+        const up = (try at(above, name, k)).magnitude();
+        const down = if (k == 0) 0 else (try at(below, name, k - 1)).magnitude();
+        sum += up * up + down * down;
+    }
+    try testing.expectApproxEqRel(@sqrt(4 * 1.380649e-23 * 300.15 / 1e3 * sum), (try at(noise, "onoise_rs", 0)).re, 1e-3);
+}
+
+test "a small signal about a period that is not solved ends there, and the reader says at which frequency" {
+    // Oracle: by hand. The squares of 1e200 volts are past what a double holds, so no residual of theirs has a size: the
+    // sweep ends before its first point. The tone and the noise beside it are none of that.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const deck = "past\nv1 a 0 sin(0 1 1k) ac 1e200\nr1 a b 1k\nc1 b 0 1n\n.hb 1k 4\n.hbac lin 2 250 500\n.hbnoise v(b) v1 lin 2 250 500\n";
+    const told = try answerWith(arena.allocator(), &notes, deck);
+    try testing.expectEqualSlices(@TypeOf(told.statuses[0]), &.{ .complete, .failed, .complete }, told.statuses);
+    try testing.expectEqual(0, told.results[1].npoints);
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expectEqual(6, notes.rows.items[0].line);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "at 2.5e2 Hz") != null);
 }
 
 test "a ring finds its own period, in time and by harmonics" {

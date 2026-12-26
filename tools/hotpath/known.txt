@@ -10,9 +10,7 @@ allocations/sram/ac      # a call every few frequencies; plan step 2, one arena 
 allocations/sram/dc      # a call or more every point; plan step 2, one arena a lifetime
 allocations/wired/ac     # a call every few frequencies; plan step 2, one arena a lifetime
 allocations/wired/dc     # a call or more every point; plan step 2, one arena a lifetime
-runs/chain/pnoise        # the transposed conversion solve does not reach its tolerance at some frequency; cause not found
 runs/ring/balance        # the oscillator's harmonic balance does not converge at 8 harmonics, where shooting does; cause not found
-runs/ring/pnoise         # the transposed conversion solve does not reach its tolerance at some frequency; cause not found
 runs/ripple/balance      # refused: a digital primitive's bits are not periodic state (periodic_digital_state)
 runs/ripple/pac          # its periodic steady state is refused (periodic_digital_state)
 runs/ripple/pnoise       # its periodic steady state is refused (periodic_digital_state)
