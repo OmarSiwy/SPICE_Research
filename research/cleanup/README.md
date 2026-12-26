@@ -5,7 +5,7 @@ The owner said yes on 26 December 2026. The aim: the least code that does what `
 ## The rules
 
 1. **Only what stands in the four lists goes:** [analyses](analyses.md), [frontend](frontend.md), [run](run.md), [solver](solver.md). They are from 25 December and nothing in them was tried: look for callers again before you cut. What you find beyond them is a row in your list and a question to the lead, not a cut. Read the traps of your list first.
-2. **The chord on a nominal factor stays.** So do `r3_cmc`, `mosvar`, `psp103_nqs` and the VBICs among the models, and the eight models that compile but that no deck can name.
+2. **The chord on a nominal factor stays.** So do `r3_cmc`, `mosvar`, `psp103_nqs` and the VBICs among the models, the eight models that compile but that no deck can name, and every file on the list `unmapped` that compiles after all (`vera` found on 26 December that BSIM-BULK, BSIM-IMG, BSIMSOI, the HiSIMs and MVSG may): the owner's yes was to files that no build compiles.
 3. **One branch a heading, one kind of change a commit.** A move is a commit of its own and changes no line; a deletion comes before a rewrite. A branch is small enough to be read whole.
 4. **What a branch has to show**, beside its style check and `zig build test`, by exit code:
    - `research/stranger/transient/netlists.py` against the program it started from, with the conformance suite's folder: 732 netlists, no byte moved, none ends otherwise. Also `research/frontend/corpus.py`.
