@@ -1,0 +1,48 @@
+1,200 BSIM4 on 16 by 16  .op          before: runs                             after: runs                             the same bytes
+1,200 BSIM4 on 16 by 16  .dc          before: runs                             after: runs                             the same bytes
+1,200 BSIM4 on 16 by 16  .tran        before: runs                             after: runs                             the same bytes
+1,200 BSIM4 on 16 by 16  .ac          before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .noise       before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .tf          before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .sens        before: signal 11                        after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .pz          before: runs                             after: runs                             the same bytes
+1,200 BSIM4 on 16 by 16  .sp          before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .disto       before: refused: '.disto' is no card this reader knows after: refused: '.disto' is no card this reader knows nothing written
+1,200 BSIM4 on 16 by 16  .trannoise   before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .pss         before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .hb          before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .pac         before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .pnoise      before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .hbac        before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  .hbnoise     before: no body                          after: runs                             other bytes
+1,200 BSIM4 on 16 by 16  four in one  before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .op          before: runs                             after: runs                             the same bytes
+SRAM of 32 by 64         .dc          before: runs                             after: runs                             the same bytes
+SRAM of 32 by 64         .tran        before: runs                             after: runs                             the same bytes
+SRAM of 32 by 64         .ac          before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .noise       before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .tf          before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .sens        before: signal 11                        after: runs                             other bytes
+SRAM of 32 by 64         .pz          before: NOT COMPLETE (failed)            after: NOT COMPLETE (failed)            the same bytes
+SRAM of 32 by 64         .sp          before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .disto       before: refused: '.disto' is no card this reader knows after: refused: '.disto' is no card this reader knows nothing written
+SRAM of 32 by 64         .trannoise   before: no body                          after: over 120 s                       other bytes
+SRAM of 32 by 64         .pss         before: no body                          after: over 120 s                       other bytes
+SRAM of 32 by 64         .hb          before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .pac         before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .pnoise      before: no body                          after: over 120 s                       other bytes
+SRAM of 32 by 64         .hbac        before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         .hbnoise     before: no body                          after: runs                             other bytes
+SRAM of 32 by 64         four in one  before: no body                          after: runs                             other bytes
+amplifiers, .ac at 1000 Hz: 1782 nodes, furthest 5.3e-12 of the largest at v(b94); of the 1674 over a microvolt 3.8e-10 of itself at most
+amplifiers, .ac at 1e+06 Hz: 1782 nodes, furthest 5.3e-12 of the largest at v(b94); of the 1726 over a microvolt 3.8e-10 of itself at most
+amplifiers, .ac at 1e+09 Hz: 1782 nodes, furthest 4.1e-12 of the largest at v(b125); of the 1780 over a microvolt 1.7e-10 of itself at most
+amplifiers, .noise at o58, 1 kHz: 3.52397e-07 for 3.52397e-07 V/rtHz, 1.0e-10 apart
+SRAM from its word lines, .ac at 1000 Hz: 12289 nodes, furthest 6.3e-14 of the largest at v(w9_61); of the 2049 over a microvolt 6.3e-14 of itself at most
+SRAM from its word lines, .ac at 1e+06 Hz: 12289 nodes, furthest 2.7e-14 of the largest at v(w13_59); of the 2049 over a microvolt 2.7e-14 of itself at most
+SRAM from its word lines, .ac at 1e+09 Hz: 12289 nodes, furthest 3.0e-13 of the largest at v(w7_60); of the 2049 over a microvolt 4.4e-13 of itself at most
+SRAM from its word lines, .noise at bl5_3, 1 kHz: 1.57684e-09 for 1.57684e-09 V/rtHz, 1.7e-07 apart
+SRAM from its word lines, .noise at q3_5, 1 kHz: 7.17015e-10 for 7.17015e-10 V/rtHz, 7.4e-10 apart
+SRAM from its supply, .ac at 1000 Hz: 12289 nodes, furthest 1.0e-09 of the largest at v(q31_63); of the 10240 over a microvolt 6.0e-08 of itself at most
+SRAM from its supply, .ac at 1e+06 Hz: 12289 nodes, furthest 1.0e-09 of the largest at v(q31_63); of the 10240 over a microvolt 6.0e-08 of itself at most
+SRAM from its supply, .ac at 1e+09 Hz: 12289 nodes, furthest 5.7e-10 of the largest at v(q31_63); of the 10240 over a microvolt 2.0e-08 of itself at most

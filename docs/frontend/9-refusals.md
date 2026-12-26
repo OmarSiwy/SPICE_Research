@@ -37,8 +37,8 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 
 | Not built | Instead |
 |---|---|
-| `E` or `G` with `table`, `poly`, `laplace` | `value=` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
-| a value that follows a current or the time; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
+| `E` or `G` with `laplace`, `freq` or a gate (`and`, `or`) | an RC for a pole, `value=` for a gate ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
+| a value that follows the time, or the current of anything but a voltage source; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages and `i(v1)` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
 | `P`, coupled lines | one `O` or `T` a line, without what they couple |
 | a switch under `.pss`, `.hb`, what rests on them, and `.trannoise` | `.tran` until it repeats, and `.four` or `.fft` |
@@ -82,13 +82,14 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - A level 2 transistor with `vmax` and without `nfs` carries nothing under its threshold. ngspice lets it carry up to 0.3 mA there. The deck's reader names such a card.
 - A level 2 transistor with `vmax` and neither `gamma` nor `nsub` has its velocity limit at every gate voltage. ngspice gives such a one NaN or, by a rounding, one of two laws, with the limit or without. The reader names such a card.
 - Three rules of a diode are those of ngspice's own source since release 47: recombination (`isr`) grows with the reverse voltage, `ibv` counts per `area`, and `m` counts once beside `w` and `l` at level 3. The reader names a card that one of them moves.
-- A BSIM1 transistor, level 4, with `n0` under 200 has in its small signal the slope of its own current, with drain and source level too. ngspice changes that one number by hand: 2,803 ohms where its current gives 2,308.
+- A BSIM1 transistor, level 4, with `n0` under 200 is a short in `.ac` and `.noise` where its drain and source stand at exactly the same volts, for its current rises by some microamperes within 1e-16 V there. A nanovolt on it has its resistance, 256 ohms in one case. ngspice writes the slope of that place by hand. `n0=200` leaves that current out, and both agree.
 - A level 6 transistor has its small signal, its noise and its poles here. In ngspice's `.ac`, `.noise` and `.pz` it is not there at all, without a word: a stage of 10 kohm and 1 pF has the resistor's noise and its one pole. Its `.op`, `.tran` and `.sens` have it.
 - A current into a node that nothing takes it out of has no operating point here, and the message names the node: 1 nA into 1 pF. ngspice answers with the volts its clock had reached after 10 us, 10 mV there, and runs on from them.
 - An HFET, of level 5 or 6, carries the same current when its drain and source are exchanged. ngspice gives a reversed one the gate voltage of the wrong end; its own MESA, a transistor of the same kind, has it right. No message says so, for it depends on the voltages and not on the card.
 - A MESFET of level 2 whose gate stands at its flat band, some 0.87 V, has no small signal and no transient here: the run says `NOT COMPLETE`. ngspice goes on with ten million farads at the gate, for its formula divides by a depth that is 0 there. With 10 ohms at source and drain (`rs`, `rd`) or 50 at the gate (`rg`) both programs answer, and alike to four digits.
 - The noise of a BSIM1 or BSIM2 transistor, level 4 or 5, is that of its own current and slope here. ngspice takes for both the number of the place where it keeps them, siemens and amperes where there are micros, so its channel noise came out 477 times ours on a plain transistor.
 - The flicker noise of a JFET or MESFET goes by the current in its channel; ngspice adds that of a conducting gate. With the gate reverse biased, as it is used, the two agree.
+- HICUM's smallest noises, `ibci`, `ijbcx` and `ijsc`, have the current of `gmin` in them in ngspice, some 4e-13 V, and not here.
 - Of an option named twice on one card, `.option temp=77 temp=1`, the last counts here and the first in ngspice. On two cards the last counts in both.
 - `.options tnom` holds for VBIC too, and `af` is 1 where a BSIM2 card leaves it out, as ngspice's manual says; the program does neither.
 - The small signal of `sqrt(x)` where `x` is exactly 0 is 0 here and 1e32 in ngspice; by hand it is infinite.
