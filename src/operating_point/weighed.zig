@@ -37,6 +37,9 @@ const dense_max = 200;
 const stands_within = 0.1;
 const closely = 1e-3;
 
+/// Whether the wires are weighed by what the devices give at the point last looked at, or by their slopes without any volts.
+const By = enum { at_point, at_rest };
+
 /// The circuit's devices at one point, and its wires.
 const Weigher = struct {
     arena: Allocator,
@@ -98,7 +101,7 @@ const Weigher = struct {
         const last = try arena.alloc(f64, count);
         @memset(last, 0);
         for (0..rounds_max) |round| {
-            if (!try weigher.weigh(alone.x, steps)) break;
+            if (!try weigher.weigh(alone.x, steps, .at_point)) break;
             const near = for (steps, wires.first.items) |step, node| {
                 const allowed = context.accuracy.reltol * @abs(alone.x[node]) + context.accuracy.vntol;
                 if (!(@abs(step) <= if (moved) closely * allowed else stands_within * allowed)) break false;
@@ -137,7 +140,7 @@ const Weigher = struct {
 
     /// What every wire's level is off by at `x`, where the devices were last looked at, into `steps`. False where a current goes into one that nothing holds,
     /// or the slopes are none.
-    fn weigh(weigher: *Weigher, x: []const f64, steps: []f64) Allocator.Error!bool {
+    fn weigh(weigher: *Weigher, x: []const f64, steps: []f64, by: By) Allocator.Error!bool {
         const count = steps.len;
         const wide = if (count <= dense_max) count else 1;
         const amperes = try weigher.arena.alloc(f64, count);
@@ -152,7 +155,7 @@ const Weigher = struct {
         for (circuit.resistors.a, circuit.resistors.b, circuit.resistors.siemens) |a, b, siemens| current.pass(unknownOf(a, n), unknownOf(b, n), siemens);
         for (circuit.coupling_capacitors.a, circuit.coupling_capacitors.b, circuit.coupling_capacitors.farads) |a, b, value| charge.pass(unknownOf(a, n), unknownOf(b, n), value);
         for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads) |a, value| charge.pass(unknownOf(a, n), n, value);
-        for (0..circuit.batches.len) |index| weigher.devices(index, current, charge);
+        for (0..circuit.batches.len) |index| weigher.devices(index, current, charge, by);
         for (0..count) |at| {
             const diagonal = at * wide + if (wide > 1) at else 0;
             if (@abs(slopes[diagonal]) == 0) {
@@ -171,10 +174,11 @@ const Weigher = struct {
     }
 
     /// Adds what the devices of batch `index` send into the wires, and the charge they hold there beyond the one at the start.
-    fn devices(weigher: *Weigher, index: usize, current: Sum, charge: Sum) void {
+    fn devices(weigher: *Weigher, index: usize, current: Sum, charge: Sum, by: By) void {
         const batch = weigher.circuit.batches[index];
         const record = device.layoutOf(device.kindOf(batch));
-        const steady = batch.plane == .step_size;
+        const steady = batch.plane == .step_size or by == .at_rest;
+        const cells = if (by == .at_rest) weigher.rest.cells else weigher.stage.cells;
         for (0..weigher.layout.offsets[index].instance_count) |instance| {
             const touches = for (0..record.unknown_count) |unknown| {
                 if (weigher.wires.of[weigher.wires.entry(index, unknown, instance)] != none) break true;
@@ -182,7 +186,7 @@ const Weigher = struct {
             if (!touches) continue;
             for (weigher.layout.staged[index].outputs, 0..) |output, number| {
                 const at = weigher.layout.cell(.from(index), @intCast(number), @intCast(instance));
-                const cell = weigher.stage.cells[at];
+                const cell = cells[at];
                 if (cell == 0 and weigher.rest.cells[at] == 0) continue;
                 const sum = if (output.plane == .f or output.plane == .g) current else charge;
                 var buffer: [assembly.places_max]assembly.Place = undefined;
@@ -248,8 +252,8 @@ const Sum = struct {
 };
 
 /// Moves every wire of the one lane of `alone` that next to nothing holds to its own level, the rest of the circuit following. `alone.x` is a point that
-/// was `found`; where none was, or that one comes to no rest, the climb is made once more with every such wire held at 0 V, by 1 S at one of its nodes,
-/// and they are let go from there. `alone.x` is as it was where the verdict is not `moved`. Errors: `OutOfMemory`. Asserts a lane that does not run.
+/// was `found`; where none was, or that one comes to no rest, the climb is made once more with every such wire held by 1 S at one of its nodes, first where
+/// the slopes at rest would have it, then at 0 V, and they are let go from there. `alone.x` is as it was where the verdict is not `moved`. Errors: `OutOfMemory`. Asserts a lane that does not run.
 pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, found: bool) Allocator.Error!Verdict {
     assert(alone.lane_count == 1 and !alone.state.running());
     assert(alone.anchors.items.len == 0);
@@ -266,8 +270,21 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
         if (verdict != .lost) return verdict;
     }
     // The wires stay the ones of the start: one that is held at a wrong level may have its diode open.
-    if (try wires.find(weigher.rest.cells, 0, 1) != 0) {
-        for (wires.first.items) |node| try alone.anchors.append(gpa, .{ .node = .from(node) });
+    const count = try wires.find(weigher.rest.cells, 0, 1);
+    if (count == 0) return .lost;
+    const volts = try arena.alloc(f64, count);
+    for ([_]bool{ true, false }) |guessed| {
+        @memset(volts, 0);
+        if (guessed) {
+            // Where the devices as they are without any volts would have it between its neighbours: an open junction there pushes it nowhere.
+            @memcpy(alone.x, before);
+            for (alone.x, wires.of) |*value, wire| if (wire != none) {
+                value.* = 0;
+            };
+            if (!try weigher.weigh(alone.x, volts, .at_rest)) continue;
+        }
+        alone.anchors.clearRetainingCapacity();
+        for (wires.first.items, volts) |node, level_there| try alone.anchors.append(gpa, .{ .node = .from(node), .volts = level_there });
         alone.stands = false;
         @memset(alone.x, 0);
         alone.ladder.refuseSettled(0);
@@ -275,10 +292,9 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
         alone.state.restart(0, alone.ladder.coldStart(0));
         assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
         try alone.solve(gpa, context);
-        if (alone.state.verdicts[0] == .converged) {
-            try weigher.look(alone.x);
-            if (try weigher.letGo(gpa, context, alone, false) == .moved) return .moved;
-        }
+        if (alone.state.verdicts[0] != .converged) continue;
+        try weigher.look(alone.x);
+        if (try weigher.letGo(gpa, context, alone, false) == .moved) return .moved;
     }
     @memcpy(alone.x, before);
     return .lost;
