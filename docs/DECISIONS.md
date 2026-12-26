@@ -1770,6 +1770,12 @@ The row that gives way is the one with the largest conductance of its own. What 
 | `rivals`' `latches.py`, 2,761 runs | | no fault |
 The charge's solve was asked once on each of the large circuits, at the point where the settling had stopped before, and never left its place by ten tolerances. Of 1,310 decks of the corpus 1,302 have the same bytes, one is refused as before, and seven have others: at the point no node moved by over 0.02 of a tolerance, three of the seven are dividers whose level is now the arithmetic's to the last digit.
 Of their runs six stay within microvolts. `smult20`'s, 400 ns of a multiplier, parts from main's by up to 0.92 V rms at a node, first after 219 ns; main parts from itself by 0.96 V, first after 31 ns, where `reltol` is 0.000999 or 0.001001 for 0.001. Its run is not decided by the tolerances, on main as here.
+*Mended the same day,* two circuits lost loudly, both found by `rivals`.
+- *A resistor of micro-ohms beside an island, in a circuit that is not linear.* 100 micro-ohm carry one last digit of 4 V as 9 pA, over `abstol`, so the charge's Newton ran its hundred iterations and found no point where the settling and the ordinary climb had one. It asks SC18's question in its last iteration now, the
+devices where they were foretold and rounding alone left (`charged.endAtRounding`, the settling's as well), and the climb with the islands held ends with the last start of the ordinary one. rivals' 1,500 with a closed diode: 626 of 628 right for 593, all 258 without a point refused.
+- *A source that gives nothing, into a gate's island:* 0 A, `dc 0 ac 1` at a charge amplifier's input, a pulse that starts at 0, two that cancel; no operating point, long before C19 too. The reader builds a current source as a source of volts and a linear device that reads it, and the graphs of C18 took that slope for a path from ground. What a linear
+device makes of volts that ideal sources give is a known current and no path (`adrift.knownOf`); whether it sums to nothing is asked at the end, as of every island. `floating.py`'s 850: 739 right for 706, none left without its point, 3 wrong on both, the 53 without a point refused.
+
 *Open.* The two that leave their point do so in the run behind it, on main too: a resistor of milli-ohms inside an island of femto- or picofarads, whose last digit is a millivolt of the level a step (`research/rounding/island352.cir`, `island974.cir`).
 
 ## The small-signal analyses (plan phase 3)
