@@ -142,6 +142,7 @@ pub fn run(
     for (lanes.rows, 0..) |session_row, lane| {
         const row = table[lanes.parameterRow(lane)];
         assert(row.output.index() < n);
+        assert(row.against != row.output);
         const recorded = outcome.waveforms[lanes.prerequisite(lane, 0).index()].points.items;
         // It is linearised about every unknown.
         assert(outcome.waveforms[lanes.prerequisite(lane, 0).index()].kept.len == 0);
