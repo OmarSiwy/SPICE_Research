@@ -15,7 +15,7 @@ The owner said yes on 26 December 2026. The aim: the least code that does what `
    - What is timed by a clock alone in `docs/OPTIMIZATIONS.md` and lies in a file you changed: a pair by `timed.sh`.
 5. **An approved optimization that goes** keeps its row in the register, marked `taken out by <who>, <date>: <number>`, for the number at which it would be wanted again has its place there. Its guard, its tests and its other words in `docs/` go; its decision gets one sentence, that it is gone and since when; its idea in `docs/research` keeps its verdict. Which rows may go stands in `approved.txt`, by the places they name.
 6. **Tests:** what a removed function was the oracle of gets another oracle, or the test goes with the function. No test is weakened for a deletion.
-7. **The device interface waits:** `src/device/contract.zig` and what every model gives in `src/vera/abi.zig` lose nothing before the owner has said so for them by name (asked on 26 December, 08:00). What needs it is a commit of its own, last in its branch.
+7. **The device interface may lose what nobody uses:** the owner said so for it by name on 26 December, 12:02: the eight declarations of `src/device/contract.zig` that analyses.md lists, and `residual` in what every model gives. Nothing else there changes without asking.
 8. **An answer that moves is a finding.** Stop, name the deck, and do not renew a verdict.
 
 At the start `src` has 57,661 code lines without comments and tests, `tests` 23,894, `models` 123,013.
