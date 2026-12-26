@@ -4949,9 +4949,14 @@ the root of less than zero, and the value that is no number stayed in the iterat
 stands and one twice as long fails, in turns, at the shortest step (a load of the root of its own node) or at 23 to 370 of them (a BSIM1 whose current jumps at vds = 0). (4) No step
 fails and each is cut at an event (a switch that its own closing opens). ngspice says "Timestep too small" to all of these. *The rule for (3) and (4):* after `creeping_max` accepted
 steps in a row that are each under `creeping_step` shortest steps the run ends, as at the shortest. 1,000 shortest steps are 1e-8 of the longest.
-*In only if:* the longest such row in any open transient that completes is at most a tenth of `creeping_max`; no byte of an open deck moves against `corner-reached`; the four decks and
-a MESFET with a thin channel at tight tolerances (ngspice stops at 120 ps) end within ten seconds and say so. If a healthy run comes nearer than a tenth, the number goes up, not the
-share.
+*Out in this form, before any count of the open set:* a shortest step is 1e-11 of the longest, so in a run of 1 s 1,000 of them are 0.2 ns. A gate driven by 200 edges in 200 ns and then
+held for a second takes 3,083 points and completes; the rule broke it off at 67 ns. No open deck is of that kind. And a MESFET with a thin channel creeps at 450 to several thousand shortest
+steps, one longer step among them ending the row each time, so the rule missed what it was made for.
+*The rule now* (this line too was written before its count): the runs without an end creep at 1e-19 to 1e-21 s, where nothing in a circuit moves, and a healthy one is there only for the doublings
+after a corner. A step creeps that is under 1e-18 s or, in a run whose shortest step is not far below that, under 20 shortest steps, which is as far as the switch gets; after 10,000 accepted
+in a row the run ends. *In only if:* the longest such row in any transient that completes is at most a tenth of that, over the open set and over ten of its decks with their run drawn out to 1 s
+and their pulses given once; the burst above completes with the points it had; no byte of an open deck moves against `corner-reached`; the load, the BSIM1, the switch and the MESFET end within ten
+seconds and say so. *Not covered:* a circuit without an answer in a run so long that 20 shortest steps are over 1e-18 s, and which creeps above them.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
