@@ -1,5 +1,5 @@
 """Operating points of linear circuits in which some nodes are held by capacitors alone: a thousand drawn, the truth by arithmetic.
-OURS=<circuit-spice> [BEFORE=<circuit-spice of main>] islands.py [how many, 1500]     under a minute; NG=<ngspice 47> may stand beside them, but takes half a minute
+OURS=<circuit-spice> [BEFORE=<circuit-spice of main>] islands.py [how many, 1500] [wires]     under a minute; NG=<ngspice 47> may stand beside them, but takes half a minute
 for each node held by capacitors alone, and finds none
 The circuits: up to eight nodes on resistors of 1 micro-ohm to 1 gigaohm, fed by sources of volts and amperes; capacitors of 1 fF to 1 mF at them, straight or behind a resistor of their own, so
 that some nodes take from picoseconds to weeks to move; and in most of them one to three islands, nodes or pairs of nodes joined by a resistor, that hang on capacitors alone.
@@ -9,6 +9,8 @@ Every fourth circuit has a current of 0 or 2 a beside a load that brings a: no p
 On main 84460370 4 V through 10 megohm onto 1 uF with 1 ohm in series stood at 4e-7 V as soon as such a node was in the circuit, exit 0 and no word: the first steps of the run that settles in
 time are 10 ns, a slow node moves by under a microvolt in them, and that counted as rest.
 26 December 2026, 1,500 draws, 469 of them not judged: without such a node main has 145 of 145 right; with one 65 of 628 wrong and 22 not found; and of 258 circuits without a point 107 are told one.
+With `wires` every island is a wire of three or four nodes on resistors up to six decades apart, whose last pivot is a rounding of the largest: until 26 December 2026 one in some 7,000 passed for
+sound and stood at 0 V without a word (DECISIONS K26), so ask for 20,000.
 Exit 1: a wrong point, a run that leaves it, a point for a circuit that has none, or no point where BEFORE has the right one."""
 import collections, csv, os, random, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -30,7 +32,7 @@ def solved(size, rows, right):
     return [rows[at][size] / rows[at][at] for at in range(size)]
 
 
-def draw(seed):
+def draw(seed, wires=False):
     """The cards, the volts by node or nothing where there is no point, how many islands, and whether a double has the digits for it."""
     r = random.Random(f"islands {seed}")
     value = lambda low, high: float(f"{10 ** r.uniform(low, high):.3g}")
@@ -52,9 +54,13 @@ def draw(seed):
             capacitors.append((f"e{k}" if resistors[-1][:2] == (f"n{k}", f"e{k}") else f"n{k}", "0", value(-15, -3)))
     islands, groups = r.choice((0, 1, 1, 1, 2, 3)), []
     for k in range(islands):
-        members = [f"i{k}"] + ([f"j{k}"] if r.random() < 0.3 else [])
-        if len(members) > 1:
-            resistors.append((members[0], members[1], value(-3, 9)))
+        if wires:
+            members, lowest = [f"{letter}{k}" for letter in "ijkl"[:r.randint(3, 4)]], r.uniform(-3, 0)
+            resistors += [(members[at], members[r.randrange(at)], value(lowest, lowest + 6)) for at in range(1, len(members))]
+        else:
+            members = [f"i{k}"] + ([f"j{k}"] if r.random() < 0.3 else [])
+            if len(members) > 1:
+                resistors.append((members[0], members[1], value(-3, 9)))
         groups.append(members)
         for end in range(r.randint(2, 3)):
             others = ["0", "s", *(f"n{q}" for q in range(count)), *(f"i{q}" for q in range(k))]
@@ -126,10 +132,10 @@ def furthest(found, volts):
 
 def main():
     programs = {who: os.environ[who] for who in ("OURS", "BEFORE", "NG") if who in os.environ}
-    seeds = range(int(sys.argv[1]) if len(sys.argv) > 1 else 1500)
+    seeds, wires = range(int(sys.argv[1]) if len(sys.argv) > 1 else 1500), "wires" in sys.argv
 
     def ask(seed):
-        cards, volts, islands, lost = draw(seed)
+        cards, volts, islands, lost = draw(seed, wires)
         if lost:
             return seed, cards, volts, islands, None
         end = 10 ** random.Random(seed).uniform(-9, 1)
