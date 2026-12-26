@@ -175,7 +175,7 @@ files unchanged, with no patch to explain. That set also builds and passes
 on Zig 0.17.1 (110 tests), but it would make about 2,450 more lines of
 another engine's request format part of this core's boundary.
 
-**O2. `core.query.Kind` stays ESpice's enum, 36 tags in ESpice's order.**
+**O2. `core.query.Kind` stays ESpice's enum, 36 tags in ESpice's order (superseded by O10).**
 The output layer is byte-identical only while `Kind` has the tags it
 switches on (`.sp`, `.tran`, `.tran_noise`, `.dc`, `.ac`, `.fft`, `.lstb`,
 `.pnoise` and the heading names). An analysis here names its tag when it
@@ -184,7 +184,7 @@ generated `analyses.Tag`, which would need a mapping table inside the copied
 layer. An analysis with no ESpice tag appends one at the end of `Kind` and
 adds its arm to `Kind.transient`; the compiler names no other site.
 
-**O3. `Variants` and `sss` came across although this core has no sweeps yet.**
+**O3. `Variants` and `sss` came across although this core has no sweeps yet (superseded by O10).**
 They are part of what the layer reads (`writeVariantJson`, `printSss`), and
 the root reserves both names. `sss.zig` came whole, `fit` included, because
 its tests are the oracle of `Estimate`. Alternative: stubs with the same
@@ -236,6 +236,13 @@ docs/OUTPUT.md ("Where the copy differs from the house rules") and
 `tools/check_style.py` reports 33 of them, all in copied files; request 5
 asks the foundation how the gate should treat them. Alternative: restyle
 the copy, which ends its byte identity with ESpice.
+
+**O10. The output layer holds what a deck can reach; it is ESpice's copy no longer.** (The owner's yes, 26 December 2026.)
+Gone, 1,501 code lines of 2,767 in `src/output` and 350 of 1,795 in `src/core`: `.meas` row by row (`Stream`, `Scan`, `rule`, `Result.measured`); the functions of
+`.meas` that the reader has no word for (the ERR family, the FFT figures, jitter, EM_AVG, the checks, `_CONT`, goals, `soa_count`); streams and side files of a session, and
+a batch behind its `finish`; JSON, sweep points, trial statistics and scaled sigma (O3's `sss`, `normal`, `variants`); the check before a run with `QuerySchema` and `Schema`; and
+33 of `Kind`'s 36 tags (O2), which is `MeasureAnalysis` now. None had a caller but its tests. What is left gives the same bytes: O1, O8 and the ten names of F9 stand, O9 for what is left.
+Wanted again, each lies whole at 3dbc33f5: `Stream` for a run that ends once its measures are known (idea ES15-Cancel), the FFT figures and jitter once the reader has words for them.
 
 ## Devices
 
