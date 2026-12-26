@@ -545,6 +545,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| done: what a deck saves is met in one walk over the names | it grew with the square: 10,000 `.save` cards 10,355 to 116 M instructions, 30,000 81,013 to 355; 10,000 values inside diodes 19,637 to 211. The same bytes; one `.save` costs what it did | `naming.Asked`; `research/frontend/rows.py` |
+| fault of ours, since d3dbc519 for five hours: naming a current grew with the square of the coils and H | 30,000 coils 3.07 s to 0.08. An H's second unknown is not its neighbour: the core writes the first unknowns of a whole batch, then the second ones | `naming.isAlone`; found by `rivals`' baseline |
+| open, the solver's: a row of H by POLY grows with the square | `sparse_lu.transversal.match` has 86% of 1,690 M instructions at 10,000, and 14,072 M in all at 30,000 | `python3 research/frontend/rows.py poly 10000` |
 | done: 600 drawn decks of `.ic` in bodies in bodies | none over 2 mV from ngspice 47 at the first instant and five moments after it, worst 0.74 mV; in 276 the outer card stands in front of its calls, and ngspice has it behind, for it takes the later one | NL36; `research/frontend/drawn_starts.py` |
 | done: what a model has no parameter for is told in one sentence | all names in it, up to twenty, once a deck for all models with the same: an inverter of IHP's told fourteen lines, now one | `cards.zig` |
 | done: `.ic` and `.nodeset` inside a subcircuit | of each call, with its values, through ports and calls in calls; refused before, in eleven of ngspice's examples | NL36; `tests/frontend/starts.zig` |
