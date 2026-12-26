@@ -20,12 +20,20 @@ says so: `clock only, by trial 29`. `none needed`: it costs a running program no
 a circuit on which the row's own number was measured, and writes the result into the row. On the word of the ledger's counts alone go only rows that a check or a trial of the ledger holds. A whole pass takes 202 s on the machine at work
 (107 lines, 6 at once, the card's too), so it can follow every step of the cleanup; a set of the cheapest 84 lines took 166 s, for the time goes into starting the programs, and is not kept.
 
-**The baseline** is `research/audit/baseline.json`, of the commit it names; `research/audit/baseline.sh <commit> <file>` records another, and the cleanup starts with one of its own. After 333f28dc two merges come before that. *Expected to move:* with the
-formulas of `.param` and `.meas` (signs and powers) the instructions of the decks that are mostly reading, `typed.kit` first, then `typed.cards`, `typed.names`, `typed.monte_carlo`, `typed.step`, `typed.measured` and `typed.found`, and no answer, for the only minus before a power
-in them, `abs(v(c))-v(d)^2` of `typed.measured`, is a subtraction, which every reading takes alike; with the lines `T`, `O`, `Y` and the start of linear circuits from given volts nothing, for no line of the ledger has either. Whatever else goes red then is news. *Came true:* c3acecb9, 0 red of 23 typed lines, no answer moved, the instructions of reading by 0.19% at most, and first of them `typed.cards`, not `typed.kit` (0.09%) as
-foretold. *Expected of bf35f004,* written before it: nothing. A resistor's noise at 27 degrees keeps its last bit, for `4 k T` is multiplied
-in the same order, and no line of the ledger has coupled coils, so it cannot guard them either. *Expected of reader-finds* (3ba5d867), written before its merge: no answer and no red; one look
-more a body for a node called ground and a stricter test of a bin's limits, so `typed.kit` first, by less than 0.3%, and `typed.grid_1m.op`, one body of three million elements, by nothing. **What comes in after the baseline has no guard until it has a line:** whoever adds an optimization adds the line of the
+**The baseline** is `research/audit/baseline.json`, of the commit it names; `research/audit/baseline.sh <commit> <file>` records another, and the cleanup starts with one of its own. 
+
+*What the ledger was foretold to say, each written before the merge or the run:*
+
+| Merge | Foretold | Came |
+|---|---|---|
+| c3acecb9, formulas in `.param` and `.meas` | no answer; the instructions of decks that are mostly reading, `typed.kit` first | no answer, 0 red of 23 typed lines; `typed.cards` first, +0.19%, `typed.kit` +0.09% |
+| 9100cc19, `T`, `O`, `Y` and the start under `uic` | nothing, for no line has either | no answer; **red** on `typed.vias` +0.78% and `typed.coils` +0.53%, some 60 instructions an element. Missed because every deck passes the places where the reader now looks for a line: what a deck does not use it still walks by |
+| bf35f004, noise at any temperature | nothing: at 27 degrees `4 k T` keeps its last bit | |
+| reader-finds, a bin's limits and nodes called ground | no answer and no red; `typed.kit` first, by less than 0.3% | |
+| coils-held, a coupled coil by an F | nothing on the lines there are: none has a `K`. Its own line `typed.coupled` comes with it | |
+| gate-stray, C18 | no answer and no red: the rule is asked once a climb has failed, and no line of `vs-driver` climbs a rung | |
+
+**What comes in after the baseline has no guard until it has a line:** whoever adds an optimization adds the line of the
 ledger that goes red without it, sees it red, and records that line into the baseline.
 An optimization of two sides is one row. The generator of the kernels is VerA's, another repository: what it does stands under "Built ideas without a row".
 

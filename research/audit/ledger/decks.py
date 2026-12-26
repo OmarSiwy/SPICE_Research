@@ -67,4 +67,12 @@ def network():
             + "rload n777 0 1k\n.ic v(s)=1 " + " ".join(f"v({node(*at)})=0.8" for at in places[::4]) + "\n.tran 20p 20n uic\n.print tran v(n000) v(n777)\n.end\n")
 
 
-MADE = {f"{one.__name__}.cir": one for one in (poles, measured, cards, coils, names, found, vias, switches, lines, network)}
+def coupled():
+    side = 60
+    mesh = "".join((f"ra{i}_{j} n{i}_{j} n{i + 1}_{j} 10\n" if i + 1 < side else "") + (f"rb{i}_{j} n{i}_{j} n{i}_{j + 1} 10\n" if j + 1 < side else "") + f"c{i}_{j} n{i}_{j} 0 1f\n"
+                   for i in range(side) for j in range(side))
+    pairs = "".join(f"rl{p} n{(7 * p + 3) % side}_{(11 * p + 5) % side} p{p} 50\nl{2 * p} p{p} 0 1n\nl{2 * p + 1} q{p} 0 2n\nrq{p} q{p} 0 50\nk{p} l{2 * p} l{2 * p + 1} 0.8\n" for p in range(15))
+    return "Thirty coils in pairs, at fifteen nodes of a mesh\nv1 s 0 pulse(0 1 0.1n 0.1n 0.1n 2n 5n)\nrs s n0_0 5\n" + mesh + pairs + ".save v(n59_59) v(q0)\n.tran 20p 1n\n.end\n"
+
+
+MADE = {f"{one.__name__}.cir": one for one in (poles, measured, cards, coils, names, found, vias, switches, lines, network, coupled)}
