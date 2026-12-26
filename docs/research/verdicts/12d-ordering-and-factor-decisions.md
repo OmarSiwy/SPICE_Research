@@ -86,8 +86,8 @@
 - **What it is.** Merge almost-equal columns and store computed zeros.
 - **Reasoning.** Merging nearly equal supernodes and computing the padded zeros gives wider tiles. K12 refused it for exactness; the padded entries turn out to be exact zeros, so only the sign of a zero can differ, the class assembly already has (A1). It was built and measured ("not yet used"), and the result was to be decision K25 and a BENCH section. Neither was written, so the number is lost.
 - **Lesson.** Measured and not written down is the same as not measured.
-- **What would improve or reopen it.** Run `research/factor/driver.zig` on the mesh and the SRAM array with growth 0.25. Take it if a replay falls over 10%; otherwise delete `relax.zig` and record the number.
-- **Evidence.** `relax.zig` built and measured, "not yet used" (commit a238dbf); its result was to be decision K25, which was never written. Best number: number lost with BENCH's ordering section. [DECISIONS K12](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [FIDELITY, 3. Ordered work list](../sources/lead/FIDELITY.md#3-ordered-work-list). Code: `src/solver/linear/sparse_lu/relax.zig`.
+- **What would improve or reopen it.** Run `research/factor/driver.zig` on the mesh and the SRAM array with growth 0.25. Take it if a replay falls over 10%.
+- **Evidence.** `relax.zig` built and measured, "not yet used" (commit a238dbf); its result was to be decision K25, which was never written. Best number: number lost with BENCH's ordering section. [DECISIONS K12](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [FIDELITY, 3. Ordered work list](../sources/lead/FIDELITY.md#3-ordered-work-list). Code: gone since 26 December 2026, for nobody called it; last in 4a8c04c9, `src/solver/linear/sparse_lu/relax.zig`.
 
 ### D-K14 METIS itself as the partitioner: DISCARDED (ours is as good)
 

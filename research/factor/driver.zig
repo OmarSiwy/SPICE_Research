@@ -75,12 +75,6 @@ fn measure(gpa: Allocator, io: std.Io, structure: Structure) !void {
     });
     census(&symbolic);
     try timePaths(gpa, io, &symbolic, counts.pairs);
-    for ([_]f64{0.25}) |growth| if (try sparse_lu.relax.relax(gpa, &symbolic, growth)) |made| {
-        var relaxed = made;
-        defer relaxed.deinit(gpa);
-        std.debug.print("  relaxed {d}: pairs {d} ({d:.3}x), nnz(L+U) {d}, supernodes {d}, widest {d}\n", .{ growth, relaxed.counts.pairs, @as(f64, @floatFromInt(relaxed.counts.pairs)) / @as(f64, @floatFromInt(counts.pairs)), relaxed.counts.nonzeros, relaxed.counts.supernodes, relaxed.counts.widest_supernode });
-        try timePaths(gpa, io, &relaxed, counts.pairs);
-    };
 }
 
 /// Times each replay path on `symbolic`, per pair of the fundamental

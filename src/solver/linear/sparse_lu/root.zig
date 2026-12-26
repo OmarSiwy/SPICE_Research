@@ -25,14 +25,12 @@
 //! - `pub const provides`, `pub const lever`: the operator's declarations.
 //! - `pub const Symbolic`, `Pivots`, `Ordering`, `Counts`, `wide_front`, `Error`: the symbolic step (`symbolic.zig`).
 //! - `pub const Pivoting`: the pivot thresholds (`pivot.zig`).
-//! - `pub const nested_dissection`: registered item 1, one of the symbolic step's orderings.
 //! - `pub const transversal`: the zero-free diagonal, which P4's waves match equations by (`transversal.zig`).
 //! - `pub const front`: the dense-front kernel, its implementations named by `front.Kernel` (`front.zig`).
 //! - `pub const tile`: the supernode-panel update, a structure's tiles and the replay by them (`tile.zig`).
 //! - `pub const row_lanes`: the thin factor of one circuit, its alike rows in lanes (`lanes.zig`).
 //! - `pub const lane_batch`: the thin factor of a batch on the same plan (`lane_batch.zig`).
-//! - `pub const relax`: relaxed supernodes, a structure amalgamated with explicit zeros (`relax.zig`).
-//! - `pub const solve_forms`: replay, inverted blocks and inverse products, with a factor per lane or one shared (`solve_forms.zig`).
+//! - `pub const solve_forms`: replay's solve with a factor per lane or one shared (`solve_forms.zig`).
 //! - `pub const Element`, `pub const Split`: the element a factor holds, and a complex plane (`element.zig`).
 //! - `pub const allocatePlane`, `pub const freePlane`: a value plane of either element, whole.
 //! - `pub fn NumericOf(comptime kind: Element) type`: the factors of one lane batch.
@@ -44,10 +42,7 @@
 //! - `pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveStep(numeric: *Numeric, residual: []const f64, places: []const u32, x: []f64) bool`
-//! - `pub const Applied`, `pub const Inverse`: a real batch's factors as a rounding-class solve form applies them.
-//! - `pub fn solveApplied(numeric: *Numeric, applied: Applied, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveShared(numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool`
-//! - `pub fn invert(numeric: *Numeric, structure: *const Symbolic, applied: Applied, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveLane(comptime orientation: Orientation, numeric: anytype, lane: u32, rhs: @TypeOf(numeric.*).Plane) void`
 //! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the column walks, the oracle of
@@ -77,11 +72,9 @@ const trial = epoch_states.trial;
 const no_slot = epoch_states.no_slot;
 const isOwn = epoch_states.isOwn;
 const holdsPlaneLane = epoch_states.holdsPlaneLane;
-/// Nested dissection, registered item 1: an ordering of the symbolic step for thick blocks.
-pub const nested_dissection = @import("nested_dissection/root.zig");
 /// The zero-free diagonal: the symbolic step's, and P4's matching of equations to unknowns.
 pub const transversal = @import("transversal.zig");
-/// The solve forms of a factor: replay, inverted blocks, inverse products.
+/// Replay's solve with a factor a lane, or one that all lanes share.
 pub const solve_forms = @import("solve_forms.zig");
 /// The dense-front kernel and its implementations.
 pub const front = @import("front.zig");
@@ -92,7 +85,6 @@ pub const row_lanes = @import("lanes.zig");
 /// The thin factor of a batch on the same plan, circuits side by side.
 pub const lane_batch = @import("lane_batch.zig");
 /// Relaxed supernodes: a structure amalgamated, with explicit zeros.
-pub const relax = @import("relax.zig");
 const Lanes = core.lanes.Lanes;
 
 /// R5 (`solveTransposed`, the transpose on the same factors) and R6
@@ -134,25 +126,6 @@ pub const Split = element.Split;
 pub const allocatePlane = element.allocate;
 /// Frees a plane `allocatePlane` made.
 pub const freePlane = element.free;
-
-/// How a real batch's factors are applied to right-hand sides: replay, or
-/// a rounding-class form (`solve_forms`) with its schedule and inverted planes.
-pub const Applied = union(solve_forms.Form) {
-    replay,
-    inverted_blocks: Inverse,
-    inverse_products: Inverse,
-};
-
-/// The planes `invert` writes for a rounding-class form, each at the
-/// batch's lane count, and the schedule they follow: the blocks' inverted
-/// triangles in `lower` and `upper` (`diagonal` unused), or the
-/// partitioned inverses on L's and U's patterns and U's inverse diagonal.
-pub const Inverse = struct {
-    schedule: *const solve_forms.Schedule,
-    lower: []f64,
-    upper: []f64,
-    diagonal: []f64,
-};
 
 /// The factors of a lane batch of real matrices: `G` at operating points.
 pub const Numeric = NumericOf(.real);
@@ -212,11 +185,6 @@ pub fn NumericOf(comptime kind: element.Kind) type {
         slot_of_lane: []u32,
         /// The factors of lanes whose pivot sequence is not the planes'.
         own: std.ArrayList(pivot.Factor(kind)) = .empty,
-        /// Whether a fresh factor's structure may seat the planes when no
-        /// lane holds them. Off where the caller runs lanes on the order's
-        /// own structure differently (a solve form, `direct.zig`): a lane's
-        /// arithmetic would then follow what the other lanes pivoted on.
-        reseats: bool = true,
         /// Where the planes' sequence left the rows its columns wanted: none
         /// for the order's own, else those of the fresh factor seated (K23).
         deviations: []pivot.Deviation = &.{},
@@ -340,7 +308,7 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
     var rest: usize = 0;
     // Whether the planes still hold the replay of every lane that ran on them.
     var replayed = true;
-    if (numeric.reseats and !holdsPlanes(numeric)) {
+    if (!holdsPlanes(numeric)) {
         rest = lanes;
         for (0..lanes) |lane| {
             if (!numeric.singular[lane]) continue;
@@ -372,7 +340,7 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
 /// `numeric` is. A singular lane's result is meaningless. Allocates nothing.
 /// Asserts that `rhs` holds `n` entries at the batch's lane count.
 pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
-    solveWith(.direct, numeric, .replay, rhs, pool, width);
+    solveWith(.direct, numeric, rhs, pool, width);
 }
 
 /// `solve` of the right-hand side `-residual` for a batch of one real lane, its vectors read and written in place
@@ -381,15 +349,6 @@ pub fn solveStep(numeric: *Numeric, residual: []const f64, places: []const u32, 
     if (numeric.lane_count != 1 or !holdsPlaneLane(numeric.epoch_of_lane)) return false;
     replay.solveStep(numeric.structure().?.*, .{ .lower = numeric.lower, .upper = numeric.upper, .diagonal = numeric.diagonal, .work = numeric.work }, residual, places, x);
     return true;
-}
-
-/// Solves `A x = rhs` in place for every lane of a real batch as `applied`
-/// says: the lanes on the planes by its form (`invert` must have run on
-/// this factor), every lane on its own factor by replay. Under `.replay`
-/// it is `solve`. Allocates nothing.
-/// Asserts that `rhs` holds `n` entries at the batch's lane count.
-pub fn solveApplied(numeric: *Numeric, applied: Applied, rhs: []f64, pool: *exec.Pool, width: exec.Width) void {
-    solveWith(.direct, numeric, applied, rhs, pool, width);
 }
 
 /// Solves `A x = rhs` in place for each of `lane_count` right-hand sides
@@ -419,35 +378,13 @@ pub fn solveShared(numeric: *const Numeric, rhs: []f64, work: []f64, lane_count:
     return true;
 }
 
-/// Writes the inverted planes of `applied`'s form for every lane on the
-/// planes of a real batch (`solve_forms.invertBlocks` or
-/// `invertProducts`): what `solveApplied` reads, once per factor. A lane on
-/// its own factor gets garbage there and is never read from it. Nothing
-/// to do under `.replay`. Allocates nothing.
-/// Asserts that the planes hold the structure the schedule was built for.
-pub fn invert(numeric: *Numeric, structure: *const Symbolic, applied: Applied, pool: *exec.Pool, width: exec.Width) void {
-    if (applied == .replay) return;
-    assert(numeric.structure() == structure);
-    const Context = struct { numeric: *Numeric, structure: *const Symbolic, applied: Applied };
-    groups.run(pool, width, numeric.lane_count, &Context{ .numeric = numeric, .structure = structure, .applied = applied }, struct {
-        fn group(comptime F: type, context: *const Context, first: usize) void {
-            const batch = context.numeric;
-            switch (context.applied) {
-                .replay => unreachable,
-                .inverted_blocks => |inverse| solve_forms.invertBlocks(F, inverse.schedule, context.structure, batch, inverse, batch.lane_count, first),
-                .inverse_products => |inverse| solve_forms.invertProducts(F, inverse.schedule, context.structure, batch, inverse, batch.lane_count, first),
-            }
-        }
-    }.group);
-}
-
 /// Solves `A^T y = rhs` in place for every lane with the factors of the
 /// last `factor` (R5): the plain transpose of a complex `A`, never its
 /// conjugate. `rhs[laneIndex(row, lane, lane_count)]` becomes `y`. A singular
 /// lane's result is meaningless. Allocates nothing.
 /// Asserts that `rhs` holds `n` entries at the batch's lane count.
 pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
-    solveWith(.transposed, numeric, .replay, rhs, pool, width);
+    solveWith(.transposed, numeric, rhs, pool, width);
 }
 
 /// `solve` or `solveTransposed` of lane `lane` alone, the others' entries of `rhs` untouched: for a march, whose next
@@ -491,7 +428,7 @@ inline fn orientedLanes(comptime orientation: Orientation, comptime F: type, str
 /// The solve of `orientation` for every lane: the lanes on the planes as
 /// groups at `width`, a group with none of them skipped, then each lane on
 /// its own factor at width 1.
-fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Applied, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
+fn solveWith(comptime orientation: Orientation, numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
     const Batch = @TypeOf(numeric.*);
     const One = element.Of(Lanes(f64, 1), Batch.Plane);
     const lanes: usize = numeric.lane_count;
@@ -506,30 +443,19 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
     }
     if (numeric.structure()) |structure| {
         assert(structure.n == n);
-        const Context = struct { structure: *const Symbolic, numeric: *const Batch, rhs: Batch.Plane, applied: Applied };
-        const context: Context = .{ .structure = structure, .numeric = numeric, .rhs = rhs, .applied = applied };
+        const Context = struct { structure: *const Symbolic, numeric: *const Batch, rhs: Batch.Plane };
+        const context: Context = .{ .structure = structure, .numeric = numeric, .rhs = rhs };
         groups.run(pool, width, numeric.lane_count, &context, struct {
             fn group(comptime F: type, shared_context: *const Context, first: usize) void {
                 const batch = shared_context.numeric;
                 const count = batch.lane_count;
                 if (!holdsPlaneLane(batch.epoch_of_lane[first..][0..F.width])) return;
-                // A rounding-class form only on a real batch's direct solve (`solveApplied`).
                 // A copy's slices stay in registers, and a circuit alone needs no lane arithmetic: 0.7 of the time.
                 const planes = .{ .lower = batch.lower, .upper = batch.upper, .diagonal = batch.diagonal, .work = batch.work };
-                switch (shared_context.applied) {
-                    .replay => if (F.width == 1 and count == 1)
-                        orientedLanes(orientation, F, shared_context.structure, planes, shared_context.rhs, shared_context.structure.n, 1, 0)
-                    else
-                        orientedLanes(orientation, F, shared_context.structure, planes, shared_context.rhs, shared_context.structure.n, count, first),
-                    .inverted_blocks => |inverse| if (comptime Batch == Numeric and orientation == .direct)
-                        solve_forms.solveBlocks(F, .per_lane, inverse.schedule, shared_context.structure, batch, inverse, shared_context.rhs, count, first)
-                    else
-                        unreachable,
-                    .inverse_products => |inverse| if (comptime Batch == Numeric and orientation == .direct)
-                        solve_forms.solveProducts(F, .per_lane, inverse.schedule, shared_context.structure, batch, inverse, shared_context.rhs, count, first)
-                    else
-                        unreachable,
-                }
+                if (F.width == 1 and count == 1)
+                    orientedLanes(orientation, F, shared_context.structure, planes, shared_context.rhs, shared_context.structure.n, 1, 0)
+                else
+                    orientedLanes(orientation, F, shared_context.structure, planes, shared_context.rhs, shared_context.structure.n, count, first);
             }
         }.group);
     }
@@ -767,7 +693,6 @@ fn freePlanes(numeric: anytype, gpa: Allocator) void {
     assert(numeric.structure() == null);
 }
 
-
 // ---- tests ----
 
 test {
@@ -782,10 +707,8 @@ test {
     _ = @import("resume.zig");
     _ = @import("transversal.zig");
     _ = @import("pairs.zig");
-    _ = nested_dissection;
     _ = solve_forms;
     _ = tile;
-    _ = relax;
     _ = @import("etree.zig");
     _ = epoch_states;
     _ = row_lanes;
@@ -1803,7 +1726,7 @@ test "the supernodal replay is bitwise the column walk's, real and complex, on r
     // Oracle: the column walk, `replay.refactorLanes` and `replay.solveLanes` (the GPU
     // entries' bodies), each lane at width 1. The supernodal body and the solve at widths 1,
     // 2, 4 and 8 must give every L, U and pivot entry, both estimates, the failure mask and
-    // the solution bit for bit. The grids under nested dissection and minimum degree have
+    // the solution bit for bit. The grids under minimum degree have
     // supernodes as wide as their separators; the random modified nodal systems have
     // few, and voltage-source branches.
     const gpa = testing.allocator;
@@ -1840,7 +1763,7 @@ test "the supernodal replay is bitwise the column walk's, real and complex, on r
                 .real => @as([]const f64, values),
                 .complex => Split([]const f64){ .re = values.re, .im = values.im },
             };
-            const ordering: Ordering = if (draw % 4 < 2) .nested_dissection else .minimum_degree;
+            const ordering: Ordering = if (draw % 4 < 2) .natural else .minimum_degree;
             var symbolic: Symbolic = try .init(gpa, assembly.pattern, ordering);
             defer symbolic.deinit(gpa);
             widest = @max(widest, symbolic.counts.widest_supernode);

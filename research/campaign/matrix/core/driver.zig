@@ -1,4 +1,4 @@
-//! `core-tiles <pattern> <minimum_degree|nested_dissection> [repeats]`: the core's symbolic step and its tile replay
+//! `core-tiles <pattern> <minimum_degree|natural> [repeats]`: the core's symbolic step and its tile replay
 //! on a pattern file (`n, nnz, starts, rows`, u32), one thread, diagonally dominant values. One line of JSON out.
 
 const std = @import("std");

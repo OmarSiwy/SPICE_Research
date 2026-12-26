@@ -170,7 +170,7 @@ test "a crew's factor is bitwise the column walk's for any number of workers, fa
     };
     var assembly = try core.pattern.build(gpa, side * side, rows.items, columns.items);
     defer assembly.deinit(gpa);
-    for ([_]@import("symbolic.zig").Ordering{ .minimum_degree, .nested_dissection }) |ordering| {
+    for ([_]@import("symbolic.zig").Ordering{ .minimum_degree, .natural }) |ordering| {
         var symbolic: Symbolic = try .init(gpa, assembly.pattern, ordering);
         defer symbolic.deinit(gpa);
         try testing.expect(symbolic.counts.pairs >= pairs_a_worker * workers_most);

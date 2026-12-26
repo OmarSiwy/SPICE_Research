@@ -312,7 +312,7 @@ test "a circuit with ammeters keeps every planned pivot, and costs little more t
             try with.add(n - 1, end, sign);
         }
         try with.add(n - 1, 40, -2);
-        for ([_]symbolic.Ordering{ .minimum_degree, .nested_dissection, .independent_sets }) |ordering| {
+        for ([_]symbolic.Ordering{ .minimum_degree, .independent_sets }) |ordering| {
             const steps, const pairs = try with.left(n, ordering);
             const least = (try without.left(nodes, ordering))[1];
             try testing.expectEqual(@as(u64, 0), steps);

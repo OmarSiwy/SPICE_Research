@@ -127,16 +127,16 @@ pub fn passTime(gpa: Allocator, io: std.Io, kind: device.Kind, count: u32, pool:
 
 // ---- private ----
 
-/// The sparse factor: on a grid under nested dissection the width at which
+/// The sparse factor: on a grid under minimum degree the width at which
 /// eight lanes replay fastest and the gain of one lane's replay on every
 /// core; at that width and on one thread the two terms of a factor's price,
-/// fitted to three replays (the grid under both orders and a clique, whose
+/// fitted to three replays (the grid, one of half its side and a clique, whose
 /// one front is wide), the price of an entry in a solve, and the two of a
 /// lane plan, from a path and two small grids.
 fn factor(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *exec.Pool, sizes: Sizes) !machine.HostFactor {
     var square = try problems.grid(gpa, sizes.factor_side);
     defer square.deinit(gpa);
-    var symbolic = try sparse_lu.Symbolic.init(gpa, square.pattern, .nested_dissection);
+    var symbolic = try sparse_lu.Symbolic.init(gpa, square.pattern, .minimum_degree);
     defer symbolic.deinit(gpa);
     var result: machine.HostFactor = .{};
     var fastest = std.math.inf(f64);
@@ -151,13 +151,15 @@ fn factor(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
     const between = try gpa.alloc(f64, sizes.between_elements);
     defer gpa.free(between);
 
+    var half = try problems.grid(gpa, sizes.factor_side / 2);
+    defer half.deinit(gpa);
     var front = try problems.clique(gpa, sizes.factor_front);
     defer front.deinit(gpa);
     var single: timing.Timed = undefined;
     var hot: f64 = undefined;
     var points: [3]fit.Point = undefined;
-    for (&points, [_]core.pattern.Pattern{ square.pattern, square.pattern, front.pattern }, [_]sparse_lu.Ordering{ .nested_dissection, .minimum_degree, .minimum_degree }, 0..) |*point, pattern, order, index| {
-        var shape = try sparse_lu.Symbolic.init(gpa, pattern, order);
+    for (&points, [_]core.pattern.Pattern{ square.pattern, half.pattern, front.pattern }, 0..) |*point, pattern, index| {
+        var shape = try sparse_lu.Symbolic.init(gpa, pattern, .minimum_degree);
         defer shape.deinit(gpa);
         const timed = try replayTime(gpa, io, &shape, pattern, 1, one, width, sizes.repeats, between);
         if (index == 0) hot = (try replayTime(gpa, io, &shape, pattern, 1, one, width, sizes.repeats, &.{})).nanoseconds;

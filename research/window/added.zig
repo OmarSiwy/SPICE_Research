@@ -7,8 +7,7 @@
 //! that loop publishing the updated point, as every window does.
 //!
 //! Usage: `window-added <description> [points=<folder>] [tight=<k>] <run>...`.
-//! A run is a width, `1u`, or `1nu`: `1u` factored in nested dissection's
-//! order, which moves nothing but rounding; an `r` after the width replays
+//! A run is a width or `1u`; an `r` after the width replays
 //! linear models on a budget. Runs after `tight` have Newton's
 //! tolerances `k` times tighter and the same truncation rule. One line a run,
 //! and its points into `<folder>/<run>`: a point's time and voltages as
@@ -58,8 +57,7 @@ pub fn main(init: std.process.Init) !void {
         }
         const replays = std.mem.endsWith(u8, argument, "r");
         const updated = std.mem.endsWith(u8, argument, "u");
-        const dissected = std.mem.endsWith(u8, argument, "nu");
-        const width = try std.fmt.parseInt(u32, argument[0 .. argument.len - @intFromBool(updated) - @intFromBool(dissected) - @intFromBool(replays)], 10);
+        const width = try std.fmt.parseInt(u32, argument[0 .. argument.len - @intFromBool(updated) - @intFromBool(replays)], 10);
         var asked_row = row;
         if (updated) asked_row.published = .updated;
         var results: std.heap.ArenaAllocator = .init(gpa);
@@ -74,7 +72,7 @@ pub fn main(init: std.process.Init) !void {
             .parameters = .{ .op = &.{.{ .nodesets = parsed.nodesets }}, .tran = &.{asked_row} },
             .machine = &bottleneck.machine,
             .accuracy = accuracy,
-            .overrides = .{ .window = width, .ordering = if (dissected) .nested_dissection else null, .bypass = if (replays) .budget else .none },
+            .overrides = .{ .window = width, .bypass = if (replays) .budget else .none },
         });
         if (report.statuses[0] != .complete) return error.RunFailed;
         const steps = report.steps[0];

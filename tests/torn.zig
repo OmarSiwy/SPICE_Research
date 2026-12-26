@@ -1,11 +1,10 @@
-//! Suite: N2 and the solve forms through the spine, on the bench's SRAM-like
+//! Suite: N2 through the spine, on the bench's SRAM-like
 //! array (an RC supply mesh, word lines held by a source, bit lines with
 //! coupling capacitors): the mesh blocks the classes find against a hand
 //! count, a pinned N2 against the direct path within Newton's own test, N2
 //! chosen unpinned once its trial measured g, against the same,
 //! each lane of a sweep under N2 against its run alone and one worker
-//! against several, and a pinned rounding-class
-//! solve form against replay.
+//! against several.
 //! Cites: build brief 2.5 item 5, 4.2, 4.6 and decisions 6.1, 6.3 and
 //! 6.12; docs/REQUESTS.md request 36.
 //!
@@ -218,27 +217,5 @@ test "under N2 each lane of a sweep equals its run alone, and one worker equals 
         try testing.expect(alone.refusals[0] == null);
         try testing.expectEqual(alone.iterations[0], batch.iterations[lane]);
         for (alone.results[0].data, batch.results[lane].data) |e, a| try testing.expectEqual(@as(u64, @bitCast(e)), @as(u64, @bitCast(a)));
-    }
-}
-
-test "a pinned rounding-class solve form runs in the spine within Newton's test of replay" {
-    // Oracle: the same operating point with replay, the exact form: both forms
-    // reorder sums (rounding class), so the converged point moves by less than
-    // Newton's own test. The plan holds the pinned form at its class.
-    const gpa = testing.allocator;
-    var circuit = try circuits.sram(gpa, array);
-    defer circuit.deinit();
-    var pool: exec.Pool = try .init(gpa, testing.io, 2);
-    defer pool.deinit(gpa);
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    const points = [_]op.Params{.{}};
-    const replay = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .sparse_lu });
-    for ([_]plan.SolveForm{ .inverted_blocks, .inverse_products }) |form| {
-        const formed = try session(gpa, arena.allocator(), &pool, &circuit, &points, .{ .linear = .sparse_lu, .solve_form = form });
-        try testing.expect(formed.refusals[0] == null);
-        try testing.expectEqual(form, formed.plans[0].?.where.solve_form);
-        try testing.expectEqual(plan.Class.rounding, formed.plans[0].?.classOf(.solve_form));
-        try expectWithinNewton(&circuit, replay.results[0].data, formed.results[0].data);
     }
 }

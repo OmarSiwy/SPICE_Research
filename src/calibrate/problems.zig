@@ -1,6 +1,6 @@
 //! The problems a calibration times: generated, never read from a file, so
 //! every machine is timed on the same bytes. Sparse matrices of three shapes
-//! (a square grid's five-point stencil, thick under nested dissection; a
+//! (a square grid's five-point stencil; a
 //! path, where every pivot step waits on the one before; and a clique, one
 //! wide front) with their slot
 //! values, and circuits holding one batch of one device model.

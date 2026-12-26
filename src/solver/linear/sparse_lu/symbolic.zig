@@ -36,7 +36,7 @@
 //! - `pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_step: []u32, step_of_row: []u32) Error!void`: the frozen pivots.
 //! - `pub fn structureOf(gpa: Allocator, column_starts: []const u32, rows: []const u32, column_of_step: []u32, step_of_row: []u32) Allocator.Error!Symbolic`: L and U under given pivots.
 //! - `pub const Walk = struct`: the column-by-column build both factors share.
-//!     - `pub const prune_length: u32`, `pub const never: u32`: the L columns worth pruning, and none.
+//!     - `pub const prune_length: u32`: the L columns worth pruning.
 //!     - `pub fn init(gpa: Allocator, n: u32, prune_from: u32) Allocator.Error!Walk`
 //!     - `pub fn deinit(walk: *Walk, gpa: Allocator) void`
 //!     - `pub fn begin(walk: *Walk, step: u32) void`
@@ -54,7 +54,6 @@ const transversal = @import("transversal.zig");
 const Pairs = @import("pairs.zig").Pairs;
 const numbering = @import("numbering.zig");
 const minimum_degree = @import("minimum_degree.zig");
-const nested_dissection = @import("nested_dissection/root.zig");
 const independent_sets = @import("independent_sets.zig");
 const etree = @import("etree.zig");
 const Pattern = core.pattern.Pattern;
@@ -69,8 +68,6 @@ pub const Ordering = enum(u8) {
     minimum_degree,
     /// The same on the pattern's own numbering alone, for a matrix factored once: the second numbering (`numbering.zig`) repays itself in 15 factors.
     minimum_degree_once,
-    /// Nested dissection on the matched pattern's A + A^T, minimum degree on its leaves (registered item 1).
-    nested_dissection,
     /// Rounds of independent sets on the matched pattern's A + A^T: the lane factor's shallow order (`lanes.zig`).
     independent_sets,
 };
@@ -230,14 +227,12 @@ pub const Walk = struct {
     /// The L column length from which cutting repays the search for the
     /// pivot row: a search passes over a shorter column in as much time.
     pub const prune_length: u32 = 8;
-    /// A walk that cuts nothing, whose caller changes L after a step.
-    pub const never: u32 = std.math.maxInt(u32);
 
     /// Words of scratch a row or step takes, and the two tables' one word more.
     const words_per_row = 8;
 
     /// Allocates the scratch of an `n`-column build that cuts L columns of
-    /// `prune_from` rows and more (`prune_length`, or `never`). Caller owns
+    /// `prune_from` rows and more (`prune_length`). Caller owns
     /// the result and must `deinit` it with `gpa`.
     pub fn init(gpa: Allocator, n: u32, prune_from: u32) Allocator.Error!Walk {
         assert(n >= 1);
@@ -285,10 +280,8 @@ pub const Walk = struct {
     pub fn reach(walk: *Walk, column_rows: []const u32, step_of_row: []const u32, step: u32) []const u32 {
         assert(walk.lower_starts[step] == walk.lower_rows.items.len);
         const stamp = step + 1;
-        // A walk that never cuts follows L itself.
-        const cuts = walk.prune_from != never;
-        const edges = if (cuts) walk.edges.items else walk.lower_rows.items;
-        const edge_ends = if (cuts) walk.edge_ends else walk.lower_starts[1..];
+        const edges = walk.edges.items;
+        const edge_ends = walk.edge_ends;
         var count: usize = 0;
         for (column_rows) |root| {
             assert(root < walk.n);
@@ -330,12 +323,11 @@ pub const Walk = struct {
     /// step its U names whose L column holds `pivot_row` keeps as edges only
     /// the rows pivoted by now (`step_of_row` at most `step`), once, since
     /// the rows left out lie in this step's L column too. Which rows
-    /// `reach` returns is unchanged; their order is not. Nothing to do in a
-    /// walk that never cuts. O(entries of the columns looked through), each
+    /// `reach` returns is unchanged; their order is not.
+    /// O(entries of the columns looked through), each
     /// of which the caller's elimination walks as well.
     /// Asserts that `step` is open and `reserve` made the room.
     pub fn prune(walk: *Walk, step: u32, pivot_row: u32, step_of_row: []const u32) void {
-        if (walk.prune_from == never) return;
         const start = walk.lower_starts[step];
         assert(walk.edges.items.len == start);
         assert(step_of_row[pivot_row] == step);
@@ -361,7 +353,7 @@ pub const Walk = struct {
     pub fn reserve(walk: *Walk, gpa: Allocator, count: usize) Allocator.Error!void {
         try walk.lower_rows.ensureUnusedCapacity(gpa, count);
         try walk.upper_steps.ensureUnusedCapacity(gpa, count);
-        if (walk.prune_from != never) try walk.edges.ensureUnusedCapacity(gpa, count);
+        try walk.edges.ensureUnusedCapacity(gpa, count);
     }
 
     /// Closes the build of a factor of the pattern `column_starts`, `rows`:
@@ -523,7 +515,7 @@ pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_
         .natural => for (column_of_step, 0..) |*column, step| {
             column.* = @intCast(step);
         },
-        .minimum_degree, .minimum_degree_once, .nested_dissection, .independent_sets => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
+        .minimum_degree, .minimum_degree_once, .independent_sets => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
     }
     for (column_of_step, 0..) |column, step| step_of_row[row_of_column[column]] = @intCast(step);
     // The same fill, with each subtree's steps contiguous (K25).
@@ -659,7 +651,6 @@ fn orderLeadingThenRest(gpa: Allocator, ordering: Ordering, column_starts: []con
         .natural => unreachable,
         .minimum_degree => try numbering.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
         .minimum_degree_once => _ = try minimum_degree.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
-        .nested_dissection => try nested_dissection.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
         .independent_sets => try independent_sets.order(gpa, local_starts[0 .. at + 1], local_rows[0..entries], rest_order),
     }
     // Back to the pattern's columns: the k-th remaining column in column order.
@@ -888,7 +879,7 @@ test "nonzeros, F, depth, the widest front and the supernodes equal a dense bool
         const drawn: Drawn = .{ .present = &present, .n = n };
         var assembled = try assembledOf(gpa, n, drawn, Drawn.has);
         defer assembled.deinit(gpa);
-        for ([_]Ordering{ .natural, .minimum_degree, .nested_dissection }) |ordering| {
+        for ([_]Ordering{ .natural, .minimum_degree }) |ordering| {
             var symbolic: Symbolic = try .init(gpa, assembled.pattern, ordering);
             defer symbolic.deinit(gpa);
             var filled: [40 * 40]bool = undefined;
@@ -983,7 +974,7 @@ test "a walk that cuts L's columns reaches the same rows as one that never does,
         for (expected.step_of_row, 0..) |step, row| row_of_step[step] = @intCast(row);
 
         var walks: [3]Walk = undefined;
-        for (&walks, [_]u32{ Walk.never, 1, Walk.prune_length }) |*walk, prune_from| walk.* = try .init(gpa, n, prune_from);
+        for (&walks, [_]u32{ n + 1, 1, Walk.prune_length }) |*walk, prune_from| walk.* = try .init(gpa, n, prune_from);
         defer for (&walks) |*walk| walk.deinit(gpa);
         for (expected.column_of_step, 0..) |column, step_index| {
             const step: u32 = @intCast(step_index);

@@ -20,7 +20,6 @@ const plan = @import("plan");
 /// gate has none: it is a rule of `plan.place`; nor has `multilevel_monte_carlo`,
 /// whose pin runs `operating_point.Batch.chord`.
 const files = .{
-    solver.linear.nested_dissection,
     solver.linear.torn_krylov,
     solver.nonlinear.bypass,
     solver.nonlinear.wave_order,
@@ -41,10 +40,12 @@ test "each registered item's file declares the planner's tag and class, and ever
         try testing.expect(@TypeOf(file.requires) == core.requirements.Set);
         try seen.append(testing.allocator, @tagName(item));
     }
-    try seen.insert(testing.allocator, @intFromEnum(plan.Item.multilevel_monte_carlo), "multilevel_monte_carlo");
+    // Nested dissection's file went on 26 December 2026; the planner's name goes behind it.
+    try seen.insert(testing.allocator, @intFromEnum(plan.Item.multilevel_monte_carlo) - 1, "multilevel_monte_carlo");
     const names = std.meta.fieldNames(plan.Item);
-    try testing.expectEqual(names.len, seen.items.len);
-    for (names, seen.items) |expected, actual| try testing.expectEqualStrings(expected, actual);
+    try testing.expectEqualStrings("nested_dissection", names[0]);
+    try testing.expectEqual(names.len - 1, seen.items.len);
+    for (names[1..], seen.items) |expected, actual| try testing.expectEqualStrings(expected, actual);
 }
 
 test "the codes a registered item needs from the formulation are ones charge/flux MNA or a device answers for" {

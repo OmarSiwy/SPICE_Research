@@ -1,12 +1,12 @@
-//! Suite: the symbolic step's counts under minimum degree and nested
-//! dissection on circuit structure: the bench's post-layout generators (an
+//! Suite: the symbolic step's counts under minimum degree
+//! on circuit structure: the bench's post-layout generators (an
 //! SRAM-like array on an RC supply mesh, a ring of RC-wired inverters) and
 //! one real sky130 block's pattern (`fixtures/gpio_control_block.pattern`,
 //! written by `fixtures/real_pattern.py` from round 4's element lists).
 //! nnz(L+U), F, the critical-path depth, the widest front and the
 //! supernodes are checked against a dense bitset elimination of the
 //! ordered matrix, which shares no code with the symbolic step's reach.
-//! Cites: build brief 2.5 (registered item 1, "Post-layout") and 4.6;
+//! Cites: build brief 2.5 ("Post-layout") and 4.6;
 //! round 4 `bigdesigns` REPORT section 1 (the designs).
 //!
 //! Contents: tests only.
@@ -91,19 +91,17 @@ fn eliminate(gpa: Allocator, pattern: core.pattern.Pattern, symbolic: *const spa
     return counted;
 }
 
-/// Checks both orderings' counts on `pattern` against the dense elimination.
+/// Checks minimum degree's counts on `pattern` against the dense elimination.
 fn expectCounts(gpa: Allocator, pattern: core.pattern.Pattern) !void {
-    for ([_]sparse_lu.Ordering{ .minimum_degree, .nested_dissection }) |ordering| {
-        var symbolic: sparse_lu.Symbolic = try .init(gpa, pattern, ordering);
-        defer symbolic.deinit(gpa);
-        const counted = try eliminate(gpa, pattern, &symbolic);
-        const counts = symbolic.counts;
-        try testing.expectEqual(counted.nonzeros, counts.nonzeros);
-        try testing.expectEqual(counted.pairs, counts.pairs);
-        try testing.expectEqual(counted.depth, counts.depth);
-        try testing.expectEqual(counted.widest_front, counts.widest_front);
-        try testing.expectEqual(counted.widest_supernode, counts.widest_supernode);
-    }
+    var symbolic: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
+    defer symbolic.deinit(gpa);
+    const counted = try eliminate(gpa, pattern, &symbolic);
+    const counts = symbolic.counts;
+    try testing.expectEqual(counted.nonzeros, counts.nonzeros);
+    try testing.expectEqual(counted.pairs, counts.pairs);
+    try testing.expectEqual(counted.depth, counts.depth);
+    try testing.expectEqual(counted.widest_front, counts.widest_front);
+    try testing.expectEqual(counted.widest_supernode, counts.widest_supernode);
 }
 
 /// The Jacobian pattern of a bench generator's circuit, as the spine builds it.
@@ -132,7 +130,7 @@ fn gpioPattern(gpa: Allocator) !core.pattern.Assembly {
     return core.pattern.build(gpa, n, rows, columns);
 }
 
-test "both orderings' counts equal a dense elimination's on the bench's post-layout generators" {
+test "minimum degree's counts equal a dense elimination's on the bench's post-layout generators" {
     // Oracle: the dense bitset elimination above, on an SRAM-like array (6 by 10 and 8 by
     // 16 cells on an RC supply mesh, coupled bit lines) and a ring of 31 inverters whose
     // wires are RC ladders of 6 segments: the structure of the thick and thin cases.
@@ -151,7 +149,7 @@ test "both orderings' counts equal a dense elimination's on the bench's post-lay
     }
 }
 
-test "both orderings' counts equal a dense elimination's on a real sky130 block's pattern" {
+test "minimum degree's counts equal a dense elimination's on a real sky130 block's pattern" {
     // Oracle: the dense bitset elimination above, on gpio_control_block (1,689 unknowns,
     // 12,715 entries; round 4 `bigdesigns`: 1,689 unknowns), whose structure is real
     // (extracted wires, coupling capacitors, cell transistors) and whose values are not
@@ -161,24 +159,4 @@ test "both orderings' counts equal a dense elimination's on a real sky130 block'
     defer assembled.deinit(gpa);
     try testing.expectEqual(@as(u32, 1_689), assembled.pattern.unknownCount());
     try expectCounts(gpa, assembled.pattern);
-}
-
-test "nested dissection's pairs on a real sky130 block are METIS's, within its seed spread" {
-    // Oracle: METIS 5.2.1's multilevel nested dissection (pymetis 2025.2.2,
-    // `nested_dissection` with default options, as round 4 `bigdesigns/lib.py` called it)
-    // on the same pattern: 2,379,228 pairs, counted by `research/ordering/driver.zig`'s
-    // elimination tree, which equals the symbolic step's count on this symmetric pattern
-    // (`reference_orders.py`, docs/BENCH.md section 23). Minimum degree: 2,858,813. Over
-    // five seeds of the bisections' generator this ordering gave 1.02 to 1.17 times
-    // METIS's pairs, so the bound is 1.2 times; it must also beat minimum degree.
-    const gpa = testing.allocator;
-    var assembled = try gpioPattern(gpa);
-    defer assembled.deinit(gpa);
-    const metis_pairs: u64 = 2_379_228;
-    var dissected: sparse_lu.Symbolic = try .init(gpa, assembled.pattern, .nested_dissection);
-    defer dissected.deinit(gpa);
-    var minimum: sparse_lu.Symbolic = try .init(gpa, assembled.pattern, .minimum_degree);
-    defer minimum.deinit(gpa);
-    try testing.expect(5 * dissected.counts.pairs <= 6 * metis_pairs);
-    try testing.expect(dissected.counts.pairs < minimum.counts.pairs);
 }

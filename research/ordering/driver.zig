@@ -5,10 +5,10 @@
 //! row subtrees (each column's count is the number of row subtrees that
 //! pass through it), which share no code with the core's symbolic step, so
 //! for a symmetric pattern the pairs here equal the symbolic step's pairs
-//! (`symbolic` mode prints both side by side). Orders: `nested_dissection`
-//! (this core's, timed), `metis` and `amd` (read from `<name>.<order>.order`).
-//! `symbolic` mode also times the core's whole symbolic step under minimum
-//! degree and under nested dissection.
+//! (`symbolic` mode prints both side by side). Orders: `metis` and `amd` (read
+//! from `<name>.<order>.order`). `symbolic` mode also times the core's whole
+//! symbolic step under minimum degree. The core's own nested dissection, which
+//! this program was written to judge, went on 26 December 2026 (DECISIONS OR3).
 //! Cites: Liu, "The role of elimination trees in sparse factorization",
 //! SIAM J. Matrix Anal. Appl. 11(1), 1990 (the tree, its path compression
 //! and row subtrees); round 4 `bigdesigns/lib.py` `exact_stats` (F as the
@@ -67,12 +67,6 @@ pub fn main(init: std.process.Init) !void {
         const order = try gpa.alloc(u32, n);
         defer gpa.free(order);
 
-        // This core's nested dissection, the ordering alone.
-        const started: std.Io.Timestamp = .now(io, .awake);
-        try sparse_lu.nested_dissection.order(gpa, pattern.column_starts, pattern.rows, order);
-        const seconds = secondsSince(io, started);
-        try line(out, name, n, "nested_dissection", try countsOf(gpa, pattern, order), seconds);
-
         for ([_][]const u8{ "metis", "amd" }) |reference| {
             const order_path = try std.fmt.allocPrint(arena, "{s}/{s}.{s}.order", .{ directory, name, reference });
             readOrder(io, order_path, order) catch |err| switch (err) {
@@ -82,22 +76,22 @@ pub fn main(init: std.process.Init) !void {
             try line(out, name, n, reference, try countsOf(gpa, pattern, order), 0);
         }
 
-        if (symbolic_mode) for ([_]sparse_lu.Ordering{ .minimum_degree, .nested_dissection }) |ordering| {
+        if (symbolic_mode) {
             const view: core.pattern.Pattern = .{ .column_starts = pattern.column_starts, .row_of = @ptrCast(pattern.rows) };
             const begun: std.Io.Timestamp = .now(io, .awake);
-            var symbolic: sparse_lu.Symbolic = try .init(gpa, view, ordering);
+            var symbolic: sparse_lu.Symbolic = try .init(gpa, view, .minimum_degree);
             defer symbolic.deinit(gpa);
             const taken = secondsSince(io, begun);
             const counts = symbolic.counts;
-            try line(out, name, n, if (ordering == .minimum_degree) "symbolic:minimum_degree" else "symbolic:nested_dissection", .{
+            try line(out, name, n, "symbolic:minimum_degree", .{
                 .pairs = counts.pairs,
                 .nonzeros = counts.nonzeros,
                 .depth = counts.depth,
                 .widest_front = counts.widest_front,
             }, taken);
             // The same order through the tree counts: equal on a symmetric pattern.
-            try line(out, name, n, if (ordering == .minimum_degree) "tree:minimum_degree" else "tree:nested_dissection", try countsOf(gpa, pattern, symbolic.column_of_step), 0);
-        };
+            try line(out, name, n, "tree:minimum_degree", try countsOf(gpa, pattern, symbolic.column_of_step), 0);
+        }
     }
 }
 

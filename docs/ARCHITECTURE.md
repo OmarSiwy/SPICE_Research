@@ -357,10 +357,8 @@ thick, SO2); the structure of L and U under that
 sequence by the Gilbert-Peierls reach, the level sets, and the counts the
 planner prices (`Counts`: nnz(L+U), F, depth, widest front, the pairs in
 fronts of 256 and more, the fundamental supernodes and the widest).
-`Ordering` is registered item 1's choice: `nested_dissection`
-(`nested_dissection/`: multilevel bisection by heavy-edge matching, greedy
-growing and Fiduccia-Mattheyses refinement into vertex separators, leaves of
-at most 128 by minimum degree, DECISIONS K14) or `minimum_degree`. Every
+Nested dissection, registered item 1, was a second order until 26 December
+2026 (DECISIONS K14). Every
 stored L and U column ascends by pivot step, so a fundamental supernode's
 columns are a dense triangle over shared rows and the supernodal path
 (`refactorSupernodes`, the dense-front kernel
@@ -405,16 +403,9 @@ The bodies are generic over the float too:
 an f32 factor through the same path is the front kernel's `single`
 implementation, for factors used only as preconditioners (K18).
 
-Solve forms (`solve_forms.zig`, `schedule.zig`, DECISIONS K16): replay is
-the reference; inverted blocks (pivot blocks of relaxed supernodes, at most
-`block_width_cap` = 64 wide, their triangles inverted dense, taken level by
-level, each block gathering its rows by a pull) and inverse products (the
-partitioned inverse, greedy no-fill factors in step order) are rounding
-class, within 2^-30 of replay on the tests' matrices. Each body takes the
-factor's ownership: per lane (the batch layout) or one factor shared by
-every lane, each lane a right-hand side. The planner chooses a form from the
-host's measured rows (`machine.SolveFormRow`); the spine
-runs replay only and refuses another form as not built (request 36).
+One factor for many right-hand sides (`solve_forms.zig`, DECISIONS K16): replay's
+solve with the factor's ownership a parameter, per lane (the batch layout) or one
+factor shared by every lane, each lane a right-hand side.
 
 Factor cache (`cache.zig`, K15): an exact factor is keyed by topology epoch,
 block and each lane's step weight; the transient refactors a block with no
@@ -682,7 +673,7 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
   unknown is tested as a current (request 13).
 - The codegen probe pins the lane family, RT's body, the sample, the sum,
   `y = A x` and the two lane solves; the lane bodies added since (the
-  supernodal refactor and solve, the solve forms, GMRES's lane steps,
+  supernodal refactor and solve, the shared solve, GMRES's lane steps,
   the pull by existence) are held to their width-1
   instantiation bitwise by their tests, with no pinned pair (docs/REVIEW.md).
 
@@ -920,7 +911,7 @@ device evaluation cuts the step there; one that fails rejects and clips
 
 | # | Registered item | File | Class | Body |
 |---|---|---|---|---|
-| 1 | Nested dissection | `src/solver/linear/sparse_lu/nested_dissection/` | exact | real; proven by default; the spine builds it for thick blocks of sessions that refactor many times, or when pinned (DECISIONS K14) |
+| 1 | Nested dissection | none | exact | taken out on 26 December 2026: no deck got it (DECISIONS K14) |
 | 4 | B4's shared nominal factor | `src/operating_point/root.zig` (`chord`), `sparse_lu.solveShared` | mode | real, under a pin (DECISIONS RM8); its sampling over levels is gone (R16) |
 | 5 | N2 torn Krylov | `src/solver/linear/torn_krylov/` (and `gmres.zig`) | tolerance | real; proven by default; runs where the session pins it, since g is not measured per circuit (DECISIONS TK1 to TK9, BENCH section 16) |
 | 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | exact | real, pinned |

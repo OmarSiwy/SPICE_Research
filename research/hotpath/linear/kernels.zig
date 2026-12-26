@@ -332,7 +332,7 @@ fn tiles(gpa: Allocator, bench: Bench, symbolic: *const Symbolic) !void {
 
 fn symbolics(gpa: Allocator, bench: Bench, pattern: core.pattern.Pattern) !void {
     const Context = struct { gpa: Allocator, pattern: core.pattern.Pattern };
-    inline for (.{ sparse_lu.Ordering.natural, sparse_lu.Ordering.minimum_degree, sparse_lu.Ordering.nested_dissection }) |ordering| {
+    inline for (.{ sparse_lu.Ordering.natural, sparse_lu.Ordering.minimum_degree }) |ordering| {
         // The natural order of a mesh fills in without bound.
         if (ordering != .natural or pattern.unknownCount() <= 3000) bench.time("symbolic/" ++ @tagName(ordering), 0, &Context{ .gpa = gpa, .pattern = pattern }, struct {
             fn body(c: *const Context) void {
