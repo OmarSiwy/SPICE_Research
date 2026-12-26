@@ -393,7 +393,7 @@ const Placer = struct {
         if (carried.len == 0 or carried[row].card == outlines.none) return false;
         // No current ever flows between a node and itself.
         const placed = carried[row];
-        if (placed.is_formula) try placer.putFormula(placed, ends, nodes, place) else try placer.device(placed, &.{ ends[0], ends[1], ends[0], ends[1] }, place, false);
+        if (placed.is_formula) try placer.putFormula(placed, ends, nodes, place) else try placer.device(placed, (&[4]NodeId{ ends[0], ends[1], ends[0], ends[1] })[0..engine.layoutOf(placer.elaborator.cards.rows.items[placed.card].model.kind.?).terminal_count], place, false);
         return !placed.is_beside;
     }
 
