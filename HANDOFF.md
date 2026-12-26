@@ -62,20 +62,23 @@ write every one down in `docs/research`, better or worse, with the reason.
 
 **Decided on 25 December, the order to the end (the owner)**
 
-1. "Finish the 6 optimizations, not just the 3." Done: the last, five cuts for four workers (KR11), went in on 26 December. No seventh is begun without their yes.
+1. "Finish the 6 optimizations, not just the 3." Done: the last, five cuts for four workers (KR11), went in on 26 December. The seventh has their yes since 26 December, 07:47; there is no eighth.
 2. "Make sure we document ALL the optimizations we did so we dont remove ones by accident when cleaning up the code": `docs/OPTIMIZATIONS.md`, `docs/optimizations.py` and the ledger (`research/audit/ledger.py`); `check.py` and with it the gate fails on a row whose code is gone.
 3. At the very end, before the paper, a cleanup run: the least code in the core, a clear architecture. What can go is read and priced in `research/cleanup/{analyses,run,solver,frontend}.md`. It begins with a ledger baseline of its own from `main`.
 4. SPRack has ESpice as a grammar: OmarSiwy/SPRack, branch `espice-dialect`, 19af886. After the paper: the conformance suite's netlists as SPRack Python and a bench against ngspice, Xyce and VACASK (`research/four/README.md`).
 
-**Open with the owner** (put to them in the night to 26 December; "yes to all" is enough)
+**Answered by the owner on 26 December, 07:47: "yes to all"**, to the list the lead had put to them. With it stand:
 
-- The cleanup: some 4,600 lines that no netlist reaches or that are slower (the chord stays); 1,656 unreachable lines of the frozen output layer; the seam for a second technique (a sentence of `AGENTS.md`); a sentence in `AGENTS.md` that a new optimization brings its row and its guard; the four optimizations with next to no gain.
-- Model files that no build compiles: **not all 26 may go.** IHP's kit wants `r3_cmc`, `mosvar`, `psp103_nqs` and a VBIC with a node for its temperature. The first two are being tried by the reader's session, which passes on that the owner leaves it to it; the other two after the cleanup. May the rest go?
-- A seventh optimization, skipping that switches itself off where nearly all are awake (some 22% less work there); vector transforms between samples and harmonics after the cleanup.
+- The cleanup, now: some 4,600 lines that no netlist reaches or that are slower (the chord stays); 1,656 unreachable lines of the output layer, which is frozen no longer for them; the seam for a second technique; the four optimizations with next to no gain (`research/cleanup/frontend.md`, section 2, the rows marked "go"). Its rules and who has what: `research/cleanup/README.md`.
+- `AGENTS.md`: a new optimization brings its row and its guard; the sentence on techniques goes with the seam.
+- Model files that no build compiles go, all but `r3_cmc`, `mosvar`, `psp103_nqs` and the VBICs, which IHP's kit wants. The first two are being tried by the reader's session, the others after the cleanup.
+- A seventh optimization, and no eighth: skipping that switches itself off where nearly all are awake. After the cleanup: vector transforms between samples and harmonics.
 - SPRack: two optional slots (`oscnode`, `harms`), the branch into the fork's `main`, four fixes offered upstream.
-- One night alone on the machine for the final measurement; the paper's authors and venue.
-- Commercial use, ever? `bsim4va.va` is CC-BY-NC 4.0; Berkeley's own BSIM4 would replace it.
-- Defaults that stand until they say otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
+- One night alone on the machine for the final measurement: which one is still to be said.
+
+**Still open with the owner**, for a yes does not answer them: which night; the paper's authors and venue; commercial use, ever (`bsim4va.va` is CC-BY-NC 4.0; Berkeley's own BSIM4 would replace it).
+
+Defaults that stand until they say otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
 
 ## 3. The work, as of the morning of 26 December
 
