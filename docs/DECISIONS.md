@@ -894,6 +894,9 @@ formula, ready for its body.
 **R16. Point sets draw each replicate from its own stream, seeded by the seed and the replicate.**
 A replicate's points then do not depend on the replicate count. Independent
 normal sampling is the default (6.7); Sobol is not built.
+*Gone since 26 December 2026*, with the point sets, the levels and B4's driver (`src/estimate`, 222 lines that only tests
+reached): on BSIM4 it took 0.2 to 7 times plain sampling, its control variate alone 4 to 94,000. It would be wanted again for
+an analysis that draws its own samples; its first level over a shared factor stays (RM8).
 
 Zig 0.17.1 notes: `@typeInfo(T).@"struct"` has `field_types` and
 `field_names`, not `fields`; a pointer's constness is `.pointer.attrs.@"const"`;
@@ -4129,9 +4132,8 @@ factor, not built. The spine now gives an operating-point batch its
 population as `Features.samples`, so B4 is admitted there; it is not in
 `Contract.proven`: a DC sweep is such a batch too, and its far points leave
 the nominal factor after `itl1` chord iterations, so it runs under a pin
-(`estimator=multilevel` on the bench). The multilevel estimator's levels
-are the caller's: `tests/shared_factor.zig` drives it with a one-iteration
-chord as the cheap level and each lane's own Newton as the fine one.
+(`estimator=multilevel` on the bench). The sampling over levels that it was
+built for is gone (R16).
 Alternative: a features signal that a batch is an ensemble (its lanes'
 parameters drawn, not swept), which the session does not carry.
 
