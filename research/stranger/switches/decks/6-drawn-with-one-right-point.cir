@@ -1,0 +1,24 @@
+drawn 1148
+v1 s 0 dc 0.3428 ac 1
+rs s n2 500
+v2 u 0 dc 2.541
+ru u n1 1000
+rg0 n0 0 10000
+cg0 n0 0 10n
+rg1 n1 0 3000
+cg1 n1 0 1n
+rg2 n2 0 10000
+cg2 n2 0 1n
+rn0 n0 n1 300
+rn1 n1 n2 300
+.model sm sw(vt=0.644 vh=0.1038 ron=200 roff=1e9)
+.model wm csw(it=1.304m ih=1.097m ron=50 roff=1e9)
+vm0 n2 q0 0
+w0 q0 0 vm0 wm on
+rm0 q0 0 1meg
+s1 n2 n1 n2 0 sm
+s2 n0 0 n0 0 sm on
+.option reltol=1e-8 vntol=1e-9 abstol=1e-14
+.op
+.tran 2u 1m
+.end

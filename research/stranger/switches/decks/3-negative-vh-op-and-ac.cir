@@ -1,0 +1,13 @@
+open in .op, closed in .ac
+v1 s 0 dc 15.4 ac 1
+r1 s n 300
+c1 n 0 10n
+vr r 0 15
+s1 n r n r sm
+.model sm sw(vt=0.3 vh=-0.2 ron=50 roff=1e9)
+.op
+.tran 1u 200u
+.meas tran hi max v(n)
+.meas tran lo min v(n)
+.ac lin 1 1k 1k
+.end
