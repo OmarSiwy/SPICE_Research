@@ -17,10 +17,12 @@
 //! - `pub const Crossing = struct`: a level a node's crossing of is an event.
 //! - `pub const Side = enum(i8)`: the side of a level a node stands on.
 //! - `pub fn sideOf(value: f64, threshold: f64) Side`
-//! - `pub const Watch = struct`: every lane's crossings and sides.
+//! - `pub const restless_max`, `pub const restless_way`: how often in how little time a level turns that does not rest.
+//! - `pub const Watch = struct`: every lane's crossings and sides, and how often each undid its own turn.
 //!     - `pub fn init(gpa: Allocator, lists: []const []const Crossing) Allocator.Error!Watch`
 //!     - `pub fn deinit(watch: *Watch, gpa: Allocator) void`
-//!     - `pub fn settle(watch: *Watch, lane: usize, x: []const f64) void`
+//!     - `pub fn settle(watch: *Watch, lane: usize, x: []const f64, time: f64, longest: f64) bool`
+//!     - `pub fn restless(watch: Watch, lane: usize) ?u32`
 //!     - `pub fn earliest(watch: Watch, ends: dense_output.Ends, lane: usize, minimum: f64) ?f64`
 //! - `pub fn passes(static: []const f64, dynamic: []const f64, voltage: []const bool, accuracy: core.Accuracy, lane: usize) bool`
 
@@ -42,12 +44,22 @@ pub const Crossing = struct { node: core.circuit.NodeId, threshold: f64, band: f
 /// Which side of its level a watched node stands on: the sign of `v - threshold`.
 pub const Side = enum(i8) { below = -1, above = 1 };
 
+/// Turns in a row, each undone at the very next accepted point, after which a level turns without rest where the run has come
+/// less than `restless_way` of its longest step meanwhile: over a whole run that is millions of turns (docs/DECISIONS.md SC22).
+pub const restless_max = 10_000;
+pub const restless_way = 0.1;
+
 /// Every lane's watched crossings and the side each node stood on at the
 /// lane's last accepted point. Lane `l`'s are at `[starts[l] .. starts[l + 1]]`.
 pub const Watch = struct {
     lists: []const []const Crossing,
     sides: []Side,
     starts: []u32,
+    /// Per crossing: whether its last point turned it and undid nothing by it, the turns in a row that the next point undid,
+    /// and the time of the first of those.
+    fresh: []bool,
+    undone: []u16,
+    since: []f64,
 
     /// Allocates the sides of every lane's crossings, which `settle` sets.
     /// `lists` are the caller's and must outlive the watch. Caller owns the
@@ -58,31 +70,67 @@ pub const Watch = struct {
         starts[0] = 0;
         for (lists, 0..) |list, lane| starts[lane + 1] = starts[lane] + @as(u32, @intCast(list.len));
         const sides = try gpa.alloc(Side, starts[lists.len]);
+        errdefer gpa.free(sides);
         @memset(sides, .below);
         assert(sides.len == starts[lists.len]);
-        return .{ .lists = lists, .sides = sides, .starts = starts };
+        const fresh = try gpa.alloc(bool, sides.len);
+        errdefer gpa.free(fresh);
+        @memset(fresh, false);
+        const undone = try gpa.alloc(u16, sides.len);
+        errdefer gpa.free(undone);
+        @memset(undone, 0);
+        return .{ .lists = lists, .sides = sides, .starts = starts, .fresh = fresh, .undone = undone, .since = try gpa.alloc(f64, sides.len) };
     }
 
     pub fn deinit(watch: *Watch, gpa: Allocator) void {
         assert(watch.starts.len == watch.lists.len + 1);
+        gpa.free(watch.since);
+        gpa.free(watch.undone);
+        gpa.free(watch.fresh);
         gpa.free(watch.sides);
         gpa.free(watch.starts);
         watch.* = undefined;
     }
 
     /// Sets lane `lane`'s sides from its unknowns `x` (every lane's, lanes
-    /// adjacent): at its start, and at each point it accepts.
-    pub fn settle(watch: *Watch, lane: usize, x: []const f64) void {
+    /// adjacent): at its start, and at each point it accepts, `time`. Returns whether one of its levels turns without
+    /// rest, in a run whose longest step is `longest`: no position of what it turns is an answer, however short the step.
+    pub fn settle(watch: *Watch, lane: usize, x: []const f64, time: f64, longest: f64) bool {
         const count = watch.lists.len;
         assert(lane < count);
-        for (watch.lists[lane], watch.sides[watch.starts[lane]..watch.starts[lane + 1]]) |crossing, *side| {
+        assert(longest > 0);
+        var rests = true;
+        for (watch.lists[lane], watch.sides[watch.starts[lane]..watch.starts[lane + 1]], watch.starts[lane]..) |crossing, *side, at| {
             // A step sent to a level ends a little to either side of it, and the node may turn back there. The
             // device turns at a millionth of its levels early (`ideal_switch.va`), so its watch must: at any other
             // allowance it turns unseen, and the level that turns it back is not looked for.
             const half = crossing.band / 2;
             const early = @min(half, 1e-6 * (@abs(crossing.threshold - half) + half) + 1e-12);
-            side.* = sideOf(x[laneIndex(crossing.node.index(), lane, count)], levelOf(crossing, side.*) + early * @as(f64, @floatFromInt(@backingInt(side.*))));
+            const now = sideOf(x[laneIndex(crossing.node.index(), lane, count)], levelOf(crossing, side.*) + early * @as(f64, @floatFromInt(@backingInt(side.*))));
+            const turned = now != side.*;
+            side.* = now;
+            if (!turned and !watch.fresh[at]) continue;
+            if (watch.fresh[at]) {
+                if (watch.undone[at] == 0) watch.since[at] = time;
+                watch.undone[at] = if (turned) watch.undone[at] + 1 else 0;
+            }
+            watch.fresh[at] = turned and !watch.fresh[at];
+            if (watch.undone[at] < restless_max) continue;
+            if (time - watch.since[at] < restless_way * longest) rests = false else watch.undone[at] = 0;
         }
+        return !rests;
+    }
+
+    /// Of a run that failed, the crossing of lane `lane`, by its place in the lane's list, with the most turns in a row that
+    /// the next point undid; null where none has a hundred, for a few undo themselves in a run that fails for another reason.
+    pub fn restless(watch: Watch, lane: usize) ?u32 {
+        var most: u16 = 99;
+        var found: ?u32 = null;
+        for (watch.undone[watch.starts[lane]..watch.starts[lane + 1]], 0..) |undone, place| if (undone > most) {
+            most = undone;
+            found = @intCast(place);
+        };
+        return found;
     }
 
     /// The earliest place in lane `lane`'s step, in (`minimum`, 1], where a
@@ -160,13 +208,13 @@ test "a crossing is located only where a node ended its step across its level, a
     var watch: Watch = try .init(gpa, &lists);
     defer watch.deinit(gpa);
     const start = [2]f64{ 0, 0.1 };
-    watch.settle(0, &start);
-    watch.settle(1, &start);
+    _ = watch.settle(0, &start, 0, 1);
+    _ = watch.settle(1, &start, 0, 1);
     const ends: dense_output.Ends = .{ .x_old = &.{ 0, 0.1 }, .x_new = &.{ 1, 0.2 }, .rate_old = &.{ 1, 0.1 }, .rate_new = &.{ 1, 0.1 }, .step = &.{ 1, 1 } };
     try testing.expectApproxEqAbs(@as(f64, 0.5), watch.earliest(ends, 0, 0).?, 1e-15);
     try testing.expectEqual(@as(?f64, null), watch.earliest(ends, 1, 0));
     // Once lane 0 settles above both levels, the same step locates nothing.
-    watch.settle(0, &.{ 1, 0.2 });
+    _ = watch.settle(0, &.{ 1, 0.2 }, 0, 1);
     try testing.expectEqual(@as(?f64, null), watch.earliest(ends, 0, 0));
 }
 
@@ -179,7 +227,7 @@ test "a crossing at the step's start, an ulp short of the last cut, is passed ov
     const lists = [_][]const Crossing{&.{ .{ .node = .from(0), .threshold = 0.9 }, .{ .node = .from(0), .threshold = 0.8 } }};
     var watch: Watch = try .init(gpa, &lists);
     defer watch.deinit(gpa);
-    watch.settle(0, &.{0.9 + 1e-15});
+    _ = watch.settle(0, &.{0.9 + 1e-15}, 0, 1);
     const ends: dense_output.Ends = .{ .x_old = &.{0.9 + 1e-15}, .x_new = &.{0.7}, .rate_old = &.{-0.2}, .rate_new = &.{-0.2}, .step = &.{1} };
     try testing.expectApproxEqAbs(@as(f64, 0.5), watch.earliest(ends, 0, 1e-12).?, 1e-12);
     try testing.expect(watch.earliest(ends, 0, 0).? < 1e-12);
@@ -194,7 +242,7 @@ test "a node with a band is past its level until it has fallen through the band,
     const lists = [_][]const Crossing{&.{.{ .node = .from(0), .threshold = 3, .band = 1 }}};
     var watch: Watch = try .init(gpa, &lists);
     defer watch.deinit(gpa);
-    watch.settle(0, &.{2.5});
+    _ = watch.settle(0, &.{2.5}, 0, 1);
     const landed = 2 + 1e-7;
     for ([_]struct { f64, f64, ?f64, f64 }{ .{ 2.5, 3.5, 0.5, 3.5 }, .{ 3.5, 2.5, null, 2.5 }, .{ 2.5, 1.5, 0.5, landed }, .{ landed, 4, 0.5, 4 } }) |case| {
         const from, const to, const wanted, const ends = case;
@@ -202,7 +250,32 @@ test "a node with a band is past its level until it has fallen through the band,
             const found = watch.earliest(.{ .x_old = &.{from}, .x_new = &.{to}, .rate_old = &.{to - from}, .rate_new = &.{bend * (to - from)}, .step = &.{1} }, 0, 0);
             if (wanted) |theta| try testing.expectApproxEqAbs(theta, found.?, 1e-6) else try testing.expectEqual(null, found);
         }
-        watch.settle(0, &.{ends});
+        _ = watch.settle(0, &.{ends}, 0, 1);
+    }
+}
+
+test "a level turns without rest where each turn is undone at the next point, ten thousand times in a tenth of the longest step" {
+    // Oracle: by hand (docs/DECISIONS.md SC22). A node goes to and fro over its level, a point a side, `apart` seconds between
+    // points, at a longest step of 1 s. A pair of points is a turn and its undoing, so the 20,000th point is the ten thousandth
+    // undoing. At 4 us a point that is 80 ms of way; at 6 us it is 120 ms, over the tenth, and so for as long as one looks. A
+    // turn that lasts begins the count anew: here a period of 20,000 points has 9,998 turns undone, one up that lasts for two
+    // points and one down that does. (Were it the one up alone, the node would come to rest above, and its ways down be the
+    // turns that are undone.) What a failed run is told is the level that is at it, the second here, and nothing where none is.
+    const gpa = testing.allocator;
+    const lists = [_][]const Crossing{&.{ .{ .node = .from(0), .threshold = 5 }, .{ .node = .from(0), .threshold = 0.5 } }};
+    for ([_]struct { f64, bool, ?usize }{ .{ 4e-6, false, 2 * restless_max }, .{ 6e-6, false, null }, .{ 4e-6, true, null } }) |case| {
+        const apart, const lasts, const wanted = case;
+        var watch: Watch = try .init(gpa, &lists);
+        defer watch.deinit(gpa);
+        try testing.expect(!watch.settle(0, &.{0}, 0, 1));
+        try testing.expectEqual(null, watch.restless(0));
+        const ended = for (1..6 * restless_max) |point| {
+            const left = 2 * restless_max - point % (2 * restless_max);
+            const above = if (lasts and left <= 2) left == 2 else point % 2 == 1;
+            if (watch.settle(0, &.{if (above) 1 else 0}, apart * @as(f64, @floatFromInt(point)), 1)) break point;
+        } else null;
+        try testing.expectEqual(wanted, ended);
+        if (wanted != null) try testing.expectEqual(1, watch.restless(0));
     }
 }
 

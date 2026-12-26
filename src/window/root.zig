@@ -375,7 +375,7 @@ fn Window(comptime T: type) type {
             @memcpy(point.carried, point.charge);
             window.charges.start(context.circuit, &lane.stage, point.x, context.pool, context.width);
             @memcpy(point.device_charge, window.charges.past.at[1]);
-            window.watch.settle(0, point.x[0..n]);
+            _ = window.watch.settle(0, point.x[0..n], 0, window.track.lane.grid.step_max);
             @memcpy(point.updated, point.x);
             window.origin_point = point.*;
 

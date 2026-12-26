@@ -384,7 +384,7 @@ fn sayRootless(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
 /// voltage among the answers still moved most in them: there is where to look. Not one that a source gives its node: it moves, and
 /// has its value.
 fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
-    for (report.statuses, report.results, job.asks) |status, result, asked| {
+    for (report.statuses, report.results, report.steps, job.asks) |status, result, steps, asked| {
         const control = deck.outline.controls.items[asked.control];
         const columns = result.varnames.len;
         if (control.kind != .tran or status != .failed or result.npoints < 2) continue;
@@ -400,7 +400,11 @@ fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         // What the clock looks at (docs/DECISIONS.md SC19), read off the answer's own times.
         const way = if (last > 10_000) time - result.data[(last - 10_000) * columns] else time;
         const crept = if (way < 1e-6 * time) try std.fmt.allocPrint(arena, ", for the last 10,000 steps together advanced only {e:.1} s", .{way}) else "";
-        const where = if (moved) |name| try std.fmt.allocPrint(arena, ". {s} still moved most: there may be a switch that undoes itself (a wider vh helps), or a current or a charge that jumps (a small capacitor to ground helps)", .{name}) else "";
+        const where = if (steps.restless) |place| blk: {
+            // Two levels at most of one switch, and the node of its own that carries its control has its name.
+            const name = std.mem.trimStart(u8, job.built.circuit.nodeName(job.built.turns[place].node), &.{hidden});
+            break :blk try std.fmt.allocPrint(arena, ". {s} turns there without rest: each turn moves what it senses back over its level at once, so neither position is an answer (a wider vh helps, or a small capacitor to ground at what it senses)", .{name});
+        } else if (moved) |name| try std.fmt.allocPrint(arena, ". {s} still moved most: there may be a switch that undoes itself (a wider vh helps), or a current or a charge that jumps (a small capacitor to ground helps)", .{name}) else "";
         const of = if (job.pass.label.len > 0) try std.fmt.allocPrint(arena, " in the run with {s}", .{job.pass.label}) else "";
         try notes.warn(&deck.outline.files, .unsettled, control.card, "time step too small at {e:.6} s{s}{s}{s}", .{ time, of, crept, where });
     }

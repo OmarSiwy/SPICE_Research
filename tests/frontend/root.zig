@@ -1963,7 +1963,9 @@ test "a transient that gives up says when, how little its last steps brought, an
     // the ramp of `s` moves more than `a`, but a source gives it. ngspice 47 says "Timestep too small" and its time.
     const Case = struct { []const u8, u32, []const []const u8 };
     for ([_]Case{
-        .{ "switch\nv1 a 0 pwl(0 0 10n 1)\nr1 a b {rr}\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\nv2 quiet 0 5\nr2 quiet 0 1k\n.param rr=1\n.tran 0.1n 20n\n.step param rr list 380\n", 9, &.{ "time step too small at 5.0", "e-9 s in the run with rr=380, for the last 10,000 steps together advanced only ", "e-17 s. v(b) still moved most" } },
+        .{ "switch\nv1 a 0 pwl(0 0 10n 1)\nr1 a b {rr}\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\nv2 quiet 0 5\nr2 quiet 0 1k\n.param rr=1\n.tran 0.1n 20n\n.step param rr list 380\n", 9, &.{ "time step too small at 5.0", "e-9 s in the run with rr=380, for the last 10,000 steps together advanced only ", "e-17 s. s1 turns there without rest" } },
+        // A run of 1 ms goes some six shortest steps a point there, over the limit on creeping: the switch's own row ends it (SC22).
+        .{ "slower\nv1 a 0 pwl(0 0 0.5m 1)\nr1 a b 380\n.subckt gate n\nsx n 0 n 0 sw\n.ends\nx1 b gate\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\n.tran 5u 1m\n", 9, &.{ "time step too small at 2.5", "e-4 s", "sx", " turns there without rest" } },
         .{ "load\nv1 s 0 pwl(0 1 1u 0 3u 0)\nr1 s a 1k\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\n.tran 10n 3u\n", 6, &.{ "time step too small at 1.0", "e-6 s. v(a) still moved most" } },
     }) |case| {
         const deck, const line, const parts = case;
@@ -1974,7 +1976,7 @@ test "a transient that gives up says when, how little its last steps brought, an
         const answers = try answerWith(arena.allocator(), &notes, deck);
         try testing.expect(answers.statuses[0] != .complete);
         // No state is steady past 5 ns, so the switch's run ends there and does not go on for ever (docs/DECISIONS.md SC19).
-        try testing.expect(try last(answers.results[0], "time") < 1.01e-6);
+        try testing.expect(answers.results[0].npoints < 200_000);
         errdefer for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
         try testing.expectEqual(1, notes.rows.items.len);
         try testing.expectEqual(line, notes.rows.items[0].line);
