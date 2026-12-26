@@ -5281,6 +5281,16 @@ resolves, that a shorter run or a slower edge helps, and the source's name if on
 its peak within 1e-2 of the closed form for the RC, for the others of the same circuit in a run that resolves the edge; its points are at most twice those of the same deck in a run of 10 s; no open
 deck's bytes move unless named before; and a deck shows that the limit on creeping (SC19) still ends a run that would take such steps for ever.
 
+**SC21. A transient whose steps cannot be numbers is refused by name.** (The line, with the lead's, written before any code, 25 December 2026.)
+`.tran 1n 1e-300`, `.tran 1e-300 1u`, `.tran 1n 1u 0 1e-300` and a line's `td=1e-300` meet an assertion of the clock and nothing else, so a release does something there, whatever it is. *The rule:* a run is refused
+where its longest step, added to its end time, gives the end time again, or where its shortest step, 1e-11 of the longest, is zero or no normal number. *Not by the shortest step against the spacing of numbers at the
+end:* that refuses `.tran 1u 1 0 1u`, a million steps, for 1e-17 s are less than half the 2.2e-16 between numbers there. *In only if* these are judged so:
+
+| | |
+|---|---|
+| refused | `.tran 1n 1e-300`; `.tran 1e-300 1u`; `.tran 1n 1u 0 1e-300`; a line with `td=1e-300`, and there the sentence names the line and its delay |
+| run | `.tran 1u 1 0 1u`; `.tran 1n 1m 0 1n`; `.tran 1n 1.000001 1`, which begins late and is judged by its end; the three runs of attoseconds (SC19) |
+
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model
 is 86% of them and waits for 1A and 1C. (2) A loaded rail behind a
