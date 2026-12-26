@@ -67,7 +67,7 @@
         // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.
         .{ .name = "advise", .path = "src/advise/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "assembly", "registry", "circuits", "bench_cards", "plan", "forecast", "calibrate", "run" } },
         // The netlist reader: a front end like any other, which nothing above it is. It asks the modules it imports for what any front end may.
-        .{ .name = "frontend", .path = "src/frontend/root.zig", .imports = .{ "core", "probe", "exec", "device", "plan", "run", "output" }, .link_libc = true },
+        .{ .name = "frontend", .path = "src/frontend/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "plan", "run", "output" }, .link_libc = true },
         // The documents a suite checks, embedded so that an edit to one reruns it.
         .{ .name = "documents", .path = "docs/documents.zig", .tested = false },
         // The bench beside the spine: runs a case of bench/, records its regions and names the weakest.
@@ -144,6 +144,8 @@
         .{ .path = "frontend/scatter.zig" },
         // Each run of a deck with several values against the deck of its own.
         .{ .path = "frontend/steps.zig" },
+        // Start values of elements, held against closed forms and ngspice.
+        .{ .path = "frontend/starts.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
         // FinFETs: a published card in a user's deck, against ngspice with another compiler's build of the model.

@@ -66,7 +66,7 @@ fn at(elaborator: *Elaborator, from: u32, place: Place, nodes: u32, parallel: f6
             if (item.key == comptime names.of("m")) {
                 const value = try evaluator.value(&cursor);
                 if (!(value > 0)) return elaborator.refuse(.value, item.place, "m={e} calls side by side", .{value});
-                together *= value;
+                together = parallel * value;
                 continue;
             }
             try evaluator.notes.warn(files, .ignored, item.place, "the subcircuit has no parameter '{s}': left out, as ngspice does", .{names.spelled(&item.key)});

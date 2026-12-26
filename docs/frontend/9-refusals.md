@@ -45,7 +45,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | the noise of ports (`.sp ... 1`) | `.noise` with the port as its source |
 | `.meas fft` | the figures `.fft` gives by itself |
 | HSPICE's `sweep monte=200` | `.mc 200` |
-| `ic=` on an element, under `uic` | `.ic` with its nodes |
+| `ic=` on a transistor or a diode, under `uic` | `.ic` with its nodes |
 | a negative resistance | `G` with its own nodes as control |
 | a MOS of level 1, 2, 3, 6 or 9 with `tox`, a MESFET or a JFET of level 2 with `cgs` or `cgd`, or a HEMT in `.pss`, `.hb` or the `.sens` of an `.ac`: their gate charge is a sum along a transient's path | a long `.tran`; a BSIM or a JFET of level 1 |
 | more than one tone in `.hb`; `.pss` beside `.hb`; small signals and noise about an oscillator | two decks; none yet |
@@ -83,6 +83,7 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - Three rules of a diode are those of ngspice's own source since release 47: recombination (`isr`) grows with the reverse voltage, `ibv` counts per `area`, and `m` counts once beside `w` and `l` at level 3. The reader names a card that one of them moves.
 - An HFET, of level 5 or 6, carries the same current when its drain and source are exchanged. ngspice gives a reversed one the gate voltage of the wrong end; its own MESA, a transistor of the same kind, has it right. No message says so, for it depends on the voltages and not on the card.
 - A MESFET of level 2 whose gate stands at its flat band, some 0.87 V, has no small signal and no transient here: the run says `NOT COMPLETE`. ngspice goes on with ten million farads at the gate, for its formula divides by a depth that is 0 there. With 10 ohms at source and drain (`rs`, `rd`) or 50 at the gate (`rg`) both programs answer, and alike to four digits.
+- Of an option named twice on one card, `.option temp=77 temp=1`, the last counts here and the first in ngspice. On two cards the last counts in both.
 - `.options tnom` holds for VBIC too, and `af` is 1 where a BSIM2 card leaves it out, as ngspice's manual says; the program does neither.
 - The small signal of `sqrt(x)` where `x` is exactly 0 is 0 here and 1e32 in ngspice; by hand it is infinite.
 - `.step` is ESpice's; ngspice has no such card.

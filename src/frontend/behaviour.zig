@@ -158,7 +158,8 @@ fn sourced(elaborator: *Elaborator, template: *const Template, gives: Quantity, 
         const key = std.meta.stringToEnum(Extra, names.spelled(&item.key)) orelse return elaborator.refuse(.unsupported, item.place, "a source by formula takes m, tc1, tc2, temp, dtemp and reciproctc after it", .{});
         const worth = try evaluator.value(cursor);
         switch (key) {
-            .m => several *= worth,
+            // Named twice, the last counts, but on a G ngspice multiplies them.
+            .m => several = (if (std.ascii.toLower(elaborator.outline.files.wordAt(place)[0]) == 'b') parallel else several) * worth,
             .tc1 => first = worth,
             .tc2 => second = worth,
             .temp => own = worth,

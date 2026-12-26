@@ -16,8 +16,8 @@ elements and cards, in any order
 | Card | |
 |---|---|
 | `Rname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp= noisy=]` | also `r=value` |
-| `Cname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp=]` | |
-| `Lname a b value\|model [tc1= tc2= m= scale= temp= dtemp=]` | |
+| `Cname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp= ic=volts]` | `ic=` counts under `uic` |
+| `Lname a b value\|model [tc1= tc2= m= scale= temp= dtemp= ic=amperes]` | `ic=` counts under `uic` |
 | `Tname a+ a- b+ b- z0=ohms td=seconds` | or `f=hertz [nl=waves]` for `td`; `[ic=v1,i1,v2,i2]` |
 | `Oname a+ a- b+ b- model [ic=v1,i1,v2,i2]` | `.model name ltra([r=] l= c= len=)`, a metre and metres |
 | `Yname a+ a- b+ b- model [len=metres]` | `.model name txl([r=] l= c= length=)` |

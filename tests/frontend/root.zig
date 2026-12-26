@@ -483,9 +483,27 @@ test "a node called ground is node 0, and it is said once where ngspice has anot
     }
 }
 
+test "of a value named twice the last counts" {
+    // Oracle: ngspice 47, `print v(b)` on each. Its `G` by a formula multiplies the two, alone of all.
+    for ([_]struct { []const u8, f64 }{
+        .{ "x1 a b s m=2 m=3", 1.5 },                       .{ "x1 a b s m=3 m=2", 4.0 / 3.0 },
+        .{ "g1 0 b a 0 1m m=2 m=3", 6 },                    .{ "g1 0 b a 0 1m m=3 m=2", 4 },
+        .{ "f1 0 b v2 1 m=2 m=3", 6 },                      .{ "b1 0 b i=1m*v(a) m=3 m=2", 4 },
+        .{ "i1 0 b 1m m=2 m=3", 3 },                        .{ "g1 0 b cur='1m*v(a)' m=2 m=3", 12 },
+        .{ "r1 a b 1k m=3 m=2", 4.0 / 3.0 },                .{ "r1 a b 1k tc1=5m dtemp=50 dtemp=0", 1 },
+        .{ "r1 a b 1k tc1=5m dtemp=0 dtemp=50", 2.0 / 2.25 }, .{ "r1 a b r=1k r=3k", 0.5 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "twice\nv1 a 0 2\n.subckt s p q\nr1 p q 1k\n.ends\nr0 a c 1k\nv2 c 0 0\nr9 b 0 1k\n", case[0], "\n.op\n" }));
+        try testing.expectApproxEqRel(case[1], try last(told.results[0], "v(b)"), 1e-6);
+    }
+}
+
 test "both coefficients of a tc may be computed" {
-    // Oracle: ngspice 47 on the same deck: 0.4866180 V, with the second in braces and without.
-    for ([_][]const u8{ "2u", "{2u}", "'1u*2'", "{k}" }) |second| {
+    // Oracle: ngspice 47 on the same deck: 0.4866180 V, with the second in braces and without, behind a comma or a blank.
+    for ([_][]const u8{ "2u", "{2u}", "'1u*2'", "{k}", ", 2u", ",2u" }) |second| {
         errdefer std.debug.print("{s}\n", .{second});
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
         defer arena.deinit();
@@ -527,20 +545,20 @@ test "a minus in a measurement is of the power behind it, as everywhere, and tol
     // Oracle: ngspice 47's `.meas` on each, but for the three with a note, which are by mathematics: there it says 14, 0.5 and 0.015625.
     const gpa = testing.allocator;
     for ([_]struct { []const u8, f64, usize }{
-        .{ "param='-2**2'", -4, 0 },             .{ "param='-top**2'", -4, 0 },
-        .{ "param='-2**2*3'", -12, 0 },          .{ "param='1+(-2**2)'", -3, 0 },
-        .{ "param='1+(-2)**2'", 5, 0 },          .{ "param='10-2**2'", 6, 0 },
-        .{ "param='2**-2'", 0.25, 0 },           .{ "param='-top*2'", -4, 0 },
-        .{ "param='10+-2**2'", 6, 1 },           .{ "param='2*-top**2'", -8, 1 },
-        .{ "param='2**-2**3'", 0.00390625, 1 },  .{ "max par('-v(a)**2')", 0, 0 },
-        .{ "max par('10+-2**2')", 6, 0 },        .{ "find par('2*-v(a)**2') at=4n", -8, 0 },
+        .{ "param='-2**2'", -4, 0 },              .{ "param='-top**2'", -4, 0 },
+        .{ "param='-2**2*3'", -12, 0 },           .{ "param='1+(-2**2)'", -3, 0 },
+        .{ "param='1+(-2)**2'", 5, 0 },           .{ "param='10-2**2'", 6, 0 },
+        .{ "param='2**-2'", 0.25, 0 },            .{ "param='-top*2'", -4, 0 },
+        .{ "param='10+-2**2'", 6, 1 },            .{ "param='2*-top**2'", -8, 1 },
+        .{ "param='2**-2**3'", 0.00390625, 1 },   .{ "max par('-v(a)**2')", 0, 0 },
+        .{ "max par('10+-2**2')", 6, 0 },         .{ "find par('2*-v(a)**2') at=4n", -8, 0 },
         .{ "find par('10--2**2') at=4n", 14, 0 }, .{ "find par('2**-2**3') at=4n", 0.00390625, 0 },
         // A `param=` takes the power of the size, as a parameter does, and a `par()` as a source does.
-        .{ "param='(-2)**3'", 8, 0 },            .{ "param='(-2)**2'", 4, 0 },
-        .{ "param='0**0'", 1, 0 },               .{ "param='(-2)**-1'", 0.5, 0 },
-        .{ "param='(top-5)**3'", 27, 0 },        .{ "param='(-2)**3**2'", 64, 0 },
-        .{ "param='(1-top)**2*3'", 3, 0 },       .{ "param='(0-top)**3+1'", 9, 0 },
-        .{ "param='top**3'", 8, 0 },             .{ "find par('(-v(a))**3') at=4n", -8, 0 },
+        .{ "param='(-2)**3'", 8, 0 },             .{ "param='(-2)**2'", 4, 0 },
+        .{ "param='0**0'", 1, 0 },                .{ "param='(-2)**-1'", 0.5, 0 },
+        .{ "param='(top-5)**3'", 27, 0 },         .{ "param='(-2)**3**2'", 64, 0 },
+        .{ "param='(1-top)**2*3'", 3, 0 },        .{ "param='(0-top)**3+1'", 9, 0 },
+        .{ "param='top**3'", 8, 0 },              .{ "find par('(-v(a))**3') at=4n", -8, 0 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -2134,11 +2152,11 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 {sqrt(-4)}\nr1 a 0 1\n.op\n", .value, 2 },
         .{ "t\nv1 a 0 1e400\nr1 a 0 1\n.op\n", .value, 2 },
         .{ "t\nv1 a 0 1\n.param x={ln(-1)}\nr1 a 0 {x>2?1k:3k}\n.op\n", .value, 3 },
-        // `uic` wherever it stands, for ngspice 47 starts from these.
-        .{ "t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1p ic=0.4\n.tran 5p 1n uic\n", .unsupported, 4 },
-        .{ "t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1p ic=0.4\n.tran 5p 1n 0 uic\n", .unsupported, 4 },
-        .{ "t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1p ic=0.4\n.tran 5p 1n, {0} '5p' UIC\n", .unsupported, 4 },
-        .{ "t\nv1 a 0 1\nr1 a b 1k\nl1 b 0 1n ic=1m\n.tran 5p 1n 0 5p uic\n", .unsupported, 4 },
+        // `uic` wherever it stands, for ngspice 47 starts from these; a diode's is not built.
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nd1 b 0 d ic=0.4\n.model d d\n.tran 5p 1n uic\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nd1 b 0 d ic=0.4\n.model d d\n.tran 5p 1n 0 uic\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nd1 b 0 d ic=0.4\n.model d d\n.tran 5p 1n, {0} '5p' UIC\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nr1 a b 1k\nd1 b 0 d ic=0.4\n.model d d\n.tran 5p 1n 0 5p uic\n", .unsupported, 4 },
         // A word behind a value that is passed over.
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n\n.model n nmos level=14 version=4.5 zz9 vth0=0.4\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n ic=0.1, 2 zz9 l=1u\n.model n nmos level=1\n.op\n", .form, 3 },
