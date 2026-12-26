@@ -240,7 +240,7 @@ pub fn Flow(comptime T: type) type {
             assembly.seedLimits(context.circuit, context.layout, &flow.stage, flow.x, context.pool);
             assembly.linearize(.iteration, context.circuit, context.layout, &flow.stage, flow.x, context.pool, context.width, context.site);
             T.assemble(system, flow.stage, &flow.planes, flow.x[0..plane], context.pool, context.width, context.site);
-            const started = probe.begin(site.io);
+            const started = probe.begin(site.io, site.ledger);
             T.capacitance(system, &flow.stage, &flow.planes, context.pool, context.width);
             T.charges(system, &flow.stage, &flow.planes, flow.x[0..plane], flow.charges[0], context.pool, context.width);
             for (0..n) |row| for (0..lanes) |lane| {
@@ -255,7 +255,7 @@ pub fn Flow(comptime T: type) type {
                 if (step == 0) try flow.advance(gpa, context, periods, gamma, .opening);
                 if (step == 1) flow.weigh(context, periods, 1);
                 try flow.advance(gpa, context, periods, @floatFromInt(step + 1), .step);
-                const kept = probe.begin(site.io);
+                const kept = probe.begin(site.io, site.ledger);
                 flow.keep(step + 1);
                 probe.end(kept, site.io, site.ledger, site.worker, site.query, .commit_snapshot, (plane + flow.paths.len / (@as(u64, flow.steps) + 1)) * @sizeOf(f64));
             }
@@ -305,7 +305,7 @@ pub fn Flow(comptime T: type) type {
         fn weigh(flow: *Self, context: anytype, periods: []const f64, fraction: f64) void {
             assert(fraction > 0 and fraction <= 1);
             const site = context.site;
-            const stamped = probe.begin(site.io);
+            const stamped = probe.begin(site.io, site.ledger);
             for (periods, flow.weights) |length, *weight| weight.* = 2 * @as(f64, @floatFromInt(flow.steps)) / (fraction * length);
             T.stampCompanion(context.system, &flow.planes, flow.weights, flow.jacobian_step, context.pool, context.width);
             probe.end(stamped, site.io, site.ledger, site.worker, site.query, .stamp_linear, flow.jacobian_step.len);
@@ -322,11 +322,11 @@ pub fn Flow(comptime T: type) type {
             for (flow.times, periods) |*time, length| time.* = position * length / @as(f64, @floatFromInt(flow.steps));
             flow.stampSources(context, site);
             // History `-w q_k - q'_k`: the trapezoid's previous and slope weights.
-            const assembled = probe.begin(site.io);
+            const assembled = probe.begin(site.io, site.ledger);
             for (flow.history, flow.charges[0], flow.rate, 0..) |*h, charge, rate, at| h.* = -flow.weights[at % lanes] * charge - rate;
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, plane);
             try flow.solve(gpa, context);
-            const measured = probe.begin(site.io);
+            const measured = probe.begin(site.io, site.ledger);
             T.charges(system, &flow.stage, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
             // The point after Newton's last step, its charges with it (DECISIONS SC10).
             for (flow.settled, flow.state.verdicts) |*moves, verdict| moves.* = verdict == .converged;
@@ -339,7 +339,7 @@ pub fn Flow(comptime T: type) type {
                 .step => companion.rate(context.pool, context.width, flow.weights, flow.charges[1], flow.history, flow.rate),
             }
             probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, lanes);
-            const carried = probe.begin(site.io);
+            const carried = probe.begin(site.io, site.ledger);
             try flow.carry(gpa, context, periods, move);
             std.mem.swap([]f64, &flow.charges[0], &flow.charges[1]);
             probe.end(carried, site.io, site.ledger, site.worker, site.query, .solve, @as(u64, flow.columns) * lanes);
@@ -347,7 +347,7 @@ pub fn Flow(comptime T: type) type {
 
         /// Every source at each lane's time, over the base offset (`stamp_linear`).
         fn stampSources(flow: *Self, context: anytype, site: assembly.Site) void {
-            const scope = probe.begin(site.io);
+            const scope = probe.begin(site.io, site.ledger);
             const sources = context.circuit.voltage_sources;
             waveform.steadyValuesAt(sources.shapes, sources.parameter_starts, sources.parameters, flow.times, flow.held, flow.held_volts, flow.volts);
             T.stampSources(context.system, &flow.planes, flow.base, flow.volts);
@@ -389,7 +389,7 @@ pub fn Flow(comptime T: type) type {
             const site = context.site;
             const plane = flow.x.len - flow.lane_count;
             const unknowns = flow.x[0..plane];
-            const restarted = probe.begin(site.io);
+            const restarted = probe.begin(site.io, site.ledger);
             for (flow.state.verdicts, 0..) |*verdict, lane| {
                 verdict.* = .converged;
                 flow.state.restart(lane, context.accuracy.itl4);
@@ -401,15 +401,15 @@ pub fn Flow(comptime T: type) type {
                 if (!flow.state.running()) break;
                 assembly.linearize(.iteration, context.circuit, context.layout, &flow.stage, flow.x, context.pool, context.width, site);
                 T.assembleTransient(system, &flow.stage, &flow.planes, unknowns, step, context.pool, context.width, site);
-                const factored = probe.begin(site.io);
+                const factored = probe.begin(site.io, site.ledger);
                 const pairs = try direct.factor(context.linear, &flow.numeric, .{ .jacobian = flow.planes.jacobian, .jacobian_step = flow.jacobian_step, .weights = flow.weights }, context.accuracy, gpa, context.pool, context.width);
                 flow.state.fail(flow.numeric.singular());
                 probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-                const solved = probe.begin(site.io);
+                const solved = probe.begin(site.io, site.ledger);
                 for (flow.rhs, flow.planes.residual) |*entry, residual| entry.* = -residual;
                 try direct.solve(context.linear, &flow.numeric, flow.rhs, gpa, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, flow.lane_count);
-                const converged = probe.begin(site.io);
+                const converged = probe.begin(site.io, site.ledger);
                 assembly.limitedLanes(context.circuit, context.layout, &flow.stage, flow.state.limited);
                 newton.accept(&flow.state, unknowns, flow.rhs, system.voltage, .of(context.accuracy), context.pool, context.width);
                 flow.refuseUnbalanced(context, @intCast(iteration + 1));

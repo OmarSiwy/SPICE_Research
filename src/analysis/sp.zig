@@ -154,7 +154,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     try factors.init(gpa, context, linearized, lane, row.sweep);
     defer factors.deinit(gpa);
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var drives: [2]sparse_lu.Split([]f64) = undefined;
     drives[0] = try sparse_lu.allocatePlane(gpa, .complex, n * frequencies);
     defer sparse_lu.freePlane(gpa, drives[0]);
@@ -167,11 +167,11 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     }
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
 
-    const solved = probe.begin(site.io);
+    const solved = probe.begin(site.io, site.ledger);
     for (drives) |drive| sparse_lu.solve(&factors.numeric, drive, context.pool, context.width);
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 2 * @as(u64, frequencies));
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     try waveform.points.ensureUnusedCapacity(gpa, 2 * (1 + column_names.len) * frequencies);
     var factored_all = true;
     for (0..frequencies) |frequency| {

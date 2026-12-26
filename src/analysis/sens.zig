@@ -169,7 +169,7 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     assert(row.against != row.output);
 
     // DC: G at the point, the adjoint, df/dp and dx/dp of each exact parameter.
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var linearized: small_signal.Linearized(T) = try .init(gpa, circuit, context.layout, system, 1);
     defer linearized.deinit(gpa);
     linearized.set(0, point);
@@ -186,12 +186,12 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, 1);
 
     linearized.evaluate(circuit, context.layout, system, context.pool, context.width, site);
-    const factored = probe.begin(site.io);
+    const factored = probe.begin(site.io, site.ledger);
     const pairs = try sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &numeric, linearized.conductance(), .of(context.accuracy), gpa, context.pool, context.width);
     probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
     if (numeric.singular[0]) return false;
 
-    const solved = probe.begin(site.io);
+    const solved = probe.begin(site.io, site.ledger);
     @memset(adjoint, 0);
     adjoint[row.output.index()] = 1;
     if (row.against != .none) adjoint[row.against.index()] = -1;
@@ -209,7 +209,7 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, solves);
 
     if (row.alternating) |alternating| return try respond(T, gpa, context, row, alternating, point, outcome, rested, planes[0 .. 2 * @as(usize, exact) * n], &changed, at, &numeric, out);
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     try out.ensureUnusedCapacity(gpa, total);
     for (0..exact) |index| {
         var sum: f64 = 0;
@@ -239,7 +239,7 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
     assert(alternating.source.index() < system.source_rows.len);
 
     // The operating point, then each exact parameter's point moved by +h dx/dp and -h dx/dp.
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     const moved_count: u32 = 1 + 2 * exact;
     var moved: small_signal.Linearized(T) = try .init(gpa, circuit, context.layout, system, moved_count);
     defer moved.deinit(gpa);
@@ -270,7 +270,7 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
     try factors.init(gpa, context, moved, 0, alternating.sweep);
     defer factors.deinit(gpa);
 
-    const assembled = probe.begin(site.io);
+    const assembled = probe.begin(site.io, site.ledger);
     @memset(response.re, 0);
     @memset(response.im, 0);
     const forward: sparse_lu.Split([]f64) = .{ .re = response.re[0 .. n * frequencies], .im = response.im[0 .. n * frequencies] };
@@ -282,14 +282,14 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
     }
     probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, n) * frequencies);
 
-    const solved = probe.begin(site.io);
+    const solved = probe.begin(site.io, site.ledger);
     sparse_lu.solve(&factors.numeric, forward, context.pool, context.width);
     sparse_lu.solveTransposed(&factors.numeric, adjoint, context.pool, context.width);
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 2 * @as(u64, frequencies));
 
     // Per frequency and parameter: -y . (dY/dp X), dY/dp the parameter's own
     // stamp plus the difference of the moved points' G + jwC.
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     const phasor = [2][]f64{ scratch[0..n], scratch[n .. 2 * n] };
     const own = [2][]f64{ scratch[2 * n .. 3 * n], scratch[3 * n .. 4 * n] };
     const shift = [2][]f64{ scratch[4 * n .. 5 * n], scratch[5 * n .. 6 * n] };
@@ -362,7 +362,7 @@ fn respondDevices(comptime T: type, gpa: Allocator, context: Context(T), changed
     const turned = [2][]f64{ planes[0 .. n * frequencies], planes[n * frequencies ..][0 .. n * frequencies] };
     const column = planes[2 * n * frequencies ..];
     try bilinear.gradient(gpa, circuit, context.layout, at, phasors, turned);
-    const solved = probe.begin(site.io);
+    const solved = probe.begin(site.io, site.ledger);
     for (turned) |part| for (0..frequencies) |lane| {
         for (column, 0..) |*value, unknown| value.* = part[laneIndex(unknown, lane, frequencies)];
         sparse_lu.solveTransposed(static, column, context.pool, context.width);
@@ -378,7 +378,7 @@ fn respondDevices(comptime T: type, gpa: Allocator, context: Context(T), changed
     for (exact..parameters.count(circuit, changed.named)) |index| {
         const parameter = parameters.at(circuit, changed.named, @intCast(index));
         const differences = changed.difference(at, parameter);
-        const published = probe.begin(site.io);
+        const published = probe.begin(site.io, site.ledger);
         const from, const end = changed.instances(parameter);
         const own = products[0 .. (end - from) * frequencies];
         bilinear.admittance(circuit, context.layout, parameter.batch, from, end, differences, phasors, own);

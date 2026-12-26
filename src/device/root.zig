@@ -1,8 +1,8 @@
 //! The `device` module: what a device is and the devices this core ships.
 //! The contract and its validation, the scalar family device bodies compute
-//! in, the physical constants, the eight hand-written models (the shared
-//! example's five, the cubic conductance, the toggle flip-flop and the NAND
-//! gate) and the production models of the build behind one closed tag,
+//! in, the physical constants, the nine hand-written models (the shared
+//! example's five, the cubic conductance, the toggle flip-flop, the NAND
+//! gate and the line without loss) and the production models of the build behind one closed tag,
 //! each model's layout record, the batches of a circuit, and the staging
 //! layout with its pull map. A production model is its layout record and
 //! the entries of the model library (`vera_map.zig`, over the ABI of
@@ -41,7 +41,7 @@ pub const abi = @import("vera_abi");
 
 /// One tag per shipped model: what a circuit batch stores.
 pub const Kind = models.Kind;
-/// The eight hand-written models: what a kernel instantiates per model.
+/// The nine hand-written models: what a kernel instantiates per model.
 pub const HandWritten = models.HandWritten;
 /// The namespace of a hand-written model, by tag.
 pub const Device = models.Device;
