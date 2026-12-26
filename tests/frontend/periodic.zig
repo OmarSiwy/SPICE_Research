@@ -20,6 +20,9 @@ const Complex = std.math.Complex(f64);
 
 const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
 
+/// The sidebands on each side that `mixerVolts` works out.
+const mixer_reach = 60;
+
 const clipper =
     \\.model d d is=1e-14 cjo=10p
     \\v1 in 0 sin(0.1 1 1k) ac 1
@@ -78,8 +81,6 @@ fn expectNear(want: Complex, got: Complex, tolerance: f64) !void {
     std.debug.print("{e} {e}j, not {e} {e}j\n", .{ got.re, got.im, want.re, want.im });
     return error.TestExpectedApproxEqAbs;
 }
-
-const mixer_reach = 60;
 
 /// A volt behind 1 kilohm, at the node of a conductance `g (1 + m cos wt)`, 1 pF and 1 kilohm into 0.2 pF: in each
 /// sideband from -60 to 60. The conductance couples a sideband to its two neighbours by `g m / 2` and nothing else does,
