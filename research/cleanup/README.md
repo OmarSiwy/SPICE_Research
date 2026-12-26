@@ -17,6 +17,7 @@ The owner said yes on 26 December 2026. The aim: the least code that does what `
 6. **Tests:** what a removed function was the oracle of gets another oracle, or the test goes with the function. No test is weakened for a deletion.
 7. **The device interface may lose what nobody uses:** the owner said so for it by name on 26 December, 12:02: the eight declarations of `src/device/contract.zig` that analyses.md lists, and `residual` in what every model gives. Nothing else there changes without asking.
 8. **An answer that moves is a finding.** Stop, name the deck, and do not renew a verdict.
+9. **"Nobody gets it" is said of the condition, not of our decks.** Read under which condition the program would take the method, draw circuits inside it, small and large, and measure those; "none of our decks" is a sentence about our decks. Learned on 26 December from nested dissection: none of 718 decks had it, the owner said yes on that, and thick networks from some 6,000 nodes on need 1.1 to 1.7 times the instructions without it (`cube.py`). It was held on its way to `main` and stays. What only a pin or nobody at all can reach needs no such circuits, but the line that shows it.
 
 At the start `src` has 57,661 code lines without comments and tests, `tests` 23,894, `models` 123,013.
 
