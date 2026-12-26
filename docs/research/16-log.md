@@ -375,7 +375,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| read: what a cleanup may take from the reader | 128 lines of 7,926 without loss, 5 more with the owner's word, some 57 by three changes of its build; no dead function and no block twice. The reading found four faults instead (`reader-finds`) | `research/cleanup/frontend.md` |
+| read: what a cleanup may take from the reader | 128 lines of 7,926 without loss, 5 more with the owner's word, some 57 by three changes of its build; no dead function and no block twice. The reading found three faults instead (`reader-finds`) | `research/cleanup/frontend.md` |
 | fault: a negative number's power in a `.meas ... param=` kept its sign, `(-2)**3` was -8, where our own `.param` and ngspice have 8 | 8, by `(x*x)**(y/2)` in the operations there are; inside a `par()` it stays -8, as in ngspice | `src/frontend/measure.zig` |
 | fault: a minus in a `.meas` was the number's, so that `param='-top**2'` gave 4 at 2 V and `max par('-v(a)**2')` 4 | -4 and 0, as ngspice: the power's, as everywhere here; the note on a minus behind an operator is given for a `param=`, where ngspice has its other rule | `src/frontend/measure.zig` |
 | fault, found by `sprack`: `{1+-2**2}` is -3 here and 5 in ngspice, and nothing was said | ngspice's sources read it as we do, its parameters, braces, `.func` and `.if` do not; one warning a deck names the first line. Beside it `{1?-7\2:3}`, -3 here and 3 in ngspice, is 3. No file of either kit and no deck of the corpus has such a formula | `src/frontend/expression.zig`, `tests/frontend/root.zig` |
