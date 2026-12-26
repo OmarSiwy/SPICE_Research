@@ -495,7 +495,7 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
 }
 
 test "a run that comes nowhere in ten thousand steps ends, whether its steps fail or not" {
-    // Oracle: by hand. In a run of 10 s the shortest step is 2e-11 s: ten thousand of 1 of them come 2e-7 s where 1.5 are asked
+    // Oracle: by hand. In a run of 10 s the shortest step is 2e-11 s: ten thousand of 1 of them come 2e-7 s where 1.1 are asked
     // for, and of 10 of them 2e-6 s, which is enough. In a run of 10 ns it is 1e-21, and 500 of them, 5e-19 s, are under
     // the 1e-18 asked for there. One step of 20,000 shortest more is way enough for the first. A run of 1e-17 s at its
     // longest step, 1e-22 s, comes as far as it can, though each is far under 1e-18.

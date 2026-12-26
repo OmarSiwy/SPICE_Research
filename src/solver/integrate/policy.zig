@@ -207,7 +207,7 @@ pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64 {
 /// for a run of scaled units may be that short itself; or in a run so long that its shortest step is not far below that, to
 /// about that one. Not to more of them: in a run of 1 s 20 are what fast logic takes (DECISIONS SC19).
 pub fn creeps(way: f64, grid: Grid) bool {
-    return way < look_every * @max(@min(1e-18, 1e-6 * grid.step_max), 1.5 * grid.step_min);
+    return way < look_every * @max(@min(1e-18, 1e-6 * grid.step_max), 1.1 * grid.step_min);
 }
 
 /// The step a run takes after a rejection proposed `step` from a step of

@@ -5021,6 +5021,9 @@ the voltage that still moved most.
 1e-21 F under a sine in `.tran 1e-22 4e-18` takes its longest step 40,008 times and would have been broken off after a quarter; so would two more. A run at its longest step does not creep. So
 the 1e-18 s are at most a millionth of the longest step: the limit is the greater of 1.5 shortest steps and the lesser of 1e-18 s and that millionth. The MESFET creeps at 6.5e-8 of its longest
 step, the nearest of the four. *In only if* the three complete with their points and the four still end.
+*And 1.1 shortest steps in place of 1.5* (the lead, before its run): what creeps there advances one shortest step a time, and a ring oscillator put to sleep after 20 us stands at 5.4 times the 1.5 in a
+run of 10 s. So the limit is 10,000 times the greater of 1.1 shortest steps and the lesser of 1e-18 s and a millionth of the longest step. A circuit that rings at such steps for the whole of its run may be
+ended: it would take some 1e12 of them. *In only if* the load ends in a run of 1 s too, where this half is what ends it.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

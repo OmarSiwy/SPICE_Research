@@ -298,6 +298,18 @@ test "a clock of 10 GHz with a switch that follows it, then held up to a second,
     try testing.expect(points > 10_000);
 }
 
+test "a run of attoseconds, at its longest step all the way, goes to its end" {
+    // Oracle: by hand, 1 ohm and 1e-21 F follow a sine of 2.5e17 Hz with 1.6e-3 of lag, so the ends are the sine's within that.
+    // Its 12,000 steps of 1e-22 s are the longest it may take, though nothing else in the suite is that short.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const scaled = try only(arena.allocator(), "scaled\nv1 a 0 sin(0 1 2.5e17)\nr1 a b 1\nc1 b 0 1e-21\n.tran 1e-22 1.2e-18 0 1e-22\n");
+    const points = scaled.data.len / scaled.varnames.len;
+    try testing.expectEqual(@as(f64, 1.2e-18), try at(scaled, points - 1, "time"));
+    try testing.expectApproxEqAbs(try at(scaled, points - 1, "v(a)"), try at(scaled, points - 1, "v(b)"), 2e-3);
+    try testing.expect(points > 12_000);
+}
+
 test "a nodeset picks a latch's side even where a formula's source sets the node" {
     // Oracle: by hand, x = tanh(3 x) has 0 and 0.9949 for its solutions, and the latch stays at 0
     // only where nothing pushes it; ngspice 47 has 0.9949015 from a nodeset on both nodes or one,
