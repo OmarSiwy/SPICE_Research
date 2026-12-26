@@ -111,7 +111,7 @@ def main():
                 bad += off > BOUNDS[what]
                 print(f"{name:9} {what:12} {off:.1e} {'' if off <= BOUNDS[what] else 'TOO FAR '}{words}")
     print(f"{bad} bad")
-    sys.exit(bad > 0)
+    sys.exit(1 if bad else 0)
 
 
 if __name__ == "__main__":
