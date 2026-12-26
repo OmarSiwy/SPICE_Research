@@ -58,11 +58,13 @@ def lines():
 
 
 def network():
-    node = lambda row, column: f"n{row}_{column}"
-    return ("A linear net of 512 nodes and a coil that starts from given volts\nv1 s 0 pulse(1 0 1n 0.1n 0.1n 3n 8n)\nl1 s n0_0 2n\n"
-            + "".join(f"c{r}_{c} {node(r, c)} 0 {20 + (r * c) % 9}f\n" + (f"rh{r}_{c} {node(r, c)} {node(r, c + 1)} {90 + (r + c) % 7}\n" if c < 31 else "") + (f"rv{r}_{c} {node(r, c)} {node(r + 1, c)} {100 + r}\n" if r < 15 else "")
-                      for r in range(16) for c in range(32))
-            + "rload n15_31 0 1k\n.ic v(s)=1 " + " ".join(f"v({node(r, c)})=0.8" for r in range(16) for c in range(0, 32, 4)) + "\n.tran 20p 20n uic\n.print tran v(n0_0) v(n15_31)\n.end\n")
+    places = [(x, y, z) for x in range(8) for y in range(8) for z in range(8)]
+    node = lambda x, y, z: f"n{x}{y}{z}"
+    return ("A cube of 512 nodes and a coil that start from given volts: it fills in, so it has a held factor\nv1 s 0 pulse(1 0 1n 0.1n 0.1n 3n 8n)\nl1 s n000 2n\n"
+            + "".join(f"c{x}{y}{z} {node(x, y, z)} 0 {20 + (x * y + z) % 9}f\n"
+                      + "".join(f"r{way}{x}{y}{z} {node(x, y, z)} {node(*to)} {90 + (x + 2 * y + 3 * z) % 7}\n" for way, to in (("x", (x + 1, y, z)), ("y", (x, y + 1, z)), ("z", (x, y, z + 1))) if max(to) < 8)
+                      for x, y, z in places)
+            + "rload n777 0 1k\n.ic v(s)=1 " + " ".join(f"v({node(*at)})=0.8" for at in places[::4]) + "\n.tran 20p 20n uic\n.print tran v(n000) v(n777)\n.end\n")
 
 
 MADE = {f"{one.__name__}.cir": one for one in (poles, measured, cards, coils, names, found, vias, switches, lines, network)}

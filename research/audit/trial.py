@@ -76,6 +76,10 @@ OUT = [
     ("Dense rows kept out of the graph", False, "src/solver/linear/sparse_lu/minimum_degree.zig", "const dense_degree: u32 = @max(16, 10 * root);", "const dense_degree: u32 = @max(16, 10 * root) + 2 * n;"),
     ("Rails' lists amended, not rewritten", False, "src/solver/linear/sparse_lu/independent_sets.zig", ("rail.* = if (degree >= least) count", "count += @intFromBool(degree >= least);"), ("rail.* = if (degree >= least and least > 1 << 31) count", "count += @intFromBool(degree >= least and least > 1 << 31);")),
     ("Text on a cache line", False, "src/frontend/files.zig", '.@"64", ', '.@"1", '),
+    # Of what came in with the lines `T`, `O` and `Y` (9100cc19): each held by a test already, taken out to see the deck `lines` go red.
+    ("A line's past forgotten by halves", True, "src/device/assembly/lines.zig", "if (half < 32 or times.items[half + 2] >= time - lines.longest) continue;", "if (times.items.len > 0) continue;"),
+    ("A step as far as the wave that arrives is straight", True, "src/device/assembly/lines.zig", "            if (step == horizon) break;", "            if (step > 0) return step;"),
+    ("A line's currents out of the held solve", True, "src/run/admission.zig", "    assembly.setMoving(circuit, layout, &stage);\n", ""),
 ]
 
 
