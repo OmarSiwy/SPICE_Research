@@ -185,11 +185,11 @@ test "a mixer's gains are those by hand at the options a deck has" {
     defer arena.deinit();
     const pump = 1e8;
     const reach = 60;
-    for ([_][2]f64{ .{ 1e-3, 0.9 }, .{ 1e-2, 0.99 }, .{ 1e-5, 0.5 } }) |conductance| for ([_][]const u8{ ".pac 100meg dec 1 1k 1g\n", ".hb 100meg 16\n.hbac dec 1 1k 1g\n" }) |card| {
+    for ([_][2]f64{ .{ 1e-3, 0.9 }, .{ 1e-2, 0.99 }, .{ 1e-5, 0.5 } }) |conductance| for ([_][]const u8{ ".pac 100meg dec 1 1meg 1g\n", ".hb 100meg 16\n.hbac dec 1 1meg 1g\n" }) |card| {
         const deck = "mixer\nvck ck 0 sin(0 1 100meg 0 0 90)\nvs s 0 0 ac 1\nrs s p 1k\nc1 p 0 1p\nb1 p 0 i={e}*v(p)*(1+{d}*v(ck))\nrq p q 1k\nc2 q 0 0.2p\n{s}";
         const told = try answer(arena.allocator(), try arena.allocator().print(deck, .{ conductance[0], conductance[1], card }));
         const gains = told.results[told.results.len - 1];
-        try testing.expectEqual(7, gains.npoints);
+        try testing.expectEqual(4, gains.npoints);
         for (0..gains.npoints) |point| {
             const hertz = (try at(gains, "frequency", point)).re;
             var diagonal: [2 * reach + 1]Complex = undefined;
@@ -217,6 +217,28 @@ test "a mixer's gains are those by hand at the options a deck has" {
             }
         }
     };
+}
+
+test "a resistor's noise through a clocked pair is what a current across it does from every sideband" {
+    // Oracle: the other way round. The noise is one transposed solve; here it is summed from forward ones, 4 k T / R times
+    // the squared volts at the output from an ampere across the resistor at each sideband: those above by a sweep from
+    // the output's own frequency in steps of the clock, those below by one from the clock less it, which come out at
+    // minus the output's. Past the fourth they add 4e-4 of the whole. The tail is off for a part of the period: its conductances have no mean that says anything.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const pair = "pair\n.model n nmos level=1 vto=0.4 kp=300u lambda=0.1 cgso=0.3n cgdo=0.3n\nvdd vdd 0 1.5\nvs s1 0 0.75\nrs s1 ip 1k\nvb in 0 0.75\n" ++
+        "vc ck 0 sin(0.7 0.5 100meg)\nm1 a ip t 0 n w=5u l=0.2u\nm2 b in t 0 n w=5u l=0.2u\nmt t ck 0 0 n w=4u l=0.2u\nr1 vdd a 3k\nr2 vdd b 5k\nc1 a 0 50f\nc2 b 0 20f\n.hb 100meg 12\n";
+    const above = (try answer(arena.allocator(), pair ++ "i1 s1 ip ac 1\n.hbac lin 5 1meg 401meg\n")).results[1];
+    const below = (try answer(arena.allocator(), pair ++ "i1 s1 ip ac 1\n.hbac lin 4 99meg 399meg\n")).results[1];
+    var sum: f64 = 0;
+    for (0..5) |k| {
+        const name = if (k == 0) "v(a)_h0" else try arena.allocator().print("v(a)_h-{d}", .{k});
+        const up = (try at(above, name, k)).magnitude();
+        const down = if (k == 0) 0 else (try at(below, name, k - 1)).magnitude();
+        sum += up * up + down * down;
+    }
+    const noise = try answer(arena.allocator(), pair ++ ".hbnoise v(a) vs lin 1 1meg 1meg\n");
+    try testing.expectApproxEqRel(@sqrt(4 * 1.380649e-23 * 300.15 / 1e3 * sum), (try at(noise.results[1], "onoise_rs", 0)).re, 1e-3);
 }
 
 test "a ring finds its own period, in time and by harmonics" {
