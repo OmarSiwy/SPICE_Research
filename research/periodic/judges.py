@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The small signals and the noise about a period, `.pac`, `.hbac`, `.pnoise` and `.hbnoise`, against judges that are none of ours to bend: arithmetic
 by hand and in numpy, transients, `.ac` and `.noise`, and an ideal source. Written by one who had not written the analyses.
+Whoever touches `src/periodic` runs it before an offer; the gate does not.
 
 Usage: python3 -I judges.py <circuit-spice with every model> [<part of a judge's name>...]
 Every deck runs at the options it has without a word, on one thread. One line a case; ends with 1 where one is over its line (`LINES`) or does not

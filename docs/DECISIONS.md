@@ -3784,6 +3784,15 @@ fixed. Not started: phases 1 to 3 and 5 took the time.
 module, the `steady` and `digital` suites), `tests/known_gaps.zig` (P9's
 row) and docs/TESTING.md's generated block.
 
+**P15. A period that was found is run once more in time, and what it does not keep is told.** (25 December 2026; the line, written before any code; the lead's.)
+*The fault.* `.hb` ends as complete on a node that is sampled fast and held, however wrong: a BSIM4 switch on 20 fF at 10 MHz has a mean of 0.1216, 0.2891 and 0.2384 V with 8, 32 and 64 harmonics where two transients and `.pss` of 1,024 steps have 0.218. The equations hold at the samples; what the wave does between them nobody asks.
+*The check.* From the start that was found, one period of the shooting flow without its sensitivities, on a grid finer than the samples; the whole wave of each column is compared with the one found, not the end alone. It changes no answer and refuses none. At the card a warning says how far, at which node, that these
+harmonics are too few, and what to do: more of them, or `.pss`; every small signal about that period repeats it in one sentence.
+*What it cannot see:* a slow node, an RC of a thousand periods behind a rectifier, ends within a thousandth of where it began however wrong it stands.
+*The line.* Truth is `.tran` and `.pss` of 1,024 steps or more, where the two agree to 1e-3. (1) Warned: every deck of the judges with a column whose mean or first harmonic is off by over 1% of its swing. Not warned: every deck where all are under 0.1%. Between the two either will do. (2) The judges: the BSIM4 switch on 20 fF, 100 fF
+and 1 pF at 8, 32 and 64 harmonics, 1 fF through 1 mS, the clocked pair, a ring mixer, a switched capacitor, a rectifier with a slow output, an LC oscillator by `.hb`, a linear one, and the corpus's decks under `hb/`. (3) Cost: at most a quarter of the `.hb`'s own instructions on the median of them, never over once. (4) `.hb`'s
+own numbers keep their bytes. (5) `.pss` at its default of 256 steps is 5% off on the first of them: whether its own step control should have seen that. Then a stranger.
+
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**
