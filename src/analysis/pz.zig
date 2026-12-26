@@ -23,10 +23,10 @@
 //! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
+//! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one pole-zero analysis.
 //! - `pub const nearest_default`: the roots a large circuit is given.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
@@ -43,7 +43,6 @@ const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
 const dense_eigen = solver.linear.dense_eigen;
-const direct = solver.linear.direct;
 const pencil = solver.linear.pencil;
 const Circuit = core.circuit.Circuit;
 
@@ -68,6 +67,9 @@ pub const iterations_estimate = 0;
 
 /// A voltage source of the circuit: a row of its source table.
 pub const SourceId = core.Handle("voltage_source");
+
+/// What one lane batch runs on.
+pub const Context = small_signal.Context;
 
 /// One pole-zero analysis.
 pub const Params = struct {
@@ -101,20 +103,6 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "op", "", "", "" }, .params = .{ params.operating_point, 0, 0, 0 }, .count = 1 };
 }
 
-/// What one lane batch runs on, as an operating point's.
-pub fn Context(comptime T: type) type {
-    return struct {
-        circuit: *const Circuit,
-        layout: assembly.Layout,
-        system: *const T.System,
-        linear: direct.Symbolic,
-        accuracy: core.Accuracy,
-        pool: *exec.Pool,
-        width: exec.Width,
-        site: assembly.Site,
-    };
-}
-
 /// Runs one lane batch of pole-zero analyses on `technique`: lane `l` is
 /// session row `lanes.rows[l]` at its row of `table`. Writes into that
 /// row's waveform the count of poles, the count of zeros, then each pole
@@ -140,16 +128,8 @@ pub fn run(
     const n: usize = system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io);
-    var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
+    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);
     defer linearized.deinit(gpa);
-    for (0..count) |lane| {
-        linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
-        outcome.remind(&linearized.stage, lane, lanes.prerequisite(lane, 0));
-    }
-    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
-
-    linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
 
     const solved = probe.begin(site.io);
     for (lanes.rows, 0..) |session_row, lane| {

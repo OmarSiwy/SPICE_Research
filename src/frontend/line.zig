@@ -16,6 +16,7 @@ const Code = @import("notes.zig").Code;
 const Elaborator = @import("elaborate.zig").Elaborator;
 const Evaluator = @import("expression.zig").Evaluator;
 const Notes = @import("notes.zig").Notes;
+const unlessRefused = @import("notes.zig").unlessRefused;
 const Place = @import("cursor.zig").Place;
 const Template = @import("template.zig").Template;
 const Error = Notes.Error;
@@ -38,10 +39,7 @@ pub fn of(elaborator: *Elaborator, template: *const Template, letter: u8, parall
     const made = try elaborator.arena.alloc(Line, rows.first.len);
     for (made, rows.first) |*into, row| {
         const place = rows.place[row];
-        into.* = (if (letter == 't') ideal(evaluator, place) else lossy(elaborator, letter, place)) catch |err| switch (err) {
-            error.Refused => .{},
-            error.OutOfMemory => return err,
-        };
+        into.* = try unlessRefused(if (letter == 't') ideal(evaluator, place) else lossy(elaborator, letter, place), .{});
         const steps = if (elaborator.settings.clock) |clock| 2 * clock.end / into.seconds else 0;
         if (steps > steps_told) try evaluator.notes.warn(&elaborator.outline.files, .unsettled, place, "no step is longer than half this line's delay of {e} s, so the transient takes {e} of them or more: where so short a line does not matter, a wire is the better model", .{ into.seconds, steps });
         if (elaborator.settings.moves and !elaborator.settings.starts and (into.volts_1 != 0 or into.volts_2 != 0 or into.amperes_1 != 0 or into.amperes_2 != 0))
@@ -59,14 +57,13 @@ pub fn of(elaborator: *Elaborator, template: *const Template, letter: u8, parall
 /// `name a+ a- b+ b- z0=ohms td=seconds|f=hertz [nl=waves] [ic=v1,i1,v2,i2]`.
 fn ideal(evaluator: *Evaluator, place: Place) Error!Line {
     const files = &evaluator.outline.files;
-    var cursor = files.at(place);
-    for (0..5) |_| _ = cursor.nodeName();
+    var cursor = files.behind(place, 5);
     var line: Line = .{ .ohms = 0 };
     var hertz: ?f64 = null;
     var waves: f64 = 0.25;
     var delay: ?f64 = null;
     while (cursor.item()) |item| {
-        if (item.key == 0) return refuse(evaluator, .form, item.place, "a value without its name: a T is 'z0=' and 'td=', or 'z0=', 'f=' and 'nl='", .{});
+        if (item.key == 0) return evaluator.refuse(.form, item.place, "a value without its name: a T is 'z0=' and 'td=', or 'z0=', 'f=' and 'nl='", .{});
         const key = std.meta.stringToEnum(Key, names.spelled(&item.key)) orelse .len;
         const value = try evaluator.value(&cursor);
         switch (key) {
@@ -76,13 +73,13 @@ fn ideal(evaluator: *Evaluator, place: Place) Error!Line {
             .nl => waves = value,
             .rel, .abs => try saySteps(evaluator, item.place),
             .ic, .v1, .i1, .v2, .i2 => try start(evaluator, &cursor, key, value, &line),
-            .len, .length => return refuse(evaluator, .unsupported, item.place, "'{s}' of a T is not read", .{files.wordAt(item.place)}),
+            .len, .length => return evaluator.refuse(.unsupported, item.place, "'{s}' of a T is not read", .{files.wordAt(item.place)}),
         }
     }
-    if (!(line.ohms > 0)) return refuse(evaluator, .value, place, "a line needs its impedance, 'z0=', above zero", .{});
+    if (!(line.ohms > 0)) return evaluator.refuse(.value, place, "a line needs its impedance, 'z0=', above zero", .{});
     // With `z0` alone ngspice takes a quarter of a wave at 1 GHz, 0.25 ns, without a word.
-    line.seconds = delay orelse waves / (hertz orelse return refuse(evaluator, .value, place, "a line needs its delay, 'td=', or 'f=' and 'nl='", .{}));
-    if (!(line.seconds > 0) or !std.math.isFinite(line.seconds)) return refuse(evaluator, .value, place, "a line's delay is above zero, and this one's {e} s", .{line.seconds});
+    line.seconds = delay orelse waves / (hertz orelse return evaluator.refuse(.value, place, "a line needs its delay, 'td=', or 'f=' and 'nl='", .{}));
+    if (!(line.seconds > 0) or !std.math.isFinite(line.seconds)) return evaluator.refuse(.value, place, "a line's delay is above zero, and this one's {e} s", .{line.seconds});
     return line;
 }
 
@@ -91,16 +88,14 @@ fn ideal(evaluator: *Evaluator, place: Place) Error!Line {
 fn lossy(elaborator: *Elaborator, letter: u8, place: Place) Error!Line {
     const evaluator = &elaborator.evaluator;
     const files = &evaluator.outline.files;
-    var cursor = files.at(place);
-    for (0..5) |_| _ = cursor.nodeName();
-    _ = cursor.peek();
-    const named = cursor.place();
+    var cursor = files.behind(place, 5);
+    const named = cursor.nextPlace();
     const model = try elaborator.cards.evaluate(evaluator, try elaborator.cards.find(evaluator, cursor.name(), named, null));
-    if (model.letter != letter) return refuse(evaluator, .value, named, "this model is another element's", .{});
+    if (model.letter != letter) return evaluator.refuse(.value, named, "this model is another element's", .{});
     var length = model.worth(if (letter == 'o') "len" else "length") orelse 0;
     var line: Line = .{};
     while (cursor.item()) |item| {
-        if (item.key == 0) return refuse(evaluator, .form, item.place, "a value without its name", .{});
+        if (item.key == 0) return evaluator.refuse(.form, item.place, "a value without its name", .{});
         const key = std.meta.stringToEnum(Key, names.spelled(&item.key)) orelse .td;
         const value = try evaluator.value(&cursor);
         switch (key) {
@@ -111,24 +106,24 @@ fn lossy(elaborator: *Elaborator, letter: u8, place: Place) Error!Line {
             .len => if (letter == 'y') {
                 length = value;
                 continue;
-            } else return refuse(evaluator, .unsupported, item.place, "the length of an O stands in its .model, 'len='", .{}),
+            } else return evaluator.refuse(.unsupported, item.place, "the length of an O stands in its .model, 'len='", .{}),
             .length => if (letter == 'y') {
                 try evaluator.notes.once(files, .ignored, item.place, "'length=' of a Y's own card is not read, as in ngspice: it is 'len=' there, and 'length=' in the .model");
                 continue;
             },
             else => {}, // else: a T's
         }
-        return refuse(evaluator, .unsupported, item.place, "'{s}' of an {c} is not read", .{ files.wordAt(item.place), std.ascii.toUpper(letter) });
+        return evaluator.refuse(.unsupported, item.place, "'{s}' of an {c} is not read", .{ files.wordAt(item.place), std.ascii.toUpper(letter) });
     }
     for ([_][]const u8{ "rel", "abs", "compactrel", "compactabs" }) |name| if (model.worth(name) != null) try saySteps(evaluator, named);
     const r, const l, const g, const c = .{ model.worth("r") orelse 0, model.worth("l") orelse 0, model.worth("g") orelse 0, model.worth("c") orelse 0 };
-    if (g != 0) return refuse(evaluator, .unsupported, named, "a line that leaks along its way ('g') is not built", .{});
-    if (r > 0 and c > 0 and l == 0) return refuse(evaluator, .unsupported, named, "a line of 'r' and 'c' alone has no delay: a U with a .model of type urc is one", .{});
-    if (!(l > 0 and c > 0 and r >= 0 and length > 0)) return refuse(evaluator, .value, named, "a line needs its 'l' and its 'c' a length above zero, an 'r' that is not below it, and its length: here l={e}, c={e}, r={e}, length {e}", .{ l, c, r, length });
+    if (g != 0) return evaluator.refuse(.unsupported, named, "a line that leaks along its way ('g') is not built", .{});
+    if (r > 0 and c > 0 and l == 0) return evaluator.refuse(.unsupported, named, "a line of 'r' and 'c' alone has no delay: a U with a .model of type urc is one", .{});
+    if (!(l > 0 and c > 0 and r >= 0 and length > 0)) return evaluator.refuse(.value, named, "a line needs its 'l' and its 'c' a length above zero, an 'r' that is not below it, and its length: here l={e}, c={e}, r={e}, length {e}", .{ l, c, r, length });
     line.ohms = @sqrt(l / c);
     line.seconds = length * @sqrt(l * c);
     line.loss = r * length / line.ohms;
-    if (!(line.seconds > 0) or !std.math.isFinite(line.seconds) or !std.math.isFinite(line.ohms) or !std.math.isFinite(line.loss)) return refuse(evaluator, .value, named, "a line of {e} ohms, {e} s and {e} ohms along it", .{ line.ohms, line.seconds, r * length });
+    if (!(line.seconds > 0) or !std.math.isFinite(line.seconds) or !std.math.isFinite(line.ohms) or !std.math.isFinite(line.loss)) return evaluator.refuse(.value, named, "a line of {e} ohms, {e} s and {e} ohms along it", .{ line.ohms, line.seconds, r * length });
     // At rest one current goes through it and `r len` times that is lost on the way; from anything else ngspice's sums and the core's part.
     const largest = @max(@abs(line.volts_1), @abs(line.volts_2), line.ohms * @abs(line.amperes_1), line.ohms * @abs(line.amperes_2));
     const amiss = @max(line.ohms * @abs(line.amperes_1 + line.amperes_2), @abs(line.volts_1 - line.volts_2 - r * length * line.amperes_1));
@@ -155,10 +150,6 @@ fn start(evaluator: *Evaluator, cursor: *@import("cursor.zig").Cursor, key: Key,
 
 fn saySteps(evaluator: *Evaluator, place: Place) Error!void {
     try evaluator.notes.once(&evaluator.outline.files, .ignored, place, "'rel' and 'abs' of a line steer nothing here: a step goes as far as the wave, known a delay ahead, stays straight; reltol steers that");
-}
-
-fn refuse(evaluator: *Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
-    return evaluator.notes.refuse(&evaluator.outline.files, code, place, format, arguments);
 }
 
 // ---- tests ----

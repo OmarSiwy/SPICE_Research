@@ -17,6 +17,7 @@ const Control = @import("outline.zig").Control;
 const Cursor = @import("cursor.zig").Cursor;
 const Evaluator = @import("expression.zig").Evaluator;
 const Notes = @import("notes.zig").Notes;
+const unlessRefused = @import("notes.zig").unlessRefused;
 const Place = @import("cursor.zig").Place;
 const Row = @import("session.zig").Row;
 const Settings = @import("elaborate.zig").Settings;
@@ -41,17 +42,11 @@ pub fn read(evaluator: *Evaluator) Error!Asked {
     var rests = false;
     for (evaluator.outline.controls.items) |control| {
         var cursor = evaluator.outline.files.at(control.rest);
-        option(evaluator, control, &cursor, &asked, &rests) catch |err| switch (err) {
-            error.Refused => {}, // it is in the notes
-            error.OutOfMemory => return err,
-        };
+        try unlessRefused(option(evaluator, control, &cursor, &asked, &rests), {});
     }
     for (evaluator.outline.controls.items) |control| if (control.kind == .temperature) {
         var cursor = evaluator.outline.files.at(control.rest);
-        asked.settings.temperature = evaluator.value(&cursor) catch |err| switch (err) {
-            error.Refused => continue, // it is in the notes
-            error.OutOfMemory => return err,
-        };
+        asked.settings.temperature = try unlessRefused(evaluator.value(&cursor), asked.settings.temperature);
     };
     asked.settings.rests = rests;
     asked.settings.gmin = asked.accuracy.gmin;
@@ -67,10 +62,6 @@ pub fn read(evaluator: *Evaluator) Error!Asked {
 }
 
 // ---- private ----
-
-fn refuse(evaluator: *Evaluator, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
-    return evaluator.notes.refuse(&evaluator.outline.files, code, at, format, arguments);
-}
 
 fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Asked, rests: *bool) Error!void {
     switch (control.kind) {
@@ -98,7 +89,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             asked.settings.moves = true;
             const step = try evaluator.value(cursor);
             const end = try evaluator.value(cursor);
-            if (!(step > 0) or !(end > 0) or !std.math.isFinite(end)) return refuse(evaluator, .value, control.card, "a transient's step and end are positive", .{});
+            if (!(step > 0) or !(end > 0) or !std.math.isFinite(end)) return evaluator.refuse(.value, control.card, "a transient's step and end are positive", .{});
             if (asked.settings.clock == null) asked.settings.clock = .{ .step = step, .end = end };
             while (cursor.item()) |item| {
                 if (std.ascii.isAlphabetic(cursor.peek())) {
@@ -115,7 +106,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             const name = names.spelled(&key);
             if (item.key != 0 and std.mem.eql(u8, name, "method")) {
                 const word = cursor.word();
-                if (std.ascii.startsWithIgnoreCase(word, "gear")) asked.method = .gear2 else if (!std.ascii.startsWithIgnoreCase(word, "trap")) return refuse(evaluator, .unsupported, item.place, "no method is called '{s}'", .{word});
+                if (std.ascii.startsWithIgnoreCase(word, "gear")) asked.method = .gear2 else if (!std.ascii.startsWithIgnoreCase(word, "trap")) return evaluator.refuse(.unsupported, item.place, "no method is called '{s}'", .{word});
                 continue;
             }
             const settings = &asked.settings;
@@ -131,8 +122,8 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                         .gshunt => settings.shunt = value,
                         .cshunt => settings.shunt_farads = value,
                         .delmax => asked.longest = value,
-                        .maxord => if (value != 2) return refuse(evaluator, .unsupported, item.place, "an order of {d} is not built: a transient runs at order two", .{value}),
-                        .xmu => if (value != 0.5) return refuse(evaluator, .unsupported, item.place, "a damped trapezoid is not built", .{}),
+                        .maxord => if (value != 2) return evaluator.refuse(.unsupported, item.place, "an order of {d} is not built: a transient runs at order two", .{value}),
+                        .xmu => if (value != 0.5) return evaluator.refuse(.unsupported, item.place, "a damped trapezoid is not built", .{}),
                     }
                     continue;
                 }
@@ -162,7 +153,7 @@ fn accuracy(evaluator: *Evaluator, cursor: *Cursor, into: *core.Accuracy, writte
         if (Field == f64) {
             @field(into, field) = value;
         } else {
-            if (!(value >= 0 and value <= std.math.maxInt(Field)) or value != @trunc(value)) return refuse(evaluator, .value, at, "'{s}' is a count", .{name});
+            if (!(value >= 0 and value <= std.math.maxInt(Field)) or value != @trunc(value)) return evaluator.refuse(.value, at, "'{s}' is a count", .{name});
             @field(into, field) = @intFromFloat(value);
         }
         return true;

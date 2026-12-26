@@ -14,6 +14,7 @@
 //!     - `pub fn add(files: *Files, arena: Allocator, pool: *exec.Pool, path: []const u8, body: []const u8) Allocator.Error!u32`
 //!     - `pub fn at(files: *const Files, place: Place) Cursor`
 //!     - `pub fn wordAt(files: *const Files, place: Place) []const u8`
+//!     - `pub inline fn behind(files: *const Files, place: Place, comptime count: usize) Cursor`
 //!     - `pub fn line(files: *const Files, place: Place) u32`
 
 const std = @import("std");
@@ -83,6 +84,13 @@ pub const Files = struct {
     pub fn wordAt(files: *const Files, place: Place) []const u8 {
         var cursor_there = files.at(place);
         return cursor_there.word();
+    }
+
+    /// A cursor behind the first `count` words of the card at `place`, a name and nodes.
+    pub inline fn behind(files: *const Files, place: Place, comptime count: usize) Cursor {
+        var there = files.at(place);
+        inline for (0..count) |_| _ = there.nodeName();
+        return there;
     }
 
     /// The line of `place`, counted from one: for messages, it reads the file up to there.
