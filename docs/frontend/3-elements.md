@@ -307,12 +307,10 @@ By hand the period is 855.878 ns. A time step ends where a control passes its le
 
 A `W` follows the current of a voltage source as `F` does, and its `.model name csw(it= ih= ron= roff=)` takes amperes. `ron` is 1 ohm unless given, `roff` 1e12. An operating point that finds the control between the two levels has the switch open; `on` closes an `S` there, and does nothing for a `W`, as in ngspice 47. With `vh` negative a switch turns when its control enters the band, from either side, as ngspice's does.
 
-<<<<<<< HEAD
-**PSpice's switch is another one.** With `.model name vswitch(ron= roff= von= voff=)` the resistance goes smoothly from `roff` to `ron` while the control goes from `voff` to `von`, by the cubic of PSpice's manual, and it remembers nothing. Without them it is 1 ohm, 1 megohm, 1 V and 0 V. The kind with `vt` and `vh` is refused: write an `sw`. ngspice in its PSpice mode has the same resistance, but between the two voltages a small signal that is not the slope of it: 245 for -17 at the middle of a relay.
-=======
 Where the circuit has no point with the switch open, it is closed there: a clamp that is only held closed by its own band, say. What starts from such a point starts with the switch as the point has it, a run and `.ac`, `.tf`, `.noise` and the rest alike.
 ngspice 47 has every closed switch open in its small signals: 300 ohm into a closed switch of 50 is 0.142857 in its `.op` and 0.9999997 in its `.ac`, where by hand and here it is 0.142857 in both.
->>>>>>> handed-positions
+
+**PSpice's switch is another one.** With `.model name vswitch(ron= roff= von= voff=)` the resistance goes smoothly from `roff` to `ron` while the control goes from `voff` to `von`, by the cubic of PSpice's manual, and it remembers nothing. Without them it is 1 ohm, 1 megohm, 1 V and 0 V. The kind with `vt` and `vh` is refused: write an `sw`. ngspice in its PSpice mode has the same resistance, but between the two voltages a small signal that is not the slope of it: 245 for -17 at the middle of a relay.
 
 Give a switch that moves its own control some `vh`: without it there is no answer to find. `.dc` over a switch with `vh` is refused, for the points of a sweep do not know where the one before left it.
 
