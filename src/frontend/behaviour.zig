@@ -134,6 +134,7 @@ pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []con
         if (!(ohms[row] > 0) or !std.math.isFinite(ohms[row])) continue;
         if (carried.len == 0) carried.* = try places(elaborator.arena, ohms.len);
         carried.*[row].card = try elaborator.linear('g', 1 / ohms[row], 1, rows.place[row], rows.place[row]);
+        try withoutRow(elaborator, rows.place[row]);
     }
 }
 
@@ -172,6 +173,7 @@ pub fn flickered(elaborator: *Elaborator, made: *Variant, flickering: []const Fl
             .{ .name = "kf", .value = one.of.coefficient }, .{ .name = "af", .value = one.of.current },
             .{ .name = "ef", .value = one.of.frequency },   .{ .name = "area", .value = one.of.area },
         });
+        try withoutRow(elaborator, place);
         made.carried[0][one.row] = .{ .card = try elaborator.cards.add(try elaborator.cards.own(kind, 'r', parameters, place), &.{}, place), .parallel = one.parallel };
     }
 }
@@ -195,6 +197,12 @@ pub fn portsOf(elaborator: *Elaborator, rows: *const templates.Rows, sources: []
 }
 
 // ---- private ----
+
+/// Says once that a sensitivity, which has a row for each resistor of the engine's own, has none for one that a model stands for.
+fn withoutRow(elaborator: *Elaborator, place: Place) Allocator.Error!void {
+    if (!elaborator.settings.sensitivity) return;
+    try elaborator.evaluator.notes.once(&elaborator.outline.files, .unsupported, place, "beside a noise '.sens' has no row for a resistor that makes none or has 1/f noise, as this one: ask for it in a deck without the noise");
+}
 
 /// The formula at the cursor and what follows it on the card of a source.
 fn sourced(elaborator: *Elaborator, template: *const Template, gives: Quantity, cursor: *Cursor, place: Place, parallel: f64) Error!Placed {

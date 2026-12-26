@@ -1296,6 +1296,27 @@ test "a resistor told to be quiet makes no noise and carries the same current" {
     try testing.expectApproxEqRel(@sqrt(0.75), seen[2] / seen[0], 1e-9);
 }
 
+test "a sensitivity beside a noise says which resistors it leaves out" {
+    // Oracle: the rows of the table: `.sens` alone has R1, and beside the `.noise` it has none for the quiet one nor for
+    // the one with 1/f noise, and names the first of them by its line.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "r1 a b 1k noisy=0", "r1 a b rp w=2u l=10u", "r1 a b 1k" }, [_]bool{ false, false, true }) |line, has_row| {
+        errdefer std.debug.print("{s}\n", .{line});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("both\n.model rp r rsh=300 kf=3.6e-23 af=1.684\n{s}\nv1 a 0 dc 1 ac 1\nr2 b 0 1k\n.sens v(b)\n.noise v(b) v1 lin 1 1k 1k\n", .{line}));
+        const found = for (told.results[0].varnames) |name| {
+            if (std.mem.eql(u8, name, "r1")) break true;
+        } else false;
+        try testing.expectEqual(has_row, found);
+        const said = for (notes.rows.items) |note| {
+            if (note.line == 3 and std.mem.find(u8, note.text, "'.sens' has no row") != null) break true;
+        } else false;
+        try testing.expectEqual(!has_row, said);
+    }
+}
+
 test "an output between two nodes is one, whatever is asked of it" {
     // Oracle: ngspice 47 for the bridge, whose `k` is an older one, 3e-7 smaller; about a tone that reaches nothing that bends the noise is
     // that at rest; and after ten of its time constants the variance of a run is `k T e' inverse(C) e`, by equipartition.

@@ -18,6 +18,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `missing.py` | holds the reader's list of refused parameters against ngspice's model tables and the engine's models; ends with 1 where they differ |
 | `expressions.py` | asks ngspice for every expression of the test in `src/frontend/expression.zig`; three differ, on purpose |
 | `drawn.py`, `drawn.tsv` | 200 formulas, 200 constants inside sources, 200 whole decks and 100 transients drawn at random, always the same ones: Python judges the formulas, ngspice the constants, the decks, these written flat for it by the script, and the transients, by its run of fine steps; `drawn.tsv` keeps its answers |
+| `poly_noise.py` | gf180mcuD's resistors with their 1/f noise, six of them in four sizes and temperatures, against ngspice 47 |
 | `prototype.zig` | the throwaway the plan's timings come from: the masks, the names in one table and in shards, with and without prefetch, beside a plain reader |
 | `decks/sky130_inverter.sp` | two transistors of SkyWater's 130 nm process |
 
