@@ -221,15 +221,10 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             alone.anchors.clearRetainingCapacity();
         }
         if (alone.state.verdicts[0] == .failed and !holds and islands.len == 0) {
-            // Nothing found it. Plain Newton once more, which may now stop where rounding alone is left (DECISIONS SC18): last, so that no lane that has a point gets another. What is told of a
-            // failure is told of the climb's end.
+            // Nothing found it. What is told of a failure is told of the climb's end.
             const ended = try gpa.dupe(f64, alone.x);
             defer gpa.free(ended);
-            @memset(alone.x, 0);
-            alone.state.restart(0, alone.ladder.lastStart(0));
-            assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
-            while (alone.state.running()) try alone.iterate(gpa, context);
-            if (alone.state.verdicts[0] == .failed) @memcpy(alone.x, ended);
+            if (!try startLast(gpa, context, &alone)) @memcpy(alone.x, ended);
         }
         // No Newton step ended at a settled point, nor where a climb gave up: its matrix is assembled there.
         assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
@@ -341,14 +336,8 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
             for (step, planes.residual) |*entry, residual| entry.* = -residual;
             sparse_lu.solve(&numeric, step, pool, width);
             assembly.limitedLanes(circuit, layout, &stage, state.limited);
-            // What it is left with may be rounding alone, as in a transient's step (DECISIONS SC18): cut short, a step beside a large capacitor is only that.
-            if (state.iterations[0] + 2 == context.accuracy.itl4) try stage.foretold.keep(gpa, &stage, next);
-            if (state.verdicts[0] == .active and state.iterations[0] + 1 == context.accuracy.itl4 and !state.limited[0] and stage.foretold.holds(circuit, layout, &stage, next, system.voltage, context.accuracy, 0) and
-                T.isRounding(&system, &planes, stage.padded(), next[0..n], .{ .weights = &weight, .jacobian_step = jacobian_step, .history = history }, context.accuracy.vntol, 0, magnitude))
-            {
-                state.verdicts[0] = .converged;
-                state.iterations[0] += 1;
-            }
+            // What it is left with may be rounding alone, as in a transient's step: cut short, a step beside a large capacitor is only that.
+            try charged.endAtRounding(T, gpa, context, resting, &state, next, .{ .weights = &weight, .jacobian_step = jacobian_step, .history = history }, magnitude);
             newton.accept(&state, next[0..n], step, system.voltage, options, pool, width);
             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 1);
         }
@@ -416,6 +405,16 @@ fn climbHolding(gpa: Allocator, context: anytype, alone: anytype, nodes: []const
     alone.state.restart(0, alone.ladder.coldStart(0));
     assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
     try alone.solve(gpa, context);
+    return alone.state.verdicts[0] == .converged or (!alone.ladder.waits(0) and try startLast(gpa, context, alone));
+}
+
+/// Plain Newton once more from zero with the one lane of `alone`, which failed on every rung; it may now stop where rounding alone is left (DECISIONS SC18): last,
+/// so that no lane that has a point gets another. Returns whether it converged.
+fn startLast(gpa: Allocator, context: anytype, alone: anytype) Allocator.Error!bool {
+    @memset(alone.x, 0);
+    alone.state.restart(0, alone.ladder.lastStart(0));
+    assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+    while (alone.state.running()) try alone.iterate(gpa, context);
     return alone.state.verdicts[0] == .converged;
 }
 
