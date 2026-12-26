@@ -268,24 +268,35 @@ fn areTied(circuit: *const Circuit, sourced: []const u32, parent: []u32, least: 
 /// The pairs of `record`'s unknowns whose slopes may link them, each entry of its matrix by the staged `outputs` that enter it, appended to `terms`.
 fn pairsOf(arena: Allocator, record: anytype, outputs: anytype, terms: *std.ArrayList(Term)) Allocator.Error![]Pair {
     const width: usize = record.unknown_count;
-    const entries = try arena.alloc(std.ArrayList(Term), width * width);
-    @memset(entries, .empty);
-    for (outputs, 0..) |output, number| {
-        if (output.plane != .g) continue;
-        var buffer: [assembly.places_max]assembly.Place = undefined;
-        for (assembly.placesOf(record, output, &buffer)) |place| {
-            try entries[@as(usize, place.row) * width + place.column.?].append(arena, .{ .output = @intCast(number), .minus = place.minus });
+    // Counted, then filled: the terms of entry `k` lie at `ends[k - 1] .. ends[k]`.
+    const ends = try arena.alloc(u32, width * width + 1);
+    @memset(ends, 0);
+    var buffer: [assembly.places_max]assembly.Place = undefined;
+    for (outputs) |output| if (output.plane == .g) for (assembly.placesOf(record, output, &buffer)) |place| {
+        ends[@as(usize, place.row) * width + place.column.? + 1] += 1;
+    };
+    for (ends[1..], ends[0 .. ends.len - 1]) |*end, before| end.* += before;
+    const by_entry = try arena.alloc(Term, ends[ends.len - 1]);
+    for (outputs, 0..) |output, number| if (output.plane == .g) for (assembly.placesOf(record, output, &buffer)) |place| {
+        const entry = @as(usize, place.row) * width + place.column.?;
+        by_entry[ends[entry]] = .{ .output = @intCast(number), .minus = place.minus };
+        ends[entry] += 1;
+    };
+    const termsOf = struct {
+        fn of(all: []const Term, filled: []const u32, entry: usize) []const Term {
+            return all[if (entry == 0) 0 else filled[entry - 1]..filled[entry]];
         }
-    }
-    var pairs: std.ArrayList(Pair) = .empty;
+    }.of;
+    var pairs: std.ArrayList(Pair) = try .initCapacity(arena, width * (width - @min(width, 1)) / 2);
+    try terms.ensureUnusedCapacity(arena, by_entry.len);
     for (0..width) |a| for (0..a) |b| {
-        const one = entries[a * width + b].items;
-        const other = entries[b * width + a].items;
+        const one = termsOf(by_entry, ends, a * width + b);
+        const other = termsOf(by_entry, ends, b * width + a);
         if (one.len == 0 or other.len == 0) continue;
         const first: u32 = @intCast(terms.items.len);
-        try terms.appendSlice(arena, one);
-        try terms.appendSlice(arena, other);
-        try pairs.append(arena, .{ .a = @intCast(a), .b = @intCast(b), .first = first, .second = first + @as(u32, @intCast(one.len)), .end = @intCast(terms.items.len) });
+        terms.appendSliceAssumeCapacity(one);
+        terms.appendSliceAssumeCapacity(other);
+        pairs.appendAssumeCapacity(.{ .a = @intCast(a), .b = @intCast(b), .first = first, .second = first + @as(u32, @intCast(one.len)), .end = @intCast(terms.items.len) });
     };
     return pairs.items;
 }

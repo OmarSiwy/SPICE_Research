@@ -27,7 +27,7 @@ pub const Verdict = enum { stands, moved, lost };
 
 /// How often the wires are weighed: Newton on their levels doubles its digits a time, a junction that must first open takes some.
 const rounds_max = 40;
-/// The least that a step may be divided by: the levels act back on themselves by all of what they are off, and a secant says nothing.
+/// How much more than all of a step must come back before the last one says anything.
 const back_least = 1e-3;
 /// Of more wires at once each is weighed by its own slope alone.
 const dense_max = 200;
@@ -229,8 +229,9 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
         try weigher.look(alone.x);
     }
     var moved = !found;
-    // The steps that were taken, for what each says of the next.
-    var taken: std.ArrayList([]const f64) = .empty;
+    // The step that was taken last: none yet.
+    const last = try arena.alloc(f64, count);
+    @memset(last, 0);
     for (0..rounds_max) |_| {
         if (!try weigher.weigh(alone.x, steps)) break;
         const near = for (steps, wires.first.items) |step, node| {
@@ -241,16 +242,13 @@ pub fn level(gpa: Allocator, context: anytype, alone: anytype, wires: *Wires, fo
             return if (moved) .moved else .stands;
         }
         moved = true;
-        // What a level does to itself through what it drives is in no wire's own slopes: the rounds before tell it (Broyden 1965; for one wire a secant).
-        if (taken.items.len > 0) {
-            for (taken.items[0 .. taken.items.len - 1], taken.items[1..]) |one, next| addScaled(steps, next, dot(one, steps) / dot(one, one));
-            const last = taken.items[taken.items.len - 1];
-            const back = 1 - dot(last, steps) / dot(last, last);
-            if (@abs(back) > back_least) for (steps) |*step| {
-                step.* /= back;
-            };
-        }
-        try taken.append(arena, try arena.dupe(f64, steps));
+        // What a level does to itself through what it drives is in no wire's own slopes. Where the steps turn back or grow, the last one says how much of it
+        // comes back (Broyden 1965; for one wire a secant). Steps that creep the same way are a junction that opens, and are left as they are.
+        const back = dot(last, steps) / dot(last, last);
+        if (back < 0 or back > 1 + back_least) for (steps) |*step| {
+            step.* /= 1 - back;
+        };
+        @memcpy(last, steps);
         for (alone.x[0..n], wires.of[0..n], context.system.voltage) |*volts, group, is_voltage| {
             if (group != none and is_voltage) volts.* += steps[group];
         }
@@ -275,9 +273,4 @@ fn dot(one: []const f64, other: []const f64) f64 {
     var sum: f64 = 0;
     for (one, other) |a, b| sum += a * b;
     return sum;
-}
-
-/// Adds `factor` times `other` to `one`.
-fn addScaled(one: []f64, other: []const f64, factor: f64) void {
-    for (one, other) |*a, b| a.* += factor * b;
 }
