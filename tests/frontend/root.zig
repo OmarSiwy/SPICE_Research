@@ -417,6 +417,12 @@ test "a minus in a measurement is of the power behind it, as everywhere, and tol
         .{ "param='2**-2**3'", 0.00390625, 1 },  .{ "max par('-v(a)**2')", 0, 0 },
         .{ "max par('10+-2**2')", 6, 0 },        .{ "find par('2*-v(a)**2') at=4n", -8, 0 },
         .{ "find par('10--2**2') at=4n", 14, 0 }, .{ "find par('2**-2**3') at=4n", 0.00390625, 0 },
+        // A `param=` takes the power of the size, as a parameter does, and a `par()` as a source does.
+        .{ "param='(-2)**3'", 8, 0 },            .{ "param='(-2)**2'", 4, 0 },
+        .{ "param='0**0'", 1, 0 },               .{ "param='(-2)**-1'", 0.5, 0 },
+        .{ "param='(top-5)**3'", 27, 0 },        .{ "param='(-2)**3**2'", 64, 0 },
+        .{ "param='(1-top)**2*3'", 3, 0 },       .{ "param='(0-top)**3+1'", 9, 0 },
+        .{ "param='top**3'", 8, 0 },             .{ "find par('(-v(a))**3') at=4n", -8, 0 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -435,6 +441,23 @@ test "a minus in a measurement is of the power behind it, as everywhere, and tol
         try testing.expectApproxEqAbs(case[1], values[1], 1e-6);
         try testing.expectEqual(case[2], notes.rows.items.len);
     }
+}
+
+test "powers inside each other in a measurement are refused before they fill the memory" {
+    // Oracle: by hand: the base of a power is written down twice, so forty of them would be 2^40 numbers.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+    defer pool.deinit(testing.allocator);
+    const opens: [40]u8 = @splat('(');
+    const closes: [40][6]u8 = @splat("-1)**2".*);
+    const text = "deep\nv1 a 0 1\nr1 a 0 1\n.tran 1n 5n\n.meas tran top max v(a)\n.meas tran y param='" ++ opens ++ "top" ++ std.mem.asBytes(&closes) ++ "'\n";
+    var deck = try frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", text);
+    defer deck.deinit();
+    try testing.expectError(error.Refused, deck.measures(arena.allocator(), &notes, .{}));
+    try testing.expectEqual(6, notes.rows.items[0].line);
 }
 
 test "a minus between an operator and a power is told where ngspice reads it otherwise, and only there" {
