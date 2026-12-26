@@ -563,7 +563,7 @@ pub const Elaborator = struct {
         var parallel = together;
         while (cursor.item()) |item| {
             if (item.key != comptime names.of("m")) return elaborator.refuse(.unsupported, item.place, "a linear controlled source is its gain and 'm'", .{});
-            parallel *= try evaluator.value(&cursor);
+            parallel = together * try evaluator.value(&cursor);
         }
         // Side by side, voltages are one and currents add.
         const drives_current = letter == 'g' or letter == 'f';
