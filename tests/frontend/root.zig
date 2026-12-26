@@ -1975,6 +1975,14 @@ test "a transfer function from a current source has the impedance it sees, and a
     try testing.expectApproxEqRel(@as(f64, 2.5e3), try last(felt, "output_impedance_at_i(v2)"), 1e-9);
 }
 
+test "a sensitivity about a point that is not found is no answer, and no crash" {
+    // Oracle: by hand. The one conductance at x is zero where the clock rests, and a nanoampere flows in: it has no point.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "none\ni1 0 x 1n\nc1 x 0 1p\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 sin(0 1 1meg)\nr1 lo 0 1k\n.sens v(x)\n");
+    for (told.statuses, told.results) |status, result| try testing.expect(status != .complete and result.npoints == 0);
+}
+
 test "a sensitivity is by what the card says, and a gain has one" {
     // Oracle: ngspice 47's operating points of this deck with one number moved to either side by a thousandth, over the
     // move, which leaves a millionth. Its own
