@@ -7102,6 +7102,10 @@ signs passed 18, positive shares none, the least reading 4.3e14; 87,575 loops of
 sources: neither passed one. *Left:* a slope added to a slot and taken off again,
 a transistor with its drain on its source, leaves 1e-10 of a small row; of
 54,591 such islands 43 still pass, 80 fewer than with signs.
+*What moved:* of 1,310 decks and the 170 of the coverage set one, `toronto`. A matrix
+of its climb read 8.3e11 with signs and reads 3.9e12 now, on either side of the
+bound: it climbs by `gmin`, 17 M instructions for 9, and ends 2.4e-7 V from where
+it did, on the point of `reltol` 1e-8.
 *The line.* (1) Every matrix that factors today keeps its pivots and its bits, and a
 reused factor's code is the same, instruction for instruction. (2) Singular as
 before: a floating node; islands of 1,000 resistors, a chain, a mesh and a tree;
