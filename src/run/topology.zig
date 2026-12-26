@@ -11,7 +11,6 @@
 //!     - `pub fn init(gpa: Allocator, pool: *exec.Pool, session: Session) sparse_lu.Error!Topology`
 //!     - `pub fn factored(topology: *const Topology) Pattern`
 //!     - `pub fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void`
-//!     - `pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void`
 //!     - `pub fn fitsCard(topology: *const Topology, circuit: *const Circuit) bool`
 //!     - `pub fn deinit(topology: *Topology, gpa: Allocator) void`
 
@@ -30,7 +29,6 @@ const root = @import("root.zig");
 const Session = root.Session;
 const Pattern = core.pattern.Pattern;
 const sparse_lu = solver.linear.sparse_lu;
-const torn_krylov = solver.linear.torn_krylov;
 const Taken = solver.linear.held.taken.Taken;
 
 /// What a held factor is made on, the currents taken out of the matrix for
@@ -48,30 +46,25 @@ pub const Held = struct {
 
 /// What the symbolic step builds once for the circuit's one pattern:
 /// the device layout, the technique's system, the sparse LU's symbolic
-/// step (whose counts the planner prices), and N2's tearing
-/// when the session pins it.
+/// step (whose counts the planner prices).
 pub const Topology = struct {
     layout: assembly.Layout,
     system: techniques.Module(.charge_flux_mna).System,
     sparse: sparse_lu.Symbolic,
     /// The thin factor's rows laid out in lanes, where that repays it.
     lanes: ?admission.LanePlan = null,
-    /// N2's symbolic part, borrowing `sparse` for its fallback.
-    torn: ?torn_krylov.Symbolic = null,
     /// The sources between two nodes of a linear circuit, taken out of the matrix that is factored.
     tied: ?Taken = null,
     /// What a held factor is made on, where a transient could be solved behind one.
     held: ?Held = null,
     /// The current that keeps the circuit from a held factor its counts leave a chance.
     held_refused: ?core.UnknownId = null,
-    /// What N2's trial solve measured, when it ran and solved.
-    trial: ?admission.Trial = null,
     /// Whether `system` holds the matrix without the nodes ideal sources fix, or why not.
     fixed_nodes: plan.FixedNodes,
 
     /// The topology on the pattern the session's queries need: without the
     /// capacitors where none reads a charge, unless only their slots keep
-    /// the pattern whole. Two workers of `pool` halve it, if it has them; `gpa` must take both. Caller owns it, puts it in its place, then calls `extend`.
+    /// the pattern whole. Two workers of `pool` halve it, if it has them; `gpa` must take both. Caller owns it.
     pub fn init(gpa: Allocator, pool: *exec.Pool, session: Session) sparse_lu.Error!Topology {
         const static = admission.readsNoCharge(session.queries);
         return buildOn(gpa, pool, session, static) catch |err| if (static and err == error.StructurallySingular) buildOn(gpa, pool, session, false) else err;
@@ -117,34 +110,6 @@ pub const Topology = struct {
         }
     }
 
-    /// The parts of the topology that borrow its own fields, built once it
-    /// has its place: where the session pins N2 or its contract allows N2's class and a supply
-    /// mesh could make it pay (`admission.tearingMayPay`), its tearing (the
-    /// supply meshes of at least `plan.mesh_block_unknowns_min` unknowns,
-    /// the coupling capacitors nothing else joins) with the incumbent's
-    /// factor for its fallback and the iteration bound the 2g + 4 rule sets
-    /// on it.
-    pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void {
-        const pinned = session.overrides.linear == .torn_krylov;
-        if (!pinned and !session.contract.allows(plan.Item.torn_krylov.class())) return;
-        // N2 splits the whole matrix: without the fixed nodes it cannot run, so nothing is built for it.
-        if (topology.fixed_nodes == .taken_out) return;
-        const circuit = session.circuit;
-        var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
-        defer blocks.deinit(gpa);
-        const full = &topology.sparse;
-        if (!pinned and (circuit.isLinear() or !admission.tearingMayPay(blocks, full.counts))) return;
-        const pattern = topology.system.conductance.pattern;
-        const mesh_of = try gpa.alloc(bool, circuit.unknown_count);
-        defer gpa.free(mesh_of);
-        for (mesh_of, blocks.block_of) |*flag, block| flag.* = block != core.classes.Blocks.outside;
-        // The mesh is the whole circuit: nothing is left to tear it from, and the direct factor takes it.
-        if (std.mem.allEqual(bool, mesh_of, true)) return;
-        const lumped = try torn_krylov.lumpedSlots(gpa, circuit, pattern);
-        defer gpa.free(lumped);
-        topology.torn = try .init(gpa, pattern, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));
-    }
-
     /// Whether a card's kernels know all of `circuit` as the session split it (`window.card.admits`).
     pub fn fitsCard(topology: *const Topology, circuit: *const core.circuit.Circuit) bool {
         const held = if (topology.held) |*made| made else return false;
@@ -156,7 +121,6 @@ pub const Topology = struct {
     pub fn deinit(topology: *Topology, gpa: Allocator) void {
         if (topology.held) |*held| held.deinit();
         if (topology.lanes) |*laid| laid.deinit();
-        if (topology.torn) |*built| built.deinit(gpa);
         topology.sparse.deinit(gpa);
         if (topology.tied) |*tied| tied.deinit();
         topology.system.deinit();

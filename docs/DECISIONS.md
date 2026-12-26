@@ -3577,6 +3577,8 @@ test reads; not done, since the order also served the solve forms, which are gon
 
 ## Torn: circuit classes, N2, the solve forms in the spine (plan phase 4b)
 
+*TK1 to TK6, TK8 and OR4: gone since 26 December 2026 (the owner's yes). The torn solver lost on three of its four circuits: since the torn start (ST1) an operating point takes 2 iterations for 60, and building the solver costs more than the factors it saves. It won 443 ms for 627 on a thick array of a cheap device.*
+
 **TK1. A mesh block is a supplied component of the linear network, taps included; capacitors join nothing.**
 The task brief says "connected components of linear-only unknowns joined by
 resistors and capacitors". Taken literally it tears nothing useful: every

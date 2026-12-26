@@ -22,7 +22,6 @@ const analyses = @import("analyses");
 const files = .{
     analyses.Module(.tnoise),
     estimate.multilevel,
-    solver.linear.torn_krylov,
     solver.nonlinear.bypass,
     solver.nonlinear.wave_order,
     solver.integrate.warped_envelope,
@@ -42,11 +41,14 @@ test "each registered item's file declares the planner's tag and class, and ever
         try testing.expect(@TypeOf(file.requires) == core.requirements.Set);
         try seen.append(testing.allocator, @tagName(item));
     }
-    // Nested dissection's file went on 26 December 2026; the planner's name goes behind it.
-    const names = std.meta.fieldNames(plan.Item);
-    try testing.expectEqualStrings("nested_dissection", names[0]);
-    try testing.expectEqual(names.len - 1, seen.items.len);
-    for (names[1..], seen.items) |expected, actual| try testing.expectEqualStrings(expected, actual);
+    // The files of nested dissection and of the torn solver went on 26 December 2026; the planner's names go behind them.
+    var at: usize = 0;
+    for (std.meta.fieldNames(plan.Item)) |expected| {
+        if (std.mem.eql(u8, expected, "nested_dissection") or std.mem.eql(u8, expected, "torn_krylov")) continue;
+        try testing.expectEqualStrings(expected, seen.items[at]);
+        at += 1;
+    }
+    try testing.expectEqual(at, seen.items.len);
 }
 
 test "the codes a registered item needs from the formulation are ones charge/flux MNA or a device answers for" {

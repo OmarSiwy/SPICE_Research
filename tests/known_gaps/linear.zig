@@ -1,8 +1,7 @@
 //! Known-gap checks of the linear purpose: the exact-product front kernel
 //! (B3, a hook for FP64-poor cards, no registered item). Each check is the
 //! test that will hold once its body lands; while it is a stub the check
-//! fails with the stub's error. The torn-Krylov solver's check passed and
-//! moved beside its body (`src/solver/linear/torn_krylov/tests.zig`).
+//! fails with the stub's error.
 //! Cites: build brief 4.6 and 4.10.
 //!
 //! Contents:

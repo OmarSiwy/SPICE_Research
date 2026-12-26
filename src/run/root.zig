@@ -60,7 +60,6 @@ const request = @import("request.zig").request;
 const sparse_lu = solver.linear.sparse_lu;
 const direct = solver.linear.direct;
 const publishing = solver.integrate.published;
-const torn_krylov = solver.linear.torn_krylov;
 const Circuit = core.circuit.Circuit;
 
 pub const Evaluations = @import("evaluations.zig").Evaluations;
@@ -228,10 +227,8 @@ const Spine = struct {
 
     /// The symbolic step of the pattern: the device layout, the technique's
     /// system and the sparse LU's symbolic step under minimum degree, as one `symbolic`
-    /// region with the Jacobian's slots as items; the entries of a held factor, and in a second
-    /// region what they leave to build (`Topology.extend`); then, where N2 is torn
-    /// but not pinned, its trial solve (DECISIONS OR4). The evaluations and
-    /// assemblies of both are their own regions.
+    /// region with the Jacobian's slots as items; and the entries of a held factor, whose evaluation and
+    /// assembly are regions of their own.
     fn symbolic(spine: *Spine, pattern: sched.PatternId, worker: u32, whole_pool: ?*exec.Pool) void {
         assert(pattern == sched.PatternId.from(0));
         assert(spine.topology == null);
@@ -254,18 +251,6 @@ const Spine = struct {
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
         const trying: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
         if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, if (held.currents) |*taken| taken else if (topology.tied) |*tied| tied else null, whole_pool orelse &spine.solo[worker], trying) catch blk: {
-            spine.out_of_memory = true;
-            break :blk null;
-        };
-        const extended = probe.begin(spine.io);
-        topology.extend(spine.gpa, spine.session) catch |err| switch (err) {
-            error.StructurallySingular => spine.structurally_singular = true,
-            error.OutOfMemory => spine.out_of_memory = true,
-        };
-        probe.end(extended, spine.io, spine.ledger, worker, .from(0), .symbolic, 0);
-        const torn = if (topology.torn) |*built| built else return;
-        if (spine.session.overrides.linear == .torn_krylov) return;
-        topology.trial = admission.trial(spine.gpa, spine.session.circuit, topology.layout, &topology.system, torn, spine.session.accuracy, whole_pool orelse &spine.solo[worker], trying) catch blk: {
             spine.out_of_memory = true;
             break :blk null;
         };
@@ -311,9 +296,7 @@ const Spine = struct {
                     const bar = features.replayBarOf(row);
                     if (bar != .none) break bar;
                 } else .none else .none;
-                // What N2 measured is told only where it has the codes the analysis needs: the planner then takes the direct path.
-                const trial = if (comptime unmet(A, torn_krylov.provides)) null else topology.trial;
-                const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, trial, .{
+                const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
@@ -374,11 +357,8 @@ const Spine = struct {
                 // Ifs up: a card where none opens, or a linear solver without the codes the
                 // analysis needs, is refused; then the plan picks the linear solver.
                 if (placed.where.evaluate != .cpu and !exec.capability(placed.where.evaluate).available()) return .{ .pin = .{ .field = .evaluate, .cause = error.PinUnavailable } };
-                if (placed.what.linear == .dense_lu) return .{ .not_built = .linear };
-                if (placed.what.linear == .torn_krylov and unmet(A, torn_krylov.provides)) return .{ .not_built = .linear };
+                if (placed.what.linear == .dense_lu or placed.what.linear == .torn_krylov) return .{ .not_built = .linear };
                 if (placed.what.linear == .held_factor and unmet(A, solver.linear.held.provides)) return .{ .not_built = .linear };
-                // N2 is torn where the session pins it or its trial ran; a plan that chose it otherwise is refused.
-                if (placed.what.linear == .torn_krylov and topology.torn == null) return .{ .not_built = .linear };
                 if (placed.where.solve_form != .replay) return .{ .not_built = .solve_form };
                 if (placed.where.ordering == .nested_dissection) return .{ .not_built = .ordering };
                 const exact: solver.linear.exact.Exact = .{
@@ -387,8 +367,7 @@ const Spine = struct {
                 };
                 const member: direct.Member = switch (placed.what.linear) {
                     .sparse_lu => .{ .sparse_lu = exact },
-                    .dense_lu => unreachable,
-                    .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
+                    .dense_lu, .torn_krylov => unreachable,
                     // A pinned one holds whatever it costs; a chosen one leaves a length of step that comes out dearer.
                     .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .taken = if (topology.held.?.currents) |*taken| taken else null, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else admission.heldPrice(&problem) } },
                 };

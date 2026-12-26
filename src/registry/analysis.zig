@@ -19,7 +19,7 @@
 //!     - `pub fn remember(outcome: Outcome, stage: *const assembly.Stage, lane: usize, row: core.QueryId) void`
 //!     - `pub fn remind(outcome: Outcome, stage: *assembly.Stage, lane: usize, row: core.QueryId) void`
 //!     - `pub fn tellSolves(outcome: Outcome, row: core.QueryId, iterations: u64, krylov: Krylov, small_pivot: ?u32) void`
-//! - `pub const Krylov`: what N2's solves of a batch did (`solver.linear.torn_krylov.Totals`).
+//! - `pub const Krylov`: what a batch's iterative solves did (`solver.linear.system.Totals`).
 //! - `pub fn Entry(comptime Technique: type) type`: the registry's row of one analysis.
 //! - `pub fn entry(comptime M: type, comptime path: []const u8, comptime Technique: type) Entry(Technique)`
 
@@ -222,7 +222,7 @@ pub const Outcome = struct {
 };
 
 /// What N2's solves of one lane batch did: Krylov steps, solves, direct fallbacks, multiply-adds.
-pub const Krylov = solver.linear.torn_krylov.Totals;
+pub const Krylov = solver.linear.system.Totals;
 
 /// The declarations every analysis file has. Every function's type is fixed
 /// here, from the file's own `Params`; `run` is generic over the technique

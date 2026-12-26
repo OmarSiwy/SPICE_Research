@@ -1,12 +1,10 @@
-//! Case: post-layout at DC with BSIM4 on extracted supply meshes, the
-//! structure N2 is registered for. 24 rows of 24 BSIM4 inverters (1,152
+//! Case: post-layout at DC with BSIM4 on extracted supply meshes. 24 rows of 24 BSIM4 inverters (1,152
 //! transistors), every pull-up and pull-down on a point of its own RC mesh
 //! (24 by 24 each), a four-segment RC wire into every stage after the
 //! first, each wire coupled to the next row's at every segment; at its DC
-//! operating point, every input low. Run it with `linear=torn_krylov` to
-//! time N2 against the direct solve (docs/BENCH.md section 16).
+//! operating point, every input low (docs/BENCH.md section 16).
 //! Cites: build brief 2.5 (item 5; "Post-layout: what real structure
-//! changed"), 4.11; decision 6.12 (N2's kill test as a gain in time).
+//! changed") and 4.11.
 //!
 //! Contents:
 //! - `pub const name`, `pub const row`, `pub const Size`, `pub const size`, `pub const analysis`

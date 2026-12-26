@@ -22,7 +22,6 @@
 //! - `pub const dense_eigen`: the finite eigenvalues of a small dense pencil, for pole-zero.
 //! - `pub const pencil`: those of a sparse one nearest a point, block by block.
 //! - `pub const sparse_eigen`: those of one large block.
-//! - `pub const torn_krylov`: registered item 5, the torn-Krylov solver.
 //! - `pub const exact`: the sparse factor of the matrix itself, in the way the plan has it.
 //! - `pub const held`: one factor for many matrices, and GCR on the exact one.
 //! - `pub const system`: what a member reads of a system, and what its solves count.
@@ -50,15 +49,13 @@ pub const dense_eigen = @import("dense_eigen.zig");
 pub const pencil = @import("pencil.zig");
 /// The eigenvalues of a large sparse block nearest a point.
 pub const sparse_eigen = @import("sparse_eigen.zig");
-/// N2, the torn-Krylov solver: registered item 5.
-pub const torn_krylov = @import("torn_krylov/root.zig");
 /// The sparse factor of the matrix itself, as the plan has it factored and solved.
 pub const exact = @import("exact.zig");
 /// The held factor.
 pub const held = @import("held/root.zig");
 /// What a member reads and counts.
 pub const system = @import("system.zig");
-/// Flexible GMRES on a lane batch: N2's Krylov space.
+/// Flexible GMRES on a lane batch: the Krylov space of the periodic solvers.
 pub const gmres = @import("gmres.zig");
 
 // ---- tests ----
@@ -73,7 +70,6 @@ test {
     _ = cache;
     _ = digits;
     _ = dense_eigen;
-    _ = torn_krylov;
     _ = held;
     _ = exact;
     _ = gmres;

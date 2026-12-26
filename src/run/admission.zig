@@ -1,13 +1,8 @@
 //! What the symbolic step measures for the planner before any plan is
 //! made, once per topology and never per query. The circuit's pattern, the
 //! incumbent's symbolic step and the session's queries in; the lane plan of a
-//! thin factor, what the session may hold and how its tables are laid out. And, where a
-//! supply mesh could make N2 pay, N2's trial: the first Newton system of a
-//! cold operating point (every unknown at zero, as Newton starts), factored
-//! by N2's preconditioner and solved once by its Krylov solve, out come g
-//! (the Krylov steps) and the mesh factor's scaled-condition estimate, the
-//! two features N2's registered rule reads.
-//! Cites: build brief 2.5 items 1 and 5, 4.9; docs/DECISIONS.md OR4 and TK8.
+//! thin factor, what the session may hold and how its tables are laid out.
+//! Cites: build brief 4.9; docs/DECISIONS.md SO6 and HF1.
 //!
 //! Contents:
 //! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
@@ -20,13 +15,10 @@
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
 //! - `pub fn layingOf(session: Session) Technique.Laying`
 //! - `pub fn blocksOf(overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Technique.Blocks`
-//! - `pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool`
 //! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool`
 //! - `pub fn holdingMayPay(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
 //! - `pub fn heldPrice(problem: *const plan.Features) solver.linear.held.Price`
 //! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, currents: ?*const solver.linear.held.taken.Taken, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
-//! - `pub const Trial = struct`: what N2's trial solve measured.
-//! - `pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -41,20 +33,11 @@ const plan = @import("plan");
 const features = @import("features.zig");
 const Session = @import("root.zig").Session;
 const sparse_lu = solver.linear.sparse_lu;
-const torn_krylov = solver.linear.torn_krylov;
 const Pattern = core.pattern.Pattern;
 const Circuit = core.circuit.Circuit;
 
 /// The thin factor's rows laid out in lanes for this host.
 pub const LanePlan = sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width);
-
-/// What N2's trial solve measured on one topology.
-pub const Trial = struct {
-    /// g: the Krylov steps of the one preconditioned solve.
-    iterations: u32,
-    /// The mesh factor's scaled-condition estimate; null without a mesh block.
-    condition: ?f64,
-};
 
 /// The iterations from which the assembly's tables are grouped. They repay
 /// what they cost after 6 to 15, by circuit (BENCH, the assembly by groups);
@@ -89,7 +72,7 @@ const crew_operations = 4_000;
 /// The weight of `C` in a trapezoidal step of 1 ps.
 const trial_weight = 2e12;
 
-/// The technique the trial assembles, the operating point's.
+/// The technique `heldEntries` assembles, the operating point's.
 const Technique = techniques.Module(.charge_flux_mna);
 
 /// Whether the session may solve on the matrix without the nodes that ideal
@@ -101,7 +84,6 @@ const Technique = techniques.Module(.charge_flux_mna);
 pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes {
     if (overrides.unknowns == .whole) return .none;
     if (!contract.allows(.rounding)) return .contract_forbids;
-    if (overrides.linear) |pin| if (pin == .torn_krylov) return .other_solver;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         inline else => |tag| if (!@hasDecl(analyses.Module(tag), "reduces")) return .read_whole,
     };
@@ -120,7 +102,7 @@ pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overr
 /// whose matrix stands before a step's past is known, nor a transient that checks a crossing, by the
 /// residual of every node.
 pub fn mayClose(overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool {
-    if ((overrides.window orelse 1) != 1 or overrides.linear == .torn_krylov) return false;
+    if ((overrides.window orelse 1) != 1) return false;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         .op => {},
         .tran => if (parameters.tran[query.params].crossings.len != 0) return false,
@@ -228,52 +210,6 @@ pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool {
 pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) bool {
     const columns = lane_column_operations * @as(u64, unknowns);
     return operations < incumbent.pairs + 2 * incumbent.nonzeros + columns;
-}
-
-/// Whether N2 could pay on this topology at the fewest Krylov steps: a
-/// supply mesh to tear out (`blocks`), and the incumbent's refactor pairs
-/// over nnz(L+U) above 2 g + 4 with g = 1.
-pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool {
-    assert(incumbent.nonzeros >= 1);
-    if (blocks.count() == 0) return false;
-    return incumbent.pairs > 6 * incumbent.nonzeros;
-}
-
-/// N2's trial on `torn`: the devices linearised at zero with every source
-/// at its value (the first iterate of a cold operating point), the step-size
-/// plane and the Jacobian assembled as the operating point assembles them,
-/// N2's factor and one solve of the first Newton step. Null when N2 could
-/// not solve it (its preconditioner refused or the Krylov bound reached), so
-/// g stays unknown and the planner does not admit N2. Records its evaluation
-/// and assembly as the spine's regions of query `site.query`. Scratch from
-/// `gpa`, freed before it returns.
-pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial {
-    const n: usize = system.unknown_count;
-    assert(torn.pattern.unknownCount() == n);
-    var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
-    defer stage.deinit(gpa);
-    var planes: Technique.Planes = try .init(gpa, system, 1);
-    defer planes.deinit(gpa);
-    const x = try gpa.alloc(f64, n + 1);
-    defer gpa.free(x);
-    @memset(x, 0);
-    const width: exec.Width = .w1;
-    assembly.seedLimits(circuit, layout, &stage, x, pool);
-    assembly.linearize(.step_size, circuit, layout, &stage, x, pool, width, site);
-    Technique.stampLinear(system, circuit, stage, &planes, circuit.voltage_sources.volts, pool, width, site);
-    assembly.linearize(.iteration, circuit, layout, &stage, x, pool, width, site);
-    Technique.assemble(system, stage, &planes, x[0..n], pool, width, site);
-
-    var numeric: torn_krylov.Numeric = try .init(gpa, torn, .double, 1);
-    defer numeric.deinit(gpa);
-    _ = try torn_krylov.factor(torn, &numeric, .{ .jacobian = planes.jacobian, .jacobian_step = planes.conductance_step }, accuracy, gpa, pool, width);
-    const step = try gpa.alloc(f64, n);
-    defer gpa.free(step);
-    for (step, planes.residual[0..n]) |*entry, residual| entry.* = -residual;
-    try torn_krylov.solve(torn, &numeric, step, gpa, pool, width);
-    if (numeric.outcomes[0] != .converged) return null;
-    assert(numeric.iterations[0] <= torn.iterations_max);
-    return .{ .iterations = numeric.iterations[0], .condition = numeric.condition(0) };
 }
 
 /// Whether a session may solve a transient behind a held factor: one it

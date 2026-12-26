@@ -563,7 +563,7 @@ another worktree on the same cache rebuild no model (DECISIONS ML11).
 | graph instance | optimize mode and probe setting a module is built for | the build's, the probe flipped, the bench's | a function over `build/modules.zon` | `build.zig`, `addInstance` |
 | pool task | the function a run executes | every kernel, a window's owner for a whole transient | 7 function pointer, one call per worker per run | `exec/pool.zig` |
 | device model | which physics a batch evaluates | eight hand-written models | 4 closed enum `device.HandWritten`, one `inline else` per batch | `src/device/models.zig`; compile-fail cases |
-| linear solver | which factor a Newton iteration uses | sparse LU, a held factor (HF1), torn Krylov (N2) | 4 closed union `direct.Numeric`, one switch per factor and solve | `src/solver/linear/direct.zig` |
+| linear solver | which factor a Newton iteration uses | sparse LU, a held factor (HF1) | 4 closed union `direct.Numeric`, one switch per factor and solve | `src/solver/linear/direct.zig` |
 | plane element | real or complex values in the sparse LU | real (operating point, transient), complex (AC, PAC, noise) | 5 comptime `element.Of(F, P)` | `replay_solve_w4` NEGATIVE through `element.Real` |
 | integrator | which step a transient takes | the trapezoid and Gear-2 on ngspice's grid | 1 concrete (DECISIONS SC15) | `tests/transient.zig` |
 | steady solver | how a periodic steady state is found | shooting, harmonic balance | 4 closed enum `plan.Steady`, one choice per query | `tests/steady.zig` |
@@ -874,7 +874,7 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 | Seam | Axis | Second case today | Rung |
 |---|---|---|---|
 | analysis of a batch | which analysis a row asks for | the fixture registries (one real analysis) | generated enum, `inline else` once per batch |
-| linear solver | which member of the linear purpose runs | sparse LU (default), the held factor (a transient with a thick matrix), the torn-Krylov solver (pin, or the planner where g is known; its tearing is built when the session pins it) | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
+| linear solver | which member of the linear purpose runs | sparse LU (default), the held factor (a transient with a thick matrix) | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
 | technique | which formulation | one registered (`plan.Technique`) | comptime parameter of `op.run`, `Batch(T)` |
 | limiting | whether a model declares `limit` | EM1 (`DEVpnjlim`) and SQL (`DEVfetlim`, `DEVlimvds`) do, the other three do not | comptime `contract.declares`, per batch |
 | ladder rung | which solve a lane runs next | plain Newton, gmin stepping (dynamic, fixed), the devices' own gmin, source stepping (Gillespie, fixed), Newton from rest in time; the third and the last by the lane alone (`operating_point/late.zig`, C11) | closed enum `Phase` with an exhaustive switch, per lane at a solve's end |
@@ -943,7 +943,7 @@ the same `commit_snapshot` stage when a model declares it (T16).
 | 1 | Nested dissection | none | exact | taken out on 26 December 2026: no deck got it (DECISIONS K14) |
 | 3 | A6 adjoint sampled noise | `src/analysis/tnoise.zig`, `src/small_signal/sampled_noise.zig` | analysis | real, on the published run, without events (DECISIONS TN1) |
 | 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig`; the shared factor `src/operating_point/root.zig` (`chord`), `sparse_lu.solveShared` | estimator | real; the shared factor under a pin (DECISIONS RM8) |
-| 5 | N2 torn Krylov | `src/solver/linear/torn_krylov/` (and `gmres.zig`) | tolerance | real; proven by default; runs where the session pins it, since g is not measured per circuit (DECISIONS TK1 to TK9, BENCH section 16) |
+| 5 | N2 torn Krylov | none | tolerance | taken out on 26 December 2026: it lost on three of its four circuits (DECISIONS TK1) |
 | 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | exact | real, pinned |
 | 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig`, `src/operating_point/waves.zig` | mode | real, chosen for dear devices |
 | 8 | S4 warped envelope | `src/solver/integrate/warped_envelope.zig` | analysis | known gap |

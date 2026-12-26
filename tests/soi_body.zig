@@ -195,7 +195,7 @@ test "its transient at SPICE's options is ngspice's within a thousandth of the s
     }
 }
 
-test "behind a supply mesh the torn solver, the thin factor and the held one agree with the sparse" {
+test "behind a supply mesh the thin factor and the held one agree with the sparse" {
     // Oracle: the sparse factor's run, which the fixture's deck holds to ngspice; within a thousandth
     // of the swing, as ngspice's. The held factor counts the body as a node since HF12.
     const gpa = testing.allocator;
@@ -206,7 +206,7 @@ test "behind a supply mesh the torn solver, the thin factor and the held one agr
     const queries: []const core.Query = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } };
     const asked: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 4e-10, .print_step = 2e-12 }} };
     const sparse = try session(gpa, arena.allocator(), &circuit, queries, asked, .{ .linear = .sparse_lu, .ordering = .minimum_degree });
-    for ([_]plan.Overrides{ .{ .linear = .torn_krylov }, .{ .ordering = .independent_sets }, .{ .linear = .held_factor } }) |overrides| {
+    for ([_]plan.Overrides{ .{ .ordering = .independent_sets }, .{ .linear = .held_factor } }) |overrides| {
         const report = try session(gpa, arena.allocator(), &circuit, queries, asked, overrides);
         errdefer std.debug.print("{any} {any}\n", .{ overrides.linear, overrides.ordering });
         try testing.expectApproxEqRel(sparse.results[0].data[output], report.results[0].data[output], 1e-6);
