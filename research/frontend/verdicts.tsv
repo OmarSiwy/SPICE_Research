@@ -353,7 +353,7 @@ refused	hspice/behavioural_capacitor_ctype0.sp	'ctype' of an C is not read
 refused	hspice/behavioural_capacitor_ctype1.sp	'ctype' of an C is not read
 refused	hspice/behavioural_inductor_ltype.sp	a value that follows a current is not built
 wrong	hspice/behavioural_resistor.sp	DC transfer characteristic: i(vc)[0] = -0.0018272572, not -0.0018181818181818182, 4988.71 tolerances off; kept: HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; ngspice 47 counts from 27 and says -1.827257196e-03 A on this deck, as ours
-refused	hspice/behavioural_sources.sp	a controlled source by 'poly' is not built, only a linear one and one by value
+pass	hspice/behavioural_sources.sp	
 refused	hspice/behavioural_time_delay.sp	a controlled source by 'delay' is not built, only a linear one and one by value
 refused	hspice/checks.sp	'.check' is no card this reader knows
 refused	hspice/checks_ngspice.sp	'.check' is no card this reader knows
@@ -1049,7 +1049,7 @@ pass	tran/txl_tran_matched_step.sp
 pass	tran/txl_tran_mismatched_load.sp	
 pass	tran/txl_tran_sine_past_2048.sp	
 pass	tran/txl_wide_batch_1000.sp	
-wrong	tran/uic_t0_row.sp	Transient Analysis: v(b)[0] = 0.000199980002, not 0.0, 199.98 tolerances off
+wrong	tran/uic_t0_row.sp	Transient Analysis: v(b)[0] = 1.99998e-05, not 0.0, 19.9998 tolerances off
 pass	tran/vdmos_gate_charge.sp	
 refused	tran/zero_abstol_vntol.sp	'abstol' is out of its range
 refused	tran/zero_vntol_chgtol.sp	'vntol' is out of its range
