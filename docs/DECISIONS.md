@@ -2014,8 +2014,13 @@ has its tables); a comma list names some. `gummel_poon` maps and compiles
 but nothing in the suites or the bench uses it, and it would add a
 ReleaseFast library to every build (docs/BENCH.md section 11 has
 every model). `all` is the 48 models the core compiles, and `bsimcmg` since
-M15: what the mapping takes less the NQS PSPs, whose size exceeds the core's
-comptime quotas (request 30); `zig build check -Dmodels=all` passes. The suites name
+M15; `zig build check -Dmodels=all` passes.
+*Since 26 December 2026* 15 files that no build compiled are gone, 7,582 lines; they stand in 3dbc33f5. Named one by one, each stopped in `src/vera/tables.zig`,
+for VerA generates them all: the lines, delays, Laplace sources, S and W elements remember an array (`coupled_tlines`, `lossy_tline`, `sparam_1`, `tline`, `vccs_delay`,
+`vcvs_delay`, `vcvs_laplace`, `wline_1`), others an integer wider than 53 bits (`coupled_ltra`, `cswitch`, `txl`, `vswitch`), `ltra` has a `setupInstance`, and
+`asmhemt` and `mvsg` are past 64 charge sites. The core has a line, a switch and delayed sources of its own.
+*Eleven compile and are in no `all`* (`unjudged` in `build/models.zig`, until then a list that said naming one stops the build): BSIM-BULK, BSIM-IMG, BSIMSOI, the four HiSIMs, the two NQS PSPs,
+`mosvar` and `r3_cmc`. Naming one builds it; nobody has judged what it answers, and `hisim2_va` is in dispute (docs/research/16-log.md). They are off `all` for the time they take to compile and for that. The suites name
 `bsim4va` and `psp103` (and the device suite `diode` and `mos1` through
 its default cards), so `zig build test` needs them in the choice.
 Alternative: always build every model, about 90 libraries.
