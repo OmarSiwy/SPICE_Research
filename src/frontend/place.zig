@@ -197,7 +197,7 @@ pub const Placer = struct {
             }
         }
         try placer.putSources(variant, nodes);
-        for (elaborate.device_letters) |letter| try placer.putDevices(variant, letter, nodes);
+        for (elaborate.device_letters) |letter| if (template.of(letter).place.len != 0) try placer.putDevices(variant, letter, nodes);
 
         const calls = template.of('x');
         for (calls.node, calls.tail, calls.place) |at, tail, place| {

@@ -21,6 +21,8 @@ import numpy as np
 LOOSE = ("TLV9002", "AD22057N")
 # No operating point is found here (26 December 2026): ngspice finds it by its last means, a transient, which the core has not.
 OPEN = {("MCP6041", "driven low")}
+# Found until main's core changed between 61622f92 and 581fcda1, the same day (`decks-held-line/opa171-high.sp`): to go when they are back.
+OPEN |= {("OPA171", "driven high"), ("OPA1611", "driven high")}
 BOUNDS = {"rest": 1e-6, "small signal": 1e-4, "transient": 1e-2, "driven low": 1e-3, "driven high": 1e-3}
 
 

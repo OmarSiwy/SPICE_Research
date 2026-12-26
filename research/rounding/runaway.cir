@@ -1,0 +1,34 @@
+A loop behind which 100 uF stands with a gain of 1,000: noise at tiny steps that the step control takes for error (DECISIONS SC18, an open lead)
+* 61622f92 runs it in 2,801,022 points and stops at reltol=1.01e-3; with SC18 as of 0de7f16a it stops at 0.477 us and runs at 1.01e-3 in 2,762,593.
+* At abstol=1e-9 it takes 439,667 points on the one and 236 on the other, at reltol=2e-3 230 on both.
+vi ip 0 pulse(0.375 0.4875 100n 20n 20n 300n 2u)
+eref r 0 z 0 1
+rz z 0 1k
+g1 r a ip in 119m
+ra a r 100k
+g2 r b a r 1u
+rb b r 10meg
+e3 h r b r 100k
+r9 h m 10
+r10 m r 1u
+go 0 o m r 10m
+ro o 0 1k
+d1 o 0 d
+d2 b r d
+q1 a2 in e 0 n
+re e 0 100k
+ra2 a2 r 1meg
+.model d d is=1e-15
+.model n npn level=1 bf=1e6
+rf o in 10k
+rg in 0 10k
+ca a a3 100u
+rc a3 r 10k
+g4 r y a3 r 100
+ry y r 1
+cy y y2 10f
+r2 y2 r 100
+g5 r w y2 r 10
+rw w r 1
+.tran 5n 1u
+.end
