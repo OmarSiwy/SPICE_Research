@@ -122,3 +122,14 @@ m2 d g 0 b2 x w=5u l=0.25u
 .model x nmos level=8 version=3.1 tox=5n vth0=0.5
 .tran 2p 0.9n
 .end
+=== ideal-coils-in-series
+* 283 points in ngspice and on main c3acecb9; the first form of coils sensed by F (72044cf2) stops at its first: what is left of the sensing node's row is under the solver's 1e-13
+v1 s 0 pulse(0 1 0 30p 30p 1u 2u)
+rs s a 50
+l1 0 a 20u
+ca a 0 70p
+l2 a b 20u
+cb b 0 1p
+k1 l1 l2 1
+.tran 20n 4u
+.end

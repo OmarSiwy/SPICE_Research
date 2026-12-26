@@ -18,6 +18,8 @@ const sched = @import("sched");
 const plan = @import("plan");
 const run = @import("run");
 const analyses = @import("analyses");
+const device = @import("device");
+const adrift = @import("operating_point").adrift;
 const continuation = @import("solver").nonlinear.continuation;
 const examples = @import("fixtures/models/circuits.zig");
 const Circuit = core.circuit.Circuit;
@@ -154,4 +156,60 @@ test "nodes that only capacitors reach stand where they divide the voltage from 
             }
         }
     };
+}
+
+test "a controlled current that reads the node it feeds holds that node, and one that reads another does not" {
+    // Oracle: by hand, each node's own equation at rest. `gain (v(c) - v(d))` from `a` to `b` moves with `v(a)` where `c` is
+    // `a`: a conductance to ground there, and between two nodes where the deck ties both pairs. Read elsewhere it is a
+    // source, and a gate moves a current and takes none; on its transistor's drain it is a diode. One that reads `x` against `y`
+    // leaves both free to shift together, tied to each other or not; one that takes from `x` by `x` against a held node sets it to that node's volts.
+    // A gate behind its own resistance (rgatemod) is a gate, though it passes a current to its inner nodes, and one that follows the channel's current.
+    const gpa = testing.allocator;
+    const Card = enum { source, transistor, resisted_1, resisted_2, resisted_3 };
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    // The terminals by node: ground, `x`, `y`, and `z`, which a resistor holds. Then the nodes without a path, and whether a
+    // resistor ties `x` to `y`.
+    for ([_]struct { Card, [4]u2, []const u32, bool }{
+        .{ .source, .{ 1, 0, 1, 0 }, &.{1}, false },
+        .{ .source, .{ 0, 1, 1, 0 }, &.{1}, false },
+        .{ .source, .{ 1, 0, 3, 0 }, &.{ 0, 1 }, false },
+        .{ .source, .{ 1, 3, 1, 3 }, &.{1}, false },
+        .{ .source, .{ 1, 2, 1, 2 }, &.{ 0, 1 }, false },
+        .{ .source, .{ 3, 0, 1, 0 }, &.{ 0, 1 }, false },
+        .{ .source, .{ 0, 1, 1, 2 }, &.{ 0, 1 }, true },
+        .{ .transistor, .{ 1, 1, 0, 0 }, &.{1}, false },
+        .{ .transistor, .{ 3, 1, 0, 0 }, &.{ 0, 1 }, false },
+        .{ .source, .{ 1, 0, 1, 3 }, &.{1}, false },
+        .{ .resisted_1, .{ 3, 1, 0, 0 }, &.{ 0, 1 }, false },
+        .{ .resisted_2, .{ 3, 1, 0, 0 }, &.{ 0, 1 }, false },
+        .{ .resisted_3, .{ 3, 1, 0, 0 }, &.{ 0, 1 }, false },
+        .{ .resisted_1, .{ 1, 1, 0, 0 }, &.{1}, false },
+    }) |case| {
+        errdefer std.debug.print("{t} {any}\n", .{ case[0], case[1] });
+        var circuit = built: {
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 8, .resistors = 2, .capacitors = 2, .batches = 1 });
+            errdefer b.deinit();
+            const nodes = [4]core.circuit.NodeId{ ground, b.node("x"), b.node("y"), b.node("z") };
+            b.resistor(nodes[3], ground, 1e3);
+            if (case[3]) b.resistor(nodes[1], nodes[2], 1e3);
+            for (nodes[1..3]) |node| b.capacitor(node, ground, 1e-12);
+            const kind: device.Kind = if (case[0] == .source) .vccs else .bsim4va;
+            const mode: f64 = @floatFromInt(@backingInt(case[0]) -| 1);
+            const words = try device.prepare(gpa, kind, if (case[0] == .source) &.{.{ .name = "gain", .value = 1e-6 }} else &.{ .{ .name = "rgatemod", .value = mode }, .{ .name = "rshg", .value = 5 } }, &.{});
+            defer gpa.free(words);
+            const card = try device.productionCard(&b, kind, words, 1);
+            var terminals: [4]core.circuit.NodeId = undefined;
+            for (&terminals, case[1]) |*terminal, node| terminal.* = nodes[node];
+            try card.instance(&b, &terminals, &.{});
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        const found = try adrift.of(gpa, &circuit, &pool, .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) });
+        defer gpa.free(found);
+        try testing.expectEqual(case[2].len, found.len);
+        for (case[2], found) |due, node| try testing.expectEqual(due, node.index());
+    }
 }

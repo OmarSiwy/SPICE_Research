@@ -125,8 +125,8 @@ pub fn Context(comptime T: type) type {
 /// session row `lanes.rows[l]` at its row of `table`. Writes into that row
 /// of `outcome` its waveform (per frequency: the frequency, the output's
 /// density per root hertz as `noise` publishes it, each source's share in
-/// the output's unit squared per hertz) and whether
-/// every solve met its tolerance. Allocates its planes from `gpa` and frees
+/// the output's unit squared per hertz), up to the first frequency whose
+/// solve did not end, and whether there was none. Allocates its planes from `gpa` and frees
 /// them before it returns; the waveform is grown with `gpa`. Errors:
 /// `OutOfMemory`. Asserts an output unknown of the circuit.
 pub fn run(
@@ -144,6 +144,7 @@ pub fn run(
     for (lanes.rows, 0..) |session_row, lane| {
         const row = table[lanes.parameterRow(lane)];
         assert(row.output.index() < n);
+        assert(row.against != row.output);
         const points = outcome.waveforms[lanes.prerequisite(lane, 0).index()].points.items;
         var conversion: periodic.Conversion(T) = try .init(gpa, context, points);
         defer conversion.deinit(gpa);
@@ -167,7 +168,8 @@ pub fn run(
         const waveform = &outcome.waveforms[session_row.index()];
         for (0..row.sweep.count()) |index| {
             const hertz = row.sweep.frequency(@intCast(index));
-            converged = try conversion.solve(gpa, context, 2 * std.math.pi * hertz, .transposed, rhs[0 .. 2 * plane]) and converged;
+            converged = try conversion.solve(gpa, context, 2 * std.math.pi * hertz, .transposed, rhs[0 .. 2 * plane]);
+            if (!converged) break;
 
             const published = probe.begin(site.io);
             const y = conversion.solution();

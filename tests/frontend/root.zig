@@ -425,6 +425,104 @@ test "a minus is of the power behind it, in a source that follows the circuit as
     }
 }
 
+test "the same warning on the same line of two files is said of both, and counted once each" {
+    // Oracle: by hand.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var folder = testing.tmpDir(.{});
+    defer folder.cleanup();
+    for ([_][2][]const u8{ .{ "a.inc", ".model d1 d is=1e-14 zzq=1\n" }, .{ "b.inc", ".model d1b d is=2e-14 zzq=1\n" } }) |file| try folder.dir.writeFile(testing.io, .{ .sub_path = file[0], .data = file[1] });
+    const at = try arena.allocator().print(".zig-cache/tmp/{s}", .{folder.sub_path});
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    _ = try answerWith(arena.allocator(), &notes, try arena.allocator().print("two\nv1 a 0 1\nd1 a 0 d1\nd2 a 0 d1b\n.include {s}/a.inc\n.include {s}/b.inc\n.step v1 1 3 1\n.op\n", .{ at, at }));
+    try testing.expectEqual(2, notes.rows.items.len);
+    try testing.expectEqual(2, notes.warnings);
+    try testing.expect(!std.mem.eql(u8, notes.rows.items[0].path, notes.rows.items[1].path));
+}
+
+test "a bin's limits that go by a parameter are of each call, however they are written" {
+    // Oracle: the same limits in braces, which ngspice 47 has at 16.5 and 57.0 uA; by hand, a length of 1.5 um is in the second
+    // bin where the edge is at 1 um and in the first where it is at 2.
+    const deck = "bins\nva a 0 1\nvb b 0 1\nx1 a s k={A}\nx2 b s k={B}\n.subckt s d k=1\nm1 d d 0 0 n w=1u l=1.5u\n" ++
+        ".model n.1 nmos level=54 vth0=0.3 lmin=0.1u lmax={E} wmin=0.1u wmax=10u\n.model n.2 nmos level=54 vth0=0.6 lmin={E} lmax=9u wmin=0.1u wmax=10u\n.ends\n.op\n";
+    for ([_][2][]const u8{ .{ "1", "2" }, .{ "2", "1" } }) |calls| for ([_][]const u8{ "{1u*k}", "1u*k", "'1u*k'" }) |edge| {
+        errdefer std.debug.print("k={s} first, edge {s}\n", .{ calls[0], edge });
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var text: []const u8 = deck;
+        for ([_][2][]const u8{ .{ "{A}", calls[0] }, .{ "{B}", calls[1] }, .{ "{E}", edge } }) |put| text = try std.mem.replaceOwned(u8, a, text, put[0], put[1]);
+        const told = try answer(a, text);
+        for ([_][]const u8{ "i(va)", "i(vb)" }, calls) |name, k| {
+            const due: f64 = if (k[0] == '1') -1.65066e-5 else -5.70186e-5;
+            try testing.expectApproxEqRel(due, try last(told.results[0], name), 1e-3);
+        }
+    };
+}
+
+test "a node called ground is node 0, and it is said once where ngspice has another" {
+    // Oracle: by hand, node 0 in each; ngspice 47 has 0.5 V at `b` in the second and a third in the others, for there it is a node of its own.
+    for ([_]struct { []const u8, u32 }{
+        .{ "r1 a ground 1k\nr2 ground b 1k\n", 4 },
+        .{ "x1 a b s\n.subckt s p ground\nr1 p ground 1k\n.ends\n", 5 },
+        .{ ".global ground\nr1 a ground 1k\nr2 GROUND b 1k\n", 4 },
+        .{ "x1 a b s\n.subckt s p q\nr1 p ground 1k\nr2 ground q 1k\n.ends\n", 6 },
+        .{ "r1 a gnd 1k\nr2 0 b 1k\nrground a b2 1k\n", 0 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "word\nv1 a 0 1\nr3 b 0 1k\n", case[0], ".op\n" }));
+        try testing.expectEqual(0, try last(told.results[0], "v(b)"));
+        for (told.results[0].varnames) |name| try testing.expect(std.mem.find(u8, name, "ground") == null or name[0] != 'v');
+        try testing.expectEqual(@intFromBool(case[1] != 0), notes.rows.items.len);
+        if (case[1] != 0) try testing.expectEqual(case[1], notes.rows.items[0].line);
+    }
+}
+
+test "both coefficients of a tc may be computed" {
+    // Oracle: ngspice 47 on the same deck: 0.4866180 V, with the second in braces and without.
+    for ([_][]const u8{ "2u", "{2u}", "'1u*2'", "{k}" }) |second| {
+        errdefer std.debug.print("{s}\n", .{second});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "tc\n.param k=2u\nv1 a 0 1\nr1 a b 1k tc=1m ", second, "\nr2 b 0 1k\n.temp 77\n.op\n" }));
+        try testing.expectApproxEqAbs(0.4866180, try last(told.results[0], "v(b)"), 1e-7);
+    }
+}
+
+test "ground is ground in a pair of an output, by each of its names" {
+    // Oracle: ngspice 47's `.meas` with `v(0,b)` and `v(a,gnd)` in a `par()`; the spectra are those of the node alone.
+    const gpa = testing.allocator;
+    for ([_][]const u8{ "0", "gnd", "GND", "ground" }) |ground| {
+        errdefer std.debug.print("{s}\n", .{ground});
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(gpa);
+        defer notes.deinit();
+        const text = try std.mem.replaceOwned(u8, arena.allocator(), "pair\nv1 a 0 sin(0 1 1meg)\nr1 a b 1k\nr2 b 0 1k\n.tran 5n 2u\n.meas tran m1 max v(a,GG)\n.meas tran m2 max v(GG,b)\n" ++
+            ".meas tran m3 max par('v(a,GG)*2')\n.meas tran m4 max par('v(GG,b)*2')\n.meas tran m5 max par('v(b)-v(GG)')\n.meas tran m6 max v(GG)\n.four 1meg v(b,GG)\n.fft v(GG,b) np=64\n", "GG", ground);
+        const told = try answerWith(arena.allocator(), &notes, text);
+        try testing.expectEqual(0, notes.rows.items.len);
+        // The wave, the harmonics and their figures, the spectrum and its figures.
+        try testing.expectEqual(5, told.results.len);
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+        defer deck.deinit();
+        const cards = try deck.measures(arena.allocator(), &notes, .{});
+        const values = try arena.allocator().alloc(f64, cards.len);
+        output.measureValues(cards, .tran, told.results[0], values);
+        for ([_]f64{ 1, 0.5, 2, 1, 0.5, 0 }, values, cards) |due, value, card| {
+            errdefer std.debug.print("{s}\n", .{card.name});
+            try testing.expectApproxEqAbs(due, value, 1e-3);
+        }
+    }
+}
+
 test "a minus in a measurement is of the power behind it, as everywhere, and told where ngspice's is not" {
     // Oracle: ngspice 47's `.meas` on each, but for the three with a note, which are by mathematics: there it says 14, 0.5 and 0.015625.
     const gpa = testing.allocator;
@@ -862,6 +960,50 @@ test "a parameter's value is all that stands behind it, and on a card of several
     }
 }
 
+test "a controlled source that names its gain or itself, and two backslashes at a line's end" {
+    // Oracle: the plain writing of the same cards; ngspice 47 reads each of these as that.
+    try expectEqualDecks(
+        \\forms \\
+        \\ of cards
+        \\v1 a 0 1.5
+        \\e1 b 0 a 0 gain=2
+        \\e2 c 0 VCVS a b {1+1}
+        \\e3 (d 0) vcvs (a b) gain = 2
+        \\g1 b 0 a 0 gain=2m m=3
+        \\g2 b 0 vccs a 0 2m
+        \\f1 c 0 v1 gain=2
+        \\f2 c 0 cccs v1 2
+        \\h1 e 0 v1 gain=2k
+        \\h2 f 0 ccvs v1 2k
+        \\* a comment's own goes nowhere \\
+        \\vk k 0 dc \\  
+        \\3 \\
+        \\ac 1
+        \\r1 k 0 {1k + \\
+        \\1k}
+        \\.param x = 1k + \\
+        \\2k
+        \\r2 k 0 {x}
+        \\.op
+    ,
+        \\plain
+        \\v1 a 0 1.5
+        \\e1 b 0 a 0 2
+        \\e2 c 0 a b 2
+        \\e3 d 0 a b 2
+        \\g1 b 0 a 0 2m m=3
+        \\g2 b 0 a 0 2m
+        \\f1 c 0 v1 2
+        \\f2 c 0 v1 2
+        \\h1 e 0 v1 2k
+        \\h2 f 0 v1 2k
+        \\vk k 0 dc 3 ac 1
+        \\r1 k 0 2k
+        \\r2 k 0 3k
+        \\.op
+    );
+}
+
 test "an element takes ngspice's second names, as its model's card does" {
     // Oracle: ngspice 47 on these decks. `min` puts the odd end of four fingers at the source, and the drain leaks more;
     // the reader knew neither name on an element.
@@ -1200,6 +1342,21 @@ test "an output between two nodes is one, whatever is asked of it" {
     try testing.expectApproxEqRel(@sqrt(variance), try last(run_to.results[run_to.results.len - 1], "onoise"), 1e-3);
 }
 
+test "an all-pass lattice has its zero in the right half, whichever node comes first" {
+    // Oracle: by hand, `v(b,c) = (1 - s) / (1 + s)` in units of 1 / RC, of which each arm alone has no such zero; and at rest each
+    // resistor's noise stands on its own node, `sqrt(8 k T R)` for the difference.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const low = "r1 a b 1k\nc1 b 0 1n\n";
+    const high = "c2 a c 1n\nr2 c 0 1k\n";
+    for ([_][]const u8{ low ++ high, high ++ low }) |arms| for ([_][]const u8{ "b,c", "c,b" }) |across| {
+        const told = try answer(arena.allocator(), try arena.allocator().print("lattice\nv1 a 0 ac 1\n{s}.pz v({s}) v1\n.noise v({s}) v1 lin 1 1 1\n", .{ arms, across, across }));
+        try testing.expectEqual(4, told.results[0].varnames.len);
+        for ([_]f64{ -1e6, -1e6, -1e6, 1e6 }, 0..) |root, at| try testing.expectApproxEqRel(root, told.results[0].data[2 * at], 1e-6);
+        try testing.expectApproxEqRel(@sqrt(8 * 1.380649e-23 * 300.15 * 1e3), try last(told.results[1], "onoise_spectrum"), 1e-6);
+    };
+}
+
 test "zeros where there are none are an answer, and written as one beside the others" {
     // Oracle: by hand: an RC has a pole at -1e6 and no zero, two resistors have neither.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -1240,6 +1397,40 @@ test "a resistor of its own temperature has the noise of that, and the same sens
     try testing.expectApproxEqRel(@sqrt(whole), try last(told.results[0], "onoise_spectrum"), 1e-6);
     const alone = try answer(arena.allocator(), deck ++ ".sens v(b)\n");
     for ([_][]const u8{ "r1", "r2", "r3", "x1.r4" }) |name| try testing.expectApproxEqRel(try last(alone.results[0], name), try last(told.results[1], name), 1e-9);
+}
+
+test "noise is made at the circuit's temperature, whichever analysis asks for it" {
+    // Oracle: by hand, 4 k T R with R by its coefficients, a U line's resistors in a row, k T / C; and for the transistor
+    // ngspice 47's `onoise_spectrum` of the same deck, 1/f noise at 1 kHz and white at 1 MHz.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const boltzmann = 1.380649e-23;
+    for ([_]f64{ -40, 27, 125 }, [_][2]f64{ .{ 5.8845312e-8, 1.3902407e-8 }, .{ 5.5508208e-8, 1.5846702e-8 }, .{ 5.3556336e-8, 1.8643661e-8 } }) |celsius, amplifier| {
+        errdefer std.debug.print("at {d} degrees\n", .{celsius});
+        const kelvin = celsius + 273.15;
+        const above = celsius - 27;
+        const Case = struct { []const u8, []const u8, f64, f64 };
+        for ([_]Case{
+            .{ "v1 a 0 ac 1\nr1 a b 1k tc1=1m tc2=2u\n.noise v(b) v1 lin 1 1k 1k", "onoise_spectrum", @sqrt(4 * boltzmann * kelvin * 1e3 * (1 + 1e-3 * above + 2e-6 * above * above)), 1e-9 },
+            .{ "v1 a 0 ac 1\nr1 a b 1k dtemp=20\n.noise v(b) v1 lin 1 1k 1k", "onoise_spectrum", @sqrt(4 * boltzmann * (kelvin + 20) * 1e3), 1e-9 },
+            .{ "v1 a 0 ac 1\nr1 a b 1k temp=60\n.noise v(b) v1 lin 1 1k 1k", "onoise_spectrum", @sqrt(4 * boltzmann * 333.15 * 1e3), 1e-9 },
+            .{ "v1 a 0 ac 1\nu1 a b 0 um l=1m n=3\n.model um urc rperl=1meg cperl=1p\n.noise v(b) v1 lin 1 1 1", "onoise_spectrum", @sqrt(4 * boltzmann * kelvin * 1e3), 1e-6 },
+            .{ "v1 a 0 sin(0 1 1meg) ac 1\nr1 a b 1k\n.hb 1meg 4\n.hbnoise v(b) v1 lin 1 1k 1k", "onoise_spectrum", @sqrt(4 * boltzmann * kelvin * 1e3), 1e-9 },
+            .{ "v1 a 0 pulse(0 1 0 1n 1n 1 2)\nr1 a b 1k\nc1 b 0 1p\n.tran 10p 20n\n.trannoise v(b) time=20n", "onoise", @sqrt(boltzmann * kelvin / 1e-12), 1e-3 },
+        }) |case| {
+            errdefer std.debug.print("{s}\n", .{case[0]});
+            const told = try answer(arena.allocator(), try arena.allocator().print("warm\n{s}\n.temp {d}\n", .{ case[0], celsius }));
+            const found = for (told.results) |result| {
+                if (last(result, case[1])) |value| break value else |_| {}
+            } else return error.NoNoise;
+            try testing.expectApproxEqRel(case[2], found, case[3]);
+        }
+        const deck = "warm\nvd vdd 0 1.8\nvg g 0 dc 0.8 ac 1\nm1 d g 0 0 nm w=10u l=1u\nrd vdd d 5k tc1=1m\n.model nm nmos level=1 vto=0.5 kp=200u lambda=0.05 tox=10n kf=1e-26 af=1\n.temp {d}\n.noise v(d) vg lin 1 {s} {s}\n";
+        for ([_][]const u8{ "1k", "1meg" }, amplifier) |hertz, due| {
+            const told = try answer(arena.allocator(), try arena.allocator().print(deck, .{ celsius, hertz, hertz }));
+            try testing.expectApproxEqRel(due, try last(told.results[0], "onoise_spectrum"), 2e-5);
+        }
+    }
 }
 
 test "a library gives its section, and files are found beside the one that names them" {
@@ -2099,6 +2290,70 @@ test "a HICUM card of level 8 has its delay unless it names a release of 2.3 or 
     }
 }
 
+test "a HICUM card that names no release has its HJEI, and the reader says what release to write" {
+    // Oracle: ngspice 47's collector current; its 2.4.0 and our 3.2.0 are 1e-3 apart on this card, HJEI is worth 43% and 60.
+    if (!@hasField(device.Kind, "hicumL2_va")) return error.SkipZigTest; // `-Dmodels=all` has it
+    for ([_]struct { []const u8, f64, usize }{ .{ "hjei=2", 6.0999631e-6, 1 }, .{ "hjei=0.5", 1.7129434e-5, 1 }, .{ "", 1.0689088e-5, 1 }, .{ "hjei=2 flcomp=2.4", 6.0999631e-6, 0 } }) |card| {
+        errdefer std.debug.print("{s}\n", .{card[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const deck = try std.mem.concat(arena.allocator(), u8, &.{ "release\nvg g 0 0.85\nvd d 0 1\nq1 d g 0 0 x\n.model x npn level=8 c10=1e-32 qp0=5e-14 cjei0=1e-13 cjci0=5e-14 t0=5p rci0=50 rbi0=50 re=5 rcx=10 rbx=10 ibeis=1e-20 ", card[0], "\n.op\n" });
+        const told = try answerWith(arena.allocator(), &notes, deck);
+        try testing.expectApproxEqRel(-card[1], try last(told.results[0], "i(vd)"), 2e-3);
+        try testing.expectEqual(card[2], notes.rows.items.len);
+    }
+}
+
+test "a number without a name is an area right behind the model alone, and else of the list before it or refused" {
+    // Oracle: ngspice 47 on each card, `print i(v1)`; what it refuses is refused here. Of a MESFET of level 1 it forgets an area
+    // without its name (`inp2z.c`), and is told of; a diode's it cannot read, for its name is then looked for in the number.
+    const q = "v1 a 0 3\nv2 b 0 0.7\n.model qm npn is=1e-16 bf=100\n";
+    const j = "v1 a 0 3\nv2 g 0 0\n.model jm njf vto=-2 beta=1e-4\n";
+    const z = "v1 a 0 3\nv2 g 0 0\n.model zm nmf level=1 vto=-2 beta=1e-3 alpha=2\n";
+    const d = "v1 a 0 0.6\n.model dm d is=1e-14\n";
+    const m = "v1 a 0 3\nv2 g 0 2\n.model n nmos level=1 vto=0.7 kp=1e-4\n";
+    for ([_]struct { []const u8, ?f64, bool }{
+        .{ q ++ "q1 a b 0 qm 2", -1.13407e-4, false },                       .{ q ++ "q1 a b 0 0 qm 2 off", -1.13407e-4, false },
+        .{ q ++ "q1 a b 0 qm ic=0.7 2", -5.67035e-5, false },                .{ q ++ "q1 a b 0 qm ic=0.7 0", -5.67035e-5, false },
+        .{ q ++ "q1 a b 0 0 qm ic=0.7, 2", -5.67035e-5, false },             .{ q ++ "q1 a b 0 qm ic={0.7} '1+1' area=3", -1.70110e-4, false },
+        .{ q ++ "q1 a b 0 qm 2 ic=0.7 0", -1.13407e-4, false },              .{ q ++ "q1 a b 0 qm ic=0.7 2 3", null, false },
+        .{ q ++ "q1 a b 0 qm off 2", null, false },                          .{ q ++ "q1 a b 0 qm temp=50 2", null, false },
+        .{ q ++ "q1 a b 0 qm m=2 3", null, false },                          .{ q ++ "q1 a b 0 qm 2 3", null, false },
+        .{ q ++ "q1 a b 0 qm (2)", null, false },                            .{ q ++ "q1 a b 0 qm, 2", null, false },
+        .{ j ++ "j1 a g 0 jm 2 off", -8e-4, false },                         .{ j ++ "j1 a g 0 jm ic=1 2", -4e-4, false },
+        .{ j ++ "j1 a g 0 jm ic=1 0", -4e-4, false },                        .{ j ++ "j1 a g 0 jm off 2", null, false },
+        .{ j ++ "j1 a g 0 jm ic=1 2 3", null, false },                       .{ z ++ "z1 a g 0 zm ic=1 2", -2.5e-3, false },
+        .{ z ++ "z1 a g 0 zm ic=1 0 area=2", -5e-3, false },                 .{ z ++ "z1 a g 0 zm 2", -5e-3, true },
+        .{ d ++ "d1 a 0 dm 2", -2.37439e-4, false },                         .{ d ++ "d1 a 0 dm ic=0.5", -1.18720e-4, false },
+        .{ d ++ "d1 a 0 dm ic=0.5 2", null, false },                         .{ d ++ "d1 a 0 dm off 2", null, false },
+        .{ m ++ "m1 a g 0 0 n w=10u l=1u ic=1 0 0", -8.45e-4, false },       .{ m ++ "m1 a g 0 0 n ic=1 0 0 w=10u l=1u", -8.45e-4, false },
+        .{ m ++ "m1 a g 0 0 n w=10u l=1u off ic=1 0 m=2", -1.69e-3, false }, .{ m ++ "m1 a g 0 0 n w=10u l=1u ic=1 0 0 5", null, false },
+        .{ m ++ "m1 a g 0 0 n 2 w=10u l=1u", null, false },
+    }) |case| {
+        // A build without the model of a card has nothing to say of it; `-Dmodels=all` has them.
+        if (std.mem.find(u8, case[0], "\nq1") != null and !@hasField(device.Kind, "gummel_poon")) continue;
+        if (std.mem.find(u8, case[0], "\nj1") != null and !@hasField(device.Kind, "jfet")) continue;
+        if (std.mem.find(u8, case[0], "\nz1") != null and !@hasField(device.Kind, "mes")) continue;
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "bare\n", case[0], "\n.op\n" }));
+        const due = case[1] orelse {
+            try testing.expectError(error.Refused, told);
+            continue;
+        };
+        try testing.expectApproxEqRel(due, try last((try told).results[0], "i(v1)"), 1e-4);
+        const is_told = for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, "forgets the area of a MESFET") != null) break true;
+        } else false;
+        try testing.expectEqual(case[2], is_told);
+    }
+}
+
 test "a device runs at the circuit's temperature, at one of its own, or so much warmer" {
     // Oracle: ngspice 47 on the same deck, `print` with nine digits. BSIM4 is
     // held to 1e-3, for its version is another; the others to 1e-5.
@@ -2365,4 +2620,22 @@ test "a damaged deck is read or refused, never more" {
     }
     // Most damage is a fault; some is a new name or a lost comment, and those run the whole way.
     try testing.expect(accepted > 40);
+}
+
+test "a floating gate behind its own resistance rests where one without it does, and is told" {
+    // Oracle: ngspice 47 by its transient op in steps of 1 ps, 0.557332 V without the resistance; a resistance no current flows in moves nothing.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "0", "1", "2" }) |mode| {
+        errdefer std.debug.print("rgatemod {s}\n", .{mode});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const deck = try arena.allocator().print("float\n.option reltol=1e-6\n.model n nmos level=54 version=4.8 toxe=1.8e-9 vth0=0.3 u0=300 rshg=5 rgatemod={s}\nv1 a 0 1.2\nc1 a g 10f\nc2 g 0 10f\nrd a d 10k\nm1 d g 0 0 n w=1u l=0.1u\n.op\n", .{mode});
+        const told = try answerWith(arena.allocator(), &notes, deck);
+        try testing.expect(told.statuses[0] == .complete);
+        try testing.expectApproxEqAbs(@as(f64, 0.557332), try last(told.results[0], "v(g)"), 5e-6);
+        for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, "no DC current reaches g") != null) break;
+        } else return error.NotTold;
+    }
 }

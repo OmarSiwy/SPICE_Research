@@ -541,10 +541,10 @@ refused	multi_analysis/bsource_power_ngspice.sp	a power to what follows the circ
 pass	multi_analysis/device_jfet_vds_vgs.sp	
 refused	multi_analysis/device_vbic_ce_amp.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
 refused	multi_analysis/ltra_rc_ac.sp	a line of 'r' and 'c' alone has no delay: a U with a .model of type urc is one
-refused	noise/balanced_temp_0.sp	noise at 0 degrees is not built, only at 27
-refused	noise/balanced_temp_125.sp	noise at 125 degrees is not built, only at 27
+pass	noise/balanced_temp_0.sp	
+pass	noise/balanced_temp_125.sp	
 pass	noise/balanced_temp_27.sp	
-refused	noise/balanced_temp_minus40.sp	noise at -40 degrees is not built, only at 27
+pass	noise/balanced_temp_minus40.sp	
 wrong	noise/behavioural_resistor_noiseless.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 2.87889492e-09, not 2.0356861186096448e-09, 8284.19 tolerances off; kept: ngspice's rule, that a resistor whose value names a voltage makes no noise; ours has a resistor's (docs/DECISIONS.md NL15)
 pass	noise/behavioural_resistor_noisy.sp	
 pass	noise/bench_noise_amp_noise.sp	
@@ -594,10 +594,10 @@ pass	noise/rc_1e-06.sp
 pass	noise/rc_1e-09.sp	
 other	noise/single_frequency.sp	no plot 'Integrated Noise'; ngspice 47 answers this deck as we do
 pass	noise/source_portnum_z0.sp	
-refused	noise/unequal_temp_0.sp	noise at 0 degrees is not built, only at 27
-refused	noise/unequal_temp_125.sp	noise at 125 degrees is not built, only at 27
+pass	noise/unequal_temp_0.sp	
+pass	noise/unequal_temp_125.sp	
 pass	noise/unequal_temp_27.sp	
-refused	noise/unequal_temp_minus40.sp	noise at -40 degrees is not built, only at 27
+pass	noise/unequal_temp_minus40.sp	
 pass	op/balanced_bridge.sp	
 pass	op/bench_adversarial_near_singular.sp	
 pass	op/bench_adversarial_tiny_resistor.sp	
@@ -711,7 +711,7 @@ pass	pac/ideal_multiplier_2.sp
 pass	pac/rc.sp	
 pass	pac/two_poles.sp	
 refused	phasenoise/acphasenoise_rc.sp	'.acphasenoise' is no card this reader knows
-refused	phasenoise/acphasenoise_rc_ngspice.sp	noise at 25 degrees is not built, only at 27
+wrong	phasenoise/acphasenoise_rc_ngspice.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 4.05770501e-09, not 4.057704306475022e-09, 1.73831 tolerances off; kept: the deck's answer has Boltzmann's constant of 2014, 1.38064852e-23, as ngspice; ours is the exact 1.380649e-23 of 2019, whose root is 1.74e-7 more, and so is our noise
 refused	phasenoise/am_noise.sp	'.phasenoise' is no card this reader knows
 refused	phasenoise/lc_oscillator.sp	'.phasenoise' is no card this reader knows
 refused	phasenoise/meas_phasenoise.sp	'.phasenoise' is no card this reader knows
@@ -1054,16 +1054,16 @@ pass	tran/vdmos_gate_charge.sp
 refused	tran/zero_abstol_vntol.sp	'abstol' is out of its range
 refused	tran/zero_vntol_chgtol.sp	'vntol' is out of its range
 refused	tran_noise/hspice_samples.sp	'samples' is not read: the noise is worked out, no sample of it drawn
-refused	tran_noise/hspice_samples_ngspice.sp	noise at 25 degrees is not built, only at 27
+refused	tran_noise/hspice_samples_ngspice.sp	'samples' is not read: the noise is worked out, no sample of it drawn
 refused	tran_noise/hspice_sde_flicker.sp	'method' is not read: the noise is worked out, no sample of it drawn
-refused	tran_noise/hspice_sde_flicker_ngspice.sp	noise at 25 degrees is not built, only at 27
+refused	tran_noise/hspice_sde_flicker_ngspice.sp	'method' is not read: the noise is worked out, no sample of it drawn
 refused	tran_noise/hspice_sde_rc.sp	'method' is not read: the noise is worked out, no sample of it drawn
-refused	tran_noise/hspice_sde_rc_ngspice.sp	noise at 25 degrees is not built, only at 27
+refused	tran_noise/hspice_sde_rc_ngspice.sp	'method' is not read: the noise is worked out, no sample of it drawn
 refused	tran_noise/ideal_clamp_-2.sp	this card is about the '.tran' above it, and there is none
 refused	tran_noise/ideal_clamp_0.sp	this card is about the '.tran' above it, and there is none
 refused	tran_noise/ideal_clamp_2.sp	this card is about the '.tran' above it, and there is none
 refused	tran_noise/jfet_flicker.sp	'fmin' is not read: the noise is worked out, no sample of it drawn
-refused	tran_noise/jfet_flicker_ngspice.sp	noise at 25 degrees is not built, only at 27
+refused	tran_noise/jfet_flicker_ngspice.sp	'fmin' is not read: the noise is worked out, no sample of it drawn
 refused	tran_noise/rc_equilibrium.sp	this card is about the '.tran' above it, and there is none
 refused	variants/alter_cumulative.sp	'.alter' is no card this reader knows
 refused	variants/alter_cumulative_ngspice.sp	'.alter' is no card this reader knows

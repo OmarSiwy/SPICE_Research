@@ -321,6 +321,7 @@ STEPS = "the kept answer is ngspice's at its own steps, 86 to 194 mV from its ow
 TXL = ("over the whole wave, not at this first sample alone, the kept answer of ngspice 44 is 0.48 V from ours at v(2) and 0.56 V at v(3); 47 is within 0.06 V of 44. TXL is no line at such a loss: "
        "this one, 0.72 neper, behind 200 ohm of a 1 V source settles at 1.042 V in 47; the telegraph equations and LTRA say 0.9993, and so does ours (docs/DECISIONS.md T18)")
 OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the manual (7.2.2, IBVeff = IBV AREAeff) and ngspice's source since e828574, whose build says 2.684085039 as ours; 47 says 2.666334846, 45 the corpus' 2.356824272 (docs/DECISIONS.md M13)",
+        "phasenoise/acphasenoise_rc_ngspice.sp": "the deck's answer has Boltzmann's constant of 2014, 1.38064852e-23, as ngspice; ours is the exact 1.380649e-23 of 2019, whose root is 1.74e-7 more, and so is our noise",
         "regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
         "noise/ngspice_mos1_cs.sp": TOTAL, "noise/ngspice_mos3_cs.sp": TOTAL, "noise/ngspice_vdmos_cs.sp": SUMS, "noise/ngspice_vdmos_theta.sp": SUMS,
         "noise/device_vbic_noise_scale.sp": "ngspice's total at 25 points a decade; at 1,000 it is ours", **{f"noise/device_bsim4_noise{deck}.sp": TOTAL for deck in ("", "_triode", "_tnoimod1", "_ad_body_bias", "_ad_multiplicity3", "_ad_n_forward", "_ad_n_reverse",

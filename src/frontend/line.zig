@@ -144,7 +144,7 @@ fn start(evaluator: *Evaluator, cursor: *@import("cursor.zig").Cursor, key: Key,
         else => { // else: `ic`, all of them
             line.volts_1 = value;
             for ([_]*f64{ &line.amperes_1, &line.volts_2, &line.amperes_2 }) |next| {
-                if (!cursor.take(',')) break;
+                if (!cursor.another()) break;
                 next.* = try evaluator.value(cursor);
             }
         },

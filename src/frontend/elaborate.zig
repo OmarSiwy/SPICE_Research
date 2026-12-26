@@ -405,7 +405,7 @@ pub const Elaborator = struct {
             'q' => evaluator.knowsModel(fourth),
             'm' => short: {
                 const next = cursor.item();
-                break :short next == null or next.?.key != 0;
+                break :short next == null or next.?.key != 0 or (std.ascii.eqlIgnoreCase(cursor.word(), "off") and evaluator.knowsModel(fourth));
             },
             else => nodes < 4,
         };
@@ -431,6 +431,9 @@ pub const Elaborator = struct {
         var placed: Placed = .{ .card = 0, .parallel = 1 };
         if (letter == 'w') placed.sensed = try elaborator.followed(template, third, place);
         if (switched) placed.lead = try elaborator.linear(if (letter == 's') 'e' else 'h', 1, 1, place, place);
+        // One value alone is the area, right behind the model's name and nowhere else (`inp2q.c`).
+        const unnamed: ?Place = if (letter != 'm' and std.mem.findScalar(u8, "0123456789.+-{'\"", cursor.peek()) != null) cursor.place() else null;
+        if (unnamed != null) try geometry.append(elaborator.arena, .{ .name = "area", .value = try evaluator.value(&cursor) });
         while (cursor.item()) |item| {
             if (item.key == 0) {
                 if (std.ascii.isAlphabetic(cursor.peek())) {
@@ -444,21 +447,15 @@ pub const Elaborator = struct {
                     if (std.ascii.eqlIgnoreCase(word, "off")) continue;
                     return elaborator.refuse(.form, item.place, "'{s}' after a model's name: more nodes than this element has here, or a value without its name", .{word});
                 }
-                // One value alone is the area, and stands first.
-                if (letter == 'm' or geometry.items.len != 0) return elaborator.refuse(.form, item.place, "a value without its name", .{});
-                try geometry.append(elaborator.arena, .{ .name = "area", .value = try evaluator.value(&cursor) });
-                continue;
+                return elaborator.refuse(.form, item.place, "a value without its name; an area may go without, right behind the model", .{});
             }
             const at = elaborator.outline.files.at(item.place);
             const written = at.text[at.at..][0..std.mem.findAny(u8, at.text[at.at..at.end], " \t\r\n=").?];
             const key = std.meta.stringToEnum(Size, names.spelled(&item.key)) orelse .other;
             if (key == .ic) {
                 if (elaborator.settings.starts) return elaborator.refuse(.unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{});
-                // Up to four, with commas between them.
-                while (cursor.peek() != 0) {
-                    cursor.skipUnbroken();
-                    if (!cursor.take(',')) break;
-                }
+                cursor.skipUnbroken();
+                for (1..@as(usize, if (letter == 'm') 3 else if (letter == 'd') 1 else 2)) |_| if (cursor.another()) cursor.skipUnbroken();
                 continue;
             }
             const value = try evaluator.value(&cursor);
@@ -504,6 +501,7 @@ pub const Elaborator = struct {
         const model = try elaborator.cards.evaluate(evaluator, found);
         if (model.letter != letter) return elaborator.refuse(.value, named, "this model is another element's", .{});
         const kind = model.kind.?;
+        if (unnamed) |at| if (std.mem.eql(u8, @tagName(kind), "mes")) try evaluator.notes.once(&elaborator.outline.files, .ignored, at, "ngspice 47 forgets the area of a MESFET of level 1 that is written without its name: with 'area=' both have it");
         for (geometry.items) |*given| given.name = models.synonymOf(@tagName(kind), given.name) orelse given.name;
         const settings = &elaborator.settings;
         // The engine's defaults are left unsaid, so that most cards have a value less to compare.
@@ -544,7 +542,8 @@ pub const Elaborator = struct {
         var cursor = elaborator.outline.files.at(place);
         for (0..3) |_| _ = cursor.nodeName();
         while (cursor.take(')')) {}
-        const third = cursor.nodeName();
+        var third = cursor.nodeName();
+        if (templates.isLinear(letter, third)) third = cursor.nodeName();
         var placed: Placed = .{ .card = 0, .parallel = 1 };
         if (templates.isForm(third)) return behaviour.controlledAt(elaborator, template, letter, third, &cursor, place, together);
         if (letter == 'e' or letter == 'g') {
@@ -555,6 +554,8 @@ pub const Elaborator = struct {
         }
         _ = cursor.peek();
         const at = cursor.place();
+        var ahead = cursor;
+        if (ahead.item()) |item| cursor = if (item.key == comptime names.of("gain")) ahead else cursor;
         const gain = try evaluator.value(&cursor);
         var parallel = together;
         while (cursor.item()) |item| {

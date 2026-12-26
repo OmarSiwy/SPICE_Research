@@ -11,6 +11,8 @@ m1 out in 0 0 nch   $ a transistor
 + ad=0.2p as=0.2p
 ```
 
+A line that ends in `\\` goes on in the next, which then begins without a `+`.
+
 Case does not matter: `R1`, `r1`, `.TRAN` and `.tran` are the same. Blanks and tabs are the same, and as many as you like. Parentheses around nodes and commas between them are allowed: `r1 (in, out) 1k`.
 
 ## Comments
@@ -40,7 +42,7 @@ Letters after the suffix are ignored, so units may be written: `10pF`, `5kOhm`. 
 
 ## Names
 
-An element's name starts with its letter, and stands once in a body: a second `r1` is refused, with the place of the first. A node's name is any word without blanks, `=`, `(`, `)` or `,`: `out`, `n12`, `data[3]`, `vdd!`. `0`, `gnd` and `ground` are ground. Do not start a node with a digit unless it is a number, or a human will misread it; the simulator does not mind.
+An element's name starts with its letter, and stands once in a body: a second `r1` is refused, with the place of the first. A node's name is any word without blanks, `=`, `(`, `)` or `,`: `out`, `n12`, `data[3]`, `vdd!`. `0`, `gnd` and `ground` are ground; `ground` is not in ngspice, and a deck that has it is told so once. Do not start a node with a digit unless it is a number, or a human will misread it; the simulator does not mind.
 
 ## Parameters
 

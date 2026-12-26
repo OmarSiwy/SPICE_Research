@@ -18,6 +18,7 @@
 //!     - `pub fn spelling(template: *const Template, files: *const Files, node: u32) []const u8`
 //! - `pub fn references(letter: u8) u32`: the nodes a card of that letter names.
 //! - `pub fn isForm(name: Key) bool`: whether it opens a controlled source's other forms.
+//! - `pub fn isLinear(letter: u8, name: Key) bool`: whether it is the word that says a controlled source is a linear one.
 //! - `pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool: *exec.Pool, notes: *Notes, scope: u32, apart: bool) Notes.Error!Template`
 
 const std = @import("std");
@@ -95,6 +96,7 @@ pub const Template = struct {
 const Fixed = struct { Key, u32 };
 
 const ground_key = names.of("0");
+const off_key = names.of("off");
 
 /// The words that open a controlled source's other forms, where a linear one names its third node.
 const forms: std.StaticStringMap(void) = .initComptime(.{
@@ -167,17 +169,25 @@ const Reader = struct {
             const nodes = if (letter == 'x') calledNodes(text, words, first, stop) else references(letter);
             var given = nodes;
             if (letter == 'q' and (first + 5 >= stop or reader.isModel(names.key(text, words.starts[first + 4], words.ends[first + 4])))) given = 3;
-            // Three nodes and a model, then nothing or a `key=`.
-            if (letter == 'm' and first + 4 < stop and (first + 5 >= stop or assigned(text, words.ends[first + 5]))) given = 3;
-            if ((letter == 'e' or letter == 'g') and first + 3 < stop and isForm(names.key(text, words.starts[first + 3], words.ends[first + 3]))) given = 2;
+            // Three nodes and a model, then nothing, a `key=` or `off`.
+            if (letter == 'm' and first + 4 < stop and (first + 5 >= stop or assigned(text, words.ends[first + 5]) or
+                (words.ends[first + 5] - words.starts[first + 5] == 3 and names.key(text, words.starts[first + 5], words.ends[first + 5]) == off_key and
+                    reader.isModel(names.key(text, words.starts[first + 4], words.ends[first + 4]))))) given = 3;
+            // The word that may stand between a linear source's two pairs of nodes.
+            var said: u32 = 0;
+            if ((letter == 'e' or letter == 'g') and first + 3 < stop) {
+                const third = names.key(text, words.starts[first + 3], words.ends[first + 3]);
+                if (isLinear(letter, third)) said = 1 else if (isForm(third)) given = 2;
+            }
             // Something follows the nodes of every card but a source's: a value, a model, a name.
-            const whole = first + given + 1 + @intFromBool(letter != 'v' and letter != 'i') <= stop;
+            const whole = first + given + said + 1 + @intFromBool(letter != 'v' and letter != 'i') <= stop;
             if (!whole) {
                 next.fault = if (next.fault == 0) @intCast(card + 1) else next.fault;
                 given = 0;
             }
-            for (reader.references[next.nodes..][0..nodes], reader.named[next.nodes..][0..nodes], first + 1..) |*reference, *named, word| {
-                const there = word < first + 1 + given;
+            for (reader.references[next.nodes..][0..nodes], reader.named[next.nodes..][0..nodes], first + 1..) |*reference, *named, nth| {
+                const there = nth < first + 1 + given;
+                const word = if (nth > first + 2) nth + said else nth;
                 reference.* = if (there) names.key(text, words.starts[word], words.ends[word]) else ground_key;
                 named.* = if (there) .{ .at = words.starts[word], .file = piece.file } else place;
             }
@@ -188,7 +198,7 @@ const Reader = struct {
                 next.texts |= @as(u32, @intFromBool(std.math.isNan(value))) << @intCast(letter - 'a');
             } else {
                 if (letter == 'x') rows.value[own] = @floatFromInt(nodes);
-                reader.tails[letter - 'a'][own] = if (whole) names.key(text, words.starts[first + 1 + given], words.ends[stop - 1]) else ground_key;
+                reader.tails[letter - 'a'][own] = if (whole) names.key(text, words.starts[first + 1 + given + said], words.ends[stop - 1]) else ground_key;
             }
         }
         reader.tallies[stretch].fault = next.fault;
@@ -260,6 +270,17 @@ pub fn isForm(name: Key) bool {
     return forms.has(names.spelled(&name));
 }
 
+/// Whether `name`, where the source `letter` names what it follows, only says that it is a linear one.
+pub fn isLinear(letter: u8, name: Key) bool {
+    return name == switch (letter) {
+        'e' => comptime names.of("vcvs"),
+        'g' => comptime names.of("vccs"),
+        'f' => comptime names.of("cccs"),
+        'h' => comptime names.of("ccvs"),
+        else => return false,
+    };
+}
+
 /// Reads the cards of `scope`. `apart`: elements of one text are not one,
 /// for each is worked out with numbers of its own. The template lives in
 /// `arena`; what is not kept is asked of `scratch`. Errors: `Refused`, once every stretch was read, and `OutOfMemory`.
@@ -316,7 +337,7 @@ pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool:
         if (apart) {
             for (rows.tail, 0..) |*tail, row| tail.* = @intCast(row);
             rows.first = rows.tail;
-        } else rows.first = try rank(arena, scratch, &.{}, tails, rows.tail);
+        } else rows.first = try rank(arena, scratch, &.{}, tails, rows.tail, null);
     };
     // Calls that end in one text are read once, and the first alone is held against its subcircuit.
     const calls = &reader.letters['x' - 'a'];
@@ -327,11 +348,20 @@ pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool:
     try notes.settled();
     var fixed: std.ArrayList(Fixed) = .empty;
     defer fixed.deinit(scratch);
-    for ([_][]const u8{ "0", "gnd", "ground" }) |name| try fixed.append(scratch, .{ names.of(name), ground });
+    const scope_ports = outline.scopes.items[scope].ports;
+    // The word `ground` is looked for once the names are known, and they are ranked anew where it is one of them.
+    const is_told = std.mem.findScalar(Key, outline.globals.items, names.ground) != null or std.mem.findScalar(Key, scope_ports, names.ground) != null;
+    for (names.grounds) |name| if (name != names.ground or is_told) try fixed.append(scratch, .{ name, ground });
     for (outline.globals.items, 0..) |name, row| try fixed.append(scratch, .{ name, global_bit | @as(u32, @intCast(row)) });
-    for (outline.scopes.items[scope].ports, 0..) |name, port| try fixed.append(scratch, .{ name, port_bit | @as(u32, @intCast(port)) });
+    for (scope_ports, 0..) |name, port| try fixed.append(scratch, .{ name, port_bit | @as(u32, @intCast(port)) });
     const nodes = try arena.alloc(u32, total.nodes);
-    const first = try rank(arena, scratch, fixed.items, reader.references, nodes);
+    var used: ?u32 = null;
+    var first = try rank(arena, scratch, fixed.items, reader.references, nodes, &used);
+    if (used) |word| if (word != ground) {
+        try notes.once(&outline.files, .ignored, reader.named[first[word]], names.ground_note);
+        try fixed.append(scratch, .{ names.ground, ground });
+        first = try rank(arena, scratch, fixed.items, reader.references, nodes, &used);
+    };
     const named = try arena.alloc(Place, first.len);
     for (named, first) |*place, reference| place.* = reader.named[reference];
     return .{ .scope = scope, .letters = reader.letters, .nodes = nodes, .named = named };
@@ -380,14 +410,15 @@ fn plainValue(text: [*]const u8, words: Words, letter: u8, after: u32, stop: u32
 }
 
 /// Ranks `keys` into `ids`, those of `fixed` apart, and returns per rank the
-/// first of `keys` that has it, in `arena`.
-fn rank(arena: Allocator, scratch: Allocator, fixed: []const Fixed, keys: []const Key, ids: []u32) Allocator.Error![]u32 {
+/// first of `keys` that has it, in `arena`. `word`: what `ground` got, null where no key is that.
+fn rank(arena: Allocator, scratch: Allocator, fixed: []const Fixed, keys: []const Key, ids: []u32, word: ?*?u32) Allocator.Error![]u32 {
     var held: std.heap.ArenaAllocator = .init(scratch);
     defer held.deinit();
     var ranks: names.Ranks = try .init(held.allocator());
     for (fixed) |pair| try ranks.fix(pair[0], pair[1]);
     const first = try held.allocator().alloc(u32, keys.len + 1);
     try ranks.rankAll(keys, ids, first);
+    if (word) |found| found.* = ranks.find(names.ground);
     return arena.dupe(u32, first[0..ranks.count]);
 }
 
@@ -422,6 +453,7 @@ test "a body's cards become columns" {
         \\.subckt cell a y
         \\m1 Alpha a gnd 0 n w=1u l=1u
         \\m2 y a vdd 0 n W=1U L=1U
+        \\m3 y a vdd q1 off
         \\r1 (y, alpha) 2k
         \\+ ; c
         \\r2 y a {rr} tc1=1
@@ -437,8 +469,8 @@ test "a body's cards become columns" {
     const vdd = global_bit | 0;
     const a = port_bit | 0;
     const y = port_bit | 1;
-    try testing.expectEqualSlices(u32, &.{ 0, a, ground, ground, y, a, vdd, ground, y, 0, y, a, y, a, ground, ground, y, a, ground, y, y, ground, y, ground, y, a, y, ground, ground, ground }, template.nodes);
-    try testing.expectEqualSlices(u32, &.{ 0, 0 }, template.of('m').tail);
+    try testing.expectEqualSlices(u32, &.{ 0, a, ground, ground, y, a, vdd, ground, y, a, vdd, ground, y, 0, y, a, y, a, ground, ground, y, a, ground, y, y, ground, y, ground, y, a, y, ground, ground, ground }, template.nodes);
+    try testing.expectEqualSlices(u32, &.{ 0, 0, 1 }, template.of('m').tail);
     try testing.expectEqualSlices(u32, &.{ 0, 0 }, template.of('q').tail);
     try testing.expectEqual(@as(f64, 2000), template.of('r').value[0]);
     try testing.expect(std.math.isNan(template.of('r').value[1]));
