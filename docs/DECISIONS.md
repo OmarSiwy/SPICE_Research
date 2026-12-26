@@ -1506,6 +1506,8 @@ iterations on every deck that moves. *Missed on one, and taken by the lead all t
 (`vs-driver`, every model, four workers) keep both, with no value further off than 2.7e-8 V (`logic_10k_mos1`) and 2.9e-10 V (`sky_1k`). `logic_1k_psp` keeps its 3,872 accepted
 and 1,258 rejected steps and takes 25,702 iterations for 25,706, no value further off than 8.8e-11 V. *The control:* the program before, with every pulse's delay moved by one rounding, takes 25,711 up
 and 25,713 down, 8.8e-11 and 4.1e-11 V off; the deck scatters by itself. The counts of `caravel_clocking` and `power_grid_ibm_tran` were not compared, for their runs are too long.
+The bytes of 268 open runs and 10 of long decks, on one worker and four: 20 decks differ, all of the 23. Three of the 23 are not among them: `logic_1k_psp` ran over its time there,
+`sky_1k` is not in that set, and `power_grid_ibm_tran` is left out of it as too long. Held out, 40 of 42 runs are the same; the two others are one deck.
 
 **T2. One pattern for the operating point and the transient.**
 `G`'s pattern in `charge_flux_mna` is the union of `G`'s and `C`'s
