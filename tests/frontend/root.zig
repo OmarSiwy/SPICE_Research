@@ -616,6 +616,29 @@ test "of several H each has its one current" {
     try testing.expectEqual(5, currents);
 }
 
+test "what is saved stands in the order it is asked for, each once" {
+    // Oracle: by hand, the order of the cards; the values are those of the whole table. h1 and h2 share a batch.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const deck = "saved\nv1 a 0 1\nr0 a 0 1k\nh1 b1 0 v1 1k\nr1 b1 0 1k\nh2 b2 0 v1 1k\nr2 b2 0 3k\nh3 b3 0 v1 3k\nr3 b3 0 1k\nd1 a c1 d\nr4 c1 0 1k\nx1 a s\n" ++
+        ".subckt s p\nd1 p q d\nr5 q 0 2k\n.ends\n.model d d\n.op\n";
+    const whole = (try answer(a, deck)).results[0];
+    const told = (try answer(a, deck ++ ".save i(h2) @d.x1.d1[vd] v(b3)\n.save v(a) i(h2) @d1[vd]\n.save v(b3,b1) i(h1) @x1.d1[vd] @d1[vd] v(nobody)\n")).results[0];
+    const due = [_][]const u8{ "i(h2)", "@d.x1.d1[vd]", "v(b3)", "v(a)", "@d1[vd]", "v(b1)", "i(h1)", "@x1.d1[vd]" };
+    try testing.expectEqual(due.len, told.varnames.len);
+    for (due, told.varnames) |name, column| try testing.expectEqualStrings(name, column);
+    for (told.varnames, told.data) |name, value| {
+        // A diode's volts are what its anode, at 1 V, has over its cathode.
+        const is_inside = name[0] == '@';
+        const node = if (!is_inside) name else if (std.mem.eql(u8, name, "@d1[vd]")) "v(c1)" else "v(x1.q)";
+        const at = for (whole.varnames, 0..) |other, at| {
+            if (std.mem.eql(u8, other, node)) break at;
+        } else return error.NoColumn;
+        try testing.expectApproxEqAbs(if (is_inside) 1 - whole.data[at] else whole.data[at], value, 1e-12);
+    }
+}
+
 test "a sum without braces among the coefficients of a poly is told, and nothing else there is" {
     // Oracle: ngspice 45 on `poly(1) (a,0) 1+2 3` at 2 V: 7, of 1 and 3; worked out it is 9. A number, its sign and its unit are plain.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
