@@ -177,6 +177,9 @@ const Reader = struct {
             if (letter == 'm' and first + 4 < stop and (first + 5 >= stop or assigned(text, words.ends[first + 5]) or
                 (words.ends[first + 5] - words.starts[first + 5] == 3 and names.key(text, words.starts[first + 5], words.ends[first + 5]) == off_key and
                     reader.isModel(names.key(text, words.starts[first + 4], words.ends[first + 4]))))) given = 3;
+            if (letter == 'n') given = for (first + 2..@min(stop, first + nodes + 2)) |word| {
+                if (reader.isModel(names.key(text, words.starts[word], words.ends[word]))) break @intCast(word - first - 1);
+            } else 4;
             // The word that may stand between a linear source's two pairs of nodes.
             var said: u32 = 0;
             if ((letter == 'e' or letter == 'g') and first + 3 < stop) {
@@ -208,7 +211,7 @@ const Reader = struct {
                 const is_table = (letter == 'e' or letter == 'g') and given == 4 and whole and names.key(text, words.starts[behind], words.ends[behind]) == table_key;
                 const from = if (letter == 's' or is_table) first + 1 else behind;
                 const tail = if (whole) names.key(text, words.starts[from], words.ends[stop - 1]) else ground_key;
-                reader.tails[letter - 'a'][own] = tail ^ @as(Key, @intFromBool(letter == 'm' and given == 3)) << 127;
+                reader.tails[letter - 'a'][own] = tail ^ @as(Key, if (letter == 'm' or letter == 'n') given else 0) << 124;
             }
         }
         reader.tallies[stretch].fault = next.fault;
@@ -271,6 +274,8 @@ pub fn references(letter: u8) u32 {
         'r', 'c', 'l', 'v', 'i', 'd', 'b', 'f', 'h', 'w' => 2,
         'j', 'z', 'u' => 3,
         'm', 'q', 'e', 'g', 's', 't', 'o', 'y' => 4,
+        // As many as its model has, which is no more.
+        'n' => 5,
         else => 0,
     };
 }

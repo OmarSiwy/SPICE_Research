@@ -158,7 +158,7 @@ pub const Variant = struct {
 
 /// The letters whose elements are cards of the engine's models. A current
 /// source is one too, driven by a voltage source of its own (`place.zig`).
-pub const device_letters = "mqdjzegfhswb";
+pub const device_letters = "mqdjzegfhswbn";
 
 /// Evaluates bodies, the deck's own first.
 pub const Elaborator = struct {
@@ -439,6 +439,17 @@ pub const Elaborator = struct {
             nodes = 2;
         }
         if (nodes == 4) _ = cursor.nodeName();
+        // An N is what its model is, the way ngspice names the devices it loads; its nodes are those before that name.
+        if (letter == 'n') {
+            cursor = elaborator.outline.files.at(place);
+            _ = cursor.nodeName();
+            nodes = 0;
+            while (nodes < templates.references(letter)) : (nodes += 1) {
+                var ahead = cursor;
+                if (evaluator.knowsModel(ahead.nodeName())) break;
+                _ = cursor.nodeName();
+            }
+        }
         while (cursor.take(')')) {}
         _ = cursor.peek();
         const named = cursor.place();
@@ -458,7 +469,7 @@ pub const Elaborator = struct {
         if (letter == 'w') placed.sensed = try behaviour.followed(elaborator, template, third, place);
         if (switched) placed.lead = try elaborator.linear(if (letter == 's') 'e' else 'h', 1, 1, place, place);
         // One value alone is the area, right behind the model's name and nowhere else (`inp2q.c`).
-        const unnamed: ?Place = if (letter != 'm' and std.mem.findScalar(u8, "0123456789.+-{'\"", cursor.peek()) != null) cursor.place() else null;
+        const unnamed: ?Place = if (letter != 'm' and letter != 'n' and std.mem.findScalar(u8, "0123456789.+-{'\"", cursor.peek()) != null) cursor.place() else null;
         if (unnamed != null) try geometry.append(elaborator.arena, .{ .name = "area", .value = try evaluator.value(&cursor) });
         while (cursor.item()) |item| {
             if (item.key == 0) {
@@ -526,7 +537,7 @@ pub const Elaborator = struct {
         // A card of a body around this one changes with that body's values, which no name says.
         bound.* = bound.* or (found.frame != evaluator.watched and found.frame.scope != 0);
         const model = try elaborator.cards.evaluate(evaluator, found);
-        if (model.letter != letter) return elaborator.refuse(.value, named, "this model is another element's", .{});
+        if ((letter != 'n' and model.letter != letter) or model.kind == null) return elaborator.refuse(.value, named, "this model is another element's", .{});
         const kind = model.kind.?;
         if (unnamed) |at| if (std.mem.eql(u8, @tagName(kind), "mes")) try evaluator.notes.once(&elaborator.outline.files, .ignored, at, "ngspice 47 forgets the area of a MESFET of level 1 that is written without its name: with 'area=' both have it");
         for (geometry.items) |*given| given.name = models.synonymOf(@tagName(kind), given.name) orelse given.name;
