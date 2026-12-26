@@ -21,6 +21,7 @@ const measure = @import("measure.zig");
 const periodic = @import("periodic.zig");
 const hidden = @import("place.zig").hidden;
 const spectra = @import("spectra.zig");
+const settle = @import("settle.zig");
 const starts = @import("starts.zig");
 const Answers = @import("answers.zig").Answers;
 const Deck = @import("root.zig").Deck;
@@ -240,6 +241,7 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
         const card = deck.outline.controls.items[job.asks[still].control].card;
         return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
     }
+    const tried = if (job.session.parameters.pac.len + job.session.parameters.pnoise.len == 0) &.{} else try settle.settle(gpa, setting.io, setting.pool, deck, job);
     var ledger: probe.Ledger = try .init(gpa, setting.pool.workerCount(), @intCast(job.session.queries.len * run.rows_per_query));
     defer ledger.deinit(gpa);
     // The report's own tables go with the pass: `add` copies what stays.
@@ -250,9 +252,10 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try sayHeld(deck, notes, job, &report);
     try sayDelay(deck, notes, job, &report);
     try answers.add(job, &report);
-    try sayLoop(deck, notes, job, &report);
-    try sayRough(deck, notes, job, &report);
+    const looped = try sayLoop(deck, notes, job, &report);
+    try sayRough(deck, notes, job, &report, looped);
     try sayStrayed(deck, notes, job, &report);
+    try settle.tell(deck, notes, job, tried, &report);
     try sayUnsolved(deck, notes, job, &report);
     try sayRootless(deck, notes, job, &report);
     try sayStopped(deck, notes, job, &report);
@@ -304,21 +307,24 @@ fn sayDelay(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
 
 /// Names a coil that has no current of its own at rest, where an analysis of `job` failed: the likely reason, and one a
 /// user can mend.
-fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!bool {
     for (report.statuses) |status| {
         if (status != .complete) break;
-    } else return;
-    const loop = try starts.loopOf(notes.arena.allocator(), job.built) orelse return;
+    } else return false;
+    const loop = try starts.loopOf(notes.arena.allocator(), job.built) orelse return false;
     const card = deck.outline.controls.items[job.asks[0].control].card;
     if (loop.source) |source| {
         try notes.warn(&deck.outline.files, .unsettled, card, "{s} lies straight across {s}: at rest a coil is a wire, and nothing limits the current. Give it its resistance in series, or start a transient with 'uic'", .{ loop.coil, source });
     } else try notes.warn(&deck.outline.files, .unsettled, card, "{s} closes a loop of coils and sources alone: at rest a coil is a wire, and nothing says how the current divides. Give it its resistance in series, or start a transient with 'uic'", .{loop.coil});
+    return true;
 }
 
 /// Says of a `.hb` that found no period how many harmonics to ask for: too few for sharp edges is the likely reason. What
-/// stands on a period that was not found says that it is that.
-fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
-    for (report.statuses, report.refusals, job.asks) |status, refusal, asked| {
+/// was cancelled says what it waited for: a period, or the operating point it starts from. An operating point that is not found
+/// says where its climb gave up, unless a loop has been told, which is why (`looped`).
+fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report, looped: bool) Allocator.Error!void {
+    const files = &deck.outline.files;
+    for (report.statuses, report.refusals, report.waited, report.continuation, job.asks) |status, refusal, waited, climb, asked| {
         if (refusal != null) continue;
         const control = deck.outline.controls.items[asked.control];
         if (status == .failed and asked.shape == .harmonics) {
@@ -326,15 +332,28 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
             const solved = periodic.solvedWith(given);
             const more = @min(solved, periodic.harmonics_max);
             if (more > given)
-                try notes.warn(&deck.outline.files, .unsettled, control.card, "no period was found with {d} harmonics, for which it is solved with {d}: sharp edges need more, so ask for {d}, or for a '.pss'", .{ given, solved, more })
+                try notes.warn(files, .unsettled, control.card, "no period was found with {d} harmonics, for which it is solved with {d}: sharp edges need more, so ask for {d}, or for a '.pss'", .{ given, solved, more })
             else
-                try notes.warn(&deck.outline.files, .unsettled, control.card, "no period was found with {d} harmonics, the most there are: ask for a '.pss'", .{given});
-        } else if (status == .cancelled) switch (control.kind) {
-            .hbac, .hbnoise => try notes.warn(&deck.outline.files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
-            .pac, .pnoise => try notes.warn(&deck.outline.files, .unsettled, control.card, "the period this is about was not found: sharp edges need more harmonics than it is solved with, so ask with '.hb' for 64 or {d}", .{periodic.harmonics_max}),
-            else => {},
+                try notes.warn(files, .unsettled, control.card, "no period was found with {d} harmonics, the most there are: ask for a '.pss'", .{given});
+        }
+        if (status == .failed and !looped and (control.kind == .op or control.kind == .dc)) try notes.warn(files, .unsettled, control.card, "no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, climb.unbalanced)});
+        const needed = waited orelse continue;
+        if (needed.query.analysis == comptime run.tagOf("op")) {
+            if (!looped) try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, needed.unbalanced)});
+        } else if (needed.query.analysis == comptime run.tagOf("pss")) switch (control.kind) {
+            .pac, .pnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
+            else => try notes.warn(files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
         };
     }
+}
+
+/// Where a climb that found no operating point gave up, for the end of a sentence; empty where every row balances there.
+fn missedAt(arena: Allocator, job: *const Job, unbalanced: anytype) Allocator.Error![]const u8 {
+    const missing = unbalanced orelse return "";
+    if (missing.unknown >= job.built.circuit.nodeCount()) return ": the last point tried does not balance inside a device or at a source";
+    const name = job.built.circuit.nodeName(.from(missing.unknown));
+    if (!std.math.isFinite(missing.amount)) return std.fmt.allocPrint(arena, ": the last point tried has no number at {s}", .{name});
+    return std.fmt.allocPrint(arena, ": at the last point tried {e:.2} A at {s} have nowhere to go", .{ @abs(missing.amount), name });
 }
 
 /// Says of a small signal or a noise about a period at which frequency it ended before its sweep did.
