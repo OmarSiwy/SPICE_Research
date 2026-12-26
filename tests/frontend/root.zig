@@ -1084,6 +1084,21 @@ test "an output between two nodes is one, whatever is asked of it" {
     try testing.expectApproxEqRel(@sqrt(variance), try last(run_to.results[run_to.results.len - 1], "onoise"), 1e-3);
 }
 
+test "an all-pass lattice has its zero in the right half, whichever node comes first" {
+    // Oracle: by hand, `v(b,c) = (1 - s) / (1 + s)` in units of 1 / RC, of which each arm alone has no such zero; and at rest each
+    // resistor's noise stands on its own node, `sqrt(8 k T R)` for the difference.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const low = "r1 a b 1k\nc1 b 0 1n\n";
+    const high = "c2 a c 1n\nr2 c 0 1k\n";
+    for ([_][]const u8{ low ++ high, high ++ low }) |arms| for ([_][]const u8{ "b,c", "c,b" }) |across| {
+        const told = try answer(arena.allocator(), try arena.allocator().print("lattice\nv1 a 0 ac 1\n{s}.pz v({s}) v1\n.noise v({s}) v1 lin 1 1 1\n", .{ arms, across, across }));
+        try testing.expectEqual(4, told.results[0].varnames.len);
+        for ([_]f64{ -1e6, -1e6, -1e6, 1e6 }, 0..) |root, at| try testing.expectApproxEqRel(root, told.results[0].data[2 * at], 1e-6);
+        try testing.expectApproxEqRel(@sqrt(8 * 1.380649e-23 * 300.15 * 1e3), try last(told.results[1], "onoise_spectrum"), 1e-6);
+    };
+}
+
 test "zeros where there are none are an answer, and written as one beside the others" {
     // Oracle: by hand: an RC has a pole at -1e6 and no zero, two resistors have neither.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
