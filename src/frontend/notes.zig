@@ -81,23 +81,14 @@ pub const Notes = struct {
     pub fn fault(notes: *Notes, files: *const Files, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void {
         @branchHint(.cold);
         notes.refusals += 1;
-        try notes.append(files, code, true, notes.refusals, place, format, arguments);
+        _ = try notes.append(files, code, true, notes.refusals, place, format, arguments);
     }
 
     /// Says something that stops nothing.
     pub fn warn(notes: *Notes, files: *const Files, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void {
         @branchHint(.cold);
         // A deck of many runs says each thing once.
-        const before = notes.rows.items.len;
-        try notes.append(files, code, false, notes.warnings + 1, place, format, arguments);
-        if (notes.rows.items.len > before) {
-            const last = notes.rows.items[before];
-            for (notes.rows.items[0..before]) |known| if (known.line == last.line and known.code == last.code and std.mem.eql(u8, known.text, last.text) and std.mem.eql(u8, known.path, last.path)) {
-                notes.rows.items.len = before;
-                return;
-            };
-        }
-        notes.warnings += 1;
+        notes.warnings += @intFromBool(try notes.append(files, code, false, notes.warnings + 1, place, format, arguments));
     }
 
     /// `warn` with a sentence that is said of the first place alone, however many it holds of.
@@ -136,14 +127,17 @@ pub const Notes = struct {
 
     // ---- private ----
 
-    fn append(notes: *Notes, files: *const Files, code: Code, refused: bool, rank: u32, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void {
-        if (rank > kept_max) return;
+    /// False where the same stands there already.
+    fn append(notes: *Notes, files: *const Files, code: Code, refused: bool, rank: u32, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!bool {
+        if (rank > kept_max) return true;
         const arena = notes.arena.allocator();
         const text = try arena.print(format, arguments);
         const line = files.line(place);
         // A model that a hundred transistors name is wrong once.
-        for (notes.rows.items) |note| if (note.line == line and std.mem.eql(u8, note.text, text)) return;
-        try notes.rows.append(arena, .{ .code = code, .refused = refused, .path = try arena.dupe(u8, files.rows.items[place.file].path), .line = line, .text = text });
+        const path = files.rows.items[place.file].path;
+        for (notes.rows.items) |note| if (note.line == line and std.mem.eql(u8, note.text, text) and std.mem.eql(u8, note.path, path)) return false;
+        try notes.rows.append(arena, .{ .code = code, .refused = refused, .path = try arena.dupe(u8, path), .line = line, .text = text });
+        return true;
     }
 };
 

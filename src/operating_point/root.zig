@@ -381,7 +381,7 @@ pub fn Batch(comptime T: type) type {
             batch.state.fail(batch.numeric.singular());
             // Without a DC path no rung has an equation for a node either: the lane goes where time finds one (DECISIONS C17).
             for (batch.numeric.singular(), batch.ladder.phases, batch.ladder.records) |fails, phase, *kept| if (fails and (phase == .plain or phase == .cold) and batch.anchors.items.len == 0) {
-                const nodes = try adrift.of(gpa, context.circuit);
+                const nodes = try adrift.of(gpa, context.circuit, context.pool, site);
                 defer gpa.free(nodes);
                 kept.adrift = nodes.len > 0;
             };
