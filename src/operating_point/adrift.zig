@@ -45,6 +45,9 @@ const probe_count = 2;
 /// A sum this small beside the largest of its row or column is its rounding. The gmin of a junction beside a siemens is ten times more.
 const nothing = 1e-13;
 
+/// A resistor of less than this share of the strongest may leave a node's level to rounding.
+const leak_share = 1e-9;
+
 /// Of a device with more nodes only single ones are asked.
 // ponytail: every set of 16 nodes, ground among them, is 32,768 sums a device; cut a larger one by its own branches if a model ever hides a gate in it.
 const nodes_searched = 16;
@@ -243,8 +246,8 @@ pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool {
     return known;
 }
 
-/// Whether resistors and ideal sources alone tie every node of `circuit` to ground: `of` then finds none, whatever its devices do. One walk over them,
-/// where `of` evaluates every device. Errors: `OutOfMemory`.
+/// Whether resistors and ideal sources alone tie every node of `circuit` to ground: `of` then finds none, whatever its devices do. A resistor that is a leak
+/// beside the strongest ties nothing. One walk over them, where `of` evaluates every device. Errors: `OutOfMemory`.
 pub fn areTied(gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool {
     const n = circuit.unknown_count;
     // Each joins two sets at most, so fewer than the nodes cannot.
@@ -253,7 +256,11 @@ pub fn areTied(gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool {
     defer gpa.free(parent);
     for (parent, 0..) |*of_one, index| of_one.* = @intCast(index);
     joinEnds(parent, circuit.voltage_sources.plus, circuit.voltage_sources.minus);
-    joinEnds(parent, circuit.resistors.a, circuit.resistors.b);
+    var strongest: f64 = 0;
+    for (circuit.resistors.siemens) |siemens| strongest = @max(strongest, @abs(siemens));
+    for (circuit.resistors.a, circuit.resistors.b, circuit.resistors.siemens) |a, b, siemens| {
+        if (@abs(siemens) > leak_share * strongest) joinEnds(parent, &.{a}, &.{b});
+    }
     return for (0..circuit.nodeCount()) |node| {
         if (rootOf(parent, @intCast(node)) != rootOf(parent, n)) break false;
     } else true;

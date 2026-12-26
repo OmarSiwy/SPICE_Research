@@ -40,6 +40,7 @@ const assembly = @import("assembly");
 const direct = solver.linear.direct;
 const newton = solver.nonlinear.newton;
 const sparse_lu = solver.linear.sparse_lu;
+const Loose = solver.nonlinear.continuation.Loose;
 const Batch = core.circuit.Batch;
 const Circuit = core.circuit.Circuit;
 const laneIndex = core.lanes.laneIndex;
@@ -105,6 +106,8 @@ const graph_from = 1e12;
 /// worst, and ten times farther on it is rounding's. And by what share it may be off for each of what is read.
 const weak_max = 1e15;
 const off_per_read = 3e-16;
+/// An unknown and what the question about digits reads there.
+const Held = struct { unknown: u32, read: f64 };
 /// The steps tried, taken or not, before the run gives up.
 const steps_max = 400;
 
@@ -417,10 +420,13 @@ fn refuseAfloat(gpa: Allocator, context: anytype, batch: anytype) Allocator.Erro
     const asked = std.mem.findScalar(newton.Verdict, batch.state.verdicts, .converged) orelse return;
     if (batch.afloat == null) {
         batch.afloat = false;
-        if (try adrift.areTied(gpa, context.circuit) or (try weakest(gpa, context, batch, asked)).read <= graph_from) return;
+        if (try adrift.areTied(gpa, context.circuit)) return;
+        const held = try weakest(gpa, context, batch, asked);
+        if (held.read <= graph_from) return;
         const nodes = try adrift.of(gpa, context.circuit, context.pool, context.site, null);
         defer gpa.free(nodes);
         batch.afloat = nodes.len > 0;
+        if (nodes.len == 0) batch.ladder.records[asked].loose = looseOf(held);
     }
     if (!batch.afloat.?) return;
     for (batch.state.verdicts, batch.ladder.records, 0..) |*verdict, *record, lane| if (verdict.* == .converged) {
@@ -430,9 +436,14 @@ fn refuseAfloat(gpa: Allocator, context: anytype, batch: anytype) Allocator.Erro
     };
 }
 
+/// What is told of the unknown that is held the least: nothing where its level is within `reltol`.
+fn looseOf(held: Held) Loose {
+    return if (solver.linear.digits.stand(held.read)) .{} else .{ .unknown = held.unknown, .off = @floatCast(off_per_read * held.read) };
+}
+
 /// The unknown of `lane` that is held the least in the matrix the last iteration factored, and what the question about digits reads there
 /// (`solver.linear.digits`). Overwrites the step.
-fn weakest(gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!struct { unknown: u32, read: f64 } {
+fn weakest(gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!Held {
     const lanes = batch.lane_count;
     const split = context.linear.split;
     const pattern = if (split) |part| part.pattern else context.system.conductance.pattern;
@@ -491,7 +502,7 @@ fn startLast(gpa: Allocator, context: anytype, alone: anytype) Allocator.Error!b
     const strays = try adrift.of(gpa, context.circuit, context.pool, context.site, alone.x);
     defer gpa.free(strays);
     if (held.read <= weak_max and (strays.len == 0 or alone.anchors.items.len > 0)) {
-        if (!solver.linear.digits.stand(held.read)) alone.ladder.records[0].loose = .{ .unknown = held.unknown, .off = @floatCast(off_per_read * held.read) };
+        alone.ladder.records[0].loose = looseOf(held);
         return true;
     }
     alone.ladder.refuseSettled(0);
