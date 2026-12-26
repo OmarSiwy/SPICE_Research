@@ -374,7 +374,6 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     }
     const step = state.step;
     const first = state.accepted == 0;
-    const grid = gridAt(lane, state.time);
     var judged: policy.Verdict = switch (lane.kind) {
         .ngspice => if (outcome.converged) policy.judge(state.order, step, outcome.bound, outcome.promoted, first) else policy.afterFailure(step),
         .fixed => if (outcome.converged) .{ .accept = true, .next = lane.print_step, .order = lane.method.order() } else policy.afterFailure(step),
@@ -382,9 +381,10 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     // What is there is shorter than the run resolves: Newton has its point, and only the error asks for a step that there is not. Not
     // where the shortest step is lost beside the time: two points would share one. The next is of order 2, but behind a corner: a row
     // of backward Euler's would damp away what rings.
+    const grid = if (judged.accept) lane.grid else gridAt(lane, breakpoints, state.time, !outcome.converged);
     if (!judged.accept and outcome.converged and step <= grid.step_min and state.target > state.time and !std.math.isNan(outcome.bound)) {
         judged = .{ .accept = true, .next = step, .order = 2 };
-        if (next.unresolved.places == 0) next.unresolved = .{ .first = state.time, .shortest = grid.step_min };
+        if (next.unresolved.places == 0) next.unresolved = .{ .first = state.time, .shortest = lane.grid.step_min };
         next.unresolved.places += @intFromBool(next.unresolved.places == 0 or state.time > next.unresolved.last + 20 * lane.grid.step_min);
         next.unresolved.last = state.target;
     }
@@ -406,12 +406,14 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     next.order = judged.order;
     if (!judged.accept) {
         next.rejected += 1;
-        if (first and lane.given and !state.anew and judged.next < room * grid.step_min) {
+        // An event may have sent back a step that stood.
+        const refused = gridAt(lane, breakpoints, state.time, !outcome.converged);
+        if (first and lane.given and !state.anew and judged.next < room * refused.step_min) {
             const rejected = next.rejected;
             next = .init(lane, breakpoints[0]);
             next.anew = true;
             next.rejected = rejected;
-        } else if (policy.floor(judged.next, step, if (outcome.converged) grid else gridFailed(lane, breakpoints, state.time))) |shorter| {
+        } else if (policy.floor(judged.next, step, refused)) |shorter| {
             next.proposed = shorter;
         } else next.status = .failed;
         return .{ next, .rejected };
@@ -446,22 +448,16 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
 
 // ---- private ----
 
-/// The grid of `lane` at `time`. A run from given voltages that has not come `room` of its shortest steps yet may take shorter ones, down to that part of its
-/// first: where the longest step is over 10 ms the grid's own shortest is longer than that, and a hundred of them longer than a cell's own time.
-fn gridAt(lane: Lane, time: f64) policy.Grid {
+/// The grid by which `lane` shortens a step it refuses at `time`. A run from given voltages that has not come `room` of its shortest steps yet may take
+/// shorter ones, down to that part of its first: where the longest step is over 10 ms the grid's own shortest is longer than that, and a hundred of them
+/// longer than a cell's own time. Between corners nearer than twenty of the shortest steps the step was no choice of the run (`policy.afterLanding`): there
+/// the error may ask for a tenth of their distance, and where Newton `failed` it comes down to a thousandth, as long as that moves the time (DECISIONS SC23).
+fn gridAt(lane: Lane, breakpoints: []const f64, time: f64, failed: bool) policy.Grid {
     var grid = lane.grid;
     if (lane.given and time < room * grid.step_min) grid.step_min = @min(grid.step_min, first_given / room);
-    return grid;
-}
-
-/// The grid by which a step is shortened that Newton failed on. Between corners nearer than twenty of the shortest steps the step was
-/// no choice of the run (`policy.afterLanding`), so there it may come down to a thousandth of their distance, as long as that moves the
-/// time; what the error asks for is bounded by `gridAt` there as elsewhere (docs/DECISIONS.md SC23).
-fn gridFailed(lane: Lane, breakpoints: []const f64, time: f64) policy.Grid {
-    var grid = gridAt(lane, time);
     const next = events.breakpoints.ahead(breakpoints, time);
     const apart = breakpoints[next] - if (next > 0) breakpoints[next - 1] else 0;
-    if (apart < 20 * lane.grid.step_min) grid.step_min = @min(grid.step_min, @max(apart / 1000, 1e-15 * breakpoints[next]));
+    if (apart < 20 * lane.grid.step_min) grid.step_min = @min(grid.step_min, @max(apart / @as(f64, if (failed) 1000 else 10), 1e-15 * breakpoints[next]));
     return grid;
 }
 
@@ -608,14 +604,16 @@ test "in a young run from given volts a step the error refuses is shortened befo
             if (result == .accepted) break;
         } else return error.NoEnd;
         try testing.expectApproxEqRel(stands, state.taken, 1e-9);
-        try testing.expectApproxEqRel(stands, state.unresolved.shortest, 1e-9);
+        // What is told is the run's own shortest step, whatever holds for the moment.
+        try testing.expectEqual(lane.grid.step_min, state.unresolved.shortest);
     }
 }
 
-test "between near corners Newton gets shorter tries than the shortest step, and no more than numbers tell apart" {
+test "between near corners a step is split below the shortest, by the error to a tenth of their distance and for Newton further" {
     // Oracle: by hand. Of a run of 50 s the shortest step is 1e-11 s. Behind a corner at 25 s with the next 5e-11 s on, the step is a
     // tenth of that, 5e-12, and Newton fails on it: an eighth each time, 6.25e-13, 7.8e-14, then a thousandth of the distance,
-    // 5e-14, and there the run ends. With the next corner 3e-10 s on, thirty of the shortest, it is 3e-11 and then 1e-11, the last.
+    // 5e-14, and there the run ends. Where Newton succeeds and the error asks for a tenth of the next step, 1e-11, that comes to 5e-12
+    // again, and there it stands. With the next corner 3e-10 s on, thirty of the shortest, it is 3e-11 and then 1e-11, the last.
     const lane: Lane = .{ .end = 50, .print_step = 1, .grid = .of(1), .kind = .ngspice, .method = .gear2 };
     for ([_]struct { f64, []const f64 }{ .{ 25 + 5e-11, &.{ 5e-12, 6.25e-13, 7.8125e-14, 5e-14 } }, .{ 25 + 3e-10, &.{ 3e-11, 1e-11 } } }) |case| {
         const second, const tries = case;
@@ -637,6 +635,20 @@ test "between near corners Newton gets shorter tries than the shortest step, and
             state, _ = verdict(lane, &corners, state, .{ .converged = false, .bound = 0, .promoted = 0 });
         }
         try testing.expectEqual(Status.failed, state.status);
+        if (tries.len == 2) continue;
+        state = .init(lane, 25);
+        state.accepted = 10;
+        state.time = 25;
+        state.target = 25;
+        state.taken = 0.5;
+        state.proposed = 5e-12;
+        for ([_]struct { f64, f64, Result }{ .{ 5e-12, 1, .accepted }, .{ 1e-11, 1e-12, .rejected }, .{ 5e-12, 5e-13, .accepted } }) |step| {
+            state, _ = propose(lane, &corners, state);
+            try testing.expectApproxEqRel(step[0], state.step, 1e-3);
+            state, const result = verdict(lane, &corners, state, .{ .converged = true, .bound = step[1], .promoted = step[1] });
+            try testing.expectEqual(step[2], result);
+        }
+        try testing.expectEqual(1, state.unresolved.places);
     }
 }
 
