@@ -784,7 +784,7 @@ features admit it and it has met its own oracle, both in the item's row
 | Item | Class | Admitted by | Plan field |
 |---|---|---|---|
 | nested dissection | exact | a thick block, F/n at least 500 | `ordering` |
-| B4 multilevel Monte Carlo | mode | more than one sample | `estimator` |
+| B4's shared nominal factor | mode, not proven: a pin alone | more than one sample | `estimator` |
 | N2 torn Krylov | tolerance | linear parasitics, a known g, and F / nnz(L+U) above 2g + 4 | `linear` |
 | P1 and P2 bit-equal bypass | exact | duplicate device states | `bypass` |
 | P4 wave-order start | mode | an operating point | `initialiser` |

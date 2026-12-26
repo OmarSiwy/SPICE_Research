@@ -425,6 +425,7 @@ order, never by completion order, is the upgrade once the bench shows idle
 workers in `schedule`.
 
 **S3. A lane family is (analysis, sparsity pattern); its population is the whole session's.**
+(Since 26 December 2026 the analysis alone: a session has one circuit, and so one pattern.)
 Rows of one analysis on one pattern in one wave form one batch, cut at
 `lanes_max` (default 16,384, the brief's largest lane count) in row order.
 Every batch reports the family's size over the session, which is the
@@ -530,6 +531,8 @@ other half's field does not compile. Alternative: both write one `*Plan`,
 where only review keeps `locate` off the combination.
 
 **S6. The run executes each pattern's symbolic work itself, once, before the pattern's first batch.**
+(Since 26 December 2026 the spine takes that step once, before the run of the schedule: `Spine.symbolic`, for a session has one
+pattern. The list the schedule kept, `symbolicOf`, never held more than one entry. It is wanted again with a second circuit in a session.)
 The schedule lists it per wave (`symbolicOf`), and `run` calls the caller's
 `runSymbolic` for each, with the rule of S4: fewer steps than workers run
 one after another, each with the whole pool. The spine then has no wave
