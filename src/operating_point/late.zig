@@ -37,6 +37,7 @@ const exec = @import("exec");
 const adrift = @import("adrift.zig");
 const charged = @import("charged.zig");
 const weighed = @import("weighed.zig");
+const digits_share = @import("wires.zig").share;
 const assembly = @import("assembly");
 const newton = solver.nonlinear.newton;
 const sparse_lu = solver.linear.sparse_lu;
@@ -115,9 +116,13 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
     const lanes = batch.lane_count;
     // Not of a climb around wires that are held for it, which would begin itself again.
     const weighs = batch.anchors.items.len == 0;
-    if (weighs and batch.wires == null) batch.wires = try .init(gpa, context.circuit, context.layout.opened(), context.system.voltage);
     if (weighs) for (0..lanes) |lane| {
-        if (batch.state.verdicts[lane] != .converged or try batch.wires.?.find(batch.stage.cells, lane, lanes) == 0) continue;
+        if (batch.state.verdicts[lane] != .converged) continue;
+        // What holds a wire that is lost beside its own resistors is a pivot beside theirs: where no pivot is so much smaller than another there is none. A
+        // device that is closed over its inner nodes has resistors that no pivot shows.
+        if (!context.layout.closed and batch.numeric.pivotRatio(lane) * digits_share < 1) continue;
+        if (batch.wires == null) batch.wires = try .init(gpa, context.circuit, context.layout.opened(), context.system.voltage);
+        if (try batch.wires.?.find(batch.stage.cells, lane, lanes) == 0) continue;
         var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
         defer alone.deinit(gpa);
         try takeLane(gpa, context, batch, &alone, lane);
@@ -242,6 +247,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             if (!try startLast(gpa, context, &alone)) @memcpy(alone.x, ended);
         }
         var unlevelled: ?solver.nonlinear.balance.Missing = null;
+        if (weighs and batch.wires == null) batch.wires = try .init(gpa, context.circuit, context.layout.opened(), context.system.voltage);
         if (weighs and !batch.wires.?.never) {
             // A wire that next to nothing holds has its level from what is outside of it, and where that hid all else in the matrix the circuit is found around it.
             const outcome = try weighed.level(gpa, context, &alone, &batch.wires.?, alone.state.verdicts[0] == .converged);

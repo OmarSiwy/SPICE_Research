@@ -6,6 +6,7 @@
 //!
 //! Contents:
 //! - `pub const none`: an unknown of no such wire.
+//! - `pub const share`: how much weaker than another a link may be before it is lost beside that.
 //! - `pub const Wires = struct`: the tables, and what the last look found.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, voltage: []const bool) Allocator.Error!Wires`
 //!     - `pub fn deinit(wires: *Wires) void`
@@ -24,6 +25,9 @@ const Circuit = core.circuit.Circuit;
 /// An unknown of no such wire.
 pub const none = std.math.maxInt(u32);
 
+/// A link of less than this share of the strongest on either side says nothing in a matrix that has both: seven digits are left of it.
+pub const share = 1e-9;
+
 /// The tables of one circuit, and the wires of the last look.
 pub const Wires = struct {
     arena: std.heap.ArenaAllocator,
@@ -33,9 +37,8 @@ pub const Wires = struct {
     /// Whether resistors and ideal sources tie every node to ground, each by no less than `share` of the strongest: then there is nothing to look for.
     never: bool,
     /// Per batch its pairs, and the terms of all.
-    pairs: []const []Pair,
+    pairs: []const []const Pair,
     ranks: usize,
-    ranked: bool = false,
     terms: []const Term,
     /// Per unknown and ground the wire it is on or `none`, and per wire one of its nodes.
     of: []u32,
@@ -45,6 +48,8 @@ pub const Wires = struct {
     parent: []u32,
     strongest: []f64,
     links: std.ArrayList(Link) = .empty,
+    /// The devices' links that held every node at the last short look that found it so: the next one asks those alone.
+    holding: std.ArrayList(Holding) = .empty,
     /// How many sets `sourced` has, and the strongest resistor.
     sets: u32,
     strongest_resistor: f64,
@@ -70,14 +75,16 @@ pub const Wires = struct {
         for (circuit.resistors.siemens) |siemens| strongest_resistor = @max(strongest_resistor, @abs(siemens));
         const never = areTied(circuit, sourced, parent, share * strongest_resistor);
         var terms: std.ArrayList(Term) = .empty;
-        const pairs = try arena.alloc([]Pair, circuit.batches.len);
+        const pairs = try arena.alloc([]const Pair, circuit.batches.len);
         var ranks: usize = 0;
         for (pairs, 0..) |*of_batch, index| {
             of_batch.* = if (never) &.{} else try pairsOf(arena, circuit, layout, index, &terms);
             ranks = @max(ranks, of_batch.len);
         }
         const strongest = try arena.alloc(f64, n + 1);
-        return .{ .arena = arena_state, .circuit = circuit, .layout = layout, .voltage = voltage, .never = never, .pairs = pairs, .ranks = ranks, .terms = terms.items, .of = numbers[2 * (n + 1) ..], .sourced = sourced, .parent = parent, .strongest = strongest, .sets = sets, .strongest_resistor = strongest_resistor };
+        var holding: std.ArrayList(Holding) = .empty;
+        if (!never) try holding.ensureTotalCapacity(arena, n + 1);
+        return .{ .arena = arena_state, .circuit = circuit, .layout = layout, .voltage = voltage, .never = never, .pairs = pairs, .ranks = ranks, .terms = terms.items, .of = numbers[2 * (n + 1) ..], .sourced = sourced, .parent = parent, .strongest = strongest, .sets = sets, .strongest_resistor = strongest_resistor, .holding = holding };
     }
 
     /// Frees the tables.
@@ -150,36 +157,43 @@ pub const Wires = struct {
         @memcpy(parent, wires.sourced);
         var left = wires.sets;
         const least = share * @max(wires.device_most, wires.strongest_resistor);
+        if (wires.holding.items.len > 0) {
+            const still = for (wires.holding.items) |link| {
+                const siemens = wires.strength(link.pair, cells, @as(usize, link.instance) * lanes + lane, lanes);
+                if (!(siemens >= least and siemens <= wires.device_most)) break false;
+            } else true;
+            if (still) return true;
+            wires.holding.clearRetainingCapacity();
+        }
         const resistors = wires.circuit.resistors;
         for (resistors.a, resistors.b, resistors.siemens) |a, b, siemens| {
             if (@abs(siemens) >= least) left -= @intFromBool(joined(parent, unknownOf(a, n), unknownOf(b, n)));
         }
-        // Rank by rank over all batches: the pairs that held most nodes on the first look come first, and end most later ones.
+        // The first pair of every device, then the second: a node hangs on few of them, and what is joined is not asked.
         for (0..wires.ranks) |rank| for (wires.pairs, 0..) |pairs, index| {
             if (rank >= pairs.len) continue;
-            const pair = &pairs[rank];
+            const pair = pairs[rank];
             for (0..wires.layout.offsets[index].instance_count) |instance| {
                 const a = rootOf(parent, wires.entry(index, pair.a, instance));
                 const b = rootOf(parent, wires.entry(index, pair.b, instance));
                 if (a == b) continue;
                 const element = instance * lanes + lane;
-                const siemens = wires.strength(pair.*, cells, element, lanes);
+                const siemens = wires.strength(pair, cells, element, lanes);
                 if (!(siemens >= least)) continue;
                 // Stronger than was thought: this look says nothing.
-                if (siemens > wires.device_most) return false;
+                if (siemens > wires.device_most) {
+                    wires.holding.clearRetainingCapacity();
+                    return false;
+                }
                 parent[a] = b;
                 left -= 1;
-                if (!wires.ranked) pair.joins += 1;
-                if (left == 1 and wires.ranked) return true;
+                wires.holding.appendAssumeCapacity(.{ .pair = pair, .instance = @intCast(instance) });
+                if (left == 1) return true;
             }
         };
-        if (!wires.ranked) for (wires.pairs) |pairs| std.mem.sort(Pair, pairs, {}, struct {
-            fn before(_: void, one: Pair, other: Pair) bool {
-                return one.joins > other.joins;
-            }
-        }.before);
-        wires.ranked = true;
-        return left == 1;
+        if (left == 1) return true;
+        wires.holding.clearRetainingCapacity();
+        return false;
     }
 
     /// Numbers the sets that do not end with ground. A node alone has no row that hides what holds it: where there is nothing else no level is hidden.
@@ -234,8 +248,9 @@ pub const Wires = struct {
     }
 };
 
-/// A link of less than this share of the strongest on either side says nothing in a matrix that has both: seven digits are left of it.
-const share = 1e-9;
+/// A device's link: a pair of its batch, and the instance.
+const Holding = struct { pair: Pair, instance: u32 };
+
 /// How much stronger than at the last full look the devices of a circuit are thought to become: one that is stronger still is met by the next.
 const device_growth = 100;
 
@@ -246,8 +261,7 @@ const Link = struct { a: u32, b: u32, siemens: f64 };
 const Term = struct { cell: u32, minus: bool };
 
 /// Two unknowns of a device with a slope either way: the terms of the one entry, then those of the other, up to where the next pair's begin.
-/// `joins`: how many nodes it held on the first look.
-const Pair = struct { a: u8, b: u8, first: u32, second: u32, end: u32, joins: u32 = 0 };
+const Pair = struct { a: u8, b: u8, first: u32, second: u32, end: u32 };
 
 /// A node's unknown, which is its number, or `ground`.
 pub fn unknownOf(node: core.circuit.NodeId, ground: u32) u32 {
@@ -271,7 +285,7 @@ fn areTied(circuit: *const Circuit, sourced: []const u32, parent: []u32, least: 
 }
 
 /// The pairs of a device's unknowns, of batch `index`, whose slopes may link them, each entry of its matrix by the staged slopes that enter it, appended to `terms`.
-fn pairsOf(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, index: usize, terms: *std.ArrayList(Term)) Allocator.Error![]Pair {
+fn pairsOf(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, index: usize, terms: *std.ArrayList(Term)) Allocator.Error![]const Pair {
     const record = device.layoutOf(device.kindOf(circuit.batches[index]));
     const outputs = layout.staged[index].outputs;
     const width: usize = record.unknown_count;
