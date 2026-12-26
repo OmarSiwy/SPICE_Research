@@ -515,6 +515,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| done: 600 drawn decks of `.ic` in bodies in bodies | none over 2 mV from ngspice 47 at the first instant and five moments after it, worst 0.74 mV; in 276 the outer card stands in front of its calls, and ngspice has it behind, for it takes the later one | NL36; `research/frontend/drawn_starts.py` |
 | done: what a model has no parameter for is told in one sentence | all names in it, up to twenty, once a deck for all models with the same: an inverter of IHP's told fourteen lines, now one | `cards.zig` |
 | done: `.ic` and `.nodeset` inside a subcircuit | of each call, with its values, through ports and calls in calls; refused before, in eleven of ngspice's examples | NL36; `tests/frontend/starts.zig` |
 | done: a call asks for the kinds of device its body has | it entered a function for each of thirteen letters: 30,000 calls 94.7 to 89.4 M instructions, one thread, `check`. The copies of the outline for a Monte Carlo's workers are 0.24 % of eight runs over ten thousand calls | `place.zig`; `runs.zig` |
