@@ -414,8 +414,10 @@ test "each of four oscillator cards of one deck is the one it is alone" {
             else => return error.TooMany,
         });
         try testing.expect(status == .complete);
-        try testing.expectEqualSlices(f64, alone.results[alone.results.len - 1].data, result.data);
-        seen += 1;
+        for (alone.results) |own| if (std.mem.eql(u8, own.plotname, result.plotname)) {
+            try testing.expectEqualSlices(f64, own.data, result.data);
+            seen += 1;
+        };
     };
     try testing.expectEqual(cards.len, seen);
 }
