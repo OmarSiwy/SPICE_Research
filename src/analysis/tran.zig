@@ -558,7 +558,7 @@ fn Batch(comptime T: type) type {
             const site = context.site;
             for (self.state.verdicts, self.clock.column(.status), 0..) |*verdict, status, lane| {
                 verdict.* = .converged;
-                if (status == .running) self.state.restart(lane, context.accuracy.itl4);
+                if (status == .running) self.state.restart(lane, if (self.stage.junction_lanes[lane]) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4);
             }
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &self.stage, .planes = &self.planes };

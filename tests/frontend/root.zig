@@ -1415,47 +1415,43 @@ test "under uic every node starts at zero, and a source's first step goes throug
 }
 
 test "under uic a junction that the supply's step finds far forward does not hold the run at its start" {
-    // Oracle: by hand, 50 fF run down through a megohm, once the supply has risen under the diode; and ngspice 47's period of the ring at the same options, 1.45022 ns.
+    // Oracle: by hand, 50 fF run down through a megohm, once the supply has risen under the diode; and ngspice 47's mean of the last four periods of two rings
+    // at the same options. The drains of the second have junctions as drawn, and take more than the ten iterations of a step to come down.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const alone = try answer(arena.allocator(), "forward\nvdd vdd 0 2.5\nd1 a vdd dd\nca a 0 50f\nr1 a 0 1meg\n.ic v(a)=2.5\n.model dd d is=1e-14\n.tran 20p 10n uic\n");
     try testing.expectEqual(.complete, alone.statuses[0]);
     try testing.expectApproxEqAbs(2.5 * @exp(-0.2), try last(alone.results[0], "v(a)"), 1e-3);
-    const ring = try answer(arena.allocator(),
-        \\ring
-        \\vdd vdd 0 2.5
-        \\mp1 b a vdd vdd p1 w=4u l=0.5u
-        \\mn1 b a 0 0 n1 w=2u l=0.5u
-        \\mp2 c b vdd vdd p1 w=4u l=0.5u
-        \\mn2 c b 0 0 n1 w=2u l=0.5u
-        \\mp3 a c vdd vdd p1 w=4u l=0.5u
-        \\mn3 a c 0 0 n1 w=2u l=0.5u
-        \\ca a 0 50f
-        \\cb b 0 50f
-        \\cc c 0 50f
-        \\.ic v(a)=2.5
-        \\.model n1 nmos level=1 vto=0.6 kp=100u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n
-        \\.model p1 pmos level=1 vto=-0.6 kp=40u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n
-        \\.options reltol=1e-5
-        \\.tran 5p 10n uic
-        \\
-    );
-    try testing.expectEqual(.complete, ring.statuses[0]);
-    const wave = ring.results[0];
-    const width = wave.varnames.len;
-    const column = for (wave.varnames, 0..) |name, at| {
-        if (std.mem.eql(u8, name, "v(a)")) break at;
-    } else unreachable;
-    var rises: [8]f64 = undefined;
-    var count: usize = 0;
-    for (1..wave.npoints) |point| {
-        const before, const here = .{ wave.data[(point - 1) * width ..][0..width], wave.data[point * width ..][0..width] };
-        if (before[column] >= 1.25 or here[column] < 1.25) continue;
-        rises[count] = before[0] + (here[0] - before[0]) * (1.25 - before[column]) / (here[column] - before[column]);
-        count += 1;
+    for ([_]struct { []const u8, []const u8, f64 }{
+        .{
+            "l=0.5u", ".model n1 nmos level=1 vto=0.6 kp=100u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n\n.model p1 pmos level=1 vto=-0.6 kp=40u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n\n",
+            8.083877e-10,
+        },
+        .{ "l=0.5u ad=2p as=2p pd=6u ps=6u", ".model n1 nmos level=14 version=4.8.2 vth0=0.45 toxe=5n u0=0.04\n.model p1 pmos level=14 version=4.8.2 vth0=-0.45 toxe=5n u0=0.012\n", 1.225179e-9 },
+    }) |ring| {
+        var text: std.Io.Writer.Allocating = .init(arena.allocator());
+        try text.writer.writeAll("ring\nvdd vdd 0 2.5\n.ic v(a)=2.5\n.options reltol=1e-5\n.tran 4p 8n uic\n");
+        for ([_][2][]const u8{ .{ "b", "a" }, .{ "c", "b" }, .{ "a", "c" } }, 0..) |ends, stage| {
+            try text.writer.print("mp{d} {s} {s} vdd vdd p1 w=4u {s}\nmn{d} {s} {s} 0 0 n1 w=2u {s}\nc{d} {s} 0 20f\n", .{ stage, ends[0], ends[1], ring[0], stage, ends[0], ends[1], ring[0], stage, ends[0] });
+        }
+        try text.writer.writeAll(ring[1]);
+        const told = try answer(arena.allocator(), text.written());
+        try testing.expectEqual(.complete, told.statuses[0]);
+        const wave = told.results[0];
+        const width = wave.varnames.len;
+        const column = for (wave.varnames, 0..) |name, at| {
+            if (std.mem.eql(u8, name, "v(a)")) break at;
+        } else unreachable;
+        // The last five times it rose through half the supply.
+        var rises: [5]f64 = @splat(0);
+        for (1..wave.npoints) |point| {
+            const before, const here = .{ wave.data[(point - 1) * width ..][0..width], wave.data[point * width ..][0..width] };
+            if (before[column] >= 1.25 or here[column] < 1.25) continue;
+            @memmove(rises[0..4], rises[1..5]);
+            rises[4] = before[0] + (here[0] - before[0]) * (1.25 - before[column]) / (here[column] - before[column]);
+        }
+        try testing.expectApproxEqRel(ring[2], (rises[4] - rises[0]) / 4, 1e-3);
     }
-    try testing.expectEqual(7, count);
-    try testing.expectApproxEqRel(1.45022e-9, (rises[6] - rises[2]) / 4, 1e-3);
 }
 
 test "under uic nothing moves where every terminal of a device with nodes of its own is given one voltage" {
