@@ -31,7 +31,7 @@ const branch_quota = 200_000;
 /// of the execution layer. Inputs: the unknowns in `D.Unknown` order, the
 /// fields of `D.Instance` in declaration order, then, when `D` declares
 /// `State`, its committed state fields in declaration order. Outputs:
-/// `contract.outputs(D, .linearize)`, in that order. Fails to compile for a
+/// `contract.outputs(D)`, in that order. Fails to compile for a
 /// device that declares `batch_lead`.
 pub fn Evaluate(comptime D: type) type {
     if (contract.declares(D, .batch_lead) and D.batch_lead) @compileError("device '" ++ D.name ++
@@ -48,11 +48,11 @@ pub fn Evaluate(comptime D: type) type {
         /// Columns read: unknowns, instance fields, then committed state fields.
         pub const input_count = unknown_count + field_names.len + state_names.len;
         /// Columns written: one per staged output.
-        pub const output_count = contract.outputCount(D, .linearize);
+        pub const output_count = contract.outputCount(D);
         /// What each output column holds, in column order.
         pub const outputs = all: {
             @setEvalBranchQuota(branch_quota);
-            break :all contract.outputs(D, .linearize);
+            break :all contract.outputs(D);
         };
 
         /// One instance at each lane of `F`. Pure and straight-line; a NaN

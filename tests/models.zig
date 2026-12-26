@@ -212,13 +212,6 @@ fn valueOf(record: *const abi.Layout, output: abi.Output) usize {
     } else unreachable;
 }
 
-/// The position among `residual`'s outputs of `linearize`'s output `index`, an `f` or a `q`.
-fn residualPosition(record: *const abi.Layout, index: usize) usize {
-    var position: usize = 0;
-    for (record.outputs[0..index]) |output| position += @intFromBool(output.plane == .f or output.plane == .q);
-    return position;
-}
-
 test "a BSIM4 inverter from its cards, at its operating point" {
     // Oracle: ngspice 47 loading the same bsim4va.va through OSDI
     // (`fixtures/models.zon`, circuit `bsim4_inverter_060`), within its tolerance.
@@ -417,30 +410,6 @@ test "a SOI transistor's slopes with both ends of its channel at one voltage are
     if (left_out) return error.SkipZigTest;
 }
 
-test "the residual-only mode equals the values of the full evaluation, bitwise" {
-    // Oracle: the full evaluation, whose values VerA computes in a family
-    // that carries every lane; the residual-only one carries the `ddx` lanes only.
-    const gpa = testing.allocator;
-    var prng: std.Random.DefaultPrng = .init(0xb17);
-    for (production) |kind| {
-        const record = device.layoutOf(kind);
-        const card = try defaultCard(gpa, kind);
-        defer gpa.free(card);
-        for (0..32) |_| {
-            var in: [1][columns_max]f64 = undefined;
-            inputs(record, &in, prng.random());
-            var full: [1][columns_max]f64 = undefined;
-            var values: [1][columns_max]f64 = undefined;
-            call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &full, record.linearize_count);
-            call(device.entriesOf(kind).residual, card, &in, inputCount(record), &values, record.residual_count);
-            for (record.outputs[0..record.linearize_count], 0..) |output, index| {
-                if (output.plane != .f and output.plane != .q) continue;
-                try testing.expectEqual(@as(u64, @bitCast(full[0][index])), @as(u64, @bitCast(values[0][residualPosition(record, index)])));
-            }
-        }
-    }
-}
-
 test "a chunk of points equals each point alone, bitwise, in every entry" {
     // Oracle: the same entry on each point as a chunk of one, as the core
     // calls it when a batch's chunk ends there; elements never read their
@@ -454,11 +423,10 @@ test "a chunk of points equals each point alone, bitwise, in every entry" {
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
         const n: usize = record.unknown_count;
-        var cases: [5]Case = undefined;
+        var cases: [4]Case = undefined;
         var case_count: usize = 0;
         for ([_]Case{
             .{ .entry = entries.linearize, .input_count = inputCount(record), .output_count = record.linearize_count },
-            .{ .entry = entries.residual, .input_count = inputCount(record), .output_count = record.residual_count },
             .{ .entry = entries.noise, .input_count = inputCount(record), .output_count = 2 * @as(usize, record.generator_count) },
             .{ .entry = entries.accept, .input_count = inputCount(record), .output_count = record.state_count },
             .{ .entry = entries.limit, .input_count = 2 * n + record.field_count, .output_count = n, .limit = true },
@@ -744,7 +712,7 @@ test "every production model's layout passes the start check, and a record that 
     @memcpy(outputs[0..real.linearize_count], real.outputs[0..real.linearize_count]);
     var stamps: [64]abi.QStamp = undefined;
     @memcpy(stamps[0..real.q_stamp_count], real.q_stamps[0..real.q_stamp_count]);
-    const Mutation = enum { version, layout_bytes, chunk_bytes, name, residual_count, output_row, stamp_site, first_output };
+    const Mutation = enum { version, layout_bytes, chunk_bytes, name, output_row, stamp_site, first_output };
     for (std.enums.values(Mutation)) |mutation| {
         var record = real;
         record.outputs = &outputs;
@@ -756,7 +724,6 @@ test "every production model's layout passes the start check, and a record that 
             .layout_bytes => record.layout_bytes -= 8,
             .chunk_bytes => record.chunk_bytes += 8,
             .name => record.name = "psp103",
-            .residual_count => record.residual_count += 1,
             .output_row => outputs[real.row_count].row = real.unknown_count,
             .stamp_site => stamps[0].site = real.site_count,
             .first_output => outputs[0].plane = .g,

@@ -199,7 +199,7 @@ fn valueIndex(comptime D: type, comptime output: contract.Output) usize {
         .c => .q,
         .f, .q => unreachable,
     };
-    for (contract.outputs(D, .linearize), 0..) |candidate, index| {
+    for (contract.outputs(D), 0..) |candidate, index| {
         if (candidate.plane == wanted and candidate.row == output.row) return index;
     }
     unreachable;
@@ -314,21 +314,19 @@ test "outputs are staged f, g, q, c with rows, sites and columns ascending" {
         .{ .plane = .g, .row = 0, .column = 0 }, .{ .plane = .g, .row = 0, .column = 1 },
         .{ .plane = .g, .row = 0, .column = 2 }, .{ .plane = .g, .row = 2, .column = 0 },
         .{ .plane = .g, .row = 2, .column = 1 }, .{ .plane = .g, .row = 2, .column = 2 },
-    }, &contract.outputs(device.Device(.sql), .linearize));
+    }, &contract.outputs(device.Device(.sql)));
     try testing.expectEqualSlices(Output, &.{
         .{ .plane = .f, .row = 0, .column = 0 }, .{ .plane = .f, .row = 1, .column = 0 },
         .{ .plane = .f, .row = 2, .column = 0 }, .{ .plane = .g, .row = 0, .column = 2 },
         .{ .plane = .g, .row = 1, .column = 2 }, .{ .plane = .g, .row = 2, .column = 0 },
         .{ .plane = .g, .row = 2, .column = 1 }, .{ .plane = .g, .row = 2, .column = 2 },
         .{ .plane = .q, .row = 0, .column = 0 }, .{ .plane = .c, .row = 0, .column = 2 },
-    }, &contract.outputs(device.Device(.lrs), .linearize));
-    try testing.expectEqualSlices(Output, &.{.{ .plane = .q, .row = 0, .column = 0 }}, &contract.outputs(device.Device(.cnl), .residual));
+    }, &contract.outputs(device.Device(.lrs)));
     try testing.expectEqualSlices(Output, &.{
         .{ .plane = .q, .row = 0, .column = 0 }, .{ .plane = .c, .row = 0, .column = 0 }, .{ .plane = .c, .row = 0, .column = 1 },
-    }, &contract.outputs(device.Device(.cnl), .linearize));
-    try testing.expectEqual(12, contract.outputCount(device.Device(.em1), .linearize));
-    try testing.expectEqual(6, contract.outputCount(device.Device(.rt), .linearize));
-    try testing.expectEqual(2, contract.outputCount(device.Device(.rt), .residual));
+    }, &contract.outputs(device.Device(.cnl)));
+    try testing.expectEqual(12, contract.outputCount(device.Device(.em1)));
+    try testing.expectEqual(6, contract.outputCount(device.Device(.rt)));
 }
 
 test "model values, Jacobians and noise match the research collection" {

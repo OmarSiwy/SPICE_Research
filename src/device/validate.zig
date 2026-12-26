@@ -37,7 +37,7 @@ const required = [_]Required{
 
 /// The optional declarations that are functions; every other one is data.
 const functions = [_]contract.Declaration{
-    .q, .evalQ, .residual, .noise, .noise_exponents, .accept, .breakpoint, .crossing, .min_response_delay, .limit, .region, .q_unlatched, .seed, .dcPattern,
+    .q, .evalQ, .noise, .noise_exponents, .accept, .breakpoint, .crossing, .min_response_delay, .limit, .region, .q_unlatched, .seed, .dcPattern,
 };
 
 /// Groups of optional declarations that only make sense together.
@@ -258,10 +258,6 @@ const Everything = struct {
         unreachable;
     }
     pub fn evalQ(comptime S: type, x: [3]S.V, model: Model, instance: Lanes(Instance, S.V), state: Lanes(State, S.V)) contract.EvalQ(@This(), S) {
-        _ = .{ x, model, instance, state };
-        unreachable;
-    }
-    pub fn residual(comptime F: type, x: [3]F.V, model: Model, instance: Lanes(Instance, F.V), state: Lanes(State, F.V)) contract.Residual(@This(), F) {
         _ = .{ x, model, instance, state };
         unreachable;
     }

@@ -5,8 +5,7 @@
 //! mode), so a Jacobian entry cannot disagree with its residual. The
 //! dependency set is part of the type: a structural zero costs no
 //! arithmetic, and a row's declared pattern is checked by the compiler.
-//! `Family(F, 0)` carries no derivative and is the residual-only
-//! instantiation; its values are bit-identical to the value half of every
+//! `Family(F, 0)` carries no derivative; its values are bit-identical to the value half of every
 //! other instantiation, because the value half never reads a lane.
 //! Cites: VerA 0.23.0 `lib/contract/family.zig` (`RefFamily`, the numerics
 //! table) and `docs/host/families.md` (docs/PROVENANCE.md); the

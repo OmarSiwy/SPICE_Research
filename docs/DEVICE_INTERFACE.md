@@ -84,7 +84,6 @@ test fails if a tag of `Declaration` is missing from it.
 | `q_stamps` | `[]const contract.QStamp(Unknown)` | Site `s` enters row `r` with sign `+` or `-`; every site is stamped at least once | built |
 | `q` | `fn (comptime S, x, model, instance) contract.Sites(@This(), S)` | One charge or flux per site, built with `contract.sites` | built |
 | `evalQ` | `fn (comptime S, x, model, instance) contract.EvalQ(@This(), S)` | Rows and charges from one pass, where the two share work | built (a mock in `tests/devices.zig`) |
-| `residual` | `fn (comptime F, x: [n]F.V, model, instance: contract.Lanes(Instance, F.V)) contract.Residual(@This(), F)` | Rows and charges on plain lane values, bit-identical to the values of the full evaluation. Optional: without it the contract derives one exactly (section 3) | built (a mock) |
 | `site_classes` | `[site_count]contract.SiteClass` | Per site: `capacitive`, `inductive`, or `gate` (a charge on a terminal with no static current, whose stamps can be cut to make the device one-way). Refines `q` | checked |
 | `q_unlatched` | as `q` | The charges before any path latch, plus its constant: what P2 re-reads on a shared evaluation. Refines `q` | checked |
 | `constant` | `contract.Constant` (`.g`, `.c`) | Which Jacobians do not depend on the unknowns, so the batch stamps the step-size plane and not the iteration plane. A wrong promise freezes a Jacobian | built |
@@ -139,14 +138,6 @@ more; `div`, `log`, `sqrt`, `pow` and the rest of VerA's
 `family_primitives` are added when a model needs them, each with the
 finite-difference and width tests below.
 
-**The residual-only evaluation** is the device's `evalQ` in
-`Family(F, ddx_reads)`: the family that carries only the lanes a body reads
-as values. The value half of an operation never reads a lane, and a lane
-for unknown `u` is computed the same way whatever other lanes exist, so
-every value is bit-identical to the full evaluation's. A device may declare
-its own `residual` (a generated device's sliced values-only body). No kernel
-of the core asks for it since 26 December 2026.
-
 **Tested**, every oracle independent of the code (`tests/devices.zig`):
 every derivative against a central finite difference at random voltages;
 a value that reads a slope and a device's own `evalQ` against the same by
@@ -175,7 +166,7 @@ Newton iteration.
 
 **Columns.** Inputs: one column per unknown in `Unknown` order, then one per
 `Instance` field in declaration order. Parameters: the `Model` fields in
-declaration order, by value. Outputs (`contract.outputs(D, .linearize)`):
+declaration order, by value. Outputs (`contract.outputs(D)`):
 
 1. `f` for each row of `jac_rows`, ascending;
 2. in `linearize`, `g` for each row, ascending, and within a row each column
@@ -306,7 +297,7 @@ is unchanged.
 | V2 | **Instance fields as per-point values** (`contract.Lanes(Instance, S.V)` by value, one column per field), so `batch_inst` is the default and not a declaration | A sweep or Monte Carlo lane varies instance parameters; a SIMD or GPU batch reads columns, not a pointer to one struct | Granularity: the caller supplies only the fields. Coupling: no `*const Instance` layout to share |
 | V3 | **`Model`, `Instance`, `State` of `f64` fields only**, no host fields ending in `__`, no `given__` bitset | A card is a kernel parameter list and an instance a set of columns; an integer or a bitset needs a second column type. The temperature is a `Model` field the device declares, as in VerA ABI 6 | Coupling: no host-written fields inside the device's struct |
 | V4 | **`jac_pattern` exact, checked against the arithmetic**: a row's value type must carry exactly its declared set (`.to(mask)` widens on purpose) | An over-approximated pattern stamps structural zeros every iteration and hides a model change that adds a dependency. The compiler already knows the set | Redundancy: one source of truth (the arithmetic), the pattern its checked copy |
-| V5 | **A residual-only entry**, `residual(F, ...)`, optional and bit-identical to the full evaluation's values; absent, the host derives it from `evalQ` in the family that carries only `ddx_reads` | P3, the defect audit (B5), the event check and a residual test need values only; round 4 measured values-only at 0.56 to 0.72 of a dual `evalQ`. The derived form is exact by construction; the declaration lets a generated device ship a sliced values-only body (ESpice 12, M7 "sliced out-of-line cores") | Granularity: A (values) without B (Jacobian). Redundancy: a diagonal route, held to the same bits by test |
+| V5 | (Built, and gone since 26 December 2026: docs/DECISIONS.md D20.) **A residual-only entry**, `residual(F, ...)`, optional and bit-identical to the full evaluation's values; absent, the host derives it from `evalQ` in the family that carries only `ddx_reads` | P3, the defect audit (B5), the event check and a residual test need values only; round 4 measured values-only at 0.56 to 0.72 of a dual `evalQ`. The derived form is exact by construction; the declaration lets a generated device ship a sliced values-only body (ESpice 12, M7 "sliced out-of-line cores") | Granularity: A (values) without B (Jacobian). Redundancy: a diagonal route, held to the same bits by test |
 | V6 | **`ddx` as a per-point family primitive** (`ddxAt` on a family that carries the `ddx_reads` lanes in every instantiation, the values-only one included), so a device with `ddx` keeps `batch_ok` | `bsim4va` and `psp103` lose `batch_ok` to `ddx` alone (round 4); 31 of ESpice's 88 models use it | Coupling: a model feature no longer disables batching |
 | V7 | **`site_classes`**: per charge site `capacitive`, `inductive` or `gate` | The mask that separates gate-charge stamps from channel stamps (Y4, the torn-Krylov one-way blocks, G2) | Granularity: the host can stamp or cut one class |
 | V8 | **`class_inputs`**: the instance fields that determine an evaluation (ESpice's `field_use` read bits `res`, `jac`) | P2's key; a whole-`Instance` key fails in transient on BSIM4 (65 to 86% of equal-voltage pairs differ in bytes) | Retention: the host keys on data it already holds |
@@ -362,7 +353,7 @@ half is the model library's sources, `src/vera/`: it translates VerA's
 tables into a layout record (the rows, sites, patterns and staging order
 of section 4, the charge stamps, the generators, the instance and state
 fields with their defaults) and runs VerA's entry points per element over
-one chunk of a batch, writing the outputs of `linearize` and `residual` in
+one chunk of a batch, writing the outputs of `linearize` in
 the staging order of section 4, `accept` as section 6 defines it and
 `limit` as section 2 does; it is compiled once per model, ReleaseFast, into
 the model library, or inline in a release build. The core's half,

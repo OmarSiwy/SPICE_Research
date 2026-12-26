@@ -60,13 +60,13 @@ pub fn Limit(comptime D: type) type {
 /// The kernel that carries device `D`'s staged `f` from the point it was
 /// evaluated at back to the iterate. Inputs: the unknowns at the iterate,
 /// the unknowns at the point, the `f` outputs, then the `g` outputs, each in
-/// `contract.outputs(D, .linearize)` order. Outputs: the `f` outputs, which
+/// `contract.outputs(D)` order. Outputs: the `f` outputs, which
 /// may be their own input columns. Each row adds its terms in ascending
 /// column order, after the row's own `f`.
 pub fn Shift(comptime D: type) type {
     const n = contract.unknownCount(D);
     const rows = contract.rowCount(D);
-    const all = contract.outputs(D, .linearize);
+    const all = contract.outputs(D);
     const gradient = all[rows..][0..gradientCount(D)];
     return struct {
         /// Currents and conductances are answers.
@@ -98,7 +98,7 @@ pub fn Shift(comptime D: type) type {
 /// How many `g` outputs device `D` stages in `linearize`.
 fn gradientCount(comptime D: type) comptime_int {
     var count = 0;
-    for (contract.outputs(D, .linearize)) |output| count += @intFromBool(output.plane == .g);
+    for (contract.outputs(D)) |output| count += @intFromBool(output.plane == .g);
     return count;
 }
 

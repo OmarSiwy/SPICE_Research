@@ -12,7 +12,7 @@
 //! - `pub fn Tables(comptime V: type) type`: the translated tables of device `V`.
 //!     - `pub const unknown_count`, `terminal_count`, `all`, `rows`, `pattern`, `site_pattern`
 //!     - `pub const site_count`, `row_count`, `instance_fields`, `state_fields`, `value_count`
-//!     - `pub const word_count`, `generator_list`, `seed_writes`, `flows`, `outputs`, `residual_count`
+//!     - `pub const word_count`, `generator_list`, `seed_writes`, `flows`, `outputs`
 //!     - `pub fn firstOf(comptime index: usize) u8`, `pub fn shared(comptime index: usize) bool`: which rows of its noise are one source.
 //! - `pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout`: its layout record.
 //! - `pub fn insideOf(comptime V: type) []const Inside`: the values a model names of itself.
@@ -75,10 +75,8 @@ pub fn Tables(comptime V: type) type {
             };
             break :set set;
         };
-        /// The outputs of `linearize` in staging order; those of `residual`
-        /// are its `f` and `q` entries.
+        /// The outputs of `linearize` in staging order.
         pub const outputs = outputList(row_count, rows, &final_pattern, &final_sites);
-        pub const residual_count = row_count + site_count;
 
         /// The position in `generator_list` of the first row with the source of VerA's row `index`.
         pub fn firstOf(comptime index: usize) u8 {
@@ -145,7 +143,6 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .state_count = T.state_fields.len,
         .constant = isConstant(V),
         .linearize_count = T.outputs.len,
-        .residual_count = T.residual_count,
         .q_stamp_count = stamps.len,
         .outputs = &T.outputs,
         .q_stamps = stamps.ptr,

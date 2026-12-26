@@ -609,7 +609,6 @@ against a deliberate break of the code it guards.
 | An unmet requirement does not compile | `tests/compile_fail/` | the exact message |
 | The kernel is emitted for the GPU without a card | the PTX check in `build.zig` | the entry name, the target and an `f64` divide in the PTX |
 | A device derivative is right | `tests/devices.zig`, finite difference | a central difference of the values at random voltages |
-| The library's values without slopes equal the full ones | `tests/models.zig` | the full evaluation, bitwise |
 | A value that reads a slope, and a fused evaluation, are right | `tests/devices.zig`, two mocks | the same by hand |
 | A device body at width N equals width 1, lanes do not leak | `tests/devices.zig`, `tests/assembly.zig` | each lane run alone at width 1, bitwise |
 | The five models give the collection's numbers | `tests/devices.zig`, `tests/assembly.zig` (f, q, G, C at the operating point) | `tests/fixtures/devices.zon`, generated from `scripts/models.py` |

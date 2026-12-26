@@ -394,6 +394,10 @@ The first version used the family with no lanes, which does not compile for
 a device that reads `ddx` in `eval`. A value never reads a lane it does not
 hold, so the result is still bit-identical to the full evaluation
 (`tests/devices.zig`, the `Sloped` mock).
+*Gone since 26 December 2026,* from the contract, the kernels and the library
+alike (ABI 12): nothing in `src` asked for values alone. It is wanted again once a run
+does, for a residual test, say: at 0.57 to 0.62 of a full evaluation it saves
+0.4 of each such pass.
 
 **D21. The evaluation kernel's body raises its comptime branch quota to 200,000.**
 The family resolves every lane of every value at comptime, and one body of
@@ -2528,7 +2532,7 @@ status out), `instance` (an instance value by name, a status out),
 `collapse`, and the chunk entries `linearize` (values with derivatives),
 `residual` (values only, the rows and the charges; the brief's "values
 only", "residual-only" and "charges" families are this one entry, which is
-all the contract's `residual` and `q` ask), `limit`, `accept` (state
+all the contract's `residual` and `q` ask; gone with D20), `limit`, `accept` (state
 commit) and `noise`. The library exports each field of `Entries` under
 `symbol(prefix, model, field)` = `vera_v1_<model>__<field>` in one
 comptime loop (`src/vera/root.zig`), and the core declares each as an

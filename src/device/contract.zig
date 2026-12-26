@@ -5,7 +5,7 @@
 //! unknown's row, `q` one charge or flux per site, both generic over a
 //! scalar family the host chooses, so residual, Jacobian and charge come
 //! from one expression. This file holds what a device and its hosts share:
-//! masks, the row and site types, the fused and the residual-only
+//! masks, the row and site types, the fused
 //! evaluation, the noise call, and the order in which an evaluation's
 //! outputs are staged. `validate.zig` checks a device against it.
 //! Cites: build brief 4.4; VerA 0.23.0 `lib/contract.zig`, `lib/contract/`
@@ -31,11 +31,10 @@
 //! - `pub fn Rows(comptime D: type, comptime S: type) type`, `pub inline fn rows(...)`
 //! - `pub fn Sites(comptime D: type, comptime S: type) type`, `pub inline fn sites(...)`
 //! - `pub fn EvalQ(comptime D: type, comptime S: type) type`, `pub inline fn evalQ(...)`
-//! - `pub fn Residual(comptime D: type, comptime F: type) type`, `pub inline fn residual(...)`
 //! - `pub inline fn noise(...)`, `pub inline fn noiseExponents(...)`: the density of every noise generator, and its exponent.
-//! - `pub const Plane = enum(u8)`, `pub const Output = struct`, `pub const Mode = enum`
-//! - `pub fn outputCount(comptime D: type, comptime mode: Mode) comptime_int`
-//! - `pub fn outputs(comptime D: type, comptime mode: Mode) [outputCount(D, mode)]Output`
+//! - `pub const Plane = enum(u8)`, `pub const Output = struct`
+//! - `pub fn outputCount(comptime D: type) comptime_int`
+//! - `pub fn outputs(comptime D: type) [outputCount(D)]Output`
 //! - `pub fn maskNames(comptime Unknown: type, comptime set: Mask) []const u8`
 
 const std = @import("std");
@@ -61,7 +60,6 @@ pub const Declaration = enum {
     q_pattern,
     q_stamps,
     evalQ,
-    residual,
     site_classes,
     constant,
     class_inputs,
@@ -108,14 +106,6 @@ pub const Constant = struct {
     g: bool = false,
     /// `d q / d x` is the same at every `x`.
     c: bool = false,
-};
-
-/// Which planes an evaluation fills.
-pub const Mode = enum {
-    /// Residual, charge and both Jacobians: a Newton evaluation.
-    linearize,
-    /// Residual and charge only, bit-identical to the same values of `linearize`.
-    residual,
 };
 
 /// The plane one evaluation output belongs to.
@@ -324,32 +314,6 @@ pub inline fn evalQ(
     };
 }
 
-/// The values of one residual-only evaluation: `f` per row of `jac_rows`
-/// and `q` per site, with no derivative.
-pub fn Residual(comptime D: type, comptime F: type) type {
-    return struct { f: [rowCount(D)]F.V, q: [siteCount(D)]F.V };
-}
-
-/// Residual and charge of `D` at `x` without a Jacobian: the device's own
-/// `residual` when it declares one, else `evalQ` in the family that
-/// carries the derivatives `ddx_reads` names and no other. Either way every
-/// value is bit-identical to the same value of the full evaluation, since
-/// a value never reads a lane its family drops.
-pub inline fn residual(
-    comptime D: type,
-    comptime F: type,
-    x: [unknownCount(D)]F.V,
-    model: D.Model,
-    instance: Lanes(D.Instance, F.V),
-) Residual(D, F) {
-    if (comptime declares(D, .residual)) return D.residual(F, x, model, instance);
-    const both = evalQ(D, Family(F, ddxReads(D)), x, model, instance);
-    var result: Residual(D, F) = undefined;
-    inline for (0..rowCount(D)) |position| result.f[position] = both.f[position].val();
-    inline for (0..siteCount(D)) |site| result.q[site] = both.q[site].val();
-    return result;
-}
-
 /// The one-sided density of every noise generator of `D` at `x`, in
 /// `noise_generators` order. Evaluated in the family that carries the
 /// derivatives `ddx_reads` names and no other.
@@ -378,37 +342,36 @@ pub inline fn noiseExponents(
     return exponents;
 }
 
-/// How many outputs one evaluation of `D` in `mode` stages.
-pub fn outputCount(comptime D: type, comptime mode: Mode) comptime_int {
+/// How many outputs one evaluation of `D` stages.
+pub fn outputCount(comptime D: type) comptime_int {
     var count = rowCount(D) + siteCount(D);
-    if (mode == .residual) return count;
     for (0..rowCount(D)) |position| count += @popCount(@as(Mask, D.jac_pattern[rowAt(D, position)]));
     for (0..siteCount(D)) |site| count += @popCount(@as(Mask, D.q_pattern[site]));
     return count;
 }
 
-/// The outputs of one evaluation of `D` in `mode`, in staging order: `f`
-/// per row, then (in `linearize`) `g` per row and column, then `q` per
+/// The outputs of one evaluation of `D`, in staging order: `f`
+/// per row, then `g` per row and column, then `q` per
 /// site, then `c` per site and column; rows, sites and columns ascending.
-pub fn outputs(comptime D: type, comptime mode: Mode) [outputCount(D, mode)]Output {
+pub fn outputs(comptime D: type) [outputCount(D)]Output {
     return comptime list: {
-        var list: [outputCount(D, mode)]Output = undefined;
+        var list: [outputCount(D)]Output = undefined;
         var next: usize = 0;
         for (0..rowCount(D)) |position| {
             list[next] = .{ .plane = .f, .row = rowAt(D, position), .column = 0 };
             next += 1;
         }
-        if (mode == .linearize) for (0..rowCount(D)) |position| {
+        for (0..rowCount(D)) |position| {
             const row = rowAt(D, position);
             next = appendLanes(&list, next, .g, row, D.jac_pattern[row]);
-        };
+        }
         for (0..siteCount(D)) |site| {
             list[next] = .{ .plane = .q, .row = @intCast(site), .column = 0 };
             next += 1;
         }
-        if (mode == .linearize) for (0..siteCount(D)) |site| {
+        for (0..siteCount(D)) |site| {
             next = appendLanes(&list, next, .c, @intCast(site), D.q_pattern[site]);
-        };
+        }
         assert(next == list.len);
         break :list list;
     };

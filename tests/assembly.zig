@@ -177,7 +177,7 @@ fn contributions(gpa: Allocator, circuit: Circuit, layout: assembly.Layout, comp
     for (circuit.batches, 0..) |batch, batch_index| switch (device.handWrittenOf(device.kindOf(batch)).?) {
         inline else => |kind| {
             const D = device.Device(kind);
-            inline for (comptime contract.outputs(D, .linearize), 0..) |output, index| {
+            inline for (comptime contract.outputs(D), 0..) |output, index| {
                 if (comptime output.plane != plane) continue;
                 for (0..batch.instance_count) |at| {
                     const instance: u32 = @intCast(at);
