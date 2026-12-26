@@ -1495,6 +1495,9 @@ the partials at two probe points and to 1e-13 of the largest beside them. Of up 
 *Not in one graph,* as it was: a source that takes current out of `x` by `v(x, z)` with `z` held sets `x` to `z`, and stood as adrift.
 *Held by* fourteen wirings by hand (`tests/late_rungs.zig`) and the deck itself, 0.557332 V at rgatemod 0, 1 and 2 (`tests/frontend/root.zig`), both red before. ngspice 47 gives 0.55713 and 0.55696 there and this same number with its transient op at steps of 1 ps: it has no gmin at such a node either and ends by a transient of its own, whose step is what is left.
 *Not mended:* with `rgatemod=3` both programs find 0 V, by a pivot that rounding leaves, and the rule is not asked.
+*Nor is a gate that leaks behind its resistance* (`igcmod=1 igbmod=1` with `rgatemod=1`): it ends as not complete, at 0.476 V where the same gate without the resistance has 0. Its leak at rest is 3e-17 S
+beside 0.06 S of the gate, and the factor takes what is left of the pivot for rounding: up to 5e-14 of the gate's own it stops, from 5e-13 on it ends at 0 V (`rshg` from 5 to 5e6 ohm a square). At the probe points
+the leak is larger, so the node is no stray one either; and time would need some ten minutes to bring it to rest, so where the settling stops is chance (0.476 V, 0.019 V).
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
 `Builder.voltageWaveform` stores a shape (constant, step, pulse, sine,
