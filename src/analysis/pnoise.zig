@@ -173,7 +173,7 @@ pub fn run(
         const densities = probe.begin(site.io);
         var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, samples, carried_noise);
         defer sources.deinit(gpa);
-        sources.evaluate(context.circuit, context.layout, conversion.linearized.x, context.pool);
+        sources.evaluate(context.circuit, context.layout, conversion.linearized.x, conversion.linearized.stage.state.committed, context.pool);
         probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * samples);
 
         const rhs = try gpa.alloc(f64, 2 * plane + sources.count);

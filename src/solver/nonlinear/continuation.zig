@@ -51,6 +51,7 @@
 //!     - `pub fn waits(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn startDeviceGmin(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn startSettled(ladder: *Ladder, lane: usize) u16`
+//!     - `pub fn refuseSettled(ladder: *Ladder, lane: usize) void`
 //!     - `pub fn acceptSettled(ladder: *Ladder, lane: usize) void`
 //!     - `pub fn isLast(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn startsCold(ladder: Ladder, lane: usize) bool`
@@ -283,6 +284,12 @@ pub const Ladder = struct {
         assert(!ladder.loads(lane));
         ladder.phases[lane] = .settled;
         return ladder.options.itl1;
+    }
+
+    /// Takes back the point that `lane`'s solve of `startSettled` ended on, if it did: the caller found it to be none.
+    pub fn refuseSettled(ladder: *Ladder, lane: usize) void {
+        ladder.phases[lane] = .failed;
+        ladder.records[lane].converged_on = null;
     }
 
     /// Ends the climb of `lane`, which failed on every rung, at the point the

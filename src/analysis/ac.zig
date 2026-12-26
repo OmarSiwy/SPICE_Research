@@ -151,6 +151,7 @@ pub fn run(
     for (0..count) |lane| {
         assert(table[lanes.parameterRow(lane)].source.index() < system.source_rows.len);
         linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
+        outcome.remind(&linearized.stage, lane, lanes.prerequisite(lane, 0));
     }
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 

@@ -64,8 +64,7 @@
 //! - `pub fn assembleTransient(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, companion: Companion, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn restingJacobian(system: *const System, stage: assembly.Stage, planes: *Planes) void`
 //! - `pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *Planes, step: []const f64, x: []f64, charge: []f64, moved: []f64, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn isRounding(system: *const System, planes: *const Planes, x: []const f64, step: Companion, vntol: f64, lane: usize, magnitude: []f64) bool`
-//! - `pub fn restsInRounding(system: *const System, planes: *const Planes, cells: []const f64, x: []const f64, vntol: f64, magnitude: []f64) bool`
+//! - `pub fn isRounding(system: *const System, planes: *const Planes, cells: []const f64, x: []const f64, step: ?Companion, vntol: f64, lane: usize, magnitude: []f64) bool`
 //! - `pub fn assembleAhead(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn stampSources(system: *const System, planes: *Planes, base: []const f64, volts: []const f64) void`
 //! - `pub fn charges(system: *const System, stage: *const assembly.Stage, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
@@ -550,53 +549,49 @@ pub fn assembleTransient(
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);
 }
 
-/// Whether lane `lane`'s residual at `x`, as the last `assembleTransient` of `step` left it, is no more than the
+/// Whether lane `lane`'s residual at `x`, as the last assembly left it, `step`'s or at rest without one, is no more than the
 /// rounding of what it was summed from (DECISIONS SC18): on every row under 1e-12 of those terms' magnitudes, and on a
-/// branch, whose terms may all lie in a device, or under `vntol`. A node has no such floor: where next to nothing holds
-/// it, `abstol` is volts. A step can be so short that one last digit of a voltage is a large
+/// branch, whose terms may all be zero, or under `vntol`. A node has no such floor: where next to nothing holds
+/// it, `abstol` is volts. A term is a slope, a device's in `cells` too, times the unknown it is taken at: one last digit of that moves the row by as
+/// much, whatever little current the device makes of the difference of two. No voltage is known better than `vntol` is, so a
+/// node at zero volts has terms as well. A step can be so short that one last digit of a voltage is a large
 /// current in a capacitor, and no iteration brings two iterates closer. A NaN is none. `magnitude` is scratch, one
 /// value an unknown. Allocates nothing. Asserts its size and that of `x`.
-pub fn isRounding(system: *const System, planes: *const Planes, x: []const f64, step: Companion, vntol: f64, lane: usize, magnitude: []f64) bool {
+pub fn isRounding(system: *const System, planes: *const Planes, cells: []const f64, x: []const f64, step: ?Companion, vntol: f64, lane: usize, magnitude: []f64) bool {
     const lanes = planes.lane_count;
     assert(x.len == @as(usize, system.unknown_count) * lanes);
     assert(magnitude.len == system.unknown_count);
+    const weight = if (step) |given| given.weights[lane] else 0;
+    const constant = if (step) |given| given.jacobian_step else planes.conductance_step;
     for (magnitude, 0..) |*sum, row| {
         const at = laneIndex(row, lane, lanes);
-        sum.* = @abs(planes.offset[at]) + @abs(step.weights[lane] * planes.charge[at]) + @abs(step.history[at]);
+        sum.* = @abs(planes.offset[at]);
+        if (step) |given| sum.* += @abs(weight * planes.charge[at]) + @abs(given.history[at]);
     }
-    const pattern = system.conductance.pattern;
-    for (0..system.unknown_count) |column| {
-        const value = x[laneIndex(column, lane, lanes)];
-        for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-            magnitude[pattern.row_of[slot].index()] += @abs(step.jacobian_step[laneIndex(slot, lane, lanes)] * value);
-        }
-    }
-    return withinRounding(system, planes, vntol, lane, magnitude);
-}
-
-/// As `isRounding`, of the one lane that `assemble` left at rest, every slope counted: a term is a slope, a device's in `cells` too, times the
-/// unknown it is taken at, for one last digit of that moves the row by as much, whatever little current the device makes of
-/// the difference of two. No voltage counts as smaller than `vntol`, so a node at zero volts has terms as well. It says nothing of
-/// where Newton is: beside a micro-ohm the rounding hides all the current a circuit has. Allocates nothing. Asserts the sizes and one lane.
-pub fn restsInRounding(system: *const System, planes: *const Planes, cells: []const f64, x: []const f64, vntol: f64, magnitude: []f64) bool {
-    assert(planes.lane_count == 1);
-    assert(x.len == system.unknown_count and magnitude.len == system.unknown_count);
-    for (magnitude, planes.offset) |*sum, offset| sum.* = @abs(offset);
     const pattern = system.conductance.pattern;
     const slopes = system.closed orelse system.jacobian;
-    var next: usize = 0;
     for (0..system.unknown_count) |column| {
-        const size = @max(@abs(x[column]), if (system.voltage[column]) vntol else 0);
+        const size = sizeOf(system, x, vntol, column, lane, lanes);
         for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-            const sum = &magnitude[pattern.row_of[slot].index()];
-            sum.* += @abs(planes.conductance_step[slot]) * size;
-            if (next == slopes.slots.len or slopes.slots[next] != slot) continue;
-            for (pulled.segmentOf(slopes.conductance, next)) |term| sum.* += @abs(cells[term.cell]) * size;
-            next += 1;
+            magnitude[pattern.row_of[slot].index()] += @abs(constant[laneIndex(slot, lane, lanes)]) * size;
         }
     }
-    assert(next == slopes.slots.len);
-    return withinRounding(system, planes, vntol, 0, magnitude);
+    for (slopes.slots, 0..) |slot, at| {
+        const column = std.sort.upperBound(u32, pattern.column_starts, slot, struct {
+            fn order(wanted: u32, start: u32) std.math.Order {
+                return std.math.order(wanted, start);
+            }
+        }.order) - 1;
+        const size = sizeOf(system, x, vntol, column, lane, lanes);
+        const sum = &magnitude[pattern.row_of[slot].index()];
+        for (pulled.segmentOf(slopes.conductance, at)) |term| sum.* += @abs(cells[laneIndex(term.cell, lane, lanes)]) * size;
+        if (step != null) for (pulled.segmentOf(slopes.capacitance, at)) |term| {
+            sum.* += @abs(weight * cells[laneIndex(term.cell, lane, lanes)]) * size;
+        };
+    }
+    return for (magnitude, system.voltage, 0..) |sum, node, row| {
+        if (!(@abs(planes.residual[laneIndex(row, lane, lanes)]) <= 1e-12 * sum + if (node) 0 else vntol)) break false;
+    } else true;
 }
 
 /// The parts of `assembleTransient` that a step's past does not enter, for
@@ -650,11 +645,9 @@ comptime {
 
 // ---- private ----
 
-/// Whether no row of `lane` is left with more than the rounding of its terms' `magnitude`; a branch may also be left with `vntol`.
-fn withinRounding(system: *const System, planes: *const Planes, vntol: f64, lane: usize, magnitude: []const f64) bool {
-    return for (magnitude, system.voltage, 0..) |sum, node, row| {
-        if (!(@abs(planes.residual[laneIndex(row, lane, planes.lane_count)]) <= 1e-12 * sum + if (node) 0 else vntol)) break false;
-    } else true;
+/// How large unknown `column` is, for `isRounding`.
+fn sizeOf(system: *const System, x: []const f64, vntol: f64, column: usize, lane: usize, lanes: u32) f64 {
+    return @max(@abs(x[laneIndex(column, lane, lanes)]), if (system.voltage[column]) vntol else 0);
 }
 
 /// The body of `Begun.finish`.

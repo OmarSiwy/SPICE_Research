@@ -211,6 +211,75 @@ test "a converter runs on at tight tolerances, through steps where one last digi
     try testing.expectApproxEqRel(2.3274, points.value(last, try points.column("i(l1)")), 1e-3);
 }
 
+test "a converter that switches itself runs on where rounding moves its capacitor by more than the tolerances asked for" {
+    // Oracle: ngspice 47 finishes this run; the values are its own with a longest step of 1 ns. The rounding of 22 uF at steps of 1e-16 s meets 50 milliohm and
+    // moves v(e), some 20 mV, by 12 uV, which is 580 times what these tolerances allow that node.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(), "ripple\nvin in 0 12\nvr ref 0 5\ns1 in sw ref out sm\nd1 0 sw df\nl1 sw out 10u\nc1 out e 22u\nr1 e 0 50m\nrl out 0 5\n" ++
+        ".model sm sw(vt=0 vh=20m ron=50m roff=1e8)\n.model df d(is=1e-7 n=1.05 rs=30m cjo=200p tt=0)\n.options reltol=1e-6 vntol=1e-9 abstol=1e-13 trtol=1\n.tran 20n 20u uic\n");
+    const points: Points = .{ .result = answers.results[0] };
+    const last = points.result.npoints - 1;
+    try testing.expectApproxEqRel(20e-6, points.value(last, 0), 1e-9);
+    try testing.expectApproxEqRel(7.5935, points.value(last, try points.column("v(out)")), 1e-3);
+    try testing.expectApproxEqRel(8.9334, points.value(last, try points.column("i(l1)")), 1e-3);
+}
+
+test "a point where a closed switch stands inside its band is found" {
+    // Oracle: by hand, and ngspice 47 to its seven digits. A clamp to 15 V closes when its node is 0.5 V above and opens at 0.1 V. Open, 300 ohm from 18 V bring the node to 18 V: it
+    // closes; closed, the node is (18/300 + 15/50) / (1/300 + 1/50 + 1/1meg), 0.43 V above, where a closed switch stays so. No other position has a point.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "clamp\nvp p 0 15\nvi ip 0 18\nr1 ip a 300\nr2 a 0 1meg\ns1 p a a p sm\n.model sm sw(ron=50 roff=1e9 vt=0.3 vh=0.2)\n.op\n");
+    try testing.expect(told.statuses[0] == .complete);
+    const points: Points = .{ .result = told.results[0] };
+    try testing.expectApproxEqRel((18.0 / 300.0 + 15.0 / 50.0) / (1.0 / 300.0 + 1.0 / 50.0 + 1e-6), points.value(0, try points.column("v(a)")), 1e-8);
+}
+
+test "no point is told where a switch would turn" {
+    // Oracle: by hand (the first is `sprack`'s, and the guide's own relaxation). Open, the resistor leaves 5 V on the switch's control, which closes it at 3.5 V; closed, 10 ohm leave 50 mV, which opens it
+    // at 1.5 V: no position has a point. The second has a diode beside it.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{
+        "v1 in 0 5\nr1 in c 1k\nc1 c 0 1n\ns1 c 0 c 0 sm\n.model sm sw(vt=2.5 vh=1 ron=10)\n",
+        "v1 in 0 5\nr1 in c 1k\nc1 c 0 1n\ns1 c 0 c 0 sm\nd1 c d dm\nr2 d 0 1meg\n.model dm d\n.model sm sw(vt=2.5 vh=1 ron=10)\n",
+    }) |cards| {
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "none\n", cards, ".op\n" }));
+        try testing.expect(told.statuses[0] != .complete);
+    }
+}
+
+test "what starts from a point where a closed switch stands inside its band has it closed" {
+    // Oracle: by hand. The clamp of the test above stays closed as long as nothing moves, so a run stands at its point. Its small signals see 300 ohm against 50 ohm and a megohm,
+    // and the noise there is that of the three conductances, 4 k T over their sum. ngspice 47 has 0.9997 for the .ac, the switch open: in MODEINITSMSIG its `swload.c`
+    // takes the state from before the operating point, so that every closed switch is open there, one far above its band as well.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "clamp\nvp p 0 15\nvi ip 0 dc 18 ac 1\nr1 ip a 300\nr2 a 0 1meg\ns1 p a a p sm\n.model sm sw(ron=50 roff=1e9 vt=0.3 vh=0.2)\n" ++
+        ".tran 1u 10u\n.ac lin 1 1k 1k\n.tf v(a) vi\n.noise v(a) vi lin 1 1k 1k\n.sens v(a)\n");
+    for (told.statuses) |status| try testing.expect(status == .complete);
+    const siemens = 1.0 / 300.0 + 1.0 / 50.0 + 1e-6;
+    const steps: Points = .{ .result = told.results[0] };
+    for (0..steps.result.npoints) |point| try testing.expectApproxEqRel((18.0 / 300.0 + 15.0 / 50.0) / siemens, steps.value(point, try steps.column("v(a)")), 1e-6);
+    const gain = 1.0 / 300.0 / siemens;
+    const swept = told.results[1];
+    const column = for (swept.varnames, 0..) |name, at| {
+        if (std.mem.eql(u8, name, "v(a)")) break at;
+    } else return error.NoColumn;
+    try testing.expectApproxEqRel(gain, swept.data[2 * column], 1e-6);
+    try testing.expectApproxEqRel(gain, told.results[2].data[0], 1e-6);
+    const density = 4 * 1.38064852e-23 * 300.15 / siemens;
+    const total = for (told.results[3].varnames, 0..) |name, at| {
+        if (std.mem.eql(u8, name, "onoise_spectrum")) break told.results[3].data[at];
+    } else return error.NoColumn;
+    try testing.expectApproxEqRel(density, total * total, 1e-4);
+    const slope = for (told.results[4].varnames, 0..) |name, at| {
+        if (std.mem.eql(u8, name, "vi")) break told.results[4].data[at];
+    } else return error.NoColumn;
+    try testing.expectApproxEqRel(gain, slope, 1e-6);
+}
+
 test "a switch that holds a coil's current between two levels turns at every one of them" {
     // Oracle: the levels, by hand. A W turns at 300 and 400 mA; between them 47 uH lets the current move by at most
     // 12 V / 47 uH, 13 mA in a step of 50 ns, so it never leaves 285 to 415 mA once it is there, and by the slopes of
