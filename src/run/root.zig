@@ -55,6 +55,7 @@ const admission = @import("admission.zig");
 const Topology = @import("topology.zig").Topology;
 const names = @import("names.zig").names;
 const Planning = @import("planning.zig").Planning;
+const request = @import("request.zig").request;
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
 const direct = solver.linear.direct;
@@ -440,6 +441,8 @@ const Spine = struct {
                     .small_pivots = spine.small_pivots,
                     .strayed = spine.strayed,
                 };
+                // A number a caller names may be more than the core has room for, which a release would not notice.
+                if (@hasDecl(A, "excess")) if (A.excess(context, lanes, rows, outcome)) |found| return .{ .excess = found };
                 A.run(technique, spine.gpa, context, lanes, rows, outcome) catch return .out_of_memory;
                 // Every transient publishes its start, but one that a card did not run.
                 if (@hasField(@TypeOf(context), "backend") and spine.waveforms[first.index()].points.items.len == 0) return .{ .card = spine.waveforms[first.index()].lacked };
@@ -650,34 +653,6 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     }
     if (planning == null) try publish(gpa, io, session, report.results);
     return .{ .report = report, .published = published };
-}
-
-/// Requests `query` and, before it, everything its analysis says it needs
-/// first; returns its row.
-fn request(requests: *sched.Requests, session: Session, query: core.Query) core.QueryId {
-    assert(query.analysis < analysis_count);
-    switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
-        inline else => |tag| {
-            const A = analyses.Module(tag);
-            const table = @field(session.parameters, @tagName(tag));
-            assert(query.params < table.len);
-            const params = table[query.params];
-            const row = requests.request(.{ .query = query, .pattern = .from(0), .work = A.evaluations(params, session.circuit) });
-            const needs = A.depends(params);
-            for (needs.analyses[0..needs.count], needs.params[0..needs.count]) |needed, needed_params| {
-                const prerequisite = request(requests, session, .{ .analysis = tagByName(needed), .params = needed_params });
-                requests.depend(prerequisite, row);
-            }
-            return row;
-        },
-    }
-}
-
-/// The tag of the analysis named `name`.
-/// Asserts that an analysis has that name.
-fn tagByName(name: []const u8) u16 {
-    for (std.enums.values(analyses.Tag)) |tag| if (std.mem.eql(u8, @tagName(tag), name)) return @backingInt(tag);
-    unreachable;
 }
 
 /// Whether analysis `A` on its default technique needs a code that the

@@ -33,6 +33,7 @@
 //! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -199,8 +200,8 @@ pub fn Context(comptime T: type) type {
 /// state at t = 0, whether it converged, its Newton iterations (shooting:
 /// its shooting iterations) and its steps. Allocates its working planes
 /// from `gpa` and frees them before it returns; the waveform is grown with
-/// `gpa`, as the spine expects. Errors: `OutOfMemory`. Asserts that the
-/// lanes share one step count, and valid rows.
+/// `gpa`, as the spine expects. Errors: `OutOfMemory`. Asserts
+/// valid rows.
 pub fn run(
     comptime technique: techniques.Tag,
     gpa: Allocator,
@@ -219,9 +220,36 @@ pub fn run(
         if (row.start == .initial) assert(row.start.initial.len == n);
     }
     switch (context.steady) {
-        .shooting => try shoot(T, gpa, context, lanes, table, outcome),
+        // Lanes that go through a period together take the same steps: those that ask for others go by themselves.
+        .shooting => {
+            var first: usize = 0;
+            while (first < lanes.count()) {
+                const row = table[lanes.parameterRow(first)];
+                var end = first + 1;
+                while (end < lanes.count()) : (end += 1) {
+                    const other = table[lanes.parameterRow(end)];
+                    if (other.steps != row.steps or other.moved != row.moved) break;
+                }
+                var together = lanes;
+                together.rows = lanes.rows[first..end];
+                try shoot(T, gpa, context, together, table, outcome);
+                first = end;
+            }
+        },
         .harmonic_balance => for (0..lanes.count()) |lane| try balance(T, gpa, context, lanes, lane, table, outcome),
     }
+}
+
+/// More harmonics than a period's samples have room for, where harmonic balance solves it.
+pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess {
+    _ = outcome;
+    if (context.steady != .harmonic_balance) return null;
+    const most = (solver.steady.spectral.samples_max - 1) / 2;
+    for (0..lanes.count()) |lane| {
+        const asked = table[lanes.parameterRow(lane)].harmonics;
+        if (asked > most) return .{ .what = .harmonics, .asked = asked, .most = most };
+    }
+    return null;
 }
 
 /// The result of one row: one period's points over time.

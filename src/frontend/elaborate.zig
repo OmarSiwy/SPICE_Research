@@ -13,12 +13,12 @@
 //! - `pub const absolute_zero`: in degrees Celsius.
 //! - `pub const Settings = struct`: what options say of values.
 //! - `pub const Placed = struct`: a card and its devices side by side.
+//! - `pub const Start = struct`: where a capacitor or a coil starts.
 //! - `pub const Variant = struct`: a body called with one set of values.
 //! - `pub const device_letters`: the elements that are cards of the engine's models.
 //! - `pub const Elaborator = struct`
 //!     - `pub fn run(elaborator: *Elaborator) Notes.Error!void`
 //!     - `pub fn places(elaborator: *Elaborator, count: usize) Error![]Placed`
-//!     - `pub fn followed(elaborator: *Elaborator, template: *const Template, called: names.Key, place: Place) Error!u32`
 //!     - `pub fn linear(elaborator: *Elaborator, letter: u8, gain: f64, parallel: f64, at: Place, place: Place) Error!u32`
 //!     - `pub fn refuse(elaborator: *Elaborator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error`
 
@@ -43,6 +43,7 @@ const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
 const passive = @import("passive.zig");
 const source = @import("source.zig");
+const starts_module = @import("starts.zig");
 const templates = @import("template.zig");
 const Cards = cards_module.Cards;
 const Cursor = cursors.Cursor;
@@ -105,6 +106,9 @@ pub const Placed = struct {
     controls: []const u32 = &.{},
 };
 
+/// Row `row` of a body's capacitors (`c`) or coils (`l`) starts at `value`, volts or amperes: its `ic`.
+pub const Start = struct { letter: u8, row: u32, value: f64 };
+
 /// A body called with one set of values. Rows are its template's.
 pub const Variant = struct {
     template: *const Template,
@@ -120,6 +124,8 @@ pub const Variant = struct {
     next: u32 = outlines.none,
     /// Ohms, farads and henries of R, C and L.
     values: [3][]const f64 = @splat(&.{}),
+    /// The capacitors and coils that say where they start, under `uic`.
+    starts: std.ArrayList(Start) = .empty,
     /// Per resistor its ohms over those its card says, for a sensitivity; empty where none differ or none are asked for.
     shares: []const f64 = &.{},
     /// Per resistor, capacitor and coil the card that stands for it, `none` for
@@ -232,7 +238,7 @@ pub const Elaborator = struct {
         var quiet: std.ArrayList(u32) = .empty;
         var warm: std.ArrayList(behaviour.Warm) = .empty;
         const moved: []const passes.Override = if (caller == null) elaborator.settings.overrides else &.{};
-        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, .{ .quiet = &quiet, .warm = &warm, .carried = carried, .shares = &made.shares }, moved);
+        for ("rcl", &made.values, made.carried[0..3]) |letter, *values, *carried| values.* = try elaborator.passives(template, letter, parallel, .{ .quiet = &quiet, .warm = &warm, .carried = carried, .shares = &made.shares, .starts = &made.starts }, moved);
         made.sources = try elaborator.sourcesOf(template.of('v'));
         made.currents = try elaborator.sourcesOf(template.of('i'));
         try behaviour.portsOf(elaborator, template.of('v'), made.sources, &made.carried[3]);
@@ -309,13 +315,8 @@ pub const Elaborator = struct {
             for (moved) |override| if (override.target == .element and override.name == name) {
                 moved_to = override.value;
             };
-            if (moved_to != null or std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
-                .temperature = elaborator.settings.temperature,
-                .nominal = elaborator.settings.nominal,
-                .scale = elaborator.settings.scale,
-                .starts = elaborator.settings.starts,
-                .moved_to = moved_to,
-            }, &formula)) |read| {
+            if (moved_to != null or std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{ .settings = &elaborator.settings, .moved_to = moved_to }, &formula)) |read| {
+                if (read.start) |start| try beside.starts.append(elaborator.arena, .{ .letter = letter, .row = @intCast(row), .value = start });
                 if (read.is_charge or isFollowing(read.amount)) {
                     if (beside.carried.len == 0) beside.carried.* = try behaviour.places(elaborator.arena, values.len);
                     beside.carried.*[row] = behaviour.passiveAt(elaborator, template, letter, place, read, &formula, parallel) catch |err| switch (err) {
@@ -382,7 +383,7 @@ pub const Elaborator = struct {
             const place = rows.place[row];
             const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
             defer elaborator.evaluator.giveBack(before);
-            const read = if (letter == 'b') behaviour.sourceAt(elaborator, template, place, parallel) else if (std.mem.findScalar(u8, "egfh", letter) != null) behaviour.controlledAt(elaborator, template, letter, place, parallel) else elaborator.deviceAt(template, letter, place, parallel, bound);
+            const read = if (letter == 'b') behaviour.sourceAt(elaborator, template, place, parallel) else if (std.mem.findScalar(u8, "egfh", letter) != null) elaborator.controlledAt(template, letter, place, parallel) else elaborator.deviceAt(template, letter, place, parallel, bound);
             into.* = read catch |err| switch (err) {
                 error.Refused => .{ .card = 0, .parallel = 1 },
                 error.OutOfMemory => return err,
@@ -432,10 +433,10 @@ pub const Elaborator = struct {
         var placed: Placed = .{ .card = 0, .parallel = 1 };
         if (letter == 'w') placed.sensed = try elaborator.followed(template, third, place);
         if (switched) placed.lead = try elaborator.linear(if (letter == 's') 'e' else 'h', 1, 1, place, place);
-        var is_first = true;
-        var unnamed: ?Place = null;
+        // One value alone is the area, right behind the model's name and nowhere else (`inp2q.c`).
+        const unnamed: ?Place = if (letter != 'm' and std.mem.findScalar(u8, "0123456789.+-{'\"", cursor.peek()) != null) cursor.place() else null;
+        if (unnamed != null) try geometry.append(elaborator.arena, .{ .name = "area", .value = try evaluator.value(&cursor) });
         while (cursor.item()) |item| {
-            defer is_first = false;
             if (item.key == 0) {
                 if (std.ascii.isAlphabetic(cursor.peek())) {
                     const word = cursor.word();
@@ -448,17 +449,14 @@ pub const Elaborator = struct {
                     if (std.ascii.eqlIgnoreCase(word, "off")) continue;
                     return elaborator.refuse(.form, item.place, "'{s}' after a model's name: more nodes than this element has here, or a value without its name", .{word});
                 }
-                // One value alone is the area, right behind the model's name and nowhere else (`inp2q.c`).
-                if (letter == 'm' or !is_first) return elaborator.refuse(.form, item.place, "a value without its name; an area may go without, right behind the model", .{});
-                unnamed = item.place;
-                try geometry.append(elaborator.arena, .{ .name = "area", .value = try evaluator.value(&cursor) });
-                continue;
+                return elaborator.refuse(.form, item.place, "a value without its name; an area may go without, right behind the model", .{});
             }
             const at = elaborator.outline.files.at(item.place);
             const written = at.text[at.at..][0..std.mem.findAny(u8, at.text[at.at..at.end], " \t\r\n=").?];
             const key = std.meta.stringToEnum(Size, names.spelled(&item.key)) orelse .other;
             if (key == .ic) {
-                if (elaborator.settings.starts) return elaborator.refuse(.unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{});
+                if (elaborator.settings.starts) return elaborator.refuse(.unsupported, item.place, "under 'uic' an 'ic' is a capacitor's, a coil's or a line's: give the nodes of this element with .ic", .{});
+                if (elaborator.settings.moves) try evaluator.notes.once(&elaborator.outline.files, .ignored, item.place, starts_module.idle_note);
                 cursor.skipUnbroken();
                 for (1..@as(usize, if (letter == 'm') 3 else if (letter == 'd') 1 else 2)) |_| if (cursor.another()) cursor.skipUnbroken();
                 continue;
@@ -540,8 +538,41 @@ pub const Elaborator = struct {
         return placed;
     }
 
+    /// `gain [m=value]` after the four nodes of a linear controlled source, or
+    /// after two nodes and the name of the source whose current it follows.
+    fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed {
+        const evaluator = &elaborator.evaluator;
+        var cursor = elaborator.outline.files.at(place);
+        for (0..3) |_| _ = cursor.nodeName();
+        while (cursor.take(')')) {}
+        var third = cursor.nodeName();
+        if (templates.isLinear(letter, third)) third = cursor.nodeName();
+        var placed: Placed = .{ .card = 0, .parallel = 1 };
+        if (templates.isForm(third)) return behaviour.controlledAt(elaborator, template, letter, third, &cursor, place, together);
+        if (letter == 'e' or letter == 'g') {
+            _ = cursor.nodeName();
+            while (cursor.take(')')) {}
+        } else {
+            placed.sensed = try elaborator.followed(template, third, place);
+        }
+        _ = cursor.peek();
+        const at = cursor.place();
+        var ahead = cursor;
+        if (ahead.item()) |item| cursor = if (item.key == comptime names.of("gain")) ahead else cursor;
+        const gain = try evaluator.value(&cursor);
+        var parallel = together;
+        while (cursor.item()) |item| {
+            if (item.key != comptime names.of("m")) return elaborator.refuse(.unsupported, item.place, "a linear controlled source is its gain and 'm'", .{});
+            parallel = together * try evaluator.value(&cursor);
+        }
+        // Side by side, voltages are one and currents add.
+        const drives_current = letter == 'g' or letter == 'f';
+        placed.card = try elaborator.linear(letter, gain, if (drives_current) parallel else 1, at, place);
+        return placed;
+    }
+
     /// The row of the body's voltage source `called`, whose current the element at `place` follows.
-    pub fn followed(elaborator: *Elaborator, template: *const Template, called: names.Key, place: Place) Error!u32 {
+    fn followed(elaborator: *Elaborator, template: *const Template, called: names.Key, place: Place) Error!u32 {
         // ponytail: one source after the other; a table by name if a body ever has thousands of both.
         for (template.of('v').place, 0..) |source_place, row| {
             if (names.of(elaborator.outline.files.wordAt(source_place)) == called) return @intCast(row);
@@ -585,8 +616,8 @@ pub const Elaborator = struct {
 };
 
 /// What resistors, capacitors and coils are more than a value: the rows of those that make no noise and of those of a
-/// temperature of their own, the cards of those that follow the circuit, and a resistor's share (`Variant.shares`).
-const Beside = struct { quiet: *std.ArrayList(u32), warm: *std.ArrayList(behaviour.Warm), carried: *[]Placed, shares: *[]const f64 };
+/// temperature of their own, the cards of those that follow the circuit, a resistor's share (`Variant.shares`), and where one starts.
+const Beside = struct { quiet: *std.ArrayList(u32), warm: *std.ArrayList(behaviour.Warm), carried: *[]Placed, shares: *[]const f64, starts: *std.ArrayList(Start) };
 
 /// Zero degrees Celsius in kelvin.
 const zero_celsius = 273.15;

@@ -6,13 +6,10 @@
 //! Cites: ngspice 47 `frontend/subckt.c` (the names inside a call: `x1.n3`).
 //!
 //! Contents:
-//! - `pub const Named = struct`: a source in its place.
 //! - `pub const hidden`: marks a node the deck does not have.
-//! - `pub const Names = struct`: what the deck calls the elements the core numbers.
-//!     - `pub fn of(all: *const Names, called: []const u8) ?Part`
-//!     - `pub fn find(all: *const Names, name: []const u8) ?struct { u32, u32 }`
 //! - `pub const Built = struct`: a circuit and what its deck calls its parts.
 //! - `pub const Turn = struct`: where a device turns.
+//! - `pub const Charge = struct`, `pub const Flow = struct`: where a capacitor and a coil start.
 //! - `pub fn build(gpa: Allocator, elaborator: *const Elaborator) Notes.Error!Built`
 
 const std = @import("std");
@@ -20,6 +17,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const engine = @import("device");
+const coupling_module = @import("coupling.zig");
 const elaborate = @import("elaborate.zig");
 const extents_of = @import("extent.zig");
 const line_module = @import("line.zig");
@@ -32,6 +30,8 @@ const Elaborator = elaborate.Elaborator;
 const NodeId = core.circuit.NodeId;
 const Code = @import("notes.zig").Code;
 const Ladder = @import("ladder.zig").Ladder;
+const Named = @import("naming.zig").Named;
+const Names = @import("naming.zig").Names;
 const Notes = @import("notes.zig").Notes;
 const Place = @import("cursor.zig").Place;
 const Port = @import("ports.zig").Port;
@@ -39,66 +39,9 @@ const Source = @import("source.zig").Source;
 const Variant = elaborate.Variant;
 const Error = Notes.Error;
 
-/// A source: its name with the path of its call, in small letters, and its
-/// card. `drives`: a current source, whose row of the circuit's table is the
-/// voltage that drives it.
-pub const Named = struct { name: []const u8, place: Place, drives: bool };
-
 /// Before the name of a node the deck does not have, which no deck can write:
 /// the control of a current source, and where the current of a source is felt.
 pub const hidden = 1;
-
-/// What the deck calls the elements the core numbers, each with the path of
-/// its call. The passive elements' lists are empty unless an analysis names them.
-pub const Names = struct {
-    sources: []const Named,
-    resistors: []const []const u8 = &.{},
-    /// Per resistor its ohms over those its card says.
-    shares: []const f64 = &.{},
-    grounded: []const []const u8 = &.{},
-    coupling: []const []const u8 = &.{},
-    /// Per batch of the circuit its instances; empty for a batch nobody asks of.
-    devices: []const []const []const u8 = &.{},
-
-    /// An element, and which of its values or noises.
-    pub const Part = struct { name: []const u8, part: []const u8, drives: bool = false };
-
-    /// The element the core calls `v3`, `r0`, `c1`, `cc2`, `batch2.0.4`,
-    /// `diode.2.0.white` or `r1.thermal`; null for what is no element's.
-    pub fn of(all: *const Names, called: []const u8) ?Part {
-        var parts = std.mem.splitScalar(u8, called, '.');
-        const head = parts.first();
-        const letters = head.len - std.mem.trimEnd(u8, head, "0123456789").len;
-        const kind = head[0 .. head.len - letters];
-        const row = std.fmt.parseInt(u32, head[kind.len..], 10) catch null;
-        const rest = parts.rest();
-        if (row) |at| {
-            if (std.mem.eql(u8, kind, "v")) return if (at < all.sources.len) .{ .name = all.sources[at].name, .part = rest, .drives = all.sources[at].drives } else null;
-            for ([_]struct { []const u8, []const []const u8 }{ .{ "r", all.resistors }, .{ "c", all.grounded }, .{ "cc", all.coupling } }) |table| {
-                if (std.mem.eql(u8, kind, table[0])) return if (at < table[1].len) .{ .name = table[1][at], .part = rest } else null;
-            }
-        }
-        // `batch<b>.<instance>.<unknown>`, or `<model>.<b>.<instance>.<field>`.
-        const batch = if (row != null and std.mem.eql(u8, kind, "batch")) row.? else std.fmt.parseInt(u32, parts.next() orelse return null, 10) catch return null;
-        const instance = std.fmt.parseInt(u32, parts.next() orelse return null, 10) catch return null;
-        if (batch >= all.devices.len or instance >= all.devices[batch].len) return null;
-        return .{ .name = all.devices[batch][instance], .part = parts.rest() };
-    }
-
-    /// The batch and the instance of the device its deck calls `name`, in
-    /// small letters: `x1.m1`, or `m.x1.m1` as ngspice has it. Null for no
-    /// device. It reads every name: for the few a deck asks after.
-    pub fn find(all: *const Names, name: []const u8) ?struct { u32, u32 } {
-        const leaf = if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0;
-        // Only a call's name goes before a point, and that starts with an 'x'.
-        const lettered = leaf > 2 and name[1] == '.' and name[0] != 'x' and leaf < name.len and name[0] == name[leaf];
-        const plain = if (lettered) name[2..] else name;
-        for (all.devices, 0..) |batch, row| for (batch, 0..) |known, instance| {
-            if (std.mem.eql(u8, known, plain)) return .{ @intCast(row), @intCast(instance) };
-        };
-        return null;
-    }
-};
 
 /// The circuit, and what the deck calls its parts. The lists and names live
 /// as long as the job.
@@ -112,6 +55,9 @@ pub const Built = struct {
     parted: bool,
     /// Where its switches turn.
     turns: []const Turn,
+    /// Where its capacitors and coils start, under `uic`.
+    charges: []const Charge,
+    flows: []const Flow,
     /// The sources that are ports, as they were placed.
     ports: []const Port,
 };
@@ -120,7 +66,17 @@ pub const Built = struct {
 /// transient without an operating point starts the node at.
 pub const Turn = struct { node: NodeId, volts: f64, band: f64 = 0, start: f64 = 0 };
 
-const Wire = struct { behind: NodeId, volts: NodeId, minus: NodeId, place: Place };
+/// A capacitor that starts with `volts` between its nodes.
+pub const Charge = struct { ends: [2]NodeId, volts: f64, farads: f64 };
+
+/// An unknown of the circuit that starts at `value`: a coil's current, or the node that stands for one.
+pub const Flow = struct { unknown: core.UnknownId, value: f64 };
+
+/// `instance` is the wire's own among those of its card.
+const Wire = struct { behind: NodeId, volts: NodeId, minus: NodeId, place: Place, instance: u32 };
+
+/// `Flow` before the circuit stands: instance `instance` of list `list`.
+const Begun = struct { list: u32, instance: u32, amperes: f64 };
 
 const Sizes = struct { resistors: u64 = 0, capacitors: u64 = 0, coils: u64 = 0, lines: u64 = 0, sources: u64 = 0, waveforms: u64 = 0 };
 
@@ -151,6 +107,9 @@ const Placer = struct {
     lists: []std.ArrayList([]const u8) = &.{},
     parted: bool = false,
     turns: std.ArrayList(Turn) = .empty,
+    charges: std.ArrayList(Charge) = .empty,
+    flows: std.ArrayList(Flow) = .empty,
+    begun: std.ArrayList(Begun) = .empty,
     /// Of the body at hand, per coupled coil what stands before it.
     wires: std.ArrayList(Wire) = .empty,
     impedances: std.ArrayList(Port) = .empty,
@@ -208,7 +167,7 @@ const Placer = struct {
             }
             var ends = nodes.pair(at);
             if (rank != outlines.none) {
-                placer.wires.items[rank] = try placer.putWire(coupled.wire, ends, place);
+                placer.wires.items[rank] = try placer.putWire(coupled, ends, place);
                 ends[0] = placer.wires.items[rank].behind;
             }
             placer.coil.?.instance(placer.builder, ends, .{ .l = henries, .rs = 0 });
@@ -219,8 +178,9 @@ const Placer = struct {
         for (coupled.shares) |share| {
             const wire, const volts = .{ placer.wires.items[share.coil], placer.wires.items[share.other].volts };
             const ends: [2]NodeId = if (share.amount > 0) .{ wire.minus, wire.behind } else .{ wire.behind, wire.minus };
-            try placer.device(.{ .card = coupled.source, .parallel = @abs(share.amount) }, &.{ ends[0], ends[1], volts, core.circuit.ground }, wire.place, false);
+            try placer.device(.{ .card = coupled.source, .parallel = @abs(share.amount) * coupled.scale() }, &.{ ends[0], ends[1], volts, core.circuit.ground }, wire.place, false);
         }
+        if (variant.starts.items.len > 0) try placer.begin(variant, nodes);
         const ladders = template.of('u');
         for (ladders.node, ladders.tail, ladders.place) |at, tail, place| try placer.putLadder(variant.ladders[tail], .{ nodes.of(at), nodes.of(at + 1) }, nodes.of(at + 2), place);
         for (line_module.letters, variant.lines) |letter, made| {
@@ -318,12 +278,41 @@ const Placer = struct {
         placer.signals.appendAssumeCapacity(source);
     }
 
-    /// The wire before a coupled coil between `ends`: its current is the coil's, and `volts` as many volts.
-    fn putWire(placer: *Placer, card: u32, ends: [2]NodeId, place: Place) Error!Wire {
+    /// The wire before a coupled coil between `ends`: its current is the coil's, and the node `volts` stands for it.
+    fn putWire(placer: *Placer, coupled: *const coupling_module.Coupled, ends: [2]NodeId, place: Place) Error!Wire {
         const behind = try placer.own(place);
         const volts = placer.builder.node(try placer.arena.print("{c}{c}{s}", .{ hidden, hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)) }));
-        try placer.device(.{ .card = card, .parallel = 1 }, &.{ volts, core.circuit.ground, ends[0], behind }, place, true);
-        return .{ .behind = behind, .volts = volts, .minus = ends[1], .place = place };
+        const ground = core.circuit.ground;
+        try placer.device(.{ .card = coupled.wire, .parallel = 1 }, &((if (coupled.is_tight) [2]NodeId{ volts, ground } else [2]NodeId{ ground, volts }) ++ .{ ends[0], behind }), place, true);
+        if (!coupled.is_tight) try placer.device(.{ .card = coupled.source, .parallel = coupling_module.sensed }, &.{ volts, ground, volts, ground }, place, false);
+        return .{ .behind = behind, .volts = volts, .minus = ends[1], .place = place, .instance = @intCast(placer.lists[coupled.wire].items.len - 1) };
+    }
+
+    /// Notes where the capacitors and coils of `variant` start; its coils are the last in the list of them all.
+    fn begin(placer: *Placer, variant: *const Variant, nodes: Nodes) Allocator.Error!void {
+        const capacitors = variant.template.of('c');
+        const coupled = &variant.coupled;
+        const coils: u32 = @intCast(placer.cards.len);
+        const first = placer.lists[coils].items.len - variant.template.of('l').place.len;
+        const amperes = try placer.arena.alloc(f64, coupled.count);
+        @memset(amperes, 0);
+        for (variant.starts.items) |start| if (start.letter == 'c') {
+            const ends = nodes.pair(capacitors.node[start.row]);
+            if (ends[0] != ends[1]) try placer.charges.append(placer.elaborator.kept, .{ .ends = ends, .volts = start.value, .farads = variant.values[1][start.row] });
+        } else if (coupled.count > 0 and coupled.ranks[start.row] != outlines.none) {
+            amperes[coupled.ranks[start.row]] = start.value;
+        } else {
+            try placer.begun.append(placer.arena, .{ .list = coils, .instance = @intCast(first + start.row), .amperes = start.value });
+        };
+        // A coupled coil's current is its wire's; the coil itself carries what the others add as well.
+        for (coupled.ranks, 0..) |rank, row| if (rank != outlines.none) {
+            const wire = placer.wires.items[rank];
+            var whole = amperes[rank];
+            for (coupled.shares) |share| whole += if (share.coil == rank) share.amount * amperes[share.other] else 0;
+            try placer.begun.append(placer.arena, .{ .list = coils, .instance = @intCast(first + row), .amperes = whole });
+            try placer.begun.append(placer.arena, .{ .list = coupled.wire, .instance = wire.instance, .amperes = amperes[rank] });
+            try placer.flows.append(placer.elaborator.kept, .{ .unknown = Circuit.unknownOf(wire.volts), .value = amperes[rank] / coupled.scale() });
+        };
     }
 
     /// The resistors and capacitors, or diodes, of a line between `ends` over `ground`, from both ends to its middle.
@@ -524,7 +513,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         }
         if (variant.coupled.count > 0) {
             counts[variant.coupled.wire] += times * variant.coupled.count;
-            counts[variant.coupled.source] += times * variant.coupled.shares.len;
+            counts[variant.coupled.source] += times * (variant.coupled.shares.len + if (variant.coupled.is_tight) 0 else variant.coupled.count);
         }
         for (variant.template.of('u').tail) |tail| {
             const line = &variant.ladders[tail];
@@ -599,14 +588,21 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     circuit.kelvin = settings.temperature - elaborate.absolute_zero;
     // The batches as they were opened: every card an element uses, then the coils, then the lines.
     const devices = try kept.alloc([]const []const u8, circuit.batches.len);
+    const batch_of = try arena.alloc(usize, placer.lists.len);
     var opened: usize = 0;
-    for (placer.lists, 0..) |list, card| {
+    for (placer.lists, batch_of, 0..) |list, *batch, card| {
+        batch.* = opened;
         const is = (if (card < counts.len) counts[card] else if (card == counts.len) sizes.coils else sizes.lines) > 0;
         if (is) devices[opened] = list.items;
         opened += @intFromBool(is);
     }
     assert(opened == devices.len);
-    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .ports = placer.impedances.items, .names = .{
+    for (placer.begun.items) |begun| {
+        const batch = circuit.batches[batch_of[begun.list]];
+        // A coil and an ammeter have one unknown beside their nodes: the current.
+        try placer.flows.append(kept, .{ .unknown = batch.unknownOf(batch.terminal_count, begun.instance), .value = begun.amperes });
+    }
+    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .charges = placer.charges.items, .flows = placer.flows.items, .ports = placer.impedances.items, .names = .{
         .sources = placer.sources.items,
         .resistors = placer.resistors.items,
         .shares = placer.shares.items,

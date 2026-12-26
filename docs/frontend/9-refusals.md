@@ -30,6 +30,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 If the first element is missing, it stood on the first line, which is the title.
 
 `NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, a voltage source straight across a coil or two coils side by side (a warning names them; give a coil its resistance), or a feedback loop that needs a `.nodeset`.
+A transient that gave up on its way says at what time, `time step too small at 5.009531e-9 s`, as ngspice does, and names the voltage that still moved most, of those no source gives. The circuit has no answer there, or none the steps can find. Common reasons are a model whose current jumps, and a switch whose own closing opens it.
 Where the engine would not run the analysis at all, the last line says why: `refused: its matrix is singular whatever its values` is, for one, two voltage sources across one node, whose currents nothing decides.
 
 ## Not built
@@ -45,7 +46,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | the noise of ports (`.sp ... 1`) | `.noise` with the port as its source |
 | `.meas fft` | the figures `.fft` gives by itself |
 | HSPICE's `sweep monte=200` | `.mc 200` |
-| `ic=` on an element, under `uic` | `.ic` with its nodes |
+| `ic=` on a transistor or a diode, under `uic` | `.ic` with its nodes |
 | a negative resistance | `G` with its own nodes as control |
 | a MOS of level 1, 2, 3, 6 or 9 with `tox`, a MESFET or a JFET of level 2 with `cgs` or `cgd`, or a HEMT in `.pss`, `.hb` or the `.sens` of an `.ac`: their gate charge is a sum along a transient's path | a long `.tran`; a BSIM or a JFET of level 1 |
 | more than one tone in `.hb`; `.pss` beside `.hb`; small signals and noise about an oscillator | two decks; none yet |
@@ -83,8 +84,12 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - Three rules of a diode are those of ngspice's own source since release 47: recombination (`isr`) grows with the reverse voltage, `ibv` counts per `area`, and `m` counts once beside `w` and `l` at level 3. The reader names a card that one of them moves.
 - An HFET, of level 5 or 6, carries the same current when its drain and source are exchanged. ngspice gives a reversed one the gate voltage of the wrong end; its own MESA, a transistor of the same kind, has it right. No message says so, for it depends on the voltages and not on the card.
 - A MESFET of level 2 whose gate stands at its flat band, some 0.87 V, has no small signal and no transient here: the run says `NOT COMPLETE`. ngspice goes on with ten million farads at the gate, for its formula divides by a depth that is 0 there. With 10 ohms at source and drain (`rs`, `rd`) or 50 at the gate (`rg`) both programs answer, and alike to four digits.
+- The noise of a BSIM1 or BSIM2 transistor, level 4 or 5, is that of its own current and slope here. ngspice takes for both the number of the place where it keeps them, siemens and amperes where there are micros, so its channel noise came out 477 times ours on a plain transistor.
+- The flicker noise of a JFET or MESFET goes by the current in its channel; ngspice adds that of a conducting gate. With the gate reverse biased, as it is used, the two agree.
+- Of an option named twice on one card, `.option temp=77 temp=1`, the last counts here and the first in ngspice. On two cards the last counts in both.
 - `.options tnom` holds for VBIC too, and `af` is 1 where a BSIM2 card leaves it out, as ngspice's manual says; the program does neither.
 - The small signal of `sqrt(x)` where `x` is exactly 0 is 0 here and 1e32 in ngspice; by hand it is infinite.
+- A pulse that begins sooner than the first step of a long run ends, 1 ns after the start of 20 s for one, is run here. ngspice steps over it and says nothing: its source stands at the first value all the way.
 - `.step` is ESpice's; ngspice has no such card.
 - Statistical functions give their nominal value, but under an `.mc`. Its numbers are not ngspice's, only their spread is: a run is the same on any number of threads, alone or among others.
 - A `.param` with a random function is drawn once a run, so all that use it move together. ngspice draws anew at every use: with SkyWater's process variation on, two equal transistors on one chip are uncorrelated there (-0.04 over 200 runs), and a current mirror looks far worse than it is.
