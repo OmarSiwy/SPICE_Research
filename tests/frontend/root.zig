@@ -2187,6 +2187,21 @@ test "a packet of charge counts whole in a long run, however narrow" {
     };
 }
 
+test "a steep pulse that comes again after long rests brings each time what it brought the first, and one at time zero no more" {
+    // Oracle: by hand. A coil of 1.06669665 nH under a hundred pulses of 1 V, each 10.66696656 ps in all, has 1 A after them, for 1 V s is
+    // 1 / L amperes; a last digit of the time on the edge, held for the rest of milliseconds before it, made 3.17 (docs/DECISIONS.md
+    // SC24). A packet of 1 pC with edges of three tenths of its width that begins at time 0 leaves 1 V on 1 pF, as one that begins later.
+    for ([_]struct { []const u8, []const u8, f64 }{
+        .{ "coil\nv1 s 0 pulse(0 1 0.0030000000000000001 3.20009e-12 3.20009e-12 7.46687656e-12 0.01)\nl1 s 0 1.06669665e-09 ic=0\nr1 s 0 1e9\n.tran 0.005 1 uic\n", "i(l1)", 1 },
+        .{ "zero\ni1 0 b pwl(0 0 7.0755890306104409e-12 0.0423992969 2.3585296768701471e-11 0.0423992969 3.066088579931191e-11 0)\nc1 b 0 1p\nr1 b 0 1e18\n.tran 0.2 10\n", "v(b)", 1 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        try testing.expectApproxEqAbs(case[2], try last((try answer(arena.allocator(), case[0])).results[0], case[1]), 0.01);
+    }
+}
+
 test "times that are no numbers beside each other are refused by the card, or by the line that asks for them" {
     // Oracle: by hand, the table of docs/DECISIONS.md SC21; the test of `policy.isSteppable` holds the runs that would take too long here.
     for ([_]struct { []const u8, []const u8 }{

@@ -205,10 +205,10 @@ test "leastSteps walks ngspice's rule by hand" {
 
 test "leastSteps steps on a corner a few of the shortest steps behind the start, as the clock does" {
     // Oracle: by hand, to 10 s at a longest step of 2 s, so that no step is under 2e-11 but between near corners. The corner at
-    // 1e-10, what a delay written as 1e-18 s is to a run of 10 us, is reached in two steps, 4e-11, twice the shortest, and the
-    // rest. From there 4e-11 is doubled: the 36th ends at 2.75 s. Two steps of 2 s and the two halves of the rest make 42, and
-    // the clock takes 42. Corners nearer than ten shortest steps were once passed over, and to walk to one had no end.
-    try testing.expectEqual(@as(u64, 42), leastSteps(.{ .end = 10, .print_step = 1, .step_max = 2, .corners = &.{ 1e-10, 10 } }));
+    // 1e-10, what a delay written as 1e-18 s is to a run of 10 us, is reached in four steps: a tenth of the way, the first step
+    // of a run, once more, twice that, and the rest. From there 4e-11, twice the shortest, is doubled: the 36th ends at 2.75 s.
+    // Two steps of 2 s and the two halves of the rest make 44, and the clock takes 44. Corners nearer than ten shortest steps were once passed over, and to walk to one had no end.
+    try testing.expectEqual(@as(u64, 44), leastSteps(.{ .end = 10, .print_step = 1, .step_max = 2, .corners = &.{ 1e-10, 10 } }));
 }
 
 test "leastSteps is the count ngspice itself takes where nothing cuts a step" {
