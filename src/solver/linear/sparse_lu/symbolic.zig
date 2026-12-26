@@ -275,9 +275,9 @@ pub const Walk = struct {
     /// graph of L, in depth-first finish order: a row pivoted before `step`
     /// leads on to its step's edges, any other row is a leaf. Every
     /// row of the column's L and U is among them. The result is valid until
-    /// the next `reach`. O(entries visited).
+    /// the next `reach`. O(entries visited). Out of line: inside its one caller it leaves the compiler other lines to draw, 0.2 to 0.3% of a large grid at rest.
     /// Asserts that `step` is the open step and every row is below `n`.
-    pub fn reach(walk: *Walk, column_rows: []const u32, step_of_row: []const u32, step: u32) []const u32 {
+    pub noinline fn reach(walk: *Walk, column_rows: []const u32, step_of_row: []const u32, step: u32) []const u32 {
         assert(walk.lower_starts[step] == walk.lower_rows.items.len);
         const stamp = step + 1;
         const edges = walk.edges.items;
