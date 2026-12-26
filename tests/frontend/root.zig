@@ -2118,7 +2118,8 @@ test "what cannot run is refused by name and line" {
     defer tells = true;
     const Case = struct { []const u8, frontend.Code, u32 };
     for ([_]Case{
-        .{ "t\nv1 a 0 1\nb1 a 0 v=i(v1)\n.op\n", .unsupported, 3 },
+        .{ "t\nl1 a 0 1\nb1 b 0 v=i(l1)\n.op\n", .unknown, 3 },
+        .{ "t\nv1 a 0 1\nv2 b 0 {1+i(v1)}\n.op\n", .unsupported, 3 },
         .{ "t\n.tran 1p 5n\n.end\n", .form, 1 },
         .{ "v1 a 0 1\n.op\n", .form, 1 },
         .{ "t\nr1 0 0 1k\nx1 a s\n.subckt s p\n.ends\n.dc temp 0 10 10\n", .form, 1 },
@@ -2146,11 +2147,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 mult_i=1.2\n.op\n", .unsupported, 4 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='1+1e-30*i(v1)'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='1+i(v1)-i(v1)'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+0**v(a)'\n.op\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nr1 a 0 r='-min(0,i(v1))'\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\n.param x='v(a)'\nr1 a 0 {x}\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 {1+0*v(a}\n.op\n", .expression, 3 },
         .{ "t\nv1 a 0 1\nc1 a 0 mc l=1u w=1u\n.model mc c thick=1n\n.op\n", .unsupported, 4 },

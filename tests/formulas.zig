@@ -236,6 +236,9 @@ test "a formula follows the current of a voltage source" {
     try testing.expectApproxEqRel(-4, try at(result, 0, "v(c)"), 1e-9);
     try testing.expectApproxEqRel(-4, try at(result, 0, "v(d)"), 1e-9);
     try testing.expectApproxEqRel(-2, try at(result, 0, "i(v1)"), 1e-9);
+    // Ohms of 3 less the amperes they draw at 1 V: `i (3 + i) = -1`.
+    const ohms = try only(arena.allocator(), "ohms\nv1 a 0 1\nr1 a 0 r='3+i(v1)'\n.op\n" ++ rest);
+    try testing.expectApproxEqRel((@sqrt(5.0) - 3) / 2.0, try at(ohms, 0, "i(v1)"), 1e-9);
 }
 
 test "the coefficients of a POLY stand in SPICE 2G6's order, on an E, F, G and H, in one card or in several" {
