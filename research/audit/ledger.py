@@ -167,9 +167,17 @@ def record(build, asked=()):
 
 
 def expect(path, new, why, asked):
-    """Takes `asked` lines of `new` into the recorded baseline, so that the next red is a new one."""
+    """Takes `asked` lines of `new` into the recorded baseline, so that the next red is a new one. It says what it overwrites, and writes nothing where answers or counts are others and the reason does not speak of them."""
     baseline = json.load(open(path))
-    for name, found in record(new, asked).items():
+    made = record(new, asked)
+    moved = [name for name, found in made.items() if name in baseline["lines"] and any(baseline["lines"][name][what] != found[what] for what in ("answers", "counts"))]
+    for name, found in made.items():
+        old = baseline["lines"].get(name, {})
+        share = f"{100 * (found['instructions'] / old['instructions'] - 1):+.2f}%" if old.get("instructions") and found["instructions"] else "new" if not old else "not counted"
+        print(f"{name:34} {share:>12}{'  OTHER ANSWERS OR COUNTS' if name in moved else ''}")
+    if moved and "answer" not in why:
+        sys.exit(f"nothing written: {', '.join(moved)} answer otherwise or count otherwise. Where that is meant, the reason says what became of the answers")
+    for name, found in made.items():
         baseline["lines"][name] = found | {"expected": "; ".join(filter(None, (baseline["lines"].get(name, {}).get("expected"), why)))}
     with open(path, "w") as file:
         json.dump(baseline, file, indent=1)
