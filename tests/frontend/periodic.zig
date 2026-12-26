@@ -12,6 +12,7 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const device = @import("device");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const plan = @import("plan");
@@ -401,6 +402,56 @@ test "the parts of a noise are in its own unit, and each element has its whole" 
     for ([_][]const u8{ "onoise_d1_rs", "onoise_d1_id", "onoise_d1", "onoise_r1_thermal", "onoise_r1", "onoise_r2" }, [_]f64{ 3.5602201144075604e-10, 3.6320147527603007e-10, 5.085931421804726e-10, 1.1258404533073134e-9, 1.1258404533073134e-9, 2.0828049981626e-9 }) |name, want| {
         errdefer std.debug.print("{s}\n", .{name});
         try testing.expectApproxEqRel(want, (try at(spectrum, name, 0)).re, 2e-6);
+    }
+}
+
+test "the noises inside a device have the names ngspice gives them, and no name holds what ends one in a file" {
+    // Oracle: ngspice 47 on these decks, by name; a kind without numbers here is asked for its names' letters alone.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const Case = struct { kind: []const u8, card: []const u8, model: []const u8, want: []const u8 = "" };
+    for ([_]Case{
+        .{
+            .kind = "bsim4va",
+            .card = "m1 x b 0 0 n w=2u l=0.2u nrd=1 nrs=1",
+            .model = "nmos(level=14 version=4.8.2 rgatemod=1 rbodymod=1 igcmod=1 igbmod=1 rsh=5 rbps=20 rbpd=30 rbpb=40 rbsb=60 rbdb=70)",
+            .want = "onoise.m1.rd=1.77604508e-11 onoise.m1.rs=3.73967475e-10 onoise.m1.rg=8.15381852e-11 onoise.m1.rbps=2.12689427e-11 onoise.m1.rbpd=2.08392233e-11 onoise.m1.rbpb=6.01576545e-11 onoise.m1.rbsb=3.68388894e-11 onoise.m1.rbdb=3.18324384e-11 onoise.m1.id=4.38193011e-09 onoise.m1.1overf=2.03121482e-06 onoise.m1.igs=3.83046485e-18 onoise.m1.igd=1.08296985e-17 onoise.m1.igb=1.14732389e-18 onoise.m1=2.03121958e-06",
+        },
+        .{
+            .kind = "vbic13_4t",
+            .card = "q1 x b 0 0 n",
+            .model = "npn(level=4 is=1e-16 ibei=1e-18 iben=1e-16 rcx=8 rci=20 rbx=10 rbi=30 re=1 rbp=12 rs=5 kfn=1e-14 isp=1e-18)",
+            .want = "onoise_q1_1overfbe=3.69109116e-09 onoise_q1_1overfbep=2.18280900e-12 onoise_q1_ib=6.60731428e-10 onoise_q1_ibep=3.90738251e-13 onoise_q1_ic=1.09278221e-08 onoise_q1_iccp=7.34162755e-20 onoise_q1_rb=5.91669834e-09 onoise_q1_rbi=1.02480221e-08 onoise_q1_rbp=5.40118191e-10 onoise_q1_rc=1.35706265e-18 onoise_q1_rci=9.10481643e-19 onoise_q1_re=1.87102430e-09 onoise_q1_rs=2.87889441e-19",
+        },
+        .{
+            .kind = "jfet",
+            .card = "j1 x 0 0 n",
+            .model = "njf(vto=-2 beta=1m kf=1e-17 rd=5 rs=5)",
+            .want = "onoise_j1_id=6.04915325e-10 onoise_j1_1overf=7.79457996e-10 onoise_j1_rd=2.19866617e-10 onoise_j1_rs=2.61692692e-10 onoise_j1=1.04417513e-09",
+        },
+        .{ .kind = "diode", .card = "d1 x 0 n", .model = "d(is=1e-14 rs=5 kf=1e-14)" },
+        .{ .kind = "mos1", .card = "m1 x b 0 0 n w=2u l=1u nrd=1 nrs=1", .model = "nmos(level=1 vto=0.4 kf=1e-26 rsh=20)" },
+        .{ .kind = "bsim3", .card = "m1 x b 0 0 n w=2u l=1u nrd=1 nrs=1", .model = "nmos(level=8 version=3.3.0 rsh=20)" },
+        .{ .kind = "psp103", .card = "m1 x b 0 0 n w=2u l=1u", .model = "nmos(level=1040)" },
+        .{ .kind = "gummel_poon", .card = "q1 x b 0 0 n", .model = "npn(is=1e-15 rb=10 re=1 rc=5)" },
+        .{ .kind = "mextram", .card = "q1 x b 0 0 n", .model = "npn(level=6)" },
+        .{ .kind = "hicumL2_va", .card = "q1 x b 0 0 n", .model = "npn(level=8 c10=2e-30 qp0=2e-14 t0=5e-12)" },
+        .{ .kind = "vdmos", .card = "m1 x b 0 n", .model = "vdmos(nchan vto=0.4 kp=0.1 rd=1 rs=1 rg=5)" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.kind});
+        if (std.meta.stringToEnum(device.Kind, case.kind) == null) continue; // `-Dmodels=all` has it
+        const told = try answer(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), "names\nv1 c 0 1.5\nv2 b 0 dc 0.75 ac 1\nr1 c x 1k\n{s}\n.model n {s}\n.noise v(x) v2 dec 1 1k 10k 1\n", .{ case.card, case.model }));
+        for (told.results[0].varnames, 0..) |name, column| {
+            errdefer std.debug.print("'{s}'\n", .{name});
+            try testing.expectEqual(null, std.mem.findAny(u8, name, " \t,=()"));
+            for (told.results[0].varnames[0..column]) |other| try testing.expect(!std.mem.eql(u8, name, other));
+        }
+        var wanted = std.mem.tokenizeScalar(u8, case.want, ' ');
+        while (wanted.next()) |pair| {
+            errdefer std.debug.print("{s}\n", .{pair});
+            const name, const value = std.mem.cutScalar(u8, pair, '=').?;
+            try testing.expectApproxEqRel(try std.fmt.parseFloat(f64, value), (try at(told.results[0], name, 0)).re, 1e-4);
+        }
     }
 }
 
