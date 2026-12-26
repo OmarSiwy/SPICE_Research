@@ -114,29 +114,16 @@ pub fn run(
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
     const T = techniques.Module(technique);
-    const site = context.site;
-    const count = lanes.count();
-    const system = context.system;
-    const n: usize = system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io);
-    var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
+    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);
     defer linearized.deinit(gpa);
-    for (0..count) |lane| {
+    for (lanes.rows, 0..) |session_row, lane| {
         const row = table[lanes.parameterRow(lane)];
         assert(row.ports[0] != row.ports[1]);
         assert(row.impedance > 0);
-        if (std.debug.runtime_safety) for (row.ports) |port| assert(port.index() < system.source_rows.len);
-        linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
-        outcome.remind(&linearized.stage, lane, lanes.prerequisite(lane, 0));
-    }
-    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
-
-    linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
-    for (lanes.rows, 0..) |session_row, lane| {
-        const waveform = &outcome.waveforms[session_row.index()];
-        outcome.converged[session_row.index()] = try sweep(T, gpa, context, linearized, lane, table[lanes.parameterRow(lane)], waveform);
+        if (std.debug.runtime_safety) for (row.ports) |port| assert(port.index() < context.system.source_rows.len);
+        outcome.converged[session_row.index()] = try sweep(T, gpa, context, linearized, lane, row, &outcome.waveforms[session_row.index()]);
         outcome.iterations[session_row.index()] = 0;
     }
 }

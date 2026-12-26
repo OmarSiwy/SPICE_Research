@@ -113,22 +113,13 @@ pub fn run(
     const T = techniques.Module(technique);
     const site = context.site;
     const count = lanes.count();
-    const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io);
-    var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, context.system, count);
+    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);
     defer linearized.deinit(gpa);
+    const densities = probe.begin(site.io);
     var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, count, carried_noise);
     defer sources.deinit(gpa);
-    for (0..count) |lane| {
-        linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
-        outcome.remind(&linearized.stage, lane, lanes.prerequisite(lane, 0));
-    }
-    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
-
-    linearized.evaluate(context.circuit, context.layout, context.system, context.pool, context.width, site);
-    const densities = probe.begin(site.io);
     sources.evaluate(context.circuit, context.layout, linearized.x, linearized.stage.state.committed, context.pool);
     for (0..count) |lane| sources.silence(context.circuit, lane, table[lanes.parameterRow(lane)].silent);
     probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * count);

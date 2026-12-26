@@ -114,9 +114,10 @@ pub fn run(
     const n: usize = system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io);
-    var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
+    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);
     defer linearized.deinit(gpa);
+
+    const gathered = probe.begin(site.io);
     var numeric: sparse_lu.Numeric = try .init(gpa, count);
     defer numeric.deinit(gpa);
     const adjoint = try gpa.alloc(f64, 2 * n * count);
@@ -128,15 +129,11 @@ pub fn run(
         assert(row.output.index() < n);
         assert(row.against != row.output);
         assert(row.source.index() < system.source_rows.len);
-        linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
-        outcome.remind(&linearized.stage, lane, lanes.prerequisite(lane, 0));
         adjoint[laneIndex(row.output.index(), lane, count)] = 1;
         if (row.against != .none) adjoint[laneIndex(row.against.index(), lane, count)] = -1;
         response[laneIndex(system.source_rows[row.source.index()], lane, count)] = 1;
     }
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
-
-    linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
 
     const factored = probe.begin(site.io);
     const pairs = try sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &numeric, linearized.conductance(), .of(context.accuracy), gpa, context.pool, context.width);

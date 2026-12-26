@@ -128,16 +128,8 @@ pub fn run(
     const n: usize = system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io);
-    var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
+    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);
     defer linearized.deinit(gpa);
-    for (0..count) |lane| {
-        linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
-        outcome.remind(&linearized.stage, lane, lanes.prerequisite(lane, 0));
-    }
-    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
-
-    linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
 
     const solved = probe.begin(site.io);
     for (lanes.rows, 0..) |session_row, lane| {
