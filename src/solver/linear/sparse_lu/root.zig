@@ -31,7 +31,6 @@
 //! - `pub const tile`: the supernode-panel update, a structure's tiles and the replay by them (`tile.zig`).
 //! - `pub const row_lanes`: the thin factor of one circuit, its alike rows in lanes (`lanes.zig`).
 //! - `pub const lane_batch`: the thin factor of a batch on the same plan (`lane_batch.zig`).
-//! - `pub const relax`: relaxed supernodes, a structure amalgamated with explicit zeros (`relax.zig`).
 //! - `pub const solve_forms`: replay, inverted blocks and inverse products, with a factor per lane or one shared (`solve_forms.zig`).
 //! - `pub const Element`, `pub const Split`: the element a factor holds, and a complex plane (`element.zig`).
 //! - `pub const allocatePlane`, `pub const freePlane`: a value plane of either element, whole.
@@ -92,7 +91,6 @@ pub const row_lanes = @import("lanes.zig");
 /// The thin factor of a batch on the same plan, circuits side by side.
 pub const lane_batch = @import("lane_batch.zig");
 /// Relaxed supernodes: a structure amalgamated, with explicit zeros.
-pub const relax = @import("relax.zig");
 const Lanes = core.lanes.Lanes;
 
 /// R5 (`solveTransposed`, the transpose on the same factors) and R6
@@ -786,7 +784,6 @@ test {
     _ = nested_dissection;
     _ = solve_forms;
     _ = tile;
-    _ = relax;
     _ = @import("etree.zig");
     _ = epoch_states;
     _ = row_lanes;
