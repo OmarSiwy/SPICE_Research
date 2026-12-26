@@ -16,7 +16,7 @@ Fewer is as suspicious as more: who takes out a prefetch, a copy that brings dat
 is in no counter either: its lines are the clock's, and `CUDA_VISIBLE_DEVICES=0` asks for them. *Counts* (steps, iterations, factors,
 solves, evaluations), what the command prints, and *memory* (the peak, over `ROOM` more) must stay, and the bytes of the answers. *Clock*: red where new over old is off by over `SLOWER` more than the old one's own copy is.
 What each red line may have lost is printed after it: its rows, the largest share first. A line of a held-out circuit has counts alone and names nothing.
-Decks: those of `ledger/`, then of $LEDGER_DECKS: the folder that research/coverage writes (ngspice's `.cir` beside ours) and the testbed's circuits. `command` lines run circuit-spice with
+Decks: those of `ledger/`, written there or made by its decks.py, then of $LEDGER_DECKS: the folder that research/coverage writes (ngspice's `.cir` beside ours) and the testbed's circuits. `command` lines run circuit-spice with
 nothing but the deck, as a user types it: what only an option brings has not arrived. $LEDGER_KIT: SkyWater's kit. Needs `perf`; for `map` llvm-symbolizer too.
 """
 import collections
@@ -33,6 +33,8 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "ledger"))
+import decks  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 DECKS = [os.path.join(HERE, "ledger"), *os.environ.get("LEDGER_DECKS", "/home/omare/Documents/Projects/Ongoing/spice-work/coverage/decks:/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/decks").split(":")]
 KIT = os.environ.get("LEDGER_KIT", os.path.expanduser("~/.ciel/sky130A"))
@@ -86,7 +88,10 @@ def typed(deck, folder):
 
 def command(line, build, folder):
     """The words that run a line, and the file its answers go to."""
-    deck = next((path for path in (os.path.join(place, line["deck"]) for place in DECKS) if os.path.exists(path)), None) or sys.exit(f"no deck {line['deck']}")
+    if line["deck"] in decks.MADE:
+        with open(os.path.join(folder, line["deck"]), "w") as file:
+            file.write(decks.MADE[line["deck"]]())
+    deck = next((path for path in (os.path.join(place, line["deck"]) for place in (folder, *DECKS)) if os.path.exists(path)), None) or sys.exit(f"no deck {line['deck']}")
     out, words = os.path.join(folder, "out"), {word.split("=")[0]: word for word in ["workers=1", "repeats=1", *line["words"]]}
     if line["program"] == "driver":
         return [os.path.join(build, "bin", "vs-driver"), deck, out, *words.values()], out
