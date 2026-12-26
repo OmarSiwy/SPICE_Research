@@ -72,6 +72,16 @@ A level 1 transistor with the numbers you need for most hand analysis:
 .model nch nmos level=1 vto=0.5 kp=200u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n
 ```
 
+## IHP's 130 nm kit
+
+SG13G2 is read as it is published: `.lib '.../ngspice/models/cornerMOSlv.lib' mos_tt`, then its devices by their calls, `x1 d g s b sg13_lv_nmos w=1u l=0.13u ng=2`. Nothing is loaded; leave its `pre_osdi` lines out.
+
+- In every build: its transistors of both voltages, MOS and MIM capacitors, diodes and ESD devices.
+- With `-Dmodels=all`, or `r3_cmc` and `mosvar` named there: its resistors `rsil`, `rppd` and `rhigh`, and its varactor. The varactor's model is release 1.4.0, where the kit has 1.3.0; on the kit's cards the two are the same.
+- Not yet: the bipolars, whose model heats itself by a fifth node, and `rfmode=1`.
+
+Every device was held against ngspice with the kit's own models. One thing differs: the well of the varactor has the thermal noise of a resistor here, and none in ngspice.
+
 ## FinFETs
 
 `level=72` is BSIM-CMG 112.1, for processes under 20 nm. It is in a build with `-Dmodels=all`, or with `bsimcmg` named there. A card is used as published; here with the transistors of ASAP7, a free 7 nm kit for teaching (Arizona State University, BSD licence):

@@ -33,6 +33,16 @@ MISSING = {"npn13G2": "VBIC's thermal node", "npn13G2l": "VBIC's thermal node",
 # Cards of our own beside the kit's, whose numbers hide what they do not use: half a per cent of a resistor's current hung on its
 # `dfinf`, and the kit's is all but 0. Of each both signs of `type`, and the parts of the model the kit leaves at 0.
 # ngspice does not settle on a mosvar whose `rshg` is not given.
+# Nor on an r3_cmc with `sw_accpo` 2 or 3 and a contact resistance: it stops with a warning beside the point, and its noise there is
+# that of 44 kohm on a node with 1 kohm to a source. Without inner nodes it has the file's equations, and they are ours.
+RESISTOR = "xw=0.02 xl=0.01 ca=1e-15 cp=2e-16 tc1=1e-3 tc2=1e-6 kfn=1e-12 afn=2 bfn=1 gth0=1e-6 cth0=1e-12 "
+RESISTORS = {
+    "type left out": "rc=20 ecrit=2 dfinf=0.05",
+    "type=1": "rc=20 ecrit=2 dfinf=0.05 type=1",
+    "by its defaults": "rc=20",
+    "with its diodes": "rc=20 dfinf=0.05 isa=1e-15 isp=1e-15 cja=1e-15 cjp=1e-16",
+    "past its pinch-off, at 1 V": "dfinf=0.5 sw_accpo=2",
+}
 VARACTOR = "level=1000 lmin=0.1u lmax=10u wmin=0.1u wmax=100u vfbo=-0.04 nsubo=3.8e23 rshs=700 rend=4e-4 uac=0.06 cfrl=1e-9 "
 VARACTORS = {
     "type left out": "toxo=7n rshg=0",
@@ -97,6 +107,14 @@ def benches():
                 yield f"{name}, C at {volts} V", "cornerMOShv.lib", "mos_tt", card + f"vw w 0 0\nvg g 0 dc {volts} ac 1", ["ac dec 1 1k 100g"], ["i(vg)"]
             # Its noise is asked of our cards alone: the kit's well is a resistor by a formula, which has none in ngspice (NL15).
             yield f"{name} step", "cornerMOShv.lib", "mos_tt", card + "vw w 0 0\nvg b 0 pulse(-2 2 0.1n 0.1n 0.1n 1n 4n)\nr1 b g 1k", ["tran 1p 3n"], ["i(vg)", "v(g)"]
+    for words, card in RESISTORS.items():
+        for celsius in (-40, 27, 125):
+            # Past pinch-off with its control forward, openvaf's slope is -140 mS where ngspice's own currents rise by 6.8 mA a volt.
+            for control in (-3, 0) if "pinch-off" in words else (-3, 0, 3):
+                name = f"our resistor {words} at {celsius}, control at {control} V"
+                cards = f".temp {celsius}\n.model r r3_cmc rsh=100 {RESISTOR}{card}\nvc c 0 {control}\nn1 a c 0 t r w=1u l=10u a1=4p a2=4p p1=8u p2=8u c1=1 c2=1\n"
+                yield name, "", "", cards + "va a 0 dc 1 ac 1", ["dc va -2 2 0.25", "ac dec 2 1k 100g"], ["i(va)", "i(vc)"]
+                yield f"{name} noise", "", "", cards + "vb b 0 dc 2 ac 1\nrb b a 1k", ["noise v(a) vb dec 2 1 1g"], ["onoise_spectrum"]
     for words, card in VARACTORS.items():
         for celsius in (-40, 27, 125):
             name, cards = f"our varactor {words} at {celsius}", f".temp {celsius}\n.model c mosvar {VARACTOR}{card}\nn1 g bi 0 c w=5u l=0.5u m=2\n"
@@ -212,7 +230,7 @@ def main():
     bad = good = 0
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(8) as pool:
         loaded = loadable(kit, folder)
-        for model, part in (("r3_cmc", "cornerRES"), ("mosvar", "varic"), ("mosvar", "varactor")):
+        for model, part in (("r3_cmc", "cornerRES"), ("r3_cmc", "our resistor"), ("mosvar", "varic"), ("mosvar", "varactor")):
             if model not in loaded:
                 print(f"passed over, for the kit has no {model}.osdi and OPENVAF names no compiler: what hangs on {model}")
                 wanted = [one for one in wanted if part not in one[0] + one[1]]

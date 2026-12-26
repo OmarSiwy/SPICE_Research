@@ -241,6 +241,7 @@ pub const Cards = struct {
         const is_ours = std.mem.findScalar(u8, "rcluoy", kind.letter) != null or std.mem.eql(u8, kind.name orelse "", models.smooth_switch);
         if (!is_ours) {
             const name = kind.name orelse models.nameOf(kind.letter, level) orelse return refuse(evaluator, .unsupported, card, "no model of type {s} has level {d}", .{ word, level });
+            if (std.mem.eql(u8, name, "hisim2_va")) return refuse(evaluator, .unsupported, card, "HiSIM2 is not to be trusted here: two compilers of its file are up to 15 times apart", .{});
             made.kind = models.kindOf(name) orelse return refuse(evaluator, .unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
             // ngspice's HICUM is 2.4: a card of a release under 2.3, or that names none, has its delay whatever its FLNQS says (hicum2setup.c:477).
             if (kind.name == null and std.mem.eql(u8, name, "hicumL2_va") and (made.worth("flcomp") orelse 0) < 2.3) {

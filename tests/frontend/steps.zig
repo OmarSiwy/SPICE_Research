@@ -285,6 +285,32 @@ test "a mosvar is ngspice's, and of its own type where its card names none" {
     try testing.expectApproxEqRel(1.581925541e-9, noise.data[1], 1e-6);
 }
 
+test "an r3_cmc is ngspice's, of either type, and an n-body where its card names none" {
+    // Oracle: ngspice 45 with the `r3_cmc.va` of IHP's kit, 1.1.2, through openvaf, which is ours. A control of -3 V makes an n-body worse
+    // and leaves a p-body as it is. `shrink` is 0 by the file, in per cent: 4 um2 at 1 fF/um2 are 4 fF.
+    if (!@hasField(@import("device").Kind, "r3_cmc")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const card = "n1 a c 0 t r w=1u l=10u a1=4p a2=4p p1=8u p2=8u c1=1 c2=1\n.temp 85\n.model r r3_cmc rsh=100 xw=0.02 xl=0.01 rc=20 ca=1e-15 cp=2e-16 tc1=1e-3 tc2=1e-6\n" ++
+        "+ecrit=2 dfinf=0.05 dp=2 kfn=1e-12 afn=2 bfn=1 gth0=1e-6 cth0=1e-12 {s}\n.option reltol=1e-6 abstol=1e-14 vntol=1e-9\n";
+    for ([_]struct { f64, []const u8, [3]f64 }{
+        .{ -3, "", .{ -1.055677514e-3, -5.077371431e-4, -3.447864322e-5 } },
+        .{ -3, "type=1", .{ -1.15544066e-3, -5.469274191e-4, -3.442451015e-5 } },
+        .{ 0, "", .{ -1.126938932e-3, -5.371220052e-4, -3.443824284e-5 } },
+    }) |due| {
+        const told = (try answer(a, try a.print("resistor\nva a 0 2 ac 1\nvc c 0 {d}\n" ++ card ++ ".op\n.ac lin 1 1g 1g\n", .{ due[0], due[1] }), 1)).plots.results;
+        for ([_]core.Result{ told[0], told[1], told[1] }, due[2], 0..) |plot, amperes, which| {
+            const column = for (plot.varnames, 0..) |name, at| {
+                if (std.mem.eql(u8, name, "i(va)")) break at;
+            } else return error.NoColumn;
+            try testing.expectApproxEqRel(amperes, if (which == 0) plot.data[column] else plot.data[2 * column + which - 1], 1e-6);
+        }
+    }
+    const noise = (try answer(a, try a.print("resistor\nva b 0 3 ac 1\nrb b a 1k\nvc c 0 0\n" ++ card ++ ".noise v(a) va dec 1 10 1g\n", .{""}), 1)).plots.results[0];
+    for ([_]f64{ 6.8881549331e-8, 4.3014013368e-9 }, [_]usize{ 0, noise.npoints - 1 }) |due, point| try testing.expectApproxEqRel(due, noise.data[point * noise.varnames.len + 1], 1e-6);
+}
+
 test "what an .if cannot decide is refused by name, and nothing is said of its .else and .endif" {
     // Oracle: by hand; ngspice 47 stops at the first, "Undefined parameter [temper]".
     for ([_]struct { []const u8, []const u8, u32 }{
