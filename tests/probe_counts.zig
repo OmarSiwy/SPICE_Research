@@ -17,10 +17,10 @@ const asked = @import("frontend/asked.zig");
 const query_count = 3;
 const batch_count = 41;
 
-// ---- private ----
-
 /// How often `countedNow` was asked.
 var clock_reads: u64 = 0;
+
+// ---- private ----
 
 /// The query, region and item count of batch `batch`: a fixed, irregular pattern.
 fn batchOf(batch: u32) struct { query: core.QueryId, region: probe.Region, items: u64 } {
