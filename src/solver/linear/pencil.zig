@@ -13,13 +13,13 @@
 //! tested: Newton on the block's own resolvent, a complex factor a step, must settle
 //! beside it. One it takes away is no eigenvalue, and then no answer is given.
 //! Cites: Duff and Reid 1978 (the block triangular form); Golub and Van Loan,
-//! 4th ed., 7.2 (a chain's sensitivity); docs/DECISIONS.md SS13.
+//! 4th ed., 7.2 (a chain's sensitivity); docs/DECISIONS.md SS13, SS15.
 //!
 //! Contents:
 //! - `pub const Pencil = struct`: the matrices, by column.
 //! - `pub const Settings = struct`: how many, nearest what.
 //! - `pub const Error`: why no eigenvalues came out.
-//! - `pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.Pool, width: exec.Width) Error![]std.math.Complex(f64)`
+//! - `pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.Pool, width: exec.Width) Error![]dense_eigen.Root`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -30,6 +30,7 @@ const dense_eigen = @import("dense_eigen.zig");
 const sparse_eigen = @import("sparse_eigen.zig");
 const sparse_lu = @import("sparse_lu/root.zig");
 const Pattern = core.pattern.Pattern;
+const Root = dense_eigen.Root;
 
 /// `A + s B`, by column: entry `k` of column `c`, in `column_starts[c] ..
 /// column_starts[c + 1]`, stands in row `rows[k]`. An entry that is zero in
@@ -115,6 +116,10 @@ const dense_max = 100;
 const moved_max = 1e-3;
 /// A step this small has settled, in the same measure.
 const settled_max = 1e-6;
+/// How much farther than its nearest a shift sees: half of where `sparse_eigen` takes the rest for infinity's.
+const sight = 0.5 / sparse_eigen.infinite_share;
+/// The shifts tried for as many as are wanted: twenty decades of them.
+const shifts_max = 4;
 /// Newton's steps: towards `k` poles that rounding cannot tell apart each takes a `k`th of the way.
 const steps_max = 40;
 
@@ -123,13 +128,13 @@ const steps_max = 40;
 /// repeated counts as often as it is one. The caller owns them. Allocates
 /// scratch from `gpa` and frees it. Errors: `SingularPencil`,
 /// `NoConvergence`, `OutOfMemory`. Asserts the sizes and that something is wanted.
-pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.Pool, width: exec.Width) Error![]Complex {
+pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.Pool, width: exec.Width) Error![]Root {
     assert(settings.wanted >= 1);
     assert(pencil.rows.len == pencil.a.len and pencil.a.len == pencil.b.len);
     assert(pencil.rows.len == pencil.column_starts[pencil.column_starts.len - 1]);
     var cut: Cut = try .init(gpa, pencil);
     defer cut.deinit();
-    var found: std.ArrayList(Complex) = .empty;
+    var found: std.ArrayList(Root) = .empty;
     defer found.deinit(gpa);
     const place = try gpa.alloc(u32, cut.pattern.unknownCount());
     defer gpa.free(place);
@@ -138,17 +143,17 @@ pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.P
         for (unknowns, 0..) |unknown, at| place[unknown] = @intCast(at);
         if (unknowns.len == 1) {
             for (cut.pattern.column_starts[unknowns[0]]..cut.pattern.column_starts[unknowns[0] + 1]) |entry| {
-                if (cut.pattern.row_of[entry].index() == unknowns[0] and cut.b[entry] != 0) try found.append(gpa, .init(-cut.a[entry] / cut.b[entry], 0));
+                if (cut.pattern.row_of[entry].index() == unknowns[0] and cut.b[entry] != 0) try found.append(gpa, .{ .s = .init(-cut.a[entry] / cut.b[entry], 0) });
             }
         } else if (unknowns.len <= @as(usize, if (settings.wanted < unknowns.len) dense_max else dense_eigen.unknowns_max)) {
             try denseBlock(gpa, cut, unknowns, @intCast(block), place, &found);
         } else try sparseBlock(gpa, cut, unknowns, @intCast(block), place, settings, &found, pool, width);
     }
-    std.mem.sort(Complex, found.items, settings.around, nearer);
+    std.mem.sort(Root, found.items, settings.around, nearer);
     var count: usize = @min(found.items.len, settings.wanted);
     // A pair stands together, its lower half first.
-    if (count < found.items.len and found.items[count - 1].im < 0 and found.items[count].im == -found.items[count - 1].im) count += 1;
-    return gpa.dupe(Complex, found.items[0..count]);
+    if (count < found.items.len and found.items[count - 1].s.im < 0 and found.items[count].s.im == -found.items[count - 1].s.im) count += 1;
+    return gpa.dupe(Root, found.items[0..count]);
 }
 
 // ---- private ----
@@ -174,7 +179,7 @@ fn sortColumn(rows: []u32, a: []f64, b: []f64) void {
 }
 
 /// Appends every finite eigenvalue of `block`, solved dense.
-fn denseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place: []const u32, found: *std.ArrayList(Complex)) Error!void {
+fn denseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place: []const u32, found: *std.ArrayList(Root)) Error!void {
     const n = unknowns.len;
     const planes = try gpa.alloc(f64, 2 * n * n);
     defer gpa.free(planes);
@@ -196,7 +201,7 @@ fn denseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place
 }
 
 /// Appends the eigenvalues of `block` nearest the point, as many as are wanted, each tested.
-fn sparseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place: []const u32, settings: Settings, found: *std.ArrayList(Complex), pool: *exec.Pool, width: exec.Width) Error!void {
+fn sparseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place: []const u32, settings: Settings, found: *std.ArrayList(Root), pool: *exec.Pool, width: exec.Width) Error!void {
     var memory: std.heap.ArenaAllocator = .init(gpa);
     defer memory.deinit();
     const arena = memory.allocator();
@@ -235,18 +240,36 @@ fn sparseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, plac
     var numeric: sparse_lu.Numeric = try .init(gpa, 1);
     defer numeric.deinit(gpa);
     const shifted = try arena.alloc(f64, count);
-    const out = try arena.alloc(Complex, @as(usize, settings.wanted) + 1);
-    // The point itself, unless an eigenvalue stands on it.
-    for ([_]f64{ 0, 1e-9, -3e-7, 1.7e-4 }) |beside| {
-        const shift = settings.around + beside * (@abs(settings.around) + sizes[0] / sizes[1]);
-        for (shifted, a[0..count], b[0..count]) |*value, x, y| value.* = x + shift * y;
-        _ = try sparse_lu.factor(&symbolic, &numeric, shifted, settings.pivoting, gpa, pool, width);
-        if (numeric.singular[0]) continue;
-        const number = try sparse_eigen.nearest(gpa, .{ .factor = &numeric, .shift = shift, .pattern = pattern, .values = b[0..count] }, .{ .wanted = settings.wanted }, out, pool, width);
-        if (!try stand(gpa, &symbolic, pattern, a[0..count], b[0..count], shift, settings.pivoting, out[0..number], pool, width)) return error.NoConvergence;
-        return found.appendSlice(gpa, out[0..number]);
+    const out = try arena.alloc(Complex, 2 * @as(usize, settings.wanted) + 1);
+    // Every eigenvalue nearer to the point than `reached` is found. Where a shift sees too few, the next stands off by a tenth of that:
+    // the near ones are then all about as far, and it sees `sight` times farther.
+    var reached: f64 = 0;
+    var given: u32 = 0;
+    for (0..shifts_max) |turn| {
+        // The point itself, unless an eigenvalue stands on it.
+        const shift = for ([_]f64{ 0, 1e-9, -3e-7, 1.7e-4 }) |beside| {
+            const shift = settings.around + reached / 10 + beside * (@abs(settings.around) + (if (turn == 0) sizes[0] / sizes[1] else reached));
+            for (shifted, a[0..count], b[0..count]) |*value, x, y| value.* = x + shift * y;
+            _ = try sparse_lu.factor(&symbolic, &numeric, shifted, settings.pivoting, gpa, pool, width);
+            if (!numeric.singular[0]) break shift;
+        } else return if (turn == 0) error.SingularPencil;
+        const known = given;
+        const asked = settings.wanted + known;
+        const number = try sparse_eigen.nearest(gpa, .{ .factor = &numeric, .shift = shift, .pattern = pattern, .values = b[0..count] }, .{ .wanted = asked }, out, pool, width);
+        if (number == 0) return;
+        if (!try stand(gpa, &symbolic, pattern, a[0..count], b[0..count], shift, settings.pivoting, out[0..number], pool, width)) return if (turn == 0) error.NoConvergence;
+        const farthest = if (number < asked) sight * out[0].sub(.init(shift, 0)).magnitude() else out[number - 1].sub(.init(shift, 0)).magnitude();
+        const seen = farthest - @abs(shift - settings.around);
+        for (out[0..number]) |s| {
+            const distance = s.sub(.init(settings.around, 0)).magnitude();
+            // The ones known come again, and past what is seen there may be nearer ones that are not.
+            if (turn > 0 and (distance <= reached or distance > seen)) continue;
+            try found.append(gpa, .{ .s = s });
+            given += 1;
+        }
+        if (given >= settings.wanted or !(seen > reached)) return;
+        reached = seen;
     }
-    return error.SingularPencil;
 }
 
 /// Whether each of `values` is an eigenvalue: Newton on `1 / (l' (A + s B)^-1 r)`,
@@ -305,10 +328,10 @@ fn dot(left: []const f64, x: anytype) Complex {
 }
 
 /// Nearer to `around` first; a pair's halves together, the lower first.
-fn nearer(around: f64, x: Complex, y: Complex) bool {
-    const p = std.math.hypot(x.re - around, x.im);
-    const q = std.math.hypot(y.re - around, y.im);
+fn nearer(around: f64, x: Root, y: Root) bool {
+    const p = std.math.hypot(x.s.re - around, x.s.im);
+    const q = std.math.hypot(y.s.re - around, y.s.im);
     if (p != q) return p < q;
-    if (x.re != y.re) return x.re < y.re;
-    return x.im < y.im;
+    if (x.s.re != y.s.re) return x.s.re < y.s.re;
+    return x.s.im < y.s.im;
 }

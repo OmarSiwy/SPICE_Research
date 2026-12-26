@@ -1,0 +1,257 @@
+-- logic_1k:3
+logic_1k, engine 2dcd1acd: 24 nodes looked at, swinging 2.64e-05 to 2.14 V in ngspice; 423 points for 423, 1180 iterations; apart by 2.05e-06 rms, 5.06e-05 at worst, of the largest swing
+  ngspice with bypass=1: 423 points; from ngspice without 3.61e-04 rms, 3.87e-03 at worst, of the largest swing
+  1 core(s): ours 0.1762 s (0.1725 to 0.1779), ngspice KLU serial, bypass=1 1.308 s (1.226 to 1.312): 7.4 times; ngspice serial 1.528, serial, bypass=1 1.308
+  4 core(s): ours 0.1095 s (0.1027 to 0.1229), ngspice KLU OpenMP, 4 threads, bypass=1 0.5426 s (0.4994 to 0.5647): 5.0 times; ngspice serial 1.375, OpenMP, 4 threads 0.5898, serial, bypass=1 1.034, OpenMP, 4 threads, bypass=1 0.5426
+DISTURBED on 4-7 (others: 104% of a core): void
+-- ring_1k:3
+ring_1k, engine 2dcd1acd: 24 nodes looked at, swinging 6.87e-05 to 1.33 V in ngspice; 214 points for 214, 508 iterations; apart by 1.83e-04 rms, 1.58e-03 at worst, of the largest swing
+  ngspice with bypass=1: 214 points; from ngspice without 1.75e-04 rms, 1.39e-03 at worst, of the largest swing
+  1 core(s): ours 0.05795 s (0.05777 to 0.05813), ngspice KLU serial, bypass=1 0.4618 s (0.4592 to 0.4628): 8.0 times; ngspice serial 0.5416, serial, bypass=1 0.4618
+  4 core(s): ours 0.03338 s (0.03037 to 0.03464), ngspice KLU OpenMP, 4 threads, bypass=1 0.2046 s (0.2008 to 0.205): 6.1 times; ngspice serial 0.558, OpenMP, 4 threads 0.2214, serial, bypass=1 0.4621, OpenMP, 4 threads, bypass=1 0.2046
+ALONE on 4-7 (others: 30% of a core)
+done ring_1k:3
+-- sram_1k:3
+sram_1k, engine 2dcd1acd: 24 nodes looked at, swinging 0.00911 to 1.21 V in ngspice; 141 points for 141, 343 iterations; apart by 9.69e-06 rms, 8.85e-05 at worst, of the largest swing
+  ngspice with bypass=1: 141 points; from ngspice without 1.38e-04 rms, 1.47e-03 at worst, of the largest swing
+  1 core(s): ours 0.05696 s (0.05612 to 0.05712), ngspice KLU serial, bypass=1 0.3297 s (0.3211 to 0.3404): 5.8 times; ngspice serial 0.3693, serial, bypass=1 0.3297
+  4 core(s): ours 0.02918 s (0.02895 to 0.03785), ngspice KLU OpenMP, 4 threads, bypass=1 0.1459 s (0.1437 to 0.146): 5.0 times; ngspice serial 0.3697, OpenMP, 4 threads 0.1581, serial, bypass=1 0.3236, OpenMP, 4 threads, bypass=1 0.1459
+ALONE on 4-7 (others: 47% of a core)
+done sram_1k:3
+-- sky_1k:3
+sky_1k, engine 2dcd1acd: 24 nodes looked at, swinging 0.000276 to 2.07 V in ngspice; 423 points for 423, 1398 iterations; apart by 2.94e-06 rms, 1.06e-04 at worst, of the largest swing
+  ngspice with bypass=1: 423 points; from ngspice without 1.24e-04 rms, 2.67e-03 at worst, of the largest swing
+  1 core(s): ours 0.4453 s (0.4425 to 0.4514), ngspice KLU serial, bypass=1 1.744 s (1.713 to 1.749): 3.9 times; ngspice serial 2.226, serial, bypass=1 1.744
+  4 core(s): ours 0.2564 s (0.2199 to 0.2881), ngspice KLU OpenMP, 4 threads, bypass=1 1.091 s (0.994 to 1.22): 4.3 times; ngspice serial 2.417, OpenMP, 4 threads 1.259, serial, bypass=1 1.682, OpenMP, 4 threads, bypass=1 1.091
+DISTURBED on 4-7 (others: 84% of a core): void
+-- drawn_1k:3
+drawn_1k, engine 2dcd1acd: 24 nodes looked at, swinging 0.000266 to 2.07 V in ngspice; 423 points for 423, 1397 iterations; apart by 2.78e-06 rms, 6.14e-05 at worst, of the largest swing
+  ngspice with bypass=1: 423 points; from ngspice without 1.32e-04 rms, 2.60e-03 at worst, of the largest swing
+  1 core(s): ours 0.6789 s (0.6071 to 1.008), ngspice KLU serial, bypass=1 2.054 s (1.958 to 2.269): 3.0 times; ngspice serial 2.812, serial, bypass=1 2.054
+  4 core(s): ours 0.283 s (0.2633 to 0.2957), ngspice KLU OpenMP, 4 threads 1.274 s (1.247 to 1.389): 4.5 times; ngspice serial 2.416, OpenMP, 4 threads 1.274, serial, bypass=1 1.903, OpenMP, 4 threads, bypass=1 1.274
+DISTURBED on 4-7 (others: 105% of a core): void
+-- logic_10k_awake:3
+logic_10k_awake, engine 2dcd1acd: 24 nodes looked at, swinging 0.046 to 1.51 V in ngspice; 105 points for 105, 267 iterations; apart by 6.88e-05 rms, 2.32e-04 at worst, of the largest swing
+  ngspice with bypass=1: 105 points; from ngspice without 9.91e-05 rms, 3.28e-04 at worst, of the largest swing
+  1 core(s): ours 0.6868 s (0.6097 to 0.7054), ngspice KLU serial, bypass=1 4.787 s (4.694 to 4.982): 7.0 times; ngspice serial 5.126, serial, bypass=1 4.787
+  4 core(s): ours 0.2936 s (0.2427 to 0.4068), ngspice KLU OpenMP, 4 threads, bypass=1 3.221 s (3.158 to 3.994): 11.0 times; ngspice serial 5.137, OpenMP, 4 threads 3.411, serial, bypass=1 4.853, OpenMP, 4 threads, bypass=1 3.221
+DISTURBED on 4-7 (others: 63% of a core): void
+-- awake_sparse:3
+awake_sparse, engine 2dcd1acd: 24 nodes looked at, swinging 0.046 to 1.51 V in ngspice; 105 points for 105, 267 iterations; apart by 6.88e-05 rms, 2.32e-04 at worst, of the largest swing
+  ngspice with bypass=1: 105 points; from ngspice without 9.91e-05 rms, 3.28e-04 at worst, of the largest swing
+  1 core(s): ours 0.7359 s (0.6223 to 0.8875), ngspice Sparse serial, bypass=1 5.671 s (5.626 to 5.767): 7.7 times; ngspice serial 6.376, serial, bypass=1 5.671
+  4 core(s): ours 0.2554 s (0.1943 to 0.3604), ngspice Sparse OpenMP, 4 threads 3.947 s (3.854 to 3.969): 15.5 times; ngspice serial 6.204, OpenMP, 4 threads 3.947, serial, bypass=1 6.011, OpenMP, 4 threads, bypass=1 4.259
+DISTURBED on 4-7 (others: 113% of a core): void
+-- logic_10k:1
+logic_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.44e-13 to 1.29 V in ngspice; 106 points for 107, 297 iterations; apart by 3.13e-06 rms, 1.40e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 7.56e-05 rms, 8.11e-04 at worst, of the largest swing
+  1 core(s): ours 0.4675 s (0.4675 to 0.4675), ngspice KLU serial 17.39 s (17.39 to 17.39): 37.2 times; ngspice serial 17.39, serial, bypass=1 18.11
+  4 core(s): ours 0.4112 s (0.4112 to 0.4112), ngspice KLU OpenMP, 4 threads 14.25 s (14.25 to 14.25): 34.7 times; ngspice serial 17.84, OpenMP, 4 threads 14.25, serial, bypass=1 16.72, OpenMP, 4 threads, bypass=1 14.51
+ALONE on 4-7 (others: 54% of a core)
+done logic_10k:1
+-- sky_10k:1
+sky_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.42e-14 to 1.94 V in ngspice; 106 points for 107, 349 iterations; apart by 1.78e-05 rms, 5.93e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 2.25e-05 rms, 2.54e-04 at worst, of the largest swing
+  1 core(s): ours 1.679 s (1.679 to 1.679), ngspice KLU serial, bypass=1 18.99 s (18.99 to 18.99): 11.3 times; ngspice serial 21.96, serial, bypass=1 18.99
+  4 core(s): ours 0.5207 s (0.5207 to 0.5207), ngspice KLU OpenMP, 4 threads 15.41 s (15.41 to 15.41): 29.6 times; ngspice serial 20.63, OpenMP, 4 threads 15.41, serial, bypass=1 17.2, OpenMP, 4 threads, bypass=1 16.07
+DISTURBED on 4-7 (others: 90% of a core): void
+-- drawn_10k:1
+drawn_10k, engine 2dcd1acd: 24 nodes looked at, swinging 1.25e-12 to 1.94 V in ngspice; 106 points for 107, 340 iterations; apart by 1.57e-05 rms, 5.86e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 3.26e-05 rms, 5.20e-04 at worst, of the largest swing
+  1 core(s): ours 1.503 s (1.503 to 1.503), ngspice KLU serial 30.73 s (30.73 to 30.73): 20.4 times; ngspice serial 30.73, serial, bypass=1 31.21
+  4 core(s): ours 0.7521 s (0.7521 to 0.7521), ngspice KLU OpenMP, 4 threads 25.15 s (25.15 to 25.15): 33.4 times; ngspice serial 30.17, OpenMP, 4 threads 25.15, serial, bypass=1 27.42, OpenMP, 4 threads, bypass=1 26.87
+DISTURBED on 4-7 (others: 68% of a core): void
+-- logic_10k:1:b
+logic_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.44e-13 to 1.29 V in ngspice; 106 points for 107, 297 iterations; apart by 3.13e-06 rms, 1.40e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 7.56e-05 rms, 8.11e-04 at worst, of the largest swing
+  1 core(s): ours 0.4337 s (0.4337 to 0.4337), ngspice KLU serial, bypass=1 15.59 s (15.59 to 15.59): 36.0 times; ngspice serial 16.1, serial, bypass=1 15.59
+  4 core(s): ours 0.1622 s (0.1622 to 0.1622), ngspice KLU OpenMP, 4 threads 13.63 s (13.63 to 13.63): 84.0 times; ngspice serial 15.94, OpenMP, 4 threads 13.63, serial, bypass=1 15.29, OpenMP, 4 threads, bypass=1 14.26
+ALONE on 4-7 (others: 50% of a core)
+done logic_10k:1:b
+-- sky_10k:1:b
+sky_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.42e-14 to 1.94 V in ngspice; 106 points for 107, 349 iterations; apart by 1.78e-05 rms, 5.93e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 2.25e-05 rms, 2.54e-04 at worst, of the largest swing
+  1 core(s): ours 1.114 s (1.114 to 1.114), ngspice KLU serial, bypass=1 19.55 s (19.55 to 19.55): 17.5 times; ngspice serial 20.48, serial, bypass=1 19.55
+  4 core(s): ours 0.5973 s (0.5973 to 0.5973), ngspice KLU OpenMP, 4 threads, bypass=1 15.48 s (15.48 to 15.48): 25.9 times; ngspice serial 19.13, OpenMP, 4 threads 15.62, serial, bypass=1 18.03, OpenMP, 4 threads, bypass=1 15.48
+DISTURBED on 4-7 (others: 69% of a core): void
+-- drawn_10k:1:b
+drawn_10k, engine 2dcd1acd: 24 nodes looked at, swinging 1.25e-12 to 1.94 V in ngspice; 106 points for 107, 340 iterations; apart by 1.57e-05 rms, 5.86e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 3.26e-05 rms, 5.20e-04 at worst, of the largest swing
+  1 core(s): ours 1.597 s (1.597 to 1.597), ngspice KLU serial, bypass=1 27.94 s (27.94 to 27.94): 17.5 times; ngspice serial 31.12, serial, bypass=1 27.94
+  4 core(s): ours 0.6332 s (0.6332 to 0.6332), ngspice KLU OpenMP, 4 threads, bypass=1 24.71 s (24.71 to 24.71): 39.0 times; ngspice serial 32.49, OpenMP, 4 threads 26.99, serial, bypass=1 26.83, OpenMP, 4 threads, bypass=1 24.71
+ALONE on 4-7 (others: 48% of a core)
+done drawn_10k:1:b
+-- logic_1k:3
+logic_1k, engine 2dcd1acd: 24 nodes looked at, swinging 2.64e-05 to 2.14 V in ngspice; 423 points for 423, 1180 iterations; apart by 2.05e-06 rms, 5.06e-05 at worst, of the largest swing
+  ngspice with bypass=1: 423 points; from ngspice without 3.61e-04 rms, 3.87e-03 at worst, of the largest swing
+  1 core(s): ours 0.1726 s (0.1706 to 0.1859), ngspice KLU serial, bypass=1 1.042 s (1.023 to 1.053): 6.0 times; ngspice serial 1.344, serial, bypass=1 1.042
+  4 core(s): ours 0.0943 s (0.09317 to 0.09658), ngspice KLU OpenMP, 4 threads, bypass=1 0.4967 s (0.4949 to 0.4988): 5.3 times; ngspice serial 1.343, OpenMP, 4 threads 0.5682, serial, bypass=1 1.048, OpenMP, 4 threads, bypass=1 0.4967
+ALONE on 4-7 (others: 31% of a core)
+done logic_1k:3
+-- sky_1k:3
+sky_1k, engine 2dcd1acd: 24 nodes looked at, swinging 0.000276 to 2.07 V in ngspice; 423 points for 423, 1398 iterations; apart by 2.94e-06 rms, 1.06e-04 at worst, of the largest swing
+  ngspice with bypass=1: 423 points; from ngspice without 1.24e-04 rms, 2.67e-03 at worst, of the largest swing
+  1 core(s): ours 0.4497 s (0.4442 to 0.4666), ngspice KLU serial, bypass=1 1.907 s (1.795 to 2.228): 4.2 times; ngspice serial 2.276, serial, bypass=1 1.907
+  4 core(s): ours 0.2049 s (0.2014 to 0.2112), ngspice KLU OpenMP, 4 threads, bypass=1 0.9388 s (0.9295 to 0.9584): 4.6 times; ngspice serial 2.241, OpenMP, 4 threads 1.2, serial, bypass=1 1.77, OpenMP, 4 threads, bypass=1 0.9388
+DISTURBED on 4-7 (others: 87% of a core): void
+-- drawn_1k:3
+drawn_1k, engine 2dcd1acd: 24 nodes looked at, swinging 0.000266 to 2.07 V in ngspice; 423 points for 423, 1397 iterations; apart by 2.78e-06 rms, 6.14e-05 at worst, of the largest swing
+  ngspice with bypass=1: 423 points; from ngspice without 1.32e-04 rms, 2.60e-03 at worst, of the largest swing
+  1 core(s): ours 0.5849 s (0.5792 to 0.6482), ngspice KLU serial, bypass=1 2.308 s (2.091 to 2.419): 3.9 times; ngspice serial 2.626, serial, bypass=1 2.308
+  4 core(s): ours 0.2547 s (0.2484 to 0.2965), ngspice KLU OpenMP, 4 threads, bypass=1 1.23 s (1.192 to 1.417): 4.8 times; ngspice serial 2.614, OpenMP, 4 threads 1.658, serial, bypass=1 2.029, OpenMP, 4 threads, bypass=1 1.23
+DISTURBED on 4-7 (others: 127% of a core): void
+-- logic_10k_awake:3
+logic_10k_awake, engine 2dcd1acd: 24 nodes looked at, swinging 0.046 to 1.51 V in ngspice; 105 points for 105, 267 iterations; apart by 6.88e-05 rms, 2.32e-04 at worst, of the largest swing
+  ngspice with bypass=1: 105 points; from ngspice without 9.91e-05 rms, 3.28e-04 at worst, of the largest swing
+  1 core(s): ours 0.6247 s (0.6133 to 0.6285), ngspice KLU serial, bypass=1 4.546 s (4.509 to 4.658): 7.3 times; ngspice serial 4.804, serial, bypass=1 4.546
+  4 core(s): ours 0.2736 s (0.2699 to 0.2957), ngspice KLU OpenMP, 4 threads, bypass=1 3.662 s (3.533 to 4.31): 13.4 times; ngspice serial 5.201, OpenMP, 4 threads 3.896, serial, bypass=1 4.956, OpenMP, 4 threads, bypass=1 3.662
+DISTURBED on 4-7 (others: 144% of a core): void
+-- sky_1k:3
+sky_1k, engine 2dcd1acd: 24 nodes looked at, swinging 0.000276 to 2.07 V in ngspice; 423 points for 423, 1398 iterations; apart by 2.94e-06 rms, 1.06e-04 at worst, of the largest swing
+  ngspice with bypass=1: 423 points; from ngspice without 1.24e-04 rms, 2.67e-03 at worst, of the largest swing
+  1 core(s): ours 0.4463 s (0.4457 to 0.4743), ngspice KLU serial, bypass=1 1.643 s (1.638 to 1.658): 3.7 times; ngspice serial 2.181, serial, bypass=1 1.643
+  4 core(s): ours 0.2044 s (0.2022 to 0.2118), ngspice KLU OpenMP, 4 threads, bypass=1 0.977 s (0.9547 to 0.9774): 4.8 times; ngspice serial 2.195, OpenMP, 4 threads 1.11, serial, bypass=1 1.686, OpenMP, 4 threads, bypass=1 0.977
+ALONE on 0-3 (others: 28% of a core)
+done sky_1k:3
+-- drawn_1k:3
+drawn_1k, engine 2dcd1acd: 24 nodes looked at, swinging 0.000266 to 2.07 V in ngspice; 423 points for 423, 1397 iterations; apart by 2.78e-06 rms, 6.14e-05 at worst, of the largest swing
+  ngspice with bypass=1: 423 points; from ngspice without 1.32e-04 rms, 2.60e-03 at worst, of the largest swing
+  1 core(s): ours 0.5815 s (0.5792 to 0.5854), ngspice KLU serial, bypass=1 2.002 s (1.984 to 2.011): 3.4 times; ngspice serial 2.477, serial, bypass=1 2.002
+  4 core(s): ours 0.244 s (0.2351 to 0.2483), ngspice KLU OpenMP, 4 threads, bypass=1 1.176 s (1.142 to 1.226): 4.8 times; ngspice serial 2.405, OpenMP, 4 threads 1.314, serial, bypass=1 1.912, OpenMP, 4 threads, bypass=1 1.176
+DISTURBED on 0-3 (others: 69% of a core): void; MainThread in 7b6vx-basedpyright-1.40.2/lib/node_modules/basedpyright/dist: 11%; river in /home/omare: 10%; .klayout-wrappe in ments/Projects/Ongoing/MVM/analog/strongarm/build/validation: 9%
+-- logic_10k_awake:3
+logic_10k_awake, engine 2dcd1acd: 24 nodes looked at, swinging 0.046 to 1.51 V in ngspice; 105 points for 105, 267 iterations; apart by 6.88e-05 rms, 2.32e-04 at worst, of the largest swing
+  ngspice with bypass=1: 105 points; from ngspice without 9.91e-05 rms, 3.28e-04 at worst, of the largest swing
+  1 core(s): ours 0.6656 s (0.6612 to 0.8167), ngspice KLU serial, bypass=1 4.625 s (4.171 to 4.973): 6.9 times; ngspice serial 4.913, serial, bypass=1 4.625
+  4 core(s): ours 0.2361 s (0.2322 to 0.3412), ngspice KLU OpenMP, 4 threads 3.295 s (3.292 to 3.647): 14.0 times; ngspice serial 4.875, OpenMP, 4 threads 3.295, serial, bypass=1 5.431, OpenMP, 4 threads, bypass=1 3.732
+DISTURBED on 0-3 (others: 101% of a core): void; .klayout-wrappe in e673e073aa0/scratchpad/final2/analog/my_amp/build/validation: 14%; river in /home/omare: 13%; python3 in g-MVM/aad9938c-a0b2-4b14-a7e9-2e673e073aa0/scratchpad/final2: 10%
+-- awake_sparse:3
+awake_sparse, engine 2dcd1acd: 24 nodes looked at, swinging 0.046 to 1.51 V in ngspice; 105 points for 105, 267 iterations; apart by 6.88e-05 rms, 2.32e-04 at worst, of the largest swing
+  ngspice with bypass=1: 105 points; from ngspice without 9.91e-05 rms, 3.28e-04 at worst, of the largest swing
+  1 core(s): ours 0.6947 s (0.6779 to 0.7168), ngspice Sparse serial, bypass=1 5.273 s (5.129 to 6.192): 7.6 times; ngspice serial 6.202, serial, bypass=1 5.273
+  4 core(s): ours 0.2448 s (0.1922 to 0.3325), ngspice Sparse OpenMP, 4 threads, bypass=1 2.945 s (2.712 to 3.472): 12.0 times; ngspice serial 5.351, OpenMP, 4 threads 3.689, serial, bypass=1 4.604, OpenMP, 4 threads, bypass=1 2.945
+DISTURBED on 0-3 (others: 138% of a core): void; cc1plus in 3aa0/scratchpad/final2/digital/my_counter/test/sim_build/rtl: 38%; river in /home/omare: 12%; .klayout-wrappe in e673e073aa0/scratchpad/final3/analog/my_amp/build/validation: 9%
+-- sky_10k:1
+sky_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.42e-14 to 1.94 V in ngspice; 106 points for 107, 349 iterations; apart by 1.78e-05 rms, 5.93e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 2.25e-05 rms, 2.54e-04 at worst, of the largest swing
+  1 core(s): ours 1.173 s (1.173 to 1.173), ngspice KLU serial, bypass=1 17.7 s (17.7 to 17.7): 15.1 times; ngspice serial 18.86, serial, bypass=1 17.7
+  4 core(s): ours 0.4493 s (0.4493 to 0.4493), ngspice KLU OpenMP, 4 threads 14.97 s (14.97 to 14.97): 33.3 times; ngspice serial 20.36, OpenMP, 4 threads 14.97, serial, bypass=1 16.85, OpenMP, 4 threads, bypass=1 15.07
+ALONE on 0-3 (others: 23% of a core)
+done sky_10k:1
+-- drawn_10k:1
+drawn_10k, engine 2dcd1acd: 24 nodes looked at, swinging 1.25e-12 to 1.94 V in ngspice; 106 points for 107, 340 iterations; apart by 1.57e-05 rms, 5.86e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 3.26e-05 rms, 5.20e-04 at worst, of the largest swing
+  1 core(s): ours 2.111 s (2.111 to 2.111), ngspice KLU serial 29.79 s (29.79 to 29.79): 14.1 times; ngspice serial 29.79, serial, bypass=1 31.94
+  4 core(s): ours 2.221 s (2.221 to 2.221), ngspice KLU OpenMP, 4 threads 30.49 s (30.49 to 30.49): 13.7 times; ngspice serial 31.08, OpenMP, 4 threads 30.49, serial, bypass=1 33.79, OpenMP, 4 threads, bypass=1 30.89
+DISTURBED on 0-3 (others: 105% of a core): void; python3 in nts/Projects/Ongoing/MVM/analog/gemm_tapeout/build/schematic: 40%; river in /home/omare: 8%; python3 in /Projects/Ongoing/MVM/analog/interleaved_adc/build/schematic: 4%
+-- sky_10k:1:b
+sky_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.42e-14 to 1.94 V in ngspice; 106 points for 107, 349 iterations; apart by 1.78e-05 rms, 5.93e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 2.25e-05 rms, 2.54e-04 at worst, of the largest swing
+  1 core(s): ours 1.303 s (1.303 to 1.303), ngspice KLU serial, bypass=1 17.97 s (17.97 to 17.97): 13.8 times; ngspice serial 21.34, serial, bypass=1 17.97
+  4 core(s): ours 0.533 s (0.533 to 0.533), ngspice KLU OpenMP, 4 threads, bypass=1 16.66 s (16.66 to 16.66): 31.3 times; ngspice serial 20.97, OpenMP, 4 threads 17.6, serial, bypass=1 17.71, OpenMP, 4 threads, bypass=1 16.66
+DISTURBED on 0-3 (others: 148% of a core): void; x in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 16%; .klayout-wrappe in -2e673e073aa0/scratchpad/final3/analog/caps/build/validation: 15%; river in /home/omare: 14%
+-- logic_10k:1:c
+logic_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.44e-13 to 1.29 V in ngspice; 106 points for 107, 297 iterations; apart by 3.13e-06 rms, 1.40e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 7.56e-05 rms, 8.11e-04 at worst, of the largest swing
+  1 core(s): ours 0.3835 s (0.3835 to 0.3835), ngspice KLU serial 17.13 s (17.13 to 17.13): 44.7 times; ngspice serial 17.13, serial, bypass=1 17.29
+  4 core(s): ours 0.1863 s (0.1863 to 0.1863), ngspice KLU OpenMP, 4 threads 13.34 s (13.34 to 13.34): 71.6 times; ngspice serial 16.44, OpenMP, 4 threads 13.34, serial, bypass=1 14.86, OpenMP, 4 threads, bypass=1 13.85
+DISTURBED on 4-7 (others: 146% of a core): void; python3 in nts/Projects/Ongoing/MVM/analog/gemm_tapeout/build/schematic: 50%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 13%; python3 in /Projects/Ongoing/MVM/analog/interleaved_adc/build/schematic: 9%
+-- sky_10k:1:c
+sky_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.42e-14 to 1.94 V in ngspice; 106 points for 107, 349 iterations; apart by 1.78e-05 rms, 5.93e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 2.25e-05 rms, 2.54e-04 at worst, of the largest swing
+  1 core(s): ours 1.28 s (1.28 to 1.28), ngspice KLU serial, bypass=1 17.84 s (17.84 to 17.84): 13.9 times; ngspice serial 19.91, serial, bypass=1 17.84
+  4 core(s): ours 0.7196 s (0.7196 to 0.7196), ngspice KLU OpenMP, 4 threads, bypass=1 15.75 s (15.75 to 15.75): 21.9 times; ngspice serial 20.15, OpenMP, 4 threads 17.05, serial, bypass=1 17.57, OpenMP, 4 threads, bypass=1 15.75
+DISTURBED on 4-7 (others: 111% of a core): void; zig in Documents/Projects/Ongoing/spice-work/claude/work/cc-islands: 15%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 7%; python3 in nts/Projects/Ongoing/MVM/analog/gemm_tapeout/build/schematic: 7%
+-- drawn_10k:1:c
+drawn_10k, engine 2dcd1acd: 24 nodes looked at, swinging 1.25e-12 to 1.94 V in ngspice; 106 points for 107, 340 iterations; apart by 1.57e-05 rms, 5.86e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 3.26e-05 rms, 5.20e-04 at worst, of the largest swing
+  1 core(s): ours 2.219 s (2.219 to 2.219), ngspice KLU serial 31.12 s (31.12 to 31.12): 14.0 times; ngspice serial 31.12, serial, bypass=1 31.76
+  4 core(s): ours 0.7718 s (0.7718 to 0.7718), ngspice KLU serial, bypass=1 28.45 s (28.45 to 28.45): 36.9 times; ngspice serial 34.28, OpenMP, 4 threads 28.66, serial, bypass=1 28.45, OpenMP, 4 threads, bypass=1 28.78
+DISTURBED on 4-7 (others: 97% of a core): void; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 8%; river in /home/omare: 5%; ngspice in /tmp/sprack-sbk0tw7d: 4%
+-- drawn_1k:3
+drawn_1k, engine 2dcd1acd: 24 nodes looked at, swinging 0.000266 to 2.07 V in ngspice; 423 points for 423, 1397 iterations; apart by 2.78e-06 rms, 6.14e-05 at worst, of the largest swing
+  ngspice with bypass=1: 423 points; from ngspice without 1.32e-04 rms, 2.60e-03 at worst, of the largest swing
+  1 core(s): ours 0.5771 s (0.5664 to 0.5788), ngspice KLU serial, bypass=1 1.908 s (1.907 to 1.937): 3.3 times; ngspice serial 2.337, serial, bypass=1 1.908
+  4 core(s): ours 0.2368 s (0.236 to 0.2588), ngspice KLU OpenMP, 4 threads, bypass=1 1.295 s (1.16 to 1.419): 5.5 times; ngspice serial 2.433, OpenMP, 4 threads 1.315, serial, bypass=1 1.916, OpenMP, 4 threads, bypass=1 1.295
+ALONE on 4-7 (others: 58% of a core)
+done drawn_1k:3
+-- logic_10k_awake:3
+logic_10k_awake, engine 2dcd1acd: 24 nodes looked at, swinging 0.046 to 1.51 V in ngspice; 105 points for 105, 267 iterations; apart by 6.88e-05 rms, 2.32e-04 at worst, of the largest swing
+  ngspice with bypass=1: 105 points; from ngspice without 9.91e-05 rms, 3.28e-04 at worst, of the largest swing
+  1 core(s): ours 0.6136 s (0.6114 to 0.704), ngspice KLU serial, bypass=1 4.308 s (4.251 to 4.559): 7.0 times; ngspice serial 4.632, serial, bypass=1 4.308
+  4 core(s): ours 0.1847 s (0.1805 to 0.1888), ngspice KLU OpenMP, 4 threads, bypass=1 2.652 s (2.634 to 2.943): 14.4 times; ngspice serial 4.49, OpenMP, 4 threads 2.691, serial, bypass=1 4.296, OpenMP, 4 threads, bypass=1 2.652
+ALONE on 4-7 (others: 26% of a core)
+done logic_10k_awake:3
+-- awake_sparse:3
+awake_sparse, engine 2dcd1acd: 24 nodes looked at, swinging 0.046 to 1.51 V in ngspice; 105 points for 105, 267 iterations; apart by 6.88e-05 rms, 2.32e-04 at worst, of the largest swing
+  ngspice with bypass=1: 105 points; from ngspice without 9.91e-05 rms, 3.28e-04 at worst, of the largest swing
+  1 core(s): ours 0.6118 s (0.6026 to 0.6445), ngspice Sparse serial 4.897 s (4.801 to 5.329): 8.0 times; ngspice serial 4.897, serial, bypass=1 5.008
+  4 core(s): ours 0.1808 s (0.1795 to 0.1832), ngspice Sparse OpenMP, 4 threads, bypass=1 2.842 s (2.822 to 2.852): 15.7 times; ngspice serial 4.677, OpenMP, 4 threads 2.963, serial, bypass=1 4.436, OpenMP, 4 threads, bypass=1 2.842
+DISTURBED on 4-7 (others: 78% of a core): void; .klayout-wrappe in rojects/Ongoing/MVM/analog/sample_hold_bank/build/validation: 11%; python3.14 in nts/Projects/Ongoing/spice-work/claude/work/cc-analyses-page: 10%; .klayout-wrappe in ents/Projects/Ongoing/MVM/analog/charge_dac/build/validation: 7%
+-- drawn_10k:1
+drawn_10k, engine 2dcd1acd: 24 nodes looked at, swinging 1.25e-12 to 1.94 V in ngspice; 106 points for 107, 340 iterations; apart by 1.57e-05 rms, 5.86e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 3.26e-05 rms, 5.20e-04 at worst, of the largest swing
+  1 core(s): ours 2.065 s (2.065 to 2.065), ngspice KLU serial 31.21 s (31.21 to 31.21): 15.1 times; ngspice serial 31.21, serial, bypass=1 31.43
+  4 core(s): ours 1.346 s (1.346 to 1.346), ngspice KLU OpenMP, 4 threads 29.25 s (29.25 to 29.25): 21.7 times; ngspice serial 34.41, OpenMP, 4 threads 29.25, serial, bypass=1 29.69, OpenMP, 4 threads, bypass=1 35.51
+DISTURBED on 4-7 (others: 211% of a core): void; .klayout-wrappe in rojects/Ongoing/MVM/analog/sample_hold_bank/build/validation: 29%; .klayout-wrappe in ments/Projects/Ongoing/MVM/analog/strongarm/build/validation: 18%; ngspice in /home/omare/Documents/Projects/Ongoing/MVM/analog: 7%
+-- sky_10k:1:b
+sky_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.42e-14 to 1.94 V in ngspice; 106 points for 107, 349 iterations; apart by 1.78e-05 rms, 5.93e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 2.25e-05 rms, 2.54e-04 at worst, of the largest swing
+  1 core(s): ours 1.928 s (1.928 to 1.928), ngspice KLU serial 26.24 s (26.24 to 26.24): 13.6 times; ngspice serial 26.24, serial, bypass=1 29.68
+  4 core(s): ours 2.385 s (2.385 to 2.385), ngspice KLU OpenMP, 4 threads 21.65 s (21.65 to 21.65): 9.1 times; ngspice serial 23.83, OpenMP, 4 threads 21.65, serial, bypass=1 27.75, OpenMP, 4 threads, bypass=1 37.66
+DISTURBED on 4-7 (others: 476% of a core): void; ngspice in /home/omare/Documents/Projects/Ongoing/MVM: 274%; .klayout-wrappe in ents/Projects/Ongoing/MVM/analog/charge_dac/build/validation: 17%; .klayout-wrappe in ts/Projects/Ongoing/MVM/analog/imc_crossbar/build/validation: 10%
+-- logic_10k:1:c
+logic_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.44e-13 to 1.29 V in ngspice; 106 points for 107, 297 iterations; apart by 3.13e-06 rms, 1.40e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 7.56e-05 rms, 8.11e-04 at worst, of the largest swing
+  1 core(s): ours 0.3765 s (0.3765 to 0.3765), ngspice KLU serial 15.72 s (15.72 to 15.72): 41.8 times; ngspice serial 15.72, serial, bypass=1 17.01
+  4 core(s): ours 0.1862 s (0.1862 to 0.1862), ngspice KLU OpenMP, 4 threads 13.28 s (13.28 to 13.28): 71.3 times; ngspice serial 15.66, OpenMP, 4 threads 13.28, serial, bypass=1 15.47, OpenMP, 4 threads, bypass=1 15.3
+DISTURBED on 4-7 (others: 210% of a core): void; .klayout-wrappe in ments/Projects/Ongoing/MVM/analog/strongarm/build/validation: 59%; ngspice in /tmp/sprack-paqra36w: 8%; ngspice in /tmp/sprack-oe_wn7pv: 8%
+-- sky_10k:1:c
+sky_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.42e-14 to 1.94 V in ngspice; 106 points for 107, 349 iterations; apart by 1.78e-05 rms, 5.93e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 2.25e-05 rms, 2.54e-04 at worst, of the largest swing
+  1 core(s): ours 2.707 s (2.707 to 2.707), ngspice KLU serial 19.56 s (19.56 to 19.56): 7.2 times; ngspice serial 19.56, serial, bypass=1 22.8
+  4 core(s): ours 0.573 s (0.573 to 0.573), ngspice KLU OpenMP, 4 threads, bypass=1 20.32 s (20.32 to 20.32): 35.5 times; ngspice serial 23.39, OpenMP, 4 threads 20.5, serial, bypass=1 20.78, OpenMP, 4 threads, bypass=1 20.32
+DISTURBED on 4-7 (others: 231% of a core): void; .klayout-wrappe in ments/Projects/Ongoing/MVM/analog/strongarm/build/validation: 46%; ngspice in /home/omare/Documents/Projects/Ongoing/MVM: 35%; .klayout-wrappe in ents/Projects/Ongoing/MVM/analog/async_ctrl/build/validation: 27%
+-- drawn_10k:1:c
+drawn_10k, engine 2dcd1acd: 24 nodes looked at, swinging 1.25e-12 to 1.94 V in ngspice; 106 points for 107, 340 iterations; apart by 1.57e-05 rms, 5.86e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 3.26e-05 rms, 5.20e-04 at worst, of the largest swing
+  1 core(s): ours 2.929 s (2.929 to 2.929), ngspice KLU serial, bypass=1 39.48 s (39.48 to 39.48): 13.5 times; ngspice serial 42.01, serial, bypass=1 39.48
+  4 core(s): ours 1.063 s (1.063 to 1.063), ngspice KLU serial, bypass=1 32.99 s (32.99 to 32.99): 31.1 times; ngspice serial 37.64, OpenMP, 4 threads 41.8, serial, bypass=1 32.99, OpenMP, 4 threads, bypass=1 33.38
+DISTURBED on 4-7 (others: 431% of a core): void; ngspice in /home/omare/Documents/Projects/Ongoing/MVM: 200%; .klayout-wrappe in ents/Projects/Ongoing/MVM/analog/async_ctrl/build/validation: 15%; suites in e/Documents/Projects/Ongoing/spice-work/claude/work/cc-start: 13%
+-- awake_sparse:3
+awake_sparse, engine 2dcd1acd: 24 nodes looked at, swinging 0.046 to 1.51 V in ngspice; 105 points for 105, 267 iterations; apart by 6.88e-05 rms, 2.32e-04 at worst, of the largest swing
+  ngspice with bypass=1: 105 points; from ngspice without 9.91e-05 rms, 3.28e-04 at worst, of the largest swing
+  1 core(s): ours 0.703 s (0.6754 to 0.7406), ngspice Sparse serial, bypass=1 5.101 s (5.083 to 5.807): 7.3 times; ngspice serial 5.539, serial, bypass=1 5.101
+  4 core(s): ours 0.2532 s (0.1824 to 0.3557), ngspice Sparse OpenMP, 4 threads 3.199 s (2.947 to 4.491): 12.6 times; ngspice serial 5.107, OpenMP, 4 threads 3.199, serial, bypass=1 4.431, OpenMP, 4 threads, bypass=1 3.451
+DISTURBED on 4-7 (others: 261% of a core): void; spice-debug in arch/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad/an_line: 50%; python3.14 in /dev/shm/espice-try/lossy: 19%; circuit-spice in /dev/shm/espice-try/lossy: 19%
+-- drawn_10k:1
+drawn_10k, engine 2dcd1acd: 24 nodes looked at, swinging 1.25e-12 to 1.94 V in ngspice; 106 points for 107, 340 iterations; apart by 1.57e-05 rms, 5.86e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 3.26e-05 rms, 5.20e-04 at worst, of the largest swing
+  1 core(s): ours 2.094 s (2.094 to 2.094), ngspice KLU serial 29 s (29 to 29): 13.8 times; ngspice serial 29, serial, bypass=1 31.02
+  4 core(s): ours 4.139 s (4.139 to 4.139), ngspice KLU OpenMP, 4 threads 34.72 s (34.72 to 34.72): 8.4 times; ngspice serial 35.58, OpenMP, 4 threads 34.72, serial, bypass=1 38.55, OpenMP, 4 threads, bypass=1 57.37
+DISTURBED on 4-7 (others: 342% of a core): void; zig in /dev/shm/espice-try/ptree: 84%; circuit-spice in ICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad: 79%; river in /home/omare: 9%
+-- sky_10k:1:b
+sky_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.42e-14 to 1.94 V in ngspice; 106 points for 107, 349 iterations; apart by 1.78e-05 rms, 5.93e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 2.25e-05 rms, 2.54e-04 at worst, of the largest swing
+  1 core(s): ours 1.715 s (1.715 to 1.715), ngspice KLU serial, bypass=1 21.53 s (21.53 to 21.53): 12.6 times; ngspice serial 27.72, serial, bypass=1 21.53
+  4 core(s): ours 1.414 s (1.414 to 1.414), ngspice KLU OpenMP, 4 threads 18.37 s (18.37 to 18.37): 13.0 times; ngspice serial 21.76, OpenMP, 4 threads 18.37, serial, bypass=1 20.07, OpenMP, 4 threads, bypass=1 19.02
+DISTURBED on 4-7 (others: 368% of a core): void; circuit-spice in ICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad: 90%; zig in /dev/shm/espice-try/ptree: 51%; cc1plus in 3aa0/scratchpad/final4/digital/my_counter/test/sim_build/rtl: 12%
+-- logic_10k:1:c
+logic_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.44e-13 to 1.29 V in ngspice; 106 points for 107, 297 iterations; apart by 3.13e-06 rms, 1.40e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 7.56e-05 rms, 8.11e-04 at worst, of the largest swing
+  1 core(s): ours 0.4518 s (0.4518 to 0.4518), ngspice KLU serial, bypass=1 16.97 s (16.97 to 16.97): 37.6 times; ngspice serial 17.02, serial, bypass=1 16.97
+  4 core(s): ours 0.6612 s (0.6612 to 0.6612), ngspice KLU OpenMP, 4 threads 16.1 s (16.1 to 16.1): 24.4 times; ngspice serial 17.17, OpenMP, 4 threads 16.1, serial, bypass=1 18.75, OpenMP, 4 threads, bypass=1 22.38
+DISTURBED on 4-7 (others: 308% of a core): void; circuit-spice in ICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad: 88%; river in /home/omare: 20%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 19%
+-- sky_10k:1:c
+sky_10k, engine 2dcd1acd: 24 nodes looked at, swinging 4.42e-14 to 1.94 V in ngspice; 106 points for 107, 349 iterations; apart by 1.78e-05 rms, 5.93e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 2.25e-05 rms, 2.54e-04 at worst, of the largest swing
+  1 core(s): ours 2.686 s (2.686 to 2.686), ngspice KLU serial, bypass=1 24.71 s (24.71 to 24.71): 9.2 times; ngspice serial 27.72, serial, bypass=1 24.71
+  4 core(s): ours 5.306 s (5.306 to 5.306), ngspice KLU serial 22.26 s (22.26 to 22.26): 4.2 times; ngspice serial 22.26, OpenMP, 4 threads 23.01, serial, bypass=1 25.28, OpenMP, 4 threads, bypass=1 33.24
+DISTURBED on 4-7 (others: 454% of a core): void; circuit-spice in ICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad: 80%; river in /home/omare: 20%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 17%
+-- drawn_10k:1:c
+drawn_10k, engine 2dcd1acd: 24 nodes looked at, swinging 1.25e-12 to 1.94 V in ngspice; 106 points for 107, 340 iterations; apart by 1.57e-05 rms, 5.86e-04 at worst, of the largest swing
+  ngspice with bypass=1: 107 points; from ngspice without 3.26e-05 rms, 5.20e-04 at worst, of the largest swing
+  1 core(s): ours 4.012 s (4.012 to 4.012), ngspice KLU serial 49.6 s (49.6 to 49.6): 12.4 times; ngspice serial 49.6, serial, bypass=1 73.92
+  4 core(s): ours 1.241 s (1.241 to 1.241), ngspice KLU OpenMP, 4 threads, bypass=1 29.87 s (29.87 to 29.87): 24.1 times; ngspice serial 43.72, OpenMP, 4 threads 32.8, serial, bypass=1 34.22, OpenMP, 4 threads, bypass=1 29.87
+DISTURBED on 4-7 (others: 415% of a core): void; zig in Documents/Projects/Ongoing/spice-work/claude/work/cc-islands: 140%; python3.14 in ICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad: 17%; river in /home/omare: 15%
+all done

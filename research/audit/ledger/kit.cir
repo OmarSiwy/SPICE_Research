@@ -1,0 +1,10 @@
+Two of SkyWater's transistors, read out of the whole kit
+.lib "KIT/libs.tech/ngspice/sky130.lib.spice" tt
+vdd vdd 0 1.8
+vin in 0 pulse(0 1.8 0.1n 20p 20p 1n 2n)
+xp out in vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.15
+xn out in 0 0 sky130_fd_pr__nfet_01v8 w=1 l=0.15
+cl out 0 5f
+.tran 2p 2n
+.meas tran fall trig v(in) val=0.9 rise=1 targ v(out) val=0.9 fall=1
+.end

@@ -34,8 +34,8 @@ pub const Surroundings = struct { temperature: f64, nominal: f64, scale: f64, st
 /// what is still to be multiplied with it. `quiet`: a resistor that makes no noise, `is_noisy`:
 /// one that is said to make some; `is_charge`: coulombs, not farads; `is_elsewhere`: it asks for a temperature that is not
 /// the circuit's; `is_tempered`: its coefficients count in `factor`;
-/// `loses_model`: those of its `.model` do not.
-pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false, loses_model: bool = false };
+/// `loses_model`: those of its `.model` do not. `share`: a plain resistor's ohms over those its card or model gives; `celsius`: how warm it is.
+pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false, loses_model: bool = false, share: f64 = 1, celsius: f64 = 0 };
 
 /// What a `.model` of a letter may say: what is read here, and what ngspice
 /// reads and this does not. A resistor's `kf` counts in a noise.
@@ -162,7 +162,8 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
     const nominal = worthOf(model, &.{"tnom"}) orelse around.nominal;
     // A temperature of its own leaves no room for a difference.
     const own = given.own orelse worthOf(model, &.{"temp"});
-    const above = (own orelse around.temperature + (given.warmer orelse worthOf(model, &.{"dtemp"}) orelse 0)) - nominal;
+    const celsius = own orelse around.temperature + (given.warmer orelse worthOf(model, &.{"dtemp"}) orelse 0);
+    const above = celsius - nominal;
     const first = given.first orelse worthOf(model, &.{ "tc1", "tc1r" }) orelse 0;
     const second = given.second orelse worthOf(model, &.{ "tc2", "tc2r" }) orelse 0;
     if (is_charge or isFollowing(at_nominal)) {
@@ -173,8 +174,9 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
         const factor = (change + 1) * given.scale;
         return .{ .amount = at_nominal, .factor = if (letter == 'c') factor * given.parallel else factor / given.parallel, .is_noisy = given.is_noisy, .is_charge = is_charge, .is_elsewhere = own != null or (given.warmer orelse 0) != 0, .is_tempered = change != 0, .loses_model = (second * above + first) * above != 0 and given.first == null and given.second == null };
     }
-    const whole = at_nominal * ((second * above + first) * above + 1) * given.scale;
-    return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet };
+    const tempered = (second * above + first) * above + 1;
+    const whole = at_nominal * tempered * given.scale;
+    return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet, .share = tempered * given.scale / given.parallel, .celsius = celsius };
 }
 
 /// The parameters of a `.model` of `letter` this file reads, in the order

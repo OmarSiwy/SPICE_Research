@@ -78,7 +78,10 @@ for step in ${alone[@]+"${alone[@]}"}; do
   [ $passed = 1 ] || { tail -60 /tmp/gate.log; echo "FAILED: $step"; exit 4; }
   echo "ok $step $(($(date +%s) - s)) s"
 done
-rm -rf "$logs"
 [ "$(git rev-parse HEAD)" = "$commit" ] && [ -z "$(git status --porcelain -uno)" ] || { echo "the gate's own tree changed"; exit 7; }
 git push -q github "$commit:refs/heads/main" && git fetch -q origin && echo "pushed $(git log --oneline -1)"
+# The command with every model, as pushed, is there for everybody: four agents had each built it for half an hour on 25 December.
+if [ -x "$logs/programs/bin/circuit-spice" ]; then rm -rf "$d/../bin/main-all.new"; mkdir -p "$d/../bin/main-all.new"; cp "$logs/programs/bin/circuit-spice" "$d/../bin/main-all.new/"
+  echo "$commit" > "$d/../bin/main-all.new/commit"; rm -rf "$d/../bin/main-all"; mv "$d/../bin/main-all.new" "$d/../bin/main-all"; fi
+rm -rf "$logs"
 "$d/gc.sh" || true
