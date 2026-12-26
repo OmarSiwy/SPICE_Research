@@ -1,0 +1,51 @@
+Gilbert cell, level 1             16 harmonics: sidebands off by 1.2e-03, told 7.0e-04; noise off by 8.3e-06, told 7.0e-04
+Gilbert cell, level 1             32 harmonics: sidebands off by 1.3e-04, told 0.0e+00; noise off by 2.0e-06, told 0.0e+00
+Gilbert cell, level 1             64 harmonics: sidebands off by 9.4e-05, told 0.0e+00; noise off by 7.3e-08, told 0.0e+00
+Gilbert cell, level 3: no period with 100 harmonics:  /dev/shm/tmponr1_o43/d.cir:25: warning: this noise has no part of flicker of mos3, where a model's card gives any: the true noise is larger
+Gilbert cell, BSIM4               16 harmonics: sidebands off by 2.5e-07, told 0.0e+00; noise off by 2.6e-09, told 0.0e+00
+Gilbert cell, BSIM4               32 harmonics: sidebands off by 5.2e-12, told 0.0e+00; noise off by 5.7e-14, told 0.0e+00
+Gilbert cell, BSIM4               64 harmonics: sidebands off by 6.2e-15, told 0.0e+00; noise off by 4.4e-16, told 0.0e+00
+inverters, level 1                16 harmonics: sidebands off by 2.3e-02, told 2.0e-02; noise off by 8.4e-01, told 2.0e-02
+inverters, level 1                32 harmonics: sidebands off by 3.6e-02, told 2.0e-02; noise off by 5.4e-01, told 2.0e-02
+inverters, level 1                64 harmonics: sidebands off by 2.1e-03, told 2.0e-03; noise off by 1.7e-02, told 2.0e-03
+inverters, BSIM4                  16 harmonics: sidebands off by 3.0e-02, told 1.0e-02; noise off by 5.7e-02, told 1.0e-02
+inverters, BSIM4                  32 harmonics: sidebands off by 4.3e-03, told 2.0e-03; noise off by 1.6e-02, told 2.0e-03
+inverters, BSIM4                  64 harmonics: sidebands off by 9.9e-04, told 0.0e+00; noise off by 1.1e-02, told 0.0e+00
+hold, BSIM4, edges of 1 ns        16 harmonics: sidebands off by 1.7e-04, told 6.0e-04; noise off by 2.2e-04, told 6.0e-04
+hold, BSIM4, edges of 1 ns        32 harmonics: sidebands off by 3.5e-05, told 0.0e+00; noise off by 3.5e-05, told 0.0e+00
+hold, BSIM4, edges of 1 ns        64 harmonics: sidebands off by 3.8e-05, told 0.0e+00; noise off by 8.9e-05, told 0.0e+00
+hold, BSIM4, edges of 50 ps       16 harmonics: sidebands off by 4.2e-03, told 1.0e-02; noise off by 1.0e-02, told 1.0e-02
+hold, BSIM4, edges of 50 ps       32 harmonics: sidebands off by 1.6e-03, told 6.0e-03; noise off by 3.9e-03, told 6.0e-03
+hold, BSIM4, edges of 50 ps       64 harmonics: sidebands off by 7.4e-04, told 8.0e-04; noise off by 5.1e-05, told 8.0e-04
+hold, level 3, edges of 1 ns: no period with 100 harmonics:  /dev/shm/tmpobyrvkas/d.cir:12: warning: this noise has no part of flicker of mos3, where a model's card gives any: the true noise is larger
+bipolar mixer                     16 harmonics: sidebands off by 1.1e-14, told 0.0e+00; noise off by 1.7e-15, told 0.0e+00
+bipolar mixer                     32 harmonics: sidebands off by 9.9e-15, told 0.0e+00; noise off by 1.4e-15, told 0.0e+00
+bipolar mixer                     64 harmonics: sidebands off by 6.4e-15, told 0.0e+00; noise off by 1.7e-15, told 0.0e+00
+bipolar switched hard: no period with 100 harmonics: h1yz/d.cir:10: warning: no period was found with the 200 harmonics it is solved with: sharp edges need more, so ask for 200, or for a '.pss'
+bridge rectifier: no period with 100 harmonics: w9is/d.cir:11: warning: no period was found with the 200 harmonics it is solved with: sharp edges need more, so ask for 200, or for a '.pss'
+clipper                           16 harmonics: sidebands off by 2.1e-03, told 0.0e+00; noise off by 7.1e-04, told 0.0e+00
+clipper                           32 harmonics: sidebands off by 9.2e-05, told 0.0e+00; noise off by 1.1e-05, told 0.0e+00
+clipper                           64 harmonics: sidebands off by 2.9e-07, told 0.0e+00; noise off by 1.6e-07, told 0.0e+00
+pumped varactor                   16 harmonics: sidebands off by 1.4e-13, told 0.0e+00; noise off by 8.9e-16, told 0.0e+00
+pumped varactor                   32 harmonics: sidebands off by 5.4e-14, told 0.0e+00; noise off by 2.2e-16, told 0.0e+00
+pumped varactor                   64 harmonics: sidebands off by 2.7e-14, told 0.0e+00; noise off by 2.2e-16, told 0.0e+00
+junction transistor mixer         16 harmonics: sidebands off by 5.5e-04, told 8.0e-04; noise off by 5.9e-04, told 8.0e-04
+junction transistor mixer         32 harmonics: sidebands off by 1.3e-04, told 0.0e+00; noise off by 6.4e-05, told 0.0e+00
+junction transistor mixer         64 harmonics: sidebands off by 2.3e-05, told 0.0e+00; noise off by 2.9e-05, told 0.0e+00
+a soft switch                     16 harmonics: sidebands off by 1.5e-10, told 0.0e+00; noise off by 3.3e-10, told 0.0e+00
+a soft switch                     32 harmonics: sidebands off by 1.5e-14, told 0.0e+00; noise off by 7.8e-16, told 0.0e+00
+a soft switch                     64 harmonics: sidebands off by 1.0e-14, told 0.0e+00; noise off by 8.9e-16, told 0.0e+00
+a hard switch                     16 harmonics: sidebands off by 4.8e-03, told 7.0e-03; noise off by 2.4e-04, told 7.0e-03
+a hard switch                     32 harmonics: sidebands off by 1.8e-03, told 3.0e-03; noise off by 7.3e-04, told 3.0e-03
+a hard switch                     64 harmonics: sidebands off by 2.8e-04, told 1.0e-03; noise off by 1.1e-04, told 1.0e-03
+a corner in a conductance         16 harmonics: sidebands off by 1.1e-03, told 0.0e+00; noise off by 3.6e-04, told 0.0e+00
+a corner in a conductance         32 harmonics: sidebands off by 2.4e-04, told 0.0e+00; noise off by 8.3e-05, told 0.0e+00
+a corner in a conductance         64 harmonics: sidebands off by 4.0e-05, told 0.0e+00; noise off by 1.3e-05, told 0.0e+00
+barely pumped                     16 harmonics: sidebands off by 5.6e-15, told 0.0e+00; noise off by 2.7e-15, told 0.0e+00
+barely pumped                     32 harmonics: sidebands off by 6.6e-15, told 0.0e+00; noise off by 2.2e-15, told 0.0e+00
+barely pumped                     64 harmonics: sidebands off by 3.5e-15, told 0.0e+00; noise off by 3.3e-15, told 0.0e+00
+84 numbers, 28 with a note
+1. off by more than 1e-3 without a note: 3 of 20 ('inverters, BSIM4', 64, 0.011192804200945705, 0) ('clipper', 16, 0.0021191249129324267, 0) ('a corner in a conductance', 16, 0.001067422444864078, 0)
+2. off by less than 1e-5 with one: 1 of 35 ('Gilbert cell, level 1', 16, 8.2519636679379e-06, 0.0007)
+3. told within ten times: 23 of 28; told less than a tenth: 2 ('inverters, level 1', 16, 0.8430575458498705, 0.02) ('inverters, level 1', 32, 0.5370642092551312, 0.02)
+the line is MISSED
