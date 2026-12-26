@@ -45,7 +45,7 @@ Each row that went keeps its place in the register, marked with who took it out 
 | **Solver.** Nested dissection, and its side of the planner | 1,660 | **stays** | Kept by measure, one step before `main`: a plain cube of resistors and capacitors needs 1.33 times the instructions without it at 22 a side, 1.46 at 28 (`cube.py`, K14). "Nobody gets it" had been said of our decks |
 | Relaxed supernodes | 150 | waits, `clean-solver-1` | nothing calls them; they lie in one branch with the dissection and have to be taken out of it |
 | The two inverted solve forms, their schedule, the planner's side, the machine file's rows | 753 | waits, `clean-solver-1`, `clean-run-2` | a pin alone, and slower on this host; the same branch |
-| The torn solver N2, its trial, the rule that keeps the fixed nodes in for a mesh | 949 | waits, `clean-solver-2` | the planner takes it, so it falls under rule 9: slower on three circuits of four, 443 ms for 627 on a thick array of a cheap device. Circuits drawn inside its condition, small and large, have not been measured |
+| The torn solver N2, its trial, the rule that keeps the fixed nodes in for a mesh | 949 | **stays** | Kept by measure, 26 December: on 48 kinds of circuit drawn inside its condition sweeps of transistors on a supply mesh need 0.14 to 0.53 of the instructions with it (`torn.py`, [solver.md](solver.md) section 0). "Slower on three circuits of four" had been said of our four. What the measuring found is a fault of its admission: from 40 a side on it is refused, and an operating point pays up to 2.8 times for the asking, a cold one of MOS1 up to 22 times |
 | Dense LU as a member | 267 | waits, `clean-solver-2` | a pin alone |
 | The product stub, the cache's epoch, the step's scale, levels and depth, one union-find, and what tests alone call | 220 | waits, `clean-solver-3`, on top of the two | nothing lost |
 | `Reduction.columnOf`; a nodeset's `Holds` beside the `.ic`'s `Anchor` | some 25 | stays | the first has a caller; the second, made one, would turn eight questions the wrong way (`solver`) |
@@ -70,4 +70,4 @@ Each row that went keeps its place in the register, marked with who took it out 
 | The four ways to add a column to a plot as one | 20 | not worth it | read side by side, they have no line in common |
 | A `W` without an ammeter of its own where its source has one | some 10, a guess | open | it changes the matrix of every deck with a `W` |
 
-What waits could take another **2,339 lines** of `src` without the dissection, 267 of them behind a pin, 949 behind a measurement and the owner's word. The four lists together had estimated some 8,400 with every proposal in them, a few hundred counted twice; 4,044 went.
+What waits could take another **1,390 lines** of `src`, without the dissection and the torn solver, 267 of them behind a pin. The four lists together had estimated some 8,400 with every proposal in them, a few hundred counted twice; 4,044 went.
