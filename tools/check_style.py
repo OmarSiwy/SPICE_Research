@@ -29,14 +29,10 @@ ASSERT_LOOP = re.compile(r"\bfor \(.*\) \|[^|]*\| (?:if \(.*\) (?:\|[^|]*\| )?)?
 BLOCK_LOOP = re.compile(r"\bfor \(.*\|[^|]*\| \{$")
 # Loops over a fixed few: an enum's tags, a tuple, an array literal.
 FIXED_LOOP = re.compile(r"\binline for\b|enums\.values\(|\bfor \(\[_\]")
-# Copied from ESpice main at 9578555 on the owner's instruction
-# (docs/PROVENANCE.md): `models/`, its Verilog-A sources, and the output
-# layer with its two types in the core, which were cut and not restyled.
+# ESpice's Verilog-A sources, copied from its main at 9578555 on the owner's
+# instruction (docs/PROVENANCE.md) and not restyled.
 COPIED = (
     "models/",
-    "src/output/",
-    "src/core/result.zig",
-    "src/core/measure_card.zig",
 )
 
 

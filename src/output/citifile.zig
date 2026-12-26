@@ -42,6 +42,8 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
     }
 }
 
+// ---- tests ----
+
 test "CITIfile 2-port write" {
     var buf: [512]u8 = undefined;
     var w: Io.Writer = .fixed(&buf);

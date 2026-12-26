@@ -61,7 +61,7 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
     if (v2) try w.writeAll("[End]\n");
 }
 
-// ---- private ----
+// ---- tests ----
 
 test "Touchstone 2-port writes S21 before S12" {
     var buf: [256]u8 = undefined;

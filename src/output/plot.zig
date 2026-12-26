@@ -151,6 +151,8 @@ fn citiLayout(result: Result) ValidationError!void {
     if (!found) return error.NotSParameterData;
 }
 
+// ---- tests ----
+
 /// A result of `names` and no point, for the layout checks (test helper).
 fn layout(is_complex: bool, names: []const []const u8) Plot {
     return .{ .title = "t", .result = .{ .plotname = "p", .varnames = names, .is_complex = is_complex, .npoints = 0, .data = &.{} } };

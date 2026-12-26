@@ -47,6 +47,8 @@ fn field(w: *Io.Writer, name: []const u8, suffix: []const u8) Io.Writer.Error!vo
     try w.print("{s}\"", .{suffix});
 }
 
+// ---- tests ----
+
 test "CSV quotes a name holding a comma or a quote" {
     var buf: [256]u8 = undefined;
     var w: Io.Writer = .fixed(&buf);

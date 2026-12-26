@@ -44,9 +44,6 @@ const Results = struct {
     }
 };
 
-/// v(a) = t and v(b) = 4 - t on t = 0..4, sampled every 1 (test fixture).
-const ramp: core.Result = .{ .plotname = "t", .varnames = &.{ "time", "v(a)", "v(b)" }, .is_complex = false, .npoints = 5, .data = &.{ 0, 0, 4, 1, 1, 3, 2, 2, 2, 3, 3, 1, 4, 4, 0 } };
-
 /// Writes card `m`'s listing line to `out` and returns its value, the one
 /// a PARAM card reads. A failed card writes nothing.
 pub fn evaluate(out: *Writer, m: core.Measure, w: Wave) Error!f64 {
@@ -149,6 +146,11 @@ pub fn paramValue(ops: []const core.MeasureOp, values: []const f64) f64 {
 fn defined(x: f64) error{OutOfInterval}!f64 {
     return if (std.math.isNan(x)) error.OutOfInterval else x;
 }
+
+// ---- tests ----
+
+/// v(a) = t and v(b) = 4 - t on t = 0..4, sampled every 1 (test fixture).
+const ramp: core.Result = .{ .plotname = "t", .varnames = &.{ "time", "v(a)", "v(b)" }, .is_complex = false, .npoints = 5, .data = &.{ 0, 0, 4, 1, 1, 3, 2, 2, 2, 3, 3, 1, 4, 4, 0 } };
 
 test "AT= naming an earlier result reads that result" {
     const t50: []const core.MeasureOp = &.{.{ .measure = 0 }};

@@ -144,6 +144,8 @@ pub const Session = struct {
     }
 };
 
+// ---- tests ----
+
 test "session: appended plots are each written once and published at finish (#179)" {
     for ([_]Format{ .binary, .ascii, .print }) |format| {
         const io = std.testing.io;

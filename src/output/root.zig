@@ -42,6 +42,8 @@ pub fn parseFormat(s: []const u8) ?Format {
     return format_names.get(s);
 }
 
+// ---- tests ----
+
 test "every Format arm is reachable by its own name" {
     const info = @typeInfo(Format).@"enum";
     inline for (info.field_names, info.field_values) |name, value| {

@@ -32,6 +32,8 @@ pub fn encode(w: *Io.Writer, plot: Plot) Io.Writer.Error!void {
     }
 }
 
+// ---- tests ----
+
 test "SPICE3 print table" {
     var buf: [256]u8 = undefined;
     var w: Io.Writer = .fixed(&buf);

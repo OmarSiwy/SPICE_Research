@@ -53,6 +53,8 @@ fn varType(name: []const u8) []const u8 {
     return "voltage";
 }
 
+// ---- tests ----
+
 fn expectRaw(plot: Plot, header: []const u8) !void {
     var buf: [1024]u8 = undefined;
     var w: Io.Writer = .fixed(&buf);

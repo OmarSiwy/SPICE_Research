@@ -32,9 +32,6 @@ const Kept = enum(u8) { fresh, value, no_such_vector, out_of_interval };
 
 const nan = std.math.nan(f64);
 
-/// v(a) = t and v(b) = 4 - t on t = 0..4, sampled every 1 (test fixture).
-const ramp: core.Result = .{ .plotname = "t", .varnames = &.{ "time", "v(a)", "v(b)" }, .is_complex = false, .npoints = 5, .data = &.{ 0, 0, 4, 1, 1, 3, 2, 2, 2, 3, 3, 1, 4, 4, 0 } };
-
 comptime {
     assert(kept_bytes_max <= std.math.maxInt(u16)); // `kept_len` holds any kept text.
 }
@@ -124,6 +121,11 @@ fn writeHeading(out: *Writer, analysis: Analysis) Writer.Error!void {
         .dc => "DC",
     }});
 }
+
+// ---- tests ----
+
+/// v(a) = t and v(b) = 4 - t on t = 0..4, sampled every 1 (test fixture).
+const ramp: core.Result = .{ .plotname = "t", .varnames = &.{ "time", "v(a)", "v(b)" }, .is_complex = false, .npoints = 5, .data = &.{ 0, 0, 4, 1, 1, 3, 2, 2, 2, 3, 3, 1, 4, 4, 0 } };
 
 test "measurements match ngspice on a sampled ramp" {
     // v(a) = t on t = 0..4, sampled every 1; v(b) falls 4..0.

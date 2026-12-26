@@ -61,6 +61,6 @@ Three modules, each an entry of `build/modules.zon`: `core`, `measure` (root `sr
 
 `zig build test-output test-measure` runs the layer's own tests; the round trip in `tests/output_round_trip.zig` writes a real and a complex table as CSV and as a binary raw file, and reads both back by independent readers.
 
-## Where the layer differs from the house rules
+## Known, and no defects
 
-`tools/check_style.py` does not read it. Its tests have no `// ---- tests ----` line above them, four helpers above the tests are the tests' alone, and most tests state their expected values without naming the oracle. Comments cite ESpice's issues (`#28`, `#61`, `#179`). The binary raw writer writes native-endian samples and a fixed date. `fsdb.zig` and `sst2.zig` are structure-only stand-ins for closed vendor formats, marked `ponytail:` in their headers. The tests of `write.zig` write to `/dev/null` and under `.zig-cache/tmp` from the working directory, so they assume a POSIX host and `zig build test` run from the repository root.
+Most tests state their expected values without naming the oracle, and comments cite ESpice's issues (`#28`, `#61`, `#179`). The binary raw writer writes native-endian samples and a fixed date. `fsdb.zig` and `sst2.zig` are structure-only stand-ins for closed vendor formats, marked `ponytail:` in their headers. The tests of `write.zig` write to `/dev/null` and under `.zig-cache/tmp` from the working directory, so they assume a POSIX host and `zig build test` run from the repository root.

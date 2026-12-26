@@ -241,8 +241,8 @@ the copy, which ends its byte identity with ESpice.
 Gone, 1,501 code lines of 2,767 in `src/output` and 350 of 1,795 in `src/core`: `.meas` row by row (`Stream`, `Scan`, `rule`, `Result.measured`); the functions of
 `.meas` that the reader has no word for (the ERR family, the FFT figures, jitter, EM_AVG, the checks, `_CONT`, goals, `soa_count`); streams and side files of a session, and
 a batch behind its `finish`; JSON, sweep points, trial statistics and scaled sigma (O3's `sss`, `normal`, `variants`); the check before a run with `QuerySchema` and `Schema`; and
-33 of `Kind`'s 36 tags (O2), which is `MeasureAnalysis` now. None had a caller but its tests. What is left gives the same bytes: O1, O8 and O9 stand for what is left. `boundary.zig` (F9), which
-only named ten types a second time, is gone too.
+33 of `Kind`'s 36 tags (O2), which is `MeasureAnalysis` now. None had a caller but its tests. What is left gives the same bytes. `boundary.zig` (F9, O4), which only named ten
+types a second time, is gone too, and the layer is under the house rules and `tools/check_style.py` like the rest (O9 ends).
 Wanted again, each lies whole at 3dbc33f5: `Stream` for a run that ends once its measures are known (idea ES15-Cancel), the FFT figures and jitter once the reader has words for them.
 
 ## Devices

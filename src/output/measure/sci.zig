@@ -114,6 +114,8 @@ fn exactDecimal(a: std.mem.Allocator, x: f64) !struct { []const u8, i32 } {
     return .{ try d.toString(a, 10, .lower), @min(e, 0) };
 }
 
+// ---- tests ----
+
 test "a quiet writer skips the decimal, a fixed one still gets it" {
     var buf: [64]u8 = undefined;
     var q = quiet(&buf);

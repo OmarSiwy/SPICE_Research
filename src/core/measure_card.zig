@@ -89,6 +89,8 @@ pub const Measure = struct {
     expr: []const MeasureOp = &.{},
 };
 
+// ---- tests ----
+
 test "an unset measure level is ngspice's 1e99" {
     // com_measure2.c:1389 m_val = 1e99: a TRIG without VAL never fires (#28).
     const c: MeasureClause = .{};

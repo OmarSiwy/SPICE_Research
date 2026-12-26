@@ -177,7 +177,7 @@ pub fn fold(ops: []const core.MeasureOp, leaves: anytype) f64 {
     return if (n == 1) stack[0] else nan;
 }
 
-// ---- private ----
+// ---- tests ----
 
 test "a complex column reads the part its vectype names" {
     // Oracle: 3 + 4j has magnitude 5, 20·log10(5) dB, atan2(4, 3) rad.
