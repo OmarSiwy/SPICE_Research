@@ -267,6 +267,10 @@ What a mixer does to a small signal depends on where in its period it is, so a s
 
 `.pac 1meg dec 5 1k 100k 3` and `.pnoise v(out) vin dec 5 1k 100k 1meg` are the same with the tone on the card and no `.hb`. About an oscillator neither is built.
 
+**How small a sideband can be trusted.** The small signal itself is solved as exactly as `.ac` solves its own, whatever `reltol` says: a sideband of a millionth of the largest is right to 1e-9 of itself for the period it stands on. What limits it is the period. Its tolerance hardly matters, 3e-7 of a sideband between `reltol=1e-3` and `1e-9`. The number of harmonics does. A rectifier and a ring of diodes have every sideband down to a millionth right to 4e-5 with 32 harmonics and to 3e-7 with 64. Behind transistors that switch it is not enough: with 32 a sideband above a hundredth of the largest was up to 5% off, and one of a ten-thousandth wrong by all of itself, still by a third with 64. `.pac` and `.pnoise` take 32. So where something switches, ask with `.hb 100meg 32` and again with 64 or 100, the most there are: what moves between the two is not settled.
+
+A frequency that cannot be solved ends the sweep before it, and the reader says which.
+
 ## .trannoise
 
 How far noise scatters an output at a moment of the transient above it. No sample is drawn: the number is what infinitely many would give. The circuit is quiet before the transient begins.
