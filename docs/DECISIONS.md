@@ -284,10 +284,7 @@ Alternative: integer fields with a second column type.
 
 **D5. One staging column per output, in the order `f`, `g`, `q`, `c`.**
 Rows, sites and columns ascending (DEVICE_INTERFACE.md section 4). A
-batch's cells are laid out for `linearize`, and `residual` stages into the
-first cells of the same range, so one layout serves both modes and a pull
-map for `f` or `q` is the same in both. Alternative: one layout per mode,
-which doubles the layout and the pull maps for no saving in cells.
+batch's cells are laid out for `linearize`.
 
 **D6. GPU entries are written out by hand, one per model and mode.**
 Brief 6.11's default (explicit kernel parameters; F4). Zig cannot generate a
@@ -304,11 +301,19 @@ DEVICE_INTERFACE.md section 2, a mock in `src/device/validate.zig` declares
 each in that shape, and the first caller (`src/events/`, the Newton
 builder, P2) checks the signature it calls. Alternative: check full
 signatures now, for functions nothing calls.
+*Gone since 26 December 2026,* for no caller came: `breakpoint`, `crossing`,
+`min_response_delay`, `region`, `q_unlatched` and `batch_lead`, which no device
+declared either; `class_inputs`, so every field of an instance is a class
+field; and `limit_reads`, which two models declared and nobody read. An event of
+a device's own is wanted again with a digital block that has a delay
+(requests 40 and 41): `crossing` and `min_response_delay` together were
+measured to take away every refused step at a digital boundary, for 1 to 3%
+fewer iterations (docs/research, D-D7). Then with its caller, in one commit.
 
-**D8. A `batch_lead` device is refused by the kernel, at compile time; a stateful device is evaluated on its committed state (updated by M5).**
+**D8. A stateful device is evaluated on its committed state (updated by M5).**
 Without the lead protocol a body that decides per point is wrong at width
-above 1, and `Evaluate` names the reason. The refusal of `State` is lifted
-(request 22a): `Evaluate(D, mode)` reads one input column per `State`
+above 1; `Evaluate` refused a device that said so until that declaration went (D7). The refusal of `State` is lifted
+(request 22a): `Evaluate(D)` reads one input column per `State`
 field from the committed plane of `events.state.Planes`, `kernel.accept`
 runs a device's `accept` into the pending plane, and the assembly stage
 owns the planes (`Stage.state`, `assembly.accept`). The compile-fail case
@@ -397,6 +402,10 @@ The first version used the family with no lanes, which does not compile for
 a device that reads `ddx` in `eval`. A value never reads a lane it does not
 hold, so the result is still bit-identical to the full evaluation
 (`tests/devices.zig`, the `Sloped` mock).
+*Gone since 26 December 2026,* from the contract, the kernels and the library
+alike (ABI 12): nothing in `src` asked for values alone. The library with every model is 41.97 MB of machine code for 47.70, with the default ones 16.81 for 19.80, and `circuit-spice` with every model 47.42 for 53.16. It is wanted again once a run
+does, for a residual test, say: at 0.57 to 0.62 of a full evaluation it saves
+0.4 of each such pass.
 
 **D21. The evaluation kernel's body raises its comptime branch quota to 200,000.**
 The family resolves every lane of every value at comptime, and one body of
@@ -416,7 +425,7 @@ the cost (ESpice's own bar: reducing over 15% of the phase).
 
 **S1. The scheduler takes plain data, not the analysis registry.**
 Chosen: `sched` imports `core` and `exec` only. The spine asks each
-analysis its contract (`depends`, `forms_lane_batches`, `evaluations`) and
+analysis its contract (`depends`; until 26 December also whether its rows form batches, which all do) and
 appends the answers to `Requests` and `Limits` (ARCHITECTURE.md section 13,
 request 9). Alternative: `sched` imports the generated `analyses` module and
 calls the contract itself, which would rebuild the scheduler whenever an
@@ -1071,6 +1080,7 @@ Alternative: a region for set-up, which the brief's closed list does not
 have.
 
 **V5. The analysis contract fixes `run`'s signature.**
+*Since 26 December 2026 without its first parameter:* the registry of techniques held one file, and the spine named it by a constant. The formulation is the module `technique` now, and a second one would be a change of code.
 `run(comptime technique: <the technique registry's Tag>, gpa: Allocator,
 context: Context(technique), lanes: registry.analysis.Lanes, table: []const
 Params, outcome: registry.analysis.Outcome) Allocator.Error!void`, checked
@@ -1094,7 +1104,7 @@ names an option outside its range; past that, the ranges are preconditions.
 The validation existed and nothing called it.
 
 **V8. Codegen pairs for the hot bodies, each hand side in the gen side's order.**
-Pinned: the scalar family at width 1 (`rt_residual`, EQUIVALENT: register
+Pinned: the scalar family at width 1 (`rt_linearize`, EQUIVALENT: register
 choice only) and at width 4 (IDENTICAL), the sample and sum bodies through
 `exec.mapRange` (IDENTICAL), `y = A x` (IDENTICAL), the dense LU's and the
 replay's lane solves (NEGATIVE: fewer instructions than the hand loops,
@@ -2531,7 +2541,7 @@ status out), `instance` (an instance value by name, a status out),
 `collapse`, and the chunk entries `linearize` (values with derivatives),
 `residual` (values only, the rows and the charges; the brief's "values
 only", "residual-only" and "charges" families are this one entry, which is
-all the contract's `residual` and `q` ask), `limit`, `accept` (state
+all the contract's `residual` and `q` ask; gone with D20), `limit`, `accept` (state
 commit) and `noise`. The library exports each field of `Entries` under
 `symbol(prefix, model, field)` = `vera_v1_<model>__<field>` in one
 comptime loop (`src/vera/root.zig`), and the core declares each as an
@@ -3820,13 +3830,13 @@ card's pin capacitance (`models/bridge.zig`): the edge's shape is that RC
 (drive strength and edge shape out, as stamps). A chain of toggles is a
 ripple counter and a divider. Three parts of the brief are left out, each a
 request: `accept` gets no time, so a block cannot schedule a delayed edge,
-a clock primitive cannot exist and no `breakpoint` can come from the digital
+a clock primitive cannot exist and no corner of the time can come from the digital
 side (request 40); the transient watches node crossings named in its
-parameters, not a device's `crossing` functions, so the counter's clock pins
+parameters, and a device names none, so the counter's clock pins
 are watched through `Params.crossings` (the existing locate path) at the
 threshold plus a microvolt (and minus, for a gate's falling input), so the
 point a crossing cuts the step at already reads the new side (request 41);
-`min_response_delay` has no caller. A periodic analysis holds device state
+A periodic analysis holds device state
 at its committed value, so `pss` refuses a circuit holding a digital
 primitive (known gap `periodic_digital_state`, its check a toggle dividing
 its clock; ESpice's failure at the period boundary, `TODO.md` Part B 5.2,
@@ -7419,6 +7429,12 @@ The two currents are `v(t1#i1)` and `v(t1#i2)`, an `O`'s alike, as in ngspice's 
 *mosvar* is release 1.4.0 here and 1.3.0 in the kit: at most 1.2e-11 apart in ngspice, over the kit's five corners, three sizes and three temperatures.
 *Where ngspice differs:* the well of the kit's varactor is a resistor by a formula, which has no noise there (NL15). With `noisy=1` on that line its noise is ours to 2e-7.
 *HiSIM2*, `level=68`, is refused by a sentence of its own while two compilers of its file disagree.
+
+**NL39. What overflows in a formula is infinite and has the slope 0.** Newton begins with every volt at zero, and a steep argument is then in the thousands: `1/(1+exp(1000*(2-v(g))))`, a comparator as many write it, begins as one over e^2000. Its value is right, 0, and its slope was one infinite number over another, so the deck had no operating point whatever the volts were in the end. In `models/bsource.va` `exp`, `cosh` and `sinh` past the largest double are infinite by a constant, which has no slope, and the quotient's is 0.
+*Price:* 0.05% of the instructions of 2,000 formulas and nothing else, none on the ledger's `cards`. *Bytes:* the same on 599 decks of the corpus, 1,400 answers of the drawn formulas, tables and polynomials, and what 1,548 spellings print, the refused ones among them; in a build with the default models.
+*ngspice's way, not taken:* it holds `exp` at 1e99 from an argument of 227.96 on. `ln(1+exp(1000*(v-2)))` is then 228 at 2.25, 2.5 and 3 V without a word, where 250, 500 and 1,000 are right; `cosh`, `sinh` and powers it does not hold and ends with an error.
+*What it misses, and says so, never a wrong number* (`research/frontend/steep.py`, 1,694 points of eleven steep functions against closed forms, 861 without an answer before and 619 now): two infinite numbers against each other, as in tanh by exponentials and softmax; the logarithm of one, softplus past an argument of 709; a product of two exponentials that is infinite where neither is; an argument within ln(steepness) of 709, where `exp` is a double and its slope is none. `tanh()` itself has no such edge.
+*Tried, and all 1,694 right* (`nl-logarithm`, branch `exp-by-logarithm`): past 1e280 a number is kept by its logarithm in the same double. It cost 2.2% on `cards` and 3 to 4% on formulas alone, over the line of half a per cent set before it was measured.
 
 **NL35. The harmonics under a `.pac` or a `.pnoise` are found by asking twice.** Both cards have no word for them and took 32, chosen by nobody's measure: the noise of two inverters in level 1 was 54% off with them, in silence. `settle.zig` runs ahead of the session, as the search for a ring's start does (NL20): the first, the middle and the last frequency of each sweep with 16 harmonics and with 32, and where an answer moves by a thousandth or more with 64 and with 100, the most the core has room for. A move is of the noise or of any source's share of it, for two wrong sums may be alike; of a node's sidebands from -3 to 3 over its own largest. The half is asked first because it costs a quarter of a period and settles most circuits. The sweep then runs at the number found, which is said where it is not 32, and what is still open is told where it is over a hundredth of the noise or a thousandth of the largest sideband. A move of first order leaves as much open after a doubling. *Who types a number*, `.hb` with `.hbac` or `.hbnoise`, keeps it, and the same comparison warns him and names what to ask for, 100 being held against 64 as where the program chose it. Where more harmonics find no period the word is that nothing says how far the answer is off. *Held by* `research/periodic/settled.py`, whose line stood before the code: 28 circuits against 256 harmonics, 21 with a period there. Every noise lies within 1e-2 of its truth at five frequencies up to the clock or is told by a number within four times, where four did not; the worst, two inverters in level 1, 6.5% off and told 4.0, had been 48% off in silence. The sidebands up to the third within 2e-3 of the largest or told, where three were not. Instructions 2.30 times on the median, 1.3 to 6.9 where 32 stay, up to 25 where 100 are needed; no byte moves where 32 stay. *Asked at the middle alone it was not enough:* `solver`, as the stranger, found six silent answers 3 to 61% off at an end, five of them right in the middle; one node hidden by another's larger sidebands; and 100 typed told less than 100 chosen. With all three mended the same 28 circuits hold, at 3.35 times the instructions on the median and 31.4 at the most, and of his 36 answers of nine linear circuits, twelve of three tanks more and twelve transistor and switch holds none is silent over a hundredth: where a pulse stands between the samples and the period itself is wrong, its own check says so (P15).
 *Between the three frequencies* a noise is held to its own sources once it has run, `solver`'s thought: each one's move of itself, taken between the two tried frequencies beside, by its share at every frequency. With the largest of the three in its place a band 1.1% off was told 41%. A folded band at 25 kHz, 1.4 to 3.3% off under a slow noise and over a quiet floor, is told so, at no solve more. What it cannot see is a source that is under 1e-12 of the noise at all three, and one that reaches the output on two paths which cancel at a swept point between them: straight and settled, but in a notch at 10 kHz, and through a sampler, unsettled, in that notch alone. There `solver` has 1.5% without a word, 3.4% with 100 typed; named and left, for it can be no more than what the sampler's own noise is off by. *About a period that is not kept* by its own transient (P15) its word stands alone: a number for what is about it is worth nothing, and its remedy is a '.pss', not more harmonics. These words are therefore said after the run, and a typed number whose period is not kept is not tried with more. *Not taken: one more question at the peak of the noise*, built and taken out the same night: it cost a period and did not see the band. The periods agree with a settled transient, where one was found, to 1e-3 and better once its steps are fine enough: a mixer of bipolars, 2 to 5e-3 off the transient's at its own steps, is 2e-4 off it at steps ten times finer.

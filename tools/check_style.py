@@ -248,9 +248,9 @@ def check_file(path):
 
 
 # Globbed registry directories (build/modules.zon): the build reads one file
-# per analysis, technique or bench case from each, so they are tool-mandated
+# per analysis or bench case from each, so they are tool-mandated
 # and may hold a single file.
-GLOBBED = ("src/analysis", "src/technique", "bench")
+GLOBBED = ("src/analysis", "bench")
 
 
 def check_folders(root):

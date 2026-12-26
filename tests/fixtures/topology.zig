@@ -16,7 +16,7 @@ const probe = @import("probe");
 const solver = @import("solver");
 const assembly = @import("assembly");
 const op = @import("analyses").Module(.op);
-const technique = @import("techniques").Module(.charge_flux_mna);
+const technique = @import("technique");
 const Circuit = core.circuit.Circuit;
 
 /// What the spine's symbolic step builds for one circuit, built here to

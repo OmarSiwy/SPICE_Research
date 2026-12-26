@@ -84,33 +84,25 @@ test fails if a tag of `Declaration` is missing from it.
 | `q_stamps` | `[]const contract.QStamp(Unknown)` | Site `s` enters row `r` with sign `+` or `-`; every site is stamped at least once | built |
 | `q` | `fn (comptime S, x, model, instance) contract.Sites(@This(), S)` | One charge or flux per site, built with `contract.sites` | built |
 | `evalQ` | `fn (comptime S, x, model, instance) contract.EvalQ(@This(), S)` | Rows and charges from one pass, where the two share work | built (a mock in `tests/devices.zig`) |
-| `residual` | `fn (comptime F, x: [n]F.V, model, instance: contract.Lanes(Instance, F.V)) contract.Residual(@This(), F)` | Rows and charges on plain lane values, bit-identical to the values of the full evaluation. Optional: without it the contract derives one exactly (section 3) | built (a mock) |
 | `site_classes` | `[site_count]contract.SiteClass` | Per site: `capacitive`, `inductive`, or `gate` (a charge on a terminal with no static current, whose stamps can be cut to make the device one-way). Refines `q` | checked |
-| `q_unlatched` | as `q` | The charges before any path latch, plus its constant: what P2 re-reads on a shared evaluation. Refines `q` | checked |
 | `constant` | `contract.Constant` (`.g`, `.c`) | Which Jacobians do not depend on the unknowns, so the batch stamps the step-size plane and not the iteration plane. A wrong promise freezes a Jacobian | built |
-| `class_inputs` | `[]const std.meta.FieldEnum(Instance)` | The instance fields that determine an evaluation. Two instances bit-equal on these (and on the card and the unknowns read) share an evaluation. Absent means every field | built |
 | `ddx_reads` | `Mask` | The unknowns whose derivative a body reads as a value through `ddxAt` (Verilog-A `ddx`). Every family the contract instantiates carries these lanes | built |
 | `noise_generators` | `[]const contract.NoiseGenerator(Unknown)` | Each source's name, the row it enters, the row it is drawn from and its `kind`: `.white` (the default) or `.flicker`, whose density falls as the frequency to an exponent (added 23 December, the owner's word; DECISIONS NO2) | built |
 | `noise` | `fn (comptime S, x, model, instance) [generator_count]S.V` | One-sided density per generator, in the square of the row's unit per hertz, a flicker one's at 1 Hz; `S` carries `ddx_reads` | built |
 | `noise_exponents` | `fn (comptime F, model, instance) [generator_count]F.V` | The exponent of each flicker generator (a white one's is not read). Absent means one for each. Refines `noise` | built (a mock in `tests/devices.zig`) |
 | `State` | `extern struct`, every field `f64` with a default | Committed state, one column per field (section 6) | built (the kernel reads it; the production models declare it) |
 | `accept` | `fn (comptime S, x, model, instance, state: contract.Lanes(State, S.V)) contract.Lanes(State, S.V)` | The state after an accepted point, computed without writing anything | built (`kernel.accept`, `assembly.accept`) |
-| `breakpoint` | `fn (comptime F, t: F.V, model, instance[, state]) F.V` | Per lane, the next time after `t` the device must be landed on; `+inf` for none | checked |
-| `crossing` | `fn (comptime S, x, model, instance[, state]) [k]S.V` | Event functions: a sign change between two points is an event. Evaluable at an interpolated, uncommitted state | checked |
-| `min_response_delay` | `fn (model: Model) f64` | The least time between an input event and an output change of a digital block, in seconds: the lookahead S2 needs | checked |
-| `limit_reads`, `limit_writes` | `Mask` | The unknowns limiting reads and may change (supersets) | checked |
+| `limit_writes` | `Mask` | The unknowns limiting may change (a superset) | checked |
 | `limit` | `fn (comptime F, x: [n]F.V, previous: [n]F.V, model, instance) struct { x: [n]F.V, limited: F.Mask }` | Limiting of `x` against the point the device was last evaluated at, per lane, with the lanes it changed. EM1 declares it (`DEVpnjlim` on both junctions), SQL too (`DEVfetlim` on its gate, `DEVlimvds` on its drain, in `mos1load.c`'s order); `assembly.linearize` runs it through `kernel.limit` and carries the currents back to the iterate (docs/DECISIONS.md L3) | built |
 | `seeds` | `Mask` | The unknowns a cold start sets: SPICE's junction start (`MODEINITJCT`), so that Newton's first iteration meets every junction where it conducts rather than at 0 V. Inside `limit_writes`; comes with `seed` and refines `limit` | built |
 | `seed` | `fn (comptime F, model, instance: contract.Lanes(Instance, F.V)) [unknown_count]F.V` | The cold-start point: the value of each unknown of `seeds` at the first iteration of a solve from no earlier point (`assembly.seedJunctions`); the other entries are not read | built |
 | `dcPattern` | `fn (model: Model) [unknown_count]Mask` | Per row of `jac_rows`, the unknowns its current depends on at DC under card `model`: inside `jac_pattern[row]`, and empty for a row that carries no DC current under that card (a MOS gate whose card has no gate current). What the wave-order start (P4) builds its DC graph from. Absent, `jac_pattern` | built |
-| `batch_lead` | `bool` | The body decides per point (the lead protocol of VerA) | refused when true |
-| `region` | `fn (comptime S, x, model, instance[, state]) S.V` | The region signature per point, an exact small integer. Refines `batch_lead` | checked |
 
 A device that declares `State` takes `state: contract.Lanes(State, S.V)` as
-the last parameter of `eval` and of every function above except `limit` and
-`min_response_delay`; `[, state]` marks it where a row spells it out. Groups that only make sense together are declared together or not
+the last parameter of `eval` and of every function above except
+`limit`. Groups that only make sense together are declared together or not
 at all: `q`, `q_pattern`, `q_stamps`; `noise`, `noise_generators`; `limit`,
-`limit_reads`, `limit_writes`; `State`, `accept`; `seeds`, `seed`. A
+`limit_writes`; `State`, `accept`; `seeds`, `seed`. A
 refinement needs what it refines. Every hand-written model declares
 `dcPattern`, and each that limits declares `seeds` (`tests/devices.zig`).
 
@@ -139,26 +131,18 @@ more; `div`, `log`, `sqrt`, `pow` and the rest of VerA's
 `family_primitives` are added when a model needs them, each with the
 finite-difference and width tests below.
 
-**The residual-only evaluation** is the device's `evalQ` in
-`Family(F, ddx_reads)`: the family that carries only the lanes a body reads
-as values. The value half of an operation never reads a lane, and a lane
-for unknown `u` is computed the same way whatever other lanes exist, so
-every value is bit-identical to the full evaluation's. A device may declare
-its own `residual` (a generated device's sliced values-only body); the test
-holds it to the same bits.
-
 **Tested**, every oracle independent of the code (`tests/devices.zig`):
 every derivative against a central finite difference at random voltages;
-the residual-only mode against the full one, bitwise, NaN, infinities,
-signed zeros and subnormals included; widths 2, 4 and 8 against width 1,
+a value that reads a slope and a device's own `evalQ` against the same by
+hand; widths 2, 4 and 8 against width 1,
 bitwise, with a NaN and an infinity in neighbouring lanes; the values,
 Jacobians and noise of the five models against `tests/fixtures/devices.zon`,
 generated from the research collection's `scripts/models.py` by
 `tests/fixtures/generate.py`.
 
 **Cost**, measured by hand with the foundation's probe (`tools/asm_probe.py`,
-x86-64-v3, ReleaseFast; docs/DECISIONS.md D9): RT's residual-only body at
-width 1 is IDENTICAL to the same arithmetic written by hand. SQL's
+x86-64-v3, ReleaseFast; docs/DECISIONS.md D9): RT's body at width 1 is
+EQUIVALENT to the same arithmetic written by hand, at width 4 IDENTICAL. SQL's
 linearize body at width 4 has the same 80 instructions and the same
 mnemonic multiset as a hand-written `@Vector(4, f64)` version of its chain
 rule, scheduled in another order; at width 1 it carries 3 more static
@@ -167,18 +151,15 @@ per-lane select as a blend instead of a mask.
 
 ## 4. The evaluation kernel
 
-`kernel.evaluate.Evaluate(D, mode)` is the device under the execution
+`kernel.evaluate.Evaluate(D)` is the device under the execution
 layer's kernel contract (docs/ARCHITECTURE.md 6.1). Its body is the
-device's own `evalQ` (or `residual`) flattened to columns, so the kernel
-adds no arithmetic of its own. Modes:
-
-- `linearize`: residual, charge and both Jacobians, for a Newton iteration.
-- `residual`: residual and charge only, bit-identical to the same values of
-  `linearize`, for a residual check, a defect audit or an event check.
+device's own `evalQ` flattened to columns, so the kernel
+adds no arithmetic of its own: residual, charge and both Jacobians, for a
+Newton iteration.
 
 **Columns.** Inputs: one column per unknown in `Unknown` order, then one per
 `Instance` field in declaration order. Parameters: the `Model` fields in
-declaration order, by value. Outputs (`contract.outputs(D, mode)`):
+declaration order, by value. Outputs (`contract.outputs(D)`):
 
 1. `f` for each row of `jac_rows`, ascending;
 2. in `linearize`, `g` for each row, ascending, and within a row each column
@@ -225,7 +206,7 @@ and each of the shared example's nine elements is one or two such lines
 A batch stamps the step-size plane when the model declares both Jacobians
 constant (RT, LRS) and the iteration plane otherwise.
 
-**Instance classes.** Instances of a batch whose `class_inputs` fields are
+**Instance classes.** Instances of a batch whose fields are
 bit-equal share a class, numbered in order of first appearance. The
 wave-order start solves each distinct stage once by it. P2 shares by a key of
 its own, which also holds the unknowns read and, for a stateful device, its
@@ -250,23 +231,20 @@ The protocol, as the solver wants it (brief 4.4 and 4.7):
   only on an accepted step; a stage point or a rejected step never commits,
   which is what stops TR-BDF2 from running mixed-signal circuits in ESpice.
   **Snapshot** and **restore** are array copies of the committed plane.
-- **Events.** A time the device knows in advance is a `breakpoint`: the step
-  is clipped to land on it, with no rejection. An event it does not know in
-  advance is a `crossing` function: the transient locates its root on
-  the step's dense output and checks it with one evaluation at the
-  interpolated, uncommitted state. The default when that check fails
-  is to reject and land on the event by clipping the step (brief 6.12).
+- **Events.** A device declares none. The transient locates the crossing of a
+  node its caller names (`Params.crossings`) on the step's dense output and
+  checks it with one evaluation at the interpolated, uncommitted state; where
+  that check fails it rejects and lands on the event by clipping the step
+  (brief 6.12).
 
 **Digital blocks use the same contract.** Their discrete state is `State`
 (integers and bit fields as exact `f64` values, up to 53 bits a field);
 their event engine runs inside `accept`, kept alive between steps by the
-host's state planes; their scheduled events are `breakpoint`s; a threshold
-crossing on an input is a `crossing`; their digital-to-analog bridge is
+host's state planes; their digital-to-analog bridge is
 ordinary `eval` rows (a level through a conductance), stamped inside Newton
-like any other; `min_response_delay` bounds how far ahead the host may
-schedule without them (S2). There is no second simulator.
+like any other. There is no second simulator.
 
-**Status: built.** `Evaluate(D, mode)` of a device that declares `State`
+**Status: built.** `Evaluate(D)` of a device that declares `State`
 reads one input column per field from the committed plane of
 `events.state.Planes`, which the assembly stage owns (`Stage.state`,
 started at each model's defaults); `kernel.accept.Accept(D)` runs a
@@ -284,12 +262,9 @@ the card's `threshold`; their output is `models/bridge.zig`'s level through
 the card's `conductance` into its `capacitance`, ordinary `eval` and `q`
 rows, so the output's edge is that RC. Chained, toggles make a ripple
 counter and a divider (`circuits.digital.ripple`, `tests/digital.zig`). The
-contract did not change; three parts of the paragraph above are not used
-yet. `accept` receives no time, so neither model has a delay of its own or
-a `breakpoint`, and no clock primitive exists (request 40). The transient
-does not call `crossing`: a block's input thresholds reach the locate path
-as watched node crossings the caller names (request 41). Nothing calls
-`min_response_delay`. A periodic analysis holds committed state at its
+contract did not change. `accept` receives no time, so neither model has a delay of its own,
+and no clock primitive exists (request 40). A block's input thresholds reach the locate path
+as watched node crossings the caller names (request 41). A periodic analysis holds committed state at its
 value, so `pss` refuses a circuit holding either (known gap
 `periodic_digital_state`).
 
@@ -305,20 +280,20 @@ is unchanged.
 
 | # | Request | Reason | Criteria |
 |---|---|---|---|
-| V1 | **No `SimState` argument.** `eval`, `q`, `evalQ` read no `t`, `dt`, `kind` or `iteration`; time-dependent behaviour reaches the host through `breakpoint`, `crossing` and `State`, and iteration-dependent limiting through `limit` | Purity with respect to the iteration index is what lets a stage point evaluate without side effects and two equal instances share an evaluation. VerA's own `sim_reads` shows BSIM4, PSP103 and the diode read none of it; MOS1 and MOS2 read `iteration` | Coupling: removes a hidden input every call reads. Flow control: the host passes data, never phase |
+| V1 | **No `SimState` argument.** `eval`, `q`, `evalQ` read no `t`, `dt`, `kind` or `iteration`; time-dependent behaviour reaches the host through `State`, and iteration-dependent limiting through `limit` | Purity with respect to the iteration index is what lets a stage point evaluate without side effects and two equal instances share an evaluation. VerA's own `sim_reads` shows BSIM4, PSP103 and the diode read none of it; MOS1 and MOS2 read `iteration` | Coupling: removes a hidden input every call reads. Flow control: the host passes data, never phase |
 | V2 | **Instance fields as per-point values** (`contract.Lanes(Instance, S.V)` by value, one column per field), so `batch_inst` is the default and not a declaration | A sweep or Monte Carlo lane varies instance parameters; a SIMD or GPU batch reads columns, not a pointer to one struct | Granularity: the caller supplies only the fields. Coupling: no `*const Instance` layout to share |
 | V3 | **`Model`, `Instance`, `State` of `f64` fields only**, no host fields ending in `__`, no `given__` bitset | A card is a kernel parameter list and an instance a set of columns; an integer or a bitset needs a second column type. The temperature is a `Model` field the device declares, as in VerA ABI 6 | Coupling: no host-written fields inside the device's struct |
 | V4 | **`jac_pattern` exact, checked against the arithmetic**: a row's value type must carry exactly its declared set (`.to(mask)` widens on purpose) | An over-approximated pattern stamps structural zeros every iteration and hides a model change that adds a dependency. The compiler already knows the set | Redundancy: one source of truth (the arithmetic), the pattern its checked copy |
-| V5 | **A residual-only entry**, `residual(F, ...)`, optional and bit-identical to the full evaluation's values; absent, the host derives it from `evalQ` in the family that carries only `ddx_reads` | P3, the defect audit (B5), the event check and a residual test need values only; round 4 measured values-only at 0.56 to 0.72 of a dual `evalQ`. The derived form is exact by construction; the declaration lets a generated device ship a sliced values-only body (ESpice 12, M7 "sliced out-of-line cores") | Granularity: A (values) without B (Jacobian). Redundancy: a diagonal route, held to the same bits by test |
+| V5 | (Built, and gone since 26 December 2026: docs/DECISIONS.md D20.) **A residual-only entry**, `residual(F, ...)`, optional and bit-identical to the full evaluation's values; absent, the host derives it from `evalQ` in the family that carries only `ddx_reads` | P3, the defect audit (B5), the event check and a residual test need values only; round 4 measured values-only at 0.56 to 0.72 of a dual `evalQ`. The derived form is exact by construction; the declaration lets a generated device ship a sliced values-only body (ESpice 12, M7 "sliced out-of-line cores") | Granularity: A (values) without B (Jacobian). Redundancy: a diagonal route, held to the same bits by test |
 | V6 | **`ddx` as a per-point family primitive** (`ddxAt` on a family that carries the `ddx_reads` lanes in every instantiation, the values-only one included), so a device with `ddx` keeps `batch_ok` | `bsim4va` and `psp103` lose `batch_ok` to `ddx` alone (round 4); 31 of ESpice's 88 models use it | Coupling: a model feature no longer disables batching |
 | V7 | **`site_classes`**: per charge site `capacitive`, `inductive` or `gate` | The mask that separates gate-charge stamps from channel stamps (Y4, the torn-Krylov one-way blocks, G2) | Granularity: the host can stamp or cut one class |
-| V8 | **`class_inputs`**: the instance fields that determine an evaluation (ESpice's `field_use` read bits `res`, `jac`) | P2's key; a whole-`Instance` key fails in transient on BSIM4 (65 to 86% of equal-voltage pairs differ in bytes) | Retention: the host keys on data it already holds |
+| V8 | (Gone since 26 December 2026, V9 and V11 to V14 with it: docs/DECISIONS.md D7.) **`class_inputs`**: the instance fields that determine an evaluation (ESpice's `field_use` read bits `res`, `jac`) | P2's key; a whole-`Instance` key fails in transient on BSIM4 (65 to 86% of equal-voltage pairs differ in bytes) | Retention: the host keys on data it already holds |
 | V9 | **`q_unlatched`**: the charges before the path latches, plus their constant | P2 on BSIM4 must re-read per-instance charges at 0.54 to 0.57 of a dual `evalQ` until this exists (brief 2.5 item 6) | Granularity: charge without the latch |
 | V10 | **State as plain columns and a pure `accept`**, in place of `updateState` writing `&state`, `stateCtl(.commit/.revert/.query)` and `acceptQ` | A commit becomes an array copy the host schedules; a stage point cannot commit by accident; no revert depth limit ("exact when at most one `updateState` ran") | Retention: the device holds nothing between calls. Granularity: compute and commit are separate. Flow control: the host decides when |
 | V11 | **One `breakpoint(F, t, ...)` per lane, `+inf` for none**, in place of `nextBreakpoint(&model, t) ?f64` and `pendingBreakpoint(&inst, t) ?f64` | One call per batch at SIMD width; an optional does not vectorize | Redundancy: one route instead of two. Granularity: per instance, per lane |
 | V12 | **`crossing` functions** evaluable at an interpolated, uncommitted state, in place of `request_reject_at` and `stateCtl(.query)` | B5 locates an event as a root on the step's dense output and checks it with one evaluation; a reject request after the fact costs a step (rejections per waking crossing fell from 7.00 to 1.00 with two VerA patches, ESpice `TODO.md` Part B) | Flow control: the device returns values; the host decides to reject or land |
 | V13 | **`min_response_delay`** and an output-waveform descriptor for a digital block | S2 digital lookahead (engine runs per event from 3.0 to 5.3 to 1). The descriptor is room (section 8) | Granularity: the host schedules without running the engine |
-| V14 | **The region signature returned by the batched call**, not a separate `region` call | A separate call costs 0.82 to 0.94 of a values-only `evalQ` (round 4); sorting a batch by region cuts the lead protocol from 2.7 to 3.7 runs per batch to 1.00 to 1.10 | Redundancy: the direct route. Here `region` is a hook and `batch_lead` is refused |
+| V14 | **The region signature returned by the batched call**, not a separate `region` call | A separate call costs 0.82 to 0.94 of a values-only `evalQ` (round 4); sorting a batch by region cuts the lead protocol from 2.7 to 3.7 runs per batch to 1.00 to 1.10 | Redundancy: the direct route. Here `region` was a hook and `batch_lead` refused, both gone |
 | V15 | **Full-word names**: `Unknown` for `U`, `terminal_count` for `num_ports`, `noise_generators` and `noise` for `noise_gens` and `noisePsd` | The house rule (names are full words) | none |
 | V17 | **A device complete without the host's collapse**: a branch flow whose 0 V arm a card drops gets a row of its own (`x = 0`, or a `jac_const` diagonal), and the collapse map is data the host reads (a merge table per card) rather than a function that runs `setup` | Without collapse, VerA leaves such a flow's row and column empty, a singular matrix; the mapping applies `collapse` through the batch's merges (DECISIONS M8), which needs one library call per card | Coupling: the device is complete on its own. Granularity: the host may collapse or not |
 | V18 | **Noise as a function of frequency**: flicker generators are carried, a `kind` and an exponent each (DECISIONS NO2). Still open: tables, and correlation as data | A tabled generator is left out and named (NO1), a correlated one reads NaN (M10) | Granularity: the host can price one generator at one frequency |
@@ -331,13 +306,13 @@ is unchanged.
 
 What stays as VerA has it: forward-mode lanes typed by dependency set
 (`Of(mask)`), `q` per charge site with `q_stamps`, `constant`, `ddx_reads`,
-`limit_reads` and `limit_writes`, noise generators with a row and a return
+`limit_writes`, noise generators with a row and a return
 row, and refusing unknown public declarations.
 
 ESpice's own requests (`development:docs/perf_research/12-math-and-contract.md`,
 M7) map as follows: `field_use` read bits are V8 and `q_unlatched` V9;
 `sim_reads` all false is V1; a values-only evaluation is V5, one
-instantiation per model; tight `limit_reads` matters only once a host takes
+instantiation per model; `limit_reads` would matter only to a host that takes
 a tolerance scale from it, which this one does not; `divC` (a reciprocal of
 a setup constant) is a family primitive to add with the first model that
 divides by a card value (`scale` covers multiplying by one today); `ddx`
@@ -365,7 +340,7 @@ half is the model library's sources, `src/vera/`: it translates VerA's
 tables into a layout record (the rows, sites, patterns and staging order
 of section 4, the charge stamps, the generators, the instance and state
 fields with their defaults) and runs VerA's entry points per element over
-one chunk of a batch, writing the outputs of `linearize` and `residual` in
+one chunk of a batch, writing the outputs of `linearize` in
 the staging order of section 4, `accept` as section 6 defines it and
 `limit` as section 2 does; it is compiled once per model, ReleaseFast, into
 the model library, or inline in a release build. The core's half,

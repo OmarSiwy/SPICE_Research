@@ -25,7 +25,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "probe", .module = table.get("probe").? },
             .{ .name = "solver", .module = table.get("solver").? },
             .{ .name = "assembly", .module = table.get("assembly").? },
-            .{ .name = "techniques", .module = table.get("techniques").? },
+            .{ .name = "technique", .module = table.get("technique").? },
             .{ .name = "small_signal", .module = testRoot(dependency, "small_signal") },
         },
     });

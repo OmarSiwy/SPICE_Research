@@ -53,10 +53,8 @@ pub const BatchId = core.Handle("lane_batch");
 
 /// What the scheduler is told beyond the tables.
 pub const Limits = struct {
-    /// `forms_lane_batches` of each analysis, indexed by the analysis tag of
-    /// `core.Query`. Rows of an analysis that does not form batches run one
-    /// per batch.
-    forms_lane_batches: []const bool,
+    /// The analyses there are: every tag of `core.Query` is below it.
+    analysis_count: u32,
     /// The most lanes one batch may hold. A larger family is cut in row
     /// order, which depends on nothing but the tables.
     lanes_max: u32 = 16_384,
@@ -104,7 +102,7 @@ pub const Schedule = struct {
     /// returning. Caller owns the schedule and must `deinit` it.
     /// `requests` may be freed or grown afterwards; the schedule keeps no
     /// pointer into it.
-    /// Asserts that every analysis tag indexes `limits.forms_lane_batches`
+    /// Asserts that every analysis tag is below `limits.analysis_count`
     /// and that `limits.lanes_max` is at least 1.
     pub fn build(gpa: Allocator, requests: *const Requests, limits: Limits) Error!Schedule {
         assert(limits.lanes_max >= 1);
@@ -128,7 +126,7 @@ pub const Schedule = struct {
         const wave_rows = try bucket(scratch, waves.of_row, waves.count);
 
         // Rows of each analysis in the whole session.
-        const population = try scratch.alloc(u32, limits.forms_lane_batches.len);
+        const population = try scratch.alloc(u32, limits.analysis_count);
         @memset(population, 0);
         for (queries) |query| population[query.analysis] += 1;
 
@@ -137,7 +135,7 @@ pub const Schedule = struct {
         const batch_of = try scratch.alloc(u32, row_count);
         const wave_starts = try kept.alloc(u32, waves.count + 1);
         var batch_sizes: std.ArrayList(u32) = try .initCapacity(scratch, row_count);
-        const open = try scratch.alloc(?u32, limits.forms_lane_batches.len);
+        const open = try scratch.alloc(?u32, limits.analysis_count);
         for (0..waves.count) |wave_index| {
             wave_starts[wave_index] = @intCast(batch_sizes.items.len);
             @memset(open, null);
@@ -147,7 +145,7 @@ pub const Schedule = struct {
                 const chosen = joined orelse blk: {
                     const created: u32 = @intCast(batch_sizes.items.len);
                     batch_sizes.appendAssumeCapacity(0);
-                    if (limits.forms_lane_batches[analysis]) open[analysis] = created;
+                    open[analysis] = created;
                     break :blk created;
                 };
                 batch_of[row] = chosen;
@@ -182,7 +180,7 @@ pub const Schedule = struct {
             lanes[at] = .from(row);
             lane_of[row] = at;
             batch_analysis[into] = queries[row].analysis;
-            batch_population[into] = if (limits.forms_lane_batches[queries[row].analysis]) population[queries[row].analysis] else 1;
+            batch_population[into] = population[queries[row].analysis];
         }
 
         return .{

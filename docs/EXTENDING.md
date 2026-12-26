@@ -14,7 +14,7 @@ Where a new thing goes, what it must define, and what must not change. One page;
 | To add | Do | Existing code edited | Checked by |
 |---|---|---|---|
 | An analysis | one file, `src/analysis/<name>.zig` | none | the build |
-| A technique | one file, `src/technique/<name>.zig` | none, **but see the gap below** | the build, in part |
+| A technique | there is one, `src/technique/charge_flux_mna.zig`, which everybody names; a second is a change of code | every reader of its `System` | the tests of the analyses |
 | A bench case | one file, `bench/<name>.zig` | none | the build |
 | A device written by hand | one file in `src/device/models/`, a tag and an arm in `device.Kind` and `device.Device` | the switch | `device.validate` |
 | A production model | one `.va` file in `models/` | none | the model library's checks |
@@ -32,26 +32,12 @@ Where a new thing goes, what it must define, and what must not change. One page;
 |---|---|
 | `name`, `Params` | what the user asks for; one plain struct a query |
 | `requires` | the capabilities it needs from the technique, the solver and the devices (R1 to R11) |
-| `default_technique` | the technique it runs on unless the user pins another |
-| `forms_lane_batches`, `family` | whether its queries run side by side, and how the planner prices them |
+| `family` | how the planner prices them |
 | `iterations_estimate` | the planner's estimate |
 | `depends(params)` | the queries that must run first |
-| `run(technique, gpa, context, lanes, table, outcome)` | solves one batch and writes each lane's row |
+| `run(gpa, context, lanes, table, outcome)` | solves one batch and writes each lane's row |
 
 The exact signatures are in `src/registry/analysis.zig`; a file that misses one does not compile, and the message names it.
-
-### A technique
-
-| Name | What it does | In the contract? |
-|---|---|---|
-| `name`, `provides`, `System`, `Planes` | identity, capabilities, the system of one topology, the values of one batch | yes |
-| `unknowns(gpa, circuit, layout)` | builds the unknowns, the patterns and the maps | yes |
-| `stampLinear(...)` | the part that changes only with the step size | yes |
-| `assemble(...)` | the Newton system at an iterate | yes |
-| `stampSources`, `stampCompanion` | sources at a time; the integration weights | **no** |
-| `assembleTransient`, `capacitance`, `charges` | the transient system, `C`, and the charges | **no** |
-
-**Known gap (found 2026-12-22).** The analyses call those six functions, and read fields such as `system.unknown_count`, `conductance`, `capacitance`, `source_rows` and `voltage`, without the contract asking for them. A second technique with only the declared functions would pass the registry and then fail inside `tran` or `ac` with an unhelpful message. Only charge/flux MNA exists, so nothing has shown it. To fix before a second technique is written: put the six functions in `src/registry/technique.zig`, grouped by capability (static, dynamic, sources), replace field reads by the named views an analysis needs, and prove it with a small second technique (plain nodal analysis on a circuit without voltage sources).
 
 ### A device
 

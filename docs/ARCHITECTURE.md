@@ -68,7 +68,8 @@ cases.
 | `operating_point` | `src/operating_point/root.zig` (and `waves.zig`, P4's pass with its memo, `wave_graph.zig`, what it knows of a circuit, and `supplies.zig`, the supply nets it tears) | `core`, `probe`, `exec`, `solver`, `device`, `assembly` | the operating-point Newton batch `op` and `dc` share: `Batch`, `Context`, `Point` (a source value, a field value and nodesets per lane), `prepare`, `solve` (DECISIONS SS6) | real |
 | `small_signal` | `src/small_signal/root.zig` | as `operating_point` | what the small-signal analyses share: `G` and `C` at a lane batch of operating points, `G + jwC` of frequency lanes, sweeps, noise sources, parameters, the pivot order at the operating point (section 18) | real |
 | `periodic` | `src/periodic/root.zig` | as `operating_point`, and `small_signal` | what the periodic analyses share: shooting's flow over one period with its sensitivities (`Flow`), harmonic balance on collocation samples (`Balance`), the conversion matrix of PAC and PNOISE (`Conversion`) (section 19) | real |
-| `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real: `op`, `tran`, `dc`, `ac`, `tf`, `pz`, `sp`, `noise`, `port_noise`, `sens`, `pss`, `pac`, `pnoise`, `tnoise`, `charge_flux_mna`, every case under `bench/` |
+| `technique` | `src/technique/charge_flux_mna.zig` | `core`, `probe`, `exec`, `solver`, `device`, `kernel`, `assembly` | the one formulation, charge and flux in modified nodal analysis: the system of a topology, the planes of a lane batch, the stages that fill them (section 6.3) | real |
+| `analyses`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real: `op`, `tran`, `dc`, `ac`, `tf`, `pz`, `sp`, `noise`, `port_noise`, `sens`, `pss`, `pac`, `pnoise`, `tnoise`, every case under `bench/` |
 | `circuit_core` | `src/root.zig` | all of the above except `circuits`, `cases` | re-exports | real |
 | `circuits` | `src/bench/circuits/root.zig` | `core`, `device` | the bench's circuit generators: chain, ring (bare, RC-wired, slow supply), SRAM-like array, toggling flip-flops, RC ladder and mesh, a ripple counter of toggle flip-flops (`digital`), a driven diode ladder (`driven`), a production model's CMOS chain and its inverter chains on two RC supply meshes (`cmos`, `grid`) | real |
 | `bench_cards` | `bench/cards/root.zig` | `circuits` | the `.model` cards of the round-4 BSIM4 deck, one constant per card, for every case and test that names one | real |
@@ -78,7 +79,7 @@ cases.
 | `plan` | `src/plan/root.zig` | `core`, `exec` | the machine file, problem features, the registered items, the cost model, `place` and the plan; section 14 | real |
 | `forecast` | `src/forecast/root.zig` | `probe`, `plan`, `events`, `solver` | how long a query will take, as a pure function: its rounds from the step rule, the machine's stage rows, the log's records; section 20 | real |
 | `advise` | `src/advise/root.zig` | `core`, `probe`, `exec`, `events`, `solver`, `device`, `registry`, `circuits`, `bench_cards`, `plan`, `forecast`, `calibrate`, `run` | what a front end calls: the ways to run a session here and their times, a calibration of whole runs, a run's record; section 20 | real |
-| `frontend` | `src/frontend/root.zig` | `core`, `probe`, `exec`, `device`, `plan`, `run`, `output` | the netlist reader: a deck's text to circuits, sessions and named answers; nothing imports it but tests and tools ([FRONTEND.md](FRONTEND.md)) | real |
+| `frontend` | `src/frontend/root.zig` | `core`, `probe`, `exec`, `device`, `small_signal`, `plan`, `run`, `output` | the netlist reader: a deck's text to circuits, sessions and named answers; nothing imports it but tests and tools ([FRONTEND.md](FRONTEND.md)) | real |
 | `description` | `src/description.zig` | `core`, `device`, `plan`, `run` | a plain dump of one circuit and one analysis, for tests and tools; never a netlist | real |
 | `calibrate` | `src/calibrate/root.zig` | `core`, `probe`, `exec`, `device`, `kernel`, `solver`, `assembly`, `plan` | the calibration: this host's rows (stream, the pair price, width, scaling, each model's pass by instance count), each with its sample; `tools/calibrate.zig` writes them as a machine file (DECISIONS G3, G4) | real |
 | `run` | `src/run/root.zig` | everything above but `circuits`, `cases` | the spine of a session (section 15), the features of a lane batch and the unknowns' names (`names.zig`) | real |
@@ -92,14 +93,13 @@ Rules:
   is one directory.
 - **Only the spine opens a probe region**, once per batch. `exec` and
   `kernel` do not import `probe`.
-- A globbed file (`src/analysis/*.zig`, `src/technique/*.zig`, `bench/*.zig`)
+- A globbed file (`src/analysis/*.zig`, `bench/*.zig`)
   is its own module and imports other modules by name, never by path.
 - Later modules (`device`, `solver`, `sched`, `plan`, `estimate`, `events`)
   are one entry each in `build/modules.zon`, placed below
-  everything they import. A module that analyses or techniques import goes
-  above the `techniques` entry and is added to the `imports` of the two
-  registries; a module that imports a registry (`sched`, `plan`) goes below
-  it. An import written `alias=module` imports `module` under the name
+  everything they import. A module that analyses import goes
+  above the `analyses` entry and is added to its `imports`; a module that
+  imports a registry goes below it. An import written `alias=module` imports `module` under the name
   `alias`.
 
 ## 3. The spine of one query
@@ -263,14 +263,14 @@ the worker count.
 | `pub const name: []const u8` | the name a user asks for |
 | `pub const Params: type` | one plain struct per query row |
 | `pub const requires: core.requirements.Set` | the R-codes it needs |
-| `pub const default_technique` | an enum literal naming a file in `src/technique/` |
-| `pub const forms_lane_batches: bool` | whether the scheduler may gather its rows into one lane batch |
 | `pub const family` | an enum literal of `plan.Family`: how the planner prices its lane batches |
 | `pub const iterations_estimate: u32` | Newton iterations a row is expected to take, for `Features.newton_iterations` |
 | `pub fn depends(params: Params) registry.analysis.Prerequisites` | the queries a row needs first, each an analysis name and a row of its table |
-| `pub fn run(comptime technique, gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void` | the spine of one lane batch: lane `l` is session row `lanes.rows[l]` at `table[lanes.parameterRow(l)]`; it writes each lane's values, whether it converged and its iterations into that row of `outcome`, and opens its own `schedule` and `output` regions around the stages |
+| `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void` | the spine of one lane batch: lane `l` is session row `lanes.rows[l]` at `table[lanes.parameterRow(l)]`; it writes each lane's values, whether it converged and its iterations into that row of `outcome`, and opens its own `schedule` and `output` regions around the stages |
 
-### 6.3 Technique (`src/technique/<name>.zig`)
+### 6.3 The technique (`src/technique/charge_flux_mna.zig`)
+
+The formulation is one module, `technique`, which everybody names; there is no registry of them since 26 December 2026. A second one would be a change of code.
 
 | Declaration | Meaning |
 |---|---|
@@ -297,15 +297,14 @@ the worker count.
 | `pub const evidence: []const u8` | what that rests on, citing the brief or a report |
 | `pub fn transient(arena: Allocator, size: Size) Allocator.Error!tran.Params` | optional: the run a query of `points` reads (`tnoise`), row 0 of the session's `tran` table |
 
-For 6.2 to 6.4 the check is `src/registry/`: a missing declaration or one of
+For 6.2 and 6.4 the check is `src/registry/`: a missing declaration or one of
 the wrong kind fails the build with
 `<path>: missing declaration \`<signature>\`` or
 `<path>: declaration \`<name>\` has type ..., expected \`<signature>\``.
 Every function's type is fixed in its contract row (shape `.signature`,
-built from the file's own `Params`, `System`, `Planes` and `Size`); an
-analysis's `run`, generic over the technique, is checked by shape
-`.generic`: every parameter type but the context's, and the return type
-(DECISIONS V5).
+built from the file's own `Params` and `Size`); an
+analysis's `run` is checked by shape
+`.partial`: every parameter type but the context's, and the return type.
 
 ### 6.5 Requirements
 
@@ -493,16 +492,15 @@ pub const entries = [_]Entry{ ... };               // contract.entry(file, path,
 pub fn Module(comptime tag: Tag) type              // the file's namespace
 ```
 
-`Linked` is the `Tag` of the registry an entry names in `linked`: analyses
-resolve `default_technique` against `techniques.Tag`, cases resolve
-`analysis` against `analyses.Tag`, and a literal that names no file fails
+`Linked` is the `Tag` of the registry an entry names in `linked`, or `void`:
+cases resolve `analysis` against `analyses.Tag`, and a literal that names no file fails
 the build. With no file in the directory `Tag` is `enum(noreturn) {}`, which
 is what Zig requires of an empty enum, and `entries` is empty.
 
 Dispatch is one exhaustive switch per batch in the caller:
 `switch (tag) { inline else => |t| analyses.Module(t).run(...) }`.
 
-Adding an analysis, a technique or a bench case is one new file. Proof:
+Adding an analysis or a bench case is one new file. Proof:
 `tests/registry/pickup.py` (a nested build that adds a file and compares the
 name lists; it fails when `dependOnDirectoryContents` is removed), the name
 lists in `tests/registry/lists.zig`, and three fixture directories under
@@ -561,7 +559,7 @@ another worktree on the same cache rebuild no model (DECISIONS ML11).
 | steady solver | how a periodic steady state is found | shooting, harmonic balance | 4 closed enum `plan.Steady`, one choice per query | `tests/steady.zig` |
 | initialiser, bypass, estimator, solve form | the registered items' choices | continuation and wave order; none and bit-equal; independent and multilevel; replay, inverted blocks, inverse products | 4 closed enums of `plan`, each read once per batch by the spine | `tests/wave_order.zig`, `tests/bypass/`, `tests/shared_factor.zig`, `sparse_lu/solve_forms.zig` |
 | production model | which library entries a batch calls | every model of `-Dmodels` (4 by default, 48 with `all`) | 7 function-pointer table (`abi.Entries`) indexed by kind, one call per chunk; a layout record read by every stage that only lays out | `src/device/vera_map.zig`, `kernel/library.zig`; DECISIONS ML1 |
-| scalar family | derivative lanes carried, SIMD width | `linearize` and `residual`, widths 1 to 8 | 5 comptime | `tests/devices.zig` (finite difference, bitwise); probe by hand, DECISIONS D9 |
+| scalar family | derivative lanes carried, SIMD width | `linearize`, widths 1 to 8 | 5 comptime | `tests/devices.zig` (finite difference, bitwise); probe by hand, DECISIONS D9 |
 | batch function of `sched.run` | what a batch runs | each analysis's `run`; the suite's evaluator | 5 comptime parameter, one call per batch | `tests/schedule.zig` |
 | integration method | which companion weights a step uses | backward Euler, the trapezoid, Gear-2 | 4 closed enum `coefficients.Method`, one switch per step | `src/solver/integrate/coefficients.zig` |
 | known-gap check | which test a gap's row runs | four rows | 7 function pointer, one call per row per run, test code only | `tests/known_gaps.zig` |
@@ -594,7 +592,7 @@ against a deliberate break of the code it guards.
 | 1 thread and N threads give the same bytes | `tests/kernels.zig`, "one thread and N threads" | the run on a pool of one |
 | A lane does not leak | `tests/kernels.zig`, "a lane does not leak" (a NaN lane and an infinite lane) | each lane run alone at width 1 |
 | The wide body is SIMD | `tests/codegen.zig`, `wide_body` | a packed 256-bit divide in the emitted assembly |
-| The lane family and the bodies leave no residue and are vector code | `tests/codegen.zig`, pairs `rt_residual` (width 1 and 4), `exponential_w4`, `sum3_w4`, `multiply_w4`, `dense_solve_w4`, `replay_solve_w4`; verdicts pinned in `build.zig` | the same arithmetic by hand, explicit `@Vector(4, f64)` for width 4 |
+| The lane family and the bodies leave no residue and are vector code | `tests/codegen.zig`, pairs `rt_linearize` (width 1 and 4), `exponential_w4`, `sum3_w4`, `multiply_w4`, `dense_solve_w4`, `replay_solve_w4`; verdicts pinned in `build.zig` | the same arithmetic by hand, explicit `@Vector(4, f64)` for width 4 |
 | A plan that names a body the spine does not run is refused, and its rows publish NaN | `tests/spine.zig` | the rule that nothing is a silent fallback, pin by pin |
 | An accuracy option out of range stops the run | `tests/spine.zig` | `core.accuracy.invalidOption` |
 | A lane on trial is its own first factor | `sparse_lu/root.zig` | the lane factored alone, bitwise; a hand-worked matrix whose trial fails |
@@ -608,8 +606,8 @@ against a deliberate break of the code it guards.
 | A new file is picked up | `tests/registry/pickup.py` | the list of files on disk |
 | An unmet requirement does not compile | `tests/compile_fail/` | the exact message |
 | The kernel is emitted for the GPU without a card | the PTX check in `build.zig` | the entry name, the target and an `f64` divide in the PTX |
-| A device derivative is right | `tests/devices.zig`, finite difference | a central difference of the residual-only mode at random voltages |
-| The residual-only mode equals the full one | `tests/devices.zig` | the full evaluation, bitwise, specials included |
+| A device derivative is right | `tests/devices.zig`, finite difference | a central difference of the values at random voltages |
+| A value that reads a slope, and a fused evaluation, are right | `tests/devices.zig`, two mocks | the same by hand |
 | A device body at width N equals width 1, lanes do not leak | `tests/devices.zig`, `tests/assembly.zig` | each lane run alone at width 1, bitwise |
 | The five models give the collection's numbers | `tests/devices.zig`, `tests/assembly.zig` (f, q, G, C at the operating point) | `tests/fixtures/devices.zon`, generated from `scripts/models.py` |
 | The pull equals a naive scatter; 1 and N workers give the same bytes | `tests/assembly.zig` | a dense scatter in contribution order; the run on one worker |
@@ -689,7 +687,6 @@ as plain data (request 9).
 | The scheduler needs | The spine asks | and writes it into |
 |---|---|---|
 | the queries a row needs first | the analysis's `depends(params)` | `Requests.request` for each, then `Requests.depend(prerequisite, row)` |
-| whether rows of the analysis may be lanes of one batch | `forms_lane_batches` of its registry entry | `Limits.forms_lane_batches[tag]` |
 
 | Table | Owner | Columns | Notes |
 |---|---|---|---|
@@ -849,7 +846,6 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 | analysis of a batch | which analysis a row asks for | the fixture registries (one real analysis) | generated enum, `inline else` once per batch |
 | linear solver | which member of the linear purpose runs | sparse LU (default), the held factor (a transient with a thick matrix), dense LU (pin), the torn-Krylov solver (pin, or the planner where g is known; its tearing is built when the session pins it) | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
 | solve form | how the sparse factor's L and U are applied | replay (default), inverted blocks and inverse products (rounding class; their schedules are built when the session pins a form) | `direct.Sparse.form`, `sparse_lu.Applied`, one switch per lane group in `solveWith` |
-| technique | which formulation | one registered (`plan.Technique`) | comptime parameter of `op.run`, `Batch(T)` |
 | limiting | whether a model declares `limit` | EM1 (`DEVpnjlim`) and SQL (`DEVfetlim`, `DEVlimvds`) do, the other three do not | comptime `contract.declares`, per batch |
 | ladder rung | which solve a lane runs next | plain Newton, gmin stepping (dynamic, fixed), the devices' own gmin, source stepping (Gillespie, fixed), Newton from rest in time; the third and the last by the lane alone (`operating_point/late.zig`, C11) | closed enum `Phase` with an exhaustive switch, per lane at a solve's end |
 

@@ -164,14 +164,14 @@ test "a charge moved along its linear model is the charge evaluated there, kerne
     }
 }
 
-/// The one batch of `circuit` at `x`, unlimited.
+/// The one batch of `circuit` at `x`, which was its last point too: its limiter leaves it there.
 fn evaluateAt(circuit: Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
     for (layout.entries, 0..) |entry, at| for (0..stage.lane_count) |lane| {
         const value = x[laneIndex(entry, lane, stage.lane_count)];
         stage.unknowns[at * stage.lane_count + lane] = value;
         stage.limited[at * stage.lane_count + lane] = value;
     };
-    @import("run.zig").evaluate(.linearize, circuit.batches[0], layout.offsets[0], stage, pool, .w4);
+    @import("run.zig").linearize(circuit.batches[0], layout.offsets[0], stage, .{ .first = 0, .end = @as(usize, layout.offsets[0].instance_count) * stage.lane_count }, .nothing, pool, .w4);
 }
 
 /// Every staged charge of `stage` against `want`, within a hundredth of the

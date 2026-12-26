@@ -486,6 +486,25 @@ test "the noises inside a device have the names ngspice gives them, and no name 
     }
 }
 
+test "a transient without a step and a noise in time without a bound say why they have no answer" {
+    // Oracle: by hand. Noise of every frequency reaches a node that no capacitance holds, so its variance is k T / C with C = 0;
+    // and a source that is its own control says `v(a) = v(a)`, which no step solves.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, u32, []const u8 }{
+        .{ "bare\nr1 a 0 1k\n.tran 1n 10n\n.trannoise v(a) points=2\n", 4, "5e-9 s" },
+        .{ "itself\ne1 a 0 a 0 1\n.tran 1n 10n uic\n", 3, "first step" },
+    }) |case| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, case[0]);
+        try testing.expectEqual(.failed, told.statuses[told.statuses.len - 1]);
+        for (notes.rows.items) |note| {
+            if (note.line == case[1] and std.mem.find(u8, note.text, case[2]) != null) break;
+        } else return error.NotNamed;
+    }
+}
+
 test "the noise of a transient at its moments, and what it leaves out is told" {
     // Oracle: by hand. A resistor charges its capacitor with noise from none: (k T / C) (1 - exp(-2 t / R C)).
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

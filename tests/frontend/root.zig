@@ -615,6 +615,37 @@ test "what is saved stands in the order it is asked for, each once" {
     }
 }
 
+test "a formula that is infinite at 0 V, where Newton begins, has its answer; one that is infinite where it ends has none" {
+    // Oracle: the closed form, by hand: 1/(1 + e^u) is 0.5 at u = 0, 0 and 1 far from it, with a slope of -k/4 at u = 0; 1/cosh is even.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]struct { []const u8, f64, f64, f64 }{
+        .{ "v=1/(1+exp(1000*(2-v(g))))", 2, 0.5, 250 },
+        .{ "v=1/(1+exp(1000*(2-v(g))))", 3, 1, 0 },
+        .{ "v=1/(1+exp(1e6*(2-v(g))))", 1, 0, 0 },
+        .{ "v=1/(1+10**(1000*(2-v(g))))", 2, 0.5, 575.6462732485114 },
+        .{ "v=1/cosh(1000*(v(g)-2))", 2, 1, 0 },
+        .{ "v=1/sinh(1000*(2-v(g))+1)", 2, 0.8509181282393216, 1117.2855274492742 },
+        .{ "i=-1e-3/(1+exp(1000*(2-v(g))))", 2, 0.5, 250 },
+    }) |case| for ([_][]const u8{ ".op", ".ac lin 1 1 1" }, [_]f64{ case[2], case[3] }) |card, due| {
+        errdefer std.debug.print("{s} at {d}, {s}\n", .{ case[0], case[1], card });
+        const told = (try answer(a, try a.print("steep\nvg g 0 {d} ac 1\nb1 o 0 {s}\nr1 o 0 1k\n{s}\n", .{ case[1], case[0], card }))).results[0];
+        const column = for (told.varnames, 0..) |name, at| {
+            if (std.mem.eql(u8, name, "v(o)")) break at;
+        } else return error.NoColumn;
+        try testing.expectApproxEqAbs(due, told.data[if (told.is_complex) 2 * column else column], 1e-6 + 1e-6 * @abs(due));
+    };
+    // e^1000 is no double, and ln of it here none: said, and not held at a number as ngspice's 227.96.
+    for ([_][]const u8{ "exp(1000*(v(g)-1))", "ln(1+exp(1000*(v(g)-1)))" }) |formula| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        errdefer std.debug.print("{s}\n", .{formula});
+        const told = answerWith(a, &notes, try a.print("endless\nvg g 0 2\nb1 o 0 v={s}\nr1 o 0 1k\n.op\n", .{formula}));
+        if (told) |plots| try testing.expect(plots.statuses[0] != .complete) else |_| {}
+    }
+}
+
 test "a sum without braces among the coefficients of a poly is told, and nothing else there is" {
     // Oracle: ngspice 45 on `poly(1) (a,0) 1+2 3` at 2 V: 7, of 1 and 3; worked out it is 9. A number, its sign and its unit are plain.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -2716,6 +2747,10 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n\n.model n nmos level=14 version=4.5 zz9 vth0=0.4\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n ic=0.1, 2 zz9 l=1u\n.model n nmos level=1\n.op\n", .form, 3 },
         .{ "t\nv1 a 0 1\nx1 a s foo=1 zz9\n.subckt s p\nr1 p 0 1\n.ends\n.op\n", .ignored, 3 },
+        // Nothing whose value a sensitivity is by: before any point is solved, and beside another card too.
+        .{ "t\nd1 a 0 d\n.model d d\n.sens v(a)\n", .form, 4 },
+        .{ "t\nb1 a 0 v=1\n.op\n.sens v(a)\n", .form, 4 },
+        .{ "t\ns1 a 0 a 0 s\n.model s sw vt=1\n.sens v(a)\n.step temp 0 50 50\n", .form, 4 },
         // One name twice in a body, which ngspice 47 stops at too.
         .{ "t\nv1 a 0 1\nr1 a b 1k\nR1 b 0 1k\n.op\n", .structure, 4 },
         .{ "t\nv1 a 0 1\nx1 a s\n.subckt s p\nc_a_name_of_some_length p 0 1p\nr1 p 0 1\nC_a_name_of_some_Length p 0 1p\n.ends\n.op\n", .structure, 7 },
