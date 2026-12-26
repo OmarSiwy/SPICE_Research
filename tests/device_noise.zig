@@ -316,7 +316,7 @@ test "BSIM-CMG has one thermal source of its channel in each of its two equation
 test "BSIM-CMG's channel has one thermal noise, whatever part of it the gate's follows" {
     // Oracle: `models/bsimcmg.va` by hand, `tnoimod` 1. The channel has sid (1 - c^2) of its own and, through a node
     // of 1 S, c^2 sid of what the gate's noise follows: sid together. `rnoic` moves c and nothing else, and
-    // c = 0 leaves the second out. No flicker, and 1 Hz, where the gate's part, a capacitance's, is nothing.
+    // c = 0 leaves the second out. As good as no flicker (`noia` is to be above 0), and 1 Hz, where the gate's part, a capacitance's, is nothing.
     if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
     const gpa = testing.allocator;
     var whole: [2]f64 = undefined;
@@ -324,7 +324,7 @@ test "BSIM-CMG's channel has one thermal noise, whatever part of it the gate's f
     for (&whole, &channel, [_]f64{ 0, 0.395 }) |*density, *own, rnoic| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
-        const bench: Bench = .{ .name = "bsimcmg", .model = "bsimcmg", .sources = &.{ .{ .node = .a, .volts = 0.8 }, .{ .node = .c, .volts = 0.6 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 1e3 }}, .terminals = &.{ .b, .c, .none, .none, .none }, .card = &.{ .{ .name = "tnoimod", .value = 1 }, .{ .name = "rnoic", .value = rnoic }, .{ .name = "noia", .value = 0 }, .{ .name = "noib", .value = 0 }, .{ .name = "noic", .value = 0 } } };
+        const bench: Bench = .{ .name = "bsimcmg", .model = "bsimcmg", .sources = &.{ .{ .node = .a, .volts = 0.8 }, .{ .node = .c, .volts = 0.6 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 1e3 }}, .terminals = &.{ .b, .c, .none, .none, .none }, .card = &.{ .{ .name = "tnoimod", .value = 1 }, .{ .name = "rnoic", .value = rnoic }, .{ .name = "noia", .value = 1 }, .{ .name = "noib", .value = 0 }, .{ .name = "noic", .value = 0 } } };
         var circuit = try benchCircuit(gpa, bench, std.meta.stringToEnum(device.Kind, "bsimcmg").?);
         defer circuit.deinit();
         const result = try noiseOf(gpa, arena.allocator(), &circuit, 1, 1, 1);
