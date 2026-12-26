@@ -182,7 +182,7 @@ pass	dc/device_hfet2_output.sp
 pass	dc/device_hfet_id_vgs.sp	
 pass	dc/device_hicum2_gummel.sp	
 pass	dc/device_hicum2_output.sp	
-refused	dc/device_hisim2.sp	this build has no model 'hisim2_va' (zig build -Dmodels=... names those it has)
+refused	dc/device_hisim2.sp	HiSIM2 is not to be trusted here: two compilers of its file are up to 15 times apart
 refused	dc/device_hisimhv.sp	this build has no model 'hisimhv_va' (zig build -Dmodels=... names those it has)
 pass	dc/device_jfet2.sp	
 wrong	dc/device_jfet2_temp.sp	DC transfer characteristic: i(vgs)[49] = -9.1036308e-05, not -9.102832635071503e-05, 1.75328 tolerances off

@@ -110,10 +110,8 @@ const unjudged = [_][]const u8{
     "hisimhv_va",
     "hisimsoi",
     "hisimsotb",
-    "mosvar",
     "psp103_nqs",
     "psp104_nqs",
-    "r3_cmc",
 };
 
 /// What VerA makes of a model: its device, the device with the slopes only
