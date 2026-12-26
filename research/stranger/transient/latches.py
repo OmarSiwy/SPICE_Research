@@ -1,12 +1,13 @@
-"""Seventy-four latches begun by `.ic` under `uic`, beside those of states.py: unequal halves, one node of two, a register whose clock rises at zero, cells behind pass
-transistors that are on, triggers inside their window, cells near their balance, two NORs, thyristors; level 1, level 3, BSIM3, BSIM4 and bipolars.
-OURS=<circuit-spice> BEFORE=<circuit-spice of main> NG=<ngspice 47> latches.py [word of a circuit's name]     some four minutes for all
+"""A hundred and eight latches begun by `.ic` under `uic`, beside those of states.py: unequal halves, one node of two, a register whose clock rises at zero, cells behind pass
+transistors that are on, triggers inside their window, cells near their balance, two NORs, thyristors, sense amplifiers,
+cells of 0.8 and 5 V and with loads of 1 meg to 1 uF; level 1, level 3, BSIM3, BSIM4, bipolars and JFETs.
+OURS=<circuit-spice> BEFORE=<circuit-spice of main> NG=<ngspice 47> latches.py [word of a circuit's name]     some six minutes for all
 The truth is not what `.ic` asked for, since a write or an edge at time zero moves a cell by right: it is a run in fine steps, ngspice's or, where that gives up, ours, read at the
 same end. Right is within a quarter of the supply of it.
 Exit 1: BEFORE ends right and ours does not, or ngspice ends right and ours wrong where BEFORE is not wrong as well, so main against itself has none.
 Exit 0 is not "nothing is wrong": what is wrong and no fault, for BEFORE is wrong too or it gives up and ngspice is wrong, is named and counted behind the faults:
-95 of 1,422 runs on main 7b4ec915 to a print step of 1 ms. With the clocks mended and the three long steps, given-first-guess 02bb2500 against main 61622f92: none wrong for 180, 1,836 right for 1,049, 10 lost, all of them
-stops of two bipolar decks, 1,877 runs.
+95 of 1,422 runs on main 7b4ec915 to a print step of 1 ms. With the clocks mended and the three long steps, given-first-guess 02bb2500 against main 61622f92: none wrong for 194, 2,716 right
+for 1,614, 10 lost, all of them stops of two bipolar decks, 2,761 runs.
 On 26 December 2026 it found what 588 beginnings, 3,000 starts and the first 320 runs of states.py had not: a form that began anew at the full first length
 was right at every print step to 10 ns, and from 100 ns on 70 runs ended in a wrong state where main gives up, and 13 of main's right ones were lost."""
 import bisect, collections, os, sys
@@ -40,6 +41,10 @@ def six(bl, blb, word="1.8"):  # a cell behind two pass transistors
     return V + cell() + f"vw w 0 {word}\nmx1 bl w a 0 nch w=1u l=0.18u\nmx2 blb w b 0 nch w=1u l=0.18u\n" + bl + blb
 
 
+def nand(tag, a, b, o):
+    return f"mpa{tag} {o} {a} vdd vdd pch w=2u l=0.18u\nmpb{tag} {o} {b} vdd vdd pch w=2u l=0.18u\nmna{tag} {o} {a} s{tag} 0 nch w=2u l=0.18u\nmnb{tag} s{tag} {b} 0 0 nch w=2u l=0.18u\n"
+
+
 TRIGGER = V + "vi i 0 {0}\nmp1 u i vdd vdd pch w=4u l=0.18u\nmp2 a i u vdd pch w=4u l=0.18u\nmp3 0 a u vdd pch w=4u l=0.18u\nmn2 a i d 0 nch w=2u l=0.18u\nmn1 d i 0 0 nch w=2u l=0.18u\nmn3 vdd a d 0 nch w=2u l=0.18u\nca a 0 5f\n"
 BTRIGGER = BJT + "vcc vcc 0 5\nvi i 0 1.6\nr1 vcc x 4.7k\nr2 vcc a 1k\nr3 x y 10k\nr4 y 0 20k\nre e 0 200\nri i z 100\nq1 x z e qn\nq2 a y e qn\n"
 UNEQUAL = BJT + ".model qb npn is=1e-14 bf=40 br=1 rb=5 rc=1 cje=10p cjc=5p tf=0.3n tr=10n\nvcc vcc 0 5\nr1 vcc a 1k\nr2 vcc b 4.7k\nr3 a gb 10k\nr4 b ga 22k\nq1 a ga 0 qn\nq2 b gb 0 qb\n"
@@ -47,7 +52,9 @@ NOR = V + "vs s 0 0\nvr r 0 0\nmp1 u s vdd vdd pch w=4u l=0.18u\nmp2 a b u vdd p
 LOADS = "ca a 0 1f\ncb b 0 1f\n"
 HIGH, ONE_HIGH, ONE_LOW = ("v(a)=1.8 v(b)=0", "v(a)=0 v(b)=1.8"), ("v(a)=1.8", "v(b)=1.8"), ("v(a)=0 v(vdd)=1.8", "v(b)=0 v(vdd)=1.8")
 NEAR = ("v(a)=0.95 v(b)=0.85", "v(a)=0.85 v(b)=0.95")
-FAST, SLOW = ("10p", "200n"), ("200p", "20u")  # the step and the end of the run that is the truth
+FAST, MID, SLOW = ("10p", "200n"), ("2n", "2u"), ("200p", "20u")  # the step and the end of the run that is the truth
+JF = ".model jn njf vto=-2 beta=1m lambda=0.02 cgs=2p cgd=1p is=1e-14\n"
+HV = "".join(f".model {n} {n[0]}mos level=8 version=3.3.0 tox=12n vth0={v}\n" for n, v in (("nch", 0.8), ("pch", -0.9)))
 CIRCUITS = {}
 for kind, models in (("MOS1", OLD), ("level 3", LEVEL3), ("BSIM3", BSIM3), ("BSIM4", NEW)):
     CIRCUITS[f"cell of unequal halves, {kind}"] = (models + V + cell(wp=(1, 3), wn=(6, 0.5)) + "ca a 0 1f\ncb b 0 20f\n", HIGH, 1.8, FAST)
@@ -66,6 +73,14 @@ for kind, models in (("MOS1", OLD), ("level 3", LEVEL3), ("BSIM3", BSIM3), ("BSI
     CIRCUITS[f"two NORs, {kind}"] = (models + NOR, HIGH, 1.8, FAST)
     CIRCUITS[f"cell, by the capacitors' own ic, {kind}"] = (models + V + cell() + "ca a 0 1f ic={0}\ncb b 0 1f ic={1}\n", ((1.8, 0), (0, 1.8)), 1.8, FAST)
     CIRCUITS[f"cell behind a coil of 1 nH, {kind}"] = (models + V + "ls vdd vi 1n\nci vi 0 1p\n" + cell(supply="vi") + LOADS, tuple(s + " v(vi)=1.8" for s in HIGH), 1.8, FAST)
+    CIRCUITS[f"cell with loads of 1 meg, {kind}"] = (models + V + "ra vdd a 1meg\nrb vdd b 1meg\nmna a b 0 0 nch w=2u l=0.18u\nmnb b a 0 0 nch w=2u l=0.18u\nca a 0 2f\ncb b 0 2f\n", HIGH, 1.8, MID)
+    CIRCUITS[f"cell with 10 pF on its nodes, {kind}"] = (models + V + cell() + "ca a 0 10p\ncb b 0 10p\n", HIGH, 1.8, SLOW)
+    CIRCUITS[f"cell at 0.8 V, {kind}"] = (models + "vdd vdd 0 0.8\n" + cell() + "ca a 0 1f\ncb b 0 1f\n", ("v(a)=0.8 v(b)=0", "v(a)=0 v(b)=0.8"), 0.8, ("50p", "1u"))
+    CIRCUITS[f"two NANDs, one node given, {kind}"] = (models + V + "vs s 0 1.8\nvr r 0 1.8\n" + nand(1, "s", "b", "a") + nand(2, "r", "a", "b"), ("v(a)=1.8", "v(b)=1.8"), 1.8, FAST)
+    CIRCUITS[f"four inverters in a ring, two nodes given, {kind}"] = (models + V + inverter(1, "a", "b") + inverter(2, "b", "c") + inverter(3, "c", "d") + inverter(4, "d", "a"), ("v(a)=1.8 v(c)=1.8", "v(b)=1.8 v(d)=1.8"), 1.8, FAST)
+    CIRCUITS[f"sense amplifier, its foot opens at zero, {kind}"] = (models + V + "vf f 0 pulse(0 1.8 0 50p 50p 1k 2k)\nvg pg 0 pulse(1.8 0 0 50p 50p 1k 2k)\nmt t f 0 0 nch w=4u l=0.18u\nmh h pg vdd vdd pch w=8u l=0.18u\nmp1 a b h vdd pch w=2u l=0.18u\nmn1 a b t 0 nch w=2u l=0.18u\nmp2 b a h vdd pch w=2u l=0.18u\nmn2 b a t 0 nch w=2u l=0.18u\nca a 0 20f\ncb b 0 20f\n",
+                                                              ("v(a)=1 v(b)=0.8 v(h)=0.9 v(t)=0.9", "v(a)=0.8 v(b)=1 v(h)=0.9 v(t)=0.9"), 1.8, FAST)
+    CIRCUITS[f"a cell drives a cell through a gate, {kind}"] = (models + V + "vck ck 0 1.8\nvcb cb 0 0\n" + cell("a", "b", "x", wp=(1, 1), wn=(1, 1)) + cell("c", "d", "y", wp=(4, 4), wn=(6, 6)) + gate(1, "c", "a", "ck", "cb") + "ca a 0 1f\ncc c 0 1f\n", ("v(a)=1.8 v(d)=1.8", "v(b)=1.8 v(c)=1.8"), 1.8, FAST)
 CIRCUITS |= {
     "flip-flop of unequal halves": (UNEQUAL, ("v(a)=0.1 v(b)=5", "v(a)=5 v(b)=0.1"), 5, SLOW),
     "flip-flop of unequal halves, a node": (UNEQUAL, ("v(b)=5", "v(a)=5"), 5, SLOW),
@@ -77,6 +92,12 @@ CIRCUITS |= {
     "thyristor, the anode alone": (THYRISTOR, ("v(a)=1", "v(a)=20"), 20, SLOW),
     "thyristor, the gate alone": (THYRISTOR, ("v(g)=0.75", "v(g)=0"), 20, SLOW),
     "comparator with hysteresis": ("vcc vcc 0 5\nvi i 0 2.5\nr1 a p 100k\nr2 p r 10k\nvr r 0 2.5\nb1 o 0 v=2.5+2.5*tanh(1000*(v(p)-v(i)))\nro o a 100\nca a 0 10p\ncp p 0 1p\n", ("v(a)=5 v(p)=2.7", "v(a)=0 v(p)=2.3"), 5, SLOW),
+    "cell of 5 V, BSIM3": (HV + "vdd vdd 0 5\n" + cell(l=0.6) + "ca a 0 5f\ncb b 0 5f\n", ("v(a)=5 v(b)=0", "v(a)=0 v(b)=5"), 5, FAST),
+    "cell of 5 V given its balance less 50 mV, BSIM3": (HV + "vdd vdd 0 5\n" + cell(l=0.6) + "ca a 0 5f\ncb b 0 5f\n", ("v(a)=2.05 v(b)=2", "v(a)=2 v(b)=2.05"), 5, FAST),
+    "flip-flop of JFETs": (JF + "vdd vdd 0 12\nvss vss 0 -6\nr1 vdd a 4.7k\nr2 vdd b 4.7k\nr3 a gb 100k\nr4 gb vss 100k\nr5 b ga 100k\nr6 ga vss 100k\nj1 a ga 0 jn\nj2 b gb 0 jn\n", ("v(a)=1 v(b)=11 v(ga)=0 v(gb)=-3", "v(a)=11 v(b)=1 v(ga)=-3 v(gb)=0"), 12, SLOW),
+    "flip-flop with 1 uF on its nodes": (BJT + "vcc vcc 0 5\nr1 vcc a 1k\nr2 vcc b 1k\nr3 a gb 10k\nr4 b ga 10k\nq1 a ga 0 qn\nq2 b gb 0 qn\nca a 0 1u\ncb b 0 1u\n", ("v(a)=0.1 v(b)=5", "v(a)=5 v(b)=0.1"), 5, ("2u", "200m")),
+    "flip-flop with coils in its collectors": (BJT + "vcc vcc 0 5\nr1 vcc x 1k\nl1 x a 1u\nr2 vcc y 1k\nl2 y b 1u\nr3 a gb 10k\nr4 b ga 10k\nq1 a ga 0 qn\nq2 b gb 0 qn\n", ("v(a)=0.1 v(b)=5 v(x)=0.1 v(y)=5", "v(a)=5 v(b)=0.1 v(x)=5 v(y)=0.1"), 5, SLOW),
+    "a transistor's latch-up between wells": (BJT + "vdd vdd 0 3.3\nrw vdd nw 2k\nrs ps 0 1k\nq1 ps nw vdd qp\nq2 nw ps 0 qn\nrl vdd a 100\nq3 a ps 0 qn\n", ("v(nw)=2.5 v(ps)=0.8", "v(nw)=3.3 v(ps)=0"), 3.3, SLOW),
 }
 
 

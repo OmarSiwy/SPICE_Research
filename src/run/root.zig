@@ -21,6 +21,7 @@
 //! - `pub const Parameters`: one parameter table per analysis, by name.
 //! - `pub const Session = struct`: what one run is asked.
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
+//! - `pub const Unmet = struct`: what a cancelled query waited for.
 //! - `pub const Report = struct`: what one run returns, per query.
 //! - `pub const Evaluations`: what evaluated the devices.
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
@@ -68,6 +69,7 @@ pub const Evaluations = @import("evaluations.zig").Evaluations;
 pub const writeCurrent = @import("names.zig").writeCurrent;
 pub const Memory = @import("memory.zig").Memory;
 pub const Refusal = @import("refusal.zig").Refusal;
+pub const Unmet = @import("refusal.zig").Unmet;
 pub const Planned = @import("planning.zig").Planned;
 pub const Preview = @import("planning.zig").Preview;
 
@@ -134,6 +136,8 @@ pub const Report = struct {
     plans: []?plan.Plan,
     /// Why each query's batch did not run, or that of what it waited for and was cancelled with; or null.
     refusals: []?Refusal,
+    /// Per query that was cancelled the one it waited for that failed, which may be none of the session's; null for every other.
+    waited: []?Unmet,
     /// The noise sources of the devices that each noise query leaves out:
     /// not empty, its densities are too small wherever those matter (NO1).
     omitted_noise: []const []const device.Omission,
@@ -613,15 +617,18 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),
         .strayed = try arena.alloc(?registry.analysis.Strayed, query_count),
         .held_refused = if (spine.topology) |*topology| topology.held_refused else null,
-        .adrift = if (spine.structurally_singular or for (spine.continuation) |record| (if (record.adrift) break true) else false) try operating_point.adrift.of(arena, session.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }) else &.{},
+        .adrift = try operating_point.adrift.told(arena, session.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }, spine.continuation, spine.structurally_singular),
         .undecided = for (spine.continuation) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
+        .waited = try arena.alloc(?Unmet, query_count),
         .omitted_noise = try omittedNoise(arena, session),
         .evaluations = .of(session.circuit),
     };
+    const failed = try held.alloc(?Unmet, row_count);
+    for (failed, spine.row_queries, 0..) |*one, query, row| one.* = if (outcomes[schedule.laneOf(.from(@intCast(row)))] == .failed) .{ .query = query, .unbalanced = spine.continuation[row].unbalanced } else null;
     for (rows, 0..) |row, query| {
         const lane = schedule.laneOf(row);
         report.statuses[query] = outcomes[lane];
@@ -635,6 +642,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.published[query] = spine.published[row.index()];
         report.plans[query] = spine.plans[row.index()];
         report.refusals[query] = schedule.inherited(spine.refusals, row);
+        report.waited[query] = if (outcomes[lane] == .cancelled) schedule.inherited(failed, row) else null;
         const points = spine.waveforms[row.index()].points.items;
         // An analysis that publishes its own shape (a sweep's scale, complex
         // values, a table of its own columns) names its columns; the

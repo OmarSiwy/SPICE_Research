@@ -10,11 +10,12 @@
 //! The currents of an island sum to one value whatever its
 //! level, so an operating point's equations lack one: only its charge says
 //! where it stands (docs/DECISIONS.md C13, C18).
-//! Asked for once a climb has failed; it evaluates every device.
+//! Asked for once a climb has failed, and again at the point it ended on if nothing else helped; it evaluates every device.
 //! Cites: Nagel 1975 section 2.3.1 (a node needs a DC path to ground).
 //!
 //! Contents:
-//! - `pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site) Allocator.Error![]core.UnknownId`
+//! - `pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]core.UnknownId`
+//! - `pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId`
 //! - `pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []const core.UnknownId) bool`
 
 const std = @import("std");
@@ -25,6 +26,7 @@ const device = @import("device");
 const exec = @import("exec");
 const assembly = @import("assembly");
 const Circuit = core.circuit.Circuit;
+const Record = @import("solver").nonlinear.continuation.Record;
 
 /// Which way a device's partials are summed: its currents, or the volts they feel.
 const Side = enum { rows, columns };
@@ -165,9 +167,10 @@ const Choices = struct {
     }
 };
 
-/// The unknowns of `circuit`'s nodes that no DC current holds. The
-/// caller owns them. Errors: `OutOfMemory`.
-pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site) Allocator.Error![]core.UnknownId {
+/// The unknowns of `circuit`'s nodes that no DC current holds: whatever the
+/// volts, or with a point `at` (its unknowns, then ground) there, where a
+/// conductance may be nothing that is some elsewhere. The caller owns them. Errors: `OutOfMemory`.
+pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]core.UnknownId {
     var layout: assembly.Layout = try .init(gpa, circuit);
     defer layout.deinit(gpa);
     const n = circuit.unknown_count;
@@ -187,9 +190,9 @@ pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assem
     defer gpa.free(points);
     var span: f64 = 1;
     for (circuit.voltage_sources.volts) |volts| span = @max(span, @abs(volts));
-    for (points, 0..) |*volts, at| {
-        const spread = fractionOf(at / probe_count);
-        volts.* = if (at / probe_count == n) 0 else span * if (at % probe_count == 0) spread else 1 - spread;
+    for (points, 0..) |*volts, place| {
+        const spread = fractionOf(place / probe_count);
+        volts.* = if (at) |point| point[place / probe_count] else if (place / probe_count == n) 0 else span * if (place % probe_count == 0) spread else 1 - spread;
     }
     assembly.seedLimits(circuit, layout, &stage, points, pool);
     for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| assembly.linearize(plane, circuit, layout, &stage, points, pool, .w1, site);
@@ -225,6 +228,15 @@ pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assem
         break;
     };
     return nodes.toOwnedSlice(gpa);
+}
+
+/// The nodes the user of `records` is told of: those `of` finds whatever the
+/// volts where one of them needed it, or it is `asked`; else the first that
+/// strayed at its point. The caller owns them. Errors: `OutOfMemory`.
+pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId {
+    if (asked or for (records) |record| (if (record.adrift) break true) else false) return of(gpa, circuit, pool, site, null);
+    const stray = for (records) |record| (if (record.stray) |node| break node) else return &.{};
+    return gpa.dupe(core.UnknownId, &.{.from(stray)});
 }
 
 /// Whether one of `nodes`, ascending, is a terminal of a device that sums a

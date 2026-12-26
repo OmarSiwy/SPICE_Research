@@ -367,6 +367,8 @@ lin-shooting-lanes	bound 0% of a transient: it serves another analysis, and is n
 lin-hb-tables	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 r3-S7	built: `.pac`, `.hbac`, `.pnoise`, `.hbnoise`	closed, argued: a chain through the samples; the mean stays there
 hb-line	open: an analysis the core refuses for such circuits, no saving of time	open: as on a processor
+hb-twice	built: `.pac`, `.pnoise`; a warning under a typed `.hb`	as on a processor: a question of the reader's, whatever solves the period
+hb-spectrum	closed, measured: its verdict	closed, measured: its verdict
 lin-dense8	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 lin-noise-output	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 R1-A6k	no cost to a transient; inside A6 K outputs are K lanes on the same step factors	no cost to a transient; the same lanes
@@ -562,3 +564,4 @@ period-again	taken: a warning, no saving of time	the same run on the host: harmo
 period-again-pss	out: over the price of the period itself where an edge matters	the same second run; cheap beside a batch of periods, not measured
 cores-between	taken	does not apply: loops of the host
 given-cold	out: a memory cell ends between its states	not looked at: a card takes windows, which do not begin anew
+shared-noise	in: a list of rows a source, walked once a source and frequency	the same sum; no card runs a noise analysis today

@@ -261,10 +261,12 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
         };
         var white: f64 = 0;
         var flicker: f64 = 0;
-        for (sources.row, sources.return_row, 0..) |into, from, source| {
-            const re = adjoint.re[laneIndex(into, frequency, frequencies)] - adjoint.re[laneIndex(from, frequency, frequencies)];
-            const im = adjoint.im[laneIndex(into, frequency, frequencies)] - adjoint.im[laneIndex(from, frequency, frequencies)];
-            const contribution = (re * re + im * im) * sources.density[laneIndex(source, lane, count)];
+        for (sources.follows, 0..) |follows, source| {
+            if (follows) {
+                waveform.points.appendAssumeCapacity(0); // in its source's first row
+                continue;
+            }
+            const contribution = sources.power(source, lane, noise_sources.Gains{ .adjoint = .{ adjoint.re, adjoint.im }, .frequency = frequency, .frequencies = frequencies });
             if (!sources.flickers[source]) {
                 waveform.points.appendAssumeCapacity(contribution);
                 white += contribution;
