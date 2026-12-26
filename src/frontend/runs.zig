@@ -285,7 +285,7 @@ fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run
         } else unreachable; // nothing else asks for a node to be held
         const name = job.built.circuit.nodeName(.from(why.held.node.index()));
         if (std.math.isNan(why.held.stands)) return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a controlled source gives it its volts: leave it out, or start with 'uic'", .{ name, why.held.asked });
-        return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a source, or a node of the .ic behind a coil, has it at {d:.4} V when the transient starts", .{ name, why.held.asked, why.held.stands });
+        return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a source, or a node of the .ic behind a coil or a line, has it at {d:.4} V when the transient starts", .{ name, why.held.asked, why.held.stands });
     };
 }
 
@@ -314,12 +314,25 @@ fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run
     } else try notes.warn(&deck.outline.files, .unsettled, card, "{s} closes a loop of coils and sources alone: at rest a coil is a wire, and nothing says how the current divides. Give it its resistance in series, or start a transient with 'uic'", .{loop.coil});
 }
 
-/// Says of a `.hb` that found no period how many harmonics to ask for: too few for sharp edges is the likely reason.
+/// Says of a `.hb` that found no period how many harmonics to ask for: too few for sharp edges is the likely reason. What
+/// stands on a period that was not found says that it is that.
 fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
     for (report.statuses, report.refusals, job.asks) |status, refusal, asked| {
-        if (status != .failed or refusal != null or asked.shape != .harmonics) continue;
-        const solved = periodic.solvedWith(asked.shape.harmonics);
-        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "no period was found with the {d} harmonics it is solved with: sharp edges need more, so ask for {d}, or for a '.pss'", .{ solved, solved });
+        if (refusal != null) continue;
+        const control = deck.outline.controls.items[asked.control];
+        if (status == .failed and asked.shape == .harmonics) {
+            const given = asked.shape.harmonics;
+            const solved = periodic.solvedWith(given);
+            const more = @min(solved, periodic.harmonics_max);
+            if (more > given)
+                try notes.warn(&deck.outline.files, .unsettled, control.card, "no period was found with {d} harmonics, for which it is solved with {d}: sharp edges need more, so ask for {d}, or for a '.pss'", .{ given, solved, more })
+            else
+                try notes.warn(&deck.outline.files, .unsettled, control.card, "no period was found with {d} harmonics, the most there are: ask for a '.pss'", .{given});
+        } else if (status == .cancelled) switch (control.kind) {
+            .hbac, .hbnoise => try notes.warn(&deck.outline.files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
+            .pac, .pnoise => try notes.warn(&deck.outline.files, .unsettled, control.card, "the period this is about was not found: sharp edges need more harmonics than it is solved with, so ask with '.hb' for 64 or {d}", .{periodic.harmonics_max}),
+            else => {},
+        };
     }
 }
 

@@ -13,7 +13,7 @@
 //! Contents:
 //! - `pub const Flow`: one period of the trapezoid with its sensitivities, a lane batch (`flow.zig`).
 //! - `pub const Balance`, `pub const BalanceResult`, `pub const Hold`: harmonic balance of one query (`balance.zig`).
-//! - `pub const Conversion`, `pub const Direction`: the conversion matrix of an orbit, for PAC and PNOISE (`conversion.zig`).
+//! - `pub const Conversion`, `pub const Direction`, `pub const samplesOf`: the conversion matrix of an orbit, for PAC and PNOISE (`conversion.zig`).
 
 /// One period of the shooting flow.
 pub const Flow = @import("flow.zig").Flow;
@@ -25,6 +25,8 @@ pub const BalanceResult = @import("balance.zig").Result;
 pub const Hold = @import("balance.zig").Hold;
 /// The conversion matrix of a periodic orbit.
 pub const Conversion = @import("conversion.zig").Conversion;
+/// How many samples a published orbit has.
+pub const samplesOf = @import("conversion.zig").samplesOf;
 /// A forward or a transposed solve of the conversion matrix.
 pub const Direction = @import("conversion.zig").Direction;
 
