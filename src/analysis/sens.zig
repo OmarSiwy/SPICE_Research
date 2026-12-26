@@ -208,6 +208,7 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     const exact = parameters.exactCount(circuit);
     const total = parameters.count(circuit, row.devices);
     assert(row.output.index() < n);
+    assert(row.against != row.output);
 
     // DC: G at the point, the adjoint, df/dp and dx/dp of each exact parameter.
     const gathered = probe.begin(site.io);

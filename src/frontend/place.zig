@@ -17,7 +17,6 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const engine = @import("device");
-const coupling_module = @import("coupling.zig");
 const elaborate = @import("elaborate.zig");
 const extents_of = @import("extent.zig");
 const line_module = @import("line.zig");
@@ -166,7 +165,7 @@ const Placer = struct {
             }
             var ends = nodes.pair(at);
             if (rank != outlines.none) {
-                placer.wires.items[rank] = try placer.putWire(coupled, ends, place);
+                placer.wires.items[rank] = try placer.putWire(coupled.wire, ends, place);
                 ends[0] = placer.wires.items[rank].behind;
             }
             placer.coil.?.instance(placer.builder, ends, .{ .l = henries, .rs = 0 });
@@ -177,7 +176,7 @@ const Placer = struct {
         for (coupled.shares) |share| {
             const wire, const volts = .{ placer.wires.items[share.coil], placer.wires.items[share.other].volts };
             const ends: [2]NodeId = if (share.amount > 0) .{ wire.minus, wire.behind } else .{ wire.behind, wire.minus };
-            try placer.device(.{ .card = coupled.source, .parallel = @abs(share.amount) * coupling_module.sensed }, &.{ ends[0], ends[1], volts, core.circuit.ground }, wire.place, false);
+            try placer.device(.{ .card = coupled.source, .parallel = @abs(share.amount) }, &.{ ends[0], ends[1], volts, core.circuit.ground }, wire.place, false);
         }
         if (variant.starts.items.len > 0) try placer.begin(variant, nodes);
         const ladders = template.of('u');
@@ -277,13 +276,12 @@ const Placer = struct {
         placer.signals.appendAssumeCapacity(source);
     }
 
-    /// The wire before a coupled coil between `ends`: its current is the coil's, and the node `volts` stands for it.
-    fn putWire(placer: *Placer, coupled: *const coupling_module.Coupled, ends: [2]NodeId, place: Place) Error!Wire {
+    /// The wire before a coupled coil between `ends`: its current is the coil's, and `volts` as many volts.
+    fn putWire(placer: *Placer, card: u32, ends: [2]NodeId, place: Place) Error!Wire {
         const behind = try placer.own(place);
         const volts = placer.builder.node(try placer.arena.print("{c}{c}{s}", .{ hidden, hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)) }));
-        try placer.device(.{ .card = coupled.wire, .parallel = 1 }, &.{ core.circuit.ground, volts, ends[0], behind }, place, true);
-        try placer.device(.{ .card = coupled.source, .parallel = coupling_module.sensed }, &.{ volts, core.circuit.ground, volts, core.circuit.ground }, place, false);
-        return .{ .behind = behind, .volts = volts, .minus = ends[1], .place = place, .instance = @intCast(placer.lists[coupled.wire].items.len - 1) };
+        try placer.device(.{ .card = card, .parallel = 1 }, &.{ volts, core.circuit.ground, ends[0], behind }, place, true);
+        return .{ .behind = behind, .volts = volts, .minus = ends[1], .place = place, .instance = @intCast(placer.lists[card].items.len - 1) };
     }
 
     /// Notes where the capacitors and coils of `variant` start; its coils are the last in the list of them all.
@@ -310,7 +308,7 @@ const Placer = struct {
             for (coupled.shares) |share| whole += if (share.coil == rank) share.amount * amperes[share.other] else 0;
             try placer.begun.append(placer.arena, .{ .list = coils, .instance = @intCast(first + row), .amperes = whole });
             try placer.begun.append(placer.arena, .{ .list = coupled.wire, .instance = wire.instance, .amperes = amperes[rank] });
-            try placer.charges.append(placer.elaborator.kept, .{ .ends = .{ wire.volts, core.circuit.ground }, .volts = amperes[rank] / coupling_module.sensed, .place = wire.place });
+            try placer.charges.append(placer.elaborator.kept, .{ .ends = .{ wire.volts, core.circuit.ground }, .volts = amperes[rank], .place = wire.place });
         };
     }
 
@@ -512,7 +510,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         }
         if (variant.coupled.count > 0) {
             counts[variant.coupled.wire] += times * variant.coupled.count;
-            counts[variant.coupled.source] += times * (variant.coupled.count + variant.coupled.shares.len);
+            counts[variant.coupled.source] += times * variant.coupled.shares.len;
         }
         for (variant.template.of('u').tail) |tail| {
             const line = &variant.ladders[tail];

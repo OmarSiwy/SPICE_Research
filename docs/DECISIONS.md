@@ -1491,6 +1491,25 @@ rungs. (4) 6 lines.
 
 ## The transient loop and B5 (plan phase 2)
 
+**C18. A node strays where no current can come to it from ground, or none feels it against ground.** (25 December 2026; found by `espice`.)
+*The fault.* A gate between two capacitors came to rest, and the same gate with `rgatemod=1` or 2 ended as not complete at the right volts, in `.op`, `.tran` and `.ac`: it passes a current to its own inner node,
+and `adrift.of` put every unknown of a device that carries a current and moves one into one set. So no node was stray, the settling in time found the point, and Newton at rest was asked to confirm it on a singular matrix.
+*The rule* has two graphs, for a level hangs on two things. In the first two nodes are together where a device can pass a current from one to the other, in the second where some current feels the one against the other; a node
+that is off ground in either is adrift. Within a device two nodes are together unless a set of its nodes with one of them alone sums to nothing, by rows in the first graph and by columns in the second, in
+the partials at two probe points and to 1e-13 of the largest beside them. Of up to 16 nodes, ground among them, every set is asked.
+*Not by columns alone:* a gate and its inner node moved together do change a current, the drain's; what is nothing is the sum of their rows. For the output of a current source it is the other way round.
+*Not by the pattern:* with `rgatemod=2` the resistance follows the channel's current, so that the gate's rows read the drain too, and only their sum is nothing.
+*Not in one graph,* as it was: a source that takes current out of `x` by `v(x, z)` with `z` held sets `x` to `z`, and stood as adrift.
+*What went of the old rule:* the pattern (`dcPatternOf`), and with it "carries a current" and "moves one" of each unknown by itself, the one set they made, and what request 82 had added to it, that a node carries or moves where any
+of its terminals does; terminals on one node are added up now. What stayed: resistors and sources tie their ends, and `bendsPath`. The file is some 80 lines longer, and asking costs one evaluation of every device at two points where it was a table a card: of a whole `.op` 0.6 to 4.4% more instructions on
+`digital_pll`, `pc_frame`, `caravel_clocking`, `smult20` and `dac`, the smallest, where it is most. Those five, `caravel_clocking_use` and `digital_pll_use` keep every byte of their point and every word that is told.
+*Held by* fourteen wirings by hand (`tests/late_rungs.zig`) and the deck itself, 0.557332 V at rgatemod 0, 1 and 2 (`tests/frontend/root.zig`), both red before. ngspice 47 gives 0.55713 and 0.55696 there and this same number with its transient op at steps of 1 ps: it has no gmin at such a node either and ends by a transient of its own, whose step is what is left.
+*Not mended:* with `rgatemod=3` both programs find 0 V, by a pivot that rounding leaves, and the rule is not asked.
+*Nor is a gate that leaks behind its resistance* (`igcmod=1 igbmod=1` with `rgatemod=1`): it ends as not complete, at 0.476 V where the same gate without the resistance has 0. Its leak at rest is 3e-17 S
+beside 0.06 S of the gate, and the factor takes what is left of the pivot for rounding. That it is this and nothing else: `rshg` alone, 5, 50, 500, 5e3 and 5e4 ohm a square, has the leak at some 5e-16, 5e-15, 5e-14, 5e-13 and 5e-12 of the
+gate's own siemens; the first three stop, the other two and all above them end at 0 V. *A lead, for a real deck that needs it:* ask the rule at the point where the matrix was singular, so that such a node counts as stray and keeps its charge. At the probe points
+the leak is larger, so the node is no stray one either; and time would need some ten minutes to bring it to rest, so where the settling stops is chance (0.476 V, 0.019 V).
+
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
 `Builder.voltageWaveform` stores a shape (constant, step, pulse, sine,
 piecewise-linear) as a kind and a run of parameters in the source table;
@@ -4589,6 +4608,22 @@ every branch's is; ngspice 47 takes 1,245 for 1,179 on the same circuit, and 1.1
 *Not taken:* the sources out of the exact factor's matrix as in a linear circuit (AS2 without its condition). It gives what pairing gives where the planner holds the factor, and nothing where a coil or a controlled source is about.
 *To close the gap* the two nodes would have to be one from the assembly on, the current read from the residual of the one that is gone, and no longer tested. While it is tested as ngspice tests it, the iterations alone are 1.057.
 *Every other deck* keeps its bytes: 86 of the 87 decks both programs can run, the one that moves has the ammeters.
+*Is it still worth its 148 lines, now that HF17 stands?* (25 December 2026; the line, written before its run.) HF17 lets the held factor run beside a controlled source, the one
+deck of the three that pairing had helped where the planner chooses. Two programs of one tree, the second with `Pairs.init` that finds none; instructions on one worker, the second over
+the first, each program twice so that its own spread is known. Cases a deck reaches by itself, with no pin: `logic_1k` and `logic_10k` with an ammeter in the drain of every p, alone, beside a coil, beside an `E`, beside an `H`, which
+HF17 refuses; and of `logic_1k` with the ammeters the `.op`, an `.ac` of 100 points and a `.noise`, which have no held factor at all. *It stays* if any of them takes 1.10 or more without it; it goes
+if all stay under 1.03; between the two the owner's word decides.
+*Result: it stays.* Instructions without the pairing over with it, each program run twice and a millionth apart, one worker, no pin:
+
+| | alone | coil | `E` | `H` |
+|---|---|---|---|---|
+| `logic_1k` | 0.916 | 0.992 | 0.917 | 1.654 |
+| `logic_10k` | 1.258 | 1.093 | 1.258 | 4.518 |
+
+and of `logic_1k` the `.op` 1.041, the `.ac` 1.140 and the `.noise` 1.042. Without ammeters nothing moves, a byte neither. Five of the eleven are over 1.10. HF17 did what was hoped of it, a deck with an `E` counts what the one without does, but the pairing still
+saves a fifth of the run at ten thousand transistors, by the exact factors behind the held one as I read it, which is not counted apart; where the held factor is refused (`H`) or there is none (`.ac`) the pairing is all there is.
+*Against it:* at a thousand transistors the run is 8% less without it, and why is not looked into. The answers are the same to rounding where the exact factor serves, and within 1.6e-8 V where the held one does; with the coil 818 points for 815.
+These are instructions and not the clock.
 
 ## Step control on the devices' charges (plan step 0)
 
@@ -6889,8 +6924,7 @@ GlobalFoundries' smallest 3.3 V pair, 12,000 runs for 3,000: mismatch n 23.98 an
 **NL24. Coupled coils are parts the core has.** A coil of the flux `L1 i1 + M i2` is put as its own inductance behind a wire whose current is `i1`, with a source beside it that gives it `(M / L1) i2` more (`coupling.zig`, `place.zig`): it carries `j1 = i1 + (M / L1) i2`, and `L1 j1` is its whole flux.
 *Why not a device of its own in the core* (`research/lines/README.md`, whose plan this replaces for `K`): ngspice's step control tests a coil's whole flux, own and foreign (`ind/indtrunc.c` over `indload.c`), and a coupling as a device beside the coils leaves that sum lying across two batches. Here it is the coil's own charge, tested by the rule that is there.
 *Why not the inverse of the inductances,* by which the coils would come apart whole: `k = 1` has none, an impossible group asks for a negative coil, and it fills up (1.35 s for 0.22 at 100 coils).
-*Sensed by an `F`, since 25 December 2026:* the current of the wire goes into a node with one microsiemens to ground, so that the node stands at a megavolt an ampere, and the couplings read it there with a millionth of their share. An `H` in its place, which the first form had, needs a current of its own that reads another current, and that refuses the held factor for the whole circuit (HF17): two coupled coils beside ten thousand transistors, 360 ps on one thread, 3.0 s and now 0.8. At one siemens in place of a microsiemens the held solve stopped a whole test away at the coil's node (`coupling.zig`, `sensed`).
-*Cost:* three unknowns more a coupled coil, two nodes and the wire's current (four with the `H`; the first count said three), and two sources a coupling, all sources of one card and so of one batch, and one more a coil for the conductance. Nothing for a coil that no `K` names. *Ceiling:* the test of a group is one dense matrix over a body's coupled coils; thousands of them would want their groups apart, and a package's worth of couplings a batch in the core.
+*Cost:* three unknowns more a coupled coil and two sources a coupling, all sources of one card and so of one batch. Nothing for a coil that no `K` names. *Ceiling:* the test of a group is one dense matrix over a body's coupled coils; thousands of them would want their groups apart, and a package's worth of couplings a batch in the core.
 *Refused:* a group whose matrix of couplings has a negative direction, by its Cholesky over all of them and not each `k` by itself, at the card that breaks it. `k = 1` leaves a coil nothing of its own, and passes. *Not as ngspice:* `m=` on a call is so many transformers side by side, `M / m`; ngspice halves the coils and keeps `M`, whose pair then has twice the `k`.
 *Held by* closed forms (`v2 = w M i1`; the two modes of two equal coils, whose error a halved step quarters) and ngspice 47's `K`, whose time points ours are, 1,419 and 1,419: at most 3.2e-11 V of 0.72 apart over 1 us for `k` of 0.5, -0.5, 0.999 and 1, three coils 7.4e-13. 200 coils with 3,429 couplings take 0.26 s for 0.31 (the whole program, a clock not taken alone).
 
