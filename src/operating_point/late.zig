@@ -251,13 +251,14 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     defer planes.deinit(gpa);
     var state: newton.State = try .init(gpa, 1, context.accuracy.itl4);
     defer state.deinit(gpa);
-    const room = try gpa.alloc(f64, 4 * n + 1 + pattern.slotCount());
+    const room = try gpa.alloc(f64, 5 * n + 1 + pattern.slotCount());
     defer gpa.free(room);
     const charge = room[0..n];
     const history = room[n..][0..n];
     const step = room[2 * n ..][0..n];
     const next = room[3 * n ..][0 .. n + 1];
-    const jacobian_step = room[4 * n + 1 ..];
+    const jacobian_step = room[4 * n + 1 ..][0..pattern.slotCount()];
+    const magnitude = room[4 * n + 1 + pattern.slotCount() ..];
 
     // The step-size planes at zero; then the charges at the start.
     @memset(next, 0);
@@ -302,6 +303,14 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
             for (step, planes.residual) |*entry, residual| entry.* = -residual;
             sparse_lu.solve(&numeric, step, pool, width);
             assembly.limitedLanes(circuit, layout, &stage, state.limited);
+            // What it is left with may be rounding alone, as in a transient's step (DECISIONS SC18): cut short, a step beside a large capacitor is only that.
+            if (state.iterations[0] + 2 == context.accuracy.itl4) try stage.foretold.keep(gpa, &stage, next);
+            if (state.verdicts[0] == .active and state.iterations[0] + 1 == context.accuracy.itl4 and !state.limited[0] and stage.foretold.holds(circuit, layout, &stage, next, system.voltage, context.accuracy, 0) and
+                T.isRounding(&system, &planes, stage.padded(), next[0..n], .{ .weights = &weight, .jacobian_step = jacobian_step, .history = history }, context.accuracy.vntol, 0, magnitude))
+            {
+                state.verdicts[0] = .converged;
+                state.iterations[0] += 1;
+            }
             newton.accept(&state, next[0..n], step, system.voltage, options, pool, width);
             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 1);
         }
