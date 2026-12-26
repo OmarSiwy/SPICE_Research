@@ -86,6 +86,7 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - A MESFET of level 2 whose gate stands at its flat band, some 0.87 V, has no small signal and no transient here: the run says `NOT COMPLETE`. ngspice goes on with ten million farads at the gate, for its formula divides by a depth that is 0 there. With 10 ohms at source and drain (`rs`, `rd`) or 50 at the gate (`rg`) both programs answer, and alike to four digits.
 - `.options tnom` holds for VBIC too, and `af` is 1 where a BSIM2 card leaves it out, as ngspice's manual says; the program does neither.
 - The small signal of `sqrt(x)` where `x` is exactly 0 is 0 here and 1e32 in ngspice; by hand it is infinite.
+- A pulse that begins sooner than the first step of a long run ends, 1 ns after the start of 20 s for one, is run here. ngspice steps over it and says nothing: its source stands at the first value all the way.
 - `.step` is ESpice's; ngspice has no such card.
 - Statistical functions give their nominal value, but under an `.mc`. Its numbers are not ngspice's, only their spread is: a run is the same on any number of threads, alone or among others.
 - A `.param` with a random function is drawn once a run, so all that use it move together. ngspice draws anew at every use: with SkyWater's process variation on, two equal transistors on one chip are uncorrelated there (-0.04 over 200 runs), and a current mirror looks far worse than it is.
