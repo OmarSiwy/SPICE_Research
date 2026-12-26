@@ -135,6 +135,27 @@ test "the pick is the quicker thread count, a pin is kept, and the rounds bound 
     try testing.expect(@as(f64, @floatFromInt(report.steps[0].accepted + report.steps[0].rejected)) >= steps.low);
 }
 
+test "the forecast knows that a line holds the steps to half its delay" {
+    // Oracle: by hand: 100 ns in steps of 0.65 ns at most, half the line's delay, are 153.8 at the least, where the 2 ns asked for would be 50; and the run's own count.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try @import("fixtures/lined.zig").lined(gpa, 10, .open);
+    defer circuit.deinit();
+    const calibration = try calibrationOf(arena.allocator(), &circuit);
+    var session = transient(&circuit, &calibration.machine);
+    session.parameters.tran = &.{.{ .end = 100e-9, .print_step = 2e-9 }};
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
+    const least = answer.pick().?.queries[0].forecast.?.rounds.steps.low;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, session);
+    try testing.expect(least >= 153.8);
+    try testing.expect(@as(f64, @floatFromInt(report.steps[0].accepted + report.steps[0].rejected)) >= least);
+}
+
 test "a run's record gives the same circuit its own counts back, and only it" {
     // Oracle: the report of the run the record was made from.
     const gpa = testing.allocator;

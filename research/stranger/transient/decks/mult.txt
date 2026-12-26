@@ -1,0 +1,167 @@
+=== d-m
+v1 a 0 pulse(1 -5 20n 1n 1n 60n 200n)
+r1 a b 1k
+d1 b 0 dm m=3
+.model dm d is=1e-14 cjo=2p tt=10n rs=5
+.tran 0.1n 100n
+=== d-temp
+v1 a 0 pulse(1 -5 20n 1n 1n 60n 200n)
+r1 a b 1k
+d1 b 0 dm temp=100
+.model dm d is=1e-14 cjo=2p tt=10n rs=5 cta=1m tt1=1m
+.tran 0.1n 100n
+=== d-dtemp
+v1 a 0 pulse(1 -5 20n 1n 1n 60n 200n)
+r1 a b 1k
+d1 b 0 dm dtemp=50
+.model dm d is=1e-14 cjo=2p tt=10n rs=5
+.tran 0.1n 100n
+=== q-m
+vcc c1 0 5
+rc c1 c 500
+v1 a 0 pulse(5 0 20n 1n 1n 100n 300n)
+rb a b 5k
+q1 c b 0 qm m=3
+.model qm npn bf=100 is=1e-15 cje=1p cjc=0.5p tf=0.1n tr=30n rb=100 rc=10 re=1
+.tran 0.1n 100n
+=== q-temp
+vcc c1 0 5
+rc c1 c 500
+v1 a 0 pulse(5 0 20n 1n 1n 100n 300n)
+rb a b 5k
+q1 c b 0 qm temp=100
+.model qm npn bf=100 is=1e-15 cje=1p cjc=0.5p tf=0.1n tr=30n rb=100 rc=10 re=1 xtb=1.5
+.tran 0.1n 100n
+=== m-m
+.model n nmos level=1 vto=0.7 kp=100u cgso=0.3n cgdo=0.3n cj=0.5m tox=10n
+vdd vdd 0 3.3
+r1 vdd o 5k
+vi i 0 pulse(0 3.3 1n 0.1n 0.1n 2n 5n)
+rg i g 1k
+m1 o g 0 0 n w=2u l=0.5u ad=2p as=2p m=4
+.tran 0.02n 10n
+=== m3-m
+.model n nmos level=8 version=3.3.0 vth0=0.5 tox=5n
+vdd vdd 0 1.8
+r1 vdd o 5k
+vi i 0 pulse(0 1.8 1n 0.1n 0.1n 2n 5n)
+rg i g 1k
+m1 o g 0 0 n w=2u l=0.25u ad=2p as=2p pd=6u ps=6u m=4
+.tran 0.02n 10n
+=== m4-m-nf
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4
+vdd vdd 0 1.2
+r1 vdd o 5k
+vi i 0 pulse(0 1.2 1n 0.1n 0.1n 2n 5n)
+rg i g 1k
+m1 o g 0 0 n w=2u l=0.1u nf=4 m=2
+.tran 0.02n 10n
+=== j-m
+.model jn njf vto=-2 beta=1m cgs=2p cgd=1p
+vdd vdd 0 10
+rd vdd d 500
+vg g 0 pulse(-4 0 5n 0.5n 0.5n 20n 50n)
+rg g gi 100
+j1 d gi 0 jn m=3
+.tran 0.1n 50n
+=== j-area
+.model jn njf vto=-2 beta=1m cgs=2p cgd=1p rd=10 rs=10
+vdd vdd 0 10
+rd vdd d 500
+vg g 0 pulse(-4 0 5n 0.5n 0.5n 20n 50n)
+rg g gi 100
+j1 d gi 0 jn 3
+.tran 0.1n 50n
+=== vd-m
+.model vd vdmos nchan vto=3 kp=1 rd=20m rs=10m rg=3 cgdmax=100p cgdmin=10p cgs=100p cjo=100p
+vdd vdd 0 20
+rl vdd d 10
+vg g 0 pulse(0 10 100n 10n 10n 500n 2u)
+rg g gi 10
+m1 d gi 0 vd m=3
+.tran 2n 1u
+=== x-m
+.subckt cell a b
+r1 a m 1k
+d1 m b dm
+c1 m b 1p
+l1 a n 10n
+r2 n b 10k
+.ends
+.model dm d is=1e-14 cjo=2p tt=10n
+v1 a 0 pulse(1 -5 20n 1n 1n 60n 200n)
+rs a c 200
+x1 c 0 cell m=3
+.tran 0.1n 100n
+=== c-model
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 3n 10n)
+r1 a b 1k
+c1 b 0 cm w=10u l=10u
+.model cm c cj=1m cjsw=1n
+.tran 0.05n 10n
+=== c-tc-vc
+.temp 100
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 3n 10n)
+r1 a b 1k
+c1 b 0 1p tc1=2m tc2=1u
+.tran 0.05n 10n
+=== l-model
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 3n 10n)
+r1 a b 50
+l1 b 0 lm nt=10
+.model lm l csect=1e-6 length=1m
+.tran 0.05n 10n
+=== k-m
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 50
+l1 b 0 100n m=2
+l2 c 0 100n m=3
+k1 l1 l2 0.8
+r2 c 0 50
+.tran 0.05n 20n
+=== k-sub
+.subckt tr a b
+l1 a 0 100n
+l2 b 0 100n
+k1 l1 l2 0.9
+.ends
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 50
+x1 b c tr
+x2 c d tr
+r2 c 0 50
+r3 d 0 50
+.tran 0.05n 20n
+=== s-m
+v1 c 0 sin(0 1 100meg)
+v2 a 0 1
+s1 a b c 0 sw m=2
+r1 b 0 100
+c1 b 0 1p
+.model sw sw vt=0.3 vh=0 ron=100 roff=1meg
+.tran 0.05n 30n
+=== sources-m
+i1 0 b pulse(0 1m 1n 0.2n 0.2n 2n 5n) m=2
+r1 b 0 1k
+c1 b 0 0.5p
+g1 0 c b 0 1m m=3
+rc c 0 1k
+f1 0 d v0 2 m=2
+v0 b e 0
+re e 0 1k
+rd d 0 1k
+.tran 0.1n 12n
+=== r-ac-dc
+v1 a 0 pulse(0 1 1n 0.2n 0.2n 2n 5n)
+r1 a b 1k ac=5k
+c1 b 0 0.5p
+.tran 0.1n 12n
+=== scale-option
+.options scale=1u
+.model n nmos level=1 vto=0.7 kp=100u cgso=0.3n cgdo=0.3n cj=0.5m tox=10n
+vdd vdd 0 3.3
+r1 vdd o 5k
+vi i 0 pulse(0 3.3 1n 0.1n 0.1n 2n 5n)
+rg i g 1k
+m1 o g 0 0 n w=2 l=0.5 ad=2 as=2
+.tran 0.02n 10n

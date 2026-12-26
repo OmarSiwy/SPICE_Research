@@ -94,6 +94,10 @@ const Fixture = struct {
     rc_given: Deck,
     rc_held: Deck,
     sky130_cells: Deck,
+    line_matched: Deck,
+    line_open: Deck,
+    line_shorted: Deck,
+    line_ring: Deck,
     rectifier: Deck,
     inverter_chain: Deck,
     bsim4_chain: Deck,
@@ -331,7 +335,7 @@ fn checkUpdated(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []co
 /// the reference's times; the default run on ngspice's points (times within
 /// a thousandth of the print step), within the deck's tolerance at each,
 /// with as many rejections and iterations within 1 percent, those counted that
-/// a circuit without a device leaves out: ngspice's confirming one of each
+/// a linear circuit leaves out: ngspice's confirming one of each
 /// attempt whose factor stands (DECISIONS SC16). `counted` leaves
 /// out where the default run's points lie and what they hold.
 fn checkDeck(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []const []const u8, points: enum { same, counted }) !void {
@@ -350,7 +354,7 @@ fn checkDeck(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []const
     }
     try testing.expectEqual(deck.default_rejected, default.steps.rejected);
     const steps = default.steps;
-    const left_out = if (circuit.batches.len == 0) steps.accepted + steps.rejected - steps.factors else 0;
+    const left_out = if (circuit.isLinear()) steps.accepted + steps.rejected - steps.factors else 0;
     const iterations: f64 = @floatFromInt(steps.iterations + left_out);
     try testing.expect(@abs(iterations - @as(f64, @floatFromInt(deck.default_iterations))) <= 0.01 * iterations);
 }
@@ -471,6 +475,30 @@ test "a node to be held that something holds already is left out at the same vol
         if (case.c == 0) try testing.expectEqualSlices(f64, plain, volts);
         try testing.expectApproxEqAbs(case.c, volts[2], 1e-9);
         try testing.expectApproxEqAbs(case.c, volts[3], 1e-9);
+    }
+}
+
+test "lines without loss, matched, open, shorted and two in a ring: ngspice's values, on fewer points" {
+    // Oracle: ngspice 47 on the same decks with steps of 2 ps, at its times: within 2 uV, with those steps and at the default control. There ngspice takes 115, 238,
+    // 238 and 1,337 points and is 4.912 mV from its own fine run in the ring, for the edge of a small echo that rides on a larger one's changes the slope by too little
+    // to be a corner to it.
+    const gpa = testing.allocator;
+    const nodes: []const []const u8 = &.{ "v(a)", "v(b)" };
+    inline for (.{ "line_matched", "line_open", "line_shorted", "line_ring" }, .{ 50, 10, 10, 1e3 }, [_]@import("fixtures/lined.zig").End{ .{ .ohms = 50 }, .open, .shorted, .ring }) |name, source, end| {
+        errdefer std.debug.print("{s}\n", .{name});
+        const deck: Deck = @field(fixture, name);
+        var circuit = try @import("fixtures/lined.zig").lined(gpa, source, end);
+        defer circuit.deinit();
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        for ([2]f64{ fixture.cap, 0 }) |step_max| {
+            const ran = try runDeck(gpa, arena.allocator(), &pool, &circuit, deck, step_max, .linearised);
+            errdefer std.debug.print("{e} V, {d} points\n", .{ deviation(ran.result, deck.capped, nodes), ran.result.npoints });
+            try testing.expect(deviation(ran.result, deck.capped, nodes) <= 2e-6);
+            if (step_max == 0) try testing.expect(ran.result.npoints <= deck.default.times.len);
+        }
     }
 }
 

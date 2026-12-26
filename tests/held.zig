@@ -83,9 +83,10 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, params: tran.Params, pi
 /// capacitor to ground, `chords` to nodes drawn at random, and one
 /// square-law transistor: few entries that fill in to a thick factor. With
 /// `currents` an ammeter behind the pulse, one between two nodes and a
-/// coil; or two ammeters across one pair of nodes, whose currents no equation tells apart. `linear` is `taken` without the transistor.
+/// coil; or two ammeters across one pair of nodes, whose currents no equation tells apart; or three lines of 4 ps,
+/// one from the pulse itself and one whose ends share a node. `linear` is `taken` without the transistor.
 /// Or `controlled`: a voltage of twice one node's behind a resistance on another, and twice the current of a capacitor hung on a third into a fourth.
-fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken, looped, linear, controlled }) !Circuit {
+fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken, looped, linear, controlled, lined }) !Circuit {
     const taken = currents == .taken or currents == .linear;
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = nodes + 4, .name_bytes = 8 * nodes, .voltage_sources = 3, .waveform_values = 7, .resistors = nodes + 1, .capacitors = nodes * (1 + chords) + 1, .batches = 3 });
     errdefer b.deinit();
@@ -101,6 +102,11 @@ fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken,
     if (taken or currents == .looped) b.voltageSource(ids[7], ids[90], 0);
     if (currents == .looped) b.voltageSource(ids[7], ids[90], 0);
     if (taken) (try device.card(&b, .lrs, .{}, 1)).instance(&b, .{ ids[20], ids[200] }, .{ .l = 1e-9, .rs = 0.5 });
+    if (currents == .lined) {
+        const lines = try device.card(&b, .line, .{}, 3);
+        lines.instance(&b, .{ ids[40], ids[60], ids[300], ids[60] }, .{ .seconds = 4e-12 });
+        for ([2]core.circuit.NodeId{ ids[20], in }, [2]core.circuit.NodeId{ ids[200], ids[30] }) |near, far| lines.instance(&b, .{ near, core.circuit.ground, far, core.circuit.ground }, .{ .seconds = 4e-12 });
+    }
     for (ids, 0..) |id, index| {
         b.resistor(if (index == 0) fed else ids[index - 1], id, 100);
         b.capacitor(id, core.circuit.ground, 1e-15);
@@ -242,6 +248,17 @@ test "a coil and two ammeters leave a circuit its held factor, and two sources a
     try testing.expectEqualStrings("i(batch0.0.0) lrs n20 n200", writer.buffered());
 }
 
+test "lines without loss leave a circuit its held factor, one straight at a source and one with a node at both ends" {
+    // Oracle: the same run with sparse LU pinned, as in the first test. In time an end's equation reads its own volts and current alone.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var circuit = try tangle(testing.allocator, 400, 3, .lined);
+    defer circuit.deinit();
+    const did = try expectSame(arena.allocator(), &circuit, .{ .end = 40e-12, .print_step = 2e-12 }, .{}, 1e-5, 4);
+    try testing.expect(did.solves > 20);
+    try testing.expectEqual(@as(u64, 0), did.fallbacks + did.chosen_exact);
+}
+
 test "a voltage and a current that others control leave a circuit its held factor" {
     // Oracle: the exact runs, as above, and the planner's own choice of the held factor, which such a source refused to the whole circuit.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -276,6 +293,36 @@ test "a linear circuit behind a held factor is solved once a step, to the exact 
         var greatest: f64 = 0;
         for (0..want.results[0].npoints) |point| greatest = @max(greatest, @abs(want.results[0].data[point * stride + column]));
         for (0..want.results[0].npoints) |point| try testing.expectApproxEqAbs(want.results[0].data[point * stride + column], got.results[0].data[point * stride + column], 1e-5 * greatest + 1e-9);
+    }
+}
+
+test "a linear circuit with a coil leaves given volts behind a held factor as behind the exact one" {
+    // Oracle: the same run with sparse LU pinned: its steps, and answers within 1e-5 of each column's greatest. The first step from given volts has to
+    // balance as well (DECISIONS C12), which the shortcut of one solve a step judged by the volts it left: from any but zero no step was ever accepted.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var circuit = try tangle(testing.allocator, 300, 4, .linear);
+    defer circuit.deinit();
+    const start = try arena.allocator().alloc(f64, circuit.unknown_count);
+    @memset(start, 0);
+    start[150] = 0.5;
+    const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 0.4e-9, .print_step = 4e-12, .start = .{ .initial = start } }} };
+    const want = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{ .linear = .sparse_lu }, .{}, 1);
+    try testing.expectEqual(.complete, want.statuses[0]);
+    const stride = want.results[0].varnames.len;
+    // Pinned, and as the planner chooses for a deck that asks for nothing.
+    for ([_]plan.Overrides{ .{ .linear = .held_factor }, .{} }) |pins| {
+        const got = try solve(arena.allocator(), &circuit, &one_tran, parameters, pins, .{}, 1);
+        try testing.expectEqual(plan.Linear.held_factor, got.plans[0].?.what.linear);
+        try testing.expectEqual(.complete, got.statuses[0]);
+        // One solve more than steps, in the first; every later step is solved once.
+        try testing.expectEqual(got.steps[0].accepted + got.steps[0].rejected + 1, got.steps[0].iterations);
+        try testing.expectEqual(want.steps[0].accepted, got.steps[0].accepted);
+        for (0..stride) |column| {
+            var greatest: f64 = 0;
+            for (0..want.results[0].npoints) |point| greatest = @max(greatest, @abs(want.results[0].data[point * stride + column]));
+            for (0..want.results[0].npoints) |point| try testing.expectApproxEqAbs(want.results[0].data[point * stride + column], got.results[0].data[point * stride + column], 1e-5 * greatest + 1e-9);
+        }
     }
 }
 

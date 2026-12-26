@@ -134,6 +134,7 @@ pub fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) 
         .parameter => |fault| try writer.print("no derivative by {s} of batch {d}: {t}", .{ fault.name, fault.batch, fault.why }),
         .charge => |kind| try writer.print("a charge of {t} is a sum along a transient's path, which this analysis does not walk", .{kind}),
         .held => |clash| if (std.math.isNan(clash.stands)) try writer.print("unknown {d} cannot be held at {d} V: a controlled source gives its volts", .{ clash.node.index(), clash.asked }) else try writer.print("unknown {d} cannot be held at {d} V: it stands at {d} V, by a source or by another held node", .{ clash.node.index(), clash.asked, clash.stands }),
+        .delay => |batch| try writer.print("batch {d} is of transmission lines, and this analysis has no way to say a delay", .{batch.index()}),
         .hysteresis => |kind| try writer.print("{t} has hysteresis: it stands where the points before left it, and the points of this sweep do not know one another", .{kind}),
         .position => |kind| try writer.print("{t} keeps a position from one point of time to the next, which this analysis does not carry; a transient does", .{kind}),
         .structurally_singular => try writer.writeAll("its matrix is singular whatever its values"),

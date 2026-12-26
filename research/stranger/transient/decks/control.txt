@@ -1,0 +1,225 @@
+=== gear
+.options method=gear
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+c1 b 0 1p
+l1 b c 1u
+r2 c 0 500
+.tran 0.1n 20n
+=== gear-maxord1
+.options method=gear maxord=1
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 20n
+=== gear-maxord3
+.options method=gear maxord=3
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 20n
+=== gear-maxord6
+.options method=gear maxord=6
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 20n
+=== trap-maxord1
+.options maxord=1
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 20n
+=== xmu0
+.options xmu=0
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 20n
+=== xmu-half
+.options xmu=0.49
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 20n
+=== lc-ring-trap
+.ic v(a)=1
+l1 a 0 1u
+c1 a 0 1p
+.tran 0.1n 100n uic
+=== lc-ring-gear
+.options method=gear
+.ic v(a)=1
+l1 a 0 1u
+c1 a 0 1p
+.tran 0.1n 100n uic
+=== reltol-loose
+.options reltol=0.1
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+d1 b 0 dm
+c1 b 0 1p
+.model dm d is=1e-14 cjo=1p tt=1n
+.tran 0.1n 20n
+=== reltol-tight
+.options reltol=1e-8 vntol=1e-12 abstol=1e-16
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+d1 b 0 dm
+c1 b 0 1p
+.model dm d is=1e-14 cjo=1p tt=1n
+.tran 0.1n 20n
+=== chgtol-large
+.options chgtol=1e-9
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 20n
+=== chgtol-tiny
+.options chgtol=1e-20
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 20n
+=== trtol1
+.options trtol=1
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 20n
+=== trtol1000
+.options trtol=1000
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 20n
+=== itl4-2
+.options itl4=2
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+d1 b 0 dm
+.model dm d is=1e-14 cjo=1p tt=1n
+.tran 0.1n 20n
+=== itl4-1
+.options itl4=1
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 20n
+=== tmax-small
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 10n 0 1p
+=== tmax-large
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 10n 0 5n
+=== tmax-over-run
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 10n 0 50n
+=== step-over-run
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 50n 10n
+=== step-is-run
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 10n 10n
+=== step-tiny
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 1p 10n
+=== start-after-stop
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 10n 20n
+=== start-is-stop
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 10n 10n
+=== start-near-stop
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 10n 9.99n
+=== stop-zero
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+.tran 0.1n 0
+=== step-zero
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0 10n
+=== long-seconds
+v1 a 0 pulse(0 1 100 1 1 300 1000)
+r1 a b 1meg
+c1 b 0 50u
+.tran 1 1000
+=== long-seconds-fast-edge
+v1 a 0 pulse(0 1 100 1n 1n 300 1000)
+r1 a b 1meg
+c1 b 0 50u
+.tran 1 1000
+=== femto
+v1 a 0 pulse(0 1 1f 0.1f 0.1f 5f 20f)
+r1 a b 1k
+c1 b 0 1e-18
+.tran 0.1f 20f
+=== atto
+v1 a 0 pulse(0 1 1e-18 0.1e-18 0.1e-18 5e-18 20e-18)
+r1 a b 1k
+c1 b 0 1e-21
+.tran 0.1e-18 20e-18
+=== stiff
+v1 a 0 pulse(0 1 1u 1n 1n 5u 20u)
+r1 a b 1
+c1 b 0 1p
+r2 a c 1meg
+c2 c 0 1p
+.tran 10n 20u
+=== no-storage
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+r2 b 0 1k
+.tran 0.1n 10n
+=== nothing-moves
+v1 a 0 1
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 10n
+=== print-only-source
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 1n 3n)
+.tran 0.1n 10n
+=== no-source
+r1 b 0 1k
+c1 b 0 1p ic=1
+.tran 0.1n 10n uic
+=== two-trans
+v1 a 0 sin(0 1 200meg)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.1n 5n
+.tran 0.1n 10n
+=== high-q
+.options method=gear
+v1 a 0 sin(0 1 1meg)
+r1 a b 1
+l1 b c 25.330296u
+c1 c 0 1n
+.tran 10n 50u
+=== high-q-trap
+v1 a 0 sin(0 1 1meg)
+r1 a b 1
+l1 b c 25.330296u
+c1 c 0 1n
+.tran 10n 50u

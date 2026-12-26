@@ -178,6 +178,7 @@ fn card(comptime kind: device.HandWritten) device.Device(kind).Model {
         .em1 => .{ .bf = 100, .br = 2, .temperature = 310 },
         .cubic => .{},
         .toggle => .{ .threshold = 0.45, .low = 0.1, .high = 1.1, .conductance = 2e-3, .capacitance = 3e-12 },
+        .line => .{},
         .nand => .{ .threshold = 0.55, .low = 0.05, .high = 0.95, .conductance = 5e-4, .capacitance = 2e-12 },
     };
 }
@@ -271,9 +272,9 @@ test "the residual-only mode equals the values of the full evaluation, bitwise" 
     var prng: std.Random.DefaultPrng = .init(0x5eed);
     const random = prng.random();
     const subjects = .{
-        .{ device.Device(.rt), card(.rt) },     .{ device.Device(.cnl), card(.cnl) },
-        .{ device.Device(.lrs), card(.lrs) },   .{ device.Device(.sql), card(.sql) },
-        .{ device.Device(.em1), card(.em1) },   .{ Sloped, Sloped.Model{} },
+        .{ device.Device(.rt), card(.rt) },   .{ device.Device(.cnl), card(.cnl) },
+        .{ device.Device(.lrs), card(.lrs) }, .{ device.Device(.sql), card(.sql) },
+        .{ device.Device(.em1), card(.em1) }, .{ Sloped, Sloped.Model{} },
         .{ Fused, Fused.Model{} },
     };
     inline for (subjects) |subject| {
@@ -393,9 +394,9 @@ test "model values, Jacobians and noise match the research collection" {
         },
     };
     // Every model of the shared example is in the fixtures; the cubic conductance and
-    // the digital primitives are not of it.
-    try testing.expectEqual(kinds.len - 3, seen.count());
-    for ([_]device.HandWritten{ .cubic, .toggle, .nand }) |kind| try testing.expect(!seen.contains(kind));
+    // the digital primitives and the line are not of it.
+    try testing.expectEqual(kinds.len - 4, seen.count());
+    for ([_]device.HandWritten{ .cubic, .toggle, .nand, .line }) |kind| try testing.expect(!seen.contains(kind));
 }
 
 test "a generator is white unless it says flicker, and a flicker one falls as one over the frequency unless it says otherwise" {

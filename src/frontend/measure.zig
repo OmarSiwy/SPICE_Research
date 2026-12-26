@@ -174,12 +174,24 @@ const Reader = struct {
 
     const Quantity = struct { []const u8, []const Op, u8 };
 
-    /// `v(a)`, `v(a,b)`, `i(source)`, `vdb(a)` of a small signal, `@device[value]`, or `par('expression')`; null when none is next.
+    /// `v(a)`, `v(a,b)`, `i(source)`, `vdb(a)` of a small signal, `@device[value]`, `par('expression')`, or a name with a `#`
+    /// alone; null when none is next.
     fn quantity(reader: *Reader, cursor: *Cursor, is_ac: bool) Error!?Quantity {
         const before = cursor.*;
         if (cursor.insideName()) |name| return .{ try std.ascii.allocLowerString(reader.arena, name), &.{}, 0 };
         const word = cursor.word();
         if (word.len == 0 or cursor.peek() != '(') {
+            // `v1#branch` is a source's current, `y1#branch1` a column so called, all else a voltage: `t1#i1`, a node `a_12#`.
+            if (std.mem.findScalar(u8, word, '#')) |at| {
+                const end = try std.ascii.allocLowerString(reader.arena, word[at..]);
+                const name = if (std.mem.eql(u8, end, "#branch"))
+                    try reader.column('i', word[0..at])
+                else if (std.mem.startsWith(u8, end, "#branch"))
+                    try std.ascii.allocLowerString(reader.arena, word)
+                else
+                    try reader.column('v', word);
+                return .{ name, &.{}, 0 };
+            }
             cursor.* = before;
             return null;
         }

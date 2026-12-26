@@ -12,6 +12,7 @@
 //! - `pub const unread`: what ngspice's models do not read of a card, by model.
 //! - `pub const idle`: what the engine's models take and do nothing with, by model.
 //! - `pub const since_3_2`: what ngspice's BSIM3 of 3.1 leaves out of a card.
+//! - `pub const manners`: the words that stand alone in an `ltra` model.
 //! - `pub const before_4_8`: what ngspice's older BSIM4 take otherwise of a card, by version.
 //! - `pub const noisy`: what acts only where the deck asks for a noise, by model.
 //! - `pub fn typeOf(word: []const u8) ?Type`
@@ -69,6 +70,12 @@ pub const before_4_8 = [_]struct { f64, f64, []const u8 }{
 /// that says 1. Without a noise in the deck they say nothing, and are taken out.
 pub const noisy = [_][2][]const u8{ .{ "bsim4va", "tnoimod" }, .{ "bsim4va", "idovvds" } };
 
+/// The words that stand alone in an `ltra` model (`ltra.c`): how ngspice steps and what it does with the past of a line, which
+/// the core does its own way.
+pub const manners: std.StaticStringMap(void) = .initComptime(.{
+    .{"nocontrol"}, .{"steplimit"}, .{"nosteplimit"}, .{"lininterp"}, .{"quadinterp"}, .{"mixedinterp"}, .{"truncnr"}, .{"truncdontcut"},
+});
+
 const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "nmos", Type{ .letter = 'm' } },                            .{ "pmos", Type{ .letter = 'm', .polarity = -1 } },
     .{ "vdmosn", Type{ .letter = 'm', .name = "vdmos" } },         .{ "vdmosp", Type{ .letter = 'm', .polarity = -1, .name = "vdmos" } },
@@ -80,6 +87,7 @@ const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "r", Type{ .letter = 'r' } },                               .{ "res", Type{ .letter = 'r' } },
     .{ "c", Type{ .letter = 'c' } },                               .{ "cap", Type{ .letter = 'c' } },
     .{ "l", Type{ .letter = 'l' } },                               .{ "ind", Type{ .letter = 'l' } },
+    .{ "ltra", Type{ .letter = 'o' } },                            .{ "txl", Type{ .letter = 'y' } },
     .{ "urc", Type{ .letter = 'u' } },
     .{ "sw", Type{ .letter = 's', .name = "ideal_switch" } },      .{ "csw", Type{ .letter = 'w', .name = "ideal_switch" } },
     // The names a deck written for OSDI loads its models under.

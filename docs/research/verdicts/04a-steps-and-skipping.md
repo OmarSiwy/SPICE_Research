@@ -253,20 +253,29 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **What would improve or reopen it.** Its turn: after the RF cards and Monte Carlo.
 - **Evidence.** [The plan](../../../research/lines/README.md), 24 December 2026, from ngspice 47's source and ours; nothing built.
 
-### line-t A line without loss by its travelling waves: OPEN
+### line-t A line without loss by its travelling waves: TAKEN
 
 - **What it is.** Each end of the line is its impedance and a voltage that the other end sent one delay ago.
-- **Reasoning.** Within a step the two ends do not touch, so nothing iterates and the circuit parts there. The work is in the time loop: a corner arrives at the other end one delay later, and the list of corners is made before the run. Landing on one time that only the run knows is built (`aimed`); several of them, ahead of the step, are not.
-- **What would improve or reopen it.** After line-k.
-- **Evidence.** [The plan](../../../research/lines/README.md); nothing built.
+- **Reasoning.** Within a step the two ends do not touch, so nothing iterates there, and their currents leave the held matrix as a coil's do.
+- **What it assumes.** No step over half the shortest delay: past it an end would read what is not known. A line of 1 ps makes 10,000 points of 5 ns.
+- **What would improve or reopen it.** A line far shorter than the step, read from the step's own end, which joins the ends in the matrix; ngspice cannot run such a deck.
+- **Evidence.** [The page](../../../research/lines/README.md); DECISIONS T17; `tests/lines.zig`.
 
-### line-o A lossy line as sums of exponentials: OPEN
+### known-wave A step as far as the wave that arrives is straight: TAKEN
 
-- **What it is.** line-t's table with the line's admittance and its loss as sums of exponentials, fitted once a model.
-- **Reasoning.** es-ltra above timed the form: one product a term and step, however long the run. ngspice's own way grows with the square of the steps.
-- **What it assumes.** That a line with an inductance can be fitted as well as the RC line was. Not tried.
-- **What would improve or reopen it.** After line-t.
-- **Evidence.** [The plan](../../../research/lines/README.md); es-ltra for the times.
+- **What it is.** What arrives at an end is known for a delay ahead. The step goes to the last of its known points before one that leaves a straight line from here by more than a tenth of `reltol` times the largest wave, plus `vntol`.
+- **Reasoning.** ngspice asks each point whether the slope has changed there and sets a breakpoint one delay on. Rounding sets such corners too, each comes back as several, and they crowd; and an edge's end that changes the slope by less than the ratio asked for is none: 177 mV between two points of `ltra1_1_line`. No threshold in volts mended both.
+- **Class.** `no worse` on three drivers and the corpus's twelve decks with `O` and `Y`; behind two drivers of SkyWater's 1.34 to 1.59 of ngspice's rms at the same card, at a fifth to an eighteenth of its points. Missed there and taken.
+- **What would improve or reopen it.** The sender's own turn: a driver without charge between two points of its input is bounded by nothing but the longest step.
+- **Evidence.** The table in [the page](../../../research/lines/README.md); DECISIONS T17.
+
+### line-o A lossy line as sums of exponentials: TAKEN
+
+- **What it is.** The line's wave admittance and what a wave loses, each as a sum of exponentials over the one cut both have, from `-R/L` to 0, with weights by formula. A term is a resistor and a capacitor in series, so a netlist can say it; or it is a number beside line-t's waves, moved on by one product a step.
+- **Reasoning.** ngspice's LTRA sums over the whole past at every step: 419 thousand instructions a point at 1,070 points, 3,854 at 10,040. The parts take some 100 at any length, and are nearer the exact answer at every step size tried. With a hundred beside ten thousand transistors the parts are 1.44 of ideal lines, 70 unknowns each, and the line drawn before allowed 1.3; as numbers beside line-t's waves they add no unknown.
+- **What it assumes.** `R/L` over `G/C`, and an inductance: a line of R and C alone has no gap at the cut's end and needs its own poles.
+- **What would improve or reopen it.** The parts, if somebody needs a lossy line where the core has none: they are in `loss.py`, tested.
+- **Evidence.** [The page](../../../research/lines/README.md) and `research/lines/loss.py`; DECISIONS T18; es-ltra for the second form's times.
 
 ### ce-publish Publish the point after the last update: TAKEN
 

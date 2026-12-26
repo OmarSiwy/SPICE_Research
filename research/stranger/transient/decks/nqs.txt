@@ -1,0 +1,55 @@
+=== nqs-off
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04
+vg g 0 pulse(0 1 50p 10p 10p 200p 1n)
+vd d 0 0
+m1 d g 0 0 n w=5u l=0.5u
+.tran 1p 600p
+=== nqs-on
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04 trnqsmod=1
+vg g 0 pulse(0 1 50p 10p 10p 200p 1n)
+vd d 0 0
+m1 d g 0 0 n w=5u l=0.5u
+.tran 1p 600p
+=== nqs-on-drain-high
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04 trnqsmod=1
+vg g 0 pulse(0 1 50p 10p 10p 200p 1n)
+vd d 0 1
+m1 d g 0 0 n w=5u l=0.5u
+.tran 1p 600p
+=== nqs-on-inst
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04
+vg g 0 pulse(0 1 50p 10p 10p 200p 1n)
+vd d 0 1
+m1 d g 0 0 n w=5u l=0.5u trnqsmod=1
+.tran 1p 600p
+=== rgate
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04 rgatemod=1 rshg=5
+vg g 0 pulse(0 1 50p 10p 10p 200p 1n)
+vd d 0 1
+m1 d g 0 0 n w=5u l=0.5u
+.tran 1p 600p
+=== rgate2
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04 rgatemod=2 rshg=5
+vg g 0 pulse(0 1 50p 10p 10p 200p 1n)
+vd d 0 1
+m1 d g 0 0 n w=5u l=0.5u
+.tran 1p 600p
+=== rgate3
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04 rgatemod=3 rshg=5
+vg g 0 pulse(0 1 50p 10p 10p 200p 1n)
+vd d 0 1
+m1 d g 0 0 n w=5u l=0.5u
+.tran 1p 600p
+=== rbody
+.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.04 rbodymod=1
+vg g 0 pulse(0 1 50p 10p 10p 200p 1n)
+rd v d 5k
+vd v 0 1
+m1 d g 0 0 n w=5u l=0.1u ad=1p as=1p pd=5u ps=5u
+.tran 1p 600p
+=== b3nqs
+.model n nmos level=8 version=3.3.0 vth0=0.5 tox=5n nqsmod=1
+vg g 0 pulse(0 1.8 50p 10p 10p 200p 1n)
+vd d 0 1
+m1 d g 0 0 n w=5u l=0.5u
+.tran 1p 600p
