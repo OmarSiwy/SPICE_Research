@@ -318,7 +318,7 @@ const Reader = struct {
     }
 
     fn refuse(reader: *Reader, place: Place, comptime format: []const u8, arguments: anytype) Error {
-        return reader.evaluator.notes.refuse(&reader.evaluator.outline.files, .form, place, format, arguments);
+        return reader.evaluator.refuse(.form, place, format, arguments);
     }
 };
 

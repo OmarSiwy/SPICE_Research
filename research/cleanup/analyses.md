@@ -29,6 +29,9 @@ By reading and by searching for callers in `src`, `tests`, `tools`, `bench`, `re
 
 *Not code of ours:* 26 files of `models/`, **83,209 of its 158,459 lines** of Verilog-A, are on the list `unmapped` of `build/models.zig`: `all` leaves them out and naming one stops the build. With them go some 40 lines of tables there. Eight more (`asmesd`, `asmesd_dio`, `bjt505t`, `r2_cmc`, `kinduc`, `isource`, `vsource`, `inductor`; 5,105 lines) compile, but no deck can ask for them: the reader takes its names from fixed tables (`frontend/models.zig`) and none is there. A program on the library may still choose them. The owner's word: they are a stock for later, not a fault.
 
+*Done on `clean-analyses-1`* (26 December, 199 code lines): one `Context`, the two that factored by hand, linearising at the operating points, the flow of `pss`, `change` and `setGmin`, `derivatives`. Not worth a cut, tried: a sweep's record told twice in `dc` (one function is as long as the two places), `Sum(3)` (it holds a pair of `tests/codegen.zig`). `schema` is gone, and with it what `publish` said twice. `default_technique` and `forms_lane_batches` go with proposal 2. `site_pattern` and `prefix` lie in `src/vera`, where a cut compiles every model again: with V5. The rows of `src/device/assembly` wait for RB10.
+One price: the ten contexts were ten types, so each analysis had `Factors.init` compiled for itself; now one serves four, and the compiler places other calls inside `noise.run`: 95 instructions more a frequency, `typed.rare` 1.007 of its instructions, `typed.filter_bank_1k.noise` 0.998.
+
 ## 2. The traps
 
 - **`Prerequisites.max` is 4 and no analysis asks for more than one.** `rows_per_query` hangs on it, and `pac` needs `pss` needs `op`: three rows a query. The bound is the chain's.
