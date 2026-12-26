@@ -313,6 +313,46 @@ test "BSIM-CMG has one thermal source of its channel in each of its two equation
     }
 }
 
+test "BSIM-CMG's channel has one thermal noise, whatever part of it the gate's follows" {
+    // Oracle: `models/bsimcmg.va` by hand, `tnoimod` 1. The channel has sid (1 - c^2) of its own and, through a node
+    // of 1 S, c^2 sid of what the gate's noise follows: sid together. `rnoic` moves c and nothing else, and
+    // c = 0 leaves the second out. No flicker, and 1 Hz, where the gate's part, a capacitance's, is nothing.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var whole: [2]f64 = undefined;
+    var channel: [2]f64 = undefined;
+    for (&whole, &channel, [_]f64{ 0, 0.395 }) |*density, *own, rnoic| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const bench: Bench = .{ .name = "bsimcmg", .model = "bsimcmg", .sources = &.{ .{ .node = .a, .volts = 0.8 }, .{ .node = .c, .volts = 0.6 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 1e3 }}, .terminals = &.{ .b, .c, .none, .none, .none }, .card = &.{ .{ .name = "tnoimod", .value = 1 }, .{ .name = "rnoic", .value = rnoic }, .{ .name = "noia", .value = 0 }, .{ .name = "noib", .value = 0 }, .{ .name = "noic", .value = 0 } } };
+        var circuit = try benchCircuit(gpa, bench, std.meta.stringToEnum(device.Kind, "bsimcmg").?);
+        defer circuit.deinit();
+        const result = try noiseOf(gpa, arena.allocator(), &circuit, 1, 1, 1);
+        density.* = result.data[1];
+        own.* = 0;
+        for (result.varnames, result.data[0..result.varnames.len]) |varname, value| {
+            if (std.mem.endsWith(u8, varname, ".id")) own.* += value;
+        }
+    }
+    errdefer std.debug.print("whole {e} and {e}, the channel's own {e} and {e}\n", .{ whole[0], whole[1], channel[0], channel[1] });
+    try testing.expect(channel[1] < 0.99 * channel[0]);
+    try testing.expectApproxEqRel(whole[0], whole[1], 1e-6);
+}
+
+test "no noise source of a model leaves by the row it enters" {
+    // Oracle: what a source is: such a one adds nothing anywhere. VerA writes a source to ground with one row
+    // twice, and the core's record says `no_row`; psp103's `igig`, on a node of its own, is one. A kernel may
+    // have merged the two ends, and is held to its model by `model_kernels`.
+    for (std.enums.values(device.Kind)) |kind| {
+        if (device.handWrittenOf(kind) == null and device.inLanes(kind)) continue;
+        const record = device.layoutOf(kind);
+        for (record.generators[0..record.generator_count]) |generator| {
+            errdefer std.debug.print("{t}: {s}\n", .{ kind, generator.name });
+            try testing.expect(generator.row != generator.return_row);
+        }
+    }
+}
+
 test "a flicker source integrates alike at 1 point a decade and at 50, where its transfer is flat" {
     // Oracle: the finer sweep. By the trapezoid nine decades of 1/f at 1 point each come
     // out 2.1 times too large, and the amplifier's flicker is flat to 100 MHz.

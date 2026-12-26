@@ -304,6 +304,8 @@ pub fn densities(comptime V: type, x: [Tables(V).unknown_count]f64, model: *cons
     }
 }
 
+// ---- private ----
+
 /// One generator's density, `coeff^2` times its power times the multiplier,
 /// at 1 Hz for a flicker one, and its exponent. A flicker power may be
 /// negative, which is the sign of its contribution (LRM 4.6.4.2) and not of a
@@ -315,8 +317,6 @@ fn density(comptime V: type, instance: V.Instance, is_flicker: bool, term: vera.
     // A source whose statement did not run is silent, whatever its power is without what the statement asks for.
     return .{ .density = if (term.coeff == 0) 0 else scale * power, .exponent = if (is_flicker) term.ef else 0 };
 }
-
-// ---- private ----
 
 /// A `RefFamily` lane table over `n` unknowns: unknown `u` carried as lane
 /// `u` when `carried` holds it.
