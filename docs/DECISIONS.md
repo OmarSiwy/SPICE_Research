@@ -4952,11 +4952,15 @@ steps in a row that are each under `creeping_step` shortest steps the run ends, 
 *Out in this form, before any count of the open set:* a shortest step is 1e-11 of the longest, so in a run of 1 s 1,000 of them are 0.2 ns. A gate driven by 200 edges in 200 ns and then
 held for a second takes 3,083 points and completes; the rule broke it off at 67 ns. No open deck is of that kind. And a MESFET with a thin channel creeps at 450 to several thousand shortest
 steps, one longer step among them ending the row each time, so the rule missed what it was made for.
-*The rule now* (this line too was written before its count): the runs without an end creep at 1e-19 to 1e-21 s, where nothing in a circuit moves, and a healthy one is there only for the doublings
-after a corner. A step creeps that is under 1e-18 s or, in a run whose shortest step is not far below that, under 20 shortest steps, which is as far as the switch gets; after 10,000 accepted
-in a row the run ends. *In only if:* the longest such row in any transient that completes is at most a tenth of that, over the open set and over ten of its decks with their run drawn out to 1 s
-and their pulses given once; the burst above completes with the points it had; no byte of an open deck moves against `corner-reached`; the load, the BSIM1, the switch and the MESFET end within ten
-seconds and say so. *Not covered:* a circuit without an answer in a run so long that 20 shortest steps are over 1e-18 s, and which creeps above them.
+*A second form, by each step's seconds, was written and never counted:* one longer step would still have ended the row.
+*The rule now, by the way covered* (the lead's; this line was written before its count): at every 10,000th accepted step the time is held against that at the look before, and a run that has
+come less than 10,000 times a creeping step ends. A creeping step is 1e-18 s, where nothing in a circuit moves; in a run whose shortest step is not far below that it is 1.5 shortest steps, for
+the turns at the shortest advance one a time; and 20 of them where a tenth of the steps ended on an event, for the switch advances some 6. Not 20 for all: in a run of 1 s they are 4e-12 s,
+and `logic_10k` at work takes 3.4e-12 s a step.
+*In only if:* the least way any completing transient covers between two looks is at least ten times the limit, over the open set and over ten of its decks drawn out to 1 s, with their pulses
+going on until 20,000 steps are taken; the burst above completes with the points it had; no byte of an open deck moves against `corner-reached`; the load, the BSIM1, the switch, the MESFET and
+the switch in a run of 1 ms end within ten seconds and say so. *Not covered:* a circuit without an answer in a run whose longest step is over some 1e-8 s, where it creeps at over 1.5 shortest
+steps without an event, as the BSIM1 would at 65.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
