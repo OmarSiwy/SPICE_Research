@@ -1314,6 +1314,27 @@ test "a resistor told to be quiet makes no noise and carries the same current" {
     try testing.expectApproxEqRel(@sqrt(0.75), seen[2] / seen[0], 1e-9);
 }
 
+test "a sensitivity beside a noise says which resistors it leaves out" {
+    // Oracle: the rows of the table: `.sens` alone has R1, and beside the `.noise` it has none for the quiet one nor for
+    // the one with 1/f noise, and names the first of them by its line.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "r1 a b 1k noisy=0", "r1 a b rp w=2u l=10u", "r1 a b 1k" }, [_]bool{ false, false, true }) |line, has_row| {
+        errdefer std.debug.print("{s}\n", .{line});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("both\n.model rp r rsh=300 kf=3.6e-23 af=1.684\n{s}\nv1 a 0 dc 1 ac 1\nr2 b 0 1k\n.sens v(b)\n.noise v(b) v1 lin 1 1k 1k\n", .{line}));
+        const found = for (told.results[0].varnames) |name| {
+            if (std.mem.eql(u8, name, "r1")) break true;
+        } else false;
+        try testing.expectEqual(has_row, found);
+        const said = for (notes.rows.items) |note| {
+            if (note.line == 3 and std.mem.find(u8, note.text, "'.sens' has no row") != null) break true;
+        } else false;
+        try testing.expectEqual(!has_row, said);
+    }
+}
+
 test "an output between two nodes is one, whatever is asked of it" {
     // Oracle: ngspice 47 for the bridge, whose `k` is an older one, 3e-7 smaller; about a tone that reaches nothing that bends the noise is
     // that at rest; and after ten of its time constants the variance of a run is `k T e' inverse(C) e`, by equipartition.
@@ -1395,6 +1416,42 @@ test "a resistor of its own temperature has the noise of that, and the same sens
     try testing.expectApproxEqRel(@sqrt(whole), try last(told.results[0], "onoise_spectrum"), 1e-6);
     const alone = try answer(arena.allocator(), deck ++ ".sens v(b)\n");
     for ([_][]const u8{ "r1", "r2", "r3", "x1.r4" }) |name| try testing.expectApproxEqRel(try last(alone.results[0], name), try last(told.results[1], name), 1e-9);
+}
+
+test "a resistor has the 1/f noise of its model, by its current, its size and how many of it there are" {
+    // Oracle: by hand, ngspice 47's `resnoise.c` and `ressetup.c`: m kf |I/m|^af / (L^lf W^wf f^ef), L and W without
+    // twice `short` and `narrow`, and an area of 1 where the element names no size; beside it 4 k T / R. Both go through
+    // R1 beside R2.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const card = ".model rp r rsh=300 kf=3.6e-23 af=1.684 lf=0.9 wf=1.1 ef=1.2 narrow=0.05u short=0.1u tc1=1m r=5k\n";
+    for ([_]struct { line: []const u8, length: f64, width: f64, several: f64, sized: bool, celsius: f64 }{
+        .{ .line = "r1 a b rp w=2u l=10u", .length = 9.8e-6, .width = 1.9e-6, .several = 1, .sized = true, .celsius = 27 },
+        .{ .line = "r1 a b rp w=2u l=10u m=3\n.temp 127", .length = 9.8e-6, .width = 1.9e-6, .several = 3, .sized = true, .celsius = 127 },
+        .{ .line = "r1 a b rp l=20u", .length = 19.8e-6, .width = 9.9e-6, .several = 1, .sized = true, .celsius = 27 },
+        .{ .line = "r1 a b rp", .length = 9.8e-6, .width = 9.9e-6, .several = 1, .sized = false, .celsius = 27 },
+        .{ .line = "x1 a b two m=2\n.subckt two p q\nr1 p q rp w=2u l=10u m=3\n.ends", .length = 9.8e-6, .width = 1.9e-6, .several = 6, .sized = true, .celsius = 27 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.line});
+        const told = try answer(arena.allocator(), try arena.allocator().print("poly\n{s}v1 a 0 dc 1 ac 1\nr2 b 0 1k\n{s}\n.noise v(b) v1 dec 1 1 1meg\n", .{ card, case.line }));
+        const density = told.results[0];
+        const first = 300 * case.length / case.width * (1 + 1e-3 * (case.celsius - 27)) / case.several;
+        const beside = 1 / (1 / first + 1e-3);
+        const current = 1 / (first + 1e3);
+        const area = if (case.sized) std.math.pow(f64, case.length, 0.9) * std.math.pow(f64, case.width, 1.1) else 1;
+        const kelvin = 273.15 + case.celsius;
+        try testing.expectEqual(7, density.npoints);
+        const column = for (density.varnames, 0..) |name, at| {
+            if (std.mem.eql(u8, name, "onoise_spectrum")) break at;
+        } else return error.NoColumn;
+        for (0..density.npoints) |point| {
+            const hertz = std.math.pow(f64, 10, @floatFromInt(point));
+            const flicker = case.several * 3.6e-23 * std.math.pow(f64, current / case.several, 1.684) / (area * std.math.pow(f64, hertz, 1.2));
+            const whole = beside * @sqrt(4 * 1.380649e-23 * kelvin * (1 / first + 1e-3) + flicker);
+            const got = density.data[point * density.varnames.len + column];
+            try testing.expectApproxEqRel(whole, got, 1e-6);
+        }
+    }
 }
 
 test "noise is made at the circuit's temperature, whichever analysis asks for it" {
@@ -1962,6 +2019,14 @@ test "a transfer function from a current source has the impedance it sees, and a
     const felt = (try answer(arena.allocator(), "felt\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\nv2 b c 0\nr3 c 0 2k\n.tf i(v2) v1\n")).results[0];
     try testing.expectApproxEqRel(@as(f64, 2e-4), try last(felt, "transfer_function"), 1e-9);
     try testing.expectApproxEqRel(@as(f64, 2.5e3), try last(felt, "output_impedance_at_i(v2)"), 1e-9);
+}
+
+test "a sensitivity about a point that is not found is no answer, and no crash" {
+    // Oracle: by hand. The one conductance at x is zero where the clock rests, and a nanoampere flows in: it has no point.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "none\ni1 0 x 1n\nc1 x 0 1p\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 sin(0 1 1meg)\nr1 lo 0 1k\n.sens v(x)\n");
+    for (told.statuses, told.results) |status, result| try testing.expect(status != .complete and result.npoints == 0);
 }
 
 test "a sensitivity is by what the card says, and a gain has one" {

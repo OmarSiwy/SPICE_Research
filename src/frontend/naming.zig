@@ -125,7 +125,9 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
     if (std.mem.startsWith(u8, result.plotname, "Sensitivity")) {
         // By the ohms a card says, where the core has it by those the resistor has.
         const data = try arena.dupe(f64, copy.data);
-        for (copy.varnames, data) |column, *value| {
+        // No value where the query did not get to its end.
+        for (data, 0..) |*value, at| {
+            const column = copy.varnames[at % copy.varnames.len];
             const row = std.fmt.parseInt(u32, std.mem.cutPrefix(u8, column, "r") orelse continue, 10) catch continue;
             if (row < names.shares.len) value.* *= names.shares[row];
         }
