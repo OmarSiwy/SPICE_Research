@@ -116,6 +116,8 @@
         .{ .path = "kernels.zig" },
         .{ .path = "probe_counts.zig", .probe = .in },
         .{ .path = "probe_off.zig", .probe = .out },
+        // What is shared over the workers is offered to them: rounds counted, no clock.
+        .{ .path = "shared_work.zig" },
         .{ .path = "registry/lists.zig" },
         .{ .path = "devices.zig" },
         // The card path of a window on the host: its kernels thread by thread, its steps against the window's.
