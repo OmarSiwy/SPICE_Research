@@ -240,6 +240,22 @@ test "a resistor's noise through a clocked pair is what a current across it does
     try testing.expectApproxEqRel(@sqrt(4 * 1.380649e-23 * 300.15 / 1e3 * sum), (try at(noise, "onoise_rs", 0)).re, 1e-3);
 }
 
+test "a small signal about a period that is not solved ends there, and the reader says at which frequency" {
+    // Oracle: by hand. The squares of 1e200 volts are past what a double holds, so no residual of theirs has a size: the
+    // sweep ends before its first point. The tone and the noise beside it are none of that.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const deck = "past\nv1 a 0 sin(0 1 1k) ac 1e200\nr1 a b 1k\nc1 b 0 1n\n.hb 1k 4\n.hbac lin 2 250 500\n.hbnoise v(b) v1 lin 2 250 500\n";
+    const told = try answerWith(arena.allocator(), &notes, deck);
+    try testing.expectEqualSlices(@TypeOf(told.statuses[0]), &.{ .complete, .failed, .complete }, told.statuses);
+    try testing.expectEqual(0, told.results[1].npoints);
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expectEqual(6, notes.rows.items[0].line);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "at 2.5e2 Hz") != null);
+}
+
 test "a ring finds its own period, in time and by harmonics" {
     // Oracle: a transient of the same ring at 1/500 of a period and reltol 1e-6, its tenth to twentieth rise through the
     // middle. The card's guess is a third too high on purpose. The two solvers have no code in common but the devices'.

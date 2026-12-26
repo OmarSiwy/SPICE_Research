@@ -189,10 +189,10 @@ pub fn Conversion(comptime T: type) type {
             var norm: f64 = 0;
             for (conversion.image) |value| norm += value * value;
             const tolerance = share * @sqrt(norm);
-            if (tolerance == 0) {
+            if (tolerance == 0 or !std.math.isFinite(tolerance)) {
                 @memset(conversion.result, 0);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 0);
-                return true;
+                return tolerance == 0;
             }
             for (conversion.rhs, conversion.image) |*into, value| into.* = value / tolerance;
             conversion.krylov.start(conversion.rhs, context.pool, context.width);
