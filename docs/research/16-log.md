@@ -332,6 +332,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault, found by `sprack`: `{1+-2**2}` is -3 here and 5 in ngspice, and nothing was said | ngspice's sources read it as we do, its parameters, braces, `.func` and `.if` do not; one warning a deck names the first line. Beside it `{1?-7\2:3}`, -3 here and 3 in ngspice, is 3. No file of either kit and no deck of the corpus has such a formula | `src/frontend/expression.zig`, `tests/frontend/root.zig` |
 | fault: BSIM4's `trnqsmod=1` and `acnqsmod=1` were taken and did nothing | the channel had no charge in time, four inverters 141 ps for ngspice's 157; refused now, on the card and on the element. Every card of both kits says 0. Found by the transient's stranger | `idle` in `src/frontend/models.zig` |
 | fault: a BSIM4 card of version 4.5 that is silent on `ud` had 0, ngspice's 4.5 has 1e14 | GlobalFoundries' 3.3 V transistors and its NMOS at 5 and 6 V 5 to 7e-4 of their largest current off, SkyWater's 18 `rf_pfet_01v8` 4 to 8e-4; 1e-7 now. Found by taking a card's 337 parameters away one at a time; of 763 defaults over ngspice's four releases the only one that acts alone | `asBefore46` in `src/frontend/cards.zig`, `research/frontend/bsim4_defaults.py` |
 | fault: `pulse(0 1 0 1n 1n 8n 10n)` was refused as longer than its period | the three times add up to more than 10n by a rounding, 1.7e-24 s; two of nine everyday clocks tried were refused so. The width gives way by 1e-12 of the period now | `source.zig`, `pulse` |
