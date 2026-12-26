@@ -497,12 +497,14 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
 test "a run that comes nowhere in ten thousand steps ends, whether its steps fail or not" {
     // Oracle: by hand. In a run of 10 s the shortest step is 2e-11 s: ten thousand of 1 of them come 2e-7 s where 1.5 are asked
     // for, and of 10 of them 2e-6 s, which is enough. In a run of 10 ns it is 1e-21, and 500 of them, 5e-19 s, are under
-    // the 1e-18 asked for there. One step of 20,000 shortest more is way enough for the first.
+    // the 1e-18 asked for there. One step of 20,000 shortest more is way enough for the first. A run of 1e-17 s at its
+    // longest step, 1e-22 s, comes as far as it can, though each is far under 1e-18.
     const long: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .gear2 };
     const short: Lane = .{ .end = 1e-8, .print_step = 1e-10, .grid = .of(1e-10), .kind = .ngspice, .method = .gear2 };
+    const scaled: Lane = .{ .end = 1e-17, .print_step = 1e-22, .grid = .of(1e-22), .kind = .ngspice, .method = .gear2 };
     for ([_]struct { Lane, f64, f64, Status }{
         .{ long, 1, 1, .failed },      .{ long, 1, 20_000, .running },    .{ long, 10, 10, .running },
-        .{ short, 500, 500, .failed }, .{ short, 5000, 5000, .running },
+        .{ short, 500, 500, .failed }, .{ short, 5000, 5000, .running }, .{ scaled, 1e11, 1e11, .running },
     }) |case| {
         const lane, const times, const once, const expected = case;
         var state: State = .init(lane, lane.end);

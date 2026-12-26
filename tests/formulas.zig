@@ -282,14 +282,14 @@ test "a run of a second that begins with a hundred edges in as many nanoseconds 
 }
 
 test "a clock of 10 GHz with a switch that follows it, then held up to a second, goes to its end" {
-    // Oracle: by hand. After 450 periods the input stays low, so the switch is open and its node at the supply, within SPICE's
+    // Oracle: by hand. After 700 periods the input stays low, so the switch is open and its node at the supply, within SPICE's
     // reltol: the trapezoid's last ringing does not die where a step is far longer than the node's 2 ps. The first 10,000 steps, after
     // which the clock looks how far the run has come, are of some 4e-12 s, 20 of the run's shortest, and healthy.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var text: std.ArrayList(u8) = .empty;
     try text.appendSlice(arena.allocator(), "clock\nvdd vdd 0 1.2\nvin in 0 pwl(0 0");
-    for (0..450) |k| try text.print(arena.allocator(), "\n+ {d}p 0 {d}p 1.2 {d}p 1.2 {d}p 0", .{ 100 * k + 10, 100 * k + 11, 100 * k + 60, 100 * k + 61 });
+    for (0..700) |k| try text.print(arena.allocator(), "\n+ {d}p 0 {d}p 1.2 {d}p 1.2 {d}p 0", .{ 100 * k + 10, 100 * k + 11, 100 * k + 60, 100 * k + 61 });
     try text.appendSlice(arena.allocator(), ")\nrin in g 100\ncg g 0 5f\nr1 vdd s 1k\nc1 s 0 2f\ns1 s 0 g 0 w\n.model w sw vt=0.6 vh=0.05 ron=100 roff=1g\n.tran 20m 1\n");
     const held = try only(arena.allocator(), text.items);
     const points = held.data.len / held.varnames.len;
