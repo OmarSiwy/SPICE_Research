@@ -85,7 +85,7 @@ pub fn Linearized(comptime T: type) type {
         pub fn at(gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, outcome: registry.analysis.Outcome) Allocator.Error!Self {
             const site = context.site;
             const n: usize = context.system.unknown_count;
-            const gathered = probe.begin(site.io);
+            const gathered = probe.begin(site.io, site.ledger);
             var linearized = try init(gpa, context.circuit, context.layout, context.system, lanes.count());
             for (0..lanes.count()) |lane| {
                 const rested = lanes.prerequisite(lane, 0);
@@ -151,7 +151,7 @@ pub fn Linearized(comptime T: type) type {
             }
             assembly.linearize(.iteration, circuit, layout, &linearized.stage, points, pool, width, site);
             T.assemble(system, linearized.stage, &linearized.planes, points[0 .. n * lanes], pool, width, site);
-            const reduced = probe.begin(site.io);
+            const reduced = probe.begin(site.io, site.ledger);
             T.capacitance(system, &linearized.stage, &linearized.planes, pool, width);
             probe.end(reduced, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, system.capacitance.pattern.slotCount()) * lanes);
         }

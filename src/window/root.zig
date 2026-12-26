@@ -177,7 +177,7 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
     assert(problem.start.len == n);
     assert(last.len == n);
     const site = context.site;
-    const making = probe.begin(site.io);
+    const making = probe.begin(site.io, site.ledger);
     const edges: events.breakpoints.Run = .{ .end = problem.lane.end, .merge = problem.lane.grid.merge, .held = problem.held, .corner = problem.lane.corner };
     var starts: [2]u32 = undefined;
     const breakpoints = try events.breakpoints.gather(gpa, context.circuit, &.{edges}, &starts);
@@ -539,7 +539,7 @@ fn Window(comptime T: type) type {
         /// `flag.wait`, its time charged to `launch_sync`.
         pub fn wait(window: *Self, context: Context(T), flag: *exec.Flag, round: u32) void {
             const site = context.site;
-            const waiting = probe.begin(site.io);
+            const waiting = probe.begin(site.io, site.ledger);
             flag.wait(site.io, window.awake, round);
             probe.end(waiting, site.io, site.ledger, site.worker, site.query, .launch_sync, 1);
         }
@@ -547,7 +547,7 @@ fn Window(comptime T: type) type {
         /// `awaitTurn`, its time charged to `launch_sync`.
         pub fn waited(window: *Self, context: Context(T), comptime flag: anytype, step: u64, round: u32) *Turn {
             const site = context.site;
-            const waiting = probe.begin(site.io);
+            const waiting = probe.begin(site.io, site.ledger);
             const turn = window.awaitTurn(flag, step, round);
             probe.end(waiting, site.io, site.ledger, site.worker, site.query, .launch_sync, 1);
             return turn;

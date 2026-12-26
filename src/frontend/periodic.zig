@@ -34,7 +34,6 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
 const exec = @import("exec");
-const probe = @import("probe");
 const run = @import("run");
 const solver = @import("solver");
 const names = @import("names.zig");
@@ -412,9 +411,7 @@ fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, name: []co
 /// The first row of `name` alone, of the session `asked`; null where it did not get to its end. In `arena`.
 fn runAlone(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, comptime name: []const u8) (Allocator.Error || run.Error)!?Result {
     asked.queries = &.{.{ .analysis = run.tagOf(name), .params = 0 }};
-    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), run.rows_per_query);
-    defer ledger.deinit(gpa);
-    const report = try run.run(gpa, arena, io, pool, &ledger, asked.*);
+    const report = try run.run(gpa, arena, io, pool, null, asked.*);
     return if (report.refusals[0] == null and report.statuses[0] == .complete) report.results[0] else null;
 }
 

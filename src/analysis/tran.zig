@@ -207,7 +207,7 @@ pub fn run(
     for (lanes.rows, 0..) |row, lane| outcome.waveforms[row.index()].kept = table[lanes.parameterRow(lane)].kept;
     if (try runWindow(T, gpa, context, lanes, table, outcome) or context.backend != .cpu) return;
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var batch: Batch(T) = try .init(gpa, context, lanes, table);
     defer batch.deinit(gpa);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
@@ -225,7 +225,7 @@ pub fn run(
         try batch.record(gpa, lanes, outcome, batch.results, site);
     }
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |row, lane| {
         for (outcome.values[row.index() * n ..][0..n], 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
         outcome.converged[row.index()] = batch.clock.column(.status)[lane] == .done;
@@ -475,7 +475,7 @@ fn Batch(comptime T: type) type {
             const weights: clock.Weights = .{ .current = self.weights[0], .previous = self.weights[1], .before = self.weights[2], .slope = self.weights[3], .predict = self.weights[4] };
 
             // The attempt, its weights, and its first iterate limited against the point it leaves.
-            const controlled = probe.begin(site.io);
+            const controlled = probe.begin(site.io, site.ledger);
             self.clock.attempt(weights);
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
@@ -486,7 +486,7 @@ fn Batch(comptime T: type) type {
             self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
 
-            const stamping = probe.begin(site.io);
+            const stamping = probe.begin(site.io, site.ledger);
             var items: u64 = self.volts.len;
             if (!std.mem.eql(u8, std.mem.sliceAsBytes(self.stamped), std.mem.sliceAsBytes(self.weights[0]))) {
                 self.cache.restamp(self.stamped, self.weights[0]);
@@ -498,7 +498,7 @@ fn Batch(comptime T: type) type {
             self.stampSources(context, self.clock.column(.target));
             probe.end(stamping, site.io, site.ledger, site.worker, site.query, .stamp_linear, items);
 
-            const assembled = probe.begin(site.io);
+            const assembled = probe.begin(site.io, site.ledger);
             integrate.companion.history(context.pool, context.width, self.onPast(), self.charges.reads(), self.history[0]);
             // The unknowns' rates are the dense output's alone, which is read where a crossing is watched.
             if (self.watch.sides.len > 0) integrate.companion.history(context.pool, context.width, self.onPast(), self.unknowns.reads(), self.history[1]);
@@ -507,7 +507,7 @@ fn Batch(comptime T: type) type {
             try self.solve(gpa, context);
             self.measure(context);
             self.locate(context);
-            const settled = probe.begin(site.io);
+            const settled = probe.begin(site.io, site.ledger);
             self.clock.settle(self.outcomes, self.results);
             for (self.results, self.clock.column(.status), 0..) |result, *status, lane| status.* = if (result == .accepted and self.watch.settle(lane, self.x, self.clock.column(.time)[lane], self.lanes[lane].grid.step_max) and status.* == .running) .failed else status.*;
             probe.end(settled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
@@ -550,16 +550,16 @@ fn Batch(comptime T: type) type {
 
                 // The matrix of a linear circuit is `G + w C`: its factor stands while
                 // no lane's weight moves. One topology and one block per session today.
-                const factored = probe.begin(site.io);
+                const factored = probe.begin(site.io, site.ledger);
                 const pairs = if (renewed and (iteration == 0 or !linear)) try direct.factor(context.linear, &self.numeric, .{ .jacobian = self.planes.jacobian, .jacobian_step = self.jacobian_step, .weights = self.weights[0], .iterate = unknowns, .running = self.flags[1], .passive = linearised.passive(), .devices = self.stage.padded() }, context.accuracy, gpa, context.pool, context.width) else 0;
                 self.state.fail(self.numeric.singular());
                 probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
-                const solved = probe.begin(site.io);
+                const solved = probe.begin(site.io, site.ledger);
                 try direct.step(context.linear, &self.numeric, self.planes.residual, self.dx, gpa, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, self.lane_count);
 
-                const converged = probe.begin(site.io);
+                const converged = probe.begin(site.io, site.ledger);
                 const iterating: u64 = std.mem.countScalar(newton.Verdict, self.state.verdicts, .active);
                 assembly.limitedLanes(context.circuit, context.layout, &self.stage, self.state.limited);
                 if (iteration + 2 == context.accuracy.itl4) try self.stage.foretold.keep(self.arena.allocator(), &self.stage, self.x);
@@ -596,7 +596,7 @@ fn Batch(comptime T: type) type {
         /// ngspice's at the lane's order and, at order 1, at order 2
         /// (`step_control`).
         fn measure(self: *Self, context: Context(T)) void {
-            var measured = probe.begin(context.site.io);
+            var measured = probe.begin(context.site.io, context.site.ledger);
             // With replay the update, which every converged lane then takes, reads the charges where it leads.
             if (self.stage.kept == null) T.charges(context.system, &self.stage, &self.planes, self.x[0..self.dx.len], self.charges.at[0], context.pool, context.width);
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
@@ -605,7 +605,7 @@ fn Batch(comptime T: type) type {
                 // What the point would leave, which `commit` then need not evaluate again. Its regions are its own.
                 probe.end(measured, context.site.io, context.site.ledger, context.site.worker, context.site.query, .step_control, 0);
                 assembly.look(context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, context.site);
-                measured = probe.begin(context.site.io);
+                measured = probe.begin(context.site.io, context.site.ledger);
             }
             self.rate(context);
             self.clock.bounds(&self.bounding.past, context.accuracy, self.orders, self.bounds, context.pool, context.width);
@@ -643,7 +643,7 @@ fn Batch(comptime T: type) type {
             // A batch that watches nothing has no stage here.
             if (self.watch.sides.len == 0) return;
             const site = context.site;
-            const located = probe.begin(site.io);
+            const located = probe.begin(site.io, site.ledger);
             var found: u64 = 0;
             for (self.outcomes, self.theta, 0..) |outcome, *theta, lane| {
                 theta.* = 0;
@@ -685,7 +685,7 @@ fn Batch(comptime T: type) type {
             const count = self.lane_count;
             const site = context.site;
             const at = self.interpolated[0 .. @as(usize, context.system.unknown_count) * count];
-            const interpolated = probe.begin(site.io);
+            const interpolated = probe.begin(site.io, site.ledger);
             integrate.dense_output.interpolate(self.interpolant(), theta, at, self.slope);
             for (self.defects[1][0..count], self.clock.column(.time), self.clock.column(.step), theta) |*time, first, step, fraction| time.* = first + fraction * step;
             self.stampSources(context, self.defects[1][0..count]);
@@ -693,7 +693,7 @@ fn Batch(comptime T: type) type {
             probe.end(interpolated, site.io, site.ledger, site.worker, site.query, .events, count);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.interpolated, context.pool, context.width, site);
             T.assemble(context.system, self.stage, &self.planes, at, context.pool, context.width, site);
-            const charged = probe.begin(site.io);
+            const charged = probe.begin(site.io, site.ledger);
             T.capacitance(context.system, &self.stage, &self.planes, context.pool, context.width);
             solver.linear.apply(context.system.capacitance.pattern, self.planes.capacitance, self.slope, self.dx, count, context.pool, context.width);
             T.charges(context.system, &self.stage, &self.planes, at, self.defects[0], context.pool, context.width);
@@ -716,7 +716,7 @@ fn Batch(comptime T: type) type {
         /// for the others (`assembly.acceptStep`, its own `evaluate` regions).
         fn commit(self: *Self, context: Context(T)) void {
             const site = context.site;
-            const committed = probe.begin(site.io);
+            const committed = probe.begin(site.io, site.ledger);
             for (self.results, self.flags[0], self.flags[1]) |result, *accepted, *rejected| accepted.*, rejected.* = .{ result == .accepted, result == .rejected };
             for ([_]*Past{ &self.charges, &self.bounding.past, &self.unknowns }) |past| past.accept(self.flags[0]);
             self.unknowns.discard(self.flags[1], self.x);
@@ -731,7 +731,7 @@ fn Batch(comptime T: type) type {
         /// unknowns, and the time of an event it completed (`output`, its
         /// items the bytes written).
         fn record(self: *Self, gpa: Allocator, lanes: registry.analysis.Lanes, outcome: registry.analysis.Outcome, results: []const clock.Result, site: assembly.Site) Allocator.Error!void {
-            const recorded = probe.begin(site.io);
+            const recorded = probe.begin(site.io, site.ledger);
             var bytes: u64 = 0;
             for (lanes.rows, 0..) |row, lane| {
                 if (results.len > 0 and results[lane] != .accepted) continue;

@@ -15,7 +15,6 @@ const core = @import("core");
 const device = @import("device");
 const exec = @import("exec");
 const plan = @import("plan");
-const probe = @import("probe");
 const run = @import("run");
 const measure = @import("measure.zig");
 const periodic = @import("periodic.zig");
@@ -245,13 +244,11 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
         return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
     }
     const tried = if (job.session.parameters.pac.len + job.session.parameters.pnoise.len == 0) &.{} else try settle.settle(gpa, setting.io, setting.pool, deck, job);
-    var ledger: probe.Ledger = try .init(gpa, setting.pool.workerCount(), @intCast(job.session.queries.len * run.rows_per_query));
-    defer ledger.deinit(gpa);
     // The report's own tables go with the pass: `add` copies what stays.
     var passing: std.heap.ArenaAllocator = .init(gpa);
     defer passing.deinit();
     if (job.pass.step == 0) try saySilent(deck, notes, job, try run.omittedNoise(passing.allocator(), job.session));
-    const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, &ledger, job.session);
+    const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, job.session);
     try sayHeld(deck, notes, job, &report);
     try saySteps(deck, notes, job, &report);
     try sayDelay(deck, notes, job, &report);

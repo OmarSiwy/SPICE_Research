@@ -135,7 +135,7 @@ pub fn run(
         const samples = conversion.sample_count;
         const plane = n * samples;
 
-        const densities = probe.begin(site.io);
+        const densities = probe.begin(site.io, site.ledger);
         var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, samples, carried_noise);
         defer sources.deinit(gpa);
         sources.evaluate(context.circuit, context.layout, conversion.linearized.x, conversion.linearized.stage.state.committed, context.pool);
@@ -155,7 +155,7 @@ pub fn run(
             converged = try conversion.solve(gpa, context, 2 * std.math.pi * hertz, .transposed, rhs[0 .. 2 * plane]);
             if (!converged) break;
 
-            const published = probe.begin(site.io);
+            const published = probe.begin(site.io, site.ledger);
             const y = conversion.solution();
             var total: f64 = 0;
             for (shares, 0..) |*share, source| {
