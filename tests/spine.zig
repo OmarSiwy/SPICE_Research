@@ -271,9 +271,9 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
 
 test "a pin of a body the spine does not run refuses its batch, and the refused rows publish NaN" {
     // Oracle: build brief 4.9 ("the user can pin any field") with the rule that nothing is a
-    // silent fallback: AC solves each of its points alone, so a plan that names the shared
-    // factor's estimator refuses the AC batch, naming the field, and its lanes fail;
-    // the operating point the AC row needs runs with it. A row no batch wrote publishes
+    // silent fallback: the dense factor solves no complex system, so a plan that names it
+    // refuses the AC batch, naming the field, and its lanes fail; the operating point the
+    // AC row needs runs with it. A row no batch wrote publishes
     // NaN in every unknown.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
@@ -289,10 +289,10 @@ test "a pin of a body the spine does not run refuses its batch, and the refused 
         .queries = &.{.{ .analysis = run.tagOf("ac"), .params = 0 }},
         .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }} },
         .machine = &machine,
-        .overrides = .{ .estimator = .multilevel },
+        .overrides = .{ .linear = .dense_lu },
     });
     try testing.expectEqual(sched.Status.failed, report.statuses[0]);
-    try testing.expectEqual(run.Refusal{ .not_built = .estimator }, report.refusals[0].?);
+    try testing.expectEqual(run.Refusal{ .not_built = .linear }, report.refusals[0].?);
     for (report.results[0].data) |value| try testing.expect(std.math.isNan(value));
 }
 
@@ -484,7 +484,7 @@ test "what walks no path is refused Meyer's gate charge with its model's name, a
 test "every analysis that was refused publishes its columns and no point, and the output layer takes it" {
     // Oracle: a table of no rows is a legal table (RFC 4180 has a header and then its
     // records), so the run writes every refused row and returns. The pin of the
-    // multilevel estimator refuses each of these: none of their contexts carries it.
+    // dense factor refuses each of these: it solves neither a complex system nor `A^T`.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();
@@ -506,6 +506,8 @@ test "every analysis that was refused publishes its columns and no point, and th
         .pss = &.{.{ .period = 1e-6 }},
     };
     inline for (.{ "tf", "sens", "noise", "sp", "ac", "pz", "pss" }) |name| {
+        // Poles and zeros need neither: there the operating point refuses a pin of its own, and the row is not run for want of it.
+        const own = comptime !std.mem.eql(u8, name, "pz");
         var ledger: probe.Ledger = try .init(gpa, 1, 2);
         defer ledger.deinit(gpa);
         const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
@@ -513,11 +515,11 @@ test "every analysis that was refused publishes its columns and no point, and th
             .queries = &.{.{ .analysis = run.tagOf(name), .params = 0 }},
             .parameters = parameters,
             .machine = &machine,
-            .overrides = .{ .estimator = .multilevel },
+            .overrides = if (own) .{ .linear = .dense_lu } else .{ .estimator = .multilevel },
             .destination = .{ .format = .binary, .path = try arena.allocator().print(".zig-cache/tmp/{s}/{s}", .{ tmp.sub_path, name }) },
         });
-        try testing.expectEqual(run.Refusal{ .not_built = .estimator }, report.refusals[0].?);
-        try testing.expectEqual(sched.Status.failed, report.statuses[0]);
+        try testing.expectEqual(if (own) run.Refusal{ .not_built = .linear } else run.Refusal{ .pin = .{ .field = .estimator, .cause = error.PinNotApplicable } }, report.refusals[0].?);
+        try testing.expectEqual(if (own) sched.Status.failed else .cancelled, report.statuses[0]);
         try testing.expectEqual(@as(usize, 0), report.results[0].npoints);
         try testing.expectEqual(@as(usize, 0), report.results[0].data.len);
         try testing.expect(report.results[0].varnames.len >= 1);
