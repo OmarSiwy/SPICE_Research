@@ -281,23 +281,35 @@ test "a run of a second that begins with a hundred edges in as many nanoseconds 
     try testing.expect(points > 1100);
 }
 
+test "a clock of 10 GHz with a switch that follows it, then held up to a second, goes to its end" {
+    // Oracle: by hand. After 1,000 periods the input stays low, so the switch is open and its node at the supply. Over 10,000
+    // steps of some 4e-12 s are 20 of the run's shortest each, and healthy: a limit at 20 would break the run off.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var text: std.ArrayList(u8) = .empty;
+    try text.appendSlice(arena.allocator(), "clock\nvdd vdd 0 1.2\nvin in 0 pwl(0 0");
+    for (0..1000) |k| try text.print(arena.allocator(), "\n+ {d}p 0 {d}p 1.2 {d}p 1.2 {d}p 0", .{ 100 * k + 10, 100 * k + 11, 100 * k + 60, 100 * k + 61 });
+    try text.appendSlice(arena.allocator(), ")\nrin in g 100\ncg g 0 5f\nr1 vdd s 1k\nc1 s 0 2f\ns1 s 0 g 0 w\n.model w sw vt=0.6 vh=0.05 ron=100 roff=1g\n.tran 20m 1\n");
+    const held = try only(arena.allocator(), text.items);
+    const points = held.data.len / held.varnames.len;
+    try testing.expectEqual(@as(f64, 1), try at(held, points - 1, "time"));
+    try testing.expectApproxEqRel(@as(f64, 1.2), try at(held, points - 1, "v(s)"), 1e-5);
+    try testing.expect(points > 10_000);
+}
+
 test "a switch that its own closing opens ends its run and says where" {
     // Oracle: by hand, no state is steady: closed, its 20 ohm under 380 pull the node far below the 0.1 V it opens at;
-    // open, the node follows the source over the 0.5 V it closes at, from the middle of its ramp on. ngspice 47 stops there with
-    // "Timestep too small". In the longer run the shortest step is 1e-16 s.
-    for ([_]struct { []const u8, []const u8, f64 }{ .{ "10n", "0.1n 20n", 5e-9 }, .{ "1m", "10u 2m", 0.5e-3 } }) |case| {
-        errdefer std.debug.print("{s}\n", .{case[1]});
-        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-        defer arena.deinit();
-        var said: std.ArrayList(u8) = .empty;
-        const text = try std.fmt.allocPrint(arena.allocator(), "switch\nv1 a 0 pwl(0 0 {s} 1)\nr1 a b 380\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\n.tran {s}\n", .{ case[0], case[1] });
-        const endless = try answer(arena.allocator(), text, &said);
-        try testing.expectEqual(1, endless.results.len);
-        try testing.expect(endless.statuses[0] != .complete);
-        const found = endless.results[0];
-        const last = try at(found, found.data.len / found.varnames.len - 1, "time");
-        try testing.expect(last >= case[2] and last < 1.02 * case[2]);
-    }
+    // open, the node follows the source over the 0.5 V it closes at, from 5 ns on. ngspice 47 stops there with "Timestep too small".
+    // In a run of 1 ms the same circuit has no end here (DECISIONS SC19).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var said: std.ArrayList(u8) = .empty;
+    const endless = try answer(arena.allocator(), "switch\nv1 a 0 pwl(0 0 10n 1)\nr1 a b 380\ns1 b 0 b 0 sw\n.model sw sw vt=0.3 vh=0.2 ron=20 roff=10meg\n.tran 0.1n 20n\n", &said);
+    try testing.expectEqual(1, endless.results.len);
+    try testing.expect(endless.statuses[0] != .complete);
+    const found = endless.results[0];
+    const last = try at(found, found.data.len / found.varnames.len - 1, "time");
+    try testing.expect(last >= 5e-9 and last < 5.1e-9);
 }
 
 test "a nodeset picks a latch's side even where a formula's source sets the node" {

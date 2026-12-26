@@ -4966,6 +4966,9 @@ complete with the points they have without the rule: into an inverter, with a sw
 steps end on an event (a crossing found inside a step; a source's corner is none). If one is broken off, the 20 is lowered or goes, and the switch in a run of 1 ms is recorded as open: a
 healthy run broken off is the greater harm. *Not covered:* a circuit without an answer in a run whose longest step is over some 1e-8 s, where it creeps at over 1.5 shortest
 steps without an event, as the BSIM1 would at 65.
+*The half with 20 shortest steps is out,* before the count and without a run broken off: the three clock decks take 4.4e-12 s a step without a switch, 4.0e-12 with one and 4.2e-12 with three
+(23,017, 25,082 and 23,785 points), and in a run of 1 s that limit is 4.0e-12, where a factor of ten is asked for. So the rule is one number: 1e-18 s or 1.5 shortest steps, the greater. *Open
+with it:* a switch without an answer in a run of 1 ms, which advances some 6 shortest steps a step, has no end here; in espice's run of 20 ns it ends.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

@@ -32,7 +32,7 @@
 //! - `pub fn stepMax(asked: f64, print_step: f64, end: f64) f64`
 //! - `pub fn firstStep(print_step: f64, end: f64, grid: Grid, first_breakpoint: f64) f64`
 //! - `pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64`
-//! - `pub fn creeps(way: f64, events: u32, grid: Grid) bool`
+//! - `pub fn creeps(way: f64, grid: Grid) bool`
 //! - `pub fn floor(step: f64, last: f64, grid: Grid) ?f64`
 
 const std = @import("std");
@@ -202,13 +202,11 @@ pub fn afterLanding(next: f64, saved: f64, gap: f64, grid: Grid) f64 {
     return @max(@min(next, 0.1 * @min(saved, gap)), 2 * grid.step_min);
 }
 
-/// Whether a run that came `way` seconds in `look_every` accepted steps, `events` of which ended on one, finds no answer where it is and
-/// ends as if at its shortest step. Its steps then come to less than 1e-18 s each, where nothing in a circuit moves, or in a run so
-/// long that its shortest step is not far below that, to about that one; a switch that its own closing opens takes some more. Never by the
-/// longest step alone: a run of 1 s may begin with 200 ns of edges (DECISIONS SC19).
-pub fn creeps(way: f64, events: u32, grid: Grid) bool {
-    const shortest: f64 = if (events >= look_every / 10) 20 else 1.5;
-    return way < look_every * @max(1e-18, shortest * grid.step_min);
+/// Whether a run that came `way` seconds in `look_every` accepted steps finds no answer where it is and ends as if at its shortest
+/// step. Its steps then come to less than 1e-18 s each, where nothing in a circuit moves, or in a run so long that its shortest
+/// step is not far below that, to about that one. Not to more of them: in a run of 1 s 20 are what fast logic takes (DECISIONS SC19).
+pub fn creeps(way: f64, grid: Grid) bool {
+    return way < look_every * @max(1e-18, 1.5 * grid.step_min);
 }
 
 /// The step a run takes after a rejection proposed `step` from a step of

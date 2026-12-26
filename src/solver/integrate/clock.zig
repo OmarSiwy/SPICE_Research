@@ -145,9 +145,8 @@ pub const State = struct {
     lands: bool = false,
     /// Whether the attempt starts from the accepted point itself, for one that was carried on from it was lost.
     unguessed: bool = false,
-    /// The time and the events completed at the last look at how far the run has come (`policy.creeps`).
+    /// The time at the last look at how far the run has come (`policy.creeps`).
     seen_time: f64 = 0,
-    seen_events: u32 = 0,
     /// Accepted steps; 0 before the first.
     accepted: u32 = 0,
     /// Rejected attempts.
@@ -389,9 +388,8 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
         .fixed => {},
     };
     if (next.accepted % policy.look_every == 0) {
-        if (policy.creeps(next.time - state.seen_time, next.events - state.seen_events, lane.grid)) next.status = .failed;
+        if (policy.creeps(next.time - state.seen_time, lane.grid)) next.status = .failed;
         next.seen_time = next.time;
-        next.seen_events = next.events;
     }
     if (next.time >= lane.end - lane.grid.merge) next.status = .done;
     return .{ next, .accepted };
@@ -498,20 +496,20 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
 
 test "a run that comes nowhere in ten thousand steps ends, whether its steps fail or not" {
     // Oracle: by hand. In a run of 10 s the shortest step is 2e-11 s: ten thousand of 1 of them come 2e-7 s where 1.5 are asked
-    // for, and of 10 of them 2e-6 s, enough unless a tenth end on an event, which asks for 20. In a run of 10 ns it is 1e-21,
-    // and 500 of them, 5e-19 s, are under the 1e-18 asked for there. One step of 20,000 shortest more is way enough for the first.
+    // for, and of 10 of them 2e-6 s, which is enough. In a run of 10 ns it is 1e-21, and 500 of them, 5e-19 s, are under
+    // the 1e-18 asked for there. One step of 20,000 shortest more is way enough for the first.
     const long: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .gear2 };
     const short: Lane = .{ .end = 1e-8, .print_step = 1e-10, .grid = .of(1e-10), .kind = .ngspice, .method = .gear2 };
-    for ([_]struct { Lane, f64, f64, bool, Status }{
-        .{ long, 1, 1, false, .failed },   .{ long, 1, 20_000, false, .running }, .{ long, 10, 10, false, .running },
-        .{ long, 10, 10, true, .failed }, .{ short, 500, 500, false, .failed },  .{ short, 5000, 5000, false, .running },
+    for ([_]struct { Lane, f64, f64, Status }{
+        .{ long, 1, 1, .failed },      .{ long, 1, 20_000, .running },    .{ long, 10, 10, .running },
+        .{ short, 500, 500, .failed }, .{ short, 5000, 5000, .running },
     }) |case| {
-        const lane, const times, const once, const events_too, const expected = case;
+        const lane, const times, const once, const expected = case;
         var state: State = .init(lane, lane.end);
         for (0..policy.look_every) |k| {
             try testing.expectEqual(Status.running, state.status);
             state.proposed = (if (k == 7) once else times) * lane.grid.step_min;
-            const good: Outcome = .{ .converged = true, .bound = 1, .promoted = 1, .event = if (events_too and k % 5 == 0) .{ .cut = 1 } else .none };
+            const good: Outcome = .{ .converged = true, .bound = 1, .promoted = 1 };
             state, const result = verdict(lane, &.{lane.end}, (propose(lane, &.{lane.end}, state))[0], good);
             try testing.expectEqual(Result.accepted, result);
         }
