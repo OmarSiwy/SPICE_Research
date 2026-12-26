@@ -6399,7 +6399,7 @@ in two bytes (`slices.Places`), four taken in one load, leave 22, and a quarter 
 and 0.96; circuits with an exact factor unmoved. The EPYCs of the earlier tables are AMD's too, so those tables stand too low for the core.
 *On a card* neither says anything about loads, but two-byte indices are two thirds of a kernel's bytes an entry in `f32`, where bandwidth binds.
 
-**HF11. No dissection is made for an exact factor that the held one leaves idle.** (Gone with K14's order.)
+**HF11. No dissection is made for an exact factor that the held one leaves idle.** (Gone with K14's order, and with it `holding.paysWhateverOrder`.)
 Nested dissection was over 40% of the symbolic step of `logic_10k`, `digital_pll` and `caravel_clocking`, for an exact factor that no
 transient there ever ran. The held factor is settled first now (`Topology.hold`, its entries counted), and the dissection is left
 out where every query is a transient that would be held at any share of minimum degree's pairs a dissection has given: 0.38, and 0.6
