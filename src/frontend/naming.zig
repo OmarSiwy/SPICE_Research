@@ -221,7 +221,7 @@ fn parted(arena: Allocator, names: *const Names, result: Result) Allocator.Error
 /// device solves for inside is its own.
 fn isCurrent(element: ?Names.Part) bool {
     const found = element orelse return false;
-    if (found.drives) return false;
+    if (found.drives or found.name[0] == hidden) return false;
     return switch (leafOf(found.name)) {
         'v', 'e', 'b', 't', 'o', 'y' => true,
         // Its own, or that of the wire before a coupled one, whose second is the wire's volts'.

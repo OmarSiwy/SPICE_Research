@@ -11,13 +11,17 @@
 //! Contents:
 //! - `pub const Code = enum(u8)`: an operation, numbered as `bsource.va` has it.
 //! - `pub const unwritten: f64`: what follows the circuit and has no row.
-//! - `pub fn isFollowing(value: f64) bool`, `pub fn isUnwritten(value: f64) bool`
+//! - `pub fn isFollowing(value: f64) bool`
+//! - `pub const Control = struct`: a node, or a source whose current is followed.
 //! - `pub const Formula = struct`
 //!     - `pub fn record(formula: *Formula, arena: Allocator, code: Code, of: []const f64) Allocator.Error!f64`
 //!     - `pub fn voltage(formula: *Formula, arena: Allocator, plus: Key, minus: Key) Allocator.Error!f64`
+//!     - `pub fn current(formula: *Formula, arena: Allocator, source: Key) Allocator.Error!f64`
+//!     - `pub fn table(formula: *Formula, arena: Allocator, x: f64, width: f64, pairs: []const f64) Allocator.Error!f64`
 //!     - `pub fn power(formula: *Formula, arena: Allocator, base: f64, exponent: f64) Allocator.Error!?f64`
 //!     - `pub fn call(formula: *Formula, arena: Allocator, function: Builtin, given: []const f64) Allocator.Error!?f64`
 //!     - `pub fn charge(formula: *Formula, arena: Allocator, farads: f64, plus: Key, minus: Key) Allocator.Error!?f64`
+//!     - `pub fn fits(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!bool`
 //!     - `pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})![]device.Parameter`
 //! - `pub const controls_max`: the nodes one card follows.
 
@@ -32,8 +36,7 @@ const Key = names.Key;
 /// The nodes one card of `bsource.va` follows.
 pub const controls_max = 8;
 
-/// What follows the circuit with no row to give it: a current, and anything read where nothing is written down. What
-/// takes one is one.
+/// What follows the circuit with no row to give it: anything read where nothing is written down. What takes one is one.
 pub const unwritten: f64 = @bitCast(mark << 32 | std.math.maxInt(u32));
 
 /// An operation. Numbers as in `models/bsource.va`, whose text says what each does to the stack.
@@ -74,6 +77,8 @@ pub const Code = enum(u8) {
     tanh = 32,
     floor = 33,
     ceil = 34,
+    /// Its operand on the line through the pairs of table `of[1]`.
+    table = 37,
     cosh = 38,
     sinh = 39,
     /// Of the base's absolute value, to the number `of[1]`, with the base's sign.
@@ -83,26 +88,30 @@ pub const Code = enum(u8) {
     fn arity(code: Code) u8 {
         return switch (code) {
             .number, .volts, .across => 0,
-            .minus, .not, .whole_power, .power, .signed_power, .cosh, .sinh, .sqrt, .abs, .exp, .ln, .log10, .sin, .cos, .tan, .atan, .tanh, .floor, .ceil => 1,
+            .minus, .not, .whole_power, .power, .signed_power, .table, .cosh, .sinh, .sqrt, .abs, .exp, .ln, .log10, .sin, .cos, .tan, .atan, .tanh, .floor, .ceil => 1,
             .plus, .less, .times, .over, .below, .above, .at_most, .at_least, .equal, .unequal, .both, .either, .min, .max => 2,
             .select => 3,
         };
     }
 };
 
+/// A node by its name, or a voltage source whose current a formula follows.
+pub const Control = struct { name: Key, is_current: bool = false };
+
 /// The operations of one expression, each after those it takes.
 pub const Formula = struct {
     steps: std.ArrayList(Step) = .empty,
-    /// The nodes it follows, by name; a step of `volts` or `across` has their rows.
-    nodes: std.ArrayList(Key) = .empty,
+    /// What it follows; a step of `volts` or `across` has their rows.
+    controls: std.ArrayList(Control) = .empty,
+    /// What its steps of `table` read: a corner's width over the shorter line beside it, then the pairs, from left to right.
+    tables: std.ArrayList([]const f64) = .empty,
 
     /// `of`: numbers, or values that follow the circuit.
     const Step = struct { code: Code, of: [3]f64 = @splat(0) };
 
-    /// Writes one operation down; the value it gives. `unwritten` where it takes one that is.
+    /// Writes one operation down; the value it gives.
     pub fn record(formula: *Formula, arena: Allocator, code: Code, of: []const f64) Allocator.Error!f64 {
         assert(of.len <= 3);
-        for (of) |operand| if (isUnwritten(operand)) return unwritten;
         var step: Step = .{ .code = code };
         @memcpy(step.of[0..of.len], of);
         try formula.steps.append(arena, step);
@@ -113,9 +122,23 @@ pub const Formula = struct {
     pub fn voltage(formula: *Formula, arena: Allocator, plus: Key, minus: Key) Allocator.Error!f64 {
         const a, const b = .{ named(plus), named(minus) };
         if (a == b) return 0;
-        if (b == ground) return formula.record(arena, .volts, &.{try formula.row(arena, a)});
+        if (b == ground) return formula.record(arena, .volts, &.{try formula.row(arena, .{ .name = a })});
         if (a == ground) return formula.record(arena, .minus, &.{try formula.voltage(arena, minus, plus)});
-        return formula.record(arena, .across, &.{ try formula.row(arena, a), try formula.row(arena, b) });
+        return formula.record(arena, .across, &.{ try formula.row(arena, .{ .name = a }), try formula.row(arena, .{ .name = b }) });
+    }
+
+    /// The amperes through voltage source `source`, from its first node to its second.
+    pub fn current(formula: *Formula, arena: Allocator, source: Key) Allocator.Error!f64 {
+        return formula.record(arena, .volts, &.{try formula.row(arena, .{ .name = source, .is_current = true })});
+    }
+
+    /// The line through `pairs`, from left to right, at `x`, as ngspice's TABLE has it: past its ends their values, and each
+    /// corner a parabola over `width` of the shorter line beside it.
+    pub fn table(formula: *Formula, arena: Allocator, x: f64, width: f64, pairs: []const f64) Allocator.Error!f64 {
+        assert(pairs.len >= 2 and pairs.len % 2 == 0);
+        if (pairs.len == 2) return pairs[1];
+        try formula.tables.append(arena, try std.mem.concat(arena, f64, &.{ &.{width}, pairs }));
+        return formula.record(arena, .table, &.{ x, @floatFromInt(formula.tables.items.len - 1) });
     }
 
     /// `base ^ exponent` as ngspice's sources have it: a whole exponent keeps the base's sign, beside any other a
@@ -216,6 +239,16 @@ pub const Formula = struct {
         return sum;
     }
 
+    /// Whether one card has room for `value` and all that was written down with it.
+    pub fn fits(formula: *const Formula, arena: Allocator, value: f64) Allocator.Error!bool {
+        if (formula.controls.items.len > controls_max) return false;
+        _ = formula.tape(arena, value) catch |err| return switch (err) {
+            error.TooLong => false,
+            error.OutOfMemory => error.OutOfMemory,
+        };
+        return true;
+    }
+
     /// The card's parameters for `value`: one operation a step, its operands before it, and the numbers they name.
     pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})![]device.Parameter {
         var writer: Writer = .{ .formula = formula };
@@ -234,10 +267,12 @@ pub const Formula = struct {
 
     // ---- private ----
 
-    fn row(formula: *Formula, arena: Allocator, node: Key) Allocator.Error!f64 {
-        const at = std.mem.findScalar(Key, formula.nodes.items, node) orelse at: {
-            try formula.nodes.append(arena, node);
-            break :at formula.nodes.items.len - 1;
+    fn row(formula: *Formula, arena: Allocator, control: Control) Allocator.Error!f64 {
+        const at = for (formula.controls.items, 0..) |known, at| {
+            if (std.meta.eql(known, control)) break at;
+        } else at: {
+            try formula.controls.append(arena, control);
+            break :at formula.controls.items.len - 1;
         };
         return @floatFromInt(at);
     }
@@ -258,8 +293,10 @@ pub const Formula = struct {
         const step = formula.stepOf(value);
         switch (step.code) {
             .volts, .across => {
-                const plus = formula.nodes.items[@intFromFloat(step.of[0])];
-                const minus = if (step.code == .volts) ground else formula.nodes.items[@intFromFloat(step.of[1])];
+                const first = formula.controls.items[@intFromFloat(step.of[0])];
+                if (first.is_current) return null;
+                const plus = first.name;
+                const minus = if (step.code == .volts) ground else formula.controls.items[@intFromFloat(step.of[1])].name;
                 shape.powers[1] = if (plus == own[0] and minus == own[1]) 1 else if (plus == own[1] and minus == own[0]) -1 else return null;
                 return shape;
             },
@@ -379,6 +416,13 @@ const Writer = struct {
             .volts, .across => return writer.step(from.code, @intFromFloat(from.of[0]), @intFromFloat(from.of[1])),
             .whole_power => return writer.step(from.code, @intFromFloat(from.of[1]), 0),
             .power, .signed_power => return writer.step(from.code, try writer.number(from.of[1]), 0),
+            .table => {
+                const table = writer.formula.tables.items[@intFromFloat(from.of[1])];
+                if (writer.number_count + table.len > numbers_max) return error.TooLong;
+                @memcpy(writer.numbers[writer.number_count..][0..table.len], table);
+                writer.number_count += @intCast(table.len);
+                return writer.step(from.code, writer.number_count - @as(u32, @intCast(table.len)), @intCast(table.len / 2));
+            },
             else => return writer.step(from.code, 0, 0), // else: it takes its operands from the stack alone
         }
     }
@@ -405,11 +449,6 @@ const Writer = struct {
 /// Whether `value` follows the circuit and is no number: a row of a formula, or `unwritten`.
 pub fn isFollowing(value: f64) bool {
     return @as(u64, @bitCast(value)) >> 32 == mark;
-}
-
-/// Whether `value` follows the circuit and no row gives it.
-pub fn isUnwritten(value: f64) bool {
-    return @as(u64, @bitCast(value)) == @as(u64, @bitCast(unwritten));
 }
 
 // ---- private ----

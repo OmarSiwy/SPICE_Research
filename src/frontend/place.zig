@@ -10,6 +10,9 @@
 //! - `pub const Built = struct`: a circuit and what its deck calls its parts.
 //! - `pub const Turn = struct`: where a device turns.
 //! - `pub const Charge = struct`, `pub const Flow = struct`: where a capacitor and a coil start.
+//! - `pub const Placer = struct`: puts bodies into the builder.
+//!     - `pub fn device(placer: *Placer, placed: elaborate.Placed, terminals: []const NodeId, place: Place, named: bool) Error!void`
+//!     - `pub fn nameAt(placer: *Placer, place: Place) Allocator.Error![]const u8`
 //! - `pub fn build(gpa: Allocator, elaborator: *const Elaborator) Notes.Error!Built`
 
 const std = @import("std");
@@ -28,7 +31,7 @@ const Circuit = core.circuit.Circuit;
 const Elaborator = elaborate.Elaborator;
 const NodeId = core.circuit.NodeId;
 const Code = @import("notes.zig").Code;
-const Ladder = @import("ladder.zig").Ladder;
+const ladders_module = @import("ladder.zig");
 const Named = @import("naming.zig").Named;
 const Names = @import("naming.zig").Names;
 const Notes = @import("notes.zig").Notes;
@@ -71,15 +74,8 @@ pub const Charge = struct { ends: [2]NodeId, volts: f64, farads: f64 };
 /// An unknown of the circuit that starts at `value`: a coil's current, or the node that stands for one.
 pub const Flow = struct { unknown: core.UnknownId, value: f64 };
 
-/// `instance` is the wire's own among those of its card.
-const Wire = struct { behind: NodeId, volts: NodeId, minus: NodeId, place: Place, instance: u32 };
-
-/// `Flow` before the circuit stands: instance `instance` of list `list`.
-const Begun = struct { list: u32, instance: u32, amperes: f64 };
-
-const Sizes = struct { resistors: u64 = 0, capacitors: u64 = 0, coils: u64 = 0, lines: u64 = 0, sources: u64 = 0, waveforms: u64 = 0 };
-
-const Placer = struct {
+/// What a body's elements are put into, and where it stands: for the files that put some of them.
+pub const Placer = struct {
     arena: Allocator,
     elaborator: *const Elaborator,
     extents: []const extents_of.Extent,
@@ -112,6 +108,8 @@ const Placer = struct {
     /// Of the body at hand, per coupled coil what stands before it.
     wires: std.ArrayList(Wire) = .empty,
     impedances: std.ArrayList(Port) = .empty,
+    /// Of the body at hand, per row of `Variant.felt` the node whose volts are that current.
+    felt: std.ArrayList(NodeId) = .empty,
 
     /// Places variant `row`, its ports at `base` of `placer.ports`. It calls
     /// itself once a level, and the elaborator bounds the levels.
@@ -127,6 +125,9 @@ const Placer = struct {
         }
         if (base == 0 and placer.path.items.len == 0) try placer.putGlobals();
         const nodes: Nodes = .{ .placer = placer, .template = template, .ranks = extent.ranks, .first = first, .base = base };
+
+        try placer.felt.resize(placer.arena, variant.felt.len);
+        for (placer.felt.items, variant.felt) |*node, one| node.* = try placer.own(template.of('v').place[one.row]);
 
         const resistors = template.of('r');
         for (resistors.node, variant.values[0], resistors.place, 0..) |at, ohms, place, which| {
@@ -181,7 +182,7 @@ const Placer = struct {
         }
         if (variant.starts.items.len > 0) try placer.begin(variant, nodes);
         const ladders = template.of('u');
-        for (ladders.node, ladders.tail, ladders.place) |at, tail, place| try placer.putLadder(variant.ladders[tail], .{ nodes.of(at), nodes.of(at + 1) }, nodes.of(at + 2), place);
+        for (ladders.node, ladders.tail, ladders.place) |at, tail, place| try ladders_module.put(placer, variant.ladders[tail], .{ nodes.of(at), nodes.of(at + 1) }, nodes.of(at + 2), place);
         for (line_module.letters, variant.lines) |letter, made| {
             const lines = template.of(letter);
             for (lines.node, lines.tail, lines.place) |at, tail, place| {
@@ -246,6 +247,12 @@ const Placer = struct {
                     minus = felt;
                 }
             }
+            for (variant.felt, placer.felt.items) |one, volts| if (one.row == row) {
+                const felt = placer.builder.node(try placer.arena.print("{c}{c}{s}", .{ hidden, hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)) }));
+                try placer.device(.{ .card = one.card, .parallel = 1 }, &.{ volts, ground, felt, minus }, place, true);
+                try placer.hide(one.card);
+                minus = felt;
+            };
             try placer.putSource(source, plus, minus, place, false);
         }
         const currents = variant.template.of('i');
@@ -313,39 +320,9 @@ const Placer = struct {
         };
     }
 
-    /// The resistors and capacitors, or diodes, of a line between `ends` over `ground`, from both ends to its middle.
-    fn putLadder(placer: *Placer, ladder: Ladder, ends: [2]NodeId, ground: NodeId, place: Place) Error!void {
-        const name = try placer.nameAt(place);
-        var outer = ends;
-        var size: f64 = 1;
-        for (0..ladder.steps) |step| {
-            const is_middle = step + 1 == ladder.steps;
-            var inner: [2]NodeId = undefined;
-            for (0..2) |side| {
-                inner[side] = if (is_middle and side == 1) inner[0] else placer.builder.node(try placer.arena.print("{c}{s}#{d:0>5}", .{ hidden, name, 2 * step + side }));
-                placer.builder.resistor(outer[side], inner[side], ladder.ohms * size);
-                if (placer.elaborator.settings.names) try placer.resistors.append(placer.elaborator.kept, try placer.elaborator.kept.print("{s}#r{s}{d}", .{ name, if (side == 0) "lo" else "hi", step + 1 }));
-                if (is_middle and side == 1) continue;
-                if (ladder.diodes.len != 0) {
-                    try placer.device(.{ .card = ladder.diodes[step], .parallel = 1 }, &.{ inner[side], ground }, place, false);
-                    continue;
-                }
-                placer.builder.capacitor(inner[side], ground, ladder.farads * size);
-                const list = if (ground == core.circuit.ground) &placer.grounded else &placer.coupling;
-                if (placer.elaborator.settings.names) try list.append(placer.elaborator.kept, name);
-            }
-            outer = inner;
-            size *= ladder.growth;
-        }
-    }
-
     /// A node of the reader's own for the element at `place`.
     fn own(placer: *Placer, place: Place) Allocator.Error!NodeId {
-        const name = try placer.inPath(placer.elaborator.outline.files.wordAt(place));
-        const marked = try placer.arena.alloc(u8, name.len + 1);
-        marked[0] = hidden;
-        @memcpy(marked[1..], name);
-        return placer.builder.node(marked);
+        return placer.builder.node(try placer.arena.print("{c}{s}", .{ hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)) }));
     }
 
     fn putDevices(placer: *Placer, variant: *const Variant, letter: u8, nodes: Nodes) Error!void {
@@ -403,11 +380,32 @@ const Placer = struct {
         terminals[0..2].* = ends;
         for (terminals[2..][0..placed.controls.len], placed.controls) |*terminal, control| terminal.* = nodes.numbered(control);
         // One that gives volts solves for its current.
-        try placer.device(placed, &terminals, place, layout.unknown_count > layout.terminal_count);
+        const is_volts = layout.unknown_count > layout.terminal_count;
+        // The first piece has the element's name, and its first node where they are in series.
+        if (is_volts and placed.rest.len > 0) terminals[1] = try placer.piece(place, 0);
+        try placer.device(placed, &terminals, place, is_volts);
+        for (placed.rest, 1..) |next, nth| {
+            if (is_volts) terminals[0..2].* = .{ terminals[1], if (nth == placed.rest.len) ends[1] else try placer.piece(place, nth) };
+            @memset(terminals[2..], core.circuit.ground);
+            for (terminals[2..][0..next.controls.len], next.controls) |*terminal, control| terminal.* = nodes.numbered(control);
+            try placer.device(next, &terminals, place, is_volts);
+            if (is_volts or placer.elaborator.settings.names) try placer.hide(next.card);
+        }
+    }
+
+    /// The node behind piece `nth` of a source in series.
+    fn piece(placer: *Placer, place: Place, nth: usize) Allocator.Error!NodeId {
+        return placer.builder.node(try placer.arena.print("{c}{s}#{d:0>5}", .{ hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)), nth }));
+    }
+
+    /// Marks the last element of card `card` as the reader's own: no result names it.
+    fn hide(placer: *Placer, card: u32) Allocator.Error!void {
+        const name = &placer.lists[card].items[placer.lists[card].items.len - 1];
+        name.* = try placer.elaborator.kept.print("{c}{s}", .{ hidden, name.* });
     }
 
     /// One element of a card; `named`: a result names a current of it.
-    fn device(placer: *Placer, placed: elaborate.Placed, terminals: []const NodeId, place: Place, named: bool) Error!void {
+    pub fn device(placer: *Placer, placed: elaborate.Placed, terminals: []const NodeId, place: Place, named: bool) Error!void {
         if (named or placer.elaborator.settings.names) try placer.lists[placed.card].append(placer.elaborator.kept, try placer.nameAt(place));
         // The number of devices is the one value an element has beside its card.
         const several = [1]engine.Parameter{.{ .name = "mfactor", .value = placed.parallel }};
@@ -425,7 +423,7 @@ const Placer = struct {
     }
 
     /// The name of the element at `place`, its path before it, kept.
-    fn nameAt(placer: *Placer, place: Place) Allocator.Error![]const u8 {
+    pub fn nameAt(placer: *Placer, place: Place) Allocator.Error![]const u8 {
         return placer.elaborator.kept.dupe(u8, try placer.inPath(placer.elaborator.outline.files.wordAt(place)));
     }
 
@@ -433,6 +431,14 @@ const Placer = struct {
         return placer.elaborator.evaluator.notes.fault(&placer.elaborator.outline.files, code, place, format, arguments);
     }
 };
+
+/// `instance` is the wire's own among those of its card.
+const Wire = struct { behind: NodeId, volts: NodeId, minus: NodeId, place: Place, instance: u32 };
+
+/// `Flow` before the circuit stands: instance `instance` of list `list`.
+const Begun = struct { list: u32, instance: u32, amperes: f64 };
+
+const Sizes = struct { resistors: u64 = 0, capacitors: u64 = 0, coils: u64 = 0, lines: u64 = 0, sources: u64 = 0, waveforms: u64 = 0 };
 
 /// The nodes of one call as the circuit numbers them.
 const Nodes = struct {
@@ -449,12 +455,13 @@ const Nodes = struct {
 
     /// The node that the template numbers `node`.
     inline fn numbered(nodes: Nodes, node: u32) NodeId {
-        if (node & (templates.global_bit | templates.port_bit) == 0) {
+        if (node < templates.current_bit) {
             const rank = if (nodes.ranks.len == 0) node else nodes.ranks[node];
             // A call may name a node nothing touches; nothing inside asks for it either.
             return if (rank == outlines.none) core.circuit.ground else .from(nodes.first + rank);
         }
         if (node == templates.ground) return core.circuit.ground;
+        if (node & ~(templates.current_bit - 1) == templates.current_bit) return nodes.placer.felt.items[node & ~templates.current_bit];
         if (node & templates.global_bit != 0) return nodes.placer.globals[node & ~templates.global_bit];
         const port = nodes.base + (node & ~templates.port_bit);
         assert(port < nodes.placer.ports.items.len);
@@ -507,8 +514,10 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
                 const placed = variant.devices[letter - 'a'][tail];
                 counts[placed.card] += times;
                 if (placed.lead != outlines.none) counts[placed.lead] += times;
+                for (placed.rest) |piece| counts[piece.card] += times;
             }
         }
+        for (variant.felt) |one| counts[one.card] += times;
         if (variant.coupled.count > 0) {
             counts[variant.coupled.wire] += times * variant.coupled.count;
             counts[variant.coupled.source] += times * variant.coupled.shares.len;
