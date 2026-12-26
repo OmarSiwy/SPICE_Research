@@ -409,11 +409,11 @@ fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
 /// Says of a transient that something in it was shorter than its steps could be: when first, and which source has a corner there.
 fn sayShort(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
     for (report.steps, report.results, job.asks) |steps, result, asked| {
-        if (std.math.isNan(steps.unresolved)) continue;
+        const time = steps.unresolved orelse continue;
         const arena = notes.arena.allocator();
         const end = result.data[(result.npoints - 1) * result.varnames.len];
-        const at = if (try cornerNear(arena, job, steps.unresolved, end)) |name| try std.fmt.allocPrint(arena, ", where {s} has an edge", .{name}) else "";
-        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "at {e:.6} s{s}, something is faster than a run of this length resolves, for its shortest step goes with its longest: it was walked over at that step, less exactly than asked. A shorter run, a smaller longest step typed on this card or a slower edge helps", .{ steps.unresolved, at });
+        const at = if (try cornerNear(arena, job, time, end)) |name| try std.fmt.allocPrint(arena, ", where {s} has an edge", .{name}) else "";
+        try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[asked.control].card, "at {e:.6} s{s}, something is faster than a run of this length resolves, for its shortest step goes with its longest: it was walked over at that step, less exactly than asked. A shorter run, a smaller longest step typed on this card or a slower edge helps", .{ time, at });
     }
 }
 

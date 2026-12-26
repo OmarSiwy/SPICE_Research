@@ -145,8 +145,8 @@ pub const State = struct {
     lands: bool = false,
     /// Whether the attempt starts from the accepted point itself, for one that was carried on from it was lost.
     unguessed: bool = false,
-    /// Where the first step stood that was too long for its error and could be no shorter; NaN for none (DECISIONS SC20).
-    unresolved: f64 = std.math.nan(f64),
+    /// Where the first step stood that was too long for its error and could be no shorter; null for none (DECISIONS SC20).
+    unresolved: ?f64 = null,
     /// The time at the last look at how far the run has come (`policy.creeps`).
     seen_time: f64 = 0,
     /// Accepted steps; 0 before the first.
@@ -357,7 +357,7 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     // where the shortest step is lost beside the time: two points would share one.
     if (!judged.accept and outcome.converged and step <= lane.grid.step_min and state.target > state.time and !std.math.isNan(outcome.bound)) {
         judged = .{ .accept = true, .next = step, .order = judged.order };
-        if (std.math.isNan(next.unresolved)) next.unresolved = state.time;
+        if (next.unresolved == null) next.unresolved = state.time;
     }
     // An event inside a step that stands either ends it there or sends it back.
     if (judged.accept) switch (outcome.event) {
@@ -521,7 +521,7 @@ test "a step at the shortest length stands where the error alone refuses it, and
         try testing.expectEqual(if (converged) Result.accepted else Result.rejected, result);
         try testing.expectEqual(if (converged) Status.running else Status.failed, state.status);
         if (converged) try testing.expectEqual(lane.grid.step_min, state.taken);
-        try testing.expectEqual(converged, !std.math.isNan(state.unresolved));
+        try testing.expectEqual(converged, state.unresolved != null);
         // Where every step is refused so, the run stands a shortest step further each time, and the look at its way ends it (SC19).
         if (converged) for (0..3 * policy.look_every) |_| {
             if (state.status == .failed) break;
@@ -545,7 +545,7 @@ test "a step at the shortest length that does not move the time stands nowhere" 
         if (state.status == .failed) break;
     } else return error.NoEnd;
     try testing.expectEqual(@as(f64, 0.5), state.time);
-    try testing.expect(std.math.isNan(state.unresolved));
+    try testing.expectEqual(null, state.unresolved);
 }
 
 test "a step refused before a breakpoint is never tried as long again" {
