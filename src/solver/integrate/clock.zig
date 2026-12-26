@@ -354,9 +354,10 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
         .fixed => if (outcome.converged) .{ .accept = true, .next = lane.print_step, .order = lane.method.order() } else policy.afterFailure(step),
     };
     // What is there is shorter than the run resolves: Newton has its point, and only the error asks for a step that there is not. Not
-    // where the shortest step is lost beside the time: two points would share one.
+    // where the shortest step is lost beside the time: two points would share one. The next is of order 2, but behind a corner: a row
+    // of backward Euler's would damp away what rings.
     if (!judged.accept and outcome.converged and step <= lane.grid.step_min and state.target > state.time and !std.math.isNan(outcome.bound)) {
-        judged = .{ .accept = true, .next = step, .order = judged.order };
+        judged = .{ .accept = true, .next = step, .order = 2 };
         if (next.unresolved == null) next.unresolved = state.time;
     }
     // An event inside a step that stands either ends it there or sends it back.
@@ -521,6 +522,8 @@ test "a step at the shortest length stands where the error alone refuses it, and
         try testing.expectEqual(if (converged) Result.accepted else Result.rejected, result);
         try testing.expectEqual(if (converged) Status.running else Status.failed, state.status);
         if (converged) try testing.expectEqual(lane.grid.step_min, state.taken);
+        // It began at order 1, and what follows it is of order 2: a row of backward Euler's damps away what rings.
+        if (converged) try testing.expectEqual(2, state.order);
         try testing.expectEqual(converged, state.unresolved != null);
         // Where every step is refused so, the run stands a shortest step further each time, and the look at its way ends it (SC19).
         if (converged) for (0..3 * policy.look_every) |_| {

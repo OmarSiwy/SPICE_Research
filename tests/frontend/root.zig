@@ -1982,6 +1982,24 @@ test "a transient that gives up says when, how little its last steps brought, an
     }
 }
 
+test "a ring that a long run resolves with twenty steps a period dies by its own resistance, not by the steps" {
+    // Oracle: by hand. A tank of 1 GHz with R C = 1.592 ns, struck for half a nanosecond: from then on its height falls as
+    // exp(-t / 2 R C), whatever struck it, so between two whole nanoseconds 3 ns apart by exp(-3 / 3.183) = 0.390. In a run of
+    // 50 s at reltol 1e-6 every step is one the error refuses at the shortest length (docs/DECISIONS.md SC20).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const found = (try answer(arena.allocator(), "tank\ni1 0 a pulse(0 1m 1n 0.1n 0.1n 0.4n 1e6)\nl1 a 0 1.59155n\nc1 a 0 15.9155p\nr1 a 0 100\n.options reltol=1e-6\n.tran 1 50\n")).results[0];
+    const columns = found.varnames.len;
+    const volts = for (found.varnames, 0..) |name, column| (if (std.mem.eql(u8, name, "v(a)")) break column) else return error.NoColumn;
+    var heights: [2]f64 = @splat(0);
+    for (0..found.npoints) |point| for (&heights, [_]f64{ 2e-9, 5e-9 }) |*height, from| {
+        const time = found.data[point * columns];
+        if (time >= from and time < from + 1e-9) height.* = @max(height.*, @abs(found.data[point * columns + volts]));
+    };
+    try testing.expect(heights[0] > 1e-3);
+    try testing.expectApproxEqRel(@as(f64, 0.390), heights[1] / heights[0], 0.05);
+}
+
 test "an edge far shorter than a step starts where the deck says, whatever the length of the run" {
     // Oracle: by hand, a source that jumps through a resistor onto a capacitor, `rc` its time constant: nothing before
     // the jump, 1 - exp(-t / rc) after it. The edge is 1 ps in a run of 1 s, then one rounding of its time long.
