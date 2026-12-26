@@ -23,6 +23,8 @@ x jitter v(b) val=0.9 rise=1 | x thd v(o) | x em_avg i(vd) | x emavg i(vd) | x m
 x avg v(o) print=0 | x avg v(o) from=30n to=20n | x when v(b)=9 | x when v(b)=0.9 rise=99 | x find v(nosuch) at=1n | x max v(o) from=1n | x max v(o) to=9n | x find time when v(b)=0.9 | x find v(b,o) at=3n | x max i(r1) | x max @m1[id]
 x stddev v(o) | x median v(o) | x slewrate v(o) | x duty v(b) | x freq v(b) | x period v(b) val=0.9 | x settle v(o) | x overshoot v(o) | x crossings v(b) val=0.9 | x delay v(b) v(o) | x q | x bw v(o)""".replace("\n", " | ").split(" | ")
 SMALL = """x max vdb(o) | x max vm(o) | x find vp(o) at=1meg | x when vdb(o)=0 | x find vdb(o) when vp(o)=-90 | x trig at=1k targ vdb(o) val=-3 fall=1 | x max vr(o) | x max vi(o) | x find vgd(o) at=1meg | x integ v(o) from=1k to=1meg""".replace("\n", " | ").split(" | ")
+SPECTRUM = """x thd v(o) | x thd v(o) nbharm=5 | x snr v(o) | x sndr v(o) | x enob v(o) | x sfdr v(o) | x sinad v(o) | x find vm(o) at=100meg | x find vdb(o) at=100meg | x max vm(o) | x max vdb(o) from=50meg to=500meg | x when vdb(o)=-20
+x thd v(o) maxfreq=1g | x snr v(o) binsiz=3 | x sfdr v(o) minfreq=10meg | x find v(o) at=100meg | x thd v(b) nbharm=3 maxfreq=1g""".replace("\n", " | ").split(" | ")
 NOISE = "x find inoise at=1k | x find onoise at=1k | x integ onoise from=1k to=1meg | x max inoise | x find onoise_total at=1k | x param='inoise_total*1'".split(" | ")
 PRINTS = """.print {k} v(b) v(o) | .print {k} v(b,o) i(vd) | .print {k} par('v(o)*i(vd)') | .print {k} @m1[id] @m1[gm] | .plot {k} v(o) | .plot {k} v(o) (0,2) | .probe {k} v(o) | .probe | .probe v(o) i(m1) | .save all | .save v(o) | .save @m1[vth] | .save none
 .graph {k} v(o) | .print {k} vdb(o) vp(o) | .print {k} vm(o) vr(o) vi(o) | .print {k} v(nosuch) | .print | .print {k} all | .width out=80 | .print {k} i(r1) i(c1) | .print {k} id(m1) ig(m1) | .print {k} lx4(m1) lv9(m1) | .print {k} w(m1) p(r1) | .print {k} deriv('v(o)')
@@ -48,6 +50,8 @@ def decks():
                 yield f"{form} {kind} {word}", of(WAVE, analysis, f".meas {kind} y when v(b)=0.5", f"{form} {kind} {word}")
     for word in NOISE:
         yield f".meas noise {word}", of(WAVE, ".noise v(o) v1 dec 5 1k 1meg", ".meas noise " + word)
+    for word in SPECTRUM:
+        yield f".meas fft {word}", of(WAVE, TRAN, ".fft v(o) np=256 freq=100meg", ".fft v(b) np=256 window=hann", ".meas fft " + word)
     for word in PRINTS:
         for kind, analysis in (("tran", TRAN), ("ac", AC), ("dc", DC), ("op", OP)) if "{k}" in word else (("tran", TRAN),):
             yield f"{word.format(k=kind)} beside {analysis}", of(WAVE, analysis, word.format(k=kind).replace(".data t q 1 2 .enddata", ".data t q\n1\n2\n.enddata"))
