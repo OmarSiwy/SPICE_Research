@@ -237,6 +237,7 @@ pub fn run(
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     batch.start(context, lanes, table, outcome);
+    try batch.lines.start(batch.arena.allocator(), batch.x, batch.given);
     try batch.record(gpa, lanes, outcome, &.{}, site);
     // Every attempt moves a lane forward or shrinks its step; ngspice's
     // floor ends a lane after a bounded number of shrinks, so the bound is
@@ -276,10 +277,10 @@ pub fn run(
 /// `run` writes. Errors: `OutOfMemory`.
 fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!bool {
     const row = table[lanes.parameterRow(0)];
-    if ((context.window == 1 and context.backend == .cpu) or lanes.count() != 1 or context.bypass != .none or row.grid != .ngspice) return false;
+    if ((context.window == 1 and context.backend == .cpu) or lanes.count() != 1 or context.bypass != .none or row.grid != .ngspice or context.system.delays.len > 0) return false;
     const id = lanes.rows[0].index();
     const ran = try windowed.run(T, gpa, context, .{
-        .lane = laneOf(row),
+        .lane = laneOf(row, context.circuit),
         .held = heldRow(row),
         .held_volts = row.volts,
         .start = startOf(context.system.unknown_count, lanes, 0, row, outcome),
@@ -296,9 +297,9 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
     return true;
 }
 
-/// What the clock is asked for by `row`.
-fn laneOf(row: Params) clock.Lane {
-    const step_max = if (row.grid == .fixed) row.print_step else integrate.policy.stepMax(row.step_max, row.print_step, row.end);
+/// What the clock is asked for by `row` on `circuit`.
+fn laneOf(row: Params, circuit: *const Circuit) clock.Lane {
+    const step_max = if (row.grid == .fixed) row.print_step else @min(integrate.policy.stepMax(row.step_max, row.print_step, row.end), assembly.longestStep(circuit));
     return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = row.grid, .method = row.method, .corner = row.corner() };
 }
 
@@ -373,6 +374,8 @@ fn Batch(comptime T: type) type {
         unknowns: Past,
         /// The devices' own charges, which bound the step on ngspice's grid.
         bounding: assembly.StepCharges,
+        /// What the lines without loss remember.
+        lines: assembly.Lines,
         stage: assembly.Stage,
         planes: T.Planes,
         numeric: direct.Numeric,
@@ -416,7 +419,7 @@ fn Batch(comptime T: type) type {
                 // One bound kernel serves the batch: its lanes share the method.
                 assert(row.method == table[lanes.parameterRow(0)].method);
                 if (row.source != .none) assert(row.source.index() < context.circuit.voltage_sources.volts.len);
-                lane.* = laneOf(row);
+                lane.* = laneOf(row, context.circuit);
                 held.* = heldRow(row);
                 held_volts.* = row.volts;
                 longest = @max(longest, row.end);
@@ -434,6 +437,7 @@ fn Batch(comptime T: type) type {
             self.unknowns = try .init(own, @intCast(n), count);
             self.bounding = try .init(own, context.circuit, context.layout, count);
             self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
+            self.lines = try .init(own, context.circuit, context.layout, &self.stage, context.system.conductance.pattern, context.accuracy);
             if (context.bypass == .budget) try self.stage.replay(own, context.circuit, context.layout, .of(context.accuracy, longest), context.pool.workerCount());
             self.planes = try .init(own, context.system, count);
             self.state = try .init(own, count, context.accuracy.itl4);
@@ -471,10 +475,9 @@ fn Batch(comptime T: type) type {
             @memcpy(self.base, self.planes.offset);
             // A start given by its nodes does not say where a transistor's own are: the devices at zero volts do.
             const given = for (0..count) |lane| (if (table[lanes.parameterRow(lane)].start == .initial) break assembly.seed_inner.ask(context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site)) else false;
-            for (0..count) |lane| {
-                const values = startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome);
-                for (values, 0..) |value, unknown| self.x[laneIndex(unknown, lane, count)] = value;
-            }
+            for (0..count) |lane| for (startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), 0..) |value, unknown| {
+                self.x[laneIndex(unknown, lane, count)] = value;
+            };
             if (given) assembly.seed_inner.seed(context.circuit, context.layout, &self.stage, self.x);
             for (0..count) |lane| self.watch.settle(lane, self.x);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
@@ -528,10 +531,9 @@ fn Batch(comptime T: type) type {
             self.locate(context);
             const settled = probe.begin(site.io);
             self.clock.settle(self.outcomes, self.results);
-            for (self.results, 0..) |result, lane| {
-                if (result == .accepted) self.watch.settle(lane, self.x);
-            }
+            for (self.results, 0..) |result, lane| if (result == .accepted) self.watch.settle(lane, self.x);
             probe.end(settled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
+            try self.lines.accept(self.arena.allocator(), self.x, &self.clock, self.results);
             self.commit(context);
         }
 
@@ -541,6 +543,7 @@ fn Batch(comptime T: type) type {
             const sources = context.circuit.voltage_sources;
             waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, times, self.held, self.held_volts, self.volts);
             T.stampSources(context.system, &self.planes, self.base, self.volts);
+            self.lines.arrive(times, self.base, self.planes.offset, self.jacobian_step);
         }
 
         /// Newton on every running lane of the attempt, each limited to
@@ -558,8 +561,9 @@ fn Batch(comptime T: type) type {
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &self.stage, .planes = &self.planes };
             const linear = context.circuit.isLinear();
             const renewed = !linear or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] });
-            // The updated point is moved by the last iteration, so both run where it is published.
-            const options: newton.Options = if ((if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
+            // The updated point is moved by the last iteration, so both run where it is published. And in the first step from given
+            // voltages, whose balance is read from the residual of an iteration's start (`refuseUnbalanced`): alone it is those voltages'.
+            const options: newton.Options = if ((self.room.len == 0 or std.mem.min(u32, self.clock.column(.accepted)) > 0) and (if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
             for (0..if (self.room.len > 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4) |iteration| {
                 if (!self.state.running()) break;
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
@@ -732,10 +736,7 @@ fn Batch(comptime T: type) type {
         fn commit(self: *Self, context: Context(T)) void {
             const site = context.site;
             const committed = probe.begin(site.io);
-            for (self.results, self.flags[0], self.flags[1]) |result, *accepted, *rejected| {
-                accepted.* = result == .accepted;
-                rejected.* = result == .rejected;
-            }
+            for (self.results, self.flags[0], self.flags[1]) |result, *accepted, *rejected| accepted.*, rejected.* = .{ result == .accepted, result == .rejected };
             for ([_]*Past{ &self.charges, &self.bounding.past, &self.unknowns }) |past| past.accept(self.flags[0]);
             self.unknowns.discard(self.flags[1], self.x);
             var moved: u64 = 0;

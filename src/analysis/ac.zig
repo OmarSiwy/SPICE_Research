@@ -300,6 +300,7 @@ fn solveSegment(comptime T: type, shared: *const Segments(T), index: u32, worker
         .conductance = shared.linearized.conductance(),
         .capacitance = shared.linearized.capacitance(),
         .capacitance_slots = system.capacitance_slots,
+        .delays = system.delays,
     }, point_of_lane[0..lanes], shared.omega[first..][0..lanes], values);
     @memset(phasors.re, 0);
     @memset(phasors.im, 0);

@@ -14,6 +14,6 @@ show)
   gh api "$R/actions/runs/$id" --jq '"\(.head_commit.message) | \(.status) \(.conclusion)"' | tee /tmp/ci.$$
   gh api "$R/actions/runs/$id/jobs?per_page=50" --jq '.jobs[]|"  \(.name): \(.conclusion // .status) \(if .completed_at and .started_at then ((.completed_at|fromdate)-(.started_at|fromdate)) else "" end) s"'
   for j in $(gh api "$R/actions/runs/$id/jobs?per_page=50" --jq '.jobs[]|select(.conclusion=="failure")|.id'); do gh api "$R/check-runs/$j/annotations" --jq '.[]|"\(.title): \(.message)"'; done
-  ! grep -q "| completed" /tmp/ci.$$ || git push -q github ":refs/heads/check/$b" 2> /dev/null || true; rm -f /tmp/ci.$$ ;;
+  ! grep -q "| completed" /tmp/ci.$$ || git push -q github ":refs/heads/check/$b" 2> /tmp/ci.push || echo "check/$b is still on GitHub: $(tail -1 /tmp/ci.push)"; rm -f /tmp/ci.$$ ;;
 *) echo "ci.sh start|show <branch>"; exit 2 ;;
 esac

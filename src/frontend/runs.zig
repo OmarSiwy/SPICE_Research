@@ -247,6 +247,7 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     if (job.pass.step == 0) try saySilent(deck, notes, job, try run.omittedNoise(passing.allocator(), job.session));
     const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, &ledger, job.session);
     try sayHeld(deck, notes, job, &report);
+    try sayDelay(deck, notes, job, &report);
     try answers.add(job, &report);
     try sayLoop(deck, notes, job, &report);
     try sayRough(deck, notes, job, &report);
@@ -283,6 +284,18 @@ fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run
         const name = job.built.circuit.nodeName(.from(why.held.node.index()));
         if (std.math.isNan(why.held.stands)) return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a controlled source gives it its volts: leave it out, or start with 'uic'", .{ name, why.held.asked });
         return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a source, or a node of the .ic behind a coil, has it at {d:.4} V when the transient starts", .{ name, why.held.asked, why.held.stands });
+    };
+}
+
+/// Names the deck's lines on the card of an analysis that cannot have any.
+fn sayDelay(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.refusals, job.asks) |refusal, asked| if (refusal) |why| if (why == .delay) {
+        const lines = job.built.names.devices[why.delay.index()];
+        const arena = notes.arena.allocator();
+        var named: std.ArrayList(u8) = .empty;
+        for (lines[0..@min(lines.len, 8)]) |name| try named.print(arena, " {s}", .{name});
+        if (lines.len > 8) try named.print(arena, " and {d} more", .{lines.len - 8});
+        try notes.warn(&deck.outline.files, .unsupported, deck.outline.controls.items[asked.control].card, "this analysis has no way to say a delay, and the deck has lines:{s}", .{named.items});
     };
 }
 

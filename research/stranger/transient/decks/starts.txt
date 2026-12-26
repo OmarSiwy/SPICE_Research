@@ -1,0 +1,190 @@
+=== cap-ic
+v1 a 0 0
+r1 a b 1k
+c1 b 0 1p ic=0.7
+.tran 0.05n 5n uic
+=== cap-ic-no-uic
+v1 a 0 0
+r1 a b 1k
+c1 b 0 1p ic=0.7
+.tran 0.05n 5n
+=== coil-ic
+v1 a 0 0
+r1 a b 50
+l1 b 0 100n ic=2m
+.tran 0.05n 10n uic
+=== ic-node-uic
+.ic v(b)=0.7
+v1 a 0 0
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 5n uic
+=== ic-node
+.ic v(b)=0.7
+v1 a 0 0
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 5n
+=== ic-node-and-cap
+.ic v(b)=0.2
+v1 a 0 0
+r1 a b 1k
+c1 b 0 1p ic=0.7
+.tran 0.05n 5n uic
+=== ic-source-same
+.ic v(a)=1
+v1 a 0 1
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 5n
+=== ic-source-other-uic
+.ic v(a)=0.3
+v1 a 0 1
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 5n uic
+=== uic-source-not-zero
+v1 a 0 1
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 5n uic
+=== uic-coil-source
+v1 a 0 1
+r1 a b 50
+l1 b 0 100n
+.tran 0.05n 10n uic
+=== uic-rlc
+v1 a 0 1
+r1 a b 5
+l1 b c 100n
+c1 c 0 10p
+.tran 0.05n 20n uic
+=== uic-float-cap
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 2n 5n)
+c1 a b 1p ic=0.5
+c2 b 0 1p
+r1 b 0 1meg
+.tran 0.05n 5n uic
+=== cap-divider
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 2n 5n)
+c1 a b 1p
+c2 b 0 3p
+r1 b 0 1g
+.tran 0.05n 5n
+=== cap-loop
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 2n 5n)
+c1 a b 1p
+c2 b 0 1p
+c3 a 0 1p
+r1 b 0 10k
+.tran 0.05n 5n
+=== cap-on-source
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 2n 5n)
+c1 a 0 1p
+r1 a 0 1k
+.tran 0.05n 5n
+=== cap-loop-ic-clash
+v1 a 0 1
+c1 a 0 1p ic=0.3
+r1 a 0 1k
+.tran 0.05n 5n uic
+=== coil-loop
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 50
+l1 b 0 100n
+l2 b 0 200n
+.tran 0.05n 10n
+=== coil-loop-ic
+r1 b 0 50
+l1 b 0 100n ic=1m
+l2 b 0 200n ic=-3m
+.tran 0.05n 10n uic
+=== coil-series
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 50
+l1 b c 100n
+l2 c 0 200n
+.tran 0.05n 10n
+=== coil-series-ic-clash
+v1 a 0 0
+r1 a b 50
+l1 b c 100n ic=1m
+l2 c 0 200n ic=3m
+.tran 0.05n 10n uic
+=== coil-into-isource
+i1 0 b pulse(0 1m 1n 0.1n 0.1n 5n 20n)
+l1 b 0 100n
+r1 b 0 1k
+.tran 0.05n 10n
+=== coil-node-open
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+l1 a b 100n
+r1 b 0 1meg
+.tran 0.05n 10n
+=== zero-c
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+c1 b 0 0
+.tran 0.05n 10n
+=== zero-l
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+l1 b c 0
+c1 c 0 1p
+.tran 0.05n 10n
+=== negative-r
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+r2 b 0 -3k
+c1 b 0 1p
+.tran 0.05n 10n
+=== latch-ic
+.ic v(q)=1.8 v(qb)=0
+.model n nmos level=1 vto=0.5 kp=200u
+.model p pmos level=1 vto=-0.5 kp=80u
+vdd vdd 0 1.8
+m1 q qb 0 0 n w=2u l=0.2u
+m2 q qb vdd vdd p w=4u l=0.2u
+m3 qb q 0 0 n w=2u l=0.2u
+m4 qb q vdd vdd p w=4u l=0.2u
+c1 q 0 5f
+c2 qb 0 5f
+.tran 5p 1n
+=== nodeset-latch
+.nodeset v(q)=0 v(qb)=1.8
+.model n nmos level=1 vto=0.5 kp=200u
+.model p pmos level=1 vto=-0.5 kp=80u
+vdd vdd 0 1.8
+m1 q qb 0 0 n w=2u l=0.2u
+m2 q qb vdd vdd p w=4u l=0.2u
+m3 qb q 0 0 n w=2u l=0.2u
+m4 qb q vdd vdd p w=4u l=0.2u
+c1 q 0 5f
+c2 qb 0 5f
+.tran 5p 1n
+=== diode-ic
+v1 a 0 1
+r1 a b 1k
+d1 b 0 dm ic=0.3
+.model dm d is=1e-14 cjo=1p tt=1n
+.tran 0.05n 10n uic
+=== bjt-uic
+vcc c1 0 3
+rc c1 c 1k
+rb c1 b 100k
+q1 c b 0 qm
+.model qm npn bf=100 cje=1p cjc=0.5p tf=0.1n
+.tran 0.05n 20n uic
+=== mos-ic
+.model n nmos level=1 vto=0.5 kp=200u cgso=1n cgdo=1n
+v1 d0 0 1.8
+r1 d0 d 10k
+m1 d g 0 0 n w=2u l=0.2u ic=1.0,0.8,0
+rg g 0 100k
+.tran 0.01n 5n uic
+=== first-row
+v1 a 0 pulse(0.4 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 3n
+*want 0 v(b) 0.4 1e-6

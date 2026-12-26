@@ -40,8 +40,8 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | `E` or `G` with `table`, `poly`, `laplace` | `value=` ([elements](3-elements.md#b-and-values-that-follow-the-circuit)); Verilog-A models, built into the engine |
 | a value that follows a current or the time; a source's, an inductor's or a parameter's that follows a voltage | a B, an E, a G, an R or a C by voltages ([elements](3-elements.md#b-and-values-that-follow-the-circuit)) |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
+| `P`, coupled lines | one `O` or `T` a line, without what they couple |
 | a switch under `.pss`, `.hb`, what rests on them, and `.trannoise` | `.tran` until it repeats, and `.four` or `.fft` |
-| `T`, `O`, `P`, `Y`, lines with inductance | a ladder of L and C; `U` for one of R and C |
 | `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
 | the noise of ports (`.sp ... 1`) | `.noise` with the port as its source |
 | `.meas fft` | the figures `.fft` gives by itself |
@@ -49,6 +49,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | `ic=` on an element, under `uic` | `.ic` with its nodes |
 | noise away from 27 degrees | none yet |
 | a negative resistance | `G` with its own nodes as control |
+| a MOS of level 1, 2, 3, 6 or 9 with `tox`, a MESFET or a JFET of level 2 with `cgs` or `cgd`, or a HEMT in `.pss`, `.hb` or the `.sens` of an `.ac`: their gate charge is a sum along a transient's path | a long `.tran`; a BSIM or a JFET of level 1 |
 | more than one tone in `.hb`; `.pss` beside `.hb`; small signals and noise about an oscillator | two decks; none yet |
 | 1/f noise in `.hbnoise`, `.pnoise` and `.trannoise` | `.noise`, which has it; a warning says where it is missing |
 | `.disto`, `.dcmatch`, `.phasenoise`, `.stb` and other cards of ESpice | none yet |
@@ -74,6 +75,8 @@ Of several values on one `.param` card, `.param b=1 a=b * 2`, the second ends at
 - A resistor whose value names a voltage, only to multiply it with zero, has its thermal noise here. ngspice gives such a one none unless it says `noisy=1`. `noisy=0` takes it away in both.
 - `m=` on a call multiplies the `m=` of the elements inside. ngspice replaces it.
 - `m=2` on a call with coupled coils inside is two transformers side by side. ngspice halves the coils and keeps their mutual inductance, which gives twice the voltage.
+- `rel=` and `abs=` of a line steer nothing: which edges ngspice follows is its own rule, by which its step can go over one that comes out of rest, 0.77 V of 1.67 in one case, or stop on corners made of rounding.
+- A `T` line with `z0=` alone is refused. ngspice takes it for one of 0.25 ns without a word.
 - Coupled coils that no real ones could be are refused. ngspice warns "not positive definite" and runs on, in one case to 1e62 V.
 - `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
 - Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current and 0.5% of the largest capacitance.

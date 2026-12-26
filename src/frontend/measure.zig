@@ -17,6 +17,7 @@ const names = @import("names.zig");
 const Control = @import("outline.zig").Control;
 const Cursor = @import("cursor.zig").Cursor;
 const Evaluator = @import("expression.zig").Evaluator;
+const sign_note = @import("expression.zig").sign_note;
 const Notes = @import("notes.zig").Notes;
 const Place = @import("cursor.zig").Place;
 const Clause = core.MeasureClause;
@@ -173,12 +174,24 @@ const Reader = struct {
 
     const Quantity = struct { []const u8, []const Op, u8 };
 
-    /// `v(a)`, `v(a,b)`, `i(source)`, `vdb(a)` of a small signal, `@device[value]`, or `par('expression')`; null when none is next.
+    /// `v(a)`, `v(a,b)`, `i(source)`, `vdb(a)` of a small signal, `@device[value]`, `par('expression')`, or a name with a `#`
+    /// alone; null when none is next.
     fn quantity(reader: *Reader, cursor: *Cursor, is_ac: bool) Error!?Quantity {
         const before = cursor.*;
         if (cursor.insideName()) |name| return .{ try std.ascii.allocLowerString(reader.arena, name), &.{}, 0 };
         const word = cursor.word();
         if (word.len == 0 or cursor.peek() != '(') {
+            // `v1#branch` is a source's current, `y1#branch1` a column so called, all else a voltage: `t1#i1`, a node `a_12#`.
+            if (std.mem.findScalar(u8, word, '#')) |at| {
+                const end = try std.ascii.allocLowerString(reader.arena, word[at..]);
+                const name = if (std.mem.eql(u8, end, "#branch"))
+                    try reader.column('i', word[0..at])
+                else if (std.mem.startsWith(u8, end, "#branch"))
+                    try std.ascii.allocLowerString(reader.arena, word)
+                else
+                    try reader.column('v', word);
+                return .{ name, &.{}, 0 };
+            }
             cursor.* = before;
             return null;
         }
@@ -231,6 +244,7 @@ const Reader = struct {
 
     fn operations(reader: *Reader, cursor: *Cursor, probes: bool, loosest: Binding, depth: u32, ops: *std.ArrayList(Op)) Error!void {
         if (depth > 100) return reader.refuse(cursor.place(), "an expression nested too deep", .{});
+        const first = ops.items.len;
         try reader.operand(cursor, probes, depth, ops);
         while (true) {
             const binding: Binding, const op: Op = switch (cursor.peek()) {
@@ -243,7 +257,16 @@ const Reader = struct {
             };
             if (@backingInt(binding) > @backingInt(loosest)) return;
             cursor.at += if (op == .pow and cursor.text[cursor.at] == '*') 2 else 1;
+            // A parameter's power is of the size, `|x|^y`: `(x*x)^(y/2)`, but where `x` is no less than zero as it stands.
+            const base = ops.items[first..];
+            const is_sized = binding == .power and !probes and base[base.len - 1] != .pow and (base[0] != .num or base.len > 1 or base[0].num < 0);
+            if (is_sized) {
+                if (base.len > 1000) return reader.refuse(cursor.place(), "powers of so long an expression inside each other", .{});
+                try ops.appendSlice(reader.arena, try reader.arena.dupe(Op, base));
+                try ops.append(reader.arena, .mul);
+            }
             if (binding == .power) try reader.operand(cursor, probes, depth + 1, ops) else try reader.operations(cursor, probes, @fromBackingInt(@backingInt(binding) - 1), depth + 1, ops);
+            if (is_sized) try ops.appendSlice(reader.arena, &.{ .{ .num = 2 }, .div });
             try ops.append(reader.arena, op);
         }
     }
@@ -251,9 +274,14 @@ const Reader = struct {
     fn operand(reader: *Reader, cursor: *Cursor, probes: bool, depth: u32, ops: *std.ArrayList(Op)) Error!void {
         if (depth > 100) return reader.refuse(cursor.place(), "an expression nested too deep", .{});
         switch (cursor.peek()) {
+            // A minus is of the power behind it, as in a parameter; ngspice computes a `par()` so, and a `param=` otherwise.
             '-' => {
+                const sign = cursor.place();
+                const before = std.mem.trimEnd(u8, cursor.text[0..cursor.at], " \t");
                 cursor.at += 1;
-                try reader.operand(cursor, probes, depth + 1, ops);
+                try reader.operations(cursor, probes, .power, depth + 1, ops);
+                if (!probes and ops.getLast() == .pow and std.mem.findScalar(u8, "+-*/^", before[before.len - 1]) != null)
+                    try reader.evaluator.notes.once(&reader.evaluator.outline.files, .expression, sign, sign_note);
                 return ops.append(reader.arena, .neg);
             },
             '(' => {

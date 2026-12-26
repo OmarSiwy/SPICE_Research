@@ -94,11 +94,16 @@ const Fixture = struct {
     rc_given: Deck,
     rc_held: Deck,
     sky130_cells: Deck,
+    line_matched: Deck,
+    line_open: Deck,
+    line_shorted: Deck,
+    line_ring: Deck,
     rectifier: Deck,
     inverter_chain: Deck,
     bsim4_chain: Deck,
     sky130_chain: Deck,
     sky130_drawn: Deck,
+    mesfet_gate: Deck,
 };
 
 /// The inverter chain's length.
@@ -267,6 +272,32 @@ fn bsim4Chain(gpa: Allocator) !Circuit {
     return b.finish();
 }
 
+/// The generator's `mesfet_gate`: a gate behind a capacitor, the drain behind a resistor.
+fn mesfetGate(gpa: Allocator, kind: device.Kind) !Circuit {
+    const card = try device.prepare(gpa, kind, &.{
+        .{ .name = "vto", .value = -1.5 },    .{ .name = "beta", .value = 1e-2 },   .{ .name = "alpha", .value = 2 },
+        .{ .name = "lambda", .value = 0.05 }, .{ .name = "cgs", .value = 3e-13 }, .{ .name = "cgd", .value = 5e-14 },
+    }, &.{});
+    defer gpa.free(card);
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 5, .name_bytes = 16, .voltage_sources = 3, .waveform_values = 9, .resistors = 2, .capacitors = 2, .batches = 1 });
+    errdefer b.deinit();
+    const a = b.node("a");
+    const gate = b.node("g");
+    const bias = b.node("b");
+    const supply = b.node("vdd");
+    const drain = b.node("d");
+    b.voltageWaveform(a, ground, .{ .pulse = .{ .low = -3, .high = 0, .delay = 0.5e-9, .rise = 50e-12, .fall = 50e-12, .width = 1e-9, .period = 3e-9 } });
+    b.voltageSource(bias, ground, -1);
+    b.voltageSource(supply, ground, 2);
+    b.capacitor(a, gate, 1e-12);
+    b.resistor(gate, bias, 10e3);
+    b.resistor(supply, drain, 200);
+    b.capacitor(drain, ground, 50e-15);
+    const transistor = try device.productionCard(&b, kind, card, 1);
+    try transistor.instance(&b, &.{ drain, gate, ground }, &.{});
+    return b.finish();
+}
+
 /// Runs `deck` on `circuit` at the default control, publishing the updated
 /// point, and checks it as `Updated` says: ngspice's solved steps, whose
 /// times it must keep to 1e-4 print steps, the rest carried along the slope
@@ -304,7 +335,7 @@ fn checkUpdated(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []co
 /// the reference's times; the default run on ngspice's points (times within
 /// a thousandth of the print step), within the deck's tolerance at each,
 /// with as many rejections and iterations within 1 percent, those counted that
-/// a circuit without a device leaves out: ngspice's confirming one of each
+/// a linear circuit leaves out: ngspice's confirming one of each
 /// attempt whose factor stands (DECISIONS SC16). `counted` leaves
 /// out where the default run's points lie and what they hold.
 fn checkDeck(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []const []const u8, points: enum { same, counted }) !void {
@@ -323,7 +354,7 @@ fn checkDeck(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []const
     }
     try testing.expectEqual(deck.default_rejected, default.steps.rejected);
     const steps = default.steps;
-    const left_out = if (circuit.batches.len == 0) steps.accepted + steps.rejected - steps.factors else 0;
+    const left_out = if (circuit.isLinear()) steps.accepted + steps.rejected - steps.factors else 0;
     const iterations: f64 = @floatFromInt(steps.iterations + left_out);
     try testing.expect(@abs(iterations - @as(f64, @floatFromInt(deck.default_iterations))) <= 0.01 * iterations);
 }
@@ -447,6 +478,30 @@ test "a node to be held that something holds already is left out at the same vol
     }
 }
 
+test "lines without loss, matched, open, shorted and two in a ring: ngspice's values, on fewer points" {
+    // Oracle: ngspice 47 on the same decks with steps of 2 ps, at its times: within 2 uV, with those steps and at the default control. There ngspice takes 115, 238,
+    // 238 and 1,337 points and is 4.912 mV from its own fine run in the ring, for the edge of a small echo that rides on a larger one's changes the slope by too little
+    // to be a corner to it.
+    const gpa = testing.allocator;
+    const nodes: []const []const u8 = &.{ "v(a)", "v(b)" };
+    inline for (.{ "line_matched", "line_open", "line_shorted", "line_ring" }, .{ 50, 10, 10, 1e3 }, [_]@import("fixtures/lined.zig").End{ .{ .ohms = 50 }, .open, .shorted, .ring }) |name, source, end| {
+        errdefer std.debug.print("{s}\n", .{name});
+        const deck: Deck = @field(fixture, name);
+        var circuit = try @import("fixtures/lined.zig").lined(gpa, source, end);
+        defer circuit.deinit();
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        for ([2]f64{ fixture.cap, 0 }) |step_max| {
+            const ran = try runDeck(gpa, arena.allocator(), &pool, &circuit, deck, step_max, .linearised);
+            errdefer std.debug.print("{e} V, {d} points\n", .{ deviation(ran.result, deck.capped, nodes), ran.result.npoints });
+            try testing.expect(deviation(ran.result, deck.capped, nodes) <= 2e-6);
+            if (step_max == 0) try testing.expect(ran.result.npoints <= deck.default.times.len);
+        }
+    }
+}
+
 test "a rectifier with EM1: capped and at the default control, ngspice's points and values within the fixture's tolerances" {
     // Oracle: ngspice 47 on the same deck with its Gummel-Poon npn at EM1's parameters.
     const gpa = testing.allocator;
@@ -501,4 +556,24 @@ test "a BSIM4 CMOS chain that publishes the updated point has ngspice's steps so
     var circuit = try bsim4Chain(gpa);
     defer circuit.deinit();
     try checkUpdated(gpa, &circuit, fixture.bsim4_chain, bsim4_nodes);
+}
+
+test "a MESFET's gate gives back the charge it took: behind a capacitor its bias stands where ngspice has it, period after period" {
+    // Oracle: ngspice 47's own C (`mesload.c`) on the generator's deck, at 2 ps steps and at the default ones; its grid is not asked for, since here
+    // a node's whole charge bounds the step and there each junction's (DECISIONS SC17). A capacitance times a rate in place of the charge was 0.05 and 0.26 V off.
+    const kind = std.meta.stringToEnum(device.Kind, "mes") orelse return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var circuit = try mesfetGate(gpa, kind);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const deck = fixture.mesfet_gate;
+    for ([_]f64{ fixture.cap, 0 }, [_]Run{ deck.capped, deck.default }, [_]f64{ deck.capped_volts, deck.default_volts }) |step_max, reference, volts| {
+        const ran = try runDeck(gpa, arena.allocator(), &pool, &circuit, deck, step_max, .linearised);
+        const off = deviation(ran.result, reference, &.{ "v(g)", "v(d)" });
+        errdefer std.debug.print("{e} V from ngspice at steps of {e} s at most\n", .{ off, step_max });
+        try testing.expect(off <= volts);
+    }
 }

@@ -1,0 +1,250 @@
+=== jump-at-0-pulse
+v1 a 0 dc 0 pulse(1 2 0 1n 1n 3n 10n)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 6n
+*want 0 v(b) 1 1e-6
+=== jump-at-0-pwl
+v1 a 0 dc 0 pwl(0 1 2n 1)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 6n
+=== jump-at-0-uic
+v1 a 0 dc 0 pwl(0 1 2n 1)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 6n uic
+*want 1e-9 v(b) 0.6321206 2e-3
+=== sin-offset-at-0
+v1 a 0 sin(0.5 0.3 100meg 0 0 30)
+r1 a b 1k
+c1 b 0 1p
+.tran 0.05n 20n
+*want 0 v(b) 0.65 1e-5
+=== q-astable
+.model q1 npn bf=100 is=1e-15 cje=1p cjc=1p tf=0.3n tr=10n
+.ic v(b1)=0 v(b2)=0.7
+vcc v 0 5
+r1 v c1 1k
+r2 v c2 1k
+r3 v b2 20k
+r4 v b1 20k
+c1 c1 b2 100p
+c2 c2 b1 100p
+q1 c1 b1 0 q1
+q2 c2 b2 0 q1
+.tran 10n 10u
+=== boost
+.model sw sw vt=0.5 vh=0 ron=0.1 roff=1meg
+.model dm d is=1e-12 cjo=10p rs=0.05
+vin a 0 5
+l1 a x 10u
+s1 x 0 g 0 sw
+vg g 0 pulse(0 1 0 10n 10n 0.5u 1u)
+d1 x o dm
+c1 o 0 1u
+rl o 0 50
+.tran 10n 20u
+=== buck-coil-dc
+.model sw sw vt=0.5 vh=0 ron=0.1 roff=1meg
+.model dm d is=1e-12 cjo=10p rs=0.05
+vin a 0 12
+s1 a x g 0 sw
+vg g 0 pulse(0 1 0 10n 10n 0.4u 1u)
+d1 0 x dm
+l1 x o 10u
+c1 o 0 1u
+rl o 0 5
+.tran 10n 20u
+=== flyback-k1
+.model sw sw vt=0.5 vh=0 ron=0.1 roff=1meg
+.model dm d is=1e-12 cjo=10p rs=0.05
+vin a 0 5
+l1 a x 10u
+l2 0 y 40u
+k1 l1 l2 0.999
+s1 x 0 g 0 sw
+rs x sn 100
+cs sn 0 1n
+vg g 0 pulse(0 1 0 10n 10n 0.4u 1u)
+d1 y o dm
+c1 o 0 1u
+rl o 0 100
+.tran 10n 10u
+=== k1-exact-open
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 50
+l1 b 0 100n
+l2 c 0 400n
+k1 l1 l2 1
+r2 c 0 1meg
+.tran 0.05n 10n
+=== transformer-sin
+v1 a 0 sin(0 1 1meg)
+r1 a b 1
+l1 b 0 10u
+l2 c 0 1000u
+k1 l1 l2 0.9999
+r2 c 0 1k
+c2 c 0 10p
+.tran 10n 5u
+=== t-line
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 50
+t1 b 0 c 0 z0=50 td=1.3n
+r2 c 0 200
+.tran 0.05n 15n
+=== t-line-open
+v1 a 0 pulse(0 1 1n 0.1n 0.1n 5n 20n)
+r1 a b 10
+t1 b 0 c 0 z0=50 td=1.3n
+c2 c 0 1p
+.tran 0.05n 30n
+=== t-line-f-nl
+v1 a 0 sin(0 1 200meg)
+r1 a b 50
+t1 b 0 c 0 z0=75 f=1g nl=0.25
+r2 c 0 200
+.tran 0.05n 15n
+=== opamp-int
+v1 a 0 pulse(-1 1 0 1n 1n 1u 2u)
+r1 a m 10k
+c1 m o 100p
+rf m o 1meg
+e1 o1 0 0 m 1e5
+ro o1 o 50
+cl o 0 10p
+.tran 10n 6u
+=== rs-triangle-long
+v1 a 0 pulse(0 1 0 1u 1u 0 2u)
+r1 a b 1k
+c1 b 0 1n
+.tran 10n 100u 80u
+=== d-tt-only
+v1 a 0 pulse(1 -5 20n 1n 1n 60n 200n)
+r1 a b 1k
+d1 b 0 dm
+.model dm d is=1e-14 tt=10n
+.tran 0.1n 100n
+=== d-soft
+v1 a 0 sin(0 5 10meg)
+r1 a b 50
+d1 b 0 dm
+.model dm d is=1e-14 cjo=4p tt=20n vj=0.7 m=0.9 fc=0.8 rs=1 n=1.1
+.tran 0.2n 300n
+=== d-area-temp
+.temp 100
+v1 a 0 pulse(1 -5 20n 1n 1n 60n 200n)
+r1 a b 1k
+d1 b 0 dm 3
+.model dm d is=1e-14 cjo=2p tt=10n vj=0.8 m=0.4 rs=5
+.tran 0.1n 100n
+=== q-saturated-area
+vcc c1 0 5
+rc c1 c 500
+v1 a 0 pulse(5 0 20n 1n 1n 100n 300n)
+rb a b 5k
+q1 c b 0 qm 4
+.model qm npn bf=100 is=1e-15 cje=1p cjc=0.5p tf=0.1n tr=30n rb=100 rc=10 re=1 xtf=2 vtf=3 itf=10m xcjc=0.5
+.tran 0.1n 150n
+=== m-vdmos-pch
+.model vp vdmos pchan vto=-3 kp=5 rd=50m rs=10m rg=3 cgdmax=1n cgdmin=0.1n cgs=1n cjo=1n is=1e-12
+vdd vdd 0 20
+rl d 0 10
+vg g 0 pulse(20 10 100n 10n 10n 500n 2u)
+rg g gi 10
+m1 d gi vdd vp
+.tran 2n 1u
+=== vdmos-body-diode
+.model vd vdmos nchan vto=3 kp=10 rd=20m rs=10m rg=3 cgdmax=1n cgdmin=0.1n cgs=1n cjo=1n is=1e-12 tt=100n
+v1 a 0 pulse(-5 20 200n 10n 10n 500n 2u)
+rl a d 10
+m1 d 0 0 vd
+.tran 2n 1u
+=== m-body-diode
+.model n nmos level=1 vto=0.7 kp=100u is=1e-14 cbd=0.1p cbs=0.1p
+v1 a 0 pulse(-2 3 2n 0.1n 0.1n 5n 20n)
+r1 a d 1k
+m1 d 0 0 0 n w=2u l=0.5u
+.tran 0.05n 10n
+=== psp
+.model n psp103va type=1
+vdd vdd 0 1.2
+rd vdd d 5k
+vg g 0 pulse(0 1.2 0.2n 0.05n 0.05n 1n 3n)
+n1 d g 0 0 n w=1u l=0.1u
+.tran 0.01n 3n
+=== hfet-switch
+.model h nhfet level=5
+vdd vdd 0 2
+rd vdd d 200
+vg g 0 pulse(-1 0.5 0.5n 0.05n 0.05n 1n 3n)
+rg g gi 50
+z1 d gi 0 h l=1u w=20u
+.tran 0.01n 4n
+=== mesa-switch
+.model h nmf level=2
+vdd vdd 0 2
+rd vdd d 200
+vg g 0 pulse(-2 0 0.5n 0.05n 0.05n 1n 3n)
+rg g gi 50
+z1 d gi 0 h l=1u w=20u
+.tran 0.01n 4n
+=== vbic-switch
+.model v npn level=4 is=1e-16 ibei=1e-18 cje=0.1p cjc=0.05p tf=10p tr=1n rci=20 rbi=50 re=2
+vcc c1 0 3
+rc c1 c 500
+v1 a 0 pulse(0 1.5 1n 50p 50p 3n 10n)
+rb a b 1k
+q1 c b 0 0 v
+.tran 0.02n 8n
+=== m9-inverter
+.model n nmos level=9 vto=0.7 kp=100u nsub=1e16 tox=20n cgso=0.3n cgdo=0.3n
+vdd vdd 0 3.3
+r1 vdd o 10k
+vi i 0 pulse(0 3.3 1n 0.1n 0.1n 2n 5n)
+m1 o i 0 0 n w=2u l=1u
+c1 o 0 20f
+.tran 0.02n 10n
+=== m6-inverter
+.model n nmos level=6 vto=0.7 kc=100u nsub=1e16 tox=20n cgso=0.3n cgdo=0.3n
+vdd vdd 0 3.3
+r1 vdd o 10k
+vi i 0 pulse(0 3.3 1n 0.1n 0.1n 2n 5n)
+m1 o i 0 0 n w=2u l=1u
+c1 o 0 20f
+.tran 0.02n 10n
+=== charge-pump-m1
+.model n nmos level=1 vto=0.7 kp=100u cgso=0.3n cgdo=0.3n tox=10n cj=0.5m
+vg g 0 pulse(0 3.3 0 0.1n 0.1n 1n 3n)
+cc s 0 0.1p
+rl s 0 1meg
+rd d 0 1meg
+cd d 0 0.1p
+m1 d g s 0 n w=10u l=2u
+.tran 0.02n 100n
+=== charge-pump-m3
+.model n nmos level=3 vto=0.7 kp=100u nsub=1e16 cgso=0.3n cgdo=0.3n tox=20n
+vg g 0 pulse(0 3.3 0 0.1n 0.1n 1n 3n)
+cc s 0 0.1p
+rl s 0 1meg
+rd d 0 1meg
+cd d 0 0.1p
+m1 d g s 0 n w=10u l=2u
+.tran 0.02n 100n
+=== charge-pump-j
+.model jn njf vto=-2 beta=1m cgs=2p cgd=1p
+vg a 0 pulse(-3 0 0.5n 0.05n 0.05n 1n 3n)
+cc a g 1p
+rg g b 10k
+vb b 0 -1
+j1 0 g 0 jn
+.tran 0.02n 100n
+=== charge-pump-vdmos
+.model vd vdmos nchan vto=3 kp=10 cgdmax=1n cgdmin=0.1n cgs=1n
+vg a 0 pulse(-5 5 5n 5n 5n 100n 300n)
+cc a g 1n
+rg g b 10
+vb b 0 0
+m1 0 g 0 vd
+.tran 2n 3u
