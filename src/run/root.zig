@@ -310,7 +310,9 @@ const Spine = struct {
                     const bar = features.replayBarOf(row);
                     if (bar != .none) break bar;
                 } else .none else .none;
-                const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, topology.trial, .{
+                // What N2 measured is told only where it has the codes the analysis needs: the planner then takes the direct path.
+                const trial = if (comptime unmet(A, torn_krylov.provides)) null else topology.trial;
+                const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, trial, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
