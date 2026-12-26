@@ -248,3 +248,11 @@
 - **Reasoning.** The brief lists it among the dead of round 4: starts from fitted modes needed as many periods as plain warm-up. The numbers are in round 4's `dynamics` or `crossfield2` report, which topic 05's writer holds.
 - **What would improve or reopen it.** None planned; matrix-free shooting (D-P3s) attacks the same cost.
 - **Evidence.** No better than running warm-up periods, on round 4's driven circuits. Best number: no gain. [build brief, 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research). Code: none.
+
+### shared-noise The rows of one noise source added as amplitudes: TAKEN
+
+- **What it is.** A generator that a model puts on several branches is one generator. Its rows are summed with the signs of their factors, then squared; the source's first row has the share of all.
+- **Reasoning.** The language says so (LRM 4.6.4.6), and PSP's induced gate noise is written that way. Three ways were weighed: the core sums (taken: 192 lines in `src` with all four faults, nothing where no noise is asked); one line in seven model files that takes the current from the noise node's voltage (every evaluation of a PSP transistor would pay for it); as powers (7 to 16% high above ft/10).
+- **What it assumed.** That a source is the same or another, never partly the same. A model that wants part writes two generators, as BSIM-BULK and BSIM-CMG do.
+- **What would improve or reopen it.** A model that gives a correlation matrix; none does.
+- **Evidence.** openvaf-r's library of our text in ngspice 45: within 0.001% on seven transistors from 1 kHz to ft. [DECISIONS NO5](../../DECISIONS.md). Code: `src/small_signal/noise_sources.zig`.
