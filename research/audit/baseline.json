@@ -1,0 +1,1442 @@
+{
+ "commit": "5e077ba483a97c79af7d95af632dfef1ab52f1a3",
+ "lines": {
+  "typed.small": {
+   "instructions": 132647903,
+   "memory": 17.28125,
+   "counts": {
+    "prints": "88871d56a102",
+    "exit": 0
+   },
+   "answers": "dfbfa96616d7"
+  },
+  "typed.monte_carlo": {
+   "instructions": 7773169225,
+   "memory": 17.0234375,
+   "counts": {
+    "prints": "a6f5a57884ac",
+    "exit": 0
+   },
+   "answers": "5f7d33002064"
+  },
+  "typed.step": {
+   "instructions": 2745477140,
+   "memory": 17.43359375,
+   "counts": {
+    "prints": "febb4cdca0e2",
+    "exit": 0
+   },
+   "answers": "e6bccaa72aad"
+  },
+  "typed.kit": {
+   "instructions": 169482415,
+   "memory": 26.1484375,
+   "counts": {
+    "prints": "27035d22f21e",
+    "exit": 0
+   },
+   "answers": "e5da5d80cb06"
+  },
+  "typed.rare": {
+   "instructions": 3972281,
+   "memory": 17.53125,
+   "counts": {
+    "prints": "6575b68e71ef",
+    "exit": 0
+   },
+   "answers": "4131f70e7cae"
+  },
+  "typed.periodic": {
+   "instructions": 16958075,
+   "memory": 17.35546875,
+   "counts": {
+    "prints": "498283fde3bd",
+    "exit": 0
+   },
+   "answers": "e97cf44f7839"
+  },
+  "typed.balance": {
+   "instructions": 111243556,
+   "memory": 17.58984375,
+   "counts": {
+    "prints": "8295be029fa1",
+    "exit": 0
+   },
+   "answers": "d5a2cb833f32"
+  },
+  "typed.poles": {
+   "instructions": 75955070,
+   "memory": 17.23046875,
+   "counts": {
+    "prints": "1554472b6f4b",
+    "exit": 0
+   },
+   "answers": "81395a20d084"
+  },
+  "typed.instants": {
+   "instructions": 3380753021,
+   "memory": 17.4453125,
+   "counts": {
+    "prints": "92bf88a28fd8",
+    "exit": 0
+   },
+   "answers": "5a2776eea235"
+  },
+  "typed.measured": {
+   "instructions": 8079356541,
+   "memory": 99.19921875,
+   "counts": {
+    "prints": "07a9f6144dd7",
+    "exit": 0
+   },
+   "answers": "853643529150"
+  },
+  "typed.cards": {
+   "instructions": 613115377,
+   "memory": 16.94140625,
+   "counts": {
+    "prints": "0860be17de15",
+    "exit": 0
+   },
+   "answers": "a29da1d39323"
+  },
+  "typed.coils": {
+   "instructions": 70115546,
+   "memory": 17.1484375,
+   "counts": {
+    "prints": "7ea18c1b17c0",
+    "exit": 0
+   },
+   "answers": "1af311bc6a53"
+  },
+  "typed.vias": {
+   "instructions": 54891955,
+   "memory": 17.4453125,
+   "counts": {
+    "prints": "3e4233ea6f6d",
+    "exit": 0
+   },
+   "answers": "39bf3bb398b1"
+  },
+  "typed.switches": {
+   "instructions": 3390354743,
+   "memory": 143.41015625,
+   "counts": {
+    "prints": "52cd62403685",
+    "exit": 0
+   },
+   "answers": "9507460ab0f8"
+  },
+  "typed.lines": {
+   "instructions": 1100680634,
+   "memory": 20.19140625,
+   "counts": {
+    "prints": "8719eb6d2c66",
+    "exit": 0
+   },
+   "answers": "331ec127eb69"
+  },
+  "typed.network": {
+   "instructions": 1085634795,
+   "memory": 32.58203125,
+   "counts": {
+    "prints": "c519ac31c521",
+    "exit": 0
+   },
+   "answers": "0bd062fdbde9"
+  },
+  "typed.names": {
+   "instructions": 74743209,
+   "memory": 17.3125,
+   "counts": {
+    "prints": "b679c1f57ba8",
+    "exit": 0
+   },
+   "answers": "fa83b8bd6741"
+  },
+  "typed.found": {
+   "instructions": 8209884642,
+   "memory": 68.19140625,
+   "counts": {
+    "prints": "3b199074e512",
+    "exit": 0
+   },
+   "answers": "e254e62d875a"
+  },
+  "typed.measured, raw": {
+   "instructions": 6560047458,
+   "memory": 98.90625,
+   "counts": {
+    "prints": "07a9f6144dd7",
+    "exit": 0
+   },
+   "answers": "8c811a0e16fa"
+  },
+  "typed.logic_10k_awake.tran": {
+   "instructions": 5357158830,
+   "memory": 42.69921875,
+   "counts": {
+    "prints": "33300b66dc69",
+    "exit": 0
+   },
+   "answers": "4a3c8fbc1eb8"
+  },
+  "typed.logic_1k.tran": {
+   "instructions": 1688043515,
+   "memory": 19.76953125,
+   "counts": {
+    "prints": "73b638b68949",
+    "exit": 0
+   },
+   "answers": "6cfb6e484024"
+  },
+  "typed.grid_1m.op": {
+   "instructions": 66642696339,
+   "memory": 3944.90234375,
+   "counts": {
+    "prints": "72f3c8896fb8",
+    "exit": 0
+   },
+   "answers": "ce1f868db07b"
+  },
+  "typed.opamp_two_stage.op": {
+   "instructions": 2509678,
+   "memory": 17.21484375,
+   "counts": {
+    "prints": "55cc9dda8df9",
+    "exit": 0
+   },
+   "answers": "3975f6faa652"
+  },
+  "typed.filter_bank_1k.noise": {
+   "instructions": 360024182,
+   "memory": 42.82421875,
+   "counts": {
+    "prints": "ddc49fd74468",
+    "exit": 0
+   },
+   "answers": "1c4adebd7619"
+  },
+  "typed.sense_amp_column.tran": {
+   "instructions": 4535297271,
+   "memory": 67.234375,
+   "counts": {
+    "prints": "11eef720422b",
+    "exit": 0
+   },
+   "answers": "0a141ba4ab17"
+  },
+  "digital_pll, 4 workers": {
+   "instructions": null,
+   "memory": 34.9453125,
+   "counts": {
+    "unknowns": "4163,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "495",
+    "steps": "accepted 168 rejected 0 iterations 495 factors 495 rounds 495 moves 0",
+    "krylov": "solves=495 iterations=4333 fallbacks=0 refused=0 pairs=668384187 held_factors=7 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 4343 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "8c1771959f91"
+  },
+  "logic_10k, 4 workers": {
+   "instructions": null,
+   "memory": 44.75,
+   "counts": {
+    "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "297",
+    "steps": "accepted 105 rejected 0 iterations 297 factors 297 rounds 297 moves 0",
+    "krylov": "solves=297 iterations=1627 fallbacks=0 refused=0 pairs=280555316 held_factors=7 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 10444 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "3b9015b74006"
+  },
+  "logic_1k, 4 workers": {
+   "instructions": null,
+   "memory": 17.28125,
+   "counts": {
+    "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "1180",
+    "steps": "accepted 422 rejected 0 iterations 1180 factors 1180 rounds 1180 moves 0",
+    "krylov": "solves=1180 iterations=7395 fallbacks=0 refused=0 pairs=125283987 held_factors=13 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1046 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "2a4132d8f76d"
+  },
+  "tran_chain_10k, 4 workers": {
+   "instructions": null,
+   "memory": 23.953125,
+   "counts": {
+    "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "589",
+    "steps": "accepted 231 rejected 0 iterations 589 factors 589 rounds 589 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 10000 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "56b1e77a1000"
+  },
+  "mesh_600, 4 workers": {
+   "instructions": null,
+   "memory": 17.66796875,
+   "counts": {
+    "unknowns": "2200,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "269",
+    "steps": "accepted 119 rejected 0 iterations 269 factors 269 rounds 269 moves 0",
+    "krylov": "solves=269 iterations=1444 fallbacks=0 refused=0 pairs=121203486 held_factors=6 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 648 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "34c947e2f13a"
+  },
+  "dc_sweep_1024.dc, 4 workers": {
+   "instructions": null,
+   "memory": 17.515625,
+   "counts": {
+    "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "2277",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 100 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "36abf47ab4fb"
+  },
+  "logic_10k, 16 workers": {
+   "instructions": null,
+   "memory": 48.4375,
+   "counts": {
+    "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "297",
+    "steps": "accepted 105 rejected 0 iterations 297 factors 297 rounds 297 moves 0",
+    "krylov": "solves=297 iterations=1627 fallbacks=0 refused=0 pairs=280555316 held_factors=7 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 10444 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "3b9015b74006"
+  },
+  "logic_1k_flipflop.tran": {
+   "instructions": 1573301825,
+   "memory": 17.1015625,
+   "counts": {
+    "unknowns": "542,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "1180",
+    "steps": "accepted 422 rejected 0 iterations 1180 factors 1180 rounds 1180 moves 0",
+    "krylov": "solves=1180 iterations=7393 fallbacks=0 refused=0 pairs=125414210 held_factors=13 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "toggle hand_written 1 toggle, bsim4va kernel 1046 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "074f504e2926"
+  },
+  "logic_1k, window": {
+   "instructions": null,
+   "memory": 28.53125,
+   "counts": {
+    "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "1964",
+    "steps": "accepted 422 rejected 0 iterations 1964 factors 1964 rounds 124 moves 129",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1046 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "eda2b2f89866"
+  },
+  "ring_1k, window": {
+   "instructions": null,
+   "memory": 18.17578125,
+   "counts": {
+    "unknowns": "490,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "650",
+    "steps": "accepted 213 rejected 0 iterations 650 factors 650 rounds 42 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 972 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "cd698f6ae38e"
+  },
+  "logic_1k, window on one": {
+   "instructions": 5092790557,
+   "memory": 28.44921875,
+   "counts": {
+    "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "1964",
+    "steps": "accepted 422 rejected 0 iterations 1964 factors 1964 rounds 124 moves 129",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1046 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "eda2b2f89866"
+  },
+  "ring_1k, window on one": {
+   "instructions": 1267316980,
+   "memory": 18.19921875,
+   "counts": {
+    "unknowns": "490,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "650",
+    "steps": "accepted 213 rejected 0 iterations 650 factors 650 rounds 42 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 972 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "cd698f6ae38e"
+  },
+  "mesh_600, torn": {
+   "instructions": 1737179182,
+   "memory": 17.52734375,
+   "counts": {
+    "unknowns": "2200,       whole                        exact      does not apply here",
+    "status": "complete",
+    "iterations": "269",
+    "steps": "accepted 119 rejected 0 iterations 269 factors 269 rounds 269 moves 0",
+    "krylov": "solves=269 iterations=1429 fallbacks=1 refused=0 pairs=82560217 held_factors=0 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 648 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "a6ef2f7d5067"
+  },
+  "mesh_100, dense": {
+   "instructions": 45931439379,
+   "memory": 17.37109375,
+   "counts": {
+    "unknowns": "420,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "266",
+    "steps": "accepted 119 rejected 0 iterations 266 factors 266 rounds 266 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 128 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "c46b66846f84"
+  },
+  "logic_1k, bit-equal": {
+   "instructions": 2569888930,
+   "memory": 17.5078125,
+   "counts": {
+    "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "1180",
+    "steps": "accepted 422 rejected 0 iterations 1180 factors 1180 rounds 1180 moves 0",
+    "krylov": "solves=1180 iterations=7429 fallbacks=0 refused=0 pairs=125859379 held_factors=13 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1046 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "96ec1658e230"
+  },
+  "dc_sweep_1024.dc, cold": {
+   "instructions": 233744830,
+   "memory": 35.1640625,
+   "counts": {
+    "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "2048",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 100 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "0719d4ad5158"
+  },
+  "op_chain_1k.op, waves": {
+   "instructions": 12709734,
+   "memory": 17.36328125,
+   "counts": {
+    "unknowns": "504,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "2",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "plain plain=2 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1000 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "27fe0d8ff871"
+  },
+  "logic_1k, torn": {
+   "instructions": 2310732059,
+   "memory": 16.93359375,
+   "counts": {
+    "unknowns": "541,       whole                        exact      does not apply here",
+    "status": "complete",
+    "iterations": "1179",
+    "steps": "accepted 422 rejected 0 iterations 1179 factors 1179 rounds 1179 moves 0",
+    "krylov": "solves=1179 iterations=1112 fallbacks=0 refused=0 pairs=19935914 held_factors=0 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1046 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "c06a1525dbb9"
+  },
+  "ecl_chain_1k.tran": {
+   "instructions": 6113404246,
+   "memory": 17.125,
+   "counts": {
+    "unknowns": "4348,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "2741",
+    "steps": "accepted 396 rejected 104 iterations 2741 factors 2741 rounds 2741 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "gummel_poon kernel 1002 gummel_poon_npn_plain",
+    "exit": 0
+   },
+   "answers": "10e77efd0e47"
+  },
+  "logic_10k_mos1.tran": {
+   "instructions": 17376152833,
+   "memory": 66.60546875,
+   "counts": {
+    "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "558",
+    "steps": "accepted 114 rejected 4 iterations 558 factors 558 rounds 558 moves 0",
+    "krylov": "solves=558 iterations=6112 fallbacks=0 refused=0 pairs=1012445332 held_factors=9 own_factors=41 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "mos1 kernel 10444 mos1_oxide",
+    "exit": 0
+   },
+   "answers": "cb4ca773b59b"
+  },
+  "jge.tran": {
+   "instructions": 8482858428,
+   "memory": 17.29296875,
+   "counts": {
+    "unknowns": "243,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "11380",
+    "steps": "accepted 5402 rejected 19 iterations 11380 factors 11380 rounds 11380 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "mos3 kernel 348 mos3_bare",
+    "exit": 0
+   },
+   "answers": "7192048e8e8f"
+  },
+  "charge_pump.tran": {
+   "instructions": 1440089545,
+   "memory": 17.328125,
+   "counts": {
+    "unknowns": "28,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "65535",
+    "steps": "accepted 30818 rejected 1745 iterations 84876 factors 84876 rounds 84876 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "diode kernel 11 diode_plain",
+    "exit": 0
+   },
+   "answers": "98333d13173c"
+  },
+  "digital_pll": {
+   "instructions": 5162622330,
+   "memory": 33.70703125,
+   "counts": {
+    "unknowns": "4163,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "495",
+    "steps": "accepted 168 rejected 0 iterations 495 factors 495 rounds 495 moves 0",
+    "krylov": "solves=495 iterations=4333 fallbacks=0 refused=0 pairs=668384187 held_factors=7 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 4343 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "8c1771959f91"
+  },
+  "sram_10k.tran": {
+   "instructions": 5067997134,
+   "memory": 31.0,
+   "counts": {
+    "unknowns": "3454,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "339",
+    "steps": "accepted 140 rejected 2 iterations 339 factors 339 rounds 339 moves 0",
+    "krylov": "solves=339 iterations=1337 fallbacks=0 refused=0 pairs=153753460 held_factors=8 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 10216 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "b120682e09ad"
+  },
+  "logic_1k.tran": {
+   "instructions": 1574417010,
+   "memory": 17.3125,
+   "counts": {
+    "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "1180",
+    "steps": "accepted 422 rejected 0 iterations 1180 factors 1180 rounds 1180 moves 0",
+    "krylov": "solves=1180 iterations=7394 fallbacks=0 refused=0 pairs=125267006 held_factors=13 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1046 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "fd43b2c69d32"
+  },
+  "logic_10k.tran": {
+   "instructions": 3108925169,
+   "memory": 42.578125,
+   "counts": {
+    "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "297",
+    "steps": "accepted 105 rejected 0 iterations 297 factors 297 rounds 297 moves 0",
+    "krylov": "solves=297 iterations=1627 fallbacks=0 refused=0 pairs=280555316 held_factors=7 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 10444 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "894b1a79127b"
+  },
+  "tran_chain_10k.tran": {
+   "instructions": 2395328431,
+   "memory": 23.515625,
+   "counts": {
+    "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "589",
+    "steps": "accepted 231 rejected 0 iterations 589 factors 589 rounds 589 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 10000 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "40fa2542f23b"
+  },
+  "tran_chain_10k, rail": {
+   "instructions": 4206379277,
+   "memory": 25.58203125,
+   "counts": {
+    "unknowns": "5005,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "595",
+    "steps": "accepted 231 rejected 0 iterations 595 factors 595 rounds 595 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 10000 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "e54e8f942b14"
+  },
+  "dc_sweep_1024.dc": {
+   "instructions": 242523554,
+   "memory": 17.28125,
+   "counts": {
+    "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "2277",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 100 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "36abf47ab4fb"
+  },
+  "schmitfast.dc": {
+   "instructions": 101192381,
+   "memory": 17.58984375,
+   "counts": {
+    "unknowns": "19,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "4217",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "mos2 kernel 6 mos2_series",
+    "exit": 0
+   },
+   "answers": "1185723d2026"
+  },
+  "ladder_20.tran": {
+   "instructions": 2253467,
+   "memory": 17.28125,
+   "counts": {
+    "unknowns": "22,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "149",
+    "steps": "accepted 119 rejected 0 iterations 149 factors 30 rounds 149 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "exit": 0
+   },
+   "answers": "b6e92f97ba9f"
+  },
+  "opamp_macromodel.ac": {
+   "instructions": 1485840,
+   "memory": 17.26171875,
+   "counts": {
+    "unknowns": "14,       whole                        exact      an analysis of the session reads the whole matrix",
+    "status": "complete",
+    "iterations": "0",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "vccs vera 1 vccs, vcvs vera 2 vcvs, diode kernel 2 diode_bare",
+    "exit": 0
+   },
+   "answers": "7e6db16f01a5"
+  },
+  "dc_sweep_64.dc": {
+   "instructions": 23260976,
+   "memory": 16.67578125,
+   "counts": {
+    "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "202",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 100 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "9f1ea5421192"
+  },
+  "rlc.tran": {
+   "instructions": 1492933,
+   "memory": 17.5078125,
+   "counts": {
+    "unknowns": "5,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "157",
+    "steps": "accepted 122 rejected 1 iterations 157 factors 34 rounds 157 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "lrs hand_written 1 lrs",
+    "exit": 0
+   },
+   "answers": "3fbbdfcd0ab2"
+  },
+  "op_mesh_1k_shuffled.op": {
+   "instructions": 142249341,
+   "memory": 17.14453125,
+   "counts": {
+    "unknowns": "3940,       whole                        exact      a supply mesh may be torn out of the whole matrix",
+    "status": "complete",
+    "iterations": "2",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "krylov": "solves=2 iterations=2 fallbacks=0 refused=0 pairs=180976 held_factors=0 own_factors=0 chosen_exact=0",
+    "continuation": "plain plain=2 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1152 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "9caef0180c4f"
+  },
+  "opamp_two_stage.op": {
+   "instructions": 1545358,
+   "memory": 17.53125,
+   "counts": {
+    "unknowns": "10,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "2",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "plain plain=2 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 8 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "ccc275c48024"
+  },
+  "ac_cs_1001.ac": {
+   "instructions": 3754942,
+   "memory": 17.26953125,
+   "counts": {
+    "unknowns": "5,       whole                        exact      an analysis of the session reads the whole matrix",
+    "status": "complete",
+    "iterations": "0",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "c9196f054e75"
+  },
+  "op_chain_100.op": {
+   "instructions": 1913159,
+   "memory": 17.5234375,
+   "counts": {
+    "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "2",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "plain plain=2 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 100 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "e7922f9109f0"
+  },
+  "jfet_preamp.op": {
+   "instructions": 716923,
+   "memory": 17.34375,
+   "counts": {
+    "unknowns": "16,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "17",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "plain plain=17 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "jfet vera 2 jfet",
+    "exit": 0
+   },
+   "answers": "eb245f9a389e"
+  },
+  "ldo_load_step.op": {
+   "instructions": 1016968,
+   "memory": 17.4296875,
+   "counts": {
+    "unknowns": "13,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "24",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "plain plain=24 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "vccs vera 1 vccs, mos1 kernel 7 mos1_oxide",
+    "exit": 0
+   },
+   "answers": "ffc6ab884440"
+  },
+  "mesh_100.tran": {
+   "instructions": 173647832,
+   "memory": 17.40625,
+   "counts": {
+    "unknowns": "420,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "266",
+    "steps": "accepted 119 rejected 0 iterations 266 factors 266 rounds 266 moves 0",
+    "krylov": "solves=266 iterations=1313 fallbacks=0 refused=0 pairs=19342244 held_factors=7 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 128 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "7b7d844af057"
+  },
+  "sampler_100_t50.tran": {
+   "instructions": 74575594,
+   "memory": 17.44140625,
+   "counts": {
+    "unknowns": "66,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "358",
+    "steps": "accepted 126 rejected 0 iterations 358 factors 358 rounds 358 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 104 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "23a5d14a0f7a"
+  },
+  "gilbert_mixer.noise": {
+   "instructions": 1767332,
+   "memory": 17.296875,
+   "counts": {
+    "unknowns": "37,       whole                        exact      an analysis of the session reads the whole matrix",
+    "status": "complete",
+    "iterations": "0",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "lrs hand_written 2 lrs, gummel_poon kernel 6 gummel_poon_npn_plain",
+    "exit": 0
+   },
+   "answers": "4c188257a868"
+  },
+  "opamp_two_stage.noise": {
+   "instructions": 2028632,
+   "memory": 17.4609375,
+   "counts": {
+    "unknowns": "10,       whole                        exact      an analysis of the session reads the whole matrix",
+    "status": "complete",
+    "iterations": "0",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 8 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "e15799e38824"
+  },
+  "mesh_16.tran": {
+   "instructions": 39221382,
+   "memory": 17.49609375,
+   "counts": {
+    "unknowns": "76,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "279",
+    "steps": "accepted 119 rejected 0 iterations 279 factors 279 rounds 279 moves 0",
+    "krylov": "solves=279 iterations=1256 fallbacks=0 refused=0 pairs=2790020 held_factors=6 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 32 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "62c198234b72"
+  },
+  "op_mesh_1k.op": {
+   "instructions": 121352022,
+   "memory": 17.2265625,
+   "counts": {
+    "unknowns": "3940,       whole                        exact      a supply mesh may be torn out of the whole matrix",
+    "status": "complete",
+    "iterations": "2",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "krylov": "solves=2 iterations=2 fallbacks=0 refused=0 pairs=179148 held_factors=0 own_factors=0 chosen_exact=0",
+    "continuation": "plain plain=2 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1152 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "b757854cdc7f"
+  },
+  "rc.tran": {
+   "instructions": 1293302,
+   "memory": 17.28125,
+   "counts": {
+    "unknowns": "3,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "149",
+    "steps": "accepted 119 rejected 0 iterations 149 factors 30 rounds 149 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "exit": 0
+   },
+   "answers": "ba7c7c2d29e4"
+  },
+  "lna_sige.op": {
+   "instructions": 1516612,
+   "memory": 17.05859375,
+   "counts": {
+    "unknowns": "36,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "11",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "plain plain=11 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "lrs hand_written 3 lrs, vbic13_4t vera 2 vbic13_4t",
+    "exit": 0
+   },
+   "answers": "e39f6e583b72"
+  },
+  "ldo_load_step.ac": {
+   "instructions": 2854519,
+   "memory": 17.22265625,
+   "counts": {
+    "unknowns": "13,       whole                        exact      an analysis of the session reads the whole matrix",
+    "status": "complete",
+    "iterations": "0",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "vccs vera 1 vccs, mos1 kernel 7 mos1_oxide",
+    "exit": 0
+   },
+   "answers": "0ad65b27c91d"
+  },
+  "mcnc_rca.tran": {
+   "instructions": 17420428,
+   "memory": 17.23828125,
+   "counts": {
+    "unknowns": "32,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "585",
+    "steps": "accepted 261 rejected 0 iterations 585 factors 585 rounds 585 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "gummel_poon kernel 11 gummel_poon_npn_base",
+    "exit": 0
+   },
+   "answers": "d46ebb81be99"
+  },
+  "gm17.tran": {
+   "instructions": 33897623,
+   "memory": 17.22265625,
+   "counts": {
+    "unknowns": "148,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "227",
+    "steps": "accepted 84 rejected 5 iterations 227 factors 227 rounds 227 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "mos3 kernel 56 mos3_plain",
+    "exit": 0
+   },
+   "answers": "b4cfd2749588"
+  },
+  "grid_ac_1k.ac": {
+   "instructions": 213574652,
+   "memory": 17.12109375,
+   "counts": {
+    "unknowns": "1060,       whole                        exact      an analysis of the session reads the whole matrix",
+    "status": "complete",
+    "iterations": "0",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "lrs hand_written 16 lrs, bsim4va kernel 512 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "0b3b40797abf"
+  },
+  "tran_post_200_shuffled.tran": {
+   "instructions": 280279462,
+   "memory": 17.3125,
+   "counts": {
+    "unknowns": "1094,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "474",
+    "steps": "accepted 231 rejected 0 iterations 474 factors 474 rounds 474 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 200 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "28133e12957f"
+  },
+  "sense_amp_column.op": {
+   "instructions": 315732689,
+   "memory": 17.3359375,
+   "counts": {
+    "unknowns": "4782,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "13",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "plain plain=13 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 12360 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "e59f063cb701"
+  },
+  "jfet_preamp.noise": {
+   "instructions": 1102401,
+   "memory": 17.45703125,
+   "counts": {
+    "unknowns": "16,       whole                        exact      an analysis of the session reads the whole matrix",
+    "status": "complete",
+    "iterations": "0",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "jfet vera 2 jfet",
+    "exit": 0
+   },
+   "answers": "60d8410f7387"
+  },
+  "ldo_load_step.noise": {
+   "instructions": 1523259,
+   "memory": 17.39453125,
+   "counts": {
+    "unknowns": "13,       whole                        exact      an analysis of the session reads the whole matrix",
+    "status": "complete",
+    "iterations": "0",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "vccs vera 1 vccs, mos1 kernel 7 mos1_oxide",
+    "exit": 0
+   },
+   "answers": "ca2e406013af"
+  },
+  "jfet_preamp.ac": {
+   "instructions": 1958494,
+   "memory": 17.25,
+   "counts": {
+    "unknowns": "16,       whole                        exact      an analysis of the session reads the whole matrix",
+    "status": "complete",
+    "iterations": "0",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "jfet vera 2 jfet",
+    "exit": 0
+   },
+   "answers": "9d6c9dc754c3"
+  },
+  "one_transistor.tran": {
+   "instructions": 3320278,
+   "memory": 17.49609375,
+   "counts": {
+    "unknowns": "6,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "247",
+    "steps": "accepted 119 rejected 0 iterations 247 factors 247 rounds 247 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "1c72d389ebdd"
+  },
+  "adder_monte_carlo.op": {
+   "instructions": 4772467,
+   "memory": 17.28125,
+   "counts": {
+    "unknowns": "116,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "2",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "plain plain=2 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 224 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "6aedd78867c5"
+  },
+  "bandgap.dc": {
+   "instructions": 10645616,
+   "memory": 17.42578125,
+   "counts": {
+    "unknowns": "13,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "622",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "mos1 kernel 3 mos1_oxide, gummel_poon kernel 2 gummel_poon_npn_plain",
+    "exit": 0
+   },
+   "answers": "c8fafff32d76"
+  },
+  "snap.tran": {
+   "instructions": 15026107,
+   "memory": 17.1875,
+   "counts": {
+    "unknowns": "10,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "409",
+    "steps": "accepted 172 rejected 0 iterations 409 factors 409 rounds 409 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 12 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "7fef58a62444"
+  },
+  "mesh_16_stiff.tran": {
+   "instructions": 38921583,
+   "memory": 17.25390625,
+   "counts": {
+    "unknowns": "76,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "278",
+    "steps": "accepted 119 rejected 0 iterations 278 factors 278 rounds 278 moves 0",
+    "krylov": "solves=278 iterations=1232 fallbacks=0 refused=0 pairs=2735548 held_factors=6 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 32 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "2d3e19e73c55"
+  },
+  "logic_100_t50.tran": {
+   "instructions": 172945089,
+   "memory": 17.15625,
+   "counts": {
+    "unknowns": "67,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "910",
+    "steps": "accepted 338 rejected 0 iterations 910 factors 910 rounds 910 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 98 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "2f6acda762f2"
+  },
+  "tran_post_200.tran": {
+   "instructions": 272713352,
+   "memory": 17.46875,
+   "counts": {
+    "unknowns": "1094,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "474",
+    "steps": "accepted 231 rejected 0 iterations 474 factors 474 rounds 474 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 200 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "e196ef556746"
+  },
+  "logic_1k_ammeter.tran": {
+   "instructions": 1600531073,
+   "memory": 16.93359375,
+   "counts": {
+    "unknowns": "543,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "1183",
+    "steps": "accepted 422 rejected 0 iterations 1183 factors 1183 rounds 1183 moves 0",
+    "krylov": "solves=1183 iterations=7398 fallbacks=0 refused=0 pairs=125334814 held_factors=13 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1046 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "7faf139bdc2e"
+  },
+  "logic_1k_resistive.tran": {
+   "instructions": 2917259625,
+   "memory": 17.4921875,
+   "counts": {
+    "unknowns": "2633,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "1262",
+    "steps": "accepted 422 rejected 0 iterations 1262 factors 1262 rounds 1262 moves 0",
+    "krylov": "solves=1262 iterations=7838 fallbacks=0 refused=0 pairs=131852574 held_factors=13 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1046 bsim4va_ends_flags",
+    "exit": 0
+   },
+   "answers": "b4fdb042e4ac"
+  },
+  "mesh_600.tran": {
+   "instructions": 924731381,
+   "memory": 17.2109375,
+   "counts": {
+    "unknowns": "2200,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "269",
+    "steps": "accepted 119 rejected 0 iterations 269 factors 269 rounds 269 moves 0",
+    "krylov": "solves=269 iterations=1444 fallbacks=0 refused=0 pairs=121203486 held_factors=6 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 648 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "0228454efa97"
+  },
+  "logic_1k_coil.tran": {
+   "instructions": 2376918738,
+   "memory": 17.37109375,
+   "counts": {
+    "unknowns": "544,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "1177",
+    "steps": "accepted 422 rejected 0 iterations 1177 factors 1177 rounds 1177 moves 0",
+    "krylov": "solves=1177 iterations=7382 fallbacks=0 refused=0 pairs=137035298 held_factors=13 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "lrs hand_written 1 lrs, bsim4va kernel 1046 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "5dac0af3c995"
+  },
+  "logic_10k_asleep.tran": {
+   "instructions": 2065892578,
+   "memory": 41.71875,
+   "counts": {
+    "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "199",
+    "steps": "accepted 71 rejected 0 iterations 199 factors 199 rounds 199 moves 0",
+    "krylov": "solves=199 iterations=1095 fallbacks=0 refused=0 pairs=188470888 held_factors=6 own_factors=0 chosen_exact=0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 10444 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "4bfb157f4ab7"
+  },
+  "logic_10k_awake.tran": {
+   "instructions": 5092565305,
+   "memory": 23.51953125,
+   "counts": {
+    "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "267",
+    "steps": "accepted 104 rejected 0 iterations 267 factors 267 rounds 267 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 10000 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "d83f75ed577a"
+  },
+  "power_grid_ibm.op": {
+   "instructions": 38853245771,
+   "memory": 2801.87890625,
+   "counts": {
+    "unknowns": "2506730,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "2",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "plain plain=2 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "isource vera 761484 isource",
+    "exit": 0
+   },
+   "answers": "05338c951595"
+  },
+  "buck_converter.tran": {
+   "instructions": 760366362,
+   "memory": 17.234375,
+   "counts": {
+    "unknowns": "15,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "56469",
+    "steps": "accepted 13617 rejected 2933 iterations 56469 factors 56469 rounds 56469 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "lrs hand_written 1 lrs, vdmos vera 1 vdmos, diode kernel 1 diode_plain",
+    "exit": 0
+   },
+   "answers": "5c409e46fc2d"
+  },
+  "active_filter.tran": {
+   "instructions": 25909052,
+   "memory": 17.52734375,
+   "counts": {
+    "unknowns": "17,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "2027",
+    "steps": "accepted 2012 rejected 1 iterations 2027 factors 14 rounds 2027 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "vccs vera 3 vccs, vcvs vera 3 vcvs",
+    "exit": 0
+   },
+   "answers": "9c47447dce0f"
+  },
+  "active_filter.ac": {
+   "instructions": 2471059,
+   "memory": 17.44140625,
+   "counts": {
+    "unknowns": "17,       whole                        exact      an analysis of the session reads the whole matrix",
+    "status": "complete",
+    "iterations": "0",
+    "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "vccs vera 3 vccs, vcvs vera 3 vcvs",
+    "exit": 0
+   },
+   "answers": "458194acab13"
+  },
+  "mosrect.tran": {
+   "instructions": 42806449,
+   "memory": 17.2109375,
+   "counts": {
+    "unknowns": "22,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "2045",
+    "steps": "accepted 1010 rejected 0 iterations 2045 factors 2045 rounds 2045 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "lrs hand_written 2 lrs, cccs vera 1 cccs, vcvs vera 1 vcvs, mos2 kernel 4 mos2_ends",
+    "exit": 0
+   },
+   "answers": "556af5750721"
+  },
+  "pump.tran": {
+   "instructions": 18651735,
+   "memory": 17.21875,
+   "counts": {
+    "unknowns": "6,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "1475",
+    "steps": "accepted 680 rejected 36 iterations 1475 factors 1475 rounds 1475 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "mos2 kernel 1 mos2_ends",
+    "exit": 0
+   },
+   "answers": "132a971e2d23"
+  },
+  "ring.tran": {
+   "instructions": 330394607,
+   "memory": 17.08203125,
+   "counts": {
+    "unknowns": "87,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "3634",
+    "steps": "accepted 1035 rejected 15 iterations 3634 factors 3634 rounds 3634 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "mos2 kernel 34 mos2_ends",
+    "exit": 0
+   },
+   "answers": "4b9571a68dcf"
+  },
+  "cram.tran": {
+   "instructions": 421787682,
+   "memory": 17.4765625,
+   "counts": {
+    "unknowns": "164,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "2959",
+    "steps": "accepted 1125 rejected 75 iterations 2959 factors 2959 rounds 2959 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "mos2 kernel 60 mos2_ends",
+    "exit": 0
+   },
+   "answers": "6bd2d9220ceb"
+  },
+  "toronto.tran": {
+   "instructions": 231611273,
+   "memory": 17.37109375,
+   "counts": {
+    "unknowns": "152,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "949",
+    "steps": "accepted 361 rejected 31 iterations 949 factors 949 rounds 949 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "mos3 vera 58 mos3",
+    "exit": 0
+   },
+   "answers": "9de5b7043885"
+  },
+  "pll_with_loop.tran": {
+   "instructions": 17935274555,
+   "memory": 17.38671875,
+   "counts": {
+    "unknowns": "76,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "65535",
+    "steps": "accepted 21355 rejected 10 iterations 79705 factors 79705 rounds 79705 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 113 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "df77f9efdc9b"
+  },
+  "e1480.tran": {
+   "instructions": 98566590,
+   "memory": 17.1875,
+   "counts": {
+    "unknowns": "204,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "300",
+    "steps": "accepted 131 rejected 3 iterations 300 factors 300 rounds 300 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "diode vera 49 diode, mos2 vera 28 mos2",
+    "exit": 0
+   },
+   "answers": "af784165a80f"
+  },
+  "clock_tree.tran": {
+   "instructions": 2415379417,
+   "memory": 17.4453125,
+   "counts": {
+    "unknowns": "2554,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "1143",
+    "steps": "accepted 537 rejected 0 iterations 1143 factors 1143 rounds 1143 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 1020 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "82e827e8cc88"
+  },
+  "digital_pll_use, card": {
+   "instructions": null,
+   "memory": 225.07421875,
+   "counts": {
+    "unknowns": "4163,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "3875",
+    "steps": "accepted 1017 rejected 0 iterations 3875 factors 3875 rounds 325 moves 0",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 4343 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "0e15ad01d9df"
+  },
+  "logic_10k, card": {
+   "instructions": null,
+   "memory": 229.02734375,
+   "counts": {
+    "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "489",
+    "steps": "accepted 105 rejected 0 iterations 489 factors 489 rounds 32 moves 29",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 10444 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "ebf73ccd4215"
+  },
+  "layout_rw_start, card": {
+   "instructions": null,
+   "memory": 1628.97265625,
+   "counts": {
+    "unknowns": "153066,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
+    "status": "complete",
+    "iterations": "400",
+    "steps": "accepted 72 rejected 1 iterations 400 factors 400 rounds 35 moves 170",
+    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
+    "evaluation": "bsim4va kernel 162890 bsim4va_bench",
+    "exit": 0
+   },
+   "answers": "8075108fe898"
+  }
+ }
+}
