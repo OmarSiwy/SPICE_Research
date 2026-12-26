@@ -313,6 +313,15 @@ fn Sweep(comptime T: type) type {
         fn addShares(sweep: *const Self, step: Step, length: f64, ends: []const f64, out: []f64) void {
             const sources = &sweep.sources;
             for (out, sources.row, sources.return_row, 0..) |*share, into, from, source| {
+                if (sources.follows[source]) continue; // in its source's first row
+                if (sources.next[source] != noise_sources.Sources.last) {
+                    // One number drawn for the source, times each row's factor as it is at that instant.
+                    const early: Gains = .{ .sweep = sweep, .ends = ends, .step = step, .early = true };
+                    const late: Gains = .{ .sweep = sweep, .ends = ends, .step = step, .early = false };
+                    share.* += gamma * length / 2 * (sources.power(source, step.start, early) + sources.power(source, step.stage, early)) / 2;
+                    share.* += (1 - gamma) * length / 2 * (sources.power(source, step.stage, late) + sources.power(source, step.end, late)) / 2;
+                    continue;
+                }
                 const end = ends[laneIndex(into, step.end_lane, lanes)] - ends[laneIndex(from, step.end_lane, lanes)];
                 const stage = sweep.solution[laneIndex(into, step.stage_lane, lanes)] - sweep.solution[laneIndex(from, step.stage_lane, lanes)];
                 const at_start = sources.density[laneIndex(source, step.start, lanes)];
@@ -323,6 +332,22 @@ fn Sweep(comptime T: type) type {
                 share.* += (1 - gamma) * length / 2 * end * end * (at_stage + at_end) / 2;
             }
         }
+
+        /// What a unit that enters one unknown and leaves another in the early or the late part of `step` leaves at the output.
+        const Gains = struct {
+            sweep: *const Self,
+            ends: []const f64,
+            step: Step,
+            early: bool,
+
+            pub fn of(gains: Gains, into: u32, from: u32) [2]f64 {
+                const end = gains.ends[laneIndex(into, gains.step.end_lane, lanes)] - gains.ends[laneIndex(from, gains.step.end_lane, lanes)];
+                if (!gains.early) return .{ end, 0 };
+                const solution = gains.sweep.solution;
+                const stage = solution[laneIndex(into, gains.step.stage_lane, lanes)] - solution[laneIndex(from, gains.step.stage_lane, lanes)];
+                return .{ stage - (kept - 1) * end, 0 };
+            }
+        };
 
         /// How far the whole step and the halves disagree, over what is allowed:
         /// in what the interval adds, and in every sensitivity it leaves, against the

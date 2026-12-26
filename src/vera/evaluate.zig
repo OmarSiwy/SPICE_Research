@@ -299,7 +299,8 @@ pub fn densities(comptime V: type, x: [Tables(V).unknown_count]f64, model: *cons
     const terms = V.noisePsd(Slopes, x, model, &instance, noise_sim);
     inline for (T.generator_list, 0..) |index, k| {
         const given = density(V, instance, V.noise_gens[index].kind == .flicker, terms[index]);
-        outputs[k][element] = given.density;
+        // Rows of one source add as amplitudes, and a root of the density has no sign but this.
+        outputs[k][element] = if (comptime T.shared(index)) std.math.copysign(given.density, terms[index].coeff) else given.density;
         outputs[T.generator_list.len + k][element] = given.exponent;
     }
 }

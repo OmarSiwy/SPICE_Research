@@ -13,6 +13,7 @@
 //!     - `pub const unknown_count`, `terminal_count`, `all`, `rows`, `pattern`, `site_pattern`
 //!     - `pub const site_count`, `row_count`, `instance_fields`, `state_fields`, `value_count`
 //!     - `pub const word_count`, `generator_list`, `seed_writes`, `flows`, `outputs`, `residual_count`
+//!     - `pub fn firstOf(comptime index: usize) u8`, `pub fn shared(comptime index: usize) bool`: which rows of its noise are one source.
 //! - `pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout`: its layout record.
 //! - `pub fn insideOf(comptime V: type) []const Inside`: the values a model names of itself.
 //! - `pub const Inside = struct`: one of them.
@@ -78,6 +79,23 @@ pub fn Tables(comptime V: type) type {
         /// are its `f` and `q` entries.
         pub const outputs = outputList(row_count, rows, &final_pattern, &final_sites);
         pub const residual_count = row_count + site_count;
+
+        /// The position in `generator_list` of the first row with the source of VerA's row `index`.
+        pub fn firstOf(comptime index: usize) u8 {
+            for (generator_list, 0..) |other, position| if (oneSource(other, index)) return position;
+            unreachable; // the row itself is in the list
+        }
+
+        /// Whether another row has the source of VerA's row `index`.
+        pub fn shared(comptime index: usize) bool {
+            for (generator_list) |other| if (other != index and oneSource(other, index)) return true;
+            return false;
+        }
+
+        /// A row without a source's number is a source of its own.
+        fn oneSource(comptime a: usize, comptime b: usize) bool {
+            return a == b or V.noise_gens[a].source != null and V.noise_gens[a].source == V.noise_gens[b].source;
+        }
     };
 }
 
@@ -88,7 +106,8 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         var list: [T.generator_list.len]abi.Generator = undefined;
         for (&list, T.generator_list) |*generator, index| {
             const given = V.noise_gens[index];
-            generator.* = .{ .name = std.fmt.comptimePrint("{s}", .{given.name}), .row = @intCast(given.row), .return_row = @intCast(given.col), .kind = if (given.kind == .flicker) .flicker else .white };
+            // VerA writes a source to ground, or in series with a branch, as one whose two rows are the same.
+            generator.* = .{ .name = std.fmt.comptimePrint("{s}", .{given.name}), .row = @intCast(given.row), .return_row = if (given.col == given.row) abi.no_row else @intCast(given.col), .kind = if (given.kind == .flicker) .flicker else .white, .first = T.firstOf(index) };
         }
         break :list list;
     };
