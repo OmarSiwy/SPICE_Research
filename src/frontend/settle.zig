@@ -35,6 +35,16 @@ const open_noise = 1e-2;
 /// The sidebands on each side that are compared: those further out are less settled at any number.
 const sidebands_compared = 3;
 
+/// The most harmonics there are, and the number under them that the doubling from 32 comes by; as an orbit has them, twice.
+const harmonics_most: u16 = 2 * periodic.harmonics_max;
+const harmonics_under = 2 * std.math.floorPowerOfTwo(u16, periodic.harmonics_max - 1);
+
+/// A node whose sidebands are all under this share of the largest of any node carries rounding, and is not asked.
+const quiet = 1e-9;
+
+/// How far an answer moved: of a noise, or of one node's largest sideband.
+const Move = struct { by: f64, node: u32 = 0 };
+
 /// What is asked about one period, at three frequencies of each sweep.
 // ponytail: a tank narrower than a sweep's half can hide between them; the whole sweep in their place costs what the answer does.
 const Trial = struct {
@@ -57,19 +67,19 @@ const Trial = struct {
         for (asked.queries, 0..) |query, at| {
             const tag = query.analysis;
             inline for (.{ "pac", "pnoise" }, .{ &signals, &noises }) |name, table| if (tag == comptime run.tagOf(name)) {
-                var row = @field(asked.parameters, name)[query.params];
-                if (row.periodic != orbit) continue;
-                row.periodic = 0;
+                const row = @field(asked.parameters, name)[query.params];
                 const sweep = row.sweep;
                 const last = sweep.count() - 1;
-                for ([_]u32{ 0, (last + 1) / 2, last }, 0..) |point, number| {
-                    if (number > 0 and point == 0 or number == 2 and point == (last + 1) / 2) continue;
+                const points = [_]u32{ 0, (last + 1) / 2, last };
+                for (points, 0..) |point, number| if (row.periodic == orbit and std.mem.findScalar(u32, points[0..number], point) == null) {
                     const hertz = sweep.frequency(point);
-                    row.sweep = .{ .scale = .linear, .points = 1, .start = hertz, .stop = hertz };
+                    var one = row;
+                    one.periodic = 0;
+                    one.sweep = .{ .scale = .linear, .points = 1, .start = hertz, .stop = hertz };
                     try queries.append(arena, .{ .analysis = tag, .params = @intCast(table.items.len) });
-                    try table.append(arena, row);
+                    try table.append(arena, one);
                     try asks.append(arena, @intCast(at));
-                }
+                };
             };
         }
         var alone = asked;
@@ -94,15 +104,17 @@ const Trial = struct {
         return report.results;
     }
 
-    /// How far each answer moves from `less` to `more` harmonics: a noise, or a share of it, over the whole; the low
-    /// sidebands' volts over the largest of them. Infinite where one of the two is not there.
-    fn moves(trial: Trial, less: ?[]const core.Result, more: ?[]const core.Result) Allocator.Error![]f64 {
-        const made = try trial.arena.alloc(f64, trial.asks.len);
-        @memset(made, std.math.inf(f64));
+    /// How far each answer moves from `less` to `more` harmonics, times `share`: a noise, or a share of it, over the whole;
+    /// a node's low sidebands over their largest, for the node where that is most. Infinite where one of the two is not there.
+    fn moves(trial: Trial, less: ?[]const core.Result, more: ?[]const core.Result, share: f64) Allocator.Error![]Move {
+        const made = try trial.arena.alloc(Move, trial.asks.len);
+        @memset(made, .{ .by = std.math.inf(f64) });
         const one, const two = .{ less orelse return made, more orelse return made };
         const nodes = trial.session.circuit.nodeCount();
-        for (made, trial.session.queries, one, two) |*by, query, before, after|
-            by.* = if (query.analysis == comptime run.tagOf("pnoise")) noiseMove(before.data, after.data) else signalMove(before, after, nodes);
+        for (made, trial.session.queries, one, two) |*move, query, before, after| {
+            move.* = if (query.analysis == comptime run.tagOf("pnoise")) .{ .by = noiseMove(before.data, after.data) } else signalMove(before, after, nodes);
+            move.by *= share;
+        }
         return made;
     }
 };
@@ -123,27 +135,24 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
         const first = orbit.harmonics;
         var here = try trial.with(first);
         if (here == null and !is_free) continue;
-        // Per answer about how far it is off: how far it moved from the last number to this one.
-        var open = try trial.moves(try trial.with(first / 2), here);
+        // Per answer about how far it is off: how far it moved from the last number to this one. The most there are is held
+        // against the number under them of those that are tried, whoever chose them.
+        const less = if (first == harmonics_most) harmonics_under else first / 2;
+        var open = try trial.moves(try trial.with(less), here, shareLeft(less, first));
         // More harmonics than were taken, with which no period was found: then nothing says how far the answer is off.
         var without: u16 = 0;
-        while (std.mem.max(f64, open) >= settled) {
+        while (largestOf(open) >= settled) {
             const now = orbit.harmonics;
-            const next = @min(2 * now, 2 * periodic.harmonics_max);
+            const next = @min(2 * now, harmonics_most);
             if (next == now) break;
             const there = try trial.with(next);
             if (there == null and here != null) {
                 without = next / 2;
                 break;
             }
-            const moved = try trial.moves(here, there);
-            if (std.mem.max(f64, moved) < settled or !is_free) {
-                open = moved;
-                break;
-            }
-            // What falls as one over the harmonics is still off by its last move where they were doubled, and by more where they were not.
-            for (moved) |*one| one.* *= @as(f64, @floatFromInt(now)) / @as(f64, @floatFromInt(next - now));
-            open = moved;
+            // Whoever types a number is told how far more of them move the answer.
+            open = try trial.moves(here, there, if (is_free) shareLeft(now, next) else 1);
+            if (largestOf(open) < settled or !is_free) break;
             orbit.harmonics = next;
             here = there;
         }
@@ -152,6 +161,18 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, n
 }
 
 // ---- private ----
+
+/// What falls as one over the harmonics is still off by its last move where they were doubled, and by more where they were not.
+fn shareLeft(less: u16, more: u16) f64 {
+    assert(less < more);
+    return @as(f64, @floatFromInt(less)) / @as(f64, @floatFromInt(more - less));
+}
+
+fn largestOf(moves: []const Move) f64 {
+    var largest: f64 = 0;
+    for (moves) |move| largest = @max(largest, move.by);
+    return largest;
+}
 
 /// Of one point: the frequency, the density per root hertz, then each source's share of its square.
 fn noiseMove(before: []const f64, after: []const f64) f64 {
@@ -163,26 +184,33 @@ fn noiseMove(before: []const f64, after: []const f64) f64 {
     return largest;
 }
 
-/// Of one frequency: a row a sideband, the frequency and every unknown, complex, the nodes first.
-fn signalMove(before: core.Result, after: core.Result, nodes: usize) f64 {
+/// Of one frequency: a row a sideband, the frequency and every unknown, complex, the nodes first. Each node by its own largest, for
+/// it may be the one that is wanted, and what a large one beside it hides is no smaller for that.
+fn signalMove(before: core.Result, after: core.Result, nodes: usize) Move {
     assert(before.npoints == after.npoints and before.varnames.len == after.varnames.len);
     const middle = after.npoints / 2;
     const reach = @min(middle, sidebands_compared);
     var largest: f64 = 0;
-    var apart: f64 = 0;
-    for (middle - reach..middle + reach + 1) |band| {
-        const start = 2 * band * after.varnames.len;
-        for (0..nodes) |node| {
-            const at = start + 2 * (1 + node);
-            largest = @max(largest, std.math.hypot(after.data[at], after.data[at + 1]));
+    for (middle - reach..middle + reach + 1) |band| for (0..nodes) |node| {
+        const at = 2 * (band * after.varnames.len + 1 + node);
+        largest = @max(largest, std.math.hypot(after.data[at], after.data[at + 1]));
+    };
+    var most: Move = .{ .by = 0 };
+    for (0..nodes) |node| {
+        var own: f64 = 0;
+        var apart: f64 = 0;
+        for (middle - reach..middle + reach + 1) |band| {
+            const at = 2 * (band * after.varnames.len + 1 + node);
+            own = @max(own, std.math.hypot(after.data[at], after.data[at + 1]));
             apart = @max(apart, std.math.hypot(after.data[at] - before.data[at], after.data[at + 1] - before.data[at + 1]));
         }
+        if (own > quiet * largest and apart / own > most.by) most = .{ .by = apart / own, .node = @intCast(node) };
     }
-    return if (largest == 0) 0 else apart / largest;
+    return most;
 }
 
 /// Says per card with how many harmonics it is solved where that is not what it starts from, and how far its answer may be off.
-fn say(deck: *const Deck, notes: *Notes, job: *const Job, trial: Trial, open: []const f64, harmonics: u16, first: u16, without: u16, is_free: bool) Allocator.Error!void {
+fn say(deck: *const Deck, notes: *Notes, job: *const Job, trial: Trial, open: []const Move, harmonics: u16, first: u16, without: u16, is_free: bool) Allocator.Error!void {
     const files = &deck.outline.files;
     const given = harmonics / 2;
     var before: ?u32 = null;
@@ -191,16 +219,17 @@ fn say(deck: *const Deck, notes: *Notes, job: *const Job, trial: Trial, open: []
         // A card is asked at three frequencies, and a `.pac` once a source: it is off by the most of them.
         if (before == row) continue;
         before = row;
-        var by: f64 = 0;
-        for (trial.asks, open) |other, one| if (job.asks[other].control == row) {
-            by = @max(by, one);
+        var most: Move = .{ .by = 0 };
+        for (trial.asks, open) |other, move| if (job.asks[other].control == row and move.by > most.by) {
+            most = move;
         };
+        const by = most.by;
         const control = deck.outline.controls.items[row];
         const is_noise = control.kind == .pnoise or control.kind == .hbnoise;
-        const what, const of = if (is_noise) .{ "the noise", "itself" } else .{ "a sideband", "the largest" };
+        const what, const of = if (is_noise) .{ "the noise", "itself" } else .{ try notes.arena.allocator().print("a sideband of v({s})", .{job.built.circuit.nodeName(.from(most.node))}), "the largest" };
         const is_open = by > @as(f64, if (is_noise) open_noise else settled);
         if (without > 0 and by >= settled)
-            try notes.warn(files, .unsettled, control.card, "solved with {d} harmonics, and with {d} no period is found: {s} moved by {e:.1} of {s} from half as many, and nothing says how far it is off", .{ given, without, what, by, of })
+            try notes.warn(files, .unsettled, control.card, "solved with {d} harmonics, and with {d} no period is found: nothing says how far {s} is off", .{ given, without, what })
         else if (is_free and is_open)
             try notes.warn(files, .unsettled, control.card, "solved with {d} harmonics, and {s} may still be off by about {e:.1} of {s}", .{ given, what, by, of })
         else if (is_free and harmonics != first)

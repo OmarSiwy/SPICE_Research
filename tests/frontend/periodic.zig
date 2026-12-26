@@ -289,8 +289,10 @@ test "the harmonics are asked at both ends of a sweep, and where no more of them
     const sampler = "sampler\nvck ck 0 pulse(0 1 100n 1n 1n 20n 1u)\niin 0 in 0 ac 1\nr1 in 0 1k\nb1 in h i='v(in,h)*10m*v(ck)'\nc1 h 0 10p\nr2 h 0 10meg\n";
     const hung = "hung\nvl lo 0 sin(0 1 1meg)\nvin in 0 0.4 ac 1\nr1 x in 1g\nc1 x 0 1f\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\ni1 0 x 1n\n";
     for ([_][3][]const u8{
-        .{ sampler, ".pac 1meg dec 3 1 900k 3\n", "a sideband may still be off by about" },
-        .{ sampler, ".pac 1meg lin 2 1k 464k 3\n", "a sideband may still be off by about" },
+        .{ sampler, ".pac 1meg dec 3 1 900k 3\n", "a sideband of v(h) may still be off by about" },
+        .{ sampler, ".pac 1meg lin 2 1k 464k 3\n", "a sideband of v(h) may still be off by about" },
+        // 3.4e-2 off at 1 kHz, and 7.9e-2 where the number is the program's: it is asked in the same way where it is typed.
+        .{ sampler, ".hbnoise v(h) iin lin 1 1k 1k 1meg 100\n", "the noise may be off by about" },
         .{ hung, ".pac 1meg lin 1 1k 1k 3\n", "with 64 no period is found" },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[1]});

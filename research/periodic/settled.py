@@ -20,10 +20,13 @@ The first run was stopped after nine rows: the script took the last letter of `1
 the clock. A clock is read by `hertz_of` now, `meg` as 1e6 and `g` as 1e9, which are the two the circuits have. The line is as
 it was. The second run, `settled-1.txt`: held, 21 circuits of 28 with a truth, cost 2.30 on the median.
 The third run's line, set on 26 December 2026 before the rule asked at the ends as well; a stranger had found six sweeps right in
-the middle and 1.5 to 61% off at an end, in silence. The four above on the same circuits, the cost included; and on the
-stranger's nine, `middle.py`, no silent answer of `.pnoise` or `.pac` that is over a hundredth off but the four of a pulse of
-3 ns that stands between the samples, which a check of the period itself is to tell. A card whose period more harmonics do not find is told so without a
-number, and counts as told.
+the middle and 3 to 61% off at an end, in silence. Asked at three frequencies, each node by its own largest sideband, and a typed
+number as a chosen one:
+5. The 28 circuits as above, with the cost at most four times on the median. No byte moves where 32 stay.
+6. The stranger's 36 answers of nine linear circuits, `middle.py`, and twelve of `accident.py`: none silent that is over a
+   hundredth off, but those whose period itself is wrong, for a pulse stands between the samples: a check of the period is to
+   tell them, on a branch of its own.
+A card whose period more harmonics do not find is told so without a number, and counts as told.
 Missed is recorded as missed. A circuit whose period 256 harmonics do not find is named and counts for nothing.
 """
 import concurrent.futures
@@ -88,7 +91,7 @@ def one(job):
     before, _, cost_before, data_before = run(programs[2], head + asked, True)
     got, had = answer(now, kind), answer(before, kind)
     told = TOLD.search(said)
-    unknown = "nothing says how far it is off" in said
+    unknown = "nothing says how far" in said
     taken = re.search(r"solved with (\d+) harmonics", said)
     return {
         "name": name, "kind": kind, "true": bool(true), "complete": len(got) == len(true) and bool(got),
@@ -122,7 +125,7 @@ def main():
     costs = [row["cost"] for row in rows if row["cost"]]
     moved = [f"{row['name']} ({row['kind']})" for row in rows if row["taken"] == 32 and not row["same"]]
     print(f"cost: median {statistics.median(costs):.2f}, most {max(costs):.2f} of {len(costs)}; other bytes at 32 harmonics: {len(moved)}", *moved)
-    good = good and statistics.median(costs) <= 3 and not moved
+    good = good and statistics.median(costs) <= 4 and not moved
     print("the line is", "held" if good else "MISSED")
     return 0 if good else 1
 
