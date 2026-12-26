@@ -15,8 +15,9 @@ Fixed before the first run as well:
 - A ramp without a known point in its middle: a step of the old rule's run that holds over 5% of a node's swing, with under a tenth of that in each of
   the steps beside it, and inside of which another accepted point, less the delay of a line of the deck, falls. By nodes, not by waves: a node of a
   matched end is the wave but for a factor.
-- A deck that holds a line only by its exception is named: on the corpus' four TXL decks ngspice's own error is its model's, hundreds of millivolts,
-  and a tenth of that would let anything pass.
+- The exception of lines 1 and 2 does not hold on the corpus' four TXL decks (`txl*`; the lead, before the first run): ngspice's error there is its
+  model's and not its steps', hundreds of millivolts. On them the plain limits count.
+- A deck that holds a line only by the exception is named.
 Millivolts over all nodes that both runs name, on 20,001 instants of the run. ngspice runs with KLU; its fine run stands beside for comparison alone.
 """
 import csv,os,random,re,subprocess,sys,tempfile
@@ -92,7 +93,7 @@ def main():
             if "gone" in r: print(r["deck"]+"\tnot at its end: "+", ".join(r["gone"]),flush=True); continue
             pair=lambda x:"-" if x is None else f"{x[0]:.3g} / {x[1]:.3g}"; n=r.get("ng")
             print("\t".join([r["deck"],f"{r['points'][0]}; {pair(r['old'])}",f"{r['points'][1]}; {pair(r['new'])}","-" if n is None else f"{n[2]}; {pair(n)}",pair(r["apart"]),pair(r.get("ng fine")),"yes" if r["blind"] else "no"]),flush=True)
-    whole=[r for r in R if "gone" not in r]; small=lambda r,k:"ng" in r and max(r["old"][k],r["new"][k])<.1*r["ng"][k]
+    whole=[r for r in R if "gone" not in r]; small=lambda r,k:"ng" in r and not r["deck"].startswith("txl") and max(r["old"][k],r["new"][k])<.1*r["ng"][k]
     for line,k,most in ((1,0,1.05),(2,1,1.2)):
         fit=[r for r in whole if r["apart"][k]<=.1*min(r["old"][k],r["new"][k])]; bad=[f"{r['deck']} {r['new'][k]/r['old'][k]:.2f}" for r in fit if r["new"][k]>most*r["old"][k] and not small(r,k)]
         spared=[f"{r['deck']} {r['new'][k]/r['old'][k]:.2f}" for r in fit if r["new"][k]>most*r["old"][k] and small(r,k)]
