@@ -26,6 +26,8 @@ pub const none = std.math.maxInt(u32);
 
 /// A link of less than this share of the strongest on either side says nothing in a matrix that has both: seven digits are left of it.
 const share = 1e-9;
+/// More siemens than a device passes: a junction at a hundred amperes. One that passes more is met by the full look.
+const device_most = 1e4;
 
 /// The tables of one circuit, and the wires of the last look.
 pub const Wires = struct {
@@ -36,7 +38,9 @@ pub const Wires = struct {
     /// Whether resistors and ideal sources tie every node to ground, each by no less than `share` of the strongest: then there is nothing to look for.
     never: bool,
     /// Per batch its pairs, and the terms of all.
-    pairs: []const []const Pair,
+    pairs: []const []Pair,
+    ranks: usize,
+    ranked: bool = false,
     terms: []const Term,
     /// Per unknown and ground the wire it is on or `none`, and per wire one of its nodes.
     of: []u32,
@@ -46,6 +50,9 @@ pub const Wires = struct {
     parent: []u32,
     strongest: []f64,
     links: std.ArrayList(Link) = .empty,
+    /// How many sets `sourced` has, and the strongest resistor.
+    sets: u32,
+    strongest_resistor: f64,
 
     /// Makes the tables; `voltage` says which unknowns are no currents. Everything lives in an arena on `gpa` until `deinit`. `layout`, open, and
     /// `circuit` outlive it.
@@ -58,15 +65,22 @@ pub const Wires = struct {
         const sourced = numbers[0 .. n + 1];
         const parent = numbers[n + 1 ..][0 .. n + 1];
         for (sourced, 0..) |*of_one, index| of_one.* = @intCast(index);
-        for (circuit.voltage_sources.plus, circuit.voltage_sources.minus) |a, b| sourced[rootOf(sourced, unknownOf(a, n))] = rootOf(sourced, unknownOf(b, n));
-        const never = areTied(circuit, sourced, parent);
+        var sets: u32 = n + 1;
+        for (circuit.voltage_sources.plus, circuit.voltage_sources.minus) |a, b| sets -= @intFromBool(joined(sourced, unknownOf(a, n), unknownOf(b, n)));
+        // A source's own current is no level.
+        sets -= @intCast(circuit.voltage_sources.plus.len);
+        var strongest_resistor: f64 = 0;
+        for (circuit.resistors.siemens) |siemens| strongest_resistor = @max(strongest_resistor, @abs(siemens));
+        const never = areTied(circuit, sourced, parent, share * strongest_resistor);
         var terms: std.ArrayList(Term) = .empty;
-        const pairs = try arena.alloc([]const Pair, circuit.batches.len);
+        const pairs = try arena.alloc([]Pair, circuit.batches.len);
+        var ranks: usize = 0;
         for (pairs, circuit.batches, 0..) |*of_batch, batch, index| {
             of_batch.* = if (never) &.{} else try pairsOf(arena, device.layoutOf(device.kindOf(batch)), layout.staged[index].outputs, &terms);
+            ranks = @max(ranks, of_batch.len);
         }
         const strongest = try arena.alloc(f64, n + 1);
-        return .{ .arena = arena_state, .circuit = circuit, .layout = layout, .voltage = voltage, .never = never, .pairs = pairs, .terms = terms.items, .of = numbers[2 * (n + 1) ..], .sourced = sourced, .parent = parent, .strongest = strongest };
+        return .{ .arena = arena_state, .circuit = circuit, .layout = layout, .voltage = voltage, .never = never, .pairs = pairs, .ranks = ranks, .terms = terms.items, .of = numbers[2 * (n + 1) ..], .sourced = sourced, .parent = parent, .strongest = strongest, .sets = sets, .strongest_resistor = strongest_resistor };
     }
 
     /// Frees the tables.
@@ -83,7 +97,7 @@ pub const Wires = struct {
 
     /// Finds the wires where lane `lane` of `lanes` staged `cells`; returns how many, `of` and `first` naming them. Allocates only on the first look.
     pub fn find(wires: *Wires, cells: []const f64, lane: usize, lanes: usize) Allocator.Error!usize {
-        if (wires.never) return 0;
+        if (wires.never or wires.areHeld(cells, lane, lanes)) return 0;
         const arena = wires.arena.allocator();
         const n: u32 = wires.circuit.unknown_count;
         @memcpy(wires.parent, wires.sourced);
@@ -130,6 +144,46 @@ pub const Wires = struct {
     }
 
     // ---- private ----
+
+    /// Whether links that no other could hide tie every unknown to ground: most circuits, and told as soon as one set is left. The strongest link there
+    /// may be is a resistor's or `device_most`.
+    fn areHeld(wires: *Wires, cells: []const f64, lane: usize, lanes: usize) bool {
+        const n: u32 = wires.circuit.unknown_count;
+        const parent = wires.parent;
+        @memcpy(parent, wires.sourced);
+        var left = wires.sets;
+        const least = share * @max(device_most, wires.strongest_resistor);
+        const resistors = wires.circuit.resistors;
+        for (resistors.a, resistors.b, resistors.siemens) |a, b, siemens| {
+            if (@abs(siemens) >= least) left -= @intFromBool(joined(parent, unknownOf(a, n), unknownOf(b, n)));
+        }
+        // Rank by rank over all batches: the pairs that held most nodes on the first look come first, and end most later ones.
+        for (0..wires.ranks) |rank| for (wires.pairs, 0..) |pairs, index| {
+            if (rank >= pairs.len) continue;
+            const pair = &pairs[rank];
+            for (0..wires.layout.offsets[index].instance_count) |instance| {
+                const a = rootOf(parent, wires.entry(index, pair.a, instance));
+                const b = rootOf(parent, wires.entry(index, pair.b, instance));
+                if (a == b) continue;
+                const element = instance * lanes + lane;
+                const siemens = @min(@abs(wires.slope(index, pair.first, pair.second, cells, element, lanes)), @abs(wires.slope(index, pair.second, pair.end, cells, element, lanes)));
+                if (!(siemens >= least)) continue;
+                // Stronger than was thought: this look says nothing.
+                if (siemens > device_most) return false;
+                parent[a] = b;
+                left -= 1;
+                if (!wires.ranked) pair.joins += 1;
+                if (left == 1 and wires.ranked) return true;
+            }
+        };
+        if (!wires.ranked) for (wires.pairs) |pairs| std.mem.sort(Pair, pairs, {}, struct {
+            fn before(_: void, one: Pair, other: Pair) bool {
+                return one.joins > other.joins;
+            }
+        }.before);
+        wires.ranked = true;
+        return left == 1;
+    }
 
     /// Numbers the sets that do not end with ground. A node alone has no row that hides what holds it: where there is nothing else no level is hidden.
     /// Beside a wire it may hang on that.
@@ -187,7 +241,8 @@ const Link = struct { a: u32, b: u32, siemens: f64 };
 const Term = struct { output: u16, minus: bool };
 
 /// Two unknowns of a device with a slope either way: the terms of the one entry, then those of the other, up to where the next pair's begin.
-const Pair = struct { a: u8, b: u8, first: u32, second: u32, end: u32 };
+/// `joins`: how many nodes it held on the first look.
+const Pair = struct { a: u8, b: u8, first: u32, second: u32, end: u32, joins: u32 = 0 };
 
 /// A node's unknown, which is its number, or `ground`.
 pub fn unknownOf(node: core.circuit.NodeId, ground: u32) u32 {
@@ -196,16 +251,14 @@ pub fn unknownOf(node: core.circuit.NodeId, ground: u32) u32 {
 
 // ---- private ----
 
-/// Whether resistors that count beside the strongest tie every node to ground, on top of `sourced`. `parent` is scratch.
-fn areTied(circuit: *const Circuit, sourced: []const u32, parent: []u32) bool {
+/// Whether resistors of no less than `least` tie every node to ground, on top of `sourced`. `parent` is scratch.
+fn areTied(circuit: *const Circuit, sourced: []const u32, parent: []u32, least: f64) bool {
     const n = circuit.unknown_count;
     // Each joins two sets at most, so fewer than the nodes cannot.
     if (circuit.resistors.a.len + circuit.voltage_sources.plus.len < circuit.nodeCount()) return false;
     @memcpy(parent, sourced);
-    var most: f64 = 0;
-    for (circuit.resistors.siemens) |siemens| most = @max(most, @abs(siemens));
     for (circuit.resistors.a, circuit.resistors.b, circuit.resistors.siemens) |a, b, siemens| {
-        if (@abs(siemens) >= share * most) parent[rootOf(parent, unknownOf(a, n))] = rootOf(parent, unknownOf(b, n));
+        if (@abs(siemens) >= least) _ = joined(parent, unknownOf(a, n), unknownOf(b, n));
     }
     return for (0..circuit.nodeCount()) |node| {
         if (rootOf(parent, @intCast(node)) != rootOf(parent, n)) break false;
@@ -213,7 +266,7 @@ fn areTied(circuit: *const Circuit, sourced: []const u32, parent: []u32) bool {
 }
 
 /// The pairs of `record`'s unknowns whose slopes may link them, each entry of its matrix by the staged `outputs` that enter it, appended to `terms`.
-fn pairsOf(arena: Allocator, record: anytype, outputs: anytype, terms: *std.ArrayList(Term)) Allocator.Error![]const Pair {
+fn pairsOf(arena: Allocator, record: anytype, outputs: anytype, terms: *std.ArrayList(Term)) Allocator.Error![]Pair {
     const width: usize = record.unknown_count;
     const entries = try arena.alloc(std.ArrayList(Term), width * width);
     @memset(entries, .empty);
@@ -235,6 +288,14 @@ fn pairsOf(arena: Allocator, record: anytype, outputs: anytype, terms: *std.Arra
         try pairs.append(arena, .{ .a = @intCast(a), .b = @intCast(b), .first = first, .second = first + @as(u32, @intCast(one.len)), .end = @intCast(terms.items.len) });
     };
     return pairs.items;
+}
+
+/// Joins the sets of `a` and `b`; returns whether they were two.
+fn joined(parent: []u32, a: u32, b: u32) bool {
+    const one = rootOf(parent, a);
+    const other = rootOf(parent, b);
+    parent[one] = other;
+    return one != other;
 }
 
 /// The root of `one`'s set, every second link on the way shortened.
