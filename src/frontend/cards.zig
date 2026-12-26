@@ -229,7 +229,10 @@ pub const Cards = struct {
             // ngspice's HICUM is 2.4: a card of a release under 2.3, or that names none, has its delay whatever its FLNQS says (hicum2setup.c:477).
             if (kind.name == null and std.mem.eql(u8, name, "hicumL2_va") and (made.worth("flcomp") orelse 0) < 2.3) {
                 try list.append(cards.arena, .{ .name = "flnqs", .value = 1 });
+                // Silent, it would be of the engine's own release, 3.1, by which HJEI does nothing: it is of the oldest the engine has.
+                if (made.worth("flcomp") == null) try list.append(cards.arena, .{ .name = "flcomp", .value = 0 });
                 made.parameters = list.items;
+                try evaluator.notes.once(&outline.files, .ignored, card, "a HICUM card that names no release, or one before 2.3, runs in ngspice by the equations of before 2.3, which the engine has not: write 'flcomp=2.4', and both run the same");
             }
             if (models.polarityOf(name)) |sign| list.items[0].name = sign else if (list.items[0].value > 0) made.parameters = list.items[1..] else return refuse(evaluator, .unsupported, card, "'{s}' has no {s}", .{ name, word });
             made.parameters = without(made.parameters, name);
@@ -342,7 +345,7 @@ pub const Cards = struct {
                         continue;
                     },
                 };
-                plain = plain and std.ascii.isDigit(cursor.peek());
+                plain = plain and cursor.plainNumber() != null;
                 into.* = try evaluator.value(&cursor);
                 left -= 1;
             }
