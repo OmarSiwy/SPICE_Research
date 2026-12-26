@@ -11,12 +11,19 @@ vdb(b)|VDB(B)|vdb(b,a)|vm(b)|vp(b)|vr(b)|vi(b)|vph(b)|vgd(b)|vt(b)|vx(b)|idb(v1)
 CARDS = {
     "save": ".tran 10n 200n\n.save {}", "save, two": ".tran 10n 200n\n.save {} v(a)", "save behind": ".tran 10n 200n\n.save v(a) {}", "probe": ".tran 10n 200n\n.probe {}", "probe beside save": ".tran 10n 200n\n.save v(a)\n.probe tran {}", "print": ".tran 10n 200n\n.print tran {}", "print ac": ".ac dec 1 1k 1meg\n.print ac {}", "save under ac": ".ac dec 1 1k 1meg\n.save {}", "save under op": ".op\n.save {}",
     "meas max": ".tran 10n 200n\n.meas tran q max {}", "meas find": ".tran 10n 200n\n.meas tran q find {} at=50n", "meas when": ".tran 10n 200n\n.meas tran q when {}=.6 rise=1", "meas find when": ".tran 10n 200n\n.meas tran q find v(a) when {}=.6", "meas trig": ".tran 10n 2u\n.meas tran q trig {} val=.6 rise=1 targ v(a) val=.7 fall=1", "meas ac": ".ac dec 1 1k 1meg\n.meas ac q max {}", "meas dc": ".dc v1 0 1 .25\n.meas dc q find {} at=.5", "meas noise": ".noise v(b) v1 dec 1 1k 1meg\n.meas noise q max {}",
-    "four": ".tran 10n 2u\n.four 1meg {}", "four, two": ".tran 10n 2u\n.four 1meg v(a) {}", "fft": ".tran 10n 2u\n.fft {} np=64", "tf": ".tf {} v1", "sens": ".sens {}", "noise": ".noise {} v1 dec 1 1k 1meg", "pz": ".pz {} v1", "pz nodes": ".pz a 0 {} 0 vol pol", "trannoise": ".tran 10n 200n\n.trannoise {}", "pnoise": ".pnoise {} v1 dec 1 1k 10k 1meg", "hbnoise": ".hb 1meg 4\n.hbnoise {} v1 dec 1 1k 10k", "ic": ".op\n.ic {}=.3", "nodeset": ".op\n.nodeset {}=.3", "step beside": ".op\n.step v1 0 1 .5\n.save {}",
+    "four": ".tran 10n 2u\n.four 1meg {}", "four, two": ".tran 10n 2u\n.four 1meg v(a) {}", "fft": ".tran 10n 2u\n.fft {} np=64", "tf": ".tf {} v1", "sens": ".sens {}", "noise": ".noise {} v1 dec 1 1k 1meg", "pz": ".pz {} v1", "pz nodes": ".pz a 0 {} 0 vol pol", "trannoise": ".tran 10n 200n\n.trannoise {}", "pnoise": ".pnoise {} v1 dec 1 1k 10k 1meg", "hbnoise": ".hb 1meg 4\n.hbnoise {} v1 dec 1 1k 10k",
+    "sp print": "PORTS.sp dec 1 1k 1meg\n.print sp {}", "sp save": "PORTS.sp dec 1 1k 1meg\n.save {}",
+    "ic": ".op\n.ic {}=.3", "nodeset": ".op\n.nodeset {}=.3", "step beside": ".op\n.step v1 0 1 .5\n.save {}",
 }
 
 
+def deck(cards):
+    circuit = CIRCUIT if "PORTS" not in cards else CIRCUIT.replace("sin(.7 .2 1meg)", "portnum 1 z0 50").replace("vdd vdd 0 1.8", "vdd vdd 0 1.8 portnum 2 z0 50")
+    return f"outputs\n{circuit}{cards.replace('PORTS', '')}\n.end\n"
+
+
 def main():
-    decks = {f"{card}: {output}": f"outputs\n{CIRCUIT}{form.replace('{}', output)}\n.end\n" for card, form in CARDS.items() for output in OUTPUTS}
+    decks = {f"{card}: {output}": deck(form.replace("{}", output)) for card, form in CARDS.items() for output in OUTPUTS}
     for name, text in decks.items():
         edges.D[name] = (text, {})
     count, answers, pairs, places = collections.Counter(), [], collections.Counter(), {}
