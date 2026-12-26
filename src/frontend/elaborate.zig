@@ -134,6 +134,8 @@ pub const Variant = struct {
     values: [3][]const f64 = @splat(&.{}),
     /// The capacitors and coils that say where they start, under `uic`.
     starts: std.ArrayList(Start) = .empty,
+    /// What its own `.ic` and `.nodeset` cards say.
+    told: []const starts_module.Told = &.{},
     /// Per resistor its ohms over those its card says, for a sensitivity; empty where none differ or none are asked for.
     shares: []const f64 = &.{},
     /// Per resistor, capacitor and coil the card that stands for it, `none` for
@@ -273,6 +275,7 @@ pub const Elaborator = struct {
             if (std.mem.findScalar(u8, "rclvixku" ++ line.letters ++ device_letters, @intCast(letter)) != null) continue;
             for (rows.place[0..@min(rows.place.len, faults_max)]) |place| try elaborator.fault(.unsupported, place, "the engine has no '{c}' element", .{std.ascii.toUpper(@intCast(letter))});
         }
+        made.told = try starts_module.of(elaborator, template);
         made.ladders = try ladder.of(elaborator, template, parallel);
         for (&made.lines, line.letters) |*lines, letter| lines.* = try line.of(elaborator, template, letter, parallel);
         made.asked = evaluator.outside.items;

@@ -6,6 +6,10 @@
 //! Contents:
 //! - `pub const Nodeset`: a node and the volts a card gives it.
 //! - `pub const Loop = struct`: a coil whose current nothing decides at rest.
+//! - `pub const Told = struct`, `pub const Stand = struct`, `pub const Pair = struct`: what a card gives a node.
+//! - `pub fn next(evaluator: *Evaluator, cursor: *Cursor) Error!?Pair`
+//! - `pub fn of(elaborator: *Elaborator, template: *const Template) Error![]const Told`
+//! - `pub fn put(placer: *Placer, variant: *const Variant, nodes: Nodes) Allocator.Error!void`
 //! - `pub fn last(arena: Allocator, given: []const Nodeset) Allocator.Error![]const Nodeset`
 //! - `pub fn loopOf(arena: Allocator, built: *const Built) Allocator.Error!?Loop`
 //! - `pub const idle_note`: said of an `ic` without `uic`.
@@ -17,11 +21,24 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
 const run = @import("run");
-const hidden = @import("place.zig").hidden;
-const Built = @import("place.zig").Built;
-const Charge = @import("place.zig").Charge;
+const names = @import("names.zig");
+const outlines = @import("outline.zig");
+const placing = @import("place.zig");
+const Built = placing.Built;
+const Charge = placing.Charge;
+const Cursor = @import("cursor.zig").Cursor;
+const Elaborator = @import("elaborate.zig").Elaborator;
+const Evaluator = @import("expression.zig").Evaluator;
+const Nodes = placing.Nodes;
+const Notes = @import("notes.zig").Notes;
+const Place = @import("cursor.zig").Place;
+const Placer = placing.Placer;
+const Template = @import("template.zig").Template;
+const Variant = @import("elaborate.zig").Variant;
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
+const hidden = placing.hidden;
+const Error = Notes.Error;
 
 /// Said once a deck of an `ic` that counts for nothing.
 pub const idle_note = "an element's 'ic' counts in a .tran with 'uic' alone, here and in ngspice: this one starts from its operating point";
@@ -32,10 +49,82 @@ pub const Nodeset = @typeInfo(@FieldType(@typeInfo(@FieldType(run.Parameters, "o
 /// A coil by which a loop of coils and voltage sources closes, and the source it lies straight across, if there is one.
 pub const Loop = struct { coil: []const u8, source: ?[]const u8 };
 
+/// What a card inside a subcircuit gives node `node` of its body; `is_held`: an `.ic`, no `.nodeset`.
+pub const Told = struct { node: u32, volts: f64, is_held: bool, card: Place };
+
+/// The same of a node of the circuit.
+pub const Stand = struct { given: Nodeset, is_held: bool, card: Place };
+
+/// What stands at `at`: `v(word)=volts`.
+pub const Pair = struct { at: Place, word: []const u8, volts: f64 };
+
 /// What fixes the volts between two nodes at rest: a voltage source, a controlled one, an ammeter or a coil.
 const Link = struct { ends: [2]NodeId, batch: u32 = no_batch, instance: u32 = 0 };
 
 const no_batch = std.math.maxInt(u32);
+
+/// The next `v(node)=value` of the `.ic` or `.nodeset` at `cursor`; null where it ends.
+pub fn next(evaluator: *Evaluator, cursor: *Cursor) Error!?Pair {
+    while (cursor.take(',')) {}
+    if (cursor.peek() == 0) return null;
+    const form = "this card is 'v(node)=value ...'";
+    const start = cursor.place();
+    if (cursor.name() != (comptime names.of("v")) or !cursor.take('(')) return evaluator.notes.refuse(&evaluator.outline.files, .form, start, form, .{});
+    _ = cursor.peek();
+    const at = cursor.place();
+    const word = cursor.word();
+    if (!cursor.take(')') or !cursor.take('=')) return evaluator.notes.refuse(&evaluator.outline.files, .form, start, form, .{});
+    return .{ .at = at, .word = word, .volts = try evaluator.value(cursor) };
+}
+
+/// What the cards of the body of `template` say, worked out with the values of the call at hand.
+pub fn of(elaborator: *Elaborator, template: *const Template) Error![]const Told {
+    var list: std.ArrayList(Told) = .empty;
+    for (elaborator.outline.scopes.items[template.scope].starts.items) |card| {
+        var cursor = elaborator.outline.files.at(card.rest);
+        while (next(&elaborator.evaluator, &cursor) catch |err| if (err == error.OutOfMemory) return err else null) |pair| {
+            const node = (if (pair.word.len > 0) template.numberOf(elaborator.outline, names.of(pair.word)) else null) orelse {
+                try elaborator.evaluator.notes.fault(&elaborator.outline.files, .unknown, pair.at, "no element of this subcircuit is at a node called '{s}'", .{pair.word});
+                continue;
+            };
+            try list.append(elaborator.arena, .{ .node = node, .volts = pair.volts, .is_held = card.kind == .initial, .card = card.card });
+        }
+    }
+    return list.items;
+}
+
+/// Notes where the capacitors and coils of `variant`, just placed, start, and the nodes its cards name; its coils are the last in
+/// the list of them all.
+pub fn put(placer: *Placer, variant: *const Variant, nodes: Nodes) Allocator.Error!void {
+    for (variant.told) |one| {
+        const node = nodes.numbered(one.node);
+        if (node != core.circuit.ground) try placer.stands.append(placer.elaborator.kept, .{ .given = .{ .node = node, .volts = one.volts }, .is_held = one.is_held, .card = one.card });
+    }
+    if (variant.starts.items.len == 0) return;
+    const capacitors = variant.template.of('c');
+    const coupled = &variant.coupled;
+    const coils: u32 = @intCast(placer.cards.len);
+    const first = placer.lists[coils].items.len - variant.template.of('l').place.len;
+    const amperes = try placer.arena.alloc(f64, coupled.count);
+    @memset(amperes, 0);
+    for (variant.starts.items) |start| if (start.letter == 'c') {
+        const ends = nodes.pair(capacitors.node[start.row]);
+        if (ends[0] != ends[1]) try placer.charges.append(placer.elaborator.kept, .{ .ends = ends, .volts = start.value, .farads = variant.values[1][start.row] });
+    } else if (coupled.count > 0 and coupled.ranks[start.row] != outlines.none) {
+        amperes[coupled.ranks[start.row]] = start.value;
+    } else {
+        try placer.begun.append(placer.arena, .{ .list = coils, .instance = @intCast(first + start.row), .amperes = start.value });
+    };
+    // A coupled coil's current is its wire's; the coil itself carries what the others add as well.
+    for (coupled.ranks, 0..) |rank, row| if (rank != outlines.none) {
+        const wire = placer.wires.items[rank];
+        var whole = amperes[rank];
+        for (coupled.shares) |share| whole += if (share.coil == rank) share.amount * amperes[share.other] else 0;
+        try placer.begun.append(placer.arena, .{ .list = coils, .instance = @intCast(first + row), .amperes = whole });
+        try placer.begun.append(placer.arena, .{ .list = coupled.wire, .instance = wire.instance, .amperes = amperes[rank] });
+        try placer.flows.append(placer.elaborator.kept, .{ .unknown = Circuit.unknownOf(wire.volts), .value = amperes[rank] / coupled.scale() });
+    };
+}
 
 /// `given` with the last one of a node that is named twice.
 pub fn last(arena: Allocator, given: []const Nodeset) Allocator.Error![]const Nodeset {

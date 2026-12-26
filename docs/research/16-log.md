@@ -473,6 +473,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| done: `.ic` and `.nodeset` inside a subcircuit | of each call, with its values, through ports and calls in calls; refused before, in eleven of ngspice's examples | NL35; `tests/frontend/starts.zig` |
 | done: reading a body without cards in the place of its resistors | `carries` was called for each resistor and capacitor and looked at an empty list; the look is the caller's now: 60,000 of each 134.6 to 129.4 M instructions, as many in 30,000 calls 98.9 to 94.1 M, one thread, `check` | `place.zig` |
 | done: PSpice's words, and with them makers' models | ten parts of ngspice's examples, none of which was read: OPA171, OPA1611, OPA1656, TLV9002, TLV6001, MCP6041, AD22057, TLC555, a relay, a thermistor. Against ngspice 45 in its PSpice mode: 1.6e-9 of itself at most at rest, 8.8e-6 in the small signal, 3e-3 of the swing in a transient. The edges of the 555 as an oscillator at 3273.9, 5054.3, 7142.0 and 8922.4 us at every step; ngspice's come up to 10 us early and go there with shorter steps (5043.8, 5053.8, 5054.2 at 10, 2 and 0.5 us) | NL34; `research/frontend/makers.py` |
 | done: a formula of any length, and `i()` of an E, H, L or B | what one card has no room for has a node of its own: 60 products, 41 nodes, a bound of 30 operations read twice. In the place of the pieces a POLY was cut in | NL33; `tests/formulas.zig` |

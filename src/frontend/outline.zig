@@ -52,6 +52,8 @@ pub const Scope = struct {
     functions: std.AutoHashMapUnmanaged(Key, Function) = .empty,
     models: std.AutoHashMapUnmanaged(Key, Bins) = .empty,
     subcircuits: std.AutoHashMapUnmanaged(Key, u32) = .empty,
+    /// The `.ic` and `.nodeset` cards of a subcircuit; the deck's own are among `Outline.controls`.
+    starts: std.ArrayList(Control) = .empty,
 };
 
 /// A dot card of the deck's own body that asks for something.
