@@ -7,7 +7,7 @@
 //! thousandth. What a period's own spectrum foretells was tried and is not
 //! good enough (`research/periodic/rough.py`). Who types a number gets it,
 //! and a warning by the same comparison.
-//! Cites: docs/DECISIONS.md NL32.
+//! Cites: docs/DECISIONS.md NL33.
 //!
 //! Contents:
 //! - `pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, notes: *Notes, job: *Job) (Allocator.Error || run.Error)!void`
