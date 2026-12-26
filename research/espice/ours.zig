@@ -16,7 +16,7 @@ const LanePlan = sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width);
 
 const budget_ns = 150_000_000;
 const rounds_max = 2001;
-const Way = enum { minimum_degree, lanes };
+const Way = enum { minimum_degree, nested_dissection, lanes };
 
 /// The systems of one file: a pattern, then the values and the right-hand side of each.
 const Systems = struct {
@@ -85,18 +85,20 @@ fn median(times: []u64) u64 {
     return times[times.len / 2];
 }
 
-/// The order alone, with the matching before it and the choice between two numberings: its time, entries and pairs.
+/// The two orders alone, with the matching before them and the choice between two numberings: their time, entries and pairs.
 fn orders(gpa: Allocator, io: std.Io, name: []const u8, systems: Systems) !void {
-    var times: [5]u64 = undefined;
-    for (&times) |*time| {
-        const start = now(io);
-        var pivots: sparse_lu.Pivots = try .init(gpa, systems.pattern, .minimum_degree);
-        time.* = @intCast(now(io) - start);
-        pivots.deinit(gpa);
+    for ([_]sparse_lu.Ordering{ .minimum_degree, .nested_dissection }) |ordering| {
+        var times: [5]u64 = undefined;
+        for (&times) |*time| {
+            const start = now(io);
+            var pivots: sparse_lu.Pivots = try .init(gpa, systems.pattern, ordering);
+            time.* = @intCast(now(io) - start);
+            pivots.deinit(gpa);
+        }
+        var symbolic: sparse_lu.Symbolic = try .init(gpa, systems.pattern, ordering);
+        defer symbolic.deinit(gpa);
+        std.debug.print("{s} {s} 1 setup {d} fill {d} pairs {d}\n", .{ name, if (ordering == .minimum_degree) "order" else "dissection", median(&times), symbolic.counts.nonzeros, symbolic.counts.pairs });
     }
-    var symbolic: sparse_lu.Symbolic = try .init(gpa, systems.pattern, .minimum_degree);
-    defer symbolic.deinit(gpa);
-    std.debug.print("{s} order 1 setup {d} fill {d} pairs {d}\n", .{ name, median(&times), symbolic.counts.nonzeros, symbolic.counts.pairs });
 }
 
 /// Eight of the file's matrices as one batch under minimum degree: a refactor and a solve of all.
@@ -175,7 +177,8 @@ fn dense(gpa: Allocator, arena: Allocator, io: std.Io) !void {
 }
 
 fn measure(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, name: []const u8, systems: Systems, way: Way) !void {
-    var symbolic: sparse_lu.Symbolic = try .init(gpa, systems.pattern, .minimum_degree);
+    const order: sparse_lu.Ordering = if (way == .nested_dissection) .nested_dissection else .minimum_degree;
+    var symbolic: sparse_lu.Symbolic = try .init(gpa, systems.pattern, order);
     defer symbolic.deinit(gpa);
     // On a thick matrix the independent sets fill, and take most of a second to order.
     if (way == .lanes and symbolic.counts.pairs > 100 * @as(u64, symbolic.n)) return;
@@ -201,7 +204,7 @@ fn measure(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, name:
             var made: LanePlan = try .init(gpa, systems.pattern);
             made.deinit();
         } else {
-            var made: sparse_lu.Symbolic = try .init(gpa, systems.pattern, .minimum_degree);
+            var made: sparse_lu.Symbolic = try .init(gpa, systems.pattern, order);
             made.deinit(gpa);
         }
         a.* = @intCast(now(io) - t0);

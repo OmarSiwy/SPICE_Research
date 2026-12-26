@@ -357,8 +357,10 @@ thick, SO2); the structure of L and U under that
 sequence by the Gilbert-Peierls reach, the level sets, and the counts the
 planner prices (`Counts`: nnz(L+U), F, depth, widest front, the pairs in
 fronts of 256 and more, the fundamental supernodes and the widest).
-Nested dissection, registered item 1, was a second order until 26 December
-2026 (DECISIONS K14). Every
+`Ordering` is registered item 1's choice: `nested_dissection`
+(`nested_dissection/`: multilevel bisection by heavy-edge matching, greedy
+growing and Fiduccia-Mattheyses refinement into vertex separators, leaves of
+at most 128 by minimum degree, DECISIONS K14) or `minimum_degree`. Every
 stored L and U column ascends by pivot step, so a fundamental supernode's
 columns are a dense triangle over shared rows and the supernodal path
 (`refactorSupernodes`, the dense-front kernel
@@ -907,7 +909,7 @@ device evaluation cuts the step there; one that fails rejects and clips
 
 | # | Registered item | File | Class | Body |
 |---|---|---|---|---|
-| 1 | Nested dissection | none | exact | taken out on 26 December 2026: no deck got it (DECISIONS K14) |
+| 1 | Nested dissection | `src/solver/linear/sparse_lu/nested_dissection/` | exact | real; proven by default; the spine builds it for thick blocks of sessions that refactor many times, or when pinned (DECISIONS K14) |
 | 4 | B4's shared nominal factor | `src/operating_point/root.zig` (`chord`), `sparse_lu.solveShared` | mode | real, under a pin (DECISIONS RM8); its sampling over levels is gone (R16) |
 | 5 | N2 torn Krylov | `src/solver/linear/torn_krylov/` (and `gmres.zig`) | tolerance | real; proven by default; runs where the session pins it, since g is not measured per circuit (DECISIONS TK1 to TK9, BENCH section 16) |
 | 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | exact | real, pinned |

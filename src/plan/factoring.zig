@@ -70,8 +70,7 @@ pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combin
     if (overrides.ordering != null and !pinned) return filling;
     const steps = features.family == .operating_point or features.family == .transient;
     const repeats = features.family == .transient or what.sweep == .warm;
-    if (features.rows_in_lanes and (repeats or pinned and steps) and (what.linear == .sparse_lu or what.linear == .held_factor))
-        return .{ .value = .independent_sets, .class = .rounding, .reason = if (pinned) .pinned else .rows_alike };
+    const admitted = features.rows_in_lanes and (repeats or pinned and steps) and (what.linear == .sparse_lu or what.linear == .held_factor);
     // A session's pin says nothing to its analyses that never step a real factor.
     if (pinned and !steps) return .{ .value = .minimum_degree, .reason = .not_applicable };
     if (pinned and !admitted) return error.PinNotApplicable;
