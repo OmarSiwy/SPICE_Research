@@ -269,12 +269,11 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
     try testing.expect(std.mem.indexOf(u8, text, "no measured row; the build's default\n") != null);
 }
 
-test "a pin of a body the spine does not run refuses its batch, and the refused rows publish NaN" {
+test "a pin that nothing can meet refuses its batch, and the rows it stood for publish NaN" {
     // Oracle: build brief 4.9 ("the user can pin any field") with the rule that nothing is a
-    // silent fallback: the dense factor solves no complex system, so a plan that names it
-    // refuses the AC batch, naming the field, and its lanes fail; the operating point the
-    // AC row needs runs with it. A row no batch wrote publishes
-    // NaN in every unknown.
+    // silent fallback: no plan has no threads, so a pin of none refuses the operating point,
+    // naming the field, and its lanes fail; the AC row that needs it is refused alike and never
+    // runs. A row no batch wrote publishes NaN in every unknown.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();
@@ -286,14 +285,14 @@ test "a pin of a body the spine does not run refuses its batch, and the refused 
     defer ledger.deinit(gpa);
     const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
         .circuit = &circuit,
-        .queries = &.{.{ .analysis = run.tagOf("ac"), .params = 0 }},
+        .queries = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 0 } },
         .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }} },
         .machine = &machine,
-        .overrides = .{ .linear = .dense_lu },
+        .overrides = .{ .threads = 0 },
     });
-    try testing.expectEqual(sched.Status.failed, report.statuses[0]);
-    try testing.expectEqual(run.Refusal{ .not_built = .linear }, report.refusals[0].?);
-    for (report.results[0].data) |value| try testing.expect(std.math.isNan(value));
+    try testing.expectEqualSlices(sched.Status, &.{ .failed, .cancelled }, report.statuses);
+    for (report.refusals) |refusal| try testing.expectEqual(run.Refusal{ .pin = .{ .field = .threads, .cause = error.PinUnavailable } }, refusal.?);
+    for (report.results) |result| for (result.data) |value| try testing.expect(std.math.isNan(value));
 }
 
 test "an accuracy option outside its range stops the run before anything runs" {
@@ -483,8 +482,8 @@ test "what walks no path is refused Meyer's gate charge with its model's name, a
 
 test "every analysis that was refused publishes its columns and no point, and the output layer takes it" {
     // Oracle: a table of no rows is a legal table (RFC 4180 has a header and then its
-    // records), so the run writes every refused row and returns. The pin of the
-    // dense factor refuses each of these: it solves neither a complex system nor `A^T`.
+    // records), so the run writes every refused row and returns. A pin of no
+    // threads refuses each of these and the row it needs, which nothing can meet.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
     defer circuit.deinit();
@@ -506,8 +505,6 @@ test "every analysis that was refused publishes its columns and no point, and th
         .pss = &.{.{ .period = 1e-6 }},
     };
     inline for (.{ "tf", "sens", "noise", "sp", "ac", "pz", "pss" }) |name| {
-        // Poles and zeros need neither: there the operating point refuses a pin of its own, and the row is not run for want of it.
-        const own = comptime !std.mem.eql(u8, name, "pz");
         var ledger: probe.Ledger = try .init(gpa, 1, 2);
         defer ledger.deinit(gpa);
         const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
@@ -515,11 +512,11 @@ test "every analysis that was refused publishes its columns and no point, and th
             .queries = &.{.{ .analysis = run.tagOf(name), .params = 0 }},
             .parameters = parameters,
             .machine = &machine,
-            .overrides = if (own) .{ .linear = .dense_lu } else .{ .estimator = .multilevel },
+            .overrides = .{ .threads = 0 },
             .destination = .{ .format = .binary, .path = try arena.allocator().print(".zig-cache/tmp/{s}/{s}", .{ tmp.sub_path, name }) },
         });
-        try testing.expectEqual(if (own) run.Refusal{ .not_built = .linear } else run.Refusal{ .pin = .{ .field = .estimator, .cause = error.PinNotApplicable } }, report.refusals[0].?);
-        try testing.expectEqual(if (own) sched.Status.failed else .cancelled, report.statuses[0]);
+        try testing.expectEqual(run.Refusal{ .pin = .{ .field = .threads, .cause = error.PinUnavailable } }, report.refusals[0].?);
+        try testing.expectEqual(sched.Status.cancelled, report.statuses[0]);
         try testing.expectEqual(@as(usize, 0), report.results[0].npoints);
         try testing.expectEqual(@as(usize, 0), report.results[0].data.len);
         try testing.expect(report.results[0].varnames.len >= 1);
