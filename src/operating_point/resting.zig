@@ -83,7 +83,7 @@ pub const Resting = struct {
 
     /// Solves for the response to `x`, one value an unknown, in place. Asserts that no island's row is asked anything.
     pub fn solve(resting: *Resting, context: anytype, x: []f64) void {
-        for (resting.closed.replaced, x) |is, value| assert(!is or value == 0);
+        if (std.debug.runtime_safety) for (resting.closed.replaced, x) |is, value| assert(!is or value == 0);
         sparse_lu.solve(&resting.numeric, x, context.pool, context.width);
     }
 

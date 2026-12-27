@@ -31,14 +31,6 @@ pub const none = std.math.maxInt(u32);
 /// for the rows of what was given for an island do not sum to nothing.
 pub const Verdict = enum { rests, nowhere, unsure };
 
-/// What is known before any solve: the unknowns whose volts ideal sources give (`adrift.knownOf`), and the slopes of the linear devices.
-const Given = struct { known: []const bool, linear: []const f64 };
-
-/// The system, the stage and the planes a circuit is solved on: one lane, its sources stamped, its step-size batches evaluated.
-pub fn Own(comptime T: type) type {
-    return struct { layout: assembly.Layout, system: *const T.System, stage: *assembly.Stage, planes: *T.Planes };
-}
-
 /// `G` with each island's charge in the place of one of its rows: the pattern, and where each entry of `G` and of `C` goes.
 pub const Closed = struct {
     /// Per island, by its number, the row that is replaced; `none` elsewhere.
@@ -100,6 +92,14 @@ pub const Closed = struct {
         };
     }
 };
+
+/// What is known before any solve: the unknowns whose volts ideal sources give (`adrift.knownOf`), and the slopes of the linear devices.
+const Given = struct { known: []const bool, linear: []const f64 };
+
+/// The system, the stage and the planes a circuit is solved on: one lane, its sources stamped, its step-size batches evaluated.
+pub fn Own(comptime T: type) type {
+    return struct { layout: assembly.Layout, system: *const T.System, stage: *assembly.Stage, planes: *T.Planes };
+}
 
 /// Solves for the point at rest nearest to `x` (the unknowns, then ground) that leaves every island its charge: `islands` names the island of each
 /// unknown, `charge` is every row's charge, summed over an island's. `x` holds it where it `rests` and is as it was elsewhere.
