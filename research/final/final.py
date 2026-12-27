@@ -73,7 +73,7 @@ ROWS = {
     "grid_1m": ("a grid of a million nodes at rest", C + "grid_1m.op.cir", C + "grid_1m.op.txt", 3, (64.1, False, None, None), (9.51, 6.73), "ngspice's four threads did not end in 76 s; reading 102 MB is in no record"),
     "ibmpg6": ("IBM's ibmpg6 at rest", C + "power_grid_ibm.op.cir", C + "power_grid_ibm.op.txt", 3, (72.1, False, None, None), (6.61, 8.01), "ngspice's four threads did not end in 84 s; its reading is in no record"),
     "layout_rw": ("layout_rw, 19.4 ns", D + "layout_rw.cir", D + "layout_rw.txt", 2, (13_000, None, None, None), (360, 148), "ours on one thread by layout_100k's ratio, 2.4"),
-    "layout_rw_night": ("layout_rw by ngspice, whole", D + "layout_rw.cir", D + "layout_rw.txt", 1, (13_000, None, None, None), (360, 148), "3.6 hours, projected; never run whole"),
+    "layout_rw_night": ("layout_rw by ngspice, whole", D + "layout_rw.cir", D + "layout_rw.txt", 1, (7_795, None, None, None), (360, 148), "2 h 10 min, the whole run of 27 December, `night/n1.json`"),
 }
 RIGHT = "_right"  # the same deck, each side at the cheapest setting that keeps its delay within `DELAY` of the careful run's (`before.py settings`)
 ROWS |= {row + RIGHT: (ROWS[row][0] + ", each side at its cheapest setting with the right delay", *ROWS[row][1:]) for row in ("asap7_4000", "asap7_1000")}

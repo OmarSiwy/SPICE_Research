@@ -24,7 +24,8 @@ The 8 and 2 minutes of the `_right` rows are those of the plain ones: at half th
 
 **3. What is read off.** `bash final.sh table` prints it from `$W/final/final.jsonl`; a row counts by its last run. Per row: the ratios of `typed`, `t1` and `t4` with ngspice's fastest right setting named, the processors' seconds beside, each side's error and one delay against the careful run, the models of both sides.
 Not to be quoted: a row that says NOT DECIDED (run it again), NOT COMPARED, FAILED, OURS IS WRONG, OTHER BYTES, VOID. The numbers go into `docs/paper/numbers.tsv` with commit and spread. The FinFETs: the `_right` row is the headline, the plain one stands beside it with "both 3.4% late" (delay at 5 ps a step).
-`layout_rw` has no ngspice of its own: that is `$W/final/night/n1.json` and `n1b.json`, `user` and `wall`, whole runs on one core each beside other work.
+`layout_rw` has no ngspice of its own: that is `night/n1.json` and `n1b.json` here, whole runs on one core each beside other work, 27 December: **7,795 s as it comes, 8,208 s with `bypass=1`**; the first is the one to quote.
+Their waveforms: `$W/final/night/n1/n.raw` and `n1b/n.raw`. Of the 37 nodes kept 36 agree between the two to 45 mV and 8.5 ps. **`n703` is a race**: up at 2.58 ns in both, down at 17.15 ns in the one and at 6.80 ns in the other. So ngspice is no judge of that node: say which way ours goes, hold the other 36 against it, and the paper names it.
 
 **4. Before a row counts.**
 - `pll` (`digital_pll`) waits for `let-go`; it is judged by the coverage table's careful runs, `before.py careful pll` makes one by both programs.
