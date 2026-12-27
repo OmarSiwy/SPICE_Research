@@ -25,13 +25,13 @@
 //! (20.9988 nV/rtHz by three routes); docs/DECISIONS.md P8.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const carried_noise: device.Carried`: the kinds of source it folds.
+//! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one PNOISE sweep.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
@@ -44,11 +44,10 @@ const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const periodic = @import("periodic");
-const direct = solver.linear.direct;
 const noise_sources = small_signal.noise_sources;
 const Circuit = core.circuit.Circuit;
 
@@ -64,17 +63,14 @@ pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_j
 /// frequency, which this sum does not. A run names those it leaves out (NO1).
 pub const carried_noise: device.Carried = .white;
 
-/// The formulation PNOISE is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
-
-/// Sweeps of one circuit are independent.
-pub const forms_lane_batches = true;
-
 /// The lane family the planner prices a batch of PNOISE sweeps as.
 pub const family = .frequency;
 
 /// PNOISE iterates no Newton: one transposed solve per frequency.
 pub const iterations_estimate = 0;
+
+/// What one lane batch runs on.
+pub const Context = small_signal.Context;
 
 /// One PNOISE sweep.
 pub const Params = struct {
@@ -110,20 +106,6 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "pss", "", "", "" }, .params = .{ params.periodic, 0, 0, 0 }, .count = 1 };
 }
 
-/// What one lane batch runs on, as an operating point's.
-pub fn Context(comptime T: type) type {
-    return struct {
-        circuit: *const Circuit,
-        layout: assembly.Layout,
-        system: *const T.System,
-        linear: direct.Symbolic,
-        accuracy: core.Accuracy,
-        pool: *exec.Pool,
-        width: exec.Width,
-        site: assembly.Site,
-    };
-}
-
 /// Runs one lane batch of PNOISE sweeps on `technique`: lane `l` is
 /// session row `lanes.rows[l]` at its row of `table`. Writes into that row
 /// of `outcome` its waveform (per frequency: the frequency, the output's
@@ -133,14 +115,13 @@ pub fn Context(comptime T: type) type {
 /// them before it returns; the waveform is grown with `gpa`. Errors:
 /// `OutOfMemory`. Asserts an output unknown of the circuit.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const site = context.site;
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
@@ -154,7 +135,7 @@ pub fn run(
         const samples = conversion.sample_count;
         const plane = n * samples;
 
-        const densities = probe.begin(site.io);
+        const densities = probe.begin(site.io, site.ledger);
         var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, samples, carried_noise);
         defer sources.deinit(gpa);
         sources.evaluate(context.circuit, context.layout, conversion.linearized.x, conversion.linearized.stage.state.committed, context.pool);
@@ -174,7 +155,7 @@ pub fn run(
             converged = try conversion.solve(gpa, context, 2 * std.math.pi * hertz, .transposed, rhs[0 .. 2 * plane]);
             if (!converged) break;
 
-            const published = probe.begin(site.io);
+            const published = probe.begin(site.io, site.ledger);
             const y = conversion.solution();
             var total: f64 = 0;
             for (shares, 0..) |*share, source| {

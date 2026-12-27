@@ -3,9 +3,7 @@
 //! names, out. The core numbers its sources and elements; the deck names
 //! them. A sweep that took many passes becomes one plot, a noise sweep gives
 //! its totals a plot of their own as in ngspice, a transient loses what lies
-//! before its first printed time, and a `.save` keeps what it names. One that
-//! names a value inside a device, `@m1[gm]`, has it worked out here, from the
-//! points a run has already solved.
+//! before its first printed time, and a `.save` keeps what it names.
 //! Cites: ngspice 47 `frontend/outitf.c` and `spicelib/analysis/noisean.c`
 //! (what the plots and vectors are called).
 //!
@@ -42,6 +40,8 @@ const Job = @import("root.zig").Job;
 const Built = @import("place.zig").Built;
 const Notes = @import("notes.zig").Notes;
 const spectra = @import("spectra.zig");
+const plots = @import("plots.zig");
+const savings = @import("saved.zig");
 const session = @import("session.zig");
 const ports = @import("ports.zig");
 const Result = core.Result;
@@ -54,7 +54,7 @@ pub const Answers = struct {
     /// Why the engine did not run the first query it refused.
     refusal: ?run.Refusal = null,
     /// What the `.save` cards name, and whether that is beside all the rest.
-    saved: []Saved,
+    saved: []savings.Saved,
     all: bool,
     /// Per `.step` of a Monte Carlo its table.
     tables: std.ArrayList(Table) = .empty,
@@ -64,20 +64,20 @@ pub const Answers = struct {
 
     /// No answers yet, but what the deck saves of them. `arena` keeps all that comes.
     pub fn init(evaluator: *Evaluator, arena: Allocator) Error!Answers {
-        const saved, const all = try savedNames(evaluator, arena);
+        const saved, const all = try savings.read(evaluator, arena);
         return .{ .arena = arena, .saved = saved, .all = all };
     }
 
     /// No answers yet, to the same questions, in `arena`: for a run beside others.
     pub fn fresh(answers: *const Answers, arena: Allocator) Allocator.Error!Answers {
-        return .{ .arena = arena, .saved = try arena.dupe(Saved, answers.saved), .all = answers.all };
+        return .{ .arena = arena, .saved = try arena.dupe(savings.Saved, answers.saved), .all = answers.all };
     }
 
     /// A copy of what these hold in `arena`. A table that `known` has already keeps no names of its own.
     pub fn settled(answers: *const Answers, arena: Allocator, known: []const Table) Allocator.Error!Answers {
         var copy = answers.*;
         copy.arena = arena;
-        copy.saved = try arena.dupe(Saved, answers.saved);
+        copy.saved = try arena.dupe(savings.Saved, answers.saved);
         copy.rows = .empty;
         for (answers.rows.items) |row| {
             var own = row;
@@ -134,7 +134,7 @@ pub const Answers = struct {
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
             // The runs of one card's ports follow each other, and the last has them all behind it.
             if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
-            var named = try naming.shown(arena, &job.built.names, if (ask.held) |held| try begun(arena, result, held) else result, ask.without);
+            var named = try naming.shown(arena, &job.built.names, if (ask.held) |held| try plots.begun(arena, result, held) else result, ask.without);
             if (ask.ports.len > 0) {
                 const parameters = try ports.withParameters(arena, ask.ports, report.results[query + 1 - ask.ports.len ..][0..ask.ports.len], named);
                 const ohms = try arena.alloc(f64, ask.ports.len);
@@ -145,8 +145,8 @@ pub const Answers = struct {
                 continue;
             }
             named = try periodic.shaped(arena, ask.shape, named);
-            if (ask.solves) named = try answers.withInside(job.built, result, named);
-            if (named.is_complex and ask.phase != 0) turn(named, ask.phase);
+            if (ask.solves) named = try savings.withInside(arena, answers.saved, job.built, result, named);
+            if (named.is_complex and ask.phase != 0) plots.turn(named, ask.phase);
             // The sources of one small-signal sweep follow each other.
             if (query > 0 and job.asks[query - 1].control == ask.control and named.is_complex) {
                 const sum = &answers.rows.items[answers.rows.items.len - 1];
@@ -164,10 +164,10 @@ pub const Answers = struct {
                 try answers.join(job, row);
                 continue;
             }
-            if (ask.from > 0) row.result = printed(named, ask.from);
+            if (ask.from > 0) row.result = plots.printed(named, ask.from);
             try answers.rows.append(arena, row);
             if (ask.oscillates and status == .complete) try answers.rows.append(arena, .{ .step = row.step, .control = row.control, .label = row.label, .status = status, .result = try periodic.oscillation(arena, result) });
-            if (std.mem.eql(u8, result.plotname, noise_plot)) if (try totals(arena, named)) |sums| {
+            if (std.mem.eql(u8, result.plotname, noise_plot)) if (try plots.totals(arena, named)) |sums| {
                 try answers.rows.append(arena, .{ .step = row.step, .control = row.control, .label = row.label, .status = status, .result = sums });
             };
         }
@@ -199,10 +199,10 @@ pub const Answers = struct {
                 var result = row.result;
                 if (row.gathered.items.len != 0) {
                     result.data = row.gathered.items;
-                    result.npoints = result.data.len / (result.varnames.len * naming.width(result));
+                    result.npoints = result.data.len / (result.varnames.len * plots.width(result));
                 }
                 if (is_whole) if (std.mem.eql(u8, result.plotname, "Operating Point")) {
-                    if (!answers.all) result = try kept(arena, result, answers.saved);
+                    if (!answers.all) result = try savings.kept(arena, result, answers.saved);
                     if (columns.items.len == 0) {
                         try columns.appendSlice(arena, result.varnames);
                         try values.appendSlice(arena, result.data);
@@ -267,22 +267,11 @@ pub const Answers = struct {
         for (results, answers.rows.items) |*into, row| {
             into.* = row.result;
             if (row.gathered.items.len != 0) into.data = row.gathered.items;
-            into.npoints = if (into.varnames.len == 0) 0 else into.data.len / (into.varnames.len * naming.width(into.*));
-            if (!answers.all and !row.is_table) into.* = try kept(arena, into.*, answers.saved);
+            into.npoints = if (into.varnames.len == 0) 0 else into.data.len / (into.varnames.len * plots.width(into.*));
+            if (!answers.all and !row.is_table) into.* = try savings.kept(arena, into.*, answers.saved);
             if (row.label.len != 0) into.plotname = try arena.print("{s} ({s})", .{ into.plotname, row.label });
         }
-        for (answers.saved) |one| {
-            if (one.found or results.len == 0) continue;
-            const files = &evaluator.outline.files;
-            if (one.column[0] != '@') {
-                try evaluator.notes.warn(files, .unknown, one.place, "nothing called '{s}' to save", .{one.column});
-            } else if (one.offers) |offers| {
-                var list: std.ArrayList(u8) = .empty;
-                for (offers) |offer| try list.print(arena, " {s}", .{offer});
-                _ = std.ascii.lowerString(list.items, list.items);
-                try evaluator.notes.warn(files, .unsupported, one.place, "'{s}' is not given: its model names{s}", .{ one.column, if (offers.len == 0) " no value of its own" else list.items });
-            } else try evaluator.notes.warn(files, .unsupported, one.place, "'{s}' is not given: it is no transistor or diode of an '.op', '.dc' or '.tran'", .{one.column});
-        }
+        if (results.len != 0) try savings.sayMissing(evaluator, arena, answers.saved);
         return results;
     }
 
@@ -311,55 +300,6 @@ pub const Answers = struct {
     }
 
     // ---- private ----
-
-    /// `named` and, behind its columns, the saved values inside the devices
-    /// of `built`, each worked out at every point of `solved`: the same
-    /// result as the core gave it, a scale at most and then every unknown.
-    fn withInside(answers: *Answers, built: *const Built, solved: Result, named: Result) Allocator.Error!Result {
-        const arena = answers.arena;
-        const scale = solved.varnames.len - built.circuit.unknown_count;
-        var rows: std.ArrayList(u32) = .empty;
-        var asked: std.ArrayList([]const u8) = .empty;
-        for (answers.saved, 0..) |one, row| {
-            if (one.column[0] != '@' or !std.mem.endsWith(u8, one.column, "]")) continue;
-            const open = std.mem.findScalar(u8, one.column, '[') orelse continue;
-            try rows.append(arena, @intCast(row));
-            try asked.append(arena, one.column[1..open]);
-        }
-        if (rows.items.len == 0) return named;
-        const places = try built.names.find(arena, asked.items);
-        var columns: std.ArrayList([]const u8) = try .initCapacity(arena, rows.items.len);
-        const points = named.npoints;
-        const worked_out = try arena.alloc(f64, rows.items.len * points);
-        for (rows.items, asked.items, places) |row, name, place| {
-            const batch_row, const instance = place orelse continue;
-            const one = &answers.saved[row];
-            const batch = built.circuit.batches[batch_row];
-            const offers = device.insideOf(batch);
-            one.offers = offers;
-            const which = for (offers, 0..) |offer, at| {
-                if (std.ascii.eqlIgnoreCase(std.mem.span(offer), one.column["@[".len + name.len .. one.column.len - 1])) break at;
-            } else continue;
-            one.found = true;
-            const values = try arena.alloc(f64, offers.len * points);
-            // The arena takes the last of its blocks back.
-            defer arena.free(values);
-            try device.inside(arena, batch, instance, .{ .data = solved.data, .stride = solved.varnames.len, .first = scale }, values);
-            @memcpy(worked_out[columns.items.len * points ..][0..points], values[which * points ..][0..points]);
-            columns.appendAssumeCapacity(one.column);
-        }
-        const stride = named.varnames.len;
-        const wide = stride + columns.items.len;
-        const data = try arena.alloc(f64, points * wide);
-        for (0..points) |point| {
-            @memcpy(data[point * wide ..][0..stride], named.data[point * stride ..][0..stride]);
-            for (data[point * wide + stride ..][0..columns.items.len], 0..) |*into, column| into.* = worked_out[column * points + point];
-        }
-        var result = named;
-        result.varnames = try std.mem.concat(arena, []const u8, &.{ named.varnames, columns.items });
-        result.data = data;
-        return result;
-    }
 
     /// Puts the points of a sweep's pass behind those of its earlier ones.
     fn join(answers: *Answers, job: *const Job, given: Row) Allocator.Error!void {
@@ -426,173 +366,10 @@ const Row = struct {
     }
 };
 
-/// A name of a `.save` card as a column, where it stands, and whether a plot
-/// has it. For a value inside a device that is there, what its model names.
-const Saved = struct { column: []const u8, place: @import("cursor.zig").Place, found: bool = false, offers: ?[]const [*:0]const u8 = null };
-
 // ---- private ----
 
 fn namesIn(arena: Allocator, names: []const []const u8) Allocator.Error![]const []const u8 {
     const own = try arena.alloc([]const u8, names.len);
     for (own, names) |*into, name| into.* = try arena.dupe(u8, name);
     return own;
-}
-
-/// Turns every value but the frequency by `degrees`.
-fn turn(result: Result, degrees: f64) void {
-    const angle = degrees * std.math.pi / 180.0;
-    const data = @constCast(result.data); // a copy of `shown`'s
-    const stride = 2 * result.varnames.len;
-    for (0..data.len / 2) |at| {
-        if (2 * at % stride == 0) continue;
-        const re, const im = data[2 * at ..][0..2].*;
-        data[2 * at ..][0..2].* = .{ re * @cos(angle) - im * @sin(angle), re * @sin(angle) + im * @cos(angle) };
-    }
-}
-
-/// A transient whose nodes started where they were told, all others at zero:
-/// its row at time zero with the values of `held`, and for the rest those of
-/// its first step, to which the sources have jumped by then. A measurement
-/// would take the jump for an edge, and ngspice prints no such row.
-fn begun(arena: Allocator, result: Result, held: []const session.Nodeset) Allocator.Error!Result {
-    if (result.npoints < 2) return result;
-    const stride = result.varnames.len;
-    const data = try arena.dupe(f64, result.data);
-    for (data[1..stride], data[stride + 1 ..][0 .. stride - 1]) |*first, next| first.* = next;
-    for (held) |one| data[1 + one.node.index()] = one.volts;
-    var copy = result;
-    copy.data = data;
-    return copy;
-}
-
-/// `result` from the first point at `from` on.
-fn printed(result: Result, from: f64) Result {
-    const stride = result.varnames.len * naming.width(result);
-    var first: usize = 0;
-    while (first < result.npoints and result.data[first * stride] < from) first += 1;
-    var cut = result;
-    cut.data = result.data[first * stride ..];
-    cut.npoints = result.npoints - first;
-    return cut;
-}
-
-/// ngspice's `Integrated Noise`: the root of the output's and the input's
-/// noise over the whole band. Null for a run without a point.
-fn totals(arena: Allocator, spectrum: Result) Allocator.Error!?Result {
-    if (spectrum.npoints < 2) return null;
-    const stride = spectrum.varnames.len;
-    const last = spectrum.data[(spectrum.npoints - 1) * stride ..];
-    const columns = [_][2][]const u8{ .{ "onoise_integral", "onoise_total" }, .{ "inoise_integral", "inoise_total" } };
-    const names = try arena.alloc([]const u8, columns.len);
-    const data = try arena.alloc(f64, columns.len);
-    for (columns, names, data) |pair, *name, *value| {
-        const at = for (spectrum.varnames, 0..) |column, at| {
-            if (std.mem.eql(u8, column, pair[0])) break at;
-        } else return null;
-        name.* = pair[1];
-        value.* = @sqrt(last[at]);
-    }
-    return .{ .plotname = "Integrated Noise", .varnames = names, .is_complex = false, .npoints = 1, .data = data };
-}
-
-/// What the `.save` cards name, and whether every column is kept: where they
-/// name nothing, or `all`. Of a `.print` and a `.meas` only what is inside a
-/// device is read, the one thing a plot has not got by itself.
-fn savedNames(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, bool } {
-    var list: std.ArrayList(Saved) = .empty;
-    var inside: std.StringHashMapUnmanaged(void) = .empty;
-    var all = false;
-    var names_some = false;
-    for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .print or control.kind == .measure) {
-        var cursor = evaluator.outline.files.at(control.rest);
-        while (cursor.peek() != 0) {
-            const place = cursor.place();
-            // ngspice's `@m1[id]`: a current, a slope or a voltage inside a device.
-            if (cursor.insideName()) |word| {
-                names_some = names_some or control.kind == .save;
-                const column = try arena.dupe(u8, word);
-                _ = std.ascii.lowerString(column, column);
-                if (!(try inside.getOrPut(arena, column)).found_existing) try list.append(arena, .{ .column = column, .place = place });
-                continue;
-            }
-            if (control.kind != .save) {
-                cursor.at += 1;
-                continue;
-            }
-            names_some = true;
-            if (cursor.take(',')) continue;
-            const word = cursor.word();
-            if (std.ascii.eqlIgnoreCase(word, "all")) {
-                all = true;
-                continue;
-            }
-            if (word.len == 0) return evaluator.notes.refuse(&evaluator.outline.files, .form, place, "a name to save is missing", .{});
-            // A name alone is a node's voltage, `v1#branch` a current; `v(a,b)`
-            // keeps both, and `v(a)/10` keeps `v(a)`, as ngspice does.
-            const current = std.mem.cutSuffix(u8, word, "#branch");
-            const enclosed = cursor.take('(');
-            const letter: u8 = if (enclosed) std.ascii.toLower(word[0]) else if (current != null) 'i' else 'v';
-            var name = if (enclosed) cursor.word() else current orelse word;
-            if (!enclosed and word[0] == '/' or word[0] == '*') continue;
-            while (name.len != 0) {
-                const column = try arena.print("{c}({s})", .{ letter, name });
-                try list.append(arena, .{ .column = std.ascii.lowerString(column, column), .place = place });
-                name = if (enclosed and cursor.take(',')) cursor.word() else "";
-            }
-            if (enclosed and !cursor.take(')')) return evaluator.notes.refuse(&evaluator.outline.files, .form, place, "a '(' without its ')'", .{});
-        }
-    };
-    all = all or !names_some;
-    // Beside `all`, only what is inside a device has to be looked for.
-    if (all) for (list.items) |*one| {
-        one.found = one.column[0] != '@';
-    };
-    return .{ list.items, all };
-}
-
-/// `result` with its first column, where that is a scale, and the columns
-/// `saved` names; marks those found. A result that has none of them, like
-/// a noise spectrum, stays whole.
-fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result {
-    var asked: naming.Asked = .{};
-    const firsts = try arena.alloc(u32, saved.len);
-    for (saved, firsts, 0..) |one, *first, row| first.* = try asked.put(arena, one.column, @intCast(row));
-    // Of each column every row that asks for it, the row first: they stand in the order they are asked for.
-    var hits: std.ArrayList([2]u32) = .empty;
-    var bare: std.ArrayList(u8) = .empty;
-    for (result.varnames, 0..) |name, column| {
-        const at: u32 = @intCast(column);
-        if (asked.get(name)) |row| try hits.append(arena, .{ row, at });
-        // A voltage and a current end so, and are neither of the two below.
-        if (std.mem.endsWith(u8, name, ")")) continue;
-        // A name read as a node's voltage, of a column that is no voltage: `s_1_1`, `onoise_spectrum`.
-        bare.clearRetainingCapacity();
-        try bare.print(arena, "v({s})", .{name});
-        if (asked.get(bare.items)) |row| try hits.append(arena, .{ row, at });
-        // One of the sidebands of what is asked for: `v(out)_h0`.
-        var from: usize = 0;
-        while (std.mem.findPos(u8, name, from, "_h")) |cut| : (from = cut + 1) {
-            if (asked.get(name[0..cut])) |row| try hits.append(arena, .{ row, at });
-        }
-    }
-    std.mem.sort([2]u32, hits.items, {}, isEarlier);
-    var columns: std.ArrayList(usize) = .empty;
-    var is_taken: std.DynamicBitSetUnmanaged = try .initEmpty(arena, result.varnames.len);
-    var is_met: std.DynamicBitSetUnmanaged = try .initEmpty(arena, saved.len);
-    for (hits.items) |hit| {
-        is_met.set(hit[0]);
-        if (is_taken.isSet(hit[1])) continue;
-        is_taken.set(hit[1]);
-        try columns.append(arena, hit[1]);
-    }
-    for (saved, firsts) |*one, first| one.found = one.found or is_met.isSet(first);
-    if (columns.items.len == 0) return result;
-    const is_scale = result.npoints != 1 or !std.mem.eql(u8, result.plotname, "Operating Point");
-    if (is_scale and columns.items[0] != 0) try columns.insert(arena, 0, 0);
-    return naming.picked(arena, result, columns.items);
-}
-
-/// Whether hit `a`, the row that asks and the column, stands before `b`.
-fn isEarlier(_: void, a: [2]u32, b: [2]u32) bool {
-    return if (a[0] != b[0]) a[0] < b[0] else a[1] < b[1];
 }

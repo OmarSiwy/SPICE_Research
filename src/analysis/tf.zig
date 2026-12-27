@@ -15,14 +15,14 @@
 //! ngspice 44 manual 15.3.10 (`.tf outvar insrc`); build brief 4.5.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Drive = struct`: what makes a current source of one.
+//! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one transfer function.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
-//! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -33,12 +33,11 @@ const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
 const sparse_lu = solver.linear.sparse_lu;
-const direct = solver.linear.direct;
 const Circuit = core.circuit.Circuit;
 
 /// The name a user asks for.
@@ -47,12 +46,6 @@ pub const name = "tf";
 /// R2 (`G` from the devices) and R5 (the transposed solve of the adjoint
 /// shortcut), as A02's requirement box states them.
 pub const requires: core.requirements.Set = .initMany(&.{ .analytic_jacobians, .adjoint_solves });
-
-/// The formulation a transfer function is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
-
-/// Transfer functions of one circuit are independent.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of transfer functions as.
 pub const family = .operating_point;
@@ -66,6 +59,9 @@ pub const SourceId = core.Handle("voltage_source");
 /// The device that turns a source's volts into a current: the node it takes it
 /// from, the node it brings it to, and its amperes a volt.
 pub const Drive = struct { from: core.circuit.NodeId, into: core.circuit.NodeId, siemens: f64 };
+
+/// What one lane batch runs on.
+pub const Context = small_signal.Context;
 
 /// One transfer function.
 pub const Params = struct {
@@ -86,20 +82,6 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "op", "", "", "" }, .params = .{ params.operating_point, 0, 0, 0 }, .count = 1 };
 }
 
-/// What one lane batch runs on, as an operating point's.
-pub fn Context(comptime T: type) type {
-    return struct {
-        circuit: *const Circuit,
-        layout: assembly.Layout,
-        system: *const T.System,
-        linear: direct.Symbolic,
-        accuracy: core.Accuracy,
-        pool: *exec.Pool,
-        width: exec.Width,
-        site: assembly.Site,
-    };
-}
-
 /// Runs one lane batch of transfer functions on `technique`: lane `l` is
 /// session row `lanes.rows[l]` at its row of `table`. Writes into that
 /// row's waveform one point: the gain `d out / d source`, the output
@@ -112,23 +94,23 @@ pub fn Context(comptime T: type) type {
 /// from `gpa` and frees them before it returns. Errors: `OutOfMemory`.
 /// Asserts a sparse factor, outputs and sources of the circuit.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const site = context.site;
     const count = lanes.count();
     const system = context.system;
     const n: usize = system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io);
-    var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
+    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);
     defer linearized.deinit(gpa);
+
+    const gathered = probe.begin(site.io, site.ledger);
     var numeric: sparse_lu.Numeric = try .init(gpa, count);
     defer numeric.deinit(gpa);
     const adjoint = try gpa.alloc(f64, 2 * n * count);
@@ -140,26 +122,22 @@ pub fn run(
         assert(row.output.index() < n);
         assert(row.against != row.output);
         assert(row.source.index() < system.source_rows.len);
-        linearized.set(lane, outcome.values[lanes.prerequisite(lane, 0).index() * n ..][0..n]);
-        outcome.remind(&linearized.stage, lane, lanes.prerequisite(lane, 0));
         adjoint[laneIndex(row.output.index(), lane, count)] = 1;
         if (row.against != .none) adjoint[laneIndex(row.against.index(), lane, count)] = -1;
         response[laneIndex(system.source_rows[row.source.index()], lane, count)] = 1;
     }
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
-    linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
-
-    const factored = probe.begin(site.io);
+    const factored = probe.begin(site.io, site.ledger);
     const pairs = try sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &numeric, linearized.conductance(), .of(context.accuracy), gpa, context.pool, context.width);
     probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
-    const solved = probe.begin(site.io);
+    const solved = probe.begin(site.io, site.ledger);
     sparse_lu.solveTransposed(&numeric, adjoint[0 .. n * count], context.pool, context.width);
     sparse_lu.solve(&numeric, response, context.pool, context.width);
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 2 * @as(u64, count));
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |session_row, lane| {
         const row = table[lanes.parameterRow(lane)];
         const branch = system.source_rows[row.source.index()];

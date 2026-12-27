@@ -146,9 +146,9 @@ pub const Cards = struct {
     /// bins the one that holds the size, and on an edge the one that begins there (`beginsLater`). `place` is where it is named.
     pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found {
         if (try cards.choose(evaluator, name, size)) |found| return found;
-        if (!evaluator.knowsModel(name)) return refuse(evaluator, .unknown, place, "no .model is called this", .{});
-        const wanted = size orelse return refuse(evaluator, .unknown, place, "this model has bins, and the element no length and width to choose one", .{});
-        return refuse(evaluator, .unknown, place, "no bin of this model holds a length of {e} and a width of {e}", .{ wanted[0], wanted[1] });
+        if (!evaluator.knowsModel(name)) return evaluator.refuse(.unknown, place, "no .model is called this", .{});
+        const wanted = size orelse return evaluator.refuse(.unknown, place, "this model has bins, and the element no length and width to choose one", .{});
+        return evaluator.refuse(.unknown, place, "no bin of this model holds a length of {e} and a width of {e}", .{ wanted[0], wanted[1] });
     }
 
     /// As `find`, and null where there is none.
@@ -183,22 +183,21 @@ pub const Cards = struct {
         const before = evaluator.drawFor(.model, outline.models.items[found.row].name);
         defer evaluator.giveBack(before);
         var cursor = outline.files.at(outline.models.items[found.row].place);
-        _ = cursor.peek();
-        const card = cursor.place();
+        const card = cursor.nextPlace();
         var word = cursor.word();
         // PSpice's `ako:other type (...)`, a kind of: all that the other card says, and then this one.
         var kinds: std.ArrayList(cursors.Cursor) = .empty;
         while (std.ascii.startsWithIgnoreCase(word, "ako:") and word.len > "ako:".len) {
-            const other = try cards.choose(evaluator, names.of(word["ako:".len..]), null) orelse return refuse(evaluator, .unknown, card, "no .model is called '{s}'", .{word["ako:".len..]});
-            if (kinds.items.len == kinds_max) return refuse(evaluator, .structure, card, "models that are a kind of each other, more than {d} deep", .{kinds_max});
+            const other = try cards.choose(evaluator, names.of(word["ako:".len..]), null) orelse return evaluator.refuse(.unknown, card, "no .model is called '{s}'", .{word["ako:".len..]});
+            if (kinds.items.len == kinds_max) return evaluator.refuse(.structure, card, "models that are a kind of each other, more than {d} deep", .{kinds_max});
             try kinds.append(cards.arena, cursor);
             cursor = outline.files.at(outline.models.items[other.row].place);
             word = cursor.word();
         }
-        const kind = models.typeOf(word) orelse return refuse(evaluator, .unsupported, card, "'{s}' is no type of a model this reader knows", .{word});
+        const kind = models.typeOf(word) orelse return evaluator.refuse(.unsupported, card, "'{s}' is no type of a model this reader knows", .{word});
 
         var list: std.ArrayList(device.Parameter) = .empty;
-        try list.append(cards.arena, .{ .name = "type", .value = kind.polarity });
+        try list.append(cards.arena, .{ .name = "type", .value = kind.polarity orelse 1 });
         var level: f64 = 1;
         // ngspice's own where a card names none.
         var version: f64 = 4.8;
@@ -218,8 +217,8 @@ pub const Cards = struct {
                     continue;
                 };
                 if (kind.letter == 'o' and models.manners.has(names.spelled(&names.of(flag)))) continue;
-                if (flag.len == 0 or !std.ascii.isAlphabetic(flag[0])) return refuse(evaluator, .form, item.place, "a value without a name", .{});
-                return refuse(evaluator, .unsupported, item.place, "'{s}' in a .model is not read", .{flag});
+                if (flag.len == 0 or !std.ascii.isAlphabetic(flag[0])) return evaluator.refuse(.form, item.place, "a value without a name", .{});
+                return evaluator.refuse(.unsupported, item.place, "'{s}' in a .model is not read", .{flag});
             }
             // Which release of ngspice's own code to run: BSIM3's card asks, and `inUnits`. `3.2.4` is 3.24.
             if (item.key == comptime names.of("version")) {
@@ -232,6 +231,7 @@ pub const Cards = struct {
             }
             const value = try evaluator.value(&cursor);
             if (item.key == comptime names.of("level")) level = value;
+            // Cut here, not read as a word: 0.3% of reading a deck of cards.
             const spelled = outline.files.at(item.place);
             const end = std.mem.findAnyPos(u8, spelled.text[0..spelled.end], spelled.at, " \t\r\n=").?;
             try list.append(cards.arena, .{ .name = spelled.text[spelled.at..end], .value = value });
@@ -240,8 +240,9 @@ pub const Cards = struct {
         made.* = .{ .letter = kind.letter, .kind = null, .parameters = list.items, .place = card, .hash = 0 };
         const is_ours = std.mem.findScalar(u8, "rcluoy", kind.letter) != null or std.mem.eql(u8, kind.name orelse "", models.smooth_switch);
         if (!is_ours) {
-            const name = kind.name orelse models.nameOf(kind.letter, level) orelse return refuse(evaluator, .unsupported, card, "no model of type {s} has level {d}", .{ word, level });
-            made.kind = models.kindOf(name) orelse return refuse(evaluator, .unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
+            const name = kind.name orelse models.nameOf(kind.letter, level) orelse return evaluator.refuse(.unsupported, card, "no model of type {s} has level {d}", .{ word, level });
+            if (std.mem.eql(u8, name, "hisim2_va")) return evaluator.refuse(.unsupported, card, "HiSIM2 is not to be trusted here: two compilers of its file are up to 15 times apart", .{});
+            made.kind = models.kindOf(name) orelse return evaluator.refuse(.unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
             // ngspice's HICUM is 2.4: a card of a release under 2.3, or that names none, has its delay whatever its FLNQS says (hicum2setup.c:477).
             if (kind.name == null and std.mem.eql(u8, name, "hicumL2_va") and (made.worth("flcomp") orelse 0) < 2.3) {
                 try list.append(cards.arena, .{ .name = "flnqs", .value = 1 });
@@ -250,8 +251,11 @@ pub const Cards = struct {
                 made.parameters = list.items;
                 try evaluator.notes.once(&outline.files, .ignored, card, "a HICUM card that names no release, or one before 2.3, runs in ngspice by the equations of before 2.3, which the engine has not: write 'flcomp=2.4', and both run the same");
             }
-            if (models.polarityOf(name)) |sign| list.items[0].name = sign else if (list.items[0].value > 0) made.parameters = list.items[1..] else return refuse(evaluator, .unsupported, card, "'{s}' has no {s}", .{ name, word });
-            made.parameters = without(made.parameters, name);
+            // A type that says no sign leaves it to the model.
+            const sign = if (kind.polarity != null or list.items[0].value < 0) models.polarityOf(name) else null;
+            if (sign) |parameter| list.items[0].name = parameter else if (list.items[0].value > 0) made.parameters = list.items[1..] else return evaluator.refuse(.unsupported, card, "'{s}' has no {s}", .{ name, word });
+            // Its LEVEL chose the model; these two read it themselves.
+            if (!passive.isIn(&.{ "diode", "mesa" }, name)) made.parameters = dropped(made.parameters, "level");
             if (!models.isShaped(name) and made.worth("m") != null) {
                 try evaluator.notes.warn(&outline.files, .ignored, card, "'m' on a .model is left out, as ngspice does: devices side by side are an element's to count", .{});
                 made.parameters = dropped(made.parameters, "m");
@@ -382,10 +386,7 @@ pub const Cards = struct {
         if (form == 2) {
             made.parameters = dropped(made.parameters, "ud");
         } else if (made.worth("ud") == null) {
-            const whole = try cards.arena.alloc(device.Parameter, made.parameters.len + 1);
-            @memcpy(whole[0..made.parameters.len], made.parameters);
-            whole[made.parameters.len] = .{ .name = "ud", .value = 1e14 };
-            made.parameters = whole;
+            made.parameters = try std.mem.concat(cards.arena, device.Parameter, &.{ made.parameters, &.{.{ .name = "ud", .value = 1e14 }} });
         }
     }
 
@@ -419,8 +420,8 @@ pub const Cards = struct {
             if (try cards.has(gpa, model.kind.?, parameter.name)) {
                 try kept.append(cards.arena, parameter);
             } else if (parameter.value != 0 and (models.isMissing(@tagName(model.kind.?), parameter.name) or try cards.isBinning(gpa, model.kind.?, parameter.name))) {
-                return refuse(evaluator, .unsupported, model.place, "{t} has no '{s}' here, which ngspice's model has: its answer would be another's", .{ model.kind.?, parameter.name });
-            } else if (!isLimit(parameter.name)) {
+                return evaluator.refuse(.unsupported, model.place, "{t} has no '{s}' here, which ngspice's model has: its answer would be another's", .{ model.kind.?, parameter.name });
+            } else if (!passive.isIn(&.{ "lmin", "lmax", "wmin", "wmax" }, parameter.name)) {
                 count += 1;
                 if (count <= named_max) try unknown.print(cards.arena, "{s}'{s}'", .{ if (count == 1) "" else ", ", parameter.name });
             }
@@ -478,10 +479,6 @@ const Task = struct {
 
 // ---- private ----
 
-fn refuse(evaluator: *const Evaluator, code: @import("notes.zig").Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
-    return evaluator.notes.refuse(&evaluator.outline.files, code, place, format, arguments);
-}
-
 /// ngspice's `in_range`, its nanometre of play at both ends.
 fn within(value: f64, limits: [2]f64) bool {
     return @abs(value - limits[0]) < 1e-9 or @abs(value - limits[1]) < 1e-9 or (limits[0] < value and value < limits[1]);
@@ -492,18 +489,6 @@ fn within(value: f64, limits: [2]f64) bool {
 fn beginsLater(one: Limits, other: Limits) bool {
     const longer = one.length[0] - other.length[0];
     return if (@abs(longer) < 1e-9) one.width[0] >= other.width[0] - 1e-9 else longer > 0;
-}
-
-/// The names that only choose a bin.
-fn isLimit(name: []const u8) bool {
-    for ([_][]const u8{ "lmin", "lmax", "wmin", "wmax" }) |limit| if (std.ascii.eqlIgnoreCase(limit, name)) return true;
-    return false;
-}
-
-/// `parameters` without its LEVEL, which chose model `name`; two models read it themselves.
-fn without(parameters: []device.Parameter, name: []const u8) []device.Parameter {
-    if (std.mem.eql(u8, name, "diode") or std.mem.eql(u8, name, "mesa")) return parameters;
-    return dropped(parameters, "level");
 }
 
 /// `parameters`, in place, without those called `name`.
@@ -520,7 +505,7 @@ fn dropped(parameters: []device.Parameter, name: []const u8) []device.Parameter 
 fn ofRelease(cards: *Cards, evaluator: *Evaluator, files: anytype, card: Place, parameters: []device.Parameter, version: f64) Error![]device.Parameter {
     var kept = parameters;
     // `b3v1ld.c` has no such model, and gives the channel no charge at all.
-    if (version < 3.15) for (parameters) |parameter| if (std.ascii.eqlIgnoreCase(parameter.name, "capmod") and parameter.value > 2) return refuse(evaluator, .unsupported, card, "BSIM3 of version 3.1 has 'capmod' 0 to 2", .{});
+    if (version < 3.15) for (parameters) |parameter| if (std.ascii.eqlIgnoreCase(parameter.name, "capmod") and parameter.value > 2) return evaluator.refuse(.unsupported, card, "BSIM3 of version 3.1 has 'capmod' 0 to 2", .{});
     var names_of = std.mem.tokenizeScalar(u8, models.since_3_2, ' ');
     if (version < 3.15) while (names_of.next()) |name| {
         const before = kept.len;

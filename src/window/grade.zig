@@ -28,7 +28,7 @@ pub fn grade(window: anytype, context: anytype, lane: anytype, round: u32) void 
     if (!turn.heard.ended and turn.published) {
         turn.onward = turn.after;
     } else if (!turn.heard.ended) {
-        const graded = probe.begin(site.io);
+        const graded = probe.begin(site.io, site.ledger);
         const bounds: ?grid.Bounds = if (turn.live and !turn.rejected) boundsOf(window, context, turn, null) else null;
         probe.end(graded, site.io, site.ledger, site.worker, site.query, .step_control, 1);
         const pred: ?*const Turn = if (turn.front) null else window.waited(context, .graded, lane.step - 1, round);

@@ -22,4 +22,5 @@ if [ "${NICE:-10}" != 0 ] && [ "${2-} ${3-} ${4-}" = "-m ziglang build" ]; then 
 case " $* " in *" -m ziglang build "*|*"python-zig build "*) [ ! -e build/shapes.zig ] || set -- "$d/tree.sh" "$@" ;; esac
 # The job asks once more behind its name in `busy`: a halt that began between the two has not seen it.
 flock -s "$d/whole.lock" true
-exec setsid -w bash -c 'd=$1; cores=$2; shift 2; echo "$*" > "$d/busy/$$"; flock -s "$d/whole.lock" true; trap "rm -f \"$d/busy/$$\"" EXIT; taskset -c $cores nice -n ${NICE:-10} env CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES-}" "$@" 9>&-' busy "$d" "$(free_cores)" "$@"
+# What a job leaves behind ends with it: fifteen ngspice of a judge that had been killed held half the machine for an hour on 26 December.
+exec setsid -w bash -c 'ulimit -c 0; d=$1; cores=$2; shift 2; echo "$*" > "$d/busy/$$"; flock -s "$d/whole.lock" true; trap "rm -f \"$d/busy/$$\"; for left in \$(pgrep -s $$); do [ \$left = $$ ] || kill -9 \$left 2>/dev/null; done" EXIT; taskset -c $cores nice -n ${NICE:-10} env CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES-}" "$@" 9>&-' busy "$d" "$(free_cores)" "$@"

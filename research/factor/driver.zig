@@ -15,12 +15,11 @@ const core = @import("core");
 const solver = @import("solver");
 const exec = @import("exec");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
 const circuits = @import("circuits");
 const cards = @import("bench_cards");
 const sparse_lu = solver.linear.sparse_lu;
 const Lanes = core.lanes.Lanes;
-const technique = techniques.Module(.charge_flux_mna);
+const technique = @import("technique");
 
 var measure_fresh = false;
 

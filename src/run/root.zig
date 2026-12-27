@@ -31,7 +31,7 @@
 //! - `pub const writeCurrent`: says which element an unknown that is a current belongs to.
 //! - `pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission`: per query, the noise sources it leaves out.
 //! - `pub fn tagOf(comptime name: []const u8) u16`: the analysis tag a query names.
-//! - `pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report`
+//! - `pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: ?*probe.Ledger, session: Session) Error!Report`
 //! - `pub fn preview(gpa: Allocator, arena: Allocator, io: std.Io, session: Session) Error!Preview`
 
 const std = @import("std");
@@ -45,7 +45,7 @@ const solver = @import("solver");
 const assembly = @import("assembly");
 const output = @import("output");
 const registry = @import("registry");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const analyses = @import("analyses");
 const sched = @import("sched");
 const operating_point = @import("operating_point");
@@ -170,9 +170,8 @@ comptime {
     // (`unmet`).
     for (std.enums.values(analyses.Tag)) |tag| {
         const A = analyses.Module(tag);
-        const T = techniques.Module(analyses.entries[@backingInt(tag)].default_technique);
         const required = A.requires.differenceWith(device_scope);
-        core.requirements.assertMet(A.name ++ " on " ++ T.name ++ " with sparse LU", required, T.provides.unionWith(sparse_lu.provides));
+        core.requirements.assertMet(A.name ++ " on " ++ technique.name ++ " with sparse LU", required, technique.provides.unionWith(sparse_lu.provides));
     }
 }
 
@@ -204,7 +203,7 @@ const Spine = struct {
     /// The query of each row of the schedule.
     row_queries: []const core.Query,
     io: std.Io,
-    ledger: *probe.Ledger,
+    ledger: ?*probe.Ledger,
     gpa: Allocator,
     /// Row `r`'s unknowns at `solutions[r * n ..][0..n]`; NaN until its batch writes them.
     solutions: []f64,
@@ -240,7 +239,7 @@ const Spine = struct {
     /// assemblies of both are their own regions.
     fn symbolic(spine: *Spine, pool: *exec.Pool) void {
         assert(spine.topology == null);
-        const scope = probe.begin(spine.io);
+        const scope = probe.begin(spine.io, spine.ledger);
         spine.topology = Topology.init(spine.gpa, pool, spine.session) catch |err| switch (err) {
             error.StructurallySingular => {
                 spine.structurally_singular = true;
@@ -262,7 +261,7 @@ const Spine = struct {
             spine.out_of_memory = true;
             break :blk null;
         };
-        const extended = probe.begin(spine.io);
+        const extended = probe.begin(spine.io, spine.ledger);
         topology.extend(spine.gpa, spine.session) catch |err| switch (err) {
             error.StructurallySingular => spine.structurally_singular = true,
             error.OutOfMemory => spine.out_of_memory = true,
@@ -303,10 +302,9 @@ const Spine = struct {
         switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
             inline else => |tag| {
                 const A = analyses.Module(tag);
-                const technique = comptime @field(techniques.Tag, @tagName(plan.Technique.charge_flux_mna));
-                const Context = A.Context(techniques.Module(technique));
+                const Context = A.Context(technique);
                 const chooses_start = comptime @hasField(Context, "initialiser");
-                const planned = probe.begin(spine.io);
+                const planned = probe.begin(spine.io, spine.ledger);
                 const models = spine.gpa.alloc(plan.ModelCount, spine.session.circuit.batches.len) catch return .out_of_memory;
                 defer spine.gpa.free(models);
                 const rows = @field(spine.session.parameters, A.name);
@@ -422,8 +420,8 @@ const Spine = struct {
                     .none => unreachable, // a periodic plan always names one
                     inline else => |steady| @field(@FieldType(@TypeOf(context), "steady"), @tagName(steady)),
                 };
-                // Bypass (op, dc, tran) and B4's shared factor (op, dc) run where a context carries them.
-                if (placed.what.bypass != .none and !@hasField(@TypeOf(context), "bypass")) return .{ .not_built = .bypass };
+                // Replay is a transient's (`features.pinsFor`); B4's shared factor (op, dc) runs where a context carries it.
+                assert(placed.what.bypass == .none or @hasField(@TypeOf(context), "bypass"));
                 if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return .{ .not_built = .estimator };
                 inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
                     @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };
@@ -450,7 +448,7 @@ const Spine = struct {
                 };
                 // A number a caller names may be more than the core has room for, which a release would not notice.
                 if (@hasDecl(A, "excess")) if (A.excess(context, lanes, rows, outcome)) |found| return .{ .excess = found };
-                A.run(technique, spine.gpa, context, lanes, rows, outcome) catch return .out_of_memory;
+                A.run(spine.gpa, context, lanes, rows, outcome) catch return .out_of_memory;
                 // Every transient publishes its start, but one that a card did not run.
                 const waveform = spine.rows.items(.waveform)[first.index()];
                 if (@hasField(@TypeOf(context), "backend") and waveform.points.items.len == 0) return .{ .card = waveform.lacked };
@@ -501,7 +499,7 @@ pub fn tagOf(comptime name: []const u8) u16 {
 /// `session.destination`. Lanes of one analysis on the circuit form lane
 /// batches; each batch is planned on its own, from its features, the
 /// machine file and the pins. Regions are charged to
-/// `ledger`, which must hold the pool's workers and the session's queries.
+/// `ledger`, which must hold the pool's workers and the session's queries; without one no clock is read.
 /// The pool is the most a run may use: a batch wakes as many of its workers
 /// as its plan names (`plan.Plan.workers`), and a pin of `threads` overrides that.
 /// The bytes of every result do not depend on the pool's worker count.
@@ -509,7 +507,7 @@ pub fn tagOf(comptime name: []const u8) u16 {
 /// dependency cycle, and the output layer's; a lane batch that fails on its
 /// own is reported in `Report.refusals` and does not stop the run.
 /// Asserts that every query names an analysis and a row of its table.
-pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report {
+pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: ?*probe.Ledger, session: Session) Error!Report {
     // The `output` region opens inside `session` and closes here, after its
     // scratch is freed: the session's teardown is the end of its output stage.
     const ran = try runSession(gpa, arena, io, pool, ledger, session, null);
@@ -527,9 +525,7 @@ pub fn preview(gpa: Allocator, arena: Allocator, io: std.Io, session: Session) E
     defer planning.deinit(gpa);
     var pool = exec.Pool.init(gpa, io, 1) catch return error.OutOfMemory;
     defer pool.deinit(gpa);
-    var ledger: probe.Ledger = try .init(gpa, 1, @intCast(planning.rows.len));
-    defer ledger.deinit(gpa);
-    _ = try runSession(gpa, arena, io, &pool, &ledger, session, planning);
+    _ = try runSession(gpa, arena, io, &pool, null, session, planning);
     return planning.finish();
 }
 
@@ -537,13 +533,13 @@ pub fn preview(gpa: Allocator, arena: Allocator, io: std.Io, session: Session) E
 
 /// `run` and `preview`: the accuracy options validated, then every stage of the session, with the
 /// `output` region left open for `run` to close once the scratch is freed.
-fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session, planning: ?Planning) Error!struct { report: Report, published: probe.Scope } {
+fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: ?*probe.Ledger, session: Session, planning: ?Planning) Error!struct { report: Report, published: probe.Scope } {
     if (core.accuracy.invalidOption(session.accuracy) != null) return error.InvalidAccuracy;
     const query_count = session.queries.len;
     const n: usize = session.circuit.unknown_count;
     assert(n >= 1);
 
-    const scheduled = probe.begin(io);
+    const scheduled = probe.begin(io, ledger);
     var requests: sched.Requests = try .init(gpa, .{
         .queries_max = @intCast(query_count * rows_per_query),
         .edges_max = @intCast(query_count * registry.analysis.Prerequisites.max),
@@ -552,9 +548,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     const rows = try gpa.alloc(core.QueryId, query_count);
     defer gpa.free(rows);
     for (session.queries, rows) |query, *row| row.* = request(&requests, session, query);
-    var forms: [analysis_count]bool = undefined;
-    inline for (comptime std.enums.values(analyses.Tag), 0..) |tag, index| forms[index] = analyses.Module(tag).forms_lane_batches;
-    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .forms_lane_batches = &forms });
+    var schedule: sched.Schedule = try .build(gpa, &requests, .{ .analysis_count = analysis_count });
     defer schedule.deinit();
 
     const row_count = schedule.queryCount();
@@ -592,7 +586,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     sched.run(&schedule, pool, outcomes, &spine, Spine.batch);
     if (spine.out_of_memory) return error.OutOfMemory;
 
-    const published = probe.begin(io);
+    const published = probe.begin(io, ledger);
     const varnames = try names(arena, session.circuit);
     var report: Report = .{
         .results = try arena.alloc(core.Result, query_count),
@@ -656,9 +650,8 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
 /// Whether analysis `A` on its default technique needs a code that the
 /// linear solver providing `provides` lacks.
 fn unmet(comptime A: type, provides: core.requirements.Set) bool {
-    const T = techniques.Module(analyses.entries[@backingInt(@field(analyses.Tag, A.name))].default_technique);
     const required = A.requires.differenceWith(device_scope);
-    return !required.subsetOf(T.provides.unionWith(provides));
+    return !required.subsetOf(technique.provides.unionWith(provides));
 }
 
 /// Writes every result through the output layer, in query order, when the

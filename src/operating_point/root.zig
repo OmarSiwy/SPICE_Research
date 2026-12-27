@@ -154,8 +154,7 @@ pub const Sweep = enum { none, cold, warm };
 
 /// What one lane batch runs on: the topology's circuit, device layout,
 /// technique system, the direct solver the plan named with its symbolic
-/// part, the accuracy options, where its kernels and regions go, and the
-/// bypass the plan named.
+/// part, the accuracy options, and where its kernels and regions go.
 pub fn Context(comptime T: type) type {
     return struct {
         circuit: *const Circuit,
@@ -166,9 +165,6 @@ pub fn Context(comptime T: type) type {
         pool: *exec.Pool,
         width: exec.Width,
         site: assembly.Site,
-        /// Whether the batch's Newton iterations evaluate every instance or
-        /// run bit-equal bypass (registered item 6): the same bits either way.
-        bypass: assembly.Bypass = .none,
         /// Where Newton starts: zero, or P4's wave-order pass (registered item 7).
         initialiser: Initialiser = .continuation,
         /// P4's graph of the circuit when the caller built one to share
@@ -228,7 +224,7 @@ pub fn Batch(comptime T: type) type {
             errdefer gpa.free(step);
             const volts = try gpa.alloc(f64, context.circuit.voltage_sources.volts.len * lane_count);
             errdefer gpa.free(volts);
-            var stage: assembly.Stage = try .init(gpa, context.circuit, context.layout, lane_count, context.bypass);
+            var stage: assembly.Stage = try .init(gpa, context.circuit, context.layout, lane_count, .none);
             errdefer stage.deinit(gpa);
             stage.static = true; // an operating point reads no charge
             var planes: T.Planes = try .init(gpa, context.system, lane_count);
@@ -308,7 +304,7 @@ pub fn Batch(comptime T: type) type {
                     batch.own_fields[lane] = true;
                     const offsets = context.layout.offsets[field.batch.index()];
                     assert(field.instance < offsets.instance_count);
-                    batch.stage.setField(field.batch, offsets, field.field, laneIndex(field.instance, lane, count), field.value);
+                    batch.stage.setField(offsets, field.field, laneIndex(field.instance, lane, count), field.value);
                 }
                 for (sources, 0..) |volts, source| {
                     const set = row.source != .none and row.source.index() == source;
@@ -370,13 +366,13 @@ pub fn Batch(comptime T: type) type {
                 batch.planes.residual[row] += anchor.siemens * (unknowns[row] - batch.ladder.scale[anchor.lane] * anchor.volts);
             };
             if (batch.ladder.loading()) {
-                const loaded = probe.begin(site.io);
+                const loaded = probe.begin(site.io, site.ledger);
                 const planes: homotopy.Planes = .{ .lane_count = lanes, .jacobian = batch.planes.jacobian, .residual = batch.planes.residual, .x = unknowns, .volts = batch.volts };
                 const entries = homotopy.load(batch.targets, batch.holds, &batch.ladder, planes, context.pool, context.width);
                 probe.end(loaded, site.io, site.ledger, site.worker, site.query, .assemble, entries);
             }
 
-            const factored = probe.begin(site.io);
+            const factored = probe.begin(site.io, site.ledger);
             const values: direct.Values = .{ .jacobian = batch.planes.jacobian, .jacobian_step = batch.planes.conductance_step, .iterate = unknowns, .devices = batch.stage.padded() };
             const constant = context.circuit.isLinear() and !batch.ladder.loading();
             const pairs = if (constant and batch.stands) 0 else try direct.factor(context.linear, &batch.numeric, values, context.accuracy, gpa, context.pool, context.width);
@@ -390,12 +386,12 @@ pub fn Batch(comptime T: type) type {
             };
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
-            const solved = probe.begin(site.io);
+            const solved = probe.begin(site.io, site.ledger);
             for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
             try direct.solve(context.linear, &batch.numeric, batch.step, gpa, context.pool, context.width);
             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
 
-            const converged = probe.begin(site.io);
+            const converged = probe.begin(site.io, site.ledger);
             const iterating: u64 = std.mem.countScalar(newton.Verdict, batch.state.verdicts, .active);
             assembly.limitedLanes(context.circuit, context.layout, &batch.stage, batch.state.limited);
             if (batch.ladder.isLast(0)) try batch.acceptRounding(gpa, context);
@@ -450,7 +446,7 @@ pub fn Batch(comptime T: type) type {
             const ladder = &batch.ladder;
             if (next.field) |field| {
                 batch.own_fields[0] = true;
-                batch.stage.setField(field.batch, context.layout.offsets[field.batch.index()], field.field, field.instance, field.value);
+                batch.stage.setField(context.layout.offsets[field.batch.index()], field.field, field.instance, field.value);
             }
             for (batch.volts, context.circuit.voltage_sources.volts, 0..) |*set, volts, source| {
                 set.* = if (next.source != .none and next.source.index() == source) next.volts else volts;
@@ -533,12 +529,12 @@ pub fn Batch(comptime T: type) type {
                 assert(iteration <= std.math.maxInt(u16));
                 assembly.linearize(.iteration, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, site);
                 T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
-                const solved = probe.begin(site.io);
+                const solved = probe.begin(site.io, site.ledger);
                 for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
                 const shared = solver.linear.sparse_lu.solveShared(factor, batch.step, work, lanes, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
                 if (!shared) return false;
-                const converged = probe.begin(site.io);
+                const converged = probe.begin(site.io, site.ledger);
                 assembly.limitedLanes(context.circuit, context.layout, &batch.stage, chords.limited);
                 newton.accept(chords, unknowns, batch.step, context.system.voltage, optionsOf(context), context.pool, context.width);
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, lanes);

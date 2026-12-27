@@ -9,18 +9,18 @@
 //! - `pub const exec`: backends, the pool, the kernel run and launch.
 //! - `pub const kernel`: element functions.
 //! - `pub const analyses`: the generated registry of `src/analysis/`.
-//! - `pub const techniques`: the generated registry of `src/technique/`.
+//! - `pub const technique`: the formulation, `src/technique/charge_flux_mna.zig`.
 
 pub const core = @import("core");
 pub const probe = @import("probe");
 pub const exec = @import("exec");
 pub const kernel = @import("kernel");
 pub const analyses = @import("analyses");
-pub const techniques = @import("techniques");
+pub const technique = @import("technique");
 
 // ---- tests ----
 
 test {
     _ = analyses.entries;
-    _ = techniques.entries;
+    _ = technique;
 }

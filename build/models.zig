@@ -97,11 +97,10 @@ const escape_models = [_][]const u8{ "hisim2_va", "hisimsotb" };
 const inside_models = [_][]const u8{"bsim4va"};
 
 /// The models `all` leaves out: they compile, and naming one builds it, but
-/// nobody has judged what they answer (docs/DECISIONS.md M2). `hisim2_va` is
-/// not to be trusted: on its default card it has 0.07 to 0.6 of the current
-/// that another compiler makes of the same file. No deck reaches `bsimbulk`,
-/// `bsimimg`, `bsimsoi_va` and `hisimhv_va`, whose five or six terminals are
-/// more than an `M` line gives.
+/// nobody has judged what they answer (docs/DECISIONS.md M2), but for the
+/// currents of `hisim2_va`, which are those of ngspice's own C. No deck
+/// reaches `bsimbulk`, `bsimimg`, `bsimsoi_va` and `hisimhv_va`, whose five or
+/// six terminals are more than an `M` line gives.
 const unjudged = [_][]const u8{
     "bsimbulk",
     "bsimimg",
@@ -110,10 +109,8 @@ const unjudged = [_][]const u8{
     "hisimhv_va",
     "hisimsoi",
     "hisimsotb",
-    "mosvar",
     "psp103_nqs",
     "psp104_nqs",
-    "r3_cmc",
 };
 
 /// What VerA makes of a model: its device, the device with the slopes only

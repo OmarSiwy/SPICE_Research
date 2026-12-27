@@ -16,9 +16,8 @@ const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
 const description = @import("description");
-const T = techniques.Module(.charge_flux_mna);
+const T = @import("technique");
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;

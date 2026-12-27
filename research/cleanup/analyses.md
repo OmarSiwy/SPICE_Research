@@ -29,6 +29,11 @@ By reading and by searching for callers in `src`, `tests`, `tools`, `bench`, `re
 
 *Not code of ours:* 26 files of `models/`, **83,209 of its 158,459 lines** of Verilog-A, are on the list `unmapped` of `build/models.zig`: `all` leaves them out and naming one stops the build. With them go some 40 lines of tables there. Eight more (`asmesd`, `asmesd_dio`, `bjt505t`, `r2_cmc`, `kinduc`, `isource`, `vsource`, `inductor`; 5,105 lines) compile, but no deck can ask for them: the reader takes its names from fixed tables (`frontend/models.zig`) and none is there. A program on the library may still choose them. The owner's word: they are a stock for later, not a fault.
 
+*Done on `clean-analyses-1`* (26 December, 199 code lines): one `Context`, the two that factored by hand, linearising at the operating points, the flow of `pss`, `change` and `setGmin`, `derivatives`. Not worth a cut, tried: a sweep's record told twice in `dc` (one function is as long as the two places), `Sum(3)` (it holds a pair of `tests/codegen.zig`). `schema` is gone, and with it what `publish` said twice. `default_technique` and `forms_lane_batches` go with proposal 2. `site_pattern` and `prefix` lie in `src/vera`, where a cut compiles every model again: with V5. The rows of `src/device/assembly` wait for RB10.
+*Done on `clean-bypass` and `clean-assembly`* (26 December): bit-equal bypass, P1 and P2; what replay learns, once for transistors with inner nodes and without (`made.learned`); `linearizeMoved` and `linearizeInstances` over one body; `limitInputs`; `Flags.offset`. Of that last row there still stand `Task` beside `Transistors`, `run.gather` beside `gatherInstances`, `gathered` and `scattered`, and `stateCount`.
+The row of `contract.zig` is done by vera on `clean-values`: the eight declarations. What it leaves in `core/circuit.zig` is one order over every field.
+One price: the ten contexts were ten types, so each analysis had `Factors.init` compiled for itself; now one serves four, and the compiler places other calls inside `noise.run`: 95 instructions more a frequency, `typed.rare` 1.007 of its instructions, `typed.filter_bank_1k.noise` 0.998.
+
 ## 2. The traps
 
 - **`Prerequisites.max` is 4 and no analysis asks for more than one.** `rows_per_query` hangs on it, and `pac` needs `pss` needs `op`: three rows a query. The bound is the chain's.
@@ -49,7 +54,7 @@ By reading and by searching for callers in `src`, `tests`, `tools`, `bench`, `re
    *Small step:* give them the library's entries, so that `run.zig` has one path: 95 lines, the same devices.
    *Whole step:* write them as `.va` files: some 1,600 lines go for about 150 of Verilog-A, and `tests/devices.zig` (525 lines with comments) with them. It moves the counts of every bench case built on them, so it comes before the ledger's first record or renews it. The default build then needs the coil's model.
 2. **No registry of techniques.** One file, one tag in `plan.Technique`, and the spine picks it by a constant. EXTENDING.md names the gap itself: the contract asks for three functions, and the analyses call at least five more. `registry/technique.zig`, the link between the two registries and `comptime technique` in every `run` go: 100 lines, and 55 functions that take `comptime T: type` could name the module. A second formulation would then be a change of code, not a file: the owner's rule in AGENTS.md says otherwise today.
-3. **What the core knows of a model by its name, in one table.** Five places compare names: `gated`, `chargeOfPath` and `isSwitch` in `batch.zig`, `ruleOf` in `step_charges.zig`, `kept_shape.zig` for BSIM4. A row a model in `device/models.zig`: 10 lines, and a new level of MOS is one row where it is now two files.
+3. **What the core knows of a model by its name, in one table** (section 4 has each place)**.** Five places compare names: `gated`, `chargeOfPath` and `isSwitch` in `batch.zig`, `ruleOf` in `step_charges.zig`, `kept_shape.zig` for BSIM4. A row a model in `device/models.zig`: 10 lines, and a new level of MOS is one row where it is now two files.
 
 **Files with two owners:** `stage.zig` holds the layout, which lives as long as the circuit, and the stage of one run; `step_charges.zig` ngspice's rules by model and the reading of charges; `run.zig` both families of devices (proposal 1).
 
@@ -63,3 +68,29 @@ By reading and by searching for callers in `src`, `tests`, `tools`, `bench`, `re
 | With the owner's word on six rows of the register | 500 |
 | Proposals 1 (whole), 2 and 3, less the `.va` files and what the rows above already count | 1,500 |
 | **All** | **2,370**, some 150 of them outside this ground's 10,556; and 83,209 lines of models no build compiles |
+
+## 4. What the core knows of a model by its name
+
+By reading, 26 December 2026, on `main` fa0a0c51. **On paper: no code before it has been read.** A production model tells the core of itself in its layout record (`src/vera/abi.zig`): rows, sites, patterns, noise, states, whether it limits. What stands there is asked of every model alike. These seven places ask for a name instead:
+
+| Place | Names | What hangs on it | Why by name | What it would take to go |
+|---|---|---|---|---|
+| `step_charges.zig` `ruleOf` | `bsim3`, `bsim4va`; `mos1`, `mos2`, `mos3`, `mos6`, `mos9`; `diode` | which charges the step's error is asked of: the nodes but the source, the gate's three alone, the first site alone; every other production model all its nodes | ngspice's C tests these in each model's own `*trun.c`, OSDI in one way for all | the two rules by sites: the model files say already which charges count (`vera_lte = 0`); a mask of sites in the record, if VerA hands it out. The rule of BSIM3 and 4 is ngspice's habit and in no file: it stays a word somewhere |
+| `batch.zig` `remember_no_charge`, by `sumsCharge` | nine: `bsim4va`, `hicumL2_va`, `ideal_switch`, `isource`, `mextram`, `psp104`, `psp104t`, `vbic13_4t`, `vsource` | what is remembered from point to point is no charge: else a periodic analysis and an alternating sensitivity refuse the model | the record counts states and does not say of what | a kind for each state in the record: a charge, a position, another number. **A new model that remembers something else is refused until its name is here** |
+| `batch.zig` `chargeOfPath` | `mes`, `jfet2`; the five levels of MOS | a card without `cgs` and `cgd`, or without an oxide, has no such charge, so it is not refused | which parameter makes the charge is in the model's text alone | a column with the parameters that must all be zero; for the oxide it asks already whether the card is another with more of it |
+| `batch.zig` `isSwitch` | `ideal_switch` | hysteresis (`vh`) is refused where points do not know one another; a position is handed on, or refused | as above: a state that is a position | the same kind for each state |
+| `batch.zig` `gated` | everything that begins with `bsim4va`, `psp103`, `bsimcmg` and has kernels | nothing but time: 20 us a card saved before the wave-order start is weighed; the answer without the names comes from the model's DC pattern | a short cut | ask only where the start is weighed at all: `Features.gated` is filled for every session, and read for an operating point with 64 outputs a device. To be timed on SkyWater's many cards |
+| `kept_shape.zig` `judged` | everything that begins with `bsim4va` | which transistors replay on a budget (RB3) | the rule was judged for that model alone | nothing: it is a verdict of ours and not the model's. A column `replays` |
+| `advise/reference.zig` | `bsim4va` | the chain that a calibration times; without the model one of our own devices | one has to be chosen | nothing: a choice, and it has its way without |
+
+By kind and not by name, and so checked by the compiler: the line without loss, `.line`, in `assembly/lines.zig` (five times), `operating_point/held.zig` and `run/refusal.zig`. It is a device of ours with a memory of its own; one case, so no seam.
+
+Outside the core, where names belong: the build (`build/models.zig`: the default, releases with other module names, two with string escapes, one with values inside, nine unjudged; `build/shapes.zig`: whose cards have kernels), and the reader (`frontend/models.zig`: levels, synonyms, units, what is missing or idle; `cards.zig` and `naming.zig`: `mos2`, `bsim4va`, `diode`, `mesa` and the names of noises). `cards.zig` holds facts of single models whose like stand in `models.zig`.
+
+**What I would do**, if it is to be done, in this order:
+
+1. *One table in `src/device/models.zig`*, a row a model that differs from the rest: `.{ .name, .step = .gates, .remembers = .charge, .needs = &.{"tox"}, .replays = false }`. Rows for some 18 models; `ruleOf`, `sumsCharge`, `chargeOfPath`, `isSwitch` and `judged` read their column. The rule's type moves from `assembly` down to `device`. Lines: some 10 less, a guess; the same bytes, since every answer is the same. What it brings is the change drill: a new level of MOS with Meyer's charge is one row, where it is now two lists in two files. Forgotten in `chargeOfPath` it is refused even without an oxide, which is loud; forgotten in `ruleOf` its step is judged by all nodes, which only a test sees, and that one looks at names of `mos` and one digit alone.
+2. *Two questions to VerA* (docs/REQUESTS.md): a kind for each state, and a mask of the sites that the step's error counts. With both, two columns of the table go for generated models, and a new model is right without a row. Each changes the record and with it the ABI's version: every model is compiled again, once.
+3. *Not:* a declaration in the hand-written contract for delays, or a word in the model files for replay.
+
+A guard for the first: a test that names every model with states and asks that its row says what they are, so that the default can never be taken by silence.

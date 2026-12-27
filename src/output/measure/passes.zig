@@ -1,87 +1,60 @@
 //! The `.meas` passes that read a waveform one sample at a time, in order
 //! (ngspice com_measure2.c): event counting, value at a point, extremum and
 //! average, and the integral. `feed` returns true where the whole-waveform
-//! loop would stop. Wave.zig runs them over a recording, Stream.zig
-//! over a transient as it goes, so both give the same values, to the bit.
-//! std only.
+//! loop stops.
 //! Cites: ngspice 45 com_measure2.c (com_measure_when, measure_at,
 //! measure_minMaxAvg, measure_rms_integral), maths/misc/equality.c.
 //!
 //! Contents:
-//! - `pub const unset: i32`, `pub const last: i32`
-//! - `pub const Bounds`, `pub const Mode`, `pub const Stat`, `pub const Integral`
+//! - `pub const Stat`, `pub const Integral`
 //! - `pub fn line(x0: f64, y0: f64, x1: f64, y1: f64, at: f64) f64`
 //! - `pub fn almostEqualUlps(a: f64, b: f64) bool`
-//! - `pub const Cross` (`init`, `feed`, `finish`), `pub const At` (`feed`),
+//! - `pub const Cross` (`feed`), `pub const At` (`feed`),
 //!   `pub const Extremum` (`Op`, `feed`, `stat`), `pub const Integ` (`feed`, `panel`, `result`)
-//! - `pub const Find` (`push`)
 
 const std = @import("std");
-
-/// `core.measure_unset`, `core.measure_last` (measure.zig asserts them).
-pub const unset: i32 = -1;
-pub const last: i32 = -2;
-
-/// The numbers a pass reads off its `core.MeasureClause`.
-pub const Bounds = extern struct {
-    from: f64 = 0,
-    to: f64 = 0,
-    val: f64 = 1e99,
-    td: f64 = 0,
-    rise: i32 = unset,
-    fall: i32 = unset,
-    cross: i32 = unset,
-    /// A level vector (`WHEN vec=vec2`) instead of `val`.
-    has_y2: bool = false,
-};
-
-/// The analysis the scale belongs to, as the passes tell them apart.
-pub const Mode = enum(u8) { tran, dc, ac, other };
+const core = @import("core");
+const unset = core.measure_unset;
+const last = core.measure_last;
+const Clause = core.MeasureClause;
 
 /// An extremum and the scale value where it was taken, or an average and
 /// the last scale value read.
-pub const Stat = extern struct { value: f64, at: f64 };
+pub const Stat = struct { value: f64, at: f64 };
 /// An integral or RMS and the window it covers; NaN throughout when no
 /// sample was read.
-pub const Integral = extern struct { value: f64, from: f64, to: f64 };
+pub const Integral = struct { value: f64, from: f64, to: f64 };
 
-/// `Wave.crossings`' event count (ngspice com_measure_when).
-pub const Cross = extern struct {
-    c: Bounds,
-    mode: Mode,
+/// `Wave.when`'s event count (ngspice com_measure_when).
+pub const Cross = struct {
+    c: Clause,
+    analysis: core.MeasureAnalysis,
     td: f64,
-    /// The counts the next event needs.
-    want: Bounds,
     rise: i32 = 0,
     fall: i32 = 0,
     cross: i32 = 0,
     above: bool = false,
     pending: bool = false,
-    last: f64 = nan,
+    /// The event the clause names, or the latest so far of a LAST count.
+    found: f64 = nan,
     first: u32 = 0,
     prev: f64 = 0,
     prev2: f64 = 0,
     prev_x: f64 = 0,
-    rows: u64 = 0,
-    /// Events found, and whether the scan stopped on one (LAST is not added then).
-    n: u64 = 0,
-    ended: bool = false,
-
-    pub fn init(c: Bounds, mode: Mode) Cross {
-        return .{ .c = c, .mode = mode, .td = c.td, .want = c };
-    }
+    rows: usize = 0,
 
     /// Reads sample (`xv`, `v`), `v2` being the level vector's (NaN
-    /// without one), and adds the events it ends to `times`.
-    pub fn feed(s: *Cross, times: []f64, xv: f64, v: f64, v2: f64) bool {
-        const c = s.c;
-        const dc = s.mode == .dc;
+    /// without one); true once `found` is the event the clause names.
+    pub fn feed(s: *Cross, xv: f64, v: f64, v2: f64) bool {
+        const c = &s.c;
+        const dc = s.analysis == .dc;
+        const has_level = c.vec2.len > 0;
         const i = s.rows;
         s.rows += 1;
         // A DC sweep may start anywhere: ngspice keeps its origin in td.
         if (dc and i == 0) s.td = xv;
-        if (s.mode == .tran and xv < s.td) return false;
-        if (s.mode == .ac and xv < 0) return false;
+        if (s.analysis == .tran and xv < s.td) return false;
+        if (s.analysis == .ac and xv < 0) return false;
         if (dc) {
             if (xv < c.from or xv > c.to) return false;
         } else {
@@ -89,8 +62,8 @@ pub const Cross = extern struct {
             if (c.to != 0 and xv > c.to) return true;
         }
         if (s.first > 1 and dc and s.td == xv) s.first = 1;
-        const level = if (c.has_y2) v2 else c.val;
-        const prev_level = if (c.has_y2) s.prev2 else c.val;
+        const level = if (has_level) v2 else c.val;
+        const prev_level = if (has_level) s.prev2 else c.val;
         if (s.first == 1) {
             s.cross = 0;
             s.above = !(v < level);
@@ -115,52 +88,28 @@ pub const Cross = extern struct {
                 if (c.rise != last) s.pending = true;
             }
             const hit = s.prev_x + (prev_level - s.prev) * (xv - s.prev_x) / (v - s.prev - level + prev_level);
-            // Counters move by at most one per sample, so the event the
-            // raised count names comes on a later sample.
-            if (s.cross == s.want.cross or s.rise == s.want.rise or s.fall == s.want.fall) {
-                times[@intCast(s.n)] = hit;
-                s.n += 1;
-                if (s.n == times.len) {
-                    s.ended = true;
-                    return true;
-                }
-                if (s.cross == s.want.cross) s.want.cross += 1;
-                if (s.rise == s.want.rise) s.want.rise += 1;
-                if (s.fall == s.want.fall) s.want.fall += 1;
+            const unnamed = c.cross == unset and c.rise == unset and c.fall == unset;
+            if (s.cross == c.cross or s.rise == c.rise or s.fall == c.fall or (s.pending and unnamed)) {
+                s.found = hit;
+                return true;
             }
-            if (s.pending) {
-                if (c.cross == unset and c.rise == unset and c.fall == unset) {
-                    times[@intCast(s.n)] = hit;
-                    s.n += 1;
-                    s.ended = true;
-                    return true;
-                }
-                if (c.cross == last or c.rise == last or c.fall == last) s.last = hit;
-                s.pending = false;
-            }
+            if (s.pending and (c.cross == last or c.rise == last or c.fall == last)) s.found = hit;
+            s.pending = false;
         }
         s.first += 1;
         s.prev = v;
-        if (c.has_y2) s.prev2 = v2;
+        if (has_level) s.prev2 = v2;
         s.prev_x = xv;
         return false;
-    }
-
-    /// How many events `times` holds, a LAST count's appended; once the
-    /// scan has stopped or read every sample.
-    pub fn finish(s: Cross, times: []f64) usize {
-        if (s.ended or std.math.isNan(s.last)) return @intCast(s.n);
-        times[@intCast(s.n)] = s.last;
-        return @as(usize, @intCast(s.n)) + 1;
     }
 };
 
 /// `Wave.valueAt` and `slopeAt`: the first segment holding `at`.
-pub const At = extern struct {
+pub const At = struct {
     at: f64,
     dc: bool = false,
     slope: bool = false,
-    rows: u64 = 0,
+    rows: usize = 0,
     px: f64 = 0,
     pv: f64 = 0,
     value: f64 = nan,
@@ -180,8 +129,8 @@ pub const At = extern struct {
 };
 
 /// `Wave.extremum`.
-pub const Extremum = extern struct {
-    c: Bounds,
+pub const Extremum = struct {
+    c: Clause,
     dc: bool,
     op: Op,
     first: bool = false,
@@ -242,19 +191,19 @@ pub const Extremum = extern struct {
 /// nonzero `to` (read as the value at `to`), each panel taking the next
 /// four points' spacing; points past the window read zero, as in
 /// ngspice's zeroed buffers.
-pub const Integ = extern struct {
-    c: Bounds,
+pub const Integ = struct {
+    c: Clause,
     rms: bool,
     inside: bool = false,
     /// Samples read, and the last one raw: an interpolated end's left side.
-    rows: u64 = 0,
+    rows: usize = 0,
     px: f64 = 0,
     py: f64 = 0,
     /// Window points not in a panel yet, oldest first, as (scale, value or
     /// value squared).
     p: [4][2]f64 = undefined,
-    np: u64 = 0,
-    count: u64 = 0,
+    np: usize = 0,
+    count: usize = 0,
     first_x: f64 = nan,
     cut: bool = false,
     cut_x: f64 = nan,
@@ -268,7 +217,7 @@ pub const Integ = extern struct {
             s.px = xv;
             s.py = v;
         }
-        const c = s.c;
+        const c = &s.c;
         if (!s.inside) {
             if (xv < c.from) return false;
             s.inside = true;
@@ -284,9 +233,9 @@ pub const Integ = extern struct {
         if (s.count == 0) s.first_x = pt[0];
         if (s.cut) s.cut_x = pt[0];
         s.count += 1;
-        s.p[@intCast(s.np)] = pt;
+        s.p[s.np] = pt;
         s.np += 1;
-        if (s.np == s.p.len) s.panel(@intCast(s.np));
+        if (s.np == s.p.len) s.panel(s.np);
         return s.cut;
     }
 
@@ -309,30 +258,18 @@ pub const Integ = extern struct {
             break :blk 1;
         };
         s.np = avail -| used;
-        const keep: usize = @intCast(s.np);
-        std.mem.copyForwards([2]f64, s.p[0..keep], s.p[avail - keep .. avail]);
+        std.mem.copyForwards([2]f64, s.p[0..s.np], s.p[avail - s.np .. avail]);
     }
 
     /// Folds the points still pending into panels, then returns the
     /// integral, or with `rms` the RMS over the window.
     pub fn result(s: *Integ) Integral {
         if (s.rows == 0) return .{ .value = nan, .from = nan, .to = nan };
-        while (s.np > 1) s.panel(@intCast(s.np));
+        while (s.np > 1) s.panel(s.np);
         const from = if (s.count > @intFromBool(s.cut)) s.first_x else nan;
         const to = if (s.cut) s.cut_x else s.px;
         const total = s.sum[0] + s.sum[1] + s.sum[2];
         return .{ .value = if (s.rms) @sqrt(total / (to - from)) else total, .from = from, .to = to };
-    }
-};
-
-/// The rows a FIND or DERIV ... WHEN keeps until its WHEN's event.
-pub const Find = extern struct {
-    /// Appends `row` to the `len` rows of `ring`, dropping the oldest once
-    /// it holds three.
-    pub fn push(ring: *[3][2]f64, len: *u8, row: [2]f64) void {
-        if (len.* == ring.len) std.mem.copyForwards([2]f64, ring[0..2], ring[1..3]);
-        len.* = @min(len.* + 1, ring.len);
-        ring[len.* - 1] = row;
     }
 };
 

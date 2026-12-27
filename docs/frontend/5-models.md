@@ -46,6 +46,8 @@ A parameter that neither ngspice's model nor this one has is left out, with a wa
 
 Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version, where ngspice has older ones for cards of 4.5, 4.6 and 4.7. SkyWater's and gf180's cards say 4.5 and 4.6 and draw what they draw in ngspice, within a millionth of the largest current of a curve. A card that gives something an older version takes otherwise, such as `igcmod=1` at 4.6, gets a warning that names it: expect another answer than ngspice's, or write `version=4.8` for both. A BSIM3 card's `version` settles which release's equations run, 3.3.0, 3.2.4 to 3.2 or 3.1, as in ngspice; 3.0 is refused, and so are `nqsmod=1` and `acm` over 0. A BSIM4 with `trnqsmod=1` or `acnqsmod=1`, whose channel fills late, is refused too: write 0 for a channel that follows at once, which is every card of both kits.
 
+**In a large circuit only BSIM4's transistors are skipped while nothing moves** (levels 14 and 54, from 500 of them). Those of every other model, PSP and BSIM-CMG among them, cost the same at each step whether they switch or stand still, so a large and mostly quiet circuit takes longer with them. What skipping moves in an answer stays within a small share of the tolerances.
+
 **BSIM3 is slower here than BSIM4.** A transistor that switches costs 1.7 to 2 times as much, and one in a large circuit that is mostly quiet up to 5 times, for only BSIM4's are skipped while nothing moves. It is still 1.2 to 1.3 times faster than ngspice 47 (chains of 100 to 1,000 transistors, one core, 25 December 2026).
 
 ## Where a transistor or a diode differs from ngspice 47
@@ -71,6 +73,16 @@ A level 1 transistor with the numbers you need for most hand analysis:
 ```text
 .model nch nmos level=1 vto=0.5 kp=200u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n
 ```
+
+## IHP's 130 nm kit
+
+SG13G2 is read as it is published: `.lib '.../ngspice/models/cornerMOSlv.lib' mos_tt`, then its devices by their calls, `x1 d g s b sg13_lv_nmos w=1u l=0.13u ng=2`. Nothing is loaded; leave its `pre_osdi` lines out.
+
+- In every build: its transistors of both voltages, MOS and MIM capacitors, diodes and ESD devices.
+- With `-Dmodels=all`, or `r3_cmc` and `mosvar` named there: its resistors `rsil`, `rppd` and `rhigh`, and its varactor. The varactor's model is release 1.4.0, where the kit has 1.3.0; on the kit's cards the two are the same.
+- Not yet: the bipolars, whose model heats itself by a fifth node, and `rfmode=1`.
+
+Every device was held against ngspice with the kit's own models, at the typical corner, at rest, over a sweep, in small signals, in noise and after a step. Nobody has judged the resistors and the varactor under `.pss`, `.hb` and `.sens`, nor a resistor of your own with `sw_accpo` 2 or 3 and contact resistances: ngspice has no answer there to hold it against. One thing differs: the well of the varactor has the thermal noise of a resistor here, and none in ngspice.
 
 ## FinFETs
 

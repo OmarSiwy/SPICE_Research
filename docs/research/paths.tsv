@@ -457,6 +457,8 @@ rv-mosfet	closed, argued: no start of ours fails, so there is nothing for anothe
 zen-loads	taken, measured on Zen 2	does not apply: a card's load is indexed already
 short-index	taken, measured on Zen 2	taken in the design, argued: a third fewer bytes an entry in f32, where bandwidth binds; not timed
 rb-dealt	taken, measured	closed, argued: on a card every transistor of a window is evaluated, which costs less than choosing
+rb-columns	taken, measured	does not apply: no replay on the card
+rb-pause	closed, worked out: 2% at best on one circuit, dearer on others	does not apply: no replay on the card
 rb-lines	closed, measured: no gain; stays as no more code	does not apply: no replay on the card
 dev-chain-bound	closed, measured: the chain binds, not data nor fetch	argued: a card runs thousands of such chains side by side, so the chain's length is latency only
 tc-one-library	taken, measured	the same library holds the card's kernels
@@ -515,6 +517,7 @@ nl-grow	built	closed, argued: as nl-keys
 nl-direct	built	closed, argued: it ends before the first iteration
 nl-compose	built: 1 unknown pair and one linear device a source	the same rows on a card; a table is the better answer there too
 nl-handover	open: 350 ms a deck with 1,000 different cards, 2 with ten	closed, argued: the reader runs on the CPU
+nl-logarithm	closed: 2.2% on a deck with 400 formulas for answers nobody has asked for yet	closed, argued: a second reading of the tape for some lanes is a branch on data
 rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more care; VACASK 0.22 of the error for 1.17 times the steps, `trtol` 3.5 0.37 for 1.2 times the iterations (sram_10k)	the same steps on a card, so the same answer
 rob-one-book	closed, measured: the model's sum equals the history to the bit once it takes no step-old $prev (DECISIONS M6)	the same: the sum lies in the model, nothing in the history to shift
 rob-all-models	taken	taken: the oracle runs the card's kernels against the host's
@@ -567,3 +570,6 @@ given-cold	out: a memory cell ends between its states	not looked at: a card take
 shared-noise	in: a list of rows a source, walked once a source and frequency	the same sum; no card runs a noise analysis today
 C19-charge	taken, built: one factor and a few solves, only in circuits with such a node	the host's, as C13's: a card's lanes with such a node end their climb there
 r2-B4	discarded: 0.2 to 7 times plain sampling on BSIM4, its control variate alone 4 to 94,000, measured	discarded: levels do not shorten a chain on a card, whose last level runs every pass
+quiet-probe	taken	does not apply: the regions around a launch are the host's
+D-D7	closed, argued: a declaration without a caller is a promise nobody keeps; it comes back with its first caller	the same: no card reads one
+V11	closed, argued: with D-D7	the same

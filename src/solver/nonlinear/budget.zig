@@ -129,22 +129,22 @@ pub inline fn learn(comptime F: type, rule: Rule, known: *Known(F.V), move: [dir
     const per_move = F.splat(1) / F.select(teaches, most, F.splat(1));
     const slopes = [2][2][rows]F.V{ .{ magnitudes(F, now.g, null), magnitudes(F, now.g, before.g) }, .{ magnitudes(F, now.c, null), magnitudes(F, now.c, before.c) } };
     const half = F.splat(0.5);
-    for (0..directions) |k| {
+    inline for (0..directions) |k| {
         const along = F.both(teaches, F.cmp(.gte, size[k], F.splat(0.25) * most));
         known.travelled[k] = F.select(along, F.splat(0), known.travelled[k] + most);
-        for ([2]*[rows]F.V{ &known.current[k], &known.charge[k] }, slopes) |curvature, of| for (curvature, of[0], of[1]) |*held, whole, change| {
-            held.* = F.select(along, half * @max(change * per_move, whole * F.splat(1 / rule.scale)), held.*);
+        inline for ([2]*[rows]F.V{ &known.current[k], &known.charge[k] }, slopes) |curvature, of| inline for (curvature, of[0], of[1]) |*held, whole, change| {
+            held.* = F.select(along, half * larger(F, change * per_move, whole * F.splat(1 / rule.scale)), held.*);
         };
     }
     var weight: [directions]F.V = @splat(F.splat(0));
     const own = [2][rows]F.V{ diagonal(F, now.g), diagonal(F, now.c) };
     const floor = F.splat(1e-300);
-    for (0..rows) |r| {
+    inline for (0..rows) |r| {
         const volt = F.splat(rule.theta) * (F.splat(rule.relative) * @abs(volts[r]) + F.splat(rule.volt));
         const for_current = F.splat(rule.safety) / (volt * (own[0][r] + own[1][r] * F.splat(rule.per_second)) + floor);
         const for_charge = F.splat(rule.safety) / (volt * own[1][r] + floor);
-        for (&weight, known.current, known.charge) |*worst, current, charge| {
-            worst.* = @max(worst.*, @max(current[r] * for_current, charge[r] * for_charge));
+        inline for (&weight, known.current, known.charge) |*worst, current, charge| {
+            worst.* = larger(F, charge[r] * for_charge, larger(F, current[r] * for_current, worst.*));
         }
     }
     return weight;
@@ -152,14 +152,19 @@ pub inline fn learn(comptime F: type, rule: Rule, known: *Known(F.V), move: [dir
 
 // ---- private ----
 
+/// The larger of two, `b` where either is no number: one instruction, where `@max`, which drops a NaN of either, is three.
+inline fn larger(comptime F: type, a: F.V, b: F.V) F.V {
+    return F.select(F.cmp(.gt, a, b), a, b);
+}
+
 /// Per row the sum of the magnitudes of `now`, or of `now - before`, over
 /// the row's four columns, the reference's row and column included.
 inline fn magnitudes(comptime F: type, now: [directions][directions]F.V, before: ?[directions][directions]F.V) [rows]F.V {
     var out: [rows]F.V = @splat(F.splat(0));
     var last: [rows]F.V = @splat(F.splat(0));
-    for (0..directions) |r| {
+    inline for (0..directions) |r| {
         var sum = F.splat(0);
-        for (0..directions) |k| {
+        inline for (0..directions) |k| {
             const value = if (before) |from| now[r][k] - from[r][k] else now[r][k];
             out[r] += @abs(value);
             sum += value;
@@ -168,7 +173,7 @@ inline fn magnitudes(comptime F: type, now: [directions][directions]F.V, before:
         out[r] += @abs(sum);
         last[directions] += sum;
     }
-    for (last) |value| out[directions] += @abs(value);
+    inline for (last) |value| out[directions] += @abs(value);
     return out;
 }
 
@@ -176,9 +181,9 @@ inline fn magnitudes(comptime F: type, now: [directions][directions]F.V, before:
 inline fn diagonal(comptime F: type, of: [directions][directions]F.V) [rows]F.V {
     var out: [rows]F.V = undefined;
     var all = F.splat(0);
-    for (of, 0..) |row, r| {
+    inline for (of, 0..) |row, r| {
         out[r] = @abs(row[r]);
-        for (row) |value| all += value;
+        inline for (row) |value| all += value;
     }
     out[directions] = @abs(all);
     return out;

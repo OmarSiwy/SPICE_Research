@@ -69,7 +69,7 @@ pub fn admits(circuit: *const core.circuit.Circuit, structure: *const held.Struc
 pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64, last: []f64) Error!Totals {
     assert(lanes >= 1 and lanes <= lanes_max);
     const site = window.context.site;
-    const making = probe.begin(site.io);
+    const making = probe.begin(site.io, site.ledger);
     var loop: Loop(backend, @TypeOf(window)) = undefined;
     var arena: std.heap.ArenaAllocator = .init(window.gpa);
     defer arena.deinit();
@@ -337,7 +337,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         /// came with the round's first wait: the card works while they are written down.
         fn solve(loop: *Self) Error!u32 {
             const site = loop.window.context.site;
-            const solving = probe.begin(site.io);
+            const solving = probe.begin(site.io, site.ledger);
             try loop.wait();
             const first = @sqrt(sumOf(loop.sums[0..parts]));
             var h: [basis_max][basis_max + 1]f64 = undefined;
@@ -483,7 +483,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
 
         fn wait(loop: *Self) exec.Error!void {
             const site = loop.window.context.site;
-            const waiting = probe.begin(site.io);
+            const waiting = probe.begin(site.io, site.ledger);
             try loop.queue.wait();
             probe.end(waiting, site.io, site.ledger, site.worker, site.query, .launch_sync, 1);
         }

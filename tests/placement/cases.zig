@@ -278,11 +278,10 @@ test "only a pin leaves the host, a card takes a window of steps behind a held f
     try testing.expectEqual(plan.Reason.pinned, pinned.reasonOf(.evaluate));
 }
 
-test "every proven item is taken where the features admit it, and the two unproven ones say so" {
+test "every proven item is taken where the features admit it, and the unproven one says so" {
     // Oracle: decision 6.1 of the brief, enumerated by hand for a deck whose
     // features admit every registered item the planner chooses among.
     var features = thick_dissected;
-    features.duplicate_state_fraction = 0.5;
     features.samples = 64;
 
     const standard = try plan.place(&machines.laptop, &features, .{});
@@ -297,7 +296,7 @@ test "every proven item is taken where the features admit it, and the two unprov
         .estimator = .independent,
         .sweep = .none,
     }, standard.what);
-    for ([_]plan.Field{ .bypass, .estimator }) |field| try testing.expectEqual(plan.Reason.oracle_pending, standard.reasonOf(field));
+    try testing.expectEqual(plan.Reason.oracle_pending, standard.reasonOf(.estimator));
     try testing.expectEqual(plan.Class.mode, (try plan.place(&machines.laptop, &features, .{ .estimator = .multilevel })).classOf(.estimator));
 
     var cold = features;

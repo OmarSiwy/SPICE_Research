@@ -86,7 +86,7 @@ fn update(window: anytype, context: anytype, lane: anytype, turn: *Turn) sweep.M
     const point = turn.point;
     const past = turn.past;
     const dx = lane.dx[0..n];
-    const solved = probe.begin(site.io);
+    const solved = probe.begin(site.io, site.ledger);
     companion.history(context.pool, context.width, turn.onPast(), .{ past[0].carried, past[1].carried, past[0].rate }, lane.history);
     sweep.rightSide(context.pool, context.width, lane.planes.residual, turn.weights.current, lane.planes.charge, lane.history, dx);
     var moved: sweep.Moved = .{ .within = false, .near = false, .finite = false };
@@ -119,7 +119,7 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
     // One that passed and does not balance goes on: a shorter step would start from the same voltages.
     const limit = if (passed) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4;
     if (!converged and !lane.singular and lane.led < limit) return false;
-    const measured = probe.begin(site.io);
+    const measured = probe.begin(site.io, site.ledger);
     var outcome: clock.Outcome = .{ .converged = converged, .bound = 0, .promoted = 0 };
     if (converged) {
         settle(window, context, lane, turn, moved);
@@ -171,7 +171,7 @@ fn publish(window: anytype, context: anytype, lane: anytype, turn: *Turn, outcom
     const site = context.site;
     const n: usize = context.system.unknown_count;
     const point = turn.point;
-    const recorded = probe.begin(site.io);
+    const recorded = probe.begin(site.io, site.ledger);
     point.time = turn.after.time;
     if (outcome.event == .cut) crossing.cut(window, context, lane, turn, outcome.event.cut);
     // ponytail: a window goes on where a level turns without rest (SC22); no user's deck runs in one.
@@ -189,7 +189,7 @@ fn publish(window: anytype, context: anytype, lane: anytype, turn: *Turn, outcom
 fn handOn(context: anytype, lane: anytype, turn: *Turn, moved: sweep.Moved) void {
     const site = context.site;
     const point = turn.point;
-    const handed = probe.begin(site.io);
+    const handed = probe.begin(site.io, site.ledger);
     if (moved.finite) solver.linear.apply(context.system.capacitance.pattern, lane.planes.capacitance, lane.dx[0..lane.moved.len], lane.moved, 1, context.pool, context.width) else @memset(lane.moved, 0);
     sweep.handOn(context.pool, context.width, point.charge, lane.moved, turn.weights.current, lane.history, point.carried, point.rate);
     probe.end(handed, site.io, site.ledger, site.worker, site.query, .converge, 1);

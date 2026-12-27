@@ -266,7 +266,7 @@ pub const Simulated = struct {
             const analysis = measure.analysisOf(result) orelse continue;
             for (cards) |card| if (card.analysis == analysis) break else {} else continue;
             if (std.mem.findScalar(u8, result.plotname, '(')) |at| try writer.print("{s}\n", .{result.plotname[at..]});
-            try output.printMeasures(writer, writer, cards, analysis, result, null, null);
+            try output.printMeasures(writer, writer, cards, analysis, result);
         }
     }
 

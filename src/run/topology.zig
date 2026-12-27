@@ -22,7 +22,7 @@ const exec = @import("exec");
 const solver = @import("solver");
 const device = @import("device");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const plan = @import("plan");
 const window = @import("window");
 const admission = @import("admission.zig");
@@ -54,7 +54,7 @@ pub const Held = struct {
 /// when the session pins it.
 pub const Topology = struct {
     layout: assembly.Layout,
-    system: techniques.Module(.charge_flux_mna).System,
+    system: technique.System,
     sparse: sparse_lu.Symbolic,
     /// The symbolic step under nested dissection, when the planner
     /// may want it: a thick block, or a pinned ordering.
@@ -189,8 +189,8 @@ pub const Topology = struct {
     /// the frozen order fails on; taken out, a grid of resistors stays, whose
     /// diagonal is its pivots. Null without one, or with a coil, whose own
     /// diagonal is zero at rest, a controlled source or a loop of them.
-    fn tiedOf(gpa: Allocator, circuit: *const core.circuit.Circuit, begun: *const techniques.Module(.charge_flux_mna).Begun) Allocator.Error!?Taken {
-        const voltage = try techniques.Module(.charge_flux_mna).voltagesOf(gpa, circuit);
+    fn tiedOf(gpa: Allocator, circuit: *const core.circuit.Circuit, begun: *const technique.Begun) Allocator.Error!?Taken {
+        const voltage = try technique.voltagesOf(gpa, circuit);
         defer gpa.free(voltage);
         switch (try Taken.init(gpa, begun.factored(), if (begun.split) |*split| split.unknowns else null, voltage, idealEnd(circuit), null)) {
             .nothing, .refused => return null,
@@ -211,7 +211,6 @@ pub const Topology = struct {
     fn buildOn(gpa: Allocator, pool: *exec.Pool, session: Session, static: bool) sparse_lu.Error!Topology {
         var layout: assembly.Layout = try .init(gpa, session.circuit);
         errdefer layout.deinit(gpa);
-        const technique = techniques.Module(.charge_flux_mna);
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
         var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.queries);
         const wanted: technique.Wanted = .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session), .blocks = admission.blocksOf(session.overrides, session.queries) };
@@ -261,11 +260,11 @@ const Halves = struct {
     gpa: Allocator,
     circuit: *const core.circuit.Circuit,
     layout: assembly.Layout,
-    begun: *techniques.Module(.charge_flux_mna).Begun,
+    begun: *technique.Begun,
     /// `begun`'s, which its finishing leaves in place.
     pattern: Pattern,
     sparse: sparse_lu.Error!sparse_lu.Symbolic = error.OutOfMemory,
-    system: Allocator.Error!techniques.Module(.charge_flux_mna).System = error.OutOfMemory,
+    system: Allocator.Error!technique.System = error.OutOfMemory,
 
     fn half(halves: *Halves, index: u32, _: u32) void {
         switch (index) {

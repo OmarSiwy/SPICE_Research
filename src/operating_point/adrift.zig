@@ -18,6 +18,7 @@
 //! - `pub const no_island`: an unknown that belongs to none.
 //! - `pub fn islandsOf(gpa: Allocator, circuit: *const Circuit, voltage: []const bool, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]u32`
 //! - `pub fn areFelt(gpa: Allocator, circuit: *const Circuit, islands: []const u32, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error!bool`
+//! - `pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool`: the nodes that ideal sources alone hold.
 //! - `pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId`
 //! - `pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []const core.UnknownId) bool`
 
@@ -228,6 +229,20 @@ pub fn areFelt(gpa: Allocator, circuit: *const Circuit, islands: []const u32, po
     } else false;
 }
 
+/// Per unknown of `circuit`, then ground, whether ideal sources alone hold it against ground: its volts are known whatever the rest does. What a linear device makes of
+/// them is then a known current and no path: a current source is such a pair. The caller owns it. Errors: `OutOfMemory`.
+pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool {
+    const n = circuit.unknown_count;
+    const parent = try gpa.alloc(u32, n + 1);
+    defer gpa.free(parent);
+    for (parent, 0..) |*of_one, index| of_one.* = @intCast(index);
+    const sources = circuit.voltage_sources;
+    for (sources.plus, sources.minus) |a, b| join(parent, if (a == .none) n else a.index(), if (b == .none) n else b.index());
+    const known = try gpa.alloc(bool, n + 1);
+    for (known, 0..) |*is, unknown| is.* = rootOf(parent, @intCast(unknown)) == rootOf(parent, n);
+    return known;
+}
+
 /// The nodes the user of `records` is told of: those `of` finds whatever the
 /// volts where one of them needed it, or it is `asked`; else the first that
 /// strayed at its point. The caller owns them. Errors: `OutOfMemory`.
@@ -283,6 +298,8 @@ fn graphsOf(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: ass
     assembly.seedLimits(circuit, layout, &stage, points, pool);
     for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| assembly.linearize(plane, circuit, layout, &stage, points, pool, .w1, site);
 
+    const known = try knownOf(gpa, circuit);
+    defer gpa.free(known);
     var choices: Choices = .{};
     defer choices.deinit(gpa);
     for (circuit.batches, layout.offsets, layout.staged, 0..) |batch, offsets, staged, index| {
@@ -298,8 +315,10 @@ fn graphsOf(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: ass
                 var buffer: [assembly.places_max]assembly.Place = undefined;
                 for (assembly.placesOf(record, output, &buffer)) |place| {
                     const entries = layout.entries[offsets.first_unknown + instance ..];
+                    const by = entries[@as(usize, place.column.?) * offsets.instance_count];
+                    if (batch.plane == .step_size and known[by]) continue;
                     const row = slopes.nodeOf(entries[@as(usize, place.row) * offsets.instance_count]);
-                    const column = slopes.nodeOf(entries[@as(usize, place.column.?) * offsets.instance_count]);
+                    const column = slopes.nodeOf(by);
                     for (cells, slopes.values[probe_count * (row * slopes.nodes.len + column) ..][0..probe_count]) |cell, *slope| slope.* += if (place.minus) -cell else cell;
                 }
             }

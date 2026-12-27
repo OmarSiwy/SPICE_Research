@@ -180,9 +180,8 @@ governs.
 
 ## Adding things
 
-- An analysis, a technique or a bench case is one new file in
-  `src/analysis/`, `src/technique/` or `bench/`. `build.zig` globs the
-  directory; nothing else is edited. The contract each file meets is in
+- An analysis or a bench case is one new file in `src/analysis/` or
+  `bench/`. `build.zig` globs the directory; nothing else is edited. The contract each file meets is in
   `src/registry/`.
 - A module, a suite under `tests/`, a program under `research/` or a compile-fail case is one entry in
   `build/modules.zon`, placed below everything it imports. `build.zig` is
