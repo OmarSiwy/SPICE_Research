@@ -132,7 +132,8 @@ Gate 154: `quiet-probe` (the eighth, the last), on batch-109. Gate 155: the seco
 - 14:20, "yes" twice: PSpice's words (NL34, some 70 lines) go out of the reader as soon as SPRack writes such netlists into ours, held by the nine makers' files; and a sixth SPRack fix, Xyce's smooth switch, goes out as the five before.
 
 **27 December, 13:35.** All helpers but the second session (closed at 13:25; the lead holds its branches: `warm-four` 9d11c03e, `level-68` ec613707) go on after the weekly limit of the evening before. Gate 155: batch-110 with `floating-state` 50837a34 (behind `espice`'s word) and `warm-four` (behind `rivals`'). Of 123 circuits compared with ngspice at
-every node (`work/final/nodes.json`) ten stand apart at the start: `caravel_clocking` has several points at rest and both programs' hold; `digital_pll` again behind `let-go`.
+every node (`work/final/nodes.json`) ten stand apart at the start: `digital_pll`: ngspice's start is not at rest (its `optran` stops at 10 us, those nets take 10 ms) and ours is right but for the net behind n1793; `caravel_clocking`, 1.2 V apart, is open: the lead's test of 3 ns is too short to say that both points hold, `steps` runs 10 ms.
+Gate 155 is through: `main` is bd40fd90 (14:23).
 
 **For the final measurement (found by `steps` in the records, 26 December).** No headline of section 4 ran as a user gets it: all went through `vs-driver` with `workers=` by hand and the bench's compiled-in machine file (a rented Xeon), a card and `window=12` pinned by hand for `layout_rw`; two calls are on no record (its 148 s on four cores among them).
 So: every headline through `circuit-spice` as typed, with an empty data folder; beside it `threads=1` and `threads=4` against ngspice on as many cores; the driver's number beside them as the engine's own; the caption says which, and the reading of the deck is in the user's number. `circuit-spice` has no word for a card: a number of a card is the engine's and says so.
