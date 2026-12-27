@@ -20,9 +20,9 @@ PLOTS = {"harmonic balance analysis": "harmonic balance", "periodic steady state
          "pac small signal analysis": "periodic ac analysis", "ac stability analysis": "loop stability analysis"}
 COLUMNS = {"pnoise_density": "v(onoise_spectrum)", "hbnoise_density": "v(onoise_spectrum)", "loop_gain": "v(w)", "loop_gain_forward": "v(wf)", "loop_gain_reverse": "v(wr)"}
 LAST, simulate, voltage = {}, suite.simulate, suite.compared
-def kept(*a):
-    """suite.py's run, its exit code and what it says kept, with stderr: circuit-spice refuses there."""
-    LAST["code"], LAST["said"], raw = simulate(*a)
+def kept(sim, path, text, _, work):
+    """suite.py's run, its exit code and what it says kept, with stderr: circuit-spice refuses there. Its limit is ours: Xyce took 408 s for a right answer on a full machine."""
+    LAST["code"], LAST["said"], raw = simulate(sim, path, text, 1500, work)
     return LAST["code"], LAST["said"], raw
 def both(args, **o):
     done = subprocess_run(args, **o); done.stdout = (done.stdout or b"") + (done.stderr or b"") if o.get("capture_output") else done.stdout
@@ -114,7 +114,8 @@ def printed(path, text, work):
 def fewer(text, want):
     """A netlist of VACASK that saves the stored columns alone: of 4,000 inverters it writes 2 GB otherwise."""
     names = [m for p in want for c in p["columns"] if (m := re.fullmatch(r"([vi])\((.+)\)", c))]
-    spelt = [f"{m[1]}({s[0]})" for m in names if (s := re.search(r"(?i)(?<![\w.])" + re.escape(m[2]) + r"(?![\w.])", text))]
+    where = {"i": r"(?im)^(%s) \(", "v": r"(?im)^\S+ \((?:[^()\n]* )?(%s)(?: [^()\n]*)?\)"}  # its names have a case: a source Vdd may stand on a node vdd
+    spelt = [f"{m[1]}({s[1]})" for m in names if (s := re.search(where[m[1]] % re.escape(m[2]), text))]
     return re.sub(r"(?m)^control$", "control\nsave " + " ".join(dict.fromkeys(spelt)), text, count=1)
 
 
