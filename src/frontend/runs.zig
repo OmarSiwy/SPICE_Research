@@ -6,8 +6,9 @@
 //!
 //! Contents:
 //! - `pub const Setting = struct`: what the groups of a deck run with.
+//! - `pub const Told = struct`: what a group did that the next ones have to know.
 //! - `pub fn count(passes: []const Pass) u32`: how many groups may go side by side.
-//! - `pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!u64`
+//! - `pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -36,7 +37,12 @@ pub const Setting = struct {
     io: std.Io,
     pool: *exec.Pool,
     machine: *const plan.machine.Machine,
+    /// What a group of the same deck did before: then none goes ahead of the others to show it.
+    seen: ?Told = null,
 };
+
+/// What a group did that the next ones have to know: the random numbers drawn, whether a card ran any of it, and its bytes.
+pub const Told = struct { drawn: u64 = 0, on_card: bool = false, taken: u64 = 0 };
 
 const Error = Notes.Error || run.Error;
 
@@ -51,9 +57,6 @@ const Slot = struct {
 /// What a worker keeps from group to group. The deck is a view of the one all read, with a list of bodies of its own.
 const Worker = struct { deck: Deck, memory: run.Memory, pool: exec.Pool, scratch: std.heap.ArenaAllocator };
 
-/// What a group did that the next ones have to know.
-const Told = struct { drawn: u64 = 0, on_card: bool = false };
-
 /// How many steps and runs `passes` are: more than so many workers have nothing to do.
 pub fn count(passes: []const Pass) u32 {
     var groups: u32 = 1;
@@ -61,34 +64,37 @@ pub fn count(passes: []const Pass) u32 {
     return groups;
 }
 
-/// Runs `passes` and puts what they come to into `answers`. Returns how many random numbers were drawn. Errors: the first
+/// Runs `passes` and puts what they come to into `answers`. Returns what they all drew. Errors: the first
 /// group's, in the deck's order, that failed, with what was said up to there in `notes`.
-pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!u64 {
+pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told {
     const groups = try groupsOf(setting.arena, passes);
-    if (groups.len == 1) return (try group(deck, setting, notes, setup, passes, answers)).drawn;
+    if (groups.len == 1) return group(deck, setting, notes, setup, passes, answers);
 
     const system = setting.memory.system;
-    var scratch: std.heap.ArenaAllocator = .init(system);
-    defer scratch.deinit();
-    var first = try answers.fresh(scratch.allocator());
     const threads = setting.pool.workerCount();
     // What one run is best given, where the caller knows: the other workers are for the runs beside it.
     const alone: u32 = if (@hasField(@TypeOf(setup), "alone")) @min(setup.alone, threads) else threads;
-    var few = setting.pool.first(alone);
-    var ahead = setting;
-    ahead.pool = &few;
-    const told = try group(deck, ahead, notes, setup, groups[0], &first);
-    try answers.take(try first.settled(setting.arena, &.{}));
-    var taken: u64 = scratch.queryCapacity();
-    for (setting.memory.blocks[0..setting.memory.block_count]) |block| taken += block.len;
-    const others = groups[1..];
+    var told = setting.seen orelse told: {
+        var scratch: std.heap.ArenaAllocator = .init(system);
+        defer scratch.deinit();
+        var first = try answers.fresh(scratch.allocator());
+        var few = setting.pool.first(alone);
+        var ahead = setting;
+        ahead.pool = &few;
+        var told = try group(deck, ahead, notes, setup, groups[0], &first);
+        try answers.take(try first.settled(setting.arena, &.{}));
+        told.taken = scratch.queryCapacity();
+        for (setting.memory.blocks[0..setting.memory.block_count]) |block| told.taken += block.len;
+        break :told told;
+    };
+    const others = groups[@intFromBool(setting.seen == null)..];
 
     const wanted: u32 = @intCast(@min(threads, others.len));
     const free = if (freeBytes(setting.io)) |bytes| bytes / 2 else std.math.maxInt(u64);
-    const fits: u32 = @intCast(std.math.clamp(free / @max(taken, 1), 1, wanted));
+    const fits: u32 = @intCast(std.math.clamp(free / @max(told.taken, 1), 1, wanted));
     // A card serves one run at a time.
     const at_once = if (told.on_card) 1 else fits;
-    if (fits < wanted) try notes.warn(&deck.outline.files, .ignored, deck.outline.scopes.items[0].place, "{d} runs at once for {d}: one takes {d} MB, and half of the free memory is {d}", .{ fits, wanted, taken >> 20, free >> 20 });
+    if (fits < wanted) try notes.warn(&deck.outline.files, .ignored, deck.outline.scopes.items[0].place, "{d} runs at once for {d}: one takes {d} MB, and half of the free memory is {d}", .{ fits, wanted, told.taken >> 20, free >> 20 });
 
     const slots = try system.alloc(Slot, others.len);
     defer system.free(slots);
@@ -118,14 +124,13 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
     var side = setting.pool.first(at_once);
     side.run(@intCast(others.len), &context, Side(@TypeOf(setup)).one);
 
-    var drawn = told.drawn;
     for (slots) |*slot| {
         try notes.take(&slot.notes);
         if (slot.failure) |failure| return failure;
         try answers.take(slot.answers);
-        drawn += slot.drawn;
+        told.drawn += slot.drawn;
     }
-    return drawn;
+    return told;
 }
 
 // ---- private ----
@@ -187,8 +192,17 @@ fn freeBytes(io: std.Io) ?u64 {
     return 1024 * (std.fmt.parseInt(u64, words.next() orelse return null, 10) catch return null);
 }
 
-/// Runs the passes of one step or run, one after the other.
+/// Runs the passes of one step or run. Of a point of a search what the deck measures is kept and nothing else; one that is
+/// refused, by a model or by an analysis, has measured nothing.
 fn group(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told {
+    const trial = passes[0].trial orelse return inTurn(deck, setting, notes, setup, passes, answers);
+    defer answers.rows.clearRetainingCapacity();
+    @memset(trial.into, std.math.nan(f64));
+    return inTurn(deck, setting, notes, setup, passes, answers) catch |err| if (err == error.Refused) .{} else err;
+}
+
+/// Runs the passes of one step or run, one after the other.
+fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told {
     var told: Told = .{};
     // What is asked of the waves afterwards, by the values of this step or run: those of its first pass, for the others are
     // the points of its sweeps.
@@ -204,11 +218,12 @@ fn group(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: [
         var within = try deck.under(way.allocator(), notes, passes[0]);
         measured = try measure.list(&within.evaluator, setting.arena);
         try notes.settled();
-        for (within.evaluator.outline.controls.items, 0..) |control, row| if (control.kind == .four or control.kind == .fft) {
+        for (within.evaluator.outline.controls.items, 0..) |control, row| if ((control.kind == .four or control.kind == .fft) and passes[0].asks(control.kind)) {
             try spectrums.append(way.allocator(), try spectra.read(&within.evaluator, setting.arena, @intCast(row)));
         };
     }
     for (passes) |whole| {
+        defer setting.memory.settle();
         var part = whole.part;
         while (true) {
             var pass = whole;
@@ -224,8 +239,8 @@ fn group(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: [
             if (part != .resting) break;
             part = .moving;
         }
-        setting.memory.settle();
     }
+    if (passes[0].trial) |trial| try answers.read(measured, trial.into);
     if (passes[0].draw != null) try answers.gather(passes[passes.len - 1], measured);
     for (spectrums.items) |*card| try answers.addSpectra(&deck.outline.files, notes, card);
     for (answers.rows.items) |*row| row.measures = measured;

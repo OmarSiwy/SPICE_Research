@@ -139,7 +139,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
         .save, .probe, .print, .measure => while (cursor.peek() != 0) : (cursor.at += 1) {
             asked.settings.names = asked.settings.names or cursor.text[cursor.at] == '@';
         },
-        .initial, .nodeset, .step, .four, .fft => {},
+        .initial, .nodeset, .step, .four, .fft, .optimize => {},
         .scatter => rests.* = true,
     }
 }

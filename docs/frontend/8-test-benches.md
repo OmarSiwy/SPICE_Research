@@ -60,7 +60,7 @@ q                   =   -1.65943e-14 from=  0.00000e+00 to=  1.00000e-09
 
 ## Measuring
 
-`.meas analysis name what ...`, where the analysis is `tran`, `ac` or `dc`.
+`.meas analysis name what ...`, where the analysis is `tran`, `ac`, `dc` or `noise`.
 
 | What | Form |
 |---|---|
@@ -72,10 +72,11 @@ q                   =   -1.65943e-14 from=  0.00000e+00 to=  1.00000e-09
 | where the extreme is | `min_at`, `max_at` |
 | a slope | `deriv v(out) at=1n` |
 | arithmetic on earlier results | `param='(tphl+tplh)/2'` |
+| a noise, in `.meas noise` | `find inoise_spectrum at=1k` in V/√Hz; over the whole band `find onoise_total`, in V |
 
 - An event is `rise=`, `fall=` or `cross=` with a count, or `last`. `td=1n` ignores everything before 1 ns.
 - A level, a time or a window may be an expression, and may name earlier measurements: `when vdb(out)='gain-3.01'`.
-- The quantity is `v(node)`, `v(a,b)` for a difference, `i(source)`, or an expression: `par('v(a)*i(vsup)')`. In `ac` also `vm vdb vp vr vi`.
+- The quantity is `v(node)`, `v(a,b)` for a difference, `i(source)`, or an expression: `par('v(a)*i(vsup)')`. In `ac` also `vm vdb vp vr vi`. In `noise` it is a column's name, as the table of results has it.
 - A measurement that finds nothing says `failed` and does not stop the others. The program ends with 0 all the same, so a script looks for the word.
 
 ## Saving
@@ -212,6 +213,57 @@ Monte Carlo: 200 runs
 - **SkyWater's resistors** hardly move with `mc_pr_switch=1`: the kit writes the 3 to 5% of their sheets as a share of zero, `gauss(0, 0.035, 1)`, which is zero in ngspice too. Their mismatch works. For the spread between chips step the corners.
 
 `.mc 200 0.05`, with a second number, lets every resistor, capacitor, coil and source of a deck stray by 5% of itself: a quick look, with no expressions.
+
+## Letting the simulator find the sizes
+
+Say which parameters may move and what the measurements should come to. The program looks for the values, and then every analysis of the deck runs with them.
+
+```spice
+Common-source amplifier: width and load for a gain of 14 dB up to 10 MHz
+.param w=opt1(20u, 2u, 200u) rl=opt1(5k, 1k, 100k)
+.model nch nmos level=1 vto=0.5 kp=200u lambda=0.1
+vsup vdd 0 1.8
+vin  g   0 dc 0.7 ac 1
+rd   vdd d {rl}
+m1   d g 0 0 nch w={w} l=1u
+cl   d   0 1p
+
+.ac dec 20 1k 10g sweep optimize=opt1 results=gain,bw,vn model=how
+.noise v(d) vin dec 10 1k 1g
+.model how opt itropt=30
+
+.meas ac    gain find vdb(d) at=1k goal=14
+.meas ac    bw   when vdb(d)='gain-3.01' fall=1 goal > 10meg
+.meas noise vn   find inoise_spectrum at=1meg goal < 8n
+.end
+```
+
+```text
+Optimization (optimize=opt1): 53 runs in 4 generations
+  completed: every goal is met
+
+w                   =  2.456709e-5 from=  2.000000e-6 to=  2.000000e-4
+rl                  =  4.733657e3 from=  1.000000e3 to=  1.000000e5
+gain                =  1.400000e1 goal=  1.400000e1
+bw                  =  3.518304e7 goal>  1.000000e7
+vn                  =  3.581282e-9 goal<  8.000000e-9
+```
+
+Four things make a search:
+
+- **What moves:** `.param w=opt1(guess, least, most)`, as the whole value of a parameter of the deck itself. All with one name, `opt1` here, are searched together; `optrange(...)` belongs to every name. A fourth number is how far beside a point its slope is taken (0: a thousandth of the value), a fifth a grid: `opt1(1u, 0.2u, 20u, 0, 5n)` tries multiples of 5 nm alone.
+- **What is wanted:** `goal=2` on a `.meas`, `goal < 3` or `goal > 3` where one side is enough. `weight=5` makes a miss count five times. The score is the sum of (weight x (result - goal) / goal)² over the goals that are missed. For a goal of 0 say with `minval=` what size a miss is a share of.
+- **Where:** `sweep optimize=opt1 results=a,b,c model=how` behind one `.dc`, `.ac` or `.tran`. The results may be of several analyses: at each point run those that a result is of, `.ac` and `.noise` here, and no others.
+- **How long:** `.model how opt itropt=20 relin=1e-3 relout=1e-3`, or no `model=` for these values. A search ends when a step moves the parameters by less than `relin`, or brings the score down by less than `relout` of itself, or after `itropt` generations.
+
+**As much as possible, as little as possible:** ask for a little more than can be had. `goal > 80` on a gain that ends at 76 dB pulls all the way, and the weights say what it may cost the others. Give what must hold, a phase margin or a supply current, a weight of 20 and a goal a notch inside the limit.
+
+**What it does.** First your guess and eight points a parameter, spread over the ranges; then steps downhill from the guess and from the best three, side by side. A point where the circuit has no answer, or a measurement finds nothing, is a bad point and no more. The guess itself has to be a circuit that can be built. All points of a generation run at once, each on a core, with the same result to the last bit on any number. Five sizes of a two-stage op-amp in BSIM4 against gain, bandwidth, noise, phase margin and supply current take some 350 runs, a third of a second on one core; a grid of ten values a size is 100,000 and ends further off.
+
+**A limit instead of a best value:** `.model how opt method=bisection` finds where one result crosses its goal, the last value on the upper side (with `goal <` the lower), to `relin` of the range. `method=passfail` finds where a measurement still has a value at all: the shortest pulse a latch takes.
+
+- `stopped at a limit` names the parameter that wanted to go further. Widen its range, or accept that the goal is out of reach.
+- Under a `.step` there is one search a step, each with the step's values. A `.mc` scatters about the values found.
 
 ## An amplifier: gain, bandwidth, noise
 

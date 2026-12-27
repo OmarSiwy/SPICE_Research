@@ -86,10 +86,13 @@ fn check(gpa: Allocator, example: Example) !u32 {
         errdefer std.debug.print("the page: {s}\n", .{line});
         const is_measured = std.mem.findScalar(u8, line, '=') != null;
         var found: std.ArrayList(f64) = .empty;
+        for (told.fits) |fit| for (fit.card.parameters, fit.at) |parameter, value| {
+            if (std.mem.eql(u8, parameter.spelled, name)) try found.append(arena.allocator(), value);
+        };
         for (told.results) |result| {
             if (is_measured) {
                 const values = try arena.allocator().alloc(f64, cards.len);
-                for ([_][]const u8{ "Transient", "AC", "DC" }, [_]@FieldType(core.Measure, "analysis"){ .tran, .ac, .dc }) |plot, analysis| {
+                for ([_][]const u8{ "Transient", "AC", "DC", "Noise" }, [_]@FieldType(core.Measure, "analysis"){ .tran, .ac, .dc, .noise }) |plot, analysis| {
                     if (!std.mem.startsWith(u8, result.plotname, plot)) continue;
                     output.measureValues(cards, analysis, result, values);
                     for (cards, values) |card, value| if (card.analysis == analysis and std.mem.eql(u8, card.name, name)) try found.append(arena.allocator(), value);

@@ -160,7 +160,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             if (control.kind == .sp) break;
         } else return notes.refuse(&deck.outline.files, .unsupported, .{ .at = 0, .file = 0 }, "a {t} file holds the parameters of ports, and this deck has no '.sp'", .{arguments.format});
     }
-    const groups = frontend.groupsIn(passes);
+    // A search has generations of points, whose number its deck does not say.
+    const groups = if (deck.searches()) @max(2, exec.coresAllowed(io)) else frontend.groupsIn(passes);
     var alone = arguments.threads orelse 1;
     var threads = alone;
     // The prices the runs are planned by: this machine's own where they were read.
@@ -215,6 +216,9 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     const answers = try deck.simulate(&memory, arena, io, &pool, notes, &calibration.machine, Chosen{ .alone = alone });
     if (arguments.out) |path| try answers.write(gpa, io, .{ .format = arguments.format, .path = path });
     var status: u8 = 0;
+    for (answers.fits) |fit| if (fit.stop == .nowhere or fit.stop == .no_change) {
+        status = 1;
+    };
     for (answers.results, answers.statuses) |result, ended| {
         if (ended != .complete) status = 1;
         // Its spread is printed below, not its rows.
@@ -244,6 +248,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         try writer.writeByte('\n');
     }
     try answers.printSpreads(writer);
+    try answers.printFits(writer);
     try answers.printMeasures(writer);
     return status;
 }

@@ -136,7 +136,9 @@
 - **What would improve or reopen it.** The lane factor (SO6) relaxes it knowingly for lone transients.
 - **Evidence.** ESpice broke them at seven places on the card. Best number: no number. [15-design-sweeps, 7. Determinism](../sources/espice/15-design-sweeps.md#7-determinism). Code: `src/sched/`, `tests/schedule.zig`.
 
-### ES15-Gen An optimiser generation as a row of the plan: OPEN
+### ES15-Gen An optimiser generation as a row of the plan: TAKEN (in the reader)
+
+**2026-12-27, built (NL42).** The owner wants sizing in the simulator. A generation is a list of passes of the deck, which `runs.zig` runs side by side as it does steps; the core has no part in it, so no plan shows it and nothing cancels a straggler. Least squares from four starts fill 16 cores with five parameters (24 runs a generation). What decided was not the batch but the model: on slopes alone 2,123 runs, with the bends of every goal 347, on a two-stage op-amp whose best score is known. On a card: 24 lanes are far under what pays for a launch; corners or a Monte Carlo at every point would fill one.
 
 - **What it is.** Measures of one generation feed the rows of the next inside the DAG.
 - **Reasoning.** Inside the plan a generation can be printed, cancelled and mixed with other work; outside it is a loop nobody can schedule. The brief advises keeping the optimiser outside for everything beyond the deck's own cards. The core has no netlist cards, so nothing asks for it.
@@ -147,6 +149,8 @@
 **2026-12-22, campaign (machine).** Not now. Sizing is outside the goal. [report](../../../research/campaign/machine/REPORT.md)
 
 ### ES15-Ksec K-section search for pass or fail: TAKEN (cards and idle cores only)
+
+**2026-12-27, built (NL42).** `method=bisection` and `passfail` of a search try seven values a generation, on the host: runs of a deck use one core each there, so eight idle ones are the rule. Fixed at seven, for the bytes.
 
 **2026-12-22, campaign (exact).** Its line was 1.2x at 16 workers against the better loop: it fails there, since a run that is itself parallel uses the cores (1.00x). It wins where lanes are free: on a card K = 31 runs cost a launch what one does under 4,096 elements, and the ten halvings of a 100 ps bracket become two rounds. [report](../../../research/campaign/steps/REPORT.md).
 

@@ -2183,6 +2183,46 @@ test "measurements are read as ngspice reads them" {
     }
 }
 
+test "a noise is measured at a frequency and over its band" {
+    // Oracle: by hand. The noise of 1 kilohm at 27 degrees is the root of 4 k T R, 4.0713722 nV a root hertz, at every
+    // frequency, and over a band of B hertz that times the root of B. Behind a divider by two the input's is twice the output's,
+    // whose resistance is 500 ohm. Over all frequencies a capacitor of 1 pF has the root of k T / C, 64.374 uV, whatever R is.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const root = @sqrt(4 * 1.380649e-23 * 300.15 * 1e3);
+    const Case = struct { deck: []const u8, wanted: []const f64, within: f64 };
+    for ([_]Case{
+        .{ .deck = "one\nv1 a 0 dc 0 ac 1\nr1 a b 1k\n.noise v(b) v1 dec 5 1k 100k\n.meas noise low find onoise_spectrum at=1k\n.meas noise mid find onoise_spectrum at=33k\n.meas noise part find onoise_total at=10k\n" ++
+            ".meas noise all find onoise_total\n.meas noise same max ONOISE_TOTAL\n.meas noise own find onoise_r1 at=2k\n", .wanted = &.{ root, root, root * @sqrt(9e3), root * @sqrt(99e3), root * @sqrt(99e3), root }, .within = 1e-6 },
+        .{ .deck = "half\nv1 a 0 dc 0 ac 1\nr1 a b 1k\nr2 b 0 1k\n.noise v(b) v1 lin 1 10k 10k\n.meas noise out find onoise_spectrum at=10k\n.meas noise in find inoise_spectrum at=10k\n.meas noise twice param='2*out'\n", .wanted = &.{ root * @sqrt(0.5), root * @sqrt(2.0), root * @sqrt(2.0) }, .within = 1e-6 },
+        .{ .deck = "band\nv1 a 0 dc 0 ac 1\nr1 a b 1k\nc1 b 0 1p\n.noise v(b) v1 dec 200 1 1t\n.meas noise all find onoise_total\n.meas noise low find onoise_spectrum at=1\n.meas noise corner when onoise_spectrum='low*0.70710678'\n.meas noise there when onoise_spectrum=2.8788949n\n", .wanted = &.{ @sqrt(1.380649e-23 * 300.15 / 1e-12), root, 1.0 / (2.0 * std.math.pi * 1e-9), 1.0 / (2.0 * std.math.pi * 1e-9) }, .within = 1e-3 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.deck});
+        const told = try asks.answer(arena.allocator(), case.deck);
+        const values = try arena.allocator().alloc(f64, case.wanted.len);
+        output.measureValues(told.measures[0], .noise, told.results[0], values);
+        for (case.wanted, values) |wanted, value| try testing.expectApproxEqRel(wanted, value, case.within);
+        // The total is the plot's own.
+        if (told.results.len > 1) for (told.measures[0], values) |card, value| if (std.mem.eql(u8, card.name, "all")) try testing.expectApproxEqRel((try asks.at(told.results[1], "onoise_total", 0)).re, value, 1e-12);
+    }
+    // One frequency has no band; nothing is silent about it, nor about a name no noise has, or a deck without a noise.
+    var said: std.Io.Writer.Allocating = .init(arena.allocator());
+    const single = try asks.answer(arena.allocator(), "one\nv1 a 0 dc 0 ac 1\nr1 a b 1k\n.noise v(b) v1 lin 1 1k 1k\n.meas noise all find inoise_total\n.meas noise wrong find v(b) at=1k\n");
+    try single.printMeasures(&said.writer);
+    try testing.expectEqualStrings("\n  Measurements for Noise Analysis\n\n\nError: measure  all : out of interval\n\nError: measure  wrong : no such vector\n", said.written());
+    for ([_][]const u8{ ".op\n.meas noise low find onoise_spectrum at=1k\n", ".noise v(b) v1 dec 5 1k 100k\n.meas noise low find onoise_spectrum\n", ".noise v(b) v1 dec 5 1k 100k\n.meas noise low find gain at=1k\n" }, [_][]const u8{ "nothing to measure: the deck has no .noise", "where: 'at=' or 'when'", "what follows is 'at=' or 'when'" }) |cards, word| {
+        var notes: frontend.Notes = .init(gpa);
+        defer notes.deinit();
+        _ = asks.answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "one\nv1 a 0 dc 0 ac 1\nr1 a b 1k\n", cards })) catch |err| try testing.expectEqual(error.Refused, err);
+        try testing.expectEqualStrings(word, notes.rows.items[0].text);
+    }
+    // A Monte Carlo has it as a column, and lets go of the plots that were measured.
+    const scattered = try asks.answer(arena.allocator(), "many\nv1 a 0 dc 0 ac 1\nr1 a b {agauss(1k,10,1)}\n.noise v(b) v1 dec 5 1k 100k\n.meas noise all find onoise_total\n.mc 5\n");
+    try testing.expectEqual(1, scattered.results.len);
+    try testing.expectApproxEqRel(root * @sqrt(99e3), (try asks.at(scattered.results[0], "all", 0)).re, 0.05);
+}
+
 test "a node no DC current reaches stands where its charge puts it, and the deck's user is told its name" {
     // Oracle: between capacitors, and between two current sources of one size that a capacitor
     // starts at 0 V, by hand (ngspice 47 agrees to 3e-6 V). The gate of the inverter, whose own

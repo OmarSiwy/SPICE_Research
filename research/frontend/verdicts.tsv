@@ -146,7 +146,7 @@ pass	dc/bench_sweep_cmos_inv_sizing.sp
 pass	dc/bench_sweep_nmos_wl_opt.sp	
 pass	dc/bench_sweep_pmos_wl_opt.sp	
 pass	dc/bsource_functions_ngspice.sp	
-refused	dc/bsource_split.sp	a formula of the voltages of more than 8 nodes is not built
+refused	dc/bsource_split.sp	a call of more than 16 arguments
 pass	dc/current_ascending.sp	
 pass	dc/current_descending.sp	
 pass	dc/descending.sp	
@@ -182,7 +182,7 @@ pass	dc/device_hfet2_output.sp
 pass	dc/device_hfet_id_vgs.sp	
 pass	dc/device_hicum2_gummel.sp	
 pass	dc/device_hicum2_output.sp	
-refused	dc/device_hisim2.sp	HiSIM2 is not to be trusted here: two compilers of its file are up to 15 times apart
+pass	dc/device_hisim2.sp	
 refused	dc/device_hisimhv.sp	this build has no model 'hisimhv_va' (zig build -Dmodels=... names those it has)
 pass	dc/device_jfet2.sp	
 wrong	dc/device_jfet2_temp.sp	DC transfer characteristic: i(vgs)[49] = -9.1036308e-05, not -9.102832635071503e-05, 1.75328 tolerances off
@@ -333,7 +333,7 @@ refused	hdl/veriloga_internal_node.sp	'.hdl' is no card this reader knows
 refused	hdl/veriloga_limit.sp	'.hdl' is no card this reader knows
 refused	hdl/veriloga_optran_timer.sp	'.hdl' is no card this reader knows
 refused	hdl/veriloga_parallel.sp	'.hdl' is no card this reader knows
-pass	hdl/veriloga_pre_osdi_va.sp	the engine has no 'N' element
+pass	hdl/veriloga_pre_osdi_va.sp	a value without its name; an area may go without, right behind the model
 refused	hdl/veriloga_res_divider.sp	'.hdl' is no card this reader knows
 refused	hdl/veriloga_simparam.sp	'.hdl' is no card this reader knows
 refused	hdl/veriloga_simparam_homotopy.sp	'.hdl' is no card this reader knows
@@ -351,10 +351,10 @@ refused	hspice/ac_poi.sp	a sweep is 'dec', 'oct' or 'lin', its points, and two f
 refused	hspice/ac_poi_ngspice.sp	a sweep is 'dec', 'oct' or 'lin', its points, and two frequencies
 refused	hspice/behavioural_capacitor_ctype0.sp	'ctype' of an C is not read
 refused	hspice/behavioural_capacitor_ctype1.sp	'ctype' of an C is not read
-refused	hspice/behavioural_inductor_ltype.sp	a value that follows a current is not built
+refused	hspice/behavioural_inductor_ltype.sp	an inductance that follows the circuit is not built
 wrong	hspice/behavioural_resistor.sp	DC transfer characteristic: i(vc)[0] = -0.0018272572, not -0.0018181818181818182, 4988.71 tolerances off; kept: HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; ngspice 47 counts from 27 and says -1.827257196e-03 A on this deck, as ours
 pass	hspice/behavioural_sources.sp	
-refused	hspice/behavioural_time_delay.sp	a controlled source by 'delay' is not built, only a linear one and one by value
+refused	hspice/behavioural_time_delay.sp	a controlled source by 'delay' is not built, only a linear one, one by value, by poly and by table
 refused	hspice/checks.sp	'.check' is no card this reader knows
 refused	hspice/checks_ngspice.sp	'.check' is no card this reader knows
 refused	hspice/connect.sp	'.connect' is no card this reader knows
@@ -371,8 +371,8 @@ pass	hspice/fft_hann.sp
 pass	hspice/fft_hann_ngspice.sp	
 pass	hspice/fft_kaiser.sp	
 pass	hspice/fft_kaiser_ngspice.sp	
-refused	hspice/fft_meas.sp	a measurement is over 'tran', 'ac' or 'dc'
-refused	hspice/fft_meas_ngspice.sp	a measurement is over 'tran', 'ac' or 'dc'
+refused	hspice/fft_meas.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
+refused	hspice/fft_meas_ngspice.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
 pass	hspice/fft_rect.sp	
 pass	hspice/fft_rect_ngspice.sp	
 pass	hspice/gmindc.sp	
@@ -383,7 +383,7 @@ refused	hspice/hblin_mixer_ngspice.sp	'.hblin' is no card this reader knows
 refused	hspice/hblin_noise.sp	'.hblin' is no card this reader knows
 refused	hspice/hblin_noise_ngspice.sp	'.hblin' is no card this reader knows
 refused	hspice/hspice_expressions.sp	no element's name opens with '''
-refused	hspice/laplace_source.sp	a controlled source by 'laplace' is not built, only a linear one and one by value
+refused	hspice/laplace_source.sp	a controlled source by 'laplace' is not built, only a linear one, one by value, by poly and by table
 refused	hspice/lin_line.sp	'.lin' is no card this reader knows
 refused	hspice/lin_line_ngspice.sp	'.lin' is no card this reader knows
 refused	hspice/lin_mixed_mode.sp	'.lin' is no card this reader knows
@@ -399,7 +399,7 @@ refused	hspice/match_diode_is.sp	'.variation' is no card this reader knows
 refused	hspice/match_diode_is_ngspice.sp	'.variation' is no card this reader knows
 refused	hspice/match_diode_ngspice.sp	'.variation' is no card this reader knows
 refused	hspice/meas_events.sp	no parameter is called 'trig'
-refused	hspice/meas_forms.sp	a measurement is over 'tran', 'ac' or 'dc'
+refused	hspice/meas_forms.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
 refused	hspice/meas_lstb.sp	'.lstb' is no card this reader knows
 refused	hspice/meas_lstb_ngspice.sp	'.lstb' is no card this reader knows
 refused	hspice/meas_match.sp	'.variation' is no card this reader knows
@@ -419,8 +419,8 @@ pass	hspice/param_distributions.sp
 pass	hspice/param_distributions_ngspice.sp	
 refused	hspice/pattern_source.sp	'.pat' is no card this reader knows
 refused	hspice/pattern_source_ngspice.sp	'.pat' is no card this reader knows
-refused	hspice/pole_source.sp	a controlled source by 'pole' is not built, only a linear one and one by value
-refused	hspice/pole_step.sp	a controlled source by 'pole' is not built, only a linear one and one by value
+refused	hspice/pole_source.sp	a controlled source by 'pole' is not built, only a linear one, one by value, by poly and by table
+refused	hspice/pole_step.sp	a controlled source by 'pole' is not built, only a linear one, one by value, by poly and by table
 refused	hspice/port_series_z0.sp	the engine has no 'P' element
 refused	hspice/power.sp	'.power' is no card this reader knows
 pass	hspice/power_ngspice.sp	
@@ -478,7 +478,7 @@ other	invalid/hspice_exponent_scale.sp	accepted, and it must be refused; ngspice
 other	invalid/hspice_percent_operator.sp	accepted, and it must be refused; ngspice 47 answers this deck as we do
 pass	invalid/hspice_unary_not.sp	
 wrong	invalid/hspice_unquoted_expression.sp	accepted, and it must be refused
-wrong	invalid/limit_three_args.sp	accepted, and it must be refused; kept: PSpice's by its count of values, for makers' models, and told; plain ngspice 47 says 1.25 for the 0.25 between 0 and 1
+pass	invalid/limit_three_args.sp	'limit' takes 2 arguments, not 3: it is PSpice's, and SPRack translates it
 pass	invalid/ltra_card_len.sp	the length of an O stands in its .model, 'len='
 pass	invalid/model_kind_mismatch_refused.sp	this model is another element's
 wrong	invalid/netlist_swept_param_on_analysis.sp	accepted, and it must be refused
@@ -486,7 +486,7 @@ wrong	invalid/netlist_swept_param_on_analysis_order.sp	accepted, and it must be 
 pass	invalid/noise_missing_output.sp	no node of the circuit is called 'missing'
 pass	invalid/noise_missing_source.sp	no source is called 'Missing'
 pass	invalid/noise_zero_frequency.sp	a sweep of 10 points from 0e0 to 1e2
-pass	invalid/optimize_bisection_ngspice.sp	'sweep' is no source, no parameter and no 'temp'
+pass	invalid/optimize_bisection_ngspice.sp	a bisection is of one parameter by one result
 pass	invalid/positional_operator_field.sp	ngspice reads the number before this alone: put the expression in braces
 other	invalid/probe_current_refused.sp	accepted, and it must be refused; ngspice 47 answers this deck as we do
 pass	invalid/source_lfsr_refused_ngspice.sp	a call without its ')'
@@ -685,26 +685,26 @@ pass	op/vdmos_breakdown_m.sp
 pass	op/vdmos_model_m.sp	
 pass	op/vdmos_pchan_saturation.sp	
 pass	op/zero_supply.sp	
-refused	optimize/bisection_divider.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/bisection_divider_ngspice.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/bisection_rc_max.sp	no function is called 'opt1'
-refused	optimize/bisection_rc_max_ngspice.sp	no function is called 'opt1'
-refused	optimize/divider_goal.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/divider_goal_ngspice.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/grid_five_params.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/grid_five_params_ngspice.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/inequality_goals.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/inequality_goals_ngspice.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/passfail_level3.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/passfail_level3_ngspice.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/rc_delay_fit.sp	no function is called 'optrange'
-refused	optimize/rc_delay_fit_ngspice.sp	no function is called 'optrange'
-refused	optimize/step_optimize.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/step_optimize_ngspice.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/two_param_ladder.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/two_param_ladder_ngspice.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/unreachable_goal.sp	'sweep' is no source, no parameter and no 'temp'
-refused	optimize/unreachable_goal_ngspice.sp	'sweep' is no source, no parameter and no 'temp'
+pass	optimize/bisection_divider.sp	
+pass	optimize/bisection_divider_ngspice.sp	
+pass	optimize/bisection_rc_max.sp	
+pass	optimize/bisection_rc_max_ngspice.sp	
+pass	optimize/divider_goal.sp	
+pass	optimize/divider_goal_ngspice.sp	
+pass	optimize/grid_five_params.sp	
+pass	optimize/grid_five_params_ngspice.sp	
+pass	optimize/inequality_goals.sp	
+pass	optimize/inequality_goals_ngspice.sp	
+pass	optimize/passfail_level3.sp	
+pass	optimize/passfail_level3_ngspice.sp	
+pass	optimize/rc_delay_fit.sp	
+pass	optimize/rc_delay_fit_ngspice.sp	
+pass	optimize/step_optimize.sp	
+pass	optimize/step_optimize_ngspice.sp	
+pass	optimize/two_param_ladder.sp	
+pass	optimize/two_param_ladder_ngspice.sp	
+pass	optimize/unreachable_goal.sp	
+pass	optimize/unreachable_goal_ngspice.sp	
 pass	pac/divider.sp	
 pass	pac/ideal_multiplier_1.sp	
 pass	pac/ideal_multiplier_2.sp	
@@ -927,7 +927,7 @@ pass	tf/second_source.sp
 wrong	tf/tiny_input_conductance.sp	Transfer Function: input_resistance[0] = 1e+30, not 1e+20, 5e+14 tolerances off
 pass	tran/bbd_ten_cells.sp	
 wrong	tran/behavioural_capacitor.sp	vc1 = 2.156470e-01, not 0.2583179581272428, 1651.88 tolerances off; kept: ngspice divides a capacitor by formula by its temperature factor and multiplies a plain one; ours multiplies both (docs/DECISIONS.md NL19)
-refused	tran/behavioural_inductor.sp	a value that follows a current is not built
+refused	tran/behavioural_inductor.sp	an inductance that follows the circuit is not built
 pass	tran/bench_bypass_burst_clock.sp	
 pass	tran/bench_bypass_gated_branch.sp	
 other	tran/bench_bypass_idle_ladder.sp	Transient Analysis: v(m4)[47] = 0.0896454938, not 0.09057576266410071, 1.06716 tolerances off; ngspice 47 answers this deck as we do
