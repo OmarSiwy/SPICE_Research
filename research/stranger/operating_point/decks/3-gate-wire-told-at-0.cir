@@ -1,6 +1,5 @@
 * The same on the gates of two transistors: 333 and 100k behind 1n to 1.8 V
 * rest: i00=1.8 i01=1.8 i02=1.8
-* known: 0 V told, silent, and M12 conducts for it
 * By hand, as deck 2; the gate of M10 has 2e-5 of the nanofarad's charge
 .model dd d(is=1e-14)
 .model ds d(is=1e-9 rs=1m n=1.2)
