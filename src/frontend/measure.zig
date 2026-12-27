@@ -219,10 +219,10 @@ const Reader = struct {
     /// `v(name)`, `v(name,name)`, `i(source)` or a part of one, of which `word` stands before the parenthesis that the cursor is at.
     fn probe(reader: *Reader, cursor: *Cursor, at: Place, word: []const u8) Error!Op {
         const letter = std.ascii.toLower(word[0]);
+        const one, const other = try plots.outputNames(reader.evaluator, cursor, at, letter);
         const part: u8 = if (word.len == 1) (if (reader.is_ac) 'r' else 0) else for ([_][]const u8{ "m", "db", "p", "ph", "r", "i" }) |known| {
             if (reader.is_ac and std.ascii.eqlIgnoreCase(word[1..], known)) break known[0];
         } else return reader.refuse(at, "'{s}(' is no quantity: 'v(', 'i(', or of a small signal 'vm(', 'vdb(', 'vp(', 'vr(', 'vi('", .{word});
-        const one, const other = try plots.outputNames(reader.evaluator, cursor, at, letter);
         const vector: core.MeasureVector = .{ .name = try reader.side(letter, one.word), .minus = try reader.side(letter, other.word), .part = part };
         return if (vector.name.len + vector.minus.len == 0) .{ .num = 0 } else .{ .vector = vector };
     }
