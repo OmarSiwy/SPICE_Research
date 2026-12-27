@@ -136,7 +136,6 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         };
         const holds = alone.anchors.items.len > 0;
         alone.ladder.copyLane(0, &batch.ladder, lane);
-        if (converged) alone.ladder.refuseSettled(0);
         alone.state.verdicts[0] = .failed;
         @memset(alone.x, 0);
         alone.stampStepSize(context);
@@ -204,9 +203,13 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             // path (DECISIONS C14). No solve of the resting circuit can confirm the point.
             const raised = try adrift.atDevice(gpa, context.circuit, islands, .memory) != null;
             var climbed = false;
+            // A point that rounding alone gave them is the rest's: its state stays, and they are let go from there (DECISIONS C17).
+            if (converged) for (alone.x, 0..) |*value, unknown| {
+                value.* = batch.x[laneIndex(unknown, lane, lanes)];
+            };
             // Where nobody feels them the rest of the circuit stands as it would without them, and only their level is left to be found (DECISIONS C19): not by a
             // charge that has a path, which one leap from the held point would be.
-            var rests = !felt and !raised and !context.circuit.isLinear() and try climbHolding(gpa, context, &alone, islands) and
+            var rests = !raised and !context.circuit.isLinear() and (converged or !felt and try climbHolding(gpa, context, &alone, islands)) and
                 try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, islands, island_of, .at_rest);
             climbed = rests;
             if (!rests) {
