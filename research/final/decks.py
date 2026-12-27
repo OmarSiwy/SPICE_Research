@@ -14,6 +14,14 @@ for n in ("2000", "500"):  # stages: two transistors each
     text = re.sub(r"(?m)^n([np]\d+) (.*) m[01]$", lambda m: f"m{m[1]} {m[2]} {m[1][0]}mos_rvt l=20n nfin=3", text)
     assert text.count("mos_rvt l=20n") == 2 * int(n) and ".model" not in text, "chain.py writes otherwise now"
     open(f"{F}/asap7_{n}.ours.cir", "w").write(re.sub(r"(?m)^pre_osdi .*\n", "", text))
+# The array of the coverage table in one text for both programs: the table's deck loads release 107.0.0 for ngspice, whose currents lie 1 to 42% from those of our 112.1.0.
+text = open("/home/omare/Documents/Projects/Ongoing/spice-work/coverage/decks/finfet_sram.tran.cir").read()
+for kind, sign in (("1.0", 1), ("0.0", -1)):
+    text, count = re.subn(rf"(?m)^(\.model \S+) bsimcmg devtype={re.escape(kind)}$", rf"\1 bsimcmg_va type={sign}", text)
+    assert count == 1, "the table writes its FinFETs otherwise now"
+text, count = re.subn(r"(?m)^( *pre_osdi) \S+$", r"\1 /home/omare/Documents/Projects/Ongoing/spice-work/rivals/try/finfet/osdi/bsimcmg.osdi", text)
+assert count == 1
+open(F + "/finfet_sram.tran.cir", "w").write(text)
 sys.path.insert(0, R + "vs-ngspice")
 import fastest
 circuit = fastest.Layout("digital_pll")

@@ -9,10 +9,10 @@
 //! - `pub const holding`: what a held factor costs against an exact one.
 //! - `pub const ordering`: the admission of nested dissection by counts, at the symbolic step.
 //! - `pub const FactorPrice`: the form of an exact factor's price (`factor_price.zig`).
-//! - features (`features.zig`): `Family`, `ModelCount`, `Factor`, `FixedNodes`, `ReplayBar`, `Features`, `thick_pairs_per_unknown`, `mesh_block_unknowns_min`
+//! - features (`features.zig`): `Family`, `ModelCount`, `Factor`, `FixedNodes`, `ReplayBar`, `Features`, `mesh_block_unknowns_min`
 //! - the registered items (`registered.zig`): `Class`, `Item`, `replay_instances_min`
 //! - the plan (`plan.zig`): `Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`,
-//!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Unknowns`, `Ordering`, `SolveForm`, `Combination`,
+//!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Unknowns`, `Ordering`, `Combination`,
 //!   `Placement`, `Field`, `Reason`, `Basis`, `Overrides`, `Plan`, `transientWorkers`
 //! - placement (`place.zig`): `Error`, `Refusal`, `place`, `refusal`, `modelWidths`,
 //!   `windowWidth`
@@ -39,7 +39,6 @@ pub const Factor = features.Factor;
 pub const FixedNodes = features.FixedNodes;
 pub const ReplayBar = features.ReplayBar;
 pub const Features = features.Features;
-pub const thick_pairs_per_unknown = features.thick_pairs_per_unknown;
 pub const mesh_block_unknowns_min = features.mesh_block_unknowns_min;
 
 pub const Class = registered.Class;
@@ -58,7 +57,6 @@ pub const Estimator = planning.Estimator;
 pub const Sweep = planning.Sweep;
 pub const Unknowns = planning.Unknowns;
 pub const Ordering = planning.Ordering;
-pub const SolveForm = planning.SolveForm;
 pub const Combination = planning.Combination;
 pub const Placement = planning.Placement;
 pub const Field = planning.Field;

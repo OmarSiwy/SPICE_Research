@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Makers' models written for PSpice, read here without an option, against ngspice in its PSpice mode: at rest, in a small signal, in a transient, and the op-amps with their input a fifth past either supply.
+"""Makers' models written for PSpice, written in our language by SPRack, against ngspice reading them itself in its PSpice mode: at rest, in a small signal, in a transient, and the op-amps with their input a fifth past either supply.
 
-    python3 -I makers.py <circuit-spice> <ngspice with XSPICE> <ngspice's examples> [part ...]
+    SPRACK=<a clone of the fork, built> python3 makers.py <circuit-spice> <ngspice with XSPICE> <ngspice's examples> [part ...]
 
 The models are their makers' and stay where ngspice's sources have them (`examples/`): five op-amps of Texas Instruments', a 555 of
 theirs, one amplifier each of Microchip's and Analog Devices', a relay and a thermistor. Needs numpy. The transients run at
@@ -17,6 +17,10 @@ import sys
 import tempfile
 
 import numpy as np
+
+sys.path.insert(0, os.environ["SPRACK"] + "/tests")
+import _src  # noqa: F401, E402  SPRack's python/ as the package `sprack`
+import sprack  # noqa: E402
 
 LOOSE = ("TLV9002", "AD22057N")
 # No operating point is found here (26 December 2026): ngspice finds it by its last means, a transient, which the core has not.
@@ -40,6 +44,15 @@ PARTS = [
     ("genrelay", ".include \"{}probe/F5models.lib\"\nv1 a 0 dc 2 ac 1 pulse(0 5 1u 5u 5u 10u 30u)\nv2 s 0 10\nr1 s o 1k\nx1 o 0 a 0 genrelay\n", "20n 25u"),
     ("th", ".include \"{}probe/F5models.lib\"\nv1 a 0 dc 1 ac 1 sin(0 1 10k)\nvt t 0 60\nr1 a o 1k\nx1 o t 0 th\n", "1u 200u"),
 ]
+
+
+def written(deck, folder):
+    """`deck` with the maker's file it includes in our language."""
+    path = re.search(r'\.include "(.*?)"', deck)[1]
+    out = sprack.translate("*\n" + open(path, errors="replace").read() + "\n.end\n", frm="pspice", to="espice")
+    lines = [line for line in str(out).splitlines()[1:] if line.strip().lower() != ".end"]
+    open(os.path.join(folder, "maker.lib"), "w").write("\n".join(lines) + "\n")
+    return deck.replace(path, os.path.join(folder, "maker.lib"), 1)
 
 
 def ours(spice, deck, card, tolerance, folder):
@@ -113,7 +126,7 @@ def main():
             # At the tight one ngspice does not come back from some of the driven points.
             tolerance = loose if what.startswith("driven") else "1e-5"
             with tempfile.TemporaryDirectory() as folder:
-                mine = ours(spice, deck, "." + (card if name == "TLC555" else card.replace(" 0 2u", "")), loose if name in LOOSE and what == "transient" else tolerance, folder)
+                mine = ours(spice, written(deck, folder), "." + (card if name == "TLC555" else card.replace(" 0 2u", "")), loose if name in LOOSE and what == "transient" else tolerance, folder)
                 other = theirs(ngspice, deck, card, vectors, folder, tolerance)
                 if isinstance(mine, str) or isinstance(other, str):
                     bad += (name, what) not in OPEN

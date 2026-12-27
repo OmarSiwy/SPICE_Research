@@ -1,0 +1,4149 @@
+deck	analysis	program	verdict	why	SPRack warned
+ac/behavioural_capacitor_gf180_mim	op+ac	espice	right		
+ac/behavioural_capacitor_gf180_mim	op+ac	ngspice	stops	exit 1: Error on line 14 or its substitute: | unknown parameter (e9) | Simulation interrupted due to error!	
+ac/behavioural_capacitor_gf180_mim	op+ac	xyce	right		yes
+ac/behavioural_capacitor_gf180_mim	op+ac	vacask	no		
+ac/bench_adversarial_extreme_values	ac	espice	right		
+ac/bench_adversarial_extreme_values	ac	ngspice	right		
+ac/bench_adversarial_extreme_values	ac	xyce	right		
+ac/bench_adversarial_extreme_values	ac	vacask	right		yes
+ac/bench_bjt_common_emitter	ac	espice	right		yes
+ac/bench_bjt_common_emitter	ac	ngspice	right		
+ac/bench_bjt_common_emitter	ac	xyce	right		yes
+ac/bench_bjt_common_emitter	ac	vacask	right		yes
+ac/bench_medium_ladder_filter	ac	espice	right		
+ac/bench_medium_ladder_filter	ac	ngspice	right		
+ac/bench_medium_ladder_filter	ac	xyce	right		
+ac/bench_medium_ladder_filter	ac	vacask	right		yes
+ac/bsim2_cs_gain	ac	espice	right		yes
+ac/bsim2_cs_gain	ac	ngspice	right		
+ac/bsim2_cs_gain	ac	xyce	no		
+ac/bsim2_cs_gain	ac	vacask	no		
+ac/bsim4_zero_bias_junction_cap	ac	espice	right		yes
+ac/bsim4_zero_bias_junction_cap	ac	ngspice	right		
+ac/bsim4_zero_bias_junction_cap	ac	xyce	right		yes
+ac/bsim4_zero_bias_junction_cap	ac	vacask	off	8.03e+04 i(vd) at 1e+06: -1.53506e-07-1.48722e-07j, here -1.03866e-12-7.18586e-08j	yes
+ac/buffered_two_poles	ac	espice	right		
+ac/buffered_two_poles	ac	ngspice	right		
+ac/buffered_two_poles	ac	xyce	right		
+ac/buffered_two_poles	ac	vacask	right		yes
+ac/current_source_rc	ac	espice	right		
+ac/current_source_rc	ac	ngspice	right		
+ac/current_source_rc	ac	xyce	right		
+ac/current_source_rc	ac	vacask	right		yes
+ac/dec_lane_tail_15	ac	espice	right		
+ac/dec_lane_tail_15	ac	ngspice	right		
+ac/dec_lane_tail_15	ac	xyce	right		
+ac/dec_lane_tail_15	ac	vacask	right		yes
+ac/dec_lane_tail_16	ac	espice	right		
+ac/dec_lane_tail_16	ac	ngspice	right		
+ac/dec_lane_tail_16	ac	xyce	right		
+ac/dec_lane_tail_16	ac	vacask	right		yes
+ac/dec_lane_tail_17	ac	espice	right		
+ac/dec_lane_tail_17	ac	ngspice	right		
+ac/dec_lane_tail_17	ac	xyce	right		
+ac/dec_lane_tail_17	ac	vacask	right		yes
+ac/dec_lane_tail_2	ac	espice	right		
+ac/dec_lane_tail_2	ac	ngspice	right		
+ac/dec_lane_tail_2	ac	xyce	right		
+ac/dec_lane_tail_2	ac	vacask	right		yes
+ac/dec_lane_tail_3	ac	espice	right		
+ac/dec_lane_tail_3	ac	ngspice	right		
+ac/dec_lane_tail_3	ac	xyce	right		
+ac/dec_lane_tail_3	ac	vacask	right		yes
+ac/dec_lane_tail_31	ac	espice	right		
+ac/dec_lane_tail_31	ac	ngspice	right		
+ac/dec_lane_tail_31	ac	xyce	right		
+ac/dec_lane_tail_31	ac	vacask	right		yes
+ac/dec_lane_tail_32	ac	espice	right		
+ac/dec_lane_tail_32	ac	ngspice	right		
+ac/dec_lane_tail_32	ac	xyce	right		
+ac/dec_lane_tail_32	ac	vacask	right		yes
+ac/dec_lane_tail_33	ac	espice	right		
+ac/dec_lane_tail_33	ac	ngspice	right		
+ac/dec_lane_tail_33	ac	xyce	right		
+ac/dec_lane_tail_33	ac	vacask	right		yes
+ac/dec_lane_tail_4	ac	espice	right		
+ac/dec_lane_tail_4	ac	ngspice	right		
+ac/dec_lane_tail_4	ac	xyce	right		
+ac/dec_lane_tail_4	ac	vacask	right		yes
+ac/dec_lane_tail_5	ac	espice	right		
+ac/dec_lane_tail_5	ac	ngspice	right		
+ac/dec_lane_tail_5	ac	xyce	right		
+ac/dec_lane_tail_5	ac	vacask	right		yes
+ac/dec_lane_tail_65	ac	espice	right		
+ac/dec_lane_tail_65	ac	ngspice	right		
+ac/dec_lane_tail_65	ac	xyce	right		
+ac/dec_lane_tail_65	ac	vacask	right		yes
+ac/dec_lane_tail_7	ac	espice	right		
+ac/dec_lane_tail_7	ac	ngspice	right		
+ac/dec_lane_tail_7	ac	xyce	right		
+ac/dec_lane_tail_7	ac	vacask	right		yes
+ac/dec_lane_tail_8	ac	espice	right		
+ac/dec_lane_tail_8	ac	ngspice	right		
+ac/dec_lane_tail_8	ac	xyce	right		
+ac/dec_lane_tail_8	ac	vacask	right		yes
+ac/dec_lane_tail_9	ac	espice	right		
+ac/dec_lane_tail_9	ac	ngspice	right		
+ac/dec_lane_tail_9	ac	xyce	right		
+ac/dec_lane_tail_9	ac	vacask	right		yes
+ac/device_bsim4_capmod2	ac	espice	right		yes
+ac/device_bsim4_capmod2	ac	ngspice	right		
+ac/device_bsim4_capmod2	ac	xyce	right		yes
+ac/device_bsim4_capmod2	ac	vacask	right		yes
+ac/device_capacitor_ac	ac	espice	right		
+ac/device_capacitor_ac	ac	ngspice	right		
+ac/device_capacitor_ac	ac	xyce	right		
+ac/device_capacitor_ac	ac	vacask	right		yes
+ac/device_diode_capacitance	ac	espice	right		yes
+ac/device_diode_capacitance	ac	ngspice	right		
+ac/device_diode_capacitance	ac	xyce	right		yes
+ac/device_diode_capacitance	ac	vacask	right		yes
+ac/device_inductor_ac	ac	espice	right		
+ac/device_inductor_ac	ac	ngspice	right		
+ac/device_inductor_ac	ac	xyce	right		
+ac/device_inductor_ac	ac	vacask	right		yes
+ac/device_tline_delay	ac	espice	right		
+ac/device_tline_delay	ac	ngspice	right		
+ac/device_tline_delay	ac	xyce	off	1.61e+03 v(b) at 3e+08: -0.206011-0.634038j, here 0.666667	
+ac/device_tline_delay	ac	vacask	stops	exit 0: Solution component is not finite. | Analysis 'ac1' aborted.	yes
+ac/device_urc_ac	ac	espice	right		yes
+ac/device_urc_ac	ac	ngspice	right		
+ac/device_urc_ac	ac	xyce	no		
+ac/device_urc_ac	ac	vacask	no		
+ac/diode_linearization_0p4	ac	espice	right		yes
+ac/diode_linearization_0p4	ac	ngspice	right		
+ac/diode_linearization_0p4	ac	xyce	right		yes
+ac/diode_linearization_0p4	ac	vacask	right		yes
+ac/diode_linearization_0p7	ac	espice	right		yes
+ac/diode_linearization_0p7	ac	ngspice	right		
+ac/diode_linearization_0p7	ac	xyce	right		yes
+ac/diode_linearization_0p7	ac	vacask	right		yes
+ac/diode_linearization_5	ac	espice	right		yes
+ac/diode_linearization_5	ac	ngspice	right		
+ac/diode_linearization_5	ac	xyce	right		yes
+ac/diode_linearization_5	ac	vacask	right		yes
+ac/divider_phase_0	ac	espice	right		
+ac/divider_phase_0	ac	ngspice	right		
+ac/divider_phase_0	ac	xyce	right		
+ac/divider_phase_0	ac	vacask	right		yes
+ac/divider_phase_180	ac	espice	right		
+ac/divider_phase_180	ac	ngspice	right		
+ac/divider_phase_180	ac	xyce	right		
+ac/divider_phase_180	ac	vacask	right		yes
+ac/divider_phase_45	ac	espice	right		
+ac/divider_phase_45	ac	ngspice	right		
+ac/divider_phase_45	ac	xyce	right		
+ac/divider_phase_45	ac	vacask	right		yes
+ac/divider_phase_90	ac	espice	right		
+ac/divider_phase_90	ac	ngspice	right		
+ac/divider_phase_90	ac	xyce	right		
+ac/divider_phase_90	ac	vacask	right		yes
+ac/divider_phase_minus90	ac	espice	right		
+ac/divider_phase_minus90	ac	ngspice	right		
+ac/divider_phase_minus90	ac	xyce	right		
+ac/divider_phase_minus90	ac	vacask	right		yes
+ac/floating_ac_source	ac	espice	right		
+ac/floating_ac_source	ac	ngspice	right		
+ac/floating_ac_source	ac	xyce	right		
+ac/floating_ac_source	ac	vacask	right		yes
+ac/hfet2_zero_vds_gds	ac	espice	right		yes
+ac/hfet2_zero_vds_gds	ac	ngspice	right		
+ac/hfet2_zero_vds_gds	ac	xyce	no		
+ac/hfet2_zero_vds_gds	ac	vacask	no		
+ac/hicum2_collapsed_resistors	ac	espice	right		yes
+ac/hicum2_collapsed_resistors	ac	ngspice	off	2.14e+04 v(d) at 1000: -104.404+2.22256e-11j, here -102.174+2.16536e-11j	
+ac/hicum2_collapsed_resistors	ac	xyce	off	1.13e+04 i(v1) at 1000: -0.00118182-2.25672e-14j, here -0.00116851-2.24402e-14j	yes
+ac/hicum2_collapsed_resistors	ac	vacask	no		
+ac/inductor_coil_geometry	ac	espice	stops	exit 2: deck.x.cir:19: refused: 'nt' of a model of type l is not built | deck.x.cir:20: refused: 'dia' of a model of type l is not built | deck.x.cir:21: refused: 'nt' of a model of type l is not built	yes
+ac/inductor_coil_geometry	ac	ngspice	right		
+ac/inductor_coil_geometry	ac	xyce	no		
+ac/inductor_coil_geometry	ac	vacask	no		
+ac/kinduc_k_exact	ac	espice	no		
+ac/kinduc_k_exact	ac	ngspice	right		
+ac/kinduc_k_exact	ac	xyce	no		
+ac/kinduc_k_exact	ac	vacask	no		
+ac/kinduc_tempco	ac	espice	right		yes
+ac/kinduc_tempco	ac	ngspice	right		
+ac/kinduc_tempco	ac	xyce	no		
+ac/kinduc_tempco	ac	vacask	no		
+ac/lane_tail_15	ac	espice	right		
+ac/lane_tail_15	ac	ngspice	right		
+ac/lane_tail_15	ac	xyce	right		
+ac/lane_tail_15	ac	vacask	right		yes
+ac/lane_tail_16	ac	espice	right		
+ac/lane_tail_16	ac	ngspice	right		
+ac/lane_tail_16	ac	xyce	right		
+ac/lane_tail_16	ac	vacask	right		yes
+ac/lane_tail_17	ac	espice	right		
+ac/lane_tail_17	ac	ngspice	right		
+ac/lane_tail_17	ac	xyce	right		
+ac/lane_tail_17	ac	vacask	right		yes
+ac/lane_tail_2	ac	espice	right		
+ac/lane_tail_2	ac	ngspice	right		
+ac/lane_tail_2	ac	xyce	right		
+ac/lane_tail_2	ac	vacask	right		yes
+ac/lane_tail_3	ac	espice	right		
+ac/lane_tail_3	ac	ngspice	right		
+ac/lane_tail_3	ac	xyce	right		
+ac/lane_tail_3	ac	vacask	right		yes
+ac/lane_tail_31	ac	espice	right		
+ac/lane_tail_31	ac	ngspice	right		
+ac/lane_tail_31	ac	xyce	right		
+ac/lane_tail_31	ac	vacask	right		yes
+ac/lane_tail_32	ac	espice	right		
+ac/lane_tail_32	ac	ngspice	right		
+ac/lane_tail_32	ac	xyce	right		
+ac/lane_tail_32	ac	vacask	right		yes
+ac/lane_tail_33	ac	espice	right		
+ac/lane_tail_33	ac	ngspice	right		
+ac/lane_tail_33	ac	xyce	right		
+ac/lane_tail_33	ac	vacask	right		yes
+ac/lane_tail_4	ac	espice	right		
+ac/lane_tail_4	ac	ngspice	right		
+ac/lane_tail_4	ac	xyce	right		
+ac/lane_tail_4	ac	vacask	right		yes
+ac/lane_tail_5	ac	espice	right		
+ac/lane_tail_5	ac	ngspice	right		
+ac/lane_tail_5	ac	xyce	right		
+ac/lane_tail_5	ac	vacask	right		yes
+ac/lane_tail_65	ac	espice	right		
+ac/lane_tail_65	ac	ngspice	right		
+ac/lane_tail_65	ac	xyce	right		
+ac/lane_tail_65	ac	vacask	right		yes
+ac/lane_tail_7	ac	espice	right		
+ac/lane_tail_7	ac	ngspice	right		
+ac/lane_tail_7	ac	xyce	right		
+ac/lane_tail_7	ac	vacask	right		yes
+ac/lane_tail_8	ac	espice	right		
+ac/lane_tail_8	ac	ngspice	right		
+ac/lane_tail_8	ac	xyce	right		
+ac/lane_tail_8	ac	vacask	right		yes
+ac/lane_tail_9	ac	espice	right		
+ac/lane_tail_9	ac	ngspice	right		
+ac/lane_tail_9	ac	xyce	right		
+ac/lane_tail_9	ac	vacask	right		yes
+ac/lin_zero_hz	ac	espice	no		
+ac/lin_zero_hz	ac	ngspice	right		
+ac/lin_zero_hz	ac	xyce	no		
+ac/lin_zero_hz	ac	vacask	no		
+ac/ltra_ac_lossless_limit	ac	espice	right		yes
+ac/ltra_ac_lossless_limit	ac	ngspice	right		
+ac/ltra_ac_lossless_limit	ac	xyce	off	9.81e+04 v(b) at 4.375e+07: -0.69291-0.287013j, here 0.75	yes
+ac/ltra_ac_lossless_limit	ac	vacask	no		
+ac/ltra_ac_lossy_telegrapher	ac	espice	right		yes
+ac/ltra_ac_lossy_telegrapher	ac	ngspice	right		
+ac/ltra_ac_lossy_telegrapher	ac	xyce	off	1e+05 v(b) at 5e+07: -0.452462+0.000717591j, here 0.454545	yes
+ac/ltra_ac_lossy_telegrapher	ac	vacask	no		
+ac/mos2_mos3_meyer_weak_inversion	ac	espice	right		yes
+ac/mos2_mos3_meyer_weak_inversion	ac	ngspice	right		
+ac/mos2_mos3_meyer_weak_inversion	ac	xyce	off	1e+04 i(vg3d) at 3e+06: 0+2.77232e-08j, here 0	yes
+ac/mos2_mos3_meyer_weak_inversion	ac	vacask	right		yes
+ac/no_ac_drive	ac	espice	right		
+ac/no_ac_drive	ac	ngspice	right		
+ac/no_ac_drive	ac	xyce	right		
+ac/no_ac_drive	ac	vacask	right		yes
+ac/notch_tank	ac	espice	right		
+ac/notch_tank	ac	ngspice	right		
+ac/notch_tank	ac	xyce	right		
+ac/notch_tank	ac	vacask	right		yes
+ac/passive_model_temp	ac	espice	right		
+ac/passive_model_temp	ac	ngspice	stops	exit 1: Error on line 25 or its substitute: | unknown parameter (cmt) | Simulation interrupted due to error!	yes
+ac/passive_model_temp	ac	xyce	no		
+ac/passive_model_temp	ac	vacask	no		
+ac/passive_tempco_t27	ac	espice	no		
+ac/passive_tempco_t27	ac	ngspice	right		
+ac/passive_tempco_t27	ac	xyce	no		
+ac/passive_tempco_t27	ac	vacask	no		
+ac/passive_tempco_t75	ac	espice	no		
+ac/passive_tempco_t75	ac	ngspice	right		
+ac/passive_tempco_t75	ac	xyce	no		
+ac/passive_tempco_t75	ac	vacask	no		
+ac/rc_dec_3_10_730	ac	espice	right		
+ac/rc_dec_3_10_730	ac	ngspice	right		
+ac/rc_dec_3_10_730	ac	xyce	right		
+ac/rc_dec_3_10_730	ac	vacask	right		yes
+ac/rc_dec_4_100_100	ac	espice	right		
+ac/rc_dec_4_100_100	ac	ngspice	right		
+ac/rc_dec_4_100_100	ac	xyce	right		
+ac/rc_dec_4_100_100	ac	vacask	right		yes
+ac/rc_dec_4_10_10000	ac	espice	right		
+ac/rc_dec_4_10_10000	ac	ngspice	right		
+ac/rc_dec_4_10_10000	ac	xyce	right		
+ac/rc_dec_4_10_10000	ac	vacask	right		yes
+ac/rc_highpass	ac	espice	right		
+ac/rc_highpass	ac	ngspice	right		
+ac/rc_highpass	ac	xyce	right		
+ac/rc_highpass	ac	vacask	right		yes
+ac/rc_lin_1_100_100	ac	espice	right		
+ac/rc_lin_1_100_100	ac	ngspice	right		
+ac/rc_lin_1_100_100	ac	xyce	right		
+ac/rc_lin_1_100_100	ac	vacask	no		
+ac/rc_lin_9_0_1000	ac	espice	right		
+ac/rc_lin_9_0_1000	ac	ngspice	right		
+ac/rc_lin_9_0_1000	ac	xyce	no		
+ac/rc_lin_9_0_1000	ac	vacask	no		
+ac/rc_oct_2_10_1280	ac	espice	right		
+ac/rc_oct_2_10_1280	ac	ngspice	right		
+ac/rc_oct_2_10_1280	ac	xyce	right		
+ac/rc_oct_2_10_1280	ac	vacask	right		yes
+ac/resistance_ac_override	ac	espice	no		
+ac/resistance_ac_override	ac	ngspice	right		
+ac/resistance_ac_override	ac	xyce	no		
+ac/resistance_ac_override	ac	vacask	no		
+ac/rl_highpass	ac	espice	right		
+ac/rl_highpass	ac	ngspice	right		
+ac/rl_highpass	ac	xyce	right		
+ac/rl_highpass	ac	vacask	right		yes
+ac/rl_lowpass	ac	espice	right		
+ac/rl_lowpass	ac	ngspice	right		
+ac/rl_lowpass	ac	xyce	right		
+ac/rl_lowpass	ac	vacask	right		yes
+ac/rlc_bandpass	ac	espice	right		
+ac/rlc_bandpass	ac	ngspice	right		
+ac/rlc_bandpass	ac	xyce	right		
+ac/rlc_bandpass	ac	vacask	right		yes
+ac/rlc_lowpass	ac	espice	right		
+ac/rlc_lowpass	ac	ngspice	right		
+ac/rlc_lowpass	ac	xyce	right		
+ac/rlc_lowpass	ac	vacask	right		yes
+ac/rlc_near_resonance_0p001	ac	espice	right		
+ac/rlc_near_resonance_0p001	ac	ngspice	right		
+ac/rlc_near_resonance_0p001	ac	xyce	right		
+ac/rlc_near_resonance_0p001	ac	vacask	right		yes
+ac/rlc_near_resonance_0p1	ac	espice	right		
+ac/rlc_near_resonance_0p1	ac	ngspice	right		
+ac/rlc_near_resonance_0p1	ac	xyce	right		
+ac/rlc_near_resonance_0p1	ac	vacask	right		yes
+ac/rlc_near_resonance_1	ac	espice	right		
+ac/rlc_near_resonance_1	ac	ngspice	right		
+ac/rlc_near_resonance_1	ac	xyce	right		
+ac/rlc_near_resonance_1	ac	vacask	right		yes
+ac/rlc_near_resonance_10	ac	espice	right		
+ac/rlc_near_resonance_10	ac	ngspice	right		
+ac/rlc_near_resonance_10	ac	xyce	right		
+ac/rlc_near_resonance_10	ac	vacask	right		yes
+ac/second_source_drive	ac	espice	right		
+ac/second_source_drive	ac	ngspice	right		
+ac/second_source_drive	ac	xyce	right		
+ac/second_source_drive	ac	vacask	right		yes
+ac/two_drive_cancellation	ac	espice	right		
+ac/two_drive_cancellation	ac	ngspice	right		
+ac/two_drive_cancellation	ac	xyce	right		
+ac/two_drive_cancellation	ac	vacask	right		yes
+ac/two_drive_quadrature	ac	espice	right		
+ac/two_drive_quadrature	ac	ngspice	right		
+ac/two_drive_quadrature	ac	xyce	right		
+ac/two_drive_quadrature	ac	vacask	right		yes
+ac/unbuffered_rc_ladder	ac	espice	right		
+ac/unbuffered_rc_ladder	ac	ngspice	right		
+ac/unbuffered_rc_ladder	ac	xyce	right		
+ac/unbuffered_rc_ladder	ac	vacask	right		yes
+ac/vccs_transimpedance	ac	espice	right		
+ac/vccs_transimpedance	ac	ngspice	right		
+ac/vccs_transimpedance	ac	xyce	right		
+ac/vccs_transimpedance	ac	vacask	right		yes
+ac/vdmos_body_diode	op+ac	espice	right		yes
+ac/vdmos_body_diode	op+ac	ngspice	right		
+ac/vdmos_body_diode	op+ac	xyce	no		
+ac/vdmos_body_diode	op+ac	vacask	no		
+ac/vdmos_gate_caps	ac	espice	right		yes
+ac/vdmos_gate_caps	ac	ngspice	right		
+ac/vdmos_gate_caps	ac	xyce	no		
+ac/vdmos_gate_caps	ac	vacask	no		
+convergence/bench_diode_bridge	op	espice	right		yes
+convergence/bench_diode_bridge	op	ngspice	right		
+convergence/bench_diode_bridge	op	xyce	right		yes
+convergence/bench_diode_bridge	op	vacask	right		yes
+convergence/bench_high_gain_fb	op	espice	right		
+convergence/bench_high_gain_fb	op	ngspice	right		
+convergence/bench_high_gain_fb	op	xyce	right		
+convergence/bench_high_gain_fb	op	vacask	right		
+convergence/bench_mos_latch_ladder	dc	espice	right		yes
+convergence/bench_mos_latch_ladder	dc	ngspice	right		
+convergence/bench_mos_latch_ladder	dc	xyce	right		yes
+convergence/bench_mos_latch_ladder	dc	vacask	right		yes
+convergence/bench_mos_series_r	dc	espice	right		yes
+convergence/bench_mos_series_r	dc	ngspice	right		
+convergence/bench_mos_series_r	dc	xyce	right		yes
+convergence/bench_mos_series_r	dc	vacask	right		yes
+convergence/bench_ota_cutoff_abstol	ac	espice	right		yes
+convergence/bench_ota_cutoff_abstol	ac	ngspice	right		
+convergence/bench_ota_cutoff_abstol	ac	xyce	off	174 v(out_87) at 1: 5494.67-1690.93j, here 4727.24-1049.8j	yes
+convergence/bench_ota_cutoff_abstol	ac	vacask	right		yes
+convergence/bench_schmitt	op	espice	right		
+convergence/bench_schmitt	op	ngspice	right		
+convergence/bench_schmitt	op	xyce	right		
+convergence/bench_schmitt	op	vacask	right		
+convergence/diode_bad_nodeset_negative	op	espice	right		yes
+convergence/diode_bad_nodeset_negative	op	ngspice	right		
+convergence/diode_bad_nodeset_negative	op	xyce	right		yes
+convergence/diode_bad_nodeset_negative	op	vacask	right		yes
+convergence/diode_bad_nodeset_positive	op	espice	right		yes
+convergence/diode_bad_nodeset_positive	op	ngspice	right		
+convergence/diode_bad_nodeset_positive	op	xyce	right		yes
+convergence/diode_bad_nodeset_positive	op	vacask	right		yes
+convergence/diode_emission_two	op	espice	right		yes
+convergence/diode_emission_two	op	ngspice	right		
+convergence/diode_emission_two	op	xyce	right		yes
+convergence/diode_emission_two	op	vacask	right		yes
+convergence/diode_forward	op	espice	right		yes
+convergence/diode_forward	op	ngspice	right		
+convergence/diode_forward	op	xyce	right		yes
+convergence/diode_forward	op	vacask	right		yes
+convergence/diode_high_current	op	espice	right		yes
+convergence/diode_high_current	op	ngspice	right		
+convergence/diode_high_current	op	xyce	right		yes
+convergence/diode_high_current	op	vacask	right		yes
+convergence/diode_knee	op	espice	right		yes
+convergence/diode_knee	op	ngspice	right		
+convergence/diode_knee	op	xyce	right		yes
+convergence/diode_knee	op	vacask	right		yes
+convergence/diode_large_is	op	espice	right		yes
+convergence/diode_large_is	op	ngspice	right		
+convergence/diode_large_is	op	xyce	right		yes
+convergence/diode_large_is	op	vacask	right		yes
+convergence/diode_reverse	op	espice	right		yes
+convergence/diode_reverse	op	ngspice	right		
+convergence/diode_reverse	op	xyce	right		yes
+convergence/diode_reverse	op	vacask	right		yes
+convergence/diode_small_is	op	espice	right		yes
+convergence/diode_small_is	op	ngspice	right		
+convergence/diode_small_is	op	xyce	right		yes
+convergence/diode_small_is	op	vacask	right		yes
+convergence/diode_stack_2	op	espice	right		yes
+convergence/diode_stack_2	op	ngspice	right		
+convergence/diode_stack_2	op	xyce	right		yes
+convergence/diode_stack_2	op	vacask	right		yes
+convergence/diode_stack_32	op	espice	right		yes
+convergence/diode_stack_32	op	ngspice	right		
+convergence/diode_stack_32	op	xyce	close	1.75 i(vin): -0.000234964, here -0.000235089	yes
+convergence/diode_stack_32	op	vacask	right		yes
+convergence/diode_stack_8	op	espice	right		yes
+convergence/diode_stack_8	op	ngspice	right		
+convergence/diode_stack_8	op	xyce	right		yes
+convergence/diode_stack_8	op	vacask	right		yes
+convergence/diode_weak_current	op	espice	right		yes
+convergence/diode_weak_current	op	ngspice	right		
+convergence/diode_weak_current	op	xyce	right		yes
+convergence/diode_weak_current	op	vacask	right		yes
+convergence/diode_zero	op	espice	right		yes
+convergence/diode_zero	op	ngspice	right		
+convergence/diode_zero	op	xyce	right		yes
+convergence/diode_zero	op	vacask	right		yes
+convergence/monotonic_cubic_0p001	op	espice	right		
+convergence/monotonic_cubic_0p001	op	ngspice	right		
+convergence/monotonic_cubic_0p001	op	xyce	right		yes
+convergence/monotonic_cubic_0p001	op	vacask	right		
+convergence/monotonic_cubic_1	op	espice	right		
+convergence/monotonic_cubic_1	op	ngspice	right		
+convergence/monotonic_cubic_1	op	xyce	right		yes
+convergence/monotonic_cubic_1	op	vacask	right		
+convergence/monotonic_cubic_1000	op	espice	right		
+convergence/monotonic_cubic_1000	op	ngspice	right		
+convergence/monotonic_cubic_1000	op	xyce	right		yes
+convergence/monotonic_cubic_1000	op	vacask	right		
+convergence/monotonic_cubic_1e-09	op	espice	right		
+convergence/monotonic_cubic_1e-09	op	ngspice	right		
+convergence/monotonic_cubic_1e-09	op	xyce	right		yes
+convergence/monotonic_cubic_1e-09	op	vacask	right		
+convergence/negative_feedback_1000	op	espice	right		
+convergence/negative_feedback_1000	op	ngspice	right		
+convergence/negative_feedback_1000	op	xyce	right		
+convergence/negative_feedback_1000	op	vacask	right		
+convergence/negative_feedback_1000000	op	espice	right		
+convergence/negative_feedback_1000000	op	ngspice	right		
+convergence/negative_feedback_1000000	op	xyce	right		
+convergence/negative_feedback_1000000	op	vacask	right		
+convergence/negative_feedback_1000000000	op	espice	right		
+convergence/negative_feedback_1000000000	op	ngspice	right		
+convergence/negative_feedback_1000000000	op	xyce	right		
+convergence/negative_feedback_1000000000	op	vacask	right		
+convergence/resistor_chain_257	op	espice	right		
+convergence/resistor_chain_257	op	ngspice	right		
+convergence/resistor_chain_257	op	xyce	right		
+convergence/resistor_chain_257	op	vacask	right		
+convergence/resistor_chain_31	op	espice	right		
+convergence/resistor_chain_31	op	ngspice	right		
+convergence/resistor_chain_31	op	xyce	right		
+convergence/resistor_chain_31	op	vacask	right		
+convergence/resistor_chain_64	op	espice	right		
+convergence/resistor_chain_64	op	ngspice	right		
+convergence/resistor_chain_64	op	xyce	right		
+convergence/resistor_chain_64	op	vacask	right		
+convergence/resistor_chain_8	op	espice	right		
+convergence/resistor_chain_8	op	ngspice	right		
+convergence/resistor_chain_8	op	xyce	right		
+convergence/resistor_chain_8	op	vacask	right		
+dc/ascending	dc	espice	right		
+dc/ascending	dc	ngspice	right		
+dc/ascending	dc	xyce	right		
+dc/ascending	dc	vacask	right		
+dc/behavioural_resistor	dc	espice	right		
+dc/behavioural_resistor	dc	ngspice	right		
+dc/behavioural_resistor	dc	xyce	right		
+dc/behavioural_resistor	dc	vacask	right		
+dc/behavioural_resistor_gf180	dc	espice	right		
+dc/behavioural_resistor_gf180	dc	ngspice	right		
+dc/behavioural_resistor_gf180	dc	xyce	right		
+dc/behavioural_resistor_gf180	dc	vacask	right		
+dc/bench_bjt_diff_amp	dc	espice	right		yes
+dc/bench_bjt_diff_amp	dc	ngspice	right		
+dc/bench_bjt_diff_amp	dc	xyce	right		yes
+dc/bench_bjt_diff_amp	dc	vacask	right		yes
+dc/bench_dc_sweep_nested_sweep	dc	espice	right		yes
+dc/bench_dc_sweep_nested_sweep	dc	ngspice	right		
+dc/bench_dc_sweep_nested_sweep	dc	xyce	right		yes
+dc/bench_dc_sweep_nested_sweep	dc	vacask	right		yes
+dc/bench_dc_sweep_param_sweep	dc	espice	right		yes
+dc/bench_dc_sweep_param_sweep	dc	ngspice	right		
+dc/bench_dc_sweep_param_sweep	dc	xyce	close	1.38 i(v1) at 0.6: -9.81118e-05, here -9.82475e-05	yes
+dc/bench_dc_sweep_param_sweep	dc	vacask	right		yes
+dc/bench_dc_sweep_vin_sweep	dc	espice	right		
+dc/bench_dc_sweep_vin_sweep	dc	ngspice	right		
+dc/bench_dc_sweep_vin_sweep	dc	xyce	right		
+dc/bench_dc_sweep_vin_sweep	dc	vacask	right		
+dc/bench_ensemble_sweep_lanes	dc	espice	right		yes
+dc/bench_ensemble_sweep_lanes	dc	ngspice	right		
+dc/bench_ensemble_sweep_lanes	dc	xyce	close	1.35 i(vin) at 0.7: -5.25669e-05, here -5.26377e-05	yes
+dc/bench_ensemble_sweep_lanes	dc	vacask	right		yes
+dc/bench_mosfet_cmos_inverter	dc	espice	right		yes
+dc/bench_mosfet_cmos_inverter	dc	ngspice	right		
+dc/bench_mosfet_cmos_inverter	dc	xyce	right		yes
+dc/bench_mosfet_cmos_inverter	dc	vacask	right		yes
+dc/bench_power_zener_reg	dc	espice	right		yes
+dc/bench_power_zener_reg	dc	ngspice	right		
+dc/bench_power_zener_reg	dc	xyce	right		yes
+dc/bench_power_zener_reg	dc	vacask	right		yes
+dc/bench_sweep_amp_bias_sweep	dc	espice	right		yes
+dc/bench_sweep_amp_bias_sweep	dc	ngspice	right		
+dc/bench_sweep_amp_bias_sweep	dc	xyce	right		yes
+dc/bench_sweep_amp_bias_sweep	dc	vacask	right		yes
+dc/bench_sweep_cmos_inv_sizing	dc	espice	right		yes
+dc/bench_sweep_cmos_inv_sizing	dc	ngspice	right		
+dc/bench_sweep_cmos_inv_sizing	dc	xyce	right		yes
+dc/bench_sweep_cmos_inv_sizing	dc	vacask	right		yes
+dc/bench_sweep_nmos_wl_opt	dc	espice	right		yes
+dc/bench_sweep_nmos_wl_opt	dc	ngspice	right		
+dc/bench_sweep_nmos_wl_opt	dc	xyce	right		yes
+dc/bench_sweep_nmos_wl_opt	dc	vacask	right		yes
+dc/bench_sweep_pmos_wl_opt	dc	espice	right		yes
+dc/bench_sweep_pmos_wl_opt	dc	ngspice	right		
+dc/bench_sweep_pmos_wl_opt	dc	xyce	right		yes
+dc/bench_sweep_pmos_wl_opt	dc	vacask	right		yes
+dc/bsource_functions_ngspice	dc	espice	right		
+dc/bsource_functions_ngspice	dc	ngspice	right		
+dc/bsource_functions_ngspice	dc	xyce	right		
+dc/bsource_functions_ngspice	dc	vacask	stops	exit 0: Analysis 'dc1' aborted. | Sweep aborted @ 1/7 (-0.75).	
+dc/bsource_split	dc	espice	no		
+dc/bsource_split	dc	ngspice	no		
+dc/bsource_split	dc	xyce	no		
+dc/bsource_split	dc	vacask	no		
+dc/current_ascending	dc	espice	right		
+dc/current_ascending	dc	ngspice	right		
+dc/current_ascending	dc	xyce	right		
+dc/current_ascending	dc	vacask	right		
+dc/current_descending	dc	espice	right		
+dc/current_descending	dc	ngspice	right		
+dc/current_descending	dc	xyce	right		
+dc/current_descending	dc	vacask	right		
+dc/descending	dc	espice	right		
+dc/descending	dc	ngspice	right		
+dc/descending	dc	xyce	right		
+dc/descending	dc	vacask	right		
+dc/device_b3soidd_output	dc	espice	right		yes
+dc/device_b3soidd_output	dc	ngspice	right		
+dc/device_b3soidd_output	dc	xyce	no		
+dc/device_b3soidd_output	dc	vacask	no		
+dc/device_b3soifd_output	dc	espice	right		yes
+dc/device_b3soifd_output	dc	ngspice	right		
+dc/device_b3soifd_output	dc	xyce	no		
+dc/device_b3soifd_output	dc	vacask	no		
+dc/device_b3soipd_output	dc	espice	no		
+dc/device_b3soipd_output	dc	ngspice	right		
+dc/device_b3soipd_output	dc	xyce	right		yes
+dc/device_b3soipd_output	dc	vacask	no		
+dc/device_b4soi_output	dc	espice	no		
+dc/device_b4soi_output	dc	ngspice	right		
+dc/device_b4soi_output	dc	xyce	right		yes
+dc/device_b4soi_output	dc	vacask	no		
+dc/device_bjt_npn_early	dc	espice	right		yes
+dc/device_bjt_npn_early	dc	ngspice	right		
+dc/device_bjt_npn_early	dc	xyce	close	1.28 i(vce) at 0.02: -7.56084e-06, here -7.57052e-06	yes
+dc/device_bjt_npn_early	dc	vacask	right		yes
+dc/device_bjt_npn_gummel	dc	espice	right		yes
+dc/device_bjt_npn_gummel	dc	ngspice	right		
+dc/device_bjt_npn_gummel	dc	xyce	right		yes
+dc/device_bjt_npn_gummel	dc	vacask	right		yes
+dc/device_bjt_npn_high_injection	dc	espice	right		yes
+dc/device_bjt_npn_high_injection	dc	ngspice	right		
+dc/device_bjt_npn_high_injection	dc	xyce	right		yes
+dc/device_bjt_npn_high_injection	dc	vacask	right		yes
+dc/device_bjt_npn_output	dc	espice	right		yes
+dc/device_bjt_npn_output	dc	ngspice	right		
+dc/device_bjt_npn_output	dc	xyce	close	1.34 i(vbe) at 0.05: -1.26467e-06, here -1.26638e-06	yes
+dc/device_bjt_npn_output	dc	vacask	right		yes
+dc/device_bjt_npn_saturation	dc	espice	right		yes
+dc/device_bjt_npn_saturation	dc	ngspice	right		
+dc/device_bjt_npn_saturation	dc	xyce	right		yes
+dc/device_bjt_npn_saturation	dc	vacask	right		yes
+dc/device_bjt_npn_temp	dc	espice	right		yes
+dc/device_bjt_npn_temp	dc	ngspice	right		
+dc/device_bjt_npn_temp	dc	xyce	right		yes
+dc/device_bjt_npn_temp	dc	vacask	right		yes
+dc/device_bjt_pnp_output	dc	espice	right		yes
+dc/device_bjt_pnp_output	dc	ngspice	right		
+dc/device_bjt_pnp_output	dc	xyce	close	1.34 i(veb) at 0.05: -1.28493e-06, here -1.28666e-06	yes
+dc/device_bjt_pnp_output	dc	vacask	right		yes
+dc/device_bsim1	dc	espice	right		yes
+dc/device_bsim1	dc	ngspice	right		
+dc/device_bsim1	dc	xyce	no		
+dc/device_bsim1	dc	vacask	no		
+dc/device_bsim2	dc	espice	right		yes
+dc/device_bsim2	dc	ngspice	right		
+dc/device_bsim2	dc	xyce	no		
+dc/device_bsim2	dc	vacask	no		
+dc/device_bsim2_ngspice	dc	espice	right		yes
+dc/device_bsim2_ngspice	dc	ngspice	right		
+dc/device_bsim2_ngspice	dc	xyce	no		
+dc/device_bsim2_ngspice	dc	vacask	no		
+dc/device_bsim3_body_effect	dc	espice	right		yes
+dc/device_bsim3_body_effect	dc	ngspice	right		
+dc/device_bsim3_body_effect	dc	xyce	right		yes
+dc/device_bsim3_body_effect	dc	vacask	right		yes
+dc/device_bsim3_output	dc	espice	right		yes
+dc/device_bsim3_output	dc	ngspice	right		
+dc/device_bsim3_output	dc	xyce	right		yes
+dc/device_bsim3_output	dc	vacask	right		yes
+dc/device_bsim3_pmos	dc	espice	right		yes
+dc/device_bsim3_pmos	dc	ngspice	right		
+dc/device_bsim3_pmos	dc	xyce	right		yes
+dc/device_bsim3_pmos	dc	vacask	right		yes
+dc/device_bsim3_temp	dc	espice	right		yes
+dc/device_bsim3_temp	dc	ngspice	right		
+dc/device_bsim3_temp	dc	xyce	right		yes
+dc/device_bsim3_temp	dc	vacask	right		yes
+dc/device_bsim3_transfer	dc	espice	right		yes
+dc/device_bsim3_transfer	dc	ngspice	right		
+dc/device_bsim3_transfer	dc	xyce	right		yes
+dc/device_bsim3_transfer	dc	vacask	right		yes
+dc/device_bsim4_output	dc	espice	right		yes
+dc/device_bsim4_output	dc	ngspice	right		
+dc/device_bsim4_output	dc	xyce	right		yes
+dc/device_bsim4_output	dc	vacask	right		yes
+dc/device_bsim4_pmos	dc	espice	right		yes
+dc/device_bsim4_pmos	dc	ngspice	right		
+dc/device_bsim4_pmos	dc	xyce	right		yes
+dc/device_bsim4_pmos	dc	vacask	right		yes
+dc/device_bsim4_transfer	dc	espice	right		yes
+dc/device_bsim4_transfer	dc	ngspice	right		
+dc/device_bsim4_transfer	dc	xyce	right		yes
+dc/device_bsim4_transfer	dc	vacask	right		yes
+dc/device_diode_breakdown	dc	espice	right		yes
+dc/device_diode_breakdown	dc	ngspice	right		
+dc/device_diode_breakdown	dc	xyce	right		yes
+dc/device_diode_breakdown	dc	vacask	right		yes
+dc/device_diode_high_injection	dc	espice	right		yes
+dc/device_diode_high_injection	dc	ngspice	right		
+dc/device_diode_high_injection	dc	xyce	off	103 i(v1) at 0.655: -0.00038705, here -0.000427073	yes
+dc/device_diode_high_injection	dc	vacask	right		yes
+dc/device_diode_iv_sweep	dc	espice	right		yes
+dc/device_diode_iv_sweep	dc	ngspice	right		
+dc/device_diode_iv_sweep	dc	xyce	right		yes
+dc/device_diode_iv_sweep	dc	vacask	right		yes
+dc/device_diode_recombination	dc	espice	right		yes
+dc/device_diode_recombination	dc	ngspice	right		
+dc/device_diode_recombination	dc	xyce	right		yes
+dc/device_diode_recombination	dc	vacask	right		yes
+dc/device_diode_temp	dc	espice	right		yes
+dc/device_diode_temp	dc	ngspice	right		
+dc/device_diode_temp	dc	xyce	right		yes
+dc/device_diode_temp	dc	vacask	right		yes
+dc/device_hfet1_output	dc	espice	right		yes
+dc/device_hfet1_output	dc	ngspice	right		
+dc/device_hfet1_output	dc	xyce	no		
+dc/device_hfet1_output	dc	vacask	no		
+dc/device_hfet2_output	dc	espice	right		yes
+dc/device_hfet2_output	dc	ngspice	right		
+dc/device_hfet2_output	dc	xyce	no		
+dc/device_hfet2_output	dc	vacask	no		
+dc/device_hfet_id_vgs	dc	espice	right		yes
+dc/device_hfet_id_vgs	dc	ngspice	right		
+dc/device_hfet_id_vgs	dc	xyce	no		
+dc/device_hfet_id_vgs	dc	vacask	no		
+dc/device_hicum2_gummel	dc	espice	right		yes
+dc/device_hicum2_gummel	dc	ngspice	right		
+dc/device_hicum2_gummel	dc	xyce	right		yes
+dc/device_hicum2_gummel	dc	vacask	no		
+dc/device_hicum2_output	dc	espice	right		yes
+dc/device_hicum2_output	dc	ngspice	right		
+dc/device_hicum2_output	dc	xyce	right		yes
+dc/device_hicum2_output	dc	vacask	no		
+dc/device_hisim2	dc	espice	no		
+dc/device_hisim2	dc	ngspice	right		
+dc/device_hisim2	dc	xyce	no		
+dc/device_hisim2	dc	vacask	no		
+dc/device_hisimhv	dc	espice	no		
+dc/device_hisimhv	dc	ngspice	right		
+dc/device_hisimhv	dc	xyce	no		
+dc/device_hisimhv	dc	vacask	no		
+dc/device_jfet2	dc	espice	right		yes
+dc/device_jfet2	dc	ngspice	right		
+dc/device_jfet2	dc	xyce	off	915 i(vds) at 2.65: -6.25169e-05, here -5.30876e-06	yes
+dc/device_jfet2	dc	vacask	no		
+dc/device_jfet2_temp	dc	espice	close	1.75 i(vgs) at 0.45: -9.10283e-05, here -9.10363e-05	yes
+dc/device_jfet2_temp	dc	ngspice	right		
+dc/device_jfet2_temp	dc	xyce	off	1.84e+04 i(vgs) at 0.45: -9.10283e-05, here -0.00017501	yes
+dc/device_jfet2_temp	dc	vacask	no		
+dc/device_jfet_output	dc	espice	right		yes
+dc/device_jfet_output	dc	ngspice	right		
+dc/device_jfet_output	dc	xyce	right		yes
+dc/device_jfet_output	dc	vacask	right		yes
+dc/device_jfet_transfer	dc	espice	right		yes
+dc/device_jfet_transfer	dc	ngspice	right		
+dc/device_jfet_transfer	dc	xyce	right		yes
+dc/device_jfet_transfer	dc	vacask	right		yes
+dc/device_mesa_inverter	dc	espice	right		yes
+dc/device_mesa_inverter	dc	ngspice	right		
+dc/device_mesa_inverter	dc	xyce	no		
+dc/device_mesa_inverter	dc	vacask	no		
+dc/device_mesa_output	dc	espice	right		yes
+dc/device_mesa_output	dc	ngspice	right		
+dc/device_mesa_output	dc	xyce	no		
+dc/device_mesa_output	dc	vacask	no		
+dc/device_mesfet_output	dc	espice	right		yes
+dc/device_mesfet_output	dc	ngspice	right		
+dc/device_mesfet_output	dc	xyce	right		yes
+dc/device_mesfet_output	dc	vacask	right		yes
+dc/device_mesfet_subthreshold	dc	espice	right		yes
+dc/device_mesfet_subthreshold	dc	ngspice	right		
+dc/device_mesfet_subthreshold	dc	xyce	off	1e+03 i(vids) at -2.29e-15: 0.000457537, here 1.13707e-13	yes
+dc/device_mesfet_subthreshold	dc	vacask	right		yes
+dc/device_mesfet_transfer	dc	espice	right		yes
+dc/device_mesfet_transfer	dc	ngspice	right		
+dc/device_mesfet_transfer	dc	xyce	right		yes
+dc/device_mesfet_transfer	dc	vacask	right		yes
+dc/device_mos1_body_effect	dc	espice	right		yes
+dc/device_mos1_body_effect	dc	ngspice	right		
+dc/device_mos1_body_effect	dc	xyce	right		yes
+dc/device_mos1_body_effect	dc	vacask	right		yes
+dc/device_mos1_output	dc	espice	right		yes
+dc/device_mos1_output	dc	ngspice	right		
+dc/device_mos1_output	dc	xyce	right		yes
+dc/device_mos1_output	dc	vacask	right		yes
+dc/device_mos1_pmos	dc	espice	right		yes
+dc/device_mos1_pmos	dc	ngspice	right		
+dc/device_mos1_pmos	dc	xyce	right		yes
+dc/device_mos1_pmos	dc	vacask	right		yes
+dc/device_mos1_subthreshold	dc	espice	right		yes
+dc/device_mos1_subthreshold	dc	ngspice	right		
+dc/device_mos1_subthreshold	dc	xyce	right		yes
+dc/device_mos1_subthreshold	dc	vacask	right		yes
+dc/device_mos1_temp	dc	espice	right		yes
+dc/device_mos1_temp	dc	ngspice	right		
+dc/device_mos1_temp	dc	xyce	off	7.46e+03 i(vds) at 0: -9.47651e-10, here -8.26307e-08	yes
+dc/device_mos1_temp	dc	vacask	right		yes
+dc/device_mos1_transfer	dc	espice	right		yes
+dc/device_mos1_transfer	dc	ngspice	right		
+dc/device_mos1_transfer	dc	xyce	right		yes
+dc/device_mos1_transfer	dc	vacask	right		yes
+dc/device_mos2	dc	espice	right		yes
+dc/device_mos2	dc	ngspice	right		
+dc/device_mos2	dc	xyce	right		yes
+dc/device_mos2	dc	vacask	right		yes
+dc/device_mos2_transfer	dc	espice	right		yes
+dc/device_mos2_transfer	dc	ngspice	right		
+dc/device_mos2_transfer	dc	xyce	right		yes
+dc/device_mos2_transfer	dc	vacask	right		yes
+dc/device_mos3	dc	espice	right		yes
+dc/device_mos3	dc	ngspice	right		
+dc/device_mos3	dc	xyce	right		yes
+dc/device_mos3	dc	vacask	stops	exit 0: Solution component is not finite. | Analysis 'dc1' aborted. | Sweep aborted @ 1/11 (0), 3/201 (0.05).	yes
+dc/device_mos3_transfer	dc	espice	right		yes
+dc/device_mos3_transfer	dc	ngspice	right		
+dc/device_mos3_transfer	dc	xyce	right		yes
+dc/device_mos3_transfer	dc	vacask	stops	exit 0: Solution component is not finite. | Analysis 'dc1' aborted. | Sweep aborted @ 1/501 (0).	yes
+dc/device_mos6	dc	espice	right		yes
+dc/device_mos6	dc	ngspice	right		
+dc/device_mos6	dc	xyce	off	167 i(vds) at 5: -0.00133637, here -0.00111364	yes
+dc/device_mos6	dc	vacask	no		
+dc/device_mos9	dc	espice	right		yes
+dc/device_mos9	dc	ngspice	right		
+dc/device_mos9	dc	xyce	no		
+dc/device_mos9	dc	vacask	no		
+dc/device_resistor_temp	dc	espice	right		
+dc/device_resistor_temp	dc	ngspice	right		
+dc/device_resistor_temp	dc	xyce	right		
+dc/device_resistor_temp	dc	vacask	right		
+dc/device_vbic_forced_output	dc	espice	right		yes
+dc/device_vbic_forced_output	dc	ngspice	off	295 i(vb) at 4.75: 2.04504e-07, here 2.00955e-07	
+dc/device_vbic_forced_output	dc	xyce	off	2.17e+06 i(vb) at 4.75: 2.04504e-07, here -2.5893e-05	yes
+dc/device_vbic_forced_output	dc	vacask	off	2.17e+06 i(vb) at 4.75: 2.04504e-07, here -2.5893e-05	yes
+dc/device_vbic_gummel	dc	espice	right		yes
+dc/device_vbic_gummel	dc	ngspice	right		
+dc/device_vbic_gummel	dc	xyce	right		yes
+dc/device_vbic_gummel	dc	vacask	right		yes
+dc/device_vbic_output	dc	espice	right		yes
+dc/device_vbic_output	dc	ngspice	right		
+dc/device_vbic_output	dc	xyce	right		yes
+dc/device_vbic_output	dc	vacask	right		yes
+dc/device_vbic_temp	dc	espice	right		yes
+dc/device_vbic_temp	dc	ngspice	right		
+dc/device_vbic_temp	dc	xyce	off	73.7 i(vb) at 0.2: 1.07969e-09, here 2.62992e-10	yes
+dc/device_vbic_temp	dc	vacask	off	73.7 i(vb) at 0.2: 1.07969e-09, here 2.62992e-10	yes
+dc/device_vdmos_output	dc	espice	right		yes
+dc/device_vdmos_output	dc	ngspice	right		
+dc/device_vdmos_output	dc	xyce	no		
+dc/device_vdmos_output	dc	vacask	right		yes
+dc/diode_area_sidewall	dc	espice	off	3.88e+07 i(va) at -6.3: 0.000460685, here 0.0183127	yes
+dc/diode_area_sidewall	dc	ngspice	off	2.75e+07 i(va) at -6.35: 0.00119713, here 0.034125	
+dc/diode_area_sidewall	dc	xyce	no		
+dc/diode_area_sidewall	dc	vacask	stops	exit 0: Analysis 'dc1' aborted. | Sweep aborted @ 65/197 (-5.8).	yes
+dc/diode_forward	dc	espice	right		yes
+dc/diode_forward	dc	ngspice	right		
+dc/diode_forward	dc	xyce	close	1.68 i(vin) at 0.5: -2.27621e-06, here -2.27737e-06	yes
+dc/diode_forward	dc	vacask	right		yes
+dc/diode_reverse	dc	espice	right		yes
+dc/diode_reverse	dc	ngspice	right		
+dc/diode_reverse	dc	xyce	right		yes
+dc/diode_reverse	dc	vacask	right		yes
+dc/diode_reverse_continuation	dc	espice	right		yes
+dc/diode_reverse_continuation	dc	ngspice	right		
+dc/diode_reverse_continuation	dc	xyce	close	1.68 i(vin) at 0.5: -2.27621e-06, here -2.27737e-06	yes
+dc/diode_reverse_continuation	dc	vacask	right		yes
+dc/fine_step	dc	espice	right		
+dc/fine_step	dc	ngspice	right		
+dc/fine_step	dc	xyce	right		
+dc/fine_step	dc	vacask	right		
+dc/hysteresis_segments_schmitt	dc	espice	right		
+dc/hysteresis_segments_schmitt	dc	ngspice	right		
+dc/hysteresis_segments_schmitt	dc	xyce	right		
+dc/hysteresis_segments_schmitt	dc	vacask	right		
+dc/mixed_voltage_current	dc	espice	right		
+dc/mixed_voltage_current	dc	ngspice	right		
+dc/mixed_voltage_current	dc	xyce	right		
+dc/mixed_voltage_current	dc	vacask	right		
+dc/nested_sources	dc	espice	right		
+dc/nested_sources	dc	ngspice	right		
+dc/nested_sources	dc	xyce	right		
+dc/nested_sources	dc	vacask	right		
+dc/nodeset_sweep_latch	dc	espice	right		
+dc/nodeset_sweep_latch	dc	ngspice	right		
+dc/nodeset_sweep_latch	dc	xyce	right		yes
+dc/nodeset_sweep_latch	dc	vacask	off	1e+03 v(x) at 0: 0.994902, here -6.66134e-16	yes
+dc/nondivisible_stop	dc	espice	right		
+dc/nondivisible_stop	dc	ngspice	right		
+dc/nondivisible_stop	dc	xyce	right		
+dc/nondivisible_stop	dc	vacask	right		yes
+dc/param_source_collision	dc	espice	right		
+dc/param_source_collision	dc	ngspice	right		
+dc/param_source_collision	dc	xyce	off	8e+08 v(b) at 1: 5, here 1	
+dc/param_source_collision	dc	vacask	right		
+dc/param_sweep	dc	espice	right		yes
+dc/param_sweep	dc	ngspice	no		
+dc/param_sweep	dc	xyce	right		yes
+dc/param_sweep	dc	vacask	right		yes
+dc/resistor_sweep	dc	espice	right		
+dc/resistor_sweep	dc	ngspice	right		
+dc/resistor_sweep	dc	xyce	right		
+dc/resistor_sweep	dc	vacask	right		
+dc/second_voltage_source	dc	espice	right		
+dc/second_voltage_source	dc	ngspice	right		
+dc/second_voltage_source	dc	xyce	right		
+dc/second_voltage_source	dc	vacask	right		
+dc/single_point	dc	espice	right		
+dc/single_point	dc	ngspice	right		
+dc/single_point	dc	xyce	right		
+dc/single_point	dc	vacask	right		yes
+dc/vdmos_quasi_saturation	dc	espice	right		yes
+dc/vdmos_quasi_saturation	dc	ngspice	right		
+dc/vdmos_quasi_saturation	dc	xyce	no		
+dc/vdmos_quasi_saturation	dc	vacask	right		yes
+dc/zero_crossing	dc	espice	right		
+dc/zero_crossing	dc	ngspice	right		
+dc/zero_crossing	dc	xyce	right		
+dc/zero_crossing	dc	vacask	right		
+dcmatch/divider_0_1000	dcmatch	espice	no		
+dcmatch/divider_0_1000	dcmatch	ngspice	no		
+dcmatch/divider_0_1000	dcmatch	xyce	no		
+dcmatch/divider_0_1000	dcmatch	vacask	no		
+dcmatch/divider_10_1000	dcmatch	espice	no		
+dcmatch/divider_10_1000	dcmatch	ngspice	no		
+dcmatch/divider_10_1000	dcmatch	xyce	no		
+dcmatch/divider_10_1000	dcmatch	vacask	no		
+dcmatch/divider_1_0p001	dcmatch	espice	no		
+dcmatch/divider_1_0p001	dcmatch	ngspice	no		
+dcmatch/divider_1_0p001	dcmatch	xyce	no		
+dcmatch/divider_1_0p001	dcmatch	vacask	no		
+dcmatch/high_resistance	dcmatch	espice	no		
+dcmatch/high_resistance	dcmatch	ngspice	no		
+dcmatch/high_resistance	dcmatch	xyce	no		
+dcmatch/high_resistance	dcmatch	vacask	no		
+dcmatch/pelgrom_expression	dcmatch	espice	no		
+dcmatch/pelgrom_expression	dcmatch	ngspice	no		
+dcmatch/pelgrom_expression	dcmatch	xyce	no		
+dcmatch/pelgrom_expression	dcmatch	vacask	no		
+dcmatch/pelgrom_expression_ngspice	dcmatch	espice	no		
+dcmatch/pelgrom_expression_ngspice	dcmatch	ngspice	no		
+dcmatch/pelgrom_expression_ngspice	dcmatch	xyce	no		
+dcmatch/pelgrom_expression_ngspice	dcmatch	vacask	no		
+dcmatch/sky130_pdk_mismatch	dcmatch	espice	no		
+dcmatch/sky130_pdk_mismatch	dcmatch	ngspice	no		
+dcmatch/sky130_pdk_mismatch	dcmatch	xyce	no		
+dcmatch/sky130_pdk_mismatch	dcmatch	vacask	no		
+dcmatch/unit_source	dcmatch	espice	no		
+dcmatch/unit_source	dcmatch	ngspice	no		
+dcmatch/unit_source	dcmatch	xyce	no		
+dcmatch/unit_source	dcmatch	vacask	no		
+dcmatch/zero_source	dcmatch	espice	no		
+dcmatch/zero_source	dcmatch	ngspice	no		
+dcmatch/zero_source	dcmatch	xyce	no		
+dcmatch/zero_source	dcmatch	vacask	no		
+disto/bench_disto_bjt_ce	disto	espice	no		
+disto/bench_disto_bjt_ce	disto	ngspice	right		
+disto/bench_disto_bjt_ce	disto	xyce	no		
+disto/bench_disto_bjt_ce	disto	vacask	no		
+disto/bench_disto_diode_clipper	disto	espice	no		
+disto/bench_disto_diode_clipper	disto	ngspice	right		
+disto/bench_disto_diode_clipper	disto	xyce	no		
+disto/bench_disto_diode_clipper	disto	vacask	no		
+disto/bench_disto_mos_cs	disto	espice	no		
+disto/bench_disto_mos_cs	disto	ngspice	right		
+disto/bench_disto_mos_cs	disto	xyce	no		
+disto/bench_disto_mos_cs	disto	vacask	no		
+disto/bjt_caps	disto	espice	no		
+disto/bjt_caps	disto	ngspice	right		
+disto/bjt_caps	disto	xyce	no		
+disto/bjt_caps	disto	vacask	no		
+disto/diode_0p001	disto	espice	no		
+disto/diode_0p001	disto	ngspice	the oracle itself	distortion - 2nd harmonic, distortion - 3rd harmonic	
+disto/diode_0p001	disto	xyce	no		
+disto/diode_0p001	disto	vacask	no		
+disto/diode_0p002	disto	espice	no		
+disto/diode_0p002	disto	ngspice	the oracle itself	distortion - 2nd harmonic, distortion - 3rd harmonic	
+disto/diode_0p002	disto	xyce	no		
+disto/diode_0p002	disto	vacask	no		
+disto/diode_0p01	disto	espice	no		
+disto/diode_0p01	disto	ngspice	the oracle itself	distortion - 2nd harmonic, distortion - 3rd harmonic	
+disto/diode_0p01	disto	xyce	no		
+disto/diode_0p01	disto	vacask	no		
+disto/diode_cap	disto	espice	no		
+disto/diode_cap	disto	ngspice	right		
+disto/diode_cap	disto	xyce	no		
+disto/diode_cap	disto	vacask	no		
+disto/linear_divider_0p001	disto	espice	no		
+disto/linear_divider_0p001	disto	ngspice	the oracle itself	distortion - 2nd harmonic, distortion - 3rd harmonic	
+disto/linear_divider_0p001	disto	xyce	no		
+disto/linear_divider_0p001	disto	vacask	no		
+disto/linear_divider_0p01	disto	espice	no		
+disto/linear_divider_0p01	disto	ngspice	the oracle itself	distortion - 2nd harmonic, distortion - 3rd harmonic	
+disto/linear_divider_0p01	disto	xyce	no		
+disto/linear_divider_0p01	disto	vacask	no		
+disto/linear_divider_0p1	disto	espice	no		
+disto/linear_divider_0p1	disto	ngspice	the oracle itself	distortion - 2nd harmonic, distortion - 3rd harmonic	
+disto/linear_divider_0p1	disto	xyce	no		
+disto/linear_divider_0p1	disto	vacask	no		
+disto/two_tone_bjt_caps	disto	espice	no		
+disto/two_tone_bjt_caps	disto	ngspice	right		
+disto/two_tone_bjt_caps	disto	xyce	no		
+disto/two_tone_bjt_caps	disto	vacask	no		
+disto/two_tone_bjt_ce	disto	espice	no		
+disto/two_tone_bjt_ce	disto	ngspice	right		
+disto/two_tone_bjt_ce	disto	xyce	no		
+disto/two_tone_bjt_ce	disto	vacask	no		
+disto/two_tone_diode	disto	espice	no		
+disto/two_tone_diode	disto	ngspice	right		
+disto/two_tone_diode	disto	xyce	no		
+disto/two_tone_diode	disto	vacask	no		
+disto/two_tone_diode_cap	disto	espice	no		
+disto/two_tone_diode_cap	disto	ngspice	right		
+disto/two_tone_diode_cap	disto	xyce	no		
+disto/two_tone_diode_cap	disto	vacask	no		
+disto/two_tone_diode_rc	disto	espice	no		
+disto/two_tone_diode_rc	disto	ngspice	right		
+disto/two_tone_diode_rc	disto	xyce	no		
+disto/two_tone_diode_rc	disto	vacask	no		
+envelope/dc_offset	envelope	espice	no		
+envelope/dc_offset	envelope	ngspice	no		
+envelope/dc_offset	envelope	xyce	no		
+envelope/dc_offset	envelope	vacask	no		
+envelope/dc_only	envelope	espice	no		
+envelope/dc_only	envelope	ngspice	no		
+envelope/dc_only	envelope	xyce	no		
+envelope/dc_only	envelope	vacask	no		
+envelope/negative_offset	envelope	espice	no		
+envelope/negative_offset	envelope	ngspice	no		
+envelope/negative_offset	envelope	xyce	no		
+envelope/negative_offset	envelope	vacask	no		
+envelope/rc_startup_0p001	envelope	espice	no		
+envelope/rc_startup_0p001	envelope	ngspice	no		
+envelope/rc_startup_0p001	envelope	xyce	no		
+envelope/rc_startup_0p001	envelope	vacask	no		
+envelope/rc_startup_1e-05	envelope	espice	no		
+envelope/rc_startup_1e-05	envelope	ngspice	no		
+envelope/rc_startup_1e-05	envelope	xyce	no		
+envelope/rc_startup_1e-05	envelope	vacask	no		
+envelope/sine	envelope	espice	no		
+envelope/sine	envelope	ngspice	no		
+envelope/sine	envelope	xyce	no		
+envelope/sine	envelope	vacask	no		
+envelope/zero	envelope	espice	no		
+envelope/zero	envelope	ngspice	no		
+envelope/zero	envelope	xyce	no		
+envelope/zero	envelope	vacask	no		
+four/dc_only	four	espice	right		
+four/dc_only	four	ngspice	right		
+four/dc_only	four	xyce	right		yes
+four/dc_only	four	vacask	no		
+four/deck_tran_window	four	espice	right		
+four/deck_tran_window	four	ngspice	right		
+four/deck_tran_window	four	xyce	right		yes
+four/deck_tran_window	four	vacask	no		
+four/differential_output	four	espice	right		
+four/differential_output	four	ngspice	right		
+four/differential_output	four	xyce	right		yes
+four/differential_output	four	vacask	no		
+four/harmonic_count_1	four	espice	right		
+four/harmonic_count_1	four	ngspice	no		
+four/harmonic_count_1	four	xyce	no		
+four/harmonic_count_1	four	vacask	no		
+four/harmonic_count_16	four	espice	right		
+four/harmonic_count_16	four	ngspice	no		
+four/harmonic_count_16	four	xyce	no		
+four/harmonic_count_16	four	vacask	no		
+four/harmonic_count_3	four	espice	right		
+four/harmonic_count_3	four	ngspice	no		
+four/harmonic_count_3	four	xyce	no		
+four/harmonic_count_3	four	vacask	no		
+four/multi_output	four	espice	right		
+four/multi_output	four	ngspice	right		
+four/multi_output	four	xyce	right		yes
+four/multi_output	four	vacask	no		
+four/offset	four	espice	right		
+four/offset	four	ngspice	right		
+four/offset	four	xyce	right		yes
+four/offset	four	vacask	no		
+four/phase_0	four	espice	right		
+four/phase_0	four	ngspice	right		
+four/phase_0	four	xyce	right		yes
+four/phase_0	four	vacask	no		
+four/phase_180	four	espice	right		
+four/phase_180	four	ngspice	right		
+four/phase_180	four	xyce	right		yes
+four/phase_180	four	vacask	no		
+four/phase_30	four	espice	right		
+four/phase_30	four	ngspice	right		
+four/phase_30	four	xyce	right		yes
+four/phase_30	four	vacask	no		
+four/phase_90	four	espice	right		
+four/phase_90	four	ngspice	right		
+four/phase_90	four	xyce	right		yes
+four/phase_90	four	vacask	no		
+four/polynomial_2	four	espice	right		
+four/polynomial_2	four	ngspice	right		
+four/polynomial_2	four	xyce	right		yes
+four/polynomial_2	four	vacask	no		
+four/polynomial_3	four	espice	right		
+four/polynomial_3	four	ngspice	right		
+four/polynomial_3	four	xyce	right		yes
+four/polynomial_3	four	vacask	no		
+four/sine	four	espice	right		
+four/sine	four	ngspice	right		
+four/sine	four	xyce	right		yes
+four/sine	four	vacask	no		
+hb/current_driven_rc	hb	espice	right		
+hb/current_driven_rc	hb	ngspice	no		
+hb/current_driven_rc	hb	xyce	right		
+hb/current_driven_rc	hb	vacask	right		
+hb/dc_offset	hb	espice	right		
+hb/dc_offset	hb	ngspice	no		
+hb/dc_offset	hb	xyce	right		
+hb/dc_offset	hb	vacask	right		
+hb/diode_clipper	hb	espice	right		
+hb/diode_clipper	hb	ngspice	no		
+hb/diode_clipper	hb	xyce	close	2.57 v(out) at 3.2e+04: 5.97726e-05, here 0.000192701	yes
+hb/diode_clipper	hb	vacask	close	2.98 v(out) at 3.1e+04: 6.00758e-05, here 0.00021419	yes
+hb/diode_rectifier_rc	hb	espice	right		
+hb/diode_rectifier_rc	hb	ngspice	no		
+hb/diode_rectifier_rc	hb	xyce	close	2.86 v(out) at 3.2e+04: 0.000124894, here 0.000278437	yes
+hb/diode_rectifier_rc	hb	vacask	close	5.01 v(out) at 2.8e+04: 0.000198537, here 0.000479091	yes
+hb/fast_rc	hb	espice	right		
+hb/fast_rc	hb	ngspice	no		
+hb/fast_rc	hb	xyce	right		
+hb/fast_rc	hb	vacask	right		
+hb/kinduc_pair	hb	espice	no		
+hb/kinduc_pair	hb	ngspice	no		
+hb/kinduc_pair	hb	xyce	no		
+hb/kinduc_pair	hb	vacask	stops	exit 0: Variable or constant 'sweep' not defined.	
+hb/lc_oscillator	hb	espice	right		
+hb/lc_oscillator	hb	ngspice	no		
+hb/lc_oscillator	hb	xyce	no		
+hb/lc_oscillator	hb	vacask	no		
+hb/negative_dc	hb	espice	right		
+hb/negative_dc	hb	ngspice	no		
+hb/negative_dc	hb	xyce	right		
+hb/negative_dc	hb	vacask	right		
+hb/one_harmonic	hb	espice	right		
+hb/one_harmonic	hb	ngspice	no		
+hb/one_harmonic	hb	xyce	right		
+hb/one_harmonic	hb	vacask	right		
+hb/polynomial_2	hb	espice	right		
+hb/polynomial_2	hb	ngspice	no		
+hb/polynomial_2	hb	xyce	right		
+hb/polynomial_2	hb	vacask	right		
+hb/polynomial_3	hb	espice	right		
+hb/polynomial_3	hb	ngspice	no		
+hb/polynomial_3	hb	xyce	right		
+hb/polynomial_3	hb	vacask	right		
+hb/rc	hb	espice	right		
+hb/rc	hb	ngspice	no		
+hb/rc	hb	xyce	right		
+hb/rc	hb	vacask	right		
+hb/rc_amplitude	hb	espice	right		
+hb/rc_amplitude	hb	ngspice	no		
+hb/rc_amplitude	hb	xyce	right		
+hb/rc_amplitude	hb	vacask	right		
+hb/ring_oscillator	hb	espice	right		
+hb/ring_oscillator	hb	ngspice	no		
+hb/ring_oscillator	hb	xyce	no		
+hb/ring_oscillator	hb	vacask	no		
+hb/subharms_cubic	hb	espice	no		
+hb/subharms_cubic	hb	ngspice	no		
+hb/subharms_cubic	hb	xyce	no		
+hb/subharms_cubic	hb	vacask	no		
+hb/subharms_two_tone_square	hb	espice	no		
+hb/subharms_two_tone_square	hb	ngspice	no		
+hb/subharms_two_tone_square	hb	xyce	no		
+hb/subharms_two_tone_square	hb	vacask	no		
+hb/sweep_two_tone_cubic	hb	espice	no		
+hb/sweep_two_tone_cubic	hb	ngspice	no		
+hb/sweep_two_tone_cubic	hb	xyce	no		
+hb/sweep_two_tone_cubic	hb	vacask	no		
+hb/three_tone_cubic	hb	espice	no		
+hb/three_tone_cubic	hb	ngspice	no		
+hb/three_tone_cubic	hb	xyce	no		
+hb/three_tone_cubic	hb	vacask	no		
+hb/two_tone_box_square	hb	espice	no		
+hb/two_tone_box_square	hb	ngspice	no		
+hb/two_tone_box_square	hb	xyce	no		
+hb/two_tone_box_square	hb	vacask	no		
+hb/two_tone_cubic_im3	hb	espice	no		
+hb/two_tone_cubic_im3	hb	ngspice	no		
+hb/two_tone_cubic_im3	hb	xyce	no		
+hb/two_tone_cubic_im3	hb	vacask	no		
+hb/two_tone_diode	hb	espice	no		
+hb/two_tone_diode	hb	ngspice	no		
+hb/two_tone_diode	hb	xyce	no		
+hb/two_tone_diode	hb	vacask	no		
+hb/two_tone_diode_vacask	hb	espice	no		
+hb/two_tone_diode_vacask	hb	ngspice	no		
+hb/two_tone_diode_vacask	hb	xyce	no		
+hb/two_tone_diode_vacask	hb	vacask	no		
+hbac/ideal_multiplier	hbac	espice	right		
+hbac/ideal_multiplier	hbac	ngspice	no		
+hbac/ideal_multiplier	hbac	xyce	no		
+hbac/ideal_multiplier	hbac	vacask	no		
+hbac/multitone_multiplier	hbac	espice	no		
+hbac/multitone_multiplier	hbac	ngspice	no		
+hbac/multitone_multiplier	hbac	xyce	no		
+hbac/multitone_multiplier	hbac	vacask	no		
+hbac/multitone_rc	hbac	espice	no		
+hbac/multitone_rc	hbac	ngspice	no		
+hbac/multitone_rc	hbac	xyce	no		
+hbac/multitone_rc	hbac	vacask	no		
+hbac/rc	hbac	espice	right		
+hbac/rc	hbac	ngspice	no		
+hbac/rc	hbac	xyce	no		
+hbac/rc	hbac	vacask	no		
+hbac/ss_tone_multiplier	hbac	espice	no		
+hbac/ss_tone_multiplier	hbac	ngspice	no		
+hbac/ss_tone_multiplier	hbac	xyce	no		
+hbac/ss_tone_multiplier	hbac	vacask	no		
+hbac/two_poles_hspice	hbac	espice	right		
+hbac/two_poles_hspice	hbac	ngspice	no		
+hbac/two_poles_hspice	hbac	xyce	no		
+hbac/two_poles_hspice	hbac	vacask	no		
+hbnoise/differential_rc	hbnoise	espice	right		
+hbnoise/differential_rc	hbnoise	ngspice	no		
+hbnoise/differential_rc	hbnoise	xyce	no		
+hbnoise/differential_rc	hbnoise	vacask	no		
+hbnoise/lti_rc	hbnoise	espice	right		
+hbnoise/lti_rc	hbnoise	ngspice	no		
+hbnoise/lti_rc	hbnoise	xyce	no		
+hbnoise/lti_rc	hbnoise	vacask	no		
+hbnoise/lti_rc_hspice	hbnoise	espice	right		
+hbnoise/lti_rc_hspice	hbnoise	ngspice	no		
+hbnoise/lti_rc_hspice	hbnoise	xyce	no		
+hbnoise/lti_rc_hspice	hbnoise	vacask	no		
+hbnoise/multiplier_1	hbnoise	espice	right		
+hbnoise/multiplier_1	hbnoise	ngspice	no		
+hbnoise/multiplier_1	hbnoise	xyce	no		
+hbnoise/multiplier_1	hbnoise	vacask	no		
+hbnoise/multiplier_2	hbnoise	espice	right		
+hbnoise/multiplier_2	hbnoise	ngspice	no		
+hbnoise/multiplier_2	hbnoise	xyce	no		
+hbnoise/multiplier_2	hbnoise	vacask	no		
+hbnoise/multitone_multiplier	hbnoise	espice	no		
+hbnoise/multitone_multiplier	hbnoise	ngspice	no		
+hbnoise/multitone_multiplier	hbnoise	xyce	no		
+hbnoise/multitone_multiplier	hbnoise	vacask	no		
+hbxf/multitone_rc	hbxf	espice	no		
+hbxf/multitone_rc	hbxf	ngspice	no		
+hbxf/multitone_rc	hbxf	xyce	no		
+hbxf/multitone_rc	hbxf	vacask	no		
+hbxf/rc	hbxf	espice	no		
+hbxf/rc	hbxf	ngspice	no		
+hbxf/rc	hbxf	xyce	no		
+hbxf/rc	hbxf	vacask	no		
+hbxf/two_poles_hspice	hbxf	espice	no		
+hbxf/two_poles_hspice	hbxf	ngspice	no		
+hbxf/two_poles_hspice	hbxf	xyce	no		
+hbxf/two_poles_hspice	hbxf	vacask	no		
+hdl/a09_absdelay_accepted_only	tran	espice	no		
+hdl/a09_absdelay_accepted_only	tran	ngspice	no		
+hdl/a09_absdelay_accepted_only	tran	xyce	no		
+hdl/a09_absdelay_accepted_only	tran	vacask	no		
+hdl/a09_abstime_per_attempt	tran	espice	no		
+hdl/a09_abstime_per_attempt	tran	ngspice	no		
+hdl/a09_abstime_per_attempt	tran	xyce	no		
+hdl/a09_abstime_per_attempt	tran	vacask	no		
+hdl/a09_analog_initial_once	tran	espice	no		
+hdl/a09_analog_initial_once	tran	ngspice	no		
+hdl/a09_analog_initial_once	tran	xyce	no		
+hdl/a09_analog_initial_once	tran	vacask	no		
+hdl/a09_analog_initial_once_lanes	tran	espice	no		
+hdl/a09_analog_initial_once_lanes	tran	ngspice	no		
+hdl/a09_analog_initial_once_lanes	tran	xyce	no		
+hdl/a09_analog_initial_once_lanes	tran	vacask	no		
+hdl/a09_cross_count_revert	tran	espice	no		
+hdl/a09_cross_count_revert	tran	ngspice	no		
+hdl/a09_cross_count_revert	tran	xyce	no		
+hdl/a09_cross_count_revert	tran	vacask	no		
+hdl/a09_idt_bystander_reject	tran	espice	no		
+hdl/a09_idt_bystander_reject	tran	ngspice	no		
+hdl/a09_idt_bystander_reject	tran	xyce	no		
+hdl/a09_idt_bystander_reject	tran	vacask	no		
+hdl/a09_idt_lte_reject	tran	espice	no		
+hdl/a09_idt_lte_reject	tran	ngspice	no		
+hdl/a09_idt_lte_reject	tran	xyce	no		
+hdl/a09_idt_lte_reject	tran	vacask	no		
+hdl/a09_idt_ramp_clean	tran	espice	no		
+hdl/a09_idt_ramp_clean	tran	ngspice	no		
+hdl/a09_idt_ramp_clean	tran	xyce	no		
+hdl/a09_idt_ramp_clean	tran	vacask	no		
+hdl/a09_idt_self_reject	tran	espice	no		
+hdl/a09_idt_self_reject	tran	ngspice	no		
+hdl/a09_idt_self_reject	tran	xyce	no		
+hdl/a09_idt_self_reject	tran	vacask	no		
+hdl/a09_limit_root_transient	tran	espice	no		
+hdl/a09_limit_root_transient	tran	ngspice	no		
+hdl/a09_limit_root_transient	tran	xyce	no		
+hdl/a09_limit_root_transient	tran	vacask	no		
+hdl/verilog_adder_op	op	espice	no		
+hdl/verilog_adder_op	op	ngspice	no		
+hdl/verilog_adder_op	op	xyce	no		
+hdl/verilog_adder_op	op	vacask	no		
+hdl/verilog_d2a_rc	tran	espice	no		
+hdl/verilog_d2a_rc	tran	ngspice	no		
+hdl/verilog_d2a_rc	tran	xyce	no		
+hdl/verilog_d2a_rc	tran	vacask	no		
+hdl/verilog_inverter	op	espice	no		
+hdl/verilog_inverter	op	ngspice	no		
+hdl/verilog_inverter	op	xyce	no		
+hdl/verilog_inverter	op	vacask	no		
+hdl/verilog_tff_hysteresis	tran	espice	no		
+hdl/verilog_tff_hysteresis	tran	ngspice	no		
+hdl/verilog_tff_hysteresis	tran	xyce	no		
+hdl/verilog_tff_hysteresis	tran	vacask	no		
+hdl/veriloga_diode_clamp	op	espice	no		
+hdl/veriloga_diode_clamp	op	ngspice	no		
+hdl/veriloga_diode_clamp	op	xyce	no		
+hdl/veriloga_diode_clamp	op	vacask	no		
+hdl/veriloga_idt_ac	op+ac	espice	no		
+hdl/veriloga_idt_ac	op+ac	ngspice	no		
+hdl/veriloga_idt_ac	op+ac	xyce	no		
+hdl/veriloga_idt_ac	op+ac	vacask	no		
+hdl/veriloga_idt_uic	tran	espice	no		
+hdl/veriloga_idt_uic	tran	ngspice	no		
+hdl/veriloga_idt_uic	tran	xyce	no		
+hdl/veriloga_idt_uic	tran	vacask	no		
+hdl/veriloga_internal_node	op	espice	no		
+hdl/veriloga_internal_node	op	ngspice	no		
+hdl/veriloga_internal_node	op	xyce	no		
+hdl/veriloga_internal_node	op	vacask	no		
+hdl/veriloga_limit	op	espice	no		
+hdl/veriloga_limit	op	ngspice	no		
+hdl/veriloga_limit	op	xyce	no		
+hdl/veriloga_limit	op	vacask	no		
+hdl/veriloga_optran_timer	tran	espice	no		
+hdl/veriloga_optran_timer	tran	ngspice	no		
+hdl/veriloga_optran_timer	tran	xyce	no		
+hdl/veriloga_optran_timer	tran	vacask	no		
+hdl/veriloga_parallel	op	espice	no		
+hdl/veriloga_parallel	op	ngspice	no		
+hdl/veriloga_parallel	op	xyce	no		
+hdl/veriloga_parallel	op	vacask	no		
+hdl/veriloga_res_divider	op	espice	no		
+hdl/veriloga_res_divider	op	ngspice	no		
+hdl/veriloga_res_divider	op	xyce	no		
+hdl/veriloga_res_divider	op	vacask	no		
+hdl/veriloga_simparam	op	espice	no		
+hdl/veriloga_simparam	op	ngspice	no		
+hdl/veriloga_simparam	op	xyce	no		
+hdl/veriloga_simparam	op	vacask	no		
+hdl/veriloga_simparam_homotopy	op	espice	no		
+hdl/veriloga_simparam_homotopy	op	ngspice	no		
+hdl/veriloga_simparam_homotopy	op	xyce	no		
+hdl/veriloga_simparam_homotopy	op	vacask	no		
+hdl/veriloga_strobe	op	espice	no		
+hdl/veriloga_strobe	op	ngspice	no		
+hdl/veriloga_strobe	op	xyce	no		
+hdl/veriloga_strobe	op	vacask	no		
+hdl/veriloga_systf_task	op	espice	no		
+hdl/veriloga_systf_task	op	ngspice	no		
+hdl/veriloga_systf_task	op	xyce	no		
+hdl/veriloga_systf_task	op	vacask	no		
+hdl/veriloga_timer_rearm	tran	espice	no		
+hdl/veriloga_timer_rearm	tran	ngspice	no		
+hdl/veriloga_timer_rearm	tran	xyce	no		
+hdl/veriloga_timer_rearm	tran	vacask	no		
+hdl/veriloga_trailing_port_floats	op	espice	no		
+hdl/veriloga_trailing_port_floats	op	ngspice	no		
+hdl/veriloga_trailing_port_floats	op	xyce	no		
+hdl/veriloga_trailing_port_floats	op	vacask	no		
+hdl/veriloga_transition_reject	tran	espice	no		
+hdl/veriloga_transition_reject	tran	ngspice	no		
+hdl/veriloga_transition_reject	tran	xyce	no		
+hdl/veriloga_transition_reject	tran	vacask	no		
+hdl/veriloga_vpi_app	op	espice	no		
+hdl/veriloga_vpi_app	op	ngspice	no		
+hdl/veriloga_vpi_app	op	xyce	no		
+hdl/veriloga_vpi_app	op	vacask	no		
+hdl/veriloga_vpi_callbacks	tran	espice	no		
+hdl/veriloga_vpi_callbacks	tran	ngspice	no		
+hdl/veriloga_vpi_callbacks	tran	xyce	no		
+hdl/veriloga_vpi_callbacks	tran	vacask	no		
+hdl/veriloga_wide_ladder	op	espice	no		
+hdl/veriloga_wide_ladder	op	ngspice	no		
+hdl/veriloga_wide_ladder	op	xyce	no		
+hdl/veriloga_wide_ladder	op	vacask	no		
+hspice/ac_poi	ac	espice	no		
+hspice/ac_poi	ac	ngspice	no		
+hspice/ac_poi	ac	xyce	no		
+hspice/ac_poi	ac	vacask	no		
+hspice/ac_poi_ngspice	ac	espice	no		
+hspice/ac_poi_ngspice	ac	ngspice	no		
+hspice/ac_poi_ngspice	ac	xyce	no		
+hspice/ac_poi_ngspice	ac	vacask	no		
+hspice/behavioural_capacitor_ctype0	tran	espice	no		
+hspice/behavioural_capacitor_ctype0	tran	ngspice	no		
+hspice/behavioural_capacitor_ctype0	tran	xyce	no		
+hspice/behavioural_capacitor_ctype0	tran	vacask	no		
+hspice/behavioural_capacitor_ctype1	tran	espice	no		
+hspice/behavioural_capacitor_ctype1	tran	ngspice	no		
+hspice/behavioural_capacitor_ctype1	tran	xyce	no		
+hspice/behavioural_capacitor_ctype1	tran	vacask	no		
+hspice/behavioural_inductor_ltype	tran	espice	no		
+hspice/behavioural_inductor_ltype	tran	ngspice	no		
+hspice/behavioural_inductor_ltype	tran	xyce	no		
+hspice/behavioural_inductor_ltype	tran	vacask	no		
+hspice/behavioural_resistor	dc	espice	right		yes
+hspice/behavioural_resistor	dc	ngspice	off	4.99e+03 i(vc) at -2: -0.00181818, here -0.00182726	yes
+hspice/behavioural_resistor	dc	xyce	right		yes
+hspice/behavioural_resistor	dc	vacask	right		yes
+hspice/behavioural_sources	op	espice	right		
+hspice/behavioural_sources	op	ngspice	right		
+hspice/behavioural_sources	op	xyce	right		
+hspice/behavioural_sources	op	vacask	right		
+hspice/behavioural_time_delay	tran	espice	no		
+hspice/behavioural_time_delay	tran	ngspice	no		
+hspice/behavioural_time_delay	tran	xyce	no		
+hspice/behavioural_time_delay	tran	vacask	no		
+hspice/checks	tran	espice	no		
+hspice/checks	tran	ngspice	no		
+hspice/checks	tran	xyce	no		
+hspice/checks	tran	vacask	no		
+hspice/checks_ngspice	tran	espice	no		
+hspice/checks_ngspice	tran	ngspice	no		
+hspice/checks_ngspice	tran	xyce	no		
+hspice/checks_ngspice	tran	vacask	no		
+hspice/connect	op	espice	no		
+hspice/connect	op	ngspice	no		
+hspice/connect	op	xyce	no		
+hspice/connect	op	vacask	no		
+hspice/connect_ngspice	op	espice	no		
+hspice/connect_ngspice	op	ngspice	no		
+hspice/connect_ngspice	op	xyce	no		
+hspice/connect_ngspice	op	vacask	no		
+hspice/cshunt_delmax	tran	espice	right		yes
+hspice/cshunt_delmax	tran	ngspice	right		yes
+hspice/cshunt_delmax	tran	xyce	no		
+hspice/cshunt_delmax	tran	vacask	no		
+hspice/cshunt_delmax_ngspice	tran	espice	no		
+hspice/cshunt_delmax_ngspice	tran	ngspice	right		
+hspice/cshunt_delmax_ngspice	tran	xyce	no		
+hspice/cshunt_delmax_ngspice	tran	vacask	no		
+hspice/dc_dec_grid	dc	espice	no		
+hspice/dc_dec_grid	dc	ngspice	no		
+hspice/dc_dec_grid	dc	xyce	right		yes
+hspice/dc_dec_grid	dc	vacask	right		yes
+hspice/dc_dec_grid_ngspice	dc	espice	no		
+hspice/dc_dec_grid_ngspice	dc	ngspice	no		
+hspice/dc_dec_grid_ngspice	dc	xyce	no		
+hspice/dc_dec_grid_ngspice	dc	vacask	no		
+hspice/dc_poi_grid	dc	espice	no		
+hspice/dc_poi_grid	dc	ngspice	no		
+hspice/dc_poi_grid	dc	xyce	no		
+hspice/dc_poi_grid	dc	vacask	right		yes
+hspice/dc_poi_grid_ngspice	dc	espice	no		
+hspice/dc_poi_grid_ngspice	dc	ngspice	no		
+hspice/dc_poi_grid_ngspice	dc	xyce	no		
+hspice/dc_poi_grid_ngspice	dc	vacask	no		
+hspice/dc_start_stop	dc	espice	right		yes
+hspice/dc_start_stop	dc	ngspice	right		yes
+hspice/dc_start_stop	dc	xyce	right		yes
+hspice/dc_start_stop	dc	vacask	right		yes
+hspice/dcvolt_uic	tran	espice	right		yes
+hspice/dcvolt_uic	tran	ngspice	right		yes
+hspice/dcvolt_uic	tran	xyce	right		yes
+hspice/dcvolt_uic	tran	vacask	no		
+hspice/fft_hann	fft	espice	right		
+hspice/fft_hann	fft	ngspice	no		
+hspice/fft_hann	fft	xyce	nothing to compare	transient analysis	yes
+hspice/fft_hann	fft	vacask	no		
+hspice/fft_hann_ngspice	fft	espice	right		
+hspice/fft_hann_ngspice	fft	ngspice	no		
+hspice/fft_hann_ngspice	fft	xyce	nothing to compare	transient analysis	yes
+hspice/fft_hann_ngspice	fft	vacask	no		
+hspice/fft_kaiser	fft	espice	right		
+hspice/fft_kaiser	fft	ngspice	no		
+hspice/fft_kaiser	fft	xyce	no		
+hspice/fft_kaiser	fft	vacask	no		
+hspice/fft_kaiser_ngspice	fft	espice	right		
+hspice/fft_kaiser_ngspice	fft	ngspice	no		
+hspice/fft_kaiser_ngspice	fft	xyce	no		
+hspice/fft_kaiser_ngspice	fft	vacask	no		
+hspice/fft_meas	fft	espice	stops	exit 2: deck.x.cir:14: refused: a measurement is over 'tran', 'ac' or 'dc' | deck.x.cir:15: refused: a measurement is over 'tran', 'ac' or 'dc' | deck.x.cir:16: refused: a measurement is over 'tran', 'ac' or 'dc'	
+hspice/fft_meas	fft	ngspice	no		
+hspice/fft_meas	fft	xyce	no		
+hspice/fft_meas	fft	vacask	no		
+hspice/fft_meas_ngspice	fft	espice	stops	exit 2: deck.x.cir:17: refused: a measurement is over 'tran', 'ac' or 'dc' | deck.x.cir:18: refused: a measurement is over 'tran', 'ac' or 'dc' | deck.x.cir:19: refused: a measurement is over 'tran', 'ac' or 'dc'	
+hspice/fft_meas_ngspice	fft	ngspice	no		
+hspice/fft_meas_ngspice	fft	xyce	no		
+hspice/fft_meas_ngspice	fft	vacask	no		
+hspice/fft_rect	fft	espice	right		
+hspice/fft_rect	fft	ngspice	no		
+hspice/fft_rect	fft	xyce	nothing to compare	transient analysis	yes
+hspice/fft_rect	fft	vacask	no		
+hspice/fft_rect_ngspice	fft	espice	right		
+hspice/fft_rect_ngspice	fft	ngspice	no		
+hspice/fft_rect_ngspice	fft	xyce	nothing to compare	transient analysis	yes
+hspice/fft_rect_ngspice	fft	vacask	no		
+hspice/gmindc	op	espice	right		yes
+hspice/gmindc	op	ngspice	right		yes
+hspice/gmindc	op	xyce	right		yes
+hspice/gmindc	op	vacask	right		yes
+hspice/gshunt	op	espice	no		
+hspice/gshunt	op	ngspice	right		yes
+hspice/gshunt	op	xyce	no		
+hspice/gshunt	op	vacask	right		yes
+hspice/gshunt_ngspice	op	espice	no		
+hspice/gshunt_ngspice	op	ngspice	off	9.98e+05 v(a): 0.5, here 1	
+hspice/gshunt_ngspice	op	xyce	no		
+hspice/gshunt_ngspice	op	vacask	no		
+hspice/hblin_mixer	hblin	espice	no		
+hspice/hblin_mixer	hblin	ngspice	no		
+hspice/hblin_mixer	hblin	xyce	no		
+hspice/hblin_mixer	hblin	vacask	no		
+hspice/hblin_mixer_ngspice	hblin	espice	no		
+hspice/hblin_mixer_ngspice	hblin	ngspice	no		
+hspice/hblin_mixer_ngspice	hblin	xyce	no		
+hspice/hblin_mixer_ngspice	hblin	vacask	no		
+hspice/hblin_noise	hblin	espice	no		
+hspice/hblin_noise	hblin	ngspice	no		
+hspice/hblin_noise	hblin	xyce	no		
+hspice/hblin_noise	hblin	vacask	no		
+hspice/hblin_noise_ngspice	hblin	espice	no		
+hspice/hblin_noise_ngspice	hblin	ngspice	no		
+hspice/hblin_noise_ngspice	hblin	xyce	no		
+hspice/hblin_noise_ngspice	hblin	vacask	no		
+hspice/hspice_expressions	op	espice	right		yes
+hspice/hspice_expressions	op	ngspice	right		yes
+hspice/hspice_expressions	op	xyce	right		yes
+hspice/hspice_expressions	op	vacask	right		yes
+hspice/laplace_source	ac	espice	no		
+hspice/laplace_source	ac	ngspice	no		
+hspice/laplace_source	ac	xyce	no		
+hspice/laplace_source	ac	vacask	no		
+hspice/lin_line	sp	espice	no		
+hspice/lin_line	sp	ngspice	no		
+hspice/lin_line	sp	xyce	no		
+hspice/lin_line	sp	vacask	no		
+hspice/lin_line_ngspice	sp	espice	no		
+hspice/lin_line_ngspice	sp	ngspice	no		
+hspice/lin_line_ngspice	sp	xyce	no		
+hspice/lin_line_ngspice	sp	vacask	no		
+hspice/lin_mixed_mode	sp	espice	no		
+hspice/lin_mixed_mode	sp	ngspice	no		
+hspice/lin_mixed_mode	sp	xyce	no		
+hspice/lin_mixed_mode	sp	vacask	no		
+hspice/lin_mixed_mode_ngspice	sp	espice	no		
+hspice/lin_mixed_mode_ngspice	sp	ngspice	no		
+hspice/lin_mixed_mode_ngspice	sp	xyce	no		
+hspice/lin_mixed_mode_ngspice	sp	vacask	no		
+hspice/lin_pad	sp	espice	no		
+hspice/lin_pad	sp	ngspice	no		
+hspice/lin_pad	sp	xyce	no		
+hspice/lin_pad	sp	vacask	no		
+hspice/lin_pad_ngspice	sp	espice	no		
+hspice/lin_pad_ngspice	sp	ngspice	no		
+hspice/lin_pad_ngspice	sp	xyce	no		
+hspice/lin_pad_ngspice	sp	vacask	no		
+hspice/lin_rc_noise	sp	espice	no		
+hspice/lin_rc_noise	sp	ngspice	no		
+hspice/lin_rc_noise	sp	xyce	no		
+hspice/lin_rc_noise	sp	vacask	no		
+hspice/lin_rc_noise_ngspice	sp	espice	no		
+hspice/lin_rc_noise_ngspice	sp	ngspice	no		
+hspice/lin_rc_noise_ngspice	sp	xyce	no		
+hspice/lin_rc_noise_ngspice	sp	vacask	no		
+hspice/load_ic	tran	espice	no		
+hspice/load_ic	tran	ngspice	no		
+hspice/load_ic	tran	xyce	no		
+hspice/load_ic	tran	vacask	no		
+hspice/load_ic_ngspice	tran	espice	no		
+hspice/load_ic_ngspice	tran	ngspice	no		
+hspice/load_ic_ngspice	tran	xyce	no		
+hspice/load_ic_ngspice	tran	vacask	no		
+hspice/match_diode	acmatch	espice	no		
+hspice/match_diode	acmatch	ngspice	no		
+hspice/match_diode	acmatch	xyce	no		
+hspice/match_diode	acmatch	vacask	no		
+hspice/match_diode_is	acmatch	espice	no		
+hspice/match_diode_is	acmatch	ngspice	no		
+hspice/match_diode_is	acmatch	xyce	no		
+hspice/match_diode_is	acmatch	vacask	no		
+hspice/match_diode_is_ngspice	acmatch	espice	no		
+hspice/match_diode_is_ngspice	acmatch	ngspice	no		
+hspice/match_diode_is_ngspice	acmatch	xyce	no		
+hspice/match_diode_is_ngspice	acmatch	vacask	no		
+hspice/match_diode_ngspice	acmatch	espice	no		
+hspice/match_diode_ngspice	acmatch	ngspice	no		
+hspice/match_diode_ngspice	acmatch	xyce	no		
+hspice/match_diode_ngspice	acmatch	vacask	no		
+hspice/meas_events	tran	espice	no		
+hspice/meas_events	tran	ngspice	no		
+hspice/meas_events	tran	xyce	no		
+hspice/meas_events	tran	vacask	no		
+hspice/meas_forms	tran	espice	no		
+hspice/meas_forms	tran	ngspice	no		
+hspice/meas_forms	tran	xyce	no		
+hspice/meas_forms	tran	vacask	no		
+hspice/meas_lstb	lstb	espice	no		
+hspice/meas_lstb	lstb	ngspice	no		
+hspice/meas_lstb	lstb	xyce	no		
+hspice/meas_lstb	lstb	vacask	no		
+hspice/meas_lstb_ngspice	lstb	espice	no		
+hspice/meas_lstb_ngspice	lstb	ngspice	no		
+hspice/meas_lstb_ngspice	lstb	xyce	no		
+hspice/meas_lstb_ngspice	lstb	vacask	no		
+hspice/meas_match	dcmatch	espice	no		
+hspice/meas_match	dcmatch	ngspice	no		
+hspice/meas_match	dcmatch	xyce	no		
+hspice/meas_match	dcmatch	vacask	no		
+hspice/meas_match_ngspice	dcmatch	espice	no		
+hspice/meas_match_ngspice	dcmatch	ngspice	no		
+hspice/meas_match_ngspice	dcmatch	xyce	no		
+hspice/meas_match_ngspice	dcmatch	vacask	no		
+hspice/meas_ptdnoise	pnoise	espice	no		
+hspice/meas_ptdnoise	pnoise	ngspice	no		
+hspice/meas_ptdnoise	pnoise	xyce	no		
+hspice/meas_ptdnoise	pnoise	vacask	no		
+hspice/meas_ptdnoise_ngspice	pnoise	espice	no		
+hspice/meas_ptdnoise_ngspice	pnoise	ngspice	no		
+hspice/meas_ptdnoise_ngspice	pnoise	xyce	no		
+hspice/meas_ptdnoise_ngspice	pnoise	vacask	no		
+hspice/net_one_port	sp	espice	no		
+hspice/net_one_port	sp	ngspice	no		
+hspice/net_one_port	sp	xyce	no		
+hspice/net_one_port	sp	vacask	no		
+hspice/net_one_port_ngspice	sp	espice	no		
+hspice/net_one_port_ngspice	sp	ngspice	no		
+hspice/net_one_port_ngspice	sp	xyce	no		
+hspice/net_one_port_ngspice	sp	vacask	no		
+hspice/net_tpad_y	sp	espice	no		
+hspice/net_tpad_y	sp	ngspice	no		
+hspice/net_tpad_y	sp	xyce	no		
+hspice/net_tpad_y	sp	vacask	no		
+hspice/net_tpad_y_ngspice	sp	espice	no		
+hspice/net_tpad_y_ngspice	sp	ngspice	no		
+hspice/net_tpad_y_ngspice	sp	xyce	no		
+hspice/net_tpad_y_ngspice	sp	vacask	no		
+hspice/net_tpad_z	sp	espice	no		
+hspice/net_tpad_z	sp	ngspice	no		
+hspice/net_tpad_z	sp	xyce	no		
+hspice/net_tpad_z	sp	vacask	no		
+hspice/net_tpad_z_ngspice	sp	espice	no		
+hspice/net_tpad_z_ngspice	sp	ngspice	no		
+hspice/net_tpad_z_ngspice	sp	xyce	no		
+hspice/net_tpad_z_ngspice	sp	vacask	no		
+hspice/noise_ac_sweep	noise	espice	right		yes
+hspice/noise_ac_sweep	noise	ngspice	right		yes
+hspice/noise_ac_sweep	noise	xyce	no		
+hspice/noise_ac_sweep	noise	vacask	no		
+hspice/op_times	op	espice	no		
+hspice/op_times	op	ngspice	no		
+hspice/op_times	op	xyce	no		
+hspice/op_times	op	vacask	no		
+hspice/op_times_ngspice	op	espice	no		
+hspice/op_times_ngspice	op	ngspice	no		
+hspice/op_times_ngspice	op	xyce	no		
+hspice/op_times_ngspice	op	vacask	no		
+hspice/param_distributions	op	espice	right		yes
+hspice/param_distributions	op	ngspice	random	i(v1): -0.002, here -0.00220069	yes
+hspice/param_distributions	op	xyce	right		yes
+hspice/param_distributions	op	vacask	no		
+hspice/param_distributions_ngspice	op	espice	right		yes
+hspice/param_distributions_ngspice	op	ngspice	stops	exit 1: Error on line 10 or its substitute: | unknown parameter (rv) | Simulation interrupted due to error!	
+hspice/param_distributions_ngspice	op	xyce	right		yes
+hspice/param_distributions_ngspice	op	vacask	no		
+hspice/pattern_source	tran	espice	no		
+hspice/pattern_source	tran	ngspice	no		
+hspice/pattern_source	tran	xyce	no		
+hspice/pattern_source	tran	vacask	no		
+hspice/pattern_source_ngspice	tran	espice	no		
+hspice/pattern_source_ngspice	tran	ngspice	no		
+hspice/pattern_source_ngspice	tran	xyce	no		
+hspice/pattern_source_ngspice	tran	vacask	no		
+hspice/pole_source	ac	espice	no		
+hspice/pole_source	ac	ngspice	no		
+hspice/pole_source	ac	xyce	no		
+hspice/pole_source	ac	vacask	no		
+hspice/pole_step	tran	espice	no		
+hspice/pole_step	tran	ngspice	no		
+hspice/pole_step	tran	xyce	no		
+hspice/pole_step	tran	vacask	no		
+hspice/port_series_z0	tran	espice	right		yes
+hspice/port_series_z0	tran	ngspice	right		yes
+hspice/port_series_z0	tran	xyce	right		yes
+hspice/port_series_z0	tran	vacask	no		
+hspice/power	tran	espice	no		
+hspice/power	tran	ngspice	no		
+hspice/power	tran	xyce	no		
+hspice/power	tran	vacask	no		
+hspice/power_ngspice	tran	espice	no		
+hspice/power_ngspice	tran	ngspice	close	3.64 power1_max: 0, here 3.63831e-08	
+hspice/power_ngspice	tran	xyce	no		
+hspice/power_ngspice	tran	vacask	no		
+hspice/ptdnoise_diode	pnoise	espice	no		
+hspice/ptdnoise_diode	pnoise	ngspice	no		
+hspice/ptdnoise_diode	pnoise	xyce	no		
+hspice/ptdnoise_diode	pnoise	vacask	no		
+hspice/ptdnoise_diode_ngspice	pnoise	espice	no		
+hspice/ptdnoise_diode_ngspice	pnoise	ngspice	no		
+hspice/ptdnoise_diode_ngspice	pnoise	xyce	no		
+hspice/ptdnoise_diode_ngspice	pnoise	vacask	no		
+hspice/ptdnoise_time_sweep	pnoise	espice	no		
+hspice/ptdnoise_time_sweep	pnoise	ngspice	no		
+hspice/ptdnoise_time_sweep	pnoise	xyce	no		
+hspice/ptdnoise_time_sweep	pnoise	vacask	no		
+hspice/ptdnoise_time_sweep_ngspice	pnoise	espice	no		
+hspice/ptdnoise_time_sweep_ngspice	pnoise	ngspice	no		
+hspice/ptdnoise_time_sweep_ngspice	pnoise	xyce	no		
+hspice/ptdnoise_time_sweep_ngspice	pnoise	vacask	no		
+hspice/pz_source	pz	espice	right		yes
+hspice/pz_source	pz	ngspice	right		yes
+hspice/pz_source	pz	xyce	no		
+hspice/pz_source	pz	vacask	no		
+hspice/resistor_default_tnom	op	espice	right		yes
+hspice/resistor_default_tnom	op	ngspice	right		yes
+hspice/resistor_default_tnom	op	xyce	right		yes
+hspice/resistor_default_tnom	op	vacask	right		yes
+hspice/s_element	ac	espice	no		
+hspice/s_element	ac	ngspice	no		
+hspice/s_element	ac	xyce	no		
+hspice/s_element	ac	vacask	no		
+hspice/s_element_ngspice	ac	espice	no		
+hspice/s_element_ngspice	ac	ngspice	no		
+hspice/s_element_ngspice	ac	xyce	no		
+hspice/s_element_ngspice	ac	vacask	no		
+hspice/s_element_tran	tran	espice	no		
+hspice/s_element_tran	tran	ngspice	no		
+hspice/s_element_tran	tran	xyce	no		
+hspice/s_element_tran	tran	vacask	no		
+hspice/s_element_tran_ngspice	tran	espice	no		
+hspice/s_element_tran_ngspice	tran	ngspice	no		
+hspice/s_element_tran_ngspice	tran	xyce	no		
+hspice/s_element_tran_ngspice	tran	vacask	no		
+hspice/sample_rc	noise	espice	no		
+hspice/sample_rc	noise	ngspice	no		
+hspice/sample_rc	noise	xyce	no		
+hspice/sample_rc	noise	vacask	no		
+hspice/sample_rc_ngspice	noise	espice	no		
+hspice/sample_rc_ngspice	noise	ngspice	no		
+hspice/sample_rc_ngspice	noise	xyce	no		
+hspice/sample_rc_ngspice	noise	vacask	no		
+hspice/search_lib	op	espice	no		
+hspice/search_lib	op	ngspice	no		
+hspice/search_lib	op	xyce	no		
+hspice/search_lib	op	vacask	no		
+hspice/sffm_order	tran	espice	no		
+hspice/sffm_order	tran	ngspice	off	404 v(a) at 8.1e-07: 0.162704, here -0.906543	yes
+hspice/sffm_order	tran	xyce	right		yes
+hspice/sffm_order	tran	vacask	no		
+hspice/sn_rc	pss	espice	right		yes
+hspice/sn_rc	pss	ngspice	no		
+hspice/sn_rc	pss	xyce	no		
+hspice/sn_rc	pss	vacask	right		yes
+hspice/snac_rc	pac	espice	no		
+hspice/snac_rc	pac	ngspice	no		
+hspice/snac_rc	pac	xyce	no		
+hspice/snac_rc	pac	vacask	no		
+hspice/snnoise_rc	pnoise	espice	no		
+hspice/snnoise_rc	pnoise	ngspice	no		
+hspice/snnoise_rc	pnoise	xyce	no		
+hspice/snnoise_rc	pnoise	vacask	no		
+hspice/snxf_rc	pxf	espice	no		
+hspice/snxf_rc	pxf	ngspice	no		
+hspice/snxf_rc	pxf	xyce	no		
+hspice/snxf_rc	pxf	vacask	no		
+hspice/temp_list	op	espice	right		yes
+hspice/temp_list	op	ngspice	no		
+hspice/temp_list	op	xyce	close	4.43 v(a): 0.645753, here 0.645724	yes
+hspice/temp_list	op	vacask	no		
+hspice/tnom_default	op	espice	right		yes
+hspice/tnom_default	op	ngspice	right		yes
+hspice/tnom_default	op	xyce	close	2.81 v(a): 0.785904, here 0.785882	yes
+hspice/tnom_default	op	vacask	close	2.56 v(a): 0.785904, here 0.785924	yes
+hspice/tran_segments	tran	espice	right		yes
+hspice/tran_segments	tran	ngspice	right		yes
+hspice/tran_segments	tran	xyce	right		yes
+hspice/tran_segments	tran	vacask	right		yes
+hspice/value_modifier	op	espice	stops	exit 2: deck.x.cir:8: refused: a source by formula takes m, tc1, tc2, temp, dtemp and reciproctc after it | deck.x.cir:10: refused: a source by formula takes m, tc1, tc2, temp, dtemp and reciproctc after it	
+hspice/value_modifier	op	ngspice	stops	exit 1: Error in netlist line no. 10, new internal line no. 8: | Error in netlist line no. 10, new internal line no. 8: | Error in netlist line no. 13, new internal line no. 10:	
+hspice/value_modifier	op	xyce	stops	exit 1: Netlist error in file deck.x.cir at or near line 8 | Netlist error in file deck.x.cir at or near line 8 | Netlist error in file deck.x.cir at or near line 10	
+hspice/value_modifier	op	vacask	stops	exit 1: Unknown parameter "scale" for behavioral source instance.	
+hspice/vec_stim	tran	espice	no		
+hspice/vec_stim	tran	ngspice	no		
+hspice/vec_stim	tran	xyce	no		
+hspice/vec_stim	tran	vacask	no		
+hspice/vec_stim_ngspice	tran	espice	no		
+hspice/vec_stim_ngspice	tran	ngspice	no		
+hspice/vec_stim_ngspice	tran	xyce	no		
+hspice/vec_stim_ngspice	tran	vacask	no		
+hspice/w_coupled_cpl	tran	espice	no		
+hspice/w_coupled_cpl	tran	ngspice	no		
+hspice/w_coupled_cpl	tran	xyce	no		
+hspice/w_coupled_cpl	tran	vacask	no		
+hspice/w_coupled_cpl_ngspice	tran	espice	no		
+hspice/w_coupled_cpl_ngspice	tran	ngspice	no		
+hspice/w_coupled_cpl_ngspice	tran	xyce	no		
+hspice/w_coupled_cpl_ngspice	tran	vacask	no		
+hspice/w_element	ac	espice	no		
+hspice/w_element	ac	ngspice	no		
+hspice/w_element	ac	xyce	no		
+hspice/w_element	ac	vacask	no		
+hspice/w_element_ngspice	ac	espice	no		
+hspice/w_element_ngspice	ac	ngspice	no		
+hspice/w_element_ngspice	ac	xyce	no		
+hspice/w_element_ngspice	ac	vacask	no		
+hspice/w_lossless_delay	tran	espice	no		
+hspice/w_lossless_delay	tran	ngspice	no		
+hspice/w_lossless_delay	tran	xyce	no		
+hspice/w_lossless_delay	tran	vacask	no		
+hspice/w_lossless_delay_ngspice	tran	espice	no		
+hspice/w_lossless_delay_ngspice	tran	ngspice	no		
+hspice/w_lossless_delay_ngspice	tran	xyce	no		
+hspice/w_lossless_delay_ngspice	tran	vacask	no		
+hspice/w_settle	tran	espice	no		
+hspice/w_settle	tran	ngspice	no		
+hspice/w_settle	tran	xyce	no		
+hspice/w_settle	tran	vacask	no		
+hspice/w_settle_ngspice	tran	espice	no		
+hspice/w_settle_ngspice	tran	ngspice	no		
+hspice/w_settle_ngspice	tran	xyce	no		
+hspice/w_settle_ngspice	tran	vacask	no		
+hspice/w_txl	tran	espice	no		
+hspice/w_txl	tran	ngspice	no		
+hspice/w_txl	tran	xyce	no		
+hspice/w_txl	tran	vacask	no		
+hspice/w_txl_ngspice	tran	espice	no		
+hspice/w_txl_ngspice	tran	ngspice	no		
+hspice/w_txl_ngspice	tran	xyce	no		
+hspice/w_txl_ngspice	tran	vacask	no		
+invalid/hspice_unary_not	op	espice	right		yes
+invalid/hspice_unary_not	op	ngspice	right		yes
+invalid/hspice_unary_not	op	xyce	right		yes
+invalid/hspice_unary_not	op	vacask	right		yes
+layout/capacitive_divider_tran	tran	espice	right		yes
+layout/capacitive_divider_tran	tran	ngspice	right		
+layout/capacitive_divider_tran	tran	xyce	right		yes
+layout/capacitive_divider_tran	tran	vacask	no		
+layout/coupled_ac	ac	espice	right		
+layout/coupled_ac	ac	ngspice	right		
+layout/coupled_ac	ac	xyce	right		
+layout/coupled_ac	ac	vacask	right		yes
+layout/fanout_tran	tran	espice	right		
+layout/fanout_tran	tran	ngspice	right		
+layout/fanout_tran	tran	xyce	right		yes
+layout/fanout_tran	tran	vacask	right		
+layout/mesh_op	op	espice	right		
+layout/mesh_op	op	ngspice	right		
+layout/mesh_op	op	xyce	right		
+layout/mesh_op	op	vacask	right		
+layout/metal_island_tran	tran	espice	right		yes
+layout/metal_island_tran	tran	ngspice	right		
+layout/metal_island_tran	tran	xyce	right		yes
+layout/metal_island_tran	tran	vacask	no		
+matex/dc	matex	espice	no		
+matex/dc	matex	ngspice	no		
+matex/dc	matex	xyce	no		
+matex/dc	matex	vacask	no		
+matex/linear_ramp	matex	espice	no		
+matex/linear_ramp	matex	ngspice	no		
+matex/linear_ramp	matex	xyce	no		
+matex/linear_ramp	matex	vacask	no		
+matex/purely_algebraic	matex	espice	no		
+matex/purely_algebraic	matex	ngspice	no		
+matex/purely_algebraic	matex	xyce	no		
+matex/purely_algebraic	matex	vacask	no		
+matex/rc_ladder_stiff	tran	espice	no		
+matex/rc_ladder_stiff	tran	ngspice	no		
+matex/rc_ladder_stiff	tran	xyce	no		
+matex/rc_ladder_stiff	tran	vacask	no		
+matex/sine	matex	espice	no		
+matex/sine	matex	ngspice	no		
+matex/sine	matex	xyce	no		
+matex/sine	matex	vacask	no		
+mc/gaussian_source	mc	espice	nothing to compare	monte carlo	
+mc/gaussian_source	mc	ngspice	no		
+mc/gaussian_source	mc	xyce	no		
+mc/gaussian_source	mc	vacask	no		
+mc/sky130_mismatch_monte	mc	espice	nothing to compare	monte carlo	yes
+mc/sky130_mismatch_monte	mc	ngspice	no		
+mc/sky130_mismatch_monte	mc	xyce	nothing to compare	operating point (xm:sky130_fd_pr__nfet_01v8__model.159:toxe=0.912221, xm:sky130_fd_pr__nfet_01v8__model.159:voff=0.0854466, xm:sky130_fd_pr__nfet_01v8__model.159:vth0=-0.170873), operating point (xm:s	yes
+mc/sky130_mismatch_monte	mc	vacask	no		
+mc/zero_variation_1	mc	espice	right		
+mc/zero_variation_1	mc	ngspice	no		
+mc/zero_variation_1	mc	xyce	no		
+mc/zero_variation_1	mc	vacask	no		
+mc/zero_variation_100	mc	espice	right		
+mc/zero_variation_100	mc	ngspice	no		
+mc/zero_variation_100	mc	xyce	no		
+mc/zero_variation_100	mc	vacask	no		
+mc/zero_variation_2	mc	espice	right		
+mc/zero_variation_2	mc	ngspice	no		
+mc/zero_variation_2	mc	xyce	no		
+mc/zero_variation_2	mc	vacask	no		
+mc/zero_variation_31	mc	espice	right		
+mc/zero_variation_31	mc	ngspice	no		
+mc/zero_variation_31	mc	xyce	no		
+mc/zero_variation_31	mc	vacask	no		
+mc/zero_variation_32	mc	espice	right		
+mc/zero_variation_32	mc	ngspice	no		
+mc/zero_variation_32	mc	xyce	no		
+mc/zero_variation_32	mc	vacask	no		
+mc/zero_variation_33	mc	espice	right		
+mc/zero_variation_33	mc	ngspice	no		
+mc/zero_variation_33	mc	xyce	no		
+mc/zero_variation_33	mc	vacask	no		
+mc/zero_variation_7	mc	espice	right		
+mc/zero_variation_7	mc	ngspice	no		
+mc/zero_variation_7	mc	xyce	no		
+mc/zero_variation_7	mc	vacask	no		
+mc/zero_variation_8	mc	espice	right		
+mc/zero_variation_8	mc	ngspice	no		
+mc/zero_variation_8	mc	xyce	no		
+mc/zero_variation_8	mc	vacask	no		
+mc/zero_variation_9	mc	espice	right		
+mc/zero_variation_9	mc	ngspice	no		
+mc/zero_variation_9	mc	xyce	no		
+mc/zero_variation_9	mc	vacask	no		
+mosra/nmos_aged_vth	op	espice	no		
+mosra/nmos_aged_vth	op	ngspice	no		
+mosra/nmos_aged_vth	op	xyce	no		
+mosra/nmos_aged_vth	op	vacask	no		
+mosra/nmos_aged_vth_ngspice	op	espice	no		
+mosra/nmos_aged_vth_ngspice	op	ngspice	no		
+mosra/nmos_aged_vth_ngspice	op	xyce	no		
+mosra/nmos_aged_vth_ngspice	op	vacask	no		
+mosra/nmos_dc_stress	tran	espice	no		
+mosra/nmos_dc_stress	tran	ngspice	no		
+mosra/nmos_dc_stress	tran	xyce	no		
+mosra/nmos_dc_stress	tran	vacask	no		
+mosra/nmos_dc_stress_ngspice	tran	espice	no		
+mosra/nmos_dc_stress_ngspice	tran	ngspice	no		
+mosra/nmos_dc_stress_ngspice	tran	xyce	no		
+mosra/nmos_dc_stress_ngspice	tran	vacask	no		
+mosra/nmos_dtemp_arrhenius	tran	espice	no		
+mosra/nmos_dtemp_arrhenius	tran	ngspice	no		
+mosra/nmos_dtemp_arrhenius	tran	xyce	no		
+mosra/nmos_dtemp_arrhenius	tran	vacask	no		
+mosra/nmos_dtemp_arrhenius_ngspice	tran	espice	no		
+mosra/nmos_dtemp_arrhenius_ngspice	tran	ngspice	no		
+mosra/nmos_dtemp_arrhenius_ngspice	tran	xyce	no		
+mosra/nmos_dtemp_arrhenius_ngspice	tran	vacask	no		
+multi_analysis/bench_hb_tline_guard	op+hb	espice	no		
+multi_analysis/bench_hb_tline_guard	op+hb	ngspice	no		
+multi_analysis/bench_hb_tline_guard	op+hb	xyce	right		yes
+multi_analysis/bench_hb_tline_guard	op+hb	vacask	stops	exit 0: Solution component is not finite. | Analysis 'op1' aborted. | Analysis 'hb1' aborted.	
+multi_analysis/bench_ngspice_lowpass_filter	op+ac	espice	no		
+multi_analysis/bench_ngspice_lowpass_filter	op+ac	ngspice	right		
+multi_analysis/bench_ngspice_lowpass_filter	op+ac	xyce	no		
+multi_analysis/bench_ngspice_lowpass_filter	op+ac	vacask	no		
+multi_analysis/bench_ngspice_rca3040	ac+dc+tran	espice	right		yes
+multi_analysis/bench_ngspice_rca3040	ac+dc+tran	ngspice	right		
+multi_analysis/bench_ngspice_rca3040	ac+dc+tran	xyce	no		
+multi_analysis/bench_ngspice_rca3040	ac+dc+tran	vacask	right		yes
+multi_analysis/bench_ngspice_res_array	op+tran+ac	espice	no		
+multi_analysis/bench_ngspice_res_array	op+tran+ac	ngspice	right		
+multi_analysis/bench_ngspice_res_array	op+tran+ac	xyce	no		
+multi_analysis/bench_ngspice_res_array	op+tran+ac	vacask	no		
+multi_analysis/bench_ngspice_res_partition	op+ac	espice	no		
+multi_analysis/bench_ngspice_res_partition	op+ac	ngspice	right		
+multi_analysis/bench_ngspice_res_partition	op+ac	xyce	no		
+multi_analysis/bench_ngspice_res_partition	op+ac	vacask	no		
+multi_analysis/bench_ngspice_rtlinv	dc+tran	espice	no		
+multi_analysis/bench_ngspice_rtlinv	dc+tran	ngspice	right		
+multi_analysis/bench_ngspice_rtlinv	dc+tran	xyce	no		
+multi_analysis/bench_ngspice_rtlinv	dc+tran	vacask	no		
+multi_analysis/bench_pz_filt_bridge_t	op+pz	espice	right		yes
+multi_analysis/bench_pz_filt_bridge_t	op+pz	ngspice	right		
+multi_analysis/bench_pz_filt_bridge_t	op+pz	xyce	no		
+multi_analysis/bench_pz_filt_bridge_t	op+pz	vacask	no		
+multi_analysis/bench_sens_diffpair	tf+sens	espice	right		yes
+multi_analysis/bench_sens_diffpair	tf+sens	ngspice	right		
+multi_analysis/bench_sens_diffpair	tf+sens	xyce	no		
+multi_analysis/bench_sens_diffpair	tf+sens	vacask	no		
+multi_analysis/bsource_power_ngspice	multi_analysis	espice	right		
+multi_analysis/bsource_power_ngspice	multi_analysis	ngspice	off	1e+08 v(variable): -12, here 12	
+multi_analysis/bsource_power_ngspice	multi_analysis	xyce	no		
+multi_analysis/bsource_power_ngspice	multi_analysis	vacask	no		
+multi_analysis/device_jfet_vds_vgs	op+dc	espice	right		yes
+multi_analysis/device_jfet_vds_vgs	op+dc	ngspice	right		
+multi_analysis/device_jfet_vds_vgs	op+dc	xyce	right		yes
+multi_analysis/device_jfet_vds_vgs	op+dc	vacask	right		yes
+multi_analysis/device_vbic_ce_amp	ac+pz	espice	no		
+multi_analysis/device_vbic_ce_amp	ac+pz	ngspice	off	586 i(vmeas) at 1.072e+09: -0.0712034-6.61809j, here -0.0631416-6.65603j	
+multi_analysis/device_vbic_ce_amp	ac+pz	xyce	no		
+multi_analysis/device_vbic_ce_amp	ac+pz	vacask	no		
+multi_analysis/ltra_rc_ac	multi_analysis	espice	no		
+multi_analysis/ltra_rc_ac	multi_analysis	ngspice	right		
+multi_analysis/ltra_rc_ac	multi_analysis	xyce	off	3.33e+11 v(b): 2.1545e-26-5.67062e-27j, here 0.333333	yes
+multi_analysis/ltra_rc_ac	multi_analysis	vacask	no		
+noise/balanced_temp_0	noise	espice	right		
+noise/balanced_temp_0	noise	ngspice	right		
+noise/balanced_temp_0	noise	xyce	right		yes
+noise/balanced_temp_0	noise	vacask	right		yes
+noise/balanced_temp_125	noise	espice	right		
+noise/balanced_temp_125	noise	ngspice	right		
+noise/balanced_temp_125	noise	xyce	right		yes
+noise/balanced_temp_125	noise	vacask	right		yes
+noise/balanced_temp_27	noise	espice	right		
+noise/balanced_temp_27	noise	ngspice	right		
+noise/balanced_temp_27	noise	xyce	right		yes
+noise/balanced_temp_27	noise	vacask	right		yes
+noise/balanced_temp_minus40	noise	espice	right		
+noise/balanced_temp_minus40	noise	ngspice	right		
+noise/balanced_temp_minus40	noise	xyce	right		yes
+noise/balanced_temp_minus40	noise	vacask	right		yes
+noise/behavioural_resistor_noiseless	noise	espice	off	8.28e+03 inoise_spectrum at 10: 4.07137e-09, here 5.75779e-09	
+noise/behavioural_resistor_noiseless	noise	ngspice	right		
+noise/behavioural_resistor_noiseless	noise	xyce	off	8.28e+03 inoise_spectrum at 10: 4.07137e-09, here 5.75773e-09	yes
+noise/behavioural_resistor_noiseless	noise	vacask	right		yes
+noise/behavioural_resistor_noisy	noise	espice	right		
+noise/behavioural_resistor_noisy	noise	ngspice	right		
+noise/behavioural_resistor_noisy	noise	xyce	no		
+noise/behavioural_resistor_noisy	noise	vacask	no		
+noise/bench_noise_amp_noise	noise	espice	right		yes
+noise/bench_noise_amp_noise	noise	ngspice	right		
+noise/bench_noise_amp_noise	noise	xyce	right		yes
+noise/bench_noise_amp_noise	noise	vacask	right		yes
+noise/bench_noise_bjt_flicker	noise	espice	right		yes
+noise/bench_noise_bjt_flicker	noise	ngspice	right		
+noise/bench_noise_bjt_flicker	noise	xyce	right		yes
+noise/bench_noise_bjt_flicker	noise	vacask	right		yes
+noise/clamped_output	noise	espice	right		
+noise/clamped_output	noise	ngspice	right		
+noise/clamped_output	noise	xyce	right		yes
+noise/clamped_output	noise	vacask	right		yes
+noise/contributions	noise	espice	right		yes
+noise/contributions	noise	ngspice	right		
+noise/contributions	noise	xyce	no		
+noise/contributions	noise	vacask	no		
+noise/current_source_input	noise	espice	right		
+noise/current_source_input	noise	ngspice	right		
+noise/current_source_input	noise	xyce	right		yes
+noise/current_source_input	noise	vacask	right		yes
+noise/device_bsim4_noise	ac	espice	right		yes
+noise/device_bsim4_noise	ac	ngspice	right		
+noise/device_bsim4_noise	ac	xyce	right		yes
+noise/device_bsim4_noise	ac	vacask	close	3.31 onoise_spectrum at 10: 7.65791e-07, here 7.65537e-07	yes
+noise/device_bsim4_noise_ad_body_bias	ac	espice	right		yes
+noise/device_bsim4_noise_ad_body_bias	ac	ngspice	right		
+noise/device_bsim4_noise_ad_body_bias	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_body_bias	ac	vacask	off	257 onoise_spectrum at 2.154e+04: 1.78356e-09, here 1.73777e-09	yes
+noise/device_bsim4_noise_ad_multiplicity3	ac	espice	right		yes
+noise/device_bsim4_noise_ad_multiplicity3	ac	ngspice	right		
+noise/device_bsim4_noise_ad_multiplicity3	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_multiplicity3	ac	vacask	off	75.5 onoise_spectrum at 4.642e+04: 9.49623e-10, here 9.42453e-10	yes
+noise/device_bsim4_noise_ad_n_forward	ac	espice	right		yes
+noise/device_bsim4_noise_ad_n_forward	ac	ngspice	right		
+noise/device_bsim4_noise_ad_n_forward	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_n_forward	ac	vacask	off	236 onoise_spectrum at 2.154e+04: 1.73175e-09, here 1.69091e-09	yes
+noise/device_bsim4_noise_ad_n_reverse	ac	espice	right		yes
+noise/device_bsim4_noise_ad_n_reverse	ac	ngspice	right		
+noise/device_bsim4_noise_ad_n_reverse	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_n_reverse	ac	vacask	off	236 onoise_spectrum at 1000: 1.73175e-09, here 1.69091e-09	yes
+noise/device_bsim4_noise_ad_near_zero_forward	ac	espice	right		yes
+noise/device_bsim4_noise_ad_near_zero_forward	ac	ngspice	right		
+noise/device_bsim4_noise_ad_near_zero_forward	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_near_zero_forward	ac	vacask	right		yes
+noise/device_bsim4_noise_ad_near_zero_reverse	ac	espice	right		yes
+noise/device_bsim4_noise_ad_near_zero_reverse	ac	ngspice	right		
+noise/device_bsim4_noise_ad_near_zero_reverse	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_near_zero_reverse	ac	vacask	right		yes
+noise/device_bsim4_noise_ad_nf4	ac	espice	right		yes
+noise/device_bsim4_noise_ad_nf4	ac	ngspice	right		
+noise/device_bsim4_noise_ad_nf4	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_nf4	ac	vacask	off	259 onoise_spectrum at 1e+04: 1.77913e-09, here 1.73309e-09	yes
+noise/device_bsim4_noise_ad_p_forward	ac	espice	right		yes
+noise/device_bsim4_noise_ad_p_forward	ac	ngspice	right		
+noise/device_bsim4_noise_ad_p_forward	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_p_forward	ac	vacask	off	635 onoise_spectrum at 100: 3.11276e-09, here 2.91508e-09	yes
+noise/device_bsim4_noise_ad_p_reverse	ac	espice	right		yes
+noise/device_bsim4_noise_ad_p_reverse	ac	ngspice	right		
+noise/device_bsim4_noise_ad_p_reverse	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_p_reverse	ac	vacask	off	635 onoise_spectrum at 464.2: 3.11276e-09, here 2.91508e-09	yes
+noise/device_bsim4_noise_ad_tnoimod0	ac	espice	right		yes
+noise/device_bsim4_noise_ad_tnoimod0	ac	ngspice	right		
+noise/device_bsim4_noise_ad_tnoimod0	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_tnoimod0	ac	vacask	right		yes
+noise/device_bsim4_noise_ad_velocity	ac	espice	off	92.6 inoise_spectrum at 215.4: 3.36386e-08, here 3.33271e-08	yes
+noise/device_bsim4_noise_ad_velocity	ac	ngspice	right		
+noise/device_bsim4_noise_ad_velocity	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_velocity	ac	vacask	off	90.2 inoise_spectrum at 215.4: 3.36386e-08, here 3.3335e-08	yes
+noise/device_bsim4_noise_ad_velocity_lc_explicit	ac	espice	off	92.6 inoise_spectrum at 215.4: 3.36386e-08, here 3.33271e-08	yes
+noise/device_bsim4_noise_ad_velocity_lc_explicit	ac	ngspice	right		
+noise/device_bsim4_noise_ad_velocity_lc_explicit	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_velocity_lc_explicit	ac	vacask	off	90.2 inoise_spectrum at 215.4: 3.36386e-08, here 3.3335e-08	yes
+noise/device_bsim4_noise_ad_velocity_lc_zero	ac	espice	off	92.6 inoise_spectrum at 100: 3.37221e-08, here 3.34099e-08	yes
+noise/device_bsim4_noise_ad_velocity_lc_zero	ac	ngspice	right		
+noise/device_bsim4_noise_ad_velocity_lc_zero	ac	xyce	right		yes
+noise/device_bsim4_noise_ad_velocity_lc_zero	ac	vacask	off	90.2 inoise_spectrum at 100: 3.37221e-08, here 3.34178e-08	yes
+noise/device_bsim4_noise_rsh_nrd	ac	espice	close	7.06 onoise_spectrum at 2.154e+04: 2.0209e-09, here 2.0209e-09	yes
+noise/device_bsim4_noise_rsh_nrd	ac	ngspice	right		
+noise/device_bsim4_noise_rsh_nrd	ac	xyce	off	9.39e+03 inoise_spectrum at 1e+10: 3.90017e-09, here 3.90013e-09	yes
+noise/device_bsim4_noise_rsh_nrd	ac	vacask	off	1.37e+03 inoise_spectrum at 215.4: 2.40942e-08, here 2.40942e-08	yes
+noise/device_bsim4_noise_tnoimod1	ac	espice	right		yes
+noise/device_bsim4_noise_tnoimod1	ac	ngspice	right		
+noise/device_bsim4_noise_tnoimod1	ac	xyce	right		yes
+noise/device_bsim4_noise_tnoimod1	ac	vacask	off	246 inoise_spectrum at 100: 2.04528e-08, here 1.99503e-08	yes
+noise/device_bsim4_noise_triode	ac	espice	right		yes
+noise/device_bsim4_noise_triode	ac	ngspice	right		
+noise/device_bsim4_noise_triode	ac	xyce	right		yes
+noise/device_bsim4_noise_triode	ac	vacask	right		yes
+noise/device_vbic_noise_scale	noise	espice	right by ngspice		yes
+noise/device_vbic_noise_scale	noise	ngspice	the oracle itself	noise spectral density curves, integrated noise	
+noise/device_vbic_noise_scale	noise	xyce	stops	exit 1: Netlist error: There was 1 undefined symbol in .PRINT command: node | Simulation aborted due to error. There are 0 MSG_FATAL errors and 1 MSG_ERROR | Simulation aborted due to error. There are 0 MSG_FATAL errors and 1 MSG_ERROR	yes
+noise/device_vbic_noise_scale	noise	vacask	off ngspice	noise spectral density curves: onoise_spectrum at 8.318e+06: ngspice 3.7245e-08, here 9.62288e-08	yes
+noise/differential_balanced	noise	espice	right		
+noise/differential_balanced	noise	ngspice	right		
+noise/differential_balanced	noise	xyce	no		
+noise/differential_balanced	noise	vacask	right		yes
+noise/differential_unbalanced	noise	espice	right		
+noise/differential_unbalanced	noise	ngspice	right		
+noise/differential_unbalanced	noise	xyce	no		
+noise/differential_unbalanced	noise	vacask	right		yes
+noise/diode_self_heating_noise	noise	espice	no		
+noise/diode_self_heating_noise	noise	ngspice	no		
+noise/diode_self_heating_noise	noise	xyce	no		
+noise/diode_self_heating_noise	noise	vacask	no		
+noise/isrc_input_total	ac	espice	right		
+noise/isrc_input_total	ac	ngspice	right		
+noise/isrc_input_total	ac	xyce	close	9.39 inoise_spectrum at 10: 4.07137e-12, here 4.07133e-12	yes
+noise/isrc_input_total	ac	vacask	right		yes
+noise/jfet_channel	noise	espice	right		yes
+noise/jfet_channel	noise	ngspice	right		
+noise/jfet_channel	noise	xyce	no		
+noise/jfet_channel	noise	vacask	right		yes
+noise/ngspice_mos1_cs	ac	espice	right		yes
+noise/ngspice_mos1_cs	ac	ngspice	right		
+noise/ngspice_mos1_cs	ac	xyce	no		
+noise/ngspice_mos1_cs	ac	vacask	right		yes
+noise/ngspice_mos2_cs	ac	espice	right		yes
+noise/ngspice_mos2_cs	ac	ngspice	right		
+noise/ngspice_mos2_cs	ac	xyce	off	5.29e+05 inoise_spectrum at 46.42: 3.2234e-06, here 0.000173846	yes
+noise/ngspice_mos2_cs	ac	vacask	right		yes
+noise/ngspice_mos3_cs	ac	espice	right		yes
+noise/ngspice_mos3_cs	ac	ngspice	right		
+noise/ngspice_mos3_cs	ac	xyce	no		
+noise/ngspice_mos3_cs	ac	vacask	stops	exit 0: Solution component is not finite. | Analysis 'noise1' aborted.	yes
+noise/ngspice_mos3_mos9_channel	ac	espice	right		yes
+noise/ngspice_mos3_mos9_channel	ac	ngspice	right		
+noise/ngspice_mos3_mos9_channel	ac	xyce	no		
+noise/ngspice_mos3_mos9_channel	ac	vacask	no		
+noise/ngspice_vdmos_cs	noise	espice	right		yes
+noise/ngspice_vdmos_cs	noise	ngspice	close	2.57 onoise_spectrum at 10: 1.00444e-07, here 1.0047e-07	
+noise/ngspice_vdmos_cs	noise	xyce	no		
+noise/ngspice_vdmos_cs	noise	vacask	right		yes
+noise/ngspice_vdmos_theta	noise	espice	right		yes
+noise/ngspice_vdmos_theta	noise	ngspice	close	3.51 onoise_spectrum at 10: 9.54577e-08, here 9.54912e-08	
+noise/ngspice_vdmos_theta	noise	xyce	no		
+noise/ngspice_vdmos_theta	noise	vacask	right		yes
+noise/noise_table_card_knots	noise	espice	no		
+noise/noise_table_card_knots	noise	ngspice	no		
+noise/noise_table_card_knots	noise	xyce	no		
+noise/noise_table_card_knots	noise	vacask	no		
+noise/noise_table_lin_clamp	noise	espice	no		
+noise/noise_table_lin_clamp	noise	ngspice	no		
+noise/noise_table_lin_clamp	noise	xyce	no		
+noise/noise_table_lin_clamp	noise	vacask	no		
+noise/noise_table_lin_interior	noise	espice	no		
+noise/noise_table_lin_interior	noise	ngspice	no		
+noise/noise_table_lin_interior	noise	xyce	no		
+noise/noise_table_lin_interior	noise	vacask	no		
+noise/noise_table_log_clamp	noise	espice	no		
+noise/noise_table_log_clamp	noise	ngspice	no		
+noise/noise_table_log_clamp	noise	xyce	no		
+noise/noise_table_log_clamp	noise	vacask	no		
+noise/noise_table_log_interior	noise	espice	no		
+noise/noise_table_log_interior	noise	ngspice	no		
+noise/noise_table_log_interior	noise	xyce	no		
+noise/noise_table_log_interior	noise	vacask	no		
+noise/noise_va_coeff	noise	espice	no		
+noise/noise_va_coeff	noise	ngspice	no		
+noise/noise_va_coeff	noise	xyce	no		
+noise/noise_va_coeff	noise	vacask	no		
+noise/noise_va_correlated	noise	espice	no		
+noise/noise_va_correlated	noise	ngspice	no		
+noise/noise_va_correlated	noise	xyce	no		
+noise/noise_va_correlated	noise	vacask	no		
+noise/noise_va_ground	noise	espice	no		
+noise/noise_va_ground	noise	ngspice	no		
+noise/noise_va_ground	noise	xyce	no		
+noise/noise_va_ground	noise	vacask	no		
+noise/noise_va_vbranch	noise	espice	no		
+noise/noise_va_vbranch	noise	ngspice	no		
+noise/noise_va_vbranch	noise	xyce	no		
+noise/noise_va_vbranch	noise	vacask	no		
+noise/rc_1e-06	noise	espice	right		
+noise/rc_1e-06	noise	ngspice	right		
+noise/rc_1e-06	noise	xyce	right		yes
+noise/rc_1e-06	noise	vacask	right		yes
+noise/rc_1e-09	noise	espice	right		
+noise/rc_1e-09	noise	ngspice	right		
+noise/rc_1e-09	noise	xyce	right		yes
+noise/rc_1e-09	noise	vacask	right		yes
+noise/single_frequency	noise	espice	right		
+noise/single_frequency	noise	ngspice	right		
+noise/single_frequency	noise	xyce	right		yes
+noise/single_frequency	noise	vacask	right		yes
+noise/source_portnum_z0	noise	espice	right		
+noise/source_portnum_z0	noise	ngspice	right		
+noise/source_portnum_z0	noise	xyce	close	9.39 inoise_spectrum at 1000: 9.10386e-10, here 9.10378e-10	yes
+noise/source_portnum_z0	noise	vacask	no		
+noise/unequal_temp_0	noise	espice	right		
+noise/unequal_temp_0	noise	ngspice	right		
+noise/unequal_temp_0	noise	xyce	right		yes
+noise/unequal_temp_0	noise	vacask	right		yes
+noise/unequal_temp_125	noise	espice	right		
+noise/unequal_temp_125	noise	ngspice	right		
+noise/unequal_temp_125	noise	xyce	right		yes
+noise/unequal_temp_125	noise	vacask	right		yes
+noise/unequal_temp_27	noise	espice	right		
+noise/unequal_temp_27	noise	ngspice	right		
+noise/unequal_temp_27	noise	xyce	right		yes
+noise/unequal_temp_27	noise	vacask	right		yes
+noise/unequal_temp_minus40	noise	espice	right		
+noise/unequal_temp_minus40	noise	ngspice	right		
+noise/unequal_temp_minus40	noise	xyce	right		yes
+noise/unequal_temp_minus40	noise	vacask	right		yes
+op/balanced_bridge	op	espice	right		
+op/balanced_bridge	op	ngspice	right		
+op/balanced_bridge	op	xyce	right		
+op/balanced_bridge	op	vacask	right		
+op/bench_adversarial_near_singular	op	espice	right		
+op/bench_adversarial_near_singular	op	ngspice	right		
+op/bench_adversarial_near_singular	op	xyce	right		
+op/bench_adversarial_near_singular	op	vacask	right		
+op/bench_adversarial_tiny_resistor	op	espice	right		
+op/bench_adversarial_tiny_resistor	op	ngspice	right		
+op/bench_adversarial_tiny_resistor	op	xyce	right		
+op/bench_adversarial_tiny_resistor	op	vacask	right		
+op/bench_analog_current_mirror	op	espice	right		yes
+op/bench_analog_current_mirror	op	ngspice	right		
+op/bench_analog_current_mirror	op	xyce	right		yes
+op/bench_analog_current_mirror	op	vacask	right		yes
+op/bench_analog_diff_pair	op	espice	right		yes
+op/bench_analog_diff_pair	op	ngspice	right		
+op/bench_analog_diff_pair	op	xyce	right		yes
+op/bench_analog_diff_pair	op	vacask	right		yes
+op/bench_analog_opamp_inverting	op	espice	right		
+op/bench_analog_opamp_inverting	op	ngspice	right		
+op/bench_analog_opamp_inverting	op	xyce	right		
+op/bench_analog_opamp_inverting	op	vacask	right		
+op/bench_bjt_cascode	op	espice	right		yes
+op/bench_bjt_cascode	op	ngspice	right		
+op/bench_bjt_cascode	op	xyce	right		yes
+op/bench_bjt_cascode	op	vacask	right		yes
+op/bench_ensemble_corner_pathological	op	espice	right		yes
+op/bench_ensemble_corner_pathological	op	ngspice	right		
+op/bench_ensemble_corner_pathological	op	xyce	right		yes
+op/bench_ensemble_corner_pathological	op	vacask	right		yes
+op/bench_medium_resistor_mesh	op	espice	right		
+op/bench_medium_resistor_mesh	op	ngspice	right		
+op/bench_medium_resistor_mesh	op	xyce	right		
+op/bench_medium_resistor_mesh	op	vacask	right		
+op/bench_mosfet_nand2	op	espice	right		yes
+op/bench_mosfet_nand2	op	ngspice	right		
+op/bench_mosfet_nand2	op	xyce	right		yes
+op/bench_mosfet_nand2	op	vacask	right		yes
+op/bjt_instance_area	op	espice	right		yes
+op/bjt_instance_area	op	ngspice	right		
+op/bjt_instance_area	op	xyce	off	704 i(vc): -6.68418e-05, here -6.68889e-05	yes
+op/bjt_instance_area	op	vacask	close	2.41 i(vc): -6.68418e-05, here -6.6842e-05	yes
+op/bsim4_rsh_nrd	op	espice	right		yes
+op/bsim4_rsh_nrd	op	ngspice	right		
+op/bsim4_rsh_nrd	op	xyce	off	3.76e+06 i(vsa6): 0.00279098, here 0.00280148	yes
+op/bsim4_rsh_nrd	op	vacask	stops	exit 1: Parameter 'rgeomod' not found.	yes
+op/bsource_brace_expr	op	espice	right		
+op/bsource_brace_expr	op	ngspice	right		
+op/bsource_brace_expr	op	xyce	right		
+op/bsource_brace_expr	op	vacask	right		
+op/bsource_ln_zero_start	op	espice	right		
+op/bsource_ln_zero_start	op	ngspice	right		
+op/bsource_ln_zero_start	op	xyce	right		
+op/bsource_ln_zero_start	op	vacask	right		
+op/capacitor_open_dc	op	espice	right		
+op/capacitor_open_dc	op	ngspice	right		
+op/capacitor_open_dc	op	xyce	right		
+op/capacitor_open_dc	op	vacask	right		
+op/cccs_sign	op	espice	right		
+op/cccs_sign	op	ngspice	right		
+op/cccs_sign	op	xyce	right		
+op/cccs_sign	op	vacask	right		
+op/ccvs_gain	op	espice	right		
+op/ccvs_gain	op	ngspice	right		
+op/ccvs_gain	op	xyce	right		
+op/ccvs_gain	op	vacask	right		
+op/controlled_source_scaling	op	espice	right		
+op/controlled_source_scaling	op	ngspice	right		
+op/controlled_source_scaling	op	xyce	right		
+op/controlled_source_scaling	op	vacask	right		
+op/cpl_op_dc_decoupled	op	espice	no		
+op/cpl_op_dc_decoupled	op	ngspice	right		
+op/cpl_op_dc_decoupled	op	xyce	no		
+op/cpl_op_dc_decoupled	op	vacask	no		
+op/current_injection	op	espice	right		
+op/current_injection	op	ngspice	right		
+op/current_injection	op	xyce	right		
+op/current_injection	op	vacask	right		
+op/current_withdrawal	op	espice	right		
+op/current_withdrawal	op	ngspice	right		
+op/current_withdrawal	op	xyce	right		
+op/current_withdrawal	op	vacask	right		
+op/device_b3soidd	op	espice	right		yes
+op/device_b3soidd	op	ngspice	right		
+op/device_b3soidd	op	xyce	no		
+op/device_b3soidd	op	vacask	no		
+op/device_b3soifd	op	espice	right		yes
+op/device_b3soifd	op	ngspice	right		
+op/device_b3soifd	op	xyce	no		
+op/device_b3soifd	op	vacask	no		
+op/device_b3soipd	op	espice	no		
+op/device_b3soipd	op	ngspice	right		
+op/device_b3soipd	op	xyce	right		yes
+op/device_b3soipd	op	vacask	no		
+op/device_b4soi	op	espice	no		
+op/device_b4soi	op	ngspice	right		
+op/device_b4soi	op	xyce	right		yes
+op/device_b4soi	op	vacask	no		
+op/device_bjt_pnp	op	espice	right		yes
+op/device_bjt_pnp	op	ngspice	right		
+op/device_bjt_pnp	op	xyce	right		yes
+op/device_bjt_pnp	op	vacask	right		yes
+op/device_bsim3	op	espice	right		yes
+op/device_bsim3	op	ngspice	right		
+op/device_bsim3	op	xyce	right		yes
+op/device_bsim3	op	vacask	right		yes
+op/device_bsim4	op	espice	right		yes
+op/device_bsim4	op	ngspice	right		
+op/device_bsim4	op	xyce	right		yes
+op/device_bsim4	op	vacask	right		yes
+op/device_hfet1	op	espice	right		yes
+op/device_hfet1	op	ngspice	right		
+op/device_hfet1	op	xyce	no		
+op/device_hfet1	op	vacask	no		
+op/device_hfet2	op	espice	right		yes
+op/device_hfet2	op	ngspice	right		
+op/device_hfet2	op	xyce	no		
+op/device_hfet2	op	vacask	no		
+op/device_hicum2	op	espice	right		yes
+op/device_hicum2	op	ngspice	right		
+op/device_hicum2	op	xyce	right		yes
+op/device_hicum2	op	vacask	no		
+op/device_jfet	op	espice	right		yes
+op/device_jfet	op	ngspice	right		
+op/device_jfet	op	xyce	right		yes
+op/device_jfet	op	vacask	right		yes
+op/device_lossy_tline_rg	op	espice	no		
+op/device_lossy_tline_rg	op	ngspice	right		
+op/device_lossy_tline_rg	op	xyce	right		yes
+op/device_lossy_tline_rg	op	vacask	no		
+op/device_mesa	op	espice	right		yes
+op/device_mesa	op	ngspice	right		
+op/device_mesa	op	xyce	no		
+op/device_mesa	op	vacask	no		
+op/device_mesfet	op	espice	right		yes
+op/device_mesfet	op	ngspice	right		
+op/device_mesfet	op	xyce	right		yes
+op/device_mesfet	op	vacask	right		yes
+op/device_vbic	op	espice	right		yes
+op/device_vbic	op	ngspice	right		
+op/device_vbic	op	xyce	right		yes
+op/device_vbic	op	vacask	right		yes
+op/device_vdmos	op	espice	right		yes
+op/device_vdmos	op	ngspice	right		
+op/device_vdmos	op	xyce	no		
+op/device_vdmos	op	vacask	right		yes
+op/device_vdmos_pchan	op	espice	right		yes
+op/device_vdmos_pchan	op	ngspice	right		
+op/device_vdmos_pchan	op	xyce	no		
+op/device_vdmos_pchan	op	vacask	no		
+op/device_vdmos_pchan_temp	op	espice	no		
+op/device_vdmos_pchan_temp	op	ngspice	right		
+op/device_vdmos_pchan_temp	op	xyce	no		
+op/device_vdmos_pchan_temp	op	vacask	no		
+op/divider_balanced	op	espice	right		
+op/divider_balanced	op	ngspice	right		
+op/divider_balanced	op	xyce	right		
+op/divider_balanced	op	vacask	right		
+op/divider_default	op	espice	right		
+op/divider_default	op	ngspice	right		
+op/divider_default	op	xyce	right		
+op/divider_default	op	vacask	right		
+op/expr_power_ngspice	op	espice	right		
+op/expr_power_ngspice	op	ngspice	right		
+op/expr_power_ngspice	op	xyce	right		
+op/expr_power_ngspice	op	vacask	right		
+op/floating_voltage_source	op	espice	right		
+op/floating_voltage_source	op	ngspice	right		
+op/floating_voltage_source	op	xyce	right		
+op/floating_voltage_source	op	vacask	right		
+op/gigaohm_load	op	espice	right		
+op/gigaohm_load	op	ngspice	right		
+op/gigaohm_load	op	xyce	right		
+op/gigaohm_load	op	vacask	right		
+op/huge_source	op	espice	right		
+op/huge_source	op	ngspice	right		
+op/huge_source	op	xyce	right		
+op/huge_source	op	vacask	right		
+op/inductor_short_dc	op	espice	right		
+op/inductor_short_dc	op	ngspice	right		
+op/inductor_short_dc	op	xyce	right		
+op/inductor_short_dc	op	vacask	right		
+op/isource_multiplier_ngspice	op+ac	espice	right		
+op/isource_multiplier_ngspice	op+ac	ngspice	right		
+op/isource_multiplier_ngspice	op+ac	xyce	right		yes
+op/isource_multiplier_ngspice	op+ac	vacask	no		
+op/jfet_pjf	op	espice	right		yes
+op/jfet_pjf	op	ngspice	right		
+op/jfet_pjf	op	xyce	right		yes
+op/jfet_pjf	op	vacask	right		yes
+op/kilovolt_supply	op	espice	right		
+op/kilovolt_supply	op	ngspice	right		
+op/kilovolt_supply	op	xyce	right		
+op/kilovolt_supply	op	vacask	right		
+op/ltra_op_series_resistance	op	espice	right		yes
+op/ltra_op_series_resistance	op	ngspice	right		
+op/ltra_op_series_resistance	op	xyce	right		yes
+op/ltra_op_series_resistance	op	vacask	no		
+op/mfactor_parallel_copies	op	espice	right		yes
+op/mfactor_parallel_copies	op	ngspice	right		
+op/mfactor_parallel_copies	op	xyce	no		
+op/mfactor_parallel_copies	op	vacask	no		
+op/milliohm_load	op	espice	right		
+op/milliohm_load	op	ngspice	right		
+op/milliohm_load	op	xyce	right		
+op/milliohm_load	op	vacask	right		
+op/millivolt_supply	op	espice	right		
+op/millivolt_supply	op	ngspice	right		
+op/millivolt_supply	op	xyce	right		
+op/millivolt_supply	op	vacask	right		
+op/model_card_m	op	espice	right		yes
+op/model_card_m	op	ngspice	right		
+op/model_card_m	op	xyce	no		
+op/model_card_m	op	vacask	no		
+op/model_name_digit	op	espice	right		yes
+op/model_name_digit	op	ngspice	right		
+op/model_name_digit	op	xyce	right		yes
+op/model_name_digit	op	vacask	right		yes
+op/mos6_default_kc	op	espice	right		yes
+op/mos6_default_kc	op	ngspice	right		
+op/mos6_default_kc	op	xyce	right		yes
+op/mos6_default_kc	op	vacask	no		
+op/mos_level_card_spellings	op	espice	right		yes
+op/mos_level_card_spellings	op	ngspice	right		
+op/mos_level_card_spellings	op	xyce	no		
+op/mos_level_card_spellings	op	vacask	no		
+op/negative_supply	op	espice	right		
+op/negative_supply	op	ngspice	right		
+op/negative_supply	op	xyce	right		
+op/negative_supply	op	vacask	right		
+op/nodeset_latch	op	espice	right		yes
+op/nodeset_latch	op	ngspice	right		
+op/nodeset_latch	op	xyce	off	1.51e+06 v(qb): 0.0735649, here 1.18618	yes
+op/nodeset_latch	op	vacask	off	6.17e+06 v(qb): 0.0735649, here 4.61988	yes
+op/option_gmin_ngspice	op	espice	right		yes
+op/option_gmin_ngspice	op	ngspice	right		
+op/option_gmin_ngspice	op	xyce	off	4.95e+03 i(v2): -0.002, here -0.00101	yes
+op/option_gmin_ngspice	op	vacask	right		yes
+op/option_rshunt_ngspice	op	espice	right		
+op/option_rshunt_ngspice	op	ngspice	right		
+op/option_rshunt_ngspice	op	xyce	no		
+op/option_rshunt_ngspice	op	vacask	right		
+op/parallel_resistors	op	espice	right		
+op/parallel_resistors	op	ngspice	right		
+op/parallel_resistors	op	xyce	right		
+op/parallel_resistors	op	vacask	right		
+op/param_chain_100	op	espice	right		
+op/param_chain_100	op	ngspice	right		
+op/param_chain_100	op	xyce	right		
+op/param_chain_100	op	vacask	right		
+op/ratio_million_to_one	op	espice	right		
+op/ratio_million_to_one	op	ngspice	right		
+op/ratio_million_to_one	op	xyce	right		
+op/ratio_million_to_one	op	vacask	right		
+op/ratio_one_to_million	op	espice	right		
+op/ratio_one_to_million	op	ngspice	right		
+op/ratio_one_to_million	op	xyce	right		
+op/ratio_one_to_million	op	vacask	right		
+op/resistor_model_geometry	op	espice	right		
+op/resistor_model_geometry	op	ngspice	right		yes
+op/resistor_model_geometry	op	xyce	no		
+op/resistor_model_geometry	op	vacask	right		yes
+op/resistor_negative_ngspice	op	espice	no		
+op/resistor_negative_ngspice	op	ngspice	right		
+op/resistor_negative_ngspice	op	xyce	no		
+op/resistor_negative_ngspice	op	vacask	right		
+op/save_forms	op	espice	no		
+op/save_forms	op	ngspice	no		
+op/save_forms	op	xyce	no		
+op/save_forms	op	vacask	no		
+op/series_sources	op	espice	right		
+op/series_sources	op	ngspice	right		
+op/series_sources	op	xyce	right		
+op/series_sources	op	vacask	right		
+op/sky130_opvars	op	espice	no		
+op/sky130_opvars	op	ngspice	right		
+op/sky130_opvars	op	xyce	off ngspice	dc transfer characteristic: no v(@m.xn.msky130_fd_pr__nfet_01v8[vth])	yes
+op/sky130_opvars	op	vacask	no		
+op/source_portnum_z0	op+ac+tran	espice	right		
+op/source_portnum_z0	op+ac+tran	ngspice	right		
+op/source_portnum_z0	op+ac+tran	xyce	no		
+op/source_portnum_z0	op+ac+tran	vacask	no		
+op/switch_s_none	op	espice	right		yes
+op/switch_s_none	op	ngspice	right		
+op/switch_s_none	op	xyce	off	9.98e+11 v(ozero): 0.000999001, here 0.999001	yes
+op/switch_s_none	op	vacask	no		
+op/switch_s_off	op	espice	right		yes
+op/switch_s_off	op	ngspice	right		
+op/switch_s_off	op	xyce	off	9.98e+11 v(ozero): 0.000999001, here 0.999001	yes
+op/switch_s_off	op	vacask	no		
+op/switch_s_on	op	espice	right		yes
+op/switch_s_on	op	ngspice	right		
+op/switch_s_on	op	xyce	off	9.98e+11 v(ozero): 0.000999001, here 0.999001	yes
+op/switch_s_on	op	vacask	no		
+op/switch_w_none	op	espice	right		yes
+op/switch_w_none	op	ngspice	right		
+op/switch_w_none	op	xyce	off	9.98e+11 v(ozero): 0.000999001, here 0.999001	yes
+op/switch_w_none	op	vacask	no		
+op/switch_w_off	op	espice	right		yes
+op/switch_w_off	op	ngspice	right		
+op/switch_w_off	op	xyce	off	9.98e+11 v(ozero): 0.000999001, here 0.999001	yes
+op/switch_w_off	op	vacask	no		
+op/switch_w_on	op	espice	right		yes
+op/switch_w_on	op	ngspice	right		
+op/switch_w_on	op	xyce	off	9.98e+11 v(ozero): 0.000999001, here 0.999001	yes
+op/switch_w_on	op	vacask	no		
+op/tiny_output	op	espice	right		
+op/tiny_output	op	ngspice	right		
+op/tiny_output	op	xyce	right		
+op/tiny_output	op	vacask	right		
+op/tiny_resistors	op	espice	right		
+op/tiny_resistors	op	ngspice	right		
+op/tiny_resistors	op	xyce	right		
+op/tiny_resistors	op	vacask	right		
+op/two_sources_each_kind	op	espice	right		
+op/two_sources_each_kind	op	ngspice	right		
+op/two_sources_each_kind	op	xyce	right		
+op/two_sources_each_kind	op	vacask	right		
+op/unequal_nondecimal	op	espice	right		
+op/unequal_nondecimal	op	ngspice	right		
+op/unequal_nondecimal	op	xyce	right		
+op/unequal_nondecimal	op	vacask	right		
+op/vccs_sign	op	espice	right		
+op/vccs_sign	op	ngspice	right		
+op/vccs_sign	op	xyce	right		
+op/vccs_sign	op	vacask	right		
+op/vcvs_negative_gain	op	espice	right		
+op/vcvs_negative_gain	op	ngspice	right		
+op/vcvs_negative_gain	op	xyce	right		
+op/vcvs_negative_gain	op	vacask	right		
+op/vdmos_breakdown_m	op	espice	right		yes
+op/vdmos_breakdown_m	op	ngspice	off	500 i(vdf): -0.0955248, here -0.0477623	
+op/vdmos_breakdown_m	op	xyce	no		
+op/vdmos_breakdown_m	op	vacask	right		yes
+op/vdmos_model_m	op	espice	right		yes
+op/vdmos_model_m	op	ngspice	right		
+op/vdmos_model_m	op	xyce	no		
+op/vdmos_model_m	op	vacask	right		yes
+op/vdmos_pchan_saturation	op	espice	right		yes
+op/vdmos_pchan_saturation	op	ngspice	right		
+op/vdmos_pchan_saturation	op	xyce	no		
+op/vdmos_pchan_saturation	op	vacask	no		
+op/zero_supply	op	espice	right		
+op/zero_supply	op	ngspice	right		
+op/zero_supply	op	xyce	right		
+op/zero_supply	op	vacask	right		
+optimize/bisection_divider	dc	espice	no		
+optimize/bisection_divider	dc	ngspice	no		
+optimize/bisection_divider	dc	xyce	no		
+optimize/bisection_divider	dc	vacask	no		
+optimize/bisection_divider_ngspice	dc	espice	no		
+optimize/bisection_divider_ngspice	dc	ngspice	no		
+optimize/bisection_divider_ngspice	dc	xyce	no		
+optimize/bisection_divider_ngspice	dc	vacask	no		
+optimize/bisection_rc_max	tran	espice	no		
+optimize/bisection_rc_max	tran	ngspice	no		
+optimize/bisection_rc_max	tran	xyce	no		
+optimize/bisection_rc_max	tran	vacask	no		
+optimize/bisection_rc_max_ngspice	tran	espice	no		
+optimize/bisection_rc_max_ngspice	tran	ngspice	no		
+optimize/bisection_rc_max_ngspice	tran	xyce	no		
+optimize/bisection_rc_max_ngspice	tran	vacask	no		
+optimize/divider_goal	dc	espice	no		
+optimize/divider_goal	dc	ngspice	no		
+optimize/divider_goal	dc	xyce	no		
+optimize/divider_goal	dc	vacask	no		
+optimize/divider_goal_ngspice	dc	espice	no		
+optimize/divider_goal_ngspice	dc	ngspice	no		
+optimize/divider_goal_ngspice	dc	xyce	no		
+optimize/divider_goal_ngspice	dc	vacask	no		
+optimize/grid_five_params	dc	espice	no		
+optimize/grid_five_params	dc	ngspice	no		
+optimize/grid_five_params	dc	xyce	no		
+optimize/grid_five_params	dc	vacask	no		
+optimize/grid_five_params_ngspice	dc	espice	no		
+optimize/grid_five_params_ngspice	dc	ngspice	no		
+optimize/grid_five_params_ngspice	dc	xyce	no		
+optimize/grid_five_params_ngspice	dc	vacask	no		
+optimize/inequality_goals	dc	espice	no		
+optimize/inequality_goals	dc	ngspice	no		
+optimize/inequality_goals	dc	xyce	no		
+optimize/inequality_goals	dc	vacask	no		
+optimize/inequality_goals_ngspice	dc	espice	no		
+optimize/inequality_goals_ngspice	dc	ngspice	no		
+optimize/inequality_goals_ngspice	dc	xyce	no		
+optimize/inequality_goals_ngspice	dc	vacask	no		
+optimize/passfail_level3	dc	espice	no		
+optimize/passfail_level3	dc	ngspice	no		
+optimize/passfail_level3	dc	xyce	no		
+optimize/passfail_level3	dc	vacask	no		
+optimize/passfail_level3_ngspice	dc	espice	no		
+optimize/passfail_level3_ngspice	dc	ngspice	no		
+optimize/passfail_level3_ngspice	dc	xyce	no		
+optimize/passfail_level3_ngspice	dc	vacask	no		
+optimize/rc_delay_fit	tran	espice	no		
+optimize/rc_delay_fit	tran	ngspice	no		
+optimize/rc_delay_fit	tran	xyce	no		
+optimize/rc_delay_fit	tran	vacask	no		
+optimize/rc_delay_fit_ngspice	tran	espice	no		
+optimize/rc_delay_fit_ngspice	tran	ngspice	no		
+optimize/rc_delay_fit_ngspice	tran	xyce	no		
+optimize/rc_delay_fit_ngspice	tran	vacask	no		
+optimize/step_optimize	dc	espice	no		
+optimize/step_optimize	dc	ngspice	no		
+optimize/step_optimize	dc	xyce	no		
+optimize/step_optimize	dc	vacask	no		
+optimize/step_optimize_ngspice	dc	espice	no		
+optimize/step_optimize_ngspice	dc	ngspice	no		
+optimize/step_optimize_ngspice	dc	xyce	no		
+optimize/step_optimize_ngspice	dc	vacask	no		
+optimize/two_param_ladder	dc	espice	no		
+optimize/two_param_ladder	dc	ngspice	no		
+optimize/two_param_ladder	dc	xyce	no		
+optimize/two_param_ladder	dc	vacask	no		
+optimize/two_param_ladder_ngspice	dc	espice	no		
+optimize/two_param_ladder_ngspice	dc	ngspice	no		
+optimize/two_param_ladder_ngspice	dc	xyce	no		
+optimize/two_param_ladder_ngspice	dc	vacask	no		
+optimize/unreachable_goal	dc	espice	no		
+optimize/unreachable_goal	dc	ngspice	no		
+optimize/unreachable_goal	dc	xyce	no		
+optimize/unreachable_goal	dc	vacask	no		
+optimize/unreachable_goal_ngspice	dc	espice	no		
+optimize/unreachable_goal_ngspice	dc	ngspice	no		
+optimize/unreachable_goal_ngspice	dc	xyce	no		
+optimize/unreachable_goal_ngspice	dc	vacask	no		
+pac/divider	pac	espice	right		
+pac/divider	pac	ngspice	no		
+pac/divider	pac	xyce	no		
+pac/divider	pac	vacask	off	500 tf_h0 at 10: 0.75, here 0	yes
+pac/ideal_multiplier_1	pac	espice	right		
+pac/ideal_multiplier_1	pac	ngspice	no		
+pac/ideal_multiplier_1	pac	xyce	no		
+pac/ideal_multiplier_1	pac	vacask	off	333 tf_h-1 at 10: 0.5, here -0	yes
+pac/ideal_multiplier_2	pac	espice	right		
+pac/ideal_multiplier_2	pac	ngspice	no		
+pac/ideal_multiplier_2	pac	xyce	no		
+pac/ideal_multiplier_2	pac	vacask	off	333 tf_h-1 at 10: 1, here -0	yes
+pac/rc	pac	espice	right		
+pac/rc	pac	ngspice	no		
+pac/rc	pac	xyce	no		
+pac/rc	pac	vacask	off	500 tf_h0 at 10: 0.996068-0.0625848j, here 0	yes
+pac/two_poles	pac	espice	right		
+pac/two_poles	pac	ngspice	no		
+pac/two_poles	pac	xyce	no		
+pac/two_poles	pac	vacask	off	500 tf_h0 at 10: 0.988234-0.124677j, here 0	yes
+phasenoise/acphasenoise_rc	noise	espice	no		
+phasenoise/acphasenoise_rc	noise	ngspice	no		
+phasenoise/acphasenoise_rc	noise	xyce	no		
+phasenoise/acphasenoise_rc	noise	vacask	no		
+phasenoise/acphasenoise_rc_ngspice	noise	espice	close	1.74 onoise_spectrum at 1e+06: 6.37789e-10, here 6.37789e-10	
+phasenoise/acphasenoise_rc_ngspice	noise	ngspice	right		
+phasenoise/acphasenoise_rc_ngspice	noise	xyce	off	93.9 onoise_spectrum at 1000: 4.0577e-09, here 4.05767e-09	yes
+phasenoise/acphasenoise_rc_ngspice	noise	vacask	right		yes
+phasenoise/am_noise	phasenoise	espice	no		
+phasenoise/am_noise	phasenoise	ngspice	no		
+phasenoise/am_noise	phasenoise	xyce	no		
+phasenoise/am_noise	phasenoise	vacask	no		
+phasenoise/lc_oscillator	phasenoise	espice	no		
+phasenoise/lc_oscillator	phasenoise	ngspice	no		
+phasenoise/lc_oscillator	phasenoise	xyce	no		
+phasenoise/lc_oscillator	phasenoise	vacask	no		
+phasenoise/meas_phasenoise	phasenoise	espice	no		
+phasenoise/meas_phasenoise	phasenoise	ngspice	no		
+phasenoise/meas_phasenoise	phasenoise	xyce	no		
+phasenoise/meas_phasenoise	phasenoise	vacask	no		
+phasenoise/varactor_flicker	phasenoise	espice	no		
+phasenoise/varactor_flicker	phasenoise	ngspice	no		
+phasenoise/varactor_flicker	phasenoise	xyce	no		
+phasenoise/varactor_flicker	phasenoise	vacask	no		
+pnoise/clamped_output	pnoise	espice	right		
+pnoise/clamped_output	pnoise	ngspice	no		
+pnoise/clamped_output	pnoise	xyce	no		
+pnoise/clamped_output	pnoise	vacask	right		
+pnoise/differential_rc	pnoise	espice	right		
+pnoise/differential_rc	pnoise	ngspice	no		
+pnoise/differential_rc	pnoise	xyce	no		
+pnoise/differential_rc	pnoise	vacask	no		
+pnoise/lti_rc_sidebands_0	pnoise	espice	right		
+pnoise/lti_rc_sidebands_0	pnoise	ngspice	no		
+pnoise/lti_rc_sidebands_0	pnoise	xyce	no		
+pnoise/lti_rc_sidebands_0	pnoise	vacask	right		
+pnoise/lti_rc_sidebands_1	pnoise	espice	right		
+pnoise/lti_rc_sidebands_1	pnoise	ngspice	no		
+pnoise/lti_rc_sidebands_1	pnoise	xyce	no		
+pnoise/lti_rc_sidebands_1	pnoise	vacask	right		
+pnoise/lti_rc_sidebands_3	pnoise	espice	right		
+pnoise/lti_rc_sidebands_3	pnoise	ngspice	no		
+pnoise/lti_rc_sidebands_3	pnoise	xyce	no		
+pnoise/lti_rc_sidebands_3	pnoise	vacask	right		
+pnoise/lti_rc_sidebands_7	pnoise	espice	right		
+pnoise/lti_rc_sidebands_7	pnoise	ngspice	no		
+pnoise/lti_rc_sidebands_7	pnoise	xyce	no		
+pnoise/lti_rc_sidebands_7	pnoise	vacask	right		
+pnoise/noise_multiplier_1	pnoise	espice	right		
+pnoise/noise_multiplier_1	pnoise	ngspice	no		
+pnoise/noise_multiplier_1	pnoise	xyce	no		
+pnoise/noise_multiplier_1	pnoise	vacask	right		
+pnoise/noise_multiplier_2	pnoise	espice	right		
+pnoise/noise_multiplier_2	pnoise	ngspice	no		
+pnoise/noise_multiplier_2	pnoise	xyce	no		
+pnoise/noise_multiplier_2	pnoise	vacask	right		
+pss/bench_pss_diode_rect_driven	pss	espice	right		
+pss/bench_pss_diode_rect_driven	pss	ngspice	no		
+pss/bench_pss_diode_rect_driven	pss	xyce	no		
+pss/bench_pss_diode_rect_driven	pss	vacask	right		yes
+pss/bench_pss_rlc_driven	pss	espice	right		
+pss/bench_pss_rlc_driven	pss	ngspice	no		
+pss/bench_pss_rlc_driven	pss	xyce	no		
+pss/bench_pss_rlc_driven	pss	vacask	right		
+pss/dc_is_periodic	pss	espice	right		
+pss/dc_is_periodic	pss	ngspice	no		
+pss/dc_is_periodic	pss	xyce	no		
+pss/dc_is_periodic	pss	vacask	right		
+pss/diode_clipper	pss	espice	right		
+pss/diode_clipper	pss	ngspice	no		
+pss/diode_clipper	pss	xyce	no		
+pss/diode_clipper	pss	vacask	right		yes
+pss/diode_rectifier_rc	pss	espice	right		
+pss/diode_rectifier_rc	pss	ngspice	no		
+pss/diode_rectifier_rc	pss	xyce	no		
+pss/diode_rectifier_rc	pss	vacask	right		yes
+pss/polynomial_2	pss	espice	right		
+pss/polynomial_2	pss	ngspice	no		
+pss/polynomial_2	pss	xyce	no		
+pss/polynomial_2	pss	vacask	right		
+pss/polynomial_3	pss	espice	right		
+pss/polynomial_3	pss	ngspice	no		
+pss/polynomial_3	pss	xyce	no		
+pss/polynomial_3	pss	vacask	right		
+pss/rc_default	pss	espice	right		
+pss/rc_default	pss	ngspice	no		
+pss/rc_default	pss	xyce	no		
+pss/rc_default	pss	vacask	right		
+pss/rc_fast	pss	espice	right		
+pss/rc_fast	pss	ngspice	no		
+pss/rc_fast	pss	xyce	no		
+pss/rc_fast	pss	vacask	right		
+pss/rc_minimal_grid	pss	espice	right		
+pss/rc_minimal_grid	pss	ngspice	no		
+pss/rc_minimal_grid	pss	xyce	no		
+pss/rc_minimal_grid	pss	vacask	right		
+pss/rc_negative_amplitude	pss	espice	right		
+pss/rc_negative_amplitude	pss	ngspice	no		
+pss/rc_negative_amplitude	pss	xyce	no		
+pss/rc_negative_amplitude	pss	vacask	right		
+pss/rc_offset	pss	espice	right		
+pss/rc_offset	pss	ngspice	no		
+pss/rc_offset	pss	xyce	no		
+pss/rc_offset	pss	vacask	right		
+pss/rc_slow_settling	pss	espice	right		
+pss/rc_slow_settling	pss	ngspice	no		
+pss/rc_slow_settling	pss	xyce	no		
+pss/rc_slow_settling	pss	vacask	close	1.61 v(out) at 0.001: -0.000159155, here -0.000158566	
+pss/ring_oscillator	pss	espice	right		
+pss/ring_oscillator	pss	ngspice	no		
+pss/ring_oscillator	pss	xyce	no		
+pss/ring_oscillator	pss	vacask	no		
+pss/ring_oscillator_krylov	pss	espice	right		
+pss/ring_oscillator_krylov	pss	ngspice	no		
+pss/ring_oscillator_krylov	pss	xyce	no		
+pss/ring_oscillator_krylov	pss	vacask	no		
+pxf/divider	pxf	espice	no		
+pxf/divider	pxf	ngspice	no		
+pxf/divider	pxf	xyce	no		
+pxf/divider	pxf	vacask	no		
+pxf/rc	pxf	espice	no		
+pxf/rc	pxf	ngspice	no		
+pxf/rc	pxf	xyce	no		
+pxf/rc	pxf	vacask	no		
+pxf/two_poles	pxf	espice	no		
+pxf/two_poles	pxf	ngspice	no		
+pxf/two_poles	pxf	xyce	no		
+pxf/two_poles	pxf	vacask	no		
+pz/bench_pz_filt_multistage	pz	espice	right		yes
+pz/bench_pz_filt_multistage	pz	ngspice	right		
+pz/bench_pz_filt_multistage	pz	xyce	no		
+pz/bench_pz_filt_multistage	pz	vacask	no		
+pz/bench_pz_pz2	pz	espice	right		yes
+pz/bench_pz_pz2	pz	ngspice	right		
+pz/bench_pz_pz2	pz	xyce	no		
+pz/bench_pz_pz2	pz	vacask	no		
+pz/bench_pz_pzt	pz	espice	right		yes
+pz/bench_pz_pzt	pz	ngspice	right		
+pz/bench_pz_pzt	pz	xyce	no		
+pz/bench_pz_pzt	pz	vacask	no		
+pz/bench_pz_simplepz	pz	espice	no		
+pz/bench_pz_simplepz	pz	ngspice	right		
+pz/bench_pz_simplepz	pz	xyce	no		
+pz/bench_pz_simplepz	pz	vacask	no		
+pz/bench_pz_two_pole	pz	espice	right		
+pz/bench_pz_two_pole	pz	ngspice	right		
+pz/bench_pz_two_pole	pz	xyce	no		
+pz/bench_pz_two_pole	pz	vacask	no		
+pz/purely_resistive	pz	espice	right		
+pz/purely_resistive	pz	ngspice	no		
+pz/purely_resistive	pz	xyce	no		
+pz/purely_resistive	pz	vacask	no		
+pz/rc_highpass_zero	pz	espice	right		
+pz/rc_highpass_zero	pz	ngspice	stops	exit 1: run simulation(s) aborted	
+pz/rc_highpass_zero	pz	xyce	no		
+pz/rc_highpass_zero	pz	vacask	no		
+pz/rc_lowpass_ports	pz	espice	right		
+pz/rc_lowpass_ports	pz	ngspice	stops	exit 1: run simulation(s) aborted	
+pz/rc_lowpass_ports	pz	xyce	no		
+pz/rc_lowpass_ports	pz	vacask	no		
+pz/rc_tau_0p001	pz	espice	right		
+pz/rc_tau_0p001	pz	ngspice	no		
+pz/rc_tau_0p001	pz	xyce	no		
+pz/rc_tau_0p001	pz	vacask	no		
+pz/rc_tau_1	pz	espice	right		
+pz/rc_tau_1	pz	ngspice	no		
+pz/rc_tau_1	pz	xyce	no		
+pz/rc_tau_1	pz	vacask	no		
+pz/rc_tau_1000	pz	espice	right		
+pz/rc_tau_1000	pz	ngspice	no		
+pz/rc_tau_1000	pz	xyce	no		
+pz/rc_tau_1000	pz	vacask	no		
+pz/rc_tau_1e-06	pz	espice	right		
+pz/rc_tau_1e-06	pz	ngspice	no		
+pz/rc_tau_1e-06	pz	xyce	no		
+pz/rc_tau_1e-06	pz	vacask	no		
+pz/rc_tau_1e-09	pz	espice	right		
+pz/rc_tau_1e-09	pz	ngspice	no		
+pz/rc_tau_1e-09	pz	xyce	no		
+pz/rc_tau_1e-09	pz	vacask	no		
+pz/rlc_notch_zeros	pz	espice	right		
+pz/rlc_notch_zeros	pz	ngspice	stops	exit 1: run simulation(s) aborted	
+pz/rlc_notch_zeros	pz	xyce	no		
+pz/rlc_notch_zeros	pz	vacask	no		
+pz/rlc_r_1	pz	espice	right		
+pz/rlc_r_1	pz	ngspice	no		
+pz/rlc_r_1	pz	xyce	no		
+pz/rlc_r_1	pz	vacask	no		
+pz/rlc_r_10	pz	espice	right		
+pz/rlc_r_10	pz	ngspice	no		
+pz/rlc_r_10	pz	xyce	no		
+pz/rlc_r_10	pz	vacask	no		
+pz/rlc_r_100	pz	espice	right		
+pz/rlc_r_100	pz	ngspice	no		
+pz/rlc_r_100	pz	xyce	no		
+pz/rlc_r_100	pz	vacask	no		
+pz/rlc_r_1000	pz	espice	right		
+pz/rlc_r_1000	pz	ngspice	no		
+pz/rlc_r_1000	pz	xyce	no		
+pz/rlc_r_1000	pz	vacask	no		
+pz/rlc_r_63p2456	pz	espice	right		
+pz/rlc_r_63p2456	pz	ngspice	no		
+pz/rlc_r_63p2456	pz	xyce	no		
+pz/rlc_r_63p2456	pz	vacask	no		
+pz/two_equal_uncoupled	pz	espice	right		
+pz/two_equal_uncoupled	pz	ngspice	no		
+pz/two_equal_uncoupled	pz	xyce	no		
+pz/two_equal_uncoupled	pz	vacask	no		
+pz/unbuffered_ladder	pz	espice	right		
+pz/unbuffered_ladder	pz	ngspice	no		
+pz/unbuffered_ladder	pz	xyce	no		
+pz/unbuffered_ladder	pz	vacask	no		
+pz/unstable_negative_conductance	pz	espice	stops	exit 2: deck.x.cir:6: refused: the poles of a circuit without a source are not built	
+pz/unstable_negative_conductance	pz	ngspice	no		
+pz/unstable_negative_conductance	pz	xyce	no		
+pz/unstable_negative_conductance	pz	vacask	no		
+pz/widely_separated_modes	pz	espice	right		
+pz/widely_separated_modes	pz	ngspice	no		
+pz/widely_separated_modes	pz	xyce	no		
+pz/widely_separated_modes	pz	vacask	no		
+qpss/idt_lowpass_two_tone	qpss	espice	no		
+qpss/idt_lowpass_two_tone	qpss	ngspice	no		
+qpss/idt_lowpass_two_tone	qpss	xyce	no		
+qpss/idt_lowpass_two_tone	qpss	vacask	no		
+qpss/linear_two_tone_1_1	qpss	espice	no		
+qpss/linear_two_tone_1_1	qpss	ngspice	no		
+qpss/linear_two_tone_1_1	qpss	xyce	no		
+qpss/linear_two_tone_1_1	qpss	vacask	no		
+qpss/linear_two_tone_2_2	qpss	espice	no		
+qpss/linear_two_tone_2_2	qpss	ngspice	no		
+qpss/linear_two_tone_2_2	qpss	xyce	no		
+qpss/linear_two_tone_2_2	qpss	vacask	no		
+qpss/linear_two_tone_3_2	qpss	espice	no		
+qpss/linear_two_tone_3_2	qpss	ngspice	no		
+qpss/linear_two_tone_3_2	qpss	xyce	no		
+qpss/linear_two_tone_3_2	qpss	vacask	no		
+qpss/square_mixer	qpss	espice	no		
+qpss/square_mixer	qpss	ngspice	no		
+qpss/square_mixer	qpss	xyce	no		
+qpss/square_mixer	qpss	vacask	no		
+reference/bjt_active	op	espice	right		yes
+reference/bjt_active	op	ngspice	right		
+reference/bjt_active	op	xyce	right		yes
+reference/bjt_active	op	vacask	right		yes
+reference/bjt_cutoff	op	espice	right		yes
+reference/bjt_cutoff	op	ngspice	right		
+reference/bjt_cutoff	op	xyce	right		yes
+reference/bjt_cutoff	op	vacask	right		yes
+reference/bjt_diffpair_-0p1	op	espice	right		yes
+reference/bjt_diffpair_-0p1	op	ngspice	right		
+reference/bjt_diffpair_-0p1	op	xyce	right		yes
+reference/bjt_diffpair_-0p1	op	vacask	right		yes
+reference/bjt_diffpair_0	op	espice	right		yes
+reference/bjt_diffpair_0	op	ngspice	right		
+reference/bjt_diffpair_0	op	xyce	right		yes
+reference/bjt_diffpair_0	op	vacask	right		yes
+reference/bjt_diffpair_0p1	op	espice	right		yes
+reference/bjt_diffpair_0p1	op	ngspice	right		
+reference/bjt_diffpair_0p1	op	xyce	right		yes
+reference/bjt_diffpair_0p1	op	vacask	right		yes
+reference/bjt_emitter_degenerated_ac	ac	espice	right		yes
+reference/bjt_emitter_degenerated_ac	ac	ngspice	right		
+reference/bjt_emitter_degenerated_ac	ac	xyce	right		yes
+reference/bjt_emitter_degenerated_ac	ac	vacask	right		yes
+reference/bjt_emitter_degenerated_dc	dc	espice	right		yes
+reference/bjt_emitter_degenerated_dc	dc	ngspice	right		
+reference/bjt_emitter_degenerated_dc	dc	xyce	right		yes
+reference/bjt_emitter_degenerated_dc	dc	vacask	right		yes
+reference/bjt_emitter_degenerated_op	op	espice	right		yes
+reference/bjt_emitter_degenerated_op	op	ngspice	right		
+reference/bjt_emitter_degenerated_op	op	xyce	right		yes
+reference/bjt_emitter_degenerated_op	op	vacask	right		yes
+reference/bjt_reverse_active	op	espice	right		yes
+reference/bjt_reverse_active	op	ngspice	right		
+reference/bjt_reverse_active	op	xyce	right		yes
+reference/bjt_reverse_active	op	vacask	right		yes
+reference/bjt_saturation	op	espice	right		yes
+reference/bjt_saturation	op	ngspice	right		
+reference/bjt_saturation	op	xyce	right		yes
+reference/bjt_saturation	op	vacask	right		yes
+reference/bridge_capacitor_transient	tran	espice	right		yes
+reference/bridge_capacitor_transient	tran	ngspice	right		
+reference/bridge_capacitor_transient	tran	xyce	right		yes
+reference/bridge_capacitor_transient	tran	vacask	right		yes
+reference/bridge_op_-10	op	espice	right		yes
+reference/bridge_op_-10	op	ngspice	right		
+reference/bridge_op_-10	op	xyce	right		yes
+reference/bridge_op_-10	op	vacask	right		yes
+reference/bridge_op_1	op	espice	right		yes
+reference/bridge_op_1	op	ngspice	right		
+reference/bridge_op_1	op	xyce	right		yes
+reference/bridge_op_1	op	vacask	right		yes
+reference/bridge_op_10	op	espice	right		yes
+reference/bridge_op_10	op	ngspice	right		
+reference/bridge_op_10	op	xyce	right		yes
+reference/bridge_op_10	op	vacask	right		yes
+reference/bridge_op_100	op	espice	right		yes
+reference/bridge_op_100	op	ngspice	right		
+reference/bridge_op_100	op	xyce	right		yes
+reference/bridge_op_100	op	vacask	right		yes
+reference/cmos_inverter_dc	dc	espice	right		yes
+reference/cmos_inverter_dc	dc	ngspice	right		
+reference/cmos_inverter_dc	dc	xyce	right		yes
+reference/cmos_inverter_dc	dc	vacask	right		yes
+reference/cmos_inverter_tran	tran	espice	right		yes
+reference/cmos_inverter_tran	tran	ngspice	right		
+reference/cmos_inverter_tran	tran	xyce	right		yes
+reference/cmos_inverter_tran	tran	vacask	right		yes
+reference/coupled_inductors_ac	ac	espice	right		
+reference/coupled_inductors_ac	ac	ngspice	right		
+reference/coupled_inductors_ac	ac	xyce	right		yes
+reference/coupled_inductors_ac	ac	vacask	right		yes
+reference/diode_charge_ac	ac	espice	right		yes
+reference/diode_charge_ac	ac	ngspice	right		
+reference/diode_charge_ac	ac	xyce	right		yes
+reference/diode_charge_ac	ac	vacask	right		yes
+reference/diode_high_injection	op	espice	right		yes
+reference/diode_high_injection	op	ngspice	right		
+reference/diode_high_injection	op	xyce	close	9.93 v(out): 0.798301, here 0.790357	yes
+reference/diode_high_injection	op	vacask	right		yes
+reference/diode_reverse_breakdown	op	espice	right		yes
+reference/diode_reverse_breakdown	op	ngspice	right		
+reference/diode_reverse_breakdown	op	xyce	right		yes
+reference/diode_reverse_breakdown	op	vacask	right		yes
+reference/diode_reverse_recovery	tran	espice	right		yes
+reference/diode_reverse_recovery	tran	ngspice	right		
+reference/diode_reverse_recovery	tran	xyce	right		yes
+reference/diode_reverse_recovery	tran	vacask	right		yes
+reference/diode_series_resistance	op	espice	right		yes
+reference/diode_series_resistance	op	ngspice	right		
+reference/diode_series_resistance	op	xyce	right		yes
+reference/diode_series_resistance	op	vacask	right		yes
+reference/jfet_common_source_ac	ac	espice	right		yes
+reference/jfet_common_source_ac	ac	ngspice	right		
+reference/jfet_common_source_ac	ac	xyce	right		yes
+reference/jfet_common_source_ac	ac	vacask	right		yes
+reference/lossless_transmission_line	tran	espice	right		
+reference/lossless_transmission_line	tran	ngspice	right		
+reference/lossless_transmission_line	tran	xyce	right		yes
+reference/lossless_transmission_line	tran	vacask	stops	exit 0: Solution component is not finite. | Analysis 'tran1' aborted.	
+reference/mos_body_effect	op	espice	right		yes
+reference/mos_body_effect	op	ngspice	right		
+reference/mos_body_effect	op	xyce	right		yes
+reference/mos_body_effect	op	vacask	right		yes
+reference/mos_common_source_ac	ac	espice	right		yes
+reference/mos_common_source_ac	ac	ngspice	right		
+reference/mos_common_source_ac	ac	xyce	right		yes
+reference/mos_common_source_ac	ac	vacask	off	926 i(vin) at 1e+09: -1.71583e-07-1.25671e-05j, here 0	yes
+reference/mos_cutoff	op	espice	right		yes
+reference/mos_cutoff	op	ngspice	right		
+reference/mos_cutoff	op	xyce	right		yes
+reference/mos_cutoff	op	vacask	right		yes
+reference/mos_linear	op	espice	right		yes
+reference/mos_linear	op	ngspice	right		
+reference/mos_linear	op	xyce	right		yes
+reference/mos_linear	op	vacask	right		yes
+reference/mos_nested_output_curves	dc	espice	right		yes
+reference/mos_nested_output_curves	dc	ngspice	right		
+reference/mos_nested_output_curves	dc	xyce	right		yes
+reference/mos_nested_output_curves	dc	vacask	right		yes
+reference/mos_saturation	op	espice	right		yes
+reference/mos_saturation	op	ngspice	right		
+reference/mos_saturation	op	xyce	right		yes
+reference/mos_saturation	op	vacask	right		yes
+reference/mos_threshold	op	espice	right		yes
+reference/mos_threshold	op	ngspice	right		
+reference/mos_threshold	op	xyce	right		yes
+reference/mos_threshold	op	vacask	right		yes
+reference/rlc_underdamped_step	tran	espice	right		
+reference/rlc_underdamped_step	tran	ngspice	right		
+reference/rlc_underdamped_step	tran	xyce	right		yes
+reference/rlc_underdamped_step	tran	vacask	right		
+reference/stiff_two_time_constants	tran	espice	right		
+reference/stiff_two_time_constants	tran	ngspice	right		
+reference/stiff_two_time_constants	tran	xyce	right		yes
+reference/stiff_two_time_constants	tran	vacask	right		
+reference/voltage_switch_hysteresis	tran	espice	right		yes
+reference/voltage_switch_hysteresis	tran	ngspice	right		
+reference/voltage_switch_hysteresis	tran	xyce	off	332 v(out) at 0.001619: 0.999001, here 0.00101893	yes
+reference/voltage_switch_hysteresis	tran	vacask	no		
+regression/asrc_tc_1	op+ac	espice	no		
+regression/asrc_tc_1	op+ac	ngspice	right		
+regression/asrc_tc_1	op+ac	xyce	stops	exit 1: Netlist error in file deck.x.cir at or near line 10 | Netlist error in file deck.x.cir at or near line 10 | Netlist error in file deck.x.cir at or near line 12	yes
+regression/asrc_tc_1	op+ac	vacask	stops	exit 1: Unknown parameter "tc1" for behavioral source instance.	yes
+regression/asrc_tc_2	op+ac	espice	no		
+regression/asrc_tc_2	op+ac	ngspice	right		
+regression/asrc_tc_2	op+ac	xyce	stops	exit 1: Netlist error in file deck.x.cir at or near line 11 | Netlist error: Cannot convert '=' to double for expression ACMAG | Netlist error in file deck.x.cir at or near line 9	yes
+regression/asrc_tc_2	op+ac	vacask	stops	exit 1: Parameter 'ac' not found.	yes
+regression/bjt_card_tempco	ac+dc	espice	close	3.18 i(vc1) at 1e+06: -0.0826267+0.000132875j, here -0.0828897+0.000133709j	yes
+regression/bjt_card_tempco	ac+dc	ngspice	right		
+regression/bjt_card_tempco	ac+dc	xyce	no		
+regression/bjt_card_tempco	ac+dc	vacask	close	3.18 i(vb) at 1e+06: -0.000930167-1.18404e-05j, here -0.000933128-1.18735e-05j	yes
+regression/bjt_card_vje	ac	espice	right		yes
+regression/bjt_card_vje	ac	ngspice	right		
+regression/bjt_card_vje	ac	xyce	right		yes
+regression/bjt_card_vje	ac	vacask	right		yes
+regression/bjt_instance_dtemp	ac+dc	espice	right		yes
+regression/bjt_instance_dtemp	ac+dc	ngspice	right		
+regression/bjt_instance_dtemp	ac+dc	xyce	no		
+regression/bjt_instance_dtemp	ac+dc	vacask	right		yes
+regression/bjt_rbb_irb_ac	ac+op	espice	off	118 i(vc) at 1e+06: -1.26458, here -1.41352	yes
+regression/bjt_rbb_irb_ac	ac+op	ngspice	right		
+regression/bjt_rbb_irb_ac	ac+op	xyce	right		yes
+regression/bjt_rbb_irb_ac	ac+op	vacask	off	118 i(vc) at 1e+06: -1.26458, here -1.41352	yes
+regression/bjt_rbb_rbm_ac	ac+op	espice	off	136 i(vc) at 1e+06: -0.223556, here -0.254023	yes
+regression/bjt_rbb_rbm_ac	ac+op	ngspice	right		
+regression/bjt_rbb_rbm_ac	ac+op	xyce	right		yes
+regression/bjt_rbb_rbm_ac	ac+op	vacask	off	136 i(vb) at 1e+06: -0.0113394, here -0.0128848	yes
+regression/bsim4_tnoimod1	op	espice	right		yes
+regression/bsim4_tnoimod1	op	ngspice	right		
+regression/bsim4_tnoimod1	op	xyce	right		yes
+regression/bsim4_tnoimod1	op	vacask	right		yes
+regression/card_tnom_degc	dc	espice	right		yes
+regression/card_tnom_degc	dc	ngspice	right		
+regression/card_tnom_degc	dc	xyce	no		
+regression/card_tnom_degc	dc	vacask	no		
+regression/diode_card_vb	dc	espice	right		yes
+regression/diode_card_vb	dc	ngspice	right		
+regression/diode_card_vb	dc	xyce	off	120 i(vin) at 0.75: -0.00137819, here -0.00154313	yes
+regression/diode_card_vb	dc	vacask	right		yes
+regression/diode_self_heating	dc	espice	no		
+regression/diode_self_heating	dc	ngspice	no		
+regression/diode_self_heating	dc	xyce	no		
+regression/diode_self_heating	dc	vacask	no		
+regression/diode_self_heating_ac	ac	espice	no		
+regression/diode_self_heating_ac	ac	ngspice	no		
+regression/diode_self_heating_ac	ac	xyce	no		
+regression/diode_self_heating_ac	ac	vacask	no		
+regression/diode_tunnelling	dc	espice	right		yes
+regression/diode_tunnelling	dc	ngspice	right		
+regression/diode_tunnelling	dc	xyce	no		
+regression/diode_tunnelling	dc	vacask	right		yes
+regression/diode_tunnelling_temp_ac	ac+op	espice	right		yes
+regression/diode_tunnelling_temp_ac	ac+op	ngspice	right		
+regression/diode_tunnelling_temp_ac	ac+op	xyce	no		
+regression/diode_tunnelling_temp_ac	ac+op	vacask	right		yes
+regression/jfet_inverse_mode	op	espice	right		yes
+regression/jfet_inverse_mode	op	ngspice	right		
+regression/jfet_inverse_mode	op	xyce	off	390 i(vg): -2.48562e-06, here -2.48698e-06	yes
+regression/jfet_inverse_mode	op	vacask	right		yes
+regression/mos1_bulk_forward_series_r	op	espice	right		yes
+regression/mos1_bulk_forward_series_r	op	ngspice	right		
+regression/mos1_bulk_forward_series_r	op	xyce	close	6.38 i(vd): 30.3566, here 30.3568	yes
+regression/mos1_bulk_forward_series_r	op	vacask	right		yes
+regression/options_tnom	op	espice	right		yes
+regression/options_tnom	op	ngspice	right		
+regression/options_tnom	op	xyce	right		yes
+regression/options_tnom	op	vacask	right		yes
+regression/ota_buffer_large_step	tran	espice	no		
+regression/ota_buffer_large_step	tran	ngspice	right		
+regression/ota_buffer_large_step	tran	xyce	no		
+regression/ota_buffer_large_step	tran	vacask	no		
+regression/ota_buffer_large_step_0p88	tran	espice	no		
+regression/ota_buffer_large_step_0p88	tran	ngspice	right		
+regression/ota_buffer_large_step_0p88	tran	xyce	no		
+regression/ota_buffer_large_step_0p88	tran	vacask	no		
+regression/sensed_vsource_ac	ac	espice	right		
+regression/sensed_vsource_ac	ac	ngspice	right		
+regression/sensed_vsource_ac	ac	xyce	right		
+regression/sensed_vsource_ac	ac	vacask	right		yes
+regression/sensed_vsource_dc_sweep	dc	espice	right		
+regression/sensed_vsource_dc_sweep	dc	ngspice	right		
+regression/sensed_vsource_dc_sweep	dc	xyce	right		
+regression/sensed_vsource_dc_sweep	dc	vacask	right		
+regression/sensed_vsource_tran	tran	espice	right		
+regression/sensed_vsource_tran	tran	ngspice	right		
+regression/sensed_vsource_tran	tran	xyce	right		yes
+regression/sensed_vsource_tran	tran	vacask	right		yes
+regression/sensed_vsource_two_sensors	op+ac	espice	right		
+regression/sensed_vsource_two_sensors	op+ac	ngspice	right		
+regression/sensed_vsource_two_sensors	op+ac	xyce	right		yes
+regression/sensed_vsource_two_sensors	op+ac	vacask	right		yes
+sens/ac_ladder	sens	espice	no		
+sens/ac_ladder	sens	ngspice	no		
+sens/ac_ladder	sens	xyce	no		
+sens/ac_ladder	sens	vacask	no		
+sens/ac_parallel_rc	sens	espice	no		
+sens/ac_parallel_rc	sens	ngspice	no		
+sens/ac_parallel_rc	sens	xyce	no		
+sens/ac_parallel_rc	sens	vacask	no		
+sens/balanced	sens	espice	right		yes
+sens/balanced	sens	ngspice	right		
+sens/balanced	sens	xyce	no		
+sens/balanced	sens	vacask	no		
+sens/bench_sens_bridge	sens	espice	right		yes
+sens/bench_sens_bridge	sens	ngspice	right		
+sens/bench_sens_bridge	sens	xyce	no		
+sens/bench_sens_bridge	sens	vacask	no		
+sens/bjt_infinite_defaults	sens	espice	right		yes
+sens/bjt_infinite_defaults	sens	ngspice	right		
+sens/bjt_infinite_defaults	sens	xyce	no		
+sens/bjt_infinite_defaults	sens	vacask	no		
+sens/diode_ngspice	sens	espice	right		yes
+sens/diode_ngspice	sens	ngspice	right		
+sens/diode_ngspice	sens	xyce	no		
+sens/diode_ngspice	sens	vacask	no		
+sens/divider	sens	espice	right		yes
+sens/divider	sens	ngspice	right		
+sens/divider	sens	xyce	no		
+sens/divider	sens	vacask	no		
+sens/high_impedance	sens	espice	right		yes
+sens/high_impedance	sens	ngspice	right		
+sens/high_impedance	sens	xyce	no		
+sens/high_impedance	sens	vacask	no		
+sens/low_impedance	sens	espice	right		yes
+sens/low_impedance	sens	ngspice	right		
+sens/low_impedance	sens	xyce	no		
+sens/low_impedance	sens	vacask	no		
+sens/negative_bias	sens	espice	right		yes
+sens/negative_bias	sens	ngspice	right		
+sens/negative_bias	sens	xyce	no		
+sens/negative_bias	sens	vacask	no		
+sp/balanced_mixed_mode	sp	espice	stops	exit 2: deck.x.cir:10: refused: port 1 is there twice	
+sp/balanced_mixed_mode	sp	ngspice	stops	exit 1: Fatal error: vp1_p: duplicate port Index | run simulation(s) aborted	
+sp/balanced_mixed_mode	sp	xyce	stops	exit None: does not run, or writes no Touchstone file	
+sp/balanced_mixed_mode	sp	vacask	no		
+sp/bench_sp_lc_lowpass	sp	espice	right		
+sp/bench_sp_lc_lowpass	sp	ngspice	right		
+sp/bench_sp_lc_lowpass	sp	xyce	right		
+sp/bench_sp_lc_lowpass	sp	vacask	no		
+sp/bench_sp_rc_twoport	sp	espice	right		
+sp/bench_sp_rc_twoport	sp	ngspice	right		
+sp/bench_sp_rc_twoport	sp	xyce	right		
+sp/bench_sp_rc_twoport	sp	vacask	no		
+sp/capacitor	sp	espice	right		
+sp/capacitor	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/capacitor	sp	xyce	right		
+sp/capacitor	sp	vacask	no		
+sp/inductor	sp	espice	right		
+sp/inductor	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/inductor	sp	xyce	right		
+sp/inductor	sp	vacask	no		
+sp/linear_grid_1	sp	espice	right		
+sp/linear_grid_1	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/linear_grid_1	sp	xyce	right		
+sp/linear_grid_1	sp	vacask	no		
+sp/linear_grid_17	sp	espice	right		
+sp/linear_grid_17	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/linear_grid_17	sp	xyce	right		
+sp/linear_grid_17	sp	vacask	no		
+sp/linear_grid_3	sp	espice	right		
+sp/linear_grid_3	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/linear_grid_3	sp	xyce	right		
+sp/linear_grid_3	sp	vacask	no		
+sp/linear_grid_8	sp	espice	right		
+sp/linear_grid_8	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/linear_grid_8	sp	xyce	right		
+sp/linear_grid_8	sp	vacask	no		
+sp/matched_pi_attenuator	sp	espice	right		
+sp/matched_pi_attenuator	sp	ngspice	right		
+sp/matched_pi_attenuator	sp	xyce	right		
+sp/matched_pi_attenuator	sp	vacask	no		
+sp/one_port_0p001	sp	espice	right		
+sp/one_port_0p001	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/one_port_0p001	sp	xyce	right		
+sp/one_port_0p001	sp	vacask	no		
+sp/one_port_100	sp	espice	right		
+sp/one_port_100	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/one_port_100	sp	xyce	right		
+sp/one_port_100	sp	vacask	no		
+sp/one_port_1e+09	sp	espice	right		
+sp/one_port_1e+09	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/one_port_1e+09	sp	xyce	right		
+sp/one_port_1e+09	sp	vacask	no		
+sp/one_port_25	sp	espice	right		
+sp/one_port_25	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/one_port_25	sp	xyce	right		
+sp/one_port_25	sp	vacask	no		
+sp/one_port_50	sp	espice	right		
+sp/one_port_50	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/one_port_50	sp	xyce	right		
+sp/one_port_50	sp	vacask	no		
+sp/one_port_75	sp	espice	right		
+sp/one_port_75	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/one_port_75	sp	xyce	right		
+sp/one_port_75	sp	vacask	no		
+sp/parallel_rc	sp	espice	right		
+sp/parallel_rc	sp	ngspice	stops	exit 1: Error: Only one RF Port is found, we need at least two! | ERROR: fatal error in ngspice, exit(1)	
+sp/parallel_rc	sp	xyce	right		
+sp/parallel_rc	sp	vacask	no		
+sp/pi_donoise	sp	espice	no		
+sp/pi_donoise	sp	ngspice	no		
+sp/pi_donoise	sp	xyce	no		
+sp/pi_donoise	sp	vacask	no		
+sp/series_0p001_z_50_50	sp	espice	right		
+sp/series_0p001_z_50_50	sp	ngspice	right		
+sp/series_0p001_z_50_50	sp	xyce	right		
+sp/series_0p001_z_50_50	sp	vacask	no		
+sp/series_1000_z_50_50	sp	espice	right		
+sp/series_1000_z_50_50	sp	ngspice	right		
+sp/series_1000_z_50_50	sp	xyce	right		
+sp/series_1000_z_50_50	sp	vacask	no		
+sp/series_100_z_50_50	sp	espice	right		
+sp/series_100_z_50_50	sp	ngspice	right		
+sp/series_100_z_50_50	sp	xyce	right		
+sp/series_100_z_50_50	sp	vacask	no		
+sp/series_25_z_25_100	sp	espice	right		
+sp/series_25_z_25_100	sp	ngspice	right		
+sp/series_25_z_25_100	sp	xyce	right		
+sp/series_25_z_25_100	sp	vacask	no		
+sp/series_50_z_50_50	sp	espice	right		
+sp/series_50_z_50_50	sp	ngspice	right		
+sp/series_50_z_50_50	sp	xyce	right		
+sp/series_50_z_50_50	sp	vacask	no		
+sp/star3_donoise	sp	espice	no		
+sp/star3_donoise	sp	ngspice	no		
+sp/star3_donoise	sp	xyce	no		
+sp/star3_donoise	sp	vacask	no		
+sp/two_port_columns	sp	espice	no		
+sp/two_port_columns	sp	ngspice	no		
+sp/two_port_columns	sp	xyce	no		
+sp/two_port_columns	sp	vacask	no		
+sp/two_port_yz	sp	espice	right		
+sp/two_port_yz	sp	ngspice	right		
+sp/two_port_yz	sp	xyce	close	2.09 v(S_1_1): 0.19801-0.177702j, here 0.19801-0.177702j	
+sp/two_port_yz	sp	vacask	no		
+stb/lstb_diff_comm	lstb	espice	no		
+stb/lstb_diff_comm	lstb	ngspice	no		
+stb/lstb_diff_comm	lstb	xyce	no		
+stb/lstb_diff_comm	lstb	vacask	no		
+stb/lstb_loaded_break	lstb	espice	no		
+stb/lstb_loaded_break	lstb	ngspice	no		
+stb/lstb_loaded_break	lstb	xyce	no		
+stb/lstb_loaded_break	lstb	vacask	right		yes
+stb/lstb_localgnd	lstb	espice	no		
+stb/lstb_localgnd	lstb	ngspice	no		
+stb/lstb_localgnd	lstb	xyce	no		
+stb/lstb_localgnd	lstb	vacask	no		
+stb/lstb_three_pole	lstb	espice	no		
+stb/lstb_three_pole	lstb	ngspice	no		
+stb/lstb_three_pole	lstb	xyce	no		
+stb/lstb_three_pole	lstb	vacask	right		yes
+stb/negative_feedback_gain_1	stb	espice	no		
+stb/negative_feedback_gain_1	stb	ngspice	no		
+stb/negative_feedback_gain_1	stb	xyce	no		
+stb/negative_feedback_gain_1	stb	vacask	no		
+stb/negative_feedback_gain_10	stb	espice	no		
+stb/negative_feedback_gain_10	stb	ngspice	no		
+stb/negative_feedback_gain_10	stb	xyce	no		
+stb/negative_feedback_gain_10	stb	vacask	no		
+stb/negative_feedback_gain_100	stb	espice	no		
+stb/negative_feedback_gain_100	stb	ngspice	no		
+stb/negative_feedback_gain_100	stb	xyce	no		
+stb/negative_feedback_gain_100	stb	vacask	no		
+stb/negative_feedback_gain_100000	stb	espice	no		
+stb/negative_feedback_gain_100000	stb	ngspice	no		
+stb/negative_feedback_gain_100000	stb	xyce	no		
+stb/negative_feedback_gain_100000	stb	vacask	no		
+stb/one_pole_1e-06	stb	espice	no		
+stb/one_pole_1e-06	stb	ngspice	no		
+stb/one_pole_1e-06	stb	xyce	no		
+stb/one_pole_1e-06	stb	vacask	no		
+stb/one_pole_1e-09	stb	espice	no		
+stb/one_pole_1e-09	stb	ngspice	no		
+stb/one_pole_1e-09	stb	xyce	no		
+stb/one_pole_1e-09	stb	vacask	no		
+stress/scaling_divider_chain	op	espice	right		
+stress/scaling_divider_chain	op	ngspice	right		
+stress/scaling_divider_chain	op	xyce	right		
+stress/scaling_divider_chain	op	vacask	right		
+stress/scaling_inverter_chain_256	tran	espice	right		yes
+stress/scaling_inverter_chain_256	tran	ngspice	right		
+stress/scaling_inverter_chain_256	tran	xyce	right		yes
+stress/scaling_inverter_chain_256	tran	vacask	right		yes
+stress/scaling_inverter_chain_4k	tran	espice	close	5.68 i(vdd) at 3.08e-08: -0.000714115, here -0.000682432	yes
+stress/scaling_inverter_chain_4k	tran	ngspice	close	2.71 i(vdd) at 4.52e-08: -0.00101335, here -0.00100513	
+stress/scaling_inverter_chain_4k	tran	xyce	close	2.62 i(vdd) at 2.467e-09: -2.44534e-05, here -5.43163e-05	yes
+stress/scaling_inverter_chain_4k	tran	vacask	close	1.67 i(vdd) at 3.249e-09: -2.42998e-05, here -0.000103709	yes
+stress/scaling_parallel_inverters_100	tran	espice	right		yes
+stress/scaling_parallel_inverters_100	tran	ngspice	right		
+stress/scaling_parallel_inverters_100	tran	xyce	right		yes
+stress/scaling_parallel_inverters_100	tran	vacask	right		yes
+stress/scaling_parallel_inverters_2000	tran	espice	right		yes
+stress/scaling_parallel_inverters_2000	tran	ngspice	right		
+stress/scaling_parallel_inverters_2000	tran	xyce	right		yes
+stress/scaling_parallel_inverters_2000	tran	vacask	right		yes
+stress/scaling_rc_ladder_100k	tran	espice	right		
+stress/scaling_rc_ladder_100k	tran	ngspice	right		
+stress/scaling_rc_ladder_100k	tran	xyce	right		yes
+stress/scaling_rc_ladder_100k	tran	vacask	right		yes
+stress/scaling_rc_ladder_1k	tran	espice	right		
+stress/scaling_rc_ladder_1k	tran	ngspice	right		
+stress/scaling_rc_ladder_1k	tran	xyce	right		yes
+stress/scaling_rc_ladder_1k	tran	vacask	close	1.14 i(vin) at 1.52e-07: 0.000633713, here 0.000622215	yes
+stress/scaling_resistor_grid	op	espice	right		
+stress/scaling_resistor_grid	op	ngspice	right		
+stress/scaling_resistor_grid	op	xyce	right		
+stress/scaling_resistor_grid	op	vacask	right		
+stress/scaling_resistor_grid_100x100	op	espice	right		
+stress/scaling_resistor_grid_100x100	op	ngspice	right		
+stress/scaling_resistor_grid_100x100	op	xyce	right		
+stress/scaling_resistor_grid_100x100	op	vacask	right		
+stress/scaling_resistor_grid_32x32	op	espice	right		
+stress/scaling_resistor_grid_32x32	op	ngspice	right		
+stress/scaling_resistor_grid_32x32	op	xyce	right		
+stress/scaling_resistor_grid_32x32	op	vacask	right		
+stress/sweep_opamp_wl_200	ac	espice	right		yes
+stress/sweep_opamp_wl_200	ac	ngspice	right		
+stress/sweep_opamp_wl_200	ac	xyce	right		yes
+stress/sweep_opamp_wl_200	ac	vacask	right		yes
+stress/sweep_opamp_wl_5000	ac	espice	right		yes
+stress/sweep_opamp_wl_5000	ac	ngspice	right		
+stress/sweep_opamp_wl_5000	ac	xyce	right		yes
+stress/sweep_opamp_wl_5000	ac	vacask	right		yes
+stress/vacask_graetz	tran	espice	right		yes
+stress/vacask_graetz	tran	ngspice	right		
+stress/vacask_graetz	tran	xyce	right		yes
+stress/vacask_graetz	tran	vacask	right		yes
+stress/vacask_mul	tran	espice	right		yes
+stress/vacask_mul	tran	ngspice	right		
+stress/vacask_mul	tran	xyce	right		yes
+stress/vacask_mul	tran	vacask	right		yes
+stress/vacask_rc	tran	espice	right		
+stress/vacask_rc	tran	ngspice	right		
+stress/vacask_rc	tran	xyce	right		yes
+stress/vacask_rc	tran	vacask	right		
+stress/vacask_ring	tran	espice	right		
+stress/vacask_ring	tran	ngspice	right		yes
+stress/vacask_ring	tran	xyce	right		yes
+stress/vacask_ring	tran	vacask	right		yes
+syntax/global_net	op	espice	right		
+syntax/global_net	op	ngspice	right		
+syntax/global_net	op	xyce	right		
+syntax/global_net	op	vacask	right		
+syntax/hspice_suffix	tran	espice	right		yes
+syntax/hspice_suffix	tran	ngspice	right		
+syntax/hspice_suffix	tran	xyce	right		yes
+syntax/hspice_suffix	tran	vacask	right		yes
+syntax/ngspice_expressions	op	espice	right		
+syntax/ngspice_expressions	op	ngspice	right		
+syntax/ngspice_expressions	op	xyce	right		
+syntax/ngspice_expressions	op	vacask	right		yes
+syntax/ngspice_lines	op	espice	right		
+syntax/ngspice_lines	op	ngspice	right		
+syntax/ngspice_lines	op	xyce	right		
+syntax/ngspice_lines	op	vacask	right		
+syntax/ngspice_mod_idiv	op	espice	off	4.99e+07 i(v5): -0.0005, here -0.5	yes
+syntax/ngspice_mod_idiv	op	ngspice	off	4.99e+07 i(v5): -0.0005, here -0.5	
+syntax/ngspice_mod_idiv	op	xyce	off	4.99e+07 i(v5): -0.0005, here -0.5	yes
+syntax/ngspice_mod_idiv	op	vacask	off	4.99e+07 i(v5): -0.0005, here -0.5	yes
+syntax/ngspice_syntax	ac	espice	right		
+syntax/ngspice_syntax	ac	ngspice	right		
+syntax/ngspice_syntax	ac	xyce	right		
+syntax/ngspice_syntax	ac	vacask	right		yes
+syntax/subckt_params	tran	espice	right		yes
+syntax/subckt_params	tran	ngspice	right		
+syntax/subckt_params	tran	xyce	right		yes
+syntax/subckt_params	tran	vacask	no		
+temp/fine	dc	espice	right		
+temp/fine	dc	ngspice	right		
+temp/fine	dc	xyce	right		
+temp/fine	dc	vacask	right		
+temp/nominal	dc	espice	right		
+temp/nominal	dc	ngspice	right		
+temp/nominal	dc	xyce	right		
+temp/nominal	dc	vacask	right		yes
+temp/resistor_model_tc	op	espice	right		yes
+temp/resistor_model_tc	op	ngspice	right		
+temp/resistor_model_tc	op	xyce	right		yes
+temp/resistor_model_tc	op	vacask	right		yes
+temp/resistor_tc_-0p001_0	dc	espice	right		
+temp/resistor_tc_-0p001_0	dc	ngspice	right		
+temp/resistor_tc_-0p001_0	dc	xyce	right		
+temp/resistor_tc_-0p001_0	dc	vacask	right		
+temp/resistor_tc_0_1e-05	dc	espice	right		
+temp/resistor_tc_0_1e-05	dc	ngspice	right		
+temp/resistor_tc_0_1e-05	dc	xyce	right		
+temp/resistor_tc_0_1e-05	dc	vacask	right		
+temp/resistor_tc_0p001_0	dc	espice	right		
+temp/resistor_tc_0p001_0	dc	ngspice	right		
+temp/resistor_tc_0p001_0	dc	xyce	right		
+temp/resistor_tc_0p001_0	dc	vacask	right		
+temp/resistor_tc_0p001_1e-05	dc	espice	right		
+temp/resistor_tc_0p001_1e-05	dc	ngspice	right		
+temp/resistor_tc_0p001_1e-05	dc	xyce	right		
+temp/resistor_tc_0p001_1e-05	dc	vacask	right		
+temp/resistor_tnom	op	espice	right		
+temp/resistor_tnom	op	ngspice	right		
+temp/resistor_tnom	op	xyce	right		
+temp/resistor_tnom	op	vacask	right		
+temp/temper_dc_sweep_diode	dc	espice	right		yes
+temp/temper_dc_sweep_diode	dc	ngspice	right		
+temp/temper_dc_sweep_diode	dc	xyce	off	61.3 v(2) at 100: 0.225546, here 0.225532	yes
+temp/temper_dc_sweep_diode	dc	vacask	right		yes
+temp/temper_dc_sweep_resistor	dc	espice	right		yes
+temp/temper_dc_sweep_resistor	dc	ngspice	right		
+temp/temper_dc_sweep_resistor	dc	xyce	no		
+temp/temper_dc_sweep_resistor	dc	vacask	right		yes
+temp/temper_model_is	op	espice	right		yes
+temp/temper_model_is	op	ngspice	right		
+temp/temper_model_is	op	xyce	off	694 v(1): 2.51849e-08, here 2.51842e-08	yes
+temp/temper_model_is	op	vacask	off	12 v(1): 2.51849e-08, here 2.51849e-08	yes
+temp/temper_ternary_area	dc	espice	right		yes
+temp/temper_ternary_area	dc	ngspice	right		
+temp/temper_ternary_area	dc	xyce	right		yes
+temp/temper_ternary_area	dc	vacask	right		yes
+temp/wide	dc	espice	right		
+temp/wide	dc	ngspice	right		
+temp/wide	dc	xyce	right		
+temp/wide	dc	vacask	right		
+tf/balanced	tf	espice	right		
+tf/balanced	tf	ngspice	right		
+tf/balanced	tf	xyce	no		
+tf/balanced	tf	vacask	right		yes
+tf/bench_tf_r_ladder	tf	espice	right		
+tf/bench_tf_r_ladder	tf	ngspice	right		
+tf/bench_tf_r_ladder	tf	xyce	no		
+tf/bench_tf_r_ladder	tf	vacask	right		yes
+tf/current_input	tf	espice	right		
+tf/current_input	tf	ngspice	right		
+tf/current_input	tf	xyce	no		
+tf/current_input	tf	vacask	right		yes
+tf/current_output	tf	espice	right		
+tf/current_output	tf	ngspice	right		
+tf/current_output	tf	xyce	no		
+tf/current_output	tf	vacask	right		yes
+tf/differential_output	tf	espice	right		
+tf/differential_output	tf	ngspice	right		
+tf/differential_output	tf	xyce	no		
+tf/differential_output	tf	vacask	right		yes
+tf/diode_bias_0p4	tf	espice	right		yes
+tf/diode_bias_0p4	tf	ngspice	right		
+tf/diode_bias_0p4	tf	xyce	no		
+tf/diode_bias_0p4	tf	vacask	right		yes
+tf/diode_bias_0p7	tf	espice	right		yes
+tf/diode_bias_0p7	tf	ngspice	right		
+tf/diode_bias_0p7	tf	xyce	no		
+tf/diode_bias_0p7	tf	vacask	right		yes
+tf/diode_bias_5	tf	espice	right		yes
+tf/diode_bias_5	tf	ngspice	right		
+tf/diode_bias_5	tf	xyce	no		
+tf/diode_bias_5	tf	vacask	right		yes
+tf/divider	tf	espice	right		
+tf/divider	tf	ngspice	right		
+tf/divider	tf	xyce	no		
+tf/divider	tf	vacask	right		yes
+tf/high_impedance	tf	espice	right		
+tf/high_impedance	tf	ngspice	right		
+tf/high_impedance	tf	xyce	no		
+tf/high_impedance	tf	vacask	right		yes
+tf/ideal_voltage_output	tf	espice	right		
+tf/ideal_voltage_output	tf	ngspice	right		
+tf/ideal_voltage_output	tf	xyce	no		
+tf/ideal_voltage_output	tf	vacask	right		yes
+tf/low_impedance	tf	espice	right		
+tf/low_impedance	tf	ngspice	right		
+tf/low_impedance	tf	xyce	no		
+tf/low_impedance	tf	vacask	right		yes
+tf/negative_bias	tf	espice	right		
+tf/negative_bias	tf	ngspice	right		
+tf/negative_bias	tf	xyce	no		
+tf/negative_bias	tf	vacask	right		yes
+tf/second_source	tf	espice	right		
+tf/second_source	tf	ngspice	right		
+tf/second_source	tf	xyce	no		
+tf/second_source	tf	vacask	right		yes
+tf/tiny_input_conductance	tf	espice	off	5e+14 input_resistance: 1e+20, here 1e+30	
+tf/tiny_input_conductance	tf	ngspice	right		
+tf/tiny_input_conductance	tf	xyce	no		
+tf/tiny_input_conductance	tf	vacask	off	5e+14 input_resistance: 1e+20, here 1e+30	yes
+tran/bbd_ten_cells	tran	espice	right		
+tran/bbd_ten_cells	tran	ngspice	right		
+tran/bbd_ten_cells	tran	xyce	right		yes
+tran/bbd_ten_cells	tran	vacask	no		
+tran/behavioural_capacitor	tran	espice	off	1.65e+03 vc1: 0.258318, here 0.215647	
+tran/behavioural_capacitor	tran	ngspice	off	9.94e+05 vc2: 0.544602, here 49746.5	
+tran/behavioural_capacitor	tran	xyce	off	1.65e+03 vc1: 0.258318, here 0.215647	yes
+tran/behavioural_capacitor	tran	vacask	no		
+tran/behavioural_inductor	tran	espice	stops	exit 2: deck.x.cir:17: refused: an inductance that follows the circuit is not built | deck.x.cir:20: refused: an inductance that follows the circuit is not built	
+tran/behavioural_inductor	tran	ngspice	right		
+tran/behavioural_inductor	tran	xyce	stops	exit 1: Netlist error in file deck.x.cir at or near line 13 | Netlist error in file deck.x.cir at or near line 20 | Netlist error in file deck.x.cir at or near line 17	yes
+tran/behavioural_inductor	tran	vacask	no		
+tran/bench_bypass_burst_clock	tran	espice	right		yes
+tran/bench_bypass_burst_clock	tran	ngspice	right		
+tran/bench_bypass_burst_clock	tran	xyce	right		yes
+tran/bench_bypass_burst_clock	tran	vacask	close	1.13 v(a) at 1.1e-06: 0.470836, here 0.467953	yes
+tran/bench_bypass_gated_branch	tran	espice	right		yes
+tran/bench_bypass_gated_branch	tran	ngspice	right		
+tran/bench_bypass_gated_branch	tran	xyce	right		yes
+tran/bench_bypass_gated_branch	tran	vacask	right		yes
+tran/bench_bypass_idle_ladder	tran	espice	right		yes
+tran/bench_bypass_idle_ladder	tran	ngspice	right		
+tran/bench_bypass_idle_ladder	tran	xyce	right		yes
+tran/bench_bypass_idle_ladder	tran	vacask	right		yes
+tran/bench_digital_buffer_rc	tran	espice	right		
+tran/bench_digital_buffer_rc	tran	ngspice	right		
+tran/bench_digital_buffer_rc	tran	xyce	right		yes
+tran/bench_digital_buffer_rc	tran	vacask	right		yes
+tran/bench_digital_clamp	tran	espice	right		yes
+tran/bench_digital_clamp	tran	ngspice	right		
+tran/bench_digital_clamp	tran	xyce	right		yes
+tran/bench_digital_clamp	tran	vacask	right		yes
+tran/bench_digital_rc_filter_chain	tran	espice	right		
+tran/bench_digital_rc_filter_chain	tran	ngspice	right		
+tran/bench_digital_rc_filter_chain	tran	xyce	right		yes
+tran/bench_digital_rc_filter_chain	tran	vacask	close	1.35 i(vclk) at 5.2e-08: 0.00378585, here 0.00376115	yes
+tran/bench_ensemble_opamp_mc	tran	espice	right		yes
+tran/bench_ensemble_opamp_mc	tran	ngspice	right		
+tran/bench_ensemble_opamp_mc	tran	xyce	right		yes
+tran/bench_ensemble_opamp_mc	tran	vacask	right		yes
+tran/bench_ensemble_pvt_corners	tran	espice	right		yes
+tran/bench_ensemble_pvt_corners	tran	ngspice	right		
+tran/bench_ensemble_pvt_corners	tran	xyce	right		yes
+tran/bench_ensemble_pvt_corners	tran	vacask	right		yes
+tran/bench_medium_rc_ladder_50	tran	espice	right		
+tran/bench_medium_rc_ladder_50	tran	ngspice	right		
+tran/bench_medium_rc_ladder_50	tran	xyce	right		yes
+tran/bench_medium_rc_ladder_50	tran	vacask	right		yes
+tran/bench_mosfet_nmos_cs	tran	espice	right		yes
+tran/bench_mosfet_nmos_cs	tran	ngspice	right		
+tran/bench_mosfet_nmos_cs	tran	xyce	right		yes
+tran/bench_mosfet_nmos_cs	tran	vacask	right		yes
+tran/bench_ngspice_mosamp	tran	espice	right		yes
+tran/bench_ngspice_mosamp	tran	ngspice	right		
+tran/bench_ngspice_mosamp	tran	xyce	right		yes
+tran/bench_ngspice_mosamp	tran	vacask	close	2.43 i(vccp) at 1.047e-09: -0.00313616, here -0.00425884	yes
+tran/bench_ngspice_mosmem	tran	espice	right		yes
+tran/bench_ngspice_mosmem	tran	ngspice	right		
+tran/bench_ngspice_mosmem	tran	xyce	no		
+tran/bench_ngspice_mosmem	tran	vacask	no		
+tran/bench_ngspice_rc	tran	espice	right		yes
+tran/bench_ngspice_rc	tran	ngspice	right		
+tran/bench_ngspice_rc	tran	xyce	right		yes
+tran/bench_ngspice_rc	tran	vacask	right		yes
+tran/bench_ngspice_schmitt	tran	espice	no		
+tran/bench_ngspice_schmitt	tran	ngspice	right		
+tran/bench_ngspice_schmitt	tran	xyce	no		
+tran/bench_ngspice_schmitt	tran	vacask	no		
+tran/bench_power_buck_open	tran	espice	right		yes
+tran/bench_power_buck_open	tran	ngspice	right		
+tran/bench_power_buck_open	tran	xyce	right		yes
+tran/bench_power_buck_open	tran	vacask	right		yes
+tran/bench_power_rectifier	tran	espice	right		yes
+tran/bench_power_rectifier	tran	ngspice	right		
+tran/bench_power_rectifier	tran	xyce	right		yes
+tran/bench_power_rectifier	tran	vacask	right		yes
+tran/bench_tline_cpl3_4_line	tran	espice	no		
+tran/bench_tline_cpl3_4_line	tran	ngspice	off	10.8 v(4) at 4.967e-08: 0.000113018, here 0.00517881	
+tran/bench_tline_cpl3_4_line	tran	xyce	no		
+tran/bench_tline_cpl3_4_line	tran	vacask	no		
+tran/bench_tline_cpl_ibm2	tran	espice	no		
+tran/bench_tline_cpl_ibm2	tran	ngspice	right		
+tran/bench_tline_cpl_ibm2	tran	xyce	no		
+tran/bench_tline_cpl_ibm2	tran	vacask	no		
+tran/bench_tline_delay_line	tran	espice	right		
+tran/bench_tline_delay_line	tran	ngspice	right		
+tran/bench_tline_delay_line	tran	xyce	right		yes
+tran/bench_tline_delay_line	tran	vacask	no		
+tran/bench_tline_ideal_tline	tran	espice	right		
+tran/bench_tline_ideal_tline	tran	ngspice	right		
+tran/bench_tline_ideal_tline	tran	xyce	right		yes
+tran/bench_tline_ideal_tline	tran	vacask	stops	exit 0: Solution component is not finite. | Analysis 'tran1' aborted.	yes
+tran/bench_tline_ltra1_1_line	tran	espice	close	6.11 i(vs) at 3.493e-08: -3.76534e-08, here 9.72298e-09	yes
+tran/bench_tline_ltra1_1_line	tran	ngspice	right		
+tran/bench_tline_ltra1_1_line	tran	xyce	no		
+tran/bench_tline_ltra1_1_line	tran	vacask	no		
+tran/bench_tline_ltra2_2_line	tran	espice	close	2.02 i(vs) at 3.432e-08: -1.405e-08, here 7.5306e-09	yes
+tran/bench_tline_ltra2_2_line	tran	ngspice	right		
+tran/bench_tline_ltra2_2_line	tran	xyce	no		
+tran/bench_tline_ltra2_2_line	tran	vacask	no		
+tran/bench_tline_terminated	tran	espice	right		
+tran/bench_tline_terminated	tran	ngspice	right		
+tran/bench_tline_terminated	tran	xyce	right		yes
+tran/bench_tline_terminated	tran	vacask	stops	exit 0: Solution component is not finite. | Analysis 'tran1' aborted.	yes
+tran/bench_tline_txl1_1_line	tran	espice	off	42.1 i(vdd) at 4.093e-08: -0.00201308, here -0.000999931	yes
+tran/bench_tline_txl1_1_line	tran	ngspice	right		
+tran/bench_tline_txl1_1_line	tran	xyce	no		
+tran/bench_tline_txl1_1_line	tran	vacask	no		
+tran/bench_tline_txl2_3_line	tran	espice	off	95.5 v(5) at 4.157e-08: 3.33971, here 1.57587	yes
+tran/bench_tline_txl2_3_line	tran	ngspice	off	49 i(y1) at 3.312e-08: -8.13834e-05, here -5.61942e-05	
+tran/bench_tline_txl2_3_line	tran	xyce	no		
+tran/bench_tline_txl2_3_line	tran	vacask	no		
+tran/bench_tran_exp_source	tran	espice	right		
+tran/bench_tran_exp_source	tran	ngspice	right		
+tran/bench_tran_exp_source	tran	xyce	right		yes
+tran/bench_tran_exp_source	tran	vacask	right		yes
+tran/bench_tran_fourbitadder	tran	espice	right		yes
+tran/bench_tran_fourbitadder	tran	ngspice	right		
+tran/bench_tran_fourbitadder	tran	xyce	off	16.7 v(x1.x1.x2.x7.8) at 5.898e-09: -2.99063e-05, here 1.25352e-05	yes
+tran/bench_tran_fourbitadder	tran	vacask	off	25.2 v(x1.x1.x2.x7.8) at 3.84e-11: 6.38865e-05, here 1.65171e-06	yes
+tran/bench_tran_rc_pulse	tran	espice	right		
+tran/bench_tran_rc_pulse	tran	ngspice	right		
+tran/bench_tran_rc_pulse	tran	xyce	right		yes
+tran/bench_tran_rc_pulse	tran	vacask	right		yes
+tran/bench_tran_sffm_source	tran	espice	no		
+tran/bench_tran_sffm_source	tran	ngspice	off	1.02e+03 i(v1) at 5.093e-05: 0.000115552, here -0.000449065	
+tran/bench_tran_sffm_source	tran	xyce	off	232 i(v1) at 0.0001968: -1.76194e-05, here 0.000206924	yes
+tran/bench_tran_sffm_source	tran	vacask	off	232 i(v1) at 0.0001968: -1.76194e-05, here 0.000207131	yes
+tran/cpl_tran_card_len	tran	espice	no		
+tran/cpl_tran_card_len	tran	ngspice	right		
+tran/cpl_tran_card_len	tran	xyce	no		
+tran/cpl_tran_card_len	tran	vacask	no		
+tran/cpl_tran_even_mode	tran	espice	no		
+tran/cpl_tran_even_mode	tran	ngspice	right		
+tran/cpl_tran_even_mode	tran	xyce	no		
+tran/cpl_tran_even_mode	tran	vacask	no		
+tran/cpl_tran_history_past_2048	tran	espice	no		
+tran/cpl_tran_history_past_2048	tran	ngspice	right		
+tran/cpl_tran_history_past_2048	tran	xyce	no		
+tran/cpl_tran_history_past_2048	tran	vacask	no		
+tran/cpl_tran_odd_mode	tran	espice	no		
+tran/cpl_tran_odd_mode	tran	ngspice	right		
+tran/cpl_tran_odd_mode	tran	xyce	no		
+tran/cpl_tran_odd_mode	tran	vacask	no		
+tran/cpl_tran_sine_past_2048	tran	espice	no		
+tran/cpl_tran_sine_past_2048	tran	ngspice	right		
+tran/cpl_tran_sine_past_2048	tran	xyce	no		
+tran/cpl_tran_sine_past_2048	tran	vacask	no		
+tran/dc_only	tran	espice	right		
+tran/dc_only	tran	ngspice	right		
+tran/dc_only	tran	xyce	right		yes
+tran/dc_only	tran	vacask	right		
+tran/device_coupled_tlines	tran	espice	no		
+tran/device_coupled_tlines	tran	ngspice	right		
+tran/device_coupled_tlines	tran	xyce	no		
+tran/device_coupled_tlines	tran	vacask	no		
+tran/device_cswitch	tran	espice	right		yes
+tran/device_cswitch	tran	ngspice	right		
+tran/device_cswitch	tran	xyce	off	332 i(vin) at 0.01595: -0.00999001, here -1.11252e-05	yes
+tran/device_cswitch	tran	vacask	no		
+tran/device_hfet_inverter	tran	espice	close	4.66 i(vin) at 1.005e-09: -0.00573268, here -0.0056525	yes
+tran/device_hfet_inverter	tran	ngspice	close	4.68 i(vin) at 1.005e-09: -0.00573268, here -0.00565225	
+tran/device_hfet_inverter	tran	xyce	no		
+tran/device_hfet_inverter	tran	vacask	no		
+tran/device_ic_no_uic	tran	espice	right		
+tran/device_ic_no_uic	tran	ngspice	right		
+tran/device_ic_no_uic	tran	xyce	right		yes
+tran/device_ic_no_uic	tran	vacask	no		
+tran/device_ic_uic	tran	espice	right		yes
+tran/device_ic_uic	tran	ngspice	right		
+tran/device_ic_uic	tran	xyce	right		yes
+tran/device_ic_uic	tran	vacask	no		
+tran/device_inductor	tran	espice	right		
+tran/device_inductor	tran	ngspice	right		
+tran/device_inductor	tran	xyce	right		yes
+tran/device_inductor	tran	vacask	right		yes
+tran/device_kinduc	tran	espice	right		
+tran/device_kinduc	tran	ngspice	right		
+tran/device_kinduc	tran	xyce	right		yes
+tran/device_kinduc	tran	vacask	right		yes
+tran/device_lossy_tline	tran	espice	right		yes
+tran/device_lossy_tline	tran	ngspice	right		
+tran/device_lossy_tline	tran	xyce	right		yes
+tran/device_lossy_tline	tran	vacask	no		
+tran/device_mesa_oscillator	tran	espice	right		yes
+tran/device_mesa_oscillator	tran	ngspice	right		
+tran/device_mesa_oscillator	tran	xyce	no		
+tran/device_mesa_oscillator	tran	vacask	no		
+tran/device_mesa_oscillator_fast	tran	espice	right by ngspice		yes
+tran/device_mesa_oscillator_fast	tran	ngspice	the oracle itself	transient analysis	
+tran/device_mesa_oscillator_fast	tran	xyce	no		
+tran/device_mesa_oscillator_fast	tran	vacask	no		
+tran/device_mos1_large_signal	tran	espice	right		yes
+tran/device_mos1_large_signal	tran	ngspice	right		
+tran/device_mos1_large_signal	tran	xyce	right		yes
+tran/device_mos1_large_signal	tran	vacask	right		yes
+tran/device_mos6_inverter	tran	espice	right		yes
+tran/device_mos6_inverter	tran	ngspice	right		
+tran/device_mos6_inverter	tran	xyce	off	36.1 i(vin) at 8.961e-10: -6.81139e-05, here -5.87326e-05	yes
+tran/device_mos6_inverter	tran	vacask	no		
+tran/device_mos6_simpleinv	tran	espice	right		yes
+tran/device_mos6_simpleinv	tran	ngspice	right		
+tran/device_mos6_simpleinv	tran	xyce	off	62.8 i(vin) at 6.064e-08: 9.6741e-07, here -1.01095e-06	yes
+tran/device_mos6_simpleinv	tran	vacask	no		
+tran/device_switch	tran	espice	right		yes
+tran/device_switch	tran	ngspice	right		
+tran/device_switch	tran	xyce	off	333 i(vs) at 0.01595: -0.00999001, here -1.14642e-05	yes
+tran/device_switch	tran	vacask	no		
+tran/device_switch_hysteresis	tran	espice	right		yes
+tran/device_switch_hysteresis	tran	ngspice	right		
+tran/device_switch_hysteresis	tran	xyce	off	331 i(vs) at 0.01798: -0.00999001, here -1.10637e-05	yes
+tran/device_switch_hysteresis	tran	vacask	no		
+tran/device_tline	tran	espice	right		
+tran/device_tline	tran	ngspice	right		
+tran/device_tline	tran	xyce	right		yes
+tran/device_tline	tran	vacask	stops	exit 0: Solution component is not finite. | Analysis 'tran1' aborted.	yes
+tran/device_urc	tran	espice	right		yes
+tran/device_urc	tran	ngspice	right		
+tran/device_urc	tran	xyce	no		
+tran/device_urc	tran	vacask	no		
+tran/device_vsource	tran	espice	right		
+tran/device_vsource	tran	ngspice	right		
+tran/device_vsource	tran	xyce	right		yes
+tran/device_vsource	tran	vacask	right		yes
+tran/diode_self_heating_tran	tran	espice	no		
+tran/diode_self_heating_tran	tran	ngspice	no		
+tran/diode_self_heating_tran	tran	xyce	no		
+tran/diode_self_heating_tran	tran	vacask	no		
+tran/equal_current_sources	tran	espice	right		yes
+tran/equal_current_sources	tran	ngspice	right		
+tran/equal_current_sources	tran	xyce	right		yes
+tran/equal_current_sources	tran	vacask	no		
+tran/finite_rise_negative	tran	espice	right		
+tran/finite_rise_negative	tran	ngspice	right		
+tran/finite_rise_negative	tran	xyce	right		yes
+tran/finite_rise_negative	tran	vacask	right		
+tran/finite_rise_positive	tran	espice	right		
+tran/finite_rise_positive	tran	ngspice	right		
+tran/finite_rise_positive	tran	xyce	right		yes
+tran/finite_rise_positive	tran	vacask	right		
+tran/gear_maxord6_ngspice	tran	espice	off	81.8 vmax: 0.340692, here 0.36856	yes
+tran/gear_maxord6_ngspice	tran	ngspice	right		
+tran/gear_maxord6_ngspice	tran	xyce	off	1.72e+03 vmax: 0.340692, here 0.927436	yes
+tran/gear_maxord6_ngspice	tran	vacask	no		
+tran/ic_large	tran	espice	right		yes
+tran/ic_large	tran	ngspice	right		
+tran/ic_large	tran	xyce	right		yes
+tran/ic_large	tran	vacask	right		yes
+tran/ic_negative	tran	espice	right		yes
+tran/ic_negative	tran	ngspice	right		
+tran/ic_negative	tran	xyce	right		yes
+tran/ic_negative	tran	vacask	right		yes
+tran/ic_no_uic_op	op+tran	espice	right		
+tran/ic_no_uic_op	op+tran	ngspice	right		
+tran/ic_no_uic_op	op+tran	xyce	no		
+tran/ic_no_uic_op	op+tran	vacask	right		yes
+tran/ic_small	tran	espice	right		yes
+tran/ic_small	tran	ngspice	right		
+tran/ic_small	tran	xyce	right		yes
+tran/ic_small	tran	vacask	right		yes
+tran/island_series_short	tran	espice	right		yes
+tran/island_series_short	tran	ngspice	right		
+tran/island_series_short	tran	xyce	stops	exit 1: Netlist warning: Numerically singular matrix found by Amesos, returning zero | Netlist warning: Numerically singular matrix found by Amesos, returning zero | Netlist warning: Numerically singular matrix found by Amesos, returning zero	yes
+tran/island_series_short	tran	vacask	no		
+tran/jitter_sffm	tran	espice	no		
+tran/jitter_sffm	tran	ngspice	off	68.7 v(clk) at 1e-06: 0.587785, here 0.0581635	
+tran/jitter_sffm	tran	xyce	no		
+tran/jitter_sffm	tran	vacask	no		
+tran/lc_energy_gear	tran	espice	right		yes
+tran/lc_energy_gear	tran	ngspice	right		
+tran/lc_energy_gear	tran	xyce	right		yes
+tran/lc_energy_gear	tran	vacask	right		yes
+tran/lc_energy_trap	tran	espice	right		yes
+tran/lc_energy_trap	tran	ngspice	right		
+tran/lc_energy_trap	tran	xyce	right		yes
+tran/lc_energy_trap	tran	vacask	right		yes
+tran/ltra_tran_edge_past_8192	tran	espice	right		yes
+tran/ltra_tran_edge_past_8192	tran	ngspice	right		
+tran/ltra_tran_edge_past_8192	tran	xyce	right		yes
+tran/ltra_tran_edge_past_8192	tran	vacask	no		
+tran/ltra_tran_long_run_past_8192	tran	espice	right		yes
+tran/ltra_tran_long_run_past_8192	tran	ngspice	right		
+tran/ltra_tran_long_run_past_8192	tran	xyce	right		yes
+tran/ltra_tran_long_run_past_8192	tran	vacask	no		
+tran/ltra_tran_mismatched_load	tran	espice	right		yes
+tran/ltra_tran_mismatched_load	tran	ngspice	right		
+tran/ltra_tran_mismatched_load	tran	xyce	right		yes
+tran/ltra_tran_mismatched_load	tran	vacask	no		
+tran/ltra_tran_rejected_step_retry	tran	espice	right		yes
+tran/ltra_tran_rejected_step_retry	tran	ngspice	right		
+tran/ltra_tran_rejected_step_retry	tran	xyce	right	run again alone: 408 s, the judge had stopped it at 300	yes
+tran/ltra_tran_rejected_step_retry	tran	vacask	no		
+tran/ltra_tran_shorted_far_end	tran	espice	right		yes
+tran/ltra_tran_shorted_far_end	tran	ngspice	right		
+tran/ltra_tran_shorted_far_end	tran	xyce	right		yes
+tran/ltra_tran_shorted_far_end	tran	vacask	no		
+tran/ltra_tran_uic_initial_conditions	tran	espice	no		
+tran/ltra_tran_uic_initial_conditions	tran	ngspice	right		
+tran/ltra_tran_uic_initial_conditions	tran	xyce	stops	exit 1: Netlist error in file deck.x.cir at or near line 23 | Simulation aborted due to error. There are 0 MSG_FATAL errors and 1 MSG_ERROR | Simulation aborted due to error. There are 0 MSG_FATAL errors and 1 MSG_ERROR	yes
+tran/ltra_tran_uic_initial_conditions	tran	vacask	no		
+tran/meas_param_expr	tran	espice	no		
+tran/meas_param_expr	tran	ngspice	right		
+tran/meas_param_expr	tran	xyce	no		
+tran/meas_param_expr	tran	vacask	no		
+tran/mfactor_scale_rlc	tran	espice	right		
+tran/mfactor_scale_rlc	tran	ngspice	right		
+tran/mfactor_scale_rlc	tran	xyce	no		
+tran/mfactor_scale_rlc	tran	vacask	no		
+tran/mos2_mos3_meyer_weak_inversion	tran	espice	no		
+tran/mos2_mos3_meyer_weak_inversion	tran	ngspice	right		
+tran/mos2_mos3_meyer_weak_inversion	tran	xyce	stops	exit 1: *** Transient failure history:	yes
+tran/mos2_mos3_meyer_weak_inversion	tran	vacask	no		
+tran/output_start_time	tran	espice	right		
+tran/output_start_time	tran	ngspice	right		
+tran/output_start_time	tran	xyce	right		yes
+tran/output_start_time	tran	vacask	right		
+tran/pwl_isource_breakpoints	tran	espice	right		
+tran/pwl_isource_breakpoints	tran	ngspice	right		
+tran/pwl_isource_breakpoints	tran	xyce	right		yes
+tran/pwl_isource_breakpoints	tran	vacask	close	8.81 v(a) at 4.7e-07: 0.210274, here 0.202224	yes
+tran/pwl_long	tran	espice	right		
+tran/pwl_long	tran	ngspice	right		
+tran/pwl_long	tran	xyce	right		yes
+tran/pwl_long	tran	vacask	right		yes
+tran/pwl_nonzero_start	tran	espice	right		
+tran/pwl_nonzero_start	tran	ngspice	right		
+tran/pwl_nonzero_start	tran	xyce	right		yes
+tran/pwl_nonzero_start	tran	vacask	right		
+tran/pwl_triangle	tran	espice	right		
+tran/pwl_triangle	tran	ngspice	right		
+tran/pwl_triangle	tran	xyce	right		yes
+tran/pwl_triangle	tran	vacask	right		
+tran/rc_discharge_euler_0p001	tran	espice	no		
+tran/rc_discharge_euler_0p001	tran	ngspice	right		
+tran/rc_discharge_euler_0p001	tran	xyce	right		yes
+tran/rc_discharge_euler_0p001	tran	vacask	right		yes
+tran/rc_discharge_euler_1	tran	espice	no		
+tran/rc_discharge_euler_1	tran	ngspice	right		
+tran/rc_discharge_euler_1	tran	xyce	right		yes
+tran/rc_discharge_euler_1	tran	vacask	right		yes
+tran/rc_discharge_euler_1e-06	tran	espice	no		
+tran/rc_discharge_euler_1e-06	tran	ngspice	right		
+tran/rc_discharge_euler_1e-06	tran	xyce	right		yes
+tran/rc_discharge_euler_1e-06	tran	vacask	right		yes
+tran/rc_discharge_gear_0p001	tran	espice	right		yes
+tran/rc_discharge_gear_0p001	tran	ngspice	right		
+tran/rc_discharge_gear_0p001	tran	xyce	right		yes
+tran/rc_discharge_gear_0p001	tran	vacask	right		yes
+tran/rc_discharge_gear_1	tran	espice	right		yes
+tran/rc_discharge_gear_1	tran	ngspice	right		
+tran/rc_discharge_gear_1	tran	xyce	right		yes
+tran/rc_discharge_gear_1	tran	vacask	right		yes
+tran/rc_discharge_gear_1e-06	tran	espice	right		yes
+tran/rc_discharge_gear_1e-06	tran	ngspice	right		
+tran/rc_discharge_gear_1e-06	tran	xyce	right		yes
+tran/rc_discharge_gear_1e-06	tran	vacask	right		yes
+tran/rc_discharge_trap_0p001	tran	espice	right		yes
+tran/rc_discharge_trap_0p001	tran	ngspice	right		
+tran/rc_discharge_trap_0p001	tran	xyce	right		yes
+tran/rc_discharge_trap_0p001	tran	vacask	right		yes
+tran/rc_discharge_trap_1	tran	espice	right		yes
+tran/rc_discharge_trap_1	tran	ngspice	right		
+tran/rc_discharge_trap_1	tran	xyce	right		yes
+tran/rc_discharge_trap_1	tran	vacask	right		yes
+tran/rc_discharge_trap_1e-06	tran	espice	right		yes
+tran/rc_discharge_trap_1e-06	tran	ngspice	right		
+tran/rc_discharge_trap_1e-06	tran	xyce	right		yes
+tran/rc_discharge_trap_1e-06	tran	vacask	right		yes
+tran/rc_pulse_history_gear	tran	espice	right		
+tran/rc_pulse_history_gear	tran	ngspice	right		
+tran/rc_pulse_history_gear	tran	xyce	right		yes
+tran/rc_pulse_history_gear	tran	vacask	right		
+tran/rc_pulse_history_trap	tran	espice	right		
+tran/rc_pulse_history_trap	tran	ngspice	right		
+tran/rc_pulse_history_trap	tran	xyce	right		yes
+tran/rc_pulse_history_trap	tran	vacask	right		
+tran/rc_sinusoidal_startup	tran	espice	right		
+tran/rc_sinusoidal_startup	tran	ngspice	right		
+tran/rc_sinusoidal_startup	tran	xyce	right		yes
+tran/rc_sinusoidal_startup	tran	vacask	right		
+tran/sine	tran	espice	right		
+tran/sine	tran	ngspice	right		
+tran/sine	tran	xyce	right		yes
+tran/sine	tran	vacask	right		
+tran/sine_offset_phase	tran	espice	right		
+tran/sine_offset_phase	tran	ngspice	right		
+tran/sine_offset_phase	tran	xyce	right		yes
+tran/sine_offset_phase	tran	vacask	right		
+tran/source_am_ngspice	tran	espice	no		
+tran/source_am_ngspice	tran	ngspice	right		
+tran/source_am_ngspice	tran	xyce	no		
+tran/source_am_ngspice	tran	vacask	no		
+tran/source_am_offset	tran	espice	no		
+tran/source_am_offset	tran	ngspice	right		
+tran/source_am_offset	tran	xyce	no		
+tran/source_am_offset	tran	vacask	no		
+tran/source_exp_defaults_ngspice	tran	espice	right		
+tran/source_exp_defaults_ngspice	tran	ngspice	right		
+tran/source_exp_defaults_ngspice	tran	xyce	right		yes
+tran/source_exp_defaults_ngspice	tran	vacask	right		yes
+tran/source_pulse_count_ngspice	tran	espice	no		
+tran/source_pulse_count_ngspice	tran	ngspice	right		
+tran/source_pulse_count_ngspice	tran	xyce	no		
+tran/source_pulse_count_ngspice	tran	vacask	no		
+tran/source_pulse_zero_edges_ngspice	tran	espice	right		yes
+tran/source_pulse_zero_edges_ngspice	tran	ngspice	off	66.7 v(a) at 1e-07: 1, here 0	
+tran/source_pulse_zero_edges_ngspice	tran	xyce	right		yes
+tran/source_pulse_zero_edges_ngspice	tran	vacask	right		yes
+tran/source_sin_default_freq_ngspice	tran	espice	right		
+tran/source_sin_default_freq_ngspice	tran	ngspice	right		
+tran/source_sin_default_freq_ngspice	tran	xyce	right		yes
+tran/source_sin_default_freq_ngspice	tran	vacask	right		yes
+tran/source_t0_am	tran	espice	no		
+tran/source_t0_am	tran	ngspice	right		
+tran/source_t0_am	tran	xyce	no		
+tran/source_t0_am	tran	vacask	no		
+tran/source_t0_exp	tran	espice	right		
+tran/source_t0_exp	tran	ngspice	right		
+tran/source_t0_exp	tran	xyce	stops	exit 1: *** Transient failure history:	yes
+tran/source_t0_exp	tran	vacask	no		
+tran/source_t0_pulse	tran	espice	right		
+tran/source_t0_pulse	tran	ngspice	right		
+tran/source_t0_pulse	tran	xyce	right		yes
+tran/source_t0_pulse	tran	vacask	no		
+tran/source_t0_pwl	tran	espice	right		
+tran/source_t0_pwl	tran	ngspice	right		
+tran/source_t0_pwl	tran	xyce	stops	exit 1: *** Transient failure history:	yes
+tran/source_t0_pwl	tran	vacask	no		
+tran/source_t0_sffm	tran	espice	no		
+tran/source_t0_sffm	tran	ngspice	off	1.4e+05 ia_t0: 1.14279, here 0	
+tran/source_t0_sffm	tran	xyce	no		
+tran/source_t0_sffm	tran	vacask	no		
+tran/source_t0_sin	tran	espice	right		
+tran/source_t0_sin	tran	ngspice	right		
+tran/source_t0_sin	tran	xyce	right		yes
+tran/source_t0_sin	tran	vacask	no		
+tran/source_t0_trnoise	tran	espice	no		
+tran/source_t0_trnoise	tran	ngspice	right		
+tran/source_t0_trnoise	tran	xyce	no		
+tran/source_t0_trnoise	tran	vacask	no		
+tran/source_t0_trrandom	tran	espice	no		
+tran/source_t0_trrandom	tran	ngspice	right		
+tran/source_t0_trrandom	tran	xyce	no		
+tran/source_t0_trrandom	tran	vacask	no		
+tran/spectre_skipdc_euler	tran	espice	no		
+tran/spectre_skipdc_euler	tran	ngspice	no		
+tran/spectre_skipdc_euler	tran	xyce	no		
+tran/spectre_skipdc_euler	tran	vacask	no		
+tran/switch_w_on_uic	tran	espice	right		yes
+tran/switch_w_on_uic	tran	ngspice	right		
+tran/switch_w_on_uic	tran	xyce	off	4.99e+11 v(owon) at 1e-06: 0.000999001, here 0.5	yes
+tran/switch_w_on_uic	tran	vacask	no		
+tran/trap_maxord1_ngspice	tran	espice	no		
+tran/trap_maxord1_ngspice	tran	ngspice	right		
+tran/trap_maxord1_ngspice	tran	xyce	off	5.4e+03 vmax: 0.0758471, here 0.485406	yes
+tran/trap_maxord1_ngspice	tran	vacask	no		
+tran/trap_xmu_damping	tran	espice	no		
+tran/trap_xmu_damping	tran	ngspice	right		
+tran/trap_xmu_damping	tran	xyce	no		
+tran/trap_xmu_damping	tran	vacask	no		
+tran/tstart_tmax_ngspice	tran	espice	right		
+tran/tstart_tmax_ngspice	tran	ngspice	right		
+tran/tstart_tmax_ngspice	tran	xyce	right		yes
+tran/tstart_tmax_ngspice	tran	vacask	right		yes
+tran/txl_tran_card_length_ignored	tran	espice	off	90.7 o_8: 0.5, here 0.49995	yes
+tran/txl_tran_card_length_ignored	tran	ngspice	right		
+tran/txl_tran_card_length_ignored	tran	xyce	no		
+tran/txl_tran_card_length_ignored	tran	vacask	no		
+tran/txl_tran_long_run_past_2048	tran	espice	right		yes
+tran/txl_tran_long_run_past_2048	tran	ngspice	right		
+tran/txl_tran_long_run_past_2048	tran	xyce	no		
+tran/txl_tran_long_run_past_2048	tran	vacask	no		
+tran/txl_tran_lossless_r0	tran	espice	right		yes
+tran/txl_tran_lossless_r0	tran	ngspice	right		
+tran/txl_tran_lossless_r0	tran	xyce	no		
+tran/txl_tran_lossless_r0	tran	vacask	no		
+tran/txl_tran_lossless_step_bound	tran	espice	right		yes
+tran/txl_tran_lossless_step_bound	tran	ngspice	off	12.8 o13: 0.375, here 0.375134	
+tran/txl_tran_lossless_step_bound	tran	xyce	no		
+tran/txl_tran_lossless_step_bound	tran	vacask	no		
+tran/txl_tran_matched_step	tran	espice	right		yes
+tran/txl_tran_matched_step	tran	ngspice	right		
+tran/txl_tran_matched_step	tran	xyce	no		
+tran/txl_tran_matched_step	tran	vacask	no		
+tran/txl_tran_mismatched_load	tran	espice	right		yes
+tran/txl_tran_mismatched_load	tran	ngspice	right		
+tran/txl_tran_mismatched_load	tran	xyce	no		
+tran/txl_tran_mismatched_load	tran	vacask	no		
+tran/txl_tran_sine_past_2048	tran	espice	right		yes
+tran/txl_tran_sine_past_2048	tran	ngspice	right		
+tran/txl_tran_sine_past_2048	tran	xyce	no		
+tran/txl_tran_sine_past_2048	tran	vacask	no		
+tran/txl_wide_batch_1000	tran	espice	right		yes
+tran/txl_wide_batch_1000	tran	ngspice	right		
+tran/txl_wide_batch_1000	tran	xyce	no		
+tran/txl_wide_batch_1000	tran	vacask	no		
+tran/uic_t0_row	tran	espice	right		yes
+tran/uic_t0_row	tran	ngspice	right		
+tran/uic_t0_row	tran	xyce	close	4.95 i(v1) at 0: -0.002, here 0	yes
+tran/uic_t0_row	tran	vacask	close	1.25 i(v1) at 0: -0.002, here 0	yes
+tran/vdmos_gate_charge	tran	espice	right		yes
+tran/vdmos_gate_charge	tran	ngspice	right		
+tran/vdmos_gate_charge	tran	xyce	no		
+tran/vdmos_gate_charge	tran	vacask	right		yes
+tran/zero_abstol_vntol	tran	espice	no		
+tran/zero_abstol_vntol	tran	ngspice	right		
+tran/zero_abstol_vntol	tran	xyce	stops	exit 1: DC Operating Point Failed. Exiting transient loop	yes
+tran/zero_abstol_vntol	tran	vacask	no		
+tran/zero_vntol_chgtol	tran	espice	no		
+tran/zero_vntol_chgtol	tran	ngspice	right		
+tran/zero_vntol_chgtol	tran	xyce	stops	exit 1: DC Operating Point Failed. Exiting transient loop	yes
+tran/zero_vntol_chgtol	tran	vacask	no		
+tran_noise/hspice_samples	tran_noise	espice	stops	exit 2: deck.x.cir:14: refused: 'samples' is not read: the noise is worked out, no sample of it drawn	
+tran_noise/hspice_samples	tran_noise	ngspice	no		
+tran_noise/hspice_samples	tran_noise	xyce	no		
+tran_noise/hspice_samples	tran_noise	vacask	no		
+tran_noise/hspice_samples_ngspice	tran_noise	espice	stops	exit 2: deck.x.cir:17: refused: 'samples' is not read: the noise is worked out, no sample of it drawn	
+tran_noise/hspice_samples_ngspice	tran_noise	ngspice	no		
+tran_noise/hspice_samples_ngspice	tran_noise	xyce	no		
+tran_noise/hspice_samples_ngspice	tran_noise	vacask	no		
+tran_noise/hspice_sde_flicker	tran_noise	espice	no		
+tran_noise/hspice_sde_flicker	tran_noise	ngspice	no		
+tran_noise/hspice_sde_flicker	tran_noise	xyce	no		
+tran_noise/hspice_sde_flicker	tran_noise	vacask	no		
+tran_noise/hspice_sde_flicker_ngspice	tran_noise	espice	stops	exit 2: deck.x.cir:17: refused: 'method' is not read: the noise is worked out, no sample of it drawn	
+tran_noise/hspice_sde_flicker_ngspice	tran_noise	ngspice	no		
+tran_noise/hspice_sde_flicker_ngspice	tran_noise	xyce	no		
+tran_noise/hspice_sde_flicker_ngspice	tran_noise	vacask	no		
+tran_noise/hspice_sde_rc	tran_noise	espice	no		
+tran_noise/hspice_sde_rc	tran_noise	ngspice	no		
+tran_noise/hspice_sde_rc	tran_noise	xyce	no		
+tran_noise/hspice_sde_rc	tran_noise	vacask	no		
+tran_noise/hspice_sde_rc_ngspice	tran_noise	espice	stops	exit 2: deck.x.cir:16: refused: 'method' is not read: the noise is worked out, no sample of it drawn	
+tran_noise/hspice_sde_rc_ngspice	tran_noise	ngspice	no		
+tran_noise/hspice_sde_rc_ngspice	tran_noise	xyce	no		
+tran_noise/hspice_sde_rc_ngspice	tran_noise	vacask	no		
+tran_noise/ideal_clamp_-2	tran_noise	espice	no		
+tran_noise/ideal_clamp_-2	tran_noise	ngspice	no		
+tran_noise/ideal_clamp_-2	tran_noise	xyce	no		
+tran_noise/ideal_clamp_-2	tran_noise	vacask	no		
+tran_noise/ideal_clamp_0	tran_noise	espice	no		
+tran_noise/ideal_clamp_0	tran_noise	ngspice	no		
+tran_noise/ideal_clamp_0	tran_noise	xyce	no		
+tran_noise/ideal_clamp_0	tran_noise	vacask	no		
+tran_noise/ideal_clamp_2	tran_noise	espice	no		
+tran_noise/ideal_clamp_2	tran_noise	ngspice	no		
+tran_noise/ideal_clamp_2	tran_noise	xyce	no		
+tran_noise/ideal_clamp_2	tran_noise	vacask	no		
+tran_noise/jfet_flicker	tran_noise	espice	stops	exit 2: deck.x.cir:19: refused: 'fmin' is not read: the noise is worked out, no sample of it drawn	
+tran_noise/jfet_flicker	tran_noise	ngspice	no		
+tran_noise/jfet_flicker	tran_noise	xyce	no		
+tran_noise/jfet_flicker	tran_noise	vacask	no		
+tran_noise/jfet_flicker_ngspice	tran_noise	espice	stops	exit 2: deck.x.cir:22: refused: 'fmin' is not read: the noise is worked out, no sample of it drawn	
+tran_noise/jfet_flicker_ngspice	tran_noise	ngspice	no		
+tran_noise/jfet_flicker_ngspice	tran_noise	xyce	no		
+tran_noise/jfet_flicker_ngspice	tran_noise	vacask	no		
+tran_noise/rc_equilibrium	tran_noise	espice	no		
+tran_noise/rc_equilibrium	tran_noise	ngspice	no		
+tran_noise/rc_equilibrium	tran_noise	xyce	no		
+tran_noise/rc_equilibrium	tran_noise	vacask	no		
+variants/alter_cumulative	op	espice	no		
+variants/alter_cumulative	op	ngspice	no		
+variants/alter_cumulative	op	xyce	no		
+variants/alter_cumulative	op	vacask	no		
+variants/alter_cumulative_ngspice	op	espice	no		
+variants/alter_cumulative_ngspice	op	ngspice	no		
+variants/alter_cumulative_ngspice	op	xyce	no		
+variants/alter_cumulative_ngspice	op	vacask	no		
+variants/alter_if_block	op	espice	no		
+variants/alter_if_block	op	ngspice	off	5e+05 i(v1): -0.01, here -0.005	yes
+variants/alter_if_block	op	xyce	no		
+variants/alter_if_block	op	vacask	right		yes
+variants/alter_if_block_ngspice	op	espice	no		
+variants/alter_if_block_ngspice	op	ngspice	no		
+variants/alter_if_block_ngspice	op	xyce	no		
+variants/alter_if_block_ngspice	op	vacask	no		
+variants/data_lam	dc	espice	no		
+variants/data_lam	dc	ngspice	no		
+variants/data_lam	dc	xyce	no		
+variants/data_lam	dc	vacask	no		
+variants/data_lam_ngspice	dc	espice	no		
+variants/data_lam_ngspice	dc	ngspice	no		
+variants/data_lam_ngspice	dc	xyce	no		
+variants/data_lam_ngspice	dc	vacask	no		
+variants/data_lane_stimulus	tran	espice	no		
+variants/data_lane_stimulus	tran	ngspice	no		
+variants/data_lane_stimulus	tran	xyce	no		
+variants/data_lane_stimulus	tran	vacask	no		
+variants/data_lane_stimulus_ngspice	tran	espice	no		
+variants/data_lane_stimulus_ngspice	tran	ngspice	no		
+variants/data_lane_stimulus_ngspice	tran	xyce	no		
+variants/data_lane_stimulus_ngspice	tran	vacask	no		
+variants/data_mer	dc	espice	no		
+variants/data_mer	dc	ngspice	no		
+variants/data_mer	dc	xyce	no		
+variants/data_mer	dc	vacask	no		
+variants/data_mer_ngspice	dc	espice	no		
+variants/data_mer_ngspice	dc	ngspice	no		
+variants/data_mer_ngspice	dc	xyce	no		
+variants/data_mer_ngspice	dc	vacask	no		
+variants/data_sweep	ac	espice	no		
+variants/data_sweep	ac	ngspice	no		
+variants/data_sweep	ac	xyce	no		
+variants/data_sweep	ac	vacask	no		
+variants/data_sweep_ngspice	ac	espice	no		
+variants/data_sweep_ngspice	ac	ngspice	no		
+variants/data_sweep_ngspice	ac	xyce	no		
+variants/data_sweep_ngspice	ac	vacask	no		
+variants/monte_dev_lot	mc	espice	no		
+variants/monte_dev_lot	mc	ngspice	no		
+variants/monte_dev_lot	mc	xyce	no		
+variants/monte_dev_lot	mc	vacask	no		
+variants/monte_dev_lot_ngspice	mc	espice	no		
+variants/monte_dev_lot_ngspice	mc	ngspice	no		
+variants/monte_dev_lot_ngspice	mc	xyce	no		
+variants/monte_dev_lot_ngspice	mc	vacask	no		
+variants/monte_divider	mc	espice	no		
+variants/monte_divider	mc	ngspice	no		
+variants/monte_divider	mc	xyce	no		
+variants/monte_divider	mc	vacask	no		
+variants/monte_divider_ngspice	mc	espice	no		
+variants/monte_divider_ngspice	mc	ngspice	no		
+variants/monte_divider_ngspice	mc	xyce	no		
+variants/monte_divider_ngspice	mc	vacask	no		
+variants/monte_list	op	espice	no		
+variants/monte_list	op	ngspice	no		
+variants/monte_list	op	xyce	no		
+variants/monte_list	op	vacask	no		
+variants/monte_list_ngspice	op	espice	no		
+variants/monte_list_ngspice	op	ngspice	no		
+variants/monte_list_ngspice	op	xyce	no		
+variants/monte_list_ngspice	op	vacask	no		
+variants/monte_tran_meas	tran	espice	no		
+variants/monte_tran_meas	tran	ngspice	no		
+variants/monte_tran_meas	tran	xyce	no		
+variants/monte_tran_meas	tran	vacask	no		
+variants/monte_tran_meas_ngspice	tran	espice	no		
+variants/monte_tran_meas_ngspice	tran	ngspice	no		
+variants/monte_tran_meas_ngspice	tran	xyce	no		
+variants/monte_tran_meas_ngspice	tran	vacask	no		
+variants/step_alter_keeps_steps	op	espice	no		
+variants/step_alter_keeps_steps	op	ngspice	no		
+variants/step_alter_keeps_steps	op	xyce	no		
+variants/step_alter_keeps_steps	op	vacask	no		
+variants/step_alter_keeps_steps_ngspice	op	espice	no		
+variants/step_alter_keeps_steps_ngspice	op	ngspice	no		
+variants/step_alter_keeps_steps_ngspice	op	xyce	no		
+variants/step_alter_keeps_steps_ngspice	op	vacask	no		
+variants/step_param_bsource_all_rebuilt	op	espice	right		
+variants/step_param_bsource_all_rebuilt	op	ngspice	no		
+variants/step_param_bsource_all_rebuilt	op	xyce	right		
+variants/step_param_bsource_all_rebuilt	op	vacask	no		
+variants/step_param_bsource_bare	op	espice	right		
+variants/step_param_bsource_bare	op	ngspice	no		
+variants/step_param_bsource_bare	op	xyce	right		
+variants/step_param_bsource_bare	op	vacask	no		
+variants/step_param_divider	op	espice	right		
+variants/step_param_divider	op	ngspice	no		
+variants/step_param_divider	op	xyce	right		
+variants/step_param_divider	op	vacask	no		
+variants/step_param_model_value	op	espice	right		
+variants/step_param_model_value	op	ngspice	no		
+variants/step_param_model_value	op	xyce	right		yes
+variants/step_param_model_value	op	vacask	no		
+variants/step_temp_source	op	espice	right		
+variants/step_temp_source	op	ngspice	no		
+variants/step_temp_source	op	xyce	stops	exit -11: Netlist error: Analysis mode 4 is not available	yes
+variants/step_temp_source	op	vacask	no		
+xf/diode_divider	dcxf	espice	no		
+xf/diode_divider	dcxf	ngspice	no		
+xf/diode_divider	dcxf	xyce	no		
+xf/diode_divider	dcxf	vacask	no		
+xf/resistive_bridge	dcxf	espice	no		
+xf/resistive_bridge	dcxf	ngspice	no		
+xf/resistive_bridge	dcxf	xyce	no		
+xf/resistive_bridge	dcxf	vacask	no		
+xf/sensed_source	dcxf	espice	no		
+xf/sensed_source	dcxf	ngspice	no		
+xf/sensed_source	dcxf	xyce	no		
+xf/sensed_source	dcxf	vacask	no		

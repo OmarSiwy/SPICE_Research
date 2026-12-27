@@ -15,7 +15,7 @@
 //! limited sample or the first iteration is not accepted, and an accepted
 //! solve takes its last step too, DECISIONS SC10); GMRES stops at `reltol`
 //! times the Newton residual (decision 6.1: derived from the user's
-//! tolerance, DECISIONS P3).
+//! tolerance, DECISIONS P3). Where that ends nowhere, nodes that only capacitors hold are looked for, and solved with their charges (`islands.zig`).
 //! Cites: circuit-sim-by-hand `analyses/07-harmonic-balance.md` sections 1
 //! (the collocation view: `diag(g_n) + D diag(c_n)`) and 7 (matrix-free
 //! GMRES, the block-diagonal preconditioner `G_avg + jkwC_avg`) and
@@ -47,6 +47,7 @@ const steady = solver.steady;
 const sparse_lu = solver.linear.sparse_lu;
 const spectral = steady.spectral;
 const plane_math = @import("samples.zig");
+const Islands = @import("islands.zig").Islands;
 const Phase = steady.shooting.Phase;
 const waveform = core.circuit.waveform;
 
@@ -97,6 +98,9 @@ pub fn Balance(comptime T: type) type {
         /// The mean `G`'s pivot order, whose structure `factor` replays on:
         /// it lives until the next Newton iteration's.
         order: ?small_signal.Order = null,
+        /// The nodes that only capacitors hold, once they were `asked` for and there are some.
+        islands: ?Islands = null,
+        asked: bool = false,
         stage: assembly.Stage,
         planes: T.Planes,
         /// The Krylov workspace of one system, and its scaled right-hand
@@ -157,6 +161,8 @@ pub fn Balance(comptime T: type) type {
             errdefer balance.planes.deinit(gpa);
             balance.krylov = try .init(gpa, @intCast(length), @intCast(@min(length, depth)), 1);
             balance.order = null;
+            balance.islands = null;
+            balance.asked = false;
             // The step-size planes at zero with every source at zero (DECISIONS T4).
             @memset(balance.x, 0);
             @memset(balance.volts, 0);
@@ -169,6 +175,7 @@ pub fn Balance(comptime T: type) type {
         /// Frees everything with the `gpa` that `init` used.
         pub fn deinit(balance: *Self, gpa: Allocator) void {
             if (balance.order) |*order| order.deinit(gpa);
+            if (balance.islands) |*islands| islands.deinit(gpa);
             balance.krylov.deinit(gpa);
             balance.planes.deinit(gpa);
             balance.stage.deinit(gpa);
@@ -189,6 +196,39 @@ pub fn Balance(comptime T: type) type {
         /// `solution()` holds the point after Newton's last step. Errors:
         /// `OutOfMemory`. Asserts the guess's size and a positive period.
         pub fn solve(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold) Allocator.Error!Result {
+            const first = try balance.newton(gpa, context, guess, period, phase, hold);
+            if (first.converged or balance.asked) return first;
+            balance.asked = true;
+            const found = try balance.lookForIslands(gpa, context, guess, period, phase);
+            // One that had stopped short for the asking goes on as it is.
+            return if (found or first.iterations < context.accuracy.itl1) balance.newton(gpa, context, guess, period, phase, hold) else first;
+        }
+
+        /// The samples after Newton's last step.
+        pub fn solution(balance: *const Self) []const f64 {
+            return balance.x[0..balance.derived.len];
+        }
+
+        // ---- private ----
+
+        /// Finds the nodes that only capacitors hold, with the charge they have in `guess`, and makes room for the matrix with their charges.
+        fn lookForIslands(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase) Allocator.Error!bool {
+            const plane = balance.derived.len;
+            @memcpy(balance.x[0..plane], guess);
+            assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
+            balance.residualAt(context, 2 * std.math.pi / period, phase);
+            plane_math.mean(balance.planes.jacobian, balance.sample_count, balance.mean[0]);
+            var islands: Islands = undefined;
+            if (!try islands.init(gpa, context, balance.mean[0], balance.product, balance.sample_count)) return false;
+            balance.islands = islands;
+            const larger = try sparse_lu.allocatePlane(gpa, .complex, islands.conductance.len * balance.factor.lane_count);
+            sparse_lu.freePlane(gpa, balance.admittances);
+            balance.admittances = larger;
+            return true;
+        }
+
+        /// `solve` with what is known of the islands. Where they were not asked for, it stops at a mean that has no factor.
+        fn newton(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold) Allocator.Error!Result {
             const samples = balance.sample_count;
             const plane = balance.derived.len;
             assert(guess.len == plane);
@@ -206,6 +246,9 @@ pub fn Balance(comptime T: type) type {
             for (0..context.accuracy.itl1) |iteration| {
                 balance.residualAt(context, omega, phase);
                 try balance.precondition(gpa, context, omega);
+                if (balance.islands) |*islands| islands.close(balance.product, balance.rhs[0..plane]);
+                if (balance.factor.singular[0] and !balance.asked and iteration + 1 < context.accuracy.itl1)
+                    return .{ .converged = false, .iterations = @intCast(iteration + 1), .krylov = krylov_iterations, .period = period };
                 const solved = probe.begin(site.io, site.ledger);
                 // GMRES on the system scaled by its tolerance, `reltol` of the
                 // right-hand side: it stops at an estimate of 1.
@@ -240,13 +283,6 @@ pub fn Balance(comptime T: type) type {
             }
             return .{ .converged = false, .iterations = context.accuracy.itl1, .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
         }
-
-        /// The samples after Newton's last step.
-        pub fn solution(balance: *const Self) []const f64 {
-            return balance.x[0..balance.derived.len];
-        }
-
-        // ---- private ----
 
         /// The sources at the sample times, the devices at every sample
         /// (`G_n`, `C_n`, the charges), `D q`, and `rhs = -R`, the phase
@@ -287,16 +323,23 @@ pub fn Balance(comptime T: type) type {
             var omegas: [spectral.samples_max]f64 = undefined;
             var point_of_lane: [spectral.samples_max]u32 = @splat(0);
             for (omegas[0..lanes], 0..) |*w, k| w.* = @as(f64, @floatFromInt(k)) * omega;
-            small_signal.admittance.fill(.{
+            var ordered = context.linear.member.sparse_lu.symbolic;
+            var points: small_signal.admittance.Points = .{
                 .point_count = 1,
                 .conductance_slots = system.conductance.pattern.slotCount(),
                 .conductance = balance.mean[0],
                 .capacitance = balance.mean[1],
                 .capacitance_slots = system.capacitance_slots,
-            }, point_of_lane[0..lanes], omegas[0..lanes], balance.admittances);
+            };
+            if (balance.islands) |*islands| {
+                islands.fill(balance.mean[0], balance.mean[1]);
+                ordered = &islands.symbolic;
+                points = .{ .point_count = 1, .conductance_slots = @intCast(islands.conductance.len), .conductance = islands.conductance, .capacitance = islands.capacitance, .capacitance_slots = islands.slots };
+            }
+            small_signal.admittance.fill(points, point_of_lane[0..lanes], omegas[0..lanes], balance.admittances);
             if (balance.order) |*order| order.deinit(gpa);
             balance.order = null;
-            balance.order = try .init(gpa, context.linear.member.sparse_lu.symbolic, balance.mean[0], 0, 1, context.accuracy, context.pool);
+            balance.order = try .init(gpa, ordered, points.conductance, 0, 1, context.accuracy, context.pool);
             // The planes of the last factor are laid out for the last order.
             const seated: sparse_lu.ComplexNumeric = try .init(gpa, lanes);
             balance.factor.deinit(gpa);
@@ -318,6 +361,7 @@ pub fn Balance(comptime T: type) type {
                 for (out[0..plane], balance.derived) |*value, dynamic| value.* += in[plane] * dynamic / omega;
                 out[plane] = in[pinned.entry * samples_count];
             }
+            if (balance.islands) |*islands| islands.sums(balance.product, out[0..plane]);
         }
 
         /// `out = M^-1 in`: the samples' harmonics, each solved on its own
@@ -336,7 +380,8 @@ pub fn Balance(comptime T: type) type {
             const room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
             defer gpa.free(room);
             // The solve is over, and its scaled right-hand side with it.
-            for (balance.scaled, balance.rhs) |*residual, side| residual.* = -side;
+            const plane = balance.derived.len;
+            for (balance.scaled[0..plane], if (balance.islands) |islands| islands.kept else balance.rhs[0..plane]) |*residual, side| residual.* = -side;
             for (0..balance.sample_count) |sample| {
                 if (solver.nonlinear.balance.missing(room, context, .{ .lanes = balance.sample_count, .x = balance.x, .planes = &balance.planes, .cells = balance.stage.cells, .residual = balance.scaled }, sample) != null) return false;
             }

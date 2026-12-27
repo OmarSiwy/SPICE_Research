@@ -10,7 +10,7 @@
 //! Contents:
 //! - `pub const Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`, `Initialiser`,
 //!   `Bypass`, `Estimator`, `Sweep`: the names of one combination, per purpose.
-//! - `pub const Unknowns`, `Ordering`, `SolveForm`: the names of three placement choices.
+//! - `pub const Unknowns`, `Ordering`: the names of two placement choices.
 //! - `pub const Combination = struct`: what is computed.
 //! - `pub const Placement = struct`: where and how it runs.
 //! - `pub const Field`: one choice of a plan, an enum of the names in the two above.
@@ -72,10 +72,6 @@ pub const Unknowns = enum(u8) { whole, reduced };
 /// sets make a thin one shallow, so that its alike rows run in lanes
 /// (`sparse_lu.row_lanes`): another elimination order, rounding class.
 pub const Ordering = enum(u8) { minimum_degree, nested_dissection, independent_sets };
-/// How a factor is applied to right-hand sides. Replay is the reference;
-/// the other two reorder sums and are rounding class.
-pub const SolveForm = enum(u8) { replay, inverted_blocks, inverse_products };
-
 /// What is computed: the technique and one solver per purpose. A function
 /// of the problem features alone; no machine file
 /// can change it.
@@ -99,7 +95,6 @@ pub const Placement = struct {
     ordering: Ordering,
     /// Where the query runs: a card's part is the rounds of a window (`src/window/card/`).
     evaluate: exec.Backend,
-    solve_form: SolveForm,
     /// The float type of a preconditioner's factor; `.double` when the linear solver has none.
     preconditioner: core.precision.Precision,
     /// The SIMD width of the host's kernels over the planes: the factor's,
@@ -164,8 +159,6 @@ pub const Reason = enum(u8) {
     no_source_fixes_a_node,
     /// An analysis of the session works on the whole matrix, and a session has one.
     matrix_read_whole,
-    /// A supply mesh may be torn out, whose solver splits the whole matrix.
-    mesh_may_tear,
     /// Taken from the measured row of the kernel that binds.
     measured_row,
     /// No row measures it; the build's default stands.
@@ -193,7 +186,6 @@ pub const Reason = enum(u8) {
             .sources_fix_nodes => "ideal sources fix nodes, which leave the factor",
             .no_source_fixes_a_node => "no source alone ties a node to ground",
             .matrix_read_whole => "an analysis of the session reads the whole matrix",
-            .mesh_may_tear => "a supply mesh may be torn out of the whole matrix",
             .measured_row => "from the measured row of the binding kernel",
             .unmeasured_default => "no measured row; the build's default",
             .model_has_no_row => "the binding model has no row; a fallback price and the build's default",
@@ -337,7 +329,6 @@ test "Plan.print writes one line per choice" {
         \\unknowns       whole                        exact      the reference path
         \\ordering       minimum_degree               exact      the reference path
         \\evaluate       cuda                         exact      pinned by the caller
-        \\solve_form     replay                       exact      the reference path
         \\preconditioner double                       exact      the reference path
         \\lane_width     w4                           exact      the reference path
         \\model_width    w8                           exact      the reference path
@@ -379,7 +370,6 @@ fn samplePlan() Plan {
         .where = .{
             .ordering = .minimum_degree,
             .evaluate = .cuda,
-            .solve_form = .replay,
             .preconditioner = .double,
             .lane_width = .w4,
             .model_width = .w8,

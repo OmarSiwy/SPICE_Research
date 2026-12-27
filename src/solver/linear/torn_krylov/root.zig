@@ -50,7 +50,7 @@
 //! - `pub const Totals`: what a batch's solves did.
 //! - `pub const Values`: what a factor reads.
 //! - `pub const Symbolic = struct`: the tearing and its blocks' symbolic steps, once per topology.
-//!     - `pub fn init(gpa: Allocator, full_pattern: Pattern, voltage: []const bool, mesh_of: []const bool, lumped: []const bool, full: *const sparse_lu.Symbolic, iterations_max: u16) sparse_lu.Error!Symbolic`
+//!     - `pub fn init(gpa: Allocator, whole: Pattern, reduction: ?*const Reduction, voltage: []const bool, mesh_of: []const bool, lumped: []const bool, full: *const sparse_lu.Symbolic, iterations_max: u16) sparse_lu.Error!Symbolic`
 //!     - `pub fn deinit(symbolic: *Symbolic, gpa: Allocator) void`
 //! - `pub const Numeric = struct`: one lane batch's factors, Krylov space and fallbacks.
 //!     - `pub fn init(gpa: Allocator, symbolic: *const Symbolic, precision: Precision, lane_count: u32) Allocator.Error!Numeric`
@@ -73,6 +73,7 @@ const cache = @import("../cache.zig");
 const digits = @import("../digits.zig");
 const gmres = @import("../gmres.zig");
 const system = @import("../system.zig");
+const Reduction = @import("../reduction.zig").Reduction;
 const tear = @import("tear.zig");
 const mesh_factor = @import("mesh.zig");
 const Pattern = core.pattern.Pattern;
@@ -101,6 +102,8 @@ pub const lumpedSlots = tear.lumpedSlots;
 pub const Outcome = enum(u8) {
     /// The residual recomputed from the exact Jacobian met the stop test.
     converged,
+    /// The iteration's own estimate met it and that residual did not, yet fell by `reltol`: what is left is rounding.
+    rounded,
     /// It did not within the iteration bound, or its Krylov space broke down.
     exhausted,
     /// Its preconditioner was refused: the cell factor was singular, or the
@@ -122,31 +125,48 @@ pub const Symbolic = struct {
     cell: sparse_lu.Symbolic,
     /// Null when no unknown is in a mesh block.
     mesh: ?sparse_lu.Symbolic,
-    /// The full pattern; borrowed.
+    /// The pattern that is solved on, the whole system's or a reduction's; borrowed.
     pattern: Pattern,
-    /// The incumbent's symbolic step on the full pattern; borrowed.
+    /// The incumbent's symbolic step on it; borrowed.
     full: *const sparse_lu.Symbolic,
-    /// Per unknown, whether it is a node voltage, so its row counts current; borrowed.
+    /// Per unknown of it, whether it is a node voltage, so its row counts current.
     voltage: []const bool,
     iterations_max: u16,
 
-    /// Tears `full_pattern` (the mesh blocks `mesh_of` marks, the slots
-    /// `lumped` marks left out of the cell block) and runs both blocks'
-    /// symbolic steps under minimum degree. `full_pattern`, `voltage` and
-    /// `full` must outlive the result. Caller owns it and must `deinit` it
+    /// Tears the pattern `whole`, or where `reduction` took nodes out of it what
+    /// is left, into the mesh blocks `mesh_of` marks and the cells, the slots
+    /// `lumped` marks left out of the cells' block, and runs both blocks'
+    /// symbolic steps under minimum degree; every flag is the whole system's. The
+    /// pattern and `full` must outlive the result. Caller owns it and must `deinit` it
     /// with `gpa`. Errors: memory, and a block with no zero-free diagonal
     /// (`StructurallySingular`).
     /// Asserts one flag per unknown and that `iterations_max` lies in 1 to `depth_max`.
-    pub fn init(gpa: Allocator, full_pattern: Pattern, voltage: []const bool, mesh_of: []const bool, lumped: []const bool, full: *const sparse_lu.Symbolic, iterations_max: u16) sparse_lu.Error!Symbolic {
-        assert(voltage.len == full_pattern.unknownCount());
+    pub fn init(gpa: Allocator, whole: Pattern, reduction: ?*const Reduction, voltage: []const bool, mesh_of: []const bool, lumped: []const bool, full: *const sparse_lu.Symbolic, iterations_max: u16) sparse_lu.Error!Symbolic {
+        assert(voltage.len == whole.unknownCount() and mesh_of.len == voltage.len);
+        assert(lumped.len == whole.slotCount());
         assert(iterations_max >= 1);
         assert(iterations_max <= depth_max);
-        var tearing: tear.Tearing = try .init(gpa, full_pattern, mesh_of, lumped);
+        const pattern = if (reduction) |split| split.pattern else whole;
+        const unknowns: ?[]const u32 = if (reduction) |split| split.unknowns else null;
+        const slots: ?[]const u32 = if (reduction) |split| split.from[0..pattern.slotCount()] else null;
+        const own = try flagsOf(gpa, voltage, unknowns);
+        errdefer gpa.free(own);
+        const in_mesh = try flagsOf(gpa, mesh_of, unknowns);
+        defer gpa.free(in_mesh);
+        const left_out = try flagsOf(gpa, lumped, slots);
+        defer gpa.free(left_out);
+        var tearing: tear.Tearing = try .init(gpa, pattern, in_mesh, left_out);
         errdefer tearing.deinit();
+        // The mesh's factor reads the step-size plane, which lies on the whole pattern's slots.
+        if (slots) |from| {
+            const behind = try tearing.arena.allocator().alloc(u32, tearing.mesh.slots.len);
+            for (behind, tearing.mesh.slots) |*slot, entry| slot.* = from[entry];
+            tearing.mesh.slots = behind;
+        }
         var cell: sparse_lu.Symbolic = try .init(gpa, tearing.cell.pattern(), .minimum_degree);
         errdefer cell.deinit(gpa);
         const mesh: ?sparse_lu.Symbolic = if (tearing.mesh.unknowns.len == 0) null else try .init(gpa, tearing.mesh.pattern(), .minimum_degree);
-        return .{ .tearing = tearing, .cell = cell, .mesh = mesh, .pattern = full_pattern, .full = full, .voltage = voltage, .iterations_max = iterations_max };
+        return .{ .tearing = tearing, .cell = cell, .mesh = mesh, .pattern = pattern, .full = full, .voltage = own, .iterations_max = iterations_max };
     }
 
     /// Frees what `init` built; the borrowed parts are not read.
@@ -154,6 +174,7 @@ pub const Symbolic = struct {
         if (symbolic.mesh) |*mesh| mesh.deinit(gpa);
         symbolic.cell.deinit(gpa);
         symbolic.tearing.deinit();
+        gpa.free(symbolic.voltage);
         symbolic.* = undefined;
     }
 };
@@ -173,6 +194,8 @@ pub const Numeric = struct {
     tolerance: []f64,
     image: []f64,
     solution: []f64,
+    /// The first direction, which is taken as it is.
+    first: []f64,
     cell_rhs: []f64,
     mesh_rhs: []f64,
     /// One zero weight per lane: an operating point's key.
@@ -180,6 +203,8 @@ pub const Numeric = struct {
     /// The last factor's Jacobian, borrowed until the next.
     matrix: []const f64 = &.{},
     accuracy: core.Accuracy = .{},
+    /// Whether a lane that misses is solved directly. False for a trial, which reads the steps and no solution: such a lane's stays as it is.
+    falls_back: bool = true,
     /// Factors since `init`; a fallback factor of the same epoch stands.
     epoch: u32 = 0,
     /// Per lane: whether the last factor refused its preconditioner.
@@ -210,7 +235,7 @@ pub const Numeric = struct {
         errdefer mesh_cache.deinit(gpa);
         var space: gmres.Space = try .init(gpa, @intCast(n), symbolic.iterations_max, lane_count);
         errdefer space.deinit(gpa);
-        const sizes = [_]usize{ tearing.cell.slots.len, n, n, n, tearing.cell.unknowns.len, tearing.mesh.unknowns.len, 1 };
+        const sizes = [_]usize{ tearing.cell.slots.len, n, n, n, tearing.cell.unknowns.len, tearing.mesh.unknowns.len, 1, n };
         var total: usize = 0;
         for (sizes) |size| total += size * lanes;
         const memory = try gpa.alloc(f64, total);
@@ -247,6 +272,7 @@ pub const Numeric = struct {
             .cell_rhs = parts[4],
             .mesh_rhs = parts[5],
             .zeros = parts[6],
+            .first = parts[7],
             .refused = flags[0..lanes],
             .singular = flags[lanes..],
             .outcomes = outcomes,
@@ -355,7 +381,7 @@ pub fn factor(symbolic: *const Symbolic, numeric: *Numeric, values: Values, accu
     const lanes: usize = numeric.lane_count;
     const slots: usize = symbolic.pattern.slotCount();
     assert(values.jacobian.len == slots * lanes);
-    assert(values.jacobian_step.len == slots * lanes);
+    assert(values.jacobian_step.len >= slots * lanes);
     numeric.matrix = values.jacobian;
     numeric.accuracy = accuracy;
     numeric.epoch += 1;
@@ -376,7 +402,7 @@ pub fn factor(symbolic: *const Symbolic, numeric: *Numeric, values: Values, accu
         // A cell block with a pivot under `pivtol` is no preconditioner to trust: K26.
         numeric.refused[lane] = numeric.cell.singular[lane] or numeric.cell.small_unknown[lane] != digits.none or !numeric.mesh.admitted(lane);
         numeric.singular[lane] = false;
-        if (numeric.refused[lane]) pairs += try fallbackFactor(symbolic, numeric, gpa, pool, lane);
+        if (numeric.refused[lane] and numeric.falls_back) pairs += try fallbackFactor(symbolic, numeric, gpa, pool, lane);
     }
     return pairs;
 }
@@ -395,14 +421,19 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
     assert(rhs.len == n * lanes);
     assert(numeric.epoch >= 1);
     const accuracy = numeric.accuracy;
-    // Each row's tolerance in its own unit, and the right-hand side over it.
+    // Each row's tolerance in its own unit.
     for (0..n) |row| {
         const floor = if (symbolic.voltage[row]) accuracy.abstol else accuracy.vntol;
         for (row * lanes..(row + 1) * lanes) |at| {
             numeric.tolerance[at] = accuracy.reltol * @abs(rhs[at]) + floor;
-            numeric.image[at] = rhs[at] / numeric.tolerance[at];
         }
     }
+    // The first direction is taken as it is, and the Krylov space begins at what it leaves. Beside a picoampere a row, a mesh in single precision
+    // leaves as much of a supply's step as there was, and every later vector of the space would have a share of that step, and its rounding, again.
+    @memcpy(numeric.first, rhs);
+    precondition(symbolic, numeric, numeric.first, pool, width);
+    apply.apply(symbolic.pattern, numeric.matrix, numeric.first, numeric.image, numeric.lane_count, pool, width);
+    for (numeric.image, rhs, numeric.tolerance) |*entry, value, tolerance| entry.* = (value - entry.*) / tolerance;
     const space = &numeric.space;
     space.start(numeric.image, pool, width);
     for (space.active, numeric.refused) |*active, refused| active.* = active.* and !refused;
@@ -417,6 +448,7 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
         space.arnoldi(step, numeric.image, pool, width);
     }
     space.combine(numeric.solution, pool, width);
+    for (numeric.solution, numeric.first) |*value, first| value.* += first;
 
     // The certificate: each lane's residual from the exact Jacobian, over its tolerances.
     apply.apply(symbolic.pattern, numeric.matrix, numeric.solution, numeric.image, numeric.lane_count, pool, width);
@@ -428,17 +460,24 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
             const scaled = (rhs[at] - numeric.image[at]) / numeric.tolerance[at];
             sum += scaled * scaled;
         }
-        const steps = space.steps[lane];
+        const steps = space.steps[lane] + 1;
         numeric.iterations[lane] = steps;
         numeric.totals.solves += 1;
         numeric.totals.iterations += steps;
-        numeric.totals.pairs += steps * per_step + gmres.orthogonalisationPairs(steps, n) + symbolic.pattern.slotCount();
+        numeric.totals.pairs += steps * per_step + gmres.orthogonalisationPairs(space.steps[lane], n) + symbolic.pattern.slotCount();
         if (sum <= 1) {
             numeric.outcomes[lane] = .converged;
             for (0..n) |row| rhs[laneIndex(row, lane, lanes)] = numeric.solution[laneIndex(row, lane, lanes)];
             continue;
         }
-        numeric.outcomes[lane] = if (numeric.refused[lane]) .refused else .exhausted;
+        var start: f64 = 0;
+        for (0..n) |row| {
+            const scaled = rhs[laneIndex(row, lane, lanes)] / numeric.tolerance[laneIndex(row, lane, lanes)];
+            start += scaled * scaled;
+        }
+        const fell = space.converged[lane] and @sqrt(sum) <= accuracy.reltol * @sqrt(start);
+        numeric.outcomes[lane] = if (numeric.refused[lane]) .refused else if (fell) .rounded else .exhausted;
+        if (!numeric.falls_back) continue;
         numeric.totals.fallbacks += 1;
         numeric.totals.refused += @intFromBool(numeric.refused[lane]);
         numeric.totals.pairs += try fallbackSolve(symbolic, numeric, rhs, gpa, pool, lane);
@@ -446,6 +485,14 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
 }
 
 // ---- private ----
+
+/// The flags of the entries `at`, or a copy of all of them. Caller owns them.
+fn flagsOf(gpa: Allocator, flags: []const bool, at: ?[]const u32) Allocator.Error![]bool {
+    const entries = at orelse return gpa.dupe(bool, flags);
+    const own = try gpa.alloc(bool, entries.len);
+    for (own, entries) |*flag, entry| flag.* = flags[entry];
+    return own;
+}
 
 /// `z = M^-1 z` for every lane: the cell block solved on its rows of `z`,
 /// the bridge's products with that subtracted from the mesh rows, the mesh

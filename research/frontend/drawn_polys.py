@@ -1,4 +1,4 @@
-"""Drawn POLYs of volts and amperes on E, F, G and H, TABLEs of 2 to 60 pairs, ako chains and tce, by ours, ngspice in PSpice's mode and by hand."""
+"""Drawn POLYs of volts and amperes on E, F, G and H, TABLEs of 2 to 60 pairs and tce, by ours, ngspice in PSpice's mode and by hand."""
 import itertools,os,random,subprocess,sys,tempfile; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","stranger","analyses")); os.environ.setdefault("OURS","x"); import compare as C
 from concurrent.futures import ThreadPoolExecutor
 O,N=sys.argv[1:3]

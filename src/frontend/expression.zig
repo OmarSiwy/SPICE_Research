@@ -187,12 +187,7 @@ pub const Evaluator = struct {
             if (!std.math.isNan(evaluator.temperature)) return evaluator.temperature;
             return evaluator.refuse(.unknown, place, "no temperature stands yet where an .if is decided, as in ngspice: ask a parameter, and set the temperature by it", .{});
         }
-        // PSpice's, where no parameter has the name: the circuit's temperature and kT/q at it, as ngspice defines the two for such a deck.
-        if (!std.math.isNan(evaluator.temperature)) {
-            if (name == comptime names.of("temp")) return evaluator.temperature;
-            if (name == comptime names.of("vt")) return (evaluator.temperature + 273.15) * 8.6173303e-5;
-        }
-        return evaluator.refuse(.unknown, place, "no parameter is called '{s}'", .{evaluator.spelled(place)});
+        return evaluator.refuse(.unknown, place, "no parameter is called '{s}'{s}", .{ evaluator.spelled(place), builtins.elsewhere(evaluator.spelled(place)) });
     }
 
     /// Whether `name` is a `.model`, or the bins of one, to the evaluator's frame.
@@ -395,10 +390,9 @@ pub const Evaluator = struct {
     fn call(evaluator: *Evaluator, name: Key, arguments: []const f64, place: Place) Error!f64 {
         const written = evaluator.spelled(place);
         const own = evaluator.function(name) orelse {
-            const known = builtin(name) orelse return evaluator.refuse(.unknown, place, "no function is called '{s}'", .{written});
+            const known = builtin(name) orelse return evaluator.refuse(.unknown, place, "no function is called '{s}'{s}", .{ written, builtins.elsewhere(written) });
             const least, const most = known.takes();
-            if (arguments.len < least or arguments.len > most) return evaluator.refuse(.expression, place, "'{s}' takes {d} arguments, not {d}", .{ written, least, arguments.len });
-            if (known == .limit and arguments.len == 3) try evaluator.notes.once(&evaluator.outline.files, .expression, place, "limit of three values is PSpice's, the first kept between the other two; ngspice has that in its PSpice mode alone, and otherwise another number without a word");
+            if (arguments.len < least or arguments.len > most) return evaluator.refuse(.expression, place, "'{s}' takes {d} arguments, not {d}{s}", .{ written, least, arguments.len, if (arguments.len == 3) builtins.elsewhere(written) else "" });
             for (arguments) |argument| if (isFollowing(argument)) {
                 const into = evaluator.writes orelse return unwritten;
                 return try into.call(evaluator.arena, known, arguments) orelse evaluator.refuse(.unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
@@ -554,7 +548,7 @@ const Operator = enum {
         };
     }
 
-    /// The bytes of its spelling; `^` is the one of two, and so is the `&` or `|` that PSpice writes once.
+    /// The bytes of its spelling; `^` is the one of two, and so is the `&` or `|` that ngspice's own formulas take once for two.
     fn bytes(operator: Operator) u32 {
         return switch (operator) {
             .equal, .unequal, .at_most, .at_least => 2,
