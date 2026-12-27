@@ -7,6 +7,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided: a search for parameters is the reader's, over what a `.step` does: `sweep optimize=`, HSPICE's form | the 20 decks of `netlist/optimize` right, from 0. A Miller op-amp's five sizes at the best score there is, 0.12795, in 347 runs and 18 generations, a third of a second on one thread; a grid of 100,000 ends at 0.20711. Least squares on slopes alone stop short or need 2,123 runs: a goal that holds has no slope, and goals that cannot all be met leave a curved valley | [NL42](../DECISIONS.md), `src/frontend/{search,climb}.zig` |
+| closed: a step of a search that allows for how far off the last one's foretelling was | 1,847 runs and not at the end in 100 generations, where the bends of every goal need 347 in 18 | NL42 |
+| open, small: a deck that is refused at a search's own guess is refused by the command, which builds it there first; the library goes on from the other points | `r2 b 0 {sqrt(r-200)}` with a guess of 100 | `tools/spice.zig` |
 | measured: the conformance suite's circuits, written by SPRack, once in each of four programs, for right or not; no clock | right of those written: circuit-spice 673 of 710, ngspice 47 633 of 687, Xyce 7.10 456 of 542, VACASK b2c1551 439 of 500; 339 in all four. Of 222 that are not right 36 are SPRack's netlist, 47 a stored value of one release's own. Ours alone: 2 off and 2 close, all four known lines, and 10 refusals. ngspice 47 has two silent faults that 45 has not (a capacitor by formula with `m=` and `tc1=`, the slope of `x^y`). Twenty circuits proposed for the clock | `research/four/README.md` |
 
 ## 26 December 2026

@@ -796,6 +796,7 @@ No optimization, or one that nobody can reach. The cleanup starts best here. Eac
 - `D-L7`: no optimization: which floor an inner node is tested on (`voltagesOf`), for ngspice's own counts and the clamp of the wave-order start.
 - `ES-M6`: the shallower order is the row on nested dissection; the planner chooses no order by depth.
 - `ES06-4`: in VerA's kernel generator.
+- `ES15-Ksec`: fewer rounds of a search and more runs, no run cheaper (docs/DECISIONS.md NL42).
 - `es12-hoist`: in VerA's kernel generator: what hangs on the card alone is done at set-up.
 - `es12-M1`: in VerA's kernel generator, a dependency pinned in build.zig.zon; no line of it in this repository, and the .va sites are unchanged.
 - `fid-W11`: A method, how the model compiler is changed: the pin in build.zig.zon.
