@@ -68,7 +68,12 @@ ngspice at the second row: 0.127953, ours 0.127953. All five sizes lie inside th
 Gauss-Newton descents from random sizes all **stopped short**, at 0.132 to 0.288, both conditions on their bounds; finer grids from six of those places,
 0.149 to 0.288, end at 0.12795 too. It is a valley, long, curved and flat along its floor: 1e-4 of score leaves the sizes 3% of room, 1e-3 up to 11%.
 A finer grid along the axes stalls in it as well (at 0.12808); `sizing.py` lays its grids along the valley, `ibias` and `cc`
-following the other three so that the two conditions stay where they are. Why the descents stop has not been looked into.
+following the other three so that the two conditions stay where they are.
+
+**The optimize call reaches it** (branch `optimize-call`, fe8e10af): 0.127948 in 347 runs from the deck's guess, and ngspice scores its sizes at
+0.127948 too. Why the descents here stop short, as `optimize-call` found on its own search: a condition that holds has no slope in the score, so a
+step does not see it, crosses it and is thrown back; and as the wishes cannot be met together, the floor of the valley is made by the measures' second
+derivatives, which Gauss-Newton leaves out.
 
 ## The front
 
