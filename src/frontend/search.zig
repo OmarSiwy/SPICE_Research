@@ -154,7 +154,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator, row: usize) Error!Card {
         const Word = enum { optimize, results, result, model };
         const word = std.meta.stringToEnum(Word, names.spelled(&item.key)) orelse return evaluator.refuse(.form, item.place, "it is 'sweep optimize=name results=measurement,... model=name'", .{});
         switch (word) {
-            .optimize => name = cursor.word(),
+            .optimize => name = try arena.dupe(u8, cursor.word()),
             .model => how = try howOf(evaluator, cursor.called()),
             .results, .result => while (true) {
                 const called = cursor.called();
@@ -185,7 +185,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator, row: usize) Error!Card {
             _ = cursor.take(',');
         }
         const before = std.mem.trimEnd(u8, cursor.text[0..value.at], " \t\r\n+=");
-        try parameters.append(arena, .{ .name = key, .spelled = before[1 + (std.mem.findLastAny(u8, before, " \t\n,") orelse 0) ..] });
+        try parameters.append(arena, .{ .name = key, .spelled = try arena.dupe(u8, before[1 + (std.mem.findLastAny(u8, before, " \t\n,") orelse 0) ..]) });
         try ranges.append(arena, try rangeOf(evaluator, given.items, call.at));
     }
     if (ranges.items.len == 0) return evaluator.refuse(.unknown, at, "no parameter is searched: '.param w={s}(guess, least, most)'", .{name});

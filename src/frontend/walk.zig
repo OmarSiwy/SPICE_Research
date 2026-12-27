@@ -211,9 +211,12 @@ const Walker = struct {
             const end = cursor.at;
             const word = cursor.name();
             const rest = cursor.nextPlace();
-            if (word == comptime names.of("sweep")) if (cursor.item()) |item| if (item.key == comptime names.of("optimize")) {
-                try walker.outline.files.ends.put(walker.arena, control.rest, end);
-                return walker.outline.controls.append(walker.arena, .{ .kind = .optimize, .card = control.card, .rest = rest });
+            if (word == comptime names.of("sweep")) if (cursor.item()) |item| switch (item.key) {
+                names.of("optimize"), names.of("results"), names.of("result"), names.of("model") => {
+                    try walker.outline.files.ends.put(walker.arena, control.rest, end);
+                    return walker.outline.controls.append(walker.arena, .{ .kind = .optimize, .card = control.card, .rest = rest });
+                },
+                else => {},
             };
             // A word is empty where a bracket, a comma or a sign stands.
             cursor.at = rest.at + @intFromBool(word == 0);

@@ -168,8 +168,10 @@ pub const Climb = struct {
             for (aim.goals, 0..) |goal, i| {
                 climb.there[i] = goal.miss(values[i]);
                 for (climb.next, climb.beside, aim.ranges, 0..) |x, beside, range, j| {
+                    const by = range.between(x, beside);
+                    // Half way to the point beside it is where this is the slope; the bend known so far says how it is at `x`.
+                    const slope = (goal.miss(values[(j + 1) * m + i]) - climb.there[i]) / by - climb.bends[(i * n + j) * n + j] * by / 2;
                     // Beside a point that is right one may measure nothing.
-                    const slope = (goal.miss(values[(j + 1) * m + i]) - climb.there[i]) / range.between(x, beside);
                     climb.tilts[i * n + j] = if (std.math.isFinite(slope)) slope else 0;
                 }
             }

@@ -145,6 +145,8 @@
         .{ .path = "frontend/scatter.zig" },
         // Each run of a deck with several values against the deck of its own.
         .{ .path = "frontend/steps.zig" },
+        // A search for parameters: values worked out by hand by every form of its cards, points without an answer, workers.
+        .{ .path = "frontend/search.zig" },
         // Start values of elements, held against closed forms and ngspice.
         .{ .path = "frontend/starts.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
