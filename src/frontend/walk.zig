@@ -59,7 +59,7 @@ const meanings: std.StaticStringMap(Meaning) = .initComptime(.{
     .{ ".endif", Meaning{ .structure = .end_when } },        .{ ".control", Meaning{ .structure = .control } },
     .{ ".end", Meaning{ .structure = .silent } },            .{ ".title", Meaning{ .structure = .silent } },
     .{ ".print", Meaning{ .ask = .print } },                 .{ ".plot", Meaning{ .ask = .print } },
-    .{ ".probe", Meaning{ .ask = .print } },                 .{ ".graph", Meaning{ .structure = .silent } },
+    .{ ".probe", Meaning{ .ask = .probe } },                 .{ ".graph", Meaning{ .structure = .silent } },
     .{ ".width", Meaning{ .structure = .silent } },          .{ ".protect", Meaning{ .structure = .silent } },
     .{ ".unprotect", Meaning{ .structure = .silent } },      .{ ".prot", Meaning{ .structure = .silent } },
     .{ ".unprot", Meaning{ .structure = .silent } },         .{ ".option", Meaning{ .ask = .option } },

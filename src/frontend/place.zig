@@ -27,6 +27,7 @@ const coupling_module = @import("coupling.zig");
 const elaborate = @import("elaborate.zig");
 const extents_of = @import("extent.zig");
 const line_module = @import("line.zig");
+const models = @import("models.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
 const starts_module = @import("starts.zig");
@@ -70,6 +71,8 @@ pub const Built = struct {
     stands: []const Stand,
     /// The sources that are ports, as they were placed.
     ports: []const Port,
+    /// How many of its elements an option put at its nodes.
+    shunts: usize,
 };
 
 /// A device turns where `node` rises through `volts`, and back once it has fallen `band` below. `start`: what a
@@ -106,7 +109,7 @@ pub const Placer = struct {
     shares: std.ArrayList(f64) = .empty,
     grounded: std.ArrayList([]const u8) = .empty,
     coupling: std.ArrayList([]const u8) = .empty,
-    /// Per card the names of its elements, and last the coils' and the lines'.
+    /// Per card the names of its elements, and last the coils', the lines' and the shunts'.
     lists: []std.ArrayList([]const u8) = &.{},
     parted: bool = false,
     turns: std.ArrayList(Turn) = .empty,
@@ -325,6 +328,14 @@ pub const Placer = struct {
             for (terminals[0..written], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
             if (letter == 'e') terminals[1] = try placer.metered(variant, letter, row, terminals[1]);
             if (count > written) terminals[written] = if (placer.cards[placed.card].grounded >> @intCast(written) & 1 == 1) core.circuit.ground else try placer.own(place);
+            // An N may name it all the same: ngspice leaves such a node to the others on it.
+            if (letter == 'n') {
+                const card = &placer.cards[placed.card];
+                const is_named = terminals[count - 1] != core.circuit.ground;
+                card.tie(terminals[0..count]);
+                if (is_named and terminals[count - 1] == core.circuit.ground) for (models.cold_readers) |kind| if (std.mem.eql(u8, kind, @tagName(card.kind)))
+                    try placer.fault(.unsupported, place, "a card of {s} without self-heating takes its temperature from the node it names in ngspice, and here it cannot: write 0 for that node, or heat the card by 'shmod' and 'rth0'", .{kind});
+            }
             if (letter == 's') try placer.putSwitch(placed, terminals[0..2].*, terminals[2..4].*, place) else try placer.device(placed, terminals[0..count], place, letter == 'e');
         }
     }
@@ -485,6 +496,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     // How often each body is placed, and so how many elements each card and each table takes.
     const top = order[order.len - 1];
     extents[top].times = 1;
+    const settings = &elaborator.settings;
     const counts = try gpa.alloc(u64, elaborator.cards.rows.items.len);
     defer gpa.free(counts);
     @memset(counts, 0);
@@ -530,7 +542,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         name_bytes += if (is) global_bytes else 0;
     }
     if (node_count == 0) return notes.refuse(files, .form, elaborator.outline.scopes.items[0].place, "the circuit has no node but ground; an element on the first line is read as the title", .{});
-    var batches: u64 = @as(u64, @intFromBool(sizes.coils > 0)) + @intFromBool(sizes.lines > 0);
+    var batches: u64 = @as(u64, @intFromBool(sizes.coils > 0)) + @intFromBool(sizes.lines > 0) + @intFromBool(elaborator.shunt != outlines.none);
     for (counts) |count| batches += @intFromBool(count > 0);
     if (batches > std.math.maxInt(u16)) return notes.refuse(files, .card, elaborator.cards.rows.items[0].place, "{d} different device cards: the engine takes {d}", .{ batches, std.math.maxInt(u16) });
 
@@ -539,8 +551,8 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         .name_bytes = try fit(name_bytes),
         .voltage_sources = try fit(sizes.sources),
         .waveform_values = try fit(sizes.waveforms),
-        .resistors = try fit(sizes.resistors + if (elaborator.settings.shunt > 0) node_count else 0),
-        .capacitors = try fit(sizes.capacitors + if (elaborator.settings.shunt_farads > 0) node_count else 0),
+        .resistors = try fit(sizes.resistors + if (settings.shunt > 0) node_count else 0),
+        .capacitors = try fit(sizes.capacitors + if (settings.shunt_farads > 0) node_count else 0),
         .batches = @intCast(batches),
     });
     errdefer builder.deinit();
@@ -563,27 +575,37 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     const kept = elaborator.kept;
     try placer.sources.ensureTotalCapacity(kept, @intCast(sizes.sources));
     try placer.signals.ensureTotalCapacity(kept, @intCast(sizes.sources));
-    placer.lists = try gpa.alloc(std.ArrayList([]const u8), counts.len + 2);
+    placer.lists = try gpa.alloc(std.ArrayList([]const u8), counts.len + 3);
     defer gpa.free(placer.lists);
     @memset(placer.lists, .empty);
     try placer.put(top, 0);
-    const settings = &elaborator.settings;
+    // The option's elements, at each node the deck has. A table is filled whole, so the shunts' is opened once these are known.
+    var written: u32 = 0;
+    for (builder.name_starts[0..builder.node_count]) |start| written += @intFromBool(builder.name_bytes[start] != hidden);
+    const shunt = if (elaborator.shunt == outlines.none) null else opened: {
+        const row = &elaborator.cards.rows.items[elaborator.shunt];
+        try placer.lists[counts.len + 2].appendNTimes(kept, &.{hidden}, written);
+        break :opened try engine.productionCard(&builder, row.model.kind.?, row.words, written);
+    };
     for (0..builder.node_count) |node| {
         if (builder.name_bytes[builder.name_starts[node]] == hidden) continue;
-        if (settings.shunt > 0) builder.resistor(.from(node), core.circuit.ground, 1 / settings.shunt);
-        if (settings.shunt_farads > 0) builder.capacitor(.from(node), core.circuit.ground, settings.shunt_farads);
+        const ends = [2]NodeId{ .from(node), core.circuit.ground };
+        if (shunt) |card| {
+            card.instance(&builder, &(ends ++ ends), &.{}) catch |err| return notes.refuse(files, .card, elaborator.outline.scopes.items[0].place, "the engine refuses a shunt: {t}", .{err});
+        } else if (settings.shunt > 0) builder.resistor(ends[0], ends[1], 1 / settings.shunt);
+        if (settings.shunt_farads > 0) builder.capacitor(ends[0], ends[1], settings.shunt_farads);
     }
     try notes.settled();
     var circuit = try builder.finish();
     errdefer circuit.deinit();
     circuit.kelvin = settings.temperature - elaborate.absolute_zero;
-    // The batches as they were opened: every card an element uses, then the coils, then the lines.
+    // The batches as they were opened: every card an element uses, then the coils, the lines and the shunts.
     const devices = try kept.alloc([]const []const u8, circuit.batches.len);
     const batch_of = try arena.alloc(usize, placer.lists.len);
     var opened: usize = 0;
     for (placer.lists, batch_of, 0..) |list, *batch, card| {
         batch.* = opened;
-        const is = (if (card < counts.len) counts[card] else if (card == counts.len) sizes.coils else sizes.lines) > 0;
+        const is = if (card < counts.len) counts[card] > 0 else ([_]bool{ sizes.coils > 0, sizes.lines > 0, shunt != null })[card - counts.len];
         if (is) devices[opened] = list.items;
         opened += @intFromBool(is);
     }
@@ -593,7 +615,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         // A coil and an ammeter have one unknown beside their nodes: the current.
         try placer.flows.append(kept, .{ .unknown = batch.unknownOf(batch.terminal_count, begun.instance), .value = begun.amperes });
     }
-    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .charges = placer.charges.items, .flows = placer.flows.items, .stands = placer.stands.items, .ports = placer.impedances.items, .names = .{
+    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .charges = placer.charges.items, .flows = placer.flows.items, .stands = placer.stands.items, .ports = placer.impedances.items, .shunts = written * (@as(usize, @intFromBool(settings.shunt > 0)) + @intFromBool(settings.shunt_farads > 0)), .names = .{
         .sources = placer.sources.items,
         .resistors = placer.resistors.items,
         .shares = placer.shares.items,

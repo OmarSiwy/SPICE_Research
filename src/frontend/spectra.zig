@@ -188,7 +188,7 @@ fn outputAt(evaluator: *Evaluator, arena: Allocator, cursor: *Cursor) Error!Outp
     const at = cursor.place();
     const word = cursor.word();
     const letter = if (word.len == 1) std.ascii.toLower(word[0]) else 0;
-    const called = try evaluator.pair(cursor, at, letter);
+    const called = try @import("plots.zig").outputNames(evaluator, cursor, at, letter);
     const both = if (called[1].word.len == 0) called[0].word else try arena.print("{s},{s}", .{ called[0].word, called[1].word });
     var output: Output = .{ .name = try columnOf(arena, letter, both), .columns = .{ "", "" } };
     for (&output.columns, called) |*column, one| if (one.word.len > 0 and !names.isGround(names.of(one.word))) {

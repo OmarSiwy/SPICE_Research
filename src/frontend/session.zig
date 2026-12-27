@@ -166,12 +166,12 @@ pub const Asker = struct {
             .trannoise => try asker.noiseInTime(control, cursor),
             // `Answers` works them out; what is wrong with one is said before anything runs.
             .four, .fft => _ = try spectra.read(evaluator, arena, asker.control),
-            .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .scatter => {},
+            .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .scatter => {},
         }
         const reads_all = switch (control.kind) {
             .op, .ac, .noise, .tf, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => false,
             // They look at the rest of their card themselves, or in a place of their own.
-            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft, .scatter => true,
+            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter => true,
         };
         const left = cursor.peek();
         if (reads_all or left == 0) return;
@@ -365,7 +365,7 @@ pub const Asker = struct {
         const at = cursor.nextPlace();
         const word = cursor.word();
         const letter = if (word.len == 1) std.ascii.toLower(word[0]) else 0;
-        const one, const other = try asker.evaluator.pair(cursor, at, letter);
+        const one, const other = try @import("plots.zig").outputNames(asker.evaluator, cursor, at, letter);
         if (letter == 'i') {
             if (other.word.len != 0) return asker.refuse(.form, at, "an output 'i(source)' names one source", .{});
             const row = (try asker.sourceCalled(one)).index();
@@ -531,6 +531,6 @@ fn gainsOf(arena: Allocator, built: *const Built) Allocator.Error!@FieldType(Row
 fn asks(kind: Control.Kind) bool {
     return switch (kind) {
         .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => true,
-        .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft, .scatter => false,
+        .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter => false,
     };
 }
