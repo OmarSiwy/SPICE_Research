@@ -3497,7 +3497,7 @@ all 115 together against a perfect choice, with 1 ms for the start of three work
 its time and `logic_10k` at most 0.85; (4) no transient of the table over 1.05 and 5 ms slower than before.
 *What was read* (27 December 2026, Ryzen 9 3950X, a machine that others used): (1) the same bytes on the 165 decks compared, the five largest left out; (2) 1.0000 on all; over the old program `logic_10k` 0.93, `op_chain_10k` at rest 0.81, `grid_1m` at rest 0.79; `drawn_10k_2ns` is foretold and pays 1.0072. (3) By the clock, held to four cores, turns
 in which others did over a tenth of a core on them left out: `typed.names` 0.50, `coils` 0.62, `cards` 0.69, `vias` 0.69, `coupled` 0.72, `saved` 0.83, `logic_1k` 0.98, `small` 1.004, `step` 1.014, `poles` 1.010; `instants`, noise through a transient of 20 transistors, stood at 1.28 with one worker and has its four again. `kit`,
-`periodic`, `balance`, `lines`, `network`, `found` and `logic_10k_awake` had no quiet turn. (4) was not read by the clock.
+`periodic`, `balance`, `lines`, `network`, `found` and `logic_10k_awake` had no quiet turn. (4) was not read by the clock. At rest the planner wakes the four it did, one pair each on eight cores in use: `grid_1m` 13.8 s as typed, before 23.9 and with `threads=4` 12.7; `power_grid_ibm` 9.4, before 19.4 and 10.0.
 *KR8's border* stays at 8,000 unread: of 33 turns of four workers against eight none was quiet. So `logic_10k`, 10,444 transistors, which had four, has eight now, and KR8's own record says that this may cost it 7 to 11% on a free machine.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)

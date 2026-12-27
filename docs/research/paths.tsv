@@ -573,3 +573,4 @@ r2-B4	discarded: 0.2 to 7 times plain sampling on BSIM4, its control variate alo
 quiet-probe	taken	does not apply: the regions around a launch are the host's
 D-D7	closed, argued: a declaration without a caller is a promise nobody keeps; it comes back with its first caller	the same: no card reads one
 V11	closed, argued: with D-D7	the same
+start-at-once	taken	does not apply: which workers the command starts is the host's
