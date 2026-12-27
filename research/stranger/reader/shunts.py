@@ -1,8 +1,8 @@
 """`.option rshunt`, `gshunt` and `cshunt`: a load from every node to ground that makes no noise and stands in no list. Drawn circuits whose own elements are called r1, r2, c1 and so on, with a subcircuit, diodes and transistors, and one to three of the options.
-OURS=<circuit-spice> BEFORE=<circuit-spice> [NG=<ngspice with XSPICE, 45>] shunts.py [draws, 150]     through busy.sh
+OURS=<circuit-spice> BEFORE=<circuit-spice> [NG=<ngspice with XSPICE, 45>] shunts.py [draws, 150]     through busy.sh; `shunts.py sweep` looks for signals alone
 Oracles: the same circuit with a resistor of `noisy=0` or a capacitor written from each node to ground under names of the judge's own (`ryy1`, `cyy1`), to 1e-9 in every column that the deck has, and with no other column; BEFORE's bytes where a deck asks
 for no noise and no list; and ngspice, which knows rshunt alone, for the noise, to a thousandth. Exit 1: a fault."""
-import collections, csv, math, os, random, re, subprocess, sys, tempfile
+import collections, csv, itertools, os, random, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 OURS, BEFORE, NG = os.environ["OURS"], os.environ["BEFORE"], os.environ.get("NG")
@@ -11,6 +11,29 @@ ASKED = {
     "noise, stepped": ".noise v(o) v1 dec 1 1 1g\n.step r1 1k 3k 1k", "op, stepped": ".op\n.step r1 1k 3k 1k", "op, mc": ".op\n.mc 3 .05 seed=3", "noise, mc": ".noise v(o) v1 dec 1 1 1g\n.mc 3 .05 seed=3", "noise, two temperatures": ".noise v(o) v1 dec 1 1 1g\n.temp 0 85",
     "pss": ".pss 1meg 64", "pnoise": ".pnoise v(o) v1 dec 1 1k 100k 1meg", "hbnoise": ".hb 1meg 4\n.hbnoise v(o) v1 dec 1 1k 100k", "trannoise": ".tran 10n 1u\n.trannoise v(o)", "tran and noise": ".tran 10n 1u\n.noise v(o) v1 dec 1 1 1g",
 }
+
+# For signals alone: every element that brings something the deck did not write, beside every analysis and every pair of them.
+ELEMENTS = {"none":"","K":"l3 b e2 3n\nl4 e3 0 7n\nk1 l3 l4 .5","K three":"l3 b e2 3n\nl4 e3 0 7n\nl5 e4 0 5n\nk1 l3 l4 .5\nk2 l4 l5 .3","T":"t1 b 0 e2 0 z0=50 td=1n\nr5 e2 0 50","O":"o1 b 0 e2 0 o\n.model o ltra r=1 l=1n c=1p len=1\nr5 e2 0 50","S":"s1 b e2 a 0 sm\n.model sm sw vt=.5\nr5 e2 0 1k","H F":"vs b e2 0\nr5 e2 0 1k\nh1 e3 0 vs 10\nf1 e3 0 vs 2\nr6 e3 0 1k","E poly":"e1 e2 0 poly(2) b 0 a 0 0 1 1\nr5 e2 0 1k","B":"b1 e2 0 v=v(b)*2+i(v1)\nr5 e2 0 1k","MOS":"m1 e2 b 0 0 n w=2u l=1u\nr5 d e2 1k\n.model n nmos level=1 rd=10 rs=10","BJT":"q1 e2 b 0 q\nr5 d e2 1k\n.model q npn rb=10 rc=5 re=1","BSIM4":"m1 e2 b 0 0 n w=2u l=.1u\nr5 d e2 1k\n.model n nmos level=14","D":"d1 b e2 dd\nr5 e2 0 1k\n.model dd d rs=5","U":"u1 b e2 0 u l=1\n.model u urc rperl=1k cperl=1p\nr5 e2 0 1k","hot hicum":"n1 d b 0 0 x\n.model x hicuml2va flsh=2 rth=500","sub K":"x1 b e2 s\n.subckt s p q\nl1 p 0 1u\nl2 q 0 1u\nk1 l1 l2 .5\n.ends\nr5 e2 0 1k"}
+PAIRED = {"noise":".noise v(o) v1 dec 1 1 1g","tran":".tran 10n 300n","op":".op","ac":".ac dec 1 1 1g","sens":".sens v(o)","trannoise":".tran 10n 300n\n.trannoise v(o)","pnoise":".pnoise v(o) v1 dec 1 1k 10k 1meg","hbnoise":".hb 1meg 4\n.hbnoise v(o) v1 dec 1 1k 10k","pss":".pss 1meg 64","dc":".dc v1 0 1 .5","mc":".op\n.mc 3 .05","step":".op\n.step rl 1k 3k 1k","tf":".tf v(o) v1","pz":".pz a 0 o 0 vol pol"}
+
+
+def sweep():
+    """Each run three times, for on 26 December the same deck ended with signal 11 in 12 of 30 runs."""
+    base = "v1 a 0 dc .7 ac 1 sin(.7 .1 1meg)\nr1 a b 1k\nr2 b 0 10k\nrl d o 5k\nvdd d 0 1.8\nc2 o 0 1p\n"
+    jobs = [(element, asked, option) for element in ELEMENTS for asked in [(one,) for one in PAIRED] + list(itertools.permutations(PAIRED, 2)) for option in ("rshunt=1e6", "gshunt=1u", "cshunt=1p")]
+
+    def ask(job):
+        text = f"{base}{ELEMENTS[job[0]]}\n.options {job[2]}\n" + "\n".join(PAIRED[one] for one in job[1])
+        return job, {str(run(OURS, text)[:2]) for _ in range(3)}
+
+    faults = 0
+    with ThreadPoolExecutor(8) as pool:
+        for (element, asked, option), said in pool.map(ask, jobs):
+            if len(said) > 1 or any(one.startswith("(-") for one in said):
+                faults += 1
+                print(f"FAULT {element}, {'+'.join(asked)}, {option}: " + ("a signal" if any(one.startswith("(-") for one in said) else "another answer each time"))
+    print(f"{len(jobs)} decks, each three times: {faults} faults")
+    return 1 if faults else 0
 
 
 def draw(seed):
@@ -127,4 +150,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(sweep() if "sweep" in sys.argv else main())
