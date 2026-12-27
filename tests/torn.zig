@@ -131,7 +131,7 @@ test "unpinned, N2's trial lets the planner choose it on a thick array, within N
     // Oracle: the same operating point by the direct path (sparse LU with replay, the
     // reference): every unknown within reltol plus vntol (abstol on a current), the test
     // Newton accepts by, which N2's stop test is built to stay within (DECISIONS TK4).
-    // The 32 by 64 array's factor is thick enough for the 2g + 4 rule with the g its trial
+    // The 64 by 64 array's factor is thick enough for the 2g + 4 rule with the g its trial
     // measures at the symbolic step (DECISIONS OR4), and its mesh factor's estimate admits
     // single precision; the 8 by 12 array's is not, and keeps the direct path.
     const gpa = testing.allocator;
@@ -140,7 +140,7 @@ test "unpinned, N2's trial lets the planner choose it on a thick array, within N
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const points = [_]op.Params{.{}};
-    var thick = try circuits.sram(gpa, .{ .rows = 32, .columns = 64 });
+    var thick = try circuits.sram(gpa, .{ .rows = 64, .columns = 64 });
     defer thick.deinit();
     const direct = try session(gpa, arena.allocator(), &pool, &thick, &points, .{ .linear = .sparse_lu });
     const chosen = try session(gpa, arena.allocator(), &pool, &thick, &points, .{});
@@ -150,6 +150,11 @@ test "unpinned, N2's trial lets the planner choose it on a thick array, within N
     try testing.expectEqual(core.precision.Precision.single, chosen.plans[0].?.where.preconditioner);
     try testing.expectEqual(plan.Reason.condition_guard, chosen.plans[0].?.reasonOf(.preconditioner));
     try expectWithinNewton(&thick, direct.results[0].data, chosen.results[0].data);
+    // It works on what the split leaves, as every other solver, and on the whole matrix where that is pinned.
+    try testing.expectEqual(plan.Unknowns.reduced, chosen.plans[0].?.where.unknowns);
+    const whole = try session(gpa, arena.allocator(), &pool, &thick, &points, .{ .linear = .torn_krylov, .unknowns = .whole });
+    try testing.expectEqual(plan.Unknowns.whole, whole.plans[0].?.where.unknowns);
+    try expectWithinNewton(&thick, direct.results[0].data, whole.results[0].data);
 
     var thin = try circuits.sram(gpa, array);
     defer thin.deinit();
@@ -166,7 +171,7 @@ test "a small signal about a point N2 finds takes the direct path, which has the
     defer pool.deinit(gpa);
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    var thick = try circuits.sram(gpa, .{ .rows = 32, .columns = 64 });
+    var thick = try circuits.sram(gpa, .{ .rows = 64, .columns = 64 });
     defer thick.deinit();
     var reports: [2]run.Report = undefined;
     for (&reports, [_]plan.Overrides{ .{ .linear = .sparse_lu }, .{} }) |*report, overrides| {

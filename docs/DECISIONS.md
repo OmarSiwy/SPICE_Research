@@ -6156,9 +6156,8 @@ leave that source in (its column would otherwise not be empty).
 *Where not.* A session has one matrix. An analysis says that it factors only
 through `linear.direct` (`pub const reduces`): the operating point, the DC
 sweep and the transient, the window included. Any other in the session keeps
-the whole matrix, and the plan says `matrix_read_whole`. So do the contract
-`reference` (`contract_forbids`), a mesh that N2 may tear (`mesh_may_tear`)
-and another solver pinned. `unknowns=whole` is the way back; a pin of
+the whole matrix, and the plan says `matrix_read_whole`. (Until 27 December 2026 so did a mesh that N2 might tear, whether it was taken or not, and
+N2 pinned: refused, the nodes stayed in for nothing. N2 works on what the split leaves now, as every solver does.) `unknowns=whole` is the way back; a pin of
 `reduced` that cannot be met is refused, never ignored.
 *Bits.* The assembled entries keep the whole matrix's bits (the same terms
 in the same order, `tests/assemble.zig`). The factor eliminates in another
@@ -6327,7 +6326,7 @@ directions of it against an exact factor of the matrix, at constant prices
 directions come out dearer is exact from its third solve on. The same circuit
 gets the same solver and the same bits on every machine. A pin of the member
 holds whatever it costs; a pin of sparse LU never holds. A session with a
-transient that may be held does not keep its matrix whole for N2.
+transient that may be held does not ask for N2.
 *The pin is no advice.* Forced on circuits the prices reject it stays inside the
 accuracy rule, but uses 0.86 of the limit on `logic_100_t50` and 0.73 on
 `logic_100_rc` and saves nothing there (BENCH 33).

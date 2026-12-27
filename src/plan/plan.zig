@@ -161,8 +161,6 @@ pub const Reason = enum(u8) {
     no_source_fixes_a_node,
     /// An analysis of the session works on the whole matrix, and a session has one.
     matrix_read_whole,
-    /// A supply mesh may be torn out, whose solver splits the whole matrix.
-    mesh_may_tear,
     /// Taken from the measured row of the kernel that binds.
     measured_row,
     /// No row measures it; the build's default stands.
@@ -190,7 +188,6 @@ pub const Reason = enum(u8) {
             .sources_fix_nodes => "ideal sources fix nodes, which leave the factor",
             .no_source_fixes_a_node => "no source alone ties a node to ground",
             .matrix_read_whole => "an analysis of the session reads the whole matrix",
-            .mesh_may_tear => "a supply mesh may be torn out of the whole matrix",
             .measured_row => "from the measured row of the binding kernel",
             .unmeasured_default => "no measured row; the build's default",
             .model_has_no_row => "the binding model has no row; a fallback price and the build's default",

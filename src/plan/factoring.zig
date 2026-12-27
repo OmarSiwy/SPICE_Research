@@ -41,8 +41,6 @@ pub fn unknownsOf(features: *const Features, overrides: Overrides) Error!Choice(
         .taken_out => unreachable,
         .none => .no_source_fixes_a_node,
         .read_whole => .matrix_read_whole,
-        .mesh_may_tear => .mesh_may_tear,
-        .other_solver => .not_applicable,
     } };
 }
 
