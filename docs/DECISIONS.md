@@ -1548,6 +1548,12 @@ The line: (1) `digital_pll`'s whole operating point in at most 0.4 s on one core
 
 (1) `digital_pll` is far from 0.4 s, for the settling itself is what is left: 98 steps, 18 of them failed, 588 iterations, half of its time in the sparse factor's replay of the whole matrix. (2) These six and 114 more operating points of the coverage set have the bytes they had; `layout_rw` gave none within a minute, before or now. (3) `dac` alone among the 116 of the set takes other
 rungs. (4) 6 lines.
+*A pivot that rounding made is none* (27 December 2026). The last pivot of a wire that no current reaches is what is left of its resistors: nothing, and then all above holds, or some 1e-16 of the largest, and then plain Newton ended there and the wire stood at 0 V, complete and without a word. 1.001 S - 1 S - 1 mS leaves 1e-16 S, which `pivtol` refuses, but
+that entry trades rows with the slope of the transistor on the wire, 5e-9 S, and makes two pivots of 1e-8. So a point is none where the circuit has such nodes and its last factor took, or left for another row, an entry under 1e-12 of its largest pivot that is the rest of terms a thousand times larger (`Replayed.isRounded`); it goes where a refused one goes.
+Of 3,077 drawn stages of a BSIM4 on a wire (`operating_point/plain_gates.py`) main bd40fd90 told 1,221 over 1 mV off, up to 5 V; now none is, by more than 25 uV: a source of volts in the wire's place, ngspice 47's, gives the charge that is missing. `.ac`, `.noise` and `.tran` behind the 1,221 agree with ngspice's to 1.3e-5 V, 4e-7 and 1.5e-5 of the supply, the wire held there by 1e12 H.
+Decks 2, 3, 9, 10 and 11 of `operating_point/decks` are right with it. No answer of the corpus or the ledger moves, and no line of the ledger is dearer by 0.1%.
+*Out:* a small pivot alone as the sign, 0.6% on `logic_1k_coil.tran`, 41% on `mesh_sweep_cube` where the mesh solver was not asked; and one that is small beside the cancelled terms alone, for the strongest resistor of a wire leaves its rounding in the row of the weakest: 192 of 6,000 stages stayed at 0 V. *Not covered:* the start of a transient that holds nodes by `.ic`, and a wire that
+something holds, but by less than its resistors' last digit (decks 7 and 8). A pinned `dense_lu` does not say what it took, so its circuit is always asked for such nodes.
 *Out: the held climb first,* as the log had proposed with 0.2 s by estimate, tried once more with C15 to look at its point. `digital_pll` arrives in 73 iterations, 0.29 mV at most from its point; `caravel_clocking` arrives in another state, 84 of its 5,152 nodes over 0.6 V away and none of its cells undecided, so that nothing tells; and
 `caravel_clocking_use` stands on a balanced cell. Time from zero is the way a circuit comes on, and gives one state.
 
@@ -3445,7 +3451,7 @@ error and cost nothing would take 0.986 of KR7's time: 0.93 to 0.96 on the five 
 And a host where a second worker costs: on a Xeon 6975P-C it cost 7 to 12% in six of ten circuits of 1,000 transistors without replay (with it, the default from 500, it gained in nine of ten).
 That is what 770 lines and two to eight steps a trial would buy, so it is closed.
 
-**KR7. Where nobody says how many, a transient wakes at most eight workers.**
+**KR7. Where nobody says how many, a transient wakes at most eight workers.** (Since KR12 a measured row says no more than that one is enough.)
 *What was seen* (Ryzen 9 3950X, 16 cores in four groups of four with an L3 each; `research/multicore/logs-zen2/scan.txt`, part of it disturbed): over 13 decks to 10,000 transistors
 four workers confined to one L3 (`taskset`) take 0.86 of the time of all sixteen, and 0.88 of that of four the system places. Up to 4,600 transistors
 no count beats them by more than a few percent; at 10,000 eight are as good or better than sixteen but for `sram_10k`; at 30,000 to 100,000 four lose 6 to 20%.
@@ -3500,6 +3506,22 @@ companion is cut among the workers by its slots; and the update of a single lane
 *Its line*, set before the run: at four workers `drawn_10k` at most 0.980 of the time, one other of three at most 0.990, none over 1.005, each beside a copy of main within 0.005 of 1. *Measured* (Ryzen 9 3950X, the machine free, all other work halted):
 `drawn_10k` 0.9706 (copy 1.0048) and 0.9658 (0.9992), 21 turns each; `logic_10k` 0.9876 (1.0036); `digital_pll` 0.9993 (1.0003); `logic_1k` 1.0008 (1.0008). The same bytes over 202 runs, none without an answer. 88 lines net.
 *On a card* nothing changes: these are loops of the host.
+
+**KR12. A deck runs at once, and is foretold only where its transient may be long.** (The owner's yes, 27 December 2026.)
+A deck that named no thread count paid for a run's set-up once more than it needed, twice where the machine was calibrated: the forecast made it, chose between one thread and four, and threw it away ([what it cost and what it gave](../research/forecast/ask/README.md): 7.7% of `logic_10k`, 26% of `grid_1m` at
+rest, for a choice worth 10 ms at the most). *The rule:* one measure is read off before any set-up, the least rounds of the deck's queries (`forecast.least`: steps, points, frequencies) times its elements times its runs. Under 10,000 the deck runs on one worker, for it is done before others have started, and so does one of up to 30
+devices, where others wait longer than they work; but one with a `.trannoise` never, for it solves for every source at every point. From there on it gets as many as the engine wakes for a transient (`plan.transientWorkers`: KR7's eight, KR8's one cache up to 8,000 transistors, and four of them where nobody follows, as before), and none is pinned. From 2 million on, with a transient in it, the time is foretold before the run, once, by the machine's own prices where it has some.
+*With it changes KR7:* a measured row may say of a transient that one thread is the cheapest, and nothing else. A calibration had 105 such rows here, all for 32 threads, and the count it picked was pinned, so that a calibrated machine ran every transient on 32. Points at rest, sweeps and AC keep their rows. The forecast prices a
+transient as the engine wakes it and says that count.
+*The two numbers* are read off the coverage table's 115 transients (seconds of `vs-driver` on one and four threads). At 2 million one of over 2 s is not foretold, `pchip` with 5.2 s, and five of under half a second are; at 1 million none and fifteen; at 5 million two, one of them of 18 s. At 10,000 the wrong side costs 33 ms over
+all 115 together against a perfect choice, with 1 ms for the start of three workers. The 30 devices are read off whole runs of the command: by the driver's seconds, whose pool stands before its clock, the second number gained nothing, as typed one worker is the quicker by 5 to 17 ms on
+`buck_converter`, `gilbert_mixer`, `nand`, `crystal_oscillator` and `charge_pump` and the slower by 3.5 on `opamp_two_stage`.
+*Its lines, set before the second form ran* (the first gave every deck eight workers and lost 2 to 3 ms on those of 6 to 20 ms): (1) the same bytes as before, every deck of the table; (2) instructions on one core at most 1.005 of those with `threads=1` on the decks that are not foretold; (3) as typed, no small deck of the ledger over 1.02 of
+its time and `logic_10k` at most 0.85; (4) no transient of the table over 1.05 and 5 ms slower than before.
+*What was read* (27 December 2026, Ryzen 9 3950X, a machine that others used): (1) the same bytes on the 165 decks compared, the five largest left out; (2) 1.0000 on all; over the old program `logic_10k` 0.93, `op_chain_10k` at rest 0.81, `grid_1m` at rest 0.79; `drawn_10k_2ns` is foretold and pays 1.0072. (3) By the clock, held to four cores, turns
+in which others did over a tenth of a core on them left out: `typed.names` 0.50, `coils` 0.62, `cards` 0.69, `vias` 0.69, `coupled` 0.72, `saved` 0.83, `logic_1k` 0.98, `small` 1.004, `step` 1.014, `poles` 1.010; `instants`, noise through a transient of 20 transistors, stood at 1.28 with one worker and has its four again. `kit`,
+`periodic`, `balance`, `lines`, `network`, `found` and `logic_10k_awake` had no quiet turn. (4) was not read by the clock. At rest the planner wakes the four it did, one pair each on eight cores in use: `grid_1m` 13.8 s as typed, before 23.9 and with `threads=4` 12.7; `power_grid_ibm` 9.4, before 19.4 and 10.0.
+*KR8's border* stays at 8,000 unread: of 33 turns of four workers against eight none was quiet. So `logic_10k`, 10,444 transistors, which had four, has eight now, and KR8's own record says that this may cost it 7 to 11% on a free machine.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
@@ -5880,7 +5902,7 @@ the same circuit repeats its counts, so its own record beats all others.
 
 **FC6. A card nobody measured is never picked.** Superseded by G9: no card is an option, and the answer says so.
 
-**FC7. `run.preview` is `run.run` stopped before the analysis**, not a second
+**FC7. (Asked by the command only before a long transient: KR12.) `run.preview` is `run.run` stopped before the analysis**, not a second
 path: a plan foretold by other code would drift from the plan that runs.
 It costs a run's set-up, which is how that is timed.
 

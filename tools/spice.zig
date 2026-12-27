@@ -1,10 +1,10 @@
 //! `circuit-spice`: a netlist in; its answers out. The command line of the
-//! netlist reader: it reads a deck, asks the library how to run it here, runs
-//! every pass of it, says before a long one how long it will take, prints
+//! netlist reader: it reads a deck, runs
+//! every pass of it, says before a long transient how long it will take, prints
 //! operating points and measurements, and writes the plots to a file. docs/frontend/ teaches the language.
 //!
 //! Contents:
-//! - `Chosen.prepare(chosen: Chosen, session: *run.Session) void`: gives each session the planner's choices.
+//! - `Chosen.prepare(chosen: Chosen, session: *run.Session) void`: pins nothing in a session.
 //! - `pub fn main(init: std.process.Init) !void`
 
 const std = @import("std");
@@ -46,6 +46,13 @@ const threads_max = 1024;
 const large_deck = 2 << 20;
 /// The seconds from which a deck's runs are told before they start.
 const told_from = 2;
+/// From this product of least steps, elements and runs on a transient may take that long: of the 115 of the coverage table one
+/// over 2 s on four threads lies below it, and five under half a second above (DECISIONS KR12).
+const long = 2_000_000;
+/// Under this one a deck is done before other workers have started, which takes some 0.5 ms.
+const short = 10_000;
+/// Up to so many devices others would wait for each other longer than they work, however long the run.
+const handful = 30;
 /// The most columns printed of a plot of one point.
 const printed_max = 400;
 
@@ -58,15 +65,14 @@ const Arguments = struct {
     threads: ?u32 = null,
 };
 
-/// The planner's choices, given to every pass.
+/// What `Deck.simulate` asks of its caller.
 const Chosen = struct {
-    pins: plan.Overrides,
-    /// The threads one run is given, where several go side by side.
+    /// The most threads one run is given, where several go side by side.
     alone: u32,
 
-    /// Called by `Deck.simulate` with each session before it runs.
-    pub fn prepare(chosen: Chosen, session: *run.Session) void {
-        session.overrides = chosen.pins;
+    /// Nothing is pinned: how many of them a run wakes is the engine's own rule.
+    pub fn prepare(_: Chosen, session: *run.Session) void {
+        session.overrides = .{};
     }
 };
 
@@ -154,10 +160,10 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             if (control.kind == .sp) break;
         } else return notes.refuse(&deck.outline.files, .unsupported, .{ .at = 0, .file = 0 }, "a {t} file holds the parameters of ports, and this deck has no '.sp'", .{arguments.format});
     }
-    var threads = arguments.threads orelse 1;
-    var chosen: Chosen = .{ .pins = .{}, .alone = threads };
     const groups = frontend.groupsIn(passes);
-    // The machine the runs are planned for: the one whose prices chose the pins.
+    var alone = arguments.threads orelse 1;
+    var threads = alone;
+    // The prices the runs are planned by: this machine's own where they were read.
     var calibration = advise.borrowed;
     {
         const began: std.Io.Timestamp = .now(io, .awake);
@@ -175,30 +181,30 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         elements -= job.built.ports.len + job.built.shunts;
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
-        if (arguments.threads == null and job.session.queries.len != 0) {
-            // The shipped prices are no machine's own, so this one is not asked its name yet: that alone takes 1 ms.
-            var known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
-            var advice = try advise.ask(gpa, arena, io, job.session, known);
-            // This machine's own prices are read only where the wait may be long, and a deck runs without them.
-            if (advice.pick()) |pick| if (pick.unpriced().count() > 0 or waited(&advice, pick, io, passes.len, groups, building).high > told_from) {
+        if (arguments.threads == null) {
+            const work = try advise.leastRounds(gpa, arena, job.session) *| elements *| passes.len;
+            var transistors: u64 = 0;
+            for (circuit.batches) |batch| transistors += batch.instance_count;
+            // As many as the engine wakes, whose own rule it is; where nobody follows the caller four of a small circuit, for free ones beat eight (DECISIONS KR8).
+            // Noise followed through a transient has work for them in the smallest: a solve a source at every point.
+            if (job.session.parameters.tnoise.len > 0 or work >= short and transistors > handful) alone = @min(exec.coresAllowed(io), plan.transientWorkers(if (exec.nearHere(io)) |near| near.cores else 4, transistors));
+            // Steps and runs go side by side: a core each, and never fewer than one run is given.
+            threads = if (groups > 1) @max(alone, @min(exec.coresAllowed(io), groups)) else alone;
+            if (groups > 1 and threads > 1) try writer.print("up to {d} runs at a time\n", .{@min(threads, groups)});
+            // How long it will take is worked out, at the price of a run's set-up, only where a transient may be long.
+            if (work >= long and job.session.parameters.tran.len > 0) {
+                var known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
                 if (circuit_core.calibrationIn(init, null) catch null) |own| {
                     calibration = own;
                     known.hardware = try advise.hardwareNow(gpa, arena, io);
-                    advice = try advise.ask(gpa, arena, io, job.session, known);
                 }
-            };
-            if (advice.pick()) |pick| {
-                chosen = .{ .pins = pick.pins, .alone = pick.threads };
-                threads = pick.threads;
-                // Steps and runs go side by side: a core each, and never fewer than one run is given.
-                if (groups > 1) threads = @max(threads, @min(exec.coresAllowed(io), groups));
-                if (groups > 1 and threads > 1) try writer.print("up to {d} runs at a time\n", .{@min(threads, groups)});
-                if (pick.unpriced().count() == 0 and waited(&advice, pick, io, passes.len, groups, building).middle > told_from) {
+                const advice = try advise.ask(gpa, arena, io, job.session, known);
+                if (advice.pick()) |pick| if (pick.unpriced().count() == 0) {
+                    const seconds = waited(&advice, pick, io, passes.len, groups, building);
                     // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told.
-                    const told: [2]advise.Duration = .{ .{ .seconds = waited(&advice, pick, io, passes.len, groups, building).low }, .{ .seconds = waited(&advice, pick, io, passes.len, groups, building).high } };
-                    try writer.print("between {f} and {f} on {d} thread{s}{s}\n", .{ told[0], told[1], threads, plural(threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
+                    if (seconds.middle > told_from) try writer.print("between {f} and {f} on {d} thread{s}{s}\n", .{ advise.Duration{ .seconds = seconds.low }, advise.Duration{ .seconds = seconds.high }, pick.threads, plural(pick.threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
                     try writer.flush();
-                }
+                };
             }
         }
     }
@@ -206,7 +212,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     defer pool.deinit(gpa);
     var memory: run.Memory = .init(gpa, io);
     defer memory.deinit();
-    const answers = try deck.simulate(&memory, arena, io, &pool, notes, &calibration.machine, chosen);
+    const answers = try deck.simulate(&memory, arena, io, &pool, notes, &calibration.machine, Chosen{ .alone = alone });
     if (arguments.out) |path| try answers.write(gpa, io, .{ .format = arguments.format, .path = path });
     var status: u8 = 0;
     for (answers.results, answers.statuses) |result, ended| {

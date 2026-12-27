@@ -426,3 +426,12 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **Discarded on the way.** A ledger type known when compiled (a second compilation of the core); a clock that stands still, handed in with `io` (waiting workers would never stop polling).
 - **On a card.** Nothing: the regions around a launch are the host's.
 - **Reopen.** A front end that wants its regions' times: it hands in a ledger, as `circuit-core run` does.
+
+### start-at-once: A deck runs at once, foretold only before a long transient: TAKEN
+
+- **What.** A deck that named no thread count paid for a set-up that was thrown away. Now one measure, known before any set-up, decides: under 10,000 or with up to 30 devices one worker, else as many as the engine wakes, and a forecast from 2 million on.
+- **Measured.** Instructions as typed equal those with `threads=1`; `logic_10k` 0.93, `grid_1m` at rest 0.79 of before. Small decks by the clock 0.50 to 1.01, on a machine that others used.
+- **Discarded on the way.** Eight workers for every deck (2 to 3 ms lost on those of 6 to 20 ms); one worker for every circuit of up to 30 devices (noise through a transient of 20 took 1.28 of its time); the second forecast repricing the first one's set-up (asked once, there is none).
+- **Not read.** KR8's border: 33 turns, none quiet. `logic_10k` gets eight workers where the forecast had picked four.
+- **On a card.** Nothing: which workers the command starts is the host's.
+- **Reopen.** A run that goes on from the set-up that the forecast made; the border on a machine alone.

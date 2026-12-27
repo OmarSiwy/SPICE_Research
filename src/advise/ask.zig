@@ -85,7 +85,7 @@ pub const Told = struct {
 pub const Option = struct {
     /// The session's pins and what this option adds: give them to the run.
     pins: plan.Overrides,
-    /// The workers of the pool to run on. The spine wakes every worker it is given.
+    /// The workers the run wakes, and so the pool to give it.
     threads: u32,
     queries: []const Told,
     /// Seconds of the whole run, its set-up included.
@@ -154,6 +154,14 @@ const Situation = struct {
     preview: *const run.Preview,
     extents: []const ?forecast.Extent,
     setup_seconds: f64,
+    /// The cores that share a last-level cache with this thread's (`exec.nearOf`).
+    near: ?u32,
+
+    /// Whether some query is a transient, whose count of threads is the engine's own rule (DECISIONS KR7).
+    fn moves(situation: Situation) bool {
+        for (situation.session.queries) |query| if (query.analysis == run.tagOf("tran")) return true;
+        return false;
+    }
 
     /// Whether the calibration timed every query's analysis on `threads` threads.
     fn timedAt(situation: Situation, threads: u32) bool {
@@ -163,7 +171,7 @@ const Situation = struct {
         return true;
     }
 
-    /// The session under `pins` on `threads` threads: each query placed
+    /// The session under `pins` on a pool of `threads`, whose rows price it: each query placed
     /// again from the features the preview kept, and forecast. Null where the
     /// planner refuses the pins.
     fn option(situation: Situation, arena: Allocator, pins: plan.Overrides, threads: u32) Allocator.Error!?Option {
@@ -176,6 +184,7 @@ const Situation = struct {
         const setup = situation.setup_seconds;
         var seconds: Range = .{ .low = setup / band, .middle = setup, .high = setup * band };
         var standing: Standing = .runs;
+        var woken: u32 = 1;
         var point: ?Published = null;
         for (situation.preview.rows, situation.extents, queries) |*row, extent, *told| {
             var own = row.pins;
@@ -184,6 +193,7 @@ const Situation = struct {
             const placed = plan.place(machine, &row.features, own) catch return null;
             told.* = .{ .planned = row, .plan = placed, .extent = extent, .forecast = null };
             const where = &told.plan.where;
+            woken = @max(woken, placed.workers(threads, if (row.features.family == .transient) situation.near else null, row.features.models));
             if (row.query.analysis == run.tagOf("tran")) {
                 const asked = situation.session.parameters.tran[row.query.params].published;
                 point = published.publishedBy(asked, where.window, told.plan.what.bypass == .budget) orelse return null;
@@ -207,13 +217,13 @@ const Situation = struct {
             });
             seconds = seconds.plus(told.forecast.?.seconds);
         }
-        return .{ .pins = pins, .threads = threads, .queries = queries, .seconds = seconds, .standing = standing, .published = point };
+        return .{ .pins = pins, .threads = woken, .queries = queries, .seconds = seconds, .standing = standing, .published = point };
     }
 };
 
 /// Plans `session` as `run.run` would, on `known`'s machine file in place of
-/// the session's own, and forecasts every way to run it: the host on each
-/// thread count the calibration timed, and a
+/// the session's own, and forecasts every way to run it: the host on one
+/// thread and on as many as the calibration timed, of which a transient wakes what the engine's own rule says, unpinned; and a
 /// window of steps where the planner would admit one. A pin of the session is
 /// kept by every option. The answer lives in `arena`; it costs the set-up of a
 /// run. Errors: `run.preview`'s.
@@ -233,7 +243,7 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
 
     const wanted = try arena.alloc(?forecast.Extent, preview.rows.len);
     for (preview.rows, wanted) |row, *extent| extent.* = try extents.extentOf(gpa, arena, session, row.query);
-    const situation: Situation = .{ .session = asked, .known = known, .preview = &preview, .extents = wanted, .setup_seconds = setup_seconds };
+    const situation: Situation = .{ .session = asked, .known = known, .preview = &preview, .extents = wanted, .setup_seconds = setup_seconds, .near = if (exec.nearHere(io)) |near| near.cores else null };
     var options: std.ArrayList(Option) = .empty;
     // A borrowed calibration may be of a larger machine.
     const cores = @min(if (machine.host.cores) |count| count.value else 1, known.hardware.cores);
@@ -242,8 +252,9 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
     } else for ([_]u32{ 1, cores }, 0..) |threads, index| {
         if (index > 0 and (cores == 1 or !situation.timedAt(threads))) continue;
         var pins = asked.overrides;
-        pins.threads = threads;
-        if (try situation.option(arena, pins, threads)) |made| try options.append(arena, made);
+        if (index == 0 or !situation.moves()) pins.threads = threads;
+        // A row that says one thread is the cheapest makes both ways one.
+        if (try situation.option(arena, pins, threads)) |made| if (index == 0 or made.threads > 1) try options.append(arena, made);
     }
     // The preview placed these pins.
     assert(options.items.len >= 1);
