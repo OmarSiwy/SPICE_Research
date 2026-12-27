@@ -41,11 +41,11 @@ def refused(deck, answer):
 D = ".tran 1e-9 2e-9\n.save v(x)\n"; long = {"time": tuple(2e-9 * k / 20 for k in range(21)), "v(x)": (0,) * 21}
 assert final.whole("t", D, long) == 21 and refused(D, long | {"time": long["time"][:-1] + (1.9e-9,)}) and refused(D, {"time": (0, 2e-9), "v(x)": (0, 0)}) and refused(D.replace("v(x)", "v(x) v(y)"), long)
 assert final.whole("t", ".op\n.save v(x)\n", {"v(x)": (1,)}) == 1 and refused(".op\n.save v(x)\n", {"v(x)": ()})
-# The table: a row that ran twice counts by its second run, and one whose last word is not ALONE is void.
+# The table: a row that ran twice counts by its second run, and one that did not end is void.
 with tempfile.TemporaryDirectory() as d:
     final.KEPT, final.OUT = d + "/k", d
     def line(**k): open(final.KEPT, "a").write(json.dumps(k) + "\n")
-    for run, seconds, word in ((1, 9.0, "exit 0 DISTURBED on 0-15"), (2, 2.0, "exit 0 ALONE on 0-15")):
+    for run, seconds, word in ((1, 9.0, "exit 1"), (2, 2.0, "exit 0")):
         for way, t in (("t1", seconds), ("n1", 10.0)): line(row="logic_10k", way=way, turn=0, run=run, seconds=t, own=None if way == "t1" else 9.5, cores=1)
         line(row="logic_10k", way="n4", turn=0, run=run, seconds=8.0, own=7.5, cores=3); line(row="logic_10k", way="n4", turn=1, run=run, seconds=13.0, own=None, cores=0, over=True)
         line(row="logic_10k", way="d4", turn=0, run=run, seconds=0.5, own=0.4, cores=4); line(row="logic_10k", way="d4", turn=1, run=run, seconds=None, failed="by hand")
@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory() as d:
     with contextlib.redirect_stdout(said): final.table()
     assert "on one core, n1: 5.0 times" in said.getvalue() and "9.000" not in said.getvalue() and "VOID: exit 1" in said.getvalue(), said.getvalue()
     # One stopped or failed on its second turn keeps the time of its first, and the line says what became of it.
-    assert "8.000 s (8.000 to 8.000), 1 turns, 3.0 cores at work, its own clock 7.500; then stopped at 13.0 s" in said.getvalue() and "0.500 s (0.500 to 0.500), 1 turns" in said.getvalue() and "FAILED: by hand" in said.getvalue(), said.getvalue()
+    assert "8.000 s (8.000 to 8.000), 1 turns, 3.0 cores at work, 0.000 s of processors, its own clock 7.500; then stopped at 13.0 s" in said.getvalue() and "0.500 s (0.500 to 0.500), 1 turns" in said.getvalue() and "FAILED: by hand" in said.getvalue(), said.getvalue()
 print("lengths refused, a second run counts alone, a fault is void")
 # The race. n1 takes 10 s, n1b 10.5 and stays, n4 12 (over 1.15 times n1: out after two turns), n4b 14 (stopped at 13), n8 9 but wrong, s1 fails; t4 fails on the second turn.
 with tempfile.TemporaryDirectory() as d:
@@ -73,6 +73,18 @@ with tempfile.TemporaryDirectory() as d:
     # One turn is all a slow circuit gets, but for one that lies within 10% of the fastest: there one turn would decide who won.
     calls.clear(); final.race("slow.op", ("typed",), ["n1"], 1, d + "/x.cir"); assert calls == ["typed", "n1"]
     calls.clear(); takes["typed"] = 9.5; final.race("near.op", ("typed",), ["n1"], 1, d + "/x.cir"); assert calls == ["typed", "n1", "n1", "typed"]; takes["typed"] = 1.0
+    os.remove(final.KEPT); calls.clear(); final.race("some.op", ("typed", "t1", "t4"), ["n1", "n1b", "n4", "n4b", "n8", "s1"], 4, d + "/x.cir")
+    # Others at work: every second run of ours has half a core of theirs beside it, and is run again until three are quiet; the table knows the quiet ones alone. One that is never quiet ends after four times the turns, without a time.
+    calls.clear(); loud = {"typed": lambda n: n % 2, "t1": lambda n: 1}; plain = final.once
+    def beside(row, way, *more):
+        found, answer = plain(row, way, *more); return found | {"others": 0.5 * loud[way](calls.count(way)) if way in loud else 0.0, "seconds": found["seconds"] * (1 + loud[way](calls.count(way)) if way in loud else 1)}, answer
+    final.once = beside; final.race("loud.op", ("typed", "t1"), ["n1"], 3, d + "/x.cir"); final.once = plain
+    assert {w: calls.count(w) for w in dict.fromkeys(calls)} == {"typed": 6, "t1": 13, "n1": 3}, calls
+    kept_ = {}
+    for l in open(final.KEPT):
+        r = json.loads(l)
+        if r["row"] == "all loud.op": kept_.setdefault(r["way"], []).append(r)
+    middle, _ = final.measured(kept_); assert middle == {"typed": 1.0, "n1": 10.0}, middle
     os.remove(final.KEPT); calls.clear(); final.race("some.op", ("typed", "t1", "t4"), ["n1", "n1b", "n4", "n4b", "n8", "s1"], 4, d + "/x.cir")
     # The table. Beside some.op: wrong.op, where our answer is wrong, lost though it is ten times as fast; stuck.op, which ngspice fails here; a.op, which we do not end, b.op, which ngspice does not, c.op, which nobody does, and held.op, whose deck is elsewhere.
     whole, stops = {"ngspice": {"KLU": {"whole": True, "seconds": 1.0}}, "core": {}, "transistors": 0}, {"ngspice": {}, "core": {}, "transistors": 0}

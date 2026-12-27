@@ -3,17 +3,18 @@
     python3 final.py list [row]...      every call as it would be typed; starts nothing
     python3 final.py time [row]...      how long each row takes, by the old records; starts nothing
     python3 final.py files              what is missing of programs and decks; starts nothing
-    python3 final.py run <row> [turns]  one row, under timed.sh all (final.sh); a line a run into final.jsonl
+    python3 final.py run <row> [turns]  one row, by final.sh; a line a run into final.jsonl
     python3 final.py read [row]...      `circuit-spice check` over the decks: whether each is read, and how large it is; `read all` over the table's 152
-    python3 final.py verdict <row> <the last line of timed.sh>
+    python3 final.py verdict <row> <how the run ended: exit 0>
     python3 final.py table              what final.jsonl holds, a row a headline
 `before.py` makes, beside other work and without a clock, what this file goes by: the careful runs, who ends which circuit today, which settings are worth a race.
 Beside the headlines: `run all <k> <of>` one piece of the coverage table's 174 rows, by the command and by whichever of ngspice's settings the old table had
 fastest; `run layout_rw_night` ngspice's whole run of the layout, once.
 
-Ours: `circuit-spice deck.cir out=o.raw format=raw`, with an empty data folder, so that no calibration is found: `typed`, on all 32 threads of the machine, as
-many as it likes; `t1` and `t4` with threads=1 on one core and threads=4 on the four of one cache. `check` reads the deck and builds it once: what a user's number
-holds before the forecast. `d1` and `d4`: the engine's own number, `vs-driver`'s build and run, nothing read, written or foretold.
+Ours: `circuit-spice deck.cir out=o.raw format=raw`, with an empty data folder, so that no calibration is found: `typed`, on the four cores or the eight that a free machine would give the deck (`few`); `t1` and `t4` with threads=1 on one core and
+threads=4 on the four of one cache. `check` reads the deck and builds it once: what a user's number holds before the run. `d1` and `d4`: the engine's own number, `vs-driver`'s build and run, nothing read or written.
+A machine in use: nothing of anybody is halted. final.sh keeps our own builds off cores 0 to 7, as timed.sh does; beside every run stands what others did on its cores and their second threads, and one with over a tenth of a core of it (0.3 where it takes over
+30 s) is run again and counts in no median. `c1` and `c4` are `t1` and `t4` once more in the same turns: where they lie over a hundredth from them the row says NOT DECIDED. The processors' seconds stand beside the wall's.
 ngspice 47: the same deck but for its `.options`, `ngspice -b -r n.raw deck.cir`; KLU, with `bypass=1` and without, one core (serial build) and four (OpenMP, 4 threads).
 Every setting that `before.py race` did not find far behind runs twice: KLU, KLU with `bypass=1` and Sparse on one core and on four threads, KLU on eight. Then those stay that came within 15% of the fastest on as many cores or fewer. One that takes 1.3 times
 as long as the fastest so far is stopped there and is out.
@@ -79,7 +80,8 @@ ROWS |= {row + RIGHT: (ROWS[row][0] + ", each side at its cheapest setting with 
 # No row can hold these: the command has no word for a card. They stay the driver's, and the caption says so.
 CARD = ["evaluate=cuda", "window=12"]
 SETTINGS = {"n1": (0, " klu acct"), "n1b": (0, " klu acct bypass=1"), "n4": (4, " klu acct"), "n4b": (4, " klu acct bypass=1"), "n8": (8, " klu acct"), "s1": (0, " acct"), "s4": (4, " acct")}  # s: Sparse 1.3
-OURS = ("typed", "t1", "t4", "check", "d1", "d4")
+OURS = ("typed", "t1", "t4", "check", "d1", "d4", "c1", "c4")  # c1 and c4: t1 and t4 once more, which say how far two runs of one thing lie apart
+DISTURBED, LONG = (0.1, 0.3), 30  # of a core, others' work beside a run, and beside one of over so many seconds
 
 
 def ways_of(row):
@@ -192,14 +194,26 @@ def compiled(path):
 def call(row, way, deck=None):
     """The words of one run, the cores it is held to, and the lines of its .spiceinit."""
     if way in ("typed", "check"):
-        return ["circuit-spice", "deck.cir", "out=o.raw", "format=raw"] if way == "typed" else ["circuit-spice", "check", "deck.cir"], "0-31", ""
-    if way in ("t1", "t4"):
-        return ["circuit-spice", "deck.cir", "out=o.raw", "format=raw", f"threads={way[1]}"], "0" if way == "t1" else "0-3", ""
+        return ["circuit-spice", "deck.cir", "out=o.raw", "format=raw"] if way == "typed" else ["circuit-spice", "check", "deck.cir"], "0-3" if few(deck or ROWS[row][1]) else "0-7", ""
+    if way[0] in "tc":
+        return ["circuit-spice", "deck.cir", "out=o.raw", "format=raw", f"threads={way[1]}"], "0" if way[1] == "1" else "0-3", ""
     if way in ("d1", "d4"):
         return ["vs-driver", ROWS[row][2], "o.txt", f"workers={way[1]}", "repeats=1"], "0" if way == "d1" else "0-3", ""
     threads, _ = SETTINGS[way]
     start = (f"set num_threads={threads}\n" if threads else "") + "".join(f"osdi {path}\n" for path in compiled(deck or ROWS[row][1]))
     return ["ngspice", "-b", "-r", "n.raw", "deck.cir"], f"0-{threads - 1}" if threads else "0", start
+
+
+def few(path):
+    """Whether a free machine would give the deck four cores of one cache and not eight (KR8, KR12): up to 8,000 devices, current sources among them. Held to those cores the command takes as many by itself."""
+    return sum(line[:1].lower() in "mqdjzniegfhbst" for line in open(path, errors="replace").read().partition("\n.control")[0].split("\n")[1:]) <= 8_000
+
+
+def busy(cores):
+    """Seconds of work that the kernel has booked on these cores and their second threads."""
+    first, _, last = cores.partition("-")
+    mine = {f"cpu{c + more}" for c in range(int(first), int(last or first) + 1) for more in (0, os.cpu_count() // 2)}
+    return sum(sum(int(w[k]) for k in (1, 2, 3, 6, 7)) for w in (line.split() for line in open("/proc/stat")) if w[0] in mine) / os.sysconf("SC_CLK_TCK")
 
 
 def raw(path):
@@ -306,13 +320,15 @@ def once(row, way, folder, deck=None, limit=None):
     copy = shutil.copy(program, os.path.join(here, "bin", words[0]))  # a new file each turn: one keeps its pages, and unlucky ones cost time
     for old in glob.glob(here + "/[on].*"):
         os.remove(old)
-    before, began = os.times(), time.perf_counter()
+    before, work, began = os.times(), busy(cores), time.perf_counter()
     try:
         done = subprocess.run(["taskset", "-c", cores, copy, *words[1:]], cwd=here, capture_output=True, text=True, errors="replace", timeout=limit,
                               env={"HOME": here + "/data", "XDG_DATA_HOME": here + "/data", "PATH": "/usr/bin"})
     except subprocess.TimeoutExpired:
         return {"seconds": limit, "own": None, "cores": 0, "over": True}, None
     took, after = time.perf_counter() - began, os.times()
+    spent = after.children_user + after.children_system - before.children_user - before.children_system
+    others = max(0.0, busy(cores) - work - spent) / took
     if done.returncode:
         sys.exit(f"{row} {way}: exit {done.returncode}: {(done.stdout + done.stderr)[-400:]}")
     own = None
@@ -336,7 +352,7 @@ def once(row, way, folder, deck=None, limit=None):
         if not answer:
             sys.exit(f"{row} {way}: no answer was written: {(done.stdout + done.stderr)[-300:]}")
         points = whole(f"{row} {way}", open(here + "/deck.cir").read(), raw(answer))
-    return {"seconds": took, "own": own, "cores": (after.children_user - before.children_user) / took} | ({"points": points} if way != "check" and way[0] != "d" else {}), answer
+    return {"seconds": took, "own": own, "cores": spent / took, "spent": spent, "others": others} | ({"points": points} if way != "check" and way[0] != "d" else {}), answer
 
 
 def keep(row, way, turn, found):
@@ -352,19 +368,23 @@ def fastest(took, way):
     return min((statistics.median(t) for w, t in took.items() if w in SETTINGS and count_of(w) <= count_of(way)), default=None)
 
 
+def quiet(run):
+    return run.get("others", 0) <= DISTURBED[run["seconds"] > LONG]
+
+
 def race(row, ours, settings, turns, deck=None, more={}):
-    """Runs `ours` and ngspice's `settings` in turns and keeps a line a run. A setting runs twice before it can fall out for being slower, and at once where it is
-    stopped, fails or is wrong. One of ours that fails is out too, and the row goes on: the table counts it as lost."""
+    """Runs `ours` and ngspice's `settings` in turns, on a machine that others use, until each has `turns` quiet runs, or four times as many turns were asked; keeps a line a run, the disturbed ones too.
+    A setting has two quiet runs before it can fall out for being slower, and falls out at once where it is stopped, fails or is wrong. One of ours that fails is out too, and the row goes on: the table counts it as lost."""
     path, name = deck or ROWS[row][1], ("all " if deck else "") + row
     with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="final.") as folder:
-        took, out, judges, first, bytes_ = {}, set(), {}, None, None
-        for turn in range(max(turns, 2)):
-            if turns == 1 and turn == 1 and not any(abs(fastest(took, "n8") / statistics.median(took[w]) - 1) < 0.1 for w in ours if w in took and fastest(took, "n8")):
-                break  # one turn, unless it would decide who won
-            ways = [*ours, *settings]
+        took, out, judges, first, bytes_, wanted = {}, set(), {}, None, None, turns
+        for turn in range(4 * turns + 1):
+            ways = [w for w in (*ours, *settings) if w not in out and len(took.get(w, ())) < (1 if row == "layout_rw" and w[-1] == "1" else wanted)]
+            if turns == 1 and turn and not ways and wanted == 1 and any(abs(fastest(took, "n8") / statistics.median(took[w]) - 1) < 0.1 for w in ours if w in took and fastest(took, "n8")):
+                wanted, ways = 2, [w for w in (*ours, *settings) if w not in out]  # one turn, unless it would decide who won
+            if not ways:
+                break
             for way in ways if turn % 2 == 0 else ways[::-1]:
-                if way in out or row == "layout_rw" and way in ("t1", "d1") and turn:
-                    continue
                 limit = fastest(took, way) if way in SETTINGS else None
                 try:
                     found, answer = once(row, way, folder, deck, limit and max(BEHIND * limit, limit + 1))
@@ -374,12 +394,12 @@ def race(row, ours, settings, turns, deck=None, more={}):
                     continue
                 if found.get("over"):
                     out.add(way)
-                else:
+                elif quiet(found):
                     took.setdefault(way, []).append(found["seconds"])
-                if turn == 0 and answer:
+                if way not in judges and answer:
                     values = raw(answer)
                     judges[way] = found["judged"] = judged(row, path, values)
-                    if way[0] == "t":
+                    if way[0] in "tc":
                         digest = hashlib.sha256(open(answer, "rb").read()).hexdigest()
                         bytes_ = bytes_ or digest
                         found["same bytes"] = digest == bytes_
@@ -389,17 +409,16 @@ def race(row, ours, settings, turns, deck=None, more={}):
                     elif wrong(judges[way], judges.get("typed")):
                         found["wrong"] = True
                         out.add(way)
-                        took.pop(way)
+                        took.pop(way, None)
                 keep(name, way, turn, more | found)
-            if turn == 1:
-                out |= {w for w in settings if w in took and statistics.median(took[w]) > SLOWER * fastest(took, w)}
+            out |= {w for w in settings if len(took.get(w, ())) == 2 and statistics.median(took[w]) > SLOWER * fastest(took, w)}
 
 
 def run_circuits(piece, of):
     """One piece of all circuits: the command as typed and on one and four threads, ngspice by the setting the old table had fastest on one core and on four, and past 1,000 transistors with `bypass=1` too."""
     for k, (name, (deck, turns, ways, _)) in enumerate(circuits().items()):
         if k % of == piece:
-            race(name, ("typed", "t1", "t4"), ways, turns, deck, {"piece": f"piece {piece}"})
+            race(name, ("typed", "t1", "t4", "c1", "c4"), ways, turns, deck, {"piece": f"piece {piece}"})
 
 
 def run(row, turns):
@@ -436,7 +455,7 @@ def table():
         sys.exit(f"nothing was measured: no {KEPT}")
     rows = [json.loads(line) for line in open(KEPT)]
     said = {r["row"]: r["verdict"] for r in rows if "verdict" in r}  # the last word on each
-    void = {row for row, verdict in said.items() if not verdict.startswith("exit 0 ALONE")}
+    void = {row for row, verdict in said.items() if verdict != "exit 0"}
     last = {}
     for r in rows:
         if "way" in r:
@@ -449,19 +468,21 @@ def table():
         if row not in every:
             continue
         of, (middle, judges) = every[row], measured(every[row])
-        ran = {w: [r for r in of[w] if r["seconds"] and not r.get("over")] for w in middle}
+        ran = {w: [r for r in of[w] if r["seconds"] and not r.get("over") and quiet(r)] for w in middle}
         clock = {w: statistics.median(r["own"] for r in ran[w]) for w in middle if ran[w][0]["own"] is not None}
         faults = [f"{w} FAILED" for w in OURS if w in of and any("failed" in r for r in of[w])] + [f"{w} GIVES OTHER BYTES" for w in of if of[w][0].get("same bytes") is False]
+        copies = [f"{w} once more {middle[c] / middle[w]:.3f}" for w, c in (("t1", "c1"), ("t4", "c4")) if {w, c} <= middle.keys()]
+        faults += [f"NOT DECIDED, {text}" for text in copies if abs(float(text.split()[-1]) - 1) > 0.01]
         own = kept("careful/" + row.removesuffix(RIGHT))
         faults += ["OURS IS WRONG"] if wrong(judges.get("typed"), judges.get("n1")) else [] if judges.get("typed") else [f"NOT COMPARED: the two careful runs lie {own.get('agree')} apart" if own else "no careful run: both sides stand beside each other alone"]
-        print(f"{name}; the models: {models_of(ROWS[row][1])}{f'  VOID: {said[row][:60]}' if row in void else '' if row in said else '  no verdict: not under timed.sh'}{'  ' + '; '.join(faults) if faults else ''}")
+        print(f"{name}; the models: {models_of(ROWS[row][1])}{f'  VOID: {said[row][:60]}' if row in void else '' if row in said else '  no verdict: not run by final.sh'}{'  ' + '; '.join(faults) if faults else ''}")
         for w in (*OURS, *SETTINGS):
             if w not in of:
                 continue
             what = next((f"stopped at {r['seconds']:.1f} s, {BEHIND} times the fastest" if r.get("over") else f"FAILED: {r['failed'][:90]}" for r in of[w] if r.get("over") or "failed" in r), "")
             if w in middle:
                 t = [r["seconds"] for r in ran[w]]
-                what = f"{middle[w]:9.3f} s ({min(t):.3f} to {max(t):.3f}), {len(t)} turns, {statistics.median(r['cores'] for r in ran[w]):.1f} cores at work" + (f", its own clock {clock[w]:.3f}" if w in clock else "") + (f"; then {what}" if what else "")
+                what = f"{middle[w]:9.3f} s ({min(t):.3f} to {max(t):.3f}), {len(t)} turns, {statistics.median(r['cores'] for r in ran[w]):.1f} cores at work, {statistics.median(r.get('spent', 0) for r in ran[w]):.3f} s of processors" + (f", its own clock {clock[w]:.3f}" if w in clock else "") + (f"; then {what}" if what else "")
             if judges.get(w) and judges[w]["error"]:
                 what += f"; {judges[w]['error'][1]:.1e} rms from the careful run, {judges[w]['error'][0]:.1e} at the most" + (f", its delay of {1e12 * judges[w]['delay'][1]:.0f} ps off by {100 * judges[w]['delay'][0]:+.2f}%" if judges[w].get("delay") else "") + (", WRONG" if of[w][0].get("wrong") else "")
             elif of[w][0].get("beside ours"):
@@ -472,7 +493,8 @@ def table():
             rivals = {v: t for v, t in right.items() if count_of(v) <= most}
             if w in middle and rivals:
                 best = min(rivals, key=rivals.get)
-                print(f"    {w} against ngspice's fastest on {'any count' if most == 99 else f'{most} or fewer' if most > 1 else 'one core'}, {best}: {rivals[best] / middle[w]:.1f} times")
+                print(f"    {w} against ngspice's fastest on {'any count' if most == 99 else f'{most} or fewer' if most > 1 else 'one core'}, {best}: {rivals[best] / middle[w]:.1f} times"
+                      + (f", {statistics.median(r['spent'] for r in ran[best]) / statistics.median(r['spent'] for r in ran[w]):.1f} by the processors' seconds" if "spent" in ran[best][0] and "spent" in ran[w][0] else ""))
         if {"typed", "check", "d4"} <= middle.keys():
             print(f"    a user's number holds: {middle['check']:.3f} s to read and build once, {clock['d4']:.3f} the engine, {middle['typed'] - middle['check'] - clock['d4']:.3f} the rest (the forecast, writing, starting)")
     circuits_table({row[4:]: of for row, of in every.items() if row.startswith("all ")})
@@ -480,7 +502,7 @@ def table():
 
 def measured(of):
     """Of the lines of a row: per way its median seconds, and what the judge said of it."""
-    times = {w: [r["seconds"] for r in lines if r["seconds"] and not r.get("over")] for w, lines in of.items()}
+    times = {w: [r["seconds"] for r in lines if r["seconds"] and not r.get("over") and quiet(r)] for w, lines in of.items()}
     return {w: statistics.median(t) for w, t in times.items() if t}, {w: next((r["judged"] for r in lines if r.get("judged")), None) for w, lines in of.items()}
 
 
