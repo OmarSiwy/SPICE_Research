@@ -30,10 +30,6 @@ All of them at a gate or a wire that nothing but capacitors holds.
 - **HiSIM2:** the charge of the overlap, and the drain's behind a series resistance, are up to 1.4 and 6% from ngspice's older release.
 - **`astar=0` on a MESA card** is refused; ngspice runs it (`tests/mesa/mesa.cir`).
 
-## openvaf-r loses a term
-
-`0.5 * (2.0 * a + b)` is 0 where `b` is 0, or may be. The text for its makers is `research/rivals/openvaf_zero_term.txt`; it is not sent and waits for the owner's word.
-
 ## ngspice 47 has three faults that 44.2 and 45 have not
 
 It is the oracle of most of our judges, so whoever finds it alone against all others looks here first. Found by the conformance suite in four programs (`research/four/README.md`, 27 December 2026).
