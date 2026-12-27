@@ -1478,6 +1478,23 @@ alone and fails after the 25,706 iterations of main's run of 23 December, as ngs
 *The two judges see different things.* Currents that balance show a solution, and a latch between its states has them too; a microsecond in time shows that it stays, and a node that only leaks looks still whatever it holds.
 *Why 1 S holds the nodes.* No DC current reaches them, so any conductance puts them at 0 V exactly. `gmin` would do for a lone node and not for an island with resistors inside: 1,000 S beside
 1e-12 S leaves too few digits, and K26's test refuses the factor.
+*Mended, 27 December 2026: who feels a gate is read off the terminals, and the rise is summed in ten parts a step.* `espice` found a gate on nothing, level 1 with an oxide, at 5.000 V or, with a resistor to an unused node in the deck, at 4.089 V. In that order the slow rise did not run at all.
+Whether anything feels an island was asked of the slopes at two drawn points of volts (C18's graph). The transistor was shut at one; at the other its own junction was 4.3 V forward, and the gate's slope lay under 1e-13 of the row. So nobody felt it, C19's short way held it at 0 V, and Meyer's charge was summed in one leap from there.
+Without an oxide the same answer let the rest climb around a gate at 0 V, and so chose the state of what it drives: of 150 drawn loops behind a floating gate (`research/stranger/transient/idle.py`) 25 changed with the number of idle resistors, by up to 5 V. None does now.
+- *A device that is evaluated anew in every iteration feels each of its terminals* (`adrift.atDevice`); it is not evaluated for that. The graph is asked for linear devices, and at a climb's own end, where the volts are no drawn ones.
+- *C19's short way is not for an island at a device that remembers something:* a leap is no path.
+- *Each step of the rise, once solved, is walked in ten parts* before it is committed, each a trapezoid. Against runs in which all sources rise together over 1 us, 200 drawn circuits of levels 1, 2, 3, 6 and 9, of the farther of two gates:
+
+| | middle | nine tenths | greatest | over 10 mV |
+|---|---|---|---|---|
+| before | 1.83 mV | 26 mV | 894 mV | 45 |
+| ten parts | 0.036 mV | 0.37 mV | 8.6 mV | 0 |
+| ten times the steps, without parts | 0.034 mV | 0.60 mV | 5.3 mV | 0 |
+
+  The parts cost 7% more instructions at `dac`'s point and 1% at `pc_frame`'s; ten times the steps take 2.9 and 1.8 times as many. No node of either moves by over 1 mV with the parts.
+  The next step starts from the charge as the parts summed it. From the step's own sum the difference is a current: on `pc_frame` the rise then came nowhere and the point took twice the instructions. No small circuit of 1,500 drawn shows that, so that layout is its guard.
+- *Where the order decides, the warning says so:* of the 130 circuits with two sources over 0 V 68 end over 1 mV apart, up to 514 mV, by which source comes first; of the 70 with one none does. What is told is the level of all rising together. It is not measured whether the order matters in the circuit at hand.
+- *A rise that comes nowhere* still ends in the climb around the held island, where the charge is summed in a leap, and that level is told as any other.
 
 **C15. An operating point that time would not hold is told, and left.** (The line, written before any code.)
 Newton finds a latch halfway between its states as readily as in one of them, and calls it complete. Two are known: `caravel_clocking_use` from a climb that held its stray nodes (C14's dropped

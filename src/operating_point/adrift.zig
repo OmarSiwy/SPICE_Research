@@ -14,13 +14,14 @@
 //! Cites: Nagel 1975 section 2.3.1 (a node needs a DC path to ground).
 //!
 //! Contents:
+//! - `pub const Trait = enum`: what a device is asked for.
 //! - `pub fn of(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]core.UnknownId`
 //! - `pub const no_island`: an unknown that belongs to none.
 //! - `pub fn islandsOf(gpa: Allocator, circuit: *const Circuit, voltage: []const bool, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]u32`
 //! - `pub fn areFelt(gpa: Allocator, circuit: *const Circuit, islands: []const u32, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error!bool`
 //! - `pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool`: the nodes that ideal sources alone hold.
 //! - `pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId`
-//! - `pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []const core.UnknownId) bool`
+//! - `pub fn atDevice(gpa: Allocator, circuit: *const Circuit, nodes: []const core.UnknownId, trait: Trait) Allocator.Error!?core.UnknownId`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -31,6 +32,10 @@ const exec = @import("exec");
 const assembly = @import("assembly");
 const Circuit = core.circuit.Circuit;
 const Record = @import("solver").nonlinear.continuation.Record;
+
+/// What a device is asked for by the nodes at its terminals: whether it is evaluated anew in every iteration, remembers something from point to
+/// point, or sums a charge along its path by its card (`device.chargeOfPath`), so that a node's level can depend on how the sources came on.
+pub const Trait = enum { curve, memory, path };
 
 /// An unknown that belongs to no island.
 pub const no_island = std.math.maxInt(u32);
@@ -252,20 +257,26 @@ pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: ass
     return gpa.dupe(core.UnknownId, &.{.from(stray)});
 }
 
-/// Whether one of `nodes`, ascending, is a terminal of a device that sums a
-/// charge along its path (DECISIONS M6): the node's level then depends on how the sources came on.
-pub fn bendsPath(circuit: *const Circuit, layout: assembly.Layout, nodes: []const core.UnknownId) bool {
-    for (circuit.batches, layout.offsets) |batch, offsets| {
-        if (device.layoutOf(device.kindOf(batch)).state_count == 0) continue;
-        for (layout.entries[offsets.first_unknown..][0 .. @as(usize, batch.terminal_count) * offsets.instance_count]) |entry| {
-            if (std.sort.binarySearch(core.UnknownId, nodes, entry, struct {
-                fn order(wanted: u32, candidate: core.UnknownId) std.math.Order {
-                    return std.math.order(wanted, candidate.index());
+/// One of `nodes`, ascending, that is a terminal of a device with `trait`, or null. No device is evaluated: what a transistor does at a few volts drawn for it
+/// does not say what it does at others, where it is shut or a junction of its own drowns its gate (DECISIONS C14). Errors: `OutOfMemory`.
+pub fn atDevice(gpa: Allocator, circuit: *const Circuit, nodes: []const core.UnknownId, trait: Trait) Allocator.Error!?core.UnknownId {
+    if (nodes.len == 0) return null; // a card is not looked into for nobody
+    for (circuit.batches) |batch| {
+        if (!switch (trait) {
+            .curve => batch.plane == .iteration,
+            .memory => device.layoutOf(device.kindOf(batch)).state_count > 0,
+            .path => try device.chargeOfPath(gpa, batch),
+        }) continue;
+        for (batch.terminals) |terminal| {
+            const place = std.sort.binarySearch(core.UnknownId, nodes, Circuit.unknownOf(terminal), struct {
+                fn order(wanted: core.UnknownId, candidate: core.UnknownId) std.math.Order {
+                    return if (wanted == .none) .gt else std.math.order(wanted.index(), candidate.index());
                 }
-            }.order) != null) return true;
+            }.order);
+            if (place) |at| return nodes[at];
         }
     }
-    return false;
+    return null;
 }
 
 // ---- private ----

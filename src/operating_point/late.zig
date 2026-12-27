@@ -99,6 +99,8 @@ const step_first = 1e-8;
 const step_last = 1e6;
 /// The most a step raises the sources by, of their value: what the path of a gate charge is resolved to.
 const rise_max = 1.0 / 16.0;
+/// The parts such a step's path is walked in once it is solved: a sum along the path is a trapezoid's in each, and that costs no solve.
+const rise_parts = 10;
 /// The steps tried, taken or not, before the run gives up.
 const steps_max = 400;
 
@@ -162,7 +164,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         // Whose currents sum to nothing with whose, where some node stands by its charge.
         var island_of: []u32 = if (nodes.len > 0) try adrift.islandsOf(gpa, context.circuit, context.system.voltage, context.pool, context.site, null) else &.{};
         defer gpa.free(island_of);
-        var felt = nodes.len > 0 and try adrift.areFelt(gpa, context.circuit, island_of, context.pool, context.site, null);
+        var felt = nodes.len > 0 and (try adrift.atDevice(gpa, context.circuit, nodes, .curve) != null or try adrift.areFelt(gpa, context.circuit, island_of, context.pool, context.site, null));
         // Nothing comes to rest in time around a node that is held (DECISIONS C16).
         if (alone.state.verdicts[0] != .converged and !holds and nodes.len == 0) {
             // What the devices remember before any time has passed.
@@ -200,10 +202,11 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             // From zero, so that the nodes without a DC path start without charge; where a gate's
             // charge is summed along the path the sources are raised, for the slow rise is that
             // path (DECISIONS C14). No solve of the resting circuit can confirm the point.
-            const raised = adrift.bendsPath(context.circuit, context.layout, islands);
+            const raised = try adrift.atDevice(gpa, context.circuit, islands, .memory) != null;
             var climbed = false;
-            // Where nobody feels them the rest of the circuit stands as it would without them, and only their level is left to be found (DECISIONS C19).
-            var rests = !felt and !context.circuit.isLinear() and try climbHolding(gpa, context, &alone, islands) and
+            // Where nobody feels them the rest of the circuit stands as it would without them, and only their level is left to be found (DECISIONS C19): not by a
+            // charge that has a path, which one leap from the held point would be.
+            var rests = !felt and !raised and !context.circuit.isLinear() and try climbHolding(gpa, context, &alone, islands) and
                 try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, islands, island_of, .at_rest);
             climbed = rests;
             if (!rests) {
@@ -280,7 +283,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     defer planes.deinit(gpa);
     var state: newton.State = try .init(gpa, 1, context.accuracy.itl4);
     defer state.deinit(gpa);
-    const room = try gpa.alloc(f64, 6 * n + 2 + pattern.slotCount());
+    const room = try gpa.alloc(f64, 7 * n + 3 + pattern.slotCount());
     defer gpa.free(room);
     const charge = room[0..n];
     const history = room[n..][0..n];
@@ -288,7 +291,8 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     const next = room[3 * n ..][0 .. n + 1];
     const jacobian_step = room[4 * n + 1 ..][0..pattern.slotCount()];
     const magnitude = room[4 * n + 1 + pattern.slotCount() ..][0..n];
-    const stood = room[5 * n + 1 + pattern.slotCount() ..];
+    const stood = room[5 * n + 1 + pattern.slotCount() ..][0 .. n + 1];
+    const came = room[6 * n + 2 + pattern.slotCount() ..];
 
     // The step-size planes at zero; then the charges at the start.
     @memset(next, 0);
@@ -354,12 +358,14 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
             if (h < step_first * 1e-9) return false;
             continue;
         }
+        const rose = height != share;
         share = height;
         rise = @min(rise_max, 2 * rise);
         var still = islands.len > 0 and share == 1;
         for (x[0..n], next[0..n], system.voltage) |old, new, is_voltage| {
             still = still and newton.rowWithin(core.lanes.Lanes(f64, 1), old, new, if (is_voltage) context.accuracy.vntol else context.accuracy.abstol, context.accuracy.reltol);
         }
+        @memcpy(came, x);
         @memcpy(x, next);
         T.charges(&system, &stage, &planes, x[0..n], charge, pool, width);
         // Where a position turns nothing rests, however still the volts are.
@@ -394,7 +400,20 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
             },
             .nowhere => asked_from = 8 * h,
         };
+        if (rose) for (1..rise_parts) |part| {
+            const way = @as(f64, @floatFromInt(part)) / rise_parts;
+            for (next, came, x) |*between, from, to| between.* = from + way * (to - from);
+            assembly.acceptStep(circuit, layout, &stage, next, &.{true}, pool, width, site);
+        };
         assembly.acceptStep(circuit, layout, &stage, x, &.{true}, pool, width, site);
+        if (rose) {
+            // The parts sum to another charge than the step did. The next step starts from it, or their difference would be a current; an island makes it up in volts.
+            assembly.linearize(.iteration, circuit, layout, &stage, x, pool, width, site);
+            T.charges(&system, &stage, &planes, x[0..n], step, pool, width);
+            for (charge, step, island_of) |*q, now, island| if (island == adrift.no_island) {
+                q.* = now;
+            };
+        }
         if (h >= step_last) return islands.len == 0 and (turned or remembered(circuit, layout, own, stage));
         h *= 2;
     }
