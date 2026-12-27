@@ -15,7 +15,6 @@ const core = @import("core");
 const device = @import("device");
 const exec = @import("exec");
 const plan = @import("plan");
-const probe = @import("probe");
 const run = @import("run");
 const measure = @import("measure.zig");
 const periodic = @import("periodic.zig");
@@ -245,13 +244,11 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
         return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
     }
     const tried = if (job.session.parameters.pac.len + job.session.parameters.pnoise.len == 0) &.{} else try settle.settle(gpa, setting.io, setting.pool, deck, job);
-    var ledger: probe.Ledger = try .init(gpa, setting.pool.workerCount(), @intCast(job.session.queries.len * run.rows_per_query));
-    defer ledger.deinit(gpa);
     // The report's own tables go with the pass: `add` copies what stays.
     var passing: std.heap.ArenaAllocator = .init(gpa);
     defer passing.deinit();
     if (job.pass.step == 0) try saySilent(deck, notes, job, try run.omittedNoise(passing.allocator(), job.session));
-    const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, &ledger, job.session);
+    const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, job.session);
     try sayHeld(deck, notes, job, &report);
     try saySteps(deck, notes, job, &report);
     try sayDelay(deck, notes, job, &report);
@@ -374,7 +371,7 @@ fn missedAt(arena: Allocator, job: *const Job, unbalanced: anytype) Allocator.Er
     return std.fmt.allocPrint(arena, ": at the last point tried {e:.2} A at {s} have nowhere to go", .{ @abs(missing.amount), name });
 }
 
-/// Says of a small signal or a noise about a period at which frequency it ended before its sweep did.
+/// Says of a small signal or a noise about a period at which frequency it ended before its sweep did, and of the noise of a transient at which moment.
 fn sayUnsolved(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
     for (report.statuses, report.refusals, report.results, job.session.queries, job.asks) |status, refusal, result, query, asked| {
         if (status != .failed or refusal != null) continue;
@@ -382,6 +379,11 @@ fn sayUnsolved(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
         const sweep, const rows = switch (control.kind) {
             .pac, .hbac => .{ job.session.parameters.pac[query.params].sweep, 2 * @as(usize, asked.shape.sidebands.count) + 1 },
             .pnoise, .hbnoise => .{ job.session.parameters.pnoise[query.params].sweep, 1 },
+            .trannoise => {
+                const moment = job.session.parameters.tnoise[query.params].instants[result.npoints];
+                try notes.warn(&deck.outline.files, .unsettled, control.card, "at {e} s this noise has no number: a node that no capacitance holds hears every frequency, and then there is no bound (its capacitance to ground helps)", .{moment});
+                continue;
+            },
             else => continue,
         };
         const hertz = sweep.frequency(@intCast(result.npoints / rows));
@@ -432,10 +434,14 @@ fn sayRootless(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
 /// voltage among the answers still moved most in them: there is where to look. Not one that a source gives its node: it moves, and
 /// has its value.
 fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
-    for (report.statuses, report.results, report.steps, job.asks) |status, result, steps, asked| {
+    for (report.statuses, report.refusals, report.results, report.steps, job.asks) |status, refusal, result, steps, asked| {
         const control = deck.outline.controls.items[asked.control];
         const columns = result.varnames.len;
-        if (control.kind != .tran or status != .failed or result.npoints < 2) continue;
+        if (control.kind != .tran or status != .failed or refusal != null) continue;
+        if (result.npoints < 2) {
+            try notes.warn(&deck.outline.files, .unsettled, control.card, "its first step is not solved, however short: the circuit may not say what some node or current is there", .{});
+            continue;
+        }
         const arena = notes.arena.allocator();
         const last = result.npoints - 1;
         const time = result.data[last * columns];

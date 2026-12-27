@@ -173,7 +173,7 @@ pub fn run(
     // B4's shared factor is a mode of its own over independent points.
     if (context.sweep == .warm and context.estimator != .multilevel) return runWarm(T, gpa, context, lanes, table, outcome);
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var total: u32 = 0;
     for (0..count) |lane| total += table[lanes.parameterRow(lane)].count();
     const points = try gpa.alloc(operating_point.Point, total);
@@ -196,7 +196,7 @@ pub fn run(
     batch.stampStepSize(context);
     try batch.solve(gpa, context);
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     var first: u32 = 0;
     for (lanes.rows, 0..) |row, lane| {
         const sweep = table[lanes.parameterRow(lane)];
@@ -288,7 +288,7 @@ fn runWarm(
     const count = lanes.count();
     const n: usize = context.system.unknown_count;
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var segment_count: u32 = 0;
     var total: u32 = 0;
     for (0..count) |lane| {
@@ -365,7 +365,7 @@ fn runWarm(
         solveSegment(T, &warm, @intCast(index), context.site.worker, reached) catch return error.OutOfMemory;
     }
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     var first: usize = 0;
     var segment_at: usize = 0;
     for (lanes.rows, 0..) |row, lane| {
@@ -446,7 +446,7 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
     context.site.worker = worker;
     const site = context.site;
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var batch: operating_point.Batch(T) = try .init(gpa, context, 1);
     defer batch.deinit(gpa);
     const last = try gpa.alloc(f64, n + 1);

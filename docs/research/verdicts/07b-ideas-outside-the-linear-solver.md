@@ -418,3 +418,11 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **Before that** two runs on a crowded machine read 0.978 and 0.986 with copies at 1.007 and 1.009: undecided for thirteen hours, until the machine was free. The estimate from the report was 0.89 for `drawn_10k`.
 - **On a card.** Nothing: these are loops of the host.
 - **Reopen.** A machine whose last-level caches are shared by fewer cores, where a serial copy costs more.
+
+### quiet-probe: A run timed only for who hands in a ledger: TAKEN
+
+- **What.** The user's command read the clock twice a region into a ledger that nobody read. The ledger is optional now, and without one the clock is not asked.
+- **Measured** (one worker): `typed.small` 0.884 of the instructions and 0.786 of the cycles, `typed.found` 0.879 and 0.746, fifty `.meas` on one long wave (`typed.columns`) 0.850 and 0.677, the same bytes. Large circuits spend nearly nothing there.
+- **Discarded on the way.** A ledger type known when compiled (a second compilation of the core); a clock that stands still, handed in with `io` (waiting workers would never stop polling).
+- **On a card.** Nothing: the regions around a launch are the host's.
+- **Reopen.** A front end that wants its regions' times: it hands in a ledger, as `circuit-core run` does.

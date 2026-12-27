@@ -284,10 +284,7 @@ Alternative: integer fields with a second column type.
 
 **D5. One staging column per output, in the order `f`, `g`, `q`, `c`.**
 Rows, sites and columns ascending (DEVICE_INTERFACE.md section 4). A
-batch's cells are laid out for `linearize`, and `residual` stages into the
-first cells of the same range, so one layout serves both modes and a pull
-map for `f` or `q` is the same in both. Alternative: one layout per mode,
-which doubles the layout and the pull maps for no saving in cells.
+batch's cells are laid out for `linearize`.
 
 **D6. GPU entries are written out by hand, one per model and mode.**
 Brief 6.11's default (explicit kernel parameters; F4). Zig cannot generate a
@@ -304,11 +301,19 @@ DEVICE_INTERFACE.md section 2, a mock in `src/device/validate.zig` declares
 each in that shape, and the first caller (`src/events/`, the Newton
 builder, P2) checks the signature it calls. Alternative: check full
 signatures now, for functions nothing calls.
+*Gone since 26 December 2026,* for no caller came: `breakpoint`, `crossing`,
+`min_response_delay`, `region`, `q_unlatched` and `batch_lead`, which no device
+declared either; `class_inputs`, so every field of an instance is a class
+field; and `limit_reads`, which two models declared and nobody read. An event of
+a device's own is wanted again with a digital block that has a delay
+(requests 40 and 41): `crossing` and `min_response_delay` together were
+measured to take away every refused step at a digital boundary, for 1 to 3%
+fewer iterations (docs/research, D-D7). Then with its caller, in one commit.
 
-**D8. A `batch_lead` device is refused by the kernel, at compile time; a stateful device is evaluated on its committed state (updated by M5).**
+**D8. A stateful device is evaluated on its committed state (updated by M5).**
 Without the lead protocol a body that decides per point is wrong at width
-above 1, and `Evaluate` names the reason. The refusal of `State` is lifted
-(request 22a): `Evaluate(D, mode)` reads one input column per `State`
+above 1; `Evaluate` refused a device that said so until that declaration went (D7). The refusal of `State` is lifted
+(request 22a): `Evaluate(D)` reads one input column per `State`
 field from the committed plane of `events.state.Planes`, `kernel.accept`
 runs a device's `accept` into the pending plane, and the assembly stage
 owns the planes (`Stage.state`, `assembly.accept`). The compile-fail case
@@ -397,6 +402,10 @@ The first version used the family with no lanes, which does not compile for
 a device that reads `ddx` in `eval`. A value never reads a lane it does not
 hold, so the result is still bit-identical to the full evaluation
 (`tests/devices.zig`, the `Sloped` mock).
+*Gone since 26 December 2026,* from the contract, the kernels and the library
+alike (ABI 12): nothing in `src` asked for values alone. The library with every model is 41.97 MB of machine code for 47.70, with the default ones 16.81 for 19.80, and `circuit-spice` with every model 47.42 for 53.16. It is wanted again once a run
+does, for a residual test, say: at 0.57 to 0.62 of a full evaluation it saves
+0.4 of each such pass.
 
 **D21. The evaluation kernel's body raises its comptime branch quota to 200,000.**
 The family resolves every lane of every value at comptime, and one body of
@@ -1095,7 +1104,7 @@ names an option outside its range; past that, the ranges are preconditions.
 The validation existed and nothing called it.
 
 **V8. Codegen pairs for the hot bodies, each hand side in the gen side's order.**
-Pinned: the scalar family at width 1 (`rt_residual`, EQUIVALENT: register
+Pinned: the scalar family at width 1 (`rt_linearize`, EQUIVALENT: register
 choice only) and at width 4 (IDENTICAL), the sample and sum bodies through
 `exec.mapRange` (IDENTICAL), `y = A x` (IDENTICAL), the dense LU's and the
 replay's lane solves (NEGATIVE: fewer instructions than the hand loops,
@@ -2035,7 +2044,7 @@ for VerA generates them all: the lines, delays, Laplace sources, S and W element
 `vcvs_delay`, `vcvs_laplace`, `wline_1`), others an integer wider than 53 bits (`coupled_ltra`, `cswitch`, `txl`, `vswitch`), `ltra` has a `setupInstance`, and
 `asmhemt` and `mvsg` are past 64 charge sites. The core has a line, a switch and delayed sources of its own.
 *Nine compile and are in no `all`* (`unjudged` in `build/models.zig`, until then a list that said naming one stops the build): BSIM-BULK, BSIM-IMG, BSIMSOI, the four HiSIMs and the two NQS PSPs;
-`mosvar` and `r3_cmc` are judged and in it since that evening (NL38). Naming one builds it; nobody has judged what it answers, and `hisim2_va` is in dispute (docs/research/16-log.md). They are off `all` for the time they take to compile and for that. The suites name
+`mosvar` and `r3_cmc` are judged and in it since that evening (NL38). Naming one builds it; nobody has judged what it answers, but for the currents of `hisim2_va`, which are ngspice's (docs/research/16-log.md). They are off `all` for the time they take to compile and for that. The suites name
 `bsim4va` and `psp103` (and the device suite `diode` and `mos1` through
 its default cards), so `zig build test` needs them in the choice.
 Alternative: always build every model, about 90 libraries.
@@ -2532,7 +2541,7 @@ status out), `instance` (an instance value by name, a status out),
 `collapse`, and the chunk entries `linearize` (values with derivatives),
 `residual` (values only, the rows and the charges; the brief's "values
 only", "residual-only" and "charges" families are this one entry, which is
-all the contract's `residual` and `q` ask), `limit`, `accept` (state
+all the contract's `residual` and `q` ask; gone with D20), `limit`, `accept` (state
 commit) and `noise`. The library exports each field of `Entries` under
 `symbol(prefix, model, field)` = `vera_v1_<model>__<field>` in one
 comptime loop (`src/vera/root.zig`), and the core declares each as an
@@ -3821,13 +3830,13 @@ card's pin capacitance (`models/bridge.zig`): the edge's shape is that RC
 (drive strength and edge shape out, as stamps). A chain of toggles is a
 ripple counter and a divider. Three parts of the brief are left out, each a
 request: `accept` gets no time, so a block cannot schedule a delayed edge,
-a clock primitive cannot exist and no `breakpoint` can come from the digital
+a clock primitive cannot exist and no corner of the time can come from the digital
 side (request 40); the transient watches node crossings named in its
-parameters, not a device's `crossing` functions, so the counter's clock pins
+parameters, and a device names none, so the counter's clock pins
 are watched through `Params.crossings` (the existing locate path) at the
 threshold plus a microvolt (and minus, for a gate's falling input), so the
 point a crossing cuts the step at already reads the new side (request 41);
-`min_response_delay` has no caller. A periodic analysis holds device state
+A periodic analysis holds device state
 at its committed value, so `pss` refuses a circuit holding a digital
 primitive (known gap `periodic_digital_state`, its check a toggle dividing
 its clock; ESpice's failure at the period boundary, `TODO.md` Part B 5.2,
@@ -4062,7 +4071,11 @@ transistors are numbered at random.
 
 ## The remaining items (plan phase 7)
 
+*Taken out on 26 December 2026: bit-equal bypass, P1 and P2, and with it what RM1, RM2 and RM4 say of it.* It skipped 0.06 to 4.7% of BSIM4's evaluations where its line was 30%, and no circuit got it by itself, for its item was never proven; the pin `bypass=bit_equal` is refused now. RM3's folder stands, without `bypass.zig`.
+It lies at 01a3f154.
+
 **RM1. Bypass's key: the unknowns each element reads, a limiting model's previous point and the committed state, compared by bits; the fields through `Stage.setField`, the class for P2.**
+*Gone since 26 December 2026*, with RM2 and RM4, by the owner's yes: only a pin reached it, and it skipped 0.06 to 4.7% of BSIM4's evaluations where its line asked for 30%.
 The brief keys P1 and P2 on "the model row, the unknowns read and the
 held values". Here the model row is the batch (one card per batch). P1
 compares, per element (an instance in one lane), the plane entries it
@@ -6087,6 +6100,31 @@ The short way accepts where |r| <= 0.999 w (reltol M' + f0), f0 the floor withou
 points walked between a sweep's pieces kept its volts, the check of their seams found it and had the pieces solved again, so it cost work and no answer. `stampStepSize` linearises at zero now whatever the start
 is, and `tests/continuation.zig` holds the point after (1.423 V for 1.538 without).
 
+**SI2. A run is timed for a caller who hands in a ledger, and for nobody else.** (The owner's yes, 26 December 2026; found by `rivals`.)
+`circuit-spice` is one compilation with the bench and the calibration, so the probe is in it, and it read the clock twice for every region of every step into a ledger that the reader made, handed in and threw away. Nobody in the command reads it: the time it foretells comes from the
+prices and a clock of its own, and the log of runs is `circuit-core run`'s. *The rule:* `run.run` takes `?*probe.Ledger`. With `null` neither `probe.begin` nor `probe.end` does more than look at the pointer; the reader hands in `null`, and so does `run.preview`.
+*Lines, set before any code:* `typed.small` at most 0.90 and `typed.found` at most 0.88 of the instructions or cycles, no line up by over 1.001, no byte.
+*Measured* (2350ff2b over 2d149d05, one worker, Ryzen 9 3950X; cycles: 41 turns, the mean of the 8 least, the old one's copy within 0.005 of 1 but for the kit's 1.013):
+
+| line | instructions | user cycles |
+|---|---|---|
+| `typed.small` | 0.884 | 0.786 |
+| `typed.found` | 0.879 | 0.746 |
+| `typed.columns` | 0.850 | 0.677 |
+| `typed.measured, raw` | 0.855 | 0.733 |
+| `typed.measured` | 0.883 | 0.763 |
+| `typed.lines` | 0.927 | 0.874 |
+| `typed.periodic` | 0.916 | 0.890 |
+| `typed.monte_carlo` | 0.973 | 0.892 |
+| `typed.step` | 0.939 | 0.895 |
+| `typed.kit` | 0.975 | 0.930 |
+| `typed.opamp_two_stage.op` | 0.992 | not told apart: a run of 1 ms, 0.987 in the middle of ten fresh copies, the old one against itself 0.87 to 1.08 |
+
+Every line is met. Of the ledger's 112 lines 91 are counted and the largest is `read.plain` with 1.0001; the other 21, of several workers or held out, have the same counts and answers. A large circuit gains nothing.
+*Without a branch* there were two ways, and neither is one. A ledger type known when compiled makes the core generic, so it is compiled twice. A clock that stands still, handed in with `io`, is one line; but the workers who wait read the same clock to know when to stop polling (`src/exec/flag.zig`),
+and would poll for ever. *Its test* (`tests/probe_counts.zig`) counts who asks the clock: a transient with one diode asked 7,346 times, now never, with the bytes of a timed run. Two mutants are red: a reader that hands in a ledger again (7,346, and 1.13 times the instructions of `typed.small`), and a `begin` that does not look at the pointer (3,673).
+*On a card* the regions around a launch are the host's, and few.
+
 ## The assembly (round 5, plan step 2)
 
 **AS1. The nodes ideal sources tie to ground leave the matrix that is factored; nothing else moves.**
@@ -6525,7 +6563,7 @@ where the deck without it is 1.5e-11; the other three are no further than their 
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
 **RB1. Replay is a third bypass, and what it keeps has planes of its own.**
-`plan.Bypass.budget` beside `none` and `bit_equal`: a pin, a class
+`plan.Bypass.budget` beside `none` (and `bit_equal`, until 26 December 2026): a pin, a class
 (tolerance), an item the planner may choose (`Item.replay_budget`). The
 staged cells go on holding what their readers want, currents and charges at
 the iterate and the partials, so the pulls, the step's charges and the
@@ -6686,6 +6724,18 @@ The other large circuits by instructions: `sram_10k` 0.862, `sampler_10k` 0.874,
 *The order of a netlist* decides little. Our own circuits are written gate by gate; with their transistors shuffled `logic_10k_awake` is at 0.811, `sram_10k` at 0.854, `ring_10k` at 0.919, `logic_10k` at 0.961, `digital_pll` at 0.996, the same bytes at one, three and sixteen workers. What others have
 written: `layout_rw` 0.952, `caravel_clocking` 0.972 and `caravel_clocking_use` 0.977; ten thousand transistors with SkyWater's cards 0.969.
 *Other models* are not touched, for replay takes BSIM4 alone: PSP, MOS1, SOI and bipolar chains of a thousand and more count 1.0000. No model is compiled anew; the driver with all of them is 18 KB of code smaller.
+*Inside its condition* (rule 9 of the cleanup): what it took the place of, the curvature table turned eight by eight and whole copies of the points, is missed by no circuit that replay takes. Banks of BSIM4 drawn for it, some or all of their gates always
+on their way, one worker, instructions new over old (`research/replay/inside.py`), 32 compared, 0 different, 0 without an answer:
+
+| Transistors | none awake | 1 in 256 | 1 in 64 | 1 in 8 | every other | every other 64 | all but 1 in 64 | all |
+|---|---|---|---|---|---|---|---|---|
+| 512 | 0.928 | 0.931 | 0.931 | 0.920 | 0.915 | 0.857 | 0.914 | 0.830 |
+| 1,000 | 0.926 | 0.926 | 0.925 | 0.919 | 0.915 | 0.855 | 0.913 | 0.834 |
+| 8,192 | 0.926 | 0.921 | 0.920 | 0.917 | 0.914 | 0.855 | 0.913 | 0.829 |
+| 32,768 | 0.926 | 0.921 | 0.920 | 0.917 | 0.914 | 0.855 | 0.913 | 0.829 |
+
+*Voltages beyond all sense* (`research/replay/senseless.py`): 100 banks whose gates, drains, sources or bulks jump to between 10 and 1e200 V, on one transistor, one lane of every vector, one block or all. 100 compared at one and three workers and a third of them at sixteen,
+0 different; all 100 took the new way by their instructions, and 56 end in a failed run. Nothing crosses from one lane to its neighbour. A stranger's 600 drawn decks: 0 different, 22 without an answer from either, 562 on the new way.
 *Tried and left:* pauses in the learning, groups of eight, groups with sleepers among them (`docs/research`, `rb-pause`, `rb-columns`).
 
 ## A device's own nodes (branch `sky130`)
@@ -7419,7 +7469,7 @@ The two currents are `v(t1#i1)` and `v(t1#i2)`, an `O`'s alike, as in ngspice's 
 *Price:* in a build with every model alone; `mosvar` 19 s of one processor to compile and 3.7 MB of the library, `r3_cmc` 7 s and 2.4 MB; `circuit-spice` with all of them is 3.9 MB larger, of 341. A default build has neither.
 *mosvar* is release 1.4.0 here and 1.3.0 in the kit: at most 1.2e-11 apart in ngspice, over the kit's five corners, three sizes and three temperatures.
 *Where ngspice differs:* the well of the kit's varactor is a resistor by a formula, which has no noise there (NL15). With `noisy=1` on that line its noise is ours to 2e-7.
-*HiSIM2*, `level=68`, is refused by a sentence of its own while two compilers of its file disagree.
+*HiSIM2*, `level=68`, is refused by a sentence of its own, for two compilers of its file disagreed. The other one was wrong (docs/research/16-log.md, request 83).
 
 **NL39. What overflows in a formula is infinite and has the slope 0.** Newton begins with every volt at zero, and a steep argument is then in the thousands: `1/(1+exp(1000*(2-v(g))))`, a comparator as many write it, begins as one over e^2000. Its value is right, 0, and its slope was one infinite number over another, so the deck had no operating point whatever the volts were in the end. In `models/bsource.va` `exp`, `cosh` and `sinh` past the largest double are infinite by a constant, which has no slope, and the quotient's is 0.
 *Price:* 0.05% of the instructions of 2,000 formulas and nothing else, none on the ledger's `cards`. *Bytes:* the same on 599 decks of the corpus, 1,400 answers of the drawn formulas, tables and polynomials, and what 1,548 spellings print, the refused ones among them; in a build with the default models.

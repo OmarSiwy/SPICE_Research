@@ -40,7 +40,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 11;
+pub const version: u32 = 12;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -148,8 +148,6 @@ pub const Layout = extern struct {
     /// Outputs of `linearize`, in staging order: `f` per row, `g` per row
     /// and column, `q` per site, `c` per site and column.
     linearize_count: u32,
-    /// Outputs of `residual`: the `f` and `q` entries of `outputs`, in order.
-    residual_count: u32,
     q_stamp_count: u32,
     outputs: [*]const Output,
     q_stamps: [*]const QStamp,
@@ -282,8 +280,8 @@ pub const Admission = struct {
 /// evaluate a point take a `Chunk` whose inputs are, in order: the
 /// unknowns, the instance fields, the committed state (`limit`: the
 /// unknowns at the iterate, at the previous point, then the fields;
-/// `seed`: the fields). Their outputs: `linearize` and `residual` the
-/// layout's outputs of that mode; `linearize_static` at least the `f` and
+/// `seed`: the fields). Their outputs: `linearize` the
+/// layout's outputs; `linearize_static` at least the `f` and
 /// `g` ones, which is all a caller may read of it; `limit` the point, one
 /// column per unknown; `seed` the cold-start point, one column per
 /// unknown, of which those in `seeds` are set; `accept` the state after
@@ -295,7 +293,6 @@ pub const Evaluations = struct {
     dc_pattern: *const fn (card: [*]const f64, rows: [*]u64) callconv(.c) void,
     linearize: *const fn (chunk: *const Chunk) callconv(.c) void,
     linearize_static: *const fn (chunk: *const Chunk) callconv(.c) void,
-    residual: *const fn (chunk: *const Chunk) callconv(.c) void,
     seed: *const fn (chunk: *const Chunk) callconv(.c) void,
     limit: *const fn (chunk: *const Chunk) callconv(.c) void,
     accept: *const fn (chunk: *const Chunk) callconv(.c) void,

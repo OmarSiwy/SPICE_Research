@@ -44,7 +44,7 @@ forms, the factor cache); N2, torn Krylov on supply meshes (FGMRES on the
 exact Jacobian, a block preconditioner in `f64` or `f32`); dense LU as a
 pin; Newton with ngspice's acceptance (one row test for every path); the
 continuation ladder (gmin and source stepping, `cktop.c`'s rules); P4's
-wave-order pass; P1 and P2, bit-equal bypass; B4 on a shared factor (a
+wave-order pass; B4 on a shared factor (a
 chord iteration on the nominal point's factor); the integrators' tables,
 companion, past, clock and watches; A6's backward sweep under backward
 Euler; shooting's dense update and harmonic balance's spectral pieces.

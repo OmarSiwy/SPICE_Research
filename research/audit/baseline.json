@@ -2,43 +2,44 @@
  "commit": "3dbc33f5b0d0755edb4c8c3ff28918be17e23e52",
  "lines": {
   "typed.small": {
-   "instructions": 134218722,
-   "memory": 17.91015625,
+   "instructions": 118588491,
+   "memory": 17.48828125,
    "counts": {
     "prints": "88871d56a102",
     "exit": 0
    },
    "answers": "f94e0db41559",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.monte_carlo": {
-   "instructions": 7762266489,
-   "memory": 17.04296875,
+   "instructions": 7548943509,
+   "memory": 17.3046875,
    "counts": {
     "prints": "a03b9322a6b2",
     "exit": 0
    },
    "answers": "f8dc181d8c23",
-   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told"
+   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.step": {
-   "instructions": 2758617506,
-   "memory": 17.44140625,
+   "instructions": 2590260411,
+   "memory": 17.30859375,
    "counts": {
     "prints": "f032805014b5",
     "exit": 0
    },
    "answers": "5f2620981fb5",
-   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told"
+   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.kit": {
-   "instructions": 171468946,
-   "memory": 26.109375,
+   "instructions": 167106778,
+   "memory": 25.046875,
    "counts": {
     "prints": "27035d22f21e",
     "exit": 0
    },
-   "answers": "445fd602d9e3"
+   "answers": "445fd602d9e3",
+   "expected": "a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.rare": {
    "instructions": 4065594,
@@ -51,14 +52,14 @@
    "expected": "by the cleanup's first merge (c8a36f95); ten analyses take their settings from one place, 199 lines less for 0.7% on the shortest line; the clock could not tell it on a full machine (0.999, its copy 0.957), by cleanup package 3a"
   },
   "typed.periodic": {
-   "instructions": 17009322,
-   "memory": 17.92578125,
+   "instructions": 15581170,
+   "memory": 17.5859375,
    "counts": {
     "prints": "498283fde3bd",
     "exit": 0
    },
    "answers": "e97cf44f7839",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.balance": {
    "instructions": 796929059,
@@ -88,14 +89,14 @@
    "answers": "35b7df3150b9"
   },
   "typed.measured": {
-   "instructions": 8108035931,
-   "memory": 99.0703125,
+   "instructions": 7155510131,
+   "memory": 98.8828125,
    "counts": {
     "prints": "07a9f6144dd7",
     "exit": 0
    },
    "answers": "af14f2ca478a",
-   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output"
+   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.cards": {
    "instructions": 613887746,
@@ -138,14 +139,14 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.lines": {
-   "instructions": 1128324453,
-   "memory": 19.671875,
+   "instructions": 1046134144,
+   "memory": 20.19140625,
    "counts": {
     "prints": "321a7bce14ae",
     "exit": 0
    },
    "answers": "e74457f0c40f",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.network": {
    "instructions": 1093466367,
@@ -188,34 +189,34 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "typed.names": {
-   "instructions": 74499328,
-   "memory": 17.75390625,
+   "instructions": 73960260,
+   "memory": 17.34375,
    "counts": {
     "prints": "b679c1f57ba8",
     "exit": 0
    },
    "answers": "fa83b8bd6741",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less"
   },
   "typed.found": {
-   "instructions": 7876387976,
-   "memory": 67.1640625,
+   "instructions": 6923954246,
+   "memory": 67.76171875,
    "counts": {
     "prints": "3b199074e512",
     "exit": 0
    },
    "answers": "e254e62d875a",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.measured, raw": {
-   "instructions": 6548051256,
-   "memory": 98.9609375,
+   "instructions": 5599525962,
+   "memory": 98.515625,
    "counts": {
     "prints": "07a9f6144dd7",
     "exit": 0
    },
    "answers": "8c811a0e16fa",
-   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output"
+   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.logic_10k_awake.tran": {
    "instructions": 4401518569,
@@ -247,14 +248,14 @@
    "answers": "ce1f868db07b"
   },
   "typed.opamp_two_stage.op": {
-   "instructions": 2499702,
-   "memory": 17.890625,
+   "instructions": 2479425,
+   "memory": 17.48828125,
    "counts": {
     "prints": "55cc9dda8df9",
     "exit": 0
    },
    "answers": "3975f6faa652",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.filter_bank_1k.noise": {
    "instructions": 347151876,
@@ -380,8 +381,8 @@
    "answers": "8cd8b436ab97"
   },
   "logic_1k_flipflop.tran": {
-   "instructions": 1571508137,
-   "memory": 17.328125,
+   "instructions": 1489868990,
+   "memory": 16.3359375,
    "counts": {
     "unknowns": "542,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -392,7 +393,8 @@
     "evaluation": "toggle hand_written 1 toggle, bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "0a7dcd0b3bdb"
+   "answers": "0a7dcd0b3bdb",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "logic_1k, window": {
    "instructions": null,
@@ -451,8 +453,8 @@
    "answers": "cd698f6ae38e"
   },
   "mesh_600, torn": {
-   "instructions": 1736417149,
-   "memory": 17.44140625,
+   "instructions": 1711003206,
+   "memory": 16.8671875,
    "counts": {
     "unknowns": "2200,       whole                        exact      does not apply here",
     "status": "complete",
@@ -463,7 +465,8 @@
     "evaluation": "bsim4va kernel 648 bsim4va_bench",
     "exit": 0
    },
-   "answers": "a7db583f5d77"
+   "answers": "a7db583f5d77",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "mesh_100, dense": {
    "instructions": 45931420284,
@@ -478,21 +481,6 @@
     "exit": 0
    },
    "answers": "7464f38ba82e"
-  },
-  "logic_1k, bit-equal": {
-   "instructions": 2568352093,
-   "memory": 17.5859375,
-   "counts": {
-    "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
-    "status": "complete",
-    "iterations": "1180",
-    "steps": "accepted 422 rejected 0 iterations 1180 factors 1180 rounds 1180 moves 0",
-    "krylov": "solves=1180 iterations=7429 fallbacks=0 refused=0 pairs=125859379 held_factors=13 own_factors=0 chosen_exact=0",
-    "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
-    "evaluation": "bsim4va kernel 1046 bsim4va_bench",
-    "exit": 0
-   },
-   "answers": "b0524851fda4"
   },
   "dc_sweep_1024.dc, cold": {
    "instructions": 233740482,
@@ -524,8 +512,8 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "logic_1k, torn": {
-   "instructions": 2308641728,
-   "memory": 17.63671875,
+   "instructions": 2227061763,
+   "memory": 16.9765625,
    "counts": {
     "unknowns": "541,       whole                        exact      does not apply here",
     "status": "complete",
@@ -536,7 +524,8 @@
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "d106dc1babc2"
+   "answers": "d106dc1babc2",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "ecl_chain_1k.tran": {
    "instructions": 6081735173,
@@ -597,8 +586,8 @@
    "answers": "0e58d66de0fb"
   },
   "digital_pll": {
-   "instructions": 5157005113,
-   "memory": 33.9765625,
+   "instructions": 4988411900,
+   "memory": 32.875,
    "counts": {
     "unknowns": "4163,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -609,11 +598,12 @@
     "evaluation": "bsim4va kernel 4343 bsim4va_bench",
     "exit": 0
    },
-   "answers": "b2f7cf65969c"
+   "answers": "b2f7cf65969c",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "sram_10k.tran": {
-   "instructions": 5063930253,
-   "memory": 31.51953125,
+   "instructions": 4363867878,
+   "memory": 31.078125,
    "counts": {
     "unknowns": "3454,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -624,11 +614,12 @@
     "evaluation": "bsim4va kernel 10216 bsim4va_bench",
     "exit": 0
    },
-   "answers": "535b3818dfea"
+   "answers": "535b3818dfea",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "logic_1k.tran": {
-   "instructions": 1572676513,
-   "memory": 17.5390625,
+   "instructions": 1491086575,
+   "memory": 16.61328125,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -639,11 +630,12 @@
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "6876fd74301a"
+   "answers": "6876fd74301a",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "logic_10k.tran": {
-   "instructions": 3103598401,
-   "memory": 43.02734375,
+   "instructions": 2959371435,
+   "memory": 41.26171875,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -654,11 +646,12 @@
     "evaluation": "bsim4va kernel 10444 bsim4va_bench",
     "exit": 0
    },
-   "answers": "3db4aeaa41ff"
+   "answers": "3db4aeaa41ff",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "tran_chain_10k.tran": {
-   "instructions": 2391360132,
-   "memory": 24.33984375,
+   "instructions": 2191982278,
+   "memory": 23.140625,
    "counts": {
     "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -668,11 +661,12 @@
     "evaluation": "bsim4va kernel 10000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "a81117186064"
+   "answers": "a81117186064",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "tran_chain_10k, rail": {
-   "instructions": 4202060404,
-   "memory": 26.02734375,
+   "instructions": 3938871448,
+   "memory": 25.390625,
    "counts": {
     "unknowns": "5005,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -682,7 +676,8 @@
     "evaluation": "bsim4va kernel 10000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "d49f21a5a6f2"
+   "answers": "d49f21a5a6f2",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "dc_sweep_1024.dc": {
    "instructions": 242581920,
@@ -964,8 +959,8 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "lna_sige.op": {
-   "instructions": 1508004,
-   "memory": 17.6328125,
+   "instructions": 1496819,
+   "memory": 17.109375,
    "counts": {
     "unknowns": "36,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -976,7 +971,7 @@
     "exit": 0
    },
    "answers": "e39f6e583b72",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "ldo_load_step.ac": {
    "instructions": 2837991,
@@ -1215,8 +1210,8 @@
    "answers": "477dc2e870d2"
   },
   "logic_1k_ammeter.tran": {
-   "instructions": 1598695836,
-   "memory": 17.43359375,
+   "instructions": 1517088417,
+   "memory": 16.76171875,
    "counts": {
     "unknowns": "543,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1227,11 +1222,12 @@
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "3e3d6ab3e47e"
+   "answers": "3e3d6ab3e47e",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "logic_1k_resistive.tran": {
-   "instructions": 2841792280,
-   "memory": 17.515625,
+   "instructions": 2694288584,
+   "memory": 16.78125,
    "counts": {
     "unknowns": "2633,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1242,11 +1238,12 @@
     "evaluation": "bsim4va kernel 1046 bsim4va_ends_flags",
     "exit": 0
    },
-   "answers": "6bc5d9e09e80"
+   "answers": "6bc5d9e09e80",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "mesh_600.tran": {
-   "instructions": 924596661,
-   "memory": 17.37109375,
+   "instructions": 899177937,
+   "memory": 17.08984375,
    "counts": {
     "unknowns": "2200,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1257,11 +1254,12 @@
     "evaluation": "bsim4va kernel 648 bsim4va_bench",
     "exit": 0
    },
-   "answers": "cf1bf5c4f346"
+   "answers": "cf1bf5c4f346",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "logic_1k_coil.tran": {
-   "instructions": 2375298128,
-   "memory": 17.0078125,
+   "instructions": 2218470279,
+   "memory": 16.86328125,
    "counts": {
     "unknowns": "544,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1272,11 +1270,12 @@
     "evaluation": "lrs hand_written 1 lrs, bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "30f828be918b"
+   "answers": "30f828be918b",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "logic_10k_asleep.tran": {
-   "instructions": 2063330617,
-   "memory": 42.52734375,
+   "instructions": 1996510000,
+   "memory": 40.97265625,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1287,11 +1286,12 @@
     "evaluation": "bsim4va kernel 10444 bsim4va_bench",
     "exit": 0
    },
-   "answers": "169153f97755"
+   "answers": "169153f97755",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "logic_10k_awake.tran": {
-   "instructions": 5087646567,
-   "memory": 24.58984375,
+   "instructions": 4131538164,
+   "memory": 23.390625,
    "counts": {
     "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1301,7 +1301,8 @@
     "evaluation": "bsim4va kernel 10000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "cc02e6817ec0"
+   "answers": "cc02e6817ec0",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "power_grid_ibm.op": {
    "instructions": 38852487232,
@@ -1522,14 +1523,14 @@
    "answers": "13c7745cc20a"
   },
   "typed.columns": {
-   "instructions": 1611021678,
-   "memory": 24.828125,
+   "instructions": 1368405506,
+   "memory": 24.546875,
    "counts": {
     "prints": "d471f38c3b01",
     "exit": 0
    },
    "answers": "bed0cc22d126",
-   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output"
+   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.saved": {
    "instructions": 59800032,

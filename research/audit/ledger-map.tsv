@@ -1370,50 +1370,6 @@ logic_10k_mos1.tran	0.0075	Stamps in place of cleared marks
 logic_10k_mos1.tran	0.0064	Passive matrix filled by the pool
 logic_10k_mos1.tran	0.0062	Bound without divisions
 logic_10k_mos1.tran	0.0061	Vectors in elimination order
-logic_1k, bit-equal	0.1137	Stage handed on by pointer
-logic_1k, bit-equal	0.1122	Assertions that scan run in checked builds only
-logic_1k, bit-equal	0.1121	One gather for all batches of the shared run
-logic_1k, bit-equal	0.1121	Calls kept between iterations
-logic_1k, bit-equal	0.1112	Bypass of unchanged devices (P1)
-logic_1k, bit-equal	0.1097	Lists filled without a branch
-logic_1k, bit-equal	0.1097	One evaluation for equal devices (P2)
-logic_1k, bit-equal	0.0988	Matrix and residual in one run, cut by work
-logic_1k, bit-equal	0.0785	Eight slots of one shape summed side by side
-logic_1k, bit-equal	0.0780	Solve resumed behind new factor
-logic_1k, bit-equal	0.0776	Running sums held in a local
-logic_1k, bit-equal	0.0776	Product with the step plane inside the row sums
-logic_1k, bit-equal	0.0775	Values laid out once a solve
-logic_1k, bit-equal	0.0775	Flags in place of pool barriers
-logic_1k, bit-equal	0.0732	Sweeps by levels in slices
-logic_1k, bit-equal	0.0727	Empty rows skipped in place
-logic_1k, bit-equal	0.0636	Indexed loads instead of gathers
-logic_1k, bit-equal	0.0636	Row indices of two bytes
-logic_1k, bit-equal	0.0616	Neighbouring cells named by one word
-logic_1k, bit-equal	0.0587	Sign turned by its bit
-logic_1k, bit-equal	0.0322	Matrix product by slices of sixteen
-logic_1k, bit-equal	0.0223	One worker touches no flag
-logic_1k, bit-equal	0.0217	Pool of one runs in place
-logic_1k, bit-equal	0.0217	Caller takes the block of a helper that is late
-logic_1k, bit-equal	0.0204	Lane batches in vectors
-logic_1k, bit-equal	0.0185	Tables only listed for short sessions
-logic_1k, bit-equal	0.0174	Lane family with scalars at width one
-logic_1k, bit-equal	0.0172	Long sums walked two at once
-logic_1k, bit-equal	0.0171	Rows taken 1,024 at a time
-logic_1k, bit-equal	0.0157	One pool run a gather
-logic_1k, bit-equal	0.0156	One lane gathered by a plain loop
-logic_1k, bit-equal	0.0156	Ground as one more entry held at zero
-logic_1k, bit-equal	0.0149	Keys compared and kept together
-logic_1k, bit-equal	0.0142	Bound without divisions
-logic_1k, bit-equal	0.0140	Earlier products two at a time
-logic_1k, bit-equal	0.0125	Solve rows in vectors of sixteen
-logic_1k, bit-equal	0.0105	Pivots kept as reciprocals
-logic_1k, bit-equal	0.0103	One pass of sums a direction
-logic_1k, bit-equal	0.0088	Carry to the iterate beside the evaluation
-logic_1k, bit-equal	0.0078	Vectors in elimination order
-logic_1k, bit-equal	0.0061	Lone lane's test in vectors
-logic_1k, bit-equal	0.0061	Passive matrix filled by the pool
-logic_1k, bit-equal	0.0059	16,384 unknowns before a second worker
-logic_1k, bit-equal	0.0052	Update reach read twice only
 logic_1k, torn	0.2969	Tiles on up to four workers
 logic_1k, torn	0.2967	Tiles alone without flags
 logic_1k, torn	0.2964	Tiles of several target columns

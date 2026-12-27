@@ -37,7 +37,7 @@ index dd5a3be..b0a7668 100644
 +++ b/src/device/assembly/root.zig
 @@ -197,7 +197,12 @@ pub fn linearize(
          if (batch.plane != plane) continue;
-         const scope = probe.begin(site.io);
+         const scope = probe.begin(site.io, site.ledger);
          const record = device.layoutOf(device.kindOf(batch));
 +        const ticks = &kernel.library.split_ticks;
 +        const before = kernel.library.tick();
@@ -117,7 +117,7 @@ index 525b9db..d097db8 100644
 @@ -249,6 +259,7 @@ const Spine = struct {
          assert(pattern == sched.PatternId.from(0));
          assert(spine.topology == null);
-         const scope = probe.begin(spine.io);
+         const scope = probe.begin(spine.io, spine.ledger);
 +        const began = tick();
          spine.topology = build(spine.gpa, spine.session) catch |err| switch (err) {
              error.StructurallySingular => {
