@@ -2,14 +2,14 @@
  "commit": "3dbc33f5b0d0755edb4c8c3ff28918be17e23e52",
  "lines": {
   "typed.small": {
-   "instructions": 118588491,
-   "memory": 17.48828125,
+   "instructions": 118003813,
+   "memory": 17.046875,
    "counts": {
     "prints": "88871d56a102",
     "exit": 0
    },
    "answers": "f94e0db41559",
-   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111"
   },
   "typed.monte_carlo": {
    "instructions": 7548943509,
@@ -42,14 +42,14 @@
    "expected": "a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.rare": {
-   "instructions": 4065594,
-   "memory": 17.2890625,
+   "instructions": 4045347,
+   "memory": 17.51953125,
    "counts": {
     "prints": "6575b68e71ef",
     "exit": 0
    },
    "answers": "9e3e8e3462d1",
-   "expected": "by the cleanup's first merge (c8a36f95); ten analyses take their settings from one place, 199 lines less for 0.7% on the shortest line; the clock could not tell it on a full machine (0.999, its copy 0.957), by cleanup package 3a"
+   "expected": "by the cleanup's first merge (c8a36f95); ten analyses take their settings from one place, 199 lines less for 0.7% on the shortest line; the clock could not tell it on a full machine (0.999, its copy 0.957), by cleanup package 3a; a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111"
   },
   "typed.periodic": {
    "instructions": 15470535,
@@ -80,13 +80,14 @@
    "answers": "6a5c5ed9fd01"
   },
   "typed.instants": {
-   "instructions": 3559257852,
-   "memory": 17.20703125,
+   "instructions": 3542098969,
+   "memory": 17.8046875,
    "counts": {
     "prints": "92bf88a28fd8",
     "exit": 0
    },
-   "answers": "35b7df3150b9"
+   "answers": "35b7df3150b9",
+   "expected": "a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111"
   },
   "typed.measured": {
    "instructions": 7241312985,
@@ -169,14 +170,14 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "read.plain": {
-   "instructions": 910486498,
-   "memory": 142.953125,
+   "instructions": 914467416,
+   "memory": 141.765625,
    "counts": {
     "prints": "ab88ca21d8dd",
     "exit": 0
    },
    "answers": "da39a3ee5e6b",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111"
   },
   "read.called": {
    "instructions": 112201714,
