@@ -14,6 +14,7 @@
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn factor(numeric: *Numeric, plan: *const Plan, symbolic: *const sparse_lu.Symbolic, values: []const f64, accuracy: core.Accuracy, singular: []bool, growth: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //!     - `pub fn smallEver(numeric: *const Numeric, lane: usize) u32`
+//!     - `pub fn pivotRatio(numeric: *const Numeric, lane: usize) f64`
 //!     - `pub fn solve(numeric: *Numeric, plan: *const Plan, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn solveStep(numeric: *Numeric, plan: *const Plan, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) bool`
 
@@ -114,6 +115,11 @@ pub const Numeric = struct {
     /// `digits.none`: the general factor's, which alone takes one.
     pub fn smallEver(numeric: *const Numeric, lane: usize) u32 {
         return if (numeric.own[lane]) |*general| general.small_ever[0] else digits.none;
+    }
+
+    /// Lane `lane`'s largest pivot over its smallest where the general factor has it. The plan refuses a pivot that rounding alone left, so it has none to tell: 1.
+    pub fn pivotRatio(numeric: *const Numeric, lane: usize) f64 {
+        return if (numeric.refused[lane]) numeric.own[lane].?.pivotRatio(0) else 1;
     }
 
     /// Solves every lane's `A x = rhs` in place on its last factor,

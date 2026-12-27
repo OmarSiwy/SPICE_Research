@@ -15,6 +15,7 @@
 //! - `pub fn Replayed(comptime kind: element.Kind) type`: one lane's replay.
 //!     - `pub fn sameSteps(replayed: *const Self, relative: f64, absolute: f64) u32`
 //!     - `pub fn deviationHolds(replayed: *const Self, deviation: Deviation, relative: f64) bool`
+//!     - `pub fn pivotRatio(replayed: *const Self) f64`
 //!     - `pub inline fn at(replayed: *const Self, entry: usize) usize`: an entry's place in a plane.
 
 const std = @import("std");
@@ -108,6 +109,23 @@ pub fn Replayed(comptime kind: element.Kind) type {
             if (deviation.wanted == unwanted) return true;
             assert(deviation.wanted >= structure.lower_starts[step]);
             return @abs(replayed.lower[replayed.at(deviation.wanted)]) <= 0.5 * relative;
+        }
+
+        /// The largest pivot over the smallest, where the entry of a wanted row that was left counts as a pivot: 1e-16 left for a slope of
+        /// 1e-8 in another row makes two pivots of 1e-8, and neither shows how little the row had. One that is nothing changes no row.
+        pub fn pivotRatio(replayed: *const Self) f64 {
+            var largest: f64 = 0;
+            var smallest: f64 = std.math.inf(f64);
+            for (0..replayed.structure.n) |step| {
+                const pivot = E.magnitude(E.load(replayed.diagonal, replayed.at(step)));
+                largest = @max(largest, pivot);
+                smallest = @min(smallest, pivot);
+            }
+            for (replayed.deviations) |deviation| if (deviation.wanted != unwanted) {
+                const left = E.magnitude(E.load(replayed.lower, replayed.at(deviation.wanted))) * E.magnitude(E.load(replayed.diagonal, replayed.at(deviation.step)));
+                if (left != 0) smallest = @min(smallest, left);
+            };
+            return largest / smallest;
         }
 
         /// Where the lane's value of `entry` lies in a plane.

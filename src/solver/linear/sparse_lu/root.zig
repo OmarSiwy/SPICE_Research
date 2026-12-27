@@ -39,6 +39,7 @@
 //!     - `pub const Plane`, `pub const Values`: its value planes.
 //!     - `pub fn init(gpa: Allocator, lane_count: u32) Allocator.Error!Self`
 //!     - `pub fn deinit(numeric: *Self, gpa: Allocator) void`
+//!     - `pub fn pivotRatio(numeric: *const Self, lane: usize) f64`
 //! - `pub const Numeric`, `pub const ComplexNumeric`: the real and the complex one.
 //! - `pub const Orientation`: `A x = b` or `A^T y = b`.
 //! - `pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
@@ -291,6 +292,13 @@ pub fn NumericOf(comptime kind: element.Kind) type {
                 .borrowed => |borrowed| borrowed,
                 .owned => |*owned| owned,
             };
+        }
+
+        /// Lane `lane`'s largest pivot over its smallest in its last factor, one that was left for another row among them (`resuming.Replayed.pivotRatio`).
+        pub fn pivotRatio(numeric: *const Self, lane: usize) f64 {
+            // Outside of `factor` that is its last, which held.
+            const replayed = failedReplay(numeric, @intCast(lane), true) orelse return std.math.inf(f64);
+            return if (replayed.deviations.len == 0) numeric.condition[lane] else replayed.pivotRatio();
         }
     };
 }

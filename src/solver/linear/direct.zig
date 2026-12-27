@@ -23,6 +23,7 @@
 //!     - `pub fn init(gpa: Allocator, symbolic: Symbolic, lane_count: u32) Allocator.Error!Numeric`
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn singular(numeric: *const Numeric) []const bool`
+//!     - `pub fn pivotRatio(numeric: *const Numeric, lane: usize) f64`
 //!     - `pub fn growth(numeric: *const Numeric) []const f64`
 //!     - `pub fn smallPivot(numeric: *const Numeric, symbolic: Symbolic, lane: usize) ?u32`
 //!     - `pub fn totals(numeric: *const Numeric) system.Totals`
@@ -133,6 +134,14 @@ pub const Numeric = struct {
             .dense_lu => |member| member.singular,
             .torn_krylov => |member| member.singular,
             .held_factor => |member| member.singular,
+        };
+    }
+
+    /// Lane `lane`'s largest pivot over its smallest in the last factor, one that was left for another row among them; infinity where the member does not say.
+    pub fn pivotRatio(numeric: *const Numeric, lane: usize) f64 {
+        return switch (numeric.member) {
+            .sparse_lu => |*member| if (member.lanes) |*thin| thin.pivotRatio(lane) else member.factor.pivotRatio(lane),
+            .dense_lu, .torn_krylov, .held_factor => std.math.inf(f64),
         };
     }
 
