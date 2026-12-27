@@ -13,6 +13,7 @@ Two rules. A helper has one task, is named after it, and ends with it; the next 
 | 3 | The conformance suite for four programs | `four-programs` (done 16:12): files, one run of each, causes, twenty circuits for the clock; then `four-clock`, new | the clock, behind step 2, some 2 h and 3 h of runs before (`research/four/README.md`) |
 | 4 | SPRack | `sprack` (done 16:17) | done: the sixth fix is Scouren's main 7f20353 (PR 95); PSpice's words are out of the reader (NL41) and SPRack reads them (`pspice`, the fork at fdf9146) |
 | 5 | The paper | `paper` | the owner reads it |
+| 6 | Sizing, the owner's wish of 16:35: a two-stage Miller op-amp, five sizes, greatest gain, least noise, greatest bandwidth, into the conformance suite; an optimize call; the raw loop against the call | `miller-opamp` (circuit, score, loop, truth, the suite's decks), `optimize-call` (the reader: ESpice's language has the call, `opt1(...)` and `sweep optimize=`, 20 decks of the suite, all refused today), then `loop-or-call`, new | goes to main behind the final measurement, a merge of its own; the suite's part as a pull request that the owner is told of first |
 
 After the paper: what `ISSUES.md` lists, and first of all `let-go` f4af5e60 with `let-go-note` and `gate-at-zero` a7e51768 (the plain BSIM4 stage told at 0 V: 140 of 1,526 and 121 of 1,551 to none, by the pivot that was left for another row; it rests on let-go's weighing, so it cannot go in alone).
 
