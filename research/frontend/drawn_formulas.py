@@ -1,4 +1,4 @@
-"""drawn_formulas.py <ours> <ngspice> first count: formulas in PSpice's words, drawn by a seed, over a .dc sweep and at a temperature: ours, ngspice in its PSpice mode, and Python's own arithmetic."""
+"""drawn_formulas.py <ours> <ngspice> first count: formulas drawn by a seed, over a .dc sweep and at a temperature: ours, ngspice in its PSpice mode, and Python's own arithmetic."""
 import math,os,random,subprocess,sys,tempfile; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","stranger","analyses")); os.environ.setdefault("OURS","x"); import compare as C
 from concurrent.futures import ThreadPoolExecutor
 O,N=sys.argv[1],sys.argv[2]
@@ -12,7 +12,7 @@ def draw(r,d):
         if k<.6: return "V(a,b)",lambda e:e["a"]-e["b"]
         if k<.7: return "v(0,a)",lambda e:-e["a"]
         if k<.8: return "(1k*i(vm))",lambda e:e["b"]
-        if k<.87: return "temp",lambda e:e["t"]
+        if k<.87: return "temper",lambda e:e["t"]
         c=round(r.uniform(-3,3),2); return (f"({c})" if c<0 else f"{c}"),lambda e:c
     A,a=draw(r,d-1); k=r.choice("+ + - - * * / sin cos tanh atan exp sqrt abs min max limit if if and or pow sgn nest".split())
     if k in "+-*":
@@ -26,10 +26,10 @@ def draw(r,d):
     if k=="pow": n=r.choice([2,3]); return f"(({A})**{n})",lambda e:a(e)**n
     B,b=draw(r,d-1)
     if k in("min","max"): f=min if k=="min" else max; return f"{k}({A},{B})",lambda e:f(a(e),b(e))
-    if k=="limit": lo=round(r.uniform(-2,0),1); hi=round(r.uniform(.1,2),1); return f"{r.choice(['LIMIT','limit'])}({A},{lo},{hi})",lambda e:min(max(a(e),lo),hi)
+    if k=="limit": lo=round(r.uniform(-2,0),1); hi=round(r.uniform(.1,2),1); return f"min(max({A},{lo}),{hi})",lambda e:min(max(a(e),lo),hi)
     D,c=draw(r,d-1); op=r.choice([">","<",">=","<="]); cmp={">":lambda x,y:x>y,"<":lambda x,y:x<y,">=":lambda x,y:x>=y,"<=":lambda x,y:x<=y}[op]; t=round(r.uniform(-1,1),3)
-    if k in("if","nest"): return f"{r.choice(['IF','if'])}({D}{op}{t},{A},{B})",lambda e:a(e) if cmp(c(e),t) else b(e)
-    u=round(r.uniform(-1,1),3); return f"if(({D}{op}{t}) {'&' if k=='and' else '|'} ({A}>{u}),{A},{B})",(lambda e:a(e) if cmp(c(e),t) and a(e)>u else b(e)) if k=="and" else (lambda e:a(e) if cmp(c(e),t) or a(e)>u else b(e))
+    if k in("if","nest"): return f"ternary_fcn({D}{op}{t},{A},{B})",lambda e:a(e) if cmp(c(e),t) else b(e)
+    u=round(r.uniform(-1,1),3); return f"ternary_fcn(({D}{op}{t}) {'&' if k=='and' else '|'} ({A}>{u}),{A},{B})",(lambda e:a(e) if cmp(c(e),t) and a(e)>u else b(e)) if k=="and" else (lambda e:a(e) if cmp(c(e),t) or a(e)>u else b(e))
 def one(s):
     r=random.Random(s); F=[draw(r,r.randint(2,6)) for _ in range(3)]; vb=round(r.uniform(-2,2),2); t=r.choice([27,27,-40,85,125])
     kinds=[r.choice(["b{0} o{0} 0 v={{{1}}}","e{0} o{0} 0 VALUE={{{1}}}","g{0} 0 o{0} VALUE={{{1}}}","b{0} 0 o{0} i={1}","x{0} o{0} a b u{0}\n.subckt u{0} o a b\nvm b m 0\nrm m 0 1k\nb1 o 0 v={{{1}}}\n.ends"]) for _ in F]
