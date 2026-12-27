@@ -204,19 +204,21 @@ def nodes(rows):
                 points[way] = ends(answer) if done.returncode == 0 and os.path.exists(answer) else " ".join((done.stdout + done.stderr).split())[-300:]
         fault = next((f"{way}: {said}" for way, said in points.items() if isinstance(said, str)), None)
         if fault:
-            found[row] = {"said": fault}
+            found[row] = {"said": "no whole answer" if row.split(".")[0] in HELD else fault}
         else:
             both = sorted(n for n in points["n1"][0].keys() & points["t4"][0].keys() if n.startswith("v("))
             alone = [sum(n.startswith("v(") for n in points[a][0].keys() - points[b][0].keys()) for a, b in (("n1", "t4"), ("t4", "n1"))]
             found[row] = {"nodes": len(both), "in one alone": alone, "itself": final.swings(row)}
             for at, which in enumerate(("start", "end")):
                 far = sorted(((abs(points["n1"][at][n] - points["t4"][at][n]), n) for n in both), reverse=True)
-                found[row][which] = {"over": sum(v > FAULT for v, _ in far), "worst": far[:5]}
+                found[row][which] = {"over": sum(v > FAULT for v, _ in far), "worst": [] if row.split(".")[0] in HELD else far[:5]}
         put("nodes", found)
         r = found[row]
         if fault or r["nodes"] > NODES or max(r["start"]["over"], 0 if r["itself"] else r["end"]["over"]) or any(r["in one alone"]):
-            print(row, ("held out, and " if row.split(".")[0] in HELD else "") + (fault if fault and row.split(".")[0] not in HELD else "no whole answer" if fault else
-                  f"{r['nodes']} nodes, {r['in one alone']} in one program alone; over {FAULT} V apart: at the start {r['start']['over']}, {r['start']['worst'][:3]}; at the end {r['end']['over']}, {r['end']['worst'][:3]}" + (" (it swings by itself)" if r["itself"] else "")), flush=True)
+            if row.split(".")[0] in HELD:  # its name and how many: no node, no volt, no word of it
+                print(row, "held out:", "no whole answer" if fault else f"{r['start']['over']} nodes over {FAULT} V apart at the start, {r['end']['over']} at the end", flush=True)
+                continue
+            print(row, fault or f"{r['nodes']} nodes, {r['in one alone']} in one program alone; over {FAULT} V apart: at the start {r['start']['over']}, {r['start']['worst'][:3]}; at the end {r['end']['over']}, {r['end']['worst'][:3]}" + (" (it swings by itself)" if r["itself"] else ""), flush=True)
     whole = [r for r in found.values() if "nodes" in r]
     print(f"{len(found)} circuits, {len(whole)} compared in {sum(r['nodes'] for r in whole)} nodes; {sum(r['start']['over'] > 0 for r in whole)} differ at the start by over {FAULT} V somewhere, {sum(r['end']['over'] > 0 for r in whole if not r['itself'])} at the end that do not swing by themselves")
 
