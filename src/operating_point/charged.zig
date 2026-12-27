@@ -18,7 +18,6 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const assembly = @import("assembly");
 const newton = @import("solver").nonlinear.newton;
-const balance = @import("solver").nonlinear.balance;
 const sparse_lu = @import("solver").linear.sparse_lu;
 const knownOf = @import("adrift.zig").knownOf;
 
@@ -113,8 +112,6 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
     // One step ends a linear circuit; a source's current that is the rounding of far larger ones would never stand still.
     var options: newton.Options = if (context.circuit.isLinear()) .linear else .of(context.accuracy);
     if (!context.circuit.isLinear()) options.keeps_last_step = false;
-    const point = .{ .circuit = context.circuit, .layout = own.layout, .system = system, .accuracy = context.accuracy };
-    const room_of_balance = try arena.alloc(f64, balance.roomOf(point));
     while (state.running()) {
         assembly.linearize(.iteration, context.circuit, own.layout, own.stage, next, context.pool, context.width, context.site);
         T.assemble(system, own.stage.*, planes, next[0..n], context.pool, context.width, context.site);
@@ -145,10 +142,6 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
         assembly.limitedLanes(context.circuit, own.layout, own.stage, state.limited);
         try endAtRounding(T, gpa, context, own, &state, next, null, now);
         newton.accept(&state, next[0..n], step, system.voltage, options, context.pool, context.width);
-        // On a steep curve a small step leaves a large current (DECISIONS C12).
-        if (state.verdicts[0] == .converged and !context.circuit.isLinear()) {
-            balance.refuse(room_of_balance, point, .{ .lanes = 1, .x = next, .planes = planes, .cells = own.stage.cells, .residual = planes.residual, .strict = true }, &state, step, 0);
-        }
     }
     if (state.verdicts[0] != .converged) return .nowhere;
 

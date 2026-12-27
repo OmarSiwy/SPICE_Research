@@ -47,6 +47,10 @@ pub const Wires = struct {
     /// Per unknown and ground the wire it is on or `none`, and per wire one of its nodes.
     of: []u32,
     first: std.ArrayList(u32) = .empty,
+    /// Per wire the first of those that pass current to each other, by links too weak to make them one: itself where there are none.
+    groups: std.ArrayList(u32) = .empty,
+    /// Those links.
+    between: std.ArrayList(Link) = .empty,
     /// The sets with the ideal sources joined, before any look; the sets and the strongest link of each in one.
     sourced: []u32,
     parent: []u32,
@@ -111,6 +115,7 @@ pub const Wires = struct {
         @memcpy(wires.parent, wires.sourced);
         @memset(wires.strongest, 0);
         wires.links.clearRetainingCapacity();
+        wires.between.clearRetainingCapacity();
         var strongest_device: f64 = 0;
         const resistors = wires.circuit.resistors;
         for (resistors.a, resistors.b, resistors.siemens) |a, b, siemens| {
@@ -124,7 +129,7 @@ pub const Wires = struct {
             if (!(siemens > 0) or a == b) continue;
             // A branch's own current ties the two sides of an ideal one, which has no conductance whose digits could hide another.
             if (a != n and !wires.voltage[a] or b != n and !wires.voltage[b]) {
-                wires.join(.{ .a = a, .b = b, .siemens = std.math.inf(f64) });
+                try wires.join(arena, .{ .a = a, .b = b, .siemens = std.math.inf(f64) });
                 continue;
             }
             try wires.links.append(arena, .{ .a = a, .b = b, .siemens = siemens });
@@ -135,7 +140,7 @@ pub const Wires = struct {
         var weak: usize = 0;
         for (wires.links.items) |link| {
             if (link.siemens >= share * @max(strongest_device, wires.strongest_resistor)) {
-                wires.join(link);
+                try wires.join(arena, link);
             } else {
                 wires.links.items[weak] = link;
                 weak += 1;
@@ -147,7 +152,7 @@ pub const Wires = struct {
                 return one.siemens > other.siemens;
             }
         }.before);
-        for (rest) |link| wires.join(link);
+        for (rest) |link| try wires.join(arena, link);
         return wires.name(arena, which);
     }
 
@@ -219,7 +224,16 @@ pub const Wires = struct {
         }
         // From the roots to the rest: a root's own name is written over by itself.
         for (0..n + 1) |unknown| wires.of[unknown] = wires.of[rootOf(wires.parent, @intCast(unknown))];
-        return wires.first.items.len;
+        try wires.groups.resize(arena, wires.first.items.len);
+        const groups = wires.groups.items;
+        for (groups, 0..) |*group, wire| group.* = @intCast(wire);
+        for (wires.between.items) |link| {
+            const a = wires.of[link.a];
+            const b = wires.of[link.b];
+            if (a != none and b != none) _ = joined(groups, a, b);
+        }
+        for (groups, 0..) |*group, wire| group.* = rootOf(groups, @intCast(wire));
+        return groups.len;
     }
 
     /// How strongly `pair` links its two unknowns in element `element` of its batch: what passes both ways.
@@ -236,7 +250,7 @@ pub const Wires = struct {
     }
 
     /// Joins the two ends of `link` unless it is lost beside the strongest link of either; what ends with ground has no strength of its own.
-    fn join(wires: *Wires, link: Link) void {
+    fn join(wires: *Wires, arena: Allocator, link: Link) Allocator.Error!void {
         const a = rootOf(wires.parent, link.a);
         const b = rootOf(wires.parent, link.b);
         if (a == b) return;
@@ -244,8 +258,9 @@ pub const Wires = struct {
         const most = @max(if (a == held) 0 else wires.strongest[a], if (b == held) 0 else wires.strongest[b]);
         if (link.siemens < share * most) {
             // Through it the digits that the stronger side lacks are lacking on the other too, whatever little holds that one.
-            if (a != held and b != held) wires.strongest[a], wires.strongest[b] = .{ most, most };
-            return;
+            if (a == held or b == held) return;
+            wires.strongest[a], wires.strongest[b] = .{ most, most };
+            return wires.between.append(arena, link);
         }
         wires.parent[a] = b;
         wires.strongest[b] = @max(most, if (std.math.isInf(link.siemens)) 0 else link.siemens);
