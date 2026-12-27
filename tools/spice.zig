@@ -186,7 +186,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             var transistors: u64 = 0;
             for (circuit.batches) |batch| transistors += batch.instance_count;
             // As many as the engine wakes, whose own rule it is; where nobody follows the caller four of a small circuit, for free ones beat eight (DECISIONS KR8).
-            if (work >= short and transistors > handful) alone = @min(exec.coresAllowed(io), plan.transientWorkers(if (exec.nearHere(io)) |near| near.cores else 4, transistors));
+            // Noise followed through a transient has work for them in the smallest: a solve a source at every point.
+            if (job.session.parameters.tnoise.len > 0 or work >= short and transistors > handful) alone = @min(exec.coresAllowed(io), plan.transientWorkers(if (exec.nearHere(io)) |near| near.cores else 4, transistors));
             // Steps and runs go side by side: a core each, and never fewer than one run is given.
             threads = if (groups > 1) @max(alone, @min(exec.coresAllowed(io), groups)) else alone;
             if (groups > 1 and threads > 1) try writer.print("up to {d} runs at a time\n", .{@min(threads, groups)});
