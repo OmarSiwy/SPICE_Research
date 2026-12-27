@@ -301,11 +301,13 @@ fn valuesOf(evaluator: *Evaluator, control: Control, cursor: *Cursor) Error!Told
         word = cursor.word();
         break;
     };
-    if (std.ascii.eqlIgnoreCase(word, "param")) {
+    const is_parameter = std.ascii.eqlIgnoreCase(word, "param");
+    if (is_parameter) {
         place = cursor.nextPlace();
         word = cursor.word();
     }
-    const target = try targetOf(evaluator, word, place);
+    // `param` says which of two of one name moves.
+    const target: Target = if (is_parameter and evaluator.outline.scopes.items[0].parameters.contains(names.of(word))) .parameter else try targetOf(evaluator, word, place);
     var values: std.ArrayList(f64) = .empty;
     const before = cursor.*;
     if (cursor.name() == comptime names.of("list")) {

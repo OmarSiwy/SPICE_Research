@@ -525,6 +525,19 @@ test "an element that a sweep or a step moves keeps what else its card says" {
     for ([_]f64{ 1.0 / 3.0, 0.5 }, 0..) |due, point| try testing.expectApproxEqAbs(due, swept.plots.results[0].data[2 * point + 1], 1e-9);
 }
 
+test "a step says by param which moves, the parameter or the source of its name" {
+    // Oracle: by hand: 1k carries the source's current, and `b` stands at a thousand times the parameter. Without the word the source moves, as in ngspice.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "param ", "" }, [_][2]f64{ .{ 1, 2 }, .{ 1, 1 } }) |word, due| {
+        const told = try answer(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), "two of one name\n.param ib=1m\nib 0 a {{ib}}\nr1 a 0 1k\nv2 b 0 {{1000*ib}}\nr2 b 0 1k\n.op\n.step {s}ib list 1m 2m\n", .{word}), 1);
+        for (told.plots.results, [_]f64{ 1, 2 }, due) |plot, of_source, of_parameter| {
+            try testing.expectApproxEqRel(of_source, plot.data[columnOf(plot, "v(a)").?], 1e-9);
+            try testing.expectApproxEqRel(of_parameter, plot.data[columnOf(plot, "v(b)").?], 1e-9);
+        }
+    }
+}
+
 test "every run of a swept temperature makes its noise at its own" {
     // Oracle: a deck of its own per temperature, to the bit, on one worker and on sixteen; for the drawn resistors and the
     // orbit by hand: 4 k T R, R as `.op` has it, and 4 k T R / (1 + (w R C)^2).
