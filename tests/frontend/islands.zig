@@ -160,6 +160,20 @@ test "a stage that saturates finds its point behind a capacitor back to its own 
     try testing.expectEqual(null, try rest(&.{"v(g)"}, "b1 o 0 v=1.65-1.65*tanh(10*(v(g)-1.2))\ncf o g 1n\nci g 0 10p\ni1 0 g 1n\n"));
 }
 
+test "two stages that saturate in a row come to their levels, though the first is steep and the second rises" {
+    // Oracle: by bisection of each stage's own balance, from the first on (`research/stranger/transient/saturating.py`, draws 3677 and 3810). The first is 180,000 a volt: each step must leave what
+    // is still between the last level too low and the last too high, and halve it where a step does not. The second moves with it, and what was too high for it is not any more.
+    const steep = (try rest(&.{ "v(g0)", "v(g1)" }, "vs0 s0 0 4\nb0 o0 0 v=3.223+3.8*(0.636619772367581*atan(-74800*(v(g0)-(-0.06065))))\ncf0 o0 g0 2.7n\nci0 g0 0 1.27f\ncs0 s0 g0 46.6f\n" ++
+        "b1 o1 0 v=2.357+10.95*tanh(0.04053*(v(g1)-0.1009))\ncf1 o1 g1 56.6p\nci1 g1 0 177p\ncs1 o0 g1 41.1f\n")).?;
+    try testing.expectApproxEqAbs(-0.0605883, steep[0], 1e-6);
+    try testing.expectApproxEqAbs(0.6275946, steep[1], 1e-6);
+    // Its sum grows with the first step: that says nothing but the way.
+    const rising = (try rest(&.{ "v(g0)", "v(g1)" }, "vs0 s0 0 -0.879\nb0 0 o0 i=(0.004858+15.59*(2/(1+exp(min(600,-2*(-2.77*(v(g0)-0.7594)))))-1))/89300\nrl0 o0 0 89300\ncf0 o0 g0 34.8f\nci0 g0 0 432p\n" ++
+        "cs0 s0 g0 76.7p\nb1 o1 0 v=3.014+1.02*(0.636619772367581*atan(2.521*(v(g1)-2.198)))\ncf1 o1 g1 0.504u\nci1 g1 0 2.23n\ncs1 o0 g1 19.3f\n")).?;
+    try testing.expectApproxEqAbs(-0.1314719, rising[0], 1e-6);
+    try testing.expectApproxEqAbs(3.8652236, rising[1], 5e-6);
+}
+
 test "a wire with a joint of milli-ohms stands at its volts, though what is left of its sums is over the least pivot" {
     // Oracle: by hand. No current flows in the wire, and its charge is none at 5 V 3 pF / (3 pF + 1 pF). Its middle row is 529 S, whose last digit, 1.1e-13, is
     // over `pivtol`: such a pivot was never asked for its digits, and the wire stood at 0 V without a word.

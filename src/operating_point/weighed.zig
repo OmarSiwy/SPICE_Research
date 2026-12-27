@@ -31,13 +31,11 @@ pub const Verdict = enum { stands, moved, lost };
 pub const Outcome = struct { verdict: Verdict, charged: bool = false, unchecked: ?u32 = null, missing: ?solver.nonlinear.balance.Missing = null };
 
 /// How often the wires are weighed: Newton on their levels doubles its digits a time, a junction that must first open takes some.
-const rounds_max = 40;
+const rounds_max = 100;
 /// After how many rounds a point that was found must have come half the way.
 const creeping_max = 6;
 /// How often a step that the rest of the circuit cannot follow is taken again, a quarter as long.
 const shorter_max = 5;
-/// How much more than all of a step must come back before the last one says anything.
-const back_least = 1e-3;
 /// How far off a level may be of a point that is left as it is, and how closely one is found once it moves: of what Newton allows a step.
 const stands_within = 0.1;
 const closely = 1e-3;
@@ -118,6 +116,7 @@ const Weigher = struct {
         @memset(planes, 0);
         const weighed = planes[0..count];
         const last = planes[count..][0..count];
+        @memset(last, std.math.inf(f64));
         // Per wire the last level that was too low and the last that was too high: its own lies between.
         const low = planes[2 * count ..][0..count];
         const high = planes[3 * count ..];
@@ -142,8 +141,8 @@ const Weigher = struct {
             for (steps, low, high, wires.first.items) |step, *under, *over, node| {
                 const volts = alone.x[node];
                 if (step > 0) under.* = volts else over.* = volts;
-                // The others have moved since: what the older of the two said holds no more.
-                if (under.* >= over.*) if (step > 0) {
+                // Where nothing is left between them the others have moved since: what the older of the two said holds no more.
+                if (!(over.* - under.* > closely * context.accuracy.vntol)) if (step > 0) {
                     over.* = std.math.inf(f64);
                 } else {
                     under.* = -std.math.inf(f64);
@@ -152,18 +151,16 @@ const Weigher = struct {
             const between = count == 1 and std.math.isFinite(high[0] - low[0]);
             if (found and round >= creeping_max and size > 0.5 * opening and !between) break;
             moved = true;
-            // What a level does to itself through what it drives is in no wire's own slopes. Where more than all or less than none of a wire's last step
-            // came back, that says what the next one will do, by a secant. Steps that creep the same way are a junction that opens, and stay.
-            for (steps, weighed, last) |*step, *before, went| {
+            // What a level does to itself through what it drives is in no wire's own slope. Where the last step shows the sum to be so many times steeper,
+            // the next one is as many times shorter. Between a level that was too low and one that was too high no step leaves them, and one behind a step
+            // that did not halve what was left halves them.
+            for (steps, weighed, last, low, high, wires.first.items) |*step, *before, went, under, over, node| {
                 const now = step.*;
-                const turned = now - before.*;
-                const back = 1 + turned / went;
-                if (went != 0 and (back < 0 or back > 1 + back_least)) step.* = -now * went / turned;
-                before.* = now;
-            }
-            for (steps, low, high, wires.first.items) |*step, under, over, node| {
+                const steeper = (before.* - now) / went;
+                if (steeper > 1) step.* = now / steeper;
                 const volts = alone.x[node] + step.*;
-                if (std.math.isFinite(over - under) and !(volts > under and volts < over)) step.* = 0.5 * (under + over) - alone.x[node];
+                if (std.math.isFinite(over - under) and !(volts > under and volts < over and @abs(now) <= 0.5 * @abs(before.*))) step.* = 0.5 * (under + over) - alone.x[node];
+                before.* = now;
             }
             @memcpy(good, alone.x);
             var largest: f64 = 0;
