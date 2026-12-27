@@ -92,7 +92,6 @@ fn generate(random: std.Random, models: *[3]plan.ModelCount) Features {
         .unknowns = unknowns,
         .jacobian_nonzeros = @as(u64, unknowns) * 6,
         .factor_nonzeros = factor_nonzeros,
-        .parameters = random.uintAtMost(u32, 4),
         .samples = if (random.boolean()) 1 else random.intRangeAtMost(u32, 2, 1_024),
         .lanes = if (random.boolean()) 1 else random.intRangeAtMost(u32, 2, 16_384),
         .linear_parasitic_share = random.float(f64),

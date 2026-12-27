@@ -1,0 +1,42 @@
+# Issues
+
+Faults that are known and not mended: ours first, then others'. What the research tried and why stands in `docs/research/INDEX.md`.
+What is found from 27 December 2026 on comes here and starts no work before the paper, unless it makes a published number wrong.
+
+## Ours: a wrong voltage without a warning
+
+All of them at a gate or a wire that nothing but capacitors holds.
+- **A wire that only shut devices or capacitors hold, with unequal resistances in it,** may be told at 0 V or off its charge: of 952 drawn circuits 448 are right, 167 wrong and 337 find no point, which is said. In `digital_pll` one wire stands 4.8 mV off and a net behind it 0.11 V (n1614: 0.379 V for 0.490), at rest and in the first nanosecond; the 24 nodes we compare move by 1.4 uV at most. Branch `let-go` mends it and is not ready: `HANDOFF.md`.
+
+- **A plain stage on a BSIM4 gate that only capacitors hold** is told 0 V where its charge says the supply: some 130 of 1,526 drawn stages and more. Decks: `spice-work/saved-2026-12-27/sprack-let-go`. Mended on branch `gate-at-zero`, which needs `let-go`.
+- **Two resistances in a row inside one gate** (`rgatemod=1 nqsmod=1` of BSIM-CMG): 0 V for 1.137 V. Deck: `research/stranger/operating_point/decks/11-finfet-gate-told-at-0.cir`.
+- **A weak leak, 1e8 to 1e12 ohm, on a wire with a loop in it:** 6 mV to 0.23 V off, 3 of 5,000.
+- **A `.tran` whose sources stand still leaves its right point** where a very small resistance ends on a very small capacitor: 1.3 V at 100 micro-ohm on 1 fF, 8 mV at 10 milliohm. The general "may drift" is said.
+- **`.option pivtol=1e-20 reltol=1e-9`** puts a floating gate at 0.428 V for 0.273 V.
+
+## Ours: no answer, and said so
+
+- **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
+- **A battery or an E source floating inside such a wire, and leaking BSIM4 gates on it:** 34 of 2,700 are refused.
+- **`.dc`, `.sens`, `.tf` and `.hb` beside a node that only capacitors hold** may end without an answer.
+
+## ngspice 47 has three faults that 44.2 and 45 have not
+
+It is the oracle of most of our judges, so whoever finds it alone against all others looks here first. Found by the conformance suite in four programs (`research/four/README.md`, 27 December 2026).
+
+- **A capacitor by formula with `m=` and `tc1=`** gives 49,746 V for 0.54 V, in silence (`tran/behavioural_capacitor`).
+- **The slope of `x^y`, `y` a voltage, has the wrong sign at a negative `x`,** in silence (`multi_analysis/bsource_power_ngspice`).
+- **gf180's MIM capacitor** stops its reader.
+
+In every release: its small signal is not the slope of its own `.dc` curve for a bipolar with `IRB` or `RBM`, nor for a BSIM4 with `VTL`, by 1 to 12%.
+
+## OpenVAF-reloaded loses a term of a formula
+
+`c*(k*x + y)` gives 0 where `c*k` is 1 and `y` is 0, or may be 0 on one way through the text. Not reported to its makers (the owner, 27 December 2026).
+
+- **Smallest text:** `b = 0.0; I(p, n) <+ 0.5 * (2.0 * a + b);` gives 0 in place of `a`. A module of 17 lines that shows it, and what does and does not bring it out:
+  `research/rivals/openvaf_zero_term.txt`.
+- **Seen in** openvaf-r as it comes with VACASK b2c1551 and in 24.0.2 and 24.0.2mob as Nix packages them, at every level of optimization.
+- **Whom it touches:** nobody who runs `circuit-spice`, for VerA translates our models and reads the line right. It touches our judges: ngspice loads our `.va` files through openvaf-r. The
+  construct stands in three of the 47 files that it takes, HiSIM2, HiSIM_HV and HiSIM_SOI, and no fixture is judged by one of those.
+- **What to do:** where openvaf-r and VerA agree, all is well. Where they part, work out the line by hand first. Written the other way round, `(2.0 * a + b) / 2.0`, both read it right.

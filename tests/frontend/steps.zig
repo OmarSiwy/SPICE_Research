@@ -45,6 +45,7 @@ fn deckOf(kind: Kind) []const u8 {
         .initial => filter ++ ".ic v(b)={p/4}\n.tran 10n 0.5u uic\n",
         .nodeset => filter ++ ".nodeset v(b)={p/4}\n.op\n",
         .save => filter ++ "r2 b 0 {p*1k}\n.save v(b)\n.op\n",
+        .probe => filter ++ "r2 b 0 {p*1k}\n.save v(b)\n.probe i(v1)\n.op\n",
         .print => filter ++ "r2 b 0 {p*1k}\n.print op v(b)\n.op\n",
         .measure => filter ++ ".tran 10n 2u\n.meas tran level when v(b)={p/8} rise=1\n.meas tran share find v(b) at={p*0.3u}\n" ++
             ".meas tran most max v(b) from={p*0.2u} to={p*0.9u}\n.meas tran wait trig v(a) val={p/4} rise=1 targ v(b) val={p/8} rise=1\n.meas tran twice param='most*p'\n",
@@ -247,19 +248,52 @@ test "an N is what its model is" {
     try testing.expectEqualSlices(u64, plots[0], plots[1]);
 }
 
-test "an N that leaves its temperature alone heats itself" {
+test "a model is known by its module's name, under which ngspice with OSDI has it" {
+    // Oracle: ngspice 45 with these files of `models/` through openvaf; of BSIM-CMG the same card as `level=72`, to the bit.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]struct { []const u8, []const u8, []const u8, f64 }{
+        .{ "mextram_t", "n1 c b 0 0 t m\nvc c 0 2\nvb b 0 0.75\n.model m bjt505t_va rth=300 cth=1e-9\n", "i(vc)", -3.1830671253e-4 },
+        .{ "asmesd", "n1 c b 0 t m\nvc c 0 1\nvb b 0 0.8\n.model m asmesd\n", "i(vb)", -1.0801821726e-7 },
+        .{ "asmesd_dio", "n1 a 0 t m\nva a 0 0.7\n.model m asmesd_dio\n", "i(va)", -2.984646974e-10 },
+        .{ "r2_cmc", "n1 a 0 m w=1u l=10u\nva a 0 2 ac 1\n.model m r2_cmc rsh=100 tc1=1e-3 p3=0.1 q3=0.2\n.ac lin 1 1k 1k\n", "i(va)", -1.9550300425e-3 },
+    }) |case| if (std.meta.stringToEnum(@import("device").Kind, case[0]) != null) {
+        errdefer std.debug.print("{s}\n", .{case[1]});
+        const told = (try answer(a, try a.print("osdi\n{s}.temp 50\n.option reltol=1e-9 abstol=1e-18 vntol=1e-12\n.op\n", .{case[1]}), 1)).plots.results;
+        const plot = told[told.len - 1];
+        const column = for (plot.varnames, 0..) |name, at| {
+            if (std.mem.eql(u8, name, case[2])) break at;
+        } else return error.NoColumn;
+        try testing.expectApproxEqRel(case[3], plot.data[column], 1e-5);
+    };
+    if (!@hasField(@import("device").Kind, "bsimcmg")) return error.SkipZigTest;
+    var plots: [2][]const u64 = undefined;
+    // Heated: its fifth node, left alone, is a node of its own whatever its letter.
+    const heated = " shmod=1 rth0=0.05 cth0=1e-7\n";
+    for ([_][]const u8{ "m1 d g 0 0 m nfin=3\n.model m nmos level=72" ++ heated, "n1 d g 0 0 m nfin=3\n.model m bsimcmg_va" ++ heated }, &plots) |cards, *plot| {
+        plot.* = @ptrCast((try answer(a, try a.print("fins\nvd d 0 0.7 ac 1\nvg g 0 0.6\n{s}.ac lin 1 1meg 1meg\n", .{cards}), 1)).plots.results[0].data);
+    }
+    try testing.expectEqualSlices(u64, plots[0], plots[1]);
+}
+
+test "an N that leaves its temperature alone heats itself, and a cold one leaves the node it names alone" {
     // Oracle: ngspice 45 with `hicumL2_v320.va` and `bsimcmg.va` through openvaf; of BSIM-CMG an M of the
     // same card too, to the bit.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
     const hicum = "vd d 0 1.2\nvg g 0 0.85\n.model m hicumL2va c10=2e-32 qp0=2e-14 t0=5e-12 ibeis=1e-19 ";
+    const still = ".model c hicumL2va c10=2e-32 qp0=2e-14 t0=5e-12 ibeis=1e-19\n";
     const fins = "vd d 0 1\nvg g 0 0.8\n.model m nmos level=72 ";
     var bits: [2]u64 = undefined;
     for ([_]struct { []const u8, []const u8, []const u8, []const u8, f64, f64 }{
         .{ "hicumL2_va", hicum, "flsh=2 rth=3000 cth=1e-12", "n1 d g 0 0 m\n", -1.8541652656e-4, 0 },
         .{ "hicumL2_va", hicum, "", "n1 d g 0 0 m\n", -1.7910012128e-4, 0 },
         .{ "hicumL2_va", hicum, "flsh=2 rth=3000 cth=1e-12", "n1 d g 0 0 t m\nrt t 0 3k\n", -1.8218000378e-4, 0.352259218074 },
+        .{ "hicumL2_va", hicum, "flsh=2 rth=3000", "n1 d g 0 0 t m\nn2 d g 0 0 t c\nrt t 0 3k\n" ++ still, -3.61280125e-4, 0.3522592181 },
+        .{ "hicumL2_va", hicum, "", "n1 d g 0 0 t m\nvt t 0 10\n", -1.7910012128e-4, 10 },
+        .{ "bsimcmg", fins, "shmod=0", "n1 d g 0 0 t m\nrt t 0 1e9\n", -2.8645885224e-5, 0 },
         .{ "bsimcmg", fins, "shmod=0", "n1 d g 0 0 m\n", -2.8645885224e-5, 0 },
         .{ "bsimcmg", fins, "shmod=1 rth0=0.05", "n1 d g 0 0 t m\nrt t 0 1e5\n", -2.7591099272e-5, 2.37854304067 },
         .{ "bsimcmg", fins, "shmod=1 rth0=0.05", "x1 d g h\n.subckt h d g\nn1 d g 0 0 m\n.ends\n", -1.9444987763e-5, 0 },
@@ -274,8 +308,126 @@ test "an N that leaves its temperature alone heats itself" {
             try testing.expectApproxEqRel(case[4], value, 1e-6);
             bits[nth % 2] = @bitCast(value);
         }
-        if (nth == 7) try testing.expectEqual(bits[1], bits[0]);
+        if (nth == 10) try testing.expectEqual(bits[1], bits[0]);
     };
+}
+
+test "a transistor whose last terminal is its temperature heats itself there, named or left alone" {
+    // Oracle: ngspice 45 with these files of `models/` through openvaf.
+    const psp = "swigate=1 iginvlw=1e6 rtho=2e4 ctho=1e-13";
+    const outputs = [_][]const u8{ "i(vd)", "i(vg)", "v(t)" };
+    for ([_]struct { []const u8, []const u8, []const u8, []const u8, [2]f64, [3]f64 }{
+        .{ "psp103t", "1", "psp103tva " ++ psp, "w=2u l=0.1u", .{ -1.3377693982e-3, -6.57996316e-10 }, .{ -1.3969302926e-3, -7.3710411929e-10, 4.37300011782 } },
+        .{ "psp104t", "1", "psp104tva " ++ psp, "w=2u l=0.1u", .{ -7.0941609548e-4, -7.8605292667e-10 }, .{ -7.1987870787e-4, -8.3936543013e-10, 2.25353447132 } },
+        .{ "l_utsoi", "1", "l_utsoi swscale=1 swshe=1 " ++ psp, "w=1u l=0.1u", .{ -6.6408944948e-4, -1.5966873073e-11 }, .{ -6.6760941268e-4, -1.6085472021e-11, 1.42211040243 } },
+        .{ "hicumL0", "0.85", "hicumL0va is=1e-17 rbi0=70 rbx=9 re=12 rcx=9 rci0=128 ibes=1e-19 flsh=1 rth=1500 cth=1e-12", "", .{ -1.1799623062e-3, -1.1761146085e-5 }, .{ -1.1494002931e-3, -1.1474597557e-5, 1.35137854275 } },
+    }) |case| if (std.meta.stringToEnum(@import("device").Kind, case[0]) != null) {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        const a = arena.allocator();
+        const letter: u8 = if (std.mem.eql(u8, case[0], "hicumL0")) 'q' else 'm';
+        for ([_]struct { u8, []const u8, []const u8 }{ .{ letter, "", "" }, .{ 'n', "", "" }, .{ 'n', "t", "rt t 0 3k\n" } }, [_][]const f64{ &case[4], &case[4], &case[5] }) |node, due| {
+            const told = (try answer(a, try a.print("heat\nvd d 0 1.2\nvg g 0 {s}\n.model m {s}\n{c}1 d g 0 0 {s} m {s}\n{s}.option reltol=1e-9 abstol=1e-18 vntol=1e-12\n.op\n", .{ case[1], case[2], node[0], node[1], case[3], node[2] }), 1)).plots.results;
+            for (due, outputs[0..due.len]) |value, output| {
+                const column = for (told[0].varnames, 0..) |name, at| {
+                    if (std.mem.eql(u8, name, output)) break at;
+                } else return error.NoColumn;
+                try testing.expectApproxEqRel(value, told[0].data[column], 1e-5);
+            }
+        }
+    };
+}
+
+test "the shunts of an option load every node, make no noise and are no element of the deck" {
+    // Oracle: ngspice 45. Its resistances of `rshunt` are in the matrix alone.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const deck = "shunts\nv1 a 0 1 ac 1\nr1 a b 1g\nc1 b 0 1p\nr2 b c 2g\nc2 c b 3p\n.option rshunt=1e9 cshunt=1p\n";
+    const noise = (try answer(a, deck ++ ".noise v(c) v1 lin 1 100 100\n", 1)).plots.results[0];
+    try testing.expectApproxEqRel(1.14254281691e-6, noise.data[1], 1e-6);
+    for (noise.varnames) |name| try testing.expect(std.mem.find(u8, name, "r3") == null and std.mem.find(u8, name, "vccs") == null);
+    const change = (try answer(a, deck ++ ".sens v(c)\n", 1)).plots.results[0];
+    try testing.expectEqual(5, change.varnames.len);
+    for ([_][]const u8{ "v1", "r1", "r2", "c1", "c2" }, change.varnames) |due, name| try testing.expectEqualStrings(due, name);
+    for ([_]f64{ 1.42857142845e-1, -8.1632571433e-11, -4.0816285716e-11 }, change.data[0..3]) |due, value| try testing.expectApproxEqRel(due, value, 2e-6);
+}
+
+test "a silent HiSIM2 card of level 68 is worth what ngspice's release makes of it" {
+    // Oracle: ngspice 47's own HiSIM2, 2.8.0, in C. The gate's capacitance is the newer release's, up to 0.7% from it.
+    if (!@hasField(@import("device").Kind, "hisim2_va")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]struct { []const u8, f64, [4]f64 }{
+        .{ "nmos level=68", 1, .{ -4.0184899638e-4, 1.39815103411e-9, -2.6294180023e-5, 4.10940715695e-9 } },
+        .{ "pmos level=68", -1, .{ 1.6670722336e-4, -1.6332928071e-9, -2.248095021e-5, 4.17627417546e-9 } },
+        .{ "nmos level=68 codep=1", 1, .{ -1.0114751003e-3, 7.88524930162e-10, -2.6503529971e-5, 1.17775057107e-9 } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = (try answer(a, try a.print("hisim\nvd s 0 {d}\nrl s d 1k\nvg g 0 dc {d} ac 1\nvb b 0 {d}\n.model m {s}\nm1 d g 0 b m w=2u l=0.1u ad=1p as=1p pd=4u ps=4u\n.temp 50\n" ++
+            ".option gmin=1e-9 tnom=40 reltol=1e-9 abstol=1e-18 vntol=1e-12\n.op\n.ac lin 1 1g 1g\n.noise v(d) vg lin 1 1k 1k\n", .{ 1.2 * case[1], 0.8 * case[1], -0.3 * case[1], case[0] }), 1)).plots.results;
+        for ([_]usize{ 0, 0, 1, 2 }, [_][]const u8{ "i(vd)", "i(vb)", "i(vg)", "onoise_spectrum" }, case[2], [_]f64{ 1e-6, 1e-6, 1e-2, 1e-5 }) |plot, output, due, within| {
+            const column = for (told[plot].varnames, 0..) |name, at| {
+                if (std.mem.eql(u8, name, output)) break at;
+            } else return error.NoColumn;
+            try testing.expectApproxEqRel(due, told[plot].data[if (plot == 1) 2 * column + 1 else column], within);
+        }
+    }
+}
+
+test "a shunt beside what else has its card, and beside coupled coils, is nobody's but its own" {
+    // Oracle: by hand: the deck's elements and no other, each once.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    // Memory past a table's end shows in a build with checks, as this one is, and now and then in a fast one.
+    if (@hasField(@import("device").Kind, "hicumL2_va")) {
+        const told = (try answer(a, "heat\nv1 a 0 dc .7 ac 1 sin(.7 .1 1meg)\nr1 a b 1k\nr2 b 0 10k\nrl d o 5k\nvdd d 0 1.8\nc2 o 0 1p\nn1 d b 0 0 x\n.model x hicuml2va flsh=2 rth=500\n" ++
+            ".options rshunt=1e6\n.pnoise v(o) v1 dec 1 1k 10k 1meg\n.op\n", 1)).plots.results;
+        try testing.expect(told.len > 1);
+    }
+    for ([_][2][]const u8{
+        // Four sources of the shunt's own siemens.
+        .{ "g1 b 0 a 0 1u\ng2 b 0 a 0 1u\ng3 b 0 a 0 1u\ng4 b 0 a 0 1u\n", "v1,r1,r2,g1,g2,g3,g4" },
+        .{ "l3 b e2 3.3n\nl4 e3 0 7.3n\nrl e2 0 50\nrm e3 0 50\nk1 l3 l4 .5\n", "v1,r1,r2,rl,rm,l3,l4" },
+    }) |case| for ([_][]const u8{ "", ".option rshunt=1e6\n", ".option rshunt=1e6 cshunt=1f\n" }) |option| {
+        errdefer std.debug.print("{s}{s}", .{ case[0], option });
+        const deck = try a.print("shunts\nv1 a 0 1 ac 1\nr1 a b 1k\nr2 b 0 1k\n{s}{s}.sens v(b)\n.noise v(b) v1 dec 1 1 1g\n.tran 10n 1u\n", .{ case[0], option });
+        const change = (try answer(a, deck, 1)).plots.results[0];
+        var due = std.mem.splitScalar(u8, case[1], ',');
+        while (due.next()) |name| {
+            var count: usize = 0;
+            for (change.varnames) |column| count += @intFromBool(std.mem.eql(u8, column, name) or std.mem.startsWith(u8, column, name) and std.mem.findScalar(u8, "_.:", column[name.len]) != null);
+            try testing.expectEqual(1, count);
+        }
+        try testing.expectEqual(std.mem.countScalar(u8, case[1], ',') + 1, change.varnames.len);
+    };
+}
+
+test "a cold ASM-ESD that names its temperature's node is refused, and one that writes 0 for it runs" {
+    // Oracle: ngspice 45 reads that node, cold or not: 60 K on it are 13 times the current.
+    if (!@hasField(@import("device").Kind, "asmesd")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "esd\nvd d 0 .7\nvg g 0 .8\nvt t 0 60\n.model m asmesd shmod=0\nn1 d g 0 ? m\n.op\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    try testing.expectError(error.Refused, asks.answerBy(arena.allocator(), &notes, 1, try std.mem.replaceOwned(u8, arena.allocator(), deck, "?", "t")));
+    try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, "a card of asmesd without self-heating takes its temperature"));
+    const plot = (try answer(arena.allocator(), try std.mem.replaceOwned(u8, arena.allocator(), deck, "?", "0"), 1)).plots.results[0];
+    for (plot.varnames, plot.data) |name, value| if (std.mem.eql(u8, name, "i(vd)")) try testing.expectApproxEqRel(-3.6887862e-9, value, 1e-5);
+}
+
+test "rshunt and gshunt in one deck are two loads" {
+    // Oracle: by hand: 1 mA into 1 kohm, 1 kohm and 2 mS is 250 mV.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "rshunt=1k gshunt=2m", "gshunt=2m rshunt=1k", "gshunt=9 gshunt=2m rshunt=1k" }) |options| {
+        const plot = (try answer(arena.allocator(), try arena.allocator().print("two\ni1 0 a 1m\nr1 a 0 1k\n.option {s}\n.op\n", .{options}), 1)).plots.results[0];
+        try testing.expectApproxEqRel(0.25, plot.data[0], 1e-12);
+    }
 }
 
 test "a mosvar is ngspice's, and of its own type where its card names none" {

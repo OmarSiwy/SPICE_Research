@@ -31,7 +31,7 @@ elements and cards, in any order
 | `Gname from to c+ c- siemens [m=]` | |
 | `Fname from to Vname gain [m=]` | |
 | `Hname + - Vname ohms` | |
-| `Sname a b c+ c- model [on]` | `.model name sw(vt= vh= ron= roff=)`, or `vswitch(ron= roff= von= voff=)` |
+| `Sname a b c+ c- model [on]` | `.model name sw(vt= vh= ron= roff=)` |
 | `Wname a b Vname model [on]` | `.model name csw(it= ih= ron= roff=)` |
 | `Dname anode cathode model [area] [m=]` | an area without its name stands right behind the model, here and below; elsewhere `area=` |
 | `Qname c b e [s] model [area] [m=]` | |
@@ -94,6 +94,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.mc runs [sigma] [seed=1] [first=0]` | [Monte Carlo](8-test-benches.md#monte-carlo); `sigma`: every element strays by that share of itself |
 | `.step [lin\|dec\|oct] [param] name start stop step`, `.step [param] name list value ...` | `dec` and `oct`: the last number is points a decade or octave |
 | `.save v(a) v(a,b) i(v1) node v1#branch` | |
+| `.probe v(a) i(v1)` | beside a `.save` its names are kept too |
 | `.save [all] @m1[gm] @m.x1.m1[id]` | values inside a device, in `.op`, `.dc` and `.tran` |
 | `.meas tran\|ac\|dc name trig ... targ ...` | `trig v(a) val=x rise\|fall\|cross=n\|last [td=]`, or `at=x` |
 | `.meas ... name find q at=x`, `find q when q=x` | |
@@ -105,7 +106,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 
 `q` is `v(a)`, `v(a,b)`, `i(source)`, `par('expression')`, and for `ac` `vm vdb vp vr vi`.
 
-Read and ignored: `.end .title .print .plot .probe .graph .width .protect .unprotect .csparam`, and options about printing.
+Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .csparam`, and options about printing.
 
 ## Names of results
 

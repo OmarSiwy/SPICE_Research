@@ -1,7 +1,7 @@
 //! The members of the linear purpose a lane batch factors with, behind one
 //! closed enum: which member and its symbolic part in; its factors,
 //! per-lane failures and estimates, and solves out. Sparse LU with replay
-//! is the reference, applied in the solve form the plan names, or, for
+//! is the reference, or, for
 //! thin circuits under the plan's independent-set order, the lane plan
 //! (`thin.zig`) with the sparse factor behind it; dense LU is
 //! the pinned rounding-class stand-in for tiny systems; the torn-Krylov
@@ -10,8 +10,8 @@
 //! matrices, with an iteration on the assembled one. A caller switches nothing: the one
 //! switch per call is here, once per lane batch.
 //! Cites: build brief 4.6 (the operator: apply `A`, apply `M^-1`, and a
-//! condition and growth estimate; solve form a property of a factor);
-//! docs/ARCHITECTURE.md section 6.6; docs/DECISIONS.md L1, K7, K16 and TK4.
+//! condition and growth estimate);
+//! docs/ARCHITECTURE.md section 6.6; docs/DECISIONS.md L1, K7 and TK4.
 //!
 //! Contents:
 //! - `pub const Kind = enum(u8)`: the members.
@@ -43,7 +43,6 @@ const held = @import("held/root.zig");
 const system = @import("system.zig");
 const torn_krylov = @import("torn_krylov/root.zig");
 const Exact = exact.Exact;
-const solve_forms = sparse_lu.solve_forms;
 const Reduction = @import("reduction.zig").Reduction;
 const taken = @import("held/taken.zig");
 
@@ -180,8 +179,7 @@ const Factors = union(Kind) {
 
 /// Factors the lane batch whose Newton matrix `values.jacobian` holds with
 /// the member `symbolic` names, its pivot thresholds from `accuracy`, and
-/// returns the multiply-add pairs done (on the lane plan its operations); under
-/// a rounding-class form the sparse factor is then inverted into the form's planes. Allocates only
+/// returns the multiply-add pairs done (on the lane plan its operations). Allocates only
 /// for a sparse lane that falls back and for N2's direct fallbacks.
 /// Errors: `OutOfMemory`, after which no lane's factor is to be used.
 /// Asserts that `numeric` belongs to the member `symbolic` names.
@@ -253,83 +251,6 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, 
 // ---- tests ----
 
 const testing = std.testing;
-
-test "a lane under a rounding-class form has the bits of its run alone whatever the other lanes pivoted on" {
-    // Oracle: each lane through the same factors as a batch of one, bit for bit. In round one
-    // lane 0 cannot keep the order's first pivot and no other lane has a factor, so its
-    // sequence is the only one there; in round two lane 1 is regular and its own fresh
-    // sequence is the order's, whose planes alone run the inverted form. A grid of 30
-    // conductances and a chord a node, values drawn at random.
-    const gpa = testing.allocator;
-    var prng: std.Random.DefaultPrng = .init(0xf0a);
-    const random = prng.random();
-    const n = 30;
-    var rows: [5 * n]core.UnknownId = undefined;
-    var columns: [5 * n]core.UnknownId = undefined;
-    for (0..n) |node| {
-        const next = (node + 1) % n;
-        const over = (node * 7 + 3) % n;
-        for ([_][2]usize{ .{ node, node }, .{ node, next }, .{ next, node }, .{ node, over }, .{ over, node } }, 0..) |entry, at| {
-            rows[5 * node + at] = .from(entry[0]);
-            columns[5 * node + at] = .from(entry[1]);
-        }
-    }
-    var built = try core.pattern.build(gpa, n, &rows, &columns);
-    defer built.deinit(gpa);
-    const pattern = built.pattern;
-    const slots = pattern.slotCount();
-    var symbolic: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
-    defer symbolic.deinit(gpa);
-    var schedule: solve_forms.Schedule = try .init(gpa, &symbolic);
-    defer schedule.deinit(gpa);
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    const lanes = 3;
-    const memory = try gpa.alloc(f64, (slots + n) * (lanes + 1));
-    defer gpa.free(memory);
-    var rest = memory;
-    const values = core.take(&rest, slots * lanes);
-    const x = core.take(&rest, n * lanes);
-    const own = core.take(&rest, slots);
-    const y = core.take(&rest, n);
-    for ([_]solve_forms.Form{ .inverted_blocks, .inverse_products }) |form| {
-        const member: Symbolic = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic, .form = form, .schedule = &schedule } } };
-        var batch: Numeric = try .init(gpa, member, lanes);
-        defer batch.deinit(gpa);
-        var alone: [lanes]Numeric = undefined;
-        for (&alone) |*one| one.* = try .init(gpa, member, 1);
-        defer for (&alone) |*one| one.deinit(gpa);
-        const first = symbolic.column_of_step[0];
-        for (0..2) |round| {
-            for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-                const row = pattern.row_of[slot].index();
-                for (0..lanes) |lane| {
-                    var value = if (row == column) 6 + random.float(f64) else -random.float(f64) - 0.1;
-                    if (round == 0 and lane == 0 and row == first and column == first) value *= 1e-7;
-                    if (round == 0 and lane > 0 and column == first) value = 0;
-                    values[core.lanes.laneIndex(slot, lane, lanes)] = value;
-                }
-            };
-            for (x) |*value| value.* = random.float(f64);
-            for (&alone, 0..) |*one, lane| {
-                for (own, 0..) |*value, slot| value.* = values[core.lanes.laneIndex(slot, lane, lanes)];
-                _ = try factor(member, one, .{ .jacobian = own, .jacobian_step = &.{} }, .{}, gpa, &pool, .w1);
-            }
-            const sides = try gpa.dupe(f64, x);
-            defer gpa.free(sides);
-            _ = try factor(member, &batch, .{ .jacobian = values, .jacobian_step = &.{} }, .{}, gpa, &pool, .w2);
-            try solve(member, &batch, x, gpa, &pool, .w2);
-            for (&alone, 0..) |*one, lane| {
-                try testing.expectEqual(round == 0 and lane > 0, one.singular()[0]);
-                try testing.expectEqual(one.singular()[0], batch.singular()[lane]);
-                if (one.singular()[0]) continue;
-                for (y, 0..) |*value, row| value.* = sides[core.lanes.laneIndex(row, lane, lanes)];
-                try solve(member, one, y, gpa, &pool, .w1);
-                for (y, 0..) |want, row| try testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(x[core.lanes.laneIndex(row, lane, lanes)])));
-            }
-        }
-    }
-}
 
 test "a step solved where it lies has the bits of the negated residual entered, solved and given back" {
     // Oracle: `solve` of the negated residual, which `reduction.zig` holds to dense elimination.

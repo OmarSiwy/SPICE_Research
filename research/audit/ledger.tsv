@@ -46,6 +46,8 @@ mesh_100, dense	driver	mesh_100.txt	linear=dense_lu
 dc_sweep_1024.dc, cold	driver	dc_sweep_1024.dc.txt	sweep=cold
 op_chain_1k.op, waves	driver	op_chain_1k.op.txt	initialiser=wave_order
 logic_1k, torn	driver	logic_1k.txt	linear=torn_krylov
+mesh_sweep_cube	driver	mesh_sweep_cube.txt	
+mesh_sweep_flat	driver	mesh_sweep_flat.txt	
 ecl_chain_1k.tran	driver	ecl_chain_1k.tran.txt	
 logic_10k_mos1.tran	driver	logic_10k_mos1.tran.txt	
 jge.tran	driver	jge.tran.txt	

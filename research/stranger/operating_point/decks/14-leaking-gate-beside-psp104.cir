@@ -1,0 +1,11 @@
+* A BSIM4 gate that leaks, on a gate that nothing else holds: it comes to rest at 0 V, as a rise over 100 s says and as main bd40fd90 says. let-go 5ac13578 told 0.261 V, without a word, and that level does not stay
+* rest: g0=0
+.model x0_0 nmos(level=54 toxe=1.8n k2=-0.1  vth0=0.3 rgatemod=2 igcmod=1 igbmod=1)
+.model x0_1 psp104va(type=1 rshg=0.01 )
+vdd vdd 0 1.2
+vin in 0 0.0
+m0_0 d0_0 g0 0 0 x0_0 w=0.8u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u nf=2
+rd0_0 d0_0 vdd 100k
+m0_1 d0_1 g0 0 0 x0_1 w=1u l=0.13u
+.op
+.end

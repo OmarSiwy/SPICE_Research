@@ -615,6 +615,71 @@ test "what is saved stands in the order it is asked for, each once" {
     }
 }
 
+test "of a wrong output the refusal says what is wrong with it, as it is written" {
+    // Oracle: by hand.
+    for ([_][2][]const u8{
+        .{ ".tf w(b) v1", "'w(b)' is no output: one is" },
+        .{ ".tf b v1", "'b' is no output: one is" },
+        .{ ".tf v(b v1", "'v(b' lacks its ')'" },
+        .{ ".tf v(b,a v1", "'v(b,a' lacks its ')'" },
+        .{ ".tf v(b,) v1", "'v(b,)' is no output: one is" },
+        .{ ".tf v() v1", "'v()' is no output: one is" },
+        .{ ".tf", "an output is missing here: 'v(node)'" },
+        .{ ".tran 1n 9n\n.meas tran x max par('abs(v(b)-v(a))')", "'abs(v(b)-v(a))' is no output: one is" },
+        .{ ".tf {v(b)} v1", "'{v(b)}' is no output: one is" },
+        .{ ".tf v((b)) v1", "'v((b))' is no output: one is" },
+        .{ ".tf v(b a) v1", "'v(b a)' is no output: one is" },
+        .{ ".op\n.save v()", "a name to save is missing" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        try testing.expectError(error.Refused, answerWith(arena.allocator(), &notes, try arena.allocator().print("wrong\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n{s}\n", .{case[0]})));
+        try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, case[1]));
+    }
+}
+
+test "beside a .save a .probe keeps its names too, and a .print whose outputs are not kept is told" {
+    // Oracle: the variables of ngspice 47's raw file on these decks; what is said, by hand.
+    const deck = "kept\nv1 a 0 sin(0 1 1meg)\nr1 a b 1k\nr3 b 0 1k\nh1 c 0 v1 10\nr2 c 0 1k\n{s}.tran 10n 100n\n";
+    for ([_]struct { []const u8, []const []const u8, ?[]const u8 }{
+        .{ ".save v(b)\n.probe v(c)\n", &.{ "time", "v(b)", "v(c)" }, null },
+        .{ ".probe v(c) i(v1)\n.save v(b)\n", &.{ "time", "v(c)", "i(v1)", "v(b)" }, null },
+        .{ ".save v(b)\n.probe tran v(c,b)\n", &.{ "time", "v(b)", "v(c)" }, null },
+        .{ ".probe v(c)\n", &.{ "time", "v(a)", "v(b)", "v(c)", "i(v1)", "i(h1)" }, null },
+        .{ ".save v(b)\n.probe v(nobody)\n", &.{ "time", "v(b)" }, "nothing called 'v(nobody)' to save" },
+        .{ ".save v(b)\n.probe i(r1)\n", &.{ "time", "v(b)" }, "no current is called 'i(r1)' here" },
+        .{ ".probe i(r1)\n", &.{ "time", "v(a)", "v(b)", "v(c)", "i(v1)", "i(h1)" }, "no current is called 'i(r1)' here" },
+        .{ ".probe v(nobody)\n", &.{ "time", "v(a)", "v(b)", "v(c)", "i(v1)", "i(h1)" }, "nothing called 'v(nobody)' to save" },
+        .{ ".probe\n", &.{ "time", "v(a)", "v(b)", "v(c)", "i(v1)", "i(h1)" }, "a .probe that names nothing is not read" },
+        .{ ".save v(b)\n.probe tran gain=par('v(b)/v(a)')\n", &.{ "time", "v(b)" }, "'gain=par('v(b)/v(a)')' on a .probe is not read: it names" },
+        .{ ".probe tran par('v(a) - v(b)')\n", &.{ "time", "v(a)", "v(b)", "v(c)", "i(v1)", "i(h1)" }, "'par('v(a) - v(b)')' on a .probe is not read: it names" },
+        .{ ".save v(b)\n.probe v(x1.*)\n", &.{ "time", "v(b)" }, "nothing called 'v(x1.*)' to save" },
+        .{ ".save v(b)\n.probe v(alias(*))\n", &.{ "time", "v(b)" }, "'v(alias(*))' on a .probe is not read: it names" },
+        .{ ".save v(b)\n.probe v(a)-v(c)\n", &.{ "time", "v(b)" }, "'v(a)-v(c)' on a .probe is not read: it names" },
+        .{ ".save v(b)\n.probe tran v(c),v(a) vm(b)\n", &.{ "time", "v(b)", "v(c)", "v(a)" }, null },
+        .{ ".save v(b)\n.probe alli\n", &.{ "time", "v(b)" }, "'alli' on a .probe is not read" },
+        .{ ".save v(b)\n.print tran v(b) v(c) v(a)\n", &.{ "time", "v(b)" }, "'v(c)' of this card is not in the file" },
+        .{ ".save v(b)\n.plot tran par('2*V(b)+i(v1)')\n", &.{ "time", "v(b)" }, "'i(v1)' of this card is not in the file" },
+        .{ ".save v(b)\n.print tran v(b) v(0)\n", &.{ "time", "v(b)" }, null },
+        .{ ".save all\n.print tran v(c)\n", &.{ "time", "v(a)", "v(b)", "v(c)", "i(v1)", "i(h1)" }, null },
+        .{ ".print tran v(c)\n", &.{ "time", "v(a)", "v(b)", "v(c)", "i(v1)", "i(h1)" }, null },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = (try answerWith(arena.allocator(), &notes, try std.mem.replaceOwned(u8, arena.allocator(), deck, "{s}", case[0]))).results[0];
+        try testing.expectEqual(case[1].len, told.varnames.len);
+        for (case[1], told.varnames) |due, name| try testing.expectEqualStrings(due, name);
+        try testing.expectEqual(@intFromBool(case[2] != null), notes.rows.items.len);
+        if (case[2]) |due| try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, due));
+    }
+}
+
 test "a formula that is infinite at 0 V, where Newton begins, has its answer; one that is infinite where it ends has none" {
     // Oracle: the closed form, by hand: 1/(1 + e^u) is 0.5 at u = 0, 0 and 1 far from it, with a slope of -k/4 at u = 0; 1/cosh is even.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -2744,7 +2809,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nn1 a a 0 0 n w=1u l=1u\n.model n pspnqs103va type=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nn1 a a 0 n w=1u l=1u\n.model n psp103va type=1\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nn1 a a 0 0 none w=1u l=1u\n.op\n", .unknown, 3 },
-        .{ "t\nv1 a 0 1\nm1 a a 0 0 h w=1u l=1u\n.model h nmos level=68\n.op\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 h w=1u l=1u\n.model h nmos level=54 pmos=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\nm2 a a 0 n l=1u w=1u\n.model n nmos level=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nv2 b 0 {1+i(v1)}\n.op\n", .unsupported, 3 },
         .{ "t\n.tran 1p 5n\n.end\n", .form, 1 },

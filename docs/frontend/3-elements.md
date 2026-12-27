@@ -40,7 +40,7 @@ l1 a b 1n
 
 The value at temperature T is `value * (1 + tc1 (T - 27) + tc2 (T - 27)^2)`. `m=2` is two of them side by side. With a `.model` of type `r`, a resistance comes from a sheet resistance and a size: `rsh * l / w`. A capacitor does the same with `cj` and `cjsw`. A resistor's model may give it 1/f noise too, `kf`, `af`, `ef`, `lf` and `wf`; its area is that of the `l=` and `w=` on the element, less `short` and `narrow` on both sides.
 
-`tce=9` is `1.01^(9 (T - 27))` in the place of `tc1` and `tc2`. `noisy=0`, or `t_abs=-273.15` in its `.model`, gives a resistor that makes no thermal noise: a load you want left out of a `.noise`.
+`tce=9` is `1.01^(9 (T - 27))` in the place of `tc1` and `tc2`. `noisy=0`, or `temp=-273.15` in its `.model`, gives a resistor that makes no thermal noise: a load you want left out of a `.noise`.
 
 The value of an R or a C may follow voltages: `r='100+20*abs(v(a,b))'`, more on that [below](#b-and-values-that-follow-the-circuit). Where the voltage stands only in products with a zero it is gone and the value is a number, as in the resistors of GlobalFoundries' 180 nm kit, `r='r0*(1+k1*v(a,b))'` with `k1=0`. A `.step` that gives `k1` another value is refused.
 
@@ -240,7 +240,7 @@ Operating Point: 1 point
 
 A `table` goes from left to right through its pairs, in straight lines, and stays level past the ends. As in ngspice each corner is rounded, over a tenth of the shorter line beside it, so at the corner itself it misses the pair by a quarter of that width times the change of the slope. `e2 z 0 a b table=(-5,-1, 0,0, 5,1)` is another way to write `e2`; there a corner takes a thousandth.
 
-An op-amp that rings needs finer steps than the default gives. ngspice sets `trtol=1` by itself for a deck with `poly`, `table` or PSpice's switch and is nearer the truth there: an OPA1611 with little damping was 0.24 V off here and 0.02 V there. Say `.option trtol=1`, or `reltol=1e-6`, at which both were within a millivolt.
+An op-amp that rings needs finer steps than the default gives. ngspice sets `trtol=1` by itself for a deck with `poly` or `table` and is nearer the truth there: an OPA1611 with little damping was 0.24 V off here and 0.02 V there. Say `.option trtol=1`, or `reltol=1e-6`, at which both were within a millivolt.
 
 An ideal amplifier is an E with a large gain. Give it a real one, 1e5 and not 1e12, and the solver will thank you.
 
@@ -310,7 +310,7 @@ A `W` follows the current of a voltage source as `F` does, and its `.model name 
 Where the circuit has no point with the switch open, it is closed there: a clamp that is only held closed by its own band, say. What starts from such a point starts with the switch as the point has it, a run and `.ac`, `.tf`, `.noise` and the rest alike.
 ngspice 47 has every closed switch open in its small signals: 300 ohm into a closed switch of 50 is 0.142857 in its `.op` and 0.9999997 in its `.ac`, where by hand and here it is 0.142857 in both.
 
-**PSpice's switch is another one.** With `.model name vswitch(ron= roff= von= voff=)` the resistance goes smoothly from `roff` to `ron` while the control goes from `voff` to `von`, by the cubic of PSpice's manual, and it remembers nothing. Without them it is 1 ohm, 1 megohm, 1 V and 0 V. The kind with `vt` and `vh` is refused: write an `sw`. ngspice in its PSpice mode has the same resistance, but between the two voltages a small signal that is not the slope of it: 245 for -17 at the middle of a relay.
+PSpice's `vswitch` goes smoothly from `roff` to `ron` and remembers nothing. It is not read; SPRack writes it as an `R` by formula ([language](2-language.md)).
 
 Give a switch that moves its own control some `vh`: without it there is no answer to find. `.dc` over a switch with `vh` is refused, for the points of a sweep do not know where the one before left it.
 
@@ -318,7 +318,7 @@ Give a switch that moves its own control some `vh`: without it there is no answe
 
 All need a `.model` ([chapter 5](5-models.md)).
 
-`N1 d g s b model w=1u l=0.13u` is the form in which ngspice takes a device it has loaded, and IHP's kit writes its transistors so. It is whatever its `.model` says, `psp103va` for one, and needs nothing loaded here; a kind that is in no build is named. The last node of `hicumL2va` and of BSIM-CMG (`level=72`) is the transistor's temperature. `N1 d g s b model` may leave it out: the transistor still heats itself if its card says so. Name it on such a card, `N1 d g s b t model`, to read how many kelvin it is above the circuit; on a card that does not heat itself it is refused.
+`N1 d g s b model w=1u l=0.13u` is the form in which ngspice takes a device it has loaded, and IHP's kit writes its transistors so. It is whatever its `.model` says, `psp103va` for one, and needs nothing loaded here; a kind that is in no build is named. The last node of BSIM-CMG (`level=72`), `hicumL2va`, `hicumL0va`, `psp103tva`, `psp104tva` and `l_utsoi` is the transistor's temperature. `N1 d g s b model` may leave it out: the transistor still heats itself if its card says so. Name it on such a card, `N1 d g s b t model`, to read how many kelvin it is above the circuit. A card that does not heat itself leaves that node alone, but for the last three, which hold it near 0. Something else has to hold it then, `rt t 0 1g`, or the node is refused; ngspice's own examples have such a resistor.
 
 ```text
 d1 a k dfast [2]                         the area, relative to the model's

@@ -4,6 +4,12 @@ You work for a lead, who alone merges, pushes `main` and VerA, and talks to the 
 Read first, in this order: `AGENTS.md` of your worktree (**binding, the sections "Build and test" and "Performance" above all**), `HANDOFF.md`
 sections 2 and 3, then the parts of `docs/` your brief names. Do not read the whole of `docs/`: search it.
 
+## One task, then you end (the owner, 27 December 2026)
+
+You have one task and are named after it. When it is done, or its time is over, you commit, write at most 15 lines for whoever comes after, end your jobs, report once and finish.
+One pass of tests, one correction, no further round. What you find beside your task is one line in `ISSUES.md` or the log, with its deck, and starts no work.
+Report in five lines: what is done, the commit, the numbers, what is not done, what the lead must decide. No reports in between unless you are stuck.
+
 ## The owner's preferences, which decide whether your work is merged
 
 The lead checks each on your diff and refuses the branch when one fails. Say in your report how each was met, or why it does not apply.
@@ -136,3 +142,4 @@ anything that builds in the background, never under a 10-minute limit; do not st
 - Whoever ends a turn with work of theirs still waiting says in the message what it waits for and since when.
 - A new test runs under `timeout 300` until it has been seen to end. One that looped held a slot and a core for 50 minutes, and was right to: it had found an endless loop in the reader.
 - **When a gate stands at its last step on a full machine,** the lead takes the long slots until it has pushed (26 December, load 91: four repeats for page faults). What runs goes on; what is new and long waits, and says nothing of it. A wait of up to half an hour there is no fault.
+- **A command that asks for permission hangs, and nobody sees the question** (three times on 26 December, 25 minutes each). What asks: a removal whose target the check cannot read (`rm -rf ./*`, `rm -rf $x/*`, a variable that may be empty), and zsh's own forms (`${(f)x}`, `${=x}`) in a command it cannot follow. A new folder a run (`mktemp -d`), names written out, plain syntax that bash reads as well; what must go, by its full name.

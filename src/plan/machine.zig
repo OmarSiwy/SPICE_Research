@@ -15,7 +15,7 @@
 //! - `pub const Evidence = enum(u8)`: what a number rests on.
 //! - `pub const Sample = struct`: the runs a measured number is the median of.
 //! - `pub const Calibration = struct`: when and by what a file was measured.
-//! - `pub const TimeRow`, `ScalingRow`, `SolveFormRow`: measured rows.
+//! - `pub const TimeRow`, `ScalingRow`: measured rows.
 //! - `pub const HostModel`, `HostFactor`, `Host`: the host side.
 //! - `pub const Machine = struct`: one host and its calibration.
 //! - `pub const Flaw = enum(u8)`: why a machine cannot be planned on.
@@ -29,7 +29,6 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const exec = @import("exec");
-const SolveForm = @import("plan.zig").SolveForm;
 
 /// What a number rests on, strongest first. The labels are the build
 /// brief's own (section 2.0).
@@ -97,21 +96,6 @@ pub const HostModel = struct {
     scaling: []const ScalingRow = &.{},
 };
 
-/// One solve form timed against replay on the host, one factor shared by
-/// many right-hand sides, on one thickness class of factor.
-pub const SolveFormRow = struct {
-    form: SolveForm,
-    /// Whether the timed factor was thick (`Features.thick`).
-    thick: bool,
-    /// Right-hand sides sharing one factor from which the form, its
-    /// inversion included, beat replay.
-    right_hand_sides_min: u32,
-    /// Replay's time over the form's at that count, the inversion included.
-    gain: f64,
-    evidence: Evidence,
-    sample: ?Sample = null,
-};
-
 /// The sparse factor on the host.
 pub const HostFactor = struct {
     /// One multiply-add pair of one lane's refactor, on one thread at
@@ -129,9 +113,6 @@ pub const HostFactor = struct {
     width: ?Known(exec.Width) = null,
     /// Sorted by `threads`, strictly ascending.
     scaling: []const ScalingRow = &.{},
-    /// The solve forms that beat replay on this host; one row per form and
-    /// thickness at most, none for replay. A form with no row never did.
-    solve_forms: []const SolveFormRow = &.{},
 };
 
 /// The host.
@@ -157,7 +138,7 @@ pub const Flaw = enum(u8) {
     value_not_positive,
     /// A row list is not sorted the way its type's doc requires.
     rows_unsorted,
-    /// Two entries of one list name the same kernel, or two pair rows the same form.
+    /// Two entries of one list name the same kernel.
     key_repeated,
     /// A sample has no runs, or a spread that is negative or not finite.
     sample_invalid,
@@ -215,10 +196,6 @@ pub fn flaw(machine: *const Machine) ?Flaw {
         if (price) |known| if (!positive(known.value)) return .value_not_positive;
     }
     if (scalingFlaw(host.factor.scaling)) |found| return found;
-    for (host.factor.solve_forms, 0..) |row, index| {
-        if (row.form == .replay or row.right_hand_sides_min == 0 or !positive(row.gain)) return .value_not_positive;
-        for (host.factor.solve_forms[0..index]) |earlier| if (earlier.form == row.form and earlier.thick == row.thick) return .key_repeated;
-    }
     for (host.models, 0..) |model, index| {
         for (host.models[0..index]) |earlier| if (std.mem.eql(u8, earlier.kernel, model.kernel)) return .key_repeated;
         if (timeFlaw(model.evaluate)) |found| return found;

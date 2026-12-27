@@ -26,7 +26,6 @@
 //!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`
 //!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
 //!     - `pub fn leave(evaluator: *Evaluator, caller: Caller) void`
-//!     - `pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called`
 //!     - `pub fn refuse(evaluator: *const Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error`
 //!     - `pub fn drawFor(evaluator: *Evaluator, what: What, name: Key) ?Owner`: what is drawn next is for `name`.
 //!     - `pub fn giveBack(evaluator: *Evaluator, before: ?Owner) void`
@@ -188,12 +187,7 @@ pub const Evaluator = struct {
             if (!std.math.isNan(evaluator.temperature)) return evaluator.temperature;
             return evaluator.refuse(.unknown, place, "no temperature stands yet where an .if is decided, as in ngspice: ask a parameter, and set the temperature by it", .{});
         }
-        // PSpice's, where no parameter has the name: the circuit's temperature and kT/q at it, as ngspice defines the two for such a deck.
-        if (!std.math.isNan(evaluator.temperature)) {
-            if (name == comptime names.of("temp")) return evaluator.temperature;
-            if (name == comptime names.of("vt")) return (evaluator.temperature + 273.15) * 8.6173303e-5;
-        }
-        return evaluator.refuse(.unknown, place, "no parameter is called '{s}'", .{evaluator.spelled(place)});
+        return evaluator.refuse(.unknown, place, "no parameter is called '{s}'{s}", .{ evaluator.spelled(place), builtins.elsewhere(evaluator.spelled(place)) });
     }
 
     /// Whether `name` is a `.model`, or the bins of one, to the evaluator's frame.
@@ -219,24 +213,6 @@ pub const Evaluator = struct {
     pub fn leave(evaluator: *Evaluator, caller: Caller) void {
         evaluator.frame = caller.frame;
         evaluator.watched = caller.watched;
-    }
-
-    /// The nodes of the output at `at`, or its source: `(a)` or `(a,b)` behind `letter`, as they are written; an empty word for no
-    /// second. Refused for a letter that is neither `v` nor `i`.
-    pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]cursors.Called {
-        const is_output = (letter == 'v' or letter == 'i') and cursor.take('(');
-        const first = cursor.called();
-        const has_second = cursor.take(',');
-        const second = if (has_second) cursor.called() else @TypeOf(first){ .at = at, .word = "" };
-        if (is_output and first.word.len != 0 and has_second == (second.word.len != 0) and cursor.take(')')) return .{ first, second };
-        var words = std.mem.splitAny(u8, cursor.text[at.at..cursor.end], " \t\r\n");
-        var written = words.first();
-        if (written.len == 0) return evaluator.refuse(.form, at, "an output is missing here: 'v(node)', 'v(node,node)' or 'i(source)'", .{});
-        // `w(b)` whole; of a function around an output, `abs(v(b))`, its name.
-        if (std.mem.findScalar(u8, written, '(')) |open| if (std.mem.findAnyPos(u8, written, open + 1, "()")) |next| {
-            written = written[0 .. if (written[next] == ')') next + 1 else open + 1];
-        };
-        return evaluator.refuse(.form, at, "'{s}' is no output: one is 'v(node)', 'v(node,node)' or 'i(source)'", .{written});
     }
 
     /// Says why the deck cannot run, of a card of its own files; always an error, for `return`.
@@ -414,10 +390,9 @@ pub const Evaluator = struct {
     fn call(evaluator: *Evaluator, name: Key, arguments: []const f64, place: Place) Error!f64 {
         const written = evaluator.spelled(place);
         const own = evaluator.function(name) orelse {
-            const known = builtin(name) orelse return evaluator.refuse(.unknown, place, "no function is called '{s}'", .{written});
+            const known = builtin(name) orelse return evaluator.refuse(.unknown, place, "no function is called '{s}'{s}", .{ written, builtins.elsewhere(written) });
             const least, const most = known.takes();
-            if (arguments.len < least or arguments.len > most) return evaluator.refuse(.expression, place, "'{s}' takes {d} arguments, not {d}", .{ written, least, arguments.len });
-            if (known == .limit and arguments.len == 3) try evaluator.notes.once(&evaluator.outline.files, .expression, place, "limit of three values is PSpice's, the first kept between the other two; ngspice has that in its PSpice mode alone, and otherwise another number without a word");
+            if (arguments.len < least or arguments.len > most) return evaluator.refuse(.expression, place, "'{s}' takes {d} arguments, not {d}{s}", .{ written, least, arguments.len, if (arguments.len == 3) builtins.elsewhere(written) else "" });
             for (arguments) |argument| if (isFollowing(argument)) {
                 const into = evaluator.writes orelse return unwritten;
                 return try into.call(evaluator.arena, known, arguments) orelse evaluator.refuse(.unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
@@ -573,7 +548,7 @@ const Operator = enum {
         };
     }
 
-    /// The bytes of its spelling; `^` is the one of two, and so is the `&` or `|` that PSpice writes once.
+    /// The bytes of its spelling; `^` is the one of two, and so is the `&` or `|` that ngspice's own formulas take once for two.
     fn bytes(operator: Operator) u32 {
         return switch (operator) {
             .equal, .unequal, .at_most, .at_least => 2,

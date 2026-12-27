@@ -30,7 +30,7 @@ vf                  =  6.887978e-01
 
 | Type | For | `level` |
 |---|---|---|
-| `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3, versions 3.1 to 3.3; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 72: BSIM-CMG, FinFETs; 1040: PSP 103 |
+| `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3, versions 3.1 to 3.3; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 68: HiSIM2; 72: BSIM-CMG, FinFETs; 1040: PSP 103 |
 | `vdmos` | M with three nodes | none: power transistors |
 | `npn`, `pnp` | Q | 1, 2: Gummel-Poon; 4, 9: VBIC, which does not heat itself (`rth` is left out: ngspice heats one that names its temperature as a fifth node, and here none can); 8: HICUM/L2 3.2.0, where ngspice 47 has 2.4.0: write `flcomp=2.4` on such a card, for one that is silent has ngspice's equations of before 2.3, and a warning here |
 | `d` | D | 1, 3: the junction diode; 6: JUNCAP |
@@ -38,7 +38,7 @@ vf                  =  6.887978e-01
 | `nmf`, `pmf`, `nhfet`, `phfet` | Z | 1: MESFET; 2 to 4: MESA; 5, 6: HFET |
 | `r`, `c`, `l` | R, C, L | none |
 
-`level` is 1 where you leave it out. `psp103va` and the other names a deck written for OSDI uses are types too. A level this list does not have, or a model your build was made without, is refused by name.
+`level` is 1 where you leave it out. A level means ngspice's release of a model: what a card of `level=68` leaves out is worth what ngspice's HiSIM2 2.8.0 takes, though the engine has 3.2.0; the currents are then the same, the gate's capacitance within half a per cent. `hisim2_va` as the type has the newer release's own values. `psp103va`, `bsimcmg_va` and the other names under which a deck written for OSDI has its models are types too. Six of them have the transistor's temperature as their last node, which an element need not name ([chapter 3](3-elements.md)). A level this list does not have, or a model your build was made without, is refused by name.
 
 A parameter that neither ngspice's model nor this one has is left out, with a warning that names it; one that only ngspice's has is refused. Read those warnings: they are often a typing mistake. The second spellings of ngspice are understood (`vt0` for `vto`, `va` for `vaf`, `cj0` for `cjo`). What a BSIM4 card says for noise alone (`tnoimod`, `lintnoi`, `idovvds`) is read only in a deck with a `.noise`.
 
@@ -99,8 +99,6 @@ A transistor names four nodes. Its temperature is a fifth of its own: with `shmo
 **How fast.** ASAP7's cards have code written for speed: 1,000 transistors, all switching, take 0.42 s where ngspice 47 takes 5.4 on one core, and 0.13 for 1.9 on four (25 December 2026), at any temperature from -40 to 125 degrees and any length from 20 to 100 nm. A longer channel, and a card with other flags, with self-heating (`shmod=1`), or with a resistance at the gate or the ends (`rgatemod`, `rdsmod`) is evaluated some ten times slower, about as fast as in ngspice.
 
 ## Bins
-
-`.model mine ako:other npn(bf=150)` is PSpice's "a kind of": all that the `.model other` says, and then what stands here.
 
 `.model nch.1 ...`, `.model nch.2 ...` are bins of one model `nch`. Each says for which sizes it was fitted (`lmin lmax wmin wmax`), and a transistor that names `nch` gets the bin that holds its length and width. A size on the edge of two is of the one that begins there, `lmin <= l < lmax`: HSPICE's rule, and ngspice's in the mode SkyWater's kit sets. Without that mode ngspice takes the card that stands later in the file, which on SkyWater's `pfet_01v8_hvt` at 0.18 um is another bin and a quarter less current. With `.option wnflag=1` the width of one finger, `w/nf`, chooses. SkyWater's kit wants that: its start-up file sets it for ngspice, and no deck shows it. Where the two rules choose differently and the deck does not say, the reader warns.
 

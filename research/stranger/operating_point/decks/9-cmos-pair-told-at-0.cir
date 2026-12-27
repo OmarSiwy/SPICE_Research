@@ -1,0 +1,12 @@
+* a CMOS pair on one gate that nothing holds, rgatemod=2: 0 V where a slow rise gives 0.5846 V, in half of the orders of these lines; main ad266708 and floating-state 50837a34
+* rest: g0=0.5846
+* known: 0 V told, silent: the warning about such nodes does not come either, though it does in the other orders
+.model xn nmos(level=54 toxe=1.8n toxp=1.5n toxm=1.8n k1=0.5 k2=-0.1 vth0=0.3 rgatemod=2 rshg=0.1)
+.model xp pmos(level=54 toxe=1.8n toxp=1.5n toxm=1.8n k1=0.5 k2=-0.1 vth0=-0.3 rgatemod=2 rshg=0.1)
+vdd vdd 0 1.2
+mn dn g0 0 0 xn w=0.8u l=0.1u
+rn dn vdd 100k
+mp dp g0 vdd vdd xp w=0.8u l=0.1u
+rp dp 0 100k
+.op
+.end
