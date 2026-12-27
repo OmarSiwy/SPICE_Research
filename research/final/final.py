@@ -244,16 +244,16 @@ def judged(row, path, answer):
     """How far an answer is from the careful run: `error` as [most, root mean square] and, of a transient, how far its swing is off. Of a circuit that swings
     by itself the period's error stands for both, for when it started is no fault. None where the row has no careful run, or two that do not agree."""
     kind, rows, own = asked_of(path).split()[0], rows_of(path, answer), kept("careful/" + row.removesuffix(RIGHT))
-    if own or row in ROWS:
-        truth = own["rows"] if own.get("agree") is not None and own["agree"] <= AGREE else []
-    else:
-        name, word = row.rsplit(".", 1)
-        truth = coverage.truth_of(name, word, rows)
+    if own.get("agree") is not None:
+        truth, two = own["rows"] if own["agree"] <= AGREE else [], False
+    else:  # the coverage table's: of a circuit with two points at rest it has one from either, and the nearer counts
+        name, word = os.path.basename(path)[:-4].rsplit(".", 1) if path.startswith(C) else (row, "")
+        truth, two = coverage.truth_of(name, word, rows), os.path.exists(f"{coverage.ROOT}/fine/{name}.{word}.other.json")
     if not truth:
         return None
     error = coverage.apart(kind, rows, truth)
     swing, period = coverage.moves(rows, truth) if kind == "tran" else (None, None)
-    return {"error": [period] * 2 if swings(row) and period is not None else error, "swing": swing, "delay": late(rows, truth) if kind == "tran" and error else None}
+    return {"error": [period] * 2 if swings(row) and period is not None else error, "swing": swing, "delay": late(rows, truth) if kind == "tran" and error else None, "two points": two}
 
 
 def crossings(rows, middles):
@@ -474,6 +474,7 @@ def table():
         copies = [f"{w} once more {middle[c] / middle[w]:.3f}" for w, c in (("t1", "c1"), ("t4", "c4")) if {w, c} <= middle.keys()]
         faults += [f"NOT DECIDED, {text}" for text in copies if abs(float(text.split()[-1]) - 1) > 0.01]
         own = kept("careful/" + row.removesuffix(RIGHT))
+        faults += ["two points at rest, each side held against the careful run from its own"] if (judges.get("typed") or {}).get("two points") else []
         faults += ["OURS IS WRONG"] if wrong(judges.get("typed"), judges.get("n1")) else [] if judges.get("typed") else [f"NOT COMPARED: the two careful runs lie {own.get('agree')} apart" if own else "no careful run: both sides stand beside each other alone"]
         print(f"{name}; the models: {models_of(ROWS[row][1])}{f'  VOID: {said[row][:60]}' if row in void else '' if row in said else '  no verdict: not run by final.sh'}{'  ' + '; '.join(faults) if faults else ''}")
         for w in (*OURS, *SETTINGS):
@@ -555,6 +556,9 @@ def circuits_table(every):
     kinds = {}
     for name in every:
         kinds.setdefault(models_of(deck_path(name)), []).append(name)
+    two = [name for name, of in every.items() if (measured(of)[1].get("typed") or {}).get("two points")]
+    if two:
+        print(f"two points at rest, each side held against the careful run from its own ({len(two)}): {', '.join(two)}")
     print("the models of the circuits run:", "; ".join(f"{kind}: {len(names)}" for kind, names in sorted(kinds.items(), key=lambda k: -len(k[1]))))
 
 
