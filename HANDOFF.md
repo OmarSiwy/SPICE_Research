@@ -8,10 +8,10 @@ Two rules. A helper has one task, is named after it, and ends with it; the next 
 
 | | Step | Who | Done when |
 |---|---|---|---|
-| 1 | The last merge before the measurement: `level-68`, `final-judge`, `dissection-stays`, `espice-records-4`, `hisim2-row` (all in), `judge-next` (in), `gate-level`, `mesh-asked`, `rest-signals`, `start-at-once` | who has them now, and then ends; `gate-at-zero` mended the plain BSIM4 stage at 15:45, on `let-go`, and waits with it | what has a head by 18:00 is in, the rest waits until after the paper; one gate |
+| 1 | The last merge before the measurement: `level-68`, `final-judge`, `dissection-stays`, `espice-records-4`, `hisim2-row` (all in), `judge-next`, `four-programs`, `one-language` (in), `gate-level`, `mesh-asked`, `rest-signals`, `start-at-once` | who has them now, and then ends; `gate-at-zero` mended the plain BSIM4 stage at 15:45, on `let-go`, and waits with it | what has a head by 18:00 is in, the rest waits until after the paper; one gate |
 | 2 | The final measurement | `final-measurement` | each row of `research/final` read once, twice where the machine was disturbed |
-| 3 | The conformance suite for four programs | `four-programs` | the files, one run of each program, then the clock where the answers agree |
-| 4 | SPRack: the sixth fix; then PSpice's words out of the reader | `sprack` (its last), `pspice-words` | merged at Scouren's; the nine makers' files give the same numbers |
+| 3 | The conformance suite for four programs | `four-programs` (done 16:12): files, one run of each, causes, twenty circuits for the clock; then `four-clock`, new | the clock, behind step 2, some 2 h and 3 h of runs before (`research/four/README.md`) |
+| 4 | SPRack | `sprack` (done 16:17) | done: the sixth fix is Scouren's main 7f20353 (PR 95); PSpice's words are out of the reader (NL41) and SPRack reads them (`pspice`, the fork at fdf9146) |
 | 5 | The paper | `paper` | the owner reads it |
 
 After the paper: what `ISSUES.md` lists, and first of all `let-go` f4af5e60 with `let-go-note` and `gate-at-zero` a7e51768 (the plain BSIM4 stage told at 0 V: 140 of 1,526 and 121 of 1,551 to none, by the pivot that was left for another row; it rests on let-go's weighing, so it cannot go in alone).
