@@ -49,7 +49,7 @@ stay whole, for each file of a registry is a module of its own and cannot import
 *Taken out on 26 December 2026, branch `clean-run-3`:* the last row, 241 code lines. The rules of a finished schedule are checked in `tests/schedule.zig` over 300 drawn rows in two orders, no longer at every
 schedule a checked build makes. The machine files under `research/*/runs` keep the old fields: they are records, and this version does not read them.
 
-*Taken out on 26 December 2026, branch `clean-run-2`, behind `solver`'s `clean-solver-1`:* the planner's side of the row on the inverted solve forms, and of nested dissection: 139 code lines and 64 of tests. A plan has
+*Taken out on 26 December 2026, branch `dissection-stays`:* the planner's side of the row on the inverted solve forms. Nested dissection stays as it was (K14). A plan has
 seventeen choices now. `pattern.build` with `SlotMap`, the other half of that row, stands: the calibration and tests call it.
 
 ## 3. A fault met on the way
