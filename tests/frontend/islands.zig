@@ -157,24 +157,6 @@ test "a gate's wire that rounding alone holds is no point: it stands by its char
     }
 }
 
-<<<<<<< HEAD
-=======
-test "a gate that is let go from a rounded point leaves the state beside it" {
-    // Oracle: the same latch alone, with the same `.nodeset`, either way round. Settled from zero volts for the gate's sake, the whole circuit forgot it.
-    const latch = "vl p 0 1.8\n.model x nmos level=1 vto=0.4 kp=200u\n.model y pmos level=1 vto=-0.4 kp=80u\n" ++
-        "m2 b a 0 0 x w=2u l=0.2u\nm3 b a p p y w=2u l=0.2u\nm4 a b 0 0 x w=2u l=0.2u\nm5 a b p p y w=2u l=0.2u\n";
-    const gate = "vdd s 0 1.2\nr1 t s 1\nr2 g 0 1\nr3 d s 1\nm1 d w1 g 0 n w=1u l=1u\nrw1 w1 w0 1\nrw2 w2 w1 1000\nc1 w2 t 4.4e-11\n.model n nmos(level=54 version=4.8)\n";
-    inline for (.{ ".nodeset v(a)=1.8 v(b)=0\n", ".nodeset v(a)=0 v(b)=1.8\n" }) |state| {
-        errdefer std.debug.print("{s}", .{state});
-        const alone = (try rest(&.{ "v(a)", "v(b)" }, latch ++ state)).?;
-        const beside = (try rest(&.{ "v(a)", "v(b)", "v(w1)" }, latch ++ gate ++ state)).?;
-        try testing.expect(@abs(alone[0] - alone[1]) > 1.7);
-        for (alone, beside[0..2]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-6);
-        try testing.expectApproxEqAbs(1.199796, beside[2], 1e-3);
-    }
-}
-
->>>>>>> 762b7ffd
 test "no resistor that touches nothing chooses the level of a floating gate, or the state of what it drives" {
     // Oracle: a slow rise of the supply from zero volts. By hand for the gate on nothing: its transistor stays shut, so its oxide keeps it at the bulk's 5 V; `espice`: 4.0889 V with
     // one resistor to an unused node. For the loop ngspice 47 over 100 ns and 1 us: 2.5, 0.191558 and 5.0 V; 4.9747 and 0.0006 V were told with one such resistor. Whether anything feels
@@ -213,7 +195,6 @@ test "a level that the order of the sources can change is told as that, and none
         var noted: bool = undefined;
         _ = (try restNoting(&.{"v(g)"}, std.fmt.comptimePrint(gate, .{ case[0], case[1] }), "(at g that can depend on the order in which the sources come on)", &noted)).?;
         try testing.expectEqual(case[2], noted);
-<<<<<<< HEAD
     }
 }
 
@@ -229,7 +210,5 @@ test "a gate that is let go from a rounded point leaves the state beside it" {
         try testing.expect(@abs(alone[0] - alone[1]) > 1.7);
         for (alone, beside[0..2]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-6);
         try testing.expectApproxEqAbs(1.199796, beside[2], 1e-3);
-=======
->>>>>>> 762b7ffd
     }
 }
