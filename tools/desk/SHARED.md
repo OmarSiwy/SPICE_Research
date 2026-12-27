@@ -4,6 +4,12 @@ You work for a lead, who alone merges, pushes `main` and VerA, and talks to the 
 Read first, in this order: `AGENTS.md` of your worktree (**binding, the sections "Build and test" and "Performance" above all**), `HANDOFF.md`
 sections 2 and 3, then the parts of `docs/` your brief names. Do not read the whole of `docs/`: search it.
 
+## One task, then you end (the owner, 27 December 2026)
+
+You have one task and are named after it. When it is done, or its time is over, you commit, write at most 15 lines for whoever comes after, end your jobs, report once and finish.
+One pass of tests, one correction, no further round. What you find beside your task is one line in `ISSUES.md` or the log, with its deck, and starts no work.
+Report in five lines: what is done, the commit, the numbers, what is not done, what the lead must decide. No reports in between unless you are stuck.
+
 ## The owner's preferences, which decide whether your work is merged
 
 The lead checks each on your diff and refuses the branch when one fails. Say in your report how each was met, or why it does not apply.
