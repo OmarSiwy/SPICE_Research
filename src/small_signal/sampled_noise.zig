@@ -238,13 +238,13 @@ fn Sweep(comptime T: type) type {
             }
             sweep.points.evaluate(context.circuit, context.layout, system, context.pool, context.width, context.site);
             const site = context.site;
-            const densities = probe.begin(site.io);
+            const densities = probe.begin(site.io, site.ledger);
             sweep.sources.evaluate(context.circuit, context.layout, sweep.points.x, sweep.points.stage.state.committed, context.pool);
             probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sweep.sources.count) * lanes);
 
             // Each lane's matrix: the stage's `C + w G` with `w = gamma h / 2`, the end's with
             // `closing h`, over `w`, which leaves conductances for the pivots' tests.
-            const factored = probe.begin(site.io);
+            const factored = probe.begin(site.io, site.ledger);
             const conductance = sweep.points.conductance();
             const capacitance = sweep.points.capacitance();
             const slots = sweep.matrix.len / lanes;
@@ -262,7 +262,7 @@ fn Sweep(comptime T: type) type {
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
             for (sweep.numeric.singular) |singular| if (singular) return false;
 
-            const solved = probe.begin(site.io);
+            const solved = probe.begin(site.io, site.ledger);
             @memset(sweep.wholes, 0);
             @memset(sweep.halves, 0);
             // The whole step and the second half side by side, then the first half from where the second began.

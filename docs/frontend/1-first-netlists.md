@@ -90,6 +90,6 @@ The corner is at 1 / (2 pi R C) = 159.155 kHz.
 
 1. The first line is a title, not an element.
 2. `m` is milli, `meg` is mega. `1M` is a thousandth.
-3. Every node needs a path to ground that direct current can take. A node that only capacitors hold has no operating point.
+3. Every node needs a path to ground that direct current can take. A node that only capacitors hold has no level of its own: it gets one, with a warning ([`.op`](7-analyses.md#op)), and a current into it has nowhere to go.
 
 Next: [the language in full](2-language.md).

@@ -21,6 +21,7 @@ const core = @import("core");
 const device = @import("device");
 const plan = @import("plan");
 const run = @import("run");
+const small_signal = @import("small_signal");
 const expression = @import("expression.zig");
 const names = @import("names.zig");
 const number = @import("number.zig");
@@ -36,6 +37,7 @@ const Code = @import("notes.zig").Code;
 const Cursor = @import("cursor.zig").Cursor;
 const Evaluator = expression.Evaluator;
 const Notes = @import("notes.zig").Notes;
+const unlessRefused = @import("notes.zig").unlessRefused;
 const Pass = passes.Pass;
 const Asked = @import("options.zig").Asked;
 const Place = @import("cursor.zig").Place;
@@ -137,9 +139,11 @@ pub const Asker = struct {
             .sens => {
                 const output, const against = try asker.quantity(cursor);
                 if (cursor.peek() != 0) return asker.refuse(.unsupported, cursor.place(), "the sensitivity of a small signal is not built", .{});
+                const gains = try gainsOf(arena, asker.built);
+                if (small_signal.parameters.count(&asker.built.circuit, gains) == 0) return asker.refuse(.form, control.card, "nothing in this circuit can be varied: a sensitivity is by the value of an R, C, L, V, I, E, F, G or H", .{});
                 // What has charges is a transistor or a diode; the linear sources and the coils have none.
                 for (asker.built.circuit.batches) |batch| if (device.productionOf(device.kindOf(batch)) != null and device.layoutOf(device.kindOf(batch)).site_count > 0) break try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "the sensitivity to what a transistor's or a diode's card says is not given", .{});
-                try asker.sens.append(arena, .{ .output = output, .against = against, .devices = try gainsOf(arena, asker.built) });
+                try asker.sens.append(arena, .{ .output = output, .against = against, .devices = gains });
                 try asker.query("sens", asker.sens.items.len - 1);
             },
             .pz => {
@@ -348,36 +352,30 @@ pub const Asker = struct {
 
     /// The row of the source called next: a current source's is the voltage that drives it.
     pub fn source(asker: *Asker, cursor: *Cursor) Error!@FieldType(Row("ac"), "source") {
-        _ = cursor.peek();
-        const at = cursor.place();
-        const word = cursor.word();
-        for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, word)) return .from(row);
-        return asker.refuse(.unknown, at, "no source is called '{s}'", .{word});
+        return asker.sourceCalled(cursor.called());
+    }
+
+    fn sourceCalled(asker: *Asker, called: @import("cursor.zig").Called) Error!@FieldType(Row("ac"), "source") {
+        for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, called.word)) return .from(row);
+        return asker.refuse(.unknown, called.at, "no source is called '{s}'", .{called.word});
     }
 
     /// `v(node)`, `v(node,node)` or `i(source)`: the unknown it is, and the one it is measured against, `.none` for ground.
     pub fn quantity(asker: *Asker, cursor: *Cursor) Error![2]core.UnknownId {
-        _ = cursor.peek();
-        const at = cursor.place();
-        const what = cursor.name();
-        if (!cursor.take('(')) return asker.refuse(.form, at, "an output is 'v(node)' or 'i(source)'", .{});
+        const at = cursor.nextPlace();
+        const word = cursor.word();
+        const letter = if (word.len == 1) std.ascii.toLower(word[0]) else 0;
+        const one, const other = try asker.evaluator.pair(cursor, at, letter);
+        if (letter == 'i') {
+            if (other.word.len != 0) return asker.refuse(.form, at, "an output 'i(source)' names one source", .{});
+            const row = (try asker.sourceCalled(one)).index();
+            if (asker.built.names.sources[row].drives) return asker.refuse(.unsupported, at, "the current of a current source is no unknown", .{});
+            return .{ .from(asker.built.circuit.voltage_sources.first_branch.index() + row), .none };
+        }
         const unknownOf = core.circuit.Circuit.unknownOf;
-        var against: core.UnknownId = .none;
-        const found: core.UnknownId = switch (what) {
-            names.of("v") => volts: {
-                const node_of = unknownOf(try asker.node(cursor));
-                if (cursor.take(',')) against = unknownOf(try asker.nodeOrGround(cursor));
-                if (against == node_of) return asker.refuse(.value, at, "both nodes of this output are one", .{});
-                break :volts node_of;
-            },
-            names.of("i") => current: {
-                const row = (try asker.source(cursor)).index();
-                if (asker.built.names.sources[row].drives) return asker.refuse(.unsupported, at, "the current of a current source is no unknown", .{});
-                break :current .from(asker.built.circuit.voltage_sources.first_branch.index() + row);
-            },
-            else => return asker.refuse(.form, at, "an output is 'v(node)' or 'i(source)'", .{}),
-        };
-        if (!cursor.take(')')) return asker.refuse(.form, cursor.place(), "a '(' without its ')'", .{});
+        const found = unknownOf(try asker.nodeCalled(one.word, one.at));
+        const against: core.UnknownId = if (other.word.len == 0 or names.isGround(names.of(other.word))) .none else unknownOf(try asker.nodeCalled(other.word, other.at));
+        if (against == found) return asker.refuse(.value, at, "both nodes of this output are one", .{});
         return .{ found, against };
     }
 
@@ -392,8 +390,7 @@ pub const Asker = struct {
 
     /// The node called next; ground is refused.
     fn node(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
-        _ = cursor.peek();
-        const at = cursor.place();
+        const at = cursor.nextPlace();
         return asker.nodeCalled(cursor.word(), at);
     }
 
@@ -424,7 +421,7 @@ pub const Asker = struct {
     }
 
     fn refuse(asker: *Asker, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
-        return asker.evaluator.notes.refuse(&asker.evaluator.outline.files, code, at, format, arguments);
+        return asker.evaluator.refuse(code, at, format, arguments);
     }
 
     fn fault(asker: *Asker, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error!void {
@@ -464,13 +461,12 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
         }
         if (pass.part != .all and (control.kind == .tran or control.kind == .trannoise or periodic.is(control.kind)) != (pass.part == .moving)) continue;
         var cursor = evaluator.outline.files.at(control.rest);
-        asker.ask(control, &cursor) catch |err| switch (err) {
-            error.Refused => {}, // it is in the notes, and the next card may have more to say
-            error.OutOfMemory => return err,
-        };
+        try unlessRefused(asker.ask(control, &cursor), {});
     }
     // A Monte Carlo of a deck that asks nothing is of its operating point.
-    if (asker.queries.items.len == 0 and pass.scatter != outlines.none and pass.part != .moving and pass.control == outlines.none and !asksMore(controls)) {
+    if (asker.queries.items.len == 0 and pass.scatter != outlines.none and pass.part != .moving and pass.control == outlines.none and for (controls) |control| {
+        if (asks(control.kind)) break false;
+    } else true) {
         asker.control = pass.scatter;
         try asker.query("op", 0);
     }
@@ -484,11 +480,8 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
 
 /// Whether any card asks for an analysis; refused where none does.
 pub fn asksAny(evaluator: *Evaluator) Error!void {
-    for (evaluator.outline.controls.items) |control| switch (control.kind) {
-        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise, .scatter => return,
-        .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft => {},
-    };
-    return refuse(evaluator, .form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
+    for (evaluator.outline.controls.items) |control| if (control.kind == .scatter or asks(control.kind)) return;
+    return evaluator.refuse(.form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
 }
 
 /// The row type of the analysis `name`.
@@ -534,15 +527,10 @@ fn gainsOf(arena: Allocator, built: *const Built) Allocator.Error!@FieldType(Row
     return gains.items;
 }
 
-/// Whether a card of `controls` asks for an analysis; an `.mc` alone does not.
-fn asksMore(controls: []const Control) bool {
-    for (controls) |control| switch (control.kind) {
-        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => return true,
-        .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft, .scatter => {},
+/// Whether a card of this kind asks for an analysis; one of a Monte Carlo's scatter asks of its runs alone.
+fn asks(kind: Control.Kind) bool {
+    return switch (kind) {
+        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => true,
+        .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft, .scatter => false,
     };
-    return false;
-}
-
-fn refuse(evaluator: *Evaluator, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
-    return evaluator.notes.refuse(&evaluator.outline.files, code, at, format, arguments);
 }

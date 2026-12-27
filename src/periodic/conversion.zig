@@ -168,7 +168,7 @@ pub fn Conversion(comptime T: type) type {
             const samples = conversion.sample_count;
             const site = context.site;
             assert(rhs.len == conversion.rhs.len);
-            const factored = probe.begin(site.io);
+            const factored = probe.begin(site.io, site.ledger);
             @memcpy(conversion.rhs, rhs);
             var omegas: [spectral.samples_max]f64 = undefined;
             const point_of_lane: [spectral.samples_max]u32 = @splat(0);
@@ -185,7 +185,7 @@ pub fn Conversion(comptime T: type) type {
             var pairs = try sparse_lu.factor(conversion.order.symbolic(), &conversion.factor, .{ .re = conversion.admittances.re, .im = conversion.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
             pairs += try conversion.factorMarch(gpa, context, omega);
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-            const solved = probe.begin(site.io);
+            const solved = probe.begin(site.io, site.ledger);
             // GMRES on the preconditioned system scaled by its tolerance: it stops at an estimate of 1.
             conversion.precondition(context, omega, direction, conversion.rhs, conversion.image);
             var norm: f64 = 0;

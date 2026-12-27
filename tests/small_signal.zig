@@ -722,6 +722,19 @@ test "DC sensitivities of v_o are the collection's adjoint and the central diffe
     try testing.expectEqual(@as(usize, 14), fields);
 }
 
+test "a sensitivity of a circuit in which nothing can be varied has no number and no point" {
+    // Oracle: by hand, its columns are its parameters, and there are none; the reader refuses such a card, a program on the library may ask.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var b: core.circuit.Builder = try .init(testing.allocator, .{ .nodes = 1, .name_bytes = 1 });
+    _ = b.node("a");
+    var circuit = try b.finish();
+    defer circuit.deinit();
+    const result = try sens.publish(arena.allocator(), &circuit, .{ .output = .from(0) }, &.{}, &.{});
+    try testing.expectEqual(0, result.npoints);
+    try testing.expectEqual(0, result.varnames.len);
+}
+
 test "AC sensitivities of v_o follow the central difference of the operating point and the AC response together" {
     // Oracle: the core's own AC response at p +- 1e-4 p, each from its own operating
     // point, differenced: it moves the operating point and every device's Jacobian with

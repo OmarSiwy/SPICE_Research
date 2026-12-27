@@ -2,7 +2,7 @@
 """The 170 circuits of the coverage on two programs, byte for byte, each with its analysis as a card: as they stand it lies in a `.control` block, which the command does not run, and two programs that both refuse a deck "agree".
 OURS=<circuit-spice> BEFORE=<circuit-spice of main> [SECONDS_MAX=100] coverage.py [part of a name]...     some minutes at six at once; a deck that BEFORE does not end in time is not compared, and is named
 The ledger's lines hold 66 of them by the driver. The oracle is BEFORE. The last line says how many were compared, how many are other, and how many gave no answer.
-Exit 1: other bytes, another exit code, or nothing compared."""
+Exit 1: other numbers, other words, another exit code, or nothing compared; which of them it is, is said."""
 import collections, hashlib, importlib.util, os, re, resource, signal, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
@@ -23,12 +23,13 @@ def run(program, deck, seconds):
     with tempfile.TemporaryDirectory(dir="/dev/shm") as folder:
         done = subprocess.run([program, deck, "out=out.data", "threads=1"], cwd=folder, capture_output=True, preexec_fn=bound)
         if done.returncode in (-signal.SIGKILL, -signal.SIGXCPU):
-            return "late", ""
+            return "late", "", b""
         # Not how long it will take and on how many at a time: that is the machine's, as it is just now.
-        text = hashlib.sha1(re.sub(rb"(?m)^(about|between|up to) .*$", b"", done.stdout + done.stderr))
+        words = re.sub(rb"(?m)^(about|between|up to) .*$|/dev/shm/\S*", b"", done.stdout + done.stderr)
+        numbers = hashlib.sha1()
         for name in sorted(os.listdir(folder)):
-            text.update(open(os.path.join(folder, name), "rb").read())
-        return done.returncode, text.hexdigest()[:10], (done.stdout + done.stderr)[-120:]
+            numbers.update(open(os.path.join(folder, name), "rb").read())
+        return done.returncode, numbers.hexdigest()[:10], words
 
 
 def main():
@@ -48,13 +49,14 @@ def main():
             if second is None:
                 count["not ended in time by BEFORE"] += 1
                 print(f"   late: {name}", flush=True)
-            elif first[:2] != second[:2]:
+            elif first != second:
                 other += 1
-                print(f"FAULT {name}: BEFORE {first[0]}, OURS {second[0]}; {second[-1]!r}", flush=True)
+                what = "other numbers" if first[:2] != second[:2] else "the same numbers, other WORDS"
+                print(f"FAULT {name}: {what}; BEFORE ends with {first[0]}, OURS with {second[0]}: {second[-1][-160:]!r}", flush=True)
             else:
                 count[{0: "compared whole", 1: "compared, given up by both", 2: "refused by both"}.get(first[0], f"exit {first[0]}")] += 1
                 if first[0]:
-                    print(f"   exit {first[0]}: {name}: {first[-1]!r}", flush=True)
+                    print(f"   exit {first[0]}: {name}: {first[-1][-120:]!r}", flush=True)
     print(f"{len(names)} circuits: {count['compared whole']} compared whole, {other} other; " + ", ".join(f"{number} {what}" for what, number in count.items() if what != "compared whole"))
     return bool(other) or not count["compared whole"]
 

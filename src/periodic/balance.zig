@@ -206,7 +206,7 @@ pub fn Balance(comptime T: type) type {
             for (0..context.accuracy.itl1) |iteration| {
                 balance.residualAt(context, omega, phase);
                 try balance.precondition(gpa, context, omega);
-                const solved = probe.begin(site.io);
+                const solved = probe.begin(site.io, site.ledger);
                 // GMRES on the system scaled by its tolerance, `reltol` of the
                 // right-hand side: it stops at an estimate of 1.
                 const tolerance = context.accuracy.reltol * norm(balance.rhs);
@@ -224,7 +224,7 @@ pub fn Balance(comptime T: type) type {
                 } else @memset(balance.step, 0);
                 krylov_iterations += balance.krylov.steps[0];
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, balance.krylov.steps[0]);
-                const converging = probe.begin(site.io);
+                const converging = probe.begin(site.io, site.ledger);
                 const step = balance.step;
                 const frequency_step = if (balance.autonomous) step[plane] else 0;
                 const settled = iteration > 0 and
@@ -264,7 +264,7 @@ pub fn Balance(comptime T: type) type {
             assembly.linearize(.iteration, context.circuit, context.layout, &balance.stage, balance.x, context.pool, context.width, context.site);
             assembly.limitedLanes(context.circuit, context.layout, &balance.stage, balance.limited);
             T.assemble(system, balance.stage, &balance.planes, balance.x[0..plane], context.pool, context.width, context.site);
-            const assembled = probe.begin(context.site.io);
+            const assembled = probe.begin(context.site.io, context.site.ledger);
             T.capacitance(system, &balance.stage, &balance.planes, context.pool, context.width);
             T.charges(system, &balance.stage, &balance.planes, balance.x[0..plane], balance.product, context.pool, context.width);
             @memset(balance.derived, 0);
@@ -279,7 +279,7 @@ pub fn Balance(comptime T: type) type {
         fn precondition(balance: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!void {
             const system = context.system;
             const site = context.site;
-            const factored = probe.begin(site.io);
+            const factored = probe.begin(site.io, site.ledger);
             const samples_count = balance.sample_count;
             plane_math.mean(balance.planes.jacobian, samples_count, balance.mean[0]);
             plane_math.mean(balance.planes.capacitance, samples_count, balance.mean[1]);

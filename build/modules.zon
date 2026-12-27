@@ -31,7 +31,7 @@
         // The operating point of a lane batch: Newton with limiting and the continuation ladder, as op and dc run it.
         .{ .name = "operating_point", .path = "src/operating_point/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly" } },
         // What the small-signal analyses share: G and C at operating points, G + jwC of frequency lanes, sweeps, noise sources, parameter derivatives.
-        .{ .name = "small_signal", .path = "src/small_signal/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly" } },
+        .{ .name = "small_signal", .path = "src/small_signal/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry" } },
         // What the periodic analyses share: the shooting flow, harmonic balance, the conversion matrix of PAC and PNOISE.
         .{ .name = "periodic", .path = "src/periodic/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "small_signal" } },
         // Many consecutive time steps of one transient iterated together, one a worker.
@@ -40,9 +40,9 @@
         // test checks its digits against C's snprintf, so `measure` links libc.
         .{ .name = "measure", .path = "src/output/measure/root.zig", .imports = .{"core"}, .link_libc = true },
         .{ .name = "output", .path = "src/output/root.zig", .imports = .{ "core", "measure" } },
-        .{ .name = "techniques", .glob = "src/technique", .contract = "technique", .imports = .{ "core", "probe", "exec", "solver", "device", "kernel", "assembly" } },
-        .{ .name = "analyses", .glob = "src/analysis", .contract = "analysis", .linked = "techniques", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "kernel", "assembly", "registry", "operating_point", "small_signal", "periodic", "window", "techniques" } },
-        .{ .name = "circuit_core", .path = "src/root.zig", .imports = .{ "core", "probe", "exec", "kernel", "analyses", "techniques" } },
+        .{ .name = "technique", .path = "src/technique/charge_flux_mna.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "kernel", "assembly" } },
+        .{ .name = "analyses", .glob = "src/analysis", .contract = "analysis", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "kernel", "assembly", "registry", "operating_point", "small_signal", "periodic", "window", "technique" } },
+        .{ .name = "circuit_core", .path = "src/root.zig", .imports = .{ "core", "probe", "exec", "kernel", "analyses", "technique" } },
         // The bench's circuit generators, which the case files build their circuits with.
         .{ .name = "circuits", .path = "src/bench/circuits/root.zig", .imports = .{ "core", "device" } },
         // The bench's cards, one module so that every case reads the same files.
@@ -60,30 +60,28 @@
         // The calibration: this host measured through the core's own kernels, as a machine file.
         .{ .name = "calibrate", .path = "src/calibrate/root.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver", "assembly", "plan" } },
         // The spine of a session: below every module it drives.
-        .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "operating_point", "small_signal", "techniques", "analyses", "window", "sched", "plan" } },
+        .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "operating_point", "small_signal", "technique", "analyses", "window", "sched", "plan" } },
         // A plain dump of one circuit and one analysis, for tests and tools: never a netlist.
         .{ .name = "description", .path = "src/description.zig", .imports = .{ "core", "device", "plan", "run" } },
         // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.
         .{ .name = "advise", .path = "src/advise/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "assembly", "registry", "circuits", "bench_cards", "plan", "forecast", "calibrate", "run" } },
         // The netlist reader: a front end like any other, which nothing above it is. It asks the modules it imports for what any front end may.
-        .{ .name = "frontend", .path = "src/frontend/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "plan", "run", "output" }, .link_libc = true },
+        .{ .name = "frontend", .path = "src/frontend/root.zig", .imports = .{ "core", "exec", "solver", "device", "small_signal", "plan", "run", "output" }, .link_libc = true },
         // The documents a suite checks, embedded so that an edit to one reruns it.
         .{ .name = "documents", .path = "docs/documents.zig", .tested = false },
         // The bench beside the spine: runs a case of bench/, records its regions and names the weakest.
         .{ .name = "bottleneck", .path = "src/bench/root.zig", .imports = .{ "core", "probe", "exec", "device", "registry", "plan", "run", "analyses" } },
 
         // The time windows' circuits, which tests/window.zig and research/window share.
-        .{ .name = "fixture", .path = "tests/fixtures/time_window.zig", .imports = .{ "core", "device", "exec", "probe", "solver", "assembly", "events", "techniques", "analyses", "run" }, .tested = false },
+        .{ .name = "fixture", .path = "tests/fixtures/time_window.zig", .imports = .{ "core", "device", "exec", "probe", "solver", "assembly", "events", "technique", "analyses", "run" }, .tested = false },
 
-        // Registries over tests/registry/: two that conform and four that must not compile, whose files are a conforming one's but for one declaration.
-        .{ .name = "fixture_techniques", .glob = "tests/registry/techniques", .contract = "technique", .imports = .{ "core", "exec", "assembly" } },
-        .{ .name = "fixture_analyses", .glob = "tests/registry/analyses", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques" } },
-        .{ .name = "fixture_technique_missing", .glob = "tests/registry/technique_missing", .contract = "technique", .imports = .{ "core", "exec", "assembly", "fixture_techniques" } },
-        .{ .name = "fixture_analysis_wrong", .glob = "tests/registry/analysis_wrong", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques", "fixture_analyses" } },
-        .{ .name = "fixture_analysis_signature", .glob = "tests/registry/analysis_signature", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques", "fixture_analyses" } },
-        .{ .name = "fixture_analysis_unlinked", .glob = "tests/registry/analysis_unlinked", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques", "fixture_analyses" } },
+        // Registries over tests/registry/: one that conforms and two that must not compile, whose files are a conforming one's but for one declaration.
+        .{ .name = "fixture_analyses", .glob = "tests/registry/analyses", .contract = "analysis", .imports = .{ "core", "registry" } },
+        .{ .name = "fixture_analysis_wrong", .glob = "tests/registry/analysis_wrong", .contract = "analysis", .imports = .{ "core", "registry", "fixture_analyses" } },
+        .{ .name = "fixture_analysis_signature", .glob = "tests/registry/analysis_signature", .contract = "analysis", .imports = .{ "core", "registry", "fixture_analyses" } },
         // Bench-case registries that must not compile.
         .{ .name = "fixture_case_missing", .glob = "tests/registry/case_missing", .contract = "case", .linked = "fixture_analyses", .imports = .{ "core", "probe", "registry" } },
+        .{ .name = "fixture_case_unlinked", .glob = "tests/registry/case_unlinked", .contract = "case", .linked = "fixture_analyses", .imports = .{ "core", "probe", "registry" } },
         .{ .name = "fixture_case_signature", .glob = "tests/registry/case_signature", .contract = "case", .linked = "fixture_analyses", .imports = .{ "core", "probe", "registry" } },
     },
 
@@ -116,6 +114,8 @@
         .{ .path = "kernels.zig" },
         .{ .path = "probe_counts.zig", .probe = .in },
         .{ .path = "probe_off.zig", .probe = .out },
+        // What is shared over the workers is offered to them: rounds counted, no clock.
+        .{ .path = "shared_work.zig" },
         .{ .path = "registry/lists.zig" },
         .{ .path = "devices.zig" },
         // The card path of a window on the host: its kernels thread by thread, its steps against the window's.
@@ -228,8 +228,6 @@
         .{ .path = "inner_nodes.zig" },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.
         .{ .path = "models.zig" },
-        .{ .path = "bypass/stage.zig", .probe = .in },
-        .{ .path = "bypass/spine.zig" },
         .{ .path = "static_pattern.zig" },
         .{ .path = "wave_lanes.zig" },
         .{ .path = "wave_order.zig" },
@@ -251,7 +249,7 @@
     // pinned because a side with more instructions but some packed ones is called NEGATIVE, and a real residue can be such a side.
     .codegen_pairs = .{
         "handle_index=IDENTICAL",       "lanes_select=FOLDED",       "lane_index=IDENTICAL",
-        "probe_off=FOLDED",             "rt_residual=EQUIVALENT",    "rt_residual_w4=IDENTICAL",
+        "probe_off=FOLDED",             "rt_linearize=EQUIVALENT",   "rt_linearize_w4=IDENTICAL",
         "exponential_w4=IDENTICAL",     "sum3_w4=IDENTICAL",         "multiply_w4=IDENTICAL",
         "dense_solve_w4=NEGATIVE",      "replay_solve_w4=NEGATIVE",
     },
@@ -272,12 +270,6 @@
             .message = "pss on tableau: requires R5 (adjoint_solves) R9 (matrix_free), which the combination does not provide",
         },
         .{
-            .name = "technique_missing",
-            .path = "tests/compile_fail/registry_entries.zig",
-            .under_test = "fixture_technique_missing",
-            .message = "tests/registry/technique_missing/loop.zig: missing declaration `pub const provides: core.requirements.Set`",
-        },
-        .{
             .name = "analysis_wrong",
             .path = "tests/compile_fail/registry_entries.zig",
             .under_test = "fixture_analysis_wrong",
@@ -290,10 +282,10 @@
             .message = "tests/registry/analysis_signature/dc.zig: declaration `depends` has type `fn () analysis.Prerequisites`, expected `pub fn depends(params: Params) registry.analysis.Prerequisites`",
         },
         .{
-            .name = "analysis_unlinked",
+            .name = "case_unlinked",
             .path = "tests/compile_fail/registry_entries.zig",
-            .under_test = "fixture_analysis_unlinked",
-            .message = "tests/registry/analysis_unlinked/tran.zig: declaration `default_technique` names `tableau`, which is no file of the linked registry",
+            .under_test = "fixture_case_unlinked",
+            .message = "tests/registry/case_unlinked/ring.zig: declaration `analysis` names `tableau`, which is no file of the linked registry",
         },
         .{
             .name = "case_missing",

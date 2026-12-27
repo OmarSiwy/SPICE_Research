@@ -21,10 +21,9 @@ const probe = @import("probe");
 const run = @import("run");
 const solver = @import("solver");
 const assembly = @import("assembly");
-const techniques = @import("techniques");
 const bottleneck = @import("bottleneck");
 const description = @import("description");
-const Technique = techniques.Module(.charge_flux_mna);
+const Technique = @import("technique");
 const Structure = solver.linear.held.Structure;
 
 /// The step's weight `run/admission.zig` cuts the tree at (`trial_weight`).

@@ -321,7 +321,7 @@ pub const Placer = struct {
             // ground too where the card does not heat itself.
             const count = extents_of.terminalsOf(placer.elaborator, placed);
             var terminals: [5]NodeId = undefined;
-            const written = @min(count, templates.references(letter));
+            const written = @min(count, extents_of.writtenOf(letter, placed));
             for (terminals[0..written], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
             if (letter == 'e') terminals[1] = try placer.metered(variant, letter, row, terminals[1]);
             if (count > written) terminals[written] = if (placer.cards[placed.card].grounded >> @intCast(written) & 1 == 1) core.circuit.ground else try placer.own(place);

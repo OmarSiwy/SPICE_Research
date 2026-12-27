@@ -128,7 +128,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         try takeLane(gpa, context, batch, &alone, lane);
         for (alone.x, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
         const outcome = try weighed.level(gpa, context, &alone, &batch.wires.?, true);
-        if (outcome.charged) try tellAdrift(gpa, context, &alone, &batch.ladder.records[lane]);
+        if (outcome.charged) try tellAdrift(gpa, context, &alone, outcome.unchecked, &batch.ladder.records[lane]);
         if (outcome.verdict == .lost) {
             batch.state.verdicts[lane] = .failed;
             batch.ladder.refuseSettled(lane);
@@ -246,7 +246,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             const outcome = try weighed.level(gpa, context, &alone, &batch.wires.?, alone.state.verdicts[0] == .converged);
             const lost = outcome.verdict == .lost;
             unlevelled = outcome.missing;
-            if (outcome.charged) try tellAdrift(gpa, context, &alone, &alone.ladder.records[0]);
+            if (outcome.charged) try tellAdrift(gpa, context, &alone, outcome.unchecked, &alone.ladder.records[0]);
             alone.state.verdicts[0] = if (lost) .failed else .converged;
             if (lost) alone.ladder.refuseSettled(0);
         }
@@ -321,7 +321,9 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
         assembly.linearize(.iteration, circuit, layout, &stage, at, pool, width, site);
         T.charges(&system, &stage, &planes, at[0..n], held, pool, width);
     }
-    for (islands) |node| charge[node.index()] = step[node.index()];
+    for (island_of, 0..) |island, row| if (island != adrift.no_island) {
+        charge[row] = step[row];
+    };
 
     // Without time where it can be: a linear circuit has one point with these charges, or none.
     const resting: charged.Own(T) = .{ .layout = layout, .system = &system, .stage = &stage, .planes = &planes };
@@ -352,11 +354,11 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
         while (state.running()) {
             assembly.linearize(.iteration, circuit, layout, &stage, next, pool, width, site);
             T.assembleTransient(&system, &stage, &planes, next[0..n], .{ .weights = &weight, .jacobian_step = jacobian_step, .history = history }, pool, width, site);
-            const factored = probe.begin(site.io);
+            const factored = probe.begin(site.io, site.ledger);
             const pairs = try sparse_lu.factor(&symbolic, &numeric, planes.jacobian, .of(context.accuracy), gpa, pool, width);
             state.fail(numeric.singular);
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-            const solved = probe.begin(site.io);
+            const solved = probe.begin(site.io, site.ledger);
             for (step, planes.residual) |*entry, residual| entry.* = -residual;
             sparse_lu.solve(&numeric, step, pool, width);
             assembly.limitedLanes(circuit, layout, &stage, state.limited);
@@ -390,8 +392,10 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
             const point = .{ .circuit = circuit, .layout = layout, .system = &system, .accuracy = context.accuracy };
             break :balances solver.nonlinear.balance.missing(scratch, point, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true }, 0) == null;
         };
-        // What Newton left of the step is made up by the next one, or an island would lose it for good.
-        for (islands) |node| charge[node.index()] -= h * planes.residual[node.index()];
+        // What Newton left of the step is made up by the next one, or an island would lose it for good: at a device's inner node as well.
+        for (island_of, 0..) |island, row| if (island != adrift.no_island) {
+            charge[row] -= h * planes.residual[row];
+        };
         // In so short a time a slow node has not moved either: what rests is found without time from here, or the steps go on.
         if (balances) @memcpy(stood, x);
         if (balances) switch (try charged.rest(T, gpa, context, resting, island_of, charge, x)) {
@@ -442,12 +446,14 @@ fn startLast(gpa: Allocator, context: anytype, alone: anytype) Allocator.Error!b
     return alone.state.verdicts[0] == .converged;
 }
 
-/// Notes in `record` that some node of the point of `alone` stands by its charge alone: whatever the volts, or else at this point, by its name.
-fn tellAdrift(gpa: Allocator, context: anytype, alone: anytype, record: anytype) Allocator.Error!void {
+/// Notes in `record` that some node of the point of `alone` stands by its charge alone: whatever the volts, or else at this point, by its name; before all the one whose level is `unchecked`.
+fn tellAdrift(gpa: Allocator, context: anytype, alone: anytype, unchecked: ?u32, record: anytype) Allocator.Error!void {
+    record.unchecked = unchecked != null;
+    record.stray = unchecked;
     const always = try adrift.of(gpa, context.circuit, context.pool, context.site, null);
     defer gpa.free(always);
     record.adrift = always.len > 0;
-    if (record.adrift) return;
+    if (record.adrift or record.unchecked) return;
     const here = try adrift.of(gpa, context.circuit, context.pool, context.site, alone.x);
     defer gpa.free(here);
     if (here.len > 0) record.stray = here[0].index();

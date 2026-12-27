@@ -65,14 +65,12 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
     assert(kernels.len == circuit.batches.len);
     assert(circuit.unknown_count >= 1);
     var instances: u32 = 0;
-    var classes: u32 = 0;
     for (circuit.batches, kernels) |batch, *kernel| {
         const kind = device.kindOf(batch);
         const model = device.modelOfKernel(kind);
         // The model's outputs, whatever kernel serves the card: the proxy ranks models.
         kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(model).linearize_count, .gated = device.gated(batch), .model = if (model == kind) "" else @tagName(model), .in_lanes = device.inLanes(kind), .replays = assembly.canReplay(batch) };
         instances += batch.instance_count;
-        classes += batch.class_count;
     }
     const linear: u32 = @intCast(circuit.voltage_sources.volts.len + circuit.resistors.siemens.len +
         circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len);
@@ -90,7 +88,6 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         .sweep = analysis.sweep,
         .chooses_start = analysis.chooses_start,
         .linear_parasitic_share = if (devices == 0) 0 else @as(f64, @floatFromInt(parasitics)) / @as(f64, @floatFromInt(devices)),
-        .duplicate_state_fraction = if (instances == 0) 0 else 1 - @as(f64, @floatFromInt(classes)) / @as(f64, @floatFromInt(instances)),
         .factor_pairs = counts.pairs,
         .dissected = if (dissected) |other| .{ .nonzeros = other.nonzeros, .pairs = other.pairs } else null,
         .rows_in_lanes = analysis.rows_in_lanes,
@@ -103,7 +100,6 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         .krylov_iterations = if (trial) |measured| measured.iterations else null,
         .scaled_condition = if (trial) |measured| measured.condition else null,
     };
-    assert(features.duplicate_state_fraction >= 0);
     assert(features.factor_nonzeros >= features.jacobian_nonzeros);
     return features;
 }

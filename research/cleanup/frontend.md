@@ -28,6 +28,8 @@ The last two are not in the sum.
 
 *Not code of the library: 362 lines.* `research/frontend/prototype.zig` is the first form of the reader. No build and no script knows it; `docs/FRONTEND.md`, its verdict (15a), two rows of `ideas.tsv` and a README name it, and quote its times. **Recommendation: yes**, the times stay where they are quoted.
 
+**Done, 26 December 2026** (`clean-reader`): the rows marked yes, and the prototype: 102 of the 9,216 code lines of `src/frontend`, tests not counted. The four settings, the chain of frames and the two unread fields had gone already, with other branches; what `spectra` and `measure` make of `v(x)` goes with the one reader of an output, section 4. `measure.list` keeps its `catch`: what stands behind it must be passed over.
+
 ## 2. What needs the owner's word
 
 Each takes a row of docs/OPTIMIZATIONS.md with it or weakens it.
@@ -39,6 +41,8 @@ Each takes a row of docs/OPTIMIZATIONS.md with it or weakens it.
 | Powers of ten in a table (`number.zig`) | 8 | C's `pow` gives the same bits, held by a test. What it costs on a deck of a million numbers is not measured | stay until it is |
 | Reading by four workers from 2 MB on (`template.zig`, `files.zig`) | some 40, a guess | since 25 December it reaches a user: a mesh of 330 by 330 in 72 ms for 95, SkyWater's kit in 14.6 for 16.7 | stay |
 | Cards prepared side by side; a body once a value set; limits of bins; names as their own keys; marks of words by 64 bytes | 200 and more, a guess | their rows, and `logic_10k` read in 1.0 to 1.6 ms | stay |
+
+**Done, 26 December 2026** (`reader-approved`): the halved paths and `digit`, 5 lines; reading takes the same instructions, to nine in 41 million. Two stay, by what they cost. The question whether the table is empty: without it 11 instructions more a card, 0.8% of reading a row of 30,000 resistors and 1.0% of as many coils. The text on 64 bytes: 0.997 to 1.014 of the time without it, and no line saved.
 
 ## 3. The traps
 
@@ -67,7 +71,9 @@ Each takes a row of docs/OPTIMIZATIONS.md with it or weakens it.
 2. **A transient's card read once.** Its step and end are worked out in `options`, `session`, `spectra` and `measure`, by the cursor each time. One table of the deck's transients, made with the options: 12 lines, and a place where the next word of `.tran` is added once. **Recommendation: yes, with the next change to `.tran`.**
 3. **`answers.zig` in two.** It collects the runs, and it cuts, joins and turns the columns of a result, which `naming`, `periodic` and `ports` do as well. The columns' part, 120 lines, belongs beside `naming.picked`; one way to add a column would then do for four, some 20 lines less. *Not checked* how far the four agree. **Recommendation: yes, but as a move first and a merge after.**
 
-**Files with two owners:** `answers.zig` (above); `behaviour.zig` holds sources by formula, and the noise of plain resistors with the impedance of ports; `starts.zig` where a circuit starts, and the search for a loop of coils after a failed run; `root.zig` the deck, and the printing of results; `cards.zig` evaluates cards and knows facts of single models, whose like stand in `models.zig`.
+**Done, 26 December 2026** (`one-output`): 1 and 3. *One reader of an output:* `Evaluator.pair` reads the two names for a measurement, a spectrum and the analyses, `plots.columnOf` makes the column's name; 5 lines and not 25, for `expression` reads keys into a formula and `.save` any number of names, and both kept their own. A wrong output is told in one sentence. *`answers.zig` in two:* what a deck saves is `saved.zig`, what cuts and turns a plot `plots.zig`. Nothing was merged behind the move: `join` puts a scale before one point, `withInside` hangs columns behind every point, `parted` sums squares by element, and the three have no line in common.
+
+**Files with two owners:** `behaviour.zig` holds sources by formula, and the noise of plain resistors with the impedance of ports; `starts.zig` where a circuit starts, and the search for a loop of coils after a failed run; `root.zig` the deck, and the printing of results; `cards.zig` evaluates cards and knows facts of single models, whose like stand in `models.zig`.
 
 **The order to read in:** `names`, `number`, `cursor`, `index`, `files`; `outline`, `walk`; `template`; `expression`, `builtin`, `formula`; `elaborate` with `passive`, `source`, `cards`, `models`, `calls`; `extent`, `place`; then `options`, `passes`, `session`; `runs`, `answers`, `naming`; `measure`, `spectra`, `periodic`, `ports` last.
 

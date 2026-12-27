@@ -26,6 +26,12 @@ const island = "vi i1 0 5\nci1 i1 i2 1p\nci2 i2 0 3p\n";
 
 /// The volts of `nodes` at the operating point of `cards`, or null where it has none.
 fn rest(comptime nodes: []const []const u8, cards: []const u8) !?[nodes.len]f64 {
+    var noted: bool = undefined;
+    return restNoting(nodes, cards, "", &noted);
+}
+
+/// The same, and into `noted` whether a note to the user holds `words`.
+fn restNoting(comptime nodes: []const []const u8, cards: []const u8, words: []const u8, noted: *bool) !?[nodes.len]f64 {
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -39,6 +45,7 @@ fn rest(comptime nodes: []const []const u8, cards: []const u8) !?[nodes.len]f64 
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
     const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
+    noted.* = for (notes.rows.items) |note| (if (std.mem.find(u8, note.text, words) != null) break true) else false;
     if (told.statuses[0] != .complete) return null;
     var volts: [nodes.len]f64 = undefined;
     for (&volts, nodes) |*value, node| value.* = for (told.results[0].varnames, told.results[0].data) |name, volt| {
@@ -204,6 +211,24 @@ test "a wire that acts back on itself through what it drives comes to its level"
     }
 }
 
+test "a wire's resistors drawn together move no level" {
+    // Oracle: the same circuit with the wire as one node. A stage between two shut transistors has its gate on a wire, and a little of its output comes back by charge, as in
+    // `digital_pll`, whose net behind such a wire stood 0.11 V off without a word. Main had the output 0.25 mV off at 1 ohm, no point at a milli-ohm, and none at these tolerances.
+    // Once more with the resistances of the gates and of the bulk, whose inner nodes are of the wire too: 8 uV off at 33 ohm and no point at 1, while such a card's state passed for a charge.
+    inline for (.{ "", " rgatemod=1 rshg=0.1", " rgatemod=1 rshg=0.1 rbodymod=1" }) |inner| {
+        const stage = "va a 0 1.2\nmt x a a a pch w=1u l=100n\nmp x g o a pch w=1u l=100n\nmn y g o 0 nch w=650n l=100n\nmb y 0 0 0 nch w=650n l=100n\n" ++
+            "c1 g 0 0.3f\nc4 o g 0.18f\nc5 o 0 3f\n.model nch nmos(level=54 toxe=1.8n vth0=0.3 k1=0.5" ++ inner ++ ")\n.model pch pmos(level=54 toxe=1.8n vth0=-0.35 k1=0.5" ++ inner ++ ")\n" ++
+            ".options reltol=1e-7 vntol=1e-9 abstol=1e-15\n";
+        const nodes: []const []const u8 = &.{ "v(g)", "v(o)", "v(x)", "v(y)" };
+        const drawn = (try rest(nodes, stage ++ "c2 g 0 0.4f\nc3 g a 0.2f\n")).?;
+        inline for (.{ "33", "1", "1m", "1u" }) |ohms| {
+            errdefer std.debug.print("{s} ohm{s}\n", .{ ohms, inner });
+            const volts = (try rest(nodes, stage ++ "c2 w 0 0.4f\nc3 w a 0.2f\nr1 w g " ++ ohms ++ "\n")).?;
+            for (drawn, volts) |want, got| try testing.expectApproxEqAbs(want, got, 1e-6);
+        }
+    }
+}
+
 test "beside a wire that is weighed a gate whose charge is summed along its path stays where the slow rise put it" {
     // Oracle: the same circuit without the wire. The charge of a transistor of level 1 to 3 with an oxide hangs on how its volts came on (C14), and is no function of where
     // they are: weighed as one it moved a gate of `pc_frame` by 96 mV. The wire beside it has its own level, by hand the 1.8 V behind its leak.
@@ -212,4 +237,47 @@ test "beside a wire that is weighed a gate whose charge is summed along its path
     const beside = (try rest(&.{ "v(g)", "v(o)", "v(w0)" }, gate ++ "rl w0 d 1e12\nrw w0 w1 100u\ncw w1 0 1p\n")).?;
     for (alone, beside[0..2]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-9);
     try testing.expectApproxEqAbs(1.8, beside[2], 1e-3);
+}
+
+test "a wire whose level hangs on the path of a gate's charge is told by its name, and no other is" {
+    // Oracle: the kind of the charge. One that a transistor sums along its path (DECISIONS M6) is no function of the volts, so no balance at the end checks the level; without an oxide the
+    // transistor has none, and the capacitors leave half of the supply.
+    inline for (.{ .{ " tox=20n", true }, .{ "", false } }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var noted: bool = undefined;
+        const cards = "vd d 0 1.8\nrd d o 10k\nm1 o h 0 0 n w=5u l=1u\n.model n nmos level=1 vto=0.5 kp=100u" ++ case[0] ++ "\nc1 d g 5f\nc2 g 0 5f\nrw g h 10m\n";
+        const volts = (try restNoting(&.{"v(g)"}, cards, "the level of the operating point at h could not be checked", &noted)).?;
+        try testing.expectEqual(case[1], noted);
+        if (!case[1]) try testing.expectApproxEqAbs(0.9, volts[0], 1e-6);
+    }
+}
+
+test "a gate behind its own resistance keeps the charge it began with, through every step to its rest" {
+    // Oracle: ngspice 45's own BSIM4 in a transient whose supply rises over 1 us, from zero volts: the gate at 0.592527 V, the output at 0.070882 to 0.070883. Of 10 milli-ohm
+    // squares each step lost what Newton had left at the inner gate: 0.5955 and 0.0481 V. Beside a loop that comes to no rest from zero volts the settling starts
+    // around the held gate, and the inner one was given its charge of that point: 0.1669 V. All were told as complete.
+    const cards = ".model n nmos level=54 toxe=1.8n toxm=1.8n toxp=1.5n k1=0.5 k2=-0.1 u0=300 vth0=0.3 vsat=1.5e5 rgatemod=1 rshg={sheet}\n" ++
+        ".model p pmos level=54 toxe=1.8n toxm=1.8n toxp=1.5n k1=0.5 k2=-0.1 u0=100 vth0=-0.35 vsat=1.2e5 rgatemod=1 rshg={sheet}\n.param sheet=";
+    const stage = "\nv1 vdd 0 1.2\nc1 g vdd 1f\nm1 y g 0 0 n w=0.4u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u\nm2 y g vdd vdd p w=0.8u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u\n";
+    const loop = "b9 o 0 v=1.65-1.65*tanh(100*(v(x)-1.2))\nr9 o x 1k\nr8 x 0 9k\n";
+    inline for (.{ "0.01" ++ stage, "10" ++ stage ++ ".options reltol=1e-6\n", "10" ++ stage ++ loop }, 0..) |rest_of, at| {
+        errdefer std.debug.print("deck {d}\n", .{at});
+        const volts = (try rest(&.{ "v(g)", "v(y)" }, cards ++ rest_of)).?;
+        try testing.expectApproxEqAbs(0.592527, volts[0], 5e-6);
+        try testing.expectApproxEqAbs(0.070883, volts[1], 1e-6);
+    }
+}
+
+test "a varactor on a gate that floats holds its level whatever the tolerances are" {
+    // Oracle: ngspice 45 with `mosvar.va` through openvaf, the supply raised over 1 us from zero volts: 0.304231 V. `espice`: 0.3021 to 0.3660 V by reltol, gmin or a
+    // resistor elsewhere, while the varactor passed for a device that sums a charge along its path; beside a transistor that is one, 0.3044 to 0.3086 until each step kept its charge.
+    if (!@hasField(@import("device").Kind, "mosvar")) return error.SkipZigTest;
+    const cards = ".model cv mosvar(level=1000 lmin=0.1u lmax=10u wmin=0.1u wmax=100u vfbo=-0.04 nsubo=3.8e23 rshs=700 rend=4e-4 uac=0.06 cfrl=1e-9 toxo=7n rshg=0)\n" ++
+        "v1 vdd 0 1.2\nn1 g b 0 cv w=5u l=0.5u\nr1 b 0 1k\nm1 y0 g0 vdd vdd p w=0.8u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u\nm2 y1 g vdd vdd p w=0.8u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u\n" ++
+        ".model p pmos level=54 toxe=1.8n toxm=1.8n toxp=1.5n k1=0.5 k2=-0.1 u0=100 vth0=-0.35 vsat=1.2e5 rdsw=400";
+    inline for (.{ "\n", " rgatemod=1 rshg=10\n" }) |gate| inline for (.{ "", ".options reltol=1e-6\n", ".options gmin=1e-15\n" }) |options| {
+        errdefer std.debug.print("{s}{s}", .{ gate, options });
+        const volts = (try rest(&.{"v(g)"}, cards ++ gate ++ options)).?;
+        try testing.expectApproxEqAbs(0.304231, volts[0], 5e-6);
+    };
 }

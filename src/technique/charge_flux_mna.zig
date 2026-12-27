@@ -413,7 +413,7 @@ pub fn stampLinear(
     const lane_count = planes.lane_count;
     assert(stage.lane_count == lane_count);
     assert(volts.len == circuit.voltage_sources.volts.len * lane_count);
-    const scope = probe.begin(site.io);
+    const scope = probe.begin(site.io, site.ledger);
     kernel.reduce.run(pool, width, system.conductance.step, stage.cells, planes.conductance_step, lane_count);
     kernel.reduce.run(pool, width, system.capacitance.step, stage.cells, planes.capacitance_step, lane_count);
     kernel.reduce.run(pool, width, system.charges.step, stage.cells, planes.charge_offset, lane_count);
@@ -453,7 +453,7 @@ pub fn assemble(
     const lane_count = planes.lane_count;
     assert(stage.lane_count == lane_count);
     assert(x.len == @as(usize, system.unknown_count) * lane_count);
-    const scope = probe.begin(site.io);
+    const scope = probe.begin(site.io, site.ledger);
     pull(system, &stage, planes, x, .rest, .{ .weights = &.{}, .jacobian_step = planes.conductance_step, .history = &.{} }, pool, width);
     const slots = system.conductance.pattern.slotCount() + system.unknown_count;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);
@@ -543,7 +543,7 @@ pub fn assembleTransient(
     assert(step.weights.len == lane_count);
     assert(x.len == @as(usize, system.unknown_count) * lane_count);
     assert(step.jacobian_step.len == planes.jacobian.len);
-    const scope = probe.begin(site.io);
+    const scope = probe.begin(site.io, site.ledger);
     pull(system, stage, planes, x, .step, step, pool, width);
     const slots = system.conductance.pattern.slotCount() + system.capacitance.pattern.slotCount() + 2 * system.unknown_count;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);
@@ -606,7 +606,7 @@ pub fn assembleAhead(system: *const System, stage: *const assembly.Stage, planes
     assert(weights.len == lane_count);
     assert(x.len == @as(usize, system.unknown_count) * lane_count);
     assert(jacobian_step.len == planes.jacobian.len);
-    const scope = probe.begin(site.io);
+    const scope = probe.begin(site.io, site.ledger);
     pull(system, stage, planes, x, .ahead, .{ .weights = weights, .jacobian_step = jacobian_step, .history = &.{} }, pool, width);
     const slots = system.conductance.pattern.slotCount() + system.capacitance.pattern.slotCount() + 2 * system.unknown_count;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);

@@ -15,11 +15,10 @@ const std = @import("std");
 const assert = std.debug.assert;
 
 /// Where the elements of one batch report. Element `e` of its columns is an
-/// element of lane `(offset + e) % lanes.len`, or of `elements[e] % lanes.len` where they were taken together.
+/// element of lane `e % lanes.len`, or of `elements[e] % lanes.len` where they were taken together.
 pub const Flags = struct {
     /// One flag a lane, only ever set here, so that chunks may share it.
     lanes: []bool,
-    offset: usize = 0,
     elements: ?[]const u32 = null,
     unknown_count: u8,
 };
@@ -55,7 +54,7 @@ fn markOne(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]cons
     for (iterate[0..flags.unknown_count], point[0..flags.unknown_count]) |at, evaluated| {
         if (at[element] == evaluated[element]) continue;
         if (rebuilt(flags.unknown_count, iterate, point, at[element], evaluated[element], element)) continue;
-        const lane = (if (flags.elements) |taken| taken[element] else flags.offset + element) % flags.lanes.len;
+        const lane = (if (flags.elements) |taken| taken[element] else element) % flags.lanes.len;
         @atomicStore(bool, &flags.lanes[lane], true, .monotonic);
         return;
     }
@@ -93,9 +92,9 @@ test "a moved element flags its lane alone, a rebuilt terminal none, at every pl
         const evaluated: [3][*]const f64 = .{ &point[0], &point[1], &point[2] };
         var lanes: [5]bool = @splat(false);
         // In two calls, as two chunks of a batch run.
-        const flags: Flags = .{ .lanes = lanes[0..lane_count], .offset = 3, .unknown_count = 3 };
+        const flags: Flags = .{ .lanes = lanes[0..lane_count], .unknown_count = 3 };
         mark(flags, &at, &evaluated, 0, 9);
         mark(flags, &at, &evaluated, 9, count);
-        for (lanes[0..lane_count], 0..) |flag, lane| try testing.expectEqual(moves and (3 + element) % lane_count == lane, flag);
+        for (lanes[0..lane_count], 0..) |flag, lane| try testing.expectEqual(moves and element % lane_count == lane, flag);
     };
 }

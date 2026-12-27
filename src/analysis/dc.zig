@@ -29,7 +29,7 @@
 //! vstart vstop vincr`); build brief 4.5.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const static`, `pub const reduces`
+//! - `pub const name`, `pub const requires`, `pub const family`, `pub const static`, `pub const reduces`
 //! - `pub const iterations_estimate`: the planner's guess of Newton iterations per point.
 //! - `pub const sweeps`: a sweep's points are ordered, so each may start from the one before.
 //! - `pub const segment_points_min`, `pub const segments_max`: how a warm sweep is cut.
@@ -40,7 +40,7 @@
 //!     - `pub fn count(params: Params) u32`, `pub fn value(params: Params, index: u32) f64`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub const Context`: what one lane batch runs on (`operating_point.zig`).
-//! - `pub fn run(comptime technique: techniques.Tag, gpa: Allocator, context: Context(...), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
+//! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
 
 const std = @import("std");
@@ -48,7 +48,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const techniques = @import("techniques");
+const technique = @import("technique");
 const registry = @import("registry");
 const exec = @import("exec");
 const solver = @import("solver");
@@ -61,12 +61,6 @@ pub const name = "dc";
 
 /// What an operating point needs, R2 and R3: A02's box for a sweep.
 pub const requires: core.requirements.Set = .initMany(&.{ .analytic_jacobians, .smoothness });
-
-/// The formulation a sweep is written in unless the plan says otherwise.
-pub const default_technique = .charge_flux_mna;
-
-/// Sweeps of one circuit are independent, and so are their points.
-pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of sweeps as.
 pub const family = .operating_point;
@@ -165,14 +159,13 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 /// them before it returns; the waveform is grown with `gpa`. Errors:
 /// `OutOfMemory`. Asserts that `outcome` holds waveforms.
 pub fn run(
-    comptime technique: techniques.Tag,
     gpa: Allocator,
-    context: Context(techniques.Module(technique)),
+    context: Context(technique),
     lanes: registry.analysis.Lanes,
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = techniques.Module(technique);
+    const T = technique;
     const site = context.site;
     const count = lanes.count();
     const n: usize = context.system.unknown_count;
@@ -180,7 +173,7 @@ pub fn run(
     // B4's shared factor is a mode of its own over independent points.
     if (context.sweep == .warm and context.estimator != .multilevel) return runWarm(T, gpa, context, lanes, table, outcome);
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var total: u32 = 0;
     for (0..count) |lane| total += table[lanes.parameterRow(lane)].count();
     const points = try gpa.alloc(operating_point.Point, total);
@@ -203,7 +196,7 @@ pub fn run(
     batch.stampStepSize(context);
     try batch.solve(gpa, context);
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     var first: u32 = 0;
     for (lanes.rows, 0..) |row, lane| {
         const sweep = table[lanes.parameterRow(lane)];
@@ -222,6 +215,7 @@ pub fn run(
             if (index == 0) outcome.continuation[row.index()].undecided = batch.ladder.records[point].undecided;
             if (batch.ladder.records[point].adrift) outcome.continuation[row.index()].adrift = true;
             if (batch.ladder.records[point].stray) |node| outcome.continuation[row.index()].stray = node;
+            if (batch.ladder.records[point].unchecked) outcome.continuation[row.index()].unchecked = true;
             if (batch.state.verdicts[point] != .converged) outcome.continuation[row.index()].unbalanced = batch.ladder.records[point].unbalanced;
         }
         outcome.converged[row.index()] = converged;
@@ -295,7 +289,7 @@ fn runWarm(
     const count = lanes.count();
     const n: usize = context.system.unknown_count;
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var segment_count: u32 = 0;
     var total: u32 = 0;
     for (0..count) |lane| {
@@ -372,7 +366,7 @@ fn runWarm(
         solveSegment(T, &warm, @intCast(index), context.site.worker, reached) catch return error.OutOfMemory;
     }
 
-    const published = probe.begin(site.io);
+    const published = probe.begin(site.io, site.ledger);
     var first: usize = 0;
     var segment_at: usize = 0;
     for (lanes.rows, 0..) |row, lane| {
@@ -392,6 +386,7 @@ fn runWarm(
             small_pivot = last.small_pivot orelse small_pivot;
             if (last.adrift) outcome.continuation[row.index()].adrift = true;
             if (last.stray) |node| outcome.continuation[row.index()].stray = node;
+            if (last.unchecked) outcome.continuation[row.index()].unchecked = true;
             if (last.converged_on == null) outcome.continuation[row.index()].unbalanced = last.unbalanced;
         }
         outcome.converged[row.index()] = std.mem.allEqual(bool, settled[first..][0..sweep.count()], true);
@@ -453,7 +448,7 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
     context.site.worker = worker;
     const site = context.site;
 
-    const gathered = probe.begin(site.io);
+    const gathered = probe.begin(site.io, site.ledger);
     var batch: operating_point.Batch(T) = try .init(gpa, context, 1);
     defer batch.deinit(gpa);
     const last = try gpa.alloc(f64, n + 1);

@@ -71,7 +71,7 @@ pub fn ready(window: anytype, context: anytype, lane: anytype, round: u32) void 
     next.changed = false;
     next.heard = next.known;
     if (!next.known.ended) {
-        const controlled = probe.begin(site.io);
+        const controlled = probe.begin(site.io, site.ledger);
         if (joins) {
             // The step's start is `successor` as the step before left it; what follows it is a guess.
             const from = next.successor;

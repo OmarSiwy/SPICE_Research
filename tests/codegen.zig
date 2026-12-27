@@ -14,9 +14,9 @@
 //!   pair: `build.zig` checks that the assembly holds a packed 256-bit divide, which only
 //!   the wide instantiation can emit.
 //! - Kernel bodies through `exec.mapRange` (one chunk of `exec.map`), each against the
-//!   same arithmetic written by hand: `gen_rt_residual` at width 1 (the scalar family's
+//!   same arithmetic written by hand: `gen_rt_linearize` at width 1 (the scalar family's
 //!   width-1 oracle, request 12), and at width 4, where the hand side is explicit
-//!   `@Vector(4, f64)` code, `gen_rt_residual_w4`, `gen_exponential_w4`, `gen_sum3_w4`.
+//!   `@Vector(4, f64)` code, `gen_rt_linearize_w4`, `gen_exponential_w4`, `gen_sum3_w4`.
 //! - Lane-group bodies at width 4 against explicit `@Vector(4, f64)` code: the dense
 //!   LU's solve (`gen_dense_solve_w4`), the sparse replay's solve
 //!   (`gen_replay_solve_w4`) and the product `y = A x` (`gen_multiply_w4`).
@@ -93,7 +93,7 @@ export fn hand_lane_index(plane: [*]const f64, entry_count: usize, lane: usize, 
 export fn gen_probe_off(io: *const anyopaque, ledger: *anyopaque, values: [*]f64, len: usize, worker: u32, query: u32) void {
     const typed_io: *const std.Io = @ptrCast(@alignCast(io));
     const typed_ledger: *probe.Ledger = @ptrCast(@alignCast(ledger));
-    const scope = probe.begin(typed_io.*);
+    const scope = probe.begin(typed_io.*, typed_ledger);
     for (values[0..len]) |*value| value.* = value.* * 0.5 + 1;
     probe.end(scope, typed_io.*, typed_ledger, worker, @fromBackingInt(query), .evaluate, len);
 }
@@ -121,28 +121,33 @@ inline fn applyBody(comptime W: usize, voltage: []const f64, scale: []const f64,
     }
 }
 
-export fn gen_rt_residual(p: [*]const f64, n: [*]const f64, r0: [*]const f64, f_p: [*]f64, f_n: [*]f64, len: usize, tc1: f64, tnom: f64, temperature: f64) void {
-    const K = kernel.evaluate.Evaluate(device.Device(.rt), .residual);
-    exec.mapRange(K, 1, .{ p[0..len], n[0..len], r0[0..len] }, .{ f_p[0..len], f_n[0..len] }, .{ .tc1 = tc1, .tnom = tnom, .temperature = temperature }, 0, len);
+export fn gen_rt_linearize(p: [*]const f64, n: [*]const f64, r0: [*]const f64, f_p: [*]f64, f_n: [*]f64, g_pp: [*]f64, g_pn: [*]f64, g_np: [*]f64, g_nn: [*]f64, len: usize, tc1: f64, tnom: f64, temperature: f64) void {
+    const K = kernel.evaluate.Evaluate(device.Device(.rt));
+    exec.mapRange(K, 1, .{ p[0..len], n[0..len], r0[0..len] }, .{ f_p[0..len], f_n[0..len], g_pp[0..len], g_pn[0..len], g_np[0..len], g_nn[0..len] }, .{ .tc1 = tc1, .tnom = tnom, .temperature = temperature }, 0, len);
 }
 
-export fn hand_rt_residual(p: [*]const f64, n: [*]const f64, r0: [*]const f64, f_p: [*]f64, f_n: [*]f64, len: usize, tc1: f64, tnom: f64, temperature: f64) void {
+export fn hand_rt_linearize(p: [*]const f64, n: [*]const f64, r0: [*]const f64, f_p: [*]f64, f_n: [*]f64, g_pp: [*]f64, g_pn: [*]f64, g_np: [*]f64, g_nn: [*]f64, len: usize, tc1: f64, tnom: f64, temperature: f64) void {
     for (0..len) |i| {
         const voltage = p[i] - n[i];
         const conductance = 1 / (r0[i] * (1 + tc1 * (temperature - tnom)));
         const current = voltage * conductance;
+        const negated = -conductance;
         const returned = -current;
         f_p[i] = current;
         f_n[i] = returned;
+        g_pp[i] = conductance;
+        g_pn[i] = negated;
+        g_np[i] = negated;
+        g_nn[i] = conductance;
     }
 }
 
-export fn gen_rt_residual_w4(p: [*]const f64, n: [*]const f64, r0: [*]const f64, f_p: [*]f64, f_n: [*]f64, len: usize, first: usize, end: usize, tc1: f64, tnom: f64, temperature: f64) void {
-    const K = kernel.evaluate.Evaluate(device.Device(.rt), .residual);
-    exec.mapRange(K, 4, .{ p[0..len], n[0..len], r0[0..len] }, .{ f_p[0..len], f_n[0..len] }, .{ .tc1 = tc1, .tnom = tnom, .temperature = temperature }, first, end);
+export fn gen_rt_linearize_w4(p: [*]const f64, n: [*]const f64, r0: [*]const f64, f_p: [*]f64, f_n: [*]f64, g_pp: [*]f64, g_pn: [*]f64, g_np: [*]f64, g_nn: [*]f64, len: usize, first: usize, end: usize, tc1: f64, tnom: f64, temperature: f64) void {
+    const K = kernel.evaluate.Evaluate(device.Device(.rt));
+    exec.mapRange(K, 4, .{ p[0..len], n[0..len], r0[0..len] }, .{ f_p[0..len], f_n[0..len], g_pp[0..len], g_pn[0..len], g_np[0..len], g_nn[0..len] }, .{ .tc1 = tc1, .tnom = tnom, .temperature = temperature }, first, end);
 }
 
-export fn hand_rt_residual_w4(p: [*]const f64, n: [*]const f64, r0: [*]const f64, f_p: [*]f64, f_n: [*]f64, len: usize, first: usize, end: usize, tc1: f64, tnom: f64, temperature: f64) void {
+export fn hand_rt_linearize_w4(p: [*]const f64, n: [*]const f64, r0: [*]const f64, f_p: [*]f64, f_n: [*]f64, g_pp: [*]f64, g_pn: [*]f64, g_np: [*]f64, g_nn: [*]f64, len: usize, first: usize, end: usize, tc1: f64, tnom: f64, temperature: f64) void {
     _ = len;
     std.debug.assert(first <= end);
     std.debug.assert((end - first) % 4 == 0);
@@ -151,9 +156,14 @@ export fn hand_rt_residual_w4(p: [*]const f64, n: [*]const f64, r0: [*]const f64
         const voltage = @as(V4, p[i..][0..4].*) - @as(V4, n[i..][0..4].*);
         const conductance = @as(V4, @splat(1)) / (@as(V4, r0[i..][0..4].*) * @as(V4, @splat(1 + tc1 * (temperature - tnom))));
         const current = voltage * conductance;
+        const negated = -conductance;
         const returned = -current;
         f_p[i..][0..4].* = current;
         f_n[i..][0..4].* = returned;
+        g_pp[i..][0..4].* = conductance;
+        g_pn[i..][0..4].* = negated;
+        g_np[i..][0..4].* = negated;
+        g_nn[i..][0..4].* = conductance;
     }
 }
 

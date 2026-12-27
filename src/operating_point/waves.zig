@@ -204,7 +204,7 @@ pub fn start(comptime T: type, gpa: Allocator, graph: *const Graph, pass: Pass(T
     var census: Census = .{ .waves = waves.waveCount(), .largest = waves.largest, .torn = graph.torn, .left = graph.left };
     for (0..waves.waveCount()) |wave| {
         const blocks = waves.blocksOf(@intCast(wave));
-        const recalled = probe.begin(site.io);
+        const recalled = probe.begin(site.io, site.ledger);
         const leaders = recall(T, graph, pass, &scratch, blocks);
         const ranges = scratch.instancesOf(graph, leaders, @intCast(wave));
         for (ranges) |range| assembly.seedInstances(pass.circuit, pass.layout, pass.stage, pass.x, range.batch, range.first, range.end, pass.pool);
@@ -213,7 +213,7 @@ pub fn start(comptime T: type, gpa: Allocator, graph: *const Graph, pass: Pass(T
         var iteration: u32 = 0;
         while (std.mem.findScalar(bool, scratch.running, true) != null and iteration < iterations_max) : (iteration += 1) {
             for (ranges) |range| assembly.linearizeInstances(pass.circuit, pass.layout, pass.stage, pass.x, range.batch, range.first, range.end, pass.pool, pass.width, site);
-            const stepped = probe.begin(site.io);
+            const stepped = probe.begin(site.io, site.ledger);
             moving = 0;
             @memset(scratch.moved, false);
             for (leaders) |block| moving += @intFromBool(newtonStep(T, pass, graph, &scratch, block));

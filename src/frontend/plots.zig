@@ -1,0 +1,101 @@
+//! What only cuts and turns a plot of the core: a result in, one like it out, with other columns, points or phases.
+//! Cites: ngspice 47 `spicelib/analysis/noisean.c` (the integrated noise).
+//!
+//! Contents:
+//! - `pub fn width(result: Result) usize`
+//! - `pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8`
+//! - `pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result`
+//! - `pub fn turn(result: Result, degrees: f64) void`
+//! - `pub fn begun(arena: Allocator, result: Result, held: []const session.Nodeset) Allocator.Error!Result`
+//! - `pub fn printed(result: Result, from: f64) Result`
+//! - `pub fn totals(arena: Allocator, spectrum: Result) Allocator.Error!?Result`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const Result = @import("core").Result;
+const session = @import("session.zig");
+
+/// The doubles of one value of a result.
+pub fn width(result: Result) usize {
+    return if (result.is_complex) 2 else 1;
+}
+
+/// The column of node or source `name`: `v(out)`, `i(vdd)`, in small letters.
+pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8 {
+    const made = try arena.print("{c}({s})", .{ letter, name });
+    return std.ascii.lowerString(made, made);
+}
+
+/// A copy of `result` that holds its columns `columns`, in that order.
+pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result {
+    const each = width(result);
+    const stride = result.varnames.len * each;
+    const names = try arena.alloc([]const u8, columns.len);
+    const data = try arena.alloc(f64, result.npoints * names.len * each);
+    for (names, columns) |*name, at| name.* = result.varnames[at];
+    for (0..result.npoints) |point| for (columns, 0..) |at, into| {
+        @memcpy(data[(point * names.len + into) * each ..][0..each], result.data[point * stride + at * each ..][0..each]);
+    };
+    var copy = result;
+    copy.varnames = names;
+    copy.data = data;
+    return copy;
+}
+
+/// Turns every value but the frequency by `degrees`.
+pub fn turn(result: Result, degrees: f64) void {
+    const angle = degrees * std.math.pi / 180.0;
+    const data = @constCast(result.data); // a copy of `shown`'s
+    const stride = 2 * result.varnames.len;
+    for (0..data.len / 2) |at| {
+        if (2 * at % stride == 0) continue;
+        const re, const im = data[2 * at ..][0..2].*;
+        data[2 * at ..][0..2].* = .{ re * @cos(angle) - im * @sin(angle), re * @sin(angle) + im * @cos(angle) };
+    }
+}
+
+/// A transient whose nodes started where they were told, all others at zero:
+/// its row at time zero with the values of `held`, and for the rest those of
+/// its first step, to which the sources have jumped by then. A measurement
+/// would take the jump for an edge, and ngspice prints no such row.
+pub fn begun(arena: Allocator, result: Result, held: []const session.Nodeset) Allocator.Error!Result {
+    if (result.npoints < 2) return result;
+    const stride = result.varnames.len;
+    const data = try arena.dupe(f64, result.data);
+    for (data[1..stride], data[stride + 1 ..][0 .. stride - 1]) |*first, next| first.* = next;
+    for (held) |one| data[1 + one.node.index()] = one.volts;
+    var copy = result;
+    copy.data = data;
+    return copy;
+}
+
+/// `result` from the first point at `from` on.
+pub fn printed(result: Result, from: f64) Result {
+    const stride = result.varnames.len * width(result);
+    var first: usize = 0;
+    while (first < result.npoints and result.data[first * stride] < from) first += 1;
+    var cut = result;
+    cut.data = result.data[first * stride ..];
+    cut.npoints = result.npoints - first;
+    return cut;
+}
+
+/// ngspice's `Integrated Noise`: the root of the output's and the input's
+/// noise over the whole band. Null for a run without a point.
+pub fn totals(arena: Allocator, spectrum: Result) Allocator.Error!?Result {
+    if (spectrum.npoints < 2) return null;
+    const stride = spectrum.varnames.len;
+    const last = spectrum.data[(spectrum.npoints - 1) * stride ..];
+    const columns = [_][2][]const u8{ .{ "onoise_integral", "onoise_total" }, .{ "inoise_integral", "inoise_total" } };
+    const names = try arena.alloc([]const u8, columns.len);
+    const data = try arena.alloc(f64, columns.len);
+    for (columns, names, data) |pair, *name, *value| {
+        const at = for (spectrum.varnames, 0..) |column, at| {
+            if (std.mem.eql(u8, column, pair[0])) break at;
+        } else return null;
+        name.* = pair[1];
+        value.* = @sqrt(last[at]);
+    }
+    return .{ .plotname = "Integrated Noise", .varnames = names, .is_complex = false, .npoints = 1, .data = data };
+}
