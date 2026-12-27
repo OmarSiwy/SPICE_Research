@@ -118,6 +118,11 @@ test "the pick is the quicker thread count, a pin is kept, and the rounds bound 
     try testing.expectEqual(@as(u32, 2), pick.threads);
     try testing.expectEqual(@as(u32, 1), answer.runnerUp().?.threads);
     try testing.expectEqual(forecast.Basis.measured, pick.basis());
+    // How many a transient wakes is the engine's own rule, so the quicker way pins no count (DECISIONS KR7); a point at rest has no rule but the rows.
+    try testing.expectEqual(null, pick.pins.threads);
+    try testing.expectEqual(1, answer.runnerUp().?.pins.threads.?);
+    const resting = try advise.ask(gpa, arena.allocator(), testing.io, operatingPoint(&circuit, &calibration.machine), known);
+    try testing.expectEqual(resting.pick().?.threads, resting.pick().?.pins.threads.?);
     try testing.expectEqual(@as(usize, 0), pick.queries[0].forecast.?.unpriced().count());
 
     session.overrides.threads = 1;
@@ -133,6 +138,24 @@ test "the pick is the quicker thread count, a pin is kept, and the rounds bound 
     const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, session);
     const steps = pinned.pick().?.queries[0].forecast.?.rounds.steps;
     try testing.expect(@as(f64, @floatFromInt(report.steps[0].accepted + report.steps[0].rejected)) >= steps.low);
+}
+
+test "the least rounds of a session are known before its set-up" {
+    // Oracle: the least of the forecast itself, which walks the rule after the set-up; twice the query, twice the steps; a point at rest is one.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try chain(3);
+    defer circuit.deinit();
+    const calibration = try calibrationOf(arena.allocator(), &circuit);
+    var session = transient(&circuit, &calibration.machine);
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
+    const least: u64 = @intFromFloat(answer.pick().?.queries[0].forecast.?.rounds.steps.low);
+    try testing.expect(least > 30);
+    try testing.expectEqual(least, try advise.leastRounds(gpa, arena.allocator(), session));
+    session.queries = &(tran_queries ++ tran_queries);
+    try testing.expectEqual(2 * least, try advise.leastRounds(gpa, arena.allocator(), session));
+    try testing.expectEqual(1, try advise.leastRounds(gpa, arena.allocator(), operatingPoint(&circuit, &calibration.machine)));
 }
 
 test "the forecast knows that a line holds the steps to half its delay" {

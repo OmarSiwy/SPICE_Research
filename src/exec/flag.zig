@@ -22,6 +22,7 @@
 //! - `pub fn coresAllowed(io: std.Io) u32`: the cores this process may use.
 //! - `pub fn processorNow() ?usize`: where the calling thread runs.
 //! - `pub fn nearOf(io: std.Io, processor: usize) ?Near`: the cores beside a processor, where threads may be kept to them.
+//! - `pub fn nearHere(io: std.Io) ?Near`: the cores beside the calling thread's.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -137,6 +138,11 @@ pub fn nearOf(io: std.Io, processor: usize) ?Near {
     const siblings = listed(io, "cpu{d}/topology/thread_siblings_list", .{processor}) orelse return null;
     if (!std.mem.eql(usize, &allowed, &online) or std.mem.eql(usize, &sharing, &online)) return null;
     return .{ .processors = sharing, .cores = linux.CPU_COUNT(sharing) / @max(1, linux.CPU_COUNT(siblings)) };
+}
+
+/// `nearOf` the processor that the calling thread runs on now; null where the system does not say which.
+pub fn nearHere(io: std.Io) ?Near {
+    return nearOf(io, processorNow() orelse return null);
 }
 
 // ---- private ----

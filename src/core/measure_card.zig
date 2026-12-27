@@ -8,6 +8,7 @@
 //! - `pub const MeasureAnalysis = enum(u8) { ac, dc, tran }`
 //! - `pub const MeasureFunc = enum(u8)`
 //! - `pub const MeasureOp = union(enum)`
+//! - `pub const MeasureVector = struct`
 //! - `pub const MeasureRef = struct`, `MeasureRef.Field = enum(u8)`
 //! - `pub const measure_unset: i32`, `pub const measure_last: i32`, `pub const measure_no_at: f64`
 //! - `pub const MeasureClause = struct`
@@ -25,7 +26,11 @@ pub const MeasureFunc = enum(u8) { trig_targ, find, when, avg, min, max, min_at,
 /// One postfix op of a `PARAM=` measure or a `par('expr')` waveform: a
 /// constant, the result of the `measure`-th card, a result vector by label
 /// (`v(out)`, `i(v1)`; waveforms only), or an arithmetic operator.
-pub const MeasureOp = union(enum) { num: f64, measure: u32, vector: []const u8, neg, add, sub, mul, div, pow };
+pub const MeasureOp = union(enum) { num: f64, measure: u32, vector: MeasureVector, neg, add, sub, mul, div, pow };
+
+/// A vector of a formula by its label, less `minus` where that names one: the difference is taken before the part of a
+/// small signal is. `part` is a `MeasureClause.vectype`, 0 for the clause's own. An empty `name` is ground.
+pub const MeasureVector = struct { name: []const u8, minus: []const u8 = "", part: u8 = 0 };
 
 /// A clause value HSPICE lets name earlier `.meas` results (`FROM=t10`,
 /// `TD='tr+1n'`): `expr` is evaluated over them before the clause runs and

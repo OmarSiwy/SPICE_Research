@@ -67,9 +67,9 @@ pub fn waveform(w: Wave, name: []const u8, ops: []const core.MeasureOp, vectype:
     if (ops.len == 0) return .{ .column = try w.column(name, vectype) };
     var p: columns.Par = .{ .base = w.col(0, .fromVectype(vectype)), .ops = ops, .names = w.result.varnames };
     for (ops) |op| if (op == .vector) {
-        const k = columns.columnIndex(w.result.varnames, op.vector) orelse return error.NoSuchVector;
+        const places = columns.placesOf(w.result.varnames, op.vector) orelse return error.NoSuchVector;
         if (p.cached < columns.Par.cache_len) {
-            p.columns[p.cached] = @intCast(k);
+            p.columns[p.cached] = places;
             p.cached += 1;
         }
     };

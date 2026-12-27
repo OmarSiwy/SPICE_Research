@@ -229,14 +229,16 @@ fn scatterOf(evaluator: *Evaluator, control: Control) Error!struct { runs: u32, 
     return .{ .runs = runs, .first = draw };
 }
 
-/// What a name of a sweep or a step is.
-fn targetOf(evaluator: *Evaluator, word: []const u8, place: Place) Error!Target {
+/// What a name of a sweep or a step is. `is_parameter`: the card says so, which decides where a source has the name too.
+fn targetOf(evaluator: *Evaluator, word: []const u8, place: Place, is_parameter: bool) Error!Target {
     if (word.len == 0) return evaluator.refuse(.form, place, "the name of what moves is missing", .{});
     const name = names.of(word);
     if (name == comptime names.of("temp")) return .temperature;
+    const known = evaluator.outline.scopes.items[0].parameters.contains(name);
+    if (is_parameter and known) return .parameter;
     // A source and a parameter of one name: ngspice moves the source.
     if (std.mem.findScalar(u8, "vi", std.ascii.toLower(word[0])) != null and isElement(evaluator, name)) return .element;
-    if (evaluator.outline.scopes.items[0].parameters.contains(name)) return .parameter;
+    if (known) return .parameter;
     if (std.mem.findScalar(u8, "virlc", std.ascii.toLower(word[0])) != null) return .element;
     return evaluator.refuse(.unknown, place, "'{s}' is no source, no parameter and no 'temp'", .{word});
 }
@@ -257,7 +259,7 @@ fn isElement(evaluator: *Evaluator, name: Key) bool {
 fn axisOf(evaluator: *Evaluator, cursor: *Cursor) Error!Axis {
     const place = cursor.nextPlace();
     const word = cursor.word();
-    const target = try targetOf(evaluator, word, place);
+    const target = try targetOf(evaluator, word, place, false);
     const start = try evaluator.value(cursor);
     const stop = try evaluator.value(cursor);
     var step = try evaluator.value(cursor);
@@ -301,11 +303,12 @@ fn valuesOf(evaluator: *Evaluator, control: Control, cursor: *Cursor) Error!Told
         word = cursor.word();
         break;
     };
-    if (std.ascii.eqlIgnoreCase(word, "param")) {
+    const is_parameter = std.ascii.eqlIgnoreCase(word, "param");
+    if (is_parameter) {
         place = cursor.nextPlace();
         word = cursor.word();
     }
-    const target = try targetOf(evaluator, word, place);
+    const target = try targetOf(evaluator, word, place, is_parameter);
     var values: std.ArrayList(f64) = .empty;
     const before = cursor.*;
     if (cursor.name() == comptime names.of("list")) {

@@ -11,11 +11,13 @@
 //! - `pub const Hardware`, `pub const hardwareNow`: what this machine says it is.
 //! - `pub const borrowed: Calibration`: another machine's, for one never calibrated.
 //! - the question (`ask.zig`): `Known`, `Standing`, `Told`, `Option`, `Answer`, `ask`, `record`
+//! - `pub const leastRounds`: how many steps, points and frequencies a session takes at the least, before any set-up (`extent.zig`)
 //! - a run beside its forecast (`taken.zig`): `Taken`, `StageTaken`, `roundsOf`, `stagesOf`
 //! - the answer in words (`print.zig`): `Duration`, `print`, `printJson`, `printRefusal`
 
 const calibrate = @import("calibrate");
 const asking = @import("ask.zig");
+const extent = @import("extent.zig");
 const printing = @import("print.zig");
 const taken = @import("taken.zig");
 
@@ -36,6 +38,7 @@ pub const Option = asking.Option;
 pub const Answer = asking.Answer;
 pub const ask = asking.ask;
 pub const record = asking.record;
+pub const leastRounds = extent.leastRounds;
 
 pub const Taken = taken.Taken;
 pub const StageTaken = taken.StageTaken;
