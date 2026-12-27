@@ -1,0 +1,16 @@
+phase and magnitude inside par, and a sweep of one point
+v1 a 0 dc 1 ac 1
+r1 a b 1k
+r2 b 0 1k
+c1 b 0 1n
+.ac dec 20 10 10meg
+.dc v1 1 1 1
+.meas ac ph find vp(b) at=1meg
+.meas ac php find par('vp(b)') at=1meg
+.meas ac mag find vm(b) at=1meg
+.meas ac magp find par('vm(b)') at=1meg
+.meas ac dbp find par('vdb(b)') at=1meg
+.meas ac re find vr(b) at=1meg
+.meas dc one find v(b) at=1
+.meas dc onem max v(b)
+.end

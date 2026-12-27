@@ -1,0 +1,9 @@
+a parameter and a source of one name, stepped
+.param ib=1m
+ib 0 a {ib}
+r1 a 0 1k
+v2 b 0 {1000*ib}
+r2 b 0 1k
+.op
+.step param ib list 1m 2m
+.end
