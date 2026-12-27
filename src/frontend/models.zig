@@ -10,6 +10,7 @@
 //! - `pub const Type = struct`: what a `.model`'s type says.
 //! - `pub const saturation_least`: the least saturation current of a diode.
 //! - `pub const smooth_switch`: PSpice's.
+//! - `pub const cold_readers`: the models that read their temperature's node when cold.
 //! - `pub const unread`: what ngspice's models do not read of a card, by model.
 //! - `pub const idle`: what the engine's models take and do nothing with, by model.
 //! - `pub const since_3_2`: what ngspice's BSIM3 of 3.1 leaves out of a card.
@@ -39,6 +40,9 @@ pub const Type = struct { letter: u8, polarity: ?f64 = null, name: ?[]const u8 =
 
 /// PSpice's switch, which is no model of the engine: `behaviour.zig` writes its formula.
 pub const smooth_switch = "vswitch";
+
+/// The models whose card without self-heating still adds what stands on their temperature's node, in ngspice; the engine grounds it.
+pub const cold_readers = [_][]const u8{ "asmesd", "asmesd_dio" };
 
 /// A model and a parameter the engine's has and ngspice's does not read on a `.model`.
 pub const unread = [_][3][]const u8{
@@ -104,7 +108,10 @@ const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },           .{ "bsim4va", Type{ .letter = 'm', .name = "bsim4va" } },
     .{ "juncap200", Type{ .letter = 'd', .name = "juncap200" } },         .{ "l_utsoi", Type{ .letter = 'm', .name = "l_utsoi" } },
     .{ "diode_cmc", Type{ .letter = 'd', .name = "diode_cmc" } },         .{ "hicuml2va", Type{ .letter = 'q', .name = "hicumL2_va" } },
-    .{ "hicuml0va", Type{ .letter = 'q', .name = "hicumL0" } },           .{ "bjt505", Type{ .letter = 'q', .name = "mextram" } },
+    .{ "hicuml0va", Type{ .letter = 'q', .name = "hicumL0" } },           .{ "bsimcmg_va", Type{ .letter = 'm', .name = "bsimcmg" } },   .{ "bjt505t_va", Type{ .letter = 'n', .name = "mextram_t" } },
+    .{ "asmesd", Type{ .letter = 'n', .name = "asmesd" } },        .{ "asmesd_dio", Type{ .letter = 'n', .name = "asmesd_dio" } },
+    .{ "r2_cmc", Type{ .letter = 'n', .name = "r2_cmc" } },
+    .{ "bjt505", Type{ .letter = 'q', .name = "mextram" } },
     .{ "bjt505_va", Type{ .letter = 'q', .name = "mextram" } },
 });
 
@@ -156,7 +163,10 @@ const missing = [_][2][]const u8{
 /// Whether the last terminal of `model` is its temperature, which an element need not name: a node of its own then,
 /// held at the circuit's temperature by a card without self-heating.
 pub fn isWarm(model: []const u8) bool {
-    return std.mem.eql(u8, model, "bsimcmg") or std.mem.eql(u8, model, "hicumL2_va");
+    const warm = [_][]const u8{ "bsimcmg", "hicumL2_va", "hicumL0", "psp103t", "psp104t", "l_utsoi" };
+    return for (warm) |name| {
+        if (std.mem.eql(u8, name, model)) break true;
+    } else false;
 }
 
 /// The type `word`, in any case, names; null for one no card here takes.

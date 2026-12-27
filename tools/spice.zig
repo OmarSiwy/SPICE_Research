@@ -178,7 +178,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         for (0..circuit.nodeCount()) |node| nodes += @intFromBool(circuit.nodeName(.from(node))[0] != frontend.hidden);
         for (job.built.names.sources) |source| elements -= @intFromBool(source.drives);
         nodes -= job.built.ports.len;
-        elements -= job.built.ports.len;
+        elements -= job.built.ports.len + job.built.shunts;
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
         if (arguments.threads == null) {

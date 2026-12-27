@@ -7,22 +7,25 @@
 //! - `pub const Saved = struct`
 //! - `pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, bool }`
 //! - `pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved: Result, named: Result) Allocator.Error!Result`
-//! - `pub fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result`
+//! - `pub fn kept(arena: Allocator, result: Result, saved: []Saved, all: bool) Allocator.Error!Result`
 //! - `pub fn sayMissing(evaluator: *Evaluator, arena: Allocator, saved: []const Saved) Allocator.Error!void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const device = @import("device");
 const Result = @import("core").Result;
+const names = @import("names.zig");
 const naming = @import("naming.zig");
+const passive = @import("passive.zig");
 const plots = @import("plots.zig");
+const Cursor = @import("cursor.zig").Cursor;
 const Evaluator = @import("expression.zig").Evaluator;
 const Built = @import("place.zig").Built;
 const Error = @import("notes.zig").Notes.Error;
 
 /// A name of a `.save` card as a column, where it stands, and whether a plot
 /// has it. For a value inside a device that is there, what its model names.
-pub const Saved = struct { column: []const u8, place: @import("cursor.zig").Place, found: bool = false, offers: ?[]const [*:0]const u8 = null };
+pub const Saved = struct { column: []const u8, place: @import("cursor.zig").Place, is_probe: bool = false, found: bool = false, offers: ?[]const [*:0]const u8 = null };
 
 /// What the `.save` cards name, and whether every column is kept: where they
 /// name nothing, or `all`. Of a `.print` and a `.meas` only what is inside a
@@ -32,8 +35,9 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
     var inside: std.StringHashMapUnmanaged(void) = .empty;
     var all = false;
     var names_some = false;
-    for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .print or control.kind == .measure) {
+    for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .probe or control.kind == .print or control.kind == .measure) {
         var cursor = evaluator.outline.files.at(control.rest);
+        if (control.kind == .probe and cursor.peek() == 0) try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "a .probe that names nothing is not read: a source of 0 V in series with an element gives its current", .{});
         while (cursor.peek() != 0) {
             const place = cursor.place();
             // ngspice's `@m1[id]`: a current, a slope or a voltage inside a device.
@@ -44,12 +48,17 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
                 if (!(try inside.getOrPut(arena, column)).found_existing) try list.append(arena, .{ .column = column, .place = place });
                 continue;
             }
-            if (control.kind != .save) {
+            if (control.kind != .save and control.kind != .probe) {
                 cursor.at += 1;
                 continue;
             }
-            names_some = true;
+            // A `.probe` alone restricts nothing; beside a `.save` its names are kept too, as in ngspice.
+            names_some = names_some or control.kind == .save;
             if (cursor.take(',')) continue;
+            if (control.kind == .probe) {
+                try probed(evaluator, arena, &cursor, &list);
+                continue;
+            }
             const word = cursor.word();
             if (std.ascii.eqlIgnoreCase(word, "all")) {
                 all = true;
@@ -62,6 +71,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
             const enclosed = cursor.take('(');
             const letter: u8 = if (enclosed) std.ascii.toLower(word[0]) else if (current != null) 'i' else 'v';
             var name = if (enclosed) cursor.word() else current orelse word;
+            if (name.len == 0) return evaluator.refuse(.form, place, "a name to save is missing", .{});
             if (!enclosed and word[0] == '/' or word[0] == '*') continue;
             while (name.len != 0) {
                 try list.append(arena, .{ .column = try plots.columnOf(arena, letter, name), .place = place });
@@ -71,9 +81,10 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
         }
     };
     all = all or !names_some;
-    // Beside `all`, only what is inside a device has to be looked for.
+    if (!all) try sayUnkept(evaluator, arena, list.items);
+    // Beside `all`, only what is inside a device has to be looked for, and what a `.probe` names: it may be no column at all.
     if (all) for (list.items) |*one| {
-        one.found = one.column[0] != '@';
+        one.found = one.column[0] != '@' and !one.is_probe;
     };
     return .{ list.items, all };
 }
@@ -129,7 +140,10 @@ pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved:
 /// `result` with its first column, where that is a scale, and the columns
 /// `saved` names; marks those found. A result that has none of them, like
 /// a noise spectrum, stays whole.
-pub fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Result {
+pub fn kept(arena: Allocator, result: Result, saved: []Saved, all: bool) Allocator.Error!Result {
+    if (all and for (saved) |one| {
+        if (one.is_probe) break false;
+    } else true) return result;
     var asked: naming.Asked = .{};
     const firsts = try arena.alloc(u32, saved.len);
     for (saved, firsts, 0..) |one, *first, row| first.* = try asked.put(arena, one.column, @intCast(row));
@@ -162,7 +176,7 @@ pub fn kept(arena: Allocator, result: Result, saved: []Saved) Allocator.Error!Re
         try columns.append(arena, hit[1]);
     }
     for (saved, firsts) |*one, first| one.found = one.found or is_met.isSet(first);
-    if (columns.items.len == 0) return result;
+    if (all or columns.items.len == 0) return result;
     const is_scale = result.npoints != 1 or !std.mem.eql(u8, result.plotname, "Operating Point");
     if (is_scale and columns.items[0] != 0) try columns.insert(arena, 0, 0);
     return plots.picked(arena, result, columns.items);
@@ -173,7 +187,9 @@ pub fn sayMissing(evaluator: *Evaluator, arena: Allocator, saved: []const Saved)
     for (saved) |one| {
         if (one.found) continue;
         const files = &evaluator.outline.files;
-        if (one.column[0] != '@') {
+        if (one.column[0] == 'i') {
+            try evaluator.notes.warn(files, .unknown, one.place, "no current is called '{s}' here: a plot has those of sources and coils, and a source of 0 V in series with an element gives its own", .{one.column});
+        } else if (one.column[0] != '@') {
             try evaluator.notes.warn(files, .unknown, one.place, "nothing called '{s}' to save", .{one.column});
         } else if (one.offers) |offers| {
             var list: std.ArrayList(u8) = .empty;
@@ -186,7 +202,72 @@ pub fn sayMissing(evaluator: *Evaluator, arena: Allocator, saved: []const Saved)
 
 // ---- private ----
 
+/// Adds what the word of a `.probe` at `cursor` names, `v(a)`, `v(a,b)` or `i(v1)`. Any other is told and passed over, as ngspice
+/// does with it: a deck written for HSPICE has formulas there.
+fn probed(evaluator: *Evaluator, arena: Allocator, cursor: *Cursor, list: *std.ArrayList(Saved)) Error!void {
+    const place = cursor.place();
+    const rest = cursor.text[place.at..cursor.end];
+    const quoted = if (rest[0] == '\'' or rest[0] == '"') std.mem.findScalarPos(u8, rest, 1, rest[0]) else null;
+    const written = if (quoted) |end| rest[0 .. end + 1] else plots.writtenAt(rest)[0];
+    const word = cursor.word();
+    const is_output = word.len != 0 and std.mem.findScalar(u8, "vViI", word[0]) != null and isPart(word[1..]) and cursor.take('(');
+    var named: [2][]const u8 = undefined;
+    var count: usize = 0;
+    if (is_output) while (count < 2) {
+        named[count] = cursor.word();
+        count += 1;
+        if (!cursor.take(',')) break;
+    };
+    const is_read = is_output and named[count - 1].len != 0 and cursor.take(')') and (cursor.at == place.at + written.len or cursor.text[cursor.at] == ',');
+    if (is_read) {
+        for (named[0..count]) |name| try list.append(arena, .{ .column = try plots.columnOf(arena, std.ascii.toLower(word[0]), name), .place = place, .is_probe = true });
+        return;
+    }
+    if (word.len != written.len or !isAnalysis(word)) {
+        try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "'{s}' on a .probe is not read: it names 'v(node)' or 'i(source)'; a source of 0 V in series with an element gives its current, a B source a formula", .{written});
+    }
+    cursor.at = place.at + @as(u32, @intCast(@max(1, written.len)));
+}
+
+/// Whether `part` stands between the letter of an output and its bracket: `vm(a)`, `vdb(a)`.
+fn isPart(part: []const u8) bool {
+    return part.len == 0 or passive.isIn(&.{ "m", "p", "r", "i", "db" }, part);
+}
+
 /// Whether hit `a`, the row that asks and the column, stands before `b`.
 fn isEarlier(_: void, a: [2]u32, b: [2]u32) bool {
     return if (a[0] != b[0]) a[0] < b[0] else a[1] < b[1];
+}
+
+/// Warns of each `.print` and `.plot` that names an output no `.save` keeps: a run without one has every output in its file.
+fn sayUnkept(evaluator: *Evaluator, arena: Allocator, saved: []const Saved) Allocator.Error!void {
+    var asked: naming.Asked = .{};
+    const files = &evaluator.outline.files;
+    for (evaluator.outline.controls.items) |control| if (control.kind == .print) {
+        // Filled at the first of them: most decks have none, and may save thousands of names.
+        if (asked.rows.count() == 0) for (saved, 0..) |one, row| {
+            _ = try asked.put(arena, one.column, @intCast(row));
+        };
+        var cursor = files.at(control.rest);
+        while (cursor.peek() != 0) {
+            const word = cursor.word();
+            // What stands between is a sign, a quote or an analysis; `par(` opens a formula with outputs in it, `2*v(a)`.
+            if (word.len == 0) cursor.at += 1;
+            var from = word.len;
+            while (from > 0 and std.ascii.isAlphabetic(word[from - 1])) from -= 1;
+            const letter = if (from == word.len) 0 else std.ascii.toLower(word[from]);
+            // `i(`, `v(`, and of a small signal `vm(` to `vdb(`; `int(` is a function.
+            if (!cursor.take('(') or !(letter == 'v' and word.len - from <= 3 or letter == 'i' and word.len - from == 1)) continue;
+            const one = cursor.called();
+            const column = try plots.columnOf(arena, letter, one.word);
+            if (one.word.len == 0 or names.isGround(names.of(one.word)) or asked.get(column) != null) continue;
+            try evaluator.notes.warn(files, .ignored, one.at, "'{s}' of this card is not in the file: beside a .save only what that names is kept", .{column});
+            break;
+        }
+    };
+}
+
+fn isAnalysis(word: []const u8) bool {
+    for ([_][]const u8{ "tran", "ac", "dc", "op", "noise" }) |known| if (std.ascii.eqlIgnoreCase(known, word)) return true;
+    return false;
 }

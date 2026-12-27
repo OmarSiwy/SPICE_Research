@@ -1,4 +1,5 @@
 """The ledger's decks that are one thought repeated: `made(name)` gives the text. What stands in `ledger/` was written by hand."""
+import random
 
 
 def each(count, line, first=1):
@@ -95,5 +96,37 @@ def called():
             + each(12, lambda k: f"r{k} {'a' if k == 1 else f'm{k - 1}'} {'b' if k == 12 else f'm{k}'} '{k}k*half'\nc{k} {'b' if k == 12 else f'm{k}'} g 'c*{k}'\n") + ".ends\n"
             + each(10_000, lambda k: f"x{k} p{k} p{k + 1} 0 cell w={1 + k % 50} c={1 + k % 7}f\n") + "v1 p1 0 1\n.op\n.end\n")
 
+CARDS = {
+    "mos1": ("card n mos1 {n} geometry l=1e-06 w=2e-06 parameters type=1 vto=0.5 kp=2e-4 lambda=0.02", "card p mos1 {n} geometry l=1e-06 w=4e-06 parameters type=-1 vto=-0.5 kp=1e-4 lambda=0.02"),
+    "bsim4": ("card n bsim4va {n} geometry l=1e-07 w=4e-07 ad=1e-13 as=1e-13 pd=1.3e-06 ps=1.3e-06 parameters type=1 toxe=1.8e-09 toxm=1.8e-09 toxp=1.5e-09 vth0=0.3 k1=0.5 k2=-0.1",
+              "card p bsim4va {n} geometry l=1e-07 w=8e-07 ad=1e-13 as=1e-13 pd=1.3e-06 ps=1.3e-06 parameters type=-1 toxe=1.8e-09 toxm=1.8e-09 toxp=1.5e-09 vth0=-0.35 k1=0.5 k2=-0.1")}
+
+
+def places(shape, a):
+    if shape == "cube": return [(x, y, z) for x in range(a) for y in range(a) for z in range(a)]
+    if shape == "strip": return [(x, y, 0) for x in range(a) for y in range(8)]
+    return [(x, y, 0) for x in range(a) for y in range(a)]
+
+
+def supply_mesh(shape, a, cell, analysis, every=1, seed=0):
+    """Two nets, a supply's and ground's, of 1 ohm a step, fed at the corners and every 16 nodes; at each `every`-th node an inverter between them, its input the output of the one before, 40 in a row."""
+    r = random.Random(1000 * seed + a); at = places(shape, a); have = set(at); name = lambda n, p: f"{n}{p[0]}_{p[1]}_{p[2]}"; volts = 1.2
+    N = ["vs"] + [name(k, p) for k in "gh" for p in at]; E = [f"vdc vs 0 {volts}"]; X = []
+    for p in at:
+        for d in ((1, 0, 0), (0, 1, 0), (0, 0, 1)):
+            q = tuple(i + j for i, j in zip(p, d))
+            if q in have: E += [f"r {name(k, p)} {name(k, q)} {r.uniform(.5, 2):.3f}" for k in "gh"]
+        if all(i % 16 == 0 for i in p): E += [f"r vs {name('g', p)} 0.05", f"r {name('h', p)} 0 0.05"]
+    cells = at[::every]
+    for k, p in enumerate(cells):
+        out = f"o{k}"; N.append(out); gate = f"o{k - 1}" if k % 40 else ("vs" if k // 40 % 2 else "0")
+        X += [f"m n {out} {gate} {name('h', p)} 0", f"m p {out} {gate} {name('g', p)} vs"]
+        # A wire to the neighbour row, as a layout has: it ties the cells together, or their part of the matrix is a chain.
+        if k >= 40: E.append(f"r {out} o{k - 40} 200000")
+    asked = "op" if analysis == "op" else f"dc 0 {volts * .8:.4g} {volts * 1.1:.4g} {volts * .3 / (int(analysis[2:]) - 1):.6g}"
+    seen = [name("g", p) for p in r.sample(at, min(20, len(at)))] + [name("h", p) for p in r.sample(at, min(20, len(at)))] + [f"o{k}" for k in r.sample(range(len(cells)), min(20, len(cells)))]
+    return "\n".join([f"node {n}" for n in N] + [c.format(n=len(cells)) for c in CARDS[cell]] + E + X + [asked, "watch " + " ".join(seen), ""])
+
 
 MADE = {f"{one.__name__}.cir": one for one in (poles, measured, columns, cards, coils, names, found, vias, switches, lines, network, coupled, plain, called, saved)}
+MADE |= {"mesh_sweep_cube.txt": lambda: supply_mesh("cube", 8, "bsim4", "dc21"), "mesh_sweep_flat.txt": lambda: supply_mesh("flat", 48, "bsim4", "dc21")}

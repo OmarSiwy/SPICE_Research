@@ -1,0 +1,35 @@
+A term is lost: c*(k*x + y) gives 0 where c*k is 1 and y is 0, or may be
+
+(Written for the makers of OpenVAF-reloaded; not sent, by the owner's word of 27 December 2026: it stands in ISSUES.md. Every number below was run on 26 December 2026.)
+
+    `include "disciplines.vams"
+    module lost(p, n);
+      inout p, n;
+      electrical p, n;
+      parameter integer FORM = 0;
+      real a, b, i;
+      integer k;
+      analog begin
+        a = 0.3 * V(p, n);
+        b = 0.0;
+        k = 0;
+        if (V(p, n) < 0.1) k = 1;
+        if (k == 0) b = 0.7 * V(p, n);
+        if (FORM == 0) i = 0.5 * (2.0 * a + b);
+        else           i = (2.0 * a + b) / 2.0;
+        I(p, n) <+ i;
+      end
+    endmodule
+
+At V(p, n) = 1 both forms are 0.5 * (0.6 + 0.7) = 0.65. FORM=0 gives 0, FORM=1 gives 0.65.
+The shortest: `b = 0.0; I(p, n) <+ 0.5 * (2.0 * a + b);` gives 0 in place of a.
+
+- The factors may be any two whose product is 1: 0.25 and 4, 2 and 0.5, 0.1 and 10. With 0.5 and 4, or 3 and 2, the answer is right.
+- It is the same whether the sum is written in the line or in a statement before it.
+- It needs a y that is 0 on one way through the text: a constant 0, or a variable that begins at 0 and is set under a condition.
+  Not every such text shows it: with `if (V(p, n) > 0.1) b = ...` and no flag between, the answer is right.
+- `(2.0 * a + b) / 2.0` and `-0.5 * (2.0 * a + b)` are right.
+- The optimization level (-O 0 to 3) changes nothing. In --dump-unopt-mir the multiplication and the sum are still there.
+- Seen with the openvaf-r that comes with VACASK b2c1551, and with 24.0.2 and 24.0.2mob as Nix packages them; loaded by ngspice 45.
+
+Where it was met: HiSIM2 3.2.0, `T1 = Vgp + beta_inv - 0.5e0 * ( 2.0e0 * Ps0 + Pds ) ;` loses its last term, and the drain current is 1.3 to 20 times that of ngspice's own HiSIM2 with the same card.

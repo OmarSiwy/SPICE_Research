@@ -107,3 +107,33 @@ test "a source that gives nothing at rest moves no gate that stands by its charg
     // A current that is not nothing charges it for ever.
     try testing.expectEqual(null, try rest(&.{"v(g)"}, gate ++ "i1 0 g 1n\n"));
 }
+
+test "a gate behind its own resistance keeps the charge it began with, through every step to its rest" {
+    // Oracle: ngspice 45's own BSIM4 in a transient whose supply rises over 1 us, from zero volts: the gate at 0.592527 V, the output at 0.070882 to 0.070883. Of 10 milli-ohm
+    // squares each step lost what Newton had left at the inner gate: 0.5955 and 0.0481 V. Beside a loop that comes to no rest from zero volts the settling starts
+    // around the held gate, and the inner one was given its charge of that point: 0.1669 V. All were told as complete.
+    const cards = ".model n nmos level=54 toxe=1.8n toxm=1.8n toxp=1.5n k1=0.5 k2=-0.1 u0=300 vth0=0.3 vsat=1.5e5 rgatemod=1 rshg={sheet}\n" ++
+        ".model p pmos level=54 toxe=1.8n toxm=1.8n toxp=1.5n k1=0.5 k2=-0.1 u0=100 vth0=-0.35 vsat=1.2e5 rgatemod=1 rshg={sheet}\n.param sheet=";
+    const stage = "\nv1 vdd 0 1.2\nc1 g vdd 1f\nm1 y g 0 0 n w=0.4u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u\nm2 y g vdd vdd p w=0.8u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u\n";
+    const loop = "b9 o 0 v=1.65-1.65*tanh(100*(v(x)-1.2))\nr9 o x 1k\nr8 x 0 9k\n";
+    inline for (.{ "0.01" ++ stage, "10" ++ stage ++ ".options reltol=1e-6\n", "10" ++ stage ++ loop }, 0..) |rest_of, at| {
+        errdefer std.debug.print("deck {d}\n", .{at});
+        const volts = (try rest(&.{ "v(g)", "v(y)" }, cards ++ rest_of)).?;
+        try testing.expectApproxEqAbs(0.592527, volts[0], 5e-6);
+        try testing.expectApproxEqAbs(0.070883, volts[1], 1e-6);
+    }
+}
+
+test "a varactor on a gate that floats holds its level whatever the tolerances are" {
+    // Oracle: ngspice 45 with `mosvar.va` through openvaf, the supply raised over 1 us from zero volts: 0.304231 V. `espice`: 0.3021 to 0.3660 V by reltol, gmin or a
+    // resistor elsewhere, while the varactor passed for a device that sums a charge along its path; beside a transistor that is one, 0.3044 to 0.3086 until each step kept its charge.
+    if (!@hasField(@import("device").Kind, "mosvar")) return error.SkipZigTest;
+    const cards = ".model cv mosvar(level=1000 lmin=0.1u lmax=10u wmin=0.1u wmax=100u vfbo=-0.04 nsubo=3.8e23 rshs=700 rend=4e-4 uac=0.06 cfrl=1e-9 toxo=7n rshg=0)\n" ++
+        "v1 vdd 0 1.2\nn1 g b 0 cv w=5u l=0.5u\nr1 b 0 1k\nm1 y0 g0 vdd vdd p w=0.8u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u\nm2 y1 g vdd vdd p w=0.8u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u\n" ++
+        ".model p pmos level=54 toxe=1.8n toxm=1.8n toxp=1.5n k1=0.5 k2=-0.1 u0=100 vth0=-0.35 vsat=1.2e5 rdsw=400";
+    inline for (.{ "\n", " rgatemod=1 rshg=10\n" }) |gate| inline for (.{ "", ".options reltol=1e-6\n", ".options gmin=1e-15\n" }) |options| {
+        errdefer std.debug.print("{s}{s}", .{ gate, options });
+        const volts = (try rest(&.{"v(g)"}, cards ++ gate ++ options)).?;
+        try testing.expectApproxEqAbs(0.304231, volts[0], 5e-6);
+    };
+}
