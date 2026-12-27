@@ -125,8 +125,6 @@ test "the unknowns of the factor are what the symbolic step built, and a pin it 
         .{ .taken_out, .reduced, .rounding, .sources_fix_nodes, null },
         .{ .none, .whole, .exact, .no_source_fixes_a_node, error.PinNotApplicable },
         .{ .read_whole, .whole, .exact, .matrix_read_whole, error.PinNotApplicable },
-        .{ .mesh_may_tear, .whole, .exact, .mesh_may_tear, error.PinNotApplicable },
-        .{ .other_solver, .whole, .exact, .not_applicable, error.PinNotApplicable },
     }) |row| {
         const state, const unknowns, const class, const reason, const refused = row;
         var features = small;

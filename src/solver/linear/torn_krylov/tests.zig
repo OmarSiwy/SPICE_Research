@@ -150,7 +150,7 @@ test "N2 meets its stop test on the exact Jacobian and lands within it of the di
     const lumped = try gpa.alloc(bool, dense.assembly.pattern.slotCount());
     defer gpa.free(lumped);
     @memset(lumped, false);
-    var symbolic: torn.Symbolic = try .init(gpa, dense.assembly.pattern, dense.voltage, &mesh_of, lumped, &dense.full, 20);
+    var symbolic: torn.Symbolic = try .init(gpa, dense.assembly.pattern, null, dense.voltage, &mesh_of, lumped, &dense.full, 20);
     defer symbolic.deinit(gpa);
     for ([_]core.precision.Precision{ .single, .double }) |precision| {
         var numeric: torn.Numeric = try .init(gpa, &symbolic, precision, 1);
@@ -220,7 +220,7 @@ test "N2 falls back to the direct solve, and counts it, where the preconditioner
         const lumped = try gpa.alloc(bool, dense.assembly.pattern.slotCount());
         defer gpa.free(lumped);
         @memset(lumped, false);
-        var symbolic: torn.Symbolic = try .init(gpa, dense.assembly.pattern, dense.voltage, &mesh_of, lumped, &dense.full, case.iterations_max);
+        var symbolic: torn.Symbolic = try .init(gpa, dense.assembly.pattern, null, dense.voltage, &mesh_of, lumped, &dense.full, case.iterations_max);
         defer symbolic.deinit(gpa);
         var numeric: torn.Numeric = try .init(gpa, &symbolic, .single, 1);
         defer numeric.deinit(gpa);
@@ -271,7 +271,7 @@ test "N2 gives each lane the bytes of its run alone, at any width and worker cou
         const lumped = try gpa.alloc(bool, pattern.slotCount());
         defer gpa.free(lumped);
         @memset(lumped, false);
-        var symbolic: torn.Symbolic = try .init(gpa, pattern, batch.voltage, &mesh_of, lumped, &batch.full, 30);
+        var symbolic: torn.Symbolic = try .init(gpa, pattern, null, batch.voltage, &mesh_of, lumped, &batch.full, 30);
         defer symbolic.deinit(gpa);
         var numeric: torn.Numeric = try .init(gpa, &symbolic, .single, @intCast(lanes));
         defer numeric.deinit(gpa);
@@ -287,7 +287,7 @@ test "N2 gives each lane the bytes of its run alone, at any width and worker cou
             // here because every lane has the same nonzeros.
             var alone: Dense = try .init(gpa, n, &.{&matrices[range[0] + lane]});
             defer alone.deinit(gpa);
-            var alone_symbolic: torn.Symbolic = try .init(gpa, alone.assembly.pattern, alone.voltage, &mesh_of, lumped, &alone.full, 30);
+            var alone_symbolic: torn.Symbolic = try .init(gpa, alone.assembly.pattern, null, alone.voltage, &mesh_of, lumped, &alone.full, 30);
             defer alone_symbolic.deinit(gpa);
             var alone_numeric: torn.Numeric = try .init(gpa, &alone_symbolic, .single, 1);
             defer alone_numeric.deinit(gpa);
@@ -332,7 +332,7 @@ test "N2 solves the torn system of the old known-gap check within Newton's test 
     const lumped = try gpa.alloc(bool, dense.assembly.pattern.slotCount());
     defer gpa.free(lumped);
     @memset(lumped, false);
-    var symbolic: torn.Symbolic = try .init(gpa, dense.assembly.pattern, dense.voltage, &mesh_of, lumped, &dense.full, 10);
+    var symbolic: torn.Symbolic = try .init(gpa, dense.assembly.pattern, null, dense.voltage, &mesh_of, lumped, &dense.full, 10);
     defer symbolic.deinit(gpa);
     var numeric: torn.Numeric = try .init(gpa, &symbolic, .single, 1);
     defer numeric.deinit(gpa);

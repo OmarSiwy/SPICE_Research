@@ -75,10 +75,6 @@ pub const FixedNodes = enum(u8) {
     none,
     /// An analysis of the session reads the whole matrix.
     read_whole,
-    /// A supply mesh may be torn out of it.
-    mesh_may_tear,
-    /// The pinned solver takes the whole matrix.
-    other_solver,
 };
 
 /// What a transient asks for that replay on a budget was not judged with:

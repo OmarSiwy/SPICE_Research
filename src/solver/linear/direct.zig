@@ -68,8 +68,7 @@ pub const Member = union(Kind) {
 /// lives as long as the topology, and the split of the system that it is the
 /// remaining pattern's of. Under a split the member never sees the whole
 /// system: a factor reads the first entries of the assembled plane, and a
-/// solve takes and gives the whole system's vectors. N2 splits the whole
-/// matrix itself and takes none.
+/// solve takes and gives the whole system's vectors.
 pub const Symbolic = struct {
     member: Member,
     /// Null where nothing was taken out.
@@ -101,7 +100,6 @@ pub const Numeric = struct {
     /// owns the result and must `deinit` it with `gpa`.
     pub fn init(gpa: Allocator, symbolic: Symbolic, lane_count: u32) Allocator.Error!Numeric {
         assert(lane_count >= 1);
-        assert(symbolic.split == null or symbolic.member != .torn_krylov);
         const inner: []f64 = if (symbolic.split) |split| try gpa.alloc(f64, split.unknowns.len * lane_count) else &.{};
         errdefer gpa.free(inner);
         var tied: ?taken.Space = if (symbolic.tied) |sources| try .init(gpa, sources, lane_count) else null;
