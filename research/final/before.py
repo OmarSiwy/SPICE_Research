@@ -2,7 +2,8 @@
 
     python3 before.py typed              every circuit of the coverage table once as a user types it, by $FINAL: whether it ends whole, and in which words not
     python3 before.py ask                ngspice, once more, on the circuits that it did not end in the old records: serial, KLU and Sparse, `LONGEST` seconds each
-    python3 before.py careful [row]...   the careful run that judges a headline (and any circuit whose deck decks.py wrote): by ngspice and by ours, finer until the two lie within `AGREE` of each other
+    python3 before.py careful [row]...   the careful run that judges a headline (and any circuit whose deck decks.py wrote): by ngspice, and by ours at a tenth of its tolerance in steps of a quarter, finer until
+                                         the two lie within `AGREE` of each other. At one setting they would agree and prove little: both choose their steps by one rule, and on 1,000 FinFETs as they come they lie 4e-4 apart and both 0.15 off
     python3 before.py race [row]...      ngspice's serial settings by their instructions: what takes over `FAR` times the least is not worth a place in the window
     python3 before.py nodes [row]...     every node, and not the saved ones alone, of ours and of ngspice at tight tolerances: where a transient starts (its operating point) and where it ends, and an operating point itself;
                                          circuits of up to 10,000 nodes. The judge sees the saved nodes, so a fault beside them is found here or nowhere
@@ -97,7 +98,7 @@ def careful(row):
                 print(f"{row}, a {part}th: ngspice: {took}", flush=True)
                 continue
             theirs = final.rows_of(path, answer)
-        mine, answer = tried(row, "t4", path, finer(path, "t4", options, part), 6 * 3600)
+        mine, answer = tried(row, "t4", path, finer(path, "t4", re.sub(r"reltol=1e-(\d)", lambda m: f"reltol=1e-{int(m[1]) + 1}", options), 4 * part), 6 * 3600)
         if not answer:
             print(f"{row}, a {part}th: ours: {mine}", flush=True)
             continue

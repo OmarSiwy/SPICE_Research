@@ -99,7 +99,7 @@ with tempfile.TemporaryDirectory() as d:
     final.rows_of, final.deck_of, final.asked_of = lambda path, answer: [[0, answer]], lambda path, options="": options, lambda path: "op"
     before.tried = lambda row, way, path, text, limit=0: (asked.append((way, text.split()[-5 if "chgtol" in text else 0])), (1.0, 1.01 if len(asked) == 1 else 1.0004 if way == "t4" else 1.0))[1]
     with contextlib.redirect_stdout(io.StringIO()): before.careful("grid_1m")
-    assert [w for w, _ in asked] == ["t4", "n1", "t4"] and "reltol=1e-6" in asked[1][1], asked
+    assert [w for w, _ in asked] == ["t4", "n1", "t4"] and "reltol=1e-6" in asked[1][1] and "reltol=1e-6" in asked[0][1] and "reltol=1e-7" in asked[2][1], asked  # ours always finer than ngspice's half
     own = final.kept("careful/grid_1m"); assert abs(own["agree"] - 4e-4) < 1e-9 and own["part"] == 40 and own["rows"] == [[0, 1.0]], own
     write(d + "/r", ["time", "v(x)", "v(y)"], [(0, 1, 2), (1, 9, 9), (2, 3, 4)]); assert before.ends(d + "/r") == [{"time": 0, "v(x)": 1, "v(y)": 2}, {"time": 2, "v(x)": 3, "v(y)": 4}]
 print("two careful runs are made finer until they agree; the first and last points of a file")
