@@ -23,7 +23,7 @@
 //!     - `pub fn init(gpa: Allocator, symbolic: Symbolic, lane_count: u32) Allocator.Error!Numeric`
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn singular(numeric: *const Numeric) []const bool`
-//!     - `pub fn pivotRatio(numeric: *const Numeric, lane: usize) f64`
+//!     - `pub fn isRounded(numeric: *const Numeric, lane: usize) bool`
 //!     - `pub fn growth(numeric: *const Numeric) []const f64`
 //!     - `pub fn smallPivot(numeric: *const Numeric, symbolic: Symbolic, lane: usize) ?u32`
 //!     - `pub fn totals(numeric: *const Numeric) system.Totals`
@@ -137,11 +137,13 @@ pub const Numeric = struct {
         };
     }
 
-    /// Lane `lane`'s largest pivot over its smallest in the last factor, one that was left for another row among them; infinity where the member does not say.
-    pub fn pivotRatio(numeric: *const Numeric, lane: usize) f64 {
+    /// Whether rounding alone can have made a pivot of lane `lane`'s last factor, taken or left for another row; true where the member does not say.
+    pub fn isRounded(numeric: *const Numeric, lane: usize) bool {
         return switch (numeric.member) {
-            .sparse_lu => |*member| if (member.lanes) |*thin| thin.pivotRatio(lane) else member.factor.pivotRatio(lane),
-            .dense_lu, .torn_krylov, .held_factor => std.math.inf(f64),
+            // The thin plan refuses such a pivot, and the general factor has the lane.
+            .sparse_lu => |*member| if (member.lanes) |*thin| thin.refused[lane] and thin.own[lane].?.isRounded(0) else member.factor.isRounded(lane),
+            .torn_krylov => |*member| member.cell.isRounded(lane),
+            .dense_lu, .held_factor => true,
         };
     }
 

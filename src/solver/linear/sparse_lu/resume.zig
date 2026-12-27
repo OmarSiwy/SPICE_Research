@@ -15,13 +15,14 @@
 //! - `pub fn Replayed(comptime kind: element.Kind) type`: one lane's replay.
 //!     - `pub fn sameSteps(replayed: *const Self, relative: f64, absolute: f64) u32`
 //!     - `pub fn deviationHolds(replayed: *const Self, deviation: Deviation, relative: f64) bool`
-//!     - `pub fn pivotRatio(replayed: *const Self) f64`
+//!     - `pub fn isRounded(replayed: *const Self) bool`
 //!     - `pub inline fn at(replayed: *const Self, entry: usize) usize`: an entry's place in a plane.
 
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
+const digits = @import("../digits.zig");
 const element = @import("element.zig");
 const Symbolic = @import("symbolic.zig").Symbolic;
 
@@ -111,21 +112,36 @@ pub fn Replayed(comptime kind: element.Kind) type {
             return @abs(replayed.lower[replayed.at(deviation.wanted)]) <= 0.5 * relative;
         }
 
-        /// The largest pivot over the smallest, where the entry of a wanted row that was left counts as a pivot: 1e-16 left for a slope of
-        /// 1e-8 in another row makes two pivots of 1e-8, and neither shows how little the row had. One that is nothing changes no row.
-        pub fn pivotRatio(replayed: *const Self) f64 {
+        /// Whether some pivot can be rounding alone, or the entry of a wanted row that was left for another: under `1 / condition_max` of the largest
+        /// pivot, and of what the steps before took from it. The one that was left counts, for 1e-16 left for a slope of 1e-8 in another row makes
+        /// two pivots of 1e-8, and neither shows how little the row had.
+        pub fn isRounded(replayed: *const Self) bool {
+            const structure = replayed.structure;
             var largest: f64 = 0;
-            var smallest: f64 = std.math.inf(f64);
-            for (0..replayed.structure.n) |step| {
-                const pivot = E.magnitude(E.load(replayed.diagonal, replayed.at(step)));
-                largest = @max(largest, pivot);
-                smallest = @min(smallest, pivot);
-            }
-            for (replayed.deviations) |deviation| if (deviation.wanted != unwanted) {
-                const left = E.magnitude(E.load(replayed.lower, replayed.at(deviation.wanted))) * E.magnitude(E.load(replayed.diagonal, replayed.at(deviation.step)));
-                if (left != 0) smallest = @min(smallest, left);
-            };
-            return largest / smallest;
+            for (0..structure.n) |step| largest = @max(largest, replayed.pivotAt(step));
+            for (0..structure.n) |step| if (replayed.isLeftOver(step, @intCast(step), replayed.pivotAt(step), largest)) return true;
+            return for (replayed.deviations) |deviation| {
+                if (deviation.wanted == unwanted) continue;
+                const left = E.magnitude(E.load(replayed.lower, replayed.at(deviation.wanted))) * replayed.pivotAt(deviation.step);
+                if (replayed.isLeftOver(deviation.step, structure.lower_steps[deviation.wanted], left, largest)) break true;
+            } else false;
+        }
+
+        /// Whether `size`, what the entry of row `row` had when step `step` began, is lost beside `largest` and beside the terms it is the rest of. One that is nothing changes no row.
+        fn isLeftOver(replayed: *const Self, step: usize, row: u32, size: f64, largest: f64) bool {
+            if (size == 0 or size * digits.condition_max >= largest) return false;
+            const structure = replayed.structure;
+            return for (structure.upper_starts[step]..structure.upper_starts[step + 1]) |entry| {
+                const before = structure.upper_steps[entry];
+                const first = structure.lower_starts[before];
+                const at_row = std.mem.findScalar(u32, structure.lower_steps[first..structure.lower_starts[before + 1]], row) orelse continue;
+                const taken = E.magnitude(E.load(replayed.upper, replayed.at(entry))) * E.magnitude(E.load(replayed.lower, replayed.at(first + at_row)));
+                if (size * digits.condition_max < taken) break true;
+            } else false;
+        }
+
+        fn pivotAt(replayed: *const Self, step: usize) f64 {
+            return E.magnitude(E.load(replayed.diagonal, replayed.at(step)));
         }
 
         /// Where the lane's value of `entry` lies in a plane.

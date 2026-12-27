@@ -39,7 +39,6 @@ const charged = @import("charged.zig");
 const assembly = @import("assembly");
 const direct = solver.linear.direct;
 const newton = solver.nonlinear.newton;
-const digits = solver.linear.digits;
 const sparse_lu = solver.linear.sparse_lu;
 const Batch = core.circuit.Batch;
 const Circuit = core.circuit.Circuit;
@@ -407,7 +406,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
 /// Whether lane `lane` of `batch` stands on a pivot, taken or left for another row, that rounding alone can have made. Where some node has no DC path that is no
 /// point, for its last pivot is nothing (DECISIONS C17). Of a point that holds nodes nobody asks: nothing settles around them (C16).
 fn isRounded(batch: anytype, lane: usize) bool {
-    return batch.anchors.items.len == 0 and batch.numeric.pivotRatio(lane) > digits.condition_max;
+    return batch.anchors.items.len == 0 and batch.numeric.isRounded(lane);
 }
 
 /// Climbs once more from zero, with the one lane of `alone`, with 1 S from each of `nodes` to ground: no direct current reaches them, so that holds them at
