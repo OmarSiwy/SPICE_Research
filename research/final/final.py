@@ -440,9 +440,9 @@ def read(rows):
 def estimate(row):
     """Seconds of one row by the old records at the most: every setting twice, each stopped `BEHIND` the fastest, then the fastest alone. A setting that nobody raced counts as stopped."""
     _, _, _, turns, old, (one, four), note = ROWS[row]
-    ours = 2 * one + 3 * four  # t1 and d1; typed, t4 and d4; `check` and the reading are in no record
+    ours = 3 * one + 4 * four  # t1, c1 and d1; typed, t4, c4 and d4; `check` and the reading are in no record
     if row == "layout_rw":
-        return 2 * 3 * four + 2 * one, turns, note
+        return 2 * 4 * four + 3 * one, turns, note
     if row == "layout_rw_night":
         return four + old[0], turns, note
     known = {w: t for w, t in zip(("n1", "n1b", "n4", "n4b"), old) if t}
