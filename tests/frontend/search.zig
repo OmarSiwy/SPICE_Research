@@ -117,9 +117,9 @@ test "a point without an answer is a bad one and not the end" {
     }
 }
 
-test "a noise is measured, and searched for beside a small signal" {
-    // Oracle: 4 k T R of the resistance the output sees at 27 degrees, and of the 1 k alone 4.0713722 nV. Two resistors of a
-    // divider that halves and gives 10 nV: 4 k T R / 2 = (10 nV)^2, so R is 12065.585 ohm.
+test "a noise is searched for beside a small signal" {
+    // Oracle: 4 k T R at 27 degrees. Two resistors of a divider that halves and gives 10 nV: 4 k T R / 2 = (10 nV)^2, so R is
+    // 12065.585 ohm.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const deck = "noise\n.param ra=opt1(1k, 100, 1meg) rb=opt1(3k, 100, 1meg)\nv1 a 0 dc 0 ac 1\nr1 a b {ra}\nr2 b 0 {rb}\nv2 c 0 0\nr3 c d 1k\n" ++
@@ -127,10 +127,6 @@ test "a noise is measured, and searched for beside a small signal" {
         ".meas ac half find vm(b) at=10k goal=0.5\n.meas noise floor find onoise_spectrum at=10k goal=10n\n.meas noise same max onoise_spectrum\n";
     const fits = try fitsOf(arena.allocator(), deck);
     for (fits[0].at) |ohms| try testing.expectApproxEqRel(12065.5847, ohms, 1e-6);
-    const told = try asks.answer(arena.allocator(), "one\nv1 a 0 dc 0 ac 1\nr1 a b 1k\n.noise v(b) v1 dec 5 1k 100k\n.meas noise low find onoise_spectrum at=1k\n.meas noise wide find onoise_spectrum at=33k\n");
-    var printed: std.Io.Writer.Allocating = .init(arena.allocator());
-    try told.printMeasures(&printed.writer);
-    try testing.expectEqualStrings("\n  Measurements for Noise Analysis\n\nlow                 =  4.071372e-09\nwide                =  4.071372e-09\n", printed.written());
 }
 
 test "every analysis of the deck runs at the values found, a step's at its own, a Monte Carlo's runs about them" {

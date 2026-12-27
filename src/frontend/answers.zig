@@ -211,6 +211,8 @@ pub const Answers = struct {
                     if (goes) for (cards, measured, seen) |card, value, *into| if (card.analysis == analysis) {
                         into.* = value;
                     };
+                } else if (std.mem.eql(u8, result.plotname, plots.totals_plot)) for (cards) |card| {
+                    goes = goes or card.analysis == .noise;
                 };
             }
             if (goes) continue;

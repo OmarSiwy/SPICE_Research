@@ -105,7 +105,11 @@ const Reader = struct {
                 if (cursor.peek() != 0) {
                     if (cursor.name() != comptime names.of("when")) return reader.refuse(control.card, "what follows is 'at=' or 'when'", .{});
                     try reader.clause(cursor, analysis, &made.second, .level);
-                } else if (!isPlaced(made.first)) return reader.refuse(control.card, "where: 'at=' or 'when'", .{});
+                } else if (!isPlaced(made.first)) {
+                    if (function != .find or !isTotal(made.first)) return reader.refuse(control.card, "where: 'at=' or 'when'", .{});
+                    // Of the whole band: at its end.
+                    made.first.at = std.math.inf(f64);
+                }
             },
             .when => try reader.clause(cursor, analysis, &made.first, .level),
             else => try reader.clause(cursor, analysis, &made.first, .value),
@@ -230,7 +234,7 @@ const Reader = struct {
     const Quantity = struct { []const u8, []const Op, u8 };
 
     /// `v(a)`, `v(a,b)`, `i(source)`, `vdb(a)` of a small signal, `@device[value]`, `par('expression')`, or a name with a `#`
-    /// alone; of a noise any name, `inoise_spectrum`, is that of a column. Null when none is next.
+    /// alone; or a noise's column, `inoise_spectrum`; null when none is next.
     fn quantity(reader: *Reader, cursor: *Cursor, over: Analysis) Error!?Quantity {
         const at = cursor.nextPlace();
         const before = cursor.*;
@@ -248,7 +252,11 @@ const Reader = struct {
                     try plots.columnOf(reader.arena, 'v', word);
                 return .{ name, &.{}, 0 };
             }
-            if (over == .noise and word.len > 0) return .{ try std.ascii.allocLowerString(reader.arena, word), &.{}, 0 };
+            if (over == .noise and (std.ascii.startsWithIgnoreCase(word, "onoise") or std.ascii.startsWithIgnoreCase(word, "inoise"))) {
+                // The curves have the sum of the squares from the band's start to each frequency, and a total is its root.
+                for (plots.total_columns) |pair| if (std.ascii.eqlIgnoreCase(word, pair[1])) return .{ "par", try reader.arena.dupe(Op, &.{ .{ .vector = pair[0] }, .{ .num = 0.5 }, .pow }), 0 };
+                return .{ try std.ascii.allocLowerString(reader.arena, word), &.{}, 0 };
+            }
             cursor.* = before;
             return null;
         }
@@ -401,6 +409,11 @@ pub fn withGoals(evaluator: *Evaluator, arena: Allocator) Error!struct { []const
 }
 
 // ---- private ----
+
+/// Whether a clause is of a noise's total.
+fn isTotal(clause: Clause) bool {
+    return clause.ops.len > 0 and clause.ops[0] == .vector and std.mem.endsWith(u8, clause.ops[0].vector, "_integral");
+}
 
 /// Whether a clause says where: by a number, or by an earlier measurement.
 fn isPlaced(clause: Clause) bool {

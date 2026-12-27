@@ -108,7 +108,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.meas ... name param='expression'` | of earlier results and parameters |
 | any `x`, `[from= to= td=]` | a number, an expression, or one of earlier results |
 
-`q` is `v(a)`, `v(a,b)`, `i(source)`, `par('expression')`, for `ac` also `vm vdb vp vr vi`, and for `noise` `inoise_spectrum`, `onoise_spectrum` or another column's name.
+`q` is `v(a)`, `v(a,b)`, `i(source)`, `par('expression')`, for `ac` also `vm vdb vp vr vi`, and for `noise` `inoise_spectrum`, `onoise_spectrum` or another column's name. `find inoise_total` and `find onoise_total` need no `at=`; with one it is the total up to there.
 
 Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .csparam`, and options about printing.
 
