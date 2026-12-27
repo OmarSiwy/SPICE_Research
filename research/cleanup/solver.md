@@ -96,50 +96,50 @@ What it costs then, in shares of a run without the solver:
 The second is the greater one on large meshes: the choice to keep the supply's nodes in is made before anybody knows whether the solver will be taken, and is not taken back. **And the solver has an end of its own:** pinned at 100 a side it needs 1.9 times the instructions, for 11 of its 61 solves do not converge and fall back on a direct factor of the whole matrix; on the strip of MOS1 148 of 237.
 The gate watches it by two lines of the ledger, `mesh_sweep_cube` and `mesh_sweep_flat`; the second was one that is refused.
 
-**The mend**, two commits on `mesh-asked`, 27 December. *First,* the solver works on what the split leaves, as every other: the fixed nodes go before anybody is asked, and there is nothing to take back (`torn_krylov.Symbolic.init` reads the reduction; `direct` no longer forbids the two together). *Second,* the trial's count stands where the iteration met what it was asked for, a residual less by `reltol` against its own beginning, and only rounding is left of it (`Outcome.rounded`); the 1 pA is a run's own test and stays as it was. A trial solves nothing directly any more. No rule for the size of a mesh was wanted: at 100 a side the solves that fall back now factor the smaller matrix.
+**The mend**, three commits on `mesh-asked`, 27 December. *First,* the solver works on what the split leaves, as every other: the fixed nodes go before anybody is asked, and there is nothing to take back (`torn_krylov.Symbolic.init` reads the reduction; `direct` no longer forbids the two together). *Second,* the trial's count stands where the iteration met what it was asked for, a residual less by `reltol` against its own beginning, and only rounding is left of it (`Outcome.rounded`); the 1 pA is a run's own test and stays as it was. A trial solves nothing directly any more. No rule for the size of a mesh was wanted: at 100 a side the solves that fall back now factor the smaller matrix.
 Every circuit of the table that was refused is taken. Instructions over those of a run without the solver, one worker (`torn.py`), the same circuits before and after:
 
 | Circuit | Kind | Before | After | Taken before |
 |---|---|---|---|---|
-| flat 12, BSIM4 | 21 points | 0.435 | 0.465 | yes |
-| flat 16, BSIM4 | 21 points | 0.343 | 0.360 | yes |
-| flat 24, BSIM4 | 21 points | 0.533 | 0.274 | yes |
-| flat 32, BSIM4 | 21 points | 0.488 | 0.227 | yes |
-| flat 48, BSIM4 | 21 points | 1.043 | 0.173 | **no** |
-| cube 6, BSIM4 | 21 points | 0.306 | 0.342 | yes |
-| cube 8, BSIM4 | 21 points | 0.259 | 0.175 | yes |
-| cube 10, BSIM4 | 21 points | 0.239 | 0.135 | yes |
-| flat 16, BSIM4 | 201 points | 0.263 | 0.274 | yes |
-| flat 32, BSIM4 | 201 points | 0.147 | 0.152 | yes |
-| flat 9, BSIM4 | operating point | 1.098 | 1.067 | yes |
-| flat 12, BSIM4 | operating point | 0.994 | 0.962 | yes |
-| flat 16, BSIM4 | operating point | 0.892 | 0.870 | yes |
-| flat 24, BSIM4 | operating point | 0.884 | 0.802 | yes |
-| flat 32, BSIM4 | operating point | 0.850 | 0.740 | yes |
-| flat 32, a cell every 4 nodes, BSIM4 | operating point | 0.900 | 0.853 | yes |
-| flat 40, BSIM4 | operating point | 1.528 | 1.077 | **no** |
-| flat 48, BSIM4 | operating point | 1.585 | 0.661 | **no** |
-| flat 64, BSIM4 | operating point | 0.965 | 0.586 | **no** |
+| flat 12, BSIM4 | 21 points | 0.435 | 0.391 | yes |
+| flat 16, BSIM4 | 21 points | 0.343 | 0.303 | yes |
+| flat 24, BSIM4 | 21 points | 0.533 | 0.228 | yes |
+| flat 32, BSIM4 | 21 points | 0.488 | 0.185 | yes |
+| flat 48, BSIM4 | 21 points | 1.043 | 0.137 | **no** |
+| cube 6, BSIM4 | 21 points | 0.306 | 0.263 | yes |
+| cube 8, BSIM4 | 21 points | 0.259 | 0.134 | yes |
+| cube 10, BSIM4 | 21 points | 0.239 | 0.098 | yes |
+| flat 16, BSIM4 | 201 points | 0.263 | 0.231 | yes |
+| flat 32, BSIM4 | 201 points | 0.147 | 0.140 | yes |
+| flat 9, BSIM4 | operating point | 1.098 | 1.063 | yes |
+| flat 12, BSIM4 | operating point | 0.994 | 0.951 | yes |
+| flat 16, BSIM4 | operating point | 0.892 | 0.860 | yes |
+| flat 24, BSIM4 | operating point | 0.884 | 0.801 | yes |
+| flat 32, BSIM4 | operating point | 0.850 | 0.739 | yes |
+| flat 32, a cell every 4 nodes, BSIM4 | operating point | 0.900 | 0.852 | yes |
+| flat 40, BSIM4 | operating point | 1.528 | 1.064 | **no** |
+| flat 48, BSIM4 | operating point | 1.585 | 0.659 | **no** |
+| flat 64, BSIM4 | operating point | 0.965 | 0.580 | **no** |
 | flat 64, a cell every 4 nodes, BSIM4 | operating point | 1.443 | 0.715 | **no** |
-| flat 100, BSIM4 | operating point | 2.777 | 0.663 | **no** |
-| cube 5, BSIM4 | operating point | 0.930 | 0.903 | yes |
-| cube 7, BSIM4 | operating point | 0.840 | 0.797 | yes |
-| cube 10, BSIM4 | operating point | 0.660 | 0.615 | yes |
-| cube 13, BSIM4 | operating point | 0.523 | 0.485 | yes |
-| cube 16, BSIM4 | operating point | 0.622 | 0.451 | yes |
-| strip 30, BSIM4 | operating point | 0.898 | 0.876 | yes |
-| strip 100, BSIM4 | operating point | 1.461 | 0.922 | **no** |
-| strip 300, BSIM4 | operating point | 1.470 | 0.954 | **no** |
-| strip 3000, BSIM4 | operating point | 0.881 | 0.770 | **no** |
-| flat 12, MOS1 | 21 points | 0.426 | 0.394 | yes |
-| flat 16, MOS1 | 21 points | 0.331 | 0.300 | yes |
-| flat 24, MOS1 | 21 points | 0.346 | 0.210 | yes |
-| cube 6, MOS1 | 21 points | 0.287 | 0.274 | yes |
-| cube 8, MOS1 | 21 points | 0.138 | 0.132 | yes |
+| flat 100, BSIM4 | operating point | 2.777 | 0.638 | **no** |
+| cube 5, BSIM4 | operating point | 0.930 | 0.900 | yes |
+| cube 7, BSIM4 | operating point | 0.840 | 0.790 | yes |
+| cube 10, BSIM4 | operating point | 0.660 | 0.611 | yes |
+| cube 13, BSIM4 | operating point | 0.523 | 0.482 | yes |
+| cube 16, BSIM4 | operating point | 0.622 | 0.404 | yes |
+| strip 30, BSIM4 | operating point | 0.898 | 0.880 | yes |
+| strip 100, BSIM4 | operating point | 1.461 | 0.919 | **no** |
+| strip 300, BSIM4 | operating point | 1.470 | 0.951 | **no** |
+| strip 3000, BSIM4 | operating point | 0.881 | 0.758 | **no** |
+| flat 12, MOS1 | 21 points | 0.426 | 0.366 | yes |
+| flat 16, MOS1 | 21 points | 0.331 | 0.285 | yes |
+| flat 24, MOS1 | 21 points | 0.346 | 0.198 | yes |
+| cube 6, MOS1 | 21 points | 0.287 | 0.235 | yes |
+| cube 8, MOS1 | 21 points | 0.138 | 0.110 | yes |
 
-Sixty cold operating points of MOS1, whose Newton takes another way with every solver: 0.90 to 0.72 in the geometric mean, 0.80 of before within a factor of 1.13; the six among them that had been refused 5.08 to 0.93. The answers lie as near to a careful run as before, 1e-8 V at most.
-*Dearer than before by over a hundredth* are five sweeps on small meshes, by 4 to 12%, all at 0.15 to 0.47 of a run without the solver: on the smaller matrix the mesh's factor in single precision asks for more steps. In double it asks for none of them (single over double 1.00 to 1.50 in instructions on every kind drawn), but that takes a registered optimization out (TK3, K18) and waits for the owner's side.
-*Left:* cold MOS1 at `abstol=1e-15` on meshes of an ohm, 1.15 to 1.25 of before in the mean.
+Sixty cold operating points of MOS1, whose Newton takes another way with every solver: 0.90 to 0.55 in the geometric mean, 0.61 of before within a factor of 1.10; the six among them that had been refused 5.08 to 0.90. Single ones are dearer, eight by over 1.3 times (flat 12 2.14, strip 30 2.04, cube 8 1.85, cube 10 1.83), and one falls to 0.05: the mean decides. The answers lie as near to a careful run as before, 1e-8 V at most.
+Nothing else is dearer than before. *Third,* for that: the first direction is taken as it is (0462725f, TK6). With the first two alone five sweeps on small meshes had cost 4 to 12% more, since the first solve of a point took 7 to 8 steps for 4 to 5; single precision stays (TK3, K18). No clock was run after the mend.
+*Left, not counted since the third:* cold MOS1 at `abstol=1e-15` on meshes of an ohm, 1.15 to 1.25 of before in the mean.
 
 ## 1. Who gets what
 
