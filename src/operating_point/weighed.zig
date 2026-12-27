@@ -135,11 +135,11 @@ const Weigher = struct {
                 };
                 // What a level does to itself through what it drives is in no wire's own slope. Where the last step shows the sum to be so many times
                 // steeper, the next one is as many times shorter. Between a level that was too low and one that was too high no step leaves them, and one
-                // behind a step that did not halve what was left halves them.
+                // behind a step that did not halve what was left halves them; near its level only rounding would.
                 const steeper = (before.* - now) / went.*;
                 if (went.* != 0 and steeper > 1) step.* = now / steeper;
                 const next = volts + step.*;
-                if (std.math.isFinite(over.* - under.*) and !(next > under.* and next < over.* and @abs(now) <= 0.5 * @abs(before.*))) step.* = 0.5 * (under.* + over.*) - volts;
+                if (!near and std.math.isFinite(over.* - under.*) and !(next > under.* and next < over.* and @abs(now) <= 0.5 * @abs(before.*))) step.* = 0.5 * (under.* + over.*) - volts;
                 before.* = now;
                 went.* = step.*;
             }

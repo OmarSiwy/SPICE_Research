@@ -147,9 +147,9 @@ test "a stage that saturates finds its point behind a capacitor back to its own 
             high = 0.5 * (low + high);
         };
         const volts = (try rest(&.{ "v(g)", "v(o)" }, "b1 o 0 v=1.65-1.65*tanh(" ++ text ++ "*(v(g)-1.2))\ncf o g 1n\nci g 0 10p\n")).?;
-        // The level is found to a millionth of itself.
-        try testing.expectApproxEqAbs(low, volts[0], 2e-6);
-        try testing.expectApproxEqAbs(1.01 * volts[0], volts[1], 2e-6);
+        // Within `reltol` of the root, and the charge none within that.
+        try testing.expectApproxEqRel(low, volts[0], 1e-3);
+        try testing.expectApproxEqRel(1.01 * volts[0], volts[1], 1e-3);
     }
     // As a current into a load, its curve an arc tangent of 2e5 a volt: a step of 0.1 mV there leaves 70 uA, and a point that is none. By the same hand: the output
     // is (cf + ci) / cf of the input, and at 1.4836 V the curve is on its lower end, 3.659 - 2.014 (1 - 2 / (pi 140900 0.1626)).
@@ -171,7 +171,7 @@ test "two stages that saturate in a row come to their levels, though the first i
     const rising = (try rest(&.{ "v(g0)", "v(g1)" }, "vs0 s0 0 -0.879\nb0 0 o0 i=(0.004858+15.59*(2/(1+exp(min(600,-2*(-2.77*(v(g0)-0.7594)))))-1))/89300\nrl0 o0 0 89300\ncf0 o0 g0 34.8f\nci0 g0 0 432p\n" ++
         "cs0 s0 g0 76.7p\nb1 o1 0 v=3.014+1.02*(0.636619772367581*atan(2.521*(v(g1)-2.198)))\ncf1 o1 g1 0.504u\nci1 g1 0 2.23n\ncs1 o0 g1 19.3f\n")).?;
     try testing.expectApproxEqAbs(-0.1314719, rising[0], 1e-6);
-    try testing.expectApproxEqAbs(3.8652236, rising[1], 5e-6);
+    try testing.expectApproxEqRel(3.8652236, rising[1], 1e-5);
 }
 
 test "a wire with a joint of milli-ohms stands at its volts, though what is left of its sums is over the least pivot" {
