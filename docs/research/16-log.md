@@ -7,7 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| measured: the conformance suite's circuits, written by SPRack, once in each of four programs, for right or not; no clock | right of those written: circuit-spice 673 of 710, ngspice 47 633 of 687, Xyce 7.10 456 of 542, VACASK b2c1551 439 of 500; 339 in all four. Of 222 that are not right 36 are SPRack's netlist, 47 a stored value of one release's own. Ours alone: 2 off and 2 close, all four known lines, and 10 refusals. ngspice 47 has two silent faults that 45 has not (a capacitor by formula with `m=` and `tc1=`, the slope of `x^y`). Twenty circuits proposed for the clock | `research/four/README.md` |
+| measured: the conformance suite's circuits, written by SPRack, once in each of four programs, for right or not; no clock | right of those written: circuit-spice 673 of 710, ngspice 47 633 of 687, Xyce 7.10 456 of 542, VACASK b2c1551 439 of 500; 339 in all four. Of 222 that are not right 38 are SPRack's netlist, 44 a stored value of one release's own. Ours alone: 2 off and 2 close, all four known lines, and 10 refusals. ngspice 47 has two silent faults that 45 has not (a capacitor by formula with `m=`, the slope of `x^y`). `bench.py` stands ready for the clock on eight of the suite's circuits; tried without it: at one reltol of 1e-3 a chain of 256 inverters is 14% off in ours and ngspice, 1.5% in Xyce, 2% in VACASK, so it can ask for one error instead | `research/four/README.md` |
 
 ## 26 December 2026
 

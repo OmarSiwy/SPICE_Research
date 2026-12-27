@@ -1,11 +1,11 @@
 # The conformance suite in four programs
 
-27 December 2026. The circuits of Scouren/Conformance-Suite (4877a5c) as SPRack Python, from each script the netlist of circuit-spice, ngspice, Xyce and VACASK, each run once and judged by the
-answer the suite stores. **No clock has run.** What is worth timing stands at the end.
+The owner's order of 25 December 2026; done on the 27th. The circuits of Scouren/Conformance-Suite (4877a5c) as SPRack Python, from each script the netlist of circuit-spice, ngspice, Xyce and VACASK, each run once and judged by the
+answer the suite stores. **No clock has run.** The bench that times the four stands ready at the end.
 
 **What it says.** 1,037 decks are meant to run. Of those SPRack writes for a program, right are: circuit-spice 673 of 710, ngspice 633 of 687, Xyce 456 of 542, VACASK 439 of 500. 339 are right in all
-four, 626 in at least two. The suite was made for ESpice, with ngspice as its oracle for the most part, so these shares are no ranking: 222 answers are not right, and 36 of them are SPRack's netlist, 47 a stored value
-that is one release's own rule or tolerance. Of the suite's 16 `stress` circuits 14 are right in all four;
+four, 626 in at least two. The suite was made for ESpice, with ngspice as its oracle for the most part, so these shares are no ranking: 222 answers are not right, and 38 of them are SPRack's netlist, 44 a stored
+value that is one release's own rule or tolerance. Of the suite's 16 `stress` circuits 14 are right in all four;
 the chain of 4,000 inverters is close in all four, by its supply's current between edges, and the RC ladder of 1,000 in VACASK, by 1.1 tolerances.
 
 ## Run it
@@ -20,7 +20,8 @@ python3 <folder>/ac/bench_medium_ladder_filter.py xyce   # one circuit for one p
 ```
 
 - Here the folder is `/home/omare/Documents/Projects/Ongoing/spice-work/four`; the programs were circuit-spice bd40fd90, ngspice 47 (the project's build), Xyce 7.10.0 and VACASK b2c1551.
-- The project's ngspice 47 has neither XSPICE nor OSDI. The decks with `poly`, `rshunt` or PSP103 ran in ngspice 45, which has both.
+- **ngspice 47 is the one judged and timed,** as in the rest of the project. Its build here has neither XSPICE nor OSDI. Four decks need them and ran in ngspice 45: `hspice/behavioural_sources` (`poly`),
+  `hspice/gshunt` and `op/option_rshunt_ngspice` (`rshunt`), `stress/vacask_ring` (PSP103).
 - **How it is judged** (the head of `run.py`): the stored value to the deck's own tolerance, `right` to 1, `close` to 10, else `off`. In a transient the tolerance is of the wave's highest value, and
   a value may stand within a hundredth of the run beside its time. Where nothing stored can be compared, ngspice's run is the oracle, to 0.1%.
 - **`results.tsv`** is the second full run, with the judge as it stands but for a slip in it. Three `stress` decks were run again for a line of ours that had stopped VACASK, and one deck of Xyce that the limit
@@ -46,8 +47,18 @@ Each cell: right / close / off / no answer / not comparable
 | several | 11 / 1 / 2 / 0 / 0 | 19 / 0 / 1 / 1 / 0 | 6 / 0 / 1 / 2 / 0 | 6 / 1 / 2 / 2 / 0 |
 | all | 673 / 8 / 14 / 13 / 2 | 633 / 5 / 19 / 21 / 9 | 456 / 19 / 48 / 14 / 5 | 439 / 14 / 31 / 16 / 0 |
 
-"Not written" is not in the cells: 327, 350, 495 and 537 decks, each with its reason in `table.tsv`. 113 are the same for all four, a line that none of SPRack's readers knows (`.hdl`, `.stb`,
-`.envelope`, `.qpss`, `.matex` and the like). An empty column under "periodic" or "sp" is mostly an analysis the program has not.
+**Why a netlist is missing** (the first reason of each deck; all of them in `table.tsv`)
+
+| | circuit-spice | ngspice | Xyce | VACASK |
+|---|---|---|---|---|
+| the program has no such analysis | 57 | 135 | 139 | 139 |
+| a line that SPRack reads in no dialect: 42 `.hdl`, 13 `.hb` of several tones, `.envelope`, `.stb`, `.matex` and the like | 113 | 113 | 113 | 113 |
+| a parameter, an option, another statement | 100 | 83 | 110 | 80 |
+| no such device or model | 27 | 8 | 80 | 106 |
+| a source's word: a port, distortion, a shape | 16 | 1 | 26 | 57 |
+| a function in a formula | 10 | 9 | 10 | 20 |
+| a measurement | 4 | 1 | 8 | 22 |
+| several analyses in one netlist | 0 | 0 | 9 | 0 |
 
 **Not comparable, 16:** the six `disto` decks whose stored table is ESpice's own form, which ngspice does not print; `.fft` in Xyce, which writes it to a file this judge does not read (4); Monte Carlo, whose
 draws are random (3), and a deck of random values in ngspice (1); two where ngspice is itself the only oracle. Never compared: the total of a noise over the band, where each program has a rule of its own between the points.
@@ -58,20 +69,21 @@ Each cell: close / off / no answer
 
 | | circuit-spice | ngspice | xyce | vacask |
 |---|---|---|---|---|
-| SPRack | 0 / 1 / 0 | 0 / 6 / 2 | 0 / 6 / 6 | 0 / 11 / 4 |
+| SPRack | 0 / 1 / 0 | 0 / 6 / 2 | 0 / 8 / 6 | 0 / 11 / 4 |
 | constants | 0 / 0 / 0 | 0 / 0 / 0 | 13 / 6 / 0 | 0 / 0 / 0 |
 | model | 0 / 0 / 0 | 2 / 4 / 0 | 1 / 9 / 0 | 1 / 10 / 1 |
 | open | 1 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
-| program | 0 / 0 / 13 | 0 / 8 / 19 | 0 / 15 / 8 | 0 / 0 / 11 |
-| steps | 2 / 0 / 0 | 2 / 1 / 0 | 3 / 0 / 0 | 9 / 0 / 0 |
-| suite | 5 / 13 / 0 | 1 / 0 / 0 | 2 / 12 / 0 | 4 / 10 / 0 |
+| program | 0 / 0 / 13 | 0 / 8 / 19 | 0 / 13 / 8 | 0 / 0 / 11 |
+| suite | 5 / 13 / 0 | 1 / 0 / 0 | 2 / 11 / 0 | 3 / 9 / 0 |
+| tolerance | 2 / 0 / 0 | 2 / 1 / 0 | 3 / 1 / 0 | 10 / 1 / 0 |
 
-- **SPRack**: the netlist is not the circuit. **constants**: Xyce computes with k and q of 1973, measured here on a diode and a resistor: 6.6e-4 on a current at 0.6 V, 1.9e-5 on a noise density.
-  **model**: another version or law of a transistor. **program**: a limit or a fault of the program. **steps**: its error of a step at reltol 1e-3. **suite**: the stored value is a rule, a constant, a step or
-  a tolerance of one program, not the circuit's. **open**: no cause found.
-- **How sure.** The first run had said "off" 27 times for Xyce and 19 for VACASK. It had never looked at a current in either, had taken a sweep of a parameter for an operating point and the second of two `.tf` for the first.
-  With that mended there are more, and they are real. Some 30 causes were settled by a run of their own (the deck in ngspice 44.2, 45 and 47, or the netlist written by hand as it should be); the others were read off the
-  netlist, the program's message, SPRack's `ISSUES.md` or our own record (`research/frontend/verdicts.tsv`). None was read from another program's source.
+- **SPRack**: the netlist is not the circuit, or not as the program needs it. **constants**: Xyce computes with k and q of 1973, measured on a diode and a resistor: 6.6e-4 on a current at 0.6 V, 1.9e-5 on a
+  noise density. **model**: another version or law of a transistor. **program**: a limit or a fault of the program. **tolerance**: its error of a step or of Newton at reltol 1e-3, or too few harmonics.
+  **suite**: the stored value is a rule, a constant, a step or a tolerance of one program, not the circuit's. **open**: no cause found.
+- **How sure.** The first judge had never looked at a current in Xyce or VACASK, had taken a sweep of a parameter for an operating point and the second of two `.tf` for the first; with that mended there are more
+  differences, and they are real. Each kind of Xyce's and VACASK's was then looked at by a run of its own: the deck in ngspice 44.2, 45 and 47, or the program's netlist changed by one word. What that word is stands in `causes.tsv`.
+  None was read from another program's source.
+- **Twenty of the `right`, drawn at random** (7 Xyce, 7 VACASK, 3 ngspice, 3 ours), were read by eye beside the stored numbers: all twenty are right, and every stored column was compared but for the total of a noise in one.
 - **ngspice's slopes, checked in ngspice.** Its `.ac` gain is not the slope of its own `.dc` curve: 0.0774 against 0.0865 S with IRB, 0.0917 against 0.0981 with RBM, 0.02709 against 0.02734 with VTL. Ours and VACASK's are the slope.
 
 **What SPRack writes badly** (its author's, not mended here)
@@ -82,15 +94,20 @@ Each cell: close / off / no answer
 | all four | a transistor's level that ngspice has not (`level=1040`, our PSP103) is taken for level 1 without a word; `write.py` reads that deck as ours instead | `stress/vacask_ring` |
 | ngspice 47 | SFFM in the order of 44 and 45; 47 reads the third number as the carrier | 4 |
 | Xyce, VACASK | a VBIC of three nodes leaves its substrate and its temperature node open; in Xyce it needs level 12 | 5 |
-| Xyce | `vt0` of a MESFET, which is `vto` there; a JFET of level 2, another model there | 3 |
+| Xyce | `vt0` of a MESFET, which is `vto` there; a JFET of level 2, another model there, where level 1 is right; LAMBDA of a MOS6, which Xyce reads only beside LAMBDA0 | 4 |
+| Xyce | `.dc V1` beside a parameter `v1`, which Xyce sweeps too; `td=` of a PWL, before which Xyce stands at 0 | 2 |
 | Xyce, VACASK | `tc1=` behind a B source and `ac=1` go through as they stood | 4 |
 | VACASK | the small signal of `.pac` as `mag=`, which has no effect there; it wants `spur=` and `smag=` | 5 |
 | VACASK | a `.nodeset` node by node does not hold; as a difference, `{"q", "qb", 5}`, it does | 2 |
 | VACASK | the words of a longer `.hb` line among its harmonics | `hb/kinduc_pair` |
-| others | `.alter`, HSPICE's `scale=`, a capacitor's value before its model's name, an `ic=` on an O line, `.print noise` | 8 |
+| others | `.alter`, HSPICE's `scale=`, a capacitor's value before its model's name, an `ic=` on an O line, `.print noise` | 7 |
 
-**Faults of ngspice 47 that 44.2 and 45 have not,** each silent but the third: a capacitor by formula with `m=` and `tc1=` gives 49,746 V for 0.54 (`tran/behavioural_capacitor`); the slope of `x^y`, y a voltage, has the wrong sign at a negative x
-(`multi_analysis/bsource_power_ngspice`); gf180's MIM capacitor stops the reader. Whoever takes 47 for an oracle should know them.
+**Faults of ngspice 47 that 44.2 and 45 have not,** each silent but the third: a capacitor by formula with `m=` gives 49,746 V for 0.54 (`tran/behavioural_capacitor`); the slope of `x^y`, y a voltage, has the wrong sign at a negative x
+(`multi_analysis/bsource_power_ngspice`); gf180's MIM capacitor stops the reader. Its coupled lines (`cpl`, `txl`) differ from 45's too, by the same bytes in
+every run. Whoever takes 47 for an oracle should know them.
+
+**`tran/behavioural_capacitor`, by hand.** 2 nC flow into two capacitors of 1n(1 + 0.5 v) side by side, at 100 degrees over the nominal with tc1 = 0.001. With Q = s C0 (v + v^2/4) the node ends at 0.763 V where the
+capacitance is multiplied by 1.1 (s = 2.2), as the manual has it and as circuit-spice and Xyce say, at 0.898 V where it is divided by it (s = 1.818), as 44.2 and 45 do, and nowhere at 66,000 V: that is 47's fault, and `m=2` alone brings it out.
 
 ## Where circuit-spice is off or without an answer
 
@@ -135,47 +152,55 @@ None is new: each stands in `research/frontend/verdicts.tsv`, is a refusal, or c
 | `tran/gear_maxord6_ngspice` | off | ngspice right, xyce off | suite: the stored value is Gear 2's own damping of a tank without a loss at ngspice's steps: 0.341 V, ours 0.369, true 1. SPRack drops the maxord that ours refuses |
 | `noise/device_bsim4_noise_rsh_nrd` | close | ngspice right, xyce off, vacask off | suite: a tolerance of 1e-9; 7e-9 off |
 | `phasenoise/acphasenoise_rc_ngspice` | close | ngspice right, xyce off, vacask right | suite: the stored value has Boltzmann's constant of 2014, ours of 2019 |
-| `stress/scaling_inverter_chain_4k` | close | ngspice close, xyce close, vacask close | steps: the supply's current between edges, 4% off; the others 1.7 to 2.7 tolerances as well |
-| `tran/device_hfet_inverter` | close | ngspice close | steps: the current's spike on an edge of 5 ps, 1.4% off; ngspice 47 has the same |
+| `stress/scaling_inverter_chain_4k` | close | ngspice close, xyce close, vacask close | tolerance: the supply's current between edges, 4% off; the others 1.7 to 2.7 tolerances as well |
+| `tran/device_hfet_inverter` | close | ngspice close | tolerance: the current's spike on an edge of 5 ps, 1.4% off; ngspice 47 has the same |
 | `hspice/value_modifier` | no answer | ngspice no answer, xyce no answer, vacask no answer | program: no scale= and max= of HSPICE behind a source by formula: refused |
 | `sp/balanced_mixed_mode` | no answer | ngspice no answer, xyce no answer | program: no balanced port of two sources: refused |
 | `tran/behavioural_inductor` | no answer | ngspice right, xyce no answer | program: no inductance that follows the circuit: refused |
 
-## Worth timing: a proposal, nothing timed yet
+## The bench: `bench.py`, ready, not run
 
-Twenty circuits, all right or close in at least two programs at the suite's size. A size in bold has not been run yet: it needs one run in each program first.
+```sh
+export NGSPICE=<47, serial> NGSPICE_OMP=<47, OpenMP>       # beside the exports above; FOUR_BENCH=<folder> for netlists and careful answers
+python3 bench.py list                                      # eight circuits and their sizes
+python3 bench.py check                                     # the circuits written with a number are the suite's own, device by device, at its 13 sizes
+python3 bench.py chain 4000 equal=1e-2                     # one command: netlists, careful runs, then three turns under timed.sh on one core and three as each does by itself
+python3 bench.py chain 4000 equal=1e-2 ready               # all but the clock, beside others' work
+```
 
-| | Circuit | From | Size: the suite's; proposed | Programs |
+On this machine `spice-work/four-runs/bench.sh chain 4000 equal=1e-2` sets the exports first, with circuit-spice bd40fd90 unless SPRACK_CIRCUIT_SPICE names another.
+`timed.sh` stops everybody's jobs for the second half (`all`), under five minutes a turn. A line that ran ALONE goes to `bench.tsv`; one that stayed DISTURBED three times is printed and not kept.
+
+| Circuit | Sizes (in bold not the suite's) | What it asks |
+|---|---|---|
+| `ladder` | 1,000, **10,000**, 100,000 sections of RC, `.tran` | a sparse solve and stamping, linear |
+| `grid` | 32, 100, **300** nodes a side, `.op` | the ordering and the factor's fill |
+| `chain` | 256, **1,000**, 4,000 inverters, MOS1, `.tran` | models and Newton along a wave |
+| `parallel` | 100, 2,000, **10,000** inverters, MOS1, `.tran` | models alone, and threads |
+| `opamps` | 200, **1,000**, 5,000 amplifiers, MOS1, `.ac` | complex solves |
+| `rc`, `graetz`, `mul` | a million steps, `mul` 500,000 (short trials: 10,000 to 20,000) | the cost of one small step; VACASK's own circuits |
+
+Left out: `vacask_ring`, for 47 as built here has no OSDI and a ring wants its period compared; `bench_tran_fourbitadder`. No circuit here has BSIM4: the suite has none of size.
+
+**Tried once, without a clock.** Every family at its smallest size, `ladder` 10,000, `grid` 300 and `opamps` 1,000 went through all of it; `chain` 1,000 and `parallel` 10,000 through the careful runs. The part that calls `timed.sh` was tried with a stand-in for it, never with the real one. All four
+programs end everywhere, but that ngspice's own solver needs over two minutes for `grid` 300 (KLU three seconds), where the bench gives a program 120 s a turn and then leaves it out. The errors do not hang on the machine, so they count:
+
+| rms error over the swing, worst node, at reltol 1e-3 | circuit-spice | ngspice | Xyce | VACASK |
 |---|---|---|---|---|
-| 1 | inverter chain, one edge runs through | `stress/scaling_inverter_chain_4k` | 8,000 MOS1, 50 ns; the same | 4 |
-| 2 | inverters side by side, all switch at once | `stress/scaling_parallel_inverters_2000` | 4,000 MOS1; **20,000** | 4 |
-| 3 | the chain of 1 with BSIM4 cards | the same script, another `.model` | none; **2,000 BSIM4** | 4 |
-| 4 | ring of PSP103, VACASK's benchmark | `stress/vacask_ring` | 18 transistors, 1 us; **198, 100 ns** beside it | 4 |
-| 5 | rectifier, VACASK's | `stress/vacask_graetz` | 4 diodes, a million steps | 4 |
-| 6 | multiplier, VACASK's | `stress/vacask_mul` | 10 elements, 500,000 steps | 4 |
-| 7 | RC under a pulse train, VACASK's | `stress/vacask_rc` | 2 elements, a million steps | 4 |
-| 8 | RC ladder in time | `stress/scaling_rc_ladder_100k` | 100,000 nodes | 4 |
-| 9 | resistor mesh, `.op` | `stress/scaling_resistor_grid_100x100` | 10,000 nodes; **90,000** | 4 |
-| 10 | controlled sources, `.op` | `op/controlled_source_scaling` | 2,048 stages; **20,000** | 4 |
-| 11 | amplifiers, `.ac` | `stress/sweep_opamp_wl_5000` | 25,000 MOS1, 91 frequencies | 4 |
-| 12 | LC ladder, `.ac` | `ac/bench_medium_ladder_filter` | 20 sections; **10,000** | 4 |
-| 13 | fan-out with coupling | `layout/fanout_tran` | 32 branches, 10,000 steps; **1,000** | 4 |
-| 14 | idle diodes on a ladder | `tran/bench_bypass_idle_ladder` | 40 diodes; **4,000** | 4 |
-| 15 | MOS2 amplifier | `tran/bench_ngspice_mosamp` | 28 transistors, 100,000 steps | 4 |
-| 16 | bipolar adder | `tran/bench_tran_fourbitadder` | 1, of 446 elements; **32 side by side** | 4: Xyce and VACASK are off by 60 microvolts on a node at 0 V alone |
-| 17 | noise of BSIM4 stages | `noise/device_bsim4_noise_ad_tnoimod0` | 1; **1,000** | 4 |
-| 18 | lossy line over a long run | `tran/ltra_tran_long_run_past_8192` | 1 line, 25,000 steps | 3, not VACASK |
-| 19 | harmonic balance of a rectifier | `hb/diode_rectifier_rc` | 32 harmonics; **256** | 3, not ngspice |
-| 20 | lines side by side | `tran/txl_wide_batch_1000` | 1,000 lines | 2, ours and ngspice |
+| `ladder` 1,000 and 10,000 | 8.6e-4 | 8.6e-4 | 4.9e-4, 9.7e-4 | 2.3e-3 |
+| `chain` 256 | **0.14** | **0.14** | 0.015 | 0.020 |
+| `parallel` 100 | 5.5e-3 | 5.5e-3 | 2.8e-4 | 2.3e-3 |
+| `rc` 10,000 steps | 3.0e-6 | 3.0e-6 | 4.0e-7 | 2.7e-5 |
+| `graetz` 20,000 steps | 1.2e-7 | 1.2e-7 | 1.1e-7 | 1.0e-6 |
+| `mul` 10,000 steps | 9.6e-6 | 9.6e-6 | 9.5e-6 | 1.2e-5 |
+| `grid`, `opamps` | under 1e-12 | the same | the same | the same |
 
-**Equal accuracy.** `reltol` does not mean the same in the four, so no time stands without its error.
+- **One reltol is not one accuracy, and here it flatters us.** On the chain circuit-spice and ngspice are nine times further off than Xyce and seven times further than VACASK, for each stage adds its delay's error to the next. For 1%
+  they need reltol 1e-5, Xyce and VACASK 3e-4. On `parallel`, for 0.1%: 3e-5, Xyce 1e-3, VACASK 1e-4. **So take `equal=`**, 1e-2 and 1e-3; a table at one reltol would claim for us a lead that is partly error.
+- The careful runs of the four agree to 3e-4 or better but on the chain. There Xyce and VACASK agree to 1e-4, and circuit-spice and ngspice, one answer, stand 1.6e-3 from both: ours is the less exact one, and its error against
+  itself is told too small by that much. So on the chain ask for 1e-2 and not for 1e-3. On `rc` they were held to the exact solution: ngspice and ours 1.9e-7, Xyce 5e-9, VACASK 1.7e-5.
+- `graetz` has no careful run at a tighter reltol: ngspice and Xyce stop ("timestep too small"), and ours at abstol 1e-15 as well, loudly. Its careful run divides the step alone.
 
-1. A careful run of each program (`reltol` 1e-6, a tenth of the step's bound). Where the careful runs do not agree among themselves to a tenth of the error asked for, the models differ, each program is held to its own, and the table says so.
-2. The loosest setting of each program whose rms error over the same few saved nodes is under 1e-3 of the swing; a second line at 1e-4. For `.op`, `.ac` and `.noise` the greatest relative error, 1e-6. These runs need no quiet machine.
-3. The clock then runs at those settings alone: the four in turns, three turns, medians, the time and the error side by side, and the program's start by an empty deck taken off the small ones.
-4. The same for all: ngspice's bound on a step, one core each, the same few nodes written (VACASK writes 2 GB of circuit 1 otherwise), KLU where there is a choice.
-
-**How long, an estimate.** At the suite's sizes the eleven longest (1, 2, 4 to 9, 11, 15, 18) took 15 minutes together, once in each of the four, beside others' work and with the reading of the files in it. With the larger sizes
-some 35 minutes a turn: **about an hour and three quarters for three turns at one accuracy, twice that for two,** in pieces under ten minutes. The eleven alone, at one accuracy: 45 minutes. Steps 1 and 2 are some three hours beside others' work.
-
-**For the lead or the owner to decide:** which ngspice, for 47 as built here cannot run circuit 4; one core only, or four as well (Xyce here is the serial build); whether SPRack's faults above are mended before the clock (none touches the twenty).
+**How long, an estimate** from the trials, scaled by size: some 8 minutes for one turn of the eight largest on one core, as much again by themselves; three turns of both 50 minutes, all sizes about an hour, at a tighter `equal=` up to two.
+The careful runs come before it, beside others' work. Done and kept in `spice-work/four-bench` (369 MB) are the smallest sizes, `ladder` 10,000, `grid` 300, `opamps` 1,000, `chain` 1,000 (Xyce 499 s, VACASK 823 s) and `parallel` 10,000 (Xyce 948 s).
+Missing are the suite's larger sizes: about an hour for `chain` 4,000, some minutes each for the rest; `ready` makes them.
