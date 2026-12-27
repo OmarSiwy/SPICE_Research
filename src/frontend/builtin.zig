@@ -1,15 +1,4 @@
-//// What the refusal of `word` says behind its own words: where a word of PSpice's, which this reader has not (NL41), is read.
-/// Empty for any other word.
-pub fn elsewhere(word: []const u8) []const u8 {
-    const told = ": it is PSpice's, and SPRack translates it";
-    if (std.ascii.startsWithIgnoreCase(word, "ako:")) return told;
-    for ([_][]const u8{ "if", "limit", "pwrs", "stp", "temp", "vt", "t_abs", "vswitch", "iswitch" }) |theirs| {
-        if (std.ascii.eqlIgnoreCase(word, theirs)) return told;
-    }
-    return "";
-}
-
-/! ngspice's functions of a parameter's expression: their names, how many
+//! ngspice's functions of a parameter's expression: their names, how many
 //! arguments each takes, and what each gives. Those that draw at random give
 //! their nominal value here; `Evaluator` asks the dice for the rest.
 //! Cites: ngspice 47 `frontend/numparam/xpressn.c` (`mathfunction`).
@@ -122,6 +111,17 @@ pub const arguments_max = 16;
 
 /// C's, as ngspice calls it: Zig's own is off by more in the last place.
 pub extern "c" fn pow(x: f64, y: f64) f64;
+
+/// What the refusal of `word` says behind its own words: where a word of PSpice's, which this reader has not (NL41), is read.
+/// Empty for any other word.
+pub fn elsewhere(word: []const u8) []const u8 {
+    const told = ": it is PSpice's, and SPRack translates it";
+    if (std.ascii.startsWithIgnoreCase(word, "ako:")) return told;
+    for ([_][]const u8{ "if", "limit", "pwrs", "stp", "temp", "vt", "t_abs", "vswitch", "iswitch" }) |theirs| {
+        if (std.ascii.eqlIgnoreCase(word, theirs)) return told;
+    }
+    return "";
+}
 
 /// `x` to the power `y` in a formula that follows the circuit: a negative number keeps its sign there,
 /// where a parameter has the absolute value's power (`ptfuncs.c` for `xpressn.c`).
