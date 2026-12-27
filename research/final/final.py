@@ -248,7 +248,7 @@ def judged(row, path, answer):
     kind, rows, own = asked_of(path).split()[0], rows_of(path, answer), kept("careful/" + row.removesuffix(RIGHT))
     if own.get("agree") is not None:
         truth, two = own["rows"] if own["agree"] <= AGREE else [], False
-    else:  # the coverage table's: of a circuit with two points at rest it has one from either, and the nearer counts
+    else:  # the coverage table's: of a circuit that the two programs start from different points it has one from either, and the nearer counts
         name, word = os.path.basename(path)[:-4].rsplit(".", 1) if path.startswith(C) else (row, "")
         truth, two = coverage.truth_of(name, word, rows), os.path.exists(f"{coverage.ROOT}/fine/{name}.{word}.other.json")
     if not truth:
@@ -476,7 +476,7 @@ def table():
         copies = [f"{w} once more {middle[c] / middle[w]:.3f}" for w, c in (("t1", "c1"), ("t4", "c4")) if {w, c} <= middle.keys()]
         faults += [f"NOT DECIDED, {text}" for text in copies if abs(float(text.split()[-1]) - 1) > 0.01]
         own = kept("careful/" + row.removesuffix(RIGHT))
-        faults += ["two points at rest, each side held against the careful run from its own"] if (judges.get("typed") or {}).get("two points") else []
+        faults += ["the two programs start from different points, each held against the careful run from its own"] if (judges.get("typed") or {}).get("two points") else []
         faults += ["OURS IS WRONG"] if wrong(judges.get("typed"), judges.get("n1")) else [] if judges.get("typed") else [f"NOT COMPARED: the two careful runs lie {own.get('agree')} apart" if own else "no careful run: both sides stand beside each other alone"]
         print(f"{name}; the models: {models_of(ROWS[row][1])}{f'  VOID: {said[row][:60]}' if row in void else '' if row in said else '  no verdict: not run by final.sh'}{'  ' + '; '.join(faults) if faults else ''}")
         for w in (*OURS, *SETTINGS):
@@ -562,7 +562,7 @@ def circuits_table(every):
     print(f"held out, timed and judged and never opened ({sum(name.split('.')[0] in held for name in every)}): {', '.join(name for name in every if name.split('.')[0] in held)}; seen from outside once: {', '.join(SEEN)} (docs/research/16-log.md, 'told:')")
     two = [name for name, of in every.items() if (measured(of)[1].get("typed") or {}).get("two points")]
     if two:
-        print(f"two points at rest, each side held against the careful run from its own ({len(two)}): {', '.join(two)}")
+        print(f"the two programs start from different points, each held against the careful run from its own ({len(two)}): {', '.join(two)}")
     print("the models of the circuits run:", "; ".join(f"{kind}: {len(names)}" for kind, names in sorted(kinds.items(), key=lambda k: -len(k[1]))))
 
 

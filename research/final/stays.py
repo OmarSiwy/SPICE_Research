@@ -1,9 +1,9 @@
-"""stays.py <circuit of the coverage table>...: of two points at rest that lie apart, which is one? The lead's proof, 27 December 2026.
+"""stays.py <circuit of the coverage table>...: of two points that lie apart, which is at rest? The lead's test, 27 December 2026, with `solver`'s objection built in.
 
     FINAL=<folder with bin/circuit-spice> python3 stays.py digital_pll.tran caravel_clocking.tran
 
-Every source is held at its value of time 0, and each program is started in time (`uic`) from every node volt of a point and runs for 3 ns: a point that is a solution stays, one that is none leaves at once. Both programs from both points. It
-does not see a wire that nothing holds, for that stays wherever it is put."""
+Every source is held at its value of time 0, and each program is started in time (`uic`) from every node volt of a point and runs for 3 ns and for 10 ms. One that leaves in the short run is no solution. One that stays there may still be slow and not at rest: a net between shut
+transistors, with fractions of a femtofarad, takes milliseconds, and `digital_pll` stands so where ngspice ends its transient operating point after 10 us; the long run tells. Neither sees a wire that nothing holds, for that stays wherever it is put."""
 import os
 import re
 import subprocess
@@ -52,5 +52,6 @@ for name in sys.argv[1:]:
         print(f"{name}: the two points: {far(rest['ours'][0], rest['ngspice'][0])}", flush=True)
         for start, (point, _) in rest.items():
             for who, program in programs.items():
-                ran = points(program, body + "\n" + "\n".join(f".ic {n}={v!r}" for n, v in point.items()) + "\n.save all\n.tran 20p 3n uic\n.end\n", folder)
-                print(f"    from the point of {start}, {who}: {ran if isinstance(ran, str) else 'after 3 ns ' + far(ran[1], point)}", flush=True)
+                for card, length in ((".tran 20p 3n uic", "3 ns"), (".tran 100u 10m uic", "10 ms")):
+                    ran = points(program, body + "\n" + "\n".join(f".ic {n}={v!r}" for n, v in point.items()) + f"\n.save all\n{card}\n.end\n", folder)
+                    print(f"    from the point of {start}, {who}: {ran if isinstance(ran, str) else f'after {length} {far(ran[1], point)}; from the other point {far(ran[1], rest[next(w for w in rest if w != start)][0])}'}", flush=True)
