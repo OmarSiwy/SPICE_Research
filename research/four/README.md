@@ -178,4 +178,5 @@ Twenty circuits, all right or close in at least two programs at the suite's size
 **How long, an estimate.** At the suite's sizes the eleven longest (1, 2, 4 to 9, 11, 15, 18) took 15 minutes together, once in each of the four, beside others' work and with the reading of the files in it. With the larger sizes
 some 35 minutes a turn: **about an hour and three quarters for three turns at one accuracy, twice that for two,** in pieces under ten minutes. The eleven alone, at one accuracy: 45 minutes. Steps 1 and 2 are some three hours beside others' work.
 
-**For the lead or the owner to decide:** which ngspice, for 47 as built here cannot run circuit 4; one core only, or four as well (Xyce here is the serial build); whether SPRack's faults above are mended before the clock (none touches the twenty).
+**Decided by the lead, 27 December:** ngspice 47 is timed, as in the rest of the project, and 45 for circuit 4 alone, which the table marks; each circuit on one core first, then as each program does by itself on four; SPRack's faults are not
+waited for. The clock runs after the final measurement, by a new helper.
