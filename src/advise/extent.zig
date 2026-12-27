@@ -5,6 +5,7 @@
 //!
 //! Contents:
 //! - `pub fn extentOf(gpa: Allocator, arena: Allocator, session: run.Session, query: core.Query) Allocator.Error!?forecast.Extent`
+//! - `pub fn leastSteps(gpa: Allocator, arena: Allocator, session: run.Session) Allocator.Error!u64`
 //! - `pub fn fingerprint(circuit: *const Circuit, extent: forecast.Extent) u64`
 
 const std = @import("std");
@@ -41,6 +42,16 @@ pub fn extentOf(gpa: Allocator, arena: Allocator, session: run.Session, query: c
         .corners = try arena.dupe(f64, corners[0..starts[1]]),
         .adaptive = row.grid != .fixed,
     } };
+}
+
+/// The least steps the transients of `session` can take together, from their rows and the sources' corners alone: no set-up is made
+/// for it. 0 without a transient, or with one the run refuses.
+pub fn leastSteps(gpa: Allocator, arena: Allocator, session: run.Session) Allocator.Error!u64 {
+    var steps: u64 = 0;
+    for (session.queries) |query| if (query.analysis == run.tagOf("tran")) {
+        if (try extentOf(gpa, arena, session, query)) |extent| steps += forecast.least(extent);
+    };
+    return steps;
 }
 
 /// One number for a circuit and what is asked of it: every value a run's

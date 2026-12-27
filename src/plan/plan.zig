@@ -22,7 +22,7 @@
 //! - `pub const Plan = struct`
 //!     - `pub fn classOf(plan: Plan, field: Field) Class`
 //!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
-//!     - `pub fn workers(plan: Plan, available: u32) u32`
+//!     - `pub fn workers(plan: Plan, available: u32, near: ?u32, models: []const ModelCount) u32`
 //!     - `pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 
 const std = @import("std");
@@ -30,6 +30,10 @@ const assert = std.debug.assert;
 const core = @import("core");
 const exec = @import("exec");
 const Class = @import("registered.zig").Class;
+const ModelCount = @import("features.zig").ModelCount;
+
+/// Up to this many transistors a transient keeps to the cores of one last-level cache (DECISIONS KR8).
+const near_transistors_max = 8_000;
 
 /// The formulation. Charge/flux MNA is the only technique registered.
 pub const Technique = enum(u8) { charge_flux_mna };
@@ -240,14 +244,18 @@ pub const Plan = struct {
     /// row chose is too, but never fewer than the window has steps, whose
     /// lanes are one a worker. A count nobody measured is no reason to leave
     /// workers asleep: all of them, but at most eight for the steps of a transient,
-    /// which gains less from more than their meetings cost (DECISIONS KR7).
+    /// which gains less from more than their meetings cost (DECISIONS KR7), and of up to `near_transistors_max`
+    /// devices in `models`, whose steps meet too often to leave one last-level cache, the `near` cores that share the caller's,
+    /// where the pool's helpers follow it (KR8); null where they do not.
     /// Asserts that there is a worker.
-    pub fn workers(plan: Plan, available: u32) u32 {
+    pub fn workers(plan: Plan, available: u32, near: ?u32, models: []const ModelCount) u32 {
         assert(available >= 1);
+        var transistors: u64 = 0;
+        for (models) |model| transistors += model.instances;
         const wanted = switch (plan.reasonOf(.threads)) {
             .pinned => plan.where.threads,
             .measured_row => @max(plan.where.threads, plan.where.window),
-            else => if (plan.what.integrator == .none) available else @max(8, plan.where.window),
+            else => if (plan.what.integrator == .none) available else if (near != null and plan.where.window == 1 and transistors <= near_transistors_max) near.? else @max(8, plan.where.window),
         };
         assert(wanted >= 1);
         return @min(wanted, available);
@@ -338,15 +346,17 @@ test "Plan.print writes one line per choice" {
 }
 
 test "a transient nobody counted for wakes at most eight workers, another analysis or a pin what there is" {
-    // Oracle: KR7 by hand.
+    // Oracle: KR7 and KR8 by hand: eight; up to 8,000 transistors the four that share a cache, where helpers follow, and never more than there are.
     var plan = samplePlan();
     plan.where.threads = 12;
-    for ([_]u32{ 1, 8, 16 }, [_]u32{ 1, 8, 8 }) |available, woken| try std.testing.expectEqual(woken, plan.workers(available));
+    for ([_]u32{ 1, 8, 16 }, [_]u32{ 1, 8, 8 }) |available, woken| try std.testing.expectEqual(woken, plan.workers(available, null, &.{}));
+    for ([_]u32{ 1_000, 1_001 }, [_]u32{ 4, 8 }) |more, woken| try std.testing.expectEqual(woken, plan.workers(16, 4, &.{ .{ .kernel = "n", .instances = 7_000 }, .{ .kernel = "p", .instances = more } }));
+    try std.testing.expectEqual(2, plan.workers(2, 4, &.{}));
     plan.reasons[@backingInt(Field.threads)] = .pinned;
-    try std.testing.expectEqual(12, plan.workers(16));
+    try std.testing.expectEqual(12, plan.workers(16, 4, &.{}));
     plan.reasons[@backingInt(Field.threads)] = .unmeasured_default;
     plan.what.integrator = .none;
-    try std.testing.expectEqual(16, plan.workers(16));
+    try std.testing.expectEqual(16, plan.workers(16, null, &.{}));
 }
 
 /// A plan pinned to a card, with two priced regions.
