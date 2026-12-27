@@ -7,8 +7,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| fault, mended: a supply mesh from 40 a side paid for a solver that it did not get | the torn solver works on the matrix without the fixed nodes, as every other, and its trial's count stands where only rounding is left of the residual. Whole runs over those without it, before and after, one worker: operating points of BSIM4 at 48 a side 1.59 to 0.66, at 100 a side 2.78 to 0.66, a sweep of 21 at 48 a side 1.04 to 0.17, six cold MOS1 points that had been refused 5.1 to 0.93 in the mean; five small sweeps 4 to 12% dearer than before, at 0.15 to 0.47 | `mesh-asked`; TK6, `research/cleanup/solver.md` section 0 |
-| open: the mesh's factor in double in place of single | fewer instructions on every mesh drawn, single over double 1.00 to 1.50, since the matrix is the smaller one; no clock yet, and a registered optimization would go (TK3, K18) | `research/cleanup/solver.md` section 0 |
+| fault, mended: a supply mesh from 40 a side paid for a solver that it did not get | the torn solver works on the matrix without the fixed nodes, as every other; its trial's count stands where only rounding is left of the residual; its first direction is taken as it is. Whole runs over those without it, before and after, one worker, instructions: operating points of BSIM4 at 48 a side 1.59 to 0.66, at 100 a side 2.78 to 0.64, a sweep of 21 at 48 a side 1.04 to 0.14, six cold MOS1 points that had been refused 5.1 to 0.90 in the mean; of 35 other kinds none dearer than before | `mesh-asked` 0462725f; TK6, `research/cleanup/solver.md` section 0 |
+| out: the mesh's factor in double in place of single | it had needed fewer steps, but only while the first direction was a vector of the Krylov space like the others; the lead's word: a registered optimization stays (TK3, K18) | `research/cleanup/solver.md` section 0 |
 
 ## 26 December 2026
 
