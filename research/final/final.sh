@@ -1,7 +1,7 @@
 #!/bin/bash
 # final.sh <headlines|all|night>   the final measurement (final.py), a row at a time under `timed.sh all`; the log is final.log, the numbers final.jsonl.
 #   headlines   at most 130 minutes     all   some 45     night   ngspice's whole run of layout_rw, 3.6 hours by projection
-# Before it, beside other work and once: `final.py careful` (the runs that judge both sides) and `final.py ask` (the circuits one side did not end in the old records).
+# Before it, beside other work and once: the five steps of before.py.
 # Only on the lead's call, with the machine given: single rows hold every other job for up to half an hour, where timed.sh wants five minutes.
 # It does not begin beside a program that the halt will not take, and says a row void that does not end ALONE with exit 0; `final.sh <part> again` runs those once more.
 C=$(cd "$(dirname "$0")" && pwd); W=${WORK:-/home/omare/Documents/Projects/Ongoing/spice-work/claude/work}; export FINAL_OUT=${FINAL_OUT:-$W/final}

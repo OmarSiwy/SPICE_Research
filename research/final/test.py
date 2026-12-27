@@ -23,12 +23,13 @@ with tempfile.TemporaryDirectory() as d:
     ac, tran, op = deck("ac", "ac dec 1 1 2", "vi(x) vr(x)"), deck("tr", "tran 0.1 2", "v(x)"), deck("op", "op", "v(y) v(x)")
     assert final.rows_of(ac, c) == [[1, 4, 3], [2, 1, 0]] and final.rows_of(op, {"v(x)": (1,), "v(y)": (2,)}) == [[0, 2, 1]] and final.rows_of(tran, a) == [[0, 0], [1, 1], [2, 0]]
     # The careful run falls from 1 to 0 in 2 s. An answer 0.02 lower throughout is 0.02 off in both measures; points crowded where it is right do not make it better; one that stops half way has no error and is wrong.
-    final.OUT = d; os.makedirs(d + "/careful"); json.dump({"rows": [[0, 1], [1, 0.5], [2, 0]]}, open(d + "/careful/logic_10k.json", "w"))
+    final.OUT = d; os.makedirs(d + "/careful"); json.dump({"rows": [[0, 1], [1, 0.5], [2, 0]], "agree": 4e-4}, open(d + "/careful/logic_10k.json", "w"))
     low = final.judged("logic_10k", tran, {"time": (0, 1, 2), "v(x)": (0.98, 0.48, -0.02)}); assert all(abs(e - 0.02) < 1e-9 for e in low["error"]) and abs(low["swing"]) < 1e-9
     bent = lambda more: final.judged("logic_10k", tran, {"time": (0, *more, 1, 1.5, 2), "v(x)": (1, *(1 - t / 2 for t in more), 0.5, 0.45, 0)})["error"][1]
     assert abs(bent(()) - bent([k / 1e3 for k in range(1, 999)])) < 1e-9 and bent(()) > 0.05
     half = final.judged("logic_10k", tran, {"time": (0, 1), "v(x)": (1, 0.5)}); fine = final.judged("logic_10k", tran, {"time": (0, 1, 2), "v(x)": (1, 0.5, 0)})
     assert half["error"] is None and final.wrong(half, None) and final.wrong(low, fine) and not final.wrong(fine, low) and not final.wrong(low, {"error": [0.011, 0.011], "swing": 0})
+    json.dump({"rows": [[0, 1], [1, 0.5], [2, 0]], "agree": 6e-4}, open(d + "/careful/pll.json", "w")); assert final.judged("pll", tran, a) is None  # the two careful runs lie over a tenth of 0.5% apart: no judge
     assert not final.wrong(None, fine) and final.judged("drawn_10k", tran, a) is None and final.wrong({"error": [0, 0], "swing": 0.2}, fine) and not final.wrong({"error": [0, 0], "swing": 0.2}, {"error": [0, 0], "swing": 0.3})
 print("raw files and distances as worked by hand")
 def refused(deck, answer):
@@ -66,16 +67,39 @@ with tempfile.TemporaryDirectory() as d:
     final.keep = lambda row, way, turn, found: open(final.KEPT, "a").write(json.dumps({"row": row, "way": way, "turn": turn, "run": 1} | found) + "\n")
     final.race("some.op", ("typed", "t1", "t4"), ["n1", "n1b", "n4", "n4b", "n8", "s1"], 4, d + "/x.cir")
     assert {w: calls.count(w) for w in dict.fromkeys(calls)} == {"typed": 4, "t1": 4, "t4": 2, "n1": 4, "n1b": 4, "n4": 2, "n4b": 1, "n8": 1, "s1": 1}, calls
-    # Four circuits more: one we did not end, one ngspice did not, one neither; and one where our answer is wrong, which counts as lost though it is ten times as fast.
-    json.dump({"a.op": {"t1": "no", "n1": 1.0, "s1": "no"}, "b.op": {"t1": 1.0, "n1": "no", "s1": "no"}, "c.op": {"t1": "no", "n1": "no", "s1": "no"}}, open(d + "/asked.json", "w"))
+    # One turn is all a slow circuit gets, but for one that lies within 10% of the fastest: there one turn would decide who won.
+    calls.clear(); final.race("slow.op", ("typed",), ["n1"], 1, d + "/x.cir"); assert calls == ["typed", "n1"]
+    calls.clear(); takes["typed"] = 9.5; final.race("near.op", ("typed",), ["n1"], 1, d + "/x.cir"); assert calls == ["typed", "n1", "n1", "typed"]; takes["typed"] = 1.0
+    os.remove(final.KEPT); calls.clear(); final.race("some.op", ("typed", "t1", "t4"), ["n1", "n1b", "n4", "n4b", "n8", "s1"], 4, d + "/x.cir")
+    # The table. Beside some.op: wrong.op, where our answer is wrong, lost though it is ten times as fast; stuck.op, which ngspice fails here; a.op, which we do not end, b.op, which ngspice does not, c.op, which nobody does, and held.op, whose deck is elsewhere.
+    whole, stops = {"ngspice": {"KLU": {"whole": True, "seconds": 1.0}}, "core": {}, "transistors": 0}, {"ngspice": {}, "core": {}, "transistors": 0}
+    final.records = lambda: {"some.op": whole, "wrong.op": whole, "stuck.op": whole, "a.op": whole, "b.op": stops, "c.op": stops, "held.op": whole}
+    final.deck_path = lambda name: None if name == "held.op" else d + "/x.cir"
+    json.dump({n: ["no" if n in ("a.op", "c.op") else "whole", 1.0] for n in ("some.op", "wrong.op", "stuck.op", "a.op", "b.op", "c.op")}, open(d + "/typed.json", "w")); json.dump({"b.op": {"n1": "no", "s1": "no"}}, open(d + "/asked.json", "w"))
+    assert set(final.circuits()) == {"some.op", "wrong.op", "stuck.op"}
     good, off = {"error": [0, 0], "swing": None}, {"error": [0.1, 0.1], "swing": None}
     for way, seconds, judge in (("typed", 1.0, off), ("t1", 1.0, off), ("n1", 10.0, good)): final.keep("all wrong.op", way, 0, {"seconds": seconds, "judged": judge})
+    for way in ("typed", "t1", "t4"): final.keep("all stuck.op", way, 0, {"seconds": 1.0, "judged": good})
+    final.keep("all stuck.op", "n1", 0, {"seconds": None, "failed": "by hand"})
     said = io.StringIO()
     with contextlib.redirect_stdout(said): final.table()
     said = said.getvalue(); line = {w: next(l for l in said.split("\n") if f", {w} against" in l) for w in ("t1", "t4", "typed")}
-    assert "1 not ended by ours: a.op; 1 not ended by ngspice: b.op; 1 not ended by both: c.op" in said, said
-    # One core: 10/3 and a wrong one, so 0 and 3.33, median 1.67; with a.op lost 0; with b.op won too, 0, 0, 3.33 and no end: 1.67. n8's 9 s are wrong and no rival, so any count is held against n1.
-    assert "median 1.67" in line["t1"] and "lost 1 of 2" in line["t1"] and "as lost 0.00" in line["t1"] and "won too 1.67" in line["t1"] and "ours wrong 1: wrong.op" in line["t1"] and "ngspice wrong 1: some.op" in line["t1"], line["t1"]
-    assert "median 5.00" in line["typed"] and "ours failed 1: wrong.op" in line["t4"], line
-    assert "median 3.33" in line["t4"] and "lost 1 of 2" in line["t4"], line["t4"]  # 10/1.5, and one of ours that never ran
+    assert "7 rows, 3 run; 1 not ended by ours, lost: a.op; 1 not ended by ngspice, in no median: b.op; 1 ended by neither: c.op; 1 held out, with their decks elsewhere: held.op" in said, said
+    # One core: 10/3, a wrong one and a.op, so 3.33, 0 and 0: the median is 0, and draws of three have medians of 0 or 3.33. stuck.op is told and in none. n8's 9 s are wrong and no rival, so any count is held against n1: 10, 0, 0.
+    assert "median 0.00 of 3 circuits (0.00 to 3.33" in line["t1"] and "lost 2" in line["t1"] and "ours wrong 1: wrong.op" in line["t1"] and "a setting of ngspice wrong and left out 1: some.op" in line["t1"] and "in no median 1: stuck.op" in line["t1"], line["t1"]
+    assert "(0.00 to 10.00" in line["typed"] and "ours failed here 1: wrong.op" in line["t4"], line
+    # What the race before the window found far behind stays out, with its threads: over 1.5 times the least instructions, or no end.
+    json.dump({"logic_10k": {"n1": 100.0, "n1b": 149.0, "s1": 151.0}, "pll": {"n1": 100.0, "n1b": "no end", "s1": 90.0}}, open(d + "/race.json", "w"))
+    assert final.ways_of("logic_10k")[1] == ("n1", "n1b", "n4", "n4b", "n8") and final.ways_of("pll")[1] == ("n1", "n4", "n8", "s1", "s4")
 print("the race drops what is behind, wrong or stopped, and nobody leaves the table without a word")
+import before
+with tempfile.TemporaryDirectory() as d:
+    # The careful runs: the first level's lie 1e-2 V apart at a point at rest, the second's 4e-4 V; ngspice's half of the first is there already, as an older script left it.
+    before.OUT = final.OUT = d; os.makedirs(d + "/careful"); json.dump({"rows": [[0, 1.0]], "options": before.LEVELS[0][0], "seconds": 5.0}, open(d + "/careful/grid_1m.json", "w")); asked = []
+    final.rows_of, final.deck_of, final.asked_of = lambda path, answer: [[0, answer]], lambda path, options="": options, lambda path: "op"
+    before.tried = lambda row, way, path, text, limit=0: (asked.append((way, text.split()[-5 if "chgtol" in text else 0])), (1.0, 1.01 if len(asked) == 1 else 1.0004 if way == "t4" else 1.0))[1]
+    with contextlib.redirect_stdout(io.StringIO()): before.careful("grid_1m")
+    assert [w for w, _ in asked] == ["t4", "n1", "t4"] and "reltol=1e-6" in asked[1][1], asked
+    own = final.kept("careful/grid_1m"); assert abs(own["agree"] - 4e-4) < 1e-9 and own["part"] == 40 and own["rows"] == [[0, 1.0]], own
+    write(d + "/r", ["time", "v(x)", "v(y)"], [(0, 1, 2), (1, 9, 9), (2, 3, 4)]); assert before.ends(d + "/r") == [{"time": 0, "v(x)": 1, "v(y)": 2}, {"time": 2, "v(x)": 3, "v(y)": 4}]
+print("two careful runs are made finer until they agree; the first and last points of a file")
