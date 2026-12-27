@@ -354,6 +354,59 @@ test "the shunts of an option load every node, make no noise and are no element 
     for ([_]f64{ 1.42857142845e-1, -8.1632571433e-11, -4.0816285716e-11 }, change.data[0..3]) |due, value| try testing.expectApproxEqRel(due, value, 2e-6);
 }
 
+test "a shunt beside what else has its card, and beside coupled coils, is nobody's but its own" {
+    // Oracle: by hand: the deck's elements and no other, each once.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    // Memory past a table's end shows in a build with checks, as this one is, and now and then in a fast one.
+    if (@hasField(@import("device").Kind, "hicumL2_va")) {
+        const told = (try answer(a, "heat\nv1 a 0 dc .7 ac 1 sin(.7 .1 1meg)\nr1 a b 1k\nr2 b 0 10k\nrl d o 5k\nvdd d 0 1.8\nc2 o 0 1p\nn1 d b 0 0 x\n.model x hicuml2va flsh=2 rth=500\n" ++
+            ".options rshunt=1e6\n.pnoise v(o) v1 dec 1 1k 10k 1meg\n.op\n", 1)).plots.results;
+        try testing.expect(told.len > 1);
+    }
+    for ([_][2][]const u8{
+        // Four sources of the shunt's own siemens.
+        .{ "g1 b 0 a 0 1u\ng2 b 0 a 0 1u\ng3 b 0 a 0 1u\ng4 b 0 a 0 1u\n", "v1,r1,r2,g1,g2,g3,g4" },
+        .{ "l3 b e2 3.3n\nl4 e3 0 7.3n\nrl e2 0 50\nrm e3 0 50\nk1 l3 l4 .5\n", "v1,r1,r2,rl,rm,l3,l4" },
+    }) |case| for ([_][]const u8{ "", ".option rshunt=1e6\n", ".option rshunt=1e6 cshunt=1f\n" }) |option| {
+        errdefer std.debug.print("{s}{s}", .{ case[0], option });
+        const deck = try a.print("shunts\nv1 a 0 1 ac 1\nr1 a b 1k\nr2 b 0 1k\n{s}{s}.sens v(b)\n.noise v(b) v1 dec 1 1 1g\n.tran 10n 1u\n", .{ case[0], option });
+        const change = (try answer(a, deck, 1)).plots.results[0];
+        var due = std.mem.splitScalar(u8, case[1], ',');
+        while (due.next()) |name| {
+            var count: usize = 0;
+            for (change.varnames) |column| count += @intFromBool(std.mem.eql(u8, column, name) or std.mem.startsWith(u8, column, name) and std.mem.findScalar(u8, "_.:", column[name.len]) != null);
+            try testing.expectEqual(1, count);
+        }
+        try testing.expectEqual(std.mem.countScalar(u8, case[1], ',') + 1, change.varnames.len);
+    };
+}
+
+test "a cold ASM-ESD that names its temperature's node is refused, and one that writes 0 for it runs" {
+    // Oracle: ngspice 45 reads that node, cold or not: 60 K on it are 13 times the current.
+    if (!@hasField(@import("device").Kind, "asmesd")) return error.SkipZigTest;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "esd\nvd d 0 .7\nvg g 0 .8\nvt t 0 60\n.model m asmesd shmod=0\nn1 d g 0 ? m\n.op\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    try testing.expectError(error.Refused, asks.answerBy(arena.allocator(), &notes, 1, try std.mem.replaceOwned(u8, arena.allocator(), deck, "?", "t")));
+    try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, "a card of asmesd without self-heating takes its temperature"));
+    const plot = (try answer(arena.allocator(), try std.mem.replaceOwned(u8, arena.allocator(), deck, "?", "0"), 1)).plots.results[0];
+    for (plot.varnames, plot.data) |name, value| if (std.mem.eql(u8, name, "i(vd)")) try testing.expectApproxEqRel(-3.6887862e-9, value, 1e-5);
+}
+
+test "rshunt and gshunt in one deck are two loads" {
+    // Oracle: by hand: 1 mA into 1 kohm, 1 kohm and 2 mS is 250 mV.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][]const u8{ "rshunt=1k gshunt=2m", "gshunt=2m rshunt=1k", "gshunt=9 gshunt=2m rshunt=1k" }) |options| {
+        const plot = (try answer(arena.allocator(), try arena.allocator().print("two\ni1 0 a 1m\nr1 a 0 1k\n.option {s}\n.op\n", .{options}), 1)).plots.results[0];
+        try testing.expectApproxEqRel(0.25, plot.data[0], 1e-12);
+    }
+}
+
 test "a mosvar is ngspice's, and of its own type where its card names none" {
     // Oracle: ngspice 45 with the kit's `mosvar.va`, 1.3.0, through openvaf; ours is 1.4.0. `type` is -1 by the model's own default.
     if (!@hasField(@import("device").Kind, "mosvar")) return error.SkipZigTest;

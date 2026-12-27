@@ -10,6 +10,7 @@
 //! - `pub const Type = struct`: what a `.model`'s type says.
 //! - `pub const saturation_least`: the least saturation current of a diode.
 //! - `pub const smooth_switch`: PSpice's.
+//! - `pub const cold_readers`: the models that read their temperature's node when cold.
 //! - `pub const unread`: what ngspice's models do not read of a card, by model.
 //! - `pub const idle`: what the engine's models take and do nothing with, by model.
 //! - `pub const since_3_2`: what ngspice's BSIM3 of 3.1 leaves out of a card.
@@ -39,6 +40,9 @@ pub const Type = struct { letter: u8, polarity: ?f64 = null, name: ?[]const u8 =
 
 /// PSpice's switch, which is no model of the engine: `behaviour.zig` writes its formula.
 pub const smooth_switch = "vswitch";
+
+/// The models whose card without self-heating still adds what stands on their temperature's node, in ngspice; the engine grounds it.
+pub const cold_readers = [_][]const u8{ "asmesd", "asmesd_dio" };
 
 /// A model and a parameter the engine's has and ngspice's does not read on a `.model`.
 pub const unread = [_][3][]const u8{

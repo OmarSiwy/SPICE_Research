@@ -16,7 +16,9 @@ const device = @import("device");
 const Result = @import("core").Result;
 const names = @import("names.zig");
 const naming = @import("naming.zig");
+const passive = @import("passive.zig");
 const plots = @import("plots.zig");
+const Cursor = @import("cursor.zig").Cursor;
 const Evaluator = @import("expression.zig").Evaluator;
 const Built = @import("place.zig").Built;
 const Error = @import("notes.zig").Notes.Error;
@@ -53,11 +55,11 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
             // A `.probe` alone restricts nothing; beside a `.save` its names are kept too, as in ngspice.
             names_some = names_some or control.kind == .save;
             if (cursor.take(',')) continue;
-            const word = cursor.word();
-            if (control.kind == .probe and word.len != 0 and cursor.peek() != '(') {
-                if (!isAnalysis(word)) try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "'{s}' on a .probe is not read: it names 'v(node)' or 'i(source)', and a source of 0 V in series with an element gives its current", .{word});
+            if (control.kind == .probe) {
+                try probed(evaluator, arena, &cursor, &list);
                 continue;
             }
+            const word = cursor.word();
             if (std.ascii.eqlIgnoreCase(word, "all")) {
                 all = true;
                 continue;
@@ -72,7 +74,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
             if (name.len == 0) return evaluator.refuse(.form, place, "a name to save is missing", .{});
             if (!enclosed and word[0] == '/' or word[0] == '*') continue;
             while (name.len != 0) {
-                try list.append(arena, .{ .column = try plots.columnOf(arena, letter, name), .place = place, .is_probe = control.kind == .probe });
+                try list.append(arena, .{ .column = try plots.columnOf(arena, letter, name), .place = place });
                 name = if (enclosed and cursor.take(',')) cursor.word() else "";
             }
             if (enclosed and !cursor.take(')')) return evaluator.refuse(.form, place, "a '(' without its ')'", .{});
@@ -199,6 +201,38 @@ pub fn sayMissing(evaluator: *Evaluator, arena: Allocator, saved: []const Saved)
 }
 
 // ---- private ----
+
+/// Adds what the word of a `.probe` at `cursor` names, `v(a)`, `v(a,b)` or `i(v1)`. Any other is told and passed over, as ngspice
+/// does with it: a deck written for HSPICE has formulas there.
+fn probed(evaluator: *Evaluator, arena: Allocator, cursor: *Cursor, list: *std.ArrayList(Saved)) Error!void {
+    const place = cursor.place();
+    const rest = cursor.text[place.at..cursor.end];
+    const quoted = if (rest[0] == '\'' or rest[0] == '"') std.mem.findScalarPos(u8, rest, 1, rest[0]) else null;
+    const written = if (quoted) |end| rest[0 .. end + 1] else plots.writtenAt(rest)[0];
+    const word = cursor.word();
+    const is_output = word.len != 0 and std.mem.findScalar(u8, "vViI", word[0]) != null and isPart(word[1..]) and cursor.take('(');
+    var named: [2][]const u8 = undefined;
+    var count: usize = 0;
+    if (is_output) while (count < 2) {
+        named[count] = cursor.word();
+        count += 1;
+        if (!cursor.take(',')) break;
+    };
+    const is_read = is_output and named[count - 1].len != 0 and cursor.take(')') and (cursor.at == place.at + written.len or cursor.text[cursor.at] == ',');
+    if (is_read) {
+        for (named[0..count]) |name| try list.append(arena, .{ .column = try plots.columnOf(arena, std.ascii.toLower(word[0]), name), .place = place, .is_probe = true });
+        return;
+    }
+    if (word.len != written.len or !isAnalysis(word)) {
+        try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "'{s}' on a .probe is not read: it names 'v(node)' or 'i(source)'; a source of 0 V in series with an element gives its current, a B source a formula", .{written});
+    }
+    cursor.at = place.at + @as(u32, @intCast(@max(1, written.len)));
+}
+
+/// Whether `part` stands between the letter of an output and its bracket: `vm(a)`, `vdb(a)`.
+fn isPart(part: []const u8) bool {
+    return part.len == 0 or passive.isIn(&.{ "m", "p", "r", "i", "db" }, part);
+}
 
 /// Whether hit `a`, the row that asks and the column, stands before `b`.
 fn isEarlier(_: void, a: [2]u32, b: [2]u32) bool {
