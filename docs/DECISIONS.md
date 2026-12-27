@@ -1803,24 +1803,31 @@ Of their runs six stay within microvolts. `smult20`'s, 400 ns of a multiplier, p
 devices where they were foretold and rounding alone left (`charged.endAtRounding`, the settling's as well), and the climb with the islands held ends with the last start of the ordinary one. rivals' 1,500 with a closed diode: 626 of 628 right for 593, all 258 without a point refused.
 - *A source that gives nothing, into a gate's island:* 0 A, `dc 0 ac 1` at a charge amplifier's input, a pulse that starts at 0, two that cancel; no operating point, long before C19 too. The reader builds a current source as a source of volts and a linear device that reads it, and the graphs of C18 took that slope for a path from ground. What a linear
 device makes of volts that ideal sources give is a known current and no path (`adrift.knownOf`); whether it sums to nothing is asked at the end, as of every island. `floating.py`'s 850: 739 right for 706, none left without its point, 3 wrong on both, the 53 without a point refused.
-- *A stage that saturates, with a capacitor from its output back to its input* (found by `sprack`): any op-amp model with limits as a charge amplifier, from a gain of about 3 up. No time is in that loop, so settling says nothing of it, and
-the flat ends of the curve throw Newton from one to the other. Where the settling has failed and the rest did climb with the islands held at 0 V, they are let go by shares: of each island's own row a share, of 0 V what is left of one, the first share a sixteenth, doubled where it
-is solved and cut to an eighth where it is not. Nothing that had a point goes there. The charge's solve now asks for the balance (C12) before it ends, at every share: on a curve of 1e5 a volt a step of 0.1 mV left 70 uA, one false point of 6,000 before that.
-`research/stranger/transient/saturating.py`, 6,000 stages, gains to 1e6, one or two in a row, falling and rising: 4,800 of 4,800 right for 4,379, all 1,200 with a current into the input refused.
-- *A wire told at 0 V, silently, in a linear circuit* (found by `sprack`, eight of 10,000 with transistors), *a gate on a femtofarad at 1.144 V for 1.2 and at 9.66 V* (`sprack`), *a shut transistor's drain at -0.70 V for 0.30* (`rivals`). One fault. Two nodes on a milli-ohm share a row
+- *A stage that saturates, with a capacitor from its output back to its input* (found by `sprack`): any op-amp model with limits as a charge amplifier, from a gain of about 3 up. No time is in that loop, so settling says nothing of it, and the flat ends of the curve throw Newton from one to the other. Its level is found by weighing, below, from 0 V.
+- *A wire told at 0 V, silently, in a linear circuit* (found by `sprack`, eight of 10,000 with transistors), *a gate on a femtofarad at 1.144 V for 1.2 and at 9.66 V* (`sprack`), *a shut transistor's drain at -0.70 V for 0.30* (`rivals`), *two gates of `digital_pll` on 33.6 ohm at 0.5678 V for 0.5629 and the net behind them 0.11 V off.* One fault. Two nodes on a milli-ohm share a row
 of 1e3 S, whose last digit is 1e-13 S. A leak, a shut junction or a small capacitor that holds both says nothing in that matrix, and Newton ends where rounding left them.
 **A wire that next to nothing holds is weighed** (the lead's sum; `src/operating_point/wires.zig`, `weighed.zig`). The currents of its own resistors sum to nothing whatever its level, so they are left out. What enters the whole of it from outside is summed term by term, a leak's as
-g (a - b), a device's as its model gives it, and where no current holds it its charge against the one it began with. That sum over its slope is what the level is off by. Terms of one device that enter one wire twice cancel as whole numbers, before any rounding.
-*Which wires.* Links join in the order of their strength, resistors and what a device passes both ways; one under 1e-9 of the strongest link on either side joins nothing and hands that strength on. What does not end with ground is such a wire. The slopes are the last iteration's.
-*The rest follows.* A gate's level moves its transistor, so the wire is held at its new level by 1 S, the rest is solved again, and it is weighed once more. Wires that lean on each other are solved together. What a level does to itself through what it drives is in no slope of
-its own: where a step turns back or grows, the last one corrects the next (Broyden 1965). A step that the circuit cannot follow is shortened.
-Each wire stays between its last level that was too low and its last that was too high, for one on a steep stage leaps over its own else (`digital_pll`).
-*What is left alone.* A charge that a model sums along the path of its volts (M6: levels 1 to 3 with an oxide, `state_count`) is no function of where they are. A wire that no current holds and that has such a charge on it stays where the slow rise of the sources put it (C14); weighed as the others
-one gate of `pc_frame` moved by 96 mV. So a floating gate of such a transistor beside milli-ohms is still as wrong as before, and beside a leak under `pivtol` such a circuit is not found, loudly.
-*Where no point was found*, or a found one comes to no rest, the climb is made once more with these wires held, first where the slopes without any volts would have them, then at 0 V, and they are let go from there. The set of wires stays the one of the start, for a wire at a
-wrong level has its junction open and looks tied to ground.
-*A point whose wires are all within a tenth of `reltol` is left as it is.* One that no level balances is no point, and its wire is named.
-*Tried before and gone the same day:* asking a found point for the digits of its matrix, a bound of 1e13, a last solve without `pivtol`, and a warning with a percentage. The percentage was wrong behind junctions by 5.4 times and spoke at 111 of 300 circuits that were right.
+g (a - b), a device's as its model gives it, and where no current holds it its charge against the one at 0 V. That sum over its slope is what the level is off by. Terms of one device that enter one wire twice cancel as whole numbers, before any rounding. Each piece stands for a circuit that is lost without it (switched off one at a time, 27 December 2026):
+- *Which wires.* Links join in the order of their strength, resistors and what a device passes both ways, a gate to its inner node too; one under 1e-9 of the strongest link on either side joins nothing and hands that strength on. What does not end with ground is such a wire. (A leak of 1e17 ohm on 1 micro-ohm; `leaks.py`.)
+- *The anchor.* The wire is held at its new level by 1 S at one node, the rest is solved again, and it is weighed once more: a gate's level moves its transistor. (Two gates on milli-ohms, `islands.zig`.)
+- *Wires that lean on each other* have one matrix, each row over its own slope: 18 of 3,000 drawn gates are wrong without it. Of those that pass current to each other, by a link too weak to join them, one row is the sum over all: between 1.85 micro-ohm and 9.4 kilohm each held the other, nothing held both, and 0 V balanced (16 of 3,000).
+- *The step.* What a level does to itself through what it drives is in no slope of its own. Where the last step shows the sum to be n times steeper, the next is n times shorter (92 of 3,200 saturating stages). Between its last level that was too low and its last that was too high a wire stays (205), halves what is left where a step did not (1), and forgets both once nothing is left
+between them, for the others have moved (3).
+- *Where no point was found*, or a found one comes to no rest, the climb is made once more with these wires, and single nodes that nothing holds, at 0 V by the same anchor, and they are let go from there (8 of 3,000 gates). The set stays the one of the start, for a wire at a wrong level has its junction open and looks tied to ground.
+- *What is left alone.* A charge that a model sums along the path of its volts (`device.chargeOfPath`: levels 1 to 3, 6 and 9 with an oxide, MESFETs) is no function of where they are. A wire that no current holds and that has such a charge on it stays where the slow rise of the sources put it (C14); weighed as the others one gate of `pc_frame` moved by 96 mV.
+If its charge at the end says another level, the user is told its name, and that it could not be checked. Beside a leak under `pivtol` such a circuit is not found, loudly.
+- *A point whose wires are all within a tenth of `reltol` is left as it is.* One that no level balances is no point, and its wire is named.
+
+| 27 December 2026 | main ad266708 | here |
+|---|---|---|
+| `drawn_together.py`, 2,988 stages with their gates on wires, against the same with each wire as one node | 1,108 right, 745 wrong, 952 without a point | 2,987 right, none wrong, 2 without a point |
+| `saturating.py`, 3,200 stages with a point, 800 without | 2,921 right, 800 refused | 3,200 right, 800 refused |
+| rows of 100, 300 and 1,000 gates behind leaks, by themselves, in pairs, in a row, each on the drain before (rivals' `many.py`) | none of 60 | 60 of 60 |
+| instructions of the 25 operating points and sweeps of the coverage set | 1 | at most 1.005, but `vreg` 1.050, `soi_ring` 1.032, two sweeps 1.02; `bandgap` 1.55 and `digital_pll` 1.135, whose answers move |
+
+*`digital_pll` and ngspice* stand apart at 91 other nodes as well, by up to 0.36 V. ngspice 47 has its own start from `optran`, which stops at 10 us, and these are nets between shut transistors that take longer. Given those 91 alone, with all around them held, its `.op` has our volts to 7e-11 V.
+*Tried before and gone:* asking a found point for the digits of its matrix, positive shares in that question, a bound of 1e13, a last solve without `pivtol`, letting an island go by shares, Broyden's step over all wires, a first level from the slopes at rest, steps cut to a quarter; and a warning with a percentage, wrong behind junctions by 5.4 times and spoken at 111 of 300 circuits
+that were right.
 - *A gate behind its own resistance,* silent, since C13 and found by `espice` on 26 December. The charge an island began with, and what Newton leaves of each step, were kept for its named nodes and not for the inner nodes of its devices, which belong to it as well (`late.settle`; both go over
 the island's rows now). What a step leaves counts by its length, which doubles, so a rise of twenty steps lost the most: two BSIM4 with `rgatemod=1 rshg=0.01` on one gate had 0.5955 V there and 0.0481 V behind it for ngspice's 0.592527 and 0.070882. Where the settling began around the held island, the inner gate got its charge of that point: 0.1669 V.
 Now 0.592526906 V at `reltol` of 1e-2 and 1e-6 alike, to nine digits.
@@ -7167,8 +7174,8 @@ A floating-body SOI transistor's body conducts some 1e-16 S and `pivtol` is
 "solves" a floating node, by rounding. Here size does not decide, digits do.
 *The rule.* Where no candidate of a column passes `pivtol`, the lane's factor is
 made again with no absolute floor, and stands only if the matrix still has
-digits: with `w` the sum of magnitudes of each row, times a share of 1/2 to 1 of
-the row's own, the solution of `A x = w` is at most 1e12 in every unknown. That
+digits: with `w` the sum of magnitudes of each row, the solution of `A x = w`,
+its rows' signs drawn once and for all, is at most 1e12 in every unknown. That
 is Skeel's condition number, blind to a row's scale: the body's row is as good as
 any. A floating island gives one over what rounding leaves, 1e13 and more,
 whatever its conductances, since `w` holds the whole island's, and a loop of
@@ -7176,21 +7183,6 @@ sources the same. A row's own size alone would not do: 1e-2 S and 1e-10 S in
 one island leave 1e-8 of the small one's row.
 *A lane on such a factor* is replayed with no floor and tested so again, at two
 solves an iteration. Every other lane is replayed by the same code as before.
-*The shares are positive* (since 26 December 2026). They had signs, drawn once a
-row. An island's rows sum to nothing as they stand, by Kirchhoff's law, so signs
-can cancel in `w` where the matrix does: a wire of 1 kilohm and 1 ohm behind a
-capacitor to 5 V read 4.5e11 in rows 5 to 7 and was told at 0 V without a word
-(`sprack`, two of 30,000 drawn circuits). In doubles, 184,962 drawn islands:
-signs passed 18, positive shares none, the least reading 4.3e14; 87,575 loops of
-sources: neither passed one. *Left:* a slope added to a slot and taken off again,
-a transistor with its drain on its source, leaves 1e-10 of a small row; of
-54,591 such islands 43 still pass, 80 fewer than with signs.
-*The bound stays 1e12.* Positive shares read a few times more, so a real leak of 1e-13 S
-that holds a wire is refused more often than under signs (`sprack`); such a wire is found
-by what it passes (C19). At 1e13 a memory of the corpus, `mem_plus`, started in its other
-state. *What moved* of 1,310 decks and the 170 by the shares: `toronto`, a matrix of whose
-climb read 8.3e11 with signs and reads 3.9e12 now. It climbs by `gmin`, 17 M instructions
-for 9, and ends 2.4e-7 V from where it did, on the point of `reltol` 1e-8.
 *The line.* (1) Every matrix that factors today keeps its pivots and its bits, and a
 reused factor's code is the same, instruction for instruction. (2) Singular as
 before: a floating node; islands of 1,000 resistors, a chain, a mesh and a tree;
