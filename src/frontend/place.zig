@@ -622,6 +622,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         .grounded = placer.grounded.items,
         .coupling = placer.coupling.items,
         .devices = devices,
+        .has_shunts = settings.shunt > 0 or settings.shunt_farads > 0,
     } };
 }
 

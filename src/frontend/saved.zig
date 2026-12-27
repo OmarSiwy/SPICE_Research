@@ -242,9 +242,12 @@ fn isEarlier(_: void, a: [2]u32, b: [2]u32) bool {
 /// Warns of each `.print` and `.plot` that names an output no `.save` keeps: a run without one has every output in its file.
 fn sayUnkept(evaluator: *Evaluator, arena: Allocator, saved: []const Saved) Allocator.Error!void {
     var asked: naming.Asked = .{};
-    for (saved, 0..) |one, row| _ = try asked.put(arena, one.column, @intCast(row));
     const files = &evaluator.outline.files;
     for (evaluator.outline.controls.items) |control| if (control.kind == .print) {
+        // Filled at the first of them: most decks have none, and may save thousands of names.
+        if (asked.rows.count() == 0) for (saved, 0..) |one, row| {
+            _ = try asked.put(arena, one.column, @intCast(row));
+        };
         var cursor = files.at(control.rest);
         while (cursor.peek() != 0) {
             const word = cursor.word();

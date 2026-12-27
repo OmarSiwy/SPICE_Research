@@ -59,6 +59,8 @@ pub const Names = struct {
     coupling: []const []const u8 = &.{},
     /// Per batch of the circuit its instances; empty for a batch nobody asks of.
     devices: []const []const []const u8 = &.{},
+    /// Whether an option put elements of no name at the nodes, which no list shows.
+    has_shunts: bool = false,
 
     /// An element, and which of its values or noises; of a device, how many its batch has. No name: an option's, of no card.
     /// `is_aside`: what the deck asks by this name stands elsewhere, a coupled coil's current with the wire before it.
@@ -145,7 +147,7 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
     var columns: std.ArrayList(usize) = .empty;
     for (result.varnames, 0..) |column, at| {
         if (std.mem.findScalar(u8, column, hidden) != null) continue;
-        if (names.of(column)) |found| if (found.name.len == 0) continue;
+        if (names.has_shunts) if (names.of(column)) |found| if (found.name.len == 0) continue;
         if (without.len > 0 and std.mem.startsWith(u8, column, without)) continue;
         // A coil is its inductance: what else the core's has, its deck did not write.
         if (std.mem.startsWith(u8, column, "lrs.") and !std.mem.endsWith(u8, column, ".l")) continue;
