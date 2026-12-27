@@ -232,19 +232,13 @@ pub const Formula = struct {
         switch (function) {
             .sqr => return try formula.record(arena, .times, &.{ x, x }),
             .pow => return formula.power(arena, x, given[1]),
-            .stp => return try formula.record(arena, .above, &.{ x, 0 }),
-            .pwr, .pwrs => return if (isFollowing(given[1])) null else try formula.record(arena, .signed_power, &.{ x, given[1] }),
+            .pwr => return if (isFollowing(given[1])) null else try formula.record(arena, .signed_power, &.{ x, given[1] }),
             .min, .max => {
                 var found = x;
                 for (given[1..]) |other| found = try formula.record(arena, if (function == .min) .min else .max, &.{ found, other });
                 return found;
             },
-            .ternary_fcn, .@"if" => return try formula.record(arena, .select, given),
-            .limit => {
-                if (given.len == 2) return null;
-                const ends = [2]f64{ try formula.extreme(arena, .min, given[1], given[2]), try formula.extreme(arena, .max, given[1], given[2]) };
-                return try formula.record(arena, .max, &.{ try formula.record(arena, .min, &.{ x, ends[1] }), ends[0] });
-            },
+            .ternary_fcn => return try formula.record(arena, .select, given),
             .sgn => return try formula.record(arena, .less, &.{ try formula.record(arena, .above, &.{ x, 0 }), try formula.record(arena, .below, &.{ x, 0 }) }),
             .asin, .acos => {
                 const side = try formula.record(arena, .sqrt, &.{try formula.record(arena, .less, &.{ 1, try formula.record(arena, .times, &.{ x, x }) })});
@@ -363,11 +357,6 @@ pub const Formula = struct {
     }
 
     // ---- private ----
-
-    fn extreme(formula: *Formula, arena: Allocator, code: Code, a: f64, b: f64) Allocator.Error!f64 {
-        if (isFollowing(a) or isFollowing(b)) return formula.record(arena, code, &.{ a, b });
-        return if (code == .min) @min(a, b) else @max(a, b);
-    }
 
     fn controlRow(formula: *Formula, arena: Allocator, control: Control) Allocator.Error!f64 {
         const at = for (formula.controls.items, 0..) |known, at| {

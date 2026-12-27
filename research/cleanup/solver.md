@@ -71,9 +71,20 @@ Instructions of a whole run over those of a program without it (`linear=sparse_l
 | flat 48 | 6,914 | 3 | 0 | **2.778** | 1.40 to 9.99 | 2.261 | 2.908 (0.977) | 207, 166, 162 |
 | flat 64, a cell every 4 nodes | 9,218 | 3 | 0 | **1.894** | 0.83 to 4.01 | 1.122 | 2.321 (1.122) | 134, 111, 133 |
 
-**The clock says less, and is void by our rule:** another project ran on the cores (148% of one). Seconds over those without it, copies 0.96 to 1.03. At one worker: operating points of BSIM4 0.88 (flat 16), 1.00 (flat 32), 0.77 (cube 10); sweeps of 21 points 0.38, 0.58 (flat 16, 32), 0.32 (cube 8). At four: 0.97, 1.17, 0.99; 0.46, 0.68, 0.47. So, as far as such a run says anything, sweeps gain 1.5 to 3 times by the clock too, and an operating point of BSIM4 at four workers nothing. To be taken again on cores of its own.
+**The clock says less** (`timed.sh`, ALONE at the fourth try, 26 December, main 5a88af30; copies 0.986 to 1.006). Seconds over those without it, one worker and four:
 
-**The fault: what a refusal costs.** Its trial solves Newton's first step from zero volts with every source on. GMRES calls itself done after 2 steps of at most 45, but the residual worked out anew, summed over all rows against an `abstol` of 1 pA, is 7 to 39 times too large, by rounding alone: ten times the `abstol` gives a tenth of the excess. So the outcome is `exhausted`, `trial` returns null (`src/run/admission.zig`, "if (numeric.outcomes[0] != .converged) return null") and throws the count of 2 away. The steps that Newton really takes start near the answer and pass: pinned, 48 a side needs 2 solves, 6 steps and no direct factor.
+| Circuit | One worker: planned, pinned | Four: planned, pinned |
+|---|---|---|
+| operating point, flat 32 | 0.959, 0.902 | 1.143, 1.071 |
+| operating point, cube 10 | 0.779, 0.702 | 1.075, 0.975 |
+| 21 points, flat 16 | 0.377, 0.339 | 0.455, 0.408 |
+| 21 points, flat 32 | 0.592, 0.561 | 0.702, 0.670 |
+| 21 points, cube 8 | 0.319, 0.269 | 0.512, 0.479 |
+| 21 points, flat 48, refused | 1.089, 0.608 | 1.172, 0.662 |
+
+So a sweep gains 1.4 to 3 times by the clock too, an operating point at one worker a little and at four nothing. All of this is before the mend.
+
+**The fault: what a refusal cost, until 27 December.** Its trial solves Newton's first step from zero volts with every source on. GMRES calls itself done after 2 steps of at most 45, but the residual worked out anew, summed over all rows against an `abstol` of 1 pA, is 7 to 39 times too large, by rounding alone: ten times the `abstol` gives a tenth of the excess. So the outcome is `exhausted`, `trial` returns null (`src/run/admission.zig`, "if (numeric.outcomes[0] != .converged) return null") and throws the count of 2 away. The steps that Newton really takes start near the answer and pass: pinned, 48 a side needs 2 solves, 6 steps and no direct factor.
 What it costs then, in shares of a run without the solver:
 
 | | The trial, its tearing, and the direct factor it falls back on | The fixed nodes kept in for it (`fixedNodes`, `.mesh_may_tear`) |
@@ -83,7 +94,52 @@ What it costs then, in shares of a run without the solver:
 | cold operating points of MOS1, strip 300 | under 0.02 | an iteration costs 5 to 7 times as much, the whole run 5 to 22 times |
 
 The second is the greater one on large meshes: the choice to keep the supply's nodes in is made before anybody knows whether the solver will be taken, and is not taken back. **And the solver has an end of its own:** pinned at 100 a side it needs 1.9 times the instructions, for 11 of its 61 solves do not converge and fall back on a direct factor of the whole matrix; on the strip of MOS1 148 of 237.
-The gate watches it by two lines of the ledger, `mesh_sweep_cube` and `mesh_sweep_flat`; the second is one that is refused today.
+The gate watches it by two lines of the ledger, `mesh_sweep_cube` and `mesh_sweep_flat`; the second was one that is refused.
+
+**The mend**, three commits on `mesh-asked`, 27 December. *First,* the solver works on what the split leaves, as every other: the fixed nodes go before anybody is asked, and there is nothing to take back (`torn_krylov.Symbolic.init` reads the reduction; `direct` no longer forbids the two together). *Second,* the trial's count stands where the iteration met what it was asked for, a residual less by `reltol` against its own beginning, and only rounding is left of it (`Outcome.rounded`); the 1 pA is a run's own test and stays as it was. A trial solves nothing directly any more. No rule for the size of a mesh was wanted: at 100 a side the solves that fall back now factor the smaller matrix.
+Every circuit of the table that was refused is taken. Instructions over those of a run without the solver, one worker (`torn.py`), the same circuits before and after:
+
+| Circuit | Kind | Before | After | Taken before |
+|---|---|---|---|---|
+| flat 12, BSIM4 | 21 points | 0.435 | 0.391 | yes |
+| flat 16, BSIM4 | 21 points | 0.343 | 0.303 | yes |
+| flat 24, BSIM4 | 21 points | 0.533 | 0.228 | yes |
+| flat 32, BSIM4 | 21 points | 0.488 | 0.185 | yes |
+| flat 48, BSIM4 | 21 points | 1.043 | 0.137 | **no** |
+| cube 6, BSIM4 | 21 points | 0.306 | 0.263 | yes |
+| cube 8, BSIM4 | 21 points | 0.259 | 0.134 | yes |
+| cube 10, BSIM4 | 21 points | 0.239 | 0.098 | yes |
+| flat 16, BSIM4 | 201 points | 0.263 | 0.231 | yes |
+| flat 32, BSIM4 | 201 points | 0.147 | 0.140 | yes |
+| flat 9, BSIM4 | operating point | 1.098 | 1.063 | yes |
+| flat 12, BSIM4 | operating point | 0.994 | 0.951 | yes |
+| flat 16, BSIM4 | operating point | 0.892 | 0.860 | yes |
+| flat 24, BSIM4 | operating point | 0.884 | 0.801 | yes |
+| flat 32, BSIM4 | operating point | 0.850 | 0.739 | yes |
+| flat 32, a cell every 4 nodes, BSIM4 | operating point | 0.900 | 0.852 | yes |
+| flat 40, BSIM4 | operating point | 1.528 | 1.064 | **no** |
+| flat 48, BSIM4 | operating point | 1.585 | 0.659 | **no** |
+| flat 64, BSIM4 | operating point | 0.965 | 0.580 | **no** |
+| flat 64, a cell every 4 nodes, BSIM4 | operating point | 1.443 | 0.715 | **no** |
+| flat 100, BSIM4 | operating point | 2.777 | 0.638 | **no** |
+| cube 5, BSIM4 | operating point | 0.930 | 0.900 | yes |
+| cube 7, BSIM4 | operating point | 0.840 | 0.790 | yes |
+| cube 10, BSIM4 | operating point | 0.660 | 0.611 | yes |
+| cube 13, BSIM4 | operating point | 0.523 | 0.482 | yes |
+| cube 16, BSIM4 | operating point | 0.622 | 0.404 | yes |
+| strip 30, BSIM4 | operating point | 0.898 | 0.880 | yes |
+| strip 100, BSIM4 | operating point | 1.461 | 0.919 | **no** |
+| strip 300, BSIM4 | operating point | 1.470 | 0.951 | **no** |
+| strip 3000, BSIM4 | operating point | 0.881 | 0.758 | **no** |
+| flat 12, MOS1 | 21 points | 0.426 | 0.366 | yes |
+| flat 16, MOS1 | 21 points | 0.331 | 0.285 | yes |
+| flat 24, MOS1 | 21 points | 0.346 | 0.198 | yes |
+| cube 6, MOS1 | 21 points | 0.287 | 0.235 | yes |
+| cube 8, MOS1 | 21 points | 0.138 | 0.110 | yes |
+
+Sixty cold operating points of MOS1, whose Newton takes another way with every solver: 0.90 to 0.55 in the geometric mean, 0.61 of before within a factor of 1.10; the six among them that had been refused 5.08 to 0.90. Single ones are dearer, eight by over 1.3 times (flat 12 2.14, strip 30 2.04, cube 8 1.85, cube 10 1.83), and one falls to 0.05: the mean decides. The answers lie as near to a careful run as before, 1e-8 V at most.
+Nothing else is dearer than before. *Third,* for that: the first direction is taken as it is (0462725f, TK6). With the first two alone five sweeps on small meshes had cost 4 to 12% more, since the first solve of a point took 7 to 8 steps for 4 to 5; single precision stays (TK3, K18). No clock was run after the mend.
+*Left, not counted since the third:* cold MOS1 at `abstol=1e-15` on meshes of an ohm, 1.15 to 1.25 of before in the mean.
 
 ## 1. Who gets what
 

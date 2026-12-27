@@ -261,7 +261,7 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try sayRootless(deck, notes, job, &report);
     try sayStopped(deck, notes, job, &report);
     try sayShort(deck, notes, job, &report);
-    if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift);
+    if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift, report.adrift_by_path);
     if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
     return for (report.plans) |planned| {
         if (planned) |known| if (known.where.evaluate != .cpu) break true;
@@ -503,13 +503,14 @@ fn isGiven(circuit: core.circuit.Circuit, voltage: []const u8) bool {
     return false;
 }
 
-/// Names the first of `nodes`, which no DC current reaches, and says what their level is worth.
-fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const core.UnknownId) Allocator.Error!void {
+/// Names the first of `nodes`, which no DC current reaches, and says what their level is worth, and that of `by_path` whose charge has a path.
+fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const core.UnknownId, by_path: ?core.UnknownId) Allocator.Error!void {
     const arena = notes.arena.allocator();
     var named: std.ArrayList(u8) = .empty;
     for (nodes[0..@min(nodes.len, 8)]) |node| try named.print(arena, " {s}", .{job.built.circuit.nodeName(.from(node.index()))});
     if (nodes.len > 8) try named.print(arena, " and {d} more", .{nodes.len - 8});
-    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge, and an operating point fails where it has none", .{named.items});
+    const order = if (by_path) |node| try std.fmt.allocPrint(arena, " (at {s} that can depend on the order in which the sources come on)", .{job.built.circuit.nodeName(.from(node.index()))}) else "";
+    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge{s}, and an operating point fails where it has none", .{ named.items, order });
 }
 
 /// Says that an operating point has cells between two states, and how a user chooses.

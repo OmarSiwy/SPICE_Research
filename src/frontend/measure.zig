@@ -45,11 +45,14 @@ const Reader = struct {
     evaluator: *Evaluator,
     arena: Allocator,
     measures: std.ArrayList(Measure) = .empty,
+    /// The card at hand is of a small signal, whose quantities have parts.
+    is_ac: bool = false,
 
     /// `tran|ac|dc name function ...`.
     fn card(reader: *Reader, control: Control, cursor: *Cursor) Error!Measure {
         const over = cursor.name();
         const analysis = analyses.get(names.spelled(&over)) orelse return reader.refuse(control.card, "a measurement is over 'tran', 'ac' or 'dc'", .{});
+        reader.is_ac = analysis == .ac;
         const name = try reader.arena.dupe(u8, cursor.word());
         _ = std.ascii.lowerString(name, name);
         const before = cursor.*;
@@ -66,23 +69,23 @@ const Reader = struct {
                 made.expr = try reader.expression(cursor, false);
             },
             .trig_targ => {
-                try reader.clause(cursor, analysis == .ac, &made.first, .value);
+                try reader.clause(cursor, &made.first, .value);
                 if (cursor.name() != comptime names.of("targ")) return reader.refuse(control.card, "a 'trig' without its 'targ'", .{});
-                try reader.clause(cursor, analysis == .ac, &made.second, .value);
+                try reader.clause(cursor, &made.second, .value);
                 for ([_]Clause{ made.first, made.second }) |one| {
                     if (one.rise == core.measure_unset and one.fall == core.measure_unset and one.cross == core.measure_unset and !isPlaced(one)) return reader.refuse(control.card, "which edge: 'rise=', 'fall=', 'cross=' or 'at='", .{});
                 }
                 if (made.second.from == open.from) made.second.from = made.first.from;
             },
             .find, .deriv => {
-                try reader.clause(cursor, analysis == .ac, &made.first, .value);
+                try reader.clause(cursor, &made.first, .value);
                 if (cursor.peek() != 0) {
                     if (cursor.name() != comptime names.of("when")) return reader.refuse(control.card, "what follows is 'at=' or 'when'", .{});
-                    try reader.clause(cursor, analysis == .ac, &made.second, .level);
+                    try reader.clause(cursor, &made.second, .level);
                 } else if (!isPlaced(made.first)) return reader.refuse(control.card, "where: 'at=' or 'when'", .{});
             },
-            .when => try reader.clause(cursor, analysis == .ac, &made.first, .level),
-            else => try reader.clause(cursor, analysis == .ac, &made.first, .value),
+            .when => try reader.clause(cursor, &made.first, .level),
+            else => try reader.clause(cursor, &made.first, .value),
         }
         if (cursor.peek() != 0) return reader.refuse(cursor.place(), "'{s}' is not read here", .{cursor.word()});
         return made;
@@ -107,13 +110,17 @@ const Reader = struct {
 
     /// `[quantity[=level|=quantity]] [key=value ...]`, up to a word that is
     /// neither. `level`: the quantity is held against something.
-    fn clause(reader: *Reader, cursor: *Cursor, is_ac: bool, into: *Clause, what: enum { value, level }) Error!void {
+    fn clause(reader: *Reader, cursor: *Cursor, into: *Clause, what: enum { value, level }) Error!void {
         const evaluator = reader.evaluator;
-        if (try reader.quantity(cursor, is_ac)) |read| {
+        if (try reader.quantity(cursor)) |read| {
             into.vec, into.ops, into.vectype = read;
             if (what == .level) {
                 if (!cursor.take('=')) return reader.refuse(cursor.place(), "it is 'quantity=level'", .{});
-                if (try reader.quantity(cursor, is_ac)) |other| into.vec2, into.ops2, _ = other else try reader.set(cursor, into, .val);
+                if (try reader.quantity(cursor)) |other| {
+                    into.vec2, into.ops2, const part = other;
+                    // Each side in its own part: the clause has one letter, the first side's.
+                    if (reader.is_ac and part != into.vectype and into.ops2.len == 0) into.ops2 = try reader.arena.dupe(Op, &.{.{ .vector = .{ .name = into.vec2, .part = if (part == 0) 'r' else part } }});
+                } else try reader.set(cursor, into, .val);
             }
         } else if (what == .level) return reader.refuse(cursor.place(), "it is 'quantity=level'", .{});
         while (true) {
@@ -177,7 +184,7 @@ const Reader = struct {
 
     /// `v(a)`, `v(a,b)`, `i(source)`, `vdb(a)` of a small signal, `@device[value]`, `par('expression')`, or a name with a `#`
     /// alone; null when none is next.
-    fn quantity(reader: *Reader, cursor: *Cursor, is_ac: bool) Error!?Quantity {
+    fn quantity(reader: *Reader, cursor: *Cursor) Error!?Quantity {
         const at = cursor.nextPlace();
         const before = cursor.*;
         if (cursor.insideName()) |name| return .{ try std.ascii.allocLowerString(reader.arena, name), &.{}, 0 };
@@ -203,24 +210,26 @@ const Reader = struct {
             if (!cursor.take(')')) return reader.refuse(cursor.place(), "a 'par(' without its ')'", .{});
             return .{ "par", ops, 0 };
         }
-        const part: u8 = if (is_ac and word.len >= 2 and word.len <= 3) std.ascii.toLower(word[1]) else 0;
-        if (part == 0 and word.len != 1) return reader.refuse(at, "'{s}(' is no quantity: 'v(', 'i(', or of a small signal 'vm(', 'vdb(', 'vp(', 'vr(', 'vi('", .{word});
-        const ops = try reader.probe(cursor, at, std.ascii.toLower(word[0]));
+        const op = try reader.probe(cursor, at, word);
         // One vector is read as it is; a difference is computed point by point.
-        return if (ops.len == 1 and ops[0] == .vector) .{ ops[0].vector, &.{}, part } else .{ "par", ops, part };
+        if (op == .vector and op.vector.name.len > 0 and op.vector.minus.len == 0) return .{ op.vector.name, &.{}, op.vector.part };
+        return .{ "par", try reader.arena.dupe(Op, &.{op}), 0 };
     }
 
-    /// The operations that read `letter(name)` or `letter(name,name)`, the cursor at the parenthesis.
-    fn probe(reader: *Reader, cursor: *Cursor, at: Place, letter: u8) Error![]const Op {
+    /// `v(name)`, `v(name,name)`, `i(source)` or a part of one, of which `word` stands before the parenthesis that the cursor is at.
+    fn probe(reader: *Reader, cursor: *Cursor, at: Place, word: []const u8) Error!Op {
+        const letter = std.ascii.toLower(word[0]);
         const one, const other = try plots.outputNames(reader.evaluator, cursor, at, letter);
-        const first = try reader.side(letter, one.word);
-        if (other.word.len == 0 or names.isGround(names.of(other.word))) return reader.arena.dupe(Op, &.{first});
-        return reader.arena.dupe(Op, &.{ first, try reader.side(letter, other.word), .sub });
+        const part: u8 = if (word.len == 1) (if (reader.is_ac) 'r' else 0) else for ([_][]const u8{ "m", "db", "p", "ph", "r", "i" }) |known| {
+            if (reader.is_ac and std.ascii.eqlIgnoreCase(word[1..], known)) break known[0];
+        } else return reader.refuse(at, "'{s}(' is no quantity: 'v(', 'i(', or of a small signal 'vm(', 'vdb(', 'vp(', 'vr(', 'vi('", .{word});
+        const vector: core.MeasureVector = .{ .name = try reader.side(letter, one.word), .minus = try reader.side(letter, other.word), .part = part };
+        return if (vector.name.len + vector.minus.len == 0) .{ .num = 0 } else .{ .vector = vector };
     }
 
-    /// One side of a pair: the column of a node or a source, and for ground zero.
-    fn side(reader: *Reader, letter: u8, name: []const u8) Allocator.Error!Op {
-        return if (letter == 'v' and names.isGround(names.of(name))) .{ .num = 0 } else .{ .vector = try plots.columnOf(reader.arena, letter, name) };
+    /// The column of one side of a pair, a node or a source; nothing for ground and for what is not there.
+    fn side(reader: *Reader, letter: u8, name: []const u8) Allocator.Error![]const u8 {
+        return if (name.len == 0 or letter == 'v' and names.isGround(names.of(name))) "" else plots.columnOf(reader.arena, letter, name);
     }
 
     /// An expression as operations in postfix order, in quotes, braces or bare.
@@ -290,12 +299,12 @@ const Reader = struct {
             else => {},
         }
         const place = cursor.place();
-        if (probes) if (cursor.insideName()) |name| return ops.append(reader.arena, .{ .vector = try std.ascii.allocLowerString(reader.arena, name) });
+        if (probes) if (cursor.insideName()) |name| return ops.append(reader.arena, .{ .vector = .{ .name = try std.ascii.allocLowerString(reader.arena, name) } });
         const start = cursor.at;
         while (std.ascii.isAlphanumeric(cursor.text[cursor.at]) or cursor.text[cursor.at] == '_' or cursor.text[cursor.at] == '.') cursor.at += 1;
         const word = cursor.text[start..cursor.at];
         if (word.len > 0 and std.ascii.isAlphabetic(word[0])) {
-            if (probes and cursor.text[cursor.at] == '(') return ops.appendSlice(reader.arena, try reader.probe(cursor, place, std.ascii.toLower(word[0])));
+            if (probes and cursor.text[cursor.at] == '(') return ops.append(reader.arena, try reader.probe(cursor, place, word));
             for (reader.measures.items, 0..) |measure, row| if (std.ascii.eqlIgnoreCase(measure.name, word)) {
                 return ops.append(reader.arena, .{ .measure = @intCast(row) });
             };

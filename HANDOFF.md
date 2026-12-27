@@ -2,6 +2,23 @@
 
 Written 23 December 2026, brought up to date in the morning of 26 December on the owner's own machine (Ryzen 9 3950X, 16 cores, RTX 3070, NixOS). It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
 
+**The way to the end, fixed on 27 December 2026, 15:00** (the owner: "dont reuse agents, launch new ones, so we can identify progress easily, and stop going in loops in development")
+
+Two rules. A helper has one task, is named after it, and ends with it; the next task gets a new one. A package has one look from outside and one correction, then it is merged or left out; what else is found is a line in `ISSUES.md` and starts nothing, unless it makes a published number wrong.
+
+| | Step | Who | Done when |
+|---|---|---|---|
+| 1 | The last merge before the measurement: `level-68`, `final-judge`, `dissection-stays`, `espice-records-4`, `hisim2-row` (all in), `judge-next`, `four-programs`, `one-language` (in), `mesh-asked`, `rest-signals`, `start-at-once`, `gate-at-zero-main`, `gate-level-main` (all in, 17:57) | who has them now, and then ends; `gate-at-zero` mended the plain BSIM4 stage at 15:45, on `let-go`, and waits with it | what has a head by 18:00 is in, the rest waits until after the paper; one gate |
+| 2 | The final measurement | `final-measurement` | each row of `research/final` read once, twice where the machine was disturbed |
+| 3 | The conformance suite for four programs | `four-programs` (done 16:12): files, one run of each, causes, twenty circuits for the clock; then `four-clock`, new | the clock, behind step 2, some 2 h and 3 h of runs before (`research/four/README.md`) |
+| 4 | SPRack | `sprack` (done 16:17) | done: the sixth fix is Scouren's main 7f20353 (PR 95); PSpice's words are out of the reader (NL41) and SPRack reads them (`pspice`, the fork at fdf9146) |
+| 5 | The paper | `paper` | the owner reads it |
+| 6 | Sizing, the owner's wish of 16:35: a two-stage Miller op-amp, five sizes, greatest gain, least noise, greatest bandwidth, into the conformance suite; an optimize call; the raw loop against the call | `miller-opamp` (circuit, score, loop, truth, the suite's decks), `optimize-call` (the reader: ESpice's language has the call, `opt1(...)` and `sweep optimize=`, 20 decks of the suite, all refused today), then `loop-or-call`, new | goes to main behind the final measurement, a merge of its own; the suite's part as a pull request that the owner is told of first |
+
+After the paper: what `ISSUES.md` lists, and first of all `let-go` f4af5e60 with `let-go-note`; `gate-at-zero` a7e51768 and `gate-level` 9fcbebf7 are the forms of two mends on it, whose forms on main are in (`gate-at-zero-main`, `gate-level-main`).
+
+**`let-go` is out of the last merge (27 December, 15:28).** It finds the right point of 946 of 952 circuits with wires that only shut devices hold, `main` of 448, and it mends 0.11 V in `digital_pll`. But `.ac`, `.noise`, `.tf` and `.tran` behind a point it had to weigh still use the ordinary matrix and are told wrong, exit 0, where `main` refuses (`rivals`; the lead ran the decks on the last form: `spice-work/rivals/afloat/let-go-5ac13578`), and so is a BSIM-CMG with `nqsmod=2` (`espice`, deck 12). What it wants: the matrix behind the point weighed as the point is.
+
 **Start here, in this order**
 
 1. Read this file, then `AGENTS.md`, `docs/ARCHITECTURE.md`, `PRIORITY.md`.
@@ -121,17 +138,24 @@ what must stay refused; two that judge should look at different circuits; the le
 Gate 154: `quiet-probe` (the eighth, the last), on batch-109. Gate 155: the second session's `probe-saved`, `warm-four` (four models no deck could name), `quiet-shunts` (`.option rshunt` made noise of its own: 1.41 times at 1 Hz in one deck, silent on main). `solver`: `let-go` (the wrong level of a wire on capacitors or on a leak; its table below; a new way since 14:43, which weighs the wire by what enters it from outside; one real layout,
 `digital_pll`, a headline, has a wire 4.8 mV off on main in silence, node n1793, and a net behind it 0.11 V off (n1614: 0.379 V for 0.490, ngspice 47 0.493), at rest and in the first nanosecond of its run: its numbers are taken anew behind `let-go`; `pc_frame` is right, the first word on it was the new way's own fault with MOS2's charge), then `dissection-stays` (package 2 without the dissection's removal), then `clean-solver-2` and `-3`, the torn solver only by rule 9's measure. SPRack v0.9.2 is released; a fifth fix waits for the owner's word. A gate that stopped at its lock alone is published by `release.sh`.
 
+**let-go, 27 December, 14:35.** Head 5ac13578 (`solver`). `sprack`: yes (wires with a weak leak 3 silent of 5,000, main 1,366; 20,000 of `floating_nodes.py` clean; decks in `spice-work/saved-2026-12-27/sprack-let-go`). `espice` holds it for one thing: a BSIM-CMG with `nqsmod=2` on a floating gate, which main refuses, is answered wrong in silence; a refusal is enough. 34 of 2,700 points that main finds are refused, loudly: one hour's look. The numbers of `espice` and `rivals` are still to come. With its merge the `* known:` lines of decks 1 to 5, 7 and 8 and the five seeds in `KNOWN` of `floating_nodes.py` go.
+**Behind it, silent before slow:** (1) a BSIM4 gate that only capacitors hold told 0 V where its charge says the supply, 130 of 1,526 plain stages, on main more; (2) `gate-level` (`vera`): idle resistors choose the state in 25 of 150 circuits, 0 with the mend: ten parts a step, one half sentence in the warning that is there; onto let-go; (3) nqs.cir, two resistances in a row, 0 V for 1.137; (4) `dissection-stays`; (5) a `.tran` that leaves its point where micro-ohms stand on femtofarads.
+**batch-111** has `espice-records-4` and `hisim2-row`; next `level-68` (HiSIM2, e0d32bb1, conflict in docs/REQUESTS.md alone; stranger `rivals`), `mesh-asked`, `start-at-once`.
+
+
 **The owner's answers of 27 December 2026, 13:25**, to the lead's list:
 - A deck runs at once, without a forecast, unless its transient is long; the choice of threads after a calibration is mended with it (KR7 changes): `start-at-once`, by `steps`.
-- ngspice may have its whole run of `layout_rw`: "right now is the night". Begun 13:27 in two settings, `work/final/night`.
+- ngspice may have its whole run of `layout_rw`: "right now is the night". Begun 13:27 in two settings, `work/final/night`. **Ended 15:37 and 15:43, the first whole runs ever: 7,795 s as it comes (KLU; 7,608 s of the processor, 6,408 of them factoring), 8,208 s with `bypass=1`**, one core each, beside other work on other cores. 7,795 s is the one to quote (`research/final/night/`).
 - The machine is "not fully to yourself": the final measurement runs beside other work, in turns with a copy, and nothing of theirs is halted.
 - The fifth SPRack fix goes out and is merged: Scouren/SPRack 94, then into the fork's `main`.
 - openvaf-r's lost term is not reported; it stands in `ISSUES.md`.
 - "I only want to be able to read 1 dialect the ESpice Dialect": no word of HSPICE's or PSpice's enters the reader any more, other programs' netlists come by way of SPRack; what is in today (NL34 and some of HSPICE's names) is listed by `sprack`, and its removal is put to them.
-- The four-program bench: asked what "four dialect files" means; not begun.
+- The four-program bench: asked what "four dialect files" means; told that our reader reads one language and SPRack writes the others' files. **14:20: "now"**: `sprack` writes the conformance suite as SPRack Python and from it the netlists for circuit-spice, ngspice, Xyce and VACASK (`spice-work/four`); the clock comes behind the final measurement.
+- 14:20, "yes" twice: PSpice's words (NL34, some 70 lines) go out of the reader as soon as SPRack writes such netlists into ours, held by the nine makers' files; and a sixth SPRack fix, Xyce's smooth switch, goes out as the five before.
 
 **27 December, 13:35.** All helpers but the second session (closed at 13:25; the lead holds its branches: `warm-four` 9d11c03e, `level-68` ec613707) go on after the weekly limit of the evening before. Gate 155: batch-110 with `floating-state` 50837a34 (behind `espice`'s word) and `warm-four` (behind `rivals`'). Of 123 circuits compared with ngspice at
-every node (`work/final/nodes.json`) ten stand apart at the start: `caravel_clocking` has several points at rest and both programs' hold; `digital_pll` again behind `let-go`.
+every node (`work/final/nodes.json`) ten stand apart at the start: `digital_pll`: ngspice's start is not at rest (its `optran` stops at 10 us, those nets take 10 ms) and ours is right but for the net behind n1793; `caravel_clocking`, 1.2 V apart, is open: the lead's test of 3 ns is too short to say that both points hold, `steps` runs 10 ms.
+Gate 155 is through: `main` is bd40fd90 (14:23).
 
 **For the final measurement (found by `steps` in the records, 26 December).** No headline of section 4 ran as a user gets it: all went through `vs-driver` with `workers=` by hand and the bench's compiled-in machine file (a rented Xeon), a card and `window=12` pinned by hand for `layout_rw`; two calls are on no record (its 148 s on four cores among them).
 So: every headline through `circuit-spice` as typed, with an empty data folder; beside it `threads=1` and `threads=4` against ngspice on as many cores; the driver's number beside them as the engine's own; the caption says which, and the reading of the deck is in the user's number. `circuit-spice` has no word for a card: a number of a card is the engine's and says so.
@@ -167,7 +191,7 @@ the rest is ngspice's dense factor (52% of its time on `logic_10k`) and transist
 circuit does not hold yet. Over 1 s for ngspice none is lost; what stays under 3 there is mostly MOS2 and MOS3, whose kernels came after that table, and 17 of the 23 lost rows take ngspice less than 10 ms.
 
 **In no headline:** `layout_100k` (162,890 transistors, 0.3 ns) is a start from zero and then rest: all nodes come up in its first 50 ps, and 0.2% of the transistors switch after. Its 63 and 129 times ngspice, from a busy
-machine and with no volt compared, are withdrawn. **Not to be quoted yet:** `layout_rw`, the same memory writing and reading a word over 19.4 ns, is our large extracted layout at work: 95% of its transistors switch from the start, 49% after 1 ns, 12% after 5. ngspice's 3.6 hours are projected; ours 148 s on four cores, 47.5 on the RTX 3070, 20.6 on a rented H100 with 16 cores. At rest, our own before and after: a grid of a million
+machine and with no volt compared, are withdrawn. **Not to be quoted yet:** `layout_rw`, the same memory writing and reading a word over 19.4 ns, is our large extracted layout at work: 95% of its transistors switch from the start, 49% after 1 ns, 12% after 5. ngspice's 3.6 hours were projected and are void: its whole run took 7,795 s on 27 December; ours 148 s on four cores, 47.5 on the RTX 3070, 20.6 on a rented H100 with 16 cores. At rest, our own before and after: a grid of a million
 nodes 19.2 to 5.6 s, IBM's `ibmpg6` 42.5 to 4.1 s, 5.4e-6 V from its published solution. They are timed once more when the open optimizations are in.
 
 **What the first machine with real cores showed.** Four cores of one L3 group are the best team for the solve, the assembly and step control: two workers in two

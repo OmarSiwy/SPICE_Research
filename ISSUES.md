@@ -1,6 +1,44 @@
 # Issues
 
-Faults that are known and not ours to mend, or not mended yet. What the research tried and why stands in `docs/research/INDEX.md`; what is open in our own code in `HANDOFF.md`.
+Faults that are known and not mended: ours first, then others'. What the research tried and why stands in `docs/research/INDEX.md`.
+What is found from 27 December 2026 on comes here and starts no work before the paper, unless it makes a published number wrong.
+
+## Ours: a wrong voltage without a warning
+
+All of them at a gate or a wire that nothing but capacitors holds. The commonest, a plain BSIM4 stage told at 0 V, is mended since 27 December: 1,221 of 3,077 were over 1 mV off, now 8, by 3 mV at the most.
+- **A wire that only shut devices or capacitors hold, with unequal resistances in it,** may be told at 0 V or off its charge: of 952 drawn circuits 448 are right, 167 wrong and 337 find no point, which is said. In `digital_pll` one wire stands 4.8 mV off and a net behind it 0.11 V (n1614: 0.379 V for 0.490), at rest and in the first nanosecond; the 24 nodes we compare move by 1.4 uV at most. Branch `let-go` mends it and is not ready: `HANDOFF.md`.
+
+- **A MOS1 gate without an oxide on a femtofarad behind 300 kilohm** stands 4.3 mV low, 8.3 at `reltol=1e-6`; 1 of 2,500 drawn circuits, 5 of 6,000 plain stages over 1 mV. The warning names the node. Deck 16. It came with the mend of `gate-level-main`, before which idle resistors chose the state of 133 circuits in 600, by up to 5 V.
+- **Two resistances in a row inside one gate** (`rgatemod=1 nqsmod=1` of BSIM-CMG): 0 V for 1.137 V. Deck: `research/stranger/operating_point/decks/11-finfet-gate-told-at-0.cir`.
+- **A weak leak, 1e8 to 1e12 ohm, on a wire with a loop in it:** 6 mV to 0.23 V off, 3 of 5,000.
+- **A `.tran` whose sources stand still leaves its right point** where a very small resistance ends on a very small capacitor: 1.3 V at 100 micro-ohm on 1 fF, 8 mV at 10 milliohm. The general "may drift" is said.
+- **`.option pivtol=1e-20 reltol=1e-9`** puts a floating gate at 0.428 V for 0.273 V.
+- **A floating gate of level 1, 2, 3, 6 or 9 with an oxide, where the slow rise of the sources comes nowhere:** its charge is then summed in one leap, 4.24 V for 4.38 beside a stage without any time (`b9 o 0 v=1.65-1.65*tanh(100*(v(x)-1.2))`). The general "no DC current reaches" is said (C14).
+
+## Ours: no answer, and said so
+
+- **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
+- **A battery or an E source floating inside such a wire, and leaking BSIM4 gates on it:** 34 of 2,700 are refused.
+- **The operating point of `layout_100k`** (162,890 transistors) does not end in 1,500 s at 8 threads. The deck starts with `uic` and is not asked for it; its run is right.
+- **`.pss`, an `.sens` at a frequency and a sweep by `.dc` beside a node that only capacitors hold** may end without an answer. `.tf`, `.sens` at rest and `.hb` have theirs since 27 December (C20).
+
+## Ours: open questions
+
+- **`.sens` at such a gate is the slope from the point, as `.ac` is, and no difference of two operating points:** those are two slow rises, 0.823 for 0.855 in one drawn circuit. The guide does not say so.
+- **`.ac` beside a floating gate of level 2 or 3** is 1 to 13% from ngspice 47's in 5 of 200 drawn circuits, before the mend of C14 as after it. Nobody has looked.
+- **`pc_frame.op` is no line of the ledger,** though it alone shows whether the rise of C14 arrives: once it did not, at twice the instructions, and no test was red.
+- **HiSIM2:** the charge of the overlap, and the drain's behind a series resistance, are up to 1.4 and 6% from ngspice's older release.
+- **`astar=0` on a MESA card** is refused; ngspice runs it (`tests/mesa/mesa.cir`).
+
+## ngspice 47 has three faults that 44.2 and 45 have not
+
+It is the oracle of most of our judges, so whoever finds it alone against all others looks here first. Found by the conformance suite in four programs (`research/four/README.md`, 27 December 2026).
+
+- **A capacitor by formula with `m=` and `tc1=`** gives 49,746 V for 0.54 V, in silence (`tran/behavioural_capacitor`).
+- **The slope of `x^y`, `y` a voltage, has the wrong sign at a negative `x`,** in silence (`multi_analysis/bsource_power_ngspice`).
+- **gf180's MIM capacitor** stops its reader.
+
+In every release: its small signal is not the slope of its own `.dc` curve for a bipolar with `IRB` or `RBM`, nor for a BSIM4 with `VTL`, by 1 to 12%.
 
 ## OpenVAF-reloaded loses a term of a formula
 

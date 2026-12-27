@@ -1,0 +1,50 @@
+* A MOS1 without an oxide, its gate on 1 fF behind 300 kilohm: told 4.3 mV low, 8.3 at reltol=1e-6, where main bd40fd90 is right (gates.py, draw 860)
+* rest: i20=1.799075
+* known: since gate-level-main such a gate is settled in time, which leaves it there
+* By hand: no current and no charge of its own, so it stands at i14's volts, which 1 uF holds
+.model dd d(is=1e-14)
+.model qn npn(is=1e-16 bf=100 vaf=80)
+.model mn nmos(level=1 vto=0.7 kp=100u lambda=0.02)
+.model mp pmos(level=1 vto=-0.8 kp=40u lambda=0.03)
+Vdd f0 0 1.8
+R1 f1 f0 1m
+R2 f2 f0 1
+R3 f3 f1 100k
+R4 f4 f3 10m
+R5 f5 f0 1
+R6 f1 0 10k
+R7 f2 0 10m
+R8 f4 0 1k
+D27 f4 f5 dd
+Q28 0 f5 f1 qn
+M29 f4 f1 f3 f0 mp w=10u l=1u
+M30 f1 i26 f2 0 mn w=1u l=1u
+R9 i01 i00 3
+R10 i02 i01 3
+R11 i03 i02 50m
+R12 i04 i03 0.5
+R13 i11 i10 100k
+R14 i12 i11 4.7k
+R15 i13 i12 4.7k
+R16 i14 i13 100k
+R17 i15 i14 4.7k
+R18 i16 i15 0.5
+R19 i17 i16 50m
+R20 i21 i20 100
+R21 i22 i21 50m
+R22 i23 i22 100
+R23 i24 i23 0.5
+R24 i25 i24 333
+R25 i26 i25 100k
+R26 i27 i26 4.7k
+I31 f2 i04 0
+I33 0 i24 sin(0 1m 1k)
+C34 i00 f2 47p
+C35 i02 f0 1p
+C36 i02 f1 47p
+C37 i03 0 20f
+C38 i13 f1 1u
+C39 i14 i01 1u
+C40 i20 i14 1f
+.op
+.end

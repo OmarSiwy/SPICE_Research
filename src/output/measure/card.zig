@@ -165,12 +165,12 @@ test "AT= naming an earlier result reads that result" {
 }
 
 test "par() waveforms resolve their vectors, past the cached eight too" {
-    const v: core.MeasureOp = .{ .vector = "v(a)" };
+    const v: core.MeasureOp = .{ .vector = .{ .name = "v(a)" } };
     const nine = [_]core.MeasureOp{ v, v, .add, v, .add, v, .add, v, .add, v, .add, v, .add, v, .add, v, .add };
     const cards = [_]core.Measure{
-        .{ .analysis = .tran, .name = "sum", .func = .max, .first = .{ .ops = &.{ .{ .vector = "a" }, .{ .vector = "v(b)" }, .add } } },
+        .{ .analysis = .tran, .name = "sum", .func = .max, .first = .{ .ops = &.{ .{ .vector = .{ .name = "a" } }, .{ .vector = .{ .name = "v(b)" } }, .add } } },
         .{ .analysis = .tran, .name = "nine", .func = .max, .first = .{ .ops = &nine } },
-        .{ .analysis = .tran, .name = "missing", .func = .max, .first = .{ .ops = &.{.{ .vector = "v(z)" }} } },
+        .{ .analysis = .tran, .name = "missing", .func = .max, .first = .{ .ops = &.{.{ .vector = .{ .name = "v(z)" } }} } },
     };
     var values: [cards.len]f64 = undefined;
     evaluateAll(&cards, .tran, ramp, &values);

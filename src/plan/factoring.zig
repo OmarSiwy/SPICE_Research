@@ -41,8 +41,6 @@ pub fn unknownsOf(features: *const Features, overrides: Overrides) Error!Choice(
         .taken_out => unreachable,
         .none => .no_source_fixes_a_node,
         .read_whole => .matrix_read_whole,
-        .mesh_may_tear => .mesh_may_tear,
-        .other_solver => .not_applicable,
     } };
 }
 
@@ -61,7 +59,7 @@ pub fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Feat
 /// The lane factor's order in place of `filling`, the choice made for its
 /// fill: where the symbolic step laid the thin factor out in lanes and the
 /// analysis refactors enough to repay it whatever its rows ask for, a
-/// transient or a warm sweep, on the host, replayed. It never reads the
+/// transient or a warm sweep. It never reads the
 /// lane count: a lane of a batch has the order, and so the bits, of its run
 /// alone (DECISIONS SO7). A pin takes any Newton analysis.
 pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combination, features: *const Features, overrides: Overrides) Error!Choice(planning.Ordering) {
@@ -70,8 +68,7 @@ pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combin
     if (overrides.ordering != null and !pinned) return filling;
     const steps = features.family == .operating_point or features.family == .transient;
     const repeats = features.family == .transient or what.sweep == .warm;
-    const replayed = (overrides.solve_form orelse .replay) == .replay;
-    const admitted = features.rows_in_lanes and (repeats or pinned and steps) and replayed and (what.linear == .sparse_lu or what.linear == .held_factor);
+    const admitted = features.rows_in_lanes and (repeats or pinned and steps) and (what.linear == .sparse_lu or what.linear == .held_factor);
     // A session's pin says nothing to its analyses that never step a real factor.
     if (pinned and !steps) return .{ .value = .minimum_degree, .reason = .not_applicable };
     if (pinned and !admitted) return error.PinNotApplicable;

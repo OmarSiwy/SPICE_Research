@@ -1,0 +1,223 @@
+deck	program	cause	what
+ac/behavioural_capacitor_gf180_mim	ngspice	program	47 stops on a formula that 44.2 and 45 answer, the suite's own text too
+ac/bsim4_zero_bias_junction_cap	vacask	model	at exactly 0 V no conductance of the channel and half the capacitance
+ac/device_tline_delay	xyce	program	Xyce's lines have no delay in .ac (SPRack's ISSUES.md)
+ac/device_tline_delay	vacask	program	VACASK's ideal line has no operating point (SPRack's ISSUES.md)
+ac/hicum2_collapsed_resistors	ngspice	model	HICUM 2.4 for the 3.2 of the stored value
+ac/hicum2_collapsed_resistors	xyce	model	another HICUM than the stored value's
+ac/inductor_coil_geometry	espice	program	no inductance from a coil's turns and size: refused
+ac/ltra_ac_lossless_limit	xyce	program	Xyce's lines have no delay in .ac (SPRack's ISSUES.md)
+ac/ltra_ac_lossy_telegrapher	xyce	program	Xyce's lines have no delay in .ac (SPRack's ISSUES.md)
+ac/mos2_mos3_meyer_weak_inversion	xyce	model	no gate charge of level 3 in weak inversion
+ac/passive_model_temp	ngspice	SPRack	a capacitor's value written before its model's name: ngspice takes the suite's order alone
+convergence/bench_ota_cutoff_abstol	xyce	program	currents of 1.4 pA: tighter tolerances of Xyce's own change nothing
+convergence/diode_stack_32	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+dc/bench_dc_sweep_param_sweep	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+dc/bench_ensemble_sweep_lanes	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+dc/bsource_functions_ngspice	vacask	program	stops at acosh(1), whose slope has no end
+dc/device_bjt_npn_early	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+dc/device_bjt_npn_output	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+dc/device_bjt_pnp_output	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+dc/device_diode_high_injection	xyce	model	Xyce's diode has no IKF
+dc/device_jfet2	xyce	SPRack	level 2 of a JFET is another model in Xyce
+dc/device_jfet2_temp	espice	open	0.009% on the current of a gate, 1.75 tolerances. Silent
+dc/device_jfet2_temp	xyce	SPRack	level 2 of a JFET is another model in Xyce
+dc/device_mesfet_subthreshold	xyce	SPRack	vt0 is not Xyce's name: it drops it with a warning; with vto the current is right to 9 digits
+dc/device_mos1_temp	xyce	model	the bulk junction's current at 125 degrees is 87 times ngspice's
+dc/device_mos3	vacask	program	VACASK's level 3 without NSUB: not a number (SPRack's ISSUES.md)
+dc/device_mos3_transfer	vacask	program	VACASK's level 3 without NSUB: not a number (SPRack's ISSUES.md)
+dc/device_mos6	xyce	model	Xyce's level 6 leaves LAMBDA out: 1/1.2 of the current
+dc/device_vbic_forced_output	ngspice	model	VBIC 1.2 for the 1.3 of the stored value
+dc/device_vbic_forced_output	xyce	SPRack	the VBIC transistor is written with three nodes: its substrate and its temperature node hang open; with the substrate at 0 the current is right, and Xyce's level is 12, not 11
+dc/device_vbic_forced_output	vacask	SPRack	the VBIC transistor is written with three nodes: its substrate and its temperature node hang open; with the substrate at 0 the current is right
+dc/device_vbic_temp	xyce	SPRack	the VBIC transistor is written with three nodes: its substrate and its temperature node hang open; with the substrate at 0 the current is right, and Xyce's level is 12, not 11
+dc/device_vbic_temp	vacask	SPRack	the VBIC transistor is written with three nodes: its substrate and its temperature node hang open; with the substrate at 0 the current is right
+dc/diode_area_sidewall	espice	suite	IBV counts per area, by the manual and ngspice's source since 47; the stored value is 45's (M13). Told
+dc/diode_area_sidewall	ngspice	model	47 counts IBV otherwise than the 45 of the stored value
+dc/diode_area_sidewall	vacask	program	no convergence at -5.8 V, in breakdown
+dc/diode_forward	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+dc/diode_reverse_continuation	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+dc/nodeset_sweep_latch	vacask	SPRack	the .nodeset is written node by node, which does not hold; as a difference, {"q", "qb", 5}, it does
+dc/param_source_collision	xyce	program	sweeps the parameter of the source's name too
+hb/diode_clipper	xyce	steps	the last harmonics of 32
+hb/diode_clipper	vacask	steps	the last harmonics of 32
+hb/diode_rectifier_rc	xyce	steps	the last harmonics of 32
+hb/diode_rectifier_rc	vacask	steps	the last harmonics of 32
+hb/kinduc_pair	vacask	SPRack	words of the .hb line stand among the harmonics
+hspice/behavioural_resistor	ngspice	program	a resistor by formula counts its temperature from 27, whatever tnom says
+hspice/fft_meas	espice	program	no measurement over .fft: refused
+hspice/fft_meas_ngspice	espice	program	no measurement over .fft: refused
+hspice/gshunt_ngspice	ngspice	program	no option gshunt: dropped without a word
+hspice/param_distributions_ngspice	ngspice	program	47 stops on the suite's own text
+hspice/power_ngspice	ngspice	suite	0 W expected, 4e-8 W here
+hspice/sffm_order	ngspice	SPRack	47 reads the third number of SFFM as the carrier, as SPICE3's book; 44 and 45, for which SPRack writes and the suite was made, as the signal
+hspice/temp_list	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+hspice/tnom_default	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+hspice/tnom_default	vacask	suite	2.5e-5 on a diode's voltage, for a tolerance of 1e-5
+hspice/value_modifier	espice	program	no scale= and max= of HSPICE behind a source by formula: refused
+hspice/value_modifier	ngspice	SPRack	HSPICE's scale= and max= written as they stood
+hspice/value_modifier	xyce	SPRack	HSPICE's scale= and max= written as they stood
+hspice/value_modifier	vacask	SPRack	HSPICE's scale= written as it stood
+multi_analysis/bench_hb_tline_guard	vacask	program	VACASK's ideal line has no operating point (SPRack's ISSUES.md)
+multi_analysis/bsource_power_ngspice	ngspice	program	47's slope of x^y has the wrong sign at x = -2; 45 has -12. Silent
+multi_analysis/device_vbic_ce_amp	ngspice	model	VBIC 1.2 for the 1.3 of the stored value
+multi_analysis/ltra_rc_ac	xyce	program	Xyce's lines have no delay in .ac (SPRack's ISSUES.md)
+noise/behavioural_resistor_noiseless	espice	suite	ngspice's rule that a resistor by formula makes no noise; ours has a resistor's (NL15), as Xyce's. Silent
+noise/behavioural_resistor_noiseless	xyce	suite	ngspice's rule that a resistor by formula makes no noise
+noise/device_bsim4_noise	vacask	model	its BSIM4 noise with TNOIMOD=1 is 1 to 6% low; with 0 it is right
+noise/device_bsim4_noise_ad_body_bias	vacask	model	its BSIM4 noise with TNOIMOD=1 is 1 to 6% low; with 0 it is right
+noise/device_bsim4_noise_ad_multiplicity3	vacask	model	its BSIM4 noise with TNOIMOD=1 is 1 to 6% low; with 0 it is right
+noise/device_bsim4_noise_ad_n_forward	vacask	model	its BSIM4 noise with TNOIMOD=1 is 1 to 6% low; with 0 it is right
+noise/device_bsim4_noise_ad_n_reverse	vacask	model	its BSIM4 noise with TNOIMOD=1 is 1 to 6% low; with 0 it is right
+noise/device_bsim4_noise_ad_nf4	vacask	model	its BSIM4 noise with TNOIMOD=1 is 1 to 6% low; with 0 it is right
+noise/device_bsim4_noise_ad_p_forward	vacask	model	its BSIM4 noise with TNOIMOD=1 is 1 to 6% low; with 0 it is right
+noise/device_bsim4_noise_ad_p_reverse	vacask	model	its BSIM4 noise with TNOIMOD=1 is 1 to 6% low; with 0 it is right
+noise/device_bsim4_noise_ad_velocity	espice	suite	ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current (M13). Silent
+noise/device_bsim4_noise_ad_velocity	vacask	suite	ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current (M13)
+noise/device_bsim4_noise_ad_velocity_lc_explicit	espice	suite	ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current (M13). Silent
+noise/device_bsim4_noise_ad_velocity_lc_explicit	vacask	suite	ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current (M13)
+noise/device_bsim4_noise_ad_velocity_lc_zero	espice	suite	ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current (M13). Silent
+noise/device_bsim4_noise_ad_velocity_lc_zero	vacask	suite	ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current (M13)
+noise/device_bsim4_noise_rsh_nrd	espice	suite	a tolerance of 1e-9; 7e-9 off
+noise/device_bsim4_noise_rsh_nrd	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+noise/device_bsim4_noise_rsh_nrd	vacask	suite	a tolerance of 1e-9; 1.4e-6 off
+noise/device_bsim4_noise_tnoimod1	vacask	model	its BSIM4 noise with TNOIMOD=1 is 1 to 6% low; with 0 it is right
+noise/device_vbic_noise_scale	xyce	SPRack	.print noise v(inoise_spectrum) is written as ngspice has it
+noise/device_vbic_noise_scale	vacask	SPRack	the VBIC transistor is written with three nodes: its substrate and its temperature node hang open; with the substrate at 0 the current is right
+noise/isrc_input_total	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+noise/ngspice_mos2_cs	xyce	model	no NLEV and GDSNOI: dropped with a warning
+noise/ngspice_mos3_cs	vacask	program	VACASK's level 3 without NSUB: not a number (SPRack's ISSUES.md)
+noise/ngspice_vdmos_cs	ngspice	model	0.03% off the stored value
+noise/ngspice_vdmos_theta	ngspice	model	0.03% off the stored value
+noise/source_portnum_z0	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+op/bjt_instance_area	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+op/bjt_instance_area	vacask	suite	a few parts in a million: a tolerance for the same program
+op/bsim4_rsh_nrd	xyce	program	RGEOMOD with DMCG (SPRack's ISSUES.md)
+op/bsim4_rsh_nrd	vacask	model	its BSIM4 has no RGEOMOD on the instance
+op/nodeset_latch	xyce	program	a .nodeset does not hold: it ends on the balance point
+op/nodeset_latch	vacask	SPRack	the .nodeset is written node by node, which does not hold; as a difference, {"q", "qb", 5}, it does
+op/option_gmin_ngspice	xyce	program	GMIN does not stand across a transistor's junctions (SPRack warns)
+op/sky130_opvars	xyce	program	no vth of a transistor to print; the voltages are right
+op/switch_s_none	xyce	suite	a control exactly on the threshold: ngspice starts there on, Xyce off; the five others of the deck are right
+op/switch_s_off	xyce	suite	a control exactly on the threshold: ngspice starts there on, Xyce off; the five others of the deck are right
+op/switch_s_on	xyce	suite	a control exactly on the threshold: ngspice starts there on, Xyce off; the five others of the deck are right
+op/switch_w_none	xyce	suite	a control exactly on the threshold: ngspice starts there on, Xyce off; the five others of the deck are right
+op/switch_w_off	xyce	suite	a control exactly on the threshold: ngspice starts there on, Xyce off; the five others of the deck are right
+op/switch_w_on	xyce	suite	a control exactly on the threshold: ngspice starts there on, Xyce off; the five others of the deck are right
+op/vdmos_breakdown_m	ngspice	program	IBV does not count with m=
+pac/divider	vacask	SPRack	the small signal is written mag=, which .pac does not read: it asks for spur= and smag=
+pac/ideal_multiplier_1	vacask	SPRack	the small signal is written mag=, which .pac does not read: it asks for spur= and smag=
+pac/ideal_multiplier_2	vacask	SPRack	the small signal is written mag=, which .pac does not read: it asks for spur= and smag=
+pac/rc	vacask	SPRack	the small signal is written mag=, which .pac does not read: it asks for spur= and smag=
+pac/two_poles	vacask	SPRack	the small signal is written mag=, which .pac does not read: it asks for spur= and smag=
+phasenoise/acphasenoise_rc_ngspice	espice	suite	the stored value has Boltzmann's constant of 2014, ours of 2019
+phasenoise/acphasenoise_rc_ngspice	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+pss/rc_slow_settling	vacask	steps	0.4% on an orbit
+pz/rc_highpass_zero	ngspice	program	its .pz stops where a voltage source holds the input
+pz/rc_lowpass_ports	ngspice	program	its .pz stops where a voltage source holds the input
+pz/rlc_notch_zeros	ngspice	program	its .pz stops where a voltage source holds the input
+pz/unstable_negative_conductance	espice	program	no poles of a circuit without a source: refused
+reference/diode_high_injection	xyce	model	Xyce's diode has no IKF
+reference/lossless_transmission_line	vacask	program	VACASK's ideal line has no operating point (SPRack's ISSUES.md)
+reference/mos_common_source_ac	vacask	model	its level 1 has no gate current in .ac
+reference/voltage_switch_hysteresis	xyce	program	Xyce's switch has no hysteresis: it moves smoothly between two levels (SPRack warns)
+regression/asrc_tc_1	xyce	SPRack	tc1= behind a B source, which Xyce has not, and ac=1
+regression/asrc_tc_1	vacask	SPRack	tc1= behind a B source, and ac=, which VACASK has not
+regression/asrc_tc_2	xyce	SPRack	tc1= behind a B source, which Xyce has not, and ac=1
+regression/asrc_tc_2	vacask	SPRack	tc1= behind a B source, and ac=, which VACASK has not
+regression/bjt_card_tempco	espice	suite	ngspice's AC leaves out the base resistance's own slope; ours is the slope of the DC curve (M13). Silent
+regression/bjt_card_tempco	vacask	suite	the slope of the DC curve, as ours; ngspice leaves the base resistance's out
+regression/bjt_rbb_irb_ac	espice	suite	ngspice's AC leaves out the base resistance's own slope; ours is the slope of the DC curve (M13). Silent
+regression/bjt_rbb_irb_ac	vacask	suite	the slope of the DC curve, as ours; ngspice leaves the base resistance's out
+regression/bjt_rbb_rbm_ac	espice	suite	ngspice's AC leaves out the base resistance's own slope; ours is the slope of the DC curve (M13). Silent
+regression/bjt_rbb_rbm_ac	vacask	suite	the slope of the DC curve, as ours; ngspice leaves the base resistance's out
+regression/diode_card_vb	xyce	model	Xyce's diode has no IKF
+regression/jfet_inverse_mode	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+regression/mos1_bulk_forward_series_r	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+sp/balanced_mixed_mode	espice	program	no balanced port of two sources: refused
+sp/balanced_mixed_mode	ngspice	program	no balanced port of two sources
+sp/balanced_mixed_mode	xyce	program	no balanced port of two sources
+sp/capacitor	ngspice	program	ngspice's .sp needs two ports
+sp/inductor	ngspice	program	ngspice's .sp needs two ports
+sp/linear_grid_1	ngspice	program	ngspice's .sp needs two ports
+sp/linear_grid_17	ngspice	program	ngspice's .sp needs two ports
+sp/linear_grid_3	ngspice	program	ngspice's .sp needs two ports
+sp/linear_grid_8	ngspice	program	ngspice's .sp needs two ports
+sp/one_port_0p001	ngspice	program	ngspice's .sp needs two ports
+sp/one_port_100	ngspice	program	ngspice's .sp needs two ports
+sp/one_port_1e+09	ngspice	program	ngspice's .sp needs two ports
+sp/one_port_25	ngspice	program	ngspice's .sp needs two ports
+sp/one_port_50	ngspice	program	ngspice's .sp needs two ports
+sp/one_port_75	ngspice	program	ngspice's .sp needs two ports
+sp/parallel_rc	ngspice	program	ngspice's .sp needs two ports
+sp/two_port_yz	xyce	suite	six digits agree: the tolerance is finer than the file Xyce writes
+stress/scaling_inverter_chain_4k	espice	steps	the supply's current between edges, 4% off; the others 1.7 to 2.7 tolerances as well
+stress/scaling_inverter_chain_4k	ngspice	steps	a current's spike between two steps
+stress/scaling_inverter_chain_4k	xyce	steps	the supply's current between edges
+stress/scaling_inverter_chain_4k	vacask	steps	its error of a step at reltol 1e-3
+stress/scaling_rc_ladder_1k	vacask	steps	its error of a step at reltol 1e-3
+syntax/ngspice_mod_idiv	espice	SPRack	r=2k%3 without braces is written {2k%3}, another number: ngspice reads 2k there
+syntax/ngspice_mod_idiv	ngspice	SPRack	r=2k%3 without braces is written {2k%3}, another number: ngspice reads 2k there
+syntax/ngspice_mod_idiv	xyce	SPRack	r=2k%3 without braces is written {2k%3}, another number: ngspice reads 2k there
+syntax/ngspice_mod_idiv	vacask	SPRack	r=2k%3 without braces is written {2k%3}, another number: ngspice reads 2k there
+temp/temper_dc_sweep_diode	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+temp/temper_model_is	xyce	constants	Xyce computes with k and q of 1973 (1.3806226e-23, 1.6021918e-19): measured, a diode's current at 0.6 V is 6.6e-4 high, a noise density 1.9e-5 low
+temp/temper_model_is	vacask	suite	a few parts in a million: a tolerance for the same program
+tf/tiny_input_conductance	espice	suite	ngspice's ceiling of 1e20 ohm; 1/1e-30 S is 1e30. Silent
+tf/tiny_input_conductance	vacask	suite	ngspice's ceiling of 1e20 ohm
+tran/behavioural_capacitor	espice	suite	ngspice divides a capacitor by formula by its temperature factor and multiplies a plain one; ours multiplies both (NL19), Xyce too. Told
+tran/behavioural_capacitor	ngspice	program	47 gives 49,746 V for 0.54 where the capacitor has m= and tc1=; 44.2 and 45 are right. Silent
+tran/behavioural_capacitor	xyce	suite	ngspice's rule, a division by the temperature factor; ours and Xyce's multiply
+tran/behavioural_inductor	espice	program	no inductance that follows the circuit: refused
+tran/behavioural_inductor	xyce	SPRack	an inductance by formula with words Xyce does not take
+tran/bench_bypass_burst_clock	vacask	steps	its error of a step at reltol 1e-3
+tran/bench_digital_rc_filter_chain	vacask	steps	its error of a step at reltol 1e-3
+tran/bench_ngspice_mosamp	vacask	steps	its error of a step at reltol 1e-3
+tran/bench_tline_cpl3_4_line	ngspice	program	47's coupled lines differ from 44.2's and 45's, which are one
+tran/bench_tline_ideal_tline	vacask	program	VACASK's ideal line has no operating point (SPRack's ISSUES.md)
+tran/bench_tline_ltra1_1_line	espice	suite	the stored wave is ngspice's at its own steps, 86 to 194 mV from its own fine run; ours is 54 mV from that (T18). Silent
+tran/bench_tline_ltra2_2_line	espice	suite	the stored wave is ngspice's at its own steps, 86 to 194 mV from its own fine run; ours is 54 mV from that (T18). Silent
+tran/bench_tline_terminated	vacask	program	VACASK's ideal line has no operating point (SPRack's ISSUES.md)
+tran/bench_tline_txl1_1_line	espice	suite	ngspice's TXL is no line at such a loss: it settles at 1.042 V where the telegraph equations, LTRA and ours say 0.9993 (T18). Silent
+tran/bench_tline_txl2_3_line	espice	suite	ngspice's TXL is no line at such a loss: it settles at 1.042 V where the telegraph equations, LTRA and ours say 0.9993 (T18). Silent
+tran/bench_tline_txl2_3_line	ngspice	program	47's coupled lines differ from 44.2's and 45's, which are one
+tran/bench_tran_fourbitadder	xyce	suite	40 microvolts on a node that stands at 0 V
+tran/bench_tran_fourbitadder	vacask	suite	60 microvolts on a node that stands at 0 V
+tran/bench_tran_sffm_source	ngspice	SPRack	47 reads the third number of SFFM as the carrier, as SPICE3's book; 44 and 45, for which SPRack writes and the suite was made, as the signal
+tran/bench_tran_sffm_source	xyce	suite	44's rule that cuts the index to FC/FM
+tran/bench_tran_sffm_source	vacask	suite	44's rule that cuts the index to FC/FM
+tran/device_cswitch	xyce	program	Xyce's switch has no hysteresis: it moves smoothly between two levels (SPRack warns)
+tran/device_hfet_inverter	espice	steps	the current's spike on an edge of 5 ps, 1.4% off; ngspice 47 has the same
+tran/device_hfet_inverter	ngspice	steps	a current's spike between two steps
+tran/device_mos6_inverter	xyce	model	level 6, as in dc/device_mos6, and its gate's current
+tran/device_mos6_simpleinv	xyce	model	level 6, as in dc/device_mos6, and its gate's current
+tran/device_switch	xyce	program	Xyce's switch has no hysteresis: it moves smoothly between two levels (SPRack warns)
+tran/device_switch_hysteresis	xyce	program	Xyce's switch has no hysteresis: it moves smoothly between two levels (SPRack warns)
+tran/device_tline	vacask	program	VACASK's ideal line has no operating point (SPRack's ISSUES.md)
+tran/gear_maxord6_ngspice	espice	suite	the stored value is Gear 2's own damping of a tank without a loss at ngspice's steps: 0.341 V, ours 0.369, true 1. SPRack drops the maxord that ours refuses
+tran/gear_maxord6_ngspice	xyce	suite	the stored value is ngspice's own damping of a tank without a loss
+tran/island_series_short	xyce	program	nodes that only capacitors hold: singular
+tran/jitter_sffm	ngspice	SPRack	47 reads the third number of SFFM as the carrier, as SPICE3's book; 44 and 45, for which SPRack writes and the suite was made, as the signal
+tran/ltra_tran_uic_initial_conditions	xyce	SPRack	an ic= behind an O line, which Xyce does not take
+tran/mos2_mos3_meyer_weak_inversion	xyce	program	nodes that only capacitors hold: singular
+tran/pwl_isource_breakpoints	vacask	steps	its error of a step at reltol 1e-3
+tran/source_pulse_zero_edges_ngspice	ngspice	program	47 takes the edge of a pulse of zeros otherwise than 44.2 and 45
+tran/source_t0_exp	xyce	program	no step small enough at a jump at 250 ns
+tran/source_t0_pwl	xyce	program	no step small enough at a jump at 250 ns
+tran/source_t0_sffm	ngspice	SPRack	47 reads the third number of SFFM as the carrier, as SPICE3's book; 44 and 45, for which SPRack writes and the suite was made, as the signal
+tran/switch_w_on_uic	xyce	program	its switch has no ON to start from
+tran/trap_maxord1_ngspice	xyce	suite	the stored value is ngspice's own damping of a tank without a loss
+tran/txl_tran_card_length_ignored	espice	suite	0.5 exp(-0.01/100) by hand: ngspice's TXL throws the 0.01 ohm away. Silent
+tran/txl_tran_lossless_step_bound	ngspice	steps	0.13 mV on 0.375 V, in 45 as well
+tran/uic_t0_row	xyce	suite	the current at the first instant of a run without an operating point
+tran/uic_t0_row	vacask	suite	the current at the first instant of a run without an operating point
+tran/zero_abstol_vntol	xyce	program	no operating point with an abstol of 0
+tran/zero_vntol_chgtol	xyce	program	no operating point with an abstol of 0
+tran_noise/hspice_samples	espice	program	the noise in time is worked out and not drawn, so the words of a drawing (samples, method, fmin) are refused
+tran_noise/hspice_samples_ngspice	espice	program	the noise in time is worked out and not drawn, so the words of a drawing (samples, method, fmin) are refused
+tran_noise/hspice_sde_flicker_ngspice	espice	program	the noise in time is worked out and not drawn, so the words of a drawing (samples, method, fmin) are refused
+tran_noise/hspice_sde_rc_ngspice	espice	program	the noise in time is worked out and not drawn, so the words of a drawing (samples, method, fmin) are refused
+tran_noise/jfet_flicker	espice	program	the noise in time is worked out and not drawn, so the words of a drawing (samples, method, fmin) are refused
+tran_noise/jfet_flicker_ngspice	espice	program	the noise in time is worked out and not drawn, so the words of a drawing (samples, method, fmin) are refused
+variants/alter_if_block	ngspice	SPRack	of six .alter runs one is written
+variants/step_temp_source	xyce	program	crashes on .step temp beside .op; with .dc it runs

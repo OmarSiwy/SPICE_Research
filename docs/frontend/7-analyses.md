@@ -27,6 +27,8 @@ The circuit at rest: capacitors open, coils wires. It is also where `.ac`, `.noi
 
 A node that only capacitors and gates touch has no level of its own at rest. It is given the one at which its capacitors divide the voltages around it, as in ngspice, and a warning names it: often it is a wire you forgot. That is where it would stand if everything had started without charge, but not beside a controlled source: a `G`, an `F` or a `B` that gives no current at rest may have given some while the circuit came up, and the operating point leaves that out. In one such circuit it says 1.6349 V; a `.tran` with `uic`, long enough to settle, ends at 1.4983 V, and 1.4987 V is exact. If you need that level, take the `.tran`.
 
+Beside a gate of level 1, 2, 3, 6 or 9 with an oxide (`tox`) the level can also depend on which source comes on first, in ngspice as here. You are told the one where all sources rise together, and the warning says so. If you need another order, take a `.tran` with `uic` and let the sources rise in it.
+
 A direct current into such a node, or two that do not cancel, leaves it no rest, and the operating point fails. Up to `abstol` that counts as none: 1 pA unless you set it, which moves 1 pF by 1 V a second.
 
 Such a node moves nothing else, unless a gate hangs on it: the rest of the circuit stands where it would stand without it. That is so since 26 December 2026. Before, a forgotten wire between two capacitors could choose the state of a latch elsewhere, or have a slow node told where it began and not where it ends.

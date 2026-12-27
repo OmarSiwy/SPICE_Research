@@ -36,7 +36,6 @@ const factoring = @import("factoring.zig");
 const Choice = factoring.Choice;
 const Machine = machine_file.Machine;
 const Host = machine_file.Host;
-const SolveFormRow = machine_file.SolveFormRow;
 const Features = describing.Features;
 const ModelCount = describing.ModelCount;
 const Item = registered.Item;
@@ -222,6 +221,8 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
 
     at.* = .threads;
     const measured = cost.bestThreads(host, features);
+    // Of a transient a row may say that one thread is the cheapest, and no more: how many others is the engine's own rule (DECISIONS KR7).
+    const counts = measured.measured and (measured.count == 1 or features.family != .transient);
     if (overrides.threads) |pin| {
         if (pin == 0) return error.PinUnavailable;
         if (host.cores) |cores| if (pin > cores.value) return error.PinUnavailable;
@@ -229,7 +230,7 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
     const thread_choice: Choice(u32) = if (overrides.threads) |pin|
         .{ .value = pin, .reason = .pinned }
     else
-        .{ .value = measured.count, .reason = if (measured.measured) .measured_row else .unmeasured_default };
+        .{ .value = measured.count, .reason = if (counts) .measured_row else .unmeasured_default };
     set(plan, .threads, thread_choice);
 
     // A card has the bits of the host's window, whose steps start elsewhere; it runs behind a held factor alone.
@@ -264,19 +265,6 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
     else
         .{ .value = width_choice.value, .reason = .not_applicable };
     set(plan, .model_width, model_choice);
-
-    at.* = .solve_form;
-    const form_choice: Choice(planning.SolveForm) = if (overrides.solve_form) |pin| blk: {
-        if (pin != .replay and what.linear == .held_factor) return error.PinNotApplicable;
-        break :blk .{ .value = pin, .class = if (pin == .replay) .exact else .rounding, .reason = .pinned };
-    } else solveForm(host, features);
-    set(plan, .solve_form, form_choice);
-    // Lanes of rows replay; a form takes the order made for its fill.
-    if (plan.where.ordering == .independent_sets and plan.where.solve_form != .replay) {
-        at.* = .ordering;
-        if (overrides.ordering != null) return error.PinNotApplicable;
-        set(plan, .ordering, filling);
-    }
 
     // A single-precision factor used only as a preconditioner errs by about
     // the scaled condition number times the single-precision epsilon; past 1
@@ -365,21 +353,6 @@ fn registeredOr(comptime T: type, pin: ?T, incumbent: T, alternative: T, item: I
     return .{ .value = alternative, .class = known.class, .reason = .registered };
 }
 
-/// The solve form when no pin names one. On the host, the measured row of
-/// the factor's thickness with the largest gain whose count the right-hand
-/// sides sharing one lane's factor reach, else replay.
-fn solveForm(host: *const Host, features: *const Features) Choice(planning.SolveForm) {
-    const rows = host.factor.solve_forms;
-    if (rows.len == 0) return .{ .value = .replay, .reason = .incumbent };
-    var best: ?SolveFormRow = null;
-    for (rows) |row| {
-        if (row.thick != features.thick() or features.sharedRightHandSides() < row.right_hand_sides_min) continue;
-        if (best == null or row.gain > best.?.gain) best = row;
-    }
-    const chosen = best orelse return .{ .value = .replay, .reason = .measured_row };
-    return .{ .value = chosen.form, .class = .rounding, .reason = .measured_row };
-}
-
 // ---- tests ----
 
 test "place with nothing known keeps the incumbent on one host thread" {
@@ -409,7 +382,6 @@ test "place with nothing known keeps the incumbent on one host thread" {
     try std.testing.expectEqual(planning.Placement{
         .ordering = .minimum_degree,
         .evaluate = .cpu,
-        .solve_form = .replay,
         .preconditioner = .double,
         .lane_width = exec.width_suggested,
         .model_width = exec.width_suggested,

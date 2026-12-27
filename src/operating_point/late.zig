@@ -99,6 +99,8 @@ const step_first = 1e-8;
 const step_last = 1e6;
 /// The most a step raises the sources by, of their value: what the path of a gate charge is resolved to.
 const rise_max = 1.0 / 16.0;
+/// The parts such a step's path is walked in once it is solved: a sum along the path is a trapezoid's in each, and that costs no solve.
+const rise_parts = 10;
 /// The steps tried, taken or not, before the run gives up.
 const steps_max = 400;
 
@@ -113,13 +115,16 @@ const steps_max = 400;
 pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void {
     assert(!batch.state.running());
     const lanes = batch.lane_count;
-    if (std.mem.allEqual(newton.Verdict, batch.state.verdicts, .converged)) return;
+    if (for (batch.state.verdicts, 0..) |verdict, lane| {
+        if (verdict != .converged or isRounded(batch, lane)) break false;
+    } else true) return;
     const nodes = for (batch.anchors.items) |anchor| {
         if (!anchor.isHeld()) break &.{};
     } else try adrift.of(gpa, context.circuit, context.pool, context.site, null);
     defer gpa.free(nodes);
     for (0..lanes) |lane| {
-        if (batch.state.verdicts[lane] == .converged) continue;
+        const converged = batch.state.verdicts[lane] == .converged;
+        if (converged and (nodes.len == 0 or !isRounded(batch, lane))) continue;
         var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
         defer alone.deinit(gpa);
         alone.own_fields[0] = batch.own_fields[lane];
@@ -158,7 +163,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         // Whose currents sum to nothing with whose, where some node stands by its charge.
         var island_of: []u32 = if (nodes.len > 0) try adrift.islandsOf(gpa, context.circuit, context.system.voltage, context.pool, context.site, null) else &.{};
         defer gpa.free(island_of);
-        var felt = nodes.len > 0 and try adrift.areFelt(gpa, context.circuit, island_of, context.pool, context.site, null);
+        var felt = nodes.len > 0 and (try adrift.atDevice(gpa, context.circuit, nodes, .curve) != null or try adrift.areFelt(gpa, context.circuit, island_of, context.pool, context.site, null));
         // Nothing comes to rest in time around a node that is held (DECISIONS C16).
         if (alone.state.verdicts[0] != .converged and !holds and nodes.len == 0) {
             // What the devices remember before any time has passed.
@@ -196,10 +201,15 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             // From zero, so that the nodes without a DC path start without charge; where a gate's
             // charge is summed along the path the sources are raised, for the slow rise is that
             // path (DECISIONS C14). No solve of the resting circuit can confirm the point.
-            const raised = adrift.bendsPath(context.circuit, context.layout, islands);
+            const raised = try adrift.atDevice(gpa, context.circuit, islands, .memory) != null;
             var climbed = false;
-            // Where nobody feels them the rest of the circuit stands as it would without them, and only their level is left to be found (DECISIONS C19).
-            var rests = !felt and !context.circuit.isLinear() and try climbHolding(gpa, context, &alone, islands) and
+            // A point that rounding alone gave them is the rest's: its state stays, and they are let go from there (DECISIONS C17).
+            if (converged) for (alone.x, 0..) |*value, unknown| {
+                value.* = batch.x[laneIndex(unknown, lane, lanes)];
+            };
+            // Where nobody feels them the rest of the circuit stands as it would without them, and only their level is left to be found (DECISIONS C19): not by a
+            // charge that has a path, which one leap from the held point would be.
+            var rests = !raised and !context.circuit.isLinear() and (converged or !felt and try climbHolding(gpa, context, &alone, islands)) and
                 try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, islands, island_of, .at_rest);
             climbed = rests;
             if (!rests) {
@@ -276,7 +286,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     defer planes.deinit(gpa);
     var state: newton.State = try .init(gpa, 1, context.accuracy.itl4);
     defer state.deinit(gpa);
-    const room = try gpa.alloc(f64, 6 * n + 2 + pattern.slotCount());
+    const room = try gpa.alloc(f64, 7 * n + 3 + pattern.slotCount());
     defer gpa.free(room);
     const charge = room[0..n];
     const history = room[n..][0..n];
@@ -284,7 +294,8 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     const next = room[3 * n ..][0 .. n + 1];
     const jacobian_step = room[4 * n + 1 ..][0..pattern.slotCount()];
     const magnitude = room[4 * n + 1 + pattern.slotCount() ..][0..n];
-    const stood = room[5 * n + 1 + pattern.slotCount() ..];
+    const stood = room[5 * n + 1 + pattern.slotCount() ..][0 .. n + 1];
+    const came = room[6 * n + 2 + pattern.slotCount() ..];
 
     // The step-size planes at zero; then the charges at the start.
     @memset(next, 0);
@@ -350,12 +361,14 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
             if (h < step_first * 1e-9) return false;
             continue;
         }
+        const rose = height != share;
         share = height;
         rise = @min(rise_max, 2 * rise);
         var still = islands.len > 0 and share == 1;
         for (x[0..n], next[0..n], system.voltage) |old, new, is_voltage| {
             still = still and newton.rowWithin(core.lanes.Lanes(f64, 1), old, new, if (is_voltage) context.accuracy.vntol else context.accuracy.abstol, context.accuracy.reltol);
         }
+        @memcpy(came, x);
         @memcpy(x, next);
         T.charges(&system, &stage, &planes, x[0..n], charge, pool, width);
         // Where a position turns nothing rests, however still the volts are.
@@ -390,7 +403,20 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
             },
             .nowhere => asked_from = 8 * h,
         };
+        if (rose) for (1..rise_parts) |part| {
+            const way = @as(f64, @floatFromInt(part)) / rise_parts;
+            for (next, came, x) |*between, from, to| between.* = from + way * (to - from);
+            assembly.acceptStep(circuit, layout, &stage, next, &.{true}, pool, width, site);
+        };
         assembly.acceptStep(circuit, layout, &stage, x, &.{true}, pool, width, site);
+        if (rose) {
+            // The parts sum to another charge than the step did. The next step starts from it, or their difference would be a current; an island makes it up in volts.
+            assembly.linearize(.iteration, circuit, layout, &stage, x, pool, width, site);
+            T.charges(&system, &stage, &planes, x[0..n], step, pool, width);
+            for (charge, step, island_of) |*q, now, island| if (island == adrift.no_island) {
+                q.* = now;
+            };
+        }
         if (h >= step_last) return islands.len == 0 and (turned or remembered(circuit, layout, own, stage));
         h *= 2;
     }
@@ -398,6 +424,12 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
 }
 
 // ---- private ----
+
+/// Whether lane `lane` of `batch` stands on a pivot, taken or left for another row, that rounding alone can have made. Where some node has no DC path that is no
+/// point, for its last pivot is nothing (DECISIONS C17). Of a point that holds nodes nobody asks: nothing settles around them (C16).
+fn isRounded(batch: anytype, lane: usize) bool {
+    return batch.anchors.items.len == 0 and batch.numeric.isRounded(lane);
+}
 
 /// Climbs once more from zero, with the one lane of `alone`, with 1 S from each of `nodes` to ground: no direct current reaches them, so that holds them at
 /// 0 V and moves nothing else (DECISIONS C14). Returns whether it converged; the caller lets them go. Asserts a lane that failed.

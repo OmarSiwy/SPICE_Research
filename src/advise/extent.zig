@@ -5,6 +5,7 @@
 //!
 //! Contents:
 //! - `pub fn extentOf(gpa: Allocator, arena: Allocator, session: run.Session, query: core.Query) Allocator.Error!?forecast.Extent`
+//! - `pub fn leastRounds(gpa: Allocator, arena: Allocator, session: run.Session) Allocator.Error!u64`
 //! - `pub fn fingerprint(circuit: *const Circuit, extent: forecast.Extent) u64`
 
 const std = @import("std");
@@ -41,6 +42,14 @@ pub fn extentOf(gpa: Allocator, arena: Allocator, session: run.Session, query: c
         .corners = try arena.dupe(f64, corners[0..starts[1]]),
         .adaptive = row.grid != .fixed,
     } };
+}
+
+/// The least steps, points and frequencies the queries of `session` take together (`forecast.least`), from their rows and the
+/// sources' corners alone: no set-up is made for it. A query that no forecast covers counts as one.
+pub fn leastRounds(gpa: Allocator, arena: Allocator, session: run.Session) Allocator.Error!u64 {
+    var rounds: u64 = 0;
+    for (session.queries) |query| rounds += if (try extentOf(gpa, arena, session, query)) |extent| forecast.least(extent) else 1;
+    return rounds;
 }
 
 /// One number for a circuit and what is asked of it: every value a run's

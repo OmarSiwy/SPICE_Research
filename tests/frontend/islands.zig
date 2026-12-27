@@ -26,6 +26,12 @@ const island = "vi i1 0 5\nci1 i1 i2 1p\nci2 i2 0 3p\n";
 
 /// The volts of `nodes` at the operating point of `cards`, or null where it has none.
 fn rest(comptime nodes: []const []const u8, cards: []const u8) !?[nodes.len]f64 {
+    var noted: bool = undefined;
+    return restNoting(nodes, cards, "", &noted);
+}
+
+/// `rest`, and in `noted` whether a note to the user has `words`.
+fn restNoting(comptime nodes: []const []const u8, cards: []const u8, words: []const u8, noted: *bool) !?[nodes.len]f64 {
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -39,6 +45,7 @@ fn rest(comptime nodes: []const []const u8, cards: []const u8) !?[nodes.len]f64 
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
     const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
+    noted.* = for (notes.rows.items) |note| (if (std.mem.find(u8, note.text, words) != null) break true) else false;
     if (told.statuses[0] != .complete) return null;
     var volts: [nodes.len]f64 = undefined;
     for (&volts, nodes) |*value, node| value.* = for (told.results[0].varnames, told.results[0].data) |name, volt| {
@@ -136,4 +143,93 @@ test "a varactor on a gate that floats holds its level whatever the tolerances a
         const volts = (try rest(&.{"v(g)"}, cards ++ gate ++ options)).?;
         try testing.expectApproxEqAbs(0.304231, volts[0], 5e-6);
     };
+}
+
+test "a gate's wire that rounding alone holds is no point: it stands by its charge" {
+    // Oracle: ngspice 47, the supply raised over 100 us from zero volts: 1.199796 V, 44 pF to 1.2 V against the oxide's 9 fC. Of 1.001 S - 1 S - 1 mS 1e-16 S are left, which traded rows
+    // with the transistor's 5e-9 S and made two pivots of 1e-8; on milli-ohms 1e-13 S are left, and that passed for a pivot, in the row of 339 ohm too. All were told at 0 V, complete and without a word.
+    // With 1024 ohm nothing is left, and that was right.
+    inline for (.{ .{ "1", "1000", "w1" }, .{ "3m", "7m", "w1" }, .{ "339", "2.8m", "w0" }, .{ "1", "1024", "w1" } }) |ohms| {
+        errdefer std.debug.print("{s} and {s} ohm\n", .{ ohms[0], ohms[1] });
+        const cards = "vdd s 0 1.2\nr1 a s 1\nr2 g 0 1\nr3 d s 1\nm1 d " ++ ohms[2] ++ " g 0 n w=1u l=1u\nrw1 w1 w0 " ++ ohms[0] ++ "\nrw2 w2 w1 " ++ ohms[1] ++ "\nc1 w2 a 4.4e-11\n.model n nmos(level=54 version=4.8)\n";
+        const volts = (try rest(&.{"v(w1)"}, cards)).?;
+        try testing.expectApproxEqAbs(1.199796, volts[0], 1e-5);
+    }
+}
+
+<<<<<<< HEAD
+=======
+test "a gate that is let go from a rounded point leaves the state beside it" {
+    // Oracle: the same latch alone, with the same `.nodeset`, either way round. Settled from zero volts for the gate's sake, the whole circuit forgot it.
+    const latch = "vl p 0 1.8\n.model x nmos level=1 vto=0.4 kp=200u\n.model y pmos level=1 vto=-0.4 kp=80u\n" ++
+        "m2 b a 0 0 x w=2u l=0.2u\nm3 b a p p y w=2u l=0.2u\nm4 a b 0 0 x w=2u l=0.2u\nm5 a b p p y w=2u l=0.2u\n";
+    const gate = "vdd s 0 1.2\nr1 t s 1\nr2 g 0 1\nr3 d s 1\nm1 d w1 g 0 n w=1u l=1u\nrw1 w1 w0 1\nrw2 w2 w1 1000\nc1 w2 t 4.4e-11\n.model n nmos(level=54 version=4.8)\n";
+    inline for (.{ ".nodeset v(a)=1.8 v(b)=0\n", ".nodeset v(a)=0 v(b)=1.8\n" }) |state| {
+        errdefer std.debug.print("{s}", .{state});
+        const alone = (try rest(&.{ "v(a)", "v(b)" }, latch ++ state)).?;
+        const beside = (try rest(&.{ "v(a)", "v(b)", "v(w1)" }, latch ++ gate ++ state)).?;
+        try testing.expect(@abs(alone[0] - alone[1]) > 1.7);
+        for (alone, beside[0..2]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-6);
+        try testing.expectApproxEqAbs(1.199796, beside[2], 1e-3);
+    }
+}
+
+>>>>>>> 762b7ffd
+test "no resistor that touches nothing chooses the level of a floating gate, or the state of what it drives" {
+    // Oracle: a slow rise of the supply from zero volts. By hand for the gate on nothing: its transistor stays shut, so its oxide keeps it at the bulk's 5 V; `espice`: 4.0889 V with
+    // one resistor to an unused node. For the loop ngspice 47 over 100 ns and 1 us: 2.5, 0.191558 and 5.0 V; 4.9747 and 0.0006 V were told with one such resistor. Whether anything feels
+    // the gate was asked at two drawn points: shut at one, and at the other a junction 4 V forward drowned the gate's slope.
+    const gate = ".model x pmos(level=1 vto=-0.6 tox=4n nsub=1e17)\nvdd vdd 0 5\n{s}m0 d g vdd vdd x w=1u l=2u\nr0 d 0 100k\n";
+    const loop = ".model x pmos(level=1 vto=-0.9 kp=60u)\n.model y nmos(level=1 vto=0.9 kp=100u)\nvdd vdd 0 5\n{s}m0 d g vdd vdd x w=20u l=1u\nr0 d 0 100k\n" ++
+        "ca g vdd 3f\ncb g 0 3f\nm1 e d 0 0 y w=20u l=1u\nr1 vdd e 1meg\nm2 d e 0 0 y w=20u l=1u\n";
+    inline for (.{ "", "rq q 0 1k\n", "rq q 0 1k\nrp p 0 1k\n" }) |idle| {
+        errdefer std.debug.print("{s}", .{idle});
+        const alone = (try rest(&.{"v(g)"}, std.fmt.comptimePrint(gate, .{idle}))).?;
+        try testing.expectApproxEqAbs(5, alone[0], 1e-6);
+        const driven = (try rest(&.{ "v(g)", "v(d)", "v(e)" }, std.fmt.comptimePrint(loop, .{idle}))).?;
+        for ([_]f64{ 2.5, 0.191558, 5 }, driven) |want, got| try testing.expectApproxEqAbs(want, got, 1e-5);
+    }
+}
+
+test "a floating gate's charge is summed as finely as a slow rise in time does" {
+    // Oracle: ngspice 47 in a transient whose supply rises from zero over 10 ns to 10 us: 1.90225 to 1.90232 V at the gate of the level 1, 4.646285 to 4.646288 V at that of the level 3
+    // and 1.99462 to 1.99475 V at that of the level 9. In sixteen steps, each one trapezoid of the charge, they were 1.8569, 4.6245 and 1.9731 V.
+    const one = ".model x nmos(level=1 vto=0.9 tox=10n kp=100u gamma=0.5 phi=0.8)\nvdd vdd 0 3.3\nm0 d g 0 0 x w=5u l=0.5u\nr0 d vdd 100k\nca g vdd 10f\n";
+    const three = ".model x pmos(level=3 vto=-0.3 tox=4n nsub=1e17 gamma=0.5 phi=0.8)\nvdd vdd 0 5\nm0 d g vdd vdd x w=5u l=0.5u\nr0 d 0 1k\nca g 0 1f\n";
+    const nine = ".model x nmos(level=9 vto=0.6 tox=4n nsub=1e17 cgso=0.3n cgdo=0.3n)\nvdd vdd 0 5\nm0 d g 0 0 x w=1u l=2u\nr0 d vdd 100k\nca g vdd 10f\n";
+    inline for (.{ "mos1", "mos3", "mos9" }, .{ one, three, nine }, .{ 1.90227, 4.646286, 1.99468 }) |model, cards, want| {
+        if (!@hasField(@import("device").Kind, model)) continue;
+        errdefer std.debug.print("{s}\n", .{model});
+        const volts = (try rest(&.{"v(g)"}, cards)).?;
+        try testing.expectApproxEqAbs(want, volts[0], 5e-4);
+    }
+}
+
+test "a level that the order of the sources can change is told as that, and none other" {
+    // Oracle: the kind of the charge and of the circuit. With an oxide a transistor of level 1 sums its charge along the way (DECISIONS M6), without one it has none; one source has no order.
+    const gate = ".model x pmos(level=1 vto=-0.6{s})\nvdd vdd 0 5\nvin in 0 {s}\nm0 d g vdd vdd x w=1u l=2u\nr0 d 0 100k\nca g in 3f\n";
+    inline for (.{ .{ " tox=4n", "2", true }, .{ "", "2", false }, .{ " tox=4n", "0", false } }) |case| {
+        errdefer std.debug.print("{s} {s}\n", .{ case[0], case[1] });
+        var noted: bool = undefined;
+        _ = (try restNoting(&.{"v(g)"}, std.fmt.comptimePrint(gate, .{ case[0], case[1] }), "(at g that can depend on the order in which the sources come on)", &noted)).?;
+        try testing.expectEqual(case[2], noted);
+<<<<<<< HEAD
+    }
+}
+
+test "a gate that is let go from a rounded point leaves the state beside it" {
+    // Oracle: the same latch alone, with the same `.nodeset`, either way round. Settled from zero volts for the gate's sake, the whole circuit forgot it.
+    const latch = "vl p 0 1.8\n.model x nmos level=1 vto=0.4 kp=200u\n.model y pmos level=1 vto=-0.4 kp=80u\n" ++
+        "m2 b a 0 0 x w=2u l=0.2u\nm3 b a p p y w=2u l=0.2u\nm4 a b 0 0 x w=2u l=0.2u\nm5 a b p p y w=2u l=0.2u\n";
+    const gate = "vdd s 0 1.2\nr1 t s 1\nr2 g 0 1\nr3 d s 1\nm1 d w1 g 0 n w=1u l=1u\nrw1 w1 w0 1\nrw2 w2 w1 1000\nc1 w2 t 4.4e-11\n.model n nmos(level=54 version=4.8)\n";
+    inline for (.{ ".nodeset v(a)=1.8 v(b)=0\n", ".nodeset v(a)=0 v(b)=1.8\n" }) |state| {
+        errdefer std.debug.print("{s}", .{state});
+        const alone = (try rest(&.{ "v(a)", "v(b)" }, latch ++ state)).?;
+        const beside = (try rest(&.{ "v(a)", "v(b)", "v(w1)" }, latch ++ gate ++ state)).?;
+        try testing.expect(@abs(alone[0] - alone[1]) > 1.7);
+        for (alone, beside[0..2]) |want, got| try testing.expectApproxEqAbs(want, got, 1e-6);
+        try testing.expectApproxEqAbs(1.199796, beside[2], 1e-3);
+=======
+>>>>>>> 762b7ffd
+    }
 }

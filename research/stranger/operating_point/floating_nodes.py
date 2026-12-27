@@ -7,7 +7,7 @@ OURS=<circuit-spice> [BEFORE=<circuit-spice of main>] [NG=<ngspice 47>] floating
     junctions    bases, JFET gates and diodes with a capacitor and a current: no islands. ngspice's point of the same deck without its capacitors; only with NG.
     decks/       what the draws have found, each with its answer in its first lines. `known` there, and KNOWN here for the draws, name what is not mended yet.
 Exit 1: a wrong point or one where there is none, a wrong analysis, no point where BEFORE has the right one, or something known that is right now: then take its mark away.
-Other seeds find deck 3's fault again, one in a thousand circuits with transistors, until it is mended. What is not found is counted and no fault. transient/islands.py is rivals' judge of the linear ones, with other circuits; this file and that one were written without a look at each other."""
+Deck 3's fault, one in a thousand circuits with transistors, is mended since 27 December 2026 (DECISIONS C17). What is not found is counted and no fault. transient/islands.py is rivals' judge of the linear ones, with other circuits; this file and that one were written without a look at each other."""
 import collections, glob, math, os, random, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../switches"))
 from rest import run
 OURS, BEFORE, NG = (os.environ.get(k) for k in ("OURS", "BEFORE", "NG"))
-KNOWN = {("transistors", seed): "deck 3: a wire of three nodes that is not seen to float, silent" for seed in (3, 2301, 3287, 3598, 4031)}
+KNOWN = {}
 NOTHING = ["0", "dc 0 ac 1", "pulse(0 1u 1n 1n 1n 1u 2u)", "pwl(0 0 1u 1m)", "sin(0 1m 1k)"]
 POWERS = {"meg": 6, "f": -15, "p": -12, "n": -9, "u": -6, "m": -3, "k": 3, "g": 9}
 

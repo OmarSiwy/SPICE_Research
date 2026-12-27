@@ -716,8 +716,8 @@ test "a sum without braces among the coefficients of a poly is told, and nothing
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     for ([_]struct { []const u8, u32, f64 }{
-        .{ "1+2 3", 1, 9 },         .{ "{1+2} 3", 0, 9 },   .{ "1 +3", 0, 7 },
-        .{ "-1 -3", 0, -7 },        .{ "1e+0, 3e-0", 0, 7 }, .{ "1V 3Volt", 0, 7 },
+        .{ "1+2 3", 1, 9 },          .{ "{1+2} 3", 0, 9 },    .{ "1 +3", 0, 7 },
+        .{ "-1 -3", 0, -7 },         .{ "1e+0, 3e-0", 0, 7 }, .{ "1V 3Volt", 0, 7 },
         .{ "'1+2' 3*1 4/2", 1, 17 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
@@ -1558,6 +1558,44 @@ test "an output between two nodes is one, whatever is asked of it" {
     try testing.expectApproxEqRel(@sqrt(variance), try last(run_to.results[run_to.results.len - 1], "onoise"), 1e-3);
 }
 
+test "a transfer and a sensitivity beside a node that only capacitors hold, and of its own level" {
+    // Oracle: by hand. The divider of r1 and r2 is as without the wire: 0.5, 500 ohm, 2 kohm, and by its resistors
+    // -/+ v r / (r1 + r2)^2. A wire between c1 and c2 keeps its charge, so a slow change moves it by c1 / (c1 + c2) = 3/4;
+    // it takes no current that lasts, so its resistance has no bound; and by its capacitors it goes with
+    // v c2 / (c1 + c2)^2 and -v c1 / (c1 + c2)^2. A wire with a resistor inside is one wire, of 250 fF to b and 750 fF to ground.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const divider = "afloat\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n";
+    const wire = "c1 b m 3p\nc2 m 0 1p\n";
+    const beside = try answer(arena.allocator(), divider ++ wire ++ ".tf v(b) v1\n.sens v(b)\n");
+    for ([_]f64{ 0.5, 500, 2e3 }, 0..) |want, column| try testing.expectApproxEqRel(want, beside.results[0].data[column], 1e-9);
+    for ([_][]const u8{ "v1", "r1", "r2" }, [_]f64{ 0.5, -2.5e-4, 2.5e-4 }) |name, want| try testing.expectApproxEqRel(want, try last(beside.results[1], name), 1e-6);
+    for ([_][]const u8{ "c1", "c2" }) |name| try testing.expectEqual(@as(f64, 0), try last(beside.results[1], name));
+
+    const own = try answer(arena.allocator(), divider ++ wire ++ ".tf v(m) v1\n.sens v(m)\n");
+    try testing.expectApproxEqRel(@as(f64, 0.375), own.results[0].data[0], 1e-9);
+    try testing.expectEqual(std.math.inf(f64), own.results[0].data[1]);
+    try testing.expectApproxEqRel(@as(f64, 2e3), own.results[0].data[2], 1e-9);
+    for ([_][]const u8{ "v1", "c1", "c2" }, [_]f64{ 0.375, 0.5 * 1e-12 / 16e-24, -0.5 * 3e-12 / 16e-24 }) |name, want| try testing.expectApproxEqRel(want, try last(own.results[1], name), 1e-6);
+
+    const inside = try answer(arena.allocator(), divider ++ "c1 b m 250f\nr3 m n 10\nc2 n 0 750f\n.tf v(n) v1\n.tf v(m,n) v1\n");
+    try testing.expectApproxEqRel(@as(f64, 0.125), inside.results[0].data[0], 1e-9);
+    try testing.expectApproxEqAbs(@as(f64, 0), inside.results[1].data[0], 1e-12);
+    try testing.expectApproxEqRel(@as(f64, 10), inside.results[1].data[1], 1e-9);
+}
+
+test "a transfer that has no answer has no number either" {
+    // Oracle: by hand. A source of current into a node that only a capacitor holds has no point at rest, whatever
+    // stands beside it: no gain, and nothing in the file that a script could take for one.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answerWith(arena.allocator(), &notes, "none\nv1 a 0 1\nr1 a 0 1k\ni1 0 m 0\nc1 m 0 1p\n.tf v(a) i1\n");
+    try testing.expectEqual(.failed, told.statuses[0]);
+    try testing.expectEqual(0, told.results[0].npoints);
+}
+
 test "an all-pass lattice has its zero in the right half, whichever node comes first" {
     // Oracle: by hand, `v(b,c) = (1 - s) / (1 + s)` in units of 1 / RC, of which each arm alone has no such zero; and at rest each
     // resistor's noise stands on its own node, `sqrt(8 k T R)` for the difference.
@@ -1930,7 +1968,7 @@ test "under uic a junction that the given volts put far forward does not hold th
     }
     for ([_]struct { []const u8, []const u8, f64 }{
         .{
-            "l=0.5u", ".model n1 nmos level=1 vto=0.6 kp=100u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n\n.model p1 pmos level=1 vto=-0.6 kp=40u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n\n",
+            "l=0.5u",     ".model n1 nmos level=1 vto=0.6 kp=100u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n\n.model p1 pmos level=1 vto=-0.6 kp=40u lambda=0.02 tox=10n cgso=0.3n cgdo=0.3n\n",
             8.083877e-10,
         },
         .{ "l=0.5u ad=2p as=2p pd=6u ps=6u", ".model n1 nmos level=14 version=4.8.2 vth0=0.45 toxe=5n u0=0.04\n.model p1 pmos level=14 version=4.8.2 vth0=-0.45 toxe=5n u0=0.012\n", 1.225179e-9 },
@@ -2067,6 +2105,41 @@ test "under uic a bipolar's excess phase and the traps and the heat of a level 2
         const text = try std.fmt.allocPrint(arena.allocator(), "phase\nv1 sup 0 2\nr1 sup d 1k\ncg g 0 1p\n{s} d g 0 n\n.model n {s}{s})\n.ic v(sup)=2 v(d)=2 v(g)={s}\n.tran 1p {s} uic\n", .{ case.element, case.card, case.more, case.volts, end });
         try testing.expectApproxEqAbs(want, try last((try answer(arena.allocator(), text)).results[0], "v(d)"), 1e-3);
     };
+}
+
+test "a quantity of a small signal has its part in a formula, of a difference and on each side of a when" {
+    // Oracle: by hand. At x = 2 pi f R C = 1 the capacitor has 0.5-0.5j of the source's 1, and the resistor 0.5+0.5j; and x / sqrt(1+x^2) is 1 / (1+x^2)
+    // where x^2 is the golden ratio less one. `.print ac vdb(a,b)` of ngspice 47 says the same; its `.meas` reads no pair.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    const text = "parts\nv1 a 0 ac 1\nr1 a b 1k\nc1 b 0 1n\n.ac dec 1000 100k 200k\n";
+    const quarter = std.math.pi / 4.0;
+    const cases = [_]struct { []const u8, f64 }{
+        .{ "vdb(b)", -3.0103 },                   .{ "vdb(a,b)", -3.0103 },      .{ "vm(a,b)", @sqrt(0.5) },
+        .{ "vp(a,b)", quarter },                  .{ "vp(0,b)", 3 * quarter },   .{ "vi(a,b)", 0.5 },
+        .{ "v(a,b)", 0.5 },                       .{ "par('vdb(b)')", -3.0103 }, .{ "par('vm(b)*2+vi(b)')", @sqrt(2.0) - 0.5 },
+        .{ "par('vp(a,b)-vp(b)')", 2 * quarter }, .{ "par('v(b)+vr(a)')", 1.5 },
+    };
+    var deck_text: std.ArrayList(u8) = .empty;
+    try deck_text.appendSlice(arena.allocator(), text);
+    for (cases, 0..) |case, k| try deck_text.appendSlice(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), ".meas ac y{d} find {s} at=159154.9431\n", .{ k, case[0] }));
+    try deck_text.appendSlice(arena.allocator(), ".meas ac equal when vm(a,b)=vr(b)\n");
+    const told = try answerWith(arena.allocator(), &notes, deck_text.items);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", deck_text.items);
+    defer deck.deinit();
+    const cards = try deck.measures(arena.allocator(), &notes, .{});
+    const values = try arena.allocator().alloc(f64, cards.len);
+    output.measureValues(cards, .ac, told.results[0], values);
+    for (cases, values[0..cases.len]) |case, value| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        try testing.expectApproxEqAbs(case[1], value, 1e-4);
+    }
+    try testing.expectApproxEqRel(159154.9431 * @sqrt(@sqrt(1.25) - 0.5), values[cases.len], 1e-4);
 }
 
 test "measurements are read as ngspice reads them" {
@@ -2771,7 +2844,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nn1 a a 0 0 n w=1u l=1u\n.model n pspnqs103va type=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nn1 a a 0 n w=1u l=1u\n.model n psp103va type=1\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nn1 a a 0 0 none w=1u l=1u\n.op\n", .unknown, 3 },
-        .{ "t\nv1 a 0 1\nm1 a a 0 0 h w=1u l=1u\n.model h nmos level=68\n.op\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 h w=1u l=1u\n.model h nmos level=54 pmos=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\nm2 a a 0 n l=1u w=1u\n.model n nmos level=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nv2 b 0 {1+i(v1)}\n.op\n", .unsupported, 3 },
         .{ "t\n.tran 1p 5n\n.end\n", .form, 1 },

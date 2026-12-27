@@ -62,7 +62,6 @@ const dense_lu = solver.linear.dense_lu;
 const direct = solver.linear.direct;
 const publishing = solver.integrate.published;
 const torn_krylov = solver.linear.torn_krylov;
-const solve_forms = sparse_lu.solve_forms;
 const Circuit = core.circuit.Circuit;
 
 pub const Evaluations = @import("evaluations.zig").Evaluations;
@@ -122,6 +121,9 @@ pub const Report = struct {
     /// point needed them: they stand where their charge puts them, having
     /// started without any, or nowhere, and the query failed (DECISIONS C13).
     adrift: []const core.UnknownId,
+    /// One of them whose level can depend on the order in which the sources come on, for a device there sums its charge along the way: what is told is the level
+    /// of all rising together (DECISIONS C14). Null for none, and where a single source gives volts, for then there is no order.
+    adrift_by_path: ?core.UnknownId = null,
     /// The cells of the first operating point that has some between two states: Newton's point is
     /// right and time would not hold it, so a transient falls either way (DECISIONS C15).
     undecided: solver.nonlinear.undecided.Undecided,
@@ -381,17 +383,11 @@ const Spine = struct {
                 if (placed.what.linear == .held_factor and unmet(A, solver.linear.held.provides)) return .{ .not_built = .linear };
                 // N2 is torn where the session pins it or its trial ran; a plan that chose it otherwise is refused.
                 if (placed.what.linear == .torn_krylov and topology.torn == null) return .{ .not_built = .linear };
-                const ordered: usize = if (placed.where.ordering == .nested_dissection) 1 else 0;
-                const form_schedule = &topology.schedules[ordered];
-                // A rounding-class form runs where its schedule was built: under a pin.
-                if (placed.where.solve_form != .replay and form_schedule.* == null) return .{ .not_built = .solve_form };
                 const exact: solver.linear.exact.Exact = .{
                     .symbolic = switch (placed.where.ordering) {
                         .minimum_degree, .independent_sets => &topology.sparse,
                         .nested_dissection => &topology.dissected.?,
                     },
-                    .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
-                    .schedule = if (form_schedule.*) |*built| built else null,
                     .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
                 };
                 const member: direct.Member = switch (placed.what.linear) {
@@ -403,14 +399,7 @@ const Spine = struct {
                 };
                 assert(placed.what.technique == .charge_flux_mna);
                 // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
-                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount())) else spine.solo;
-                // A transient of up to 8,000 transistors meets too often to leave one last-level cache, where the pool's
-                // helpers then follow the caller (DECISIONS KR8).
-                if (A.family == .transient and placed.reasonOf(.threads) == .unmeasured_default and placed.where.window == 1) if (team.near()) |cores| {
-                    var transistors: u64 = 0;
-                    for (models) |model| transistors += model.instances;
-                    if (transistors <= 8_000) team = team.first(@min(cores, team.workerCount()));
-                };
+                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount(), if (A.family == .transient) whole.near() else null, models)) else spine.solo;
                 var context: Context = .{
                     .circuit = spine.session.circuit,
                     .layout = layout,
@@ -615,6 +604,9 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .omitted_noise = try omittedNoise(arena, session),
         .evaluations = .of(session.circuit),
     };
+    var sources_on: usize = 0;
+    for (session.circuit.voltage_sources.volts) |volts| sources_on += @intFromBool(volts != 0);
+    if (sources_on > 1) report.adrift_by_path = try operating_point.adrift.atDevice(gpa, session.circuit, report.adrift, .path);
     const failed = try held.alloc(?Unmet, row_count);
     for (failed, spine.row_queries, 0..) |*one, query, row| one.* = if (outcomes[schedule.laneOf(.from(@intCast(row)))] == .failed) .{ .query = query, .unbalanced = spine.rows.items(.continuation)[row].unbalanced } else null;
     for (rows, 0..) |row, query| {

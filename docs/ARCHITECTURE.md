@@ -395,16 +395,9 @@ The bodies are generic over the float too:
 an f32 factor through the same path is the front kernel's `single`
 implementation, for factors used only as preconditioners (K18).
 
-Solve forms (`solve_forms.zig`, `schedule.zig`, DECISIONS K16): replay is
-the reference; inverted blocks (pivot blocks of relaxed supernodes, at most
-`block_width_cap` = 64 wide, their triangles inverted dense, taken level by
-level, each block gathering its rows by a pull) and inverse products (the
-partitioned inverse, greedy no-fill factors in step order) are rounding
-class, within 2^-30 of replay on the tests' matrices. Each body takes the
-factor's ownership: per lane (the batch layout) or one factor shared by
-every lane, each lane a right-hand side. The planner chooses a form from the
-host's measured rows (`machine.SolveFormRow`); the spine runs a form where
-its schedule was built, which is under a pin, and refuses it elsewhere as not built (request 36).
+One factor for many right-hand sides (`solve_forms.zig`, DECISIONS K16): replay's
+solve with the factor's ownership a parameter, per lane (the batch layout) or one
+factor shared by every lane, each lane a right-hand side.
 
 Factor cache (`cache.zig`, K15): an exact factor is keyed by topology epoch,
 block and each lane's step weight; the transient refactors a block with no
@@ -542,7 +535,7 @@ another worktree on the same cache rebuild no model (DECISIONS ML11).
 | plane element | real or complex values in the sparse LU | real (operating point, transient), complex (AC, PAC, noise) | 5 comptime `element.Of(F, P)` | `replay_solve_w4` NEGATIVE through `element.Real` |
 | integrator | which step a transient takes | the trapezoid and Gear-2 on ngspice's grid | 1 concrete (DECISIONS SC15) | `tests/transient.zig` |
 | steady solver | how a periodic steady state is found | shooting, harmonic balance | 4 closed enum `plan.Steady`, one choice per query | `tests/steady.zig` |
-| initialiser, bypass, estimator, solve form | the registered items' choices | continuation and wave order; none and replay on a budget; independent and multilevel; replay, inverted blocks, inverse products | 4 closed enums of `plan`, each read once per batch by the spine | `tests/wave_order.zig`, `tests/replay.zig`, `tests/shared_factor.zig`, `sparse_lu/solve_forms.zig` |
+| initialiser, bypass, estimator | the registered items' choices | continuation and wave order; none and replay on a budget; independent and multilevel | 3 closed enums of `plan`, each read once per batch by the spine | `tests/wave_order.zig`, `tests/replay.zig`, `tests/shared_factor.zig`, `sparse_lu/solve_forms.zig` |
 | production model | which library entries a batch calls | every model of `-Dmodels` (13 by default, 52 with `all`) and every kernel of theirs (45) | 7 function-pointer table (`abi.Entries`) indexed by kind, one call per chunk; a layout record read by every stage that only lays out | `src/device/vera_map.zig`, `kernel/library.zig`; DECISIONS ML1 |
 | scalar family | derivative lanes carried, SIMD width | `linearize`, widths 1 to 8 | 5 comptime | `tests/devices.zig` (finite difference, bitwise); probe by hand, DECISIONS D9 |
 | batch function of `sched.run` | what a batch runs | each analysis's `run`; the suite's evaluator | 5 comptime parameter, one call per batch | `tests/schedule.zig` |
@@ -605,7 +598,7 @@ against a deliberate break of the code it guards.
 | Reordering the queries changes nothing but order | `tests/schedule.zig`, "metamorphic: ..." | the session in its planned order |
 | `place` reaches no clock, allocator or file, and is pure | `tests/placement/purity.zig`, the first two tests | the types of `std.Io` and `Allocator`; the compile-time evaluator |
 | The machine file never changes the combination | `tests/placement/purity.zig`, "changing only the machine file ..." | the plan on a machine with no row and no card |
-| Placement keeps its rules | `tests/placement/cases.zig` (thick and thin decks, orderings, widths, replay, solve forms, pins, the reference setting, a pin to a card) | the brief's verdicts; arithmetic by hand in each test |
+| Placement keeps its rules | `tests/placement/cases.zig` (thick and thin decks, orderings, widths, replay, pins, a pin to a card) | the brief's verdicts; arithmetic by hand in each test |
 | The example machine files hold the brief's numbers | `tests/placement/machines.zig` | Zig's own ZON import; the brief's numbers typed in the test |
 | The operating point of the shared example and its variants is right | `tests/slice.zig` | `fixtures/operating_points.zon`, generated from the collection's scripts; the acceptance test's own bound |
 | G and C at the operating point are right | `tests/slice.zig` | `fixtures/devices.zon` (`G`, `Cm` of models.py) |
@@ -655,7 +648,7 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
   unknown is tested as a current (request 13).
 - The codegen probe pins the lane family, RT's body, the sample, the sum,
   `y = A x` and the two lane solves; the lane bodies added since (the
-  supernodal refactor and solve, the solve forms, GMRES's lane steps,
+  supernodal refactor and solve, the shared solve, GMRES's lane steps,
   the pull by existence) are held to their width-1
   instantiation bitwise by their tests, with no pinned pair (docs/REVIEW.md).
 
@@ -742,7 +735,7 @@ machines against one with no row.
 | Half | Choices |
 |---|---|
 | `Combination` (what) | technique, nonlinear, linear, integrator, steady, initialiser, bypass, estimator, sweep |
-| `Placement` (where and how) | unknowns, ordering, evaluate, solve_form, preconditioner, lane_width, model_width, threads, window |
+| `Placement` (where and how) | unknowns, ordering, evaluate, preconditioner, lane_width, model_width, threads, window |
 
 Every choice carries a `Class` (`exact`, `rounding`, `tolerance`, `mode`)
 and a `Reason`. What a run will take is the forecast's to say (section 20), not the plan's.
@@ -755,7 +748,6 @@ features admit it and it has met its own oracle, both in the item's row
 
 | Item | Class | Admitted by | Plan field |
 |---|---|---|---|
-| nested dissection | exact | a thick block, F/n at least 500 | `ordering` |
 | B4's shared nominal factor | mode, not proven: a pin alone | more than one sample | `estimator` |
 | N2 torn Krylov | tolerance | linear parasitics, a g measured by one trial solve (`run/admission.zig`, `trial`), and F / nnz(L+U) above 2g + 4 | `linear` |
 | P4 wave-order start | mode | an operating point whose devices stage 64 outputs or more each, half of them or more behind gates | `initialiser` |
@@ -765,8 +757,7 @@ features admit it and it has met its own oracle, both in the item's row
 **Where a part runs.** On the host, unless `evaluate` is pinned to a card: then a
 transient's window of steps runs there (DECISIONS TW12), 12 of them, behind a
 held factor and without replay, tolerance class. `Features.on_card` says whether a card's
-kernels know the query; a pin of one they do not is refused, as is one where no card opens. Replay is the solve
-form unless a pin, or a measured row of the machine file, says otherwise (section 6.6). The preconditioner
+kernels know the query; a pin of one they do not is refused, as is one where no card opens. The preconditioner
 is single precision only under the torn solver and only when the scaled
 condition number times `f32` epsilon is below 1. Threads come from the
 scaling rows, the lane width from the measured width of the kernel that
@@ -827,7 +818,6 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 |---|---|---|---|
 | analysis of a batch | which analysis a row asks for | the fixture registries (one real analysis) | generated enum, `inline else` once per batch |
 | linear solver | which member of the linear purpose runs | sparse LU (default), the held factor (a transient with a thick matrix), dense LU (pin), the torn-Krylov solver (pin, or the planner where its trial on a supply mesh pays) | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
-| solve form | how the sparse factor's L and U are applied | replay (default), inverted blocks and inverse products (rounding class; their schedules are built when the session pins a form) | `direct.Sparse.form`, `sparse_lu.Applied`, one switch per lane group in `solveWith` |
 | limiting | whether a model declares `limit` | EM1 (`DEVpnjlim`) and SQL (`DEVfetlim`, `DEVlimvds`) do, the other hand-written ones do not | comptime `contract.declares`, per batch |
 | ladder rung | which solve a lane runs next | plain Newton, gmin stepping (dynamic, fixed), the devices' own gmin, source stepping (Gillespie, fixed), Newton from rest in time; the third and the last by the lane alone (`operating_point/late.zig`, C11) | closed enum `Phase` with an exhaustive switch, per lane at a solve's end |
 
@@ -985,7 +975,7 @@ try advise.print(&answer, known, writer);
 |---|---|---|
 | 1 | the session planned as a run plans it, stopped before the analysis, and timed: its set-up | `run.preview` (`src/run/planning.zig`) |
 | 2 | each query's extent: a transient's corners, a sweep's points | `advise/extent.zig` |
-| 3 | the ways: the host on one thread and on every core, a window of steps; the features placed again under each | `advise/ask.zig`, `plan.place` |
+| 3 | the ways: the host on one thread and on every core, of which a transient wakes what `plan.transientWorkers` says (DECISIONS KR12), a window of steps; the features placed again under each | `advise/ask.zig`, `plan.place` |
 | 4 | each query's rounds: the least from the step rule, the rest from the log | `forecast/rounds.zig`, `history.zig` |
 | 5 | each stage's price a round, times its rounds, summed | `forecast/forecast.zig`, `stages.zig` |
 | 6 | the runnable ways by their middle time; the first is the pick | `advise/ask.zig` |

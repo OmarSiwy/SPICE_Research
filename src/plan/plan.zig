@@ -10,7 +10,7 @@
 //! Contents:
 //! - `pub const Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`, `Initialiser`,
 //!   `Bypass`, `Estimator`, `Sweep`: the names of one combination, per purpose.
-//! - `pub const Unknowns`, `Ordering`, `SolveForm`: the names of three placement choices.
+//! - `pub const Unknowns`, `Ordering`: the names of two placement choices.
 //! - `pub const Combination = struct`: what is computed.
 //! - `pub const Placement = struct`: where and how it runs.
 //! - `pub const Field`: one choice of a plan, an enum of the names in the two above.
@@ -22,14 +22,17 @@
 //! - `pub const Plan = struct`
 //!     - `pub fn classOf(plan: Plan, field: Field) Class`
 //!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
-//!     - `pub fn workers(plan: Plan, available: u32) u32`
+//!     - `pub fn workers(plan: Plan, available: u32, near: ?u32, models: []const ModelCount) u32`
 //!     - `pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
+//! - `pub fn transientWorkers(near: ?u32, transistors: u64) u32`: how many workers a transient wakes where nobody says.
 
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const exec = @import("exec");
 const Class = @import("registered.zig").Class;
+const ModelCount = @import("features.zig").ModelCount;
+
 
 /// The formulation. Charge/flux MNA is the only technique registered.
 pub const Technique = enum(u8) { charge_flux_mna };
@@ -69,10 +72,6 @@ pub const Unknowns = enum(u8) { whole, reduced };
 /// sets make a thin one shallow, so that its alike rows run in lanes
 /// (`sparse_lu.row_lanes`): another elimination order, rounding class.
 pub const Ordering = enum(u8) { minimum_degree, nested_dissection, independent_sets };
-/// How a factor is applied to right-hand sides. Replay is the reference;
-/// the other two reorder sums and are rounding class.
-pub const SolveForm = enum(u8) { replay, inverted_blocks, inverse_products };
-
 /// What is computed: the technique and one solver per purpose. A function
 /// of the problem features alone; no machine file
 /// can change it.
@@ -96,7 +95,6 @@ pub const Placement = struct {
     ordering: Ordering,
     /// Where the query runs: a card's part is the rounds of a window (`src/window/card/`).
     evaluate: exec.Backend,
-    solve_form: SolveForm,
     /// The float type of a preconditioner's factor; `.double` when the linear solver has none.
     preconditioner: core.precision.Precision,
     /// The SIMD width of the host's kernels over the planes: the factor's,
@@ -161,8 +159,6 @@ pub const Reason = enum(u8) {
     no_source_fixes_a_node,
     /// An analysis of the session works on the whole matrix, and a session has one.
     matrix_read_whole,
-    /// A supply mesh may be torn out, whose solver splits the whole matrix.
-    mesh_may_tear,
     /// Taken from the measured row of the kernel that binds.
     measured_row,
     /// No row measures it; the build's default stands.
@@ -190,7 +186,6 @@ pub const Reason = enum(u8) {
             .sources_fix_nodes => "ideal sources fix nodes, which leave the factor",
             .no_source_fixes_a_node => "no source alone ties a node to ground",
             .matrix_read_whole => "an analysis of the session reads the whole matrix",
-            .mesh_may_tear => "a supply mesh may be torn out of the whole matrix",
             .measured_row => "from the measured row of the binding kernel",
             .unmeasured_default => "no measured row; the build's default",
             .model_has_no_row => "the binding model has no row; a fallback price and the build's default",
@@ -239,15 +234,16 @@ pub const Plan = struct {
     /// this plan wakes. A pinned `threads` is that many; a count a measured
     /// row chose is too, but never fewer than the window has steps, whose
     /// lanes are one a worker. A count nobody measured is no reason to leave
-    /// workers asleep: all of them, but at most eight for the steps of a transient,
-    /// which gains less from more than their meetings cost (DECISIONS KR7).
+    /// workers asleep: all of them, but for the steps of a transient `transientWorkers` of `near` and the devices of `models`.
     /// Asserts that there is a worker.
-    pub fn workers(plan: Plan, available: u32) u32 {
+    pub fn workers(plan: Plan, available: u32, near: ?u32, models: []const ModelCount) u32 {
         assert(available >= 1);
+        var transistors: u64 = 0;
+        for (models) |model| transistors += model.instances;
         const wanted = switch (plan.reasonOf(.threads)) {
             .pinned => plan.where.threads,
             .measured_row => @max(plan.where.threads, plan.where.window),
-            else => if (plan.what.integrator == .none) available else @max(8, plan.where.window),
+            else => if (plan.what.integrator == .none) available else if (plan.where.window == 1) transientWorkers(near, transistors) else @max(transientWorkers(null, transistors), plan.where.window),
         };
         assert(wanted >= 1);
         return @min(wanted, available);
@@ -273,6 +269,13 @@ const value_width = 28;
 /// The names and types of a plan's choices, the combination's before the placement's.
 const choice_names = @typeInfo(Combination).@"struct".field_names ++ @typeInfo(Placement).@"struct".field_names;
 const choice_types = @typeInfo(Combination).@"struct".field_types ++ @typeInfo(Placement).@"struct".field_types;
+
+/// How many workers a transient wakes where nobody says: eight, for it gains less from more than their meetings cost (DECISIONS
+/// KR7); and with up to 8,000 transistors, whose steps meet too often to leave one last-level cache, the `near` cores that share
+/// the caller's, where a pool's helpers follow it (KR8). Null where they do not.
+pub fn transientWorkers(near: ?u32, transistors: u64) u32 {
+    return if (transistors <= 8_000) near orelse 8 else 8;
+}
 
 // ---- private ----
 
@@ -326,7 +329,6 @@ test "Plan.print writes one line per choice" {
         \\unknowns       whole                        exact      the reference path
         \\ordering       minimum_degree               exact      the reference path
         \\evaluate       cuda                         exact      pinned by the caller
-        \\solve_form     replay                       exact      the reference path
         \\preconditioner double                       exact      the reference path
         \\lane_width     w4                           exact      the reference path
         \\model_width    w8                           exact      the reference path
@@ -338,15 +340,17 @@ test "Plan.print writes one line per choice" {
 }
 
 test "a transient nobody counted for wakes at most eight workers, another analysis or a pin what there is" {
-    // Oracle: KR7 by hand.
+    // Oracle: KR7 and KR8 by hand: eight; up to 8,000 transistors the four that share a cache, where helpers follow, and never more than there are.
     var plan = samplePlan();
     plan.where.threads = 12;
-    for ([_]u32{ 1, 8, 16 }, [_]u32{ 1, 8, 8 }) |available, woken| try std.testing.expectEqual(woken, plan.workers(available));
+    for ([_]u32{ 1, 8, 16 }, [_]u32{ 1, 8, 8 }) |available, woken| try std.testing.expectEqual(woken, plan.workers(available, null, &.{}));
+    for ([_]u32{ 1_000, 1_001 }, [_]u32{ 4, 8 }) |more, woken| try std.testing.expectEqual(woken, plan.workers(16, 4, &.{ .{ .kernel = "n", .instances = 7_000 }, .{ .kernel = "p", .instances = more } }));
+    try std.testing.expectEqual(2, plan.workers(2, 4, &.{}));
     plan.reasons[@backingInt(Field.threads)] = .pinned;
-    try std.testing.expectEqual(12, plan.workers(16));
+    try std.testing.expectEqual(12, plan.workers(16, 4, &.{}));
     plan.reasons[@backingInt(Field.threads)] = .unmeasured_default;
     plan.what.integrator = .none;
-    try std.testing.expectEqual(16, plan.workers(16));
+    try std.testing.expectEqual(16, plan.workers(16, null, &.{}));
 }
 
 /// A plan pinned to a card, with two priced regions.
@@ -366,7 +370,6 @@ fn samplePlan() Plan {
         .where = .{
             .ordering = .minimum_degree,
             .evaluate = .cuda,
-            .solve_form = .replay,
             .preconditioner = .double,
             .lane_width = .w4,
             .model_width = .w8,

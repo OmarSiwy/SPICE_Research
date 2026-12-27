@@ -12,6 +12,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `inverter.py` | switches a row of inverters of SkyWater's own transistors in the engine and ngspice, and gives the distance of the two outputs and the shift of every crossing |
 | `beyond.py` | holds the kits' devices where no bench of theirs goes: capacitances, leakage, saturation, heat, a corner |
 | `schematic.py` | reads a flat xschem drawing as data and gives its netlist, for `kits.py`: GlobalFoundries' benches are drawings |
+| `hisim2.py` | HiSIM2 as `level=68` against ngspice's own C: random cards, n and p, at rest, small signal, noise and a pulse |
 | `inside.py` | holds every value a model names of itself (`@m1[gm]`) against ngspice's, a device a case |
 | `monte-carlo.md` | the plan of Monte Carlo and mismatch: what the kits draw per device and per run, the card, what comes out, prices |
 | `forms.py`, `forms.md` | counts the forms of the values that follow a voltage or a current, in the decks the reader refuses and in the devices of both kits it refuses for them |
@@ -22,13 +23,15 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `spellings.py`, `spellings.tsv` | 41 cards in 1,548 spellings, their words swapped, left out, doubled, in braces, with commas for blanks: ngspice's answers are kept, and where both answer otherwise and nobody is told it ends with 1, but for the eight that have their reason beside them. Three seconds |
 | `polynomials.py` | E, F, G and H by POLY and TABLE and formulas with currents, drawn at random, against an ngspice that has XSPICE |
 | `steep.py` | steep functions written with exponentials, logistic, softplus, softmax, tanh, sech, against their closed forms in sixty digits: value and slope, from 0 V and through the step |
-| `drawn_formulas.py`, `drawn_polys.py` | `espice`'s, written without knowing the reader: formulas in PSpice's words over a sweep and at a temperature, judged by Python's own arithmetic, and POLYs, tables of up to 60 pairs, `ako:` and `tce=` by ngspice in its PSpice mode and by hand |
+| `drawn_formulas.py`, `drawn_polys.py` | `espice`'s, written without knowing the reader: formulas over a sweep and at a temperature, judged by Python's own arithmetic, and POLYs, tables of up to 60 pairs and `tce=` by ngspice in its PSpice mode and by hand |
 | `drawn_starts.py` | `.ic` inside subcircuits, in bodies in bodies, by parameters and through ports, against ngspice 47: the first instant and five moments after it, so it also guards the first step from given volts |
 | `rows.py` | writes a deck that is one kind of card over and over, coils, H, `.save`: what grows with the square of its count shows between two |
 | `ihp.py` | IHP's 130 nm kit, each device from its corner file against ngspice with the kit's own models, the resistors and the varactor compiled by `OPENVAF`; beside them small cards of our own, for the kit's hide what they do not use |
-| `makers.py` | ten parts of five makers, written for PSpice, from ngspice's own examples: at rest, small signal and transient against ngspice in its PSpice mode |
+| `makers.py` | ten parts of five makers, written for PSpice, from ngspice's own examples, put into our language by SPRack (`SPRACK=` a clone of the fork, built): at rest, small signal and transient against ngspice in its PSpice mode |
 | `refusals.py` | why other people's netlists are not read: `circuit-spice check` over a folder of them, the reasons counted |
 | `decks/sky130_inverter.sp` | two transistors of SkyWater's 130 nm process |
+
+**Which ngspice to ask.** Ours of the flake, 47, is built without XSPICE and drops these options without a word: `rshunt`, `ramptime`, `noopalter`, `maxopalter`, `maxevtiter`, `autopartial`, `convlimit`, `convstep`, `convabsstep`. nixpkgs' 45 has them, and POLY, TABLE and models through OSDI too; 47's own fixes are not in it.
 
 ```sh
 zig build frontend-driver -Doptimize=ReleaseFast -Dmodels=all --prefix <folder>

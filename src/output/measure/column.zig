@@ -5,12 +5,13 @@
 //! vector), HSPICE `par('expr')` [CR .MEASURE].
 //!
 //! Contents:
-//! - `pub const Part = enum(u8) { real, imag, mag, phase, db, degrees }` with `pub fn fromVectype(u8) Part`
+//! - `pub const Part = enum(u8) { real, imag, mag, phase, db, degrees }` with `pub fn fromVectype(u8) Part`, `pub fn of(Part, f64, f64) f64`
 //! - `pub const Column = struct` with `pub fn get(Column, usize) f64`
 //! - `pub const Waveform = union(enum) { column: Column, par: Par }` with `pub fn get(Waveform, usize) f64`
 //! - `pub const Par = struct` with `pub const cache_len`
 //! - `Sample.leaf`, public for `fold`
 //! - `pub fn columnIndex(names: []const []const u8, name: []const u8) ?usize`
+//! - `pub fn placesOf(names: []const []const u8, vector: core.MeasureVector) ?[2]u32`
 //! - `pub fn fold(ops: []const core.MeasureOp, leaves: anytype) f64`
 
 const std = @import("std");
@@ -41,6 +42,18 @@ pub const Part = enum(u8) {
             else => .real, // else: 'r' and an untyped column read the real part
         };
     }
+
+    /// Returns this part of `re + im j`.
+    pub fn of(part: Part, re: f64, im: f64) f64 {
+        return switch (part) {
+            .real => re,
+            .imag => im,
+            .mag => std.math.hypot(re, im),
+            .phase => std.math.atan2(im, re),
+            .db => 20 * std.math.log10(std.math.hypot(re, im)),
+            .degrees => std.math.radiansToDegrees(std.math.atan2(im, re)),
+        };
+    }
 };
 
 /// One column of a result: sample `i` sits at `data[i * stride + offset]`,
@@ -56,17 +69,7 @@ pub const Column = struct {
     pub fn get(c: Column, i: usize) f64 {
         const at = i * c.stride + c.offset;
         assert(at + @intFromBool(c.complex) < c.data.len);
-        const re = c.data[at];
-        if (!c.complex) return re;
-        const im = c.data[at + 1];
-        return switch (c.part) {
-            .real => re,
-            .imag => im,
-            .mag => std.math.hypot(re, im),
-            .phase => std.math.atan2(im, re),
-            .db => 20 * std.math.log10(std.math.hypot(re, im)),
-            .degrees => std.math.radiansToDegrees(std.math.atan2(im, re)),
-        };
+        return if (c.complex) c.part.of(c.data[at], c.data[at + 1]) else c.data[at];
     }
 };
 
@@ -76,11 +79,11 @@ pub const Par = struct {
     base: Column,
     ops: []const core.MeasureOp,
     names: []const []const u8,
-    /// Column index of each of the first `cached` vector ops in `ops`,
+    /// Where each of the first `cached` vector ops in `ops` stands (`placesOf`),
     /// resolved once by name instead of per sample.
     // ponytail: 8 slots; vectors past the 8th fall back to a name lookup
     // per sample. Widen if par() expressions grow.
-    columns: [cache_len]u32 = undefined,
+    columns: [cache_len][2]u32 = undefined,
     cached: u8 = 0,
 
     pub const cache_len = 8;
@@ -111,19 +114,38 @@ const Sample = struct {
     pub fn leaf(s: Sample, op: core.MeasureOp, v: usize) f64 {
         return switch (op) {
             .num => |x| x,
-            .vector => |name| blk: {
+            .vector => |vector| blk: {
                 const p = s.par;
                 assert(p.cached <= Par.cache_len);
-                const k = if (v < p.cached) p.columns[v] else (columnIndex(p.names, name) orelse break :blk nan);
-                var c = p.base;
-                c.offset = k * @as(usize, if (c.complex) 2 else 1);
-                break :blk c.get(s.i);
+                const one, const other = if (v < p.cached) p.columns[v] else (placesOf(p.names, vector) orelse break :blk nan);
+                const re = s.value(one, 0) - s.value(other, 0);
+                if (!p.base.complex) break :blk re;
+                const part: Part = if (vector.part == 0) p.base.part else .fromVectype(vector.part);
+                break :blk part.of(re, s.value(one, 1) - s.value(other, 1));
             },
             .measure => nan,
             .neg, .add, .sub, .mul, .div, .pow => unreachable,
         };
     }
+
+    /// The real (0) or the imaginary (1) half of column `k` at the sample; of ground nothing.
+    fn value(s: Sample, k: u32, half: usize) f64 {
+        const c = s.par.base;
+        return if (k == ground) 0 else c.data[s.i * c.stride + k * @as(usize, if (c.complex) 2 else 1) + half];
+    }
 };
+
+/// The place of what is no column.
+const ground = std.math.maxInt(u32);
+
+/// Returns the columns of `vector` and of what is taken from it, `ground` for none; null where one is missing.
+pub fn placesOf(names: []const []const u8, vector: core.MeasureVector) ?[2]u32 {
+    var places: [2]u32 = @splat(ground);
+    for (&places, [_][]const u8{ vector.name, vector.minus }) |*place, name| {
+        if (name.len > 0) place.* = @intCast(columnIndex(names, name) orelse return null);
+    }
+    return places;
+}
 
 /// Returns the column labelled `name`; a bare node name reads `v(name)`,
 /// as ngspice's vector lookup does. Case-insensitive. O(columns).
