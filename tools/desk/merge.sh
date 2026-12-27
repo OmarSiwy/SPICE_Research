@@ -20,7 +20,7 @@ gh run list --branch main --limit 12 --json headSha,conclusion -q '[.[]|select(.
 python3 docs/research/check.py || { echo "the research record does not hold together"; exit 5; }
 # A decision that is new since origin/main is found from the research record: some row or verdict names its code.
 missing=$(git diff origin/main -- docs/DECISIONS.md | { grep -oP '^\+\*\*\K[A-Z]+[0-9]+(?=\.)' || true; } | sort -u | while read -r code; do
-  git show origin/main:docs/DECISIONS.md | grep -q "^\*\*$code\." || grep -rqw "$code" docs/research --include='*.tsv' --include='*.md' --exclude-dir=sources || echo "$code"; done)
+  git show origin/main:docs/DECISIONS.md | grep "^\*\*$code\." > /dev/null || grep -rqw "$code" docs/research --include='*.tsv' --include='*.md' --exclude-dir=sources || echo "$code"; done)
 [ -z "$missing" ] || { echo "not in docs/research:" $missing; exit 6; }
 # The suites with every model at every merge: a change of the core (a refusal, 24 December) broke a model outside the default build unseen.
 # `together` runs side by side, for much of each is LLVM on one core; `alone` after it, for its checks read a clock and page faults.
