@@ -1,6 +1,6 @@
 """Operating points of transistor stages whose gates hang on wires of small resistors, against the same circuit with every such wire as one node. No other simulator is asked.
 OURS=<circuit-spice> [BEFORE=<circuit-spice of main>] drawn_together.py [how many, 1500] [first draw, 0]     a minute
-The circuits: one to three stages in a row, BSIM4, BSIM3 or MOS1 without an oxide, a third of the BSIM4 with the resistances of their gate and bulk; each gate net hangs on capacitors to the supplies,
+The circuits: one to three stages in a row, BSIM4, BSIM3 or MOS1 without an oxide, the BSIM4 plain, with the resistances of their gate and bulk, or with a gate that leaks; each gate net hangs on capacitors to the supplies,
 to the stage before and to its own output, and in half of them on a leak of 1e9 to 1e16 ohm or on a shut transistor. Every gate's net is two to four nodes on resistors of 1 micro-ohm to 10 kilohm.
 The truth: no direct current flows along a gate's wire, so drawing it together moves nothing. (An output is one node: its wire carries the stage's own current.) Half are asked at tight tolerances, to 1e-5 V, half as they
 come, to 5 mV: a stage turns the last tenth of `reltol` at its gate into that much. A circuit that has no point as one node is not judged.
@@ -20,7 +20,7 @@ def draw(seed):
     r = random.Random(f"drawn together {seed}")
     size = lambda low, high: f"{10 ** r.uniform(low, high):.3g}"
     kind = r.choice(("bsim4", "bsim4", "bsim4", "bsim3", "mos1"))
-    inner = r.choice(("", " rgatemod=1 rshg=0.1", " rgatemod=1 rshg=5 rbodymod=1")) if kind == "bsim4" else ""
+    inner = r.choice(("", " rgatemod=1 rshg=0.1", " rgatemod=1 rshg=5 rbodymod=1", " rgatemod=2 rshg=1k igcmod=1 igbmod=1")) if kind == "bsim4" else ""
     cards = [f"va a 0 {r.choice((1.2, 1.5, 1.8))}"] + [f".model {name} {text.format(inner)}" for name, text in zip(("nch", "pch"), MODELS[kind])]
     nets, before = {}, "a"
 
