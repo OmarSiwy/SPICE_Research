@@ -291,6 +291,9 @@ fn Search(comptime Setup: type) type {
             const going = all[0..starts];
             var points: std.ArrayList(f64) = .empty;
             var is_met = false;
+            // The least score of a way at its end, and until when a worse one goes on: twice as long as the first took.
+            var ended = std.math.inf(f64);
+            var patience: u32 = std.math.maxInt(u32);
             // Where one way has met every goal no other ends lower.
             while (!is_met) {
                 points.clearRetainingCapacity();
@@ -301,6 +304,12 @@ fn Search(comptime Setup: type) type {
                     climb.told(values[0 .. (n + 1) * m]);
                     values = values[(n + 1) * m ..];
                     is_met = is_met or climb.stop == .met;
+                    if (climb.stop == null) continue;
+                    ended = @min(ended, climb.score);
+                    patience = @min(patience, 2 * search.generations);
+                };
+                if (search.generations >= patience) for (going) |*climb| if (climb.stop == null and climb.score >= ended) {
+                    climb.stop = .itropt;
                 };
             }
             var best = &going[0];

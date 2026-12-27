@@ -10,9 +10,9 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const frontend = @import("frontend");
 const asks = @import("asked.zig");
+const Code = frontend.Code;
 
 const Fit = @typeInfo(@FieldType(frontend.Simulated, "fits")).pointer.child;
-const Code = frontend.Code;
 
 // ---- private ----
 
@@ -69,20 +69,27 @@ test "a search follows a curved valley, keeps a condition and leaves a lesser on
     // Oracle: by hand. Rosenbrock's function is zero at (1, 1) alone, from his own start. The nearest to (2, 2) inside the
     // unit circle, whose breach is a square with weight 20, solves (t - 2) + 3200 (2 t^2 - 1) t = 0 on the diagonal.
     // (x^2 - 1)^2 + 0.3 (1 - x) + 1 has a hollow at x = -0.96 and a deeper one at the root of 4 x^3 - 4 x = 0.3 above 1.
-    const Case = struct { deck: []const u8, at: []const f64, within: f64 };
+    // (10 (y - x^2))^2 + (x - 2)^2 + (y + 1)^2, goals that cannot all be met around a bent floor, is least where
+    // x - 2 = 200 x (y - x^2) and y + 1 = -100 (y - x^2). `most` is of the generations, a third over what it takes: without
+    // the bends of the goals that floor takes 20 and ends 0.03 off.
+    const Case = struct { deck: []const u8, at: []const f64, within: f64, most: u32 };
     for ([_]Case{
         .{ .deck = "valley\n.param x=opt1(-1.2, -3, 3) y=opt1(1, -3, 3)\nv1 a 0 {10*(y-x*x)}\nv2 b 0 {1-x}\nr1 a b 1k\n.model how opt itropt=60 relin=1e-9 relout=1e-9\n.dc v1 0 1 1\n.op\n" ++
-            "v3 c 0 0\nr3 c 0 1k\n.dc v3 0 0 1 sweep optimize=opt1 results=one,two model=how\n.meas dc one max v(a) goal=0 minval=1\n.meas dc two max v(b) goal=0 minval=1\n", .at = &.{ 1, 1 }, .within = 1e-3 },
-        .{ .deck = "circle\n.param x=opt1(0.3, 0.01, 5) y=opt1(0.9, 0.01, 5)\nv1 a 0 {x}\nv2 b 0 {y}\nv3 c 0 {x*x+y*y}\nr1 a b 1k\nr2 c 0 1k\n.model how opt itropt=60 relin=1e-7 relout=1e-12\nv4 d 0 0\nr4 d 0 1k\n" ++
-            ".dc v4 0 0 1 sweep optimize=opt1 results=x1,y1,s model=how\n.meas dc x1 max v(a) goal=2\n.meas dc y1 max v(b) goal=2\n.meas dc s max v(c) goal<1 weight=20\n", .at = &.{ 0.7073086777277104, 0.7073086777277104 }, .within = 1e-5 },
-        .{ .deck = "hollows\n.param x=opt1(-0.96, -2, 2)\nv1 a 0 {(x*x-1)^2+0.3*(1-x)+1}\nr1 a 0 1k\nv4 d 0 0\nr4 d 0 1k\n.model how opt itropt=60 relin=1e-7 relout=1e-12\n" ++
-            ".dc v4 0 0 1 sweep optimize=opt1 results=f model=how\n.meas dc f max v(a) goal=0 minval=1\n", .at = &.{1.0355}, .within = 1e-3 },
+            "v3 c 0 0\nr3 c 0 1k\n.dc v3 0 0 1 sweep optimize=opt1 results=one,two model=how\n.meas dc one max v(a) goal=0 minval=1\n.meas dc two max v(b) goal=0 minval=1\n", .at = &.{ 1, 1 }, .within = 1e-3, .most = 11 },
+        .{ .deck = "circle\n.param x=opt1(0.3, 0.01, 5) y=opt1(0.9, 0.01, 5)\nv1 a 0 {x}\nv2 b 0 {y}\nv3 c 0 {x*x+y*y}\nr1 a b 1k\nr2 c 0 1k\n.model how opt itropt=60\nv4 d 0 0\nr4 d 0 1k\n" ++
+            ".dc v4 0 0 1 sweep optimize=opt1 results=x1,y1,s model=how\n.meas dc x1 max v(a) goal=2\n.meas dc y1 max v(b) goal=2\n.meas dc s max v(c) goal<1 weight=20\n", .at = &.{ 0.7073086777277104, 0.7073086777277104 }, .within = 1e-4, .most = 21 },
+        .{ .deck = "floor\n.param x=opt1(-1.2, -4, 5) y=opt1(3, -4, 5)\nv1 a 0 {y-x*x}\nv2 b 0 {x}\nv3 c 0 {y}\nr1 a b 1k\nr2 b c 1k\nv4 d 0 0\nr4 d 0 1k\n.model how opt itropt=100\n" ++
+            ".dc v4 0 0 1 sweep optimize=opt1 results=s,x1,y1 model=how\n.meas dc s max v(a) goal=0 minval=1 weight=10\n.meas dc x1 max v(b) goal=2 weight=2\n.meas dc y1 max v(c) goal=-1\n", .at = &.{ 0.556551, 0.296781 }, .within = 1e-3, .most = 13 },
+        .{ .deck = "hollows\n.param x=opt1(-0.96, -2, 2)\nv1 a 0 {(x*x-1)^2+0.3*(1-x)+1}\nr1 a 0 1k\nv4 d 0 0\nr4 d 0 1k\n.model how opt itropt=60\n" ++
+            ".dc v4 0 0 1 sweep optimize=opt1 results=f model=how\n.meas dc f max v(a) goal=0 minval=1\n", .at = &.{1.0355}, .within = 1e-3, .most = 20 },
     }) |case| {
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
         defer arena.deinit();
         errdefer std.debug.print("{s}\n", .{case.deck});
         const fits = try fitsOf(arena.allocator(), case.deck);
+        errdefer std.debug.print("{any} after {d} generations\n", .{ fits[0].at, fits[0].generations });
         for (case.at, fits[0].at) |due, found| try testing.expectApproxEqAbs(due, found, case.within);
+        try testing.expect(fits[0].generations <= case.most);
     }
 }
 

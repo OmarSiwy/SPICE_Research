@@ -218,7 +218,7 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
         var within = try deck.under(way.allocator(), notes, passes[0]);
         measured = try measure.list(&within.evaluator, setting.arena);
         try notes.settled();
-        for (within.evaluator.outline.controls.items, 0..) |control, row| if (control.kind == .four or control.kind == .fft) {
+        for (within.evaluator.outline.controls.items, 0..) |control, row| if ((control.kind == .four or control.kind == .fft) and passes[0].asks(control.kind)) {
             try spectrums.append(way.allocator(), try spectra.read(&within.evaluator, setting.arena, @intCast(row)));
         };
     }
