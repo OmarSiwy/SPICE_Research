@@ -121,6 +121,18 @@ what must stay refused; two that judge should look at different circuits; the le
 Gate 154: `quiet-probe` (the eighth, the last), on batch-109. Gate 155: the second session's `probe-saved`, `warm-four` (four models no deck could name), `quiet-shunts` (`.option rshunt` made noise of its own: 1.41 times at 1 Hz in one deck, silent on main). `solver`: `let-go` (the wrong level of a wire on capacitors or on a leak; its table below; a new way since 14:43, which weighs the wire by what enters it from outside; one real layout,
 `digital_pll`, a headline, has a wire 4.8 mV off on main in silence, node n1793, and a net behind it 0.11 V off (n1614: 0.379 V for 0.490, ngspice 47 0.493), at rest and in the first nanosecond of its run: its numbers are taken anew behind `let-go`; `pc_frame` is right, the first word on it was the new way's own fault with MOS2's charge), then `dissection-stays` (package 2 without the dissection's removal), then `clean-solver-2` and `-3`, the torn solver only by rule 9's measure. SPRack v0.9.2 is released; a fifth fix waits for the owner's word. A gate that stopped at its lock alone is published by `release.sh`.
 
+**The owner's answers of 27 December 2026, 13:25**, to the lead's list:
+- A deck runs at once, without a forecast, unless its transient is long; the choice of threads after a calibration is mended with it (KR7 changes): `start-at-once`, by `steps`.
+- ngspice may have its whole run of `layout_rw`: "right now is the night". Begun 13:27 in two settings, `work/final/night`.
+- The machine is "not fully to yourself": the final measurement runs beside other work, in turns with a copy, and nothing of theirs is halted.
+- The fifth SPRack fix goes out and is merged: Scouren/SPRack 94, then into the fork's `main`.
+- openvaf-r's lost term is not reported; it stands in `ISSUES.md`.
+- "I only want to be able to read 1 dialect the ESpice Dialect": no word of HSPICE's or PSpice's enters the reader any more, other programs' netlists come by way of SPRack; what is in today (NL34 and some of HSPICE's names) is listed by `sprack`, and its removal is put to them.
+- The four-program bench: asked what "four dialect files" means; not begun.
+
+**27 December, 13:35.** All helpers but the second session (closed at 13:25; the lead holds its branches: `warm-four` 9d11c03e, `level-68` ec613707) go on after the weekly limit of the evening before. Gate 155: batch-110 with `floating-state` 50837a34 (behind `espice`'s word) and `warm-four` (behind `rivals`'). Of 123 circuits compared with ngspice at
+every node (`work/final/nodes.json`) ten stand apart at the start: `caravel_clocking` has several points at rest and both programs' hold; `digital_pll` again behind `let-go`.
+
 **For the final measurement (found by `steps` in the records, 26 December).** No headline of section 4 ran as a user gets it: all went through `vs-driver` with `workers=` by hand and the bench's compiled-in machine file (a rented Xeon), a card and `window=12` pinned by hand for `layout_rw`; two calls are on no record (its 148 s on four cores among them).
 So: every headline through `circuit-spice` as typed, with an empty data folder; beside it `threads=1` and `threads=4` against ngspice on as many cores; the driver's number beside them as the engine's own; the caption says which, and the reading of the deck is in the user's number. `circuit-spice` has no word for a card: a number of a card is the engine's and says so.
 
