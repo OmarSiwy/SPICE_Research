@@ -183,7 +183,10 @@ const Walker = struct {
             .ask => |kind| {
                 if (!reading.* or !walker.isReading()) return;
                 const control: Control = .{ .kind = kind, .card = card, .rest = cursor.place() };
-                if (walker.scope == 0) return walker.outline.controls.append(walker.arena, control);
+                if (walker.scope == 0) {
+                    try walker.outline.controls.append(walker.arena, control);
+                    return if (kind == .dc or kind == .ac or kind == .tran) walker.search(control, &cursor);
+                }
                 if (kind == .initial or kind == .nodeset) return walker.outline.scopes.items[walker.scope].starts.append(walker.arena, control);
                 return walker.refuse(.unsupported, card, "'{s}' inside a subcircuit", .{word});
             },
@@ -199,6 +202,21 @@ const Walker = struct {
                     return walker.define(what, card, word, &cursor);
                 },
             },
+        }
+    }
+
+    /// Ends `control`, whose words are at the cursor, before a `sweep optimize=` on it, which becomes a card of its own.
+    fn search(walker: *Walker, control: Control, cursor: *Cursor) Error!void {
+        while (cursor.peek() != 0) {
+            const end = cursor.at;
+            const word = cursor.name();
+            const rest = cursor.nextPlace();
+            if (word == comptime names.of("sweep")) if (cursor.item()) |item| if (item.key == comptime names.of("optimize")) {
+                try walker.outline.files.ends.put(walker.arena, control.rest, end);
+                return walker.outline.controls.append(walker.arena, .{ .kind = .optimize, .card = control.card, .rest = rest });
+            };
+            // A word is empty where a bracket, a comma or a sign stands.
+            cursor.at = rest.at + @intFromBool(word == 0);
         }
     }
 

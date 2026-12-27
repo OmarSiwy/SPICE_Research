@@ -128,6 +128,8 @@ pub fn rmsInteg(w: Wave, c: Clause, rms: bool) Error!scan.Integral {
 fn segment(w: Wave, c: Clause, pass: scan.At) Error!f64 {
     const x = w.scale();
     const y = try w.waveform(c.vec, c.ops, c.vectype);
+    // ngspice finds nothing in a single point. Of a noise, which it does not measure, that is the one frequency asked for.
+    if (w.analysis == .noise and w.len() == 1 and x.get(0) == pass.at and !pass.slope) return y.get(0);
     var s = pass;
     for (0..w.len()) |i| if (s.feed(x.get(i), y.get(i))) break;
     return s.value;

@@ -30,6 +30,7 @@ const passes = @import("passes.zig");
 const periodic = @import("periodic.zig");
 const place = @import("place.zig");
 const ports_module = @import("ports.zig");
+const search = @import("search.zig");
 const spectra = @import("spectra.zig");
 const starts = @import("starts.zig");
 const Built = place.Built;
@@ -166,12 +167,13 @@ pub const Asker = struct {
             .trannoise => try asker.noiseInTime(control, cursor),
             // `Answers` works them out; what is wrong with one is said before anything runs.
             .four, .fft => _ = try spectra.read(evaluator, arena, asker.control),
+            .optimize => _ = try search.read(evaluator, arena, asker.control),
             .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .scatter => {},
         }
         const reads_all = switch (control.kind) {
             .op, .ac, .noise, .tf, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => false,
             // They look at the rest of their card themselves, or in a place of their own.
-            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter => true,
+            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter, .optimize => true,
         };
         const left = cursor.peek();
         if (reads_all or left == 0) return;
@@ -453,7 +455,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
     try asker.op.append(asker.arena, .{ .nodesets = asker.nodesets.items });
     for (controls, 0..) |control, row| {
         asker.control = @intCast(row);
-        if (pass.control != outlines.none and pass.control != row) continue;
+        if (pass.control != outlines.none and pass.control != row or !pass.asks(control.kind)) continue;
         if (pass.point) {
             try asker.query("op", 0);
             asker.asks.items[0].scale = try asker.scaleOf(try passes.sweepOf(evaluator, control));
@@ -531,6 +533,6 @@ fn gainsOf(arena: Allocator, built: *const Built) Allocator.Error!@FieldType(Row
 fn asks(kind: Control.Kind) bool {
     return switch (kind) {
         .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => true,
-        .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter => false,
+        .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter, .optimize => false,
     };
 }

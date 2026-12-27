@@ -50,6 +50,7 @@ const unwritten = formulas.unwritten;
 const Cursor = cursors.Cursor;
 const Dice = @import("dice.zig").Dice;
 const Owner = @import("dice.zig").Owner;
+const rangeOf = @import("search.zig").rangeOf;
 const What = @import("dice.zig").What;
 const Place = cursors.Place;
 const Key = names.Key;
@@ -390,7 +391,11 @@ pub const Evaluator = struct {
     fn call(evaluator: *Evaluator, name: Key, arguments: []const f64, place: Place) Error!f64 {
         const written = evaluator.spelled(place);
         const own = evaluator.function(name) orelse {
-            const known = builtin(name) orelse return evaluator.refuse(.unknown, place, "no function is called '{s}'{s}", .{ written, builtins.elsewhere(written) });
+            const known = builtin(name) orelse {
+                // `opt1(guess, least, most)`: a search moves it, and until then it is the guess.
+                if (std.ascii.startsWithIgnoreCase(written, "opt")) return (try rangeOf(evaluator, arguments, place)).guess;
+                return evaluator.refuse(.unknown, place, "no function is called '{s}'{s}", .{ written, builtins.elsewhere(written) });
+            };
             const least, const most = known.takes();
             if (arguments.len < least or arguments.len > most) return evaluator.refuse(.expression, place, "'{s}' takes {d} arguments, not {d}{s}", .{ written, least, arguments.len, if (arguments.len == 3) builtins.elsewhere(written) else "" });
             for (arguments) |argument| if (isFollowing(argument)) {

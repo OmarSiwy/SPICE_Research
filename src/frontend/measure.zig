@@ -3,12 +3,15 @@
 //! computed with in a later one's `param`.
 //! Cites: ngspice 47 `frontend/com_measure2.c` (`measure_parse_trigtarg`,
 //! `_find`, `_when`, `_stdParams`; a window left out is the whole run, and a
-//! level left out is never crossed); `core.measure_card`, what each field is.
+//! level left out is never crossed); `core.measure_card`, what each field is. HSPICE's `goal`, `weight` and `minval`.
 //!
 //! Contents:
 //! - `pub const Analysis`: what a measurement is over.
 //! - `pub fn analysisOf(result: core.Result) ?Analysis`
+//! - `pub const Goal = struct`: what a search wants of a measurement.
+//!     - `pub fn miss(goal: Goal, measured: f64) f64`, `pub fn counts(goal: Goal, off: f64) bool`
 //! - `pub fn list(evaluator: *Evaluator, arena: Allocator) Error![]const core.Measure`
+//! - `pub fn withGoals(evaluator: *Evaluator, arena: Allocator) Error!struct { []const core.Measure, []const Goal }`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -29,7 +32,28 @@ const Error = Notes.Error;
 /// What a measurement is over, as the output layer numbers analyses.
 pub const Analysis = @FieldType(Measure, "analysis");
 
-const analyses: std.StaticStringMap(Analysis) = .initComptime(.{ .{ "tran", .tran }, .{ "ac", .ac }, .{ "dc", .dc } });
+/// What a search wants of a measurement: `goal=v`, `goal<v` or `goal>v`. A card without one has a `value` that is no number.
+pub const Goal = struct {
+    value: f64 = std.math.nan(f64),
+    side: enum { at, below, above } = .at,
+    weight: f64 = 1,
+    /// The least size a miss is a share of: a goal of zero has none of its own.
+    minval: f64 = 1e-12,
+
+    /// How far `measured` is from it, a share of the goal's size times the weight. Where a side is asked for, more than
+    /// zero is wrong and less is room.
+    pub fn miss(goal: Goal, measured: f64) f64 {
+        const off = goal.weight * (measured - goal.value) / @max(@abs(goal.value), goal.minval);
+        return if (goal.side == .above) -off else off;
+    }
+
+    /// Whether a miss of `off` counts.
+    pub fn counts(goal: Goal, off: f64) bool {
+        return goal.side == .at or off > 0;
+    }
+};
+
+const analyses: std.StaticStringMap(Analysis) = .initComptime(.{ .{ "tran", .tran }, .{ "ac", .ac }, .{ "dc", .dc }, .{ "noise", .noise } });
 
 const functions: std.StaticStringMap(core.MeasureFunc) = .initComptime(.{
     .{ "trig", .trig_targ }, .{ "delay", .trig_targ }, .{ "find", .find },        .{ "when", .when },
@@ -45,11 +69,13 @@ const Reader = struct {
     evaluator: *Evaluator,
     arena: Allocator,
     measures: std.ArrayList(Measure) = .empty,
+    /// Of the card at hand.
+    goal: Goal = .{},
 
-    /// `tran|ac|dc name function ...`.
+    /// `tran|ac|dc|noise name function ...`.
     fn card(reader: *Reader, control: Control, cursor: *Cursor) Error!Measure {
         const over = cursor.name();
-        const analysis = analyses.get(names.spelled(&over)) orelse return reader.refuse(control.card, "a measurement is over 'tran', 'ac' or 'dc'", .{});
+        const analysis = analyses.get(names.spelled(&over)) orelse return reader.refuse(control.card, "a measurement is over 'tran', 'ac', 'dc' or 'noise'", .{});
         const name = try reader.arena.dupe(u8, cursor.word());
         _ = std.ascii.lowerString(name, name);
         const before = cursor.*;
@@ -66,24 +92,25 @@ const Reader = struct {
                 made.expr = try reader.expression(cursor, false);
             },
             .trig_targ => {
-                try reader.clause(cursor, analysis == .ac, &made.first, .value);
+                try reader.clause(cursor, analysis, &made.first, .value);
                 if (cursor.name() != comptime names.of("targ")) return reader.refuse(control.card, "a 'trig' without its 'targ'", .{});
-                try reader.clause(cursor, analysis == .ac, &made.second, .value);
+                try reader.clause(cursor, analysis, &made.second, .value);
                 for ([_]Clause{ made.first, made.second }) |one| {
                     if (one.rise == core.measure_unset and one.fall == core.measure_unset and one.cross == core.measure_unset and !isPlaced(one)) return reader.refuse(control.card, "which edge: 'rise=', 'fall=', 'cross=' or 'at='", .{});
                 }
                 if (made.second.from == open.from) made.second.from = made.first.from;
             },
             .find, .deriv => {
-                try reader.clause(cursor, analysis == .ac, &made.first, .value);
+                try reader.clause(cursor, analysis, &made.first, .value);
                 if (cursor.peek() != 0) {
                     if (cursor.name() != comptime names.of("when")) return reader.refuse(control.card, "what follows is 'at=' or 'when'", .{});
-                    try reader.clause(cursor, analysis == .ac, &made.second, .level);
+                    try reader.clause(cursor, analysis, &made.second, .level);
                 } else if (!isPlaced(made.first)) return reader.refuse(control.card, "where: 'at=' or 'when'", .{});
             },
-            .when => try reader.clause(cursor, analysis == .ac, &made.first, .level),
-            else => try reader.clause(cursor, analysis == .ac, &made.first, .value),
+            .when => try reader.clause(cursor, analysis, &made.first, .level),
+            else => try reader.clause(cursor, analysis, &made.first, .value),
         }
+        while (try reader.aim(cursor)) {}
         if (cursor.peek() != 0) return reader.refuse(cursor.place(), "'{s}' is not read here", .{cursor.word()});
         return made;
     }
@@ -93,7 +120,7 @@ const Reader = struct {
         const outline = reader.evaluator.outline;
         var end: ?f64 = null;
         for (outline.controls.items) |control| switch (control.kind) {
-            .ac, .dc => if (control.kind == .ac and made.analysis == .ac or control.kind == .dc and made.analysis == .dc) return,
+            inline .ac, .dc, .noise => |kind| if (made.analysis == @field(Analysis, @tagName(kind))) return,
             .tran => if (made.analysis == .tran) {
                 var cursor = outline.files.at(control.rest);
                 _ = try reader.evaluator.value(&cursor);
@@ -107,23 +134,24 @@ const Reader = struct {
 
     /// `[quantity[=level|=quantity]] [key=value ...]`, up to a word that is
     /// neither. `level`: the quantity is held against something.
-    fn clause(reader: *Reader, cursor: *Cursor, is_ac: bool, into: *Clause, what: enum { value, level }) Error!void {
+    fn clause(reader: *Reader, cursor: *Cursor, over: Analysis, into: *Clause, what: enum { value, level }) Error!void {
         const evaluator = reader.evaluator;
-        if (try reader.quantity(cursor, is_ac)) |read| {
+        if (try reader.quantity(cursor, over)) |read| {
             into.vec, into.ops, into.vectype = read;
             if (what == .level) {
                 if (!cursor.take('=')) return reader.refuse(cursor.place(), "it is 'quantity=level'", .{});
-                if (try reader.quantity(cursor, is_ac)) |other| into.vec2, into.ops2, _ = other else try reader.set(cursor, into, .val);
+                if (try reader.quantity(cursor, over)) |other| into.vec2, into.ops2, _ = other else try reader.set(cursor, into, .val);
             }
         } else if (what == .level) return reader.refuse(cursor.place(), "it is 'quantity=level'", .{});
         while (true) {
+            if (try reader.aim(cursor)) continue;
             const before = cursor.*;
             const item = cursor.item() orelse return;
             if (item.key == 0) {
                 cursor.* = before;
                 return;
             }
-            const Key = enum { val, td, from, to, at, rise, fall, cross, goal, weight, minval };
+            const Key = enum { val, td, from, to, at, rise, fall, cross };
             const key = std.meta.stringToEnum(Key, names.spelled(&item.key)) orelse return reader.refuse(item.place, "'{s}' is not read here", .{names.spelled(&item.key)});
             const start = cursor.*;
             const last = cursor.name() == comptime names.of("last");
@@ -142,10 +170,36 @@ const Reader = struct {
                     into.fall = if (key == .fall) count else core.measure_unset;
                     into.cross = if (key == .cross) count else core.measure_unset;
                 },
-                // An optimizer's, which there is none of here.
-                .goal, .weight, .minval => {},
             }
         }
+    }
+
+    /// Reads the `goal=v`, `goal<v`, `goal>v`, `weight=v` or `minval=v` at the cursor; false, the cursor where it was, for all else.
+    fn aim(reader: *Reader, cursor: *Cursor) Error!bool {
+        const start = cursor.nextPlace();
+        const Word = enum { goal, weight, minval };
+        const word = for (std.enums.values(Word)) |word| {
+            if (std.ascii.startsWithIgnoreCase(cursor.text[cursor.at..cursor.end], @tagName(word))) break word;
+        } else return false;
+        cursor.at += @intCast(@tagName(word).len);
+        const sign = cursor.peek();
+        if (sign != '=' and (word != .goal or (sign != '<' and sign != '>'))) {
+            cursor.at = start.at;
+            return false;
+        }
+        cursor.at += 1;
+        const value = try reader.evaluator.value(cursor);
+        switch (word) {
+            .goal => {
+                reader.goal.value = value;
+                reader.goal.side = if (sign == '<') .below else if (sign == '>') .above else .at;
+            },
+            inline else => |known| {
+                if (!(value > 0)) return reader.refuse(start, "'{t}' is above zero", .{known});
+                @field(reader.goal, @tagName(known)) = value;
+            },
+        }
+        return true;
     }
 
     /// Sets `field` of a clause to the value at the cursor: a number now, or, of
@@ -176,8 +230,8 @@ const Reader = struct {
     const Quantity = struct { []const u8, []const Op, u8 };
 
     /// `v(a)`, `v(a,b)`, `i(source)`, `vdb(a)` of a small signal, `@device[value]`, `par('expression')`, or a name with a `#`
-    /// alone; null when none is next.
-    fn quantity(reader: *Reader, cursor: *Cursor, is_ac: bool) Error!?Quantity {
+    /// alone; of a noise any name, `inoise_spectrum`, is that of a column. Null when none is next.
+    fn quantity(reader: *Reader, cursor: *Cursor, over: Analysis) Error!?Quantity {
         const at = cursor.nextPlace();
         const before = cursor.*;
         if (cursor.insideName()) |name| return .{ try std.ascii.allocLowerString(reader.arena, name), &.{}, 0 };
@@ -194,6 +248,7 @@ const Reader = struct {
                     try plots.columnOf(reader.arena, 'v', word);
                 return .{ name, &.{}, 0 };
             }
+            if (over == .noise and word.len > 0) return .{ try std.ascii.allocLowerString(reader.arena, word), &.{}, 0 };
             cursor.* = before;
             return null;
         }
@@ -203,7 +258,7 @@ const Reader = struct {
             if (!cursor.take(')')) return reader.refuse(cursor.place(), "a 'par(' without its ')'", .{});
             return .{ "par", ops, 0 };
         }
-        const part: u8 = if (is_ac and word.len >= 2 and word.len <= 3) std.ascii.toLower(word[1]) else 0;
+        const part: u8 = if (over == .ac and word.len >= 2 and word.len <= 3) std.ascii.toLower(word[1]) else 0;
         if (part == 0 and word.len != 1) return reader.refuse(at, "'{s}(' is no quantity: 'v(', 'i(', or of a small signal 'vm(', 'vdb(', 'vp(', 'vr(', 'vi('", .{word});
         const ops = try reader.probe(cursor, at, std.ascii.toLower(word[0]));
         // One vector is read as it is; a difference is computed point by point.
@@ -316,7 +371,7 @@ const Reader = struct {
 
 /// The analysis whose measurements `result` answers, by the name of its plot; null for none.
 pub fn analysisOf(result: core.Result) ?Analysis {
-    for ([_]struct { []const u8, Analysis }{ .{ "Transient Analysis", .tran }, .{ "AC Analysis", .ac }, .{ "DC transfer characteristic", .dc } }) |known| {
+    for ([_]struct { []const u8, Analysis }{ .{ "Transient Analysis", .tran }, .{ "AC Analysis", .ac }, .{ "DC transfer characteristic", .dc }, .{ "Noise Spectral Density Curves", .noise } }) |known| {
         if (std.mem.startsWith(u8, result.plotname, known[0])) return known[1];
     }
     return null;
@@ -324,17 +379,25 @@ pub fn analysisOf(result: core.Result) ?Analysis {
 
 /// Every `.meas` card, in the deck's order, in `arena`.
 pub fn list(evaluator: *Evaluator, arena: Allocator) Error![]const Measure {
+    return (try withGoals(evaluator, arena))[0];
+}
+
+/// `list`, and per card what a search wants of it.
+pub fn withGoals(evaluator: *Evaluator, arena: Allocator) Error!struct { []const Measure, []const Goal } {
+    var goals: std.ArrayList(Goal) = .empty;
     var reader: Reader = .{ .evaluator = evaluator, .arena = arena };
     for (evaluator.outline.controls.items) |control| if (control.kind == .measure) {
         var cursor = evaluator.outline.files.at(control.rest);
+        reader.goal = .{};
         const read = reader.card(control, &cursor) catch |err| switch (err) {
             error.Refused => continue, // it is in the notes, and the next card may have more to say
             error.OutOfMemory => return err,
         };
         try reader.weigh(control.card, &read);
         try reader.measures.append(arena, read);
+        try goals.append(arena, reader.goal);
     };
-    return reader.measures.items;
+    return .{ reader.measures.items, goals.items };
 }
 
 // ---- private ----

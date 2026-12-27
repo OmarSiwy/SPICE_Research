@@ -12,13 +12,16 @@
 //! - `pub const Override = struct`: a value in another's place.
 //! - `pub const Target = enum`: what a value stands for.
 //! - `pub const Part = enum`: which cards of a pass are asked.
+//! - `pub const Trial = struct`: what a point of a search is run for.
 //! - `pub const Pass = struct`: one run of the deck.
+//!     - `pub fn asks(pass: Pass, kind: Control.Kind) bool`
 //! - `pub const Axis = struct`: what moves, and how.
 //! - `pub const Sweep = struct`: a sweep card and what moves in it.
 //!     - `pub fn isPlain(sweep: Sweep) bool`, `pub fn scale(sweep: Sweep) []const u8`
 //! - `pub fn sweepOf(evaluator: *Evaluator, control: Control) Error!Sweep`
 //! - `pub fn give(frame: *Frame, outline: *const outlines.Outline, overrides: []const Override) void`
-//! - `pub fn list(evaluator: *Evaluator, deck: anytype) Error![]const Pass`
+//! - `pub fn stepsOf(evaluator: *Evaluator, deck: anytype) Error![]Pass`
+//! - `pub fn whole(evaluator: *Evaluator, deck: anytype, steps: []const Pass) Error![]const Pass`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -44,6 +47,9 @@ pub const Target = enum { parameter, temperature, element };
 /// apart, where a source stands elsewhere at rest than at time zero.
 pub const Part = enum { all, resting, moving };
 
+/// What a point of a search is run for: the cards of these kinds alone, and what every `.meas` of the deck comes to.
+pub const Trial = struct { kinds: std.EnumSet(Control.Kind), into: []f64 };
+
 /// One run of the deck.
 pub const Pass = struct {
     overrides: []const Override = &.{},
@@ -61,6 +67,13 @@ pub const Pass = struct {
     /// Its numbers, where it is a run of a Monte Carlo; and the row of the card that asks for one.
     draw: ?Draw = null,
     scatter: u32 = outlines.none,
+    /// Of a point of a search, which is no run of the deck's own.
+    trial: ?Trial = null,
+
+    /// Whether the deck's cards of `kind` are asked in it.
+    pub fn asks(pass: Pass, kind: Control.Kind) bool {
+        return if (pass.trial) |trial| trial.kinds.contains(kind) else true;
+    }
 };
 
 /// Something that moves from `start` to `stop` by `step`, and what it is.
@@ -112,11 +125,10 @@ pub fn sweepOf(evaluator: *Evaluator, control: Control) Error!Sweep {
     return .{ .inner = inner, .outer = outer };
 }
 
-/// The passes of the deck, every combination of its `.step` cards times what
-/// its sweeps take beside the one pass of all else. They live in the
+/// Every combination of the deck's `.step` cards, a pass each, in the
 /// evaluator's arena. A card's numbers are worked out with the values of the
 /// steps before it (`deck.under`): an inner `.step` may go where the outer sends it.
-pub fn list(evaluator: *Evaluator, deck: anytype) Error![]const Pass {
+pub fn stepsOf(evaluator: *Evaluator, deck: anytype) Error![]Pass {
     const arena = evaluator.arena;
     const controls = evaluator.outline.controls.items;
     var steps: std.ArrayList(Pass) = .empty;
@@ -154,7 +166,17 @@ pub fn list(evaluator: *Evaluator, deck: anytype) Error![]const Pass {
         const there = try valuesOf(&within.evaluator, one.control, &cursor);
         if (!std.mem.eql(f64, there.values, one.ends[which])) return evaluator.refuse(.form, one.control.card, "the values of this .step go by what a .step behind it moves: put that one first", .{});
     };
-    for (controls, 0..) |control, row| if (control.kind == .scatter) {
+    return steps.items;
+}
+
+/// The passes of the deck: each of `combinations` times the runs of its `.mc`, and of each what its sweeps take beside the
+/// one pass of all else. They live in the evaluator's arena.
+pub fn whole(evaluator: *Evaluator, deck: anytype, combinations: []const Pass) Error![]const Pass {
+    const arena = evaluator.arena;
+    const controls = evaluator.outline.controls.items;
+    var steps: std.ArrayList(Pass) = .empty;
+    try steps.appendSlice(arena, combinations);
+    for (controls, 0..) |control, row| if (control.kind == .scatter and combinations[0].asks(.scatter)) {
         const before = steps.items;
         if (before.len > 0 and before[0].draw != null) return evaluator.refuse(.form, control.card, "a second .mc", .{});
         steps = .empty;
@@ -176,7 +198,7 @@ pub fn list(evaluator: *Evaluator, deck: anytype) Error![]const Pass {
         var step = stepped;
         step.step = @intCast(index);
         try passes.append(arena, step);
-        for (controls, 0..) |control, row| if (control.kind == .dc) {
+        for (controls, 0..) |control, row| if (control.kind == .dc and step.asks(.dc)) {
             var sweep = try sweepOf(evaluator, control);
             if (sweep.isPlain()) continue;
             if (step.overrides.len > 0 or step.draw != null) {
@@ -192,7 +214,7 @@ pub fn list(evaluator: *Evaluator, deck: anytype) Error![]const Pass {
                 if (sweep.outer) |outer| try overrides.append(arena, .{ .target = outer.target, .name = outer.name, .value = valueAt(outer, j) });
                 const at = valueAt(sweep.inner, k);
                 if (!sweep.inner.is_source) try overrides.append(arena, .{ .target = sweep.inner.target, .name = sweep.inner.name, .value = at });
-                try passes.append(arena, .{ .overrides = overrides.items, .step = step.step, .control = @intCast(row), .point = !sweep.inner.is_source, .at = at, .label = step.label, .draw = step.draw, .scatter = step.scatter });
+                try passes.append(arena, .{ .overrides = overrides.items, .step = step.step, .control = @intCast(row), .point = !sweep.inner.is_source, .at = at, .label = step.label, .draw = step.draw, .scatter = step.scatter, .trial = step.trial });
             };
         };
     }

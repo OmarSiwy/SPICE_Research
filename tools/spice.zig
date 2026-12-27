@@ -156,7 +156,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     }
     var threads = arguments.threads orelse 1;
     var chosen: Chosen = .{ .pins = .{}, .alone = threads };
-    const groups = frontend.groupsIn(passes);
+    const groups = if (deck.searches()) @max(2, exec.coresAllowed(io)) else frontend.groupsIn(passes);
     // The machine the runs are planned for: the one whose prices chose the pins.
     var calibration = advise.borrowed;
     {
@@ -209,6 +209,9 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     const answers = try deck.simulate(&memory, arena, io, &pool, notes, &calibration.machine, chosen);
     if (arguments.out) |path| try answers.write(gpa, io, .{ .format = arguments.format, .path = path });
     var status: u8 = 0;
+    for (answers.fits) |fit| if (fit.stop == .nowhere or fit.stop == .no_change) {
+        status = 1;
+    };
     for (answers.results, answers.statuses) |result, ended| {
         if (ended != .complete) status = 1;
         // Its spread is printed below, not its rows.
@@ -238,6 +241,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         try writer.writeByte('\n');
     }
     try answers.printSpreads(writer);
+    try answers.printFits(writer);
     try answers.printMeasures(writer);
     return status;
 }

@@ -25,6 +25,7 @@
 //! - `pub const Deck = struct`: a netlist read.
 //!     - `pub fn deinit(deck: *Deck) void`
 //!     - `pub fn title(deck: *const Deck) []const u8`
+//!     - `pub fn searches(deck: *const Deck) bool`
 //!     - `pub fn passes(deck: *Deck, arena: Allocator, notes: *Notes) Error![]const Pass`
 //!     - `pub fn measures(deck: *Deck, arena: Allocator, notes: *Notes, pass: Pass) Error![]const core.Measure`
 //!     - `pub fn under(deck: *Deck, arena: Allocator, notes: *Notes, pass: Pass) Error!Within`
@@ -32,6 +33,7 @@
 //!     - `pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated`
 //! - `pub const groupsIn`: how many steps and runs a deck's passes are.
 //! - `pub const Simulated = struct`: a deck's answers.
+//!     - `pub fn printFits(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn printSpreads(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn write(simulated: *const Simulated, gpa: Allocator, io: std.Io, destination: output.Selection) output.Session.Error!void`
@@ -59,6 +61,7 @@ const passes_module = @import("passes.zig");
 const place = @import("place.zig");
 const session = @import("session.zig");
 const runs = @import("runs.zig");
+const search = @import("search.zig");
 const walk = @import("walk.zig");
 const Files = @import("files.zig").Files;
 const Template = @import("template.zig").Template;
@@ -103,13 +106,21 @@ pub const Deck = struct {
         return deck.outline.title;
     }
 
+    /// Whether a card asks for a search: its points go side by side, more of them than any machine has cores.
+    pub fn searches(deck: *const Deck) bool {
+        return for (deck.outline.controls.items) |control| {
+            if (control.kind == .optimize) break true;
+        } else false;
+    }
+
     /// The runs the deck's cards ask for: one, or more where a `.step` or a
     /// sweep of more than one source asks for the circuit anew. In `arena`.
+    /// What a search moves has its guess here, and its own runs are not among them.
     pub fn passes(deck: *Deck, arena: Allocator, notes: *Notes) Error![]const Pass {
         var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
         var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
         try session.asksAny(&evaluator);
-        return passes_module.list(&evaluator, deck);
+        return passes_module.whole(&evaluator, deck, try passes_module.stepsOf(&evaluator, deck));
     }
 
     /// The deck's `.meas` cards as `pass` has them, for `output.printMeasures`. In `arena`.
@@ -239,13 +250,17 @@ pub const Deck = struct {
         var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
         var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
         var answers: Answers = try .init(&evaluator, arena);
-        const all = try deck.passes(arena, notes);
-        const drawn = try runs.all(deck, .{ .memory = memory, .arena = arena, .io = io, .pool = pool, .machine = machine }, notes, setup, all, &answers);
-        if (all[0].draw) |draw| if (drawn == 0 and draw.sigma == 0) {
+        const setting: runs.Setting = .{ .memory = memory, .arena = arena, .io = io, .pool = pool, .machine = machine };
+        try session.asksAny(&evaluator);
+        const steps = try passes_module.stepsOf(&evaluator, deck);
+        const fits = try search.fitted(deck, setting, notes, setup, steps, &answers);
+        const all = try passes_module.whole(&evaluator, deck, steps);
+        const told = try runs.all(deck, setting, notes, setup, all, &answers);
+        if (all[0].draw) |draw| if (told.drawn == 0 and draw.sigma == 0) {
             try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[all[0].scatter].card, "nothing is drawn in this deck, and every run is the same: a kit has a switch for it ('.param mc_mm_switch=1', 'sw_stat_mismatch=1')", .{});
         };
         const results = try answers.finish(&evaluator);
-        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .measures = try answers.measures(arena), .refusal = answers.refusal };
+        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .measures = try answers.measures(arena), .fits = fits, .refusal = answers.refusal };
     }
 };
 
@@ -256,10 +271,17 @@ pub const Simulated = struct {
     statuses: []const @typeInfo(@FieldType(run.Report, "statuses")).pointer.child,
     /// Per plot what the `.meas` cards ask of it, by the values of its step.
     measures: []const []const core.Measure,
+    /// What the deck's search came to, one a step; the plots are of the values it found.
+    fits: []const search.Fit,
     /// The port parameters of every `.sp`, whole.
     networks: []const Network,
     /// Why the engine did not run the first analysis it refused; `advise.printRefusal` says it in words.
     refusal: ?run.Refusal,
+
+    /// Prints what the deck's search came to, a parameter and a result a line.
+    pub fn printFits(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        for (simulated.fits) |*fit| try fit.write(writer);
+    }
 
     /// Prints what the deck measures of each plot, as ngspice prints it.
     pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void {

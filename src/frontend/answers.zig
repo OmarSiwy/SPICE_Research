@@ -16,6 +16,7 @@
 //!     - `pub fn take(answers: *Answers, others: Answers) Allocator.Error!void`
 //!     - `pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void`
 //!     - `pub fn gather(answers: *Answers, pass: passes.Pass, cards: []const core.Measure) Allocator.Error!void`
+//!     - `pub fn read(answers: *const Answers, cards: []const core.Measure, into: []f64) Allocator.Error!void`
 //!     - `pub fn addSpectra(answers: *Answers, files: *const Files, notes: *Notes, card: *const spectra.Card) Allocator.Error!void`
 //!     - `pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]core.Result`
 //!     - `pub fn networks(answers: *const Answers, arena: Allocator, results: []const Result) Allocator.Error![]const ports.Network`
@@ -196,11 +197,7 @@ pub const Answers = struct {
             var goes = false;
             if (row.step == pass.step) {
                 row.label = mark;
-                var result = row.result;
-                if (row.gathered.items.len != 0) {
-                    result.data = row.gathered.items;
-                    result.npoints = result.data.len / (result.varnames.len * plots.width(result));
-                }
+                var result = row.whole();
                 if (is_whole) if (std.mem.eql(u8, result.plotname, "Operating Point")) {
                     result = try savings.kept(arena, result, answers.saved, answers.all);
                     if (columns.items.len == 0) {
@@ -237,6 +234,18 @@ pub const Answers = struct {
         try table.data.appendSlice(arena, values.items);
     }
 
+    /// What `cards` measure of these results `into` a value a card: not a number for one that finds nothing, or whose
+    /// analysis did not come to its end.
+    pub fn read(answers: *const Answers, cards: []const core.Measure, into: []f64) Allocator.Error!void {
+        const values = try answers.arena.alloc(f64, cards.len);
+        for (answers.rows.items) |*row| if (row.status == .complete) if (measure.analysisOf(row.result)) |analysis| {
+            output.measureValues(cards, analysis, row.whole(), values);
+            for (cards, values, into) |card, value, *there| if (card.analysis == analysis) {
+                there.* = value;
+            };
+        };
+    }
+
     /// The spectra `card` asks of its transient, a set a step.
     pub fn addSpectra(answers: *Answers, files: *const Files, notes: *Notes, card: *const spectra.Card) Allocator.Error!void {
         for (0..answers.rows.items.len) |at| {
@@ -265,9 +274,7 @@ pub const Answers = struct {
         std.mem.sort(Row, answers.rows.items, {}, Row.before);
         const results = try arena.alloc(Result, answers.rows.items.len);
         for (results, answers.rows.items) |*into, row| {
-            into.* = row.result;
-            if (row.gathered.items.len != 0) into.data = row.gathered.items;
-            into.npoints = if (into.varnames.len == 0) 0 else into.data.len / (into.varnames.len * plots.width(into.*));
+            into.* = row.whole();
             if (!row.is_table) into.* = try savings.kept(arena, into.*, answers.saved, answers.all);
             if (row.label.len != 0) into.plotname = try arena.print("{s} ({s})", .{ into.plotname, row.label });
         }
@@ -347,6 +354,14 @@ const Row = struct {
     ohms: []const f64 = &.{},
     /// What the deck measures, by the values of this step or run.
     measures: []const core.Measure = &.{},
+
+    /// Its result, a sweep of several passes with the points of all.
+    fn whole(row: *const Row) Result {
+        var result = row.result;
+        if (row.gathered.items.len != 0) result.data = row.gathered.items;
+        result.npoints = if (result.varnames.len == 0) 0 else result.data.len / (result.varnames.len * plots.width(result));
+        return result;
+    }
 
     /// Adds the response to another source, frequency by frequency.
     fn addTo(row: *Row, arena: Allocator, other: Result) Allocator.Error!void {
