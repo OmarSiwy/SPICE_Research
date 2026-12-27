@@ -4,6 +4,7 @@
     python3 before.py ask                ngspice, once more, on the circuits that it did not end in the old records: serial, KLU and Sparse, `LONGEST` seconds each
     python3 before.py careful [row]...   the careful run that judges a headline (and any circuit whose deck decks.py wrote): by ngspice, and by ours at a tenth of its tolerance in steps of a quarter, finer until
                                          the two lie within `AGREE` of each other. At one setting they would agree and prove little: both choose their steps by one rule, and on 1,000 FinFETs as they come they lie 4e-4 apart and both 0.15 off
+    python3 before.py settings [row]...  for a headline whose delay is over 1% off as typed: per side the setting with the fewest instructions, on one thread, that brings it within that of the careful run
     python3 before.py race [row]...      ngspice's serial settings by their instructions: what takes over `FAR` times the least is not worth a place in the window
     python3 before.py nodes [row]...     every node, and not the saved ones alone, of ours and of ngspice at tight tolerances: where a transient starts (its operating point) and where it ends, and an operating point itself;
                                          circuits of up to 10,000 nodes. The judge sees the saved nodes, so a fault beside them is found here or nowhere
@@ -74,16 +75,6 @@ def ask():
         print(name, {way: said if isinstance(said, float) else "no whole answer" for way, said in found[name].items()}, flush=True)
 
 
-def finer(path, way, options, part):
-    """The deck of `path` as `way` takes it, at `options` and in steps of at most a `part`th of ngspice's own longest."""
-    source, asked = path if way in final.SETTINGS else final.beside(path), final.asked_of(path)
-    text = final.deck_of(source, (final.SETTINGS["n1"][1] if way == "n1" else "") + " " + options)
-    if asked.startswith("tran"):
-        _, step, end, *more = asked.split()
-        text = text.replace(f".{asked}\n", f".tran {step} {end} 0 {min(float(step), float(end) / 50) / part:.6g}{' uic' if 'uic' in more else ''}\n")
-    return text
-
-
 def careful(row):
     path, name = (ROWS[row][1] if row in ROWS else final.deck_path(row)), "careful/" + row
     own, kind = kept(name), final.asked_of(path).split()[0]
@@ -93,12 +84,12 @@ def careful(row):
         if own.get("options") == options and own.get("part", 10) == part and "agree" not in own:  # ngspice's half is made
             theirs, took = own["rows"], own["seconds"]
         else:
-            took, answer = tried(row, "n1", path, finer(path, "n1", options, part), 6 * 3600)
+            took, answer = tried(row, "n1", path, final.finer(path, "n1", options, part), 6 * 3600)
             if not answer:
                 print(f"{row}, a {part}th: ngspice: {took}", flush=True)
                 continue
             theirs = final.rows_of(path, answer)
-        mine, answer = tried(row, "t4", path, finer(path, "t4", re.sub(r"reltol=1e-(\d)", lambda m: f"reltol=1e-{int(m[1]) + 1}", options), 4 * part), 6 * 3600)
+        mine, answer = tried(row, "t4", path, final.finer(path, "t4", re.sub(r"reltol=1e-(\d)", lambda m: f"reltol=1e-{int(m[1]) + 1}", options), 4 * part), 6 * 3600)
         if not answer:
             print(f"{row}, a {part}th: ours: {mine}", flush=True)
             continue
@@ -113,29 +104,63 @@ def careful(row):
     sys.exit(f"{row}: the two careful runs do not agree within {final.AGREE}: not to be compared")
 
 
-def race(rows):
+def counted(way, path, row, text, limit):
+    """Millions of user instructions of one run on one thread, its seconds and its rows; words and None where it has no whole answer within `limit` seconds."""
     sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../audit"))
     import ledger
-    perf, found = ledger.tool("perf"), kept("race")
-    todo = [(row, ROWS[row][1], ("n1", "n1b", "s1")) for row in ROWS if not row.startswith("layout_rw")]
+    with folder() as where:
+        words, _, start = final.call(row, way, path)
+        open(where + "/deck.cir", "w").write(text)
+        open(where + "/.spiceinit", "w").write(start)
+        program = final.NG if way in final.SETTINGS else final.FINAL + "/bin/circuit-spice"
+        try:
+            done = subprocess.run([ledger.tool("perf"), "stat", "-x,", "-o", "stat", "-e", "instructions:u,task-clock:u", program, *words[1:]], cwd=where, capture_output=True, text=True, errors="replace", timeout=limit, env={"HOME": where, "XDG_DATA_HOME": where, "PATH": "/usr/bin"})
+        except subprocess.TimeoutExpired:
+            return f"stopped at {limit:.0f} s", None, None
+        answer = where + ("/n.raw" if way in final.SETTINGS else "/o.raw")
+        if done.returncode or not os.path.exists(answer):
+            return " ".join((done.stdout + done.stderr).split())[-200:] or "no answer", None, None
+        count, clock = (float(re.search(rf"(?m)^([\d.]+),[^,]*,{what}", open(where + "/stat").read())[1]) for what in ("instructions", "task-clock"))
+        return count / 1e6, clock / 1e3, final.rows_of(path, final.raw(answer))
+
+
+def settings(rows):
+    found = kept("settings")
+    for row in rows or [row.removesuffix(final.RIGHT) for row in ROWS if row.endswith(final.RIGHT)]:
+        path, truth = ROWS[row][1], kept("careful/" + row)
+        if truth.get("agree") is None or truth["agree"] > final.AGREE:
+            sys.exit(f"{row}: no careful run to go by")
+        found[row] = {}
+        for side, way in (("ours", "t1"), ("ngspice", "n1")):
+            best, tries = None, []
+            for trtol in ("", " trtol=1"):
+                for reltol in ("1e-3", "3e-4", "1e-4", "3e-5", "1e-5"):
+                    for part in (1, 2, 3, 4, 6, 10, 20):
+                        count, clock, answer = counted(way, path, row, final.finer(path, way, f"reltol={reltol}{trtol}", part), None if best is None else 2 * best["seconds"] + 5)
+                        off = final.late(answer, truth["rows"]) if answer else None
+                        tries.append([reltol + trtol, part, round(count) if answer else count, off and round(100 * off[0], 3)])
+                        if best and answer and count >= best["instructions"]:
+                            break  # finer steps cost more still
+                        if off and abs(off[0]) <= final.DELAY:
+                            best = {"options": f"reltol={reltol}{trtol}", "part": part, "instructions": count, "seconds": clock, "off": off[0]}
+                            break
+            found[row][side] = best
+            print(f"{row} {side}: {best}; tried: {tries}", flush=True)
+        put("settings", found)
+
+
+def race(rows):
+    found = kept("race")
+    todo = [(row, ROWS[row][1], ("n1", "n1b", "s1")) for row in ROWS if not row.startswith("layout_rw") and not row.endswith(final.RIGHT)]
     todo += [(name, deck, ("n1", "n1b")) for name, (deck, _, ways, _) in final.circuits().items() if "n1b" in ways]
     for row, path, ways in todo:
-        if rows and row not in rows or row in found or row in ROWS and ROWS[row][4][1] is False and len(ways) == 0:
+        if rows and row not in rows or row in found:
             continue
         found[row], limit = {}, None
         for way in ways:
-            with folder() as where:
-                words, _, start = final.call(row, way, path)
-                open(where + "/deck.cir", "w").write(final.deck_of(path, final.SETTINGS[way][1]))
-                open(where + "/.spiceinit", "w").write(start)
-                try:
-                    done = subprocess.run([perf, "stat", "-x,", "-o", "stat", "-e", "instructions:u,task-clock:u", final.NG, *words[1:]], cwd=where, capture_output=True, timeout=limit, env={"HOME": where, "PATH": "/usr/bin"})
-                    count, clock = (float(re.search(rf"(?m)^([\d.]+),[^,]*,{what}", open(where + "/stat").read())[1]) for what in ("instructions", "task-clock"))
-                    whole = done.returncode == 0 and os.path.exists(where + "/n.raw")
-                    found[row][way] = count / 1e6 if whole else "no whole answer"
-                    limit = limit or 4 * clock / 1e3 + 5
-                except subprocess.TimeoutExpired:
-                    found[row][way] = f"stopped at {limit:.0f} s, four times what KLU took"
+            count, clock, _ = counted(way, path, row, final.deck_of(path, final.SETTINGS[way][1]), limit)
+            found[row][way] = count
+            limit = limit or (4 * clock + 5 if clock else None)  # four times what KLU took is far enough behind
         put("race", found)
         print(row, {way: v if isinstance(v, str) else round(v) for way, v in found[row].items()}, "left out:", sorted(final.behind(row)) or "none", flush=True)
 
@@ -158,7 +183,7 @@ def ends(path):
 
 def nodes(rows):
     found = kept("nodes")
-    every = {row: ROWS[row][1] for row in ROWS if not row.startswith("layout_rw")} | {name: deck for name, (deck, *_) in final.circuits().items() if name.rsplit(".", 1)[1] in ("op", "tran")}
+    every = {row: ROWS[row][1] for row in ROWS if not row.startswith("layout_rw") and not row.endswith(final.RIGHT)} | {name: deck for name, (deck, *_) in final.circuits().items() if name.rsplit(".", 1)[1] in ("op", "tran")}
     for row, path in every.items():
         kind = final.asked_of(path).split()
         if rows and row not in rows or row in found or kind[0] not in ("op", "tran"):
@@ -166,7 +191,7 @@ def nodes(rows):
         points = {}
         for way in ("n1", "t4"):
             with folder() as where:
-                text = re.sub(r"(?m)^\.save .*$", ".save all", finer(path, way, LEVELS[0][0], 1))
+                text = re.sub(r"(?m)^\.save .*$", ".save all", final.finer(path, way, LEVELS[0][0], 1))
                 words, _, start = final.call(row, way, path)
                 open(where + "/deck.cir", "w").write(text)
                 open(where + "/.spiceinit", "w").write(start)
@@ -199,9 +224,9 @@ def nodes(rows):
 def main():
     what, rest = (sys.argv[1:2] or [""])[0], sys.argv[2:]
     if what == "careful":
-        for row in rest or [row for row in ROWS if not row.startswith("layout_rw")] + [name for name in final.records() if os.path.exists(final.F + name + ".cir")]:
+        for row in rest or [row for row in ROWS if not row.startswith("layout_rw") and not row.endswith(final.RIGHT)] + [name for name in final.records() if os.path.exists(final.F + name + ".cir")]:
             careful(row)
-    elif what in ("race", "nodes"):
+    elif what in ("race", "nodes", "settings"):
         globals()[what](rest)
     elif what in ("typed", "ask"):
         globals()[what]()

@@ -52,6 +52,7 @@ C, A, D = P + "/coverage/decks/", P + "/rivals/try/awake/", W + "/decks/"
 F = os.path.join(OUT, "decks/")  # decks.py writes them: the FinFETs, and digital_pll from its settled state
 RUN = round(time.time())  # which process wrote a line: a row that runs again counts by its last
 WRONG = 5e-3  # `coverage.wrong`
+DELAY = 0.01  # of the delay, by which a side may miss it before its row wants a setting of its own
 AGREE = WRONG / 10  # as far as the two careful runs of a headline may lie apart
 SLOWER, BEHIND = 1.15, 1.3  # a setting stays within the first of the fastest, and is stopped at the second
 FAR = 1.5  # times the least instructions: instructions are no seconds, so more than `SLOWER`
@@ -73,6 +74,8 @@ ROWS = {
     "layout_rw": ("layout_rw, 19.4 ns", D + "layout_rw.cir", D + "layout_rw.txt", 2, (13_000, None, None, None), (360, 148), "ours on one thread by layout_100k's ratio, 2.4"),
     "layout_rw_night": ("layout_rw by ngspice, whole", D + "layout_rw.cir", D + "layout_rw.txt", 1, (13_000, None, None, None), (360, 148), "3.6 hours, projected; never run whole"),
 }
+RIGHT = "_right"  # the same deck, each side at the cheapest setting that keeps its delay within `DELAY` of the careful run's (`before.py settings`)
+ROWS |= {row + RIGHT: (ROWS[row][0] + ", each side at its cheapest setting with the right delay", *ROWS[row][1:]) for row in ("asap7_4000", "asap7_1000")}
 # No row can hold these: the command has no word for a card. They stay the driver's, and the caption says so.
 CARD = ["evaluate=cuda", "window=12"]
 SETTINGS = {"n1": (0, " klu acct"), "n1b": (0, " klu acct bypass=1"), "n4": (4, " klu acct"), "n4b": (4, " klu acct bypass=1"), "n8": (8, " klu acct"), "s1": (0, " acct"), "s4": (4, " acct")}  # s: Sparse 1.3
@@ -85,7 +88,8 @@ def ways_of(row):
         return ("typed",), ("n1",)
     if row == "layout_rw":
         return OURS, ()  # its ngspice is a night of its own
-    return OURS, tuple(w for w in SETTINGS if family(w) not in behind(row) and not (w[2:] and ROWS[row][4][1] is False))
+    ours = [w for w in OURS if w[0] != "d" or not row.endswith(RIGHT)]  # the driver has no word for a tolerance
+    return tuple(ours), tuple(w for w in SETTINGS if family(w) not in behind(row) and not (w[2:] and ROWS[row][4][1] is False))
 
 
 def family(way):
@@ -95,7 +99,7 @@ def family(way):
 
 def behind(row):
     """The settings that `before.py race` found over `FAR` times the instructions of the least, or did not see end."""
-    took = kept("race").get(row, {})
+    took = kept("race").get(row.removesuffix(RIGHT), {})
     least = min((v for v in took.values() if isinstance(v, (int, float))), default=0)
     return {w for w, v in took.items() if not isinstance(v, (int, float)) or v > FAR * least}
 
@@ -170,6 +174,16 @@ def swings(row):
     return "pll" in row or any(c["name"] == row.rsplit(".", 1)[0] and "drive=autonomous" in c["is"] for c in coverage.CIRCUITS)
 
 
+def finer(path, way, options, part):
+    """The deck of `path` as `way` takes it, at `options` and in steps of at most a `part`th of ngspice's own longest."""
+    source, asked = path if way in SETTINGS else beside(path), asked_of(path)
+    text = deck_of(source, SETTINGS.get(way, (0, ""))[1] + " " + options)
+    if asked.startswith("tran"):
+        _, step, end, *more = asked.split()
+        text = text.replace(f".{asked}\n", f".tran {step} {end} 0 {min(float(step), float(end) / 50) / part:.6g}{' uic' if 'uic' in more else ''}\n")
+    return text
+
+
 def compiled(path):
     """The models a deck has compiled for ngspice: its `pre_osdi` lines, which go into .spiceinit."""
     return re.findall(r"(?m)^ *pre_osdi (\S+)", open(path).read().partition("\n.control")[2]) if os.path.exists(path) else []
@@ -215,7 +229,7 @@ def rows_of(path, answer):
 def judged(row, path, answer):
     """How far an answer is from the careful run: `error` as [most, root mean square] and, of a transient, how far its swing is off. Of a circuit that swings
     by itself the period's error stands for both, for when it started is no fault. None where the row has no careful run, or two that do not agree."""
-    kind, rows, own = asked_of(path).split()[0], rows_of(path, answer), kept("careful/" + row)
+    kind, rows, own = asked_of(path).split()[0], rows_of(path, answer), kept("careful/" + row.removesuffix(RIGHT))
     if own or row in ROWS:
         truth = own["rows"] if own.get("agree") is not None and own["agree"] <= AGREE else []
     else:
@@ -225,7 +239,30 @@ def judged(row, path, answer):
         return None
     error = coverage.apart(kind, rows, truth)
     swing, period = coverage.moves(rows, truth) if kind == "tran" else (None, None)
-    return {"error": [period] * 2 if swings(row) and period is not None else error, "swing": swing}
+    return {"error": [period] * 2 if swings(row) and period is not None else error, "swing": swing, "delay": late(rows, truth) if kind == "tran" and error else None}
+
+
+def crossings(rows, middles):
+    """When each saved node first crosses its middle; None for one that does not."""
+    first = []
+    for k, middle in enumerate(middles, 1):
+        found = next((i for i in range(1, len(rows)) if (rows[i - 1][k] - middle) * (rows[i][k] - middle) <= 0 and rows[i - 1][k] != rows[i][k]), None) if middle is not None else None
+        first.append(None if found is None else rows[found - 1][0] + (middle - rows[found - 1][k]) / (rows[found][k] - rows[found - 1][k]) * (rows[found][0] - rows[found - 1][0]))
+    return first
+
+
+def late(rows, truth):
+    """By how much of itself one delay is off, and that delay in seconds: from the first saved node that crosses the middle of its swing to the last one that does so for the first time, both as the careful run has them.
+    None where fewer than two nodes swing by a tenth of the widest."""
+    columns = list(zip(*truth))[1:]
+    swing = [max(c) - min(c) for c in columns]
+    fine = crossings(truth, [(max(c) + min(c)) / 2 if s > 0.1 * max(swing) else None for c, s in zip(columns, swing)])
+    order = sorted((t, k) for k, t in enumerate(fine) if t is not None)
+    if len(order) < 2 or not order[-1][0] > order[0][0]:
+        return None
+    (start, a), (end, z) = order[0], order[-1]
+    mine = crossings(rows, [(max(columns[k]) + min(columns[k])) / 2 if k in (a, z) else None for k in range(len(columns))])
+    return None if mine[a] is None or mine[z] is None else [(mine[z] - mine[a]) / (end - start) - 1, end - start]
 
 
 def wrong(one, other):
@@ -257,6 +294,9 @@ def once(row, way, folder, deck=None, limit=None):
     words, cores, start = call(row, way, deck)
     here = os.path.join(folder, way)
     os.makedirs(here + "/data", exist_ok=True)
+    if row.endswith(RIGHT) and not os.path.exists(here + "/deck.cir"):
+        own = kept("settings")[row.removesuffix(RIGHT)]["ngspice" if way in SETTINGS else "ours"]
+        open(here + "/deck.cir", "w").write(finer(ROWS[row][1], way, own["options"], own["part"]))
     if not os.path.exists(here + "/deck.cir") and way[0] != "d":
         open(here + "/deck.cir", "w").write(deck_of((lambda path: path if way in SETTINGS else beside(path))(deck or ROWS[row][1]), SETTINGS[way][1] if way in SETTINGS else ""))
     if start:
@@ -412,7 +452,7 @@ def table():
         ran = {w: [r for r in of[w] if r["seconds"] and not r.get("over")] for w in middle}
         clock = {w: statistics.median(r["own"] for r in ran[w]) for w in middle if ran[w][0]["own"] is not None}
         faults = [f"{w} FAILED" for w in OURS if w in of and any("failed" in r for r in of[w])] + [f"{w} GIVES OTHER BYTES" for w in of if of[w][0].get("same bytes") is False]
-        own = kept("careful/" + row)
+        own = kept("careful/" + row.removesuffix(RIGHT))
         faults += ["OURS IS WRONG"] if wrong(judges.get("typed"), judges.get("n1")) else [] if judges.get("typed") else [f"NOT COMPARED: the two careful runs lie {own.get('agree')} apart" if own else "no careful run: both sides stand beside each other alone"]
         print(f"{name}; the models: {models_of(ROWS[row][1])}{f'  VOID: {said[row][:60]}' if row in void else '' if row in said else '  no verdict: not under timed.sh'}{'  ' + '; '.join(faults) if faults else ''}")
         for w in (*OURS, *SETTINGS):
@@ -423,7 +463,7 @@ def table():
                 t = [r["seconds"] for r in ran[w]]
                 what = f"{middle[w]:9.3f} s ({min(t):.3f} to {max(t):.3f}), {len(t)} turns, {statistics.median(r['cores'] for r in ran[w]):.1f} cores at work" + (f", its own clock {clock[w]:.3f}" if w in clock else "") + (f"; then {what}" if what else "")
             if judges.get(w) and judges[w]["error"]:
-                what += f"; {judges[w]['error'][1]:.1e} rms from the careful run, {judges[w]['error'][0]:.1e} at the most" + (", WRONG" if of[w][0].get("wrong") else "")
+                what += f"; {judges[w]['error'][1]:.1e} rms from the careful run, {judges[w]['error'][0]:.1e} at the most" + (f", its delay of {1e12 * judges[w]['delay'][1]:.0f} ps off by {100 * judges[w]['delay'][0]:+.2f}%" if judges[w].get("delay") else "") + (", WRONG" if of[w][0].get("wrong") else "")
             elif of[w][0].get("beside ours"):
                 what += f"; {of[w][0]['beside ours'][1]:.1e} rms from ours"
             print(f"    {w:6} {what}")
@@ -547,7 +587,7 @@ def main():
         read(asked)
     elif what == "files":
         wanted = [FINAL + "/bin/circuit-spice", FINAL + "/bin/vs-driver", FINAL + "/commit", NG, NG_OMP] + [p for r in ROWS.values() for p in r[1:3]]
-        wanted += [f"{OUT}/{name}.json" for name in ("typed", "asked", "race")] + [f"{OUT}/careful/{row}.json" for row in ROWS if not row.startswith("layout_rw")]
+        wanted += [f"{OUT}/{name}.json" for name in ("typed", "asked", "race", "settings")] + [f"{OUT}/careful/{row}.json" for row in ROWS if not row.startswith("layout_rw") and not row.endswith(RIGHT)]
         absent = [p for p in wanted if not os.path.exists(p)]
         print("\n".join("MISSING " + p for p in absent) or "all there")
         sys.exit(bool(absent))

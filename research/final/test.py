@@ -30,6 +30,9 @@ with tempfile.TemporaryDirectory() as d:
     half = final.judged("logic_10k", tran, {"time": (0, 1), "v(x)": (1, 0.5)}); fine = final.judged("logic_10k", tran, {"time": (0, 1, 2), "v(x)": (1, 0.5, 0)})
     assert half["error"] is None and final.wrong(half, None) and final.wrong(low, fine) and not final.wrong(fine, low) and not final.wrong(low, {"error": [0.011, 0.011], "swing": 0})
     json.dump({"rows": [[0, 1], [1, 0.5], [2, 0]], "agree": 6e-4}, open(d + "/careful/pll.json", "w")); assert final.judged("pll", tran, a) is None  # the two careful runs lie over a tenth of 0.5% apart: no judge
+    # A delay by hand: x falls through its middle, 0.5, at 1 s; y rises through its own at 3 s: 2 s. An answer whose x crosses at 1.1 and y at 3.2 is late by a twentieth; one whose y never gets there has none; z hardly moves and is not asked.
+    fine_ = [[0, 1, 0, 0.5], [1, 0.5, 0, 0.51], [2, 0, 0, 0.5], [4, 0, 1, 0.5]]; off, delay = final.late([[0, 1, 0, 0.5], [2.2, 0, 0, 0.5], [4.2, 0, 1, 0.5]], fine_)
+    assert abs(off - 0.05) < 1e-12 and delay == 2 and final.late([[0, 1, 0, 0], [4, 0, 0.4, 0]], fine_) is None and final.late(fine_, [[0, 1], [1, 0]]) is None
     assert not final.wrong(None, fine) and final.judged("drawn_10k", tran, a) is None and final.wrong({"error": [0, 0], "swing": 0.2}, fine) and not final.wrong({"error": [0, 0], "swing": 0.2}, {"error": [0, 0], "swing": 0.3})
 print("raw files and distances as worked by hand")
 def refused(deck, answer):
@@ -103,3 +106,16 @@ with tempfile.TemporaryDirectory() as d:
     own = final.kept("careful/grid_1m"); assert abs(own["agree"] - 4e-4) < 1e-9 and own["part"] == 40 and own["rows"] == [[0, 1.0]], own
     write(d + "/r", ["time", "v(x)", "v(y)"], [(0, 1, 2), (1, 9, 9), (2, 3, 4)]); assert before.ends(d + "/r") == [{"time": 0, "v(x)": 1, "v(y)": 2}, {"time": 2, "v(x)": 3, "v(y)": 4}]
 print("two careful runs are made finer until they agree; the first and last points of a file")
+with tempfile.TemporaryDirectory() as d:
+    # The cheapest right setting: a delay is off by 7.8% at reltol=1e-3, by half of that a step half as long, and by a tenth of the tolerance's part of it; the work grows with the steps, and a tighter tolerance costs a tenth more each time.
+    before.OUT = final.OUT = d; os.makedirs(d + "/careful"); json.dump({"rows": [[0, 1, 0], [2, 0, 0], [4, 0, 1]], "agree": 0}, open(d + "/careful/asap7_1000.json", "w"))
+    final.finer = lambda path, way, options, part: (options, part); asked = []
+    def counted(way, path, row, text, limit):
+        options, part = text; tight = {"1e-3": 0, "3e-4": 1, "1e-4": 2, "3e-5": 3, "1e-5": 4}[options.split()[0][7:]]; off = 0.078 / 2 ** (part - 1) / (1 if "trtol" not in options else 4) / 2 ** tight
+        asked.append((way, options, part)); return part * 1.1 ** tight * (3 if "trtol" in options else 1), 1.0, [[0, 1, 0], [2, 0, 0], [2 + 0.0, 0, 0], [4 + 4 * off, 0, 1]]
+    before.counted = counted
+    with contextlib.redirect_stdout(io.StringIO()): before.settings(["asap7_1000"])
+    best = final.kept("settings")["asap7_1000"]
+    # y crosses at 3 s + 2 off, and x at 1: off by `off` itself. In work: 1e-3 wants part 4 (7.8% to 0.98%), work 4; 3e-4 part 3, 3.3; 1e-4 part 2, 2.42; 3e-5 part 1, 1.331; 1e-5 costs more; with trtol=1 all do.
+    assert best["ours"]["options"] == "reltol=3e-5" and best["ours"]["part"] == 1 and abs(best["ours"]["instructions"] - 1.331) < 1e-9 and best["ngspice"] == best["ours"], best
+print("a delay by hand, and the cheapest setting that holds it")
