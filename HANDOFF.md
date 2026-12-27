@@ -8,12 +8,12 @@ Two rules. A helper has one task, is named after it, and ends with it; the next 
 
 | | Step | Who | Done when |
 |---|---|---|---|
-| 1 | The last merge before the measurement: `level-68`, `final-judge`, `dissection-stays`, `espice-records-4`, `hisim2-row` (all in), `judge-next`, `four-programs`, `one-language` (in), `mesh-asked`, `rest-signals`, `start-at-once`, `gate-at-zero-main`, `gate-level-main` (all in, 17:57) | who has them now, and then ends; `gate-at-zero` mended the plain BSIM4 stage at 15:45, on `let-go`, and waits with it | what has a head by 18:00 is in, the rest waits until after the paper; one gate |
-| 2 | The final measurement | `final-measurement` | each row of `research/final` read once, twice where the machine was disturbed |
+| 1 | The last merge before the measurement | done: gate 156, `main` 7040abab, 27 December 18:15 | done |
+| 2 | The final measurement | `final-measurement`, begun 18:20 on 7040abab (`work/bin/final`), branch `final-measurement` | each row of `research/final` read once, twice where the machine was disturbed; nothing is merged or built meanwhile that can wait |
 | 3 | The conformance suite for four programs | `four-programs` (done 16:12): files, one run of each, causes, twenty circuits for the clock; then `four-clock`, new | the clock, behind step 2, some 2 h and 3 h of runs before (`research/four/README.md`) |
 | 4 | SPRack | `sprack` (done 16:17) | done: the sixth fix is Scouren's main 7f20353 (PR 95); PSpice's words are out of the reader (NL41) and SPRack reads them (`pspice`, the fork at fdf9146) |
 | 5 | The paper | `paper` | the owner reads it |
-| 6 | Sizing, the owner's wish of 16:35: a two-stage Miller op-amp, five sizes, greatest gain, least noise, greatest bandwidth, into the conformance suite; an optimize call; the raw loop against the call | `miller-opamp` (circuit, score, loop, truth, the suite's decks), `optimize-call` (the reader: ESpice's language has the call, `opt1(...)` and `sweep optimize=`, 20 decks of the suite, all refused today), then `loop-or-call`, new | goes to main behind the final measurement, a merge of its own; the suite's part as a pull request that the owner is told of first |
+| 6 | Sizing, the owner's wish of 16:35 | `miller-opamp` (done), `optimize-call` (done): five sizes of a two-stage op-amp, score 0.1279 in 347 runs and 0.35 s, where the loop over 100,000 sizes takes 146 s and ends at 0.207; the lead's 200 drawn problems with a known answer all solved | both on batch-112, which goes to `main` behind the measurement; the suite's four decks are on `spice-work/conformance-miller` fd56793 and wait for the owner's yes to the pull request |
 
 After the paper: what `ISSUES.md` lists, and first of all `let-go` f4af5e60 with `let-go-note`; `gate-at-zero` a7e51768 and `gate-level` 9fcbebf7 are the forms of two mends on it, whose forms on main are in (`gate-at-zero-main`, `gate-level-main`).
 
