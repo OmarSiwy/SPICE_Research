@@ -36,6 +36,7 @@ const assembly = @import("assembly");
 const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
+const operating_point = @import("operating_point");
 const laneIndex = core.lanes.laneIndex;
 const sparse_lu = solver.linear.sparse_lu;
 const Circuit = core.circuit.Circuit;
@@ -89,8 +90,8 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 /// source's branch current, the resistance of the loop it flows in), and the input
 /// resistance `-1 / (d i / d source)` with `i` the source's branch current,
 /// infinite where the source delivers no current; for one that drives a current,
-/// the volts between its nodes an ampere. A lane whose `G` has no
-/// factor does not converge and publishes garbage. Allocates its planes
+/// the volts between its nodes an ampere. Beside nodes that only capacitors hold a source moves them by those (DECISIONS C20). A lane whose
+/// `G` has no factor does not converge and has no point. Allocates its planes
 /// from `gpa` and frees them before it returns. Errors: `OutOfMemory`.
 /// Asserts a sparse factor, outputs and sources of the circuit.
 pub fn run(
@@ -135,10 +136,39 @@ pub fn run(
     const solved = probe.begin(site.io, site.ledger);
     sparse_lu.solveTransposed(&numeric, adjoint[0 .. n * count], context.pool, context.width);
     sparse_lu.solve(&numeric, response, context.pool, context.width);
+    for (lanes.rows, 0..) |_, lane| {
+        // Beside nodes that only capacitors hold `G` has no factor, or one of its rounding.
+        const record = outcome.continuation[lanes.prerequisite(lane, 0).index()];
+        if (!numeric.singular[lane] and !record.adrift and record.stray == null) continue;
+        const row = table[lanes.parameterRow(lane)];
+        var resting: operating_point.Resting = undefined;
+        if (!try resting.init(gpa, context, linearized, lane)) continue;
+        defer resting.deinit(gpa);
+        const own = try gpa.alloc(f64, 3 * n);
+        defer gpa.free(own);
+        @memset(own, 0);
+        const back, const forth, const held = .{ own[0..n], own[n..][0..n], own[2 * n ..] };
+        back[row.output.index()] = 1;
+        if (row.against != .none) back[row.against.index()] = -1;
+        forth[system.source_rows[row.source.index()]] = 1;
+        resting.solveTransposed(context, back);
+        resting.solve(context, forth);
+        // By a current, not by the island's charge; and one that lasts goes nowhere from an island.
+        _ = resting.charges(back, held);
+        if (!resting.takesCurrent(row.output, row.against)) back[row.output.index()] = std.math.inf(f64);
+        for (back, forth, 0..) |by, moved, unknown| {
+            adjoint[laneIndex(unknown, lane, count)] = by;
+            response[laneIndex(unknown, lane, count)] = moved;
+        }
+        numeric.singular[lane] = false;
+    }
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 2 * @as(u64, count));
 
     const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |session_row, lane| {
+        outcome.converged[session_row.index()] = !numeric.singular[lane];
+        outcome.iterations[session_row.index()] = 0;
+        if (numeric.singular[lane]) continue;
         const row = table[lanes.parameterRow(lane)];
         const branch = system.source_rows[row.source.index()];
         const delivered = response[laneIndex(branch, lane, count)];
@@ -154,8 +184,6 @@ pub fn run(
             output_resistance,
             input_resistance,
         });
-        outcome.converged[session_row.index()] = !numeric.singular[lane];
-        outcome.iterations[session_row.index()] = 0;
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * 3 * @sizeOf(f64));
 }

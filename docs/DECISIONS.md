@@ -1806,6 +1806,17 @@ device makes of volts that ideal sources give is a known current and no path (`a
 
 *Open.* The two that leave their point do so in the run behind it, on main too: a resistor of milli-ohms inside an island of femto- or picofarads, whose last digit is a millivolt of the level a step (`research/rounding/island352.cir`, `island974.cir`).
 
+**C20. A small signal at rest, and a period, have the island's charge as well.** (27 December 2026; found by `espice`.)
+*What went wrong.* `.tf`, `.sens` and `.hb` ended without an answer in every circuit with a node that only capacitors hold, wherever it lay: two in series were enough. Loud, but `.tf` wrote the numbers 0, 1 and -1 beside its NOT COMPLETE. The operating point had been C19's; the matrix they factor was not.
+*The rule.* They solve on C19's matrix (`charged.Closed`): a source that is moved slowly moves the island by its capacitors, and what does not feel the island is as if it were not there. Asked for only where the plain factor fails or the operating point's record says that nodes were afloat, so any other circuit has its bytes.
+- *`.tf`* (`operating_point.Resting`): of an output on an island the gain is the capacitors'; the resistance between two nodes of one island is what lies between them, and to anywhere else none that lasts: infinite. A run without an answer has no numbers.
+- *`.sens`*: the adjoint's entry in the charge's row is volts a coulomb, so a linear capacitor's charge at the point counts beside every device's current. *Not given,* and said so by NOT COMPLETE: how a transistor's own parameters move a level that hangs on its charge, for they are not differenced; and an alternating `.sens` beside an island.
+- *`.hb`* (`periodic/islands.zig`): at every sample the island's charge is the operating point's. It is looked for once Newton has failed or the mean has no factor. The row that gives way is kept and the balance judged by it, so an island that something feeds has no period.
+- *What feeds an island* from outside, by a current that is not nothing, leaves it without a rest: no answer, as before.
+*The line.* 900 drawn circuits, a third of them with a gate afloat: 9,760 slopes of `.tf` and `.sens` against differences of the operating point. 12 had no point, 12 have a slope that differs, all of an output on an island or with a gate on one: two on a false point (`pivtol=1e-20`, in the log), one by rounding, nine by 0.02 to 0.2%, where the point itself
+scatters by 1 to 3 microvolts. 150 drawn periods of `.hb`, none with an answer before: 134 waves within 0.1 mV of a transient's thirtieth period, 15 within 0.7 mV, one 36 mV off where 24 harmonics alone draw an edge; its harmonics are those of 96 asked within 0.1 mV.
+*Open.* `.pss` beside such capacitors.
+
 ## The small-signal analyses (plan phase 3)
 
 **SS1. A complex factor is two real planes, and its magnitude is ngspice's.**

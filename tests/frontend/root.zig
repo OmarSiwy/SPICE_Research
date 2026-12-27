@@ -1493,6 +1493,44 @@ test "an output between two nodes is one, whatever is asked of it" {
     try testing.expectApproxEqRel(@sqrt(variance), try last(run_to.results[run_to.results.len - 1], "onoise"), 1e-3);
 }
 
+test "a transfer and a sensitivity beside a node that only capacitors hold, and of its own level" {
+    // Oracle: by hand. The divider of r1 and r2 is as without the wire: 0.5, 500 ohm, 2 kohm, and by its resistors
+    // -/+ v r / (r1 + r2)^2. A wire between c1 and c2 keeps its charge, so a slow change moves it by c1 / (c1 + c2) = 3/4;
+    // it takes no current that lasts, so its resistance has no bound; and by its capacitors it goes with
+    // v c2 / (c1 + c2)^2 and -v c1 / (c1 + c2)^2. A wire with a resistor inside is one wire, of 250 fF to b and 750 fF to ground.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const divider = "afloat\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n";
+    const wire = "c1 b m 3p\nc2 m 0 1p\n";
+    const beside = try answer(arena.allocator(), divider ++ wire ++ ".tf v(b) v1\n.sens v(b)\n");
+    for ([_]f64{ 0.5, 500, 2e3 }, 0..) |want, column| try testing.expectApproxEqRel(want, beside.results[0].data[column], 1e-9);
+    for ([_][]const u8{ "v1", "r1", "r2" }, [_]f64{ 0.5, -2.5e-4, 2.5e-4 }) |name, want| try testing.expectApproxEqRel(want, try last(beside.results[1], name), 1e-6);
+    for ([_][]const u8{ "c1", "c2" }) |name| try testing.expectEqual(@as(f64, 0), try last(beside.results[1], name));
+
+    const own = try answer(arena.allocator(), divider ++ wire ++ ".tf v(m) v1\n.sens v(m)\n");
+    try testing.expectApproxEqRel(@as(f64, 0.375), own.results[0].data[0], 1e-9);
+    try testing.expectEqual(std.math.inf(f64), own.results[0].data[1]);
+    try testing.expectApproxEqRel(@as(f64, 2e3), own.results[0].data[2], 1e-9);
+    for ([_][]const u8{ "v1", "c1", "c2" }, [_]f64{ 0.375, 0.5 * 1e-12 / 16e-24, -0.5 * 3e-12 / 16e-24 }) |name, want| try testing.expectApproxEqRel(want, try last(own.results[1], name), 1e-6);
+
+    const inside = try answer(arena.allocator(), divider ++ "c1 b m 250f\nr3 m n 10\nc2 n 0 750f\n.tf v(n) v1\n.tf v(m,n) v1\n");
+    try testing.expectApproxEqRel(@as(f64, 0.125), inside.results[0].data[0], 1e-9);
+    try testing.expectApproxEqAbs(@as(f64, 0), inside.results[1].data[0], 1e-12);
+    try testing.expectApproxEqRel(@as(f64, 10), inside.results[1].data[1], 1e-9);
+}
+
+test "a transfer that has no answer has no number either" {
+    // Oracle: by hand. A source of current into a node that only a capacitor holds has no point at rest, whatever
+    // stands beside it: no gain, and nothing in the file that a script could take for one.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answerWith(arena.allocator(), &notes, "none\nv1 a 0 1\nr1 a 0 1k\ni1 0 m 0\nc1 m 0 1p\n.tf v(a) i1\n");
+    try testing.expectEqual(.failed, told.statuses[0]);
+    try testing.expectEqual(0, told.results[0].npoints);
+}
+
 test "an all-pass lattice has its zero in the right half, whichever node comes first" {
     // Oracle: by hand, `v(b,c) = (1 - s) / (1 + s)` in units of 1 / RC, of which each arm alone has no such zero; and at rest each
     // resistor's noise stands on its own node, `sqrt(8 k T R)` for the difference.
