@@ -26,7 +26,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `drawn_starts.py` | `.ic` inside subcircuits, in bodies in bodies, by parameters and through ports, against ngspice 47: the first instant and five moments after it, so it also guards the first step from given volts |
 | `rows.py` | writes a deck that is one kind of card over and over, coils, H, `.save`: what grows with the square of its count shows between two |
 | `ihp.py` | IHP's 130 nm kit, each device from its corner file against ngspice with the kit's own models, the resistors and the varactor compiled by `OPENVAF`; beside them small cards of our own, for the kit's hide what they do not use |
-| `makers.py` | ten parts of five makers, written for PSpice, from ngspice's own examples: at rest, small signal and transient against ngspice in its PSpice mode |
+| `makers.py` | ten parts of five makers, written for PSpice, from ngspice's own examples, put into our language by SPRack (`SPRACK=` a clone of the fork, built): at rest, small signal and transient against ngspice in its PSpice mode |
 | `refusals.py` | why other people's netlists are not read: `circuit-spice check` over a folder of them, the reasons counted |
 | `decks/sky130_inverter.sp` | two transistors of SkyWater's 130 nm process |
 
