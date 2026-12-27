@@ -1,6 +1,24 @@
 # Issues
 
-Faults that are known and not ours to mend, or not mended yet. What the research tried and why stands in `docs/research/INDEX.md`; what is open in our own code in `HANDOFF.md`.
+Faults that are known and not mended: ours first, then others'. What the research tried and why stands in `docs/research/INDEX.md`.
+What is found from 27 December 2026 on comes here and starts no work before the paper, unless it makes a published number wrong.
+
+## Ours: a wrong voltage without a warning
+
+All of them at a gate or a wire that nothing but capacitors holds.
+- **A wire that only shut devices or capacitors hold, with unequal resistances in it,** may be told at 0 V or off its charge: of 952 drawn circuits 448 are right, 167 wrong and 337 find no point, which is said. In `digital_pll` one wire stands 4.8 mV off and a net behind it 0.11 V (n1614: 0.379 V for 0.490), at rest and in the first nanosecond; the 24 nodes we compare move by 1.4 uV at most. Branch `let-go` mends it and is not ready: `HANDOFF.md`.
+
+- **A plain stage on a BSIM4 gate that only capacitors hold** is told 0 V where its charge says the supply: 130 of 1,526 drawn stages. Decks: `spice-work/saved-2026-12-27/sprack-let-go`.
+- **Two resistances in a row inside one gate** (`rgatemod=1 nqsmod=1` of BSIM-CMG): 0 V for 1.137 V. Deck: `research/stranger/operating_point/decks/11-finfet-gate-told-at-0.cir`.
+- **A weak leak, 1e8 to 1e12 ohm, on a wire with a loop in it:** 6 mV to 0.23 V off, 3 of 5,000.
+- **A `.tran` whose sources stand still leaves its right point** where a very small resistance ends on a very small capacitor: 1.3 V at 100 micro-ohm on 1 fF, 8 mV at 10 milliohm. The general "may drift" is said.
+- **`.option pivtol=1e-20 reltol=1e-9`** puts a floating gate at 0.428 V for 0.273 V.
+
+## Ours: no answer, and said so
+
+- **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
+- **A battery or an E source floating inside such a wire, and leaking BSIM4 gates on it:** 34 of 2,700 are refused.
+- **`.dc`, `.sens`, `.tf` and `.hb` beside a node that only capacitors hold** may end without an answer.
 
 ## OpenVAF-reloaded loses a term of a formula
 

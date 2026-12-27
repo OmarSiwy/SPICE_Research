@@ -54,6 +54,8 @@
         dontConfigure = true;
         dontStrip = true;
         # Release 47 does not compile without XSPICE: its warning that `rshunt` needs it names an option that only XSPICE declares.
+        # So this oracle passes over, without a word, rshunt, ramptime, noopalter, maxopalter, maxevtiter, autopartial, convlimit,
+        # convstep and convabsstep. Ask an ngspice with XSPICE for those (nixpkgs' 45).
         postPatch = ''
           sed -i '/^#else$/{N;/OPT_ENH_RSHUNT/{N;N;N;s/.*/#endif/}}' src/spicelib/analysis/cktsopt.c
           ! grep -A3 '^#else' src/spicelib/analysis/cktsopt.c | grep -q OPT_ENH_RSHUNT

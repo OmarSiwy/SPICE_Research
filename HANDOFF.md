@@ -2,6 +2,22 @@
 
 Written 23 December 2026, brought up to date in the morning of 26 December on the owner's own machine (Ryzen 9 3950X, 16 cores, RTX 3070, NixOS). It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
 
+**The way to the end, fixed on 27 December 2026, 15:00** (the owner: "dont reuse agents, launch new ones, so we can identify progress easily, and stop going in loops in development")
+
+Two rules. A helper has one task, is named after it, and ends with it; the next task gets a new one. A package has one look from outside and one correction, then it is merged or left out; what else is found is a line in `ISSUES.md` and starts nothing, unless it makes a published number wrong.
+
+| | Step | Who | Done when |
+|---|---|---|---|
+| 1 | The last merge before the measurement: `level-68`, `final-judge`, `dissection-stays`, `espice-records-4`, `hisim2-row` (all in), `judge-next` (in), `gate-level`, `mesh-asked`, `rest-signals`, `start-at-once` | who has them now, and then ends; `gate-at-zero` has one try at the plain BSIM4 stage | what has a head by 18:00 is in, the rest waits until after the paper; one gate |
+| 2 | The final measurement | `final-measurement` | each row of `research/final` read once, twice where the machine was disturbed |
+| 3 | The conformance suite for four programs | `four-programs` | the files, one run of each program, then the clock where the answers agree |
+| 4 | SPRack: the sixth fix; then PSpice's words out of the reader | `sprack` (its last), `pspice-words` | merged at Scouren's; the nine makers' files give the same numbers |
+| 5 | The paper | `paper` | the owner reads it |
+
+After the paper: what `ISSUES.md` lists, and first of all `let-go` f4af5e60 (note on `let-go-note`).
+
+**`let-go` is out of the last merge (27 December, 15:28).** It finds the right point of 946 of 952 circuits with wires that only shut devices hold, `main` of 448, and it mends 0.11 V in `digital_pll`. But `.ac`, `.noise`, `.tf` and `.tran` behind a point it had to weigh still use the ordinary matrix and are told wrong, exit 0, where `main` refuses (`rivals`; the lead ran the decks on the last form: `spice-work/rivals/afloat/let-go-5ac13578`), and so is a BSIM-CMG with `nqsmod=2` (`espice`, deck 12). What it wants: the matrix behind the point weighed as the point is.
+
 **Start here, in this order**
 
 1. Read this file, then `AGENTS.md`, `docs/ARCHITECTURE.md`, `PRIORITY.md`.
@@ -121,6 +137,11 @@ what must stay refused; two that judge should look at different circuits; the le
 Gate 154: `quiet-probe` (the eighth, the last), on batch-109. Gate 155: the second session's `probe-saved`, `warm-four` (four models no deck could name), `quiet-shunts` (`.option rshunt` made noise of its own: 1.41 times at 1 Hz in one deck, silent on main). `solver`: `let-go` (the wrong level of a wire on capacitors or on a leak; its table below; a new way since 14:43, which weighs the wire by what enters it from outside; one real layout,
 `digital_pll`, a headline, has a wire 4.8 mV off on main in silence, node n1793, and a net behind it 0.11 V off (n1614: 0.379 V for 0.490, ngspice 47 0.493), at rest and in the first nanosecond of its run: its numbers are taken anew behind `let-go`; `pc_frame` is right, the first word on it was the new way's own fault with MOS2's charge), then `dissection-stays` (package 2 without the dissection's removal), then `clean-solver-2` and `-3`, the torn solver only by rule 9's measure. SPRack v0.9.2 is released; a fifth fix waits for the owner's word. A gate that stopped at its lock alone is published by `release.sh`.
 
+**let-go, 27 December, 14:35.** Head 5ac13578 (`solver`). `sprack`: yes (wires with a weak leak 3 silent of 5,000, main 1,366; 20,000 of `floating_nodes.py` clean; decks in `spice-work/saved-2026-12-27/sprack-let-go`). `espice` holds it for one thing: a BSIM-CMG with `nqsmod=2` on a floating gate, which main refuses, is answered wrong in silence; a refusal is enough. 34 of 2,700 points that main finds are refused, loudly: one hour's look. The numbers of `espice` and `rivals` are still to come. With its merge the `* known:` lines of decks 1 to 5, 7 and 8 and the five seeds in `KNOWN` of `floating_nodes.py` go.
+**Behind it, silent before slow:** (1) a BSIM4 gate that only capacitors hold told 0 V where its charge says the supply, 130 of 1,526 plain stages, on main more; (2) `gate-level` (`vera`): idle resistors choose the state in 25 of 150 circuits, 0 with the mend: ten parts a step, one half sentence in the warning that is there; onto let-go; (3) nqs.cir, two resistances in a row, 0 V for 1.137; (4) `dissection-stays`; (5) a `.tran` that leaves its point where micro-ohms stand on femtofarads.
+**batch-111** has `espice-records-4` and `hisim2-row`; next `level-68` (HiSIM2, e0d32bb1, conflict in docs/REQUESTS.md alone; stranger `rivals`), `mesh-asked`, `start-at-once`.
+
+
 **The owner's answers of 27 December 2026, 13:25**, to the lead's list:
 - A deck runs at once, without a forecast, unless its transient is long; the choice of threads after a calibration is mended with it (KR7 changes): `start-at-once`, by `steps`.
 - ngspice may have its whole run of `layout_rw`: "right now is the night". Begun 13:27 in two settings, `work/final/night`.
@@ -128,10 +149,12 @@ Gate 154: `quiet-probe` (the eighth, the last), on batch-109. Gate 155: the seco
 - The fifth SPRack fix goes out and is merged: Scouren/SPRack 94, then into the fork's `main`.
 - openvaf-r's lost term is not reported; it stands in `ISSUES.md`.
 - "I only want to be able to read 1 dialect the ESpice Dialect": no word of HSPICE's or PSpice's enters the reader any more, other programs' netlists come by way of SPRack; what is in today (NL34 and some of HSPICE's names) is listed by `sprack`, and its removal is put to them.
-- The four-program bench: asked what "four dialect files" means; not begun.
+- The four-program bench: asked what "four dialect files" means; told that our reader reads one language and SPRack writes the others' files. **14:20: "now"**: `sprack` writes the conformance suite as SPRack Python and from it the netlists for circuit-spice, ngspice, Xyce and VACASK (`spice-work/four`); the clock comes behind the final measurement.
+- 14:20, "yes" twice: PSpice's words (NL34, some 70 lines) go out of the reader as soon as SPRack writes such netlists into ours, held by the nine makers' files; and a sixth SPRack fix, Xyce's smooth switch, goes out as the five before.
 
 **27 December, 13:35.** All helpers but the second session (closed at 13:25; the lead holds its branches: `warm-four` 9d11c03e, `level-68` ec613707) go on after the weekly limit of the evening before. Gate 155: batch-110 with `floating-state` 50837a34 (behind `espice`'s word) and `warm-four` (behind `rivals`'). Of 123 circuits compared with ngspice at
-every node (`work/final/nodes.json`) ten stand apart at the start: `caravel_clocking` has several points at rest and both programs' hold; `digital_pll` again behind `let-go`.
+every node (`work/final/nodes.json`) ten stand apart at the start: `digital_pll`: ngspice's start is not at rest (its `optran` stops at 10 us, those nets take 10 ms) and ours is right but for the net behind n1793; `caravel_clocking`, 1.2 V apart, is open: the lead's test of 3 ns is too short to say that both points hold, `steps` runs 10 ms.
+Gate 155 is through: `main` is bd40fd90 (14:23).
 
 **For the final measurement (found by `steps` in the records, 26 December).** No headline of section 4 ran as a user gets it: all went through `vs-driver` with `workers=` by hand and the bench's compiled-in machine file (a rented Xeon), a card and `window=12` pinned by hand for `layout_rw`; two calls are on no record (its 148 s on four cores among them).
 So: every headline through `circuit-spice` as typed, with an empty data folder; beside it `threads=1` and `threads=4` against ngspice on as many cores; the driver's number beside them as the engine's own; the caption says which, and the reading of the deck is in the user's number. `circuit-spice` has no word for a card: a number of a card is the engine's and says so.

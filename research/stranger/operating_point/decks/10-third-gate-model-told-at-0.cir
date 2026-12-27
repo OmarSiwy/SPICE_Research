@@ -1,6 +1,6 @@
 * BSIM4 rgatemod=3, its gate on 2 fF to 1.2 V, its line after the resistor's and the capacitor's: 0 V where a slow rise gives 0.600 V; with its line first it is 0.600; main ad266708 and floating-state 50837a34
 * rest: g0=0.600
-* known: 0 V told, the warning names the node
+* known: 0 V told, silent: the warning about such nodes does not come either, though it does in the other orders
 .model x nmos(level=54 toxe=1.8n toxp=1.5n toxm=1.8n k1=0.5 k2=-0.1 vth0=0.3 rgatemod=3 rshg=1)
 vdd vdd 0 1.2
 vin in 0 1.2

@@ -187,7 +187,7 @@ pub const Evaluator = struct {
             if (!std.math.isNan(evaluator.temperature)) return evaluator.temperature;
             return evaluator.refuse(.unknown, place, "no temperature stands yet where an .if is decided, as in ngspice: ask a parameter, and set the temperature by it", .{});
         }
-        return evaluator.refuse(.unknown, place, "no parameter is called '{s}'", .{evaluator.spelled(place)});
+        return evaluator.refuse(.unknown, place, "no parameter is called '{s}'{s}", .{ evaluator.spelled(place), builtins.elsewhere(evaluator.spelled(place)) });
     }
 
     /// Whether `name` is a `.model`, or the bins of one, to the evaluator's frame.
@@ -390,9 +390,9 @@ pub const Evaluator = struct {
     fn call(evaluator: *Evaluator, name: Key, arguments: []const f64, place: Place) Error!f64 {
         const written = evaluator.spelled(place);
         const own = evaluator.function(name) orelse {
-            const known = builtin(name) orelse return evaluator.refuse(.unknown, place, "no function is called '{s}'", .{written});
+            const known = builtin(name) orelse return evaluator.refuse(.unknown, place, "no function is called '{s}'{s}", .{ written, builtins.elsewhere(written) });
             const least, const most = known.takes();
-            if (arguments.len < least or arguments.len > most) return evaluator.refuse(.expression, place, "'{s}' takes {d} arguments, not {d}", .{ written, least, arguments.len });
+            if (arguments.len < least or arguments.len > most) return evaluator.refuse(.expression, place, "'{s}' takes {d} arguments, not {d}{s}", .{ written, least, arguments.len, if (arguments.len == 3) builtins.elsewhere(written) else "" });
             for (arguments) |argument| if (isFollowing(argument)) {
                 const into = evaluator.writes orelse return unwritten;
                 return try into.call(evaluator.arena, known, arguments) orelse evaluator.refuse(.unsupported, place, "'{s}' of what follows the circuit is not built", .{written});

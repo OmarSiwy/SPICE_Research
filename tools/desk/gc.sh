@@ -22,6 +22,7 @@ trash=$cache/.collected.$$; mkdir -p "$trash"
 for part in o h z tmp; do [ ! -e "$cache/$part" ] || mv "$cache/$part" "$trash/"; done
 # The compiled models come back from seed.sh's copy, before a build may start.
 seed=$d/../zig-seed; [ ! -d "$seed/o" ] || { cp -al "$seed/o" "$cache/"; for part in h z; do [ ! -e "$seed/$part" ] || cp -a "$seed/$part" "$cache/"; done; }
+mkdir -p "$cache/tmp" "$cache/c" # without tmp/ zig ends with "configuration failed: FileNotFound"
 flock -u 8; exec 8>&-
 nice -n 19 rm -rf "$cache"/.collected.*
 echo "collected ${size} GB; $(df --block-size=1G --output=avail "$cache" | tail -1 | tr -d ' ') GB free"

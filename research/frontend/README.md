@@ -12,6 +12,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `inverter.py` | switches a row of inverters of SkyWater's own transistors in the engine and ngspice, and gives the distance of the two outputs and the shift of every crossing |
 | `beyond.py` | holds the kits' devices where no bench of theirs goes: capacitances, leakage, saturation, heat, a corner |
 | `schematic.py` | reads a flat xschem drawing as data and gives its netlist, for `kits.py`: GlobalFoundries' benches are drawings |
+| `hisim2.py` | HiSIM2 as `level=68` against ngspice's own C: random cards, n and p, at rest, small signal, noise and a pulse |
 | `inside.py` | holds every value a model names of itself (`@m1[gm]`) against ngspice's, a device a case |
 | `monte-carlo.md` | the plan of Monte Carlo and mismatch: what the kits draw per device and per run, the card, what comes out, prices |
 | `forms.py`, `forms.md` | counts the forms of the values that follow a voltage or a current, in the decks the reader refuses and in the devices of both kits it refuses for them |
@@ -29,6 +30,8 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `makers.py` | ten parts of five makers, written for PSpice, from ngspice's own examples, put into our language by SPRack (`SPRACK=` a clone of the fork, built): at rest, small signal and transient against ngspice in its PSpice mode |
 | `refusals.py` | why other people's netlists are not read: `circuit-spice check` over a folder of them, the reasons counted |
 | `decks/sky130_inverter.sp` | two transistors of SkyWater's 130 nm process |
+
+**Which ngspice to ask.** Ours of the flake, 47, is built without XSPICE and drops these options without a word: `rshunt`, `ramptime`, `noopalter`, `maxopalter`, `maxevtiter`, `autopartial`, `convlimit`, `convstep`, `convabsstep`. nixpkgs' 45 has them, and POLY, TABLE and models through OSDI too; 47's own fixes are not in it.
 
 ```sh
 zig build frontend-driver -Doptimize=ReleaseFast -Dmodels=all --prefix <folder>

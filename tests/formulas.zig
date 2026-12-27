@@ -499,20 +499,21 @@ test "two cards that end alike are two where their nodes differ" {
 }
 
 test "PSpice's words are refused, for SPRack writes them in this language" {
-    // Oracle: the owner's yes of 27 December 2026 (docs/DECISIONS.md NL40): one language is read, and `sprack translate --from pspice
+    // Oracle: the owner's yes of 27 December 2026 (docs/DECISIONS.md NL41): one language is read, and `sprack translate --from pspice
     // --to espice` is the way in for a maker's file. A word that were passed over would be another circuit without a word.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
     for ([_][2][]const u8{
-        .{ "b1 a 0 v={if(1>2,3,4)}", "no function is called 'if'" },
-        .{ "b1 a 0 v={pwrs(2,3)}", "no function is called 'pwrs'" },
-        .{ "b1 a 0 v={stp(2)}", "no function is called 'stp'" },
-        .{ "b1 a 0 v={limit(2,0,1)}", "'limit' takes 2 arguments, not 3" },
-        .{ "b1 a 0 v={temp}", "no parameter is called 'temp'" },
-        .{ "b1 a 0 v={vt}", "no parameter is called 'vt'" },
-        .{ "s1 a 0 b 0 m\n.model m vswitch(von=1 voff=0)", "'vswitch' is no type of a model" },
-        .{ "d1 a 0 m\n.model n d(is=1)\n.model m ako:n d(rs=1)", "'ako:n' is no type of a model" },
+        .{ "b1 a 0 v={if(1>2,3,4)}", "no function is called 'if': it is PSpice's, and SPRack translates it" },
+        .{ "b1 a 0 v={pwrs(2,3)}", "no function is called 'pwrs': it is PSpice's" },
+        .{ "b1 a 0 v={stp(2)}", "no function is called 'stp': it is PSpice's" },
+        .{ "b1 a 0 v={limit(2,0,1)}", "'limit' takes 2 arguments, not 3: it is PSpice's" },
+        .{ "b1 a 0 v={temp}", "no parameter is called 'temp': it is PSpice's" },
+        .{ "b1 a 0 v={vt}", "no parameter is called 'vt': it is PSpice's" },
+        .{ "s1 a 0 b 0 m\n.model m vswitch(von=1 voff=0)", "'vswitch' is no type of a model this reader knows: it is PSpice's" },
+        .{ "d1 a 0 m\n.model n d(is=1)\n.model m ako:n d(rs=1)", "'ako:n' is no type of a model this reader knows: it is PSpice's" },
+        .{ "r1 a 0 m 1k\n.model m r(t_abs=-273.15)", "'t_abs' of a model of type r is not built: it is PSpice's" },
     }) |case| try refused(a, case[0], case[1]);
     // ngspice's own formulas take one `&` or `|` for two (`inpptree.c`).
     const deck = "one\nv1 a 0 2\nv2 b 0 3\nb1 c 0 v={s}\nr1 c 0 1k\n.op\n" ++ rest;
