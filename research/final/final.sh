@@ -1,24 +1,19 @@
 #!/bin/bash
-# final.sh <headlines|all|night>   the final measurement (final.py), a row at a time under `timed.sh all`; the log is final.log, the numbers final.jsonl.
-#   headlines   some 75 minutes     all   some 45     night   ngspice's whole run of layout_rw, 3.6 hours by projection
-# Only on the lead's call, with the machine given: single rows hold every other job for up to half an hour, where timed.sh wants five minutes.
-# It does not begin beside a program that the halt will not take, and says a row void that does not end ALONE with exit 0; `final.sh <part> again` runs those once more.
+# final.sh <row>... | all | table   the final measurement (final.py) on a machine that others use, a row at a time, the rows in the order given; the log is final.log, the numbers final.jsonl.
+# It takes both groups of four cores that timed.sh keeps, 0 to 7: our own builds move to the others meanwhile, and nothing is halted. A row can be stopped and asked again, and counts by its last run.
+# Before it, beside other work and once: the steps of before.py.
 C=$(cd "$(dirname "$0")" && pwd); W=${WORK:-/home/omare/Documents/Projects/Ongoing/spice-work/claude/work}; export FINAL_OUT=${FINAL_OUT:-$W/final}
-mkdir -p "$FINAL_OUT"; l=$FINAL_OUT/final.log; cd "$FINAL_OUT" || exit 1; part=$1; again=$2
-echo "=== $(date) $part $again" >> $l; trap 'echo "FINAL ${part} ENDED $(date +%T)" | tee -a $l' EXIT
-python3 $C/final.py files | tee -a $l; [ "${PIPESTATUS[0]}" = 0 ] || exit 1
-python3 -I $C/theirs.py | tee -a $l
-[ "${PIPESTATUS[0]}" = 0 ] || [ -n "$ANYWAY" ] || { echo "NOT BEGUN: a program that the halt will not take is at work" | tee -a $l; exit 1; }
+[ -n "$1" ] || { sed -n 2,5p "$C/final.sh"; exit 1; }
+mkdir -p "$FINAL_OUT"; l=$FINAL_OUT/final.log; cd "$FINAL_OUT" || exit 1
+[ "$1" != table ] || exec python3 -B "$C/final.py" table
+python3 -B "$C/final.py" files | tee -a "$l"; [ "${PIPESTATUS[0]}" = 0 ] || exit 1
+d=$W/build; . "$d/cores.sh"; exec 7> "$d/group0.lock" 6> "$d/group1.lock"; flock 7; flock 6; touch "$d/used/0" "$d/used/1"
+trap 'rm -f "$d/used/0" "$d/used/1"; repin 6>&- 7>&-; echo "ENDED $(date "+%d %T")" | tee -a "$l"' EXIT; repin 6>&- 7>&-
+echo "=== $(date) $*" >> "$l"
 row() {  # <name in final.jsonl> <words of final.py run>
   name=$1; shift
-  if [ -n "$again" ]; then grep "\"row\": \"$name\", \"verdict\"" final.jsonl | tail -1 | grep -q "exit 0 ALONE" && return 0; fi
-  $W/build/timed.sh all python3 $C/final.py run "$@" > row.txt 2>&1; code=$?
-  cat row.txt >> $l; python3 $C/final.py verdict "$name" "exit $code $(tail -1 row.txt)"; echo "== $name: exit $code $(date +%T) $(tail -1 row.txt | cut -c1-60)" | tee -a $l
+  python3 -B "$C/final.py" run "$@" > row.txt 2>&1 6>&- 7>&-; code=$?
+  cat row.txt >> "$l"; python3 -B "$C/final.py" verdict "$name" "exit $code"; echo "== $name: exit $code $(date +%T)" | tee -a "$l"
 }
-case $part in
-  headlines) for r in logic_10k drawn_10k drawn_10k_2ns logic_10k_awake asap7_4000 asap7_1000 pll_settled pll grid_1m ibmpg6 layout_rw; do row $r $r; done ;;
-  all) for k in 0 1 2 3 4 5 6 7; do row "piece $k" all $k 8; done ;;
-  night) row layout_rw_night layout_rw_night ;;
-  *) sed -n 2,6p "$C/final.sh"; exit 1 ;;
-esac
-python3 $C/final.py table | tee -a $l
+if [ "$1" = all ]; then for k in 0 1 2 3 4 5 6 7; do row "piece $k" all $k 8; done; else for r in "$@"; do row "$r" "$r"; done; fi
+python3 -B "$C/final.py" table | tee -a "$l"

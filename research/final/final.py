@@ -3,18 +3,24 @@
     python3 final.py list [row]...      every call as it would be typed; starts nothing
     python3 final.py time [row]...      how long each row takes, by the old records; starts nothing
     python3 final.py files              what is missing of programs and decks; starts nothing
-    python3 final.py run <row> [turns]  one row, under timed.sh all (final.sh); a line a run into final.jsonl
+    python3 final.py run <row> [turns]  one row, by final.sh; a line a run into final.jsonl
     python3 final.py read [row]...      `circuit-spice check` over the decks: whether each is read, and how large it is; `read all` over the table's 152
-    python3 final.py verdict <row> <the last line of timed.sh>
+    python3 final.py verdict <row> <how the run ended: exit 0>
     python3 final.py table              what final.jsonl holds, a row a headline
+`before.py` makes, beside other work and without a clock, what this file goes by: the careful runs, who ends which circuit today, which settings are worth a race.
 Beside the headlines: `run all <k> <of>` one piece of the coverage table's 174 rows, by the command and by whichever of ngspice's settings the old table had
 fastest; `run layout_rw_night` ngspice's whole run of the layout, once.
 
-Ours: `circuit-spice deck.cir out=o.raw format=raw`, with an empty data folder, so that no calibration is found: `typed`, on all 32 threads of the machine, as
-many as it likes; `t1` and `t4` with threads=1 on one core and threads=4 on the four of one cache. `check` reads the deck and builds it once: what a user's number
-holds before the forecast. `d1` and `d4`: the engine's own number, `vs-driver`'s build and run, nothing read, written or foretold.
+Ours: `circuit-spice deck.cir out=o.raw format=raw`, with an empty data folder, so that no calibration is found: `typed`, on the four cores or the eight that a free machine would give the deck (`few`); `t1` and `t4` with threads=1 on one core and
+threads=4 on the four of one cache. `check` reads the deck and builds it once: what a user's number holds before the run. `d1` and `d4`: the engine's own number, `vs-driver`'s build and run, nothing read or written.
+A machine in use: nothing of anybody is halted. final.sh keeps our own builds off cores 0 to 7, as timed.sh does; beside every run stands what others did on its cores and their second threads, and one with over a tenth of a core of it (0.3 where it takes over
+30 s) is run again and counts in no median. `c1` and `c4` are `t1` and `t4` once more in the same turns: where they lie over a hundredth from them the row says NOT DECIDED. The processors' seconds stand beside the wall's.
 ngspice 47: the same deck but for its `.options`, `ngspice -b -r n.raw deck.cir`; KLU, with `bypass=1` and without, one core (serial build) and four (OpenMP, 4 threads).
-The first turn runs every setting; the others the fastest of each number of cores, and what came within 15% of it. A setting whose waveform is not the default's is out.
+Every setting that `before.py race` did not find far behind runs twice: KLU, KLU with `bypass=1` and Sparse on one core and on four threads, KLU on eight. Then those stay that came within 15% of the fastest on as many cores or fewer. One that takes 1.3 times
+as long as the fastest so far is stopped there and is out.
+The judge is neither side as typed. For the headlines it is a careful run by both programs, which have to agree within a tenth of what counts as wrong, or the row is not compared (`before.py careful`); for the circuits of the table ngspice's careful
+run alone (research/coverage/fine), which is the harder judge for us. It goes by the coverage table's own rule (`coverage.wrong`, `coverage.moves`): wrong is over 0.5% of a node's own swing, root mean square over
+400 even times, and over twice as far as the other side; or a swing off by a tenth where the other's is not. A setting that is wrong is out; where we are, the row says so. An operating point is held in volts, so 5 mV are allowed there.
 Times are of the whole process, reading and writing in it, on both sides; ngspice's own "Total analysis time" is kept beside. Decks and answers lie in /dev/shm.
 No run counts by its clock alone: its exit code is 0, it says what it should, and its answer has the length its card asks for (`whole`).
 $FINAL: the program (work/bin/final: bin/circuit-spice, bin/vs-driver, commit), built with
@@ -24,6 +30,7 @@ import glob
 import hashlib
 import json
 import os
+import random
 import re
 import shutil
 import statistics
@@ -32,6 +39,9 @@ import subprocess
 import sys
 import tempfile
 import time
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../coverage"))
+import run as coverage  # noqa: E402
 
 P = "/home/omare/Documents/Projects/Ongoing/spice-work"
 W = P + "/claude/work"
@@ -42,7 +52,12 @@ KEPT = os.path.join(OUT, "final.jsonl")
 C, A, D = P + "/coverage/decks/", P + "/rivals/try/awake/", W + "/decks/"
 F = os.path.join(OUT, "decks/")  # decks.py writes them: the FinFETs, and digital_pll from its settled state
 RUN = round(time.time())  # which process wrote a line: a row that runs again counts by its last
-WORST = 0.005  # the root mean square over a node's own swing, of the worst node (research/coverage/run.py, `wrong`): over it the two are not one waveform
+WRONG = 5e-3  # `coverage.wrong`
+DELAY = 0.01  # of the delay, by which a side may miss it before its row wants a setting of its own
+AGREE = WRONG / 10  # as far as the two careful runs of a headline may lie apart
+SLOWER, BEHIND = 1.15, 1.3  # a setting stays within the first of the fastest, and is stopped at the second
+FAR = 1.5  # times the least instructions: instructions are no seconds, so more than `SLOWER`
+LONGEST = 900  # seconds for a circuit that may have no end
 
 # ngspice's seconds: None where nobody raced it or it never ended, False where the setting has no meaning (no device to pass by)
 # name: (headline, ngspice's deck, the driver's, turns, old seconds of ngspice: [1 core, bypass; 4 threads, bypass], old seconds of ours: t1, t4, note)
@@ -60,39 +75,80 @@ ROWS = {
     "layout_rw": ("layout_rw, 19.4 ns", D + "layout_rw.cir", D + "layout_rw.txt", 2, (13_000, None, None, None), (360, 148), "ours on one thread by layout_100k's ratio, 2.4"),
     "layout_rw_night": ("layout_rw by ngspice, whole", D + "layout_rw.cir", D + "layout_rw.txt", 1, (13_000, None, None, None), (360, 148), "3.6 hours, projected; never run whole"),
 }
+RIGHT = "_right"  # the same deck, each side at the cheapest setting that keeps its delay within `DELAY` of the careful run's (`before.py settings`)
+ROWS |= {row + RIGHT: (ROWS[row][0] + ", each side at its cheapest setting with the right delay", *ROWS[row][1:]) for row in ("asap7_4000", "asap7_1000")}
+# Held-out circuits of which somebody read something in a log: named in the table, and no judge of anything that was decided.
+SEEN = ("opamp_741", "cram", "ram2k", "buck_converter", "line_driver", "pll_with_loop", "power_grid_ibm", "ring")
 # No row can hold these: the command has no word for a card. They stay the driver's, and the caption says so.
 CARD = ["evaluate=cuda", "window=12"]
-SETTINGS = {"n1": (0, " klu acct"), "n1b": (0, " klu acct bypass=1"), "n4": (4, " klu acct"), "n4b": (4, " klu acct bypass=1"), "s1": (0, " acct"), "s4": (4, " acct")}  # s: Sparse 1.3
-OURS = ("typed", "t1", "t4", "check", "d1", "d4")
+SETTINGS = {"n1": (0, " klu acct"), "n1b": (0, " klu acct bypass=1"), "n4": (4, " klu acct"), "n4b": (4, " klu acct bypass=1"), "n8": (8, " klu acct"), "s1": (0, " acct"), "s4": (4, " acct")}  # s: Sparse 1.3
+OURS = ("typed", "t1", "t4", "check", "d1", "d4", "c1", "c4")  # c1 and c4: t1 and t4 once more, which say how far two runs of one thing lie apart
+DISTURBED, LONG = (0.1, 0.3), 30  # of a core, others' work beside a run, and beside one of over so many seconds
 
 
 def ways_of(row):
     """Our ways and ngspice's settings for a row: what `list` shows and what `run` runs."""
-    old = ROWS[row][4]
     if row.endswith("night"):
         return ("typed",), ("n1",)
     if row == "layout_rw":
         return OURS, ()  # its ngspice is a night of its own
-    # Four threads that never ended are not asked again.
-    return OURS, tuple(w for w in SETTINGS if w[0] == "n" and not (old[2] is None and SETTINGS[w][0]) and not (w[2:] and old[1] is False))
+    ours = [w for w in OURS if w[0] != "d" or not row.endswith(RIGHT)]  # the driver has no word for a tolerance
+    return tuple(ours), tuple(w for w in SETTINGS if family(w) not in behind(row) and not (w[2:] and ROWS[row][4][1] is False))
+
+
+def family(way):
+    """The serial setting that a threaded one is of: they do the same work."""
+    return way[0] + "1" + way[2:]
+
+
+def behind(row):
+    """The settings that `before.py race` found over `FAR` times the instructions of the least, or did not see end."""
+    took = kept("race").get(row.removesuffix(RIGHT), {})
+    least = min((v for v in took.values() if isinstance(v, (int, float))), default=0)
+    return {w for w, v in took.items() if not isinstance(v, (int, float)) or v > FAR * least}
 
 
 def circuits():
-    """The rows of the coverage table as rows of this one: name to (deck, turns, ngspice's ways, seconds of one turn)."""
-    found = {}
-    for path in sorted(glob.glob(P + "/coverage/results-34/*.json")):
-        name, record = os.path.basename(path)[:-5], json.load(open(path))
-        took = {k: v["seconds"] for k, v in record["ngspice"].items() if v.get("whole") and v.get("seconds")}
-        ours = {k: v["seconds"] for k, v in record["core"].items() if v.get("status") == "complete"}
+    """The rows of the coverage table that both sides end, as rows of this one: name to (deck, turns, ngspice's ways, seconds of one turn)."""
+    found, typed, again = {}, kept("typed"), kept("asked")
+    for name, record in records().items():
+        if not deck_path(name) or enders(name, record) != (True, True):
+            continue
         ways = []
         for solver, letter in (("KLU", "n"), ("Sparse", "s")):
-            ways += [(took[k], letter + ("4" if "4" in k else "1")) for k in (solver, solver + ", 4") if k in took]
+            ways += [(v["seconds"], letter + n) for n, v in (("1", record["ngspice"].get(solver)), ("4", record["ngspice"].get(solver + ", 4"))) if v and v.get("whole") and v.get("seconds")]
+        ways = ways or [(t, w[0] + n) for w, t in again[name].items() if w in ("n1", "s1") and isinstance(t, (int, float)) for n in "14"]
         best = [min(w for w in ways if w[1][1] == n) for n in "14" if any(w[1][1] == n for w in ways)]
-        if not best or not {"1", "4"} <= ours.keys() or not os.path.exists(C + name + ".cir"):  # a circuit held out has its deck elsewhere
-            continue
-        turn = sum(t for t, _ in best) + ours["1"] + 2 * ours["4"]
-        found[name] = (C + name + ".cir", 1 if turn > 30 else 3, [w for _, w in best], turn)
+        ours = [v["seconds"] for v in (record["core"].get("1"), record["core"].get("4")) if v and v.get("status") == "complete"] or [typed[name][1]]
+        turn = sum(t for t, _ in best) + ours[0] + 2 * ours[-1]
+        ways = [w for _, w in best]
+        if name.endswith(".tran") and record["transistors"] >= coverage.MANY and "n1b" not in behind(name):
+            ways += ["n1b", "n4b"]  # what passes a device by is the faster of the two only there
+        found[name] = (deck_path(name), 1 if turn > 30 else 3, ways, turn)
     return found
+
+
+def kept(name):
+    """What `before.py` left in $FINAL_OUT/<name>.json."""
+    path = f"{OUT}/{name}.json"
+    return json.load(open(path)) if os.path.exists(path) else {}
+
+
+def deck_path(name):
+    """The deck of a circuit of the table: the table's own, or the one `decks.py` wrote in its place. None for a circuit held out, whose deck lies elsewhere."""
+    return next((path for path in (F + name + ".cir", C + name + ".cir") if os.path.exists(path)), None)
+
+
+def records():
+    """The coverage table's old records by circuit and analysis."""
+    return {os.path.basename(path)[:-5]: json.load(open(path)) for path in sorted(glob.glob(P + "/coverage/results-34/*.json"))}
+
+
+def enders(name, record):
+    """Who ends this circuit whole: ours by today's program (`before.py typed`; the old record where that has not run), ngspice by the record or by `before.py ask`."""
+    typed, asked = kept("typed").get(name), kept("asked").get(name, {})
+    ours = typed[0] == "whole" if typed else {"1", "4"} <= {k for k, v in record["core"].items() if v.get("status") == "complete"}
+    return ours, any(v.get("whole") and v.get("seconds") for v in record["ngspice"].values()) or any(isinstance(asked.get(w), (int, float)) for w in ("n1", "s1"))
 
 
 def deck_of(path, options=""):
@@ -106,10 +162,30 @@ def deck_of(path, options=""):
     return body.rstrip("\n") + "\n" + (f".options{options}\n" if options else "") + asked[0] + "\n.save " + " ".join(dict.fromkeys(re.sub(r"\bv[ri]\(", "v(", nodes[1]).split())) + "\n.end\n"
 
 
-def ours_of(row):
-    """The deck of a row for our command: ngspice's own, but where that one names a compiled model and `decks.py` wrote ours beside it."""
-    beside = ROWS[row][1].removesuffix(".cir") + ".ours.cir"
-    return beside if os.path.exists(beside) else ROWS[row][1]
+def asked_of(path):
+    """The analysis that a deck's `.control` block asks for, as it stands there."""
+    return re.search(r"(?m)^ *((?:op|dc|ac|tran|noise)\b.*)$", open(path).read().partition("\n.control")[2])[1].strip()
+
+
+def beside(path):
+    """The deck at `path` for our command: ngspice's own, but where that one names a compiled model and `decks.py` wrote ours beside it."""
+    ours = path.removesuffix(".cir") + ".ours.cir"
+    return ours if os.path.exists(ours) else path
+
+
+def swings(row):
+    """Whether a circuit swings by itself, so that its phase is nobody's fault."""
+    return "pll" in row or any(c["name"] == row.rsplit(".", 1)[0] and "drive=autonomous" in c["is"] for c in coverage.CIRCUITS)
+
+
+def finer(path, way, options, part):
+    """The deck of `path` as `way` takes it, at `options` and in steps of at most a `part`th of ngspice's own longest."""
+    source, asked = path if way in SETTINGS else beside(path), asked_of(path)
+    text = deck_of(source, SETTINGS.get(way, (0, ""))[1] + " " + options)
+    if asked.startswith("tran"):
+        _, step, end, *more = asked.split()
+        text = text.replace(f".{asked}\n", f".tran {step} {end} 0 {min(float(step), float(end) / 50) / part:.6g}{' uic' if 'uic' in more else ''}\n")
+    return text
 
 
 def compiled(path):
@@ -120,14 +196,26 @@ def compiled(path):
 def call(row, way, deck=None):
     """The words of one run, the cores it is held to, and the lines of its .spiceinit."""
     if way in ("typed", "check"):
-        return ["circuit-spice", "deck.cir", "out=o.raw", "format=raw"] if way == "typed" else ["circuit-spice", "check", "deck.cir"], "0-31", ""
-    if way in ("t1", "t4"):
-        return ["circuit-spice", "deck.cir", "out=o.raw", "format=raw", f"threads={way[1]}"], "0" if way == "t1" else "0-3", ""
+        return ["circuit-spice", "deck.cir", "out=o.raw", "format=raw"] if way == "typed" else ["circuit-spice", "check", "deck.cir"], "0-3" if few(deck or ROWS[row][1]) else "0-7", ""
+    if way[0] in "tc":
+        return ["circuit-spice", "deck.cir", "out=o.raw", "format=raw", f"threads={way[1]}"], "0" if way[1] == "1" else "0-3", ""
     if way in ("d1", "d4"):
         return ["vs-driver", ROWS[row][2], "o.txt", f"workers={way[1]}", "repeats=1"], "0" if way == "d1" else "0-3", ""
     threads, _ = SETTINGS[way]
     start = (f"set num_threads={threads}\n" if threads else "") + "".join(f"osdi {path}\n" for path in compiled(deck or ROWS[row][1]))
-    return ["ngspice", "-b", "-r", "n.raw", "deck.cir"], "0-3" if threads else "0", start
+    return ["ngspice", "-b", "-r", "n.raw", "deck.cir"], f"0-{threads - 1}" if threads else "0", start
+
+
+def few(path):
+    """Whether a free machine would give the deck four cores of one cache and not eight (KR8, KR12): up to 8,000 devices, current sources among them. Held to those cores the command takes as many by itself."""
+    return sum(line[:1].lower() in "mqdjzniegfhbst" for line in open(path, errors="replace").read().partition("\n.control")[0].split("\n")[1:]) <= 8_000
+
+
+def busy(cores):
+    """Seconds of work that the kernel has booked on these cores and their second threads."""
+    first, _, last = cores.partition("-")
+    mine = {f"cpu{c + more}" for c in range(int(first), int(last or first) + 1) for more in (0, os.cpu_count() // 2)}
+    return sum(sum(int(w[k]) for k in (1, 2, 3, 6, 7)) for w in (line.split() for line in open("/proc/stat")) if w[0] in mine) / os.sysconf("SC_CLK_TCK")
 
 
 def raw(path):
@@ -143,37 +231,62 @@ def raw(path):
     return {name: values[k::width] for k, name in enumerate(names)}
 
 
-def apart(a, b):
-    """How far two answers are apart: the root mean square over each node's own swing (1 mV at the least), of the worst node, and the worst single distance. A transient
-    at every time either has; a sweep row by row, a complex one in both its parts; one point in volts (as research/coverage/run.py, `apart`). None where the two cannot be laid over each other (a noise, whose columns have other names)."""
-    names = [n for n in a if n in b and n.startswith("v(")]
-    if not names:
-        return None
-    if "time" not in a or "time" not in b:
-        if len(a[names[0]]) != len(b[names[0]]):
-            return None
-        pairs = [(a[n], b[n]) for n in names]
-        if isinstance(a[names[0]][0], complex):
-            pairs = [([getattr(v, part) for v in x], [getattr(v, part) for v in y]) for x, y in pairs for part in ("real", "imag")]
-        far = [[abs(p - q) / (max(max(x) - min(x), 1e-3) if len(x) > 1 else 1.0) for p, q in zip(x, y)] for x, y in pairs]
-        return max((sum(v * v for v in off) / len(off)) ** 0.5 for off in far), max(max(off) for off in far)
-    ta, tb = a["time"], b["time"]
+def rows_of(path, answer):
+    """An answer as the careful runs are kept: a row a point, its scale first, then what the deck's `wrdata` line names, a complex node by its parts."""
+    words = re.search(r"(?m)^ *wrdata \S+ (.*)$", open(path).read())[1].lower().split()
+    first = next(iter(answer))
+    columns = [[0.0] * len(answer[first]) if first in words else [getattr(v, "real", v) for v in answer[first]]]
+    for word in words:
+        part = re.match(r"v([ri])(\(.*\))$", word)
+        columns.append([getattr(v, {"r": "real", "i": "imag"}[part[1]]) for v in answer["v" + part[2]]] if part else answer[word])
+    return [list(row) for row in zip(*columns)]
 
-    def at(times, values, moments):
-        out, k = [], 0
-        for t in moments:
-            while k + 2 < len(times) and times[k + 1] < t:
-                k += 1
-            span = times[k + 1] - times[k]
-            out.append(values[k] + (values[k + 1] - values[k]) * min(1.0, max(0.0, (t - times[k]) / span)) if span > 0 else values[k + 1])
-        return out
-    moments = sorted(set(ta) | set(tb))
-    square = worst = 0.0
-    for n in names:
-        swing = max(max(a[n]) - min(a[n]), 1e-3)
-        off = [abs(x - y) / swing for x, y in zip(at(ta, a[n], moments), at(tb, b[n], moments))]
-        square, worst = max(square, (sum(v * v for v in off) / len(off)) ** 0.5), max(worst, max(off))
-    return square, worst
+
+def judged(row, path, answer):
+    """How far an answer is from the careful run: `error` as [most, root mean square] and, of a transient, how far its swing is off. Of a circuit that swings
+    by itself the period's error stands for both, for when it started is no fault. None where the row has no careful run, or two that do not agree."""
+    kind, rows, own = asked_of(path).split()[0], rows_of(path, answer), kept("careful/" + row.removesuffix(RIGHT))
+    if own.get("agree") is not None:
+        truth, two = own["rows"] if own["agree"] <= AGREE else [], False
+    else:  # the coverage table's: of a circuit that the two programs start from different points it has one from either, and the nearer counts
+        name, word = os.path.basename(path)[:-4].rsplit(".", 1) if path.startswith(C) else (row, "")
+        truth, two = coverage.truth_of(name, word, rows), os.path.exists(f"{coverage.ROOT}/fine/{name}.{word}.other.json")
+    if not truth:
+        return None
+    error = coverage.apart(kind, rows, truth)
+    swing, period = coverage.moves(rows, truth) if kind == "tran" else (None, None)
+    return {"error": [period] * 2 if swings(row) and period is not None else error, "swing": swing, "delay": late(rows, truth) if kind == "tran" and error else None, "two points": two}
+
+
+def crossings(rows, middles):
+    """When each saved node first crosses its middle; None for one that does not."""
+    first = []
+    for k, middle in enumerate(middles, 1):
+        found = next((i for i in range(1, len(rows)) if (rows[i - 1][k] - middle) * (rows[i][k] - middle) <= 0 and rows[i - 1][k] != rows[i][k]), None) if middle is not None else None
+        first.append(None if found is None else rows[found - 1][0] + (middle - rows[found - 1][k]) / (rows[found][k] - rows[found - 1][k]) * (rows[found][0] - rows[found - 1][0]))
+    return first
+
+
+def late(rows, truth):
+    """By how much of itself one delay is off, and that delay in seconds: from the first saved node that crosses the middle of its swing to the last one that does so for the first time, both as the careful run has them.
+    None where fewer than two nodes swing by a tenth of the widest."""
+    columns = list(zip(*truth))[1:]
+    swing = [max(c) - min(c) for c in columns]
+    fine = crossings(truth, [(max(c) + min(c)) / 2 if s > 0.1 * max(swing) else None for c, s in zip(columns, swing)])
+    order = sorted((t, k) for k, t in enumerate(fine) if t is not None)
+    if len(order) < 2 or not order[-1][0] > order[0][0]:
+        return None
+    (start, a), (end, z) = order[0], order[-1]
+    mine = crossings(rows, [(max(columns[k]) + min(columns[k])) / 2 if k in (a, z) else None for k in range(len(columns))])
+    return None if mine[a] is None or mine[z] is None else [(mine[z] - mine[a]) / (end - start) - 1, end - start]
+
+
+def wrong(one, other):
+    """The coverage table's rule for `one` beside `other`, both by `judged`: an answer that cannot be laid over the careful run is wrong too."""
+    if not one:
+        return False
+    still = lambda j: bool(j and j["swing"] and j["swing"] > 0.1)
+    return one["error"] is None or still(one) and not still(other) or coverage.wrong(one["error"], other and other["error"])
 
 
 def whole(where, deck, answer):
@@ -192,13 +305,16 @@ def whole(where, deck, answer):
     return points
 
 
-def once(row, way, folder, deck=None):
-    """One run in a folder of its own, by a fresh copy of the program: seconds of the process, its own seconds, cores at work, the answer's file."""
+def once(row, way, folder, deck=None, limit=None):
+    """One run in a folder of its own, by a fresh copy of the program: seconds of the process, its own seconds, cores at work, the answer's file. One stopped at `limit` seconds is `over`."""
     words, cores, start = call(row, way, deck)
     here = os.path.join(folder, way)
     os.makedirs(here + "/data", exist_ok=True)
+    if row.endswith(RIGHT) and not os.path.exists(here + "/deck.cir"):
+        own = kept("settings")[row.removesuffix(RIGHT)]["ngspice" if way in SETTINGS else "ours"]
+        open(here + "/deck.cir", "w").write(finer(ROWS[row][1], way, own["options"], own["part"]))
     if not os.path.exists(here + "/deck.cir") and way[0] != "d":
-        open(here + "/deck.cir", "w").write(deck_of(deck or (ROWS[row][1] if way in SETTINGS else ours_of(row)), SETTINGS[way][1] if way in SETTINGS else ""))
+        open(here + "/deck.cir", "w").write(deck_of((lambda path: path if way in SETTINGS else beside(path))(deck or ROWS[row][1]), SETTINGS[way][1] if way in SETTINGS else ""))
     if start:
         open(here + "/.spiceinit", "w").write(start)
     program = {"circuit-spice": FINAL + "/bin/circuit-spice", "vs-driver": FINAL + "/bin/vs-driver", "ngspice": NG_OMP if SETTINGS.get(way, (0,))[0] else NG}[words[0]]
@@ -206,10 +322,15 @@ def once(row, way, folder, deck=None):
     copy = shutil.copy(program, os.path.join(here, "bin", words[0]))  # a new file each turn: one keeps its pages, and unlucky ones cost time
     for old in glob.glob(here + "/[on].*"):
         os.remove(old)
-    before, began = os.times(), time.perf_counter()
-    done = subprocess.run(["taskset", "-c", cores, copy, *words[1:]], cwd=here, capture_output=True, text=True, errors="replace",
-                          env={"HOME": here + "/data", "XDG_DATA_HOME": here + "/data", "PATH": "/usr/bin"})
+    before, work, began = os.times(), busy(cores), time.perf_counter()
+    try:
+        done = subprocess.run(["taskset", "-c", cores, copy, *words[1:]], cwd=here, capture_output=True, text=True, errors="replace", timeout=limit,
+                              env={"HOME": here + "/data", "XDG_DATA_HOME": here + "/data", "PATH": "/usr/bin"})
+    except subprocess.TimeoutExpired:
+        return {"seconds": limit, "own": None, "cores": 0, "over": True}, None
     took, after = time.perf_counter() - began, os.times()
+    spent = after.children_user + after.children_system - before.children_user - before.children_system
+    others = max(0.0, busy(cores) - work - spent) / took
     if done.returncode:
         sys.exit(f"{row} {way}: exit {done.returncode}: {(done.stdout + done.stderr)[-400:]}")
     own = None
@@ -233,85 +354,102 @@ def once(row, way, folder, deck=None):
         if not answer:
             sys.exit(f"{row} {way}: no answer was written: {(done.stdout + done.stderr)[-300:]}")
         points = whole(f"{row} {way}", open(here + "/deck.cir").read(), raw(answer))
-    return {"seconds": took, "own": own, "cores": (after.children_user - before.children_user) / took} | ({"points": points} if way != "check" and way[0] != "d" else {}), answer
+    return {"seconds": took, "own": own, "cores": spent / took, "spent": spent, "others": others} | ({"points": points} if way != "check" and way[0] != "d" else {}), answer
 
 
 def keep(row, way, turn, found):
     open(KEPT, "a").write(json.dumps({"row": row, "way": way, "turn": turn, "run": RUN, "commit": open(FINAL + "/commit").read().split()[0]} | found) + "\n")
 
 
+def count_of(way):
+    return SETTINGS[way][0] or 1
+
+
+def fastest(took, way):
+    """The least median among the settings on as many cores as `way` or fewer; None where none has run."""
+    return min((statistics.median(t) for w, t in took.items() if w in SETTINGS and count_of(w) <= count_of(way)), default=None)
+
+
+def quiet(run):
+    return run.get("others", 0) <= DISTURBED[run["seconds"] > LONG]
+
+
+def race(row, ours, settings, turns, deck=None, more={}):
+    """Runs `ours` and ngspice's `settings` in turns, on a machine that others use, until each has `turns` quiet runs, or four times as many turns were asked; keeps a line a run, the disturbed ones too.
+    A setting has two quiet runs before it can fall out for being slower, and falls out at once where it is stopped, fails or is wrong. One of ours that fails is out too, and the row goes on: the table counts it as lost."""
+    path, name = deck or ROWS[row][1], ("all " if deck else "") + row
+    with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="final.") as folder:
+        took, out, judges, first, bytes_, wanted = {}, set(), {}, None, None, turns
+        for turn in range(4 * turns + 1):
+            ways = [w for w in (*ours, *settings) if w not in out and len(took.get(w, ())) < (1 if row == "layout_rw" and w[-1] == "1" else wanted)]
+            if turns == 1 and turn and not ways and wanted == 1 and any(abs(fastest(took, "n8") / statistics.median(took[w]) - 1) < 0.1 for w in ours if w in took and fastest(took, "n8")):
+                wanted, ways = 2, [w for w in (*ours, *settings) if w not in out]  # one turn, unless it would decide who won
+            if not ways:
+                break
+            for way in ways if turn % 2 == 0 else ways[::-1]:
+                limit = fastest(took, way) if way in SETTINGS else None
+                try:
+                    found, answer = once(row, way, folder, deck, limit and max(BEHIND * limit, limit + 1))
+                except SystemExit as fault:
+                    out.add(way)
+                    keep(name, way, turn, more | {"seconds": None, "failed": str(fault)[:300]})
+                    continue
+                if found.get("over"):
+                    out.add(way)
+                elif quiet(found):
+                    took.setdefault(way, []).append(found["seconds"])
+                if way not in judges and answer:
+                    values = raw(answer)
+                    judges[way] = found["judged"] = judged(row, path, values)
+                    if way[0] in "tc":
+                        digest = hashlib.sha256(open(answer, "rb").read()).hexdigest()
+                        bytes_ = bytes_ or digest
+                        found["same bytes"] = digest == bytes_
+                        first = first or values
+                    elif judges[way] is None and first:  # nobody's careful run: how far the two are apart, and no verdict
+                        found["beside ours"] = coverage.apart(asked_of(path).split()[0], rows_of(path, values), rows_of(path, first))
+                    elif wrong(judges[way], judges.get("typed")):
+                        found["wrong"] = True
+                        out.add(way)
+                        took.pop(way, None)
+                keep(name, way, turn, more | found)
+            out |= {w for w in settings if len(took.get(w, ())) == 2 and statistics.median(took[w]) > SLOWER * fastest(took, w)}
+
+
 def run_circuits(piece, of):
-    """One piece of all circuits: the command as typed and on one and four threads, ngspice by the setting the old table had fastest on one core and on four."""
+    """One piece of all circuits: the command as typed and on one and four threads, ngspice by the setting the old table had fastest on one core and on four, and past 1,000 transistors with `bypass=1` too."""
     for k, (name, (deck, turns, ways, _)) in enumerate(circuits().items()):
-        if k % of != piece:
-            continue
-        with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="final.") as folder:
-            try:
-                for turn in range(turns):
-                    order, first = ["typed", "t1", "t4", *ways], None
-                    for way in order if turn % 2 == 0 else order[::-1]:
-                        found, answer = once(name, way, folder, deck)
-                        if turn == 0 and answer:
-                            first = first or raw(answer)
-                            found["apart"] = apart(first, raw(answer))
-                        keep("all " + name, way, turn, found | {"piece": f"piece {piece}"})
-            except SystemExit as fault:  # one that fails is a row that failed, and the others go on
-                keep("all " + name, "failed", 0, {"piece": f"piece {piece}", "seconds": 0, "said": str(fault)[:300]})
+        if k % of == piece:
+            race(name, ("typed", "t1", "t4", "c1", "c4"), ways, turns, deck, {"piece": f"piece {piece}"})
 
 
 def run(row, turns):
     name, _, _, usual, _, _, note = ROWS[row]
-    turns = turns or usual
-    ours, settings = ways_of(row)
-    with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="final.") as folder:
-        first, took, out = None, {}, set()
-        for turn in range(turns):
-            ways = [*ours, *(w for w in settings if w not in out)]
-            for way in ways if turn % 2 == 0 else ways[::-1]:
-                if row == "layout_rw" and way in ("t1", "d1") and turn:
-                    continue
-                found, answer = once(row, way, folder)
-                took.setdefault(way, []).append(found["seconds"])
-                if turn == 0 and answer:
-                    if way == "typed":
-                        first, bytes_ = raw(answer), hashlib.sha256(open(answer, "rb").read()).hexdigest()
-                    elif way[0] == "t":
-                        found["same bytes"] = hashlib.sha256(open(answer, "rb").read()).hexdigest() == bytes_
-                    else:
-                        found["apart"] = apart(first, raw(answer))
-                        if found["apart"] is None or found["apart"][0] > WORST:
-                            print(f"{row} {way}: {found['apart']} of the swing apart, root mean square and worst: NOT ONE WAVEFORM, look before the row is quoted", flush=True)
-                            out.add(way)
-                keep(row, way, turn, found)
-            if turn == 0:
-                for cores in (0, 4):
-                    race = {w: took[w][0] for w in settings if SETTINGS[w][0] == cores and w in took and w not in out}
-                    out |= {w for w, t in race.items() if t > 1.15 * min(race.values())}
-    print(f"{name}: {turns} turns" + (f"; {note}" if note else ""), flush=True)
+    race(row, *ways_of(row), turns or usual)
+    print(f"{name}: {turns or usual} turns" + (f"; {note}" if note else ""), flush=True)
 
 
 def read(rows):
     """Whether our command reads every deck: its own words, no time."""
     for row in rows:
         with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="final.") as folder:
-            open(folder + "/deck.cir", "w").write(deck_of(ours_of(row)))
+            open(folder + "/deck.cir", "w").write(deck_of(beside(ROWS[row][1])))
             done = subprocess.run([FINAL + "/bin/circuit-spice", "check", "deck.cir"], cwd=folder, capture_output=True, text=True, errors="replace", env={"HOME": folder, "XDG_DATA_HOME": folder, "PATH": "/usr/bin"})
             said = re.search(r"\d+ nodes?, \d+ elements?.*", done.stdout)
             print(f"{row:18} exit {done.returncode}  {said[0] if said else 'NOT READ'}  {(done.stderr or '').strip()[:300]}", flush=True)
 
 
 def estimate(row):
-    """Seconds of one row by the old records, and what in it no record holds."""
+    """Seconds of one row by the old records at the most: every setting twice, each stopped `BEHIND` the fastest, then the fastest alone. A setting that nobody raced counts as stopped."""
     _, _, _, turns, old, (one, four), note = ROWS[row]
-    ours = 2 * one + 3 * four  # t1 and d1; typed, t4 and d4; `check` and the reading are in no record
+    ours = 3 * one + 4 * four  # t1, c1 and d1; typed, t4, c4 and d4; `check` and the reading are in no record
     if row == "layout_rw":
-        return 2 * 3 * four + 2 * one, turns, note
+        return 2 * 4 * four + 3 * one, turns, note
     if row == "layout_rw_night":
         return four + old[0], turns, note
-    pairs = [(old[0], old[1]), (old[2], old[3])]
-    all_ = sum(a + (a if b is None else b) for a, b in pairs if a is not None)  # a setting never raced: as long as the other
-    best = sum(min(x for x in p if x) for p in pairs if p[0] is not None)
-    return all_ + (turns - 1) * best + turns * ours, turns, note
+    known = {w: t for w, t in zip(("n1", "n1b", "n4", "n4b"), old) if t}
+    race = [min(known.get(w, 1e9), BEHIND * min(t for v, t in known.items() if count_of(v) <= count_of(w))) for w in ways_of(row)[1]]
+    return 2 * sum(race) + (turns - 2) * min(known.values()) * 2 + turns * ours, turns, note
 
 
 def table():
@@ -319,53 +457,129 @@ def table():
         sys.exit(f"nothing was measured: no {KEPT}")
     rows = [json.loads(line) for line in open(KEPT)]
     said = {r["row"]: r["verdict"] for r in rows if "verdict" in r}  # the last word on each
-    void = {row for row, verdict in said.items() if not verdict.startswith("exit 0 ALONE")}
+    void = {row for row, verdict in said.items() if verdict != "exit 0"}
     last = {}
     for r in rows:
         if "way" in r:
             last[r["row"]] = max(last.get(r["row"], 0), r["run"])
-    rows = [r for r in rows if "way" in r and r["run"] == last[r["row"]] and r.get("piece") not in void]
-    for row, (name, *_) in ROWS.items():
-        of = {}
-        for r in rows:
-            if r["row"] == row:
-                of.setdefault(r["way"], []).append(r)
-        if not of:
-            continue
-        middle = {w: statistics.median(r["seconds"] for r in of[w]) for w in of}
-        own = {w: statistics.median(r["own"] for r in of[w]) for w in of if of[w][0]["own"] is not None}
-        bad = [w for w in of if (of[w][0].get("apart") or (0, 0))[0] > WORST] + [w for w in of if of[w][0].get("same bytes") is False]
-        print(f"{name}{f'  VOID: {said[row][:60]}' if row in void else '' if row in said else '  no verdict: not under timed.sh'}{'  WAVEFORMS OF ' + ' '.join(bad) if bad else ''}")
-        for w in (*OURS, *SETTINGS):
-            if w in of:
-                t = [r["seconds"] for r in of[w]]
-                print(f"    {w:6} {middle[w]:9.3f} s ({min(t):.3f} to {max(t):.3f}), {len(t)} turns, {statistics.median(r['cores'] for r in of[w]):.1f} cores at work" + (f", its own clock {own[w]:.3f}" if w in own else "")
-                      + (f"; {of[w][0]['apart'][0]:.1e} rms from ours, {of[w][0]['apart'][1]:.1e} at worst" if of[w][0].get("apart") else ""))
-        fastest = {c: min((middle[w] for w in SETTINGS if w in middle and w not in bad and SETTINGS[w][0] == c), default=None) for c in (0, 4)}
-        for w, c in (("t1", 0), ("t4", 4), ("typed", 4)):
-            if w in middle and fastest[c]:
-                print(f"    {w} against ngspice's fastest on {c or 1}: {fastest[c] / middle[w]:.1f} times")
-        if {"typed", "check", "d4"} <= middle.keys():
-            print(f"    a user's number holds: {middle['check']:.3f} s to read and build once, {own['d4']:.3f} the engine, {middle['typed'] - middle['check'] - own['d4']:.3f} the rest (the forecast, writing, starting)")
-
-
     every = {}
     for r in rows:
-        if r["row"].startswith("all "):
-            every.setdefault(r["row"][4:], {}).setdefault(r["way"], []).append(r)
-    failed = [name for name, of in every.items() if "failed" in of]
-    if failed:
-        print(f"all circuits: {len(failed)} failed and are in no median; what each said is in {KEPT}")
-        every = {name: of for name, of in every.items() if name not in failed}
-    for ours, n in (("t1", "1"), ("t4", "4"), ("typed", "4")):
-        gains, far = [], 0
-        for of in every.values():
-            theirs = [w for w in of if w in SETTINGS and w[1] == n]
-            if ours in of and theirs:
-                far += (of[theirs[0]][0].get("apart") or (0, 0))[0] > WORST
-                gains.append(statistics.median(r["seconds"] for r in of[theirs[0]]) / statistics.median(r["seconds"] for r in of[ours]))
-        if gains:
-            print(f"all circuits, {ours} against ngspice on {n}: {len(gains)} rows, median {statistics.median(gains):.2f}, lost {sum(g < 1 for g in gains)}, waveforms apart {far}")
+        if "way" in r and r["run"] == last[r["row"]] and r.get("piece") not in void:
+            every.setdefault(r["row"], {}).setdefault(r["way"], []).append(r)
+    for row, (name, *_) in ROWS.items():
+        if row not in every:
+            continue
+        of, (middle, judges) = every[row], measured(every[row])
+        ran = {w: [r for r in of[w] if r["seconds"] and not r.get("over") and quiet(r)] for w in middle}
+        clock = {w: statistics.median(r["own"] for r in ran[w]) for w in middle if ran[w][0]["own"] is not None}
+        faults = [f"{w} FAILED" for w in OURS if w in of and any("failed" in r for r in of[w])] + [f"{w} GIVES OTHER BYTES" for w in of if of[w][0].get("same bytes") is False]
+        copies = [f"{w} once more {middle[c] / middle[w]:.3f}" for w, c in (("t1", "c1"), ("t4", "c4")) if {w, c} <= middle.keys()]
+        faults += [f"NOT DECIDED, {text}" for text in copies if abs(float(text.split()[-1]) - 1) > 0.01]
+        own = kept("careful/" + row.removesuffix(RIGHT))
+        faults += ["the two programs start from different points, each held against the careful run from its own"] if (judges.get("typed") or {}).get("two points") else []
+        faults += ["OURS IS WRONG"] if wrong(judges.get("typed"), judges.get("n1")) else [] if judges.get("typed") else [f"NOT COMPARED: the two careful runs lie {own.get('agree')} apart" if own else "no careful run: both sides stand beside each other alone"]
+        print(f"{name}; the models: {models_of(ROWS[row][1])}{f'  VOID: {said[row][:60]}' if row in void else '' if row in said else '  no verdict: not run by final.sh'}{'  ' + '; '.join(faults) if faults else ''}")
+        for w in (*OURS, *SETTINGS):
+            if w not in of:
+                continue
+            what = next((f"stopped at {r['seconds']:.1f} s, {BEHIND} times the fastest" if r.get("over") else f"FAILED: {r['failed'][:90]}" for r in of[w] if r.get("over") or "failed" in r), "")
+            if w in middle:
+                t = [r["seconds"] for r in ran[w]]
+                what = f"{middle[w]:9.3f} s ({min(t):.3f} to {max(t):.3f}), {len(t)} turns, {statistics.median(r['cores'] for r in ran[w]):.1f} cores at work, {statistics.median(r.get('spent', 0) for r in ran[w]):.3f} s of processors" + (f", its own clock {clock[w]:.3f}" if w in clock else "") + (f"; then {what}" if what else "")
+            if judges.get(w) and judges[w]["error"]:
+                what += f"; {judges[w]['error'][1]:.1e} rms from the careful run, {judges[w]['error'][0]:.1e} at the most" + (f", its delay of {1e12 * judges[w]['delay'][1]:.0f} ps off by {100 * judges[w]['delay'][0]:+.2f}%" if judges[w].get("delay") else "") + (", WRONG" if of[w][0].get("wrong") else "")
+            elif of[w][0].get("beside ours"):
+                what += f"; {of[w][0]['beside ours'][1]:.1e} rms from ours"
+            print(f"    {w:6} {what}")
+        right = {w: t for w, t in middle.items() if w in SETTINGS and not of[w][0].get("wrong")}
+        for w, most in (("t1", 1), ("t4", 4), ("typed", 99)):
+            rivals = {v: t for v, t in right.items() if count_of(v) <= most}
+            if w in middle and rivals:
+                best = min(rivals, key=rivals.get)
+                print(f"    {w} against ngspice's fastest on {'any count' if most == 99 else f'{most} or fewer' if most > 1 else 'one core'}, {best}: {rivals[best] / middle[w]:.1f} times"
+                      + (f", {statistics.median(r['spent'] for r in ran[best]) / statistics.median(r['spent'] for r in ran[w]):.1f} by the processors' seconds" if "spent" in ran[best][0] and "spent" in ran[w][0] else ""))
+        if {"typed", "check", "d4"} <= middle.keys():
+            print(f"    a user's number holds: {middle['check']:.3f} s to read and build once, {clock['d4']:.3f} the engine, {middle['typed'] - middle['check'] - clock['d4']:.3f} the rest (the forecast, writing, starting)")
+    circuits_table({row[4:]: of for row, of in every.items() if row.startswith("all ")})
+
+
+def measured(of):
+    """Of the lines of a row: per way its median seconds, and what the judge said of it."""
+    times = {w: [r["seconds"] for r in lines if r["seconds"] and not r.get("over") and quiet(r)] for w, lines in of.items()}
+    return {w: statistics.median(t) for w, t in times.items() if t}, {w: next((r["judged"] for r in lines if r.get("judged")), None) for w, lines in of.items()}
+
+
+def spread(gains):
+    """The middle 95% of the medians of 10,000 draws of as many circuits, with putting back: how far the median hangs on which circuits are asked."""
+    draw = random.Random(1)
+    medians = sorted(statistics.median(draw.choices(gains, k=len(gains))) for _ in range(10_000))
+    return medians[250], medians[-251]
+
+
+def circuits_table(every):
+    """The medians of all circuits, nobody left out without a word: who did not end, who is wrong, who could not be judged. One that we do not end, or get wrong, is lost; one that ngspice does not end
+    stands apart and in no headline median."""
+    if not every:
+        return
+    old = records()
+    classes = {"not ended by ours, lost": [], "not ended by ngspice, in no median": [], "ended by neither": [], "held out, with their decks elsewhere": []}
+    for name, record in old.items():
+        if name not in every:
+            ours, theirs = enders(name, record)
+            kind = "held out, with their decks elsewhere" if not deck_path(name) else "not ended by ours, lost" if theirs and not ours else "not ended by ngspice, in no median" if ours and not theirs else "ended by neither" if not ours else None
+            if kind:
+                classes[kind].append(name)
+    print(f"all circuits: {len(old)} rows, {len(every)} run" + "".join(f"; {len(names)} {what}: {', '.join(names)}" for what, names in classes.items() if names))
+    lost = len(classes["not ended by ours, lost"])
+    for ours, most in (("t1", 1), ("t4", 4), ("typed", 99)):
+        gains, bad = [], {"ours failed here": [], "ours wrong": [], "ngspice failed here, in no median": [], "a setting of ngspice wrong and left out": [], "not judged": []}
+        for name, of in every.items():
+            middle, judges = measured(of)
+            rivals = {w: t for w, t in middle.items() if w in SETTINGS and count_of(w) <= most and not of[w][0].get("wrong")}
+            best = min(rivals, key=rivals.get) if rivals else None
+            if any(of[w][0].get("wrong") for w in of if w in SETTINGS):
+                bad["a setting of ngspice wrong and left out"].append(name)
+            if not judges.get(ours) and ours in middle:
+                bad["not judged"].append(name)
+            if ours not in middle:
+                bad["ours failed here"].append(name)
+                gains.append(0)
+            elif not rivals:
+                bad["ngspice failed here, in no median"].append(name)
+            elif wrong(judges.get(ours), judges.get(best)):
+                bad["ours wrong"].append(name)
+                gains.append(0)
+            else:
+                gains.append(rivals[best] / middle[ours])
+        gains += [0] * lost
+        low, middle_, high = statistics.quantiles(gains, n=4) if len(gains) > 1 else gains * 3
+        print(f"all circuits, {ours} against ngspice's fastest on {'any count' if most == 99 else f'{most} or fewer' if most > 1 else 'one core'}: median {statistics.median(gains):.2f} of {len(gains)} circuits ({spread(gains)[0]:.2f} to {spread(gains)[1]:.2f} by drawing them anew), "
+              f"half of them between {low:.2f} and {high:.2f}, lost {sum(g < 1 for g in gains)}" + "".join(f"; {what} {len(names)}: {', '.join(names)}" for what, names in bad.items() if names))
+    kinds = {}
+    for name in every:
+        kinds.setdefault(models_of(deck_path(name)), []).append(name)
+    held = {c["name"] for c in coverage.CIRCUITS if c["held out"] == "holdout"}
+    print(f"held out, timed and judged and never opened ({sum(name.split('.')[0] in held for name in every)}): {', '.join(name for name in every if name.split('.')[0] in held)}; seen from outside once: {', '.join(SEEN)} (docs/research/16-log.md, 'told:')")
+    two = [name for name, of in every.items() if (measured(of)[1].get("typed") or {}).get("two points")]
+    if two:
+        print(f"the two programs start from different points, each held against the careful run from its own ({len(two)}): {', '.join(two)}")
+    print("the models of the circuits run:", "; ".join(f"{kind}: {len(names)}" for kind, names in sorted(kinds.items(), key=lambda k: -len(k[1]))))
+
+
+# By the type and the level of a `.model` card: what stands on each side. "C and ours": ngspice's own C, and a text of ours written from it (docs/PROVENANCE.md).
+MODELS = {"nmos 54": "BSIM4, C and ours", "nmos 1": "MOS1, C and ours", "nmos 2": "MOS2, C and ours", "nmos 3": "MOS3, C and ours", "nmos 56": "BSIM3SOI, C and ours", "npn": "Gummel-Poon, C and ours", "npn 4": "VBIC, C and ours",
+          "d": "diode, C and ours", "njf": "JFET, C and ours", "vdmos": "VDMOS, C and ours", "sw": "switch, C and ours", "psp103va": "PSP 103.8.2, one release in both", "bsimcmg_va": "BSIM-CMG 112.1.0, one text in both",
+          "bsimcmg": "BSIM-CMG, 107.0.0 in ngspice and 112.1.0 in ours", "asmhemt": "ASM-HEMT, in neither"}
+
+
+def models_of(path):
+    """Which models a deck has, by which text on each side; `none` for a deck of linear elements and sources alone."""
+    found = set()
+    for kind, more in re.findall(r"(?im)^\.model +\S+ +([a-z_0-9]+)(.*)$", open(path, errors="replace").read()):
+        kind, level = {"pmos": "nmos", "pnp": "npn", "pjf": "njf"}.get(kind.lower(), kind.lower()), re.search(r"(?i)\blevel *= *(\d+)", more)
+        name = f"{kind} {level[1]}" if level else kind
+        found.add(MODELS.get(name, name + ", NOT IN THE LIST"))
+    return " + ".join(sorted(found)) or "none"
 
 
 def main():
@@ -373,7 +587,7 @@ def main():
     asked = [r for r in ROWS if not rest or r in rest]
     if what == "list":
         for row in asked:
-            print(f"\n{ROWS[row][0]}  [{row}], {ROWS[row][3]} turns" + (f"  ({ROWS[row][6]})" if ROWS[row][6] else "") + f"\n    the deck: {ROWS[row][1]}, its .control block as cards" + (f"; ours: {ours_of(row)}, the published cards by .include and M lines, where ngspice has them compiled" if ours_of(row) != ROWS[row][1] else ""))
+            print(f"\n{ROWS[row][0]}  [{row}], {ROWS[row][3]} turns" + (f"  ({ROWS[row][6]})" if ROWS[row][6] else "") + f"\n    the deck: {ROWS[row][1]}, its .control block as cards" + (f"; ours: {beside(ROWS[row][1])}, the published cards by .include and M lines, where ngspice has them compiled" if beside(ROWS[row][1]) != ROWS[row][1] else ""))
             for way in sum(ways_of(row), ()):
                 words, cores, start = call(row, way)
                 line = " ".join(words) + (f"      with .options{SETTINGS[way][1]}" if way in SETTINGS else "") + (f"; .spiceinit: {start.strip()!r}" if start else "")
@@ -403,9 +617,10 @@ def main():
         read(asked)
     elif what == "files":
         wanted = [FINAL + "/bin/circuit-spice", FINAL + "/bin/vs-driver", FINAL + "/commit", NG, NG_OMP] + [p for r in ROWS.values() for p in r[1:3]]
-        missing = [p for p in wanted if not os.path.exists(p)]
-        print("\n".join("MISSING " + p for p in missing) or "all there")
-        sys.exit(bool(missing))
+        wanted += [f"{OUT}/{name}.json" for name in ("typed", "asked", "race", "settings")] + [f"{OUT}/careful/{row}.json" for row in ROWS if not row.startswith("layout_rw") and not row.endswith(RIGHT)]
+        absent = [p for p in wanted if not os.path.exists(p)]
+        print("\n".join("MISSING " + p for p in absent) or "all there")
+        sys.exit(bool(absent))
     elif what == "run" and rest[2:] and rest[0] == "all":
         run_circuits(int(rest[1]), int(rest[2]))
     elif what == "run" and rest and rest[0] in ROWS:
