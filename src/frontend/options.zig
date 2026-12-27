@@ -30,6 +30,8 @@ pub const Asked = struct {
     method: @FieldType(Row("tran"), "method") = .trapezoid,
     /// The longest step of a transient that names none; 0 for ngspice's own bound.
     longest: f64 = 0,
+    /// Of `gshunt`, which stands beside an `rshunt`.
+    siemens: f64 = 0,
 };
 
 /// The options this reader looks at itself; the core's own are the fields of `core.Accuracy`.
@@ -57,6 +59,7 @@ pub fn read(evaluator: *Evaluator) Error!Asked {
             break;
         };
     }
+    asked.settings.shunt += asked.siemens;
     try evaluator.notes.settled();
     return asked;
 }
@@ -119,7 +122,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                         .tnom => settings.nominal = value,
                         .wnflag => settings.by_finger = value != 0,
                         .rshunt => settings.shunt = 1 / value,
-                        .gshunt => settings.shunt = value,
+                        .gshunt => asked.siemens = value,
                         .cshunt => settings.shunt_farads = value,
                         .delmax => asked.longest = value,
                         .maxord => if (value != 2) return evaluator.refuse(.unsupported, item.place, "an order of {d} is not built: a transient runs at order two", .{value}),

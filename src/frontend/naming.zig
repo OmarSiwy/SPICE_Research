@@ -59,13 +59,16 @@ pub const Names = struct {
     coupling: []const []const u8 = &.{},
     /// Per batch of the circuit its instances; empty for a batch nobody asks of.
     devices: []const []const []const u8 = &.{},
+    /// Whether an option put elements of no name at the nodes, which no list shows.
+    has_shunts: bool = false,
 
-    /// An element, and which of its values or noises; of a device, how many its batch has.
-    pub const Part = struct { name: []const u8, part: []const u8, drives: bool = false, batch: usize = 0 };
+    /// An element, and which of its values or noises; of a device, how many its batch has. No name: an option's, of no card.
+    /// `is_aside`: what the deck asks by this name stands elsewhere, a coupled coil's current with the wire before it.
+    pub const Part = struct { name: []const u8, part: []const u8, drives: bool = false, is_aside: bool = false, batch: usize = 0 };
 
     /// The element the core calls `v3`, `r0`, `c1`, `cc2`, `batch2.0.4`,
     /// `diode.2.0.white` or `r1.thermal`; null for what is no element's. One
-    /// past the deck's own, a capacitance of `cshunt`, has a hidden name.
+    /// past the deck's own, a capacitance of `cshunt`, has no name.
     pub fn of(all: *const Names, called: []const u8) ?Part {
         var parts = std.mem.splitScalar(u8, called, '.');
         const head = parts.first();
@@ -76,14 +79,16 @@ pub const Names = struct {
         if (row) |at| {
             if (std.mem.eql(u8, kind, "v")) return if (at < all.sources.len) .{ .name = all.sources[at].name, .part = rest, .drives = all.sources[at].drives } else null;
             for ([_]struct { []const u8, []const []const u8 }{ .{ "r", all.resistors }, .{ "c", all.grounded }, .{ "cc", all.coupling } }) |table| {
-                if (std.mem.eql(u8, kind, table[0])) return .{ .name = if (at < table[1].len) table[1][at] else &.{hidden}, .part = rest };
+                if (std.mem.eql(u8, kind, table[0])) return .{ .name = if (at < table[1].len) table[1][at] else "", .part = rest };
             }
         }
         // `batch<b>.<instance>.<unknown>`, or `<model>.<b>.<instance>.<field>`.
         const batch = if (row != null and std.mem.eql(u8, kind, "batch")) row.? else std.fmt.parseInt(u32, parts.next() orelse return null, 10) catch return null;
         const instance = std.fmt.parseInt(u32, parts.next() orelse return null, 10) catch return null;
         if (batch >= all.devices.len or instance >= all.devices[batch].len) return null;
-        return .{ .name = all.devices[batch][instance], .part = parts.rest(), .batch = all.devices[batch].len };
+        const name = all.devices[batch][instance];
+        const is_aside = name[0] == hidden;
+        return .{ .name = name[@intFromBool(is_aside)..], .part = parts.rest(), .is_aside = is_aside, .batch = all.devices[batch].len };
     }
 
     /// The batch and the instance of each device of `asked`, as its deck
@@ -142,7 +147,7 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
     var columns: std.ArrayList(usize) = .empty;
     for (result.varnames, 0..) |column, at| {
         if (std.mem.findScalar(u8, column, hidden) != null) continue;
-        if (names.of(column)) |found| if (found.name[0] == hidden) continue;
+        if (names.has_shunts) if (names.of(column)) |found| if (found.name.len == 0) continue;
         if (without.len > 0 and std.mem.startsWith(u8, column, without)) continue;
         // A coil is its inductance: what else the core's has, its deck did not write.
         if (std.mem.startsWith(u8, column, "lrs.") and !std.mem.endsWith(u8, column, ".l")) continue;
@@ -241,7 +246,7 @@ fn parted(arena: Allocator, names: *const Names, result: Result) Allocator.Error
 /// device solves for inside is its own.
 fn isCurrent(element: ?Names.Part, columns: []const []const u8, at: usize) bool {
     const found = element orelse return false;
-    if (found.drives or found.name[0] == hidden) return false;
+    if (found.drives or found.is_aside) return false;
     return switch (leafOf(found.name)) {
         'v', 'e', 'b', 't', 'o', 'y' => true,
         // Its own, or that of the wire before a coupled one, whose second is the wire's volts'.

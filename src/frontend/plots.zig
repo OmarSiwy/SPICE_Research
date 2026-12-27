@@ -6,6 +6,7 @@
 //! - `pub fn width(result: Result) usize`
 //! - `pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8`
 //! - `pub fn outputNames(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called`
+//! - `pub fn writtenAt(text: []const u8) struct { []const u8, bool }`
 //! - `pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result`
 //! - `pub fn turn(result: Result, degrees: f64) void`
 //! - `pub fn begun(arena: Allocator, result: Result, held: []const session.Nodeset) Allocator.Error!Result`
@@ -43,11 +44,17 @@ pub fn outputNames(evaluator: *const Evaluator, cursor: *Cursor, at: Place, lett
     const second = if (has_second) cursor.called() else @TypeOf(first){ .at = at, .word = "" };
     const is_named = is_output and first.word.len != 0 and has_second == (second.word.len != 0);
     if (is_named and cursor.take(')')) return .{ first, second };
-    // The word as it is written, to where its brackets close; to its first blank where they do not.
-    const rest = cursor.text[at.at..cursor.end];
+    const written, const is_whole = writtenAt(cursor.text[at.at..cursor.end]);
+    if (written.len == 0) return evaluator.refuse(.form, at, "an output is missing here: 'v(node)', 'v(node,node)' or 'i(source)'", .{});
+    if (is_named and !is_whole) return evaluator.refuse(.form, at, "'{s}' lacks its ')'", .{written});
+    return evaluator.refuse(.form, at, "'{s}' is no output: one is 'v(node)', 'v(node,node)' or 'i(source)'", .{written});
+}
+
+/// The word `text` begins with, to where its brackets close, blanks in them too, and whether they do; to its first blank where not.
+pub fn writtenAt(text: []const u8) struct { []const u8, bool } {
     var depth: u32 = 0;
     var blank: ?usize = null;
-    const end = for (rest, 0..) |byte, nth| switch (byte) {
+    const end = for (text, 0..) |byte, nth| switch (byte) {
         '(', '{' => depth += 1,
         ')', '}' => {
             if (depth == 0 and nth != 0) break nth;
@@ -58,10 +65,8 @@ pub fn outputNames(evaluator: *const Evaluator, cursor: *Cursor, at: Place, lett
             blank = blank orelse nth;
         },
         else => {},
-    } else if (depth == 0) rest.len else blank orelse rest.len;
-    if (end == 0) return evaluator.refuse(.form, at, "an output is missing here: 'v(node)', 'v(node,node)' or 'i(source)'", .{});
-    if (is_named and depth != 0) return evaluator.refuse(.form, at, "'{s}' lacks its ')'", .{rest[0..end]});
-    return evaluator.refuse(.form, at, "'{s}' is no output: one is 'v(node)', 'v(node,node)' or 'i(source)'", .{rest[0..end]});
+    } else if (depth == 0) text.len else blank orelse text.len;
+    return .{ text[0..end], depth == 0 };
 }
 
 /// A copy of `result` that holds its columns `columns`, in that order.
