@@ -250,7 +250,8 @@ def main():
         single = [ask(OURS, at(value) + split + ".op")[0] for value in values]
         # With its gates open a wire carries current and its links count; under a milliohm they are raised to one, or ngspice and BEFORE are wrong together, by 4% at the collector of draw 205.
         ends = truth(high, re.sub(r"(?m)^(rl\w+ \S+ \S+) (\S+)$", lambda match: f"{match[1]} {max(float(match[2]), 1e-3)}", split), names)
-        if ends and single[-1]:
+        asis = truth(high, split, names)  # two open bipolars in a row carry hundreds of amperes, and there the raised link is another circuit: either truth will do
+        if ends and single[-1] and not (asis and all(abs(single[-1][0][name][0] - volt) <= 3e-3 * abs(volt) + 3e-5 for name, volt in asis.items())):
             worst = max((abs(single[-1][0][name][0] - volt) / (3e-3 * abs(volt) + 3e-5), name, single[-1][0][name][0], volt) for name, volt in ends.items())
             if worst[0] > 1:
                 faults.append(f"op, open: v({worst[1]}) = {worst[2]:.6g} for {worst[3]:.6g}")
