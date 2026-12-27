@@ -1,6 +1,5 @@
 * BSIM-CMG nqsmod=1 rgatemod=1, its gate on 2 fF to 1.2 V: 0 V where a slow rise gives 1.137 V, and no word that the node floats; either word alone is right; main ad266708 and floating-state 50837a34
 * rest: g0=1.137
-* known: 0 V told, silent: the warning about such nodes does not come either
 .model x nmos(level=72 nqsmod=1 rgatemod=1)
 vdd vdd 0 1.2
 vin in 0 1.2

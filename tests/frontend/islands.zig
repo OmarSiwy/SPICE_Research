@@ -137,3 +137,15 @@ test "a varactor on a gate that floats holds its level whatever the tolerances a
         try testing.expectApproxEqAbs(0.304231, volts[0], 5e-6);
     };
 }
+
+test "a gate's wire that rounding alone holds is no point: it stands by its charge" {
+    // Oracle: ngspice 47, the supply raised over 100 us from zero volts: 1.199796 V, 44 pF to 1.2 V against the oxide's 9 fC. Of 1.001 S - 1 S - 1 mS 1e-16 S are left, which traded rows
+    // with the transistor's 5e-9 S and made two pivots of 1e-8; on milli-ohms 1e-13 S are left, and that passed for a pivot, in the row of 339 ohm too. All were told at 0 V, complete and without a word.
+    // With 1024 ohm nothing is left, and that was right.
+    inline for (.{ .{ "1", "1000", "w1" }, .{ "3m", "7m", "w1" }, .{ "339", "2.8m", "w0" }, .{ "1", "1024", "w1" } }) |ohms| {
+        errdefer std.debug.print("{s} and {s} ohm\n", .{ ohms[0], ohms[1] });
+        const cards = "vdd s 0 1.2\nr1 a s 1\nr2 g 0 1\nr3 d s 1\nm1 d " ++ ohms[2] ++ " g 0 n w=1u l=1u\nrw1 w1 w0 " ++ ohms[0] ++ "\nrw2 w2 w1 " ++ ohms[1] ++ "\nc1 w2 a 4.4e-11\n.model n nmos(level=54 version=4.8)\n";
+        const volts = (try rest(&.{"v(w1)"}, cards)).?;
+        try testing.expectApproxEqAbs(1.199796, volts[0], 1e-5);
+    }
+}

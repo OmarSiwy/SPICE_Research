@@ -38,6 +38,7 @@
 //!     - `pub const Plane`, `pub const Values`: its value planes.
 //!     - `pub fn init(gpa: Allocator, lane_count: u32) Allocator.Error!Self`
 //!     - `pub fn deinit(numeric: *Self, gpa: Allocator) void`
+//!     - `pub fn isRounded(numeric: *const Self, lane: usize) bool`
 //! - `pub const Numeric`, `pub const ComplexNumeric`: the real and the complex one.
 //! - `pub const Orientation`: `A x = b` or `A^T y = b`.
 //! - `pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
@@ -262,6 +263,13 @@ pub fn NumericOf(comptime kind: element.Kind) type {
                 .borrowed => |borrowed| borrowed,
                 .owned => |*owned| owned,
             };
+        }
+
+        /// Whether rounding alone can have made a pivot of lane `lane`'s last factor (`resuming.Replayed.isRounded`).
+        pub fn isRounded(numeric: *const Self, lane: usize) bool {
+            // Outside of `factor` that is its last, which held.
+            const replayed = failedReplay(numeric, @intCast(lane), true) orelse return true;
+            return (replayed.deviations.len != 0 or numeric.condition[lane] > digits.condition_max) and replayed.isRounded();
         }
     };
 }

@@ -113,13 +113,16 @@ const steps_max = 400;
 pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void {
     assert(!batch.state.running());
     const lanes = batch.lane_count;
-    if (std.mem.allEqual(newton.Verdict, batch.state.verdicts, .converged)) return;
+    if (for (batch.state.verdicts, 0..) |verdict, lane| {
+        if (verdict != .converged or isRounded(batch, lane)) break false;
+    } else true) return;
     const nodes = for (batch.anchors.items) |anchor| {
         if (!anchor.isHeld()) break &.{};
     } else try adrift.of(gpa, context.circuit, context.pool, context.site, null);
     defer gpa.free(nodes);
     for (0..lanes) |lane| {
-        if (batch.state.verdicts[lane] == .converged) continue;
+        const converged = batch.state.verdicts[lane] == .converged;
+        if (converged and (nodes.len == 0 or !isRounded(batch, lane))) continue;
         var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
         defer alone.deinit(gpa);
         alone.own_fields[0] = batch.own_fields[lane];
@@ -131,6 +134,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         };
         const holds = alone.anchors.items.len > 0;
         alone.ladder.copyLane(0, &batch.ladder, lane);
+        if (converged) alone.ladder.refuseSettled(0);
         alone.state.verdicts[0] = .failed;
         @memset(alone.x, 0);
         alone.stampStepSize(context);
@@ -398,6 +402,12 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
 }
 
 // ---- private ----
+
+/// Whether lane `lane` of `batch` stands on a pivot, taken or left for another row, that rounding alone can have made. Where some node has no DC path that is no
+/// point, for its last pivot is nothing (DECISIONS C17). Of a point that holds nodes nobody asks: nothing settles around them (C16).
+fn isRounded(batch: anytype, lane: usize) bool {
+    return batch.anchors.items.len == 0 and batch.numeric.isRounded(lane);
+}
 
 /// Climbs once more from zero, with the one lane of `alone`, with 1 S from each of `nodes` to ground: no direct current reaches them, so that holds them at
 /// 0 V and moves nothing else (DECISIONS C14). Returns whether it converged; the caller lets them go. Asserts a lane that failed.
