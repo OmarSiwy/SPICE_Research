@@ -51,7 +51,7 @@ def draw(seed):
         cards.append(f"l1 o e {g(-9, -6)}\nr9 e 0 {g(3, 5)}")
         nodes.append("e")
     cards.append(".model n nmos level=1 vto=.4 kp=100u\n.model dd d is=1e-14\n.model q npn is=1e-16 bf=100")
-    which = r.choice((("rshunt",), ("rshunt",), ("gshunt",), ("cshunt",), ("rshunt", "cshunt"), ("gshunt", "cshunt")))  # of rshunt and gshunt beside each other the last one wins, on main too: a lead of its own
+    which = r.choice((("rshunt",), ("rshunt",), ("gshunt",), ("cshunt",), ("rshunt", "cshunt"), ("gshunt", "cshunt"), ("rshunt", "gshunt"), ("rshunt", "gshunt")))
     values = {"rshunt": g(4, 12), "gshunt": g(-12, -4), "cshunt": g(-15, -11)}
     # The subcircuit's inner node is reached from outside through a wire of its own: the elements stand inside.
     form = {"rshunt": lambda node, tag: f"ryy{tag} {node} 0 {values['rshunt']} noisy=0", "gshunt": lambda node, tag: f"ryg{tag} {node} 0 {1 / float(values['gshunt'])!r} noisy=0", "cshunt": lambda node, tag: f"cyy{tag} {node} 0 {values['cshunt']}"}
@@ -127,7 +127,8 @@ def main():
                         break
             if what in ("op", "ac", "dc", "tran", "tf", "pz", "pss", "op, stepped", "op, mc"):
                 count["held to BEFORE"] += 1
-                if new[:3] != old[:3]:
+                # Of rshunt and gshunt in one deck main ad266708 drops the first; the circuit written out is the oracle there.
+                if new[:3] != old[:3] and not {"rshunt", "gshunt"} <= set(which):
                     bad.append("not the bytes of BEFORE")
             if what == "sens" and bare[0] == 0 and old_bare[1] != bare[1]:
                 bad.append("without the option, not BEFORE's list")
