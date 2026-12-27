@@ -1821,6 +1821,9 @@ one gate of `pc_frame` moved by 96 mV. So a floating gate of such a transistor b
 wrong level has its junction open and looks tied to ground.
 *A point whose wires are all within a tenth of `reltol` is left as it is.* One that no level balances is no point, and its wire is named.
 *Tried before and gone the same day:* asking a found point for the digits of its matrix, a bound of 1e13, a last solve without `pivtol`, and a warning with a percentage. The percentage was wrong behind junctions by 5.4 times and spoke at 111 of 300 circuits that were right.
+- *A gate behind its own resistance,* silent, since C13 and found by `espice` on 26 December. The charge an island began with, and what Newton leaves of each step, were kept for its named nodes and not for the inner nodes of its devices, which belong to it as well (`late.settle`; both go over
+the island's rows now). What a step leaves counts by its length, which doubles, so a rise of twenty steps lost the most: two BSIM4 with `rgatemod=1 rshg=0.01` on one gate had 0.5955 V there and 0.0481 V behind it for ngspice's 0.592527 and 0.070882. Where the settling began around the held island, the inner gate got its charge of that point: 0.1669 V.
+Now 0.592526906 V at `reltol` of 1e-2 and 1e-6 alike, to nine digits.
 
 *Open.* The two that leave their point do so in the run behind it, on main too: a resistor of milli-ohms inside an island of femto- or picofarads, whose last digit is a millivolt of the level a step (`research/rounding/island352.cir`, `island974.cir`).
 

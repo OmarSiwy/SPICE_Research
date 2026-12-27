@@ -328,7 +328,9 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
         assembly.linearize(.iteration, circuit, layout, &stage, at, pool, width, site);
         T.charges(&system, &stage, &planes, at[0..n], held, pool, width);
     }
-    for (islands) |node| charge[node.index()] = step[node.index()];
+    for (island_of, 0..) |island, row| if (island != adrift.no_island) {
+        charge[row] = step[row];
+    };
 
     // Without time where it can be: a linear circuit has one point with these charges, or none.
     const resting: charged.Own(T) = .{ .layout = layout, .system = &system, .stage = &stage, .planes = &planes };
@@ -397,8 +399,10 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
             const point = .{ .circuit = circuit, .layout = layout, .system = &system, .accuracy = context.accuracy };
             break :balances solver.nonlinear.balance.missing(scratch, point, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true }, 0) == null;
         };
-        // What Newton left of the step is made up by the next one, or an island would lose it for good.
-        for (islands) |node| charge[node.index()] -= h * planes.residual[node.index()];
+        // What Newton left of the step is made up by the next one, or an island would lose it for good: at a device's inner node as well.
+        for (island_of, 0..) |island, row| if (island != adrift.no_island) {
+            charge[row] -= h * planes.residual[row];
+        };
         // In so short a time a slow node has not moved either: what rests is found without time from here, or the steps go on.
         if (balances) @memcpy(stood, x);
         if (balances) switch (try charged.rest(T, gpa, context, resting, island_of, charge, x, false)) {
