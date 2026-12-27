@@ -99,6 +99,8 @@ conformance suite and their values. Longer ones go through `busy.sh`.
 
 ## Faults of our reader met on the way, both silent
 
+**Both are mended since `main` 7040abab, 27 December;** in the same look `vdb(a,b)`, `vm(a,b)` and `vp(a,b)` were found to take each node's part before the difference, and are right now.
+
 - `step_param_named_as_a_source.cir`: `.step param ib` moves the source `ib` where there is one, and not the parameter. At one size
   it told a bandwidth of 59.8 MHz for 20.8, until the two had different names.
 - `par_of_a_phase.cir`: in `.meas ac`, `par('vp(b)')`, `par('vm(b)')` and `par('vdb(b)')` all give the real part. Outside `par()` they are right.
