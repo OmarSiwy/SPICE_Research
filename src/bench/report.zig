@@ -352,7 +352,7 @@ fn measured(regions: []const struct { region: Region, median: u64, items: u64 = 
         .rates = @splat(null),
         .plan = .{
             .what = .{ .technique = .charge_flux_mna, .nonlinear = .newton_limiting, .linear = .dense_lu, .integrator = .none, .steady = .none, .initialiser = .continuation, .bypass = .none, .estimator = .none, .sweep = .none },
-            .where = .{ .ordering = .minimum_degree, .evaluate = .cpu, .solve_form = .replay, .preconditioner = .double, .lane_width = .w1, .model_width = .w1, .threads = 1, .window = 1 },
+            .where = .{ .ordering = .minimum_degree, .evaluate = .cpu, .preconditioner = .double, .lane_width = .w1, .model_width = .w1, .threads = 1, .window = 1 },
             .classes = @splat(.exact),
             .reasons = @splat(.incumbent),
         },
