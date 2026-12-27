@@ -77,6 +77,8 @@ ROWS = {
 }
 RIGHT = "_right"  # the same deck, each side at the cheapest setting that keeps its delay within `DELAY` of the careful run's (`before.py settings`)
 ROWS |= {row + RIGHT: (ROWS[row][0] + ", each side at its cheapest setting with the right delay", *ROWS[row][1:]) for row in ("asap7_4000", "asap7_1000")}
+# Held-out circuits of which somebody read something in a log: named in the table, and no judge of anything that was decided.
+SEEN = ("opamp_741", "cram", "ram2k", "buck_converter", "line_driver", "pll_with_loop", "power_grid_ibm", "ring")
 # No row can hold these: the command has no word for a card. They stay the driver's, and the caption says so.
 CARD = ["evaluate=cuda", "window=12"]
 SETTINGS = {"n1": (0, " klu acct"), "n1b": (0, " klu acct bypass=1"), "n4": (4, " klu acct"), "n4b": (4, " klu acct bypass=1"), "n8": (8, " klu acct"), "s1": (0, " acct"), "s4": (4, " acct")}  # s: Sparse 1.3
@@ -556,6 +558,8 @@ def circuits_table(every):
     kinds = {}
     for name in every:
         kinds.setdefault(models_of(deck_path(name)), []).append(name)
+    held = {c["name"] for c in coverage.CIRCUITS if c["held out"] == "holdout"}
+    print(f"held out, timed and judged and never opened ({sum(name.split('.')[0] in held for name in every)}): {', '.join(name for name in every if name.split('.')[0] in held)}; seen from outside once: {', '.join(SEEN)} (docs/research/16-log.md, 'told:')")
     two = [name for name, of in every.items() if (measured(of)[1].get("typed") or {}).get("two points")]
     if two:
         print(f"two points at rest, each side held against the careful run from its own ({len(two)}): {', '.join(two)}")
