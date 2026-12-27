@@ -140,8 +140,8 @@ test "the pick is the quicker thread count, a pin is kept, and the rounds bound 
     try testing.expect(@as(f64, @floatFromInt(report.steps[0].accepted + report.steps[0].rejected)) >= steps.low);
 }
 
-test "the least steps of a session are known before its set-up, and a session at rest has none" {
-    // Oracle: the least of the forecast itself, which walks the rule after the set-up; twice the query, twice the steps.
+test "the least rounds of a session are known before its set-up" {
+    // Oracle: the least of the forecast itself, which walks the rule after the set-up; twice the query, twice the steps; a point at rest is one.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -152,10 +152,10 @@ test "the least steps of a session are known before its set-up, and a session at
     const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
     const least: u64 = @intFromFloat(answer.pick().?.queries[0].forecast.?.rounds.steps.low);
     try testing.expect(least > 30);
-    try testing.expectEqual(least, try advise.leastSteps(gpa, arena.allocator(), session));
+    try testing.expectEqual(least, try advise.leastRounds(gpa, arena.allocator(), session));
     session.queries = &(tran_queries ++ tran_queries);
-    try testing.expectEqual(2 * least, try advise.leastSteps(gpa, arena.allocator(), session));
-    try testing.expectEqual(0, try advise.leastSteps(gpa, arena.allocator(), operatingPoint(&circuit, &calibration.machine)));
+    try testing.expectEqual(2 * least, try advise.leastRounds(gpa, arena.allocator(), session));
+    try testing.expectEqual(1, try advise.leastRounds(gpa, arena.allocator(), operatingPoint(&circuit, &calibration.machine)));
 }
 
 test "the forecast knows that a line holds the steps to half its delay" {

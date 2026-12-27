@@ -985,7 +985,7 @@ try advise.print(&answer, known, writer);
 |---|---|---|
 | 1 | the session planned as a run plans it, stopped before the analysis, and timed: its set-up | `run.preview` (`src/run/planning.zig`) |
 | 2 | each query's extent: a transient's corners, a sweep's points | `advise/extent.zig` |
-| 3 | the ways: the host on one thread and on every core, a window of steps; the features placed again under each | `advise/ask.zig`, `plan.place` |
+| 3 | the ways: the host on one thread and on every core, of which a transient wakes what `plan.transientWorkers` says (DECISIONS KR12), a window of steps; the features placed again under each | `advise/ask.zig`, `plan.place` |
 | 4 | each query's rounds: the least from the step rule, the rest from the log | `forecast/rounds.zig`, `history.zig` |
 | 5 | each stage's price a round, times its rounds, summed | `forecast/forecast.zig`, `stages.zig` |
 | 6 | the runnable ways by their middle time; the first is the pick | `advise/ask.zig` |

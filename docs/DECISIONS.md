@@ -3414,7 +3414,7 @@ error and cost nothing would take 0.986 of KR7's time: 0.93 to 0.96 on the five 
 And a host where a second worker costs: on a Xeon 6975P-C it cost 7 to 12% in six of ten circuits of 1,000 transistors without replay (with it, the default from 500, it gained in nine of ten).
 That is what 770 lines and two to eight steps a trial would buy, so it is closed.
 
-**KR7. Where nobody says how many, a transient wakes at most eight workers.**
+**KR7. Where nobody says how many, a transient wakes at most eight workers.** (Since KR12 a measured row says no more than that one is enough.)
 *What was seen* (Ryzen 9 3950X, 16 cores in four groups of four with an L3 each; `research/multicore/logs-zen2/scan.txt`, part of it disturbed): over 13 decks to 10,000 transistors
 four workers confined to one L3 (`taskset`) take 0.86 of the time of all sixteen, and 0.88 of that of four the system places. Up to 4,600 transistors
 no count beats them by more than a few percent; at 10,000 eight are as good or better than sixteen but for `sram_10k`; at 30,000 to 100,000 four lose 6 to 20%.
@@ -3469,6 +3469,18 @@ companion is cut among the workers by its slots; and the update of a single lane
 *Its line*, set before the run: at four workers `drawn_10k` at most 0.980 of the time, one other of three at most 0.990, none over 1.005, each beside a copy of main within 0.005 of 1. *Measured* (Ryzen 9 3950X, the machine free, all other work halted):
 `drawn_10k` 0.9706 (copy 1.0048) and 0.9658 (0.9992), 21 turns each; `logic_10k` 0.9876 (1.0036); `digital_pll` 0.9993 (1.0003); `logic_1k` 1.0008 (1.0008). The same bytes over 202 runs, none without an answer. 88 lines net.
 *On a card* nothing changes: these are loops of the host.
+
+**KR12. A deck runs at once, and is foretold only where its transient may be long.** (The owner's yes, 27 December 2026.)
+A deck that named no thread count paid for a run's set-up once more than it needed, twice where the machine was calibrated: the forecast made it, chose between one thread and four, and threw it away ([what it cost and what it gave](../research/forecast/ask/README.md): 7.7% of `logic_10k`, 26% of `grid_1m` at
+rest, for a choice worth 10 ms at the most). *The rule:* one measure is read off before any set-up, the least rounds of the deck's queries (`forecast.least`: steps, points, frequencies) times its elements times its runs. Under 10,000 the deck runs on one worker, for it is done before others have started, and so does one of up to 30
+devices, where others wait longer than they work. From there on it gets as many as the engine wakes for a transient (`plan.transientWorkers`: KR7's eight, KR8's one cache up to 8,000 transistors, and four of them where nobody follows, as before), and none is pinned. From 2 million on, with a transient in it, the time is foretold before the run, once, by the machine's own prices where it has some.
+*With it changes KR7:* a measured row may say of a transient that one thread is the cheapest, and nothing else. A calibration had 105 such rows here, all for 32 threads, and the count it picked was pinned, so that a calibrated machine ran every transient on 32. Points at rest, sweeps and AC keep their rows. The forecast prices a
+transient as the engine wakes it and says that count.
+*The two numbers* are read off the coverage table's 115 transients (seconds of `vs-driver` on one and four threads). At 2 million one of over 2 s is not foretold, `pchip` with 5.2 s, and five of under half a second are; at 1 million none and fifteen; at 5 million two, one of them of 18 s. At 10,000 the wrong side costs 33 ms over
+all 115 together against a perfect choice, with 1 ms for the start of three workers. The 30 devices are read off whole runs of the command: by the driver's seconds, whose pool stands before its clock, the second number gained nothing, as typed one worker is the quicker by 5 to 17 ms on
+`buck_converter`, `gilbert_mixer`, `nand`, `crystal_oscillator` and `charge_pump` and the slower by 3.5 on `opamp_two_stage`.
+*Its lines, set before the second form ran* (the first gave every deck eight workers and lost 2 to 3 ms on those of 6 to 20 ms): (1) the same bytes as before, every deck of the table; (2) instructions on one core at most 1.005 of those with `threads=1` on the decks that are not foretold; (3) as typed, no small deck of the ledger over 1.02 of
+its time and `logic_10k` at most 0.85; (4) no transient of the table over 1.05 and 5 ms slower than before.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
@@ -5843,7 +5855,7 @@ the same circuit repeats its counts, so its own record beats all others.
 
 **FC6. A card nobody measured is never picked.** Superseded by G9: no card is an option, and the answer says so.
 
-**FC7. `run.preview` is `run.run` stopped before the analysis**, not a second
+**FC7. (Asked by the command only before a long transient: KR12.) `run.preview` is `run.run` stopped before the analysis**, not a second
 path: a plan foretold by other code would drift from the plan that runs.
 It costs a run's set-up, which is how that is timed.
 

@@ -13,7 +13,7 @@
 //! - the registered items (`registered.zig`): `Class`, `Item`, `replay_instances_min`
 //! - the plan (`plan.zig`): `Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`,
 //!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Unknowns`, `Ordering`, `SolveForm`, `Combination`,
-//!   `Placement`, `Field`, `Reason`, `Basis`, `Overrides`, `Plan`
+//!   `Placement`, `Field`, `Reason`, `Basis`, `Overrides`, `Plan`, `transientWorkers`
 //! - placement (`place.zig`): `Error`, `Refusal`, `place`, `refusal`, `modelWidths`,
 //!   `windowWidth`
 
@@ -66,6 +66,7 @@ pub const Reason = planning.Reason;
 pub const Basis = planning.Basis;
 pub const Overrides = planning.Overrides;
 pub const Plan = planning.Plan;
+pub const transientWorkers = planning.transientWorkers;
 
 pub const Error = placing.Error;
 pub const Refusal = placing.Refusal;

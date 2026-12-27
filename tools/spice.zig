@@ -13,6 +13,7 @@ const advise = @import("advise");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const output = @import("output");
+const plan = @import("plan");
 const run = @import("run");
 
 const help =
@@ -48,8 +49,10 @@ const told_from = 2;
 /// From this product of least steps, elements and runs on a transient may take that long: of the 115 of the coverage table one
 /// over 2 s on four threads lies below it, and five under half a second above (DECISIONS KR12).
 const long = 2_000_000;
-/// The most workers a deck is given that names no count: the most a transient wakes (`plan.Plan.workers`).
-const threads_most = 8;
+/// Under this one a deck is done before other workers have started, which takes some 0.5 ms.
+const short = 10_000;
+/// Up to so many devices others would wait for each other longer than they work, however long the run.
+const handful = 30;
 /// The most columns printed of a plot of one point.
 const printed_max = 400;
 
@@ -158,10 +161,9 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         } else return notes.refuse(&deck.outline.files, .unsupported, .{ .at = 0, .file = 0 }, "a {t} file holds the parameters of ports, and this deck has no '.sp'", .{arguments.format});
     }
     const groups = frontend.groupsIn(passes);
-    const alone = arguments.threads orelse @min(threads_most, exec.coresAllowed(io));
-    // Steps and runs go side by side: a core each, and never fewer than one run is given.
-    const threads = if (arguments.threads == null and groups > 1) @max(alone, @min(exec.coresAllowed(io), groups)) else alone;
-    // The machine the runs are planned for: the one whose prices chose the pins.
+    var alone = arguments.threads orelse 1;
+    var threads = alone;
+    // The prices the runs are planned by: this machine's own where they were read.
     var calibration = advise.borrowed;
     {
         const began: std.Io.Timestamp = .now(io, .awake);
@@ -179,21 +181,30 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
         elements -= job.built.ports.len;
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
-        if (arguments.threads == null and groups > 1 and threads > 1) try writer.print("up to {d} runs at a time\n", .{@min(threads, groups)});
-        // How long it will take is worked out, at the price of a run's set-up, only where a transient may be long.
-        if (arguments.threads == null and try advise.leastSteps(gpa, arena, job.session) *| elements *| passes.len >= long) {
-            var known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
-            if (circuit_core.calibrationIn(init, null) catch null) |own| {
-                calibration = own;
-                known.hardware = try advise.hardwareNow(gpa, arena, io);
+        if (arguments.threads == null) {
+            const work = try advise.leastRounds(gpa, arena, job.session) *| elements *| passes.len;
+            var transistors: u64 = 0;
+            for (circuit.batches) |batch| transistors += batch.instance_count;
+            // As many as the engine wakes, whose own rule it is; where nobody follows the caller four of a small circuit, for free ones beat eight (DECISIONS KR8).
+            if (work >= short and transistors > handful) alone = @min(exec.coresAllowed(io), plan.transientWorkers(if (exec.nearHere(io)) |near| near.cores else 4, transistors));
+            // Steps and runs go side by side: a core each, and never fewer than one run is given.
+            threads = if (groups > 1) @max(alone, @min(exec.coresAllowed(io), groups)) else alone;
+            if (groups > 1 and threads > 1) try writer.print("up to {d} runs at a time\n", .{@min(threads, groups)});
+            // How long it will take is worked out, at the price of a run's set-up, only where a transient may be long.
+            if (work >= long and job.session.parameters.tran.len > 0) {
+                var known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
+                if (circuit_core.calibrationIn(init, null) catch null) |own| {
+                    calibration = own;
+                    known.hardware = try advise.hardwareNow(gpa, arena, io);
+                }
+                const advice = try advise.ask(gpa, arena, io, job.session, known);
+                if (advice.pick()) |pick| if (pick.unpriced().count() == 0) {
+                    const seconds = waited(&advice, pick, io, passes.len, groups, building);
+                    // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told.
+                    if (seconds.middle > told_from) try writer.print("between {f} and {f} on {d} thread{s}{s}\n", .{ advise.Duration{ .seconds = seconds.low }, advise.Duration{ .seconds = seconds.high }, pick.threads, plural(pick.threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
+                    try writer.flush();
+                };
             }
-            const advice = try advise.ask(gpa, arena, io, job.session, known);
-            if (advice.pick()) |pick| if (pick.unpriced().count() == 0) {
-                const seconds = waited(&advice, pick, io, passes.len, groups, building);
-                // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told.
-                if (seconds.middle > told_from) try writer.print("between {f} and {f} on {d} thread{s}{s}\n", .{ advise.Duration{ .seconds = seconds.low }, advise.Duration{ .seconds = seconds.high }, pick.threads, plural(pick.threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
-                try writer.flush();
-            };
         }
     }
     var pool: exec.Pool = try .init(gpa, io, threads);

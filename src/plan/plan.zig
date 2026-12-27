@@ -24,6 +24,7 @@
 //!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
 //!     - `pub fn workers(plan: Plan, available: u32, near: ?u32, models: []const ModelCount) u32`
 //!     - `pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
+//! - `pub fn transientWorkers(near: ?u32, transistors: u64) u32`: how many workers a transient wakes where nobody says.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -32,8 +33,6 @@ const exec = @import("exec");
 const Class = @import("registered.zig").Class;
 const ModelCount = @import("features.zig").ModelCount;
 
-/// Up to this many transistors a transient keeps to the cores of one last-level cache (DECISIONS KR8).
-const near_transistors_max = 8_000;
 
 /// The formulation. Charge/flux MNA is the only technique registered.
 pub const Technique = enum(u8) { charge_flux_mna };
@@ -243,10 +242,7 @@ pub const Plan = struct {
     /// this plan wakes. A pinned `threads` is that many; a count a measured
     /// row chose is too, but never fewer than the window has steps, whose
     /// lanes are one a worker. A count nobody measured is no reason to leave
-    /// workers asleep: all of them, but at most eight for the steps of a transient,
-    /// which gains less from more than their meetings cost (DECISIONS KR7), and of up to `near_transistors_max`
-    /// devices in `models`, whose steps meet too often to leave one last-level cache, the `near` cores that share the caller's,
-    /// where the pool's helpers follow it (KR8); null where they do not.
+    /// workers asleep: all of them, but for the steps of a transient `transientWorkers` of `near` and the devices of `models`.
     /// Asserts that there is a worker.
     pub fn workers(plan: Plan, available: u32, near: ?u32, models: []const ModelCount) u32 {
         assert(available >= 1);
@@ -255,7 +251,7 @@ pub const Plan = struct {
         const wanted = switch (plan.reasonOf(.threads)) {
             .pinned => plan.where.threads,
             .measured_row => @max(plan.where.threads, plan.where.window),
-            else => if (plan.what.integrator == .none) available else if (near != null and plan.where.window == 1 and transistors <= near_transistors_max) near.? else @max(8, plan.where.window),
+            else => if (plan.what.integrator == .none) available else if (plan.where.window == 1) transientWorkers(near, transistors) else @max(transientWorkers(null, transistors), plan.where.window),
         };
         assert(wanted >= 1);
         return @min(wanted, available);
@@ -281,6 +277,13 @@ const value_width = 28;
 /// The names and types of a plan's choices, the combination's before the placement's.
 const choice_names = @typeInfo(Combination).@"struct".field_names ++ @typeInfo(Placement).@"struct".field_names;
 const choice_types = @typeInfo(Combination).@"struct".field_types ++ @typeInfo(Placement).@"struct".field_types;
+
+/// How many workers a transient wakes where nobody says: eight, for it gains less from more than their meetings cost (DECISIONS
+/// KR7); and with up to 8,000 transistors, whose steps meet too often to leave one last-level cache, the `near` cores that share
+/// the caller's, where a pool's helpers follow it (KR8). Null where they do not.
+pub fn transientWorkers(near: ?u32, transistors: u64) u32 {
+    return if (transistors <= 8_000) near orelse 8 else 8;
+}
 
 // ---- private ----
 
