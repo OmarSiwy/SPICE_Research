@@ -9,7 +9,7 @@ OURS, BEFORE, NG = os.environ["OURS"], os.environ["BEFORE"], os.environ.get("NG"
 ASKED = {
     "noise": ".noise v(o) v1 dec 1 1 1g", "noise at a source": ".noise v(b,o) v1 dec 1 1 1g", "sens": ".sens v(o)", "sens ac": ".sens v(o) ac dec 1 1k 1meg", "op": ".op", "ac": ".ac dec 1 1 1g", "dc": ".dc v1 0 1 .25", "tran": ".tran 10n 1u", "tf": ".tf v(o) v1", "pz": ".pz a 0 o 0 vol pol",
     "noise, stepped": ".noise v(o) v1 dec 1 1 1g\n.step r1 1k 3k 1k", "op, stepped": ".op\n.step r1 1k 3k 1k", "op, mc": ".op\n.mc 3 .05 seed=3", "noise, mc": ".noise v(o) v1 dec 1 1 1g\n.mc 3 .05 seed=3", "noise, two temperatures": ".noise v(o) v1 dec 1 1 1g\n.temp 0 85",
-    "pss": ".pss 1meg 64", "pnoise": ".pnoise v(o) v1 dec 1 1k 100k 1meg", "hbnoise": ".hb 1meg 4\n.hbnoise v(o) v1 dec 1 1k 100k", "trannoise": ".tran 10n 1u\n.trannoise v(o) samples=3 seed=2", "tran and noise": ".tran 10n 1u\n.noise v(o) v1 dec 1 1 1g",
+    "pss": ".pss 1meg 64", "pnoise": ".pnoise v(o) v1 dec 1 1k 100k 1meg", "hbnoise": ".hb 1meg 4\n.hbnoise v(o) v1 dec 1 1k 100k", "trannoise": ".tran 10n 1u\n.trannoise v(o)", "tran and noise": ".tran 10n 1u\n.noise v(o) v1 dec 1 1 1g",
 }
 
 
@@ -19,7 +19,8 @@ def draw(seed):
     g = lambda low, high: f"{10 ** r.uniform(low, high):.3g}"
     cards = [f"v1 a 0 dc {r.uniform(0.5, 1.2):.3g} ac 1 sin(0.8 0.1 1meg)", f"r1 a b {g(3, 6)}", f"r2 b 0 {g(4, 8)}", f"c1 b 0 {g(-13, -11)}", f"rl d o {g(3, 5)}", "vdd d 0 1.8", f"c2 o 0 {g(-13, -11)}"]
     nodes, inner = ["a", "b", "o", "d"], []
-    cards.append(r.choice((f"m1 o b 0 0 n w={g(0, 1)}u l=1u", f"d1 b o dd\nr3 o 0 {g(3, 6)}", f"r3 b o {g(3, 6)}", "g1 o 0 b 0 1e-4", f"q1 o b 0 q\nr4 b d {g(5, 6)}")))
+    cards.append(r.choice((f"m1 o b 0 0 n w={g(0, 1)}u l=1u", f"d1 b o dd\nr3 o 0 {g(3, 6)}", f"r3 b o {g(3, 6)}", "g1 o 0 b 0 1e-4", f"l3 b e2 {g(-9, -6)}\nr5 e2 0 {g(3, 5)}\nl4 e3 0 {g(-9, -6)}\nr6 e3 0 {g(2, 4)}\nk1 l3 l4 .5", f"q1 o b 0 q\nr4 b d {g(5, 6)}")))
+    nodes += ["e2", "e3"] if "k1 " in cards[-1] else []
     if r.random() < 0.5:
         cards.append(f"x1 b o s\n.subckt s p q\nr1 p m {g(3, 6)}\nc1 m 0 {g(-13, -11)}\nr2 m q {g(3, 6)}\n.ends")
         nodes.append("x1.m")
@@ -66,17 +67,19 @@ def main():
     def ask(job):
         seed, what = job
         cards, option, written, which = draw(seed)
-        return job, which, option, cards, run(OURS, f"{cards}\n{option}\n{ASKED[what]}"), run(OURS, f"{written}\n{ASKED[what]}"), run(BEFORE, f"{cards}\n{option}\n{ASKED[what]}"), run(OURS, f"{cards}\n{ASKED[what]}"), theirs(f"{cards}\n{option}") if NG and what == "noise" and which == ("rshunt",) else None
+        return job, which, option, cards, run(OURS, f"{cards}\n{option}\n{ASKED[what]}"), run(OURS, f"{written}\n{ASKED[what]}"), run(BEFORE, f"{cards}\n{option}\n{ASKED[what]}"), run(OURS, f"{cards}\n{ASKED[what]}"), run(BEFORE, f"{cards}\n{ASKED[what]}") if what == "sens" else None, theirs(f"{cards}\n{option}") if NG and what == "noise" and which == ("rshunt",) else None
 
     with ThreadPoolExecutor(8) as pool:
-        for (seed, what), which, option, cards, new, due, old, bare, there in pool.map(ask, jobs):
+        for (seed, what), which, option, cards, new, due, old, bare, old_bare, there in pool.map(ask, jobs):
             bad = []
             count[{0: "whole", 1: "not complete", 2: "refused"}.get(new[0], str(new[0]))] += 1
             if new[0] != due[0]:
                 bad.append(f"exit {new[0]}, written out {due[0]}: {(new[2] + due[2])[-120:]!r}")
             if new[3] != bare[3]:
                 bad.append(f"{new[3]} elements, the deck has {bare[3]}")
-            for name, rows in new[1].items():
+            for name, rows in new[1].items():  # what the deck wrote stands in the list with the option as without it
+                if what == "sens" and rows and bare[1].get(name) and set(bare[1][name][0]) - set(rows[0]):
+                    bad.append(f"lost {sorted(set(bare[1][name][0]) - set(rows[0]))[:4]}")
                 other = due[1].get(name)
                 if not rows or not other:
                     continue
@@ -86,7 +89,7 @@ def main():
                 want = [one for one in other[0] if not plain(one)]
                 if rows[0] != want:
                     bad.append(f"columns: more {[one for one in rows[0] if one not in want][:3]}, fewer {[one for one in want if one not in rows[0]][:3]}")
-                if what.endswith("mc") or what == "trannoise":  # more elements, other draws
+                if what.endswith("mc"):  # more elements, other draws
                     continue
                 for at, one in enumerate(rows[0]):
                     if one not in other[0] or len(rows) != len(other):
@@ -103,6 +106,8 @@ def main():
                 count["held to BEFORE"] += 1
                 if new[:3] != old[:3]:
                     bad.append("not the bytes of BEFORE")
+            if what == "sens" and bare[0] == 0 and old_bare[1] != bare[1]:
+                bad.append("without the option, not BEFORE's list")
             if there:
                 rows = new[1]["o.csv"]
                 off = max(abs(float(row[rows[0].index("onoise_spectrum")]) / value[1] - 1) for row, value in zip(rows[1:], there)) if len(rows) - 1 == len(there) else 9

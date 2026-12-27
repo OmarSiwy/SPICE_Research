@@ -21,8 +21,8 @@ MODELS = {
     "l_utsoi": ("l_utsoi", "L_UTSOI_102", "m", "swshe=0", "swshe=1 rth={rth:.4g} cth={cth:.4g} rtho={rth:.4g} ctho={cth:.4g} rthl=0 rthw=0 rthlw=0", (2e5, 2e6)),
     "hicuml0va": ("hicuml0va", "hicumL0_v2p1p0", "q", "flsh=0", "flsh=1 rth={rth:.4g} cth={cth:.4g}", (2000, 20000)),
     "bjt505t_va": ("bjt505t_va", "bjt505t", "q", "rth=1e-6 cth=0", "rth={rth:.4g} cth={cth:.4g}", (2000, 20000)),
-    "asmesd": ("asmesd", "asmesd", "", "shmod=0", "shmod={flag} rth0={rth:.4g} cth0={cth:.4g}", (2000, 20000)),
-    "asmesd_dio": ("asmesd_dio", "asmesd_dio", "", "shmod=0", "shmod={flag} rth0={rth:.4g} cth0={cth:.4g}", (2000, 20000)),
+    "asmesd": ("asmesd", "asmesd", "", "shmod=0", "shmod={flag} rth0={rth:.4g} cth0={cth:.4g}", (0.02, 0.2)),
+    "asmesd_dio": ("asmesd_dio", "asmesd_dio", "", "shmod=0", "shmod={flag} rth0={rth:.4g} cth0={cth:.4g}", (0.02, 0.2)),
     "r3_cmc": ("r3_cmc", "r3_cmc", "", "rsh=200 gth0=1e6", "rsh=200 gth0={gth:.4g} cth0={cth:.4g}", (1e4, 2e5)),
 }
 SIZE = {"psp103tva": " w=10u l=0.1u", "psp104tva": " w=10u l=0.1u", "l_utsoi": " w=1u l=0.05u", "r3_cmc": " w=1u l=5u"}
