@@ -34,7 +34,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 It is the oracle of most of our judges, so whoever finds it alone against all others looks here first. Found by the conformance suite in four programs (`research/four/README.md`, 27 December 2026).
 
-- **A capacitor by formula with `m=` and `tc1=`** gives 49,746 V for 0.54 V, in silence (`tran/behavioural_capacitor`).
+- **A capacitor by formula with `m=2`** gives tens of thousands of volts, 66,000 for 0.763 by hand, in silence (`tran/behavioural_capacitor`).
 - **The slope of `x^y`, `y` a voltage, has the wrong sign at a negative `x`,** in silence (`multi_analysis/bsource_power_ngspice`).
 - **gf180's MIM capacitor** stops its reader.
 
