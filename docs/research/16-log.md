@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: sizing a two-stage Miller op-amp (BSIM4, five sizes, `.op`, `.ac`, `.noise` a size) by the raw loop, and the best size by grids alone | 100,000 sizes: 146 s of processor, ngspice 47 406 (rough, a shared machine); values the same. Best of the loop 0.207, best there is 0.12795, one basin seen; 20 Gauss-Newton descents stopped at 0.132 to 0.288. Two silent faults of the reader: `.step param` of a name a source has too, `vp`, `vm` and `vdb` inside `par()` | `research/sizing/README.md` |
 | measured: the conformance suite's circuits, written by SPRack, once in each of four programs, for right or not; no clock | right of those written: circuit-spice 673 of 710, ngspice 47 633 of 687, Xyce 7.10 456 of 542, VACASK b2c1551 439 of 500; 339 in all four. Of 222 that are not right 36 are SPRack's netlist, 47 a stored value of one release's own. Ours alone: 2 off and 2 close, all four known lines, and 10 refusals. ngspice 47 has two silent faults that 45 has not (a capacitor by formula with `m=` and `tc1=`, the slope of `x^y`). Twenty circuits proposed for the clock | `research/four/README.md` |
 
 ## 26 December 2026
