@@ -52,14 +52,14 @@
    "expected": "by the cleanup's first merge (c8a36f95); ten analyses take their settings from one place, 199 lines less for 0.7% on the shortest line; the clock could not tell it on a full machine (0.999, its copy 0.957), by cleanup package 3a"
   },
   "typed.periodic": {
-   "instructions": 15581170,
-   "memory": 17.5859375,
+   "instructions": 15470535,
+   "memory": 17.44140625,
    "counts": {
     "prints": "498283fde3bd",
     "exit": 0
    },
    "answers": "e97cf44f7839",
-   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111"
   },
   "typed.balance": {
    "instructions": 796929059,
@@ -89,24 +89,24 @@
    "answers": "35b7df3150b9"
   },
   "typed.measured": {
-   "instructions": 7155510131,
-   "memory": 98.8828125,
+   "instructions": 7241312985,
+   "memory": 98.796875,
    "counts": {
     "prints": "07a9f6144dd7",
     "exit": 0
    },
    "answers": "af14f2ca478a",
-   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
+   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a vector of a measurement carries its part and what is taken from it, so that vdb(a,b) is right (NL30), by batch-111"
   },
   "typed.cards": {
-   "instructions": 613887746,
-   "memory": 17.04296875,
+   "instructions": 610064829,
+   "memory": 17.48046875,
    "counts": {
     "prints": "0860be17de15",
     "exit": 0
    },
-   "answers": "a29da1d39323",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "answers": "74e35c2904e9",
+   "expected": "by the cleanup's first merge (c8a36f95); a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111"
   },
   "typed.coils": {
    "instructions": 70778796,
@@ -119,14 +119,14 @@
    "expected": "the columns are named without a walk through all names, by names-linear (9d88913e); by the cleanup's first merge (c8a36f95)"
   },
   "typed.vias": {
-   "instructions": 55379818,
-   "memory": 17.78125,
+   "instructions": 55795257,
+   "memory": 17.05078125,
    "counts": {
     "prints": "3e4233ea6f6d",
     "exit": 0
    },
    "answers": "39bf3bb398b1",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111"
   },
   "typed.switches": {
    "instructions": 3425508688,
@@ -179,44 +179,44 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "read.called": {
-   "instructions": 111040064,
-   "memory": 17.6484375,
+   "instructions": 112201714,
+   "memory": 17.04296875,
    "counts": {
     "prints": "58e1cc355f90",
     "exit": 0
    },
    "answers": "da39a3ee5e6b",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111"
   },
   "typed.names": {
-   "instructions": 73960260,
-   "memory": 17.34375,
+   "instructions": 73229533,
+   "memory": 16.6953125,
    "counts": {
     "prints": "b679c1f57ba8",
     "exit": 0
    },
    "answers": "fa83b8bd6741",
-   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less"
+   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111"
   },
   "typed.found": {
-   "instructions": 6923954246,
-   "memory": 67.76171875,
+   "instructions": 6984160569,
+   "memory": 67.5546875,
    "counts": {
     "prints": "3b199074e512",
     "exit": 0
    },
    "answers": "e254e62d875a",
-   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a vector of a measurement carries its part and what is taken from it, so that vdb(a,b) is right (NL30), by batch-111"
   },
   "typed.measured, raw": {
-   "instructions": 5599525962,
-   "memory": 98.515625,
+   "instructions": 5683328450,
+   "memory": 98.56640625,
    "counts": {
     "prints": "07a9f6144dd7",
     "exit": 0
    },
    "answers": "8c811a0e16fa",
-   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
+   "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a vector of a measurement carries its part and what is taken from it, so that vdb(a,b) is right (NL30), by batch-111"
   },
   "typed.logic_10k_awake.tran": {
    "instructions": 4401518569,
@@ -239,13 +239,14 @@
    "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005"
   },
   "typed.grid_1m.op": {
-   "instructions": 67169911561,
-   "memory": 3946.5859375,
+   "instructions": 67450766594,
+   "memory": 3929.4296875,
    "counts": {
-    "prints": "fd5eae07208f",
+    "prints": "8db130a57c2a",
     "exit": 0
    },
-   "answers": "ce1f868db07b"
+   "answers": "ce1f868db07b",
+   "expected": "no forecast is told before an operating point (KR12); the answers are the same, the counts are of one line less printed, by batch-111"
   },
   "typed.opamp_two_stage.op": {
    "instructions": 2479425,
