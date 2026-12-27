@@ -9,7 +9,6 @@
 //! Contents:
 //! - `pub const Type = struct`: what a `.model`'s type says.
 //! - `pub const saturation_least`: the least saturation current of a diode.
-//! - `pub const smooth_switch`: PSpice's.
 //! - `pub const cold_readers`: the models that read their temperature's node when cold.
 //! - `pub const unread`: what ngspice's models do not read of a card, by model.
 //! - `pub const idle`: what the engine's models take and do nothing with, by model.
@@ -37,9 +36,6 @@ pub const saturation_least = 1e-28;
 /// of its carriers where the type says it, else the model's own default
 /// holds, -1 in `r3_cmc`, and the model itself where the type names one.
 pub const Type = struct { letter: u8, polarity: ?f64 = null, name: ?[]const u8 = null };
-
-/// PSpice's switch, which is no model of the engine: `behaviour.zig` writes its formula.
-pub const smooth_switch = "vswitch";
 
 /// The models whose card without self-heating still adds what stands on their temperature's node, in ngspice; the engine grounds it.
 pub const cold_readers = [_][]const u8{ "asmesd", "asmesd_dio" };
@@ -98,7 +94,7 @@ const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "l", Type{ .letter = 'l' } },                                      .{ "ind", Type{ .letter = 'l' } },
     .{ "ltra", Type{ .letter = 'o' } },                                   .{ "txl", Type{ .letter = 'y' } },
     .{ "urc", Type{ .letter = 'u' } },                                    .{ "sw", Type{ .letter = 's', .name = "ideal_switch" } },
-    .{ "csw", Type{ .letter = 'w', .name = "ideal_switch" } },            .{ "vswitch", Type{ .letter = 's', .name = smooth_switch } },
+    .{ "csw", Type{ .letter = 'w', .name = "ideal_switch" } },
     // The names a deck written for OSDI loads its models under.
     .{ "psp103va", Type{ .letter = 'm', .name = "psp103" } },             .{ "psp103tva", Type{ .letter = 'm', .name = "psp103t" } },
     .{ "mosvar", Type{ .letter = 'n', .name = "mosvar" } },

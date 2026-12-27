@@ -216,8 +216,6 @@ its argument rests on the fresh factor ported from ESpice `lu_factor.zig`
 | `models/gummel_poon.va` | ours, 24 December 2026 | the two nodes of the excess-phase filter are measured against the substrate instead of ground, and `xtf` is asked before the base-emitter voltage; the same equations, so that a kernel can be cut (docs/DECISIONS.md VK12) |
 | `src/frontend/polynomial.zig`, the order of a POLY's coefficients | ngspice 47 `src/xspice/icm/spice2poly/icm_spice2poly/cfunc.mod` (`nxtpwr`, SPICE 2G6's) | the rule, no code, 26 December 2026; its test writes the products out |
 | `src/frontend/behaviour.zig`, the corners of a TABLE | ngspice 47 `src/frontend/inpcom.c` (`inp_compat`: `input_domain` 0.1 and 0.001) | two numbers |
-| `src/frontend/`, PSpice's `if`, `limit`, `temp`, `vt`, `t_abs`, `ako:`, one `&` and `|` | ngspice 47 `src/frontend/inpcompat.c` (`pspice_compat`) | what each stands for, no code, 26 December 2026 |
-| `src/frontend/behaviour.zig`, `switchAt` | PSpice's Reference Guide, voltage-controlled switch | the formula, no code |
 | `src/frontend/passive.zig`, `tce` | ngspice 47 `src/spicelib/devices/res/restemp.c` | one power |
 | `models/bsource.va`, what `exp`, `cosh` and `sinh` are past the largest double | ours, 26 December 2026 | infinite without a slope; ngspice 47's `PTexp` holds 1e99 and was not taken (docs/DECISIONS.md NL39) |
 | `models/bsource.va`, operations 38 to 40 | ngspice 47 `src/spicelib/parser/ptfuncs.c` (`PTpwr`) | cosh, sinh and the signed power as one operation each, 24 December 2026; the rule, no code |
