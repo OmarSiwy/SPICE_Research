@@ -30,7 +30,8 @@ def one(job):
     own, text = said.get("tokenizer") or "ngspice", open(path, encoding="utf-8", errors="replace").read()
     os.chdir(os.path.dirname(path))
     lines = {d: unread(text, d) for d in dict.fromkeys((own, "espice", "hspice"))}
-    read = next((d for d in lines if not lines[d]), own)
+    if re.search(r"(?i)\blevel\s*=\s*1040\b", text): own = "espice"  # PSP103 by our number: ngspice's reader takes a level it has not for level 1, and says nothing
+    read = next((d for d in (own, *lines) if not lines[d]), own)
     for old in glob.glob(glob.escape(out + name) + ".*"):
         if re.fullmatch(r"\.(py|(espice|ngspice|xyce)\.cir|vacask\.sim)", old[len(out + name):]): os.remove(old)
     script, built = str(sprack.to_python(text, read)), {"__name__": "deck"}
