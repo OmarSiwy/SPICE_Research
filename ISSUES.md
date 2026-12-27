@@ -5,10 +5,10 @@ What is found from 27 December 2026 on comes here and starts no work before the 
 
 ## Ours: a wrong voltage without a warning
 
-All of them at a gate or a wire that nothing but capacitors holds.
+All of them at a gate or a wire that nothing but capacitors holds. The commonest, a plain BSIM4 stage told at 0 V, is mended since 27 December: 1,221 of 3,077 were over 1 mV off, now 8, by 3 mV at the most.
 - **A wire that only shut devices or capacitors hold, with unequal resistances in it,** may be told at 0 V or off its charge: of 952 drawn circuits 448 are right, 167 wrong and 337 find no point, which is said. In `digital_pll` one wire stands 4.8 mV off and a net behind it 0.11 V (n1614: 0.379 V for 0.490), at rest and in the first nanosecond; the 24 nodes we compare move by 1.4 uV at most. Branch `let-go` mends it and is not ready: `HANDOFF.md`.
 
-- **A plain stage on a BSIM4 gate that only capacitors hold** is told 0 V where its charge says the supply: some 130 of 1,526 drawn stages and more. Decks: `spice-work/saved-2026-12-27/sprack-let-go`. Mended on branch `gate-at-zero`, which needs `let-go`.
+- **A MOS1 gate without an oxide on a femtofarad behind 300 kilohm** stands 4.3 mV low, 8.3 at `reltol=1e-6`; 1 of 2,500 drawn circuits, 5 of 6,000 plain stages over 1 mV. The warning names the node. Deck 16. It came with the mend of `gate-level-main`, before which idle resistors chose the state of 133 circuits in 600, by up to 5 V.
 - **Two resistances in a row inside one gate** (`rgatemod=1 nqsmod=1` of BSIM-CMG): 0 V for 1.137 V. Deck: `research/stranger/operating_point/decks/11-finfet-gate-told-at-0.cir`.
 - **A weak leak, 1e8 to 1e12 ohm, on a wire with a loop in it:** 6 mV to 0.23 V off, 3 of 5,000.
 - **A `.tran` whose sources stand still leaves its right point** where a very small resistance ends on a very small capacitor: 1.3 V at 100 micro-ohm on 1 fF, 8 mV at 10 milliohm. The general "may drift" is said.
