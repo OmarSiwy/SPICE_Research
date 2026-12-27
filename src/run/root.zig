@@ -121,6 +121,9 @@ pub const Report = struct {
     /// point needed them: they stand where their charge puts them, having
     /// started without any, or nowhere, and the query failed (DECISIONS C13).
     adrift: []const core.UnknownId,
+    /// One of them whose level can depend on the order in which the sources come on, for a device there sums its charge along the way: what is told is the level
+    /// of all rising together (DECISIONS C14). Null for none, and where a single source gives volts, for then there is no order.
+    adrift_by_path: ?core.UnknownId = null,
     /// The cells of the first operating point that has some between two states: Newton's point is
     /// right and time would not hold it, so a transient falls either way (DECISIONS C15).
     undecided: solver.nonlinear.undecided.Undecided,
@@ -608,6 +611,9 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .omitted_noise = try omittedNoise(arena, session),
         .evaluations = .of(session.circuit),
     };
+    var sources_on: usize = 0;
+    for (session.circuit.voltage_sources.volts) |volts| sources_on += @intFromBool(volts != 0);
+    if (sources_on > 1) report.adrift_by_path = try operating_point.adrift.atDevice(gpa, session.circuit, report.adrift, .path);
     const failed = try held.alloc(?Unmet, row_count);
     for (failed, spine.row_queries, 0..) |*one, query, row| one.* = if (outcomes[schedule.laneOf(.from(@intCast(row)))] == .failed) .{ .query = query, .unbalanced = spine.rows.items(.continuation)[row].unbalanced } else null;
     for (rows, 0..) |row, query| {

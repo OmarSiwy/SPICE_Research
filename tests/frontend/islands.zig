@@ -26,6 +26,12 @@ const island = "vi i1 0 5\nci1 i1 i2 1p\nci2 i2 0 3p\n";
 
 /// The volts of `nodes` at the operating point of `cards`, or null where it has none.
 fn rest(comptime nodes: []const []const u8, cards: []const u8) !?[nodes.len]f64 {
+    var noted: bool = undefined;
+    return restNoting(nodes, cards, "", &noted);
+}
+
+/// `rest`, and in `noted` whether a note to the user has `words`.
+fn restNoting(comptime nodes: []const []const u8, cards: []const u8, words: []const u8, noted: *bool) !?[nodes.len]f64 {
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -39,6 +45,7 @@ fn rest(comptime nodes: []const []const u8, cards: []const u8) !?[nodes.len]f64 
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
     const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
+    noted.* = for (notes.rows.items) |note| (if (std.mem.find(u8, note.text, words) != null) break true) else false;
     if (told.statuses[0] != .complete) return null;
     var volts: [nodes.len]f64 = undefined;
     for (&volts, nodes) |*value, node| value.* = for (told.results[0].varnames, told.results[0].data) |name, volt| {
@@ -136,4 +143,45 @@ test "a varactor on a gate that floats holds its level whatever the tolerances a
         const volts = (try rest(&.{"v(g)"}, cards ++ gate ++ options)).?;
         try testing.expectApproxEqAbs(0.304231, volts[0], 5e-6);
     };
+}
+
+test "no resistor that touches nothing chooses the level of a floating gate, or the state of what it drives" {
+    // Oracle: a slow rise of the supply from zero volts. By hand for the gate on nothing: its transistor stays shut, so its oxide keeps it at the bulk's 5 V; `espice`: 4.0889 V with
+    // one resistor to an unused node. For the loop ngspice 47 over 100 ns and 1 us: 2.5, 0.191558 and 5.0 V; 4.9747 and 0.0006 V were told with one such resistor. Whether anything feels
+    // the gate was asked at two drawn points: shut at one, and at the other a junction 4 V forward drowned the gate's slope.
+    const gate = ".model x pmos(level=1 vto=-0.6 tox=4n nsub=1e17)\nvdd vdd 0 5\n{s}m0 d g vdd vdd x w=1u l=2u\nr0 d 0 100k\n";
+    const loop = ".model x pmos(level=1 vto=-0.9 kp=60u)\n.model y nmos(level=1 vto=0.9 kp=100u)\nvdd vdd 0 5\n{s}m0 d g vdd vdd x w=20u l=1u\nr0 d 0 100k\n" ++
+        "ca g vdd 3f\ncb g 0 3f\nm1 e d 0 0 y w=20u l=1u\nr1 vdd e 1meg\nm2 d e 0 0 y w=20u l=1u\n";
+    inline for (.{ "", "rq q 0 1k\n", "rq q 0 1k\nrp p 0 1k\n" }) |idle| {
+        errdefer std.debug.print("{s}", .{idle});
+        const alone = (try rest(&.{"v(g)"}, std.fmt.comptimePrint(gate, .{idle}))).?;
+        try testing.expectApproxEqAbs(5, alone[0], 1e-6);
+        const driven = (try rest(&.{ "v(g)", "v(d)", "v(e)" }, std.fmt.comptimePrint(loop, .{idle}))).?;
+        for ([_]f64{ 2.5, 0.191558, 5 }, driven) |want, got| try testing.expectApproxEqAbs(want, got, 1e-5);
+    }
+}
+
+test "a floating gate's charge is summed as finely as a slow rise in time does" {
+    // Oracle: ngspice 47 in a transient whose supply rises from zero over 10 ns to 10 us: 1.90225 to 1.90232 V at the gate of the level 1, 4.646285 to 4.646288 V at that of the level 3
+    // and 1.99462 to 1.99475 V at that of the level 9. In sixteen steps, each one trapezoid of the charge, they were 1.8569, 4.6245 and 1.9731 V.
+    const one = ".model x nmos(level=1 vto=0.9 tox=10n kp=100u gamma=0.5 phi=0.8)\nvdd vdd 0 3.3\nm0 d g 0 0 x w=5u l=0.5u\nr0 d vdd 100k\nca g vdd 10f\n";
+    const three = ".model x pmos(level=3 vto=-0.3 tox=4n nsub=1e17 gamma=0.5 phi=0.8)\nvdd vdd 0 5\nm0 d g vdd vdd x w=5u l=0.5u\nr0 d 0 1k\nca g 0 1f\n";
+    const nine = ".model x nmos(level=9 vto=0.6 tox=4n nsub=1e17 cgso=0.3n cgdo=0.3n)\nvdd vdd 0 5\nm0 d g 0 0 x w=1u l=2u\nr0 d vdd 100k\nca g vdd 10f\n";
+    inline for (.{ "mos1", "mos3", "mos9" }, .{ one, three, nine }, .{ 1.90227, 4.646286, 1.99468 }) |model, cards, want| {
+        if (!@hasField(@import("device").Kind, model)) continue;
+        errdefer std.debug.print("{s}\n", .{model});
+        const volts = (try rest(&.{"v(g)"}, cards)).?;
+        try testing.expectApproxEqAbs(want, volts[0], 5e-4);
+    }
+}
+
+test "a level that the order of the sources can change is told as that, and none other" {
+    // Oracle: the kind of the charge and of the circuit. With an oxide a transistor of level 1 sums its charge along the way (DECISIONS M6), without one it has none; one source has no order.
+    const gate = ".model x pmos(level=1 vto=-0.6{s})\nvdd vdd 0 5\nvin in 0 {s}\nm0 d g vdd vdd x w=1u l=2u\nr0 d 0 100k\nca g in 3f\n";
+    inline for (.{ .{ " tox=4n", "2", true }, .{ "", "2", false }, .{ " tox=4n", "0", false } }) |case| {
+        errdefer std.debug.print("{s} {s}\n", .{ case[0], case[1] });
+        var noted: bool = undefined;
+        _ = (try restNoting(&.{"v(g)"}, std.fmt.comptimePrint(gate, .{ case[0], case[1] }), "(at g that can depend on the order in which the sources come on)", &noted)).?;
+        try testing.expectEqual(case[2], noted);
+    }
 }
