@@ -214,8 +214,8 @@ test "a wire that acts back on itself through what it drives comes to its level"
 test "a wire's resistors drawn together move no level" {
     // Oracle: the same circuit with the wire as one node. A stage between two shut transistors has its gate on a wire, and a little of its output comes back by charge, as in
     // `digital_pll`, whose net behind such a wire stood 0.11 V off without a word. Main had the output 0.25 mV off at 1 ohm, no point at a milli-ohm, and none at these tolerances.
-    // Once more with the resistances of the gates and of the bulk, whose inner nodes are of the wire too.
-    inline for (.{ "", " rgatemod=1 rshg=0.1 rbodymod=1" }) |inner| {
+    // Once more with the resistances of the gates and of the bulk, whose inner nodes are of the wire too: 8 uV off at 33 ohm and no point at 1, while such a card's state passed for a charge.
+    inline for (.{ "", " rgatemod=1 rshg=0.1", " rgatemod=1 rshg=0.1 rbodymod=1" }) |inner| {
         const stage = "va a 0 1.2\nmt x a a a pch w=1u l=100n\nmp x g o a pch w=1u l=100n\nmn y g o 0 nch w=650n l=100n\nmb y 0 0 0 nch w=650n l=100n\n" ++
             "c1 g 0 0.3f\nc4 o g 0.18f\nc5 o 0 3f\n.model nch nmos(level=54 toxe=1.8n vth0=0.3 k1=0.5" ++ inner ++ ")\n.model pch pmos(level=54 toxe=1.8n vth0=-0.35 k1=0.5" ++ inner ++ ")\n" ++
             ".options reltol=1e-7 vntol=1e-9 abstol=1e-15\n";

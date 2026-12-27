@@ -58,6 +58,8 @@ const Weigher = struct {
     stage: assembly.Stage,
     rest: assembly.Stage,
     wires: *const Wires,
+    /// Per batch whether its charge is summed along the path that its volts took (DECISIONS M6), and is no function of where they are.
+    bends: []const bool,
     /// Of the last weighing: whether some wire is held by its charge alone, and the one that is off the most, with the current into it.
     charged: bool = false,
     /// Whether some such charge hangs on the path, so that the wire was left where it is.
@@ -68,6 +70,8 @@ const Weigher = struct {
     fn init(arena: Allocator, context: anytype, alone: anytype, wires: *const Wires) Allocator.Error!Weigher {
         const layout = context.layout.opened();
         const n: usize = context.circuit.unknown_count;
+        const bends = try arena.alloc(bool, context.circuit.batches.len);
+        for (bends, context.circuit.batches) |*is, batch| is.* = try device.chargeOfPath(arena, batch);
         var weigher: Weigher = .{
             .arena = arena,
             .circuit = context.circuit,
@@ -79,6 +83,7 @@ const Weigher = struct {
             .stage = try .init(arena, context.circuit, layout, 1, .none),
             .rest = try .init(arena, context.circuit, layout, 1, .none),
             .wires = wires,
+            .bends = bends,
         };
         const zero = try arena.alloc(f64, n + 1);
         @memset(zero, 0);
@@ -264,8 +269,6 @@ const Weigher = struct {
         const record = device.layoutOf(device.kindOf(batch));
         const steady = batch.plane == .step_size or by == .at_rest;
         const cells = if (by == .at_rest) weigher.rest.cells else weigher.stage.cells;
-        // Its charge is summed along the path that its volts took (DECISIONS M6) and is no function of where they are.
-        const remembers = record.state_count != 0;
         for (0..weigher.layout.offsets[index].instance_count) |instance| {
             const touches = for (0..record.unknown_count) |unknown| {
                 if (weigher.wires.of[weigher.wires.entry(index, unknown, instance)] != none) break true;
@@ -299,10 +302,10 @@ const Weigher = struct {
                         // A device whose slopes never move gives what it gives at zero volts beside them, and its charge there is the one it began with.
                         .q => if (!steady) {
                             sum.total[wire] += value - @as(f64, @floatFromInt(net)) * weigher.rest.cells[at];
-                            sum.bent[wire] = sum.bent[wire] or remembers;
+                            sum.bent[wire] = sum.bent[wire] or weigher.bends[index];
                         },
                         .g, .c => {
-                            sum.bent[wire] = sum.bent[wire] or remembers and output.plane == .c;
+                            sum.bent[wire] = sum.bent[wire] or weigher.bends[index] and output.plane == .c;
                             try sum.slope(wire, column, value);
                             if (steady) sum.total[wire] += value * sum.x[column];
                         },
