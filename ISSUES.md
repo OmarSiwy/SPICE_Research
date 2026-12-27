@@ -20,6 +20,16 @@ All of them at a gate or a wire that nothing but capacitors holds.
 - **A battery or an E source floating inside such a wire, and leaking BSIM4 gates on it:** 34 of 2,700 are refused.
 - **`.dc`, `.sens`, `.tf` and `.hb` beside a node that only capacitors hold** may end without an answer.
 
+## ngspice 47 has three faults that 44.2 and 45 have not
+
+It is the oracle of most of our judges, so whoever finds it alone against all others looks here first. Found by the conformance suite in four programs (`research/four/README.md`, 27 December 2026).
+
+- **A capacitor by formula with `m=` and `tc1=`** gives 49,746 V for 0.54 V, in silence (`tran/behavioural_capacitor`).
+- **The slope of `x^y`, `y` a voltage, has the wrong sign at a negative `x`,** in silence (`multi_analysis/bsource_power_ngspice`).
+- **gf180's MIM capacitor** stops its reader.
+
+In every release: its small signal is not the slope of its own `.dc` curve for a bipolar with `IRB` or `RBM`, nor for a BSIM4 with `VTL`, by 1 to 12%.
+
 ## OpenVAF-reloaded loses a term of a formula
 
 `c*(k*x + y)` gives 0 where `c*k` is 1 and `y` is 0, or may be 0 on one way through the text. Not reported to its makers (the owner, 27 December 2026).
