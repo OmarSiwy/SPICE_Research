@@ -36,6 +36,8 @@ const rounds_max = 100;
 const stands_within = 0.1;
 /// How much of `vntol` two levels are apart that still have one between them.
 const apart_least = 1e-3;
+/// What is left of a device's slopes where they cancel, of their sizes: some last digits.
+const cancelled = 1e-12;
 
 /// The circuit's devices at one point, and its wires.
 const Weigher = struct {
@@ -270,9 +272,14 @@ const Weigher = struct {
                 for (places, 0..) |place, at_place| {
                     const row = weigher.wires.entry(index, place.row, instance);
                     const wire = of[row];
-                    if (wire == none or !weigher.voltage[row]) continue;
-                    // Places of one wire that take each other away are met once, at the first of them, and leave a whole number.
+                    if (row < weigher.voltage.len and !weigher.voltage[row]) continue;
                     const column = if (place.column) |unknown| weigher.wires.entry(index, unknown, instance) else none;
+                    const inside = if (column != none and of[column] != none) try sum.within(column) else null;
+                    if (inside) |one| if (one.set != wire) {
+                        one.outside -= if (place.minus) -cell else cell;
+                    };
+                    if (wire == none) continue;
+                    // Places of one wire that take each other away are met once, at the first of them, and leave a whole number.
                     var net: i32 = 0;
                     const met = for (places, 0..) |other, at_other| {
                         const other_row = weigher.wires.entry(index, other.row, instance);
@@ -292,15 +299,23 @@ const Weigher = struct {
                         },
                         .g, .c => {
                             sum.bent[wire] = sum.bent[wire] or weigher.bends[index] and output.plane == .c;
-                            try sum.slope(wire, column, value);
+                            if (inside != null and inside.?.set == wire) {
+                                inside.?.net += value;
+                                inside.?.size += @abs(value);
+                            } else try sum.slope(wire, column, value);
                             if (steady) sum.total[wire] += value * sum.x[column];
                         },
                     }
                 }
             }
+            try current.settle();
+            try charge.settle();
         }
     }
 };
+
+/// A device's slopes by one wire's volts: in the rows of the set that the wire is of, with their sizes, and less those in the rows outside.
+const Inside = struct { set: u32, wire: u32, net: f64 = 0, size: f64 = 0, outside: f64 = 0 };
 
 /// Currents or charges into every set of wires, and what each moves by with each wire's level.
 const Sum = struct {
@@ -315,6 +330,8 @@ const Sum = struct {
     /// Per set whether a device put charge on it that hangs on the path.
     bent: []bool,
     slopes: std.ArrayList(struct { row: u32, column: u32, value: f64 }) = .empty,
+    /// What the device at hand passes within a set, by the wire whose volts it is of.
+    inside: std.ArrayList(Inside) = .empty,
 
     fn init(arena: Allocator, of: []const u32, wire_of: []const u32, x: []const f64, count: usize) Allocator.Error!Sum {
         const planes = try arena.alloc(f64, 2 * count);
@@ -333,6 +350,27 @@ const Sum = struct {
             try sum.slope(sum.of[end], a, sign * value);
             try sum.slope(sum.of[end], b, -sign * value);
         };
+    }
+
+    /// The entry of the device at hand for its slopes by unknown `column`, which is of some set, in the rows of that set.
+    fn within(sum: *Sum, column: u32) Allocator.Error!*Inside {
+        for (sum.inside.items) |*one| {
+            if (one.wire == sum.wire_of[column]) return one;
+        }
+        try sum.inside.append(sum.arena, .{ .set = sum.of[column], .wire = sum.wire_of[column] });
+        return &sum.inside.items[sum.inside.items.len - 1];
+    }
+
+    /// Adds what the device at hand passed within its sets, and forgets it. Of slopes that cancel there only rounding is left, for a model may give the
+    /// sum of two conductances as one number; what they leave is then what the rows outside have of it, each by itself.
+    fn settle(sum: *Sum) Allocator.Error!void {
+        for (sum.inside.items) |one| {
+            const value = if (@abs(one.net) <= cancelled * one.size) one.outside else one.net;
+            if (value == 0) continue;
+            sum.own[one.set] += value;
+            try sum.slopes.append(sum.arena, .{ .row = one.set, .column = one.wire, .value = value });
+        }
+        sum.inside.clearRetainingCapacity();
     }
 
     /// Adds `value` to what goes into `set` a volt of unknown `column`.

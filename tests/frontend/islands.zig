@@ -295,3 +295,23 @@ test "a varactor on a gate that floats holds its level whatever the tolerances a
         try testing.expectApproxEqAbs(0.304231, volts[0], 5e-6);
     };
 }
+
+test "a gate whose model gives the sum of two conductances as one number stands by its charge" {
+    // Oracle: a rise of both sources over milliseconds from zero volts, `espice`: 1.137 V. The inner gate of BSIM-CMG has 1000 S and 17 mS in one number, and the 2e-14 S that were left of
+    // their sum over the gate's three nodes passed for a leak that holds it at 0 V, complete and without a word.
+    if (!@hasField(@import("device").Kind, "bsimcmg")) return error.SkipZigTest;
+    const volts = (try rest(&.{"v(g0)"}, ".model x nmos(level=72 nqsmod=1 rgatemod=1)\nvdd vdd 0 1.2\nvin in 0 1.2\nm0 d g0 0 0 x l=20n nfin=3\nrd d vdd 10k\nca g0 in 2f\n")).?;
+    try testing.expectApproxEqAbs(1.137, volts[0], 1e-3);
+}
+
+test "a gate behind two resistances of its device stands by its charge in any order of the lines" {
+    // Oracle: slow rises from zero volts, `espice`: 0.5846 V for the pair, 0.6003 V for the one behind `rgatemod=3`. Both were told at 0 V, the first in half of the orders of its lines.
+    const pair = [_][]const u8{ "mn dn g0 0 0 xn w=0.8u l=0.1u\n", "rn dn vdd 100k\n", "mp dp g0 vdd vdd xp w=0.8u l=0.1u\n", "rp dp 0 100k\n" };
+    const card = "(level=54 toxe=1.8n toxp=1.5n toxm=1.8n k1=0.5 k2=-0.1 rgatemod=";
+    inline for (.{ .{ 0, 1, 2, 3 }, .{ 3, 2, 1, 0 }, .{ 1, 0, 3, 2 }, .{ 2, 3, 0, 1 }, .{ 0, 2, 1, 3 } }) |order| {
+        const volts = (try rest(&.{"v(g0)"}, ".model xn nmos" ++ card ++ "2 rshg=0.1 vth0=0.3)\n.model xp pmos" ++ card ++ "2 rshg=0.1 vth0=-0.3)\nvdd vdd 0 1.2\n" ++ pair[order[0]] ++ pair[order[1]] ++ pair[order[2]] ++ pair[order[3]])).?;
+        try testing.expectApproxEqAbs(0.5846, volts[0], 1e-4);
+    }
+    const third = (try rest(&.{"v(g0)"}, ".model x nmos" ++ card ++ "3 rshg=1 vth0=0.3)\nvdd vdd 0 1.2\nvin in 0 1.2\nca g0 in 2f\nrd d vdd 100k\nm0 d g0 0 0 x w=0.8u l=0.1u\n")).?;
+    try testing.expectApproxEqAbs(0.6003, third[0], 1e-4);
+}
