@@ -17,7 +17,7 @@
 //! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
 //! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, queries: []const core.Query, workers: u32) sparse_lu.Error!?LanePlan`
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) bool`
-//! - `pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, queries: []const core.Query) Allocator.Error!plan.FixedNodes`
+//! - `pub fn fixedNodes(overrides: plan.Overrides, queries: []const core.Query) plan.FixedNodes`
 //! - `pub fn mayClose(overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool`
 //! - `pub fn mayReplay(circuit: *const Circuit, overrides: plan.Overrides, parameters: anytype) bool`
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
@@ -26,6 +26,7 @@
 //! - `pub fn layingOf(session: Session) technique.Laying`
 //! - `pub fn blocksOf(overrides: plan.Overrides, queries: []const core.Query) technique.Blocks`
 //! - `pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) sparse_lu.Error!?sparse_lu.Pivots`
+//! - `pub fn mayTear(circuit: *const Circuit, overrides: plan.Overrides, queries: []const core.Query) bool`
 //! - `pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool`
 //! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, queries: []const core.Query) bool`
 //! - `pub fn holdingMayPay(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
@@ -100,20 +101,12 @@ const trial_weight = 2e12;
 /// Whether the session may solve on the matrix without the nodes that ideal
 /// sources fix: `.taken_out`, or the first reason against it. One matrix
 /// serves the whole session, so every query's analysis must factor through
-/// `linear.direct` and nothing else, as its file declares (`reduces`); and N2, which splits the whole
-/// matrix itself, or a supply mesh one may tear out of it, keeps it whole.
-pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, queries: []const core.Query) Allocator.Error!plan.FixedNodes {
+/// `linear.direct` and nothing else, as its file declares (`reduces`).
+pub fn fixedNodes(overrides: plan.Overrides, queries: []const core.Query) plan.FixedNodes {
     if (overrides.unknowns == .whole) return .none;
-    if (overrides.linear) |pin| if (pin == .torn_krylov) return .other_solver;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         inline else => |tag| if (!@hasDecl(analyses.Module(tag), "reduces")) return .read_whole,
     };
-    // N2 may tear a mesh out of the whole matrix, never of a linear circuit, which factors once; a session whose transient may hold a factor has the better of it without.
-    if (overrides.linear == null and !circuit.isLinear() and !mayHold(circuit, overrides, queries)) {
-        var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
-        defer blocks.deinit(gpa);
-        if (blocks.count() != 0) return .mesh_may_tear;
-    }
     return .taken_out;
 }
 
@@ -279,6 +272,13 @@ pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) boo
     return operations < incumbent.pairs + 2 * incumbent.nonzeros + columns;
 }
 
+/// Whether a supply mesh may be torn out for this session, whatever its counts: N2 is pinned, or the planner
+/// chooses, the circuit is no linear one, which factors once, and no transient may hold a factor, which has the better of it.
+pub fn mayTear(circuit: *const Circuit, overrides: plan.Overrides, queries: []const core.Query) bool {
+    if (overrides.linear) |pin| return pin == .torn_krylov;
+    return !circuit.isLinear() and !mayHold(circuit, overrides, queries);
+}
+
 /// Whether N2 could pay on this topology at the fewest Krylov steps: a
 /// supply mesh to tear out (`blocks`), and the incumbent's refactor pairs
 /// over nnz(L+U) above 2 g + 4 with g = 1.
@@ -291,14 +291,13 @@ pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) b
 /// N2's trial on `torn`: the devices linearised at zero with every source
 /// at its value (the first iterate of a cold operating point), the step-size
 /// plane and the Jacobian assembled as the operating point assembles them,
-/// N2's factor and one solve of the first Newton step. Null when N2 could
+/// N2's factor and one solve of the first Newton step, without a direct one where it misses. Null when N2 could
 /// not solve it (its preconditioner refused or the Krylov bound reached), so
 /// g stays unknown and the planner does not admit N2. Records its evaluation
 /// and assembly as the spine's regions of query `site.query`. Scratch from
 /// `gpa`, freed before it returns.
 pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial {
     const n: usize = system.unknown_count;
-    assert(torn.pattern.unknownCount() == n);
     var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
     defer stage.deinit(gpa);
     var planes: technique.Planes = try .init(gpa, system, 1);
@@ -313,16 +312,24 @@ pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, s
     assembly.linearize(.iteration, circuit, layout, &stage, x, pool, width, site);
     technique.assemble(system, stage, &planes, x[0..n], pool, width, site);
 
-    var numeric: torn_krylov.Numeric = try .init(gpa, torn, .double, 1);
-    defer numeric.deinit(gpa);
-    _ = try torn_krylov.factor(torn, &numeric, .{ .jacobian = planes.jacobian, .jacobian_step = planes.conductance_step }, accuracy, gpa, pool, width);
+    var made: torn_krylov.Numeric = try .init(gpa, torn, .double, 1);
+    defer made.deinit(gpa);
+    made.falls_back = false;
+    // Not through `direct`: with one more caller of its functions the compiler builds them no longer into a transient's loop, 0.7% of a small one.
+    _ = try torn_krylov.factor(torn, &made, .{ .jacobian = planes.jacobian[0..torn.pattern.slotCount()], .jacobian_step = planes.conductance_step }, accuracy, gpa, pool, width);
     const step = try gpa.alloc(f64, n);
     defer gpa.free(step);
     for (step, planes.residual[0..n]) |*entry, residual| entry.* = -residual;
-    try torn_krylov.solve(torn, &numeric, step, gpa, pool, width);
-    if (numeric.outcomes[0] != .converged) return null;
-    assert(numeric.iterations[0] <= torn.iterations_max);
-    return .{ .iterations = numeric.iterations[0], .condition = numeric.condition(0) };
+    const inner = try gpa.alloc(f64, if (system.reduced == null) 0 else torn.pattern.unknownCount());
+    defer gpa.free(inner);
+    if (system.reduced) |*reduced| reduced.split.enter(planes.jacobian, step, inner, pool, width);
+    try torn_krylov.solve(torn, &made, if (system.reduced == null) step else inner, gpa, pool, width);
+    switch (made.outcomes[0]) {
+        // Rounding is left of a step from zero to every supply's volts, which the run's own steps are not: g is what was asked.
+        .converged, .rounded => {},
+        .refused, .exhausted => return null,
+    }
+    return .{ .iterations = made.iterations[0], .condition = made.condition(0) };
 }
 
 /// Whether a session may solve a transient behind a held factor: one it

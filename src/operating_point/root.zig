@@ -35,6 +35,8 @@
 //! - `pub const Census`, `pub const Graph`: what P4's pass did, and what it knows of a circuit (`waves.zig`).
 //! - `pub const Record`: how a lane's point was reached.
 //! - `pub const adrift`: the nodes no DC current reaches (`adrift.zig`).
+//! - `pub const Closed`: the resting matrix with their charges in it (`charged.zig`).
+//! - `pub const Resting`: a small signal's factor at rest beside such nodes (`resting.zig`).
 //! - `pub fn Batch(comptime T: type) type`: the working planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, context: Context(T), lane_count: u32) Allocator.Error!Self`
 //!     - `pub fn deinit(batch: *Self, gpa: Allocator) void`
@@ -67,6 +69,10 @@ const waves = @import("waves.zig");
 const late = @import("late.zig");
 /// The nodes no DC current reaches (`adrift.zig`).
 pub const adrift = @import("adrift.zig");
+/// `G` with the charge of each island of such nodes in the place of one of its rows (`charged.zig`).
+pub const Closed = @import("charged.zig").Closed;
+/// The factor of a resting circuit beside such nodes (`resting.zig`).
+pub const Resting = @import("resting.zig").Resting;
 /// Which of the nodes a point asks to be held need it (`held.zig`).
 pub const held = @import("held.zig");
 const Circuit = core.circuit.Circuit;

@@ -32,7 +32,6 @@ const Pattern = core.pattern.Pattern;
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
 const torn_krylov = solver.linear.torn_krylov;
-const solve_forms = sparse_lu.solve_forms;
 const Taken = solver.linear.held.taken.Taken;
 
 /// What a held factor is made on, the currents taken out of the matrix for
@@ -51,9 +50,8 @@ pub const Held = struct {
 /// What the symbolic step builds once for the circuit's one pattern:
 /// the device layout, the technique's system, the sparse LU's symbolic
 /// step (whose counts the planner prices), the dense LU's shape when
-/// the session pins it on a system small enough for it, the schedules
-/// of a pinned rounding-class solve form, and N2's tearing when the
-/// session pins it.
+/// the session pins it on a system small enough for it, and N2's tearing
+/// when the session pins it.
 pub const Topology = struct {
     layout: assembly.Layout,
     system: technique.System,
@@ -66,8 +64,6 @@ pub const Topology = struct {
     dense: ?dense_lu.Symbolic,
     /// The thin factor's rows laid out in lanes, where that repays it.
     lanes: ?admission.LanePlan = null,
-    /// The solve forms' schedules of `sparse` and of `dissected`.
-    schedules: [2]?solve_forms.Schedule = .{ null, null },
     /// N2's symbolic part, borrowing `sparse` for its fallback.
     torn: ?torn_krylov.Symbolic = null,
     /// The sources between two nodes of a linear circuit, taken out of the matrix that is factored.
@@ -131,7 +127,7 @@ pub const Topology = struct {
 
     /// The parts of the topology that borrow its own fields, built once it
     /// has its place and `held` is settled: nested dissection's symbolic step, where a
-    /// held factor put it off and does not make it idle (DECISIONS HF11); the schedules of a pinned rounding-class solve form,
+    /// held factor put it off and does not make it idle (DECISIONS HF11);
     /// and, where the session pins N2 or a supply
     /// mesh could make it pay (`admission.tearingMayPay`), its tearing (the
     /// supply meshes of at least `plan.mesh_block_unknowns_min` unknowns,
@@ -145,27 +141,26 @@ pub const Topology = struct {
             if (!idle) topology.dissected = try admission.dissectedOf(gpa, session.circuit.isLinear(), topology.factored(), &topology.sparse, session.overrides, session.queries);
             topology.put_off = false;
         }
-        if (session.overrides.solve_form) |form| if (form != .replay) {
-            topology.schedules[0] = try .init(gpa, &topology.sparse);
-            if (topology.dissected) |*dissected| topology.schedules[1] = try .init(gpa, dissected);
-        };
-        const pinned = session.overrides.linear == .torn_krylov;
-        // N2 splits the whole matrix: without the fixed nodes it cannot run, so nothing is built for it.
-        if (topology.fixed_nodes == .taken_out) return;
         const circuit = session.circuit;
+        if (!admission.mayTear(circuit, session.overrides, session.queries)) return;
         var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
         defer blocks.deinit(gpa);
         const full = if (topology.dissected) |*dissected| dissected else &topology.sparse;
-        if (!pinned and (circuit.isLinear() or !admission.tearingMayPay(blocks, full.counts))) return;
+        if (session.overrides.linear == null and !admission.tearingMayPay(blocks, full.counts)) return;
         const pattern = topology.system.conductance.pattern;
         const mesh_of = try gpa.alloc(bool, circuit.unknown_count);
         defer gpa.free(mesh_of);
         for (mesh_of, blocks.block_of) |*flag, block| flag.* = block != core.classes.Blocks.outside;
-        // The mesh is the whole circuit: nothing is left to tear it from, and the direct factor takes it.
-        if (std.mem.allEqual(bool, mesh_of, true)) return;
+        const split = if (topology.system.reduced) |*reduced| &reduced.split else null;
+        // The mesh is all there is to solve for: nothing is left to tear it from, and the direct factor takes it.
+        if (split) |rest| {
+            for (rest.unknowns) |unknown| {
+                if (!mesh_of[unknown]) break;
+            } else return;
+        } else if (std.mem.allEqual(bool, mesh_of, true)) return;
         const lumped = try torn_krylov.lumpedSlots(gpa, circuit, pattern);
         defer gpa.free(lumped);
-        topology.torn = try .init(gpa, pattern, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));
+        topology.torn = try .init(gpa, pattern, split, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));
     }
 
     /// Whether a card's kernels know all of `circuit` as the session split it (`window.card.admits`).
@@ -180,7 +175,6 @@ pub const Topology = struct {
         if (topology.held) |*held| held.deinit();
         if (topology.lanes) |*laid| laid.deinit();
         inline for (.{ &topology.torn, &topology.dense, &topology.dissected }) |part| if (part.*) |*built| built.deinit(gpa);
-        for (&topology.schedules) |*schedule| if (schedule.*) |*built| built.deinit(gpa);
         topology.sparse.deinit(gpa);
         if (topology.tied) |*tied| tied.deinit();
         topology.system.deinit();
@@ -221,7 +215,7 @@ pub const Topology = struct {
         var layout: assembly.Layout = try .init(gpa, session.circuit);
         errdefer layout.deinit(gpa);
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
-        var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.queries);
+        var fixed = admission.fixedNodes(session.overrides, session.queries);
         const wanted: technique.Wanted = .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session), .blocks = admission.blocksOf(session.overrides, session.queries) };
         if (fixed == .taken_out and admission.mayClose(session.overrides, session.queries, session.parameters)) try layout.closeInner(session.circuit, admission.mayReplay(session.circuit, session.overrides, session.parameters));
         var begun = try technique.begin(gpa, session.circuit, layout, wanted);
@@ -231,7 +225,7 @@ pub const Topology = struct {
             layout = layout.opened();
             begun = try technique.begin(gpa, session.circuit, layout, wanted);
         }
-        var tied = if (fixed == .taken_out and session.circuit.isLinear()) tiedOf(gpa, session.circuit, &begun) catch |err| {
+        var tied = if (fixed == .taken_out and session.circuit.isLinear() and session.overrides.linear != .torn_krylov) tiedOf(gpa, session.circuit, &begun) catch |err| {
             begun.deinit(gpa);
             return err;
         } else null;

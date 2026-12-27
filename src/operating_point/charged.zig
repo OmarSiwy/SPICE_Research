@@ -9,6 +9,9 @@
 //! - `pub const none`: an unknown of no island.
 //! - `pub const Verdict = enum`: what became of it.
 //! - `pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), islands: []const u32, charge: []const f64, x: []f64) Allocator.Error!Verdict`
+//! - `pub const Closed = struct`: the matrix with the charge in it, which a small signal at rest is solved on too (`resting.zig`).
+//!     - `pub fn init(arena: Allocator, g: Pattern, c: Pattern, siemens: []const f64, island_of: []const u32, scratch: []f64) Allocator.Error!Closed`
+//!     - `pub fn fill(closed: Closed, siemens: []const f64, farads: []const f64, scale: []f64, values: []f64) void`
 //! - `pub fn Own(comptime T: type) type`: the system, the stage and the planes it is solved on.
 //! - `pub fn endAtRounding(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), state: *newton.State, x: []const f64, step: ?T.Companion, magnitude: []f64) Allocator.Error!void`
 
@@ -27,6 +30,68 @@ pub const none = std.math.maxInt(u32);
 /// What became of the search: a point; none here, for the matrix is singular, Newton does not end or a current goes into an island; or no answer,
 /// for the rows of what was given for an island do not sum to nothing.
 pub const Verdict = enum { rests, nowhere, unsure };
+
+/// `G` with each island's charge in the place of one of its rows: the pattern, and where each entry of `G` and of `C` goes.
+pub const Closed = struct {
+    /// Per island, by its number, the row that is replaced; `none` elsewhere.
+    row_of_island: []const u32,
+    replaced: []const bool,
+    pattern: core.pattern.Pattern,
+    /// Per slot of `G`, then of `C`, the slot it is summed into, or `none`.
+    slots: []const u32,
+    /// Per slot of `C` the row it is summed into, or `none`.
+    charged_rows: []const core.UnknownId,
+
+    /// For the islands of `island_of` in a system of patterns `g` and `c`. The row that gives way is the one with the largest conductance to itself, for
+    /// what is said of its node is said by the others, and of a row beside a far larger one only a last digit is left. Lives in `arena`; `scratch` is a value an unknown.
+    pub fn init(arena: Allocator, g: core.pattern.Pattern, c: core.pattern.Pattern, siemens: []const f64, island_of: []const u32, scratch: []f64) Allocator.Error!Closed {
+        const n = island_of.len;
+        const row_of_island = try arena.alloc(u32, n);
+        @memset(row_of_island, none);
+        @memset(scratch, -1);
+        for (island_of, 0..) |island, row| if (island != none) {
+            const diagonal = for (g.column_starts[row]..g.column_starts[row + 1]) |slot| {
+                if (g.row_of[slot].index() == row) break @abs(siemens[slot]);
+            } else 0;
+            if (diagonal > scratch[island]) scratch[island], row_of_island[island] = .{ diagonal, @intCast(row) };
+        };
+        const replaced = try arena.alloc(bool, n);
+        for (replaced, island_of, 0..) |*is, island, row| is.* = island != none and row_of_island[island] == row;
+
+        // The matrix: `G` but for the replaced rows, and there `C` of all rows of the island.
+        const rows = [2][]core.UnknownId{ try arena.alloc(core.UnknownId, g.slotCount()), try arena.alloc(core.UnknownId, c.slotCount()) };
+        const columns = [2][]core.UnknownId{ try arena.alloc(core.UnknownId, g.slotCount()), try arena.alloc(core.UnknownId, c.slotCount()) };
+        for ([_]core.pattern.Pattern{ g, c }, rows, columns, 0..) |pattern, row_of, column_of, which| for (0..n) |column| {
+            for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+                const row = pattern.row_of[slot].index();
+                const island = island_of[row];
+                const stays = if (which == 0) !replaced[row] else island != none;
+                row_of[slot] = if (!stays) .none else if (which == 0) .from(row) else .from(row_of_island[island]);
+                column_of[slot] = .from(@intCast(column));
+            }
+        };
+        const located = try core.pattern.locate(arena, arena, @intCast(n), .{ .{ .rows = rows[0], .columns = columns[0] }, .{ .rows = rows[1], .columns = columns[1] } });
+        return .{ .row_of_island = row_of_island, .replaced = replaced, .pattern = located.pattern, .slots = located.slots, .charged_rows = rows[1] };
+    }
+
+    /// The matrix of `siemens` and `farads` into `values`, a replaced row over its largest capacitance, which `scale` then has. An island without any
+    /// has a row of zeros.
+    pub fn fill(closed: Closed, siemens: []const f64, farads: []const f64, scale: []f64, values: []f64) void {
+        const conductances = closed.slots.len - closed.charged_rows.len;
+        assert(values.len == closed.pattern.slotCount());
+        @memset(scale, 0);
+        for (closed.charged_rows, farads[0..closed.charged_rows.len]) |row, value| if (row != .none) {
+            scale[row.index()] = @max(scale[row.index()], @abs(value));
+        };
+        @memset(values, 0);
+        for (closed.slots[0..conductances], siemens[0..conductances]) |slot, value| if (slot != none) {
+            values[slot] += value;
+        };
+        for (closed.slots[conductances..], farads[0..closed.charged_rows.len], closed.charged_rows) |slot, value, row| if (slot != none and value != 0) {
+            values[slot] += value / scale[row.index()];
+        };
+    }
+};
 
 /// What is known before any solve: the unknowns whose volts ideal sources give (`adrift.knownOf`), and the slopes of the linear devices.
 const Given = struct { known: []const bool, linear: []const f64 };
@@ -66,37 +131,11 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
     const given: Given = .{ .known = try knownOf(arena, context.circuit), .linear = planes.conductance_step };
     if (!areIslands(system.conductance.pattern, planes.jacobian, given, island_of, next, context.accuracy.abstol, step, scale, try arena.alloc(bool, n))) return .unsure;
 
-    // Each island's row that is replaced: the one with the largest conductance to itself, for what is said of its node is said by the others,
-    // and of a row beside a far larger one only a last digit is left. The rows of the whole island are summed there.
-    const g = system.conductance.pattern;
-    const row_of_island = try arena.alloc(u32, n);
-    @memset(row_of_island, none);
-    @memset(scale, -1);
-    for (island_of, 0..) |island, row| if (island != none) {
-        const diagonal = for (g.column_starts[row]..g.column_starts[row + 1]) |slot| {
-            if (g.row_of[slot].index() == row) break @abs(planes.jacobian[slot]);
-        } else 0;
-        if (diagonal > scale[island]) scale[island], row_of_island[island] = .{ diagonal, @intCast(row) };
-    };
-    const replaced = try arena.alloc(bool, n);
-    for (replaced, island_of, 0..) |*is, island, row| is.* = island != none and row_of_island[island] == row;
-
-    // The matrix: `G` but for the replaced rows, and there `C` of all rows of the island.
-    const c = system.capacitance.pattern;
-    const rows = [2][]core.UnknownId{ try arena.alloc(core.UnknownId, g.slotCount()), try arena.alloc(core.UnknownId, c.slotCount()) };
-    const columns = [2][]core.UnknownId{ try arena.alloc(core.UnknownId, g.slotCount()), try arena.alloc(core.UnknownId, c.slotCount()) };
-    for ([_]core.pattern.Pattern{ g, c }, rows, columns, 0..) |pattern, row_of, column_of, which| for (0..n) |column| {
-        for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-            const row = pattern.row_of[slot].index();
-            const island = island_of[row];
-            const stays = if (which == 0) !replaced[row] else island != none;
-            row_of[slot] = if (!stays) .none else if (which == 0) .from(row) else .from(row_of_island[island]);
-            column_of[slot] = .from(@intCast(column));
-        }
-    };
-    const located = try core.pattern.locate(arena, arena, @intCast(n), .{ .{ .rows = rows[0], .columns = columns[0] }, .{ .rows = rows[1], .columns = columns[1] } });
-    const values = try arena.alloc(f64, located.pattern.slotCount());
-    var symbolic = sparse_lu.Symbolic.init(gpa, located.pattern, .minimum_degree) catch |err| switch (err) {
+    const closed: Closed = try .init(arena, system.conductance.pattern, system.capacitance.pattern, planes.jacobian, island_of, scale);
+    const row_of_island = closed.row_of_island;
+    const replaced = closed.replaced;
+    const values = try arena.alloc(f64, closed.pattern.slotCount());
+    var symbolic = sparse_lu.Symbolic.init(gpa, closed.pattern, .minimum_degree) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.StructurallySingular => return .nowhere,
     };
@@ -118,17 +157,7 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
         T.capacitance(system, own.stage, planes, context.pool, context.width);
         T.charges(system, own.stage, planes, next[0..n], now, context.pool, context.width);
 
-        @memset(scale, 0);
-        for (located.slots[g.slotCount()..], planes.capacitance, rows[1]) |slot, farads, row| if (slot != none) {
-            scale[row.index()] = @max(scale[row.index()], @abs(farads));
-        };
-        @memset(values, 0);
-        for (located.slots[0..g.slotCount()], planes.jacobian[0..g.slotCount()]) |slot, siemens| if (slot != none) {
-            values[slot] += siemens;
-        };
-        for (located.slots[g.slotCount()..], planes.capacitance, rows[1]) |slot, farads, row| if (slot != none) {
-            values[slot] += farads / scale[row.index()];
-        };
+        closed.fill(planes.jacobian, planes.capacitance, scale, values);
         for (step, planes.residual, replaced, wanted) |*right, residual, is, q| right.* = if (is) q else -residual;
         for (island_of, now) |island, q| if (island != none) {
             step[row_of_island[island]] -= q;
@@ -148,6 +177,7 @@ pub fn rest(comptime T: type, gpa: Allocator, context: anytype, own: Own(T), isl
     // What the replaced rows had said: nothing goes into an island. What its own volts drive is left out, for that cancels to the last digit only.
     @memset(scale, 0);
     @memset(step, 0);
+    const g = system.conductance.pattern;
     for (0..n) |column| for (g.column_starts[column]..g.column_starts[column + 1]) |slot| {
         const island = island_of[g.row_of[slot].index()];
         if (island == none or island == island_of[column]) continue;

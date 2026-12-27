@@ -1815,6 +1815,17 @@ Now 0.592526906 V at `reltol` of 1e-2 and 1e-6 alike, to nine digits.
 
 *Open.* The two that leave their point do so in the run behind it, on main too: a resistor of milli-ohms inside an island of femto- or picofarads, whose last digit is a millivolt of the level a step (`research/rounding/island352.cir`, `island974.cir`).
 
+**C20. A small signal at rest, and a period, have the island's charge as well.** (27 December 2026; found by `espice`.)
+*What went wrong.* `.tf`, `.sens` and `.hb` ended without an answer in every circuit with a node that only capacitors hold, wherever it lay: two in series were enough. Loud, but `.tf` wrote the numbers 0, 1 and -1 beside its NOT COMPLETE. The operating point had been C19's; the matrix they factor was not.
+*The rule.* They solve on C19's matrix (`charged.Closed`): a source that is moved slowly moves the island by its capacitors, and what does not feel the island is as if it were not there. Asked for only where the plain factor fails or the operating point's record says that nodes were afloat, so any other circuit has its bytes.
+- *`.tf`* (`operating_point.Resting`): of an output on an island the gain is the capacitors'; the resistance between two nodes of one island is what lies between them, and to anywhere else none that lasts: infinite. A run without an answer has no numbers.
+- *`.sens`*: the adjoint's entry in the charge's row is volts a coulomb, so a linear capacitor's charge at the point counts beside every device's current. *Not given,* and said so by NOT COMPLETE: how a transistor's own parameters move a level that hangs on its charge, for they are not differenced; and an alternating `.sens` beside an island.
+- *`.hb`* (`periodic/islands.zig`): at every sample the island's charge is the operating point's. It is looked for once Newton has failed or the mean has no factor. The row that gives way is kept and the balance judged by it, so an island that something feeds has no period.
+- *What feeds an island* from outside, by a current that is not nothing, leaves it without a rest: no answer, as before.
+*The line.* 900 drawn circuits, a quarter of them with a gate afloat: 9,760 slopes of `.tf` and `.sens` against differences of the operating point. 12 had no point, 12 have a slope that differs, all of an output on an island or with a gate on one: two on a false point (`pivtol=1e-20`, in the log), one by rounding, nine by 0.02 to 0.2%; in the three of them looked at the point itself
+scatters by 1 to 3 microvolts, which is as much. 150 drawn periods of `.hb`, of which main had none in the six tried: 134 waves within 0.1 mV of a transient's thirtieth period, 15 within 0.7 mV, one 36 mV off where 24 harmonics alone draw an edge; its first four harmonics are those of 96 asked within 0.1 mV.
+*Open.* `.pss` beside such capacitors.
+
 ## The small-signal analyses (plan phase 3)
 
 **SS1. A complex factor is two real planes, and its magnitude is ngspice's.**
@@ -3560,6 +3571,7 @@ it: its own condition estimate times that format's epsilon below one, the
 planner's guard (`place`) on measured pivots.
 
 **K16. Solve forms: built and measured, chosen from host rows; the spine runs replay only.**
+*Gone since 26 December 2026 (the owner's yes): the two inverted forms, which a pin alone reached and which were slower here. The solve with one shared factor stays (`solve_forms.solveReplay`).*
 Inverted blocks cut the steps into pivot blocks (fundamental supernodes
 amalgamated while L joins them, the block at most 64 wide (G1) and its L
 triangle at least half full; wider supernodes cut at 64), invert both
@@ -3584,7 +3596,7 @@ own and one per sensitivity parameter), and a card keeps its count rule.
 The spine runs replay only and refuses another form as not built, as it
 did; wiring the forms into the factor calls is request 36.
 
-**K17. The partitioned inverse in step order has more factors than the factor has levels.**
+**K17. The partitioned inverse in step order has more factors than the factor has levels.** (Gone with K16's forms.)
 Greedy in the order the symbolic step fixed, the thick array's L splits
 into 12,868 factors (minimum degree; depth 1,691) and the thin ring's under
 nested dissection into 59,448 (depth 133): consecutive steps of different
@@ -3621,7 +3633,7 @@ Fresh factors are dearer (K11), which shows where every lane falls back:
 the DC sweeps and the ensemble take 0.73 to 0.79x of `main`'s factor time
 (0.1 to 1.8 ms). The symbolic step adds the sort and the supernode tables
 (thick: 144 to 166 ms). Alternative: sort only the columns a supernode
-test reads; not done, since the order also serves the solve forms.
+test reads; not done, since the order also served the solve forms, which are gone.
 
 ## Torn: circuit classes, N2, the solve forms in the spine (plan phase 4b)
 
@@ -3684,10 +3696,12 @@ on mesh structure, so `Contract.proven` holds it beside nested
 dissection. It is still chosen automatically only where the features
 admit it, which needs a known g (TK8).
 *It stays* (26 December 2026). The cleanup had proposed to take it out, for it lost on three of our four circuits. On 48 kinds of circuit drawn inside its condition (`research/cleanup/torn.py`, `research/cleanup/solver.md` section 0) a sweep of transistors on a
-supply mesh needs 0.14 to 0.53 of the instructions with it, an operating point of BSIM4 0.52 to 1.10. *Open:* where its trial refuses it, from 40 a side on, an operating point pays up to 2.8 times for the asking, a cold one of MOS1 up to 22 times: the trial's residual is rounding
-above 1 pA, and the fixed nodes stay in the matrix for a solver that is not taken.
+supply mesh needs 0.14 to 0.53 of the instructions with it, an operating point of BSIM4 0.52 to 1.10. *Mended,* 27 December: its trial had refused it from 40 a side on, for a residual that was rounding above 1 pA, and the fixed nodes had stayed in the matrix for a solver that was not taken, up
+to 2.8 times for an operating point and 22 for a cold one of MOS1. It now works on what the split leaves, as every solver, and the trial's count stands where only rounding is left of the residual.
+*The first direction is taken as it is* (27 December), and the Krylov space begins at what it leaves. After a supply has moved, the rounding of a mesh in single precision leaves as much in the rows of picoamperes as there was, and every later vector of the space had a share of that first step, so its rounding came back each time: 7 to 8 steps
+for the first solve of a point on a mesh of 12 a side, now 3 to 4, with K18's single precision as it was. In double it had been shorter too, but that would have taken K18 out.
 
-**TK7. The solve forms in the spine (request 36).**
+**TK7. The solve forms in the spine (request 36).** (Gone with K16's forms, 26 December 2026.)
 `direct.Sparse` carries the plan's form and its schedule; `direct.factor`
 inverts after each factor for the lanes on the planes when the planes hold
 the schedule's structure, else replays; `sparse_lu.solveApplied` (one
@@ -4653,7 +4667,7 @@ kernels showed one break (a 0.3 V lane) and a search showed two more.
   growth read as infinite.
 - A lane has one slot of its own, first given and kept. A lane that went
   back on trial used to forget it and take another, one more each time.
-- Under a pinned solve form the planes keep the order's own structure. The
+- (Gone with K16's forms.) Under a pinned solve form the planes keep the order's own structure. The
   form runs there and nowhere else, so a lane on the order's sequence got
   the form or the replay depending on which lane had seated the planes. A
   batch that re-pivots as one no longer shares planes under a form (K22
@@ -6171,9 +6185,8 @@ leave that source in (its column would otherwise not be empty).
 *Where not.* A session has one matrix. An analysis says that it factors only
 through `linear.direct` (`pub const reduces`): the operating point, the DC
 sweep and the transient, the window included. Any other in the session keeps
-the whole matrix, and the plan says `matrix_read_whole`. So do the contract
-`reference` (`contract_forbids`), a mesh that N2 may tear (`mesh_may_tear`)
-and another solver pinned. `unknowns=whole` is the way back; a pin of
+the whole matrix, and the plan says `matrix_read_whole`. (Until 27 December 2026 so did a mesh that N2 might tear, whether it was taken or not, and
+N2 pinned: refused, the nodes stayed in for nothing. N2 works on what the split leaves now, as every solver does.) `unknowns=whole` is the way back; a pin of
 `reduced` that cannot be met is refused, never ignored.
 *Bits.* The assembled entries keep the whole matrix's bits (the same terms
 in the same order, `tests/assemble.zig`). The factor eliminates in another
@@ -6342,7 +6355,7 @@ directions of it against an exact factor of the matrix, at constant prices
 directions come out dearer is exact from its third solve on. The same circuit
 gets the same solver and the same bits on every machine. A pin of the member
 holds whatever it costs; a pin of sparse LU never holds. A session with a
-transient that may be held does not keep its matrix whole for N2.
+transient that may be held does not ask for N2.
 *The pin is no advice.* Forced on circuits the prices reject it stays inside the
 accuracy rule, but uses 0.86 of the limit on `logic_100_t50` and 0.73 on
 `logic_100_rc` and saves nothing there (BENCH 33).
@@ -7461,7 +7474,7 @@ The two currents are `v(t1#i1)` and `v(t1#i2)`, an `O`'s alike, as in ngspice's 
 *Followed though it surprises:* one coefficient alone is a constant, as in ngspice 43 and 44.2; from 45 on it refuses the card (`ifspec.ifs`: two at least), and SPICE 2 takes it for the slope. That is told.
 *A TABLE of over 15 pairs* is two of them that meet in the middle of a line, one left of it and one right: at a corner they would not, for a corner is as round as the shorter line beside it.
 
-**NL34. PSpice's words are read where they mean nothing else, without an option.** (The lead's line, 26 December 2026.) ngspice reads them after `set ngbehavior=ps`; none of nine makers' files among its own examples was read here. *One meaning each:* `if`, one `&` or `|`, `temp` and `vt` where no parameter has the name, `limit` by its three values (two draw at random, as in ngspice; plain ngspice 47 takes three without a word and says 1.25 for `limit(0.25,0,1)`, so a deck is told once), `tce`, `t_abs`, `ako:`. *A kind of* is the other card's text read first and then this one's, in the frame of who asks, as ngspice's textual replacement has it.
+**NL34. PSpice's words are read where they mean nothing else, without an option.** (The lead's line, 26 December 2026.) *Taken back by NL41.* ngspice reads them after `set ngbehavior=ps`; none of nine makers' files among its own examples was read here. *One meaning each:* `if`, one `&` or `|`, `temp` and `vt` where no parameter has the name, `limit` by its three values (two draw at random, as in ngspice; plain ngspice 47 takes three without a word and says 1.25 for `limit(0.25,0,1)`, so a deck is told once), `tce`, `t_abs`, `ako:`. *A kind of* is the other card's text read first and then this one's, in the frame of who asks, as ngspice's textual replacement has it.
 *VSWITCH* is a formula and no device (`behaviour.switchAt`): the ohms go by a cubic in the logarithm from `roff` to `ron`, PSpice's Reference Guide, without memory. ngspice puts its code model `pswitch` there, the same cubic, and agrees to nine digits; a comment in `inpcompat.c` still names `aswitch`, a straight line. Its small signal between the two voltages leaves out the inner derivative: 244.5 at 2 V of a relay where its own values fall by 17.1 a volt. Ours is that slope, and the judge of the stretch the manual's formula by hand. The form with `vt` and `vh`, `iswitch` and `laplace` are refused by name: none of the nine has them.
 *Cards that end alike.* The control nodes of an S stand before its model's name, and cards that end alike are read once (NL3): two of these switches of one model got the control of the first. `espice` found it in fifteen minutes, code unread, after nine of nine makers' parts had agreed with ngspice, which was true only for what had been asked: none was driven to where such switches close. A fifth past the supplies OPA171, OPA1611, OPA1656 and TLV6001 were 0.4 to 47 % off. Now the nodes count in the key where a card's meaning hangs on them; every new card goes into `tests/formulas.zig`'s pairs, each in both orders against the same deck with the second end spelt otherwise.
 *Past the supplies* of five op-amps, at 50 points, 45 have an operating point here and all 50 in ngspice, many only after gmin and source stepping both failed, by a transient, which the core has not. Where both answer, 43 of 45 agree; at one of the other two ngspice stands at 0.2 V between neighbours at 2.49. A point without an answer says so.
@@ -7484,13 +7497,20 @@ The two currents are `v(t1#i1)` and `v(t1#i2)`, an `O`'s alike, as in ngspice's 
 *Price:* in a build with every model alone; `mosvar` 19 s of one processor to compile and 3.7 MB of the library, `r3_cmc` 7 s and 2.4 MB; `circuit-spice` with all of them is 3.9 MB larger, of 341. A default build has neither.
 *mosvar* is release 1.4.0 here and 1.3.0 in the kit: at most 1.2e-11 apart in ngspice, over the kit's five corners, three sizes and three temperatures.
 *Where ngspice differs:* the well of the kit's varactor is a resistor by a formula, which has no noise there (NL15). With `noisy=1` on that line its noise is ours to 2e-7.
-*HiSIM2*, `level=68`, is refused by a sentence of its own, for two compilers of its file disagreed. The other one was wrong (docs/research/16-log.md, request 83).
+*HiSIM2*, `level=68`, was refused by a sentence of its own, for two compilers of its file disagreed. The other one was wrong (docs/research/16-log.md, request 83); NL40 has it read.
+
+**NL40. A card is worth what the release it is written for makes of its silence.** `level=68` is ngspice's HiSIM2 2.8.0 and the engine's text is 3.2.0. Seven defaults part: `muecb0`, `muecb1`, `muesr1`, `mueph1` of a p-channel, `depleak`, `cvbk`, and `tnom`, which the C takes as 27 whatever `.option tnom` says. An author who left a word out saw the C's value, so the reader says it (`models.of_release`), and the option's `gmin`, which the C has across both junctions and the text asks its card for. The type `hisim2_va` means the module, and has the module's own.
+*Held by* `research/frontend/hisim2.py`: random cards, n and p, four analyses, against ngspice 47's C. Without the seven the silent n-channel carried 0.4 to 0.9 of the current, the p-channel twice.
+*The gate's capacitance* is 0.2 to 0.45% apart, 0.7% in a depletion transistor, by the releases' equations.
+*Not read:* the type `bsimcmg`, by which ngspice with OSDI has the module of BSIM-CMG 107.0.0, and the engine has 112.1 (`bsimcmg_va`, `level=72`): the two part by 1 to 4% where a transistor conducts and by more below its threshold, and 107's `devtype=0` is a p-channel. It was read for an afternoon with 107's own words; the owner wants one language read, ESpice's (27 December 2026).
 
 **NL39. What overflows in a formula is infinite and has the slope 0.** Newton begins with every volt at zero, and a steep argument is then in the thousands: `1/(1+exp(1000*(2-v(g))))`, a comparator as many write it, begins as one over e^2000. Its value is right, 0, and its slope was one infinite number over another, so the deck had no operating point whatever the volts were in the end. In `models/bsource.va` `exp`, `cosh` and `sinh` past the largest double are infinite by a constant, which has no slope, and the quotient's is 0.
 *Price:* 0.05% of the instructions of 2,000 formulas and nothing else, none on the ledger's `cards`. *Bytes:* the same on 599 decks of the corpus, 1,400 answers of the drawn formulas, tables and polynomials, and what 1,548 spellings print, the refused ones among them; in a build with the default models.
 *ngspice's way, not taken:* it holds `exp` at 1e99 from an argument of 227.96 on. `ln(1+exp(1000*(v-2)))` is then 228 at 2.25, 2.5 and 3 V without a word, where 250, 500 and 1,000 are right; `cosh`, `sinh` and powers it does not hold and ends with an error.
 *What it misses, and says so, never a wrong number* (`research/frontend/steep.py`, 1,694 points of eleven steep functions against closed forms, 861 without an answer before and 619 now): two infinite numbers against each other, as in tanh by exponentials and softmax; the logarithm of one, softplus past an argument of 709; a product of two exponentials that is infinite where neither is; an argument within ln(steepness) of 709, where `exp` is a double and its slope is none. `tanh()` itself has no such edge.
 *Tried, and all 1,694 right* (`nl-logarithm`, branch `exp-by-logarithm`): past 1e280 a number is kept by its logarithm in the same double. It cost 2.2% on `cards` and 3 to 4% on formulas alone, over the line of half a per cent set before it was measured.
+
+**NL41. The reader knows one language, and PSpice's words are not of it.** (The owner's word of 27 December 2026: "I only want to be able to read 1 dialect the ESpice Dialect"; NL34 goes.) `if`, `limit` of three values, `pwrs`, `stp`, `temp` and `vt` in a formula, `t_abs`, `ako:` and `vswitch` are out, 53 lines of code fewer. Each is refused by name, and the refusal says that SPRack translates it (`builtin.elsewhere`). SPRack reads them instead (its dialect `pspice`) and writes the file in this language. *Held by* the nine makers' files: circuit-spice bd40fd90, which still read them itself, gives from SPRack's text the same digits at rest and in the small signal, in the transients within 6e-8 of the swing, past the supplies within 2e-10, and a 555 turns within 8e-6 of its period; `research/frontend/makers.py` goes by SPRack now, against ngspice as before. *One number is another, and right now:* `PWR` of a negative value in an E or a G, which PSpice's manual and ngspice's PSpice mode take of the size alone, was read here by the rule of ngspice's B, with the sign. *What stays:* one `&` or `|`, which ngspice's own formulas take (`inpptree.c`), and HSPICE's names that ESpice reads itself. No kit, no deck of the corpus and no example of the guide used one of the words.
 
 **NL35. The harmonics under a `.pac` or a `.pnoise` are found by asking twice.** Both cards have no word for them and took 32, chosen by nobody's measure: the noise of two inverters in level 1 was 54% off with them, in silence. `settle.zig` runs ahead of the session, as the search for a ring's start does (NL20): the first, the middle and the last frequency of each sweep with 16 harmonics and with 32, and where an answer moves by a thousandth or more with 64 and with 100, the most the core has room for. A move is of the noise or of any source's share of it, for two wrong sums may be alike; of a node's sidebands from -3 to 3 over its own largest. The half is asked first because it costs a quarter of a period and settles most circuits. The sweep then runs at the number found, which is said where it is not 32, and what is still open is told where it is over a hundredth of the noise or a thousandth of the largest sideband. A move of first order leaves as much open after a doubling. *Who types a number*, `.hb` with `.hbac` or `.hbnoise`, keeps it, and the same comparison warns him and names what to ask for, 100 being held against 64 as where the program chose it. Where more harmonics find no period the word is that nothing says how far the answer is off. *Held by* `research/periodic/settled.py`, whose line stood before the code: 28 circuits against 256 harmonics, 21 with a period there. Every noise lies within 1e-2 of its truth at five frequencies up to the clock or is told by a number within four times, where four did not; the worst, two inverters in level 1, 6.5% off and told 4.0, had been 48% off in silence. The sidebands up to the third within 2e-3 of the largest or told, where three were not. Instructions 2.30 times on the median, 1.3 to 6.9 where 32 stay, up to 25 where 100 are needed; no byte moves where 32 stay. *Asked at the middle alone it was not enough:* `solver`, as the stranger, found six silent answers 3 to 61% off at an end, five of them right in the middle; one node hidden by another's larger sidebands; and 100 typed told less than 100 chosen. With all three mended the same 28 circuits hold, at 3.35 times the instructions on the median and 31.4 at the most, and of his 36 answers of nine linear circuits, twelve of three tanks more and twelve transistor and switch holds none is silent over a hundredth: where a pulse stands between the samples and the period itself is wrong, its own check says so (P15).
 *Between the three frequencies* a noise is held to its own sources once it has run, `solver`'s thought: each one's move of itself, taken between the two tried frequencies beside, by its share at every frequency. With the largest of the three in its place a band 1.1% off was told 41%. A folded band at 25 kHz, 1.4 to 3.3% off under a slow noise and over a quiet floor, is told so, at no solve more. What it cannot see is a source that is under 1e-12 of the noise at all three, and one that reaches the output on two paths which cancel at a swept point between them: straight and settled, but in a notch at 10 kHz, and through a sampler, unsettled, in that notch alone. There `solver` has 1.5% without a word, 3.4% with 100 typed; named and left, for it can be no more than what the sampler's own noise is off by. *About a period that is not kept* by its own transient (P15) its word stands alone: a number for what is about it is worth nothing, and its remedy is a '.pss', not more harmonics. These words are therefore said after the run, and a typed number whose period is not kept is not tried with more. *Not taken: one more question at the peak of the noise*, built and taken out the same night: it cost a period and did not see the band. The periods agree with a settled transient, where one was found, to 1e-3 and better once its steps are fine enough: a mixer of bipolars, 2 to 5e-3 off the transient's at its own steps, is 2e-4 off it at steps ten times finer.

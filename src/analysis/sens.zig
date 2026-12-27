@@ -41,11 +41,13 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
+const device = @import("device");
 const solver = @import("solver");
 const assembly = @import("assembly");
 const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
+const operating_point = @import("operating_point");
 const laneIndex = core.lanes.laneIndex;
 const sparse_lu = solver.linear.sparse_lu;
 const parameters = small_signal.parameters;
@@ -189,13 +191,26 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     const factored = probe.begin(site.io, site.ledger);
     const pairs = try sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &numeric, linearized.conductance(), .of(context.accuracy), gpa, context.pool, context.width);
     probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-    if (numeric.singular[0]) return false;
+    // Beside nodes that only capacitors hold `G` has no factor, or one of its rounding.
+    const record = outcome.continuation[rested.index()];
+    var resting: operating_point.Resting = undefined;
+    const afloat = (numeric.singular[0] or record.adrift or record.stray != null) and try resting.init(gpa, context, linearized, 0);
+    defer if (afloat) resting.deinit(gpa);
+    if (numeric.singular[0] and !afloat) return false;
+    // ponytail: the alternating response beside an island ends without an answer; it wants dx/dp by the island's charge as well.
+    if (afloat and row.alternating != null) return false;
 
     const solved = probe.begin(site.io, site.ledger);
     @memset(adjoint, 0);
     adjoint[row.output.index()] = 1;
     if (row.against != .none) adjoint[row.against.index()] = -1;
-    sparse_lu.solveTransposed(&numeric, adjoint, context.pool, context.width);
+    const held = try gpa.alloc(f64, if (afloat) 2 * n else 0);
+    defer gpa.free(held);
+    var by_charge = false;
+    if (afloat) {
+        resting.solveTransposed(context, adjoint);
+        by_charge = resting.charges(adjoint, held[0..n]);
+    } else sparse_lu.solveTransposed(&numeric, adjoint, context.pool, context.width);
     var solves: u64 = 1;
     for (0..exact) |index| {
         const slope = planes[2 * index * n ..][0..n];
@@ -214,10 +229,22 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     for (0..exact) |index| {
         var sum: f64 = 0;
         for (adjoint, planes[2 * index * n ..][0..n]) |l, s| sum += l * s;
+        if (by_charge) {
+            // A linear capacitor's charge at the point, which began without any.
+            const charge = planes[(2 * index + 1) * n ..][0..n];
+            @memset(held[n..], 0);
+            parameters.admittanceSlope(circuit, parameters.at(circuit, row.devices, @intCast(index)), 1, .{ point, held[n..] }, .{ planes[2 * index * n ..][0..n], charge });
+            for (held[0..n], charge) |l, q| sum += l * q;
+        }
         out.appendAssumeCapacity(-sum);
     }
     for (exact..total) |index| {
         const parameter = parameters.at(circuit, row.devices, @intCast(index));
+        // ponytail: what a device's parameter does to its charge is not differenced, so a level that hangs on it has no answer.
+        if (by_charge and device.layoutOf(device.kindOf(circuit.batches[parameter.batch])).site_count > 0) {
+            out.clearRetainingCapacity();
+            return false;
+        }
         out.appendAssumeCapacity(-changed.slopeAlong(changed.difference(at, parameter), parameter, adjoint, 0, 1));
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, total) * @sizeOf(f64));

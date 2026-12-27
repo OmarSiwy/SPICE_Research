@@ -93,7 +93,9 @@ A value that comes to no number, `{1/0}` or `{sqrt(-4)}`, is refused where it st
 
 `temper` is the circuit's temperature in degrees Celsius.
 
-Makers write their models for PSpice, and its words are read where they mean nothing else: `if(condition, a, b)`, `limit(x, a, b)` with three values, which keeps `x` between the other two (plain ngspice makes another number of it without a word, so it is said), `pwrs(x,y)`, a power with the sign of `x`, `stp(x)`, 1 above zero, one `&` or `|` for two, and `temp` and `vt` (`kT/q` in volts) where no parameter of yours has the name. No option is needed.
+One `&` or `|` stands for two, as in ngspice.
+
+Makers write their models for PSpice, whose words are not read here: `if(condition, a, b)`, `limit` of three values, `pwrs`, `stp`, `temp` and `vt` in a formula, `t_abs`, `ako:` and the smooth switch `vswitch`. SPRack writes such a file in this language: `sprack translate --from pspice --to espice maker.lib -o maker.cir`. Its numbers are those that this program gave when it read nine makers' files itself.
 
 ## Functions of your own
 

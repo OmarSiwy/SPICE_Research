@@ -146,6 +146,22 @@ test "the harmonics of a clipper are those of the transient it settles to" {
     }
 }
 
+test "a period beside a node that only capacitors hold" {
+    // Oracle: by hand. What is drawn from a clipped sine by 2 fF against 1 fF has two thirds of its volts at every instant, for both began without
+    // charge: in every harmonic, the mean among them. The clipper feels the two in series, two thirds of a femtofarad, and a gate without a charge not at all.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "afloat\n.model d d is=1e-14\nvin in 0 sin(0.6 0.3 20meg)\nr1 in o 1k\nd1 o 0 d\n.option reltol=1e-6\n";
+    const alone = (try answer(arena.allocator(), deck ++ "c0 o 0 0.66666666666666667f\n.hb 20meg 16\n")).results[0];
+    const beside = (try answer(arena.allocator(), deck ++ "c1 o g 2f\nc2 g 0 1f\n.model n nmos level=1 vto=0.3\nm1 in g 0 0 n\n.hb 20meg 16\n")).results[0];
+    for (0..17) |harmonic| {
+        errdefer std.debug.print("harmonic {d}\n", .{harmonic});
+        const clipped = try at(beside, "v(o)", harmonic);
+        try expectNear(try at(alone, "v(o)", harmonic), clipped, 1e-6);
+        try expectNear(clipped.mul(.init(2.0 / 3.0, 0)), try at(beside, "v(g)", harmonic), 1e-9);
+    }
+}
+
 test "few harmonics asked are few printed, not a rough solution" {
     // Oracle: the same rectifier asked for a hundred. Its diode conducts in short pulses, which eight cannot draw.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
