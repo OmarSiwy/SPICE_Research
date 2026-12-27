@@ -2,6 +2,20 @@
 
 Written 23 December 2026, brought up to date in the morning of 26 December on the owner's own machine (Ryzen 9 3950X, 16 cores, RTX 3070, NixOS). It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
 
+**The way to the end, fixed on 27 December 2026, 15:00** (the owner: "dont reuse agents, launch new ones, so we can identify progress easily, and stop going in loops in development")
+
+Two rules. A helper has one task, is named after it, and ends with it; the next task gets a new one. A package has one look from outside and one correction, then it is merged or left out; what else is found is a line in `ISSUES.md` and starts nothing, unless it makes a published number wrong.
+
+| | Step | Who | Done when |
+|---|---|---|---|
+| 1 | The last merge before the measurement: `level-68` (in), `let-go` with its refusal, `gate-level`, `mesh-asked`, `rest-signals`, `start-at-once` | who has them now, and then ends; `gate-at-zero` has one try at the plain BSIM4 stage | what has a head by 18:00 is in, the rest waits until after the paper; one gate |
+| 2 | The final measurement | `final-measurement` | each row of `research/final` read once, twice where the machine was disturbed |
+| 3 | The conformance suite for four programs | `four-programs` | the files, one run of each program, then the clock where the answers agree |
+| 4 | SPRack: the sixth fix; then PSpice's words out of the reader | `smooth-switch`, `pspice-words` | merged at Scouren's; the nine makers' files give the same numbers |
+| 5 | The paper | `paper` | the owner reads it |
+
+After the paper: `dissection-stays`, what `ISSUES.md` lists.
+
 **Start here, in this order**
 
 1. Read this file, then `AGENTS.md`, `docs/ARCHITECTURE.md`, `PRIORITY.md`.
