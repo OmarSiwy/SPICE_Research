@@ -221,6 +221,8 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
 
     at.* = .threads;
     const measured = cost.bestThreads(host, features);
+    // Of a transient a row may say that one thread is the cheapest, and no more: how many others is the engine's own rule (DECISIONS KR7).
+    const counts = measured.measured and (measured.count == 1 or features.family != .transient);
     if (overrides.threads) |pin| {
         if (pin == 0) return error.PinUnavailable;
         if (host.cores) |cores| if (pin > cores.value) return error.PinUnavailable;
@@ -228,7 +230,7 @@ fn locate(plan: *Plan, at: *Field, machine: *const Machine, problem: *const Feat
     const thread_choice: Choice(u32) = if (overrides.threads) |pin|
         .{ .value = pin, .reason = .pinned }
     else
-        .{ .value = measured.count, .reason = if (measured.measured) .measured_row else .unmeasured_default };
+        .{ .value = measured.count, .reason = if (counts) .measured_row else .unmeasured_default };
     set(plan, .threads, thread_choice);
 
     // A card has the bits of the host's window, whose steps start elsewhere; it runs behind a held factor alone.

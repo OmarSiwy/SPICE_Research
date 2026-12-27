@@ -206,9 +206,21 @@ test "a thick deck on the laptop: the factor is priced from the host's pair row 
     try testing.expectEqual(plan.Basis.class_default, plan.cost.evaluateBasis(host, &thick));
     try testing.expectEqual(plan.Reason.model_has_no_row, placed.reasonOf(.model_width));
     try testing.expectEqual(@as(u32, 8), placed.where.threads);
-    try testing.expectEqual(plan.Reason.measured_row, placed.reasonOf(.threads));
+    // Of a transient they say no more than that one thread is not the cheapest: how many is the engine's own rule (KR7).
+    try testing.expectEqual(plan.Reason.unmeasured_default, placed.reasonOf(.threads));
     try testing.expectEqual(exec.width_suggested, placed.where.lane_width);
     try testing.expectEqual(plan.Reason.unmeasured_default, placed.reasonOf(.lane_width));
+    // Of a point at rest the rows say how many; a row that makes eight dearer than one is heard of a transient too.
+    var resting = thick;
+    resting.family = .operating_point;
+    try testing.expectEqual(plan.Reason.measured_row, (try plan.place(&machines.laptop, &resting, .{})).reasonOf(.threads));
+    var slow = machines.laptop;
+    slow.host.factor.scaling = &.{};
+    const losing = [_]plan.machine.HostModel{.{ .kernel = "bsim4", .scaling = &.{.{ .threads = 8, .gain = 0.5, .evidence = .measured }} }};
+    slow.host.models = &losing;
+    const alone = try plan.place(&slow, &thick, .{});
+    try testing.expectEqual(plan.Reason.measured_row, alone.reasonOf(.threads));
+    try testing.expectEqual(1, alone.workers(16, 4, &.{}));
 }
 
 test "the factor's width and each model's are chosen apart, and a kernel without a row says so" {

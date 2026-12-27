@@ -71,9 +71,7 @@ pub const Pool = struct {
         const shared = try gpa.create(Shared);
         errdefer gpa.destroy(shared);
         shared.* = .{ .awake = worker_count == 1 or worker_count <= flags.coresAllowed(io) };
-        if (worker_count > 1 and shared.awake) if (flags.processorNow()) |processor| {
-            shared.near = flags.nearOf(io, processor);
-        };
+        if (worker_count > 1 and shared.awake) shared.near = flags.nearHere(io);
         shared.groups = try gpa.alloc(Group, @divCeil(worker_count, group_size));
         errdefer gpa.free(shared.groups);
         @memset(shared.groups, .{});
