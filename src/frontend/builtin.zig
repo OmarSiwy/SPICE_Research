@@ -7,6 +7,7 @@
 //! - `pub const Builtin = enum`
 //!     - `pub fn takes(function: Builtin) [2]usize`: the fewest and the most arguments.
 //!     - `pub fn of(function: Builtin, given: []const f64) f64`
+//! - `pub fn elsewhere(word: []const u8) []const u8`: what a refusal of a word of PSpice's says more.
 //! - `pub const Power = enum`: how a power is written.
 //! - `pub const arguments_max`
 //! - `pub extern "c" fn pow(x: f64, y: f64) f64`
@@ -110,6 +111,17 @@ pub const arguments_max = 16;
 
 /// C's, as ngspice calls it: Zig's own is off by more in the last place.
 pub extern "c" fn pow(x: f64, y: f64) f64;
+
+/// What the refusal of `word` says behind its own words: where a word of PSpice's, which this reader has not (NL41), is read.
+/// Empty for any other word.
+pub fn elsewhere(word: []const u8) []const u8 {
+    const told = ": it is PSpice's, and SPRack translates it";
+    if (std.ascii.startsWithIgnoreCase(word, "ako:")) return told;
+    for ([_][]const u8{ "if", "limit", "pwrs", "stp", "temp", "vt", "t_abs", "vswitch", "iswitch" }) |theirs| {
+        if (std.ascii.eqlIgnoreCase(word, theirs)) return told;
+    }
+    return "";
+}
 
 /// `x` to the power `y` in a formula that follows the circuit: a negative number keeps its sign there,
 /// where a parameter has the absolute value's power (`ptfuncs.c` for `xpressn.c`).

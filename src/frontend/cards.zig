@@ -29,6 +29,7 @@ const Allocator = std.mem.Allocator;
 const device = @import("device");
 const exec = @import("exec");
 const cursors = @import("cursor.zig");
+const elsewhere = @import("builtin.zig").elsewhere;
 const expression = @import("expression.zig");
 const models = @import("models.zig");
 const names = @import("names.zig");
@@ -187,7 +188,7 @@ pub const Cards = struct {
         var cursor = outline.files.at(outline.models.items[found.row].place);
         const card = cursor.nextPlace();
         const word = cursor.word();
-        const kind = models.typeOf(word) orelse return evaluator.refuse(.unsupported, card, "'{s}' is no type of a model this reader knows", .{word});
+        const kind = models.typeOf(word) orelse return evaluator.refuse(.unsupported, card, "'{s}' is no type of a model this reader knows{s}", .{ word, elsewhere(word) });
 
         var list: std.ArrayList(device.Parameter) = .empty;
         try list.append(cards.arena, .{ .name = "type", .value = kind.polarity orelse 1 });
