@@ -51,6 +51,8 @@ def main():
             elif ours[0] == 0 and not re.search(r"\.four|\.fft|noise", name) and re.search(rb"(?i)\bnan\b", ours[1] + b"".join(ours[3].values())):
                 faults["nan told as an answer"].append(name)
             other += bool(before) and before[0] != ours
+            if before and before[0] != ours:
+                print(f"DIFFERENT {name}: was {[line for line in (before[0][1] + before[0][2]).split(b'\n') if line not in (ours[1] + ours[2]).split(b'\n')][:3]}, is {[line for line in (ours[1] + ours[2]).split(b'\n') if line not in (before[0][1] + before[0][2]).split(b'\n')][:3]}")
     for what, names in sorted(faults.items()):
         print(f"FAULT {what}: {len(names)}: " + "; ".join(names[:40]))
     print(f"{len(jobs)} circuits: {sum(map(len, faults.values()))} faults" + (f", {other} different" if len(programs) > 1 else "") + f"; by exit {dict(count)}")
