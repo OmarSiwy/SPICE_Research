@@ -213,6 +213,7 @@ pub const Deck = struct {
         if (pass.part == .resting or pass.control != outlines.none) asked.settings.clock = null;
         elaborator.settings = asked.settings;
         elaborator.cards.noise = asked.settings.noise;
+        elaborator.cards.gmin = asked.settings.gmin;
         try elaborator.run();
         defer elaborator.cards.release(gpa);
         try elaborator.cards.prepare(gpa, pool, &elaborator.evaluator);

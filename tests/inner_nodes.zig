@@ -287,6 +287,8 @@ test "every inner node of every model starts at the terminal it lies behind, or 
         .{ .kind = "bsim1", .card = &sheet, .geometry = &squares, .starts = "02" },
         .{ .kind = "bsim2", .card = &sheet, .geometry = &squares, .starts = "02---" }, // the rates of three charges
         .{ .kind = "bsim3", .card = &sheet, .geometry = &squares, .starts = "02" },
+        // Behind its four terminals six nodes; then the noise's, two charges that lag and the rates of both, which lie behind nothing.
+        .{ .kind = "hisim2_va", .card = &.{ .{ .name = "corsrd", .value = -1 }, .{ .name = "rsh", .value = 70 }, .{ .name = "corg", .value = 1 }, .{ .name = "rshg", .value = 10 }, .{ .name = "corbnet", .value = 1 }, .{ .name = "conqs", .value = 1 } }, .geometry = &squares, .starts = "012333-----" },
         .{ .kind = "b3soidd", .card = &sheet, .geometry = &squares, .starts = "02-" }, // the body floats
         .{ .kind = "b3soifd", .card = &sheet, .geometry = &squares, .starts = "02" },
         .{ .kind = "bsim4va", .card = &.{ .{ .name = "rsh", .value = 70 }, .{ .name = "rgatemod", .value = 3 }, .{ .name = "rshg", .value = 10 }, .{ .name = "rbodymod", .value = 1 } }, .geometry = &squares, .starts = "0211333" },

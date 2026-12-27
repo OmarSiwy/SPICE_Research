@@ -61,6 +61,8 @@ const shares = [_]struct { []const u8, usize, f64 }{
     .{ "mos1", 0, 0.6656 },    .{ "mos2", 0, 0.6632 },       .{ "mos3", 0, 0.6632 },    .{ "mos6", 0, 0.6588 },        .{ "mos9", 0, 0.6632 },
     .{ "psp103", 0, 1.0030 },  .{ "psp103t", 0, 1.0030 },    .{ "psp104", 0, 1.0036 },  .{ "psp104t", 0, 1.0036 },     .{ "vbic13_4t", 7, 0.7694 },
     .{ "vdmos", 0, 0.9940 },
+    // HiSIM2 has its channel's thermal noise only where a card says `cothrml=1`; ngspice 47's own C gives the same noise at rest to six digits.
+      .{ "hisim2_va", 0, 0.6616 },
 };
 
 /// The kinds and cards whose curve is another a nanovolt from rest, by how much of the admittance; all four are so in ngspice 47. Under its
