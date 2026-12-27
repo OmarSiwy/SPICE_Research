@@ -315,3 +315,14 @@ test "a gate behind two resistances of its device stands by its charge in any or
     const third = (try rest(&.{"v(g0)"}, ".model x nmos" ++ card ++ "3 rshg=1 vth0=0.3)\nvdd vdd 0 1.2\nvin in 0 1.2\nca g0 in 2f\nrd d vdd 100k\nm0 d g0 0 0 x w=0.8u l=0.1u\n")).?;
     try testing.expectApproxEqAbs(0.6003, third[0], 1e-4);
 }
+
+test "a gate that leaks is at the volts of its source, and not where only its step is small" {
+    // Oracle: by hand. The one current of the p gate is what tunnels to its source, the supply, and that is none where they are at one volt. `espice`: 147,838 V told for 1.2 in one order of the
+    // lines, for the current grows as its slope does and a step far out is small beside such a volt.
+    const cards = ".model p pmos(level=54 toxe=1.8n toxp=1.5n toxm=1.8n k1=0.5 k2=-0.1 vth0=-0.3 rgatemod=2 rshg=10k igcmod=1 igbmod=1)\n.model n nmos(level=54 toxe=1.8n toxp=1.5n toxm=1.8n k1=0.5 k2=-0.1 vth0=0.3 rgatemod=2 rshg=1 capmod=0)\n" ++
+        ".model q pmos(level=54 toxe=1.8n toxp=1.5n toxm=1.8n k1=0.5 k2=-0.1 vth0=-0.3 rgatemod=2 rshg=0.01 rbodymod=1)\nvdd vdd 0 1.2\nvin in 0 0\n";
+    const lines = [_][]const u8{ "m0 d0 g0 vdd vdd p w=0.8u l=0.1u\nr0 d0 0 100k\n", "r1 d1 vdd 10k\nm1 d1 g0 0 0 n w=0.8u l=0.1u\n", "r2 d2 0 1k\nm2 d2 g0 vdd vdd q w=0.8u l=0.1u\n", "cb g0 0 20f\nca g0 in 2f\n" };
+    inline for (.{ .{ 0, 1, 2, 3 }, .{ 3, 2, 1, 0 }, .{ 3, 0, 1, 2 } }) |order| {
+        if (try rest(&.{"v(g0)"}, cards ++ lines[order[0]] ++ lines[order[1]] ++ lines[order[2]] ++ lines[order[3]])) |volts| try testing.expectApproxEqAbs(1.2, volts[0], 1e-3) else return error.NoPoint;
+    }
+}

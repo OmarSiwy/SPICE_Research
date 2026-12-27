@@ -59,6 +59,8 @@ const Weigher = struct {
     /// Whether some such charge hangs on the path, so that the wire was left where it is.
     bent: bool = false,
     unchecked: ?u32 = null,
+    /// Whether what goes into every wire that a current holds is nothing beside what passes there: on a steep curve a small step leaves a large current (DECISIONS C12).
+    balances: bool = true,
     missing: solver.nonlinear.balance.Missing = .{ .unknown = 0, .amount = 0 },
 
     fn init(arena: Allocator, context: anytype, alone: anytype, wires: *const Wires) Allocator.Error!Weigher {
@@ -113,13 +115,16 @@ const Weigher = struct {
         const high = planes[4 * count ..];
         @memset(low, -std.math.inf(f64));
         @memset(high, std.math.inf(f64));
+        // No step is longer than a few times what the sources span: where a current is at its least it has next to no slope.
+        var longest: f64 = 4;
+        for (alone.volts) |volts| longest = @max(longest, 4 * @abs(volts));
         var moved = !found;
         var was_near = false;
         for (0..rounds_max) |_| {
             if (!try weigher.weigh(alone.x, steps)) break;
             const near = for (steps, wires.first.items) |step, node| {
                 if (!(@abs(step) <= stands_within * (context.accuracy.reltol * @abs(alone.x[node]) + context.accuracy.vntol))) break false;
-            } else true;
+            } else !moved or weigher.balances;
             if (near and !moved) return .stands;
             // A step that ends near leaves its own error; the one behind it leaves next to none.
             if (near and was_near) return .moved;
@@ -140,6 +145,7 @@ const Weigher = struct {
                 // behind a step that did not halve what was left halves them; near its level only rounding would.
                 const steeper = (before.* - now) / went.*;
                 if (went.* != 0 and steeper > 1) step.* = now / steeper;
+                step.* = std.math.clamp(step.*, -longest, longest);
                 const next = volts + step.*;
                 if (!near and std.math.isFinite(over.* - under.*) and !(next > under.* and next < over.* and @abs(now) <= 0.5 * @abs(before.*))) step.* = 0.5 * (under.* + over.*) - volts;
                 before.* = now;
@@ -178,6 +184,7 @@ const Weigher = struct {
         weigher.charged = false;
         weigher.bent = false;
         weigher.unchecked = null;
+        weigher.balances = true;
         var worst: f64 = -1;
         // Which sum each row is taken from, or none.
         const taken = try arena.alloc(?*const Sum, steps.len);
@@ -197,7 +204,13 @@ const Weigher = struct {
             }
             const sum = if (group != wire) &one[0] else &all[@intFromBool(by_charge)];
             from.* = sum;
+            // The way to go is the current's, also where a gate that leaks passes less the higher it is.
+            if (!by_charge and sum.own[wire] < 0) {
+                try sum.slopes.append(arena, .{ .row = @intCast(wire), .column = @intCast(wire), .value = -2 * sum.own[wire] });
+                sum.own[wire] *= -1;
+            }
             step.* = -sum.total[wire] / sum.own[wire];
+            weigher.balances = weigher.balances and (by_charge or @abs(sum.total[wire]) <= weigher.accuracy.abstol + weigher.accuracy.reltol * sum.passing[wire]);
             const lost = !std.math.isFinite(step.*) or by_charge and !(@abs(amperes) <= weigher.accuracy.abstol);
             if (lost or @abs(step.*) > worst) {
                 worst = if (lost) std.math.inf(f64) else @abs(step.*);
@@ -291,10 +304,10 @@ const Weigher = struct {
                     if (met or net == 0) continue;
                     const value = @as(f64, @floatFromInt(net)) * cell;
                     switch (output.plane) {
-                        .f => sum.total[wire] += value,
+                        .f => sum.add(wire, value),
                         // A device whose slopes never move gives what it gives at zero volts beside them, and its charge there is the one it began with.
                         .q => if (!steady) {
-                            sum.total[wire] += value - @as(f64, @floatFromInt(net)) * weigher.rest.cells[at];
+                            sum.add(wire, value - @as(f64, @floatFromInt(net)) * weigher.rest.cells[at]);
                             sum.bent[wire] = sum.bent[wire] or weigher.bends[index];
                         },
                         .g, .c => {
@@ -303,7 +316,7 @@ const Weigher = struct {
                                 inside.?.net += value;
                                 inside.?.size += @abs(value);
                             } else try sum.slope(wire, column, value);
-                            if (steady) sum.total[wire] += value * sum.x[column];
+                            if (steady) sum.add(wire, value * sum.x[column]);
                         },
                     }
                 }
@@ -325,6 +338,8 @@ const Sum = struct {
     wire_of: []const u32,
     x: []const f64,
     total: []f64,
+    /// Per set the same without their signs.
+    passing: []f64,
     /// Per set what a volt of all its own moves.
     own: []f64,
     /// Per set whether a device put charge on it that hangs on the path.
@@ -334,11 +349,17 @@ const Sum = struct {
     inside: std.ArrayList(Inside) = .empty,
 
     fn init(arena: Allocator, of: []const u32, wire_of: []const u32, x: []const f64, count: usize) Allocator.Error!Sum {
-        const planes = try arena.alloc(f64, 2 * count);
+        const planes = try arena.alloc(f64, 3 * count);
         @memset(planes, 0);
         const bent = try arena.alloc(bool, count);
         @memset(bent, false);
-        return .{ .arena = arena, .of = of, .wire_of = wire_of, .x = x, .total = planes[0..count], .own = planes[count..], .bent = bent };
+        return .{ .arena = arena, .of = of, .wire_of = wire_of, .x = x, .total = planes[0..count], .own = planes[count..][0..count], .passing = planes[2 * count ..], .bent = bent };
+    }
+
+    /// Adds what goes into `set`.
+    fn add(sum: *Sum, set: u32, value: f64) void {
+        sum.total[set] += value;
+        sum.passing[set] += @abs(value);
     }
 
     /// Adds an element of `value` between `a` and `b`, unless both are of one set.
@@ -346,7 +367,7 @@ const Sum = struct {
         if (sum.of[a] == sum.of[b]) return;
         const through = value * (sum.x[a] - sum.x[b]);
         for ([_]u32{ a, b }, [_]f64{ 1, -1 }) |end, sign| if (sum.of[end] != none) {
-            sum.total[sum.of[end]] += sign * through;
+            sum.add(sum.of[end], sign * through);
             try sum.slope(sum.of[end], a, sign * value);
             try sum.slope(sum.of[end], b, -sign * value);
         };
