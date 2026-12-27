@@ -102,6 +102,8 @@ pub const lumpedSlots = tear.lumpedSlots;
 pub const Outcome = enum(u8) {
     /// The residual recomputed from the exact Jacobian met the stop test.
     converged,
+    /// The iteration's own estimate met it and that residual did not, yet fell by `reltol`: what is left is rounding.
+    rounded,
     /// It did not within the iteration bound, or its Krylov space broke down.
     exhausted,
     /// Its preconditioner was refused: the cell factor was singular, or the
@@ -199,6 +201,8 @@ pub const Numeric = struct {
     /// The last factor's Jacobian, borrowed until the next.
     matrix: []const f64 = &.{},
     accuracy: core.Accuracy = .{},
+    /// Whether a lane that misses is solved directly. False for a trial, which reads the steps and no solution: such a lane's stays as it is.
+    falls_back: bool = true,
     /// Factors since `init`; a fallback factor of the same epoch stands.
     epoch: u32 = 0,
     /// Per lane: whether the last factor refused its preconditioner.
@@ -395,7 +399,7 @@ pub fn factor(symbolic: *const Symbolic, numeric: *Numeric, values: Values, accu
         // A cell block with a pivot under `pivtol` is no preconditioner to trust: K26.
         numeric.refused[lane] = numeric.cell.singular[lane] or numeric.cell.small_unknown[lane] != digits.none or !numeric.mesh.admitted(lane);
         numeric.singular[lane] = false;
-        if (numeric.refused[lane]) pairs += try fallbackFactor(symbolic, numeric, gpa, pool, lane);
+        if (numeric.refused[lane] and numeric.falls_back) pairs += try fallbackFactor(symbolic, numeric, gpa, pool, lane);
     }
     return pairs;
 }
@@ -457,7 +461,9 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
             for (0..n) |row| rhs[laneIndex(row, lane, lanes)] = numeric.solution[laneIndex(row, lane, lanes)];
             continue;
         }
-        numeric.outcomes[lane] = if (numeric.refused[lane]) .refused else .exhausted;
+        const fell = space.converged[lane] and @sqrt(sum) <= accuracy.reltol * space.startNorm(lane);
+        numeric.outcomes[lane] = if (numeric.refused[lane]) .refused else if (fell) .rounded else .exhausted;
+        if (!numeric.falls_back) continue;
         numeric.totals.fallbacks += 1;
         numeric.totals.refused += @intFromBool(numeric.refused[lane]);
         numeric.totals.pairs += try fallbackSolve(symbolic, numeric, rhs, gpa, pool, lane);

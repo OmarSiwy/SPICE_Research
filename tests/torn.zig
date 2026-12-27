@@ -163,6 +163,28 @@ test "unpinned, N2's trial lets the planner choose it on a thick array, within N
     try testing.expectEqual(plan.Reason.features_do_not_admit, kept.plans[0].?.reasonOf(.linear));
 }
 
+test "a supply of thousandths of an ohm keeps no mesh from N2: its trial's count stands where only rounding is left" {
+    // Oracle: the point of the direct path, as above. From zero to every supply's volts a row of hundreds of
+    // siemens is rounded above its picoampere, so the trial's residual misses the run's test after as few steps as
+    // on the mesh of half an ohm; that count is what the trial is for.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 2);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const points = [_]op.Params{.{}};
+    var stiff = try circuits.sram(gpa, .{ .rows = 64, .columns = 64 });
+    defer stiff.deinit();
+    // The mesh's resistors are those between two of its points, the first nodes.
+    for (stiff.resistors.a, stiff.resistors.b, @constCast(stiff.resistors.siemens)) |a, b, *siemens| {
+        if (@max(a.index(), b.index()) < 64 * 64) siemens.* *= 100;
+    }
+    const direct = try session(gpa, arena.allocator(), &pool, &stiff, &points, .{ .linear = .sparse_lu });
+    const chosen = try session(gpa, arena.allocator(), &pool, &stiff, &points, .{});
+    try testing.expectEqual(plan.Linear.torn_krylov, chosen.plans[0].?.what.linear);
+    try expectWithinNewton(&stiff, direct.results[0].data, chosen.results[0].data);
+}
+
 test "a small signal about a point N2 finds takes the direct path, which has the codes it needs" {
     // Oracle: the same session with every solver pinned to the direct path; the points differ by what Newton
     // accepts, a thousandth, so the volts of the small signal are held to a hundredth of the largest.

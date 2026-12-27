@@ -292,7 +292,7 @@ pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) b
 /// N2's trial on `torn`: the devices linearised at zero with every source
 /// at its value (the first iterate of a cold operating point), the step-size
 /// plane and the Jacobian assembled as the operating point assembles them,
-/// N2's factor and one solve of the first Newton step. Null when N2 could
+/// N2's factor and one solve of the first Newton step, without a direct one where it misses. Null when N2 could
 /// not solve it (its preconditioner refused or the Krylov bound reached), so
 /// g stays unknown and the planner does not admit N2. Records its evaluation
 /// and assembly as the spine's regions of query `site.query`. Scratch from
@@ -316,13 +316,17 @@ pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, s
     const linear: direct.Symbolic = .{ .member = .{ .torn_krylov = .{ .symbolic = torn, .precision = .double } }, .split = if (system.reduced) |*reduced| &reduced.split else null };
     var numeric: direct.Numeric = try .init(gpa, linear, 1);
     defer numeric.deinit(gpa);
+    const made = &numeric.member.torn_krylov;
+    made.falls_back = false;
     _ = try direct.factor(linear, &numeric, .{ .jacobian = planes.jacobian, .jacobian_step = planes.conductance_step, .devices = stage.cells, .iterate = x[0..n] }, accuracy, gpa, pool, width);
     const step = try gpa.alloc(f64, n);
     defer gpa.free(step);
     try direct.step(linear, &numeric, planes.residual[0..n], step, gpa, pool, width);
-    const made = &numeric.member.torn_krylov;
-    if (made.outcomes[0] != .converged) return null;
-    assert(made.iterations[0] <= torn.iterations_max);
+    switch (made.outcomes[0]) {
+        // Rounding is left of a step from zero to every supply's volts, which the run's own steps are not: g is what was asked.
+        .converged, .rounded => {},
+        .refused, .exhausted => return null,
+    }
     return .{ .iterations = made.iterations[0], .condition = made.condition(0) };
 }
 
