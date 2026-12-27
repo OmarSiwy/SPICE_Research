@@ -1820,7 +1820,7 @@ If its charge at the end says another level, the user is told its name, and that
 
 | 27 December 2026 | main ad266708 | here |
 |---|---|---|
-| `drawn_together.py`, 2,988 stages with their gates on wires, against the same with each wire as one node | 1,108 right, 745 wrong, 952 without a point | 2,987 right, none wrong, 2 without a point |
+| `drawn_together.py`, 3,000 stages with their gates on wires, against the same with each wire as one node; judged where that has a point | 2,805: 1,108 right, 745 wrong, 952 without a point | 2,989: 2,987 right, none wrong, 2 without a point |
 | `saturating.py`, 3,200 stages with a point, 800 without | 2,921 right, 800 refused | 3,200 right, 800 refused |
 | rows of 100, 300 and 1,000 gates behind leaks, by themselves, in pairs, in a row, each on the drain before (rivals' `many.py`) | none of 60 | 60 of 60 |
 | instructions of the 25 operating points and sweeps of the coverage set | 1 | at most 1.005, but `vreg` 1.050, `soi_ring` 1.032, two sweeps 1.02; `bandgap` 1.55 and `digital_pll` 1.135, whose answers move |
