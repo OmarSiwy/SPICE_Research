@@ -8,13 +8,13 @@ Two rules. A helper has one task, is named after it, and ends with it; the next 
 
 | | Step | Who | Done when |
 |---|---|---|---|
-| 1 | The last merge before the measurement: `level-68` (in), `let-go` with its refusal, `gate-level`, `mesh-asked`, `rest-signals`, `start-at-once` | who has them now, and then ends; `gate-at-zero` has one try at the plain BSIM4 stage | what has a head by 18:00 is in, the rest waits until after the paper; one gate |
+| 1 | The last merge before the measurement: `level-68`, `final-judge`, `dissection-stays`, `espice-records-4`, `hisim2-row` (all in), `let-go` 92c714b4, its last form (one silent wrong answer more, where `main` refuses or is right, and it waits until after the paper), `gate-level`, `mesh-asked`, `rest-signals`, `start-at-once` | who has them now, and then ends; `gate-at-zero` has one try at the plain BSIM4 stage | what has a head by 18:00 is in, the rest waits until after the paper; one gate |
 | 2 | The final measurement | `final-measurement` | each row of `research/final` read once, twice where the machine was disturbed |
 | 3 | The conformance suite for four programs | `four-programs` | the files, one run of each program, then the clock where the answers agree |
-| 4 | SPRack: the sixth fix; then PSpice's words out of the reader | `smooth-switch`, `pspice-words` | merged at Scouren's; the nine makers' files give the same numbers |
+| 4 | SPRack: the sixth fix; then PSpice's words out of the reader | `sprack` (its last), `pspice-words` | merged at Scouren's; the nine makers' files give the same numbers |
 | 5 | The paper | `paper` | the owner reads it |
 
-After the paper: `dissection-stays`, what `ISSUES.md` lists.
+After the paper: what `ISSUES.md` lists.
 
 **Start here, in this order**
 
