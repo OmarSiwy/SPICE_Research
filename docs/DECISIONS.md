@@ -3675,8 +3675,10 @@ on mesh structure, so `Contract.proven` holds it beside nested
 dissection. It is still chosen automatically only where the features
 admit it, which needs a known g (TK8).
 *It stays* (26 December 2026). The cleanup had proposed to take it out, for it lost on three of our four circuits. On 48 kinds of circuit drawn inside its condition (`research/cleanup/torn.py`, `research/cleanup/solver.md` section 0) a sweep of transistors on a
-supply mesh needs 0.14 to 0.53 of the instructions with it, an operating point of BSIM4 0.52 to 1.10. *Open:* where its trial refuses it, from 40 a side on, an operating point pays up to 2.8 times for the asking, a cold one of MOS1 up to 22 times: the trial's residual is rounding
-above 1 pA, and the fixed nodes stay in the matrix for a solver that is not taken.
+supply mesh needs 0.14 to 0.53 of the instructions with it, an operating point of BSIM4 0.52 to 1.10. *Mended,* 27 December: its trial had refused it from 40 a side on, for a residual that was rounding above 1 pA, and the fixed nodes had stayed in the matrix for a solver that was not taken, up
+to 2.8 times for an operating point and 22 for a cold one of MOS1. It now works on what the split leaves, as every solver, and the trial's count stands where only rounding is left of the residual.
+*The first direction is taken as it is* (27 December), and the Krylov space begins at what it leaves. After a supply has moved, the rounding of a mesh in single precision leaves as much in the rows of picoamperes as there was, and every later vector of the space had a share of that first step, so its rounding came back each time: 7 to 8 steps
+for the first solve of a point on a mesh of 12 a side, now 3 to 4, with K18's single precision as it was. In double it had been shorter too, but that would have taken K18 out.
 
 **TK7. The solve forms in the spine (request 36).**
 `direct.Sparse` carries the plan's form and its schedule; `direct.factor`

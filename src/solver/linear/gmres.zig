@@ -25,7 +25,6 @@
 //!     - `pub fn deinit(space: *Space, gpa: Allocator) void`
 //!     - `pub fn vector(space: Space, k: usize) []f64`, `pub fn direction(space: Space, k: usize) []f64`
 //!     - `pub fn start(space: *Space, scaled: []const f64, pool: *exec.Pool, width: exec.Width) void`
-//!     - `pub fn startNorm(space: Space, lane: usize) f64`
 //!     - `pub fn arnoldi(space: *Space, j: u16, image: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn running(space: Space) bool`
 //!     - `pub fn combine(space: *Space, x: []f64, pool: *exec.Pool, width: exec.Width) void`
@@ -162,16 +161,6 @@ pub const Space = struct {
                 }
             }
         }.group);
-    }
-
-    /// The norm of what lane `lane` started from: the rotations since then keep it.
-    pub fn startNorm(space: Space, lane: usize) f64 {
-        var sum: f64 = 0;
-        for (0..space.steps[lane] + 1) |k| {
-            const part = space.rotated[laneIndex(k, lane, space.lane_count)];
-            sum += part * part;
-        }
-        return @sqrt(sum);
     }
 
     /// Step `j` of every active lane, `image` holding the scaled operator

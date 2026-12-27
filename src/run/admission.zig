@@ -50,7 +50,6 @@ const Session = @import("root.zig").Session;
 const technique = @import("technique");
 const sparse_lu = solver.linear.sparse_lu;
 const torn_krylov = solver.linear.torn_krylov;
-const direct = solver.linear.direct;
 const nested_dissection = sparse_lu.nested_dissection;
 const Pattern = core.pattern.Pattern;
 const Circuit = core.circuit.Circuit;
@@ -313,15 +312,18 @@ pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, s
     assembly.linearize(.iteration, circuit, layout, &stage, x, pool, width, site);
     technique.assemble(system, stage, &planes, x[0..n], pool, width, site);
 
-    const linear: direct.Symbolic = .{ .member = .{ .torn_krylov = .{ .symbolic = torn, .precision = .double } }, .split = if (system.reduced) |*reduced| &reduced.split else null };
-    var numeric: direct.Numeric = try .init(gpa, linear, 1);
-    defer numeric.deinit(gpa);
-    const made = &numeric.member.torn_krylov;
+    var made: torn_krylov.Numeric = try .init(gpa, torn, .double, 1);
+    defer made.deinit(gpa);
     made.falls_back = false;
-    _ = try direct.factor(linear, &numeric, .{ .jacobian = planes.jacobian, .jacobian_step = planes.conductance_step, .devices = stage.cells, .iterate = x[0..n] }, accuracy, gpa, pool, width);
+    // Not through `direct`: with one more caller of its functions the compiler builds them no longer into a transient's loop, 0.7% of a small one.
+    _ = try torn_krylov.factor(torn, &made, .{ .jacobian = planes.jacobian[0..torn.pattern.slotCount()], .jacobian_step = planes.conductance_step }, accuracy, gpa, pool, width);
     const step = try gpa.alloc(f64, n);
     defer gpa.free(step);
-    try direct.step(linear, &numeric, planes.residual[0..n], step, gpa, pool, width);
+    for (step, planes.residual[0..n]) |*entry, residual| entry.* = -residual;
+    const inner = try gpa.alloc(f64, if (system.reduced == null) 0 else torn.pattern.unknownCount());
+    defer gpa.free(inner);
+    if (system.reduced) |*reduced| reduced.split.enter(planes.jacobian, step, inner, pool, width);
+    try torn_krylov.solve(torn, &made, if (system.reduced == null) step else inner, gpa, pool, width);
     switch (made.outcomes[0]) {
         // Rounding is left of a step from zero to every supply's volts, which the run's own steps are not: g is what was asked.
         .converged, .rounded => {},

@@ -194,6 +194,8 @@ pub const Numeric = struct {
     tolerance: []f64,
     image: []f64,
     solution: []f64,
+    /// The first direction, which is taken as it is.
+    first: []f64,
     cell_rhs: []f64,
     mesh_rhs: []f64,
     /// One zero weight per lane: an operating point's key.
@@ -233,7 +235,7 @@ pub const Numeric = struct {
         errdefer mesh_cache.deinit(gpa);
         var space: gmres.Space = try .init(gpa, @intCast(n), symbolic.iterations_max, lane_count);
         errdefer space.deinit(gpa);
-        const sizes = [_]usize{ tearing.cell.slots.len, n, n, n, tearing.cell.unknowns.len, tearing.mesh.unknowns.len, 1 };
+        const sizes = [_]usize{ tearing.cell.slots.len, n, n, n, tearing.cell.unknowns.len, tearing.mesh.unknowns.len, 1, n };
         var total: usize = 0;
         for (sizes) |size| total += size * lanes;
         const memory = try gpa.alloc(f64, total);
@@ -270,6 +272,7 @@ pub const Numeric = struct {
             .cell_rhs = parts[4],
             .mesh_rhs = parts[5],
             .zeros = parts[6],
+            .first = parts[7],
             .refused = flags[0..lanes],
             .singular = flags[lanes..],
             .outcomes = outcomes,
@@ -418,14 +421,19 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
     assert(rhs.len == n * lanes);
     assert(numeric.epoch >= 1);
     const accuracy = numeric.accuracy;
-    // Each row's tolerance in its own unit, and the right-hand side over it.
+    // Each row's tolerance in its own unit.
     for (0..n) |row| {
         const floor = if (symbolic.voltage[row]) accuracy.abstol else accuracy.vntol;
         for (row * lanes..(row + 1) * lanes) |at| {
             numeric.tolerance[at] = accuracy.reltol * @abs(rhs[at]) + floor;
-            numeric.image[at] = rhs[at] / numeric.tolerance[at];
         }
     }
+    // The first direction is taken as it is, and the Krylov space begins at what it leaves. Beside a picoampere a row, a mesh in single precision
+    // leaves as much of a supply's step as there was, and every later vector of the space would have a share of that step, and its rounding, again.
+    @memcpy(numeric.first, rhs);
+    precondition(symbolic, numeric, numeric.first, pool, width);
+    apply.apply(symbolic.pattern, numeric.matrix, numeric.first, numeric.image, numeric.lane_count, pool, width);
+    for (numeric.image, rhs, numeric.tolerance) |*entry, value, tolerance| entry.* = (value - entry.*) / tolerance;
     const space = &numeric.space;
     space.start(numeric.image, pool, width);
     for (space.active, numeric.refused) |*active, refused| active.* = active.* and !refused;
@@ -440,6 +448,7 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
         space.arnoldi(step, numeric.image, pool, width);
     }
     space.combine(numeric.solution, pool, width);
+    for (numeric.solution, numeric.first) |*value, first| value.* += first;
 
     // The certificate: each lane's residual from the exact Jacobian, over its tolerances.
     apply.apply(symbolic.pattern, numeric.matrix, numeric.solution, numeric.image, numeric.lane_count, pool, width);
@@ -451,17 +460,22 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
             const scaled = (rhs[at] - numeric.image[at]) / numeric.tolerance[at];
             sum += scaled * scaled;
         }
-        const steps = space.steps[lane];
+        const steps = space.steps[lane] + 1;
         numeric.iterations[lane] = steps;
         numeric.totals.solves += 1;
         numeric.totals.iterations += steps;
-        numeric.totals.pairs += steps * per_step + gmres.orthogonalisationPairs(steps, n) + symbolic.pattern.slotCount();
+        numeric.totals.pairs += steps * per_step + gmres.orthogonalisationPairs(space.steps[lane], n) + symbolic.pattern.slotCount();
         if (sum <= 1) {
             numeric.outcomes[lane] = .converged;
             for (0..n) |row| rhs[laneIndex(row, lane, lanes)] = numeric.solution[laneIndex(row, lane, lanes)];
             continue;
         }
-        const fell = space.converged[lane] and @sqrt(sum) <= accuracy.reltol * space.startNorm(lane);
+        var start: f64 = 0;
+        for (0..n) |row| {
+            const scaled = rhs[laneIndex(row, lane, lanes)] / numeric.tolerance[laneIndex(row, lane, lanes)];
+            start += scaled * scaled;
+        }
+        const fell = space.converged[lane] and @sqrt(sum) <= accuracy.reltol * @sqrt(start);
         numeric.outcomes[lane] = if (numeric.refused[lane]) .refused else if (fell) .rounded else .exhausted;
         if (!numeric.falls_back) continue;
         numeric.totals.fallbacks += 1;
