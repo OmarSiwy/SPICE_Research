@@ -1803,6 +1803,9 @@ Of their runs six stay within microvolts. `smult20`'s, 400 ns of a multiplier, p
 devices where they were foretold and rounding alone left (`charged.endAtRounding`, the settling's as well), and the climb with the islands held ends with the last start of the ordinary one. rivals' 1,500 with a closed diode: 626 of 628 right for 593, all 258 without a point refused.
 - *A source that gives nothing, into a gate's island:* 0 A, `dc 0 ac 1` at a charge amplifier's input, a pulse that starts at 0, two that cancel; no operating point, long before C19 too. The reader builds a current source as a source of volts and a linear device that reads it, and the graphs of C18 took that slope for a path from ground. What a linear
 device makes of volts that ideal sources give is a known current and no path (`adrift.knownOf`); whether it sums to nothing is asked at the end, as of every island. `floating.py`'s 850: 739 right for 706, none left without its point, 3 wrong on both, the 53 without a point refused.
+- *A gate behind its own resistance,* silent, since C13 and found by `espice` on 26 December. The charge an island began with, and what Newton leaves of each step, were kept for its named nodes and not for the inner nodes of its devices, which belong to it as well (`late.settle`; both go over
+the island's rows now). What a step leaves counts by its length, which doubles, so a rise of twenty steps lost the most: two BSIM4 with `rgatemod=1 rshg=0.01` on one gate had 0.5955 V there and 0.0481 V behind it for ngspice's 0.592527 and 0.070882. Where the settling began around the held island, the inner gate got its charge of that point: 0.1669 V.
+Now 0.592526906 V at `reltol` of 1e-2 and 1e-6 alike, to nine digits.
 
 *Open.* The two that leave their point do so in the run behind it, on main too: a resistor of milli-ohms inside an island of femto- or picofarads, whose last digit is a millivolt of the level a step (`research/rounding/island352.cir`, `island974.cir`).
 
@@ -3674,6 +3677,9 @@ Its check (the old gap check, now `torn_krylov/tests.zig`) and the suite
 on mesh structure, so `Contract.proven` holds it beside nested
 dissection. It is still chosen automatically only where the features
 admit it, which needs a known g (TK8).
+*It stays* (26 December 2026). The cleanup had proposed to take it out, for it lost on three of our four circuits. On 48 kinds of circuit drawn inside its condition (`research/cleanup/torn.py`, `research/cleanup/solver.md` section 0) a sweep of transistors on a
+supply mesh needs 0.14 to 0.53 of the instructions with it, an operating point of BSIM4 0.52 to 1.10. *Open:* where its trial refuses it, from 40 a side on, an operating point pays up to 2.8 times for the asking, a cold one of MOS1 up to 22 times: the trial's residual is rounding
+above 1 pA, and the fixed nodes stay in the matrix for a solver that is not taken.
 
 **TK7. The solve forms in the spine (request 36).**
 `direct.Sparse` carries the plan's form and its schedule; `direct.factor`
@@ -6121,6 +6127,9 @@ prices and a clock of its own, and the log of runs is `circuit-core run`'s. *The
 | `typed.opamp_two_stage.op` | 0.992 | not told apart: a run of 1 ms, 0.987 in the middle of ten fresh copies, the old one against itself 0.87 to 1.08 |
 
 Every line is met. Of the ledger's 112 lines 91 are counted and the largest is `read.plain` with 1.0001; the other 21, of several workers or held out, have the same counts and answers. A large circuit gains nothing.
+*Once more where it went in* (f83efa92 over b9d5a341, 26 December 2026). The ledger's 111 lines: the eleven above are down by what the table says, within 0.001, the other 100 unmoved, counts and answers the same. User cycles, 41 turns, on a machine at work, so a line counts only
+where the old one's copy is within 0.01 of 1: `typed.columns` 0.678, `typed.measured, raw` 0.716, `typed.found` 0.724, `typed.measured` 0.751, `typed.small` 0.796, `typed.step` 0.869, `typed.lines` 0.870, `typed.monte_carlo` 0.933, and `read.plain`, which has no run, 1.001.
+`typed.kit` (0.958, 0.977) and `typed.periodic` (0.875, 0.864) were read twice with copies off by 1 to 4%, so they are not decided here; `typed.opamp_two_stage.op` is not told apart, as before.
 *Without a branch* there were two ways, and neither is one. A ledger type known when compiled makes the core generic, so it is compiled twice. A clock that stands still, handed in with `io`, is one line; but the workers who wait read the same clock to know when to stop polling (`src/exec/flag.zig`),
 and would poll for ever. *Its test* (`tests/probe_counts.zig`) counts who asks the clock: a transient with one diode asked 7,346 times, now never, with the bytes of a timed run. Two mutants are red: a reader that hands in a ledger again (7,346, and 1.13 times the instructions of `typed.small`), and a `begin` that does not look at the pointer (3,673).
 *On a card* the regions around a launch are the host's, and few.

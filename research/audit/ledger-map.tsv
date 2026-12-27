@@ -3656,3 +3656,51 @@ typed.logic_10k_awake.tran	0.0094	One worker touches no flag
 typed.logic_10k_awake.tran	0.0077	Awake team with patience
 typed.logic_10k_awake.tran	0.0073	Four transistors closed side by side
 typed.logic_10k_awake.tran	0.0070	Absent outputs read a column of zeros
+mesh_sweep_cube	0.2854	Tiles on up to four workers
+mesh_sweep_cube	0.2700	Tiles alone without flags
+mesh_sweep_cube	0.2696	Tiles of several target columns
+mesh_sweep_cube	0.2374	Run values staged by chunks
+mesh_sweep_cube	0.2337	Full tiles skip the mask
+mesh_sweep_cube	0.2332	Waits by stages of a run
+mesh_sweep_cube	0.1266	One factor for many right-hand sides
+mesh_sweep_cube	0.1141	Stamps in place of cleared marks
+mesh_sweep_cube	0.0922	Masked product, plain store
+mesh_sweep_cube	0.0838	Scratch tables cut from one allocation
+mesh_sweep_cube	0.0726	Lanes of one sequence replayed side by side
+mesh_sweep_cube	0.0666	Lane family with scalars at width one
+mesh_sweep_cube	0.0475	Estimates without branches
+mesh_sweep_cube	0.0466	Steps walked in order, not by level
+mesh_sweep_cube	0.0466	Frozen structure replayed
+mesh_sweep_cube	0.0428	Reach searched on pruned columns
+mesh_sweep_cube	0.0410	Lists gathered and pruned without a branch
+mesh_sweep_cube	0.0386	Dense rows kept out of the graph
+mesh_sweep_cube	0.0368	Growing lists in one pool
+mesh_sweep_cube	0.0368	Cost read off the ordering's fronts
+mesh_sweep_cube	0.0368	Merged columns, elements and bounded degrees
+mesh_sweep_cube	0.0368	Fill-reducing order by minimum degree
+mesh_sweep_cube	0.0349	Counts of an order without its factor
+mesh_sweep_cube	0.0331	Refinement stops after a stall
+mesh_sweep_cube	0.0331	Batch lanes side by side
+mesh_sweep_cube	0.0307	Supply mesh torn from the cells
+mesh_sweep_cube	0.0265	Lanes of one entry adjacent
+mesh_sweep_cube	0.0256	Replay bodies in single precision
+mesh_sweep_cube	0.0242	Cut found on a coarsened graph
+mesh_sweep_cube	0.0228	One-sided refinement on the way up
+mesh_sweep_cube	0.0205	Gains kept current in heaps
+mesh_sweep_cube	0.0163	Columns sorted by two dealing passes
+mesh_sweep_cube	0.0154	Eight slots of one shape summed side by side
+mesh_sweep_cube	0.0154	When tiles are worth planning
+mesh_sweep_cube	0.0154	Planes kept between factors
+mesh_sweep_cube	0.0140	A run of one step inline
+mesh_sweep_cube	0.0140	Supernode runs
+mesh_sweep_cube	0.0130	Matrix and residual in one run, cut by work
+mesh_sweep_cube	0.0121	Visiting order only partly shuffled
+mesh_sweep_cube	0.0116	Tables only listed for short sessions
+mesh_sweep_cube	0.0107	Table lists grown where they stay
+mesh_sweep_cube	0.0088	Pivot sequence made apart from the structure
+mesh_sweep_cube	0.0084	Neighbouring cells named by one word
+mesh_sweep_cube	0.0084	Sort key packed into one number
+mesh_sweep_cube	0.0070	Running sums held in a local
+mesh_sweep_cube	0.0070	Product with the step plane inside the row sums
+mesh_sweep_cube	0.0051	Sign turned by its bit
+mesh_sweep_cube	0.0051	Best of several cuts kept

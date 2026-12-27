@@ -26,7 +26,6 @@
 //!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`
 //!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
 //!     - `pub fn leave(evaluator: *Evaluator, caller: Caller) void`
-//!     - `pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called`
 //!     - `pub fn refuse(evaluator: *const Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error`
 //!     - `pub fn drawFor(evaluator: *Evaluator, what: What, name: Key) ?Owner`: what is drawn next is for `name`.
 //!     - `pub fn giveBack(evaluator: *Evaluator, before: ?Owner) void`
@@ -219,24 +218,6 @@ pub const Evaluator = struct {
     pub fn leave(evaluator: *Evaluator, caller: Caller) void {
         evaluator.frame = caller.frame;
         evaluator.watched = caller.watched;
-    }
-
-    /// The nodes of the output at `at`, or its source: `(a)` or `(a,b)` behind `letter`, as they are written; an empty word for no
-    /// second. Refused for a letter that is neither `v` nor `i`.
-    pub fn pair(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]cursors.Called {
-        const is_output = (letter == 'v' or letter == 'i') and cursor.take('(');
-        const first = cursor.called();
-        const has_second = cursor.take(',');
-        const second = if (has_second) cursor.called() else @TypeOf(first){ .at = at, .word = "" };
-        if (is_output and first.word.len != 0 and has_second == (second.word.len != 0) and cursor.take(')')) return .{ first, second };
-        var words = std.mem.splitAny(u8, cursor.text[at.at..cursor.end], " \t\r\n");
-        var written = words.first();
-        if (written.len == 0) return evaluator.refuse(.form, at, "an output is missing here: 'v(node)', 'v(node,node)' or 'i(source)'", .{});
-        // `w(b)` whole; of a function around an output, `abs(v(b))`, its name.
-        if (std.mem.findScalar(u8, written, '(')) |open| if (std.mem.findAnyPos(u8, written, open + 1, "()")) |next| {
-            written = written[0 .. if (written[next] == ')') next + 1 else open + 1];
-        };
-        return evaluator.refuse(.form, at, "'{s}' is no output: one is 'v(node)', 'v(node,node)' or 'i(source)'", .{written});
     }
 
     /// Says why the deck cannot run, of a card of its own files; always an error, for `return`.

@@ -190,11 +190,15 @@ pub const Elaborator = struct {
     depth: u32 = 0,
     /// Of the body at hand, until its own elements are read.
     inner: std.ArrayList(Inner) = .empty,
+    /// The card of `rshunt` in a deck that asks for noise: ngspice's makes none, so each is a source that follows its own node.
+    shunt: u32 = outlines.none,
 
     /// Evaluates the deck's body and all it calls. The deck's own is the last of `order`.
     pub fn run(elaborator: *Elaborator) Error!void {
         assert(elaborator.variants.items.len == 0);
         _ = try elaborator.vary(elaborator.evaluator.frame, null, 1, .{ .scope = 0, .hash = 0 });
+        const everywhere = elaborator.outline.scopes.items[0].place;
+        if (elaborator.settings.noise and elaborator.settings.shunt > 0) elaborator.shunt = try elaborator.linear('g', elaborator.settings.shunt, 1, everywhere, everywhere);
         try elaborator.evaluator.notes.settled();
     }
 
@@ -545,7 +549,8 @@ pub const Elaborator = struct {
             if (value[1] != value[2]) try geometry.append(elaborator.arena, .{ .name = value[0], .value = value[1] });
         }
         const layout = device.layoutOf(kind);
-        if (settings.moves and layout.site_count == 0 and !switched) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
+        const is_resistor = std.mem.eql(u8, @tagName(kind), "r2_cmc"); // by its own text without a charge
+        if (settings.moves and layout.site_count == 0 and !switched and !is_resistor) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
         const terminals = layout.terminal_count;
         if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched and !(models.isWarm(@tagName(kind)) and (nodes + 1 == terminals or letter == 'q'))) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
         for (models.idle) |row| if (std.mem.eql(u8, row[0], @tagName(kind))) {

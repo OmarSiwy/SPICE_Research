@@ -202,7 +202,7 @@ pub const Answers = struct {
                     result.npoints = result.data.len / (result.varnames.len * plots.width(result));
                 }
                 if (is_whole) if (std.mem.eql(u8, result.plotname, "Operating Point")) {
-                    if (!answers.all) result = try savings.kept(arena, result, answers.saved);
+                    result = try savings.kept(arena, result, answers.saved, answers.all);
                     if (columns.items.len == 0) {
                         try columns.appendSlice(arena, result.varnames);
                         try values.appendSlice(arena, result.data);
@@ -268,7 +268,7 @@ pub const Answers = struct {
             into.* = row.result;
             if (row.gathered.items.len != 0) into.data = row.gathered.items;
             into.npoints = if (into.varnames.len == 0) 0 else into.data.len / (into.varnames.len * plots.width(into.*));
-            if (!answers.all and !row.is_table) into.* = try savings.kept(arena, into.*, answers.saved);
+            if (!row.is_table) into.* = try savings.kept(arena, into.*, answers.saved, answers.all);
             if (row.label.len != 0) into.plotname = try arena.print("{s} ({s})", .{ into.plotname, row.label });
         }
         if (results.len != 0) try savings.sayMissing(evaluator, arena, answers.saved);
