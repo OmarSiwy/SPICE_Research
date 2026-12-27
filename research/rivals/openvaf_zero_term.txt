@@ -1,6 +1,6 @@
 A term is lost: c*(k*x + y) gives 0 where c*k is 1 and y is 0, or may be
 
-(Written for the makers of OpenVAF-reloaded; not sent. Every number below was run on 26 December 2026.)
+(Written for the makers of OpenVAF-reloaded; not sent, by the owner's word of 27 December 2026: it stands in ISSUES.md. Every number below was run on 26 December 2026.)
 
     `include "disciplines.vams"
     module lost(p, n);
