@@ -14,6 +14,8 @@
 //!     - `pub fn instance(card: Self, builder: *Builder, terminals: [terminal_count]NodeId, values: D.Instance) void`
 //! - `pub fn card(builder: *Builder, comptime kind: HandWritten, model: Device(kind).Model, instance_capacity: u32) Allocator.Error!Card(kind)`
 //! - `pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geometry: []const Parameter) (CardError || Allocator.Error)![]f64`
+//! - `pub fn begin(gpa: Allocator, kind: Kind, parameters: []const Parameter) (CardError || Allocator.Error)![]f64`: what cards of the same parameters share.
+//! - `pub fn finish(gpa: Allocator, kind: Kind, begun: []const f64, geometry: []const Parameter) (CardError || Allocator.Error)![]f64`
 //! - `pub fn example(gpa: Allocator, kind: Kind) (CardError || Allocator.Error)![]f64`: a card `kind` evaluates.
 //! - `pub fn withoutKernel(kind: Kind, words: []f64) void`: a card back to its model's evaluation.
 //! - `pub fn parameterOf(batch: Batch, name: []const u8) CardError!f64`: a parameter of its card.
@@ -169,6 +171,24 @@ pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geomet
     const words = try gpa.alloc(f64, vera_map.cardWords(index));
     errdefer gpa.free(words);
     try vera_map.prepare(index, words, parameters, geometry);
+    return words;
+}
+
+/// The words from which `finish` makes every card of `parameters`, whatever its geometry: where a model has many
+/// sizes its parameters are looked up once. Caller owns them as `prepare`'s. Errors and assertion are `prepare`'s.
+pub fn begin(gpa: Allocator, kind: Kind, parameters: []const Parameter) (CardError || Allocator.Error)![]f64 {
+    const index = models.productionOf(kind).?;
+    const words = try gpa.alloc(f64, vera_map.cardWords(index));
+    errdefer gpa.free(words);
+    try vera_map.begin(index, words, parameters);
+    return words;
+}
+
+/// The card `prepare` makes of the parameters `begun` was made of and `geometry`, to the bit.
+pub fn finish(gpa: Allocator, kind: Kind, begun: []const f64, geometry: []const Parameter) (CardError || Allocator.Error)![]f64 {
+    const words = try gpa.dupe(f64, begun);
+    errdefer gpa.free(words);
+    try vera_map.finish(models.productionOf(kind).?, words, geometry);
     return words;
 }
 

@@ -11,11 +11,13 @@
 //! - `pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed`: a B.
 //! - `pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed`: an E, F, G or H.
 //! - `pub fn followed(elaborator: *Elaborator, template: *const Template, called: Key, place: Place) Error!u32`
+//! - `pub fn followersOf(arena: Allocator, variant: *const Variant) Allocator.Error![]const Follower`
 //! - `pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed`: an R or a C.
 //! - `pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []const f64, quiet: []const u32, carried: *[]Placed) Error!void`
 //! - `pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed`
 //! - `pub const Warm = struct`: a resistor of its own temperature.
 //! - `pub fn warmed(elaborator: *Elaborator, made: *Variant, warm: []const Warm) Error!void`
+//! - `pub const Follower = struct`: an element that follows the current of a source.
 //! - `pub const Flickering = struct`: a resistor with 1/f noise.
 //! - `pub fn flickered(elaborator: *Elaborator, made: *Variant, flickering: []const Flickering) Error!void`
 //! - `pub fn portsOf(elaborator: *Elaborator, rows: *const templates.Rows, sources: []const Source, carried: *[]Placed) Error!void`
@@ -51,6 +53,20 @@ pub const Warm = struct { row: u32, heat: f64 };
 
 /// A resistor by its row, its temperature, how many of it there are, and its 1/f noise.
 pub const Flickering = struct { row: u32, celsius: f64, parallel: f64, of: passive.Flicker };
+
+/// An element that follows the current of the body's voltage source `placed.sensed`: row `row` of its letter, and where its nodes begin.
+pub const Follower = struct {
+    letter: u8,
+    row: u32,
+    node: u32,
+    place: Place,
+    placed: Placed,
+
+    fn before(_: void, a: Follower, b: Follower) bool {
+        if (a.placed.sensed != b.placed.sensed) return a.placed.sensed < b.placed.sensed;
+        return if (a.letter != b.letter) a.letter < b.letter else a.row < b.row;
+    }
+};
 
 /// What a card's formula gives, and by it the variant of `bsource.va`.
 const Quantity = enum { volts, amperes, coulombs };
@@ -116,11 +132,21 @@ pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: 
 
 /// The row of the body's voltage source `called`, whose current the element at `place` follows.
 pub fn followed(elaborator: *Elaborator, template: *const Template, called: Key, place: Place) Error!u32 {
-    // ponytail: one source after the other; a table by name if a body ever has thousands of both.
-    for (template.of('v').place, 0..) |source_place, row| {
-        if (names.of(elaborator.outline.files.wordAt(source_place)) == called) return @intCast(row);
+    return try elaborator.rowOf(template, 'v', called) orelse elaborator.refuse(.unknown, place, "no voltage source of this body is called '{s}'", .{names.spelled(&called)});
+}
+
+/// The F, H and W of the body, those of one source side by side, in the order of the sources and of their letters.
+pub fn followersOf(arena: Allocator, variant: *const Variant) Allocator.Error![]const Follower {
+    var followers: std.ArrayList(Follower) = .empty;
+    for ("fhw") |letter| {
+        const rows = variant.template.of(letter);
+        for (rows.tail, rows.node, rows.place, 0..) |tail, node, place, row| {
+            const placed = variant.devices[letter - 'a'][tail];
+            if (placed.sensed != outlines.none) try followers.append(arena, .{ .letter = letter, .row = @intCast(row), .node = node, .place = place, .placed = placed });
+        }
     }
-    return elaborator.refuse(.unknown, place, "no voltage source of this body is called '{s}'", .{names.spelled(&called)});
+    std.mem.sort(Follower, followers.items, {}, Follower.before);
+    return followers.items;
 }
 
 /// The source that stands for a resistor (`letter` r) of ohms, or a capacitor (c) of farads or of coulombs, that follow
@@ -369,7 +395,7 @@ fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, f
     const tape = fitting orelse return elaborator.refuse(.unsupported, place, "this formula has no room in one source and no part of it that has", .{});
     const controls = try arena.alloc(u32, tape.controls.len);
     for (controls, tape.controls) |*control, one| control.* = switch (one.what) {
-        .volts => template.numberOf(elaborator.outline, one.name) orelse return elaborator.refuse(.unknown, place, "its formula follows node '{s}', which no element of this body is at", .{names.spelled(&one.name)}),
+        .volts => try elaborator.nodeOf(template, one.name) orelse return elaborator.refuse(.unknown, place, "its formula follows node '{s}', which no element of this body is at", .{names.spelled(&one.name)}),
         .amperes => try feltAt(elaborator, template, one.name, place),
         .part => templates.inner_bit | @as(u32, @intCast(one.name)),
     };
@@ -379,12 +405,10 @@ fn cardOf(elaborator: *Elaborator, template: *const Template, gives: Quantity, f
 
 /// The number of the node whose volts are the amperes through the element `called`.
 fn feltAt(elaborator: *Elaborator, template: *const Template, called: Key, place: Place) Error!u32 {
-    // ponytail: one element after the other, as `followed`.
-    const letter: u8, const row: u32 = found: for (measured) |letter| {
-        for (template.of(letter).place, 0..) |there, row| {
-            if (names.of(elaborator.outline.files.wordAt(there)) == called) break :found .{ letter, @intCast(row) };
-        }
+    const letter: u8, const row: u32 = for (measured) |letter| {
+        if (try elaborator.rowOf(template, letter, called)) |row| break .{ letter, row };
     } else return elaborator.refuse(.unknown, place, "no V, E, H, L or B of this body is called '{s}', whose current its formula follows", .{names.spelled(&called)});
+    // ponytail: one followed current after the other, here and in `Placer.metered`; a table if a body ever has thousands.
     for (elaborator.inner.items, 0..) |known, at| if (known.letter == letter and known.row == row) return templates.inner_bit | @as(u32, @intCast(at));
     const there = template.of(letter).place[row];
     try elaborator.inner.append(elaborator.arena, .{ .letter = letter, .row = row, .placed = .{ .card = try elaborator.linear('h', 1, 1, there, there), .parallel = 1 }, .place = there });

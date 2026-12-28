@@ -87,6 +87,17 @@ def saved():
             + each(300, lambda k: f"d{k} n{10 * k} 0 dm\n.save @d{k}[vd]\n") + ".save i(v1)\n.op\n.end\n")
 
 
+def unlike():
+    """A width a transistor, and an area, a formula or a gain an element: what compares the cards with one another, or walks over all of them once a card, shows here."""
+    own = random.Random(1)
+    size = lambda x: f"{x * own.uniform(.98, 1.02):.6g}"
+    return ("Two thousand transistors and as many other elements, no two with one card\n.model n nmos level=54 toxe=1.8e-9 vth0=0.3 u0=300 rdsw=200\n.model q npn is=1e-16 bf=100 rb=50 rc=20 re=2 cje=10f cjc=10f tf=10p\nvdd v 0 1.2\n"
+            "vin in 0 0.6 ac 1 pulse(0.5 0.8 0.1n 50p 50p 0.9n 2n)\n"
+            + each(2000, lambda k: f"m{k} o{k} {'in' if k % 40 == 1 else f'o{k - 1}'} 0 0 n w={size(1)}u l=0.1u\nr{k} v o{k} 5k\nc{k} o{k} 0 5f\n")
+            + each(500, lambda k: f"q{k} t{k} o{k} 0 q area={size(1)}\nrt{k} v t{k} 20k\ng{k} 0 p{k} o{k} 0 {size(1)}m\nvs{k} p{k} s{k} 0\nrs{k} s{k} 0 1k\nh{k} h{k} 0 vs{k} {size(900)}\nrh{k} h{k} 0 1k\n"
+                                  f"b{k} b{k} 0 i={size(1)}m*tanh(v(o{k}))\nrb{k} b{k} 0 1k\n") + ".tran 10p 0.2n\n.noise v(o1) vin dec 1 1meg 10meg\n.print tran v(o2000) v(b500)\n.end\n")
+
+
 def plain():
     return "Twenty megabytes of plain elements: read and built, not run\n" + each(400_000, lambda k: f"r{k} n{k} n{k + 1} {1 + k % 97}.{k % 10}k\nc{k} n{k + 1} 0 {k % 89 + 1}f\n") + "v1 n1 0 1\n.op\n.end\n"
 
@@ -128,5 +139,5 @@ def supply_mesh(shape, a, cell, analysis, every=1, seed=0):
     return "\n".join([f"node {n}" for n in N] + [c.format(n=len(cells)) for c in CARDS[cell]] + E + X + [asked, "watch " + " ".join(seen), ""])
 
 
-MADE = {f"{one.__name__}.cir": one for one in (poles, measured, columns, cards, coils, names, found, vias, switches, lines, network, coupled, plain, called, saved)}
+MADE = {f"{one.__name__}.cir": one for one in (poles, measured, columns, cards, coils, names, found, vias, switches, lines, network, coupled, plain, called, saved, unlike)}
 MADE |= {"mesh_sweep_cube.txt": lambda: supply_mesh("cube", 8, "bsim4", "dc21"), "mesh_sweep_flat.txt": lambda: supply_mesh("flat", 48, "bsim4", "dc21")}

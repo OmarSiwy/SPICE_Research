@@ -17,6 +17,7 @@
 //!     - `pub fn dropBlocks(layout: *Layout) void`
 //!     - `pub fn deinit(layout: *Layout, gpa: Allocator) void`
 //!     - `pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width`
+//!     - `pub fn stagedBy(layout: Layout, cell_: u32) struct { batch: u32, instance: u32 }`: whose evaluation stages a cell.
 //!     - `pub fn cell(layout: Layout, batch: BatchId, output: u32, instance: u32) u32`
 //! - `pub const Stage = struct`: the planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, bypass: Bypass) Allocator.Error!Stage`
@@ -63,8 +64,8 @@ pub const Shared = struct { asked: ?Asked = null, count: usize = 0, elements: u6
 
 /// Where one batch sits in the layout, in columns of `instance_count`
 /// entries: its unknown columns, its field columns, its committed state
-/// columns and its staging cells; and which batch it is.
-pub const Offsets = struct { first_unknown: u32, first_field: u32, first_state: u32, first_cell: u32, instance_count: u32, batch: u32 };
+/// columns and its staging cells; which batch it is, and how many instances are in those before it.
+pub const Offsets = struct { first_unknown: u32, first_field: u32, first_state: u32, first_cell: u32, instance_count: u32, batch: u32, first_instance: u32 };
 
 /// The offsets of every batch and the gather tape, built once per topology.
 /// Cells are laid out for `linearize`.
@@ -115,6 +116,7 @@ pub const Layout = struct {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         errdefer arena.deinit();
         const staged = try arena.allocator().alloc(Staged, circuit.batches.len);
+        var instances: u32 = 0;
         var unknowns: u64 = 0;
         var fields: u64 = 0;
         var states: u64 = 0;
@@ -128,7 +130,9 @@ pub const Layout = struct {
                 .first_cell = @intCast(cells),
                 .instance_count = batch.instance_count,
                 .batch = @intCast(index),
+                .first_instance = instances,
             };
+            instances += batch.instance_count;
             unknowns += @as(u64, batch.terminal_count + batch.internal_count) * batch.instance_count;
             fields += @as(u64, batch.field_count) * batch.instance_count;
             states += @as(u64, stateCount(batch)) * batch.instance_count;
@@ -247,6 +251,22 @@ pub const Layout = struct {
     pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width {
         if (layout.widths.len == 0) return call;
         return layout.widths[index];
+    }
+
+    /// The batch whose evaluation stages `cell`, and which of its instances: the offsets ascend in `first_cell`.
+    /// Asserts a cell of a batch.
+    pub fn stagedBy(layout: Layout, cell_: u32) struct { batch: u32, instance: u32 } {
+        assert(cell_ < layout.cell_count);
+        var low: usize = 0;
+        var high: usize = layout.offsets.len;
+        // The last batch whose first cell is at most `cell_`.
+        while (high - low > 1) {
+            const middle = (low + high) / 2;
+            if (layout.offsets[middle].first_cell <= cell_) low = middle else high = middle;
+        }
+        const offsets = layout.offsets[low];
+        assert(offsets.first_cell <= cell_);
+        return .{ .batch = @intCast(low), .instance = (cell_ - offsets.first_cell) % offsets.instance_count };
     }
 
     /// The staging cell of output `output` of instance `instance` of
@@ -492,5 +512,5 @@ pub fn columnsNeeded(batch: Batch) usize {
 }
 
 comptime {
-    assert(@sizeOf(Offsets) == 24);
+    assert(@sizeOf(Offsets) == 28);
 }

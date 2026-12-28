@@ -132,6 +132,6 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     const varnames = try arena.alloc([]const u8, columns);
     varnames[0] = "time";
     varnames[1] = "onoise_sigma";
-    for (varnames[2..], 0..) |*column, source| column.* = try noise_sources.name(arena, circuit, @intCast(source), carried_noise);
+    try noise_sources.names(arena, circuit, carried_noise, "", varnames[2..]);
     return .{ .plotname = "Transient Noise Analysis", .varnames = varnames, .is_complex = false, .npoints = points.len / columns, .data = try arena.dupe(f64, points) };
 }

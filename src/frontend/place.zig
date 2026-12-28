@@ -23,6 +23,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const engine = @import("device");
+const behaviour = @import("behaviour.zig");
 const coupling_module = @import("coupling.zig");
 const elaborate = @import("elaborate.zig");
 const extents_of = @import("extent.zig");
@@ -240,8 +241,12 @@ pub const Placer = struct {
     fn putSources(placer: *Placer, variant: *const Variant, nodes: Nodes) Error!void {
         const ground = core.circuit.ground;
         const rows = variant.template.of('v');
+        const followers = if (rows.place.len > 0) try behaviour.followersOf(placer.arena, variant) else &.{};
+        var next: usize = 0;
         for (rows.node, variant.sources, rows.place, 0..) |at, source, place, row| {
             var plus, var minus = nodes.pair(at);
+            const from = next;
+            while (next < followers.len and followers[next].placed.sensed == row) next += 1;
             if (plus == minus) {
                 try placer.fault(.value, place, "both ends of this source are one node", .{});
                 continue;
@@ -253,17 +258,12 @@ pub const Placer = struct {
                 try placer.device(variant.carried[3][row], &.{ plus, inner, plus, inner }, place, false);
                 plus = inner;
             }
-            // Whoever follows this source's current stands in line behind it.
-            for ("fhw") |letter| {
-                const followers = variant.template.of(letter);
-                for (followers.tail, followers.place, followers.node, 0..) |tail, there, first, own_row| {
-                    const placed = variant.devices[letter - 'a'][tail];
-                    if (placed.sensed != row) continue;
-                    const felt = try placer.own(there);
-                    const a, const b = .{ nodes.of(first), try placer.metered(variant, letter, own_row, nodes.of(first + 1)) };
-                    if (letter == 'w') try placer.putSwitch(placed, .{ a, b }, .{ felt, minus }, there) else try placer.device(placed, &.{ a, b, felt, minus }, there, letter == 'h');
-                    minus = felt;
-                }
+            // They stand in line behind it.
+            for (followers[from..next]) |one| {
+                const felt = try placer.own(one.place);
+                const a, const b = .{ nodes.of(one.node), try placer.metered(variant, one.letter, one.row, nodes.of(one.node + 1)) };
+                if (one.letter == 'w') try placer.putSwitch(one.placed, .{ a, b }, .{ felt, minus }, one.place) else try placer.device(one.placed, &.{ a, b, felt, minus }, one.place, one.letter == 'h');
+                minus = felt;
             }
             try placer.putSource(source, plus, try placer.metered(variant, 'v', row, minus), place, false);
         }
