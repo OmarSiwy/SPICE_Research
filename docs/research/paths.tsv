@@ -583,3 +583,4 @@ search-crowd	closed, measured: 3.1x the time of the built search and more on 16 
 search-surface	open: line missed at 22 sizes, 0.20 to 0.29 of the time under it	its form for a card, 256 runs a round, met its line: 2, 13.5 and 4 rounds for 9, 27 and 9; no card runs `.ac` or an operating point
 stage-par	closed, counted: at least 400 rounds where the window has 124, and the window itself does not pay	closed, counted: 2,000 rounds where the window has 326 on `digital_pll_use`
 card-domains	closed before for processors: A1, N1, N3	open: bound 1.57x on one circuit; its count was void
+serial-loops	taken: bounds of 1.03 to 8.4 on 4 to 16 cores	open: frequencies about a period, 41 to thousands, each a few hundred kilobytes of samples, are the one row with a card's shape; no path
