@@ -468,6 +468,16 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **To be said where it is used.** A benchmark made of equal copies measures this and not the engine: the suite's clock tree of 100,000 devices becomes a circuit of 21. The suite's sized decks should get members that differ before a curve of ours is drawn on them.
 - **Evidence.** measured and counted, `research/repeats/logs/`, 2026-12-28. Papers: [14](../14-references-and-patents.md).
 
+**2026-12-28, analogue arrays (the owner: "Fold identical parts before run could also apply to arrays in analog too").** It does: a mirror of 256 cells 15.6 times fewer instructions, a current-steering converter of 255 unary cells 14.4 (0.28 mV apart), an amplifier drawn in 32 fingers with a resistance in each gate 11.9, 32 x 32 pixels in equal light 20.9; a flash converter of 63 comparators, each at a tap of its own, 1.16. **With 0.5 ohm of ground wire between the converter's cells: 1.00.** So wires after layout end the exact form; what is nearly equal needs an idea of its own ([rep-near](#rep-near-nearly-equal-parts-one-solved-the-others-as-its-small-deviations-open-prototype-first)). Decks `research/repeats/analog.py`, log `logs/analog.txt`.
+
+### rep-near Nearly equal parts: one solved, the others as its small deviations: OPEN (prototype first)
+
+- **What it is.** Parts that a fold would join but for small differences (a wire's drop, a percent of width, a load off by a femtofarad) are solved as their mean part, nonlinear, and each part's distance from it to first order: the same linear system for each part, with its own right-hand side, so one factor and many columns.
+- **Why it might work.** After layout, and in a Monte Carlo run with mismatch, cells differ by percents; the deviation from the mean cell is small and nearly linear, and the matrices of the deviations are one.
+- **What in it is independent.** Every part's deviation: right-hand sides in lanes, then cores, by the thousand on a card.
+- **What nobody knows yet.** How large the second order is on real cells (a cell that switches a little later than its mean is not near it at the edge); how deviations meet again on the shared nets; where it is refused; whether replay on a budget, which carries unlike transistors along their own lines, already has the gain.
+- **Evidence.** none yet, 28 December 2026.
+
 ### rep-fingers Transistors side by side at the same four nodes as one: DISCARDED (comes with the fold)
 
 - **What it is.** Extraction writes a wide transistor as fingers. Those with the same four nodes and the same values are one transistor with a multiplier; a hash at the build finds them, no refinement needed.
