@@ -1,0 +1,138 @@
+asap7_4000_right: ours 419 points, ngspice 419, to 1e-09 s; 2002 nodes in both, 2001 swing by over half of 0.7 V in ngspice, 0 in ours alone []
+  of all nodes 0 are over 10 mV apart somewhere, 0 over a tenth of the supply; the median of the most 0.3119 mV
+  first crossing of half the supply: 2001 nodes, the most 0.007 ps apart, the median 0.0033 ps; 0 cross in one alone []
+  v(n1942)           swing 0.7455 V, ours 0.7455; apart     0.678 mV at 0.4907 ns, rms    0.057 mV
+  v(n67)             swing 0.7455 V, ours 0.7455; apart     0.678 mV at 0.4907 ns, rms    0.057 mV
+  v(n192)            swing 0.7455 V, ours 0.7455; apart     0.678 mV at 0.4907 ns, rms    0.057 mV
+  v(n317)            swing 0.7455 V, ours 0.7455; apart     0.678 mV at 0.4907 ns, rms    0.057 mV
+  v(n442)            swing 0.7455 V, ours 0.7455; apart     0.678 mV at 0.4907 ns, rms    0.057 mV
+  v(n567)            swing 0.7455 V, ours 0.7455; apart     0.678 mV at 0.4907 ns, rms    0.057 mV
+  v(n692)            swing 0.7455 V, ours 0.7455; apart     0.678 mV at 0.4907 ns, rms    0.057 mV
+  v(n817)            swing 0.7455 V, ours 0.7455; apart     0.678 mV at 0.4907 ns, rms    0.057 mV
+logic_10k: ours 106 points, ngspice 107, to 3.6e-10 s; 5231 nodes in both, 238 swing by over half of 1.2 V in ngspice, 0 in ours alone []
+  of all nodes 0 are over 10 mV apart somewhere, 0 over a tenth of the supply; the median of the most 0.0000 mV
+  first crossing of half the supply: 207 nodes, the most 0.024 ps apart, the median 0.0000 ps; 0 cross in one alone []
+  v(g1_97)           swing 1.3930 V, ours 1.3930; apart     2.593 mV at 0.3264 ns, rms    0.215 mV
+  v(g0_46)           swing 1.8430 V, ours 1.8430; apart     1.822 mV at 0.3264 ns, rms    0.151 mV
+  v(g3_77_x)         swing 0.8138 V, ours 0.8138; apart     1.743 mV at 0.3264 ns, rms    0.144 mV
+  v(g1_57)           swing 1.3452 V, ours 1.3451; apart     1.637 mV at 0.3264 ns, rms    0.151 mV
+  v(g2_117_x)        swing 0.2062 V, ours 0.2062; apart     1.543 mV at 0.3264 ns, rms    0.127 mV
+  v(g1_6)            swing 1.4080 V, ours 1.4080; apart     1.437 mV at 0.3264 ns, rms    0.122 mV
+  v(g3_4_x)          swing 0.2363 V, ours 0.2358; apart     1.430 mV at 0.3264 ns, rms    0.177 mV
+  v(g0_28)           swing 1.6096 V, ours 1.6096; apart     1.296 mV at 0.3264 ns, rms    0.106 mV
+drawn_10k_2ns: ours 423 points, ngspice 423, to 2e-09 s; 5231 nodes in both, 2309 swing by over half of 1.8 V in ngspice, 0 in ours alone []
+  of all nodes 0 are over 10 mV apart somewhere, 0 over a tenth of the supply; the median of the most 0.0067 mV
+  first crossing of half the supply: 2287 nodes, the most 0.126 ps apart, the median 0.0004 ps; 0 cross in one alone []
+  v(g17_119_x)       swing 0.7556 V, ours 0.7542; apart     2.418 mV at 1.4835 ns, rms    0.302 mV
+  v(g17_119)         swing 0.2118 V, ours 0.2100; apart     1.698 mV at 1.5150 ns, rms    0.198 mV
+  v(g16_113)         swing 0.9676 V, ours 0.9668; apart     1.087 mV at 1.5150 ns, rms    0.178 mV
+  v(g19_89)          swing 2.0652 V, ours 2.0651; apart     1.066 mV at 1.7450 ns, rms    0.101 mV
+  v(g15_0)           swing 1.8393 V, ours 1.8389; apart     0.733 mV at 1.4900 ns, rms    0.132 mV
+  v(g2_96)           swing 2.0434 V, ours 2.0434; apart     0.663 mV at 0.1780 ns, rms    0.044 mV
+  v(g18_59)          swing 0.5525 V, ours 0.5520; apart     0.627 mV at 1.6935 ns, rms    0.097 mV
+  v(g2_6)            swing 2.0670 V, ours 2.0670; apart     0.622 mV at 0.1285 ns, rms    0.025 mV
+asap7_4000: ours 220 points, ngspice 220, to 1e-09 s; 2002 nodes in both, 2001 swing by over half of 0.7 V in ngspice, 0 in ours alone []
+  of all nodes 0 are over 10 mV apart somewhere, 0 over a tenth of the supply; the median of the most 1.5865 mV
+  first crossing of half the supply: 2001 nodes, the most 0.053 ps apart, the median 0.0200 ps; 0 cross in one alone []
+  v(n125)            swing 0.7218 V, ours 0.7235; apart     3.824 mV at 0.8825 ns, rms    0.279 mV
+  v(n250)            swing 0.7218 V, ours 0.7235; apart     3.824 mV at 0.8825 ns, rms    0.279 mV
+  v(n375)            swing 0.7218 V, ours 0.7235; apart     3.824 mV at 0.8825 ns, rms    0.279 mV
+  v(n500)            swing 0.7218 V, ours 0.7235; apart     3.824 mV at 0.8825 ns, rms    0.279 mV
+  v(n625)            swing 0.7218 V, ours 0.7235; apart     3.824 mV at 0.8825 ns, rms    0.279 mV
+  v(n750)            swing 0.7218 V, ours 0.7235; apart     3.824 mV at 0.8825 ns, rms    0.279 mV
+  v(n875)            swing 0.7218 V, ours 0.7235; apart     3.824 mV at 0.8825 ns, rms    0.279 mV
+  v(n1000)           swing 0.7218 V, ours 0.7235; apart     3.824 mV at 0.8825 ns, rms    0.279 mV
+asap7_1000_right: ours 419 points, ngspice 419, to 1e-09 s; 502 nodes in both, 501 swing by over half of 0.7 V in ngspice, 0 in ours alone []
+  of all nodes 0 are over 10 mV apart somewhere, 0 over a tenth of the supply; the median of the most 0.3119 mV
+  first crossing of half the supply: 501 nodes, the most 0.007 ps apart, the median 0.0033 ps; 0 cross in one alone []
+  v(n442)            swing 0.7455 V, ours 0.7455; apart     0.678 mV at 0.4907 ns, rms    0.057 mV
+  v(n67)             swing 0.7455 V, ours 0.7455; apart     0.678 mV at 0.4907 ns, rms    0.057 mV
+  v(n192)            swing 0.7455 V, ours 0.7455; apart     0.678 mV at 0.4907 ns, rms    0.057 mV
+  v(n317)            swing 0.7455 V, ours 0.7455; apart     0.678 mV at 0.4907 ns, rms    0.057 mV
+  v(n444)            swing 0.7426 V, ours 0.7425; apart     0.632 mV at 0.5037 ns, rms    0.054 mV
+  v(n69)             swing 0.7426 V, ours 0.7425; apart     0.632 mV at 0.5037 ns, rms    0.054 mV
+  v(n194)            swing 0.7426 V, ours 0.7425; apart     0.632 mV at 0.5037 ns, rms    0.054 mV
+  v(n319)            swing 0.7426 V, ours 0.7425; apart     0.632 mV at 0.5037 ns, rms    0.054 mV
+asap7_1000: ours 220 points, ngspice 220, to 1e-09 s; 502 nodes in both, 501 swing by over half of 0.7 V in ngspice, 0 in ours alone []
+  of all nodes 0 are over 10 mV apart somewhere, 0 over a tenth of the supply; the median of the most 1.5865 mV
+  first crossing of half the supply: 501 nodes, the most 0.053 ps apart, the median 0.0200 ps; 0 cross in one alone []
+  v(n125)            swing 0.7218 V, ours 0.7235; apart     3.824 mV at 0.8825 ns, rms    0.279 mV
+  v(n250)            swing 0.7218 V, ours 0.7235; apart     3.824 mV at 0.8825 ns, rms    0.279 mV
+  v(n375)            swing 0.7218 V, ours 0.7235; apart     3.824 mV at 0.8825 ns, rms    0.279 mV
+  v(n500)            swing 0.7218 V, ours 0.7235; apart     3.824 mV at 0.8825 ns, rms    0.279 mV
+  v(n115)            swing 0.7098 V, ours 0.7097; apart     3.651 mV at 0.8175 ns, rms    0.284 mV
+  v(n240)            swing 0.7098 V, ours 0.7097; apart     3.651 mV at 0.8175 ns, rms    0.284 mV
+  v(n365)            swing 0.7098 V, ours 0.7097; apart     3.651 mV at 0.8175 ns, rms    0.284 mV
+  v(n490)            swing 0.7098 V, ours 0.7097; apart     3.651 mV at 0.8175 ns, rms    0.284 mV
+drawn_10k: ours 106 points, ngspice 107, to 3.6e-10 s; 5231 nodes in both, 680 swing by over half of 1.8 V in ngspice, 0 in ours alone []
+  of all nodes 28 are over 10 mV apart somewhere, 0 over a tenth of the supply; the median of the most 0.0004 mV
+  first crossing of half the supply: 661 nodes, the most 0.346 ps apart, the median 0.0002 ps; 0 cross in one alone []
+  v(g2_96)           swing 2.0068 V, ours 2.0068; apart    39.856 mV at 0.3264 ns, rms    4.199 mV
+  v(g1_81)           swing 1.9784 V, ours 1.9784; apart    33.330 mV at 0.3264 ns, rms    2.681 mV
+  v(g5_16)           swing 1.7357 V, ours 1.7358; apart    30.744 mV at 0.3264 ns, rms    2.623 mV
+  v(g5_99)           swing 2.0384 V, ours 2.0384; apart    28.300 mV at 0.3264 ns, rms    2.315 mV
+  v(g1_86)           swing 1.8886 V, ours 1.8886; apart    20.750 mV at 0.3264 ns, rms    1.728 mV
+  v(g4_27)           swing 1.9170 V, ours 1.9170; apart    19.107 mV at 0.3264 ns, rms    1.610 mV
+  v(g4_37_x)         swing 1.4294 V, ours 1.4296; apart    19.054 mV at 0.3264 ns, rms    1.541 mV
+  v(g1_119)          swing 1.9941 V, ours 1.9942; apart    19.037 mV at 0.3264 ns, rms    2.310 mV
+logic_10k_awake: ours 105 points, ngspice 105, to 6e-10 s; 5002 nodes in both, 2501 swing by over half of 1.2 V in ngspice, 0 in ours alone []
+  of all nodes 0 are over 10 mV apart somewhere, 0 over a tenth of the supply; the median of the most 0.2926 mV
+  first crossing of half the supply: 2501 nodes, the most 0.047 ps apart, the median 0.0037 ps; 0 cross in one alone []
+  v(g0_1)            swing 0.9617 V, ours 0.9618; apart     0.349 mV at 0.3399 ns, rms    0.165 mV
+  v(g1_1)            swing 0.9617 V, ours 0.9618; apart     0.349 mV at 0.3399 ns, rms    0.165 mV
+  v(g2_1)            swing 0.9617 V, ours 0.9618; apart     0.349 mV at 0.3399 ns, rms    0.165 mV
+  v(g3_1)            swing 0.9617 V, ours 0.9618; apart     0.349 mV at 0.3399 ns, rms    0.165 mV
+  v(g4_1)            swing 0.9617 V, ours 0.9618; apart     0.349 mV at 0.3399 ns, rms    0.165 mV
+  v(g5_1)            swing 0.9617 V, ours 0.9618; apart     0.349 mV at 0.3399 ns, rms    0.165 mV
+  v(g6_1)            swing 0.9617 V, ours 0.9618; apart     0.349 mV at 0.3399 ns, rms    0.165 mV
+  v(g7_1)            swing 0.9617 V, ours 0.9618; apart     0.349 mV at 0.3399 ns, rms    0.165 mV
+pll_settled: ours 169 points, ngspice 168, to 1e-09 s; 4127 nodes in both, 578 swing by over half of 1.2 V in ngspice, 0 in ours alone []
+  of all nodes 0 are over 10 mV apart somewhere, 0 over a tenth of the supply; the median of the most 0.0062 mV
+  first crossing of half the supply: 554 nodes, the most 0.003 ps apart, the median 0.0000 ps; 0 cross in one alone []
+  v(in18)            swing 1.2000 V, ours 1.2000; apart     2.400 mV at 0.0000 ns, rms    0.038 mV
+  v(in30)            swing 1.2000 V, ours 1.2000; apart     2.400 mV at 0.0000 ns, rms    0.038 mV
+  v(in13)            swing 1.2000 V, ours 1.2000; apart     2.400 mV at 0.0000 ns, rms    0.038 mV
+  v(in21)            swing 1.2000 V, ours 1.2000; apart     2.400 mV at 0.0000 ns, rms    0.038 mV
+  v(in34)            swing 1.2000 V, ours 1.2000; apart     2.400 mV at 0.0000 ns, rms    0.038 mV
+  v(n162)            swing 1.1995 V, ours 1.1995; apart     2.330 mV at 0.0000 ns, rms    0.037 mV
+  v(n175)            swing 1.1993 V, ours 1.1993; apart     2.257 mV at 0.0000 ns, rms    0.036 mV
+  v(n177)            swing 1.1995 V, ours 1.1995; apart     2.202 mV at 0.0000 ns, rms    0.035 mV
+pll: ours 165 points, ngspice 165, to 1e-09 s; 4127 nodes in both, 350 swing by over half of 1.2 V in ngspice, 0 in ours alone []
+  of all nodes 124 are over 10 mV apart somewhere, 8 over a tenth of the supply; the median of the most 0.1249 mV
+  first crossing of half the supply: 331 nodes, the most 272.376 ps apart, the median 0.0000 ps; 0 cross in one alone []
+  v(n3170)           swing 0.0139 V, ours 0.0136; apart   360.809 mV at 0.0925 ns, rms  360.650 mV
+  v(n3171)           swing 0.0139 V, ours 0.0137; apart   360.783 mV at 0.1150 ns, rms  360.651 mV
+  v(n3572)           swing 0.0060 V, ours 0.0061; apart   360.726 mV at 0.4750 ns, rms  360.651 mV
+  v(n3166)           swing 0.0064 V, ours 0.0063; apart   360.722 mV at 0.2750 ns, rms  360.647 mV
+  v(n3167)           swing 0.0063 V, ours 0.0062; apart   360.719 mV at 0.3250 ns, rms  360.647 mV
+  v(n3573)           swing 0.0062 V, ours 0.0062; apart   360.709 mV at 0.1650 ns, rms  360.654 mV
+  v(n2648)           swing 0.0047 V, ours 0.0047; apart   352.154 mV at 0.0650 ns, rms  352.120 mV
+  v(n2651)           swing 0.0047 V, ours 0.0047; apart   352.154 mV at 0.4750 ns, rms  352.121 mV
+grid_1m: 1000001 nodes at rest, the most apart 8.16e-13 V at v(n255_125); ours from 1.19855 to 1.2 V
+ibmpg6: 1670491 nodes at rest, the most apart 3.49e-12 V at v(n3_6793360_2401840); ours from 0 to 1.8 V
+layout_rw: ours 1016 points, ngspice 1018, to 1.94e-08 s; 37 nodes in both, 36 swing by over half of 1.2 V in ngspice, 0 in ours alone []
+  of all nodes 0 are over 10 mV apart somewhere, 0 over a tenth of the supply; the median of the most 0.0496 mV
+  first crossing of half the supply: 36 nodes, the most 0.026 ps apart, the median 0.0021 ps; 0 cross in one alone []
+  v(n917)            swing 1.3043 V, ours 1.3043; apart     3.008 mV at 6.2759 ns, rms    0.337 mV
+  v(n940)            swing 1.3156 V, ours 1.3155; apart     2.875 mV at 6.3002 ns, rms    0.318 mV
+  v(n829)            swing 1.2702 V, ours 1.2702; apart     0.171 mV at 17.0381 ns, rms    0.013 mV
+  v(n923)            swing 1.3091 V, ours 1.3091; apart     0.159 mV at 5.4999 ns, rms    0.019 mV
+  v(n946)            swing 1.3253 V, ours 1.3253; apart     0.144 mV at 5.5193 ns, rms    0.016 mV
+  v(n801)            swing 1.2711 V, ours 1.2711; apart     0.141 mV at 2.5414 ns, rms    0.013 mV
+  v(n896)            swing 1.2774 V, ours 1.2774; apart     0.131 mV at 17.0235 ns, rms    0.010 mV
+  v(n701)            swing 1.2656 V, ours 1.2656; apart     0.121 mV at 2.4978 ns, rms    0.024 mV
+
+layout_rw, n703, by its crossings of 0.6 V, interpolated, in ns:
+  ours: 2.58, 17.15
+  ngspice as it comes: 2.58, 17.15
+  ngspice with bypass=1: 2.58, 6.80
+
+drawn_10k at all its 5,231 nodes against a careful run of ours (reltol=1e-6, a fortieth of the longest step, 9,863 points; at the saved nodes such a run lies 1.6e-5 from ngspice's careful one):
+  ours over 10 mV 620 over 180 mV 0 most 166.9 mV rms over all 1.9908 mV
+  ngspice over 10 mV 617 over 180 mV 0 most 166.9 mV rms over all 1.9766 mV
+  of the 28 furthest apart ours is nearer (rms) on 0 [('v(g2_96)', 101.9, 101.7), ('v(g1_81)', 40.3, 31.5), ('v(g5_16)', 35.4, 29.1), ('v(g5_99)', 48.7, 48.7), ('v(g1_86)', 49.0, 49.0)]
+
+pll, the nets of the wire that stands off (ISSUES.md), at the start and the end of the run:
+  v(n1614) ours start 0.3795 end 0.3806 swing 0.0036; ngspice start 0.4929 end 0.4942 swing 0.0034
+  v(n1793) ours start 0.5678 end 0.5682 swing 0.0031; ngspice start 0.5627 end 0.5633 swing 0.0030
+  v(n446) ours start 0.5678 end 0.5682 swing 0.0031; ngspice start 0.5627 end 0.5633 swing 0.0030
