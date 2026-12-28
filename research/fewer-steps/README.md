@@ -1,7 +1,7 @@
 # Fewer steps at the same error, by instructions (28 December 2026)
 
 What is asked: how much of a transient's work is saved if a program is told an error and not a longest step, and whether anything better than ngspice's rule is worth building. The campaign judged this by iterations; since then an evaluation costs a tenth, and replay leaves out what rests.
-`front.py` turns the built program's own knobs (7040abab, one thread) on 36 circuits of 13 kinds. Nothing in `src/` was changed. Work is the loop's instructions, set-up and operating point taken off.
+`front.py` turns the built program's own knobs (7040abab, one thread) on 36 circuits of 12 kinds, 31 of 10 kinds judged. Nothing in `src/` was changed. Work is the loop's instructions, set-up and operating point taken off.
 
 ## The references, checked before any saving was read
 
@@ -21,10 +21,11 @@ Under 3% everywhere closes an idea.
 ## The bounds ([front.txt](logs/front.txt), 660 runs)
 
 - **Line 1 is missed.** Without a longest step the default's error costs at least 1.14 of its work on the mean over kinds, 1.13 with `chgtol` 1e-16, where 0.85 was asked: logic 1.34, wires 1.52, ring 1.46, FinFETs 1.90, the layout 1.51. Less only for amplifiers 0.58, memory 0.73, sampler 0.87. The first reading said 0.25 for amplifiers: twelve curves ended above the default's error and were read as if they had reached it; seven tighter settings closed all but `filter_bank_1k`'s, `opamp_loop`'s and `opamp_two_stage`'s.
-- **Line 2 is missed** by every single setting: the least harmful that saves anything, the longest step doubled, is over 1.05 of the error on 28 of 31.
+- **Line 2 is missed** by every single setting. The mildest that saves anything, `trtol` 0.3 without a longest step, saves 2% and is over 1.05 of the error on 19 of 31; `trtol` 1 saves 25% and is over on 22, the longest step doubled 29% and 28.
 - **Line 3 is missed.** At one setting the errors made spread over two orders of magnitude; at best 18 of 31 circuits lie within 3 times the median. ngspice's knobs cannot be told an error.
-- **What an asked error would save, the best knob of each circuit known beforehand:** 0.73 of the default's work at 1% rms, 0.84 at 0.5%, 0.98 at 0.1%, 1.74 at 0.01%. Amplifiers 0.05 to 0.23 at 0.1%, chains and trees 0.23 to 0.47 at 1%; circuits that are over it today cost more.
-- **What holds the steps,** mean of 31: the longest length 56%, the growth behind a corner 24%, a corner ahead 12%, the truncation test 8%. On logic with many edges corners hold 65 to 98%.
+- **What an asked error would save, the best knob of each circuit known beforehand:** 0.73 of the default's work at 1% rms, 0.84 at 0.5%, 0.98 at 0.1%, 1.74 at 0.01%. Three of four amplifiers 0.12 to 0.23 at 0.1%, the fourth, `chain_analog`, 2.02; chains, trees and wires 0.23 to 0.47 at 1%; circuits that are over it today cost more.
+- **The clock tree that began this:** with no longest step at all 52 points for 265, 0.21 of the work, at 33 to 63 times the error; at equal error 0.95.
+- **What holds the steps,** mean of 31: the longest length 56%, the growth behind a corner 24%, a corner ahead 12%, the truncation test 8%. On logic with many edges and on the layout corners hold 70 to 97%.
 - **Refused steps, not looked for.** Of the 103 transients of the coverage table that end (held-out ones not opened) 18 refuse over 5% of the steps they try and 10 over 10%: `soi_ring` 34%, `pchip` 23%, `ecl_chain_1k` 21%, `g1310` 20%, `mux8`, `smult20` 19%. ngspice's rule takes the whole of its bound as the next step. Half the longest step on `soi_ring` has no refusal, 0.72 of the work and 0.61 of the error.
 
 ## The second line, committed before the patch is built

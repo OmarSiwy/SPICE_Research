@@ -85,7 +85,7 @@ def equal():
 def setting():
     names = [n for n in found if n not in OUT]
     print(f"{'setting':12}{'work':>7}{'error':>7}{'worst error':>13}   circuits over 1.05 of the default's error")
-    for s in sorted({s for d in found.values() for s in d}, key=lambda s: (s[0], -float(s.split("m")[-1].split("t")[-1]))):
+    for s in sorted(set.intersection(*(set(found[n]) for n in names)), key=lambda s: (s[0], -float(s.split("m")[-1].split("t")[-1]))):
         work = {n: found[n][s]["work"] / found[n]["m1"]["work"] for n in names}
         error = {n: max(found[n][s]["errors"][r][k] / found[n]["m1"]["errors"][r][k] for r, k in READINGS) for n in names}
         over = sorted((n for n in names if error[n] > 1.05), key=lambda n: -error[n])
