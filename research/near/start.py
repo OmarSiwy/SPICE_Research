@@ -3,7 +3,7 @@
 The wireless circuit (`contract.py`, wires under 1 kohm) is solved by the program as it is; its volts, spread over the nodes of each net, go into `start.bin`, from which
 the driver with `start.patch` begins at rest (the whole circuit's own Newton, its own acceptance, its islands by their charge). The same driver without the file is
 today's way. A line each: instructions on one core of the wireless `.op` (its whole process), of both runs; then how far the two points lie apart.
-`op`: the description's transient is left out."""
+`op`: the description's transient is left out. `begun`: without today's way, and the wireless answer in the folder is used if it is there."""
 import os, re, subprocess, sys
 import numpy as np
 from folded import flat
@@ -22,8 +22,10 @@ def main():
     elements, cards = flat(deck); thin, of = contract(elements, 1000.0)
     kept = [c for c in cards if c.lower().startswith((".model", ".options reltol"))]
     write(os.path.join(folder, "thin.cir"), thin, kept + [".op"])
-    thin_count, done = counted([ENGINE, "thin.cir", "threads=1", "out=thin.csv"], folder)
-    if done.returncode: raise SystemExit("the circuit without wires: " + done.stderr[-300:])
+    begun = "begun" in sys.argv[5:]
+    if begun and os.path.exists(os.path.join(folder, "thin.csv")): thin_count, done = float("nan"), None
+    else: thin_count, done = counted([ENGINE, "thin.cir", "threads=1", "out=thin.csv"], folder)
+    if done and done.returncode: raise SystemExit("the circuit without wires: " + done.stderr[-300:])
     head, row = (open(os.path.join(folder, "thin.csv")).read().split("\n")[i].split(",") for i in (0, 1))
     volts = {h.strip().lower()[2:-1]: float(v) for h, v in zip(head, row) if h.strip().lower().startswith("v(")}; volts["0"] = 0.0
     text = open(description).read()
@@ -31,7 +33,8 @@ def main():
     open(os.path.join(folder, "whole.txt"), "w").write(text)
     order = [line.split()[1].lower() for line in text.split("\n") if line.startswith("node ")]
     base = {}
-    for way in ("today", "start"):
+    base["today"] = (float("nan"), None, None, None)
+    for way in ("start",) if begun else ("today", "start"):
         place = os.path.join(folder, way); os.makedirs(place, exist_ok=True)
         for old in ("start.bin", "point.bin"):
             if os.path.exists(os.path.join(place, old)): os.remove(os.path.join(place, old))
