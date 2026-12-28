@@ -195,6 +195,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### lin-hb-tables Harmonic transforms as packed tables: TAKEN
 
+**2026-12-28, built** (DECISIONS P16). Packed as round 5 had planned it and not as the patch below: sixteen answers a pass, each pass a row an input, no tail. The same bytes on all 76 answers; `.hb` 0.342 of the instructions on the median (the patch 0.50), 0.478 on `hb_amplifier_1000` (0.548), small signals 0.258 (0.34). A part of it is the derivative, kept as one value a lag where it was `S^2` values and as many sines a Newton round.
+
 **2026-12-28, build now.** Planned in round 5 and never built, while the balance it slows went from 8 to 32 harmonics at the least. In the core as a patch, 37 lines more: the same bytes on all 62 answers of `.hb` and 14 of `.pac` and `.hbnoise`; 0.50 of the instructions on the median, 0.28 at best, 0.548 on `hb_amplifier_1000` (its line there, 0.50, is missed), 0.34 for small signals (line 0.35, held by `.pac` on that amplifier with 0.331). In cycles more, for a division is dear: 0.37 on that amplifier, 0.46 on ten times as many. *Independent:* every unknown, so lanes now and the crew with it (hb-crew). [report](../../../research/balance/KILL.md), `logs/a-*.txt`.
 
 - **What it is.** Precompute the cosines and take harmonics as lanes, sums in sample order.

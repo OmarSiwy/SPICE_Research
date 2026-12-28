@@ -29,9 +29,3 @@ pub const Conversion = @import("conversion.zig").Conversion;
 pub const samplesOf = @import("conversion.zig").samplesOf;
 /// A forward or a transposed solve of the conversion matrix.
 pub const Direction = @import("conversion.zig").Direction;
-
-// ---- tests ----
-
-test {
-    _ = @import("samples.zig");
-}

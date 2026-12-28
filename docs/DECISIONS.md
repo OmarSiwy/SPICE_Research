@@ -3982,6 +3982,14 @@ for these are the decks it is for. (4) All 50 tables the same bytes. (5) `.pss` 
 *The advice is `.pss` of 1,024 steps alone.* It was more harmonics first, and that can turn an error that is told into a larger one that is not: a slow filter 3.9% off at 32 and 6.7% at 64, a large capacitor 50% off at the number advised. `.pss` was right to 0.12% of the swing on 11 of the 12 circuits told, and to 0.93% of a ripple of 2.3 mV on the last.
 *At twice the card's tone* the mean and the first harmonic of a symmetric circuit are zero, so what is wrong in the second is seen by neither: not met in six such circuits. What was met is the fold: a limiter driven at twice the tone has no first harmonic, and on 65 samples its 33rd stands there, 1.5% of the swing, silent as long as the first look ran on the samples' own grid.
 
+**P16. The transforms of a period read packed tables, and the derivative one value a lag.** (28 December 2026; lin-hb-tables, on the owner's word of that day; the research's patch was the start.)
+*The fault.* Three quarters of `.hb`'s instructions were a transform that divided integers once a term to find its root, one harmonic at a time.
+*What was built.* `spectral.Roots` holds the roots in the order they are read: sixteen harmonics or samples of the answer side by side, a row an input. Each sum keeps the order it had, so every answer has its bytes. The last pass makes lanes past the end and drops them: no loop for a tail. The way back is the way there with the real and
+imaginary parts in each other's place. `D` hangs on the lag alone, so it is `2 S` values and as many sines a Newton round, not `S^2`; `samples.zig` went into `spectral.zig` with it.
+*The line* (`docs/NEXT.md`): every byte of the 76 answers of `research/balance/cases.py` and `decks.py`; `.hb` at most 0.55 of the instructions, small signals 0.4. *Held:* the same bytes on 62 of 62 and 14 of 14; `.hb` 0.342 on the median, 0.949 at most (an oscillator that is mostly its start in time), 0.478 on `hb_amplifier_1000`, where the patch
+had 0.548; `.pac` and `.hbnoise` 0.258 on the median, 0.341 at most. Counted, one thread, the reading and the operating point left out. Cycles of that amplifier's whole run: 0.42, on a machine at work.
+*In parallel:* every unknown is by itself: lanes now, the crew with hb-crew. *On a card* the same table is read by every unknown's thread; no launch depends on another. *Width.* Sixteen, for with eight the adder waits for its own last sum. *Memory:* 83 KB of table at 65 samples, 1.1 MB at 257, out of a core's second cache: there a fast transform (hb-fast) is next.
+
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**

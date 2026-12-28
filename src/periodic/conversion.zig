@@ -43,7 +43,6 @@ const small_signal = @import("small_signal");
 const steady = solver.steady;
 const sparse_lu = solver.linear.sparse_lu;
 const spectral = steady.spectral;
-const plane_math = @import("samples.zig");
 const Split = sparse_lu.Split;
 const Pattern = core.pattern.Pattern;
 
@@ -76,7 +75,7 @@ pub fn Conversion(comptime T: type) type {
         omega_pump: f64,
         /// `G_n` and `C_n` at every sample, the samples its lanes.
         linearized: small_signal.Linearized(T),
-        memory: []f64,
+        memory: []align(64) f64,
         d: []f64,
         roots: spectral.Roots,
         mean: [2][]f64,
@@ -122,11 +121,11 @@ pub fn Conversion(comptime T: type) type {
             errdefer conversion.linearized.deinit(gpa);
             for (0..samples) |sample| conversion.linearized.set(sample, points[sample * (n + 1) + 1 ..][0..n]);
             conversion.linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, context.site);
-            conversion.memory = try gpa.alloc(f64, samples * samples + 2 * samples + g_slots + c_slots + 8 * plane + 6 * plane + 2 * g_slots * samples);
+            conversion.memory = try gpa.alignedAlloc(f64, .@"64", spectral.Roots.size(samples) + spectral.lagsOf(samples) + g_slots + c_slots + 8 * plane + 6 * plane + 2 * g_slots * samples);
             errdefer gpa.free(conversion.memory);
-            var rest = conversion.memory;
-            conversion.d = take(&rest, samples * samples);
-            conversion.roots = .{ .cos = take(&rest, samples), .sin = take(&rest, samples) };
+            var rest: []f64 = conversion.memory;
+            conversion.roots = .{ .samples = samples, .table = take(&rest, spectral.Roots.size(samples)) };
+            conversion.d = take(&rest, spectral.lagsOf(samples));
             conversion.mean = .{ take(&rest, g_slots), take(&rest, c_slots) };
             inline for (.{ "rhs", "image", "result", "left" }) |field| @field(conversion, field) = take(&rest, 2 * plane);
             for (&conversion.work) |*work| work.* = .{ .re = take(&rest, plane), .im = take(&rest, plane) };
@@ -134,8 +133,8 @@ pub fn Conversion(comptime T: type) type {
             assert(rest.len == 0);
             spectral.differentiation(samples, conversion.omega_pump, conversion.d);
             conversion.roots.fill();
-            plane_math.mean(conversion.linearized.conductance(), samples, conversion.mean[0]);
-            plane_math.mean(conversion.linearized.capacitance(), samples, conversion.mean[1]);
+            spectral.mean(conversion.linearized.conductance(), samples, conversion.mean[0]);
+            spectral.mean(conversion.linearized.capacitance(), samples, conversion.mean[1]);
             conversion.order = try .init(gpa, context.linear.member.sparse_lu.symbolic, conversion.mean[0], 0, 1, context.accuracy, context.pool);
             errdefer conversion.order.deinit(gpa);
             conversion.factor = try .init(gpa, samples);
@@ -242,8 +241,8 @@ pub fn Conversion(comptime T: type) type {
                         re.* -= omega * charge_im;
                         im.* += omega * charge_re;
                     }
-                    plane_math.derive(conversion.d, samples, charges.re, y.re, 1);
-                    plane_math.derive(conversion.d, samples, charges.im, y.im, 1);
+                    spectral.derive(conversion.d, samples, charges.re, y.re, 1);
+                    spectral.derive(conversion.d, samples, charges.im, y.im, 1);
                 },
                 .transposed => {
                     // `y = G^T v + C^T (jw v - D v)`, `D^T = -D`.
@@ -253,8 +252,8 @@ pub fn Conversion(comptime T: type) type {
                         re.* *= -omega;
                         im.* *= omega;
                     }
-                    plane_math.derive(conversion.d, samples, v.re, weighted.re, -1);
-                    plane_math.derive(conversion.d, samples, v.im, weighted.im, -1);
+                    spectral.derive(conversion.d, samples, v.re, weighted.re, -1);
+                    spectral.derive(conversion.d, samples, v.im, weighted.im, -1);
                     for ([2][]const f64{ v.re, v.im }, [2][]f64{ y.re, y.im }, [2][]const f64{ weighted.re, weighted.im }) |part, into, scaled| {
                         transposed(system.conductance.pattern, g, part, into, samples);
                         transposedAdd(system.capacitance.pattern, c, scaled, into, samples);

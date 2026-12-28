@@ -507,9 +507,8 @@ fn spectra(gpa: Allocator, bench: Bench) !void {
         const memory = try gpa.alloc(f64, 4 * plane);
         defer gpa.free(memory);
         @memset(memory, 0.5);
-        var cos: [samples]f64 = undefined;
-        var sin: [samples]f64 = undefined;
-        const roots: spectral.Roots = .{ .cos = &cos, .sin = &sin };
+        var table: [spectral.Roots.size(samples)]f64 = undefined;
+        const roots: spectral.Roots = .{ .samples = samples, .table = &table };
         roots.fill();
         const Context = struct { roots: spectral.Roots, memory: []f64 };
         const context: Context = .{ .roots = roots, .memory = memory };

@@ -46,7 +46,6 @@ const small_signal = @import("small_signal");
 const steady = solver.steady;
 const sparse_lu = solver.linear.sparse_lu;
 const spectral = steady.spectral;
-const plane_math = @import("samples.zig");
 const Islands = @import("islands.zig").Islands;
 const Phase = steady.shooting.Phase;
 const waveform = core.circuit.waveform;
@@ -72,7 +71,7 @@ pub fn Balance(comptime T: type) type {
     return struct {
         sample_count: u32,
         autonomous: bool,
-        memory: []f64,
+        memory: []align(64) f64,
         /// The samples, `[unknown * S + sample]`, then ground at zero.
         x: []f64,
         /// `D q` at the iterate.
@@ -130,14 +129,14 @@ pub fn Balance(comptime T: type) type {
             var balance: Self = undefined;
             balance.sample_count = samples;
             balance.autonomous = autonomous;
-            balance.memory = try gpa.alloc(f64, (plane + samples) + 3 * plane + 4 * length + samples * samples + 4 * samples + g_slots + c_slots);
+            balance.memory = try gpa.alignedAlloc(f64, .@"64", spectral.Roots.size(samples) + (plane + samples) + 3 * plane + 4 * length + spectral.lagsOf(samples) + 2 * samples + g_slots + c_slots);
             errdefer gpa.free(balance.memory);
-            var rest = balance.memory;
+            var rest: []f64 = balance.memory;
+            balance.roots = .{ .samples = samples, .table = take(&rest, spectral.Roots.size(samples)) };
             balance.x = take(&rest, plane + samples);
             inline for (.{ "derived", "product", "base" }) |field| @field(balance, field) = take(&rest, plane);
             inline for (.{ "rhs", "scaled", "image", "step" }) |field| @field(balance, field) = take(&rest, length);
-            balance.d = take(&rest, samples * samples);
-            balance.roots = .{ .cos = take(&rest, samples), .sin = take(&rest, samples) };
+            balance.d = take(&rest, spectral.lagsOf(samples));
             balance.times = take(&rest, samples);
             balance.held_volts = take(&rest, samples);
             balance.mean = .{ take(&rest, g_slots), take(&rest, c_slots) };
@@ -217,7 +216,7 @@ pub fn Balance(comptime T: type) type {
             @memcpy(balance.x[0..plane], guess);
             assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
             balance.residualAt(context, 2 * std.math.pi / period, phase);
-            plane_math.mean(balance.planes.jacobian, balance.sample_count, balance.mean[0]);
+            spectral.mean(balance.planes.jacobian, balance.sample_count, balance.mean[0]);
             var islands: Islands = undefined;
             if (!try islands.init(gpa, context, balance.mean[0], balance.product, balance.sample_count)) return false;
             balance.islands = islands;
@@ -304,7 +303,7 @@ pub fn Balance(comptime T: type) type {
             T.capacitance(system, &balance.stage, &balance.planes, context.pool, context.width);
             T.charges(system, &balance.stage, &balance.planes, balance.x[0..plane], balance.product, context.pool, context.width);
             @memset(balance.derived, 0);
-            plane_math.derive(balance.d, samples_count, balance.product, balance.derived, 1);
+            spectral.derive(balance.d, samples_count, balance.product, balance.derived, 1);
             for (balance.rhs[0..plane], balance.planes.residual, balance.derived) |*r, static, dynamic| r.* = -(static + dynamic);
             if (phase) |pinned| balance.rhs[plane] = pinned.level - balance.x[pinned.entry * samples_count];
             probe.end(assembled, context.site.io, context.site.ledger, context.site.worker, context.site.query, .assemble, plane);
@@ -317,8 +316,8 @@ pub fn Balance(comptime T: type) type {
             const site = context.site;
             const factored = probe.begin(site.io, site.ledger);
             const samples_count = balance.sample_count;
-            plane_math.mean(balance.planes.jacobian, samples_count, balance.mean[0]);
-            plane_math.mean(balance.planes.capacitance, samples_count, balance.mean[1]);
+            spectral.mean(balance.planes.jacobian, samples_count, balance.mean[0]);
+            spectral.mean(balance.planes.capacitance, samples_count, balance.mean[1]);
             const lanes = balance.factor.lane_count;
             var omegas: [spectral.samples_max]f64 = undefined;
             var point_of_lane: [spectral.samples_max]u32 = @splat(0);
@@ -356,7 +355,7 @@ pub fn Balance(comptime T: type) type {
             const plane = balance.derived.len;
             solver.linear.apply(system.conductance.pattern, balance.planes.jacobian, in[0..plane], out[0..plane], samples_count, context.pool, context.width);
             solver.linear.apply(system.capacitance.pattern, balance.planes.capacitance, in[0..plane], balance.product, samples_count, context.pool, context.width);
-            plane_math.derive(balance.d, samples_count, balance.product, out[0..plane], 1);
+            spectral.derive(balance.d, samples_count, balance.product, out[0..plane], 1);
             if (phase) |pinned| {
                 for (out[0..plane], balance.derived) |*value, dynamic| value.* += in[plane] * dynamic / omega;
                 out[plane] = in[pinned.entry * samples_count];
