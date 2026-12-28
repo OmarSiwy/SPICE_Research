@@ -289,7 +289,16 @@ test "transistors of unlike cards have side by side the bits each has alone, in 
         var part_of: [count]u32 = undefined;
         for (&part_of) |*part| part.* = random.uintLessThan(u32, parts.len);
         var batch: core.circuit.Batch = undefined;
-        batch.parts = &parts;
+        batch.card = parts[0].card;
+        // The first four as the reader holds sizes of one `.model`: the last card's words, and those they have otherwise.
+        var held = parts;
+        if (!record.limits_by_card) for (held[0..4]) |*part| {
+            const which = try arena.allocator().alloc(u16, record.word_count);
+            for (which, first_word..) |*at, word| at.* = @intCast(word);
+            part.moved = .{ .which = which, .words = part.card[first_word..][0..which.len] };
+            part.card = parts[6].card;
+        };
+        batch.parts = &held;
         batch.part_of = &part_of;
         batch.instance_count = count;
         const mixture: kernel.mixture.Mixture = try .init(arena.allocator(), batch, first_word, record.word_count, record.limits_by_card);
