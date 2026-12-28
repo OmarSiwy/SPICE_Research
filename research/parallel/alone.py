@@ -1,6 +1,6 @@
 """What a run does on one thread though it was given many: the rule "what is independent runs in parallel", asked of the clock.
 
-    python3 alone.py decks FOLDER             the decks of README.md's section 6
+    python3 alone.py decks FOLDER             the decks of RULE.md
     python3 alone.py show PROGRAM DECK..      the first thread's time in every function, less the helpers' mean in the same one, on 8 threads
     python3 alone.py wall PROGRAM DECK..      wall, user and system time on 1 and on 8 threads, the better of two runs
 
