@@ -1,0 +1,66 @@
+deck                                        kind         before   after  ratio  levels
+BSIM4 switch on 20f, 8                      switched       2967    3171   1.07  8:12/176 32:11/573  tails 
+BSIM4 switch on 20f, 32                     switched      13881   14277   1.03  16:12/299 64:89/9250  tails 
+BSIM4 switch on 20f, 64                     switched      13685   15948   1.17  32:11/573 64:12/1410 128:43/5189  tails 
+BSIM4 switch on 100f, 8                     switched       2737    2941   1.07  8:12/174 32:8/411  tails 
+BSIM4 switch on 100f, 32                    switched       3905    4301   1.10  16:12/279 64:12/1409  tails 
+BSIM4 switch on 100f, 64                    switched       7235    7245   1.00  32:8/411 64:8/897 128:12/1409  tails 
+BSIM4 switch on 1p, 8                       switched       2604    2756   1.06  8:5/73 16:4/103 32:5/146  tails 
+BSIM4 switch on 1p, 32                      switched       3115    3380   1.09  16:6/169 32:5/146 64:4/107  tails 
+BSIM4 switch on 1p, 64                      switched       4141    4533   1.09  32:6/190 64:4/107 128:4/99  tails 
+1 fF through 1 mS, 8                        pumped         2690    2825   1.05  8:4/45 16:4/120 32:4/229  tails 1.49e-1 1.06e-1
+1 fF through 1 mS, 32                       pumped         4973    3850   0.77  16:5/115 32:4/229 64:7/786  tails 1.06e-1 7.45e-2
+1 fF through 1 mS, 64                       pumped        25700   26928   1.05  32:5/217 64:7/786 128:100/12720  tails 7.45e-2
+1 pF through 1 mS, 8                        pumped         2405    2474   1.03  8:4/53 16:2/68 32:2/131  tails 8.34e-2 1.75e-2
+1 pF through 1 mS, 32                       pumped          813     913   1.12  16:3/69 32:2/132 64:3/277  tails 1.75e-2 1.15e-3
+clocked pair, 8                             switched       3163    3320   1.05  8:9/186 16:8/328 32:4/224  tails 2.90e-2 1.71e-2
+clocked pair, 32                            switched       1424    1399   0.98  16:7/227 32:4/224 64:4/327  tails 1.71e-2 1.40e-3
+ring mixer, 8                               mixer          1052     836   0.79  8:12/185 16:5/187 32:4/245  tails 7.60e-3 8.18e-4
+ring mixer, 32                              mixer          2046    2442   1.19  16:12/199 64:13/450  tails 
+switched capacitor, 8                       switched        457     559   1.22  8:4/33 16:3/32 32:3/26  tails 7.78e-3 1.10e-4
+switched capacitor, 32                      switched        879     948   1.08  16:4/31 32:3/26 64:2/8  tails 1.10e-4 1.53e-8
+rectifier, slow output, 8                   rectifier      1243    1447   1.16  8:12/44 32:16/107  tails 
+rectifier, slow output, 32                  rectifier      2454    2850   1.16  16:12/53 64:16/141  tails 
+rectifier, slow output, 64                  rectifier      4871    5651   1.16  32:12/88 128:16/159  tails 
+linear, 8                                   linear          130      67   0.52  8:2/2 16:1/1  tails 0.00e0
+linear, 32                                  linear          258     131   0.51  16:2/2 32:1/1  tails 0.00e0
+linear, 5 ns of 1 us, 8                     linear         2314    2316   1.00  8:2/0 16:1/0 32:1/0  tails 
+linear, 5 ns of 1 us, 32                    linear         2570    2701   1.05  16:2/0 32:1/0 64:2/2  tails 
+linear, 5 ns of 1 us, 64                    linear         3082    3470   1.13  32:2/0 64:2/2 128:2/2  tails 
+linear, half of 1 us, RC of 10 us, 8        linear         2314    2414   1.04  8:2/2 16:2/2 32:2/2  tails 
+linear, half of 1 us, RC of 10 us, 32       linear         2570    2766   1.08  16:2/2 32:2/2 64:2/2  tails 
+linear, half of 1 us, RC of 10 us, 64       linear         3082    3470   1.13  32:2/2 64:2/2 128:2/2  tails 
+linear, ringing at Q 10, 8                  linear         2314    2414   1.04  8:2/2 16:2/2 32:2/2  tails 
+linear, ringing at Q 10, 32                 linear         2570    2766   1.08  16:2/2 32:2/2 64:2/2  tails 
+linear, ringing at Q 10, 64                 linear         1032    1420   1.38  32:2/2 64:2/2 128:2/2  tails 
+limiter driven at twice the tone, 8         limiter        2393    2445   1.02  8:3/3 16:2/2 32:2/2  tails 8.36e-2 4.34e-2
+limiter driven at twice the tone, 32        limiter        2713    2813   1.04  16:3/3 32:2/2 64:2/2  tails 4.34e-2 2.09e-2
+Gilbert cell, 8                             mixer           727     572   0.79  8:8/38 16:3/14 32:2/10  tails 1.34e-2 6.85e-4
+Gilbert cell, 32                            mixer          1404    1024   0.73  16:8/38 32:2/10 64:2/9  tails 6.85e-4 3.03e-6
+LC oscillator, 8                            oscillator     2316    2316   1.00  32:2/18  tails 
+LC oscillator, 32                           oscillator      520     520   1.00  64:2/18  tails 
+corpus current_driven_rc, 4                 corpus          130      67   0.52  8:2/2 16:1/1  tails 0.00e0
+corpus dc_offset, 8                         corpus          130      67   0.52  8:2/2 16:1/1  tails 0.00e0
+corpus diode_clipper, 32                    corpus         1958    2354   1.20  16:12/74 64:13/110  tails 
+corpus diode_rectifier_rc, 32               corpus         2104    2500   1.19  16:12/139 64:14/252  tails 
+corpus fast_rc, 8                           corpus          130      67   0.52  8:2/2 16:1/1  tails 0.00e0
+corpus lc_oscillator, 7                     corpus         2316    2316   1.00  32:2/16  tails 
+corpus negative_dc, 8                       corpus          130      67   0.52  8:2/2 16:1/1  tails 0.00e0
+corpus one_harmonic, 1                      corpus          130      67   0.52  8:2/2 16:1/1  tails 0.00e0
+corpus polynomial_2, 8                      corpus          394      84   0.21  8:3/3 16:1/2  tails 0.00e0
+corpus polynomial_3, 8                      corpus          394      84   0.21  8:3/3 16:1/2  tails 0.00e0
+corpus rc, 8                                corpus          130      67   0.52  8:2/2 16:1/1  tails 0.00e0
+corpus rc_amplitude, 8                      corpus          130      67   0.52  8:2/2 16:1/1  tails 0.00e0
+corpus ring_oscillator, 15                  corpus         2498    2498   1.00  32:3/50  tails 
+amplifier 10, 0.1 V                         amplifier       458     199   0.43  8:4/8 16:2/6 32:1/3  tails 2.56e-6 0.00e0
+amplifier 1000, 0.1 V                       amplifier       454     199   0.44  8:4/9 16:2/6 32:1/3  tails 7.33e-7 0.00e0
+amplifier 1000, 0.01 V                      amplifier       329      84   0.26  8:3/5 16:1/1  tails 0.00e0
+amplifier 1000, 0.3 V                       amplifier       580     521   0.90  8:6/17 16:3/12 32:2/10  tails 4.25e-4 8.42e-6
+amplifier 1000, 0.5 V                       amplifier       698     689   0.99  8:7/33 16:4/35 32:4/42  tails 1.54e-3 2.26e-4
+amplifier of 200, unlike                    amplifier       445     199   0.45  8:4/7 16:2/4 32:1/2  tails 5.23e-8 0.00e0
+amplifier of 20, 40 wires each              wires           445     199   0.45  8:4/7 16:2/4 32:1/3  tails 2.00e-8 0.00e0
+Gilbert cells, 50                           mixer           728     573   0.79  8:8/38 16:3/15 32:2/10  tails 1.34e-2 6.85e-4
+inverters, 6, at 1 GHz                      logic          1112    1316   1.18  8:12/122 32:14/135  tails 
+inverters, 40, at 1 GHz                     logic          7167    7371   1.03  8:12/125 32:66/703  tails 
+buck                                        switched      12900   13296   1.03  16:12/358 64:100/5623  tails 
+evaluations over before: 1.02 on the median of 51 driven nonlinear decks (the corpus' linear ones among them)
