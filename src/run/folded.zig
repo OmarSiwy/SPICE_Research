@@ -1,0 +1,282 @@
+//! A session on a circuit with equal parts, run on the circuit that has each of them once: the session in; the smaller one out, and what it gives spread over
+//! every node and element of the whole circuit. Decided before the run from the circuit and what is asked, never from a state. An element of the small circuit
+//! is as many as it stands for, so each of its nodes has the equation of the nodes it stands for times their number, and its solution is theirs.
+//! Not folded: a session of operating points alone, whose run costs little more than the look; one that asks for a thing of which one of many is another (a parameter
+//! moved in one device, a pole of the parts against each other); and a circuit of which under a third would go.
+//! Cites: `symmetry.zig`; docs/DECISIONS.md FO1.
+//!
+//! Contents:
+//! - `pub const Folded = struct`
+//!     - `pub fn init(gpa: Allocator, arena: Allocator, session: Session) Allocator.Error!?Folded`
+//!     - `pub fn deinit(folded: *Folded) void`
+//!     - `pub fn spreadRows(folded: *const Folded, arena: Allocator, comptime analysis: []const u8, rows: []const f64) Allocator.Error![]const f64`
+//!     - `pub fn unknownOf(folded: *const Folded, small: core.UnknownId) core.UnknownId`
+//! - `pub const Sizes = struct`: how many elements a circuit had, and how many were run.
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const device = @import("device");
+const operating_point = @import("operating_point");
+const analyses = @import("analyses");
+const symmetry = @import("symmetry.zig");
+const Session = @import("root.zig").Session;
+const Parameters = @import("parameters.zig").Parameters;
+const Circuit = core.circuit.Circuit;
+const NodeId = core.circuit.NodeId;
+const UnknownId = core.UnknownId;
+const SourceId = operating_point.SourceId;
+const Quotient = core.quotient.Quotient;
+const mix = symmetry.mix;
+
+/// How many elements a circuit had, and how many of them were run.
+pub const Sizes = struct { whole: u32, small: u32 };
+
+/// The smaller session and the way back. Borrows the whole one, which must outlive it.
+pub const Folded = struct {
+    quotient: *Quotient,
+    session: Session,
+    sizes: Sizes,
+
+    /// The session on the folded circuit, or null where it runs whole. What it asks lives in `arena`. Caller must `deinit` it. Errors: `OutOfMemory`.
+    pub fn init(gpa: Allocator, arena: Allocator, session: Session) Allocator.Error!?Folded {
+        const whole = session.circuit;
+        const count = core.quotient.elementCount(whole);
+        if (count < elements_min or !isAsked(session)) return null;
+        var scratch: std.heap.ArenaAllocator = .init(gpa);
+        defer scratch.deinit();
+        const memory = scratch.allocator();
+        const colours: Marks = .{ .circuit = whole, .nodes = try memory.alloc(u64, whole.nodeCount()), .elements = try memory.alloc(u64, count) };
+        @memset(colours.nodes, 0);
+        @memset(colours.elements, 0);
+        const multipliers = try memory.alloc(u8, whole.batches.len);
+        colours.multiplied(multipliers);
+        colours.ofSession(session.parameters);
+        const most = count - count / 3;
+        const stands = try symmetry.of(memory, whole, .{ .nodes = colours.nodes, .elements = colours.elements, .sums = session.shows_currents }, most) orelse return null;
+
+        // The first node of a class gives it its number.
+        const node_of = try memory.alloc(NodeId, whole.nodeCount());
+        var nodes: u32 = 0;
+        for (node_of, stands[count..], 0..) |*node, stand, own| {
+            node.* = if (stand == own) .from(nodes) else node_of[stand];
+            nodes += @intFromBool(stand == own);
+        }
+        const quotient = try arena.create(Quotient);
+        quotient.* = try .init(gpa, whole, .{ .node_of = node_of, .node_count = nodes, .stands = stands[0..count], .multipliers = multipliers });
+        errdefer quotient.deinit();
+        var small = session;
+        small.circuit = &quotient.circuit;
+        inline for (.{ "op", "dc", "tran", "ac", "tf", "sp" }) |name| @field(small.parameters, name) = try mapped(arena, whole, quotient, @field(session.parameters, name));
+        return .{ .quotient = quotient, .session = small, .sizes = .{ .whole = count, .small = core.quotient.elementCount(&quotient.circuit) } };
+    }
+
+    /// Frees the small circuit.
+    pub fn deinit(folded: *Folded) void {
+        folded.quotient.deinit();
+        folded.* = undefined;
+    }
+
+    /// The `rows` that `analysis` left of the small circuit as the whole one's: an unknown has the value of what stands for it, and a source its own share of
+    /// their current. What is no table of the unknowns stays as it is.
+    pub fn spreadRows(folded: *const Folded, arena: Allocator, comptime analysis: []const u8, rows: []const f64) Allocator.Error![]const f64 {
+        // A row begins with its time, voltage or frequency, but an operating point's; a phasor is two numbers.
+        const leading = if (comptime std.mem.eql(u8, analysis, "op")) 0 else if (comptime isOneOf(analysis, &.{ "tran", "dc", "ac" })) 1 else return rows;
+        const parts = if (comptime std.mem.eql(u8, analysis, "ac")) 2 else 1;
+        const quotient = folded.quotient;
+        const small: usize = quotient.circuit.unknown_count;
+        const stride = parts * (leading + small);
+        const unknown_of = quotient.unknown_of[0 .. quotient.unknown_of.len - 1];
+        assert(rows.len % stride == 0);
+        const own = try arena.alloc(f64, stride);
+        const out = try arena.alloc(f64, rows.len / stride * parts * (leading + unknown_of.len));
+        const sources = quotient.circuit.voltage_sources;
+        for (0..rows.len / stride) |row| {
+            @memcpy(own, rows[row * stride ..][0..stride]);
+            if (sources.first_branch != .none) for (quotient.copies, sources.first_branch.index()..) |copies, branch| for (own[parts * (leading + branch) ..][0..parts]) |*value| {
+                // Of sources that were one whatever hung on them nobody knows whose is how much of it.
+                value.* = if (copies == 1 or folded.session.shows_currents) value.* / @as(f64, @floatFromInt(copies)) else std.math.nan(f64);
+            };
+            const into = out[row * parts * (leading + unknown_of.len) ..][0 .. parts * (leading + unknown_of.len)];
+            @memcpy(into[0 .. parts * leading], own[0 .. parts * leading]);
+            const values = own[parts * leading ..];
+            for (unknown_of, 0..) |of, unknown| into[parts * (leading + unknown) ..][0..parts].* = values[parts * of ..][0..parts].*;
+        }
+        return out;
+    }
+
+    /// The first unknown of the whole circuit that `small` stands for.
+    pub fn unknownOf(folded: *const Folded, small: UnknownId) UnknownId {
+        return .from(std.mem.findScalar(u32, folded.quotient.unknown_of, small.index()).?);
+    }
+};
+
+/// Under so many elements the smaller circuit's own start costs what it saves.
+const elements_min = 100;
+
+/// What tells nodes and elements apart beside the wiring, as it is gathered from what is asked.
+const Marks = struct {
+    circuit: *const Circuit,
+    nodes: []u64,
+    elements: []u64,
+
+    /// Writes per batch its instance field that says how many devices an instance is; where a model has none, its instances stay apart.
+    fn multiplied(marks: Marks, fields: []u8) void {
+        var first = marks.elements.len;
+        for (marks.circuit.batches) |batch| first -= batch.instance_count;
+        for (marks.circuit.batches, fields) |batch, *field| {
+            const record = device.layoutOf(device.kindOf(batch));
+            field.* = for (record.field_names[0..record.field_count], 0..) |name, index| {
+                if (std.mem.eql(u8, std.mem.span(name), "mfactor")) break @intCast(index);
+            } else none: {
+                for (marks.elements[first..][0..batch.instance_count], 0..) |*colour, instance| colour.* = unlike(instance);
+                break :none 0;
+            };
+            first += batch.instance_count;
+        }
+    }
+
+    /// Marks what the rows of every analysis name: a node or a source that something is asked of is like no other, and nodes that begin or are held at
+    /// different volts are unlike.
+    fn ofSession(marks: Marks, parameters: Parameters) void {
+        for (parameters.op) |row| {
+            marks.source(row.source);
+            for (row.nodesets) |one| marks.valued(one.node, one.volts, 1);
+            for (row.held) |one| marks.valued(one.node, one.volts, 2);
+        }
+        for (parameters.dc) |row| {
+            marks.source(row.swept.source);
+            for (row.nodesets) |one| marks.valued(one.node, one.volts, 1);
+        }
+        for (parameters.tran) |row| {
+            marks.source(row.source);
+            for (row.crossings) |one| {
+                marks.valued(one.node, one.threshold, 3);
+                marks.valued(one.node, one.band, 4);
+            }
+            if (row.start == .initial) for (row.start.initial, 0..) |value, at| if (value != 0) marks.unknown(@intCast(at), mix(@as(u64, @bitCast(value)) +% 5));
+        }
+        for (parameters.ac) |row| marks.source(row.source);
+        for (parameters.tf) |row| {
+            marks.source(row.source);
+            for ([_]UnknownId{ row.output, row.against }) |one| if (one != .none) marks.unknown(one.index(), unlike(one.index()));
+            if (row.drive) |drive| for ([_]NodeId{ drive.from, drive.into }) |node| if (node != .none) marks.unknown(node.index(), unlike(node.index()));
+        }
+        for (parameters.sp) |row| for (row.ports) |port| marks.source(port);
+    }
+
+    fn source(marks: Marks, row: SourceId) void {
+        if (row != .none) marks.elements[row.index()] = unlike(row.index());
+    }
+
+    fn valued(marks: Marks, node: NodeId, value: f64, what: u64) void {
+        marks.nodes[node.index()] = mix(marks.nodes[node.index()] +% mix(@as(u64, @bitCast(value)) +% what));
+    }
+
+    /// Adds `colour` to a node, or to the element whose current or inner node `row` is.
+    fn unknown(marks: Marks, row: u32, colour: u64) void {
+        const circuit = marks.circuit;
+        const of = if (row < marks.nodes.len) &marks.nodes[row] else of: {
+            var element = row - marks.nodes.len;
+            if (element < circuit.voltage_sources.volts.len) break :of &marks.elements[element];
+            element = marks.elements.len;
+            for (circuit.batches) |batch| element -= batch.instance_count;
+            for (circuit.batches) |batch| {
+                for (0..batch.internal_count) |internal| if (batch.ownsInternal(@intCast(internal)) and batch.instance_count > 0) {
+                    const first = batch.internal(@intCast(internal), 0).index();
+                    if (row >= first and row - first < batch.instance_count) break :of &marks.elements[element + row - first];
+                };
+                element += batch.instance_count;
+            } else unreachable;
+        };
+        of.* = mix(of.* +% colour);
+    }
+};
+
+// ---- private ----
+
+/// A colour that no other row has.
+fn unlike(row: usize) u64 {
+    return mix(1 << 40 | @as(u64, row)) | 1;
+}
+
+fn isOneOf(name: []const u8, list: []const []const u8) bool {
+    return for (list) |one| {
+        if (std.mem.eql(u8, one, name)) break true;
+    } else false;
+}
+
+/// Whether every query is one that equal parts answer alike, and one of them is worth the look.
+fn isAsked(session: Session) bool {
+    var moves = false;
+    for (session.queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        .op => {},
+        .dc, .tran, .ac, .tf, .sp => moves = true,
+        else => return false,
+    };
+    // One device's own field is another than its like's; and a row that names its unknowns is no table of all.
+    for (session.parameters.op) |row| if (row.field != null) return false;
+    for (session.parameters.dc) |row| if (row.swept == .field) return false;
+    for (session.parameters.tran) |row| if (row.kept.len != 0) return false;
+    return moves;
+}
+
+/// Whether a value of `V` can name a node, an unknown or a source.
+fn names(comptime V: type) bool {
+    return V == UnknownId or V == NodeId or V == SourceId or switch (@typeInfo(V)) {
+        .pointer => |pointer| names(pointer.child),
+        .optional => |optional| names(optional.child),
+        .array => |array| names(array.child),
+        .@"struct" => |of| for (of.field_types) |Field| {
+            if (names(Field)) break true;
+        } else false,
+        .@"union" => |of| for (of.field_types) |Field| {
+            if (names(Field) or Field == []const f64) break true;
+        } else false,
+        else => false,
+    };
+}
+
+/// `value`, a row of parameters or a part of one, with every node, unknown and source of `whole` as the small circuit has it. The volts a transient is given
+/// to begin at, the one plane of all unknowns, are those of the first of each class.
+fn mapped(arena: Allocator, whole: *const Circuit, quotient: *const Quotient, value: anytype) Allocator.Error!@TypeOf(value) {
+    const V = @TypeOf(value);
+    if (comptime !names(V)) return value;
+    if (V == UnknownId or V == NodeId or V == SourceId) {
+        if (value == .none) return value;
+        if (V != SourceId) return .from(quotient.unknown_of[value.index()]);
+        return .from(quotient.unknown_of[whole.voltage_sources.first_branch.index() + value.index()] - quotient.circuit.voltage_sources.first_branch.index());
+    }
+    switch (@typeInfo(V)) {
+        .pointer => |pointer| {
+            const out = try arena.alloc(pointer.child, value.len);
+            for (out, value) |*to, from| to.* = try mapped(arena, whole, quotient, from);
+            return out;
+        },
+        .optional => return if (value) |given| try mapped(arena, whole, quotient, given) else null,
+        .array => {
+            var out = value;
+            for (&out, value) |*to, from| to.* = try mapped(arena, whole, quotient, from);
+            return out;
+        },
+        .@"struct" => |of| {
+            var out = value;
+            inline for (of.field_names) |name| @field(out, name) = try mapped(arena, whole, quotient, @field(value, name));
+            return out;
+        },
+        .@"union" => switch (value) {
+            inline else => |given, tag| {
+                if (@TypeOf(given) != []const f64) return @unionInit(V, @tagName(tag), try mapped(arena, whole, quotient, given));
+                const out = try arena.alloc(f64, quotient.circuit.unknown_count);
+                var at = given.len;
+                while (at > 0) {
+                    at -= 1;
+                    if (quotient.unknown_of[at] < out.len) out[quotient.unknown_of[at]] = given[at];
+                }
+                return @unionInit(V, @tagName(tag), out);
+            },
+        },
+        else => comptime unreachable,
+    }
+}

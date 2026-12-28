@@ -141,15 +141,15 @@ pub const Tables = struct {
 
         // The linear elements, a capacitor a site too.
         for (circuit.resistors.a, circuit.resistors.b, circuit.resistors.siemens) |a, b, siemens| try making.element(0, making.rowOf(a), making.rowOf(b), siemens);
-        for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads) |a, farads| {
+        for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads, 0..) |a, farads, row| {
             try making.element(1, making.rowOf(a), making.ground, farads);
             try site_rows.append(gpa, .{ making.rowOf(a), making.ground, 0, 0 });
-            try site_scale.append(gpa, farads);
+            try site_scale.append(gpa, if (circuit.copies) |copies| farads / @as(f64, @floatFromInt(copies.grounded[row])) else farads);
         }
-        for (circuit.coupling_capacitors.a, circuit.coupling_capacitors.b, circuit.coupling_capacitors.farads) |a, b, farads| {
+        for (circuit.coupling_capacitors.a, circuit.coupling_capacitors.b, circuit.coupling_capacitors.farads, 0..) |a, b, farads, row| {
             try making.element(1, making.rowOf(a), making.rowOf(b), farads);
             try site_rows.append(gpa, .{ making.rowOf(a), making.rowOf(b), 0, 0 });
-            try site_scale.append(gpa, farads);
+            try site_scale.append(gpa, if (circuit.copies) |copies| farads / @as(f64, @floatFromInt(copies.coupling[row])) else farads);
         }
         const matrix_rows = n + @as(u32, @intCast(making.parts.items.len));
         const entries = try making.pattern(queue, view, matrix_rows);

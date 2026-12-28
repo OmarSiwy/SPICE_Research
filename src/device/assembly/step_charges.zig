@@ -73,8 +73,11 @@ pub const StepCharges = struct {
     /// Charges of the devices; the capacitors' follow.
     device_count: u32,
     /// Per device charge and lane, what the staged charge is multiplied by:
-    /// one over the instance's multiplier where ngspice tests one device's.
+    /// one over the instance's multiplier where ngspice tests one device's, and else over how many equal ones it stands for (`Circuit.copies`).
     scales: []f64,
+    /// Both classes of capacitors, one of those each stands for: the circuit's own, or `own_farads`.
+    farads: [2][]const f64,
+    own_farads: []f64,
     layout: Layout,
     past: integrate.past.Past,
     /// What the past gives of the rate at the new point.
@@ -98,11 +101,11 @@ pub const StepCharges = struct {
             const record = device.layoutOf(device.kindOf(batch));
             switch (ruleOf(device.kindOf(batch))) {
                 .states => |fields| for (fields) |field| {
-                    try columns.append(gpa, .{ .batch = from.index, .cell = offsets.first_state + @as(u32, field) * batch.instance_count, .charge = next, .count = batch.instance_count, .sign = 1, .pending = true });
+                    try columns.append(gpa, .{ .batch = from.index, .cell = offsets.first_state + @as(u32, field) * batch.instance_count, .charge = next, .count = batch.instance_count, .sign = 1, .pending = true, .is_single = true });
                     next += batch.instance_count;
                 },
                 .sites => |range| for (range.first..range.first + range.count) |site| {
-                    try list(gpa, &columns, &partials, from, @intCast(site), next, 1);
+                    try list(gpa, &columns, &partials, from, @intCast(site), next, 1, false);
                     next += batch.instance_count;
                 },
                 .nodes, .nodes_but_return => |_, rule| {
@@ -111,7 +114,7 @@ pub const StepCharges = struct {
                         if (rootOf(batch, node) != node or node == skipped) continue;
                         const before = columns.items.len;
                         for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
-                            if (rootOf(batch, stamp.row) == node) try list(gpa, &columns, &partials, from, stamp.site, next, if (stamp.minus) -1 else 1);
+                            if (rootOf(batch, stamp.row) == node) try list(gpa, &columns, &partials, from, stamp.site, next, if (stamp.minus) -1 else 1, record.flows >> @intCast(node) & 1 == 1);
                         }
                         if (columns.items.len > before) next += batch.instance_count;
                     }
@@ -125,6 +128,16 @@ pub const StepCharges = struct {
         errdefer gpa.free(history);
         const scales = try gpa.alloc(f64, @as(usize, next) * lane_count);
         errdefer gpa.free(scales);
+        var farads: [2][]const f64 = .{ circuit.grounded_capacitors.farads, circuit.coupling_capacitors.farads };
+        const own_farads = try gpa.alloc(f64, if (circuit.copies == null) 0 else farads[0].len + farads[1].len);
+        errdefer gpa.free(own_farads);
+        if (circuit.copies) |copies| {
+            const own: [2][]f64 = .{ own_farads[0..farads[0].len], own_farads[farads[0].len..] };
+            for (own, farads, [_][]const u32{ copies.grounded, copies.coupling }) |to, from, counts| for (to, from, counts) |*one, all, many| {
+                one.* = all / @as(f64, @floatFromInt(many));
+            };
+            farads = own;
+        }
         const reads_states = for (columns.items) |column| {
             if (column.pending) break true;
         } else false;
@@ -136,6 +149,8 @@ pub const StepCharges = struct {
             .layout = layout,
             .device_count = next,
             .scales = scales,
+            .farads = farads,
+            .own_farads = own_farads,
             .past = past,
             .history = history,
             .reads_states = reads_states,
@@ -148,6 +163,7 @@ pub const StepCharges = struct {
         gpa.free(charges.partials);
         gpa.free(charges.history);
         gpa.free(charges.scales);
+        gpa.free(charges.own_farads);
         charges.past.deinit(gpa);
         charges.* = undefined;
     }
@@ -210,6 +226,9 @@ pub const StepCharges = struct {
     fn scale(charges: *StepCharges, circuit: *const Circuit, stage: *const Stage) void {
         const lanes: usize = stage.lane_count;
         @memset(charges.scales, 1);
+        if (circuit.copies) |copies| inline for (.{ charges.columns, charges.partials }) |listed| for (listed) |one| if (!one.is_single) {
+            for (copies.instances[one.batch], one.charge..) |many, charge| @memset(charges.scales[charge * lanes ..][0..lanes], 1 / @as(f64, @floatFromInt(many)));
+        };
         for (charges.columns) |column| {
             const batch = circuit.batches[column.batch];
             const record = device.layoutOf(device.kindOf(batch));
@@ -225,7 +244,8 @@ pub const StepCharges = struct {
 
 /// A whole staging column added into the charges `charge ..`, one an
 /// instance of batch `batch`: the cells from `cell`, negated for `sign` -1, or the entries from there of the pending states.
-const Column = struct { batch: u32, cell: u32, charge: u32, count: u32, sign: f64, pending: bool = false };
+/// `is_single`: whether it is one device's, however many the instance is: what a model remembers, and what a current unknown of its own holds.
+const Column = struct { batch: u32, cell: u32, charge: u32, count: u32, sign: f64, pending: bool = false, is_single: bool = false };
 
 /// One `StepCharges.read`, as its workers share it: each takes stretches of
 /// the charges and adds all that belongs to one before the next, so the
@@ -263,18 +283,19 @@ const Reading = struct {
             const from, const to = shared(first, end, partial.charge, partial.count);
             for (from..to) |instance| for (0..lanes) |lane| {
                 const entry = charges.layout.entries[partial.first_entry + instance];
-                of.out[laneIndex(partial.charge + instance, lane, lanes)] += partial.sign * of.cells[laneIndex(partial.cell + instance, lane, lanes)] * of.x[laneIndex(entry, lane, lanes)];
+                const at = laneIndex(partial.charge + instance, lane, lanes);
+                of.out[at] += partial.sign * charges.scales[at] * of.cells[laneIndex(partial.cell + instance, lane, lanes)] * of.x[laneIndex(entry, lane, lanes)];
             };
         }
         const grounded = of.circuit.grounded_capacitors;
         const coupling = of.circuit.coupling_capacitors;
         var from, var to = shared(first, end, charges.device_count, grounded.farads.len);
-        for (grounded.node[from..to], grounded.farads[from..to], charges.device_count + from..) |node, farads, at| for (0..lanes) |lane| {
+        for (grounded.node[from..to], charges.farads[0][from..to], charges.device_count + from..) |node, farads, at| for (0..lanes) |lane| {
             of.out[laneIndex(at, lane, lanes)] = farads * of.x[laneIndex(node.index(), lane, lanes)];
         };
         const before = charges.device_count + grounded.farads.len;
         from, to = shared(first, end, before, coupling.farads.len);
-        for (coupling.a[from..to], coupling.b[from..to], coupling.farads[from..to], before + from..) |a, b, farads, at| for (0..lanes) |lane| {
+        for (coupling.a[from..to], coupling.b[from..to], charges.farads[1][from..to], before + from..) |a, b, farads, at| for (0..lanes) |lane| {
             of.out[laneIndex(at, lane, lanes)] = farads * (of.x[laneIndex(a.index(), lane, lanes)] - of.x[laneIndex(b.index(), lane, lanes)]);
         };
     }
@@ -304,7 +325,7 @@ const Reading = struct {
 
 /// A step-size device's partial times the iterate, added the same way:
 /// element `i` reads entry `entries[first_entry + i]` of the layout.
-const Partial = struct { sign: f64, cell: u32, first_entry: u32, charge: u32, count: u32 };
+const Partial = struct { batch: u32, sign: f64, cell: u32, first_entry: u32, charge: u32, count: u32, is_single: bool };
 
 /// A batch whose sites are being listed.
 const Source = struct { batch: core.circuit.Batch, index: u32, offsets: planes.Offsets, staged: []const device.abi.Output };
@@ -359,7 +380,7 @@ pub fn ruleOf(kind: device.Kind) Rule {
 /// Lists site `site` of `batch` into the charges from `charge`: its staged
 /// value, and for a step-size batch, staged once at zero, its partials. The
 /// one place that knows where a site's charge is staged.
-fn list(gpa: Allocator, columns: *std.ArrayList(Column), partials: *std.ArrayList(Partial), from: Source, site: u8, charge: u32, sign: f64) Allocator.Error!void {
+fn list(gpa: Allocator, columns: *std.ArrayList(Column), partials: *std.ArrayList(Partial), from: Source, site: u8, charge: u32, sign: f64, is_single: bool) Allocator.Error!void {
     const count = from.batch.instance_count;
     const record = device.layoutOf(device.kindOf(from.batch));
     assert(site < record.site_count);
@@ -367,9 +388,9 @@ fn list(gpa: Allocator, columns: *std.ArrayList(Column), partials: *std.ArrayLis
         if (output.row != site) continue;
         const cell = device.staging.cellOf(from.offsets.first_cell, count, @intCast(index), 0);
         switch (output.plane) {
-            .q => try columns.append(gpa, .{ .batch = from.index, .cell = cell, .charge = charge, .count = count, .sign = sign }),
+            .q => try columns.append(gpa, .{ .batch = from.index, .cell = cell, .charge = charge, .count = count, .sign = sign, .is_single = is_single }),
             .c => if (from.batch.plane == .step_size) {
-                try partials.append(gpa, .{ .sign = sign, .cell = cell, .first_entry = from.offsets.first_unknown + @as(u32, output.column) * count, .charge = charge, .count = count });
+                try partials.append(gpa, .{ .batch = from.index, .is_single = is_single, .sign = sign, .cell = cell, .first_entry = from.offsets.first_unknown + @as(u32, output.column) * count, .charge = charge, .count = count });
             },
             .f, .g => {},
         }

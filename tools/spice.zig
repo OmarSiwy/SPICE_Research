@@ -218,6 +218,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     var pool: exec.Pool = try .init(gpa, io, threads);
     defer pool.deinit(gpa);
     const answers = try deck.simulate(&memory, arena, io, &pool, notes, &calibration.machine, Chosen{ .alone = alone });
+    if (answers.folded) |sizes| try writer.print("folded: {d} elements with equal parts run as {d}, and told for each ('.option fold=0' runs them all)\n", .{ sizes.whole, sizes.small });
     if (arguments.out) |path| try answers.write(gpa, io, .{ .format = arguments.format, .path = path });
     var status: u8 = 0;
     for (answers.fits) |fit| if (fit.stop == .nowhere or fit.stop == .no_change) {

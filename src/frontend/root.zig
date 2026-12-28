@@ -264,7 +264,7 @@ pub const Deck = struct {
             try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[all[0].scatter].card, "nothing is drawn in this deck, and every run is the same: a kit has a switch for it ('.param mc_mm_switch=1', 'sw_stat_mismatch=1')", .{});
         };
         const results = try answers.finish(&evaluator);
-        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .measures = try answers.measures(arena), .fits = fits, .refusal = answers.refusal };
+        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .measures = try answers.measures(arena), .fits = fits, .refusal = answers.refusal, .folded = answers.folded };
     }
 };
 
@@ -281,6 +281,8 @@ pub const Simulated = struct {
     networks: []const Network,
     /// Why the engine did not run the first analysis it refused; `advise.printRefusal` says it in words.
     refusal: ?run.Refusal,
+    /// How many elements the circuit has and how many were run, where equal parts were run once.
+    folded: ?run.Sizes,
 
     /// Prints what the deck's search came to, a parameter and a result a line.
     pub fn printFits(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void {
