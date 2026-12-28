@@ -56,6 +56,7 @@
 //! - `pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!bool`
 //! - `pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, wanted: Wanted) Allocator.Error!System`
 //! - `pub fn begin(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, wanted: Wanted) Allocator.Error!Begun`
+//! - `pub fn withValues(system: *const System, memory: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn stampLinear(system: *const System, circuit: *const Circuit, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn stampOffset(system: *const System, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn assemble(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
@@ -391,6 +392,20 @@ pub fn begin(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, w
     const inner = try core.pattern.subset(arena.allocator(), gpa, both.pattern, charged);
     const split = if (wanted.reduced) try splitOf(gpa, circuit, layout, both.pattern) else null;
     return .{ .arena = arena, .entries = entries, .both = both, .charged = charged, .inner = inner, .split = split, .wanted = wanted };
+}
+
+/// `system` with the values of `circuit`, one of the shape it was made for: the stamps of its resistors and capacitors and
+/// the delays of its lines live in `memory`, and all else is `system`'s, which must outlive it. It is never to be freed by `System.deinit`.
+/// Asserts as many stamps.
+pub fn withValues(system: *const System, memory: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System {
+    assert(system.unknown_count == circuit.unknown_count);
+    const siemens = try memory.alloc(f64, system.conductance.linear_values.len);
+    const farads = try memory.alloc(f64, system.capacitance.linear_values.len);
+    try contributed.linearValues(memory, circuit, siemens, farads);
+    var other = system.*;
+    other.conductance.linear_values, other.capacitance.linear_values = .{ siemens, farads };
+    other.delays = try assembly.delaysOf(memory, circuit, layout, system.conductance.pattern);
+    return other;
 }
 
 /// The stamp-linear stage: fills the step-size planes of one lane batch

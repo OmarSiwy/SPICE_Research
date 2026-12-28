@@ -22,6 +22,9 @@ The checks, one name each (`kind/what`):
   vectors of this host. It sees that such a loop exists, not that it runs.
 - `driver/circuit-spice`: a deck on the host asks the loader for no card's
   driver, whose start takes 0.3 s; the loader tells, card or none.
+- `start/circuit-spice`: nor for the mathematics of the C library, which the
+  deck does not use, and it touches at most `START_FAULTS` pages, all of its
+  0.5 ms: a signal stack a thread is 63 of them.
 
 The list holds one name a line, then `#` and why it fails or what removes it.
 It may only shrink: an entry that passes must go, and a name that the list on
@@ -38,6 +41,7 @@ EXTRA_ALLOCATIONS = 2
 REPEATS = 6
 LOOP_ARITHMETIC = 4
 SECONDS_MAX = 120
+START_FAULTS = 170
 # An analysis whose length `scale` moves; the others go through one unit.
 SCALED = {"tran", "dc", "ac", "sp", "noise", "sens_ac", "pss", "pac", "pnoise"}
 # The per-entry and per-lane bodies the audits named: the source function of each, as `loops.py` prints it.
@@ -104,17 +108,21 @@ def width_checks(program):
         yield f"width/{kernel}", best >= widest, f"widest loop {best} lanes of {widest}" if function in found else f"no loop of {function}"
 
 
-def driver_check(program):
-    """Whether `circuit-spice`, which the program is by another name, runs a small deck without a card's driver."""
+def command_checks(program):
+    """What `circuit-spice`, which the program is by another name, asks of the loader and of the kernel for a small deck."""
     with tempfile.TemporaryDirectory() as folder:
         deck = os.path.join(folder, "divider.cir")
         with open(deck, "w", encoding="ascii") as handle:
             handle.write("a divider\nv1 a 0 2\nr1 a b 1k\nr2 b 0 1k\n.op\n.end\n")
         done = subprocess.run(["circuit-spice", deck], executable=program, env={**os.environ, "LD_DEBUG": "libs"}, capture_output=True, text=True, timeout=SECONDS_MAX)
+        with open(os.devnull, "w", encoding="ascii") as nowhere:
+            _, status, used = os.wait4(os.posix_spawn(program, ["circuit-spice", deck], os.environ, file_actions=[(os.POSIX_SPAWN_DUP2, nowhere.fileno(), 1)]), 0)
+    # Without the loader's own lines the checks would pass on anything.
+    heard = f"exit {done.returncode}, the loader {'heard' if 'libc.so' in done.stderr else 'silent'}"
     asked = sorted({name for name in ("libcuda", "libamdhip", "libze_loader", "libvulkan", "libOpenCL") if name in done.stderr})
-    # Without the loader's own lines the check would pass on anything.
-    heard = "libc.so" in done.stderr
-    yield "driver/circuit-spice", done.returncode == 0 and heard and not asked, f"exit {done.returncode}, the loader {'heard' if heard else 'silent'}, asked for {asked or 'no driver'}"
+    yield "driver/circuit-spice", heard == "exit 0, the loader heard" and not asked, f"{heard}, asked for {asked or 'no driver'}"
+    passes = heard == "exit 0, the loader heard" and "libm.so" not in done.stderr and status == 0 and used.ru_minflt <= START_FAULTS
+    yield "start/circuit-spice", passes, f"{heard}, {'libm.so asked for' if 'libm.so' in done.stderr else 'no libm.so'}, {used.ru_minflt} pages of at most {START_FAULTS}"
 
 
 def listed(text):
@@ -142,7 +150,7 @@ def main():
     pairs = [line.split() for line in subprocess.run([program, "list"], capture_output=True, text=True, check=True).stdout.splitlines()]
     checks = [check for pair in pairs for check in pair_checks(program, *pair)]
     checks += width_checks(program)
-    checks += driver_check(program)
+    checks += command_checks(program)
     if len(sys.argv) == 4:
         for name, passes, seen in checks:
             print("pass" if passes else "FAIL", name, "#", seen)

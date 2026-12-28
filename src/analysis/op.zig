@@ -132,7 +132,9 @@ pub fn run(
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     batch.stampStepSize(context);
-    try batch.solve(gpa, context);
+    // A start is for one point that holds no node: what is held has its own way there.
+    const start = if (outcome.starts.len > 0 and count == 1 and points[0].nodesets.len + points[0].held.len == 0) outcome.starts[lanes.rows[0].index() * n ..][0..n] else &.{};
+    if (start.len > 0 and !std.math.isNan(start[0])) try solveFrom(gpa, context, &batch, points[0], start) else try batch.solve(gpa, context);
 
     const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |row, lane| {
@@ -147,4 +149,20 @@ pub fn run(
     }
     batch.deinit(gpa);
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * n * @sizeOf(f64));
+}
+
+// ---- private ----
+
+/// Solves the one lane of `batch`, just made ready at `point`, as a sweep solves the point behind one whose unknowns were
+/// `start` (`Batch.solveNext`): Newton from there, and the way of a point alone where that ends nowhere.
+fn solveFrom(gpa: Allocator, context: Context(technique), batch: *Batch(technique), point: Params, start: []const f64) Allocator.Error!void {
+    assert(start.len + 1 == batch.x.len);
+    const last = try gpa.alloc(f64, batch.x.len);
+    defer gpa.free(last);
+    @memcpy(last[0..start.len], start);
+    last[start.len] = 0; // ground
+    batch.ladder.settle(0, 0);
+    batch.state.verdicts[0] = .converged;
+    try batch.solveNext(gpa, context, point, last);
+    if (batch.state.verdicts[0] == .converged) try batch.judge(gpa, context, 0);
 }

@@ -1,0 +1,52 @@
+diff --git a/src/operating_point/late.zig b/src/operating_point/late.zig
+index 049e4460..1ac92415 100644
+--- a/src/operating_point/late.zig
++++ b/src/operating_point/late.zig
+@@ -212,6 +212,10 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
+             var rests = !raised and !context.circuit.isLinear() and (converged or !felt and try climbHolding(gpa, context, &alone, islands)) and
+                 try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, islands, island_of, .at_rest);
+             climbed = rests;
++            if (!rests and !context.circuit.isLinear() and Near.read("start.bin", alone.x[0..context.system.unknown_count])) {
++                rests = try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, islands, island_of, .at_rest);
++                climbed = rests;
++            }
+             if (!rests) {
+                 alone.ladder.refuseSettled(0);
+                 alone.anchors.clearRetainingCapacity();
+@@ -242,6 +246,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
+         T.assemble(context.system, alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.pool, context.width, context.site);
+         if (alone.state.verdicts[0] == .converged) try alone.judge(gpa, context, 0) else alone.ladder.records[0].unbalanced = try alone.missing(gpa, context, 0);
+         alone.nameSmallPivots(context);
++        if (alone.state.verdicts[0] == .converged) Near.write("point.bin", alone.x[0..context.system.unknown_count]);
+         batch.ladder.copyLane(lane, &alone.ladder, 0);
+         batch.state.verdicts[lane] = alone.state.verdicts[0];
+         for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
+@@ -425,6 +430,28 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
+ 
+ // ---- private ----
+ 
++/// research/near: an operating point's start from a file, one f64 an unknown, and the point that was found into another.
++const Near = struct {
++    extern "c" fn fopen(path: [*:0]const u8, mode: [*:0]const u8) ?*anyopaque;
++    extern "c" fn fread(bytes: [*]u8, size: usize, count: usize, file: *anyopaque) usize;
++    extern "c" fn fwrite(bytes: [*]const u8, size: usize, count: usize, file: *anyopaque) usize;
++    extern "c" fn fclose(file: *anyopaque) c_int;
++
++    fn read(path: [*:0]const u8, x: []f64) bool {
++        const file = fopen(path, "rb") orelse return false;
++        defer _ = fclose(file);
++        const bytes = std.mem.sliceAsBytes(x);
++        return fread(bytes.ptr, 1, bytes.len, file) == bytes.len;
++    }
++
++    fn write(path: [*:0]const u8, x: []const f64) void {
++        const file = fopen(path, "wb") orelse return;
++        defer _ = fclose(file);
++        const bytes = std.mem.sliceAsBytes(x);
++        _ = fwrite(bytes.ptr, 1, bytes.len, file);
++    }
++};
++
+ /// Whether lane `lane` of `batch` stands on a pivot, taken or left for another row, that rounding alone can have made. Where some node has no DC path that is no
+ /// point, for its last pivot is nothing (DECISIONS C17). Of a point that holds nodes nobody asks: nothing settles around them (C16).
+ fn isRounded(batch: anytype, lane: usize) bool {

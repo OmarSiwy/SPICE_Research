@@ -166,6 +166,11 @@ op-metastable	taken: at most one iteration of the climb or a twentieth of it, on
 rep-factor	closed, counted: its verdict	closed, counted: the same rows; a card would also have to find them again at each iterate
 rep-fingers	closed, measured: 0 to 3% of a transient of a layout	closed, counted: 4 to 17% fewer transistors a launch that the matrix outweighs
 rep-fold	taken, measured: 2.5 to 200 times fewer instructions where a circuit repeats, at most 0.7% more where it does not	taken, counted: the same factor on every table before the first launch
+rep-guess	closed, counted: 46 to 49% of a transient spent to save at most a third	closed, counted: the same, and one step more waits for another
+rep-held	closed, measured: making the factor is 0.4 to 2.5% of a layout's run	closed, counted: four inverses a run already, and tens of alike cells in a layout, each on wires of its own
+rep-monte	closed, measured: up to 98% of sigma off on logic; right on an amplifier and a converter	closed, counted: more right-hand sides cost no rounds there, and the answer is the same wrong one on logic
+rep-start	taken, measured: whole transients of two layouts 3.76 and 1.84 times fewer instructions as built, no circuit else touched	taken: the start is the host's, so a card's run begins sooner by the same
+rep-wires	closed, measured: layouts fold 1.05 to 1.15 times; where an array folds it is 17 to 79 mV off	closed, measured: the same error
 ST12-seams	taken, built: one more point a segment, and a segment again where a seam parts	taken with sweeps on a card: a seam is one more lane; where seams part the sweep is a chain and belongs on the host
 NG-Currents	open: no BSIM4 deck where it asks for anything	open: one more reduction an iteration, over devices, in a launch that is there already
 NG-Equal	taken, measured: 0.84 of the error for 1.003 of the time, worse on some rings	taken with it: the step is chosen by the host's rule, and as many launches follow
@@ -366,7 +371,6 @@ cA04-pz	bound 0% of a transient: it serves another analysis, and is not judged t
 D-SS8	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 cA08-mf	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 D-P3s	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
-lin-shooting-lanes	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 lin-hb-tables	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 r3-S7	built: `.pac`, `.hbac`, `.pnoise`, `.hbnoise`	closed, argued: a chain through the samples; the mean stays there
 hb-line	open: an analysis the core refuses for such circuits, no saving of time	open: as on a processor
@@ -578,15 +582,15 @@ D-D7	closed, argued: a declaration without a caller is a promise nobody keeps; i
 V11	closed, argued: with D-D7	the same
 start-at-once	taken	does not apply: which workers the command starts is the host's
 cards-in-pairs	taken	does not apply: planning, names and set-up are the host's
-small-start	taken, measured: 0.4 to 0.5 ms of every run	does not apply: the host's start; every thread of the host starts cheaper as well
+small-start	taken, built: 0.31 to 0.46 ms of every run	does not apply: the host's start; every thread of the host starts cheaper as well
 small-static	open: 0.23 ms priced on empty programs	does not apply: a program for cards must load the driver, and so the C library
 small-flat	taken for under 32 unknowns: 0.170 of the cycles beside the models (prototype); its line up to 40 unknowns missed	closed, measured: a flat list is one thread's chain, as D-K6a, 102 to 149 ns a dependent step
 small-lanes	open: guessed 2.4 on five small sweeps	open: points as lanes are what a card is for; counts of the lockstep's loss first
 noise-singles	taken, measured: 0.45 of the instructions at 10,000 devices	taken for the same reason: a column a source is a transfer
-sens-rows	taken, measured: 135 ms for 4,390	does not apply: a dot product a parameter
+sens-rows	taken, built: 782 to 82 million instructions, 1,554 to 28 MB	does not apply: a dot product a parameter
 sens-twice	open: arithmetic alone	open: the same arithmetic
 band-krylov	closed, measured: its line missed on two of six kinds; nothing for circuits under 1,000 unknowns or for decks that keep every node	closed, argued: frequencies are independent, which a card has for nothing; a space grown one factor after another is a chain
-bare-clock	taken: a measurement, not a speed	does not apply: a run on a card takes seconds
+bare-clock	taken, built: a measurement, not a speed	does not apply: a run on a card takes seconds
 fs-margin	closed, measured: 0.964 of the work on 15 circuits that refuse, 0.90 asked; the error over 1.02 somewhere at every setting	closed with it: the same steps, and a refused step is a round in both
 run-beside	taken, bound counted: 5 to 6.5x fewer instructions a run at rest, a slope 3% of its run	nothing by itself: what it saves is the host's; its lanes are run-card's
 run-card	run-beside and run-lanes on cores are its rival	open, priced: 3 to 6x on an H100, a loss on an RTX 3070
@@ -596,3 +600,9 @@ search-crowd	closed, measured: 3.1x the time of the built search and more on 16 
 search-surface	open: line missed at 22 sizes, 0.20 to 0.29 of the time under it	its form for a card, 256 runs a round, met its line: 2, 13.5 and 4 rounds for 9, 27 and 9; no card runs `.ac` or an operating point
 stage-par	closed, counted: at least 400 rounds where the window has 124, and the window itself does not pay	closed, counted: 2,000 rounds where the window has 326 on `digital_pll_use`
 card-domains	closed before for processors: A1, N1, N3	open: bound 1.57x on one circuit; its count was void
+hb-ladder	closed, measured: 1.02 on the median; right only for smooth waves, by a rule not run	closed: a level is a round that waits, so it makes the chain longer to save lanes, which a card has
+hb-start	closed, measured: 1.09 for 0.6	closed: a period in time is a chain of steps, the thing a card has balance to avoid
+hb-nodes	closed, argued: no evaluation saved; what is left comes with hb-fast	closed, argued: harmonics a node of different number are lanes of different length
+hb-four	closed, argued: it answers another question	closed, argued: it answers another question
+lin-shooting-lanes	closed, measured: 1 to 6 products replace the columns	closed, counted: 1 to 6 sweeps in a row against one of as many columns, which a card could take side by side but need not
+serial-loops	taken: bounds of 1.03 to 8.4 on 4 to 16 cores	open: frequencies about a period, 41 to thousands, each a few hundred kilobytes of samples, are the one row with a card's shape; no path

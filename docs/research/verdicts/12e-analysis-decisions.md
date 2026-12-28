@@ -90,6 +90,8 @@
 
 ### D-P3s Matrix-free shooting: OPEN
 
+**2026-12-28.** Settled with cA08-mf: it wins at every size, by 13 to 92 times from 300 unknowns up. The limit of 2,000 goes with the dense update.
+
 - **What it is.** GMRES on `M - I`.
 - **Reasoning.** The start's correction needs `(M - I) dx = r`, with M the period's sensitivity. Building M costs one extra solve per unknown per step. Matrix-free GMRES needs one a Krylov step. The dense form was built because the planner had no field for the choice.
 - **Lesson.** A missing enum value decided an algorithm.

@@ -9,6 +9,7 @@ Starts, ladders, sweeps, acceptance, and every idea for fewer iterations. Verdic
 3. Newton itself stays SPICE's: junction and MOS limiting, prediction by a line, acceptance by a second iterate, and the point *last linearised at* published ([dec-pub](verdicts/03-operating-point-and-newton.md#dec-pub-publish-the-point-last-linearised-at-taken)).
 4. **In a transient, no trick on Newton's rate is worth much**: 2.06 to 2.8 iterations a step against a floor of 2. What could pass the floor is skipping the confirming iterate where it is provably idle ([r5t-C7](verdicts/03-operating-point-and-newton.md#r5t-c7-skip-the-confirming-iterate-on-an-estimate-of-curvature-discarded)), or one-solve methods ([r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-taken-as-c-ros3p)).
 5. Sweeps run warm, in segments started by the wave order ([dc-warm](verdicts/03-operating-point-and-newton.md#dc-warm-warm-sweeps-in-segments-taken)).
+6. **An extracted layout with an undriven gate begins from itself without its wires** ([rep-start](verdicts/03-operating-point-and-newton.md#rep-start-an-operating-point-begun-from-the-circuit-without-its-wires-taken), built, C21): settling the whole of it in time was 85 and 68% of two transients.
 
 ## What to do
 

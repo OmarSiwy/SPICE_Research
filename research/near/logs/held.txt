@@ -1,0 +1,6 @@
+== digital_pll: steps accepted 164 rejected 0 iterations 494 factors 494 rounds 494 moves 0 krylov solves=494 iterations=4339 fallbacks=0 refused=0 pairs=670107163 held_factors=7 own_factors=0 chosen_exact=0 
+other 11.0%  replay 8.4%  held solve 41.5%  held made 2.0%  exact 5.6%  evaluate 21.8%  assemble 9.7%  
+== caravel_clocking: steps accepted 164 rejected 0 iterations 463 factors 463 rounds 463 moves 0 krylov solves=463 iterations=3249 fallbacks=0 refused=0 pairs=621904092 held_factors=7 own_factors=0 chosen_exact=0 
+other 11.7%  replay 5.6%  held solve 38.2%  held made 2.5%  evaluate 14.6%  exact 15.7%  assemble 11.8%  
+== caravel_clocking_use: steps accepted 1397 rejected 0 iterations 3906 factors 3906 rounds 3906 moves 0 krylov solves=3906 iterations=29777 fallbacks=0 refused=0 pairs=5559699156 held_factors=8 own_factors=0 chosen_exact=0 
+other 7.6%  replay 6.6%  held solve 55.7%  held made 0.4%  exact 2.8%  evaluate 12.9%  assemble 13.9%  

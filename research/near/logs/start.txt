@@ -1,0 +1,27 @@
+start.py, 28 December 2026: driver of 106d9958 with start.patch, wireless circuit by circuit-spice 230f9ee8, one core, instructions and not time
+.op alone
+digital_pll               4127 nodes to   1431; M instructions: wireless     4021, today    20076 (complete), begun      731 (complete);  4.22 times fewer; apart 0.000345 V, over 1 mV 0, over half a volt 0; the wires' own share 1e-05 V, median 2.4e-06
+caravel_clocking          5152 nodes to   1851; M instructions: wireless     3738, today    12092 (complete), begun     1058 (complete);  2.52 times fewer; apart 0.000122 V, over 1 mV 0, over half a volt 0; the wires' own share 1.96e-06 V, median 4.4e-08
+the whole transient
+digital_pll               4127 nodes to   1431; M instructions: wireless     4021, today    24977 (complete), begun     5634 (complete);  2.59 times fewer; apart 0.000345 V, over 1 mV 0, over half a volt 0; the wires' own share 1e-05 V, median 2.4e-06
+caravel_clocking          5152 nodes to   1851; M instructions: wireless     3738, today    16583 (complete), begun     5550 (complete);  1.79 times fewer; apart 0.000122 V, over 1 mV 0, over half a volt 0; the wires' own share 1.96e-06 V, median 4.4e-08
+digital_pll_use           no operating point without its wires either (an oscillator that runs), as today
+caravel_clocking_use      5152 nodes to   1851; M instructions: wireless     3451, today    44360 (complete), begun    33401 (complete);  1.20 times fewer; apart 0.000321 V, over 1 mV 0, over half a volt 0; the wires' own share 1.93e-06 V, median 4.4e-08
+
+six orders of the elements, .op alone, start.py shuffle=1 to 6
+digital_pll.1             4127 nodes to   1431; M instructions: wireless     4029, today    45219 (complete), begun      721 (complete);  9.52 times fewer; apart 0.293 V, over 1 mV 20, over half a volt 0; the wires' own share 1e-05 V, median 2.4e-06
+digital_pll.2             4127 nodes to   1431; M instructions: wireless     4027, today    19968 (complete), begun      737 (complete);  4.19 times fewer; apart 9.82e-05 V, over 1 mV 0, over half a volt 0; the wires' own share 1e-05 V, median 2.4e-06
+digital_pll.3             4127 nodes to   1431; M instructions: wireless     4048, today    21969 (complete), begun      719 (complete);  4.61 times fewer; apart 0.000444 V, over 1 mV 0, over half a volt 0; the wires' own share 1e-05 V, median 2.4e-06
+digital_pll.4             4127 nodes to   1431; M instructions: wireless     4062, today    23468 (complete), begun      717 (complete);  4.91 times fewer; apart 0.00452 V, over 1 mV 15, over half a volt 0; the wires' own share 1e-05 V, median 2.4e-06
+digital_pll.5             4127 nodes to   1431; M instructions: wireless     4062, today    19908 (complete), begun      721 (complete);  4.16 times fewer; apart 7.07e-05 V, over 1 mV 0, over half a volt 0; the wires' own share 1e-05 V, median 2.4e-06
+digital_pll.6             4127 nodes to   1431; M instructions: wireless     4049, today    48855 (complete), begun      722 (complete); 10.24 times fewer; apart 2.92 V, over 1 mV 24, over half a volt 2; the wires' own share 1e-05 V, median 2.4e-06
+caravel_clocking.1        5152 nodes to   1851; M instructions: wireless     3730, today    12103 (complete), begun     1091 (complete);  2.51 times fewer; apart 4.71e-05 V, over 1 mV 0, over half a volt 0; the wires' own share 1.96e-06 V, median 4.4e-08
+caravel_clocking.2        5152 nodes to   1851; M instructions: wireless     3766, today    12560 (complete), begun     1078 (complete);  2.59 times fewer; apart 3.81e-05 V, over 1 mV 0, over half a volt 0; the wires' own share 1.96e-06 V, median 4.4e-08
+caravel_clocking.3        5152 nodes to   1851; M instructions: wireless     3742, today    11941 (complete), begun     1087 (complete);  2.47 times fewer; apart 0.000184 V, over 1 mV 0, over half a volt 0; the wires' own share 1.96e-06 V, median 4.4e-08
+caravel_clocking.4        5152 nodes to   1851; M instructions: wireless     3762, today    13347 (complete), begun     1095 (complete);  2.75 times fewer; apart 6.23e-05 V, over 1 mV 0, over half a volt 0; the wires' own share 1.96e-06 V, median 4.4e-08
+caravel_clocking.5        5152 nodes to   1851; M instructions: wireless     3770, today    12155 (complete), begun     1041 (complete);  2.53 times fewer; apart 0.000128 V, over 1 mV 0, over half a volt 0; the wires' own share 1.96e-06 V, median 4.4e-08
+caravel_clocking.6        5152 nodes to   1851; M instructions: wireless     3739, today    11995 (complete), begun     1086 (complete);  2.49 times fewer; apart 0.000134 V, over 1 mV 0, over half a volt 0; the wires' own share 1.96e-06 V, median 4.4e-08
+
+layout_rw, 162,890 transistors: wireless .op 831,020 M instructions, 128 s on four threads beside other work; the whole circuit begun from it 70,371 M, complete, 2 iterations; no .op of today's to hold it against
+layout_rw: 153020 nodes over 1 ns with every source still, 112 points: the furthest moves 0.00338 mV (n3479), 0 by over 1 mV
+transients behind the points, behind.py: digital_pll 0.5813 mV rms from a careful run either way, caravel_clocking 0.0112, caravel_clocking_use 0.0709
