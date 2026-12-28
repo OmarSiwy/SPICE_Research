@@ -22,6 +22,8 @@ The packages are cut by the files they touch, so all five are built at the same 
 | 14, 16: the factor's structure, a held factor's filling | after these; 280 lines for 1.03 to 1.8 |
 | 10: the numbers of a text file | not now: `noise-singles` takes the numbers away |
 
+Each of these shows the same bytes at 1, 3 and 16 threads and at least half of its bound, for the bounds leave out memory; what does not is taken back and its number written beside the loop.
+
 **Between the packages**
 - `build-runs` and `small-flat` read the card and the batch as `unlike-transistors` leaves them: both write their first part now and take its merge before the second.
 - Nobody but the owner of a file changes it. Who needs a line in another's file asks the lead, who asks the owner.
