@@ -118,9 +118,10 @@ def paths():
 def built():
     """What a path of INDEX.md promised is held against what came: a built idea of its tables has a row under "Built from these paths"."""
     paths, _, after = read(f"{HERE}/INDEX.md").partition("## Paths to the next speed")[2].partition("## Built from these paths")
-    named = lambda text: {i for line in text.splitlines() if line.startswith("|") for i in re.findall(r"\[([\w-]+)\]\(verdicts/", line.split(" | ")[0])}
+    named = lambda text: collections.Counter(i for line in text.splitlines() if line.startswith("|") for i in re.findall(r"\[([\w-]+)\]\(verdicts/", line.split(" | ")[0]))
     told, status = named(after.partition("\n## ")[0]), {r["id"]: r["status"] for r in table("ideas.tsv")}
-    bad.extend(f"INDEX.md: {i} is built and has no row under 'Built from these paths'" for i in named(paths) - told if status.get(i) == "built")
+    bad.extend(f"INDEX.md: {i} has {n} rows under 'Built from these paths'" for i, n in told.items() if n > 1)
+    bad.extend(f"INDEX.md: {i} is built and has no row under 'Built from these paths'" for i in named(paths).keys() - told if status.get(i) == "built")
 
 
 def coverage():
