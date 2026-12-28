@@ -4,6 +4,7 @@
 
 Rows a circuit: ours whole, `check` (read and built, nothing run), ngspice at the one-core setting that was fastest; beside them the bare starts:
 an empty program, ours with a name it does not know (it ends in `main`), ngspice with one resistor and `.op`. The least and the median of the turns, in us, and the pages touched.
+EMPTY names the empty program: `int main(){return 0;}` by `zig cc -O2 -static -target x86_64-linux-musl`.
 """
 import json, lzma, os, statistics, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.argv, asked = sys.argv[:1], sys.argv[1:]
@@ -59,7 +60,7 @@ def main():
         os.symlink("circuit-spice", empty)
         env = {"HOME": folder + "/data", "XDG_DATA_HOME": folder + "/data", "PATH": "/usr/bin"}; os.mkdir(folder + "/data")
         open(folder + "/one.cir", "w").write("one resistor\nv1 a 0 1\nr1 a 0 1k\n.op\n.save v(a)\n.end\n")
-        ways = {("start", "nothing"): (["/dev/shm/rs/tiny"], folder), ("start", "ours"): ([empty], folder),
+        ways = {("start", "nothing"): ([os.environ["EMPTY"]], folder), ("start", "ours"): ([empty], folder),
                 ("start", "ours_one"): ([ours, folder + "/one.cir", "out=o.raw", "format=raw", "threads=1"], folder), ("start", "ngspice_one"): ([NG, "-b", "-r", "n.raw", folder + "/one.cir"], folder)}
         for name in names:
             here = f"{folder}/{name}"; os.mkdir(here)
