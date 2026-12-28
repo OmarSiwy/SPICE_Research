@@ -21,7 +21,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | open: the start without signal stack, map a size, `libm` and first huge page | 0.40 to 0.50 ms less on 56 small circuits, the same bytes, large runs 1.000; line held; a patch, not in `main` | small-start |
 | open: one circuit's iteration as one flat list | 0.170 of the cycles beside the models under 32 unknowns, 0.38 at 32 and 37; line missed by those two | small-flat |
 | open: a column a noise source only where asked | 0.45 of the instructions at 10,000 devices, 10.0 times ngspice for 3.3 at 100,000; line held; a patch | noise-singles |
-| open: `.sens` by one column used again | 10,000 resistors 4,390 to 135 ms, 1.6 GB to 3 MB, the same bytes; a patch | sens-rows |
+| in: `.sens` by the two rows an element stands in | a chain of 10,000 resistors 782 to 82 million instructions, 1,554 to 28 MB; 100,000 run; the same bytes on 976 decks | sens-rows, SN2 |
 | out: a band of `.ac` from a rational Krylov space | crystals and a bank of filters over the line; an error of 0.41 behind a residual of 7.7e-8 | band-krylov |
 | measured: a huge page's first touch on a machine full of files | 0.1 to 50 ms; 4.9 million stalls of the kernel since its start, 85% in vain | mem-pages |
 | fault of ngspice 47, not ours: `.noise` with KLU gives no answer | "not (yet) supported", exit without a file: its time counts for nothing | `research/small/README.md` |

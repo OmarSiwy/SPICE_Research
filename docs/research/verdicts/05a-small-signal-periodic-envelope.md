@@ -464,10 +464,11 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **After it.** The sum itself, a source at a time over the frequencies in lanes ([lin-noise-output](06c-linear-solver-reuse-solve-sweeps.md#lin-noise-output-noise-output-inside-the-segment-frequencies-as-lanes-taken)).
 - **Evidence.** [small](../../../research/small/README.md), `noise-singles.patch`, `logs/noise-main.txt`, `logs/noise-singles-off.txt`.
 
-### sens-rows A parameter's slope by the rows it touches: TAKEN (planned)
+### sens-rows A parameter's slope by the rows it touches: TAKEN
 
 - **What it is.** The adjoint is one solve; what we keep beside it is `df/dp` of every parameter as a dense column, all at once.
 - **Result, 28 December 2026.** One column used again: 10,000 resistors in 135 ms of processor time for 4,390 and 785 pages for 159,576, the same bytes. ngspice did not end in 60 s beside other work. Written to its rows alone the loop over all unknowns goes as well: 100,000 resistors would take what their set-up takes.
+- **Built, 28 December 2026** ([SN2](../../DECISIONS.md)), by the rows: a chain of 10,000 resistors 782 to 82 million instructions and 1,554 to 28 MB, 100,000 in a ladder in 582 million, the same bytes on 976 decks and an answer on eight that had run out of memory.
 - **Evidence.** [small](../../../research/small/README.md), `sens-rows.patch`.
 
 ### sens-twice .sens at a frequency by a second adjoint: OPEN

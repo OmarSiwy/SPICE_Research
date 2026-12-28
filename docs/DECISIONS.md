@@ -7156,6 +7156,14 @@ record.
 *Result: held.* On one core `ac_amp_100` 0.735, `lna_sige` 0.860, `grid_ac_1k` 0.466, `filter_bank_1k` 0.654; on four 0.753, 0.904, 0.345 and
 0.318; the five others 0.985 to 1.022. The same bytes on 1, 4 and 16 workers, 10 lines in `src/`.
 
+**SN2. A linear element's slope is read at its own two rows.** (In, 28 December 2026.)
+At DC a sensitivity kept `df/dp` and room for `dx/dp` of every resistor, capacitor and source as vectors of all unknowns: 1.6 GB for 10,000
+resistors, no answer for 100,000. The adjoint is there; the product with it needs the rows where the element stands (`parameters.slopeAlong`), summed in the
+order of the rows, so every bit is the old one. Only the response at a frequency, which solves for `dx/dp`, still keeps them; that ends with one adjoint more
+([sens-twice](research/verdicts/05a-small-signal-periodic-envelope.md)).
+*Measured:* a chain of 10,000 resistors 782 to 82 million instructions, 1,554 to 28 MB; 100,000 in a ladder 582 million and a tenth of a second. 984 decks asked for a `.sens` of their own by the
+program before and after: the same bytes in 976, and the other eight, of 4,000 unknowns and up, had run out of 4 GB before (two of them compared with 14: the same). *In parallel:* one thread; the products are under 2.4% of the 100,000's run.
+
 **SS15. Infinity is taken out of a pole-zero's pencil by elimination, never by a size.** (25 December 2026.)
 *The fault.* SS8 took every root a million times beyond the shift for infinity's and said nothing: of an RC of 1 ms beside one of 1 ns
 the fast pole was lost, and an amplifier gave three of its seven poles. A circuit's poles span fifteen decades, so no size tells them from infinity.
