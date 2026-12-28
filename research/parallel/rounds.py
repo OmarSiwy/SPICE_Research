@@ -1,9 +1,9 @@
 """Rounds and runs that each method takes to within 1% of the best score.
 
     python3 rounds.py run [problem=...] [method=...] [starts=10]     a line a round into rounds.tsv: problem, method, start, round, runs, best score so far
-    python3 rounds.py table                                          the medians and the verdicts of README.md's lines
+    python3 rounds.py table [score]                                  the medians, `score` in place of 1e-6 for every goal met
 """
-import concurrent.futures, math, os, pathlib, sys, time
+import concurrent.futures, lzma, math, os, pathlib, sys, time
 import numpy as np
 import methods
 import problems
@@ -71,7 +71,8 @@ def freed(method, each, n, corners):
 
 def table(within=0.01):
     ways = {}
-    for line in OUT.read_text().splitlines():
+    text = OUT.read_text() if OUT.exists() else lzma.open(f"{OUT}.xz", "rt").read()
+    for line in text.splitlines():
         name, method, start, _, runs, best = line.split("\t")
         ways.setdefault((name, method, int(start)), []).append((int(runs), float(best)))
     for name, problem in problems.ALL.items():
@@ -113,4 +114,8 @@ def main(arguments):
 
 
 if __name__ == "__main__":
-    table() if sys.argv[1:] == ["table"] else main(sys.argv[2:])
+    if sys.argv[1] == "table":
+        MET = float(sys.argv[2]) if len(sys.argv) > 2 else MET
+        table()
+    else:
+        main(sys.argv[2:])

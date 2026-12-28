@@ -194,6 +194,8 @@
 
 ### ES15-Tan Tangents along a transient: TAKEN (needs nothing from the model for mismatch)
 
+**2026-12-28.** For sizes inside a card no derivative of the model is wanted either: the card set again a thousandth beside, and one evaluation at the same voltages. What a search gains by such slopes is counted under [run-beside](05b-ensembles-and-mixed-signal.md#run-beside-a-run-beside-another-run-the-circuit-kept-the-cards-that-differ-changed-taken-planned).
+
 - **What it is.** Move each parameter's derivative by one solve a step on the held factor.
 - **Reasoning.** Derivatives along the run cost one extra solve per parameter and step on a factor that exists, in place of a whole second run per parameter. Exact on the same time grid, so no difference noise. Not built because models declare no parameter derivatives.
 - **What it assumed.** ESpice's timings with 1 us evaluations, where avoided runs were dear.

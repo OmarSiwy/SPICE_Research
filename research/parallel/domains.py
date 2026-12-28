@@ -6,6 +6,9 @@ transconductance and two capacitances drawn from its on or off state, for the qu
 
 The device-free matrix P = G + 2 C / h, h = 10 ps, sources taken out; the exact one A = P + transistors. Every way is followed by the same
 sweep with A's own diagonal, as the core's card path has it, so they differ only in how P is inverted.
+
+**It decided nothing** (28 December 2026): behind the whole inverse these stand-in matrices take 77 to 236 applications, where the core's own of the
+same layouts take 7 a round. Give it matrices dumped from a run before anybody believes a ratio.
 """
 import pathlib, sys, time
 import numpy as np
@@ -139,7 +142,11 @@ def applications(exact, before, right):
     def one(_):
         nonlocal count
         count += 1
-    _, info = sla.gmres(exact, right, rtol=1e-3, atol=0, restart=200, maxiter=2, M=before, callback=one, callback_type="pr_norm")
+    # Rows by their own diagonal, as the card's kernels have them: a wire of a milliohm else hides every small node.
+    scale = 1 / exact.diagonal()
+    scaled = sp.diags(scale) @ exact
+    behind = sla.LinearOperator(exact.shape, lambda y: scaled @ before.matvec(y / scale))
+    _, info = sla.gmres(behind, scale * right, rtol=1e-3, atol=0, restart=200, maxiter=2, callback=one, callback_type="pr_norm")
     return count if info == 0 else 9999
 
 

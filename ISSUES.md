@@ -29,6 +29,8 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
   104 G, ngspice 139 to 167), because every card was priced once for each other: gone since UC1, 15.4 G are left. Ten widths shared by all cost a quarter more. Extracted layouts with an area for each transistor and Monte Carlo runs are such circuits.
   Of the 174 rows of the final measurement only tiny ones are (`hussamp`, 14 sizes on 16 transistors); from 100 transistors up none has over 0.4 sizes a transistor, and the paper says so (held-out decks were not opened for this). Decks: `spice-work/unlike`. Branch `unlike-transistors`.
 
+- **An `.ac` of a small amplifier takes a fresh pivoted factor at its frequencies** (28 December): the op-amp of `research/sizing`, whose loop a coil of 1 GH opens, 31 thousand instructions a frequency, 19 thousand with a resistor in its place, for 17 unknowns. It is over half of a run of a search or a Monte Carlo there.
+
 ## Ours: open questions
 
 - **A transient behind an ideal transmission line takes too few steps, by the look of the record:** `logic_1k_line` (coverage deck) is 0.53% rms off for ngspice's 0.09%, in 423 points for 5,723; at tight tolerances the two agree. It makes the circuit count as lost in `docs/paper/results.md`. That the steps are the cause is not proved.

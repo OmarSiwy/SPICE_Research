@@ -263,3 +263,32 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Why closed.** Its line allowed no circuit 2% more error in the times of its events. One gains (0.55 of the error), three lose (1.2 to 1.9 times). The 1.3 ns that asked for it rested on one run of ngspice's, whose single runs scatter from 9.3 ns short to 2.9 long.
 - **On a card.** Does not apply: which step is taken is the host's.
 - **Evidence.** DECISIONS SC18, [times.txt](../../../research/events/logs/times.txt).
+
+### run-beside A run beside another run: the circuit kept, the cards that differ changed: TAKEN (planned)
+
+- **What.** The runs of an `.mc`, the steps of a `.step`, corners, and the points beside a point that give a search its slopes differ from a run before them in a few numbers. Today each reads, builds and plans its circuit anew. Keep all that; set the cards that differ; start Newton from the other run's answer; of an `.ac` for a slope solve the frequencies that the measures read.
+- **Counted, 28 December 2026.** A run at rest costs 1.78 M instructions with 8 transistors and 89.6 M with 666; one more point of a circuit that is kept 0.075 and 1.4 M. With 25 thousand a transistor for its card: 0.28 and 18 M, 6.5 and 5 times fewer (estimate). A slope beside its point is some 3% of an op-amp's run of 7.06 M.
+- **What a search gains,** if a point with all its slopes costs 1.5 runs: 1.7, 3.4, 3.6 and 5.2 times less time on 16 cores with 5, 12, 12 (five corners) and 22 sizes; on one core 2.6, 5.7, 3.5 and 10.6. The way is the built one's, so are the answers.
+- **What it also ends.** 666 transistors at rest gain 4.6 times on 16 threads: a run touches 24 MB, a core has 4 of L3, and its processor time grows from 12 to 34 ms.
+- **Independent:** the runs, on cores; the points beside one point, one pattern and one start, also as lanes.
+- **To build.** Some 250 to 400 lines (guess): `runs.zig`, `template.zig` or `elaborate.zig` to say which cards a pass changes, a session that takes new cards. Risk: another start moves the last digits, so a run must hang on the nominal one alone and never on its neighbour, or the bytes hang on the number of workers.
+- **On a card.** Nothing by itself. **Kill.** In the row. [Record](../../../research/parallel/README.md).
+
+### run-lanes Runs of a small circuit as lanes of one transient: OPEN
+
+- **What.** Four or eight runs step together, each with its own cards.
+- **Counted, 28 December 2026, a stand-in.** 16 alike op-amps in one deck take 0.34 of the instructions of 16 decks, 64 take 0.14, for quiet ones are skipped from 500 transistors on. The runs need no clocks of their own: 32 runs each of an op-amp, a clock tree under mismatch and under spread between chips, at two print steps, and a ring take the same points to the last bit; a clocked latch 193 or 194, at its own times.
+- **Where not.** At rest and in `.ac` run-beside is enough: 10,000 runs take a second on 16 cores today. From some 50 transistors on a circuit fills its vectors by itself, once a kernel takes a card a lane.
+- **Independent:** the runs, as lanes, and groups of lanes on cores. **Next.** After the second half of `unlike-transistors`. [Record](../../../research/parallel/README.md).
+
+### run-card Many runs of one circuit as more lanes of the card's window: OPEN
+
+- **What.** The matrix without its devices, its held inverses and the time points are the same for every run, so a run is one more axis of the window that is in the core.
+- **Priced, 28 December 2026, from our record.** On `digital_pll_use` an H100 spends 363 of 416 ms on what does not grow with its width: some 53 ms a further run, for 150 to 300 on 16 desk cores. An RTX 3070 needs some 385, 265 of them in transistors in double precision, whose values may not be f32 (ES-H1). A small circuit has no use for it.
+- **Independent:** runs and steps, lanes of one launch. **Next.** Only for somebody with a layout and thousands of runs; a paid run is the owner's to allow. It replaces what ES-JG asks for. [Record](../../../research/parallel/README.md).
+
+### run-handed Runs handed out as they finish: DISCARDED (its line missed)
+
+- **What.** The next run to the worker that is free, in place of equal parts fixed before.
+- **Measured, 28 December 2026.** Twelve turns A B B A, 16 threads, a loaded machine: 0.94 (8,001 runs at rest), 0.93 (`.ac`), 0.87 (in time), 0.97 (666 transistors), the same bytes. The line asked for 0.90 on two of four.
+- **Reopen.** It is ten lines and lost nowhere: worth them on a processor with fast and slow cores, or where runs differ in length. A quiet machine of equal cores was not asked. **On a card.** Does not apply. [Record](../../../research/parallel/README.md).

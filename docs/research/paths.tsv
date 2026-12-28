@@ -575,3 +575,11 @@ D-D7	closed, argued: a declaration without a caller is a promise nobody keeps; i
 V11	closed, argued: with D-D7	the same
 start-at-once	taken	does not apply: which workers the command starts is the host's
 cards-in-pairs	taken	does not apply: planning, names and set-up are the host's
+run-beside	taken, bound counted: 5 to 6.5x fewer instructions a run at rest, a slope 3% of its run	nothing by itself: what it saves is the host's; its lanes are run-card's
+run-card	run-beside and run-lanes on cores are its rival	open, priced: 3 to 6x on an H100, a loss on an RTX 3070
+run-handed	closed, measured: 0.87 to 0.97 where 0.90 on two of four was asked	does not apply: a card takes all runs of a launch at once
+run-lanes	open: 2.9x by a stand-in, in time only	run-card
+search-crowd	closed, measured: 3.1x the time of the built search and more on 16 cores	closed, counted: 18.5 to 102 rounds for CMA-ES where the built search has 9 to 27; no card runs `.ac`
+search-surface	open: line missed at 22 sizes, 0.20 to 0.29 of the time under it	its form for a card, 256 runs a round, met its line: 2, 13.5 and 4 rounds for 9, 27 and 9; no card runs `.ac` or an operating point
+stage-par	closed, counted: at least 400 rounds where the window has 124, and the window itself does not pay	closed, counted: 2,000 rounds where the window has 326 on `digital_pll_use`
+card-domains	closed before for processors: A1, N1, N3	open: bound 1.57x on one circuit; its count was void
