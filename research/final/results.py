@@ -39,12 +39,6 @@ def seconds(lines):
     return [r["seconds"] for r in lines if r["seconds"] and not r.get("over") and quiet(r)]
 
 
-def best(of, middle, most):
-    """ngspice's fastest right setting on so many cores or fewer."""
-    rivals = {w: t for w, t in middle.items() if w in SETTINGS and count_of(w) <= most and not of[w][0].get("wrong")}
-    return min(rivals, key=rivals.get) if rivals else None
-
-
 def copies(middle):
     return [middle[c] / middle[w] - 1 for w, c in (("t1", "c1"), ("t4", "c4")) if {w, c} <= middle.keys()]
 
@@ -61,8 +55,8 @@ def faults(row, of, middle, judges, said):
 
 
 def spread(lines):
-    t = seconds(lines)
-    return f"{min(t):.4g} to {max(t):.4g} s, {len(t)} turns"
+    t, loud = seconds(lines), sum(bool(r["seconds"]) and not r.get("over") and not quiet(r) for r in lines)
+    return f"{min(t):.4g} to {max(t):.4g} s, {len(t)} turns" + (f", {loud} thrown out" if loud else "")
 
 
 def ms(t):
@@ -83,9 +77,11 @@ def headlines(every, said):
         apart = copies(middle)
         word = "; ".join(faults(row, of, middle, judges, said.get(row))) or ("NOT DECIDED" if any(abs(a) > 0.01 for a in apart) else "decided")
         for w, most in AGAINST:
-            rival = best(of, middle, most)
+            rival, why = final.rival(of, middle, most)
             if w not in middle:
-                print(f"| `{row}` | {w} | none | | | | | {w} did not run quietly |")
+                print(f"| `{row}` | {w} | none | | | | | NOT COMPARED: no turn of ours counts, {final.thrown(of[w])} |")
+            elif why and row != "layout_rw":
+                print(f"| `{row}` | {w} | {ms(middle[w])} ({spread(of[w])}) | | | | {', '.join(f'{100 * a:+.1f}%' for a in apart)} | NOT COMPARED: {why} |")
             elif rival:
                 spent = [statistics.median(r["spent"] for r in of[v] if r["seconds"] and not r.get("over") and quiet(r)) for v in (rival, w)]
                 print(f"| `{row}` | {({'t1': 'one core', 't4': 'four cores', 'typed': 'as typed'})[w]} | {ms(middle[w])} ({spread(of[w])}) | {ms(middle[rival])} ({spread(of[rival])}), {NAMES[rival]}, {count_of(rival)} | **{middle[rival] / middle[w]:.1f}** | {spent[0] / spent[1]:.1f} | {', '.join(f'{100 * a:+.1f}%' for a in apart)} | {word} |")
@@ -112,10 +108,10 @@ def judged_circuits(every):
         apart, words, cells = copies(middle), [], []
         words += ["held out"] if name.split(".")[0] in HELD else []
         for w, most in AGAINST:
-            rival = best(of, middle, most)
-            if w not in middle or not rival:
+            rival, why = final.rival(of, middle, most)
+            if w not in middle or why:
                 cells.append((w, middle.get(w), rival, None))
-                words.append(f"{w}: no quiet whole run" if w not in middle else f"{w}: ngspice has none")
+                words.append(f"{w}: no turn counts" if w not in middle else f"{w} not compared: {why}")
                 continue
             bad = final.wrong(judges.get(w), judges.get(rival))
             words += [f"{w} wrong"] if bad else []
@@ -143,8 +139,8 @@ def rows(every, said):
         share = SWITCH.get(SHARE.get(name.removesuffix(final.RIGHT), name), "") if kind == "tran" else ""
         share = "none" if share == "-" else share
         for w, most in AGAINST:
-            rival = best(of, middle, most)
-            if w not in middle or not rival:
+            rival, why = final.rival(of, middle, most)
+            if w not in middle or why:
                 continue
             word = "; ".join(faults(row, of, middle, judges, None if row.startswith("all ") else said.get(row)))
             decided = row.startswith("all ") or all(abs(a) <= 0.01 for a in apart)
@@ -169,7 +165,8 @@ if __name__ == "__main__":
         for row in final.ROWS:
             if row in every:
                 middle, wanted = final.measured(every[row])[0], final.ways_of(row)[0]
-                if said.get(row) != "exit 0" or not set(wanted) <= middle.keys() or any(abs(a) > 0.01 for a in copies(middle)):
+                bad = row != "layout_rw" and any(final.rival(every[row], middle, most)[1] for _, most in AGAINST)
+                if bad or said.get(row) != "exit 0" or not set(wanted) <= middle.keys() or any(abs(a) > 0.01 for a in copies(middle)):
                     print(row)
     elif sys.argv[1:] == ["rows"]:
         for line in rows(every, said):

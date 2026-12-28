@@ -56,7 +56,19 @@ with tempfile.TemporaryDirectory() as d:
     assert "on one core, n1: 5.0 times" in said.getvalue() and "9.000" not in said.getvalue() and "VOID: exit 1" in said.getvalue(), said.getvalue()
     # One stopped or failed on its second turn keeps the time of its first, and the line says what became of it.
     assert "8.000 s (8.000 to 8.000), 1 turns, 3.0 cores at work, 0.000 s of processors, its own clock 7.500; then stopped at 13.0 s" in said.getvalue() and "0.500 s (0.500 to 0.500), 1 turns" in said.getvalue() and "FAILED: by hand" in said.getvalue(), said.getvalue()
-print("lengths refused, a second run counts alone, a fault is void")
+# Four cores are never held against ngspice's one: n4 took 16 s in three turns and others disturbed each, n1 took 36 alone, ours 0.7 (the row asap7_4000_right of 28 December, by hand). Nor against n8's 19 s while n4 was faster, until a turn of n4 counts.
+with tempfile.TemporaryDirectory() as d:
+    final.KEPT, final.OUT = d + "/k", d
+    def said_of(*more):
+        open(final.KEPT, "w").write("")
+        for way, t, others in (("t1", 2.4, 0), ("t4", 0.7, 0), ("typed", 0.7, 0), ("n1", 36.0, 0), ("n4", 16.0, 0.19), ("n4", 17.0, 0.5), ("n4", 18.0, 2.0), *more): line(row="logic_10k", way=way, turn=0, run=1, seconds=t, own=None, cores=1, others=others)
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said): final.table()
+        return said.getvalue()
+    said = said_of(); assert said.count("NOT COMPARED, no setting of ngspice on four threads") == 2 and "times" not in said.split("t4: NOT")[1] and "one core, n1: 15.0 times" in said and "3 turns thrown out and none counts, the least disturbed 16.000 s beside 0.19 of a core" in said, said
+    said = said_of(("n8", 19.0, 0)); assert "typed: NOT COMPARED, n4 ran faster than n8" in said and "t4: NOT COMPARED" in said, said
+    said = said_of(("n8", 19.0, 0), ("n4", 15.4, 0.05)); assert "t4 against ngspice's fastest on 4 or fewer, n4: 22.0 times" in said and "any count, n4: 22.0 times" in said and "; 3 turns thrown out" in said, said
+print("lengths refused, a second run counts alone, a fault is void, four cores are held against four")
 # The race. n1 takes 10 s, n1b 10.5 and stays, n4 12 (over 1.15 times n1: out after two turns), n4b 14 (stopped at 13), n8 9 but wrong, s1 fails; t4 fails on the second turn.
 with tempfile.TemporaryDirectory() as d:
     final.OUT, final.KEPT = d, d + "/k"; open(d + "/x.cir", "w").write("t\n.control\nop\nwrdata x.data v(x)\n.endc\n.end\n"); calls = []
