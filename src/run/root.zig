@@ -471,21 +471,6 @@ const Spine = struct {
         }
     }
 
-    /// Leaves in `kept`, which has the topology, the session and `count` values of the points; nothing where the matrix has no order.
-    fn leave(spine: *Spine, kept: *Kept, count: usize) Allocator.Error!void {
-        const topology = if (kept.topology) |*built| built else return;
-        if (spine.structurally_singular) {
-            topology.deinit(kept.gpa);
-            kept.topology = null;
-            return;
-        }
-        kept.session = spine.session;
-        kept.points = try kept.gpa.dupe(f64, spine.solutions[0..count]);
-        if (count == 0) return;
-        const n = spine.session.circuit.unknown_count;
-        for (spine.rows.items(.converged), 0..) |converged, row| if (!converged) @memset(kept.points[row * n ..][0..n], std.math.nan(f64));
-    }
-
     /// Gives every pending lane of a batch its outcome: failed for the
     /// reason `why`, or whether it converged when the batch ran.
     fn settle(spine: *Spine, view: sched.Batch, lane_outcomes: []sched.Status, why: ?Refusal) void {
@@ -596,9 +581,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     if (session.keep) |kept| assert(session.beside == null and !kept.serves());
     if (session.beside) |beside| {
         if (std.debug.runtime_safety) assert(beside.kept.holds(session));
-        const topology = &beside.kept.topology.?;
-        own = topology.*;
-        own.?.system = try technique.withValues(&topology.system, held, session.circuit, topology.layout);
+        own = try beside.kept.topologyOf(held, session.circuit);
     }
     var spine: Spine = .{
         .topology = if (session.keep) |kept| &kept.topology else &own,
@@ -627,7 +610,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     if (schedule.queryCount() > 0 and session.beside == null) spine.symbolic(pool);
     sched.run(&schedule, pool, outcomes, &spine, Spine.batch);
     if (spine.out_of_memory) return error.OutOfMemory;
-    if (session.keep) |kept| try spine.leave(kept, if (remembered == 0) row_count * n else 0);
+    if (session.keep) |kept| try kept.take(session, spine.solutions[0..if (remembered == 0) row_count * n else 0], spine.rows.items(.converged), spine.structurally_singular);
 
     const published = probe.begin(io, ledger);
     const varnames = try names(arena, session.circuit);

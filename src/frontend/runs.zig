@@ -3,6 +3,7 @@
 //! called and shows what a group takes; the others go side by side, as many at once as there are workers and as fit in
 //! half the free memory, each with an equal part of the workers. What a group says and finds stands in a slot of its own,
 //! and the slots are put together in the deck's order: so the bytes hang on no number of workers (docs/DECISIONS.md NL27).
+//! The first job that runs leaves its pattern and tables to all others of its shape (KR14).
 //!
 //! Contents:
 //! - `pub const Setting = struct`: what the groups of a deck run with.

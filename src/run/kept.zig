@@ -9,6 +9,8 @@
 //!     - `pub fn deinit(kept: *Kept) void`
 //!     - `pub fn serves(kept: *const Kept) bool`
 //!     - `pub fn holds(kept: *const Kept, session: Session) bool`
+//!     - `pub fn take(kept: *Kept, session: Session, points: []const f64, converged: []const bool, is_singular: bool) Allocator.Error!void`
+//!     - `pub fn topologyOf(kept: *const Kept, memory: Allocator, circuit: *const Circuit) Allocator.Error!Topology`
 //! - `pub const Beside = struct`: what a run beside another takes from it.
 
 const std = @import("std");
@@ -53,6 +55,28 @@ pub const Kept = struct {
         if (!std.meta.eql(own.overrides, session.overrides) or own.queries.len != session.queries.len) return false;
         for (own.queries, session.queries) |one, other| if (!std.meta.eql(one, other)) return false;
         return std.meta.eql(demandsOf(own), demandsOf(session)) and isShape(own.circuit, session.circuit);
+    }
+
+    /// Takes what a run of `session` leaves beside the topology, which is in its place: `points`, an equal share for each of `converged`.
+    /// Where the matrix has no order (`is_singular`) nothing is kept, and the topology goes too.
+    pub fn take(kept: *Kept, session: Session, points: []const f64, converged: []const bool, is_singular: bool) Allocator.Error!void {
+        const topology = if (kept.topology) |*built| built else return;
+        if (is_singular) {
+            topology.deinit(kept.gpa);
+            kept.topology = null;
+            return;
+        }
+        kept.session = session;
+        kept.points = try kept.gpa.dupe(f64, points);
+        const width = points.len / @max(converged.len, 1);
+        for (converged, 0..) |stands, row| if (!stands) @memset(kept.points[row * width ..][0..width], std.math.nan(f64));
+    }
+
+    /// The topology with the values of `circuit`, one of its shape: what is its own lives in `memory`, and nobody frees it by `Topology.deinit`.
+    pub fn topologyOf(kept: *const Kept, memory: Allocator, circuit: *const Circuit) Allocator.Error!Topology {
+        var topology = kept.topology.?;
+        topology.system = try technique.withValues(&kept.topology.?.system, memory, circuit, topology.layout);
+        return topology;
     }
 
     // ---- private ----
