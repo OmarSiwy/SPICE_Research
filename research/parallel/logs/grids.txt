@@ -1,0 +1,6 @@
+g_opamp_mismatch: 32 runs; points 1014 to 1014 ; grids that differ from the first: 0
+g_tree_mismatch: 32 runs; points 266 to 266 ; grids that differ from the first: 0
+g_tree_chip: 32 runs; points 266 to 266 ; grids that differ from the first: 0
+g_tree_long: 32 runs; points 78 to 78 ; grids that differ from the first: 0
+g_ring: 32 runs; points 258 to 258 ; grids that differ from the first: 0
+g_latch: 32 runs; points 193 to 194 ; grids that differ from the first: 31

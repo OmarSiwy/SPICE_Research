@@ -1,0 +1,16 @@
+op_1.cir 3165675 
+op_1001.cir 1783828721 
+ac_1.cir 8468415 
+ac_1001.cir 7056299202 
+tran_1.cir 99016804 
+tran_33.cir 3222564339 
+tree_op_1.cir 133684463 
+tree_op_33.cir 3002004608 
+tree_tran_1.cir 5798163100 
+tree_tran_33.cir 189862094573 
+kept_op.cir 77961117 
+kept_tree.cir 148946270 
+copies_1.cir 83499003 
+copies_4.cir 143912986 
+copies_16.cir 459138118 
+copies_64.cir 751841120 

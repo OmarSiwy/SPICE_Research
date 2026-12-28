@@ -29,6 +29,8 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
   104 G, ngspice 139 to 167), because every card was priced once for each other: gone since UC1, 15.4 G are left. Ten widths shared by all cost a quarter more. Extracted layouts with an area for each transistor and Monte Carlo runs are such circuits.
   Of the 174 rows of the final measurement only tiny ones are (`hussamp`, 14 sizes on 16 transistors); from 100 transistors up none has over 0.4 sizes a transistor, and the paper says so (held-out decks were not opened for this). Decks: `spice-work/unlike`. Branch `unlike-transistors`.
 
+- **An `.ac` of a small amplifier takes a fresh pivoted factor at its frequencies** (28 December): the op-amp of `research/sizing`, whose loop a coil of 1 GH opens, 31 thousand instructions a frequency, 19 thousand with a resistor in its place, for 17 unknowns. It is over half of a run of a search or a Monte Carlo there.
+
 ## Ours: open questions
 
 - **The operating point of `digital_pll` costs 86% of its run, and how much is a matter of the order in which the elements stand** (main 230f9ee8, one core): 25.0, 25.1, 29.0 and 62.5 G instructions for the whole run with the elements shuffled four ways, 35.7 as the deck has them, of which the point is 30.7 and the 165 time points 4.9. `caravel_clocking`: 12.3 of 17.0 G. Nobody has looked which rung of the climb it is. Found by `research-repeats`, 28 December.
