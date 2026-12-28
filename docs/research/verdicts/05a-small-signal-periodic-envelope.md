@@ -270,7 +270,9 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Improve or reopen.** Such circuits belong to `.pss`.
 - **Evidence.** measured, `research/balance/logs/g-evaluations.txt`.
 
-### pac-space One space of directions for all frequencies of a small signal about a period: TAKEN (after lin-hb-tables)
+### pac-space One space of directions for all frequencies of a small signal about a period: TAKEN
+
+**2026-12-28, built** (DECISIONS P19), with answers kept in place of directions: 9 to 15 vectors where the count below had 27 to 356, so nothing is paid on circuits that switch. 0.49 of the instructions of the whole analysis on the median at 41 frequencies, 0.37 at 121. The residual of rows over their sizes, which the count below used, is no measure of an error (1 to 13,000 times under it, answers 2e-9 off): the images are read behind one preconditioner now, and the answers are within 2.2e-12. The transposed solves of the noise, which nobody had counted, go as the forward ones: 18 to 24 of 41 solved.
 
 - **What it is.** Today every frequency has its own two factors of all samples and its own GMRES. The matrix is a straight line in `w`, so a product made at one frequency gives that of every other by a sum.
 - **Reasoning.** Published twice: Telichevesky, Kundert, White, DAC 1996 (766 products to 41 on 986 equations and 51 frequencies, 6,164 to 116 on 6,242); Gourary and others, DATE 2003, for harmonic balance and any preconditioner, the form taken here (10 to 40 times fewer products). r5-S12 closed the same idea for `.ac`, where nothing is left to save; here one frequency about the amplifier of 449 unknowns takes 4.2 G instructions.

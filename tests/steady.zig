@@ -536,6 +536,78 @@ test "PAC's sidebands are the collection's on the harmonic-balance orbit, and th
     }
 }
 
+test "a sweep about a period has its frequencies' own answers, and the same bytes on three workers" {
+    // Oracle: each frequency asked alone, which is solved from nothing: 1e-10 of the largest sideband, and of the noise, for
+    // both stop at 1e-12 of an answer. Four decades about a rectifier into a line, ten frequencies a decade: the ends, two that are
+    // solved in later rounds and two that are looked up in what the others found. Looked up without a look at what is left, they
+    // are 1e-3 off.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    // A line of twelve sections behind the diode: with a state or two the first round alone would span every answer.
+    const sections = 12;
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 1 + sections, .name_bytes = 64, .voltage_sources = 1, .waveform_values = 6, .resistors = sections, .capacitors = sections, .batches = 1 });
+    const input = b.node("in");
+    var node = b.node("n0");
+    const hertz: f64 = 1e9;
+    b.voltageWaveform(input, ground, .{ .sine = .{ .offset = 0.5, .amplitude = 1, .frequency = hertz } });
+    const q1 = try device.card(&b, .em1, .{ .bf = 100, .br = 2 }, 1);
+    q1.instance(&b, .{ input, input, node }, .{ .is = 1e-14 });
+    for (1..sections) |section| {
+        var name: [4]u8 = undefined;
+        const next = b.node(try std.fmt.bufPrint(&name, "n{d}", .{section}));
+        b.capacitor(node, ground, 0.5e-12);
+        b.resistor(node, next, 100 * @as(f64, @floatFromInt(section)));
+        node = next;
+    }
+    b.capacitor(node, ground, 1e-12);
+    b.resistor(node, ground, 10e3);
+    var circuit = try b.finish();
+    defer circuit.deinit();
+    const band: @FieldType(analyses.Module(.pac).Params, "sweep") = .{ .scale = .decade, .points = 10, .start = hertz / 1000, .stop = 10 * hertz };
+    const alone = [_]u32{ 0, 3, 11, 26, 39, 40 };
+    var signals: [1 + alone.len]analyses.Module(.pac).Params = undefined;
+    var noises: [1 + alone.len]analyses.Module(.pnoise).Params = undefined;
+    var queries: [2 * (1 + alone.len)]core.Query = undefined;
+    for (&signals, &noises, 0..) |*signal, *noise, at| {
+        const f = if (at == 0) 0 else band.frequency(alone[at - 1]);
+        const sweep = if (at == 0) band else @TypeOf(band){ .scale = .linear, .points = 1, .start = f, .stop = f };
+        signal.* = .{ .source = .from(0), .sweep = sweep };
+        noise.* = .{ .output = .from(1), .sweep = sweep };
+        queries[2 * at] = .{ .analysis = run.tagOf("pac"), .params = @intCast(at) };
+        queries[2 * at + 1] = .{ .analysis = run.tagOf("pnoise"), .params = @intCast(at) };
+    }
+    var reports: [2]run.Report = undefined;
+    for (&reports, [_]u32{ 1, 3 }) |*report, workers| {
+        var pool: exec.Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, workers, 3 * queries.len);
+        defer ledger.deinit(gpa);
+        report.* = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &queries,
+            .parameters = .{ .op = &.{.{}}, .pss = &.{.{ .period = 1 / hertz, .harmonics = 30 }}, .pac = &signals, .pnoise = &noises },
+            .machine = &machine,
+            .overrides = .{ .steady = .harmonic_balance },
+        });
+        for (report.statuses) |status| try testing.expectEqual(.complete, status);
+    }
+    for (reports[0].results, reports[1].results) |one, three| try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(one.data), std.mem.sliceAsBytes(three.data));
+    for (0..2) |kind| {
+        const whole = reports[0].results[kind].data;
+        const width = whole.len / 41;
+        for (alone, 1..) |index, at| {
+            const want = reports[0].results[2 * at + kind].data;
+            const got = whole[index * width ..][0..width];
+            var largest: f64 = 0;
+            // What stands beside a frequency is not an answer.
+            const first: usize = if (kind == 0) 2 else 1;
+            for (want[first..]) |value| largest = @max(largest, if (@abs(value) < 100) @abs(value) else 0);
+            for (want, got) |w, g| try testing.expectApproxEqAbs(w, g, if (@abs(w) < 100) 1e-10 * largest else 1e-9 * @abs(w));
+        }
+    }
+}
+
 test "what a period and a small signal about it have no room for is refused, and the most they have is run" {
     // Oracle: by hand, `spectral.samples_max` samples of a period, two for a harmonic and one for the mean, and as many
     // sidebands on each side as harmonics. The most of each comes to its end.

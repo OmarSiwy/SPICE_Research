@@ -88,7 +88,7 @@ const Space = struct {
     fn keep(space: *Space, found: []const bool) void {
         const first = space.kept;
         for (found, first..) |is, at| if (is) {
-            @memcpy(space.vector(space.directions, space.kept), space.vector(space.directions, at));
+            if (at != space.kept) @memcpy(space.vector(space.directions, space.kept), space.vector(space.directions, at));
             for ([2]f64{ 1, space.pump }, 0..) |weight, part| {
                 const image = space.vector(space.basis, 2 * at + part);
                 for (image) |*value| value.* *= weight;
