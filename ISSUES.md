@@ -20,6 +20,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
 - **A battery or an E source floating inside such a wire, and leaking BSIM4 gates on it:** 34 of 2,700 are refused.
 - **The operating point of `layout_100k`** (162,890 transistors) does not end in 1,500 s at 8 threads. The deck starts with `uic` and is not asked for it; its run is right.
+- **A buck converter has no periodic state here:** `BUCK` of `research/balance/decks.py`, a BSIM4 switch, a diode, a coil at 1 MHz. `.hb 1meg 32` gives up after 100 rounds, `.pss 1meg 256` in its second period, both aloud; `.tran` runs it.
 - **`.pss`, an `.sens` at a frequency and a sweep by `.dc` beside a node that only capacitors hold** may end without an answer. `.tf`, `.sens` at rest and `.hb` have theirs since 27 December (C20).
 
 ## Ours: slow, and by much

@@ -182,7 +182,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Kill under 1.5x on `amp_1k`.
 - **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost). Code: PLAN step 4.
 
-### lin-shooting-lanes Shooting carries sensitivity columns as lanes: TAKEN
+### lin-shooting-lanes Shooting carries sensitivity columns as lanes: DISCARDED
+
+**2026-12-28.** The columns go. One to six products with the period map do what one column an unknown did, on 16 circuits of 7 to 845 unknowns (cA08-mf): 2.5 to 3.4 times on something that is 20 to 90 times too dear.
 
 - **What it is.** Solve all columns of the monodromy update on one factor at once.
 - **Reasoning.** `flow.carry` calls the one-lane solve n times a step, 61% of a 100-stage run, although a shared-factor solve exists. DC sensitivity has the same fault.
@@ -190,6 +192,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost). Code: PLAN step 4.
 
 ### lin-hb-tables Harmonic transforms as packed tables: TAKEN
+
+**2026-12-28, build now.** Planned in round 5 and never built, while the balance it slows went from 8 to 32 harmonics at the least. In the core as a patch, 37 lines more: the same bytes on all 62 answers of `.hb` and 14 of `.pac` and `.hbnoise`; 0.50 of the instructions on the median, 0.28 at best, 0.548 on `hb_amplifier_1000` (its line there, 0.50, is missed), 0.34 for small signals (line 0.35, held by `.pac` on that amplifier with 0.331). In cycles more, for a division is dear: 0.37 on that amplifier, 0.46 on ten times as many. *Independent:* every unknown, so lanes now and the crew with it (hb-crew). [report](../../../research/balance/KILL.md), `logs/a-*.txt`.
 
 - **What it is.** Precompute the cosines and take harmonics as lanes, sums in sample order.
 - **Reasoning.** The scalar loop does an integer remainder per term and runs at one flop a cycle; transforms are about 60% of the solve region.

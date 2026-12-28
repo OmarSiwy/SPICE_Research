@@ -139,6 +139,10 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 ### cA08-mf Matrix-free shooting: TAKEN
 
+**2026-12-28, build now.** The size where it wins is any size. On the core's own period maps `(I - M) x = r` takes 1 to 6 Krylov steps, at 7 unknowns as at 845, for next to nothing of a start survives a period: at most 3 modes over a hundredth on 16 circuits. A prototype on `periodic/flow.zig` (every step's matrix and `C` kept, factored as the lanes of one replay, one sweep a product, the orbit moved by one more) takes 0.034 and 0.035 of today's instructions on 449 unknowns, 0.078 on 312, 0.011 on 845 (63.5 G to 0.69), 0.57 on 44 and 0.48 to 0.98 below; its line was 0.2 from 300 up and 1.1 below. The same orbit: apart by 9e-11 of the swing or less, but for a slow rectifier's 3.4e-3 of a ripple that is under `reltol` of its level. *To build:* some 130 lines, and the sensitivity columns, their kept paths and the dense update of `steady/shooting.zig` go once an oscillator's border is carried by the same products (4 steps on a ring, counted; not built). *Memory:* every step's factor, 257 times one matrix. *Independent:* the factors of all steps are lanes; the sweep is a chain. *Beside `.hb`* with lin-hb-tables and hb-march, `.pss` of 256 steps then takes 0.11 to 0.45 of the instructions on BSIM4 switches, a clocked pair and a ring mixer and 0.7 on a chain of 40 inverters and an amplifier driven by 0.5 V; it takes 1.2 to 2.4 times as many on gentler amplifiers, Gilbert cells, a smooth switched capacitor, a rectifier and six inverters. Not at equal error: 256 steps and 32 harmonics are what the cards take without a word. Telichevesky, Kundert, White, DAC 1995 (read). [report](../../../research/balance/KILL.md), `logs/e-free.txt`.
+
+**2026-12-28, both paths.** On a card the sweep is the chain that all steps at once (cA08-ms) also ends in: 1 to 6 sweeps a round is what that method would pay too.
+
 - **What it is.** Solve the shooting update by GMRES, each product one sweep through the period's stored factors.
 - **Reasoning.** GMRES took 4 to 11 iterations for 12 to 48 unknowns: it follows the number of slowly decaying modes, not the size. The dense update carries one column an unknown and stops at 2,000.
 - **Assumed; does it still hold?** Holds. Memory is every factor of the period.
@@ -156,6 +160,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 ### cA07-hb Harmonic balance, matrix-free, with the mean as preconditioner: TAKEN (pinned)
 
+**2026-12-28, where the time goes.** On 64 decks the two transforms alone take 0.75 of the instructions at the median, by an integer division a product (lin-hb-tables); on `hb_amplifier_1000` 61%, the devices 12, the check in time 43% of all evaluations. *Least by arithmetic* for that deck, 200 transistors and 7 harmonics: some 100 evaluations a transistor, 16 M instructions, and perhaps as much again for matrices and solves, for 584 M today; with lin-hb-tables 320, with a ladder besides 198. *Which solver for which circuit,* countable beforehand: a source with corners asks for `.pss` (RQ-39 stands); a round of 15 Krylov steps or more is the second sign, for `.pss` was the cheaper on all four such decks run both ways, and a node that is sampled and held is 5% off here with 64 harmonics; what is left is smooth and belongs here. A buck converter has an answer from neither.
+
 **2026-12-22, campaign (approximate).** Asked of transistors: how many harmonics. Its line, 1% of the swing at K = 8 on an amplifier, **fails** for pulse drive: 4.1% closed loop and 11.6% open loop at K = 8, under 1% only from K = 128 and 64. Newton takes 4 to 6 rounds at every K, so on a card the period costs a handful of dependent rounds whatever K is. Free rings are smooth enough: 6 to 16 harmonics for 1% ([r3-S4](05a-small-signal-periodic-envelope.md#r3-s4-warped-envelope-for-oscillators-taken)). For pulse-driven periodic states use [cA08-ms](04b-parallel-in-time.md#ca08-ms-multiple-shooting-taken). The clocked logic deck was not run. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Unknowns are the samples of one period; the derivative is a dense spectral matrix; GMRES preconditioned by the period's mean `G + jkwC`, one factor a harmonic.
@@ -165,6 +171,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Evidence.** measured, toy; built. [A07 3. The shared circuit](../sources/collection/analyses/07-harmonic-balance.md#3-the-shared-circuit); [r3 timescales 3.1 Harmonic](../sources/r3/timescales/REPORT.md#31-harmonic-balance-preconditioners-s3_periodicpy-a-measured-here); [r3 timescales 3.3 Oscillators](../sources/r3/timescales/REPORT.md#33-oscillators-s3_periodicpy-c-measured-here); [DECISIONS P4](../../DECISIONS.md#scheduler-and-planner). Code: `src/periodic/balance.zig`; example `harmonic_balance_krylov.py`.
 
 ### r3-S7 Two-level harmonic balance preconditioner: TAKEN
+
+**2026-12-28.** In `.hb`'s own Newton as well: hb-march, 0.28 of the instructions on 21 hard decks. And what replaces the chain on a card is found: segments, each from rest. Eight of them cost 1.24 times the steps, sixteen 1.53.
 
 - **What it is.** The mean preconditioner followed by a time-domain sweep.
 - **Reasoning.** On round 3's ladder of diodes 25 iterations against 73 at strong drive, each at three times the block solves: a tie, so it was left. On transistors that switch it is no tie: the mean alone does not arrive. Steps to 1e-12 of the answer in the small signal about six orbits of 129 samples, forward and transposed, on the engine's own matrices:
@@ -184,6 +192,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Evidence.** measured; built, 25 December 2026. Code: `src/periodic/conversion.zig`; `tests/frontend/periodic.zig`; [DECISIONS P6](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). [r3 timescales 3.1 Harmonic](../sources/r3/timescales/REPORT.md#31-harmonic-balance-preconditioners-s3_periodicpy-a-measured-here); [r3 timescales S7. Two-level](../sources/r3/timescales/REPORT.md#s7-two-level-hb-preconditioner-p12-hook-only).
 
 ### period-again A period that was found, run once more in time: TAKEN
+
+**2026-12-28.** 0.047 was the price beside transforms that took three quarters of a `.hb`. Without them it is 0.42 of all evaluations on the median, up to 0.94: hb-look.
 
 - **What it is.** Harmonic balance holds its equations at the samples and nowhere between. One period of the time loop from the start it found says what the circuit does with it: the mean and the first harmonic of each unknown, over its swing, against those of the samples. A warning from 0.3% on; no answer is changed.
 - **Reasoning.** The size of the last harmonic does not part right from wrong, and neither does the largest difference at one instant, a tenth of the swing at a right answer with sharp edges. A look of one step more than there are samples stands for most circuits; 1,024 steps decide where it is not kept, or where a source has more between the samples than in them. A linear circuit whose sources the samples hold needs none.
@@ -220,6 +230,79 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Improve or reopen.** None while the answer itself can be asked twice.
 - **Evidence.** measured; its line missed twice. `research/periodic/rough.py`, `rough-1.txt`, `rough-2.txt`.
 
+### hb-march The march behind the mean inside harmonic balance's Newton: TAKEN (build now)
+
+- **What it is.** r3-S7 for `.hb` itself: `(G_n + C_n / h) p_n = r_n + C_(n-1) p_(n-1) / h` behind the mean, from the 13th step of a round on and in every round after. Real matrices, the samples the lanes of one factor on the mean's order.
+- **Measured,** 28 December 2026, instructions less those of `.op`, one thread, on top of lin-hb-tables: 0.28 on the median of the 21 decks that take 15 steps a round or more (BSIM4 switches, a clocked pair, a ring mixer, pumped conductances, a rectifier), 0.05 on four of them, and an answer for one that had none (1 fF through 1 mS at 64 harmonics: 27.8 G instructions to fail, 0.29 G to end). Its line was 0.7. The other decks never reach the 13th step and keep their bytes: up to 1.066, on three linear ones of 1.2 M instructions, from the trial's own allocations; the line there was 1.05.
+- **Independent.** The march is a chain over the samples, and need not be one: from rest in each of 8 segments it takes 1.24 times the steps on the median (line 1.4), in 16 segments 1.53. So eight samples a time are eight lanes, or segments are tasks, or a card's threads: this answers what r3-S7 left open. One of the 21 decks, the switch on 20 fF at 32 harmonics, no longer converges with 8.
+- **What it does not mend.** The answer: 64 harmonics leave that switch 4.6% off as before, and `.pss` is the cheaper way there. The rounds: a chain of 40 inverters takes 66, the buck converter never ends. Starting them from a period in time did not help (hb-start).
+- **Improve or reopen.** The march's body stands in `conversion.zig` in complex form: one body for both.
+- **Evidence.** measured. `research/balance/logs/d-hb.txt`, `h-segments-*.txt`. Published before: Nastov, MIT thesis 1999 (abstract read).
+
+### hb-fast A fast transform between samples and harmonics: TAKEN (after hb-march)
+
+- **What it is.** `S = 2K + 1` is 65, 129, 257, which have no small factors; a few harmonics more give 75, 135, 225 or 243. A Stockham transform of factors 3 and 5 on eight real unknowns as four complex ones.
+- **Reasoning.** After lin-hb-tables and hb-march the transforms and `derive` still take 27, 28 and 29% at 65 samples and 63 to 66% at 129 and 257 (`logs/b-shares-after-a-and-d.txt`): over the lines of a tenth and a third that were to decide it. The kernel alone takes 0.18, 0.13 and 0.10 of the products of rows at 75, 135 and 225 samples, 4e-15 to 8e-15 apart. The core's own products are tighter than the kernel's, about 20 thousand instructions an unknown and step at 65, so 3 times there and about 6 at 129 is the honest expectation: 0.8 of a run at 65 samples, 0.5 at 129.
+- **What it opens.** NL35 stops at 100 harmonics for the transforms' cost and 401 samples. A thousand samples would be 14 times 65's cost here and not 240.
+- **Independent.** Every unknown: lanes, cores, a card.
+- **Assumed.** Not run in the core. It moves the last digits of every period, and the samples move with their number.
+- **Evidence.** measured, `research/balance/logs/b-kernel.txt`.
+
+### hb-ladder A ladder of harmonics: DISCARDED (as a rule for every circuit)
+
+- **What it is.** 8, 16, 32 harmonics, each from the answer before; it ends where doubling moved nothing by 1e-6 of its swing and the last quarter of the harmonics is under 1e-5 of it, and then P15's run in time is not needed, for the doubling has asked the same.
+- **Reasoning.** An amplifier asked for 7 harmonics is solved with 32: 260 evaluations a transistor and 194 for the check. With the ladder 199 in all, 84 at a tenth of the drive.
+- **Measured,** 28 December 2026. Right everywhere: no answer further from the truth, the lines of `kept.py` the same to the digits it prints. Two of its four lines missed: 1.02 of the evaluations on the median for 0.5, for only smooth waves end it, and 1.34 of the instructions at most for 1.25. The first form also ended by itself on a pulse that its few samples never saw; the sources are asked now.
+- **Improve or reopen.** The tail at 8 harmonics falls by a known rate: where it cannot be under 1e-5 at half the harmonics, go to the top at once. That costs a circuit that switches one cheap level. Not run: its one correction was spent.
+- **Evidence.** measured, `research/balance/logs/c-*.txt`.
+
+### hb-start Harmonic balance started from a period in time: DISCARDED
+
+- **What it is.** Oscillators start so; driven circuits start at rest in every sample.
+- **Reasoning.** Two decks gained (0.52 and 0.65, the switch on 20 fF), the others lost up to 1.8 times: eight rounds are thrown away, and a period from rest is not the orbit of a circuit with a slow output. The chain of inverters takes 65 more rounds from it, as from rest: its edges do not fit into 65 samples, so what Newton looks for is not what the circuit does.
+- **Improve or reopen.** Such circuits belong to `.pss`.
+- **Evidence.** measured, `research/balance/logs/g-evaluations.txt`.
+
+### pac-space One space of directions for all frequencies of a small signal about a period: TAKEN (after lin-hb-tables)
+
+- **What it is.** Today every frequency has its own two factors of all samples and its own GMRES. The matrix is a straight line in `w`, so a product made at one frequency gives that of every other by a sum.
+- **Reasoning.** Published twice: Telichevesky, Kundert, White, DAC 1996 (766 products to 41 on 986 equations and 51 frequencies, 6,164 to 116 on 6,242); Gourary and others, DATE 2003, for harmonic balance and any preconditioner, the form taken here (10 to 40 times fewer products). r5-S12 closed the same idea for `.ac`, where nothing is left to save; here one frequency about the amplifier of 449 unknowns takes 4.2 G instructions.
+- **Counted,** 28 December 2026, on the linearised orbits as the core has them, 129 or 257 samples: at 41 frequencies 0.12 to 0.47 of the products, 0.23 on the median (line 0.33); at 121 0.04 to 0.21, 0.08 on the median, for the number of products hardly grows. 7 to 18 frequencies are solved, the others only looked up. The largest error against a direct solve is 1.3e-13, 6e-14, 1e-11, 4e-14, 6e-14 and 2e-12 where today's way has 1.5e-13 to 5e-12.
+- **The price.** Directions kept: 27 to 356 vectors with two images each, 80 MB for the amplifier of 449 unknowns by arithmetic. The small problem is the cube of their number a frequency: nothing beside 58,000 complex entries, more than it saves on a clocked pair of 12 unknowns with 320 of them. There the old way must stay, chosen by `directions^3` against `steps x unknowns x samples`.
+- **Independent.** The first frequencies (both ends and the middle) are tasks; within a solve every unknown and harmonic; the small problems are one a frequency, all at once.
+- **Assumed.** Forward solves only were counted; the transposed ones of the noise have the same form. The amplifier was counted with 12 devices.
+- **Improve or reopen.** Truncating the space: Xu, Yang, Su, DAC 2025 (title only).
+- **Evidence.** counted, `research/balance/logs/f-*.txt`.
+
+### hb-crew The loops of a balance offered to the crew: TAKEN (with lin-hb-tables)
+
+- **What it is.** The owner's rule of 28 December: what is independent runs in parallel. In a Krylov step all is: each unknown's transform and derivative, each harmonic's solve, each row of a product, each block of a sum.
+- **Counted.** `hb_amplifier_10000`, 2,000 transistors, 4 threads: the calling thread has 85% of the instructions, a quarter of the evaluation among them; the other three evaluate and do nothing else. By Amdahl 1.17 times at 4 cores and never over 1.24; after lin-hb-tables, where it has 74%, 1.36 and never over 1.55.
+- **To build.** A cut by unknown of about 16 KB of samples a piece, one meeting a transform. A sum of products keeps its eight parts and adds blocks in order, or the bytes move with the workers.
+- **Assumed.** Not run. A Krylov step of 449 unknowns is some 7 M instructions, over a millisecond: far over a meeting's microsecond.
+- **Evidence.** counted, `research/balance/logs/today-and-a-by-thread.txt`.
+
+### hb-look A found period held against its equations between the samples: OPEN (prototype first)
+
+- **What it is.** P15 asks what the wave does between the samples by 66 steps in a row and often by 1,024 more. The equations can be asked there directly: `S` evaluations, lanes of one stage, no step waits for another.
+- **Counted.** The check is 0.42 of the evaluations of a `.hb` on the median, 0.41 on amplifiers, 0.53 on switches, 0.80 on pumped conductances: with hb-march it is the dearest part of them. In lanes and once it would be a tenth to a third of that.
+- **Assumed.** That a residual between the samples, seen through the mean, is as good a judge as the run. It is not where the mean knows nothing of the circuit; the march would have to stand behind it.
+- **Improve or reopen.** Line for a trial: `kept.py`'s answers judged no worse, at most a third of the check's instructions.
+- **Evidence.** counted, `research/balance/logs/h-segments-1.txt`.
+
+### hb-nodes Harmonics by node, and the linear part condensed: DISCARDED
+
+- **What it is.** Gourary and others, ICCAD 1999 (title and record only); piecewise balance is older.
+- **Reasoning.** Neither saves an evaluation. After the mean's solve the residual of a row whose conductances and charges stand still is zero, so with the Krylov vectors held as harmonics only the unknowns of devices need a transform: that has the gain of both and is a choice of layout for hb-fast. On 20 stages with 40 wire nodes each, 845 unknowns, the whole of transforms and derivative is what could go.
+- **Evidence.** argued from `research/balance/logs/b-shares-after-a-and-d.txt`.
+
+### hb-four .four answered by a periodic solve: DISCARDED
+
+- **What it is.** `.four` reads the last period of the deck's own `.tran`.
+- **Reasoning.** The transient is part of what the deck asks for: its waves are saved, and what is analysed is that period, settled or not. A periodic solve gives what an endless run would. On the suite's amplifiers the two agree to 0.0043 of the tolerance, since five periods settle them; behind a filter of ten periods they would not, and nothing in the deck says which it is. And the gain is under 4 times where it is right.
+- **Improve or reopen.** None. The guide may name `.hb` beside `.four`.
+- **Evidence.** counted, `research/balance/logs/today-pss.txt`.
+
 ### r3-P2pc Time-domain sweep alone as the preconditioner: DISCARDED
 
 **2026-12-22, campaign, both paths.** On a card: closed, counted: 48 to 65 iterations, and each is a sweep through the period's steps in a row, the worst shape for a card; the mean's block solves are independent.
@@ -251,6 +334,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Evidence.** measured. [r4 crossfield2 3. Koopman](../sources/r4/crossfield2/REPORT.md#3-koopman-operators-and-dynamic-mode-decomposition); [build brief 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research).
 
 ### cA09-pac Periodic AC and noise on the conversion matrix: TAKEN
+
+**2026-12-28.** 41 frequencies about the amplifier of 449 unknowns take 172 G instructions, 90 times its `.hb` with as many harmonics: 129 samples for 7 Krylov steps, two factors of all samples a frequency, and transforms at two thirds of it. lin-hb-tables takes it to 0.33, the same bytes; pac-space to a quarter of the products and fewer.
 
 - **What it is.** Linearise about the periodic orbit; one complex system of all samples a frequency gives every sideband, its transpose every noise source with folding.
 - **Reasoning.** Agrees with a two-tone transient to five digits for one linear solve against 24,000 steps. The noise figure, once "not independently verified", now has two more in-house routes.

@@ -1,0 +1,4 @@
+hb_amplifier_1000 main-230f9ee8/circuit-spice least cycles of five: 401122390
+hb_amplifier_1000 balance-a/bin/circuit-spice least cycles of five: 147332626
+hb_amplifier_10000 main-230f9ee8/circuit-spice least cycles of five: 4660275130
+hb_amplifier_10000 balance-a/bin/circuit-spice least cycles of five: 2140017938

@@ -363,7 +363,6 @@ cA04-pz	bound 0% of a transient: it serves another analysis, and is not judged t
 D-SS8	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 cA08-mf	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 D-P3s	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
-lin-shooting-lanes	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 lin-hb-tables	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 r3-S7	built: `.pac`, `.hbac`, `.pnoise`, `.hbnoise`	closed, argued: a chain through the samples; the mean stays there
 hb-line	open: an analysis the core refuses for such circuits, no saving of time	open: as on a processor
@@ -575,3 +574,8 @@ D-D7	closed, argued: a declaration without a caller is a promise nobody keeps; i
 V11	closed, argued: with D-D7	the same
 start-at-once	taken	does not apply: which workers the command starts is the host's
 cards-in-pairs	taken	does not apply: planning, names and set-up are the host's
+hb-ladder	closed, measured: 1.02 on the median; right only for smooth waves, by a rule not run	closed: a level is a round that waits, so it makes the chain longer to save lanes, which a card has
+hb-start	closed, measured: 1.09 for 0.6	closed: a period in time is a chain of steps, the thing a card has balance to avoid
+hb-nodes	closed, argued: no evaluation saved; what is left comes with hb-fast	closed, argued: harmonics a node of different number are lanes of different length
+hb-four	closed, argued: it answers another question	closed, argued: it answers another question
+lin-shooting-lanes	closed, measured: 1 to 6 products replace the columns	closed, counted: 1 to 6 sweeps in a row against one of as many columns, which a card could take side by side but need not

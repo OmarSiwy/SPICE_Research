@@ -45,3 +45,12 @@ building if they are at most 20 on the median and at most 40 from 300 unknowns u
 whole march) no longer converges. **E.** Counted, 1 to 6 Krylov steps (`logs/e-krylov.txt`), and built as a prototype: 0.034, 0.035, 0.011 and 0.078 of today's `.pss` from 300
 unknowns up, 0.48 to 0.98 below, the same orbit: holds. The largest difference, 3.4e-3 of the ripple of a rectifier with a slow output, is under `reltol` of its level.
 *Corrected:* the buck converter has no answer by `.pss` either (`logs/today-pss.txt` says so); a message of mine to the lead had it otherwise.
+
+**B.** After A and D the transforms and `derive` are 27 to 29% of `.hb` at 65 samples and 63 to 66% at 129 and 257 (`logs/b-shares-after-a-and-d.txt`): over both limits, so it stays open. A kernel
+alone (`fast_transform.zig`) takes 0.18, 0.13 and 0.10 of the products of rows at 75, 135 and 225 samples: its line, that share halved, holds there; it was not run in the core.
+**F.** 0.23 of the products on the median at 41 frequencies, 0.08 at 121, errors no larger than today's but on the ring mixer (1e-11 for 4e-12): holds, counted in numpy on the core's own matrices.
+
+**The patches,** each against the tree of this branch (6a54b8a3 under `src/`): `a-lanes.patch` alone is what would be built, and `test-solver`, the suites' `balance.`, `steady.` and
+`periodic` tests and the style check end with 0 on it (`research/hotpath/linear`, which no build step names, still makes the old table). `counts.patch` prints rounds and steps.
+`d-march.patch` holds A, the counts and the march (`BAL_MARCH`, `BAL_SEGMENTS`); `g-start.patch` that and the start; `c-ladder.patch` A and the ladder; `e-free.patch` the counts and shooting by
+products (`BAL_FREE=1`; one driven lane); `dump.patch` the counts and the matrices for `krylov_shooting.py` and `sweep.py` (`BAL_MAP`, `BAL_ORBIT`).

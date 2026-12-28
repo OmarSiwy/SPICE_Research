@@ -7,6 +7,15 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: where `.hb`, `.pss` and `.pac` spend their time, 64 decks | transforms 0.75 of `.hb` on the median, by a division a term; `.pss` 19.6 G instructions on 449 unknowns for its dense update; 41 frequencies about an amplifier 172 G | `research/balance/logs/today-*.txt`, cA07-hb |
+| open: the transforms in lanes, the same bytes | `.hb` 0.50 on the median, small signals 0.34; planned since round 5 | lin-hb-tables, `research/balance/a-lanes.patch` |
+| open: matrix-free shooting | 1 to 6 products; 0.034, 0.078, 0.011 of `.pss` on 449, 312 and 845 unknowns | cA08-mf, `research/balance/e-free.patch` |
+| open: the march in `.hb`'s Newton, whole and in segments | 0.28 on 21 hard decks; 8 segments 1.24 times the steps, 16 of them 1.53 | hb-march, `research/balance/d-march.patch` |
+| open: one space of directions for a sweep about a period | 0.23 of the products at 41 frequencies, 0.08 at 121 | pac-space, `research/balance/sweep.py` |
+| open: a fast transform of 75, 135 and 225 samples, the kernel alone | 0.18, 0.13 and 0.10 of products of rows | hb-fast, `research/balance/fast_transform.zig` |
+| out: a ladder of harmonics for every circuit | 1.02 of the evaluations on the median; 0.26 to 0.45 on amplifiers up to 0.1 V | hb-ladder |
+| out: `.hb` started from a period in time | 1.09 of the evaluations for a line of 0.6 | hb-start |
+| fault: a buck converter has no answer by `.hb` nor by `.pss` | 100 rounds and 17.6 G instructions to say so by `.hb`; a step's Newton fails in the second period of `.pss`; `.tran` runs it | `BUCK` in `research/balance/decks.py`, ISSUES.md |
 | in: no work grows with the pairs of cards | `logic_10k` with a width a transistor 104 G instructions to 15.4; alike ones as before, the same bytes on the ledger's 30 typed and read lines; thirteen kinds of element, 2,000 cards against 1,000: at most 2.02 times | UC1, cards-in-pairs, branch `unlike-transistors` |
 | measured: the final measurement, 7040abab as typed against ngspice 47 at its fastest right setting | one core, up to four, as typed: `logic_10k` 36.4, 67.3, 56.4; `drawn_10k_2ns` 13.2, 25.6, 24.3; `logic_10k_awake` 6.4, 13.2, 13.6; 1,000 FinFETs at the right delay 11.0, 13.8, 13.8; five headlines not decided after two passes; 159 of 174 circuits, medians 2.28, 2.44, 2.29, below the floor of 3, two lost, none slower | `docs/paper/results.md`, `research/final` |
 | fault, of the harness: piece 3 of `all` died of "Text file busy" | the program's copy was written over the file of the turn before; mended, and its 20 circuits ran at 07:14: the medians up to four cores and as typed fell from 2.55 and 2.47 to 2.44 and 2.29 | `research/final/README.md` |
