@@ -97,11 +97,8 @@ for label, worth in (("**Median, times faster than ngspice**", lambda g: f"**{st
     line = next(line for line in text.split("\n") if line.startswith(f"| {label} |"))
     expect(label, [c.strip() for c in line.split("|")[2:5]], [worth(list(by.values())) for by in gains.values()])
 expect("the lost ones", sorted(re.findall(r"`([\w.]+)`", re.search(r"\*\*Lost: (.*?)\*\*", text)[1])), sorted(n for n, g in gains["t1"].items() if g == 0))
-whole = {n: run for n, run in void.items() if all(sum(counts(r) for r in run if r["way"] == w) >= 3 for w in COLUMN)}
-expect("the medians with the void piece's finished", re.search(r"finished circuits the medians are ([\d., ]+) instead", text)[1],
-       ", ".join(f"{statistics.median([*gains[w].values(), *(0 if lost(run) else ratio(run, w) for run in whole.values())]):.2f}" for w in COLUMN))
 expect("circuits measured", int(re.search(r"(\d+) are measured here", text)[1]), len(circuits))
-expect("circuits of the void piece that finished", int(re.search(r"(\d+) of its circuits had all", text)[1]), len(whole))
+expect("circuits whose piece did not end", len(void), 0)
 long = {m[1]: m[0].split(" | ") for m in re.finditer(r"(?m)^\| `(\w+\.\w+)` \| .*$", text)}
 expect("circuits in the long table", sorted(long), sorted(circuits))
 for name, cells in long.items():
@@ -121,7 +118,9 @@ expect("logic_1k_line", re.search(r"ours is ([\d.]+)% rms off, over the limit of
 expect("buck_converter", re.search(r"swing is (\d+)% off in ours and (\d+)% in ngspice.*?([\d.]+)% rms for our ([\d.]+)\.", text).groups(), (f"{100 * off(buck, 't1')[1]:.0f}", f"{100 * off(buck, 's1')[1]:.0f}", f"{100 * off(buck, 's1')[0]:.1f}", f"{100 * off(buck, 't1')[0]:.1f}"))
 expect("logic_10k_mos1", re.search(r"core \((\d+) times\). Ours is ([\d.]+)% rms off and its swing (\d+)%, ngspice ([\d.]+)% and (\d+)%", text).groups(),
        (f"{ratio(mos, 't1'):.0f}", f"{100 * off(mos, 't1')[0]:.2f}", f"{100 * off(mos, 't1')[1]:.0f}", f"{100 * off(mos, 'n1')[0]:.2f}", f"{100 * off(mos, 'n1')[1]:.0f}"))
-expect("grid_1m among all circuits: ngspice on one core alone", "asked on one core alone here" in text, {r["way"] for r in circuits["grid_1m.op"] if r["way"] in CORES} == {"n1"})
+expect("ngspice on one core alone", sorted(re.findall(r"`([\w.]+)`", re.search(r"On ([^\n]*?) ngspice was asked on one core alone here", text)[1].split(" On ")[-1])), sorted(n for n, run in circuits.items() if all(CORES.get(r["way"], 1) == 1 for r in run)))
+expect("logic_10k_mos1's place", re.search(r"the ([\w ]+?) gain on one core", text)[1], ("largest", "second largest", "third largest", "fourth largest")[sum(g > gains["t1"]["logic_10k_mos1.tran"] for g in gains["t1"].values())])
+expect("none slower that is right", min(g for by in gains.values() for g in by.values() if g) >= 1, "No circuit that we get right is slower" in text)
 # numbers.tsv: ours, ngspice's and the gain of every line that comes from here.
 head, *rows = (line.rstrip("\n").split("\t") for line in open(HERE + "/../../docs/paper/numbers.tsv") if not line.startswith("#"))
 mine = [r for r in (dict(zip(head, row)) for row in rows) if r["page"] == "docs/paper/results.md"]
@@ -134,6 +133,9 @@ for r in mine:
     run = by[int(re.search(r"pass (\d)", r["remark"])[1]) - 1 if "pass " in r["remark"] else -1][1]
     way = "typed" if "as typed" in r["remark"] else "t" + r["cores, ours"]
     gain, ours = ratio(run, way), of(run)[0][way]
+    last = of(by[-1][1])[0]
+    undecided = not r["circuit"].startswith("all ") and any({w, c} <= last.keys() and abs(last[c] / last[w] - 1) > 0.01 for w, c in (("t1", "c1"), ("t4", "c4")))
+    expect(f"numbers.tsv, {r['circuit']}, {way}, how it may be quoted", r["alone"], "range" if undecided else "ALONE" if run is by[-1][1] else "first pass")
     seen[way] += not r["circuit"].startswith("all ") or gains[way][r["circuit"][4:]] == gain
     expect(f"numbers.tsv, {r['circuit']}, {way}", (r["ours, s"], r["rival, s"], r["gain"]), (f"{ours:.4g}", f"{gain * ours:.4g}", f"{gain:.3g}"))
     expect(f"numbers.tsv, {r['circuit']}, {way}, spread", r["spread, ours"].split(" s,")[0], "{:.4g} to {:.4g}".format(min(of(run)[1][way]), max(of(run)[1][way])))

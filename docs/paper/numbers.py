@@ -5,6 +5,7 @@
     python3 docs/paper/numbers.py marked     the rows that lack something
     python3 docs/paper/numbers.py <words>    the rows that hold every word
 
+A number whose `alone` says "range" may be quoted too, and only as a range: its two passes with the spread of each, for two runs of the same thing in it lay over 1% apart (the final measurement of 28 December 2026, the lead's word).
 A number may be quoted when it has all of these: its circuit, both waveforms looked at by a named script, a machine that `timed.sh` called ALONE, the
 commit of our engine, and of a transient the share of its transistors that switch, which stands in the same line wherever the number is quoted. `numbers.tsv` has one row a circuit, number of cores, rival and engine; a number that several pages repeat stands
 once, at the page or log it comes from. `lacks` names what is missing; such a row is marked and stays. `switching` is that share: the
@@ -26,7 +27,7 @@ def table(path):
 
 
 def lacks(row):
-    return ", ".join(name for name, missing in (("the rival's faster solver", "not the faster solver" in row["remark"]), ("waveforms", row["waveforms"] != "yes" or not row["looked at by"]), ("ALONE", row["alone"] != "ALONE"),
+    return ", ".join(name for name, missing in (("the rival's faster solver", "not the faster solver" in row["remark"]), ("waveforms", row["waveforms"] != "yes" or not row["looked at by"]), ("ALONE", row["alone"] not in ("ALONE", "range")),
                                                 ("engine", not re.match(r"[0-9a-f]{7,40}\b", row["engine"])),
                                                 ("the share that switches", (row["what"].startswith("tran") or row["circuit"].endswith(".tran")) and not row["switching"])) if missing)
 
@@ -60,7 +61,7 @@ def main():
                 print(" | ".join(r.get(k, "") for k in ("circuit", "what", "rival", "cores, ours", "gain", "engine", "alone", "switching", "page", "lacks", "remark")))
         return bool(wrong)
     marked = [r for r in rows if r["lacks"]]
-    print(f"{len(rows)} numbers, {len(rows) - len(marked)} that may be quoted, {len(marked)} marked")
+    print(f"{len(rows)} numbers, {len(rows) - len(marked)} that may be quoted, {sum(r.get('alone') == 'range' for r in rows)} of them as a range alone, {len(marked)} marked")
     for name, count in collections.Counter(r["lacks"] for r in marked).most_common():
         print(f"  {count:5} lack {name}")
     print("by page: numbers, marked")

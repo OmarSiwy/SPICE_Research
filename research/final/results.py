@@ -11,6 +11,7 @@ import os
 import re
 import statistics
 import sys
+import time
 
 sys.dont_write_bytecode = True
 import final
@@ -135,7 +136,8 @@ def gains_of(every, w, most):
 
 
 def rows(passes, every):
-    """numbers.tsv's columns; a first pass that has a second, and a ratio not decided, are marked, so that `numbers.py` does not let them be quoted as they stand."""
+    """numbers.tsv's columns; both passes of a row that is not decided are a "range", and the first pass of one that is decided in its second is marked, so that nobody quotes it."""
+    ranges = [row for row, runs in passes.items() if word(runs[-1], *final.measured(runs[-1]))]
     lines = [(row, of, k, len(runs)) for row, runs in passes.items() if row != "layout_rw" for k, of in enumerate(runs, 1)] + [("all " + name, of, 1, 1) for name, of in sorted(every.items())]
     for row, of, k, last in lines:
         middle, judges = final.measured(of)
@@ -150,28 +152,25 @@ def rows(passes, every):
                 continue
             best = final.rival(of, middle, most)[0]
             say = word(of, middle, judges) if headline else ""
-            alone = "first pass" if k < last else "NOT DECIDED" if say else "ALONE"
+            alone = "range" if row in ranges else "first pass" if k < last else "ALONE"
             seen = bool(judges.get(w) and judges[w]["error"])
             apart = copies(middle)
             remark = ", ".join(x for x in ("as typed" if w == "typed" else "", f"pass {k} of {last}" if headline else "", say, "copies " + " and ".join(f"{1 + a:.3f}" for a in apart.values()), "held out" if name.split(".")[0] in HELD else "") if x)
-            lacks = ", ".join(x for x, no in (("waveforms", not seen), ("ALONE", alone != "ALONE"), ("the share that switches", kind == "tran" and not share)) if no)
+            lacks = ", ".join(x for x, no in (("waveforms", not seen), ("ALONE", alone == "first pass"), ("the share that switches", kind == "tran" and not share)) if no)
             yield [row, kind, f"ngspice 47 {NAMES[best]}", {"t1": "1", "t4": "4"}.get(w) or ("4" if final.few(path) else "8"), str(count_of(best)), f"{middle[w]:.4g}", f"{middle[best]:.4g}", f"{gain:.3g}", ENGINE, "yes" if seen else "no",
                    "research/final/final.py" + (", look.py" if headline else ""), alone, "docs/paper/results.md", share, remark, lacks, spread(of[w]), spread(of[best])]
     of, night = passes["layout_rw"][-1], json.load(open(HERE + "/night/n1.json"))["wall"]
     ours = final.measured(of)[0]["t1"]
-    yield ["layout_rw", "tran", "ngspice 47 KLU", "1", "1", f"{ours:.4g}", f"{night:.4g}", f"{night / ours:.3g}", ENGINE, "yes", "research/final/look.py", "not in turns", "docs/paper/results.md", SWITCH["layout_rw"],
-           "ngspice's side is one whole run of 27 December, research/final/night, beside other work; no careful run", "ALONE", spread(of["t1"]), "1 run"]
+    yield ["layout_rw", "tran", "ngspice 47 KLU", "1", "1", f"{ours:.4g}", f"{night:.4g}", f"{night / ours:.3g}", ENGINE, "yes", "research/final/look.py", "beside other work", "docs/paper/results.md", SWITCH["layout_rw"],
+           "ngspice's side is one whole run, research/final/night, not in turns with ours: likely too high, by how much is not known; no careful run", "ALONE", spread(of["t1"]), "1 run"]
 
 
-def page(passes, every, void, said):
+def page(passes, every):
     """docs/paper/results.md. What is said of the waveforms is looks.txt's."""
     old, looks = final.records(), open(HERE + "/looks.txt").read()
     night, night_b = (json.load(open(f"{HERE}/night/{n}.json")) for n in ("n1", "n1b"))
     planned = list(final.circuits())
     third = [n for k, n in enumerate(planned) if k % 8 == 3]
-    never = [n for n in third if n not in void]
-    whole_ = {n: of for n, of in void.items() if all(len(seconds(of.get(w, []))) >= 3 for w in ("t1", "t4", "typed"))}
-    part = [n for n in void if n not in whole_]
     out = {"ours": [], "ngspice": [], "neither": [], "elsewhere": []}
     for name, record in old.items():
         if name not in planned:
@@ -189,6 +188,8 @@ def page(passes, every, void, said):
     line, buck, mos1 = (final.measured(every[n + ".tran"]) for n in ("logic_1k_line", "buck_converter", "logic_10k_mos1"))
     pct = lambda j: f"{100 * j['error'][1]:.2f}%"
     steps = {w: every["logic_1k_line.tran"][w][0]["points"] for w in ("t1", "n1")}
+    serial = [n for n, of in every.items() if not any(count_of(w) > 1 for w in of if w in SETTINGS)]
+    rank = sorted(gains["t1"], key=gains["t1"].get, reverse=True).index("logic_10k_mos1.tran")
     near = [n for n, g in gains["t1"].items() if g and g - 1 <= max(abs(a) for a in copies(final.measured(every[n])[0]).values())]
     unjudged = [n for n, of in every.items() if not final.measured(of)[1].get("typed")]
     both = [n for n, of in every.items() if (j := final.measured(of)[1].get("typed")) and j["error"] and j["error"][1] > final.WRONG and gains["t1"].get(n)]
@@ -217,11 +218,11 @@ Seconds: the median, in brackets the least and the most of the turns that count;
 
 """ + "\n".join(headlines(passes)) + f"""
 
-**Not decided, also after the second pass: {tick(undecided)}.** They are given with both passes and their spread, and are not to be quoted without that word. Where a row was repeated the passes can lie further apart than the copies within one: `drawn_10k_2ns` on one core took ours {sec(final.measured(passes['drawn_10k_2ns'][0])[0]['t1'])} s in the first pass and {sec(last['drawn_10k_2ns'][0]['t1'])} s in the second, `grid_1m` {sec(final.measured(passes['grid_1m'][0])[0]['t1'])} and {sec(last['grid_1m'][0]['t1'])}. In the second pass of `drawn_10k_2ns` ngspice's fastest on up to four, `n4`, has one turn that counts.
+**Not decided, also after the second pass: {tick(undecided)}.** They are quoted as a range: both passes, with their spread. Where a row was repeated the passes can lie further apart than the copies within one: `drawn_10k_2ns` on one core took ours {sec(final.measured(passes['drawn_10k_2ns'][0])[0]['t1'])} s in the first pass and {sec(last['drawn_10k_2ns'][0]['t1'])} s in the second, `grid_1m` {sec(final.measured(passes['grid_1m'][0])[0]['t1'])} and {sec(last['grid_1m'][0]['t1'])}. In the second pass of `drawn_10k_2ns` ngspice's fastest on up to four, `n4`, has one turn that counts.
 
 **What the command chooses by itself is not always its best.** On {tick(slower)} the command as typed is slower than with `threads=4`. The three of 10,000 transistors were given eight cores, `pll_settled` and `pll` four; why was not looked into.
 
-**`layout_rw`, 162,890 extracted transistors over 19.4 ns, was not timed in turns with ngspice.** ngspice's side is a run of its own, once, on one core beside other work, on the afternoon of 27 December: {night['wall']:,.0f} s as it comes, {night_b['wall']:,.0f} s with `bypass=1`. Ours takes {sec(rw['t1'])} s on one core, {sec(rw['t4'])} on four and {sec(rw['typed'])} as typed. On one core that is {night['wall'] / rw['t1']:.1f} times; on more there is no ratio, for ngspice never ran it on four threads. The ratio is likely too high: ngspice ran slower on that afternoon's machine than at night (`asap7_1000` {day:.2f} s at 17:35 for {by_night:.2f} in the night, {100 * (day / by_night - 1):.0f}% more).
+**`layout_rw`, 162,890 extracted transistors over 19.4 ns, was not timed in turns with ngspice.** ngspice's side is a run of its own, once, on one core beside other work, on the afternoon of 27 December: {night['wall']:,.0f} s as it comes, {night_b['wall']:,.0f} s with `bypass=1`. Ours takes {sec(rw['t1'])} s on one core, {sec(rw['t4'])} on four and {sec(rw['typed'])} as typed. On one core that is {night['wall'] / rw['t1']:.1f} times; on more there is no ratio, for ngspice never ran it on four threads. The ratio is of a run beside other work and likely too high, by how much is not known; the one example we have is `asap7_1000`, which took ngspice {day:.2f} s that afternoon and {by_night:.2f} in the night, {100 * (day / by_night - 1):.0f}% more.
 
 ## 2. All circuits
 
@@ -237,9 +238,9 @@ The coverage table has {len(old)} rows, each an analysis of a circuit. {len(ever
 
 **Lost: {tick(lost)}.** `logic_1k_line`: ours is {pct(line[1]['typed'])} rms off, over the limit of 0.5%, and ngspice {pct(line[1]['n1'])}. Its {line[0]['n1'] / line[0]['t1']:.0f} times on one core is no win: ours went through the run in {steps['t1']:,} points, ngspice in {steps['n1']:,}. `buck_converter`, held out: one node's swing is {100 * buck[1]['typed']['swing']:.0f}% off in ours and {100 * buck[1]['s1']['swing']:.0f}% in ngspice, so ours is wrong; ngspice is wrong there as well, {100 * buck[1]['s1']['error'][1]:.1f}% rms for our {100 * buck[1]['typed']['error'][1]:.1f}.
 
-**Right by a hair:** `logic_10k_mos1`, the second largest gain on one core ({gains['t1']['logic_10k_mos1.tran']:.0f} times). Ours is {pct(mos1[1]['typed'])} rms off and its swing {100 * mos1[1]['typed']['swing']:.0f}%, ngspice {pct(mos1[1]['n1'])} and {100 * mos1[1]['n1']['swing']:.0f}%. Both miss the limits, so the rule calls neither wrong. Do not quote its gain. {len(both)} circuits in all are over 0.5% in ours and count, because ngspice is about as far off: {tick(both)}.
+**Right by a hair:** `logic_10k_mos1`, the {('largest', 'second largest', 'third largest', 'fourth largest')[rank]} gain on one core ({gains['t1']['logic_10k_mos1.tran']:.0f} times). Ours is {pct(mos1[1]['typed'])} rms off and its swing {100 * mos1[1]['typed']['swing']:.0f}%, ngspice {pct(mos1[1]['n1'])} and {100 * mos1[1]['n1']['swing']:.0f}%. Both miss the limits, so the rule calls neither wrong. Do not quote its gain. {len(both)} circuits in all are over 0.5% in ours and count, because ngspice is about as far off: {tick(both)}.
 
-**Measured and in no median.** """ + " ".join(f"{k[0].upper() + k[1:].replace(', in no median', '')}: {tick(v)}{' (up to four and as typed)' if k not in why['t1'] else ''}." for k, v in (why["t1"] | why["t4"]).items() if k != "ours wrong") + f""" `mcnc_latch` belongs there because both settings of ngspice miss the limit ({pct(final.measured(every['mcnc_latch.tran'])[1]['s1'])} rms for our {pct(final.measured(every['mcnc_latch.tran'])[1]['typed'])}). On `caravel_clocking` and `caravel_clocking_use` the two programs start from different points, some nets 1.2 V apart, and which is at rest is open; we claim nothing there. On `grid_1m` ngspice was asked on one core alone here, for the old table had no run of it on four threads; the headline of the same name has them.
+**Measured and in no median.** """ + " ".join(f"{k[0].upper() + k[1:].replace(', in no median', '')}: {tick(v)}{' (up to four and as typed)' if k not in why['t1'] else ''}." for k, v in (why["t1"] | why["t4"]).items() if k != "ours wrong") + f""" `mcnc_latch` belongs there because both settings of ngspice miss the limit ({pct(final.measured(every['mcnc_latch.tran'])[1]['s1'])} rms for our {pct(final.measured(every['mcnc_latch.tran'])[1]['typed'])}). On `caravel_clocking` and `caravel_clocking_use` the two programs start from different points, some nets 1.2 V apart, and which is at rest is open; we claim nothing there. On {tick(serial)} ngspice was asked on one core alone here, for the old table had no run of it on four threads; the headlines `grid_1m` and `ibmpg6` have them.
 
 **In the median and not judged: {tick(unjudged)}.** Their careful run stops short, so no waveform says who is right. The two programs' answers lie {' and '.join(f"{100 * next(l[0]['beside ours'][1] for l in every[n].values() if l[0].get('beside ours')):.2f}%" for n in unjudged)} rms apart. Without them the medians are """ + ", ".join(f"{statistics.median(v for n, v in g.items() if n not in unjudged):.2f}" for g in gains.values()) + f""".
 
@@ -248,9 +249,8 @@ The coverage table has {len(old)} rows, each an analysis of a circuit. {len(ever
 - {len(out['ngspice'])} that ngspice does not end: {tick(out['ngspice'])}. Ours ends them, by our program of ad266708 on 26 December, not asked again; they are in no median.
 - {len(out['neither'])} that neither ends: {tick(out['neither'])} (section 5).
 - {len(out['elsewhere'])} held out, whose decks lie elsewhere: {tick(out['elsewhere'])}.
-- {len(third)} of piece 3. `all` runs in eight pieces, every eighth circuit in one; piece 3 ended at 04:37 with exit 1 after a fault of the harness, not of either program: it wrote the program's copy over the file of the turn before, which the kernel still held as running ("Text file busy"). So the whole piece is void. {len(whole_)} of its circuits had all their turns: {tick(whole_)}. {tick(part)} had two of three. {len(never)} never began: {tick(never)}.
 
-**What the void piece hides.** It was not chosen by any result, but it flatters us. With its {len(whole_)} finished circuits the medians are """ + ", ".join(f"{statistics.median(gains_of(every | whole_, w, m).values()):.2f}" for w, m in AGAINST) + f""" instead of {", ".join(f"{statistics.median(g.values()):.2f}" for g in gains.values())}.
+Piece 3 of the eight that `all` runs in, {len(third)} circuits, ran at another hour, from {time.strftime("%H:%M", time.localtime(next(iter(every[third[0]].values()))[0]["run"]))} on, for its first run had ended in a fault of the harness.
 
 ## 3. Accuracy
 
@@ -283,7 +283,9 @@ Against a careful run: tight tolerances and a tenth to a fortieth of the longest
 if __name__ == "__main__":
     passes, every, void, said = load()
     if sys.argv[1:] == ["page"]:
-        print("\n".join(page(passes, every, void, said)))
+        if void:
+            sys.exit(f"void, and so in no number: {', '.join(void)}")
+        print("\n".join(page(passes, every)))
     elif sys.argv[1:] == ["again"]:
         for row, runs in passes.items():
             middle, judges = final.measured(runs[-1])

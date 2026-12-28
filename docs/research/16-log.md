@@ -7,8 +7,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| measured: the final measurement, 7040abab as typed against ngspice 47 at its fastest right setting | one core, up to four, as typed: `logic_10k` 36.4, 67.3, 56.4; `drawn_10k_2ns` 13.2, 25.6, 24.3; `logic_10k_awake` 6.4, 13.2, 13.6; 1,000 FinFETs at the right delay 11.0, 13.8, 13.8; five headlines not decided after two passes; 139 of 174 circuits, medians 2.28, 2.55, 2.47, below the floor of 3, two lost, none slower | `docs/paper/results.md`, `research/final` |
-| fault, of the harness: piece 3 of `all` died of "Text file busy" | the program's copy was written over the file of the turn before; 20 circuits are void, and with the 12 of them that had finished the medians are 2.23, 2.25, 2.21; mended, not run again | `research/final/README.md` |
+| measured: the final measurement, 7040abab as typed against ngspice 47 at its fastest right setting | one core, up to four, as typed: `logic_10k` 36.4, 67.3, 56.4; `drawn_10k_2ns` 13.2, 25.6, 24.3; `logic_10k_awake` 6.4, 13.2, 13.6; 1,000 FinFETs at the right delay 11.0, 13.8, 13.8; five headlines not decided after two passes; 159 of 174 circuits, medians 2.28, 2.44, 2.29, below the floor of 3, two lost, none slower | `docs/paper/results.md`, `research/final` |
+| fault, of the harness: piece 3 of `all` died of "Text file busy" | the program's copy was written over the file of the turn before; mended, and its 20 circuits ran at 07:14: the medians up to four cores and as typed fell from 2.55 and 2.47 to 2.44 and 2.29 | `research/final/README.md` |
+| decided: a headline that is not decided after two passes is printed, as a range | both passes with the spread of each; `numbers.py` calls it so. `layout_rw` stays marked until ngspice has had one run alone | the lead, 28 December; `docs/paper/OUTLINE.md` |
 | fault, of the table: a circuit we get wrong was in no median where ngspice is wrong too | `buck_converter`: it hid as "ngspice failed here"; ours is judged first now, and it counts as lost | `outcome` in `research/final/final.py` |
 
 ## 27 December 2026
