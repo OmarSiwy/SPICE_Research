@@ -292,3 +292,28 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **What.** The next run to the worker that is free, in place of equal parts fixed before.
 - **Measured, 28 December 2026.** Twelve turns A B B A, 16 threads, a loaded machine: 0.94 (8,001 runs at rest), 0.93 (`.ac`), 0.87 (in time), 0.97 (666 transistors), the same bytes. The line asked for 0.90 on two of four.
 - **Reopen.** It is ten lines and lost nowhere: worth them on a processor with fast and slow cores, or where runs differ in length. A quiet machine of equal cores was not asked. **On a card.** Does not apply. [Record](../../../research/parallel/README.md).
+### rep-monte Samples of a mismatch run as deviations from the nominal one: DISCARDED (for logic; amplifiers and converters by cA05-tradj)
+
+- **What it is.** The nominal transient once, nonlinear; every sample its distance from it to first order: one right-hand side a step, on the nominal run's factors.
+- **How it was judged.** Each sample run whole and at a hundredth of its own mismatch (widths 2%, thresholds 5 mV, one sigma); a hundred times the small one's distance is what exact sensitivities would give. No derivative of the model is needed for that, and it is real BSIM4.
+- **The first form of its line measured noise.** On time grids of their own two runs differ by more than a hundredth of a mismatch moves them: the slopes at 1/100 and 1/50 lay 22 and 28% apart on a memory and a ring. With steps of at most a twentieth of the print step they lie 0.0 to 4.2% apart. Its line counts as missed in the first form; the numbers are of the second.
+- **Measured,** 100 samples a circuit, up to 67 nodes each, the crossing of half the swing or the last level:
+
+| Circuit | Miss over sigma: median node, nine of ten, worst | Sigma by the first order over the true one: median, worst node | Nearer than a straight line, as a start |
+|---|---|---|---|
+| two-stage amplifier | 1.0, 2.4, 2.6% | 1.000, 0.998 | 0.3% of points |
+| converter of 255 cells, ground wire | 1.9, 2.4, 6.3% | 1.000, 1.007 | 10% |
+| sampler of 962 transistors | 2.8, 18, 41% | 0.999, 0.785 | 64% |
+| memory of 92 | 3.6, 13, 16% | 1.001, 0.967 | 73% |
+| logic of 98 | 4.2, 30, 98% | 1.000, 0.103 | 79% |
+| four rings | 8.0, 21, 74% | 0.981, 0.776 | 73% |
+
+- **Not measured:** `logic_1k` and `sram_1k` were begun and stopped for time, so of 1,000 transistors there is the sampler alone.
+- **What it says.** Its line, under 5% of sigma, is met at the median node of five circuits of six and at nine nodes of ten of the amplifier and the converter only. A single sample's edge in logic is up to 0.77 V off, for a late edge is no small deviation of an early one. The *spread* over the samples is right within 2% at the median node everywhere.
+- **As a start for a sample's own Newton: no.** The line was nine points of ten; it is 0.3 to 79%. Where circuits are smooth a straight line in time is better already, and where they switch the first order is off at the edge.
+- **At 100 and 10,000 samples.** Where the spread is what is asked, neither needs a sample: one sweep backwards a measure gives its slope to every parameter ([cA05-tradj](05a-small-signal-periodic-envelope.md#ca05-tradj-transient-sensitivities-by-a-backward-sweep-open)), and any number of samples is then a sum. Where whole waveforms are asked, a sample is a right-hand side a step: 9.5 us each eight at a time against 33.5
+  alone ([lin-shared-factor](06c-linear-solver-reuse-solve-sweeps.md#lin-shared-factor-one-nominal-factor-for-a-whole-batch-a4s-solver-side-taken-as-y5c)), and wrong for logic. Neither was timed here.
+- **What in it is independent.** Every sample, wholly: lanes, then cores, then a card by the thousand. That is as true of whole samples, which run side by side already.
+- **On a card.** More right-hand sides and no more rounds, for the circuits where it is right; those are small, and their nominal run does not fill a card.
+- **What would reopen it.** Smaller mismatch: the miss falls with it, on logic 6.4% at a third of this one, 1.7% at a tenth (`logs/order.txt`, waveforms).
+- **Evidence.** measured, `research/near/samples.py`, `order.py`, `logs/samples.txt`, 28 December 2026. Published: Kim, Jones and Horowitz (2010) take the same first order by periodic noise and say it holds for small variations.

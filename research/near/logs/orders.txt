@@ -1,0 +1,28 @@
+digital_pll today: between orders at most 2.92 V
+  order 1: 20 nodes over 1 mV from the middle one, most 0.293 V at n1614; outside the supply: none
+  order 2: 0 nodes over 1 mV from the middle one, most 0.000285 V at n1614; outside the supply: none
+  order 3: 0 nodes over 1 mV from the middle one, most 0.000258 V at n1614; outside the supply: none
+  order 4: 15 nodes over 1 mV from the middle one, most 0.00471 V at n1614; outside the supply: none
+  order 5: 0 nodes over 1 mV from the middle one, most 0.000258 V at n1614; outside the supply: none
+  order 6: 24 nodes over 1 mV from the middle one, most 2.92 V at n1793; outside the supply: n1793 3.488, n446 3.488
+digital_pll start: between orders at most 2.34e-12 V
+  order 1: 0 nodes over 1 mV from the middle one, most 2.75e-13 V at n1006; outside the supply: none
+  order 2: 0 nodes over 1 mV from the middle one, most 1.21e-12 V at n1612; outside the supply: none
+  order 3: 0 nodes over 1 mV from the middle one, most 1.13e-12 V at n1611; outside the supply: none
+  order 4: 0 nodes over 1 mV from the middle one, most 6.35e-13 V at n1095; outside the supply: none
+  order 5: 0 nodes over 1 mV from the middle one, most 5.13e-13 V at n309; outside the supply: none
+  order 6: 0 nodes over 1 mV from the middle one, most 1.73e-13 V at n1051; outside the supply: none
+caravel_clocking today: between orders at most 0.000318 V
+  order 1: 0 nodes over 1 mV from the middle one, most 4.26e-05 V at n5091; outside the supply: none
+  order 2: 0 nodes over 1 mV from the middle one, most 4.26e-05 V at n5091; outside the supply: none
+  order 3: 0 nodes over 1 mV from the middle one, most 0.000188 V at n5091; outside the supply: none
+  order 4: 0 nodes over 1 mV from the middle one, most 6.68e-05 V at n5091; outside the supply: none
+  order 5: 0 nodes over 1 mV from the middle one, most 0.000124 V at n5091; outside the supply: none
+  order 6: 0 nodes over 1 mV from the middle one, most 0.00013 V at n5091; outside the supply: none
+caravel_clocking start: between orders at most 5.16e-13 V
+  order 1: 0 nodes over 1 mV from the middle one, most 3.36e-13 V at n1433; outside the supply: none
+  order 2: 0 nodes over 1 mV from the middle one, most 1.53e-13 V at n1139; outside the supply: none
+  order 3: 0 nodes over 1 mV from the middle one, most 3.84e-13 V at n1250; outside the supply: none
+  order 4: 0 nodes over 1 mV from the middle one, most 2.69e-13 V at n1039; outside the supply: none
+  order 5: 0 nodes over 1 mV from the middle one, most 2.47e-13 V at n1039; outside the supply: none
+  order 6: 0 nodes over 1 mV from the middle one, most 1.35e-13 V at n1065; outside the supply: none
