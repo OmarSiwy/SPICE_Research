@@ -468,15 +468,46 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **To be said where it is used.** A benchmark made of equal copies measures this and not the engine: the suite's clock tree of 100,000 devices becomes a circuit of 21. The suite's sized decks should get members that differ before a curve of ours is drawn on them.
 - **Evidence.** measured and counted, `research/repeats/logs/`, 2026-12-28. Papers: [14](../14-references-and-patents.md).
 
-**2026-12-28, analogue arrays (the owner: "Fold identical parts before run could also apply to arrays in analog too").** It does: a mirror of 256 cells 15.6 times fewer instructions, a current-steering converter of 255 unary cells 14.4 (0.28 mV apart), an amplifier drawn in 32 fingers with a resistance in each gate 11.9, 32 x 32 pixels in equal light 20.9; a flash converter of 63 comparators, each at a tap of its own, 1.16. **With 0.5 ohm of ground wire between the converter's cells: 1.00.** So wires after layout end the exact form; what is nearly equal needs an idea of its own ([rep-near](#rep-near-nearly-equal-parts-one-solved-the-others-as-its-small-deviations-open-prototype-first)). Decks `research/repeats/analog.py`, log `logs/analog.txt`.
+**2026-12-28, analogue arrays (the owner: "Fold identical parts before run could also apply to arrays in analog too").** It does: a mirror of 256 cells 15.6 times fewer instructions, a current-steering converter of 255 unary cells 14.4 (0.28 mV apart), an amplifier drawn in 32 fingers with a resistance in each gate 11.9, 32 x 32 pixels in equal light 20.9; a flash converter of 63 comparators, each at a tap of its own, 1.16. **With 0.5 ohm of ground wire between the converter's cells: 1.00.** So wires after layout end the exact form; what is nearly equal needs an idea of its own ([rep-near](#rep-near-nearly-equal-parts-one-solved-the-others-as-its-small-deviations-open-the-owner-decides-first-small-where-cells-hold-unlike-data)). Decks `research/repeats/analog.py`, log `logs/analog.txt`.
 
-### rep-near Nearly equal parts: one solved, the others as its small deviations: OPEN (prototype first)
+### rep-near Nearly equal parts: one solved, the others as its small deviations: OPEN (the owner decides first; small where cells hold unlike data)
 
 - **What it is.** Parts that a fold would join but for small differences (a wire's drop, a percent of width, a load off by a femtofarad) are solved as their mean part, nonlinear, and each part's distance from it to first order: the same linear system for each part, with its own right-hand side, so one factor and many columns.
 - **Why it might work.** After layout, and in a Monte Carlo run with mismatch, cells differ by percents; the deviation from the mean cell is small and nearly linear, and the matrices of the deviations are one.
 - **What in it is independent.** Every part's deviation: right-hand sides in lanes, then cores, by the thousand on a card.
 - **What nobody knows yet.** How large the second order is on real cells (a cell that switches a little later than its mean is not near it at the edge); how deviations meet again on the shared nets; where it is refused; whether replay on a budget, which carries unlike transistors along their own lines, already has the gain.
 - **Evidence.** none yet, 28 December 2026.
+
+**2026-12-28, counted** ([near](../../../research/near/README.md)). Transistors grouped by the drawing alone (wires contracted, values and names left out), their volts and currents over whole runs on real BSIM4, and today's budget asked of a group's one line.
+
+- *How nearly equal.* With widths off by 2%, thresholds by 5 mV and loads by 20%, the share of time in which a transistor's volts lie within 1, 10 and 100 mV of its group's mean: pixels 9, 92, 100%; a converter 6, 42, 100%, with 0.5 ohm of ground wire between its cells 4, 27, 100%; `sampler_10k` 38, 80, 97%; `sram_10k`
+  84, 99, 100% where every cell holds one bit and 2, 2, 2% with random data, for the group then stands in two states. Of logic and layouts hardly two transistors are drawn alike as far as the whole circuit goes: `logic_10k` 10,422 groups of 10,444, `digital_pll` 2,700 of 4,343, `caravel_clocking` 3,520 of 4,624, and what is alike there is mostly fingers.
+- *What the distance is.* A constant in the mirror, the pixels and the converter with a ground wire, 92 to 100% of it. In the converter without that wire a third is constant and two thirds are neither constant nor delay, for its two outputs are drawn alike and carry different codes. In a memory with one bit 44% is a delay, of under a tenth of a picosecond. So "a common mode and a delay" describes the memory alone.
+- *What the first order leaves out* is over today's budget nearly everywhere it matters: 3% of a tolerance is 36 uV at a drain, a hundred-thousandth of a saturated transistor's current. Widths off by 0.5% pass (2.4 times fewer evaluations on fingers, 5.1 on pixels); 2%, 5 mV and 20% together do not.
+- *The bound,* evaluations fewer times evaluation's share, the width's and threshold's slopes taken from the group itself, which flatters it: `sram_10k` 1.72 times with one bit in every cell, 1.10 with random data; `sampler_10k` 1.21, `sense_amp_column` 1.19, pixels 1.05, converters 1.01, fingers 1.02, a flash converter 1.00, logic 1.00, layouts 1.08 and 1.09.
+- *Its line,* 1.2 times of a whole run on two kinds of array, committed before, **is met as it was worded**, by the memory with one bit and by the sampler. It was not built: a group's transistors would share one evaluation, which is what [the page of what we do not build](../../BLOCKED_OPTIMIZATIONS.md) rules out "in another form without the owner's word",
+  although the group here comes from the netlist and not from a table of states.
+- *Recommendation:* not worth asking for. Of the two that pass, one has a bit pattern no memory has and the other passes by 0.01.
+- *What in it is independent.* Every member's distance: lanes, cores by group; the one evaluation comes before its group's members. On a card one launch more, for evaluations that are not its bottleneck.
+- *Evidence.* `research/near/logs/`: `spreads.txt`, `spreads-first-order.txt`, `bounds.txt`.
+
+### rep-held One factor for blocks that are nearly equal: DISCARDED
+
+- **What it is.** The factor of the mean block as preconditioner for every block drawn like it; the iteration on the whole circuit stays exact, so no answer changes.
+- **Reasoning.** The held factor is already one for all iterations, states and steps of a length, seven or eight a run. Making it is 2.0% of the instructions of `digital_pll`'s transient, 2.5 of `caravel_clocking`'s and 0.4 of the long one's (measured, behind the new start of [rep-start](03-operating-point-and-newton.md#rep-start-an-operating-point-begun-from-the-circuit-without-its-wires-taken-build-now)).
+  Its line, committed before, closed it under 3%. What costs is applying it, 38 to 56%, and equal blocks are applied one by one all the same.
+- **On a card.** One factor and thousands of right-hand sides is the right shape, but there are tens: the median transistor of `digital_pll` has 75 others in the same place of the same cell, and each of those cells hangs on wires of its own. The inverses there are four a run already ([card-lattice](08b-gpu-factor-and-solve.md#card-lattice-held-inverses-on-a-lattice-of-step-lengths-taken-for-cards)).
+- **What in it is independent.** The blocks, as today's subtrees: cores.
+- **What would reopen it.** A circuit whose held factor is made for over 3% of its run, or one that does not fit in memory.
+- **Evidence.** measured, `research/near/logs/held.txt`, 28 December 2026.
+
+### rep-guess Each time step begun from the circuit without its wires: DISCARDED
+
+- **What it is.** The wireless circuit solved beside the whole one, its volts the first guess of each step's Newton.
+- **Reasoning.** The wireless transient alone is 49% of the whole one's instructions on `digital_pll` and 46% on `caravel_clocking`. They take 3.0 and 2.8 iterations a step against a floor of 2, so the best guess there is saves a third.
+- **On a card.** The same: a second run for a third of the first, and one step more waits for another.
+- **What in it is independent.** The two runs could go side by side on two cores, a step apart.
+- **Evidence.** counted, `research/near/logs/start.txt` and the driver's step counts, 28 December 2026.
 
 ### rep-fingers Transistors side by side at the same four nodes as one: DISCARDED (comes with the fold)
 

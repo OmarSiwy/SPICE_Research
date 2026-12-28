@@ -3,8 +3,9 @@
 The wireless circuit (`contract.py`, wires under 1 kohm) is solved by the program as it is; its volts, spread over the nodes of each net, go into `start.bin`, from which
 the driver with `start.patch` begins at rest (the whole circuit's own Newton, its own acceptance, its islands by their charge). The same driver without the file is
 today's way. A line each: instructions on one core of the wireless `.op` (its whole process), of both runs; then how far the two points lie apart.
-`op`: the description's transient is left out. `begun`: without today's way, and the wireless answer in the folder is used if it is there."""
-import os, re, subprocess, sys
+`op`: the description's transient is left out. `begun`: without today's way, and the wireless answer in the folder is used if it is there. `shuffle=<seed>`: the elements of both and the nodes'
+numbers in another order, for the settling's count is a matter of luck (ISSUES.md)."""
+import os, random, re, subprocess, sys
 import numpy as np
 from folded import flat
 from contract import contract, write
@@ -19,7 +20,11 @@ def counted(command, folder):
 def main():
     driver, folder, deck, description = (os.path.abspath(a) for a in sys.argv[1:5]); only_op = "op" in sys.argv[5:]
     name = os.path.basename(deck)[:-4]; folder = os.path.join(folder, name); os.makedirs(folder, exist_ok=True)
-    elements, cards = flat(deck); thin, of = contract(elements, 1000.0)
+    seed = next((int(a[8:]) for a in sys.argv[5:] if a.startswith("shuffle=")), None)
+    elements, cards = flat(deck)
+    if seed is not None:
+        name += f".{seed}"; folder += f".{seed}"; os.makedirs(folder, exist_ok=True); random.Random(seed).shuffle(elements)
+    thin, of = contract(elements, 1000.0)
     kept = [c for c in cards if c.lower().startswith((".model", ".options reltol"))]
     write(os.path.join(folder, "thin.cir"), thin, kept + [".op"])
     begun = "begun" in sys.argv[5:]
@@ -30,6 +35,13 @@ def main():
     volts = {h.strip().lower()[2:-1]: float(v) for h, v in zip(head, row) if h.strip().lower().startswith("v(")}; volts["0"] = 0.0
     text = open(description).read()
     if only_op: text = re.sub(r"(?m)^tran .*$", "op", text)
+    if seed is not None:
+        # Nodes among themselves and the elements among themselves; cards and sources stay where they are.
+        lines, draw = text.split("\n"), random.Random(seed)
+        for kinds in (("node ",), ("r ", "c ", "x ")):
+            at = [i for i, l in enumerate(lines) if l.startswith(kinds)]; mixed = [lines[i] for i in at]; draw.shuffle(mixed)
+            for i, l in zip(at, mixed): lines[i] = l
+        text = "\n".join(lines)
     open(os.path.join(folder, "whole.txt"), "w").write(text)
     order = [line.split()[1].lower() for line in text.split("\n") if line.startswith("node ")]
     base = {}

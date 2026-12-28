@@ -19,6 +19,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 - **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
 - **A battery or an E source floating inside such a wire, and leaking BSIM4 gates on it:** 34 of 2,700 are refused.
+- **A gate that nobody drives stands at the wrong level in some orders of the elements, and the point is called complete.** `digital_pll`, node `n446`, belongs at 0.56293 V: 3.488 V beside a supply of 1.2 V in one order of six (driver of b0cb8d88), 2.6 to 5.0 mV off in three of nine (`main` 230f9ee8, the deck's own order among them). The settling loses the island's charge over its steps. `research/near/orders.py`, `level.py`; found by `research-near`, 28 December.
 - **The operating point of `layout_100k`** (162,890 transistors) does not end in 1,500 s at 8 threads. The deck starts with `uic` and is not asked for it; its run is right.
 - **`.pss`, an `.sens` at a frequency and a sweep by `.dc` beside a node that only capacitors hold** may end without an answer. `.tf`, `.sens` at rest and `.hb` have theirs since 27 December (C20).
 
@@ -31,7 +32,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 ## Ours: open questions
 
-- **The operating point of `digital_pll` costs 86% of its run, and how much is a matter of the order in which the elements stand** (main 230f9ee8, one core): 25.0, 25.1, 29.0 and 62.5 G instructions for the whole run with the elements shuffled four ways, 35.7 as the deck has them, of which the point is 30.7 and the 165 time points 4.9. `caravel_clocking`: 12.3 of 17.0 G. Nobody has looked which rung of the climb it is. Found by `research-repeats`, 28 December.
+- **The operating point of `digital_pll` costs 86% of its run, and how much is a matter of the order in which the elements stand** (main 230f9ee8, one core): 25.0, 25.1, 29.0 and 62.5 G instructions for the whole run with the elements shuffled four ways, 35.7 as the deck has them, of which the point is 30.7 and the 165 time points 4.9. `caravel_clocking`: 12.3 of 17.0 G. Nobody has looked which rung of the climb it is. Found by `research-repeats`, 28 December. The rung is the settling in time (`late.settle`, 98.5% of the point); from the circuit without its wires the count is the same in every order (`rep-start`).
 - **A transient behind an ideal transmission line takes too few steps, by the look of the record:** `logic_1k_line` (coverage deck) is 0.53% rms off for ngspice's 0.09%, in 423 points for 5,723; at tight tolerances the two agree. It makes the circuit count as lost in `docs/paper/results.md`. That the steps are the cause is not proved.
 - **`buck_converter`, held out: one node's swing is 36% off** the careful run's, ngspice's 8%, though its rms is 10.0% for our 2.7. Lost in `docs/paper/results.md`; the deck was not opened.
 - **The command as typed is slower than with `threads=4`** on `logic_10k` (0.185 s for 0.155), `drawn_10k`, `drawn_10k_2ns`, `pll_settled` and `pll` (final measurement, 28 December). Nobody has looked why.

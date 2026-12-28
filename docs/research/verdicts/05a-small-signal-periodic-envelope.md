@@ -60,6 +60,9 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 **2026-12-22, campaign (machine).** Not now. A feature on the same stored trajectory as r1-A6. After it. [report](../../../research/campaign/machine/REPORT.md)
 
+**2026-12-28, how right its answer would be** ([rep-monte](05b-ensembles-and-mixed-signal.md#rep-monte-samples-of-a-mismatch-run-as-deviations-from-the-nominal-one-discarded-for-logic-amplifiers-and-converters-by-ca05-tradj)). With widths off by 2% and thresholds by 5 mV, exact first-order slopes give the sigma of a delay or a level within 2% at the median node of six circuits, logic, memory and rings among them, and at the worst node within 1% on an amplifier and a converter; on logic the worst
+node's sigma is a tenth of the true one. So a sigma from one backward sweep a measure stands in for a Monte Carlo run on analogue circuits, and on logic with a check by some whole samples.
+
 ### r1-A6 Noise at one instant by an adjoint sweep: TAKEN
 
 **Settled 2026-12-22 (check): `planned`.** Lanes disagreed (gpu: building). PLAN step 5; no branch holds it. Only the backward-Euler sweep is built.
