@@ -1,0 +1,6 @@
+BSIM4 switch on 100f, 64         S= 257 transforms  24.5%  derive  39.6%
+clocked pair, 32                 S= 129 transforms  23.4%  derive  39.1%
+ring mixer, 32                   S= 129 transforms  26.4%  derive  39.3%
+amplifier 1000, 0.1 V            S=  65 transforms  16.3%  derive  10.6%
+Gilbert cells, 50                S=  65 transforms  11.5%  derive  16.3%
+inverters, 40, at 1 GHz          S=  65 transforms  12.8%  derive  16.1%
