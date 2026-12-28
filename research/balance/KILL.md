@@ -40,3 +40,8 @@ the median of the hard decks. (Ten decks were seen at 4 and 8 segments before th
 
 **E, counted first:** the Krylov steps on `I - M` with the engine's own period map `M` of every deck of `shoot.py`, to a thousandth of the mismatch. Matrix-free shooting is worth
 building if they are at most 20 on the median and at most 40 from 300 unknowns up.
+
+**G.** 1.09 on the median: **missed**, closed. **H.** 1.24 at 8 segments: holds; 1.53 at 16. At 8 one deck of the 21 (the BSIM4 switch on 20 fF, 32 harmonics, 28 rounds with the
+whole march) no longer converges. **E.** Counted, 1 to 6 Krylov steps (`logs/e-krylov.txt`), and built as a prototype: 0.034, 0.035, 0.011 and 0.078 of today's `.pss` from 300
+unknowns up, 0.48 to 0.98 below, the same orbit: holds. The largest difference, 3.4e-3 of the ripple of a rectifier with a slow output, is under `reltol` of its level.
+*Corrected:* the buck converter has no answer by `.pss` either (`logs/today-pss.txt` says so); a message of mine to the lead had it otherwise.

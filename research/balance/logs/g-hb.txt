@@ -1,0 +1,66 @@
+deck                                        kind           before     after  ratio  answers
+BSIM4 switch on 20f, 8                      switched        194.6     117.2  0.602  9.7e-11 apart
+BSIM4 switch on 20f, 32                     switched        493.8     218.3  0.442  7.7e-09 apart
+BSIM4 switch on 20f, 64                     switched        801.5     666.8  0.832  3.0e-09 apart
+BSIM4 switch on 100f, 8                     switched         60.9      60.9  1.000  same bytes
+BSIM4 switch on 100f, 32                    switched        130.0     130.0  1.000  same bytes
+BSIM4 switch on 100f, 64                    switched        369.1     579.3  1.569  5.1e-10 apart
+BSIM4 switch on 1p, 8                       switched         46.0      46.0  1.000  same bytes
+BSIM4 switch on 1p, 32                      switched         74.1      74.1  1.000  same bytes
+BSIM4 switch on 1p, 64                      switched        151.9     151.9  1.000  same bytes
+1 fF through 1 mS, 8                        pumped           37.1      37.1  1.000  same bytes
+1 fF through 1 mS, 32                       pumped           92.2      92.2  1.000  same bytes
+1 fF through 1 mS, 64                       pumped          287.4     287.4  1.000  same bytes
+1 pF through 1 mS, 8                        pumped           27.2      27.2  1.000  same bytes
+1 pF through 1 mS, 32                       pumped           31.8      31.8  1.000  same bytes
+clocked pair, 8                             switched        110.4     110.4  1.000  same bytes
+clocked pair, 32                            switched        151.3     151.3  1.000  same bytes
+ring mixer, 8                               mixer            58.7      59.1  1.006  9.9e-11 apart
+ring mixer, 32                              mixer           177.6     142.3  0.801  6.8e-10 apart
+switched capacitor, 8                       switched         11.5      11.5  1.000  same bytes
+switched capacitor, 32                      switched         33.3      33.3  1.000  same bytes
+rectifier, slow output, 8                   rectifier        16.8      24.5  1.454  4.3e-07 apart
+rectifier, slow output, 32                  rectifier        53.8      73.0  1.359  2.4e-07 apart
+rectifier, slow output, 64                  rectifier       178.3     256.2  1.437  6.2e-08 apart
+linear, 8                                   linear            1.6       1.6  1.000  same bytes
+linear, 32                                  linear            5.5       5.5  1.000  same bytes
+linear, 5 ns of 1 us, 8                     linear           10.7      10.7  1.000  same bytes
+linear, 5 ns of 1 us, 32                    linear           14.7      14.7  1.000  same bytes
+linear, 5 ns of 1 us, 64                    linear           28.9      28.9  1.000  same bytes
+linear, half of 1 us, RC of 10 us, 8        linear           10.7      10.7  1.000  same bytes
+linear, half of 1 us, RC of 10 us, 32       linear           14.7      14.7  1.000  same bytes
+linear, half of 1 us, RC of 10 us, 64       linear           28.9      28.9  1.000  same bytes
+linear, ringing at Q 10, 8                  linear           13.3      13.3  1.000  same bytes
+linear, ringing at Q 10, 32                 linear           18.0      18.0  1.000  same bytes
+linear, ringing at Q 10, 64                 linear           23.5      23.5  1.000  same bytes
+limiter driven at twice the tone, 8         limiter          15.5      15.5  1.000  same bytes
+limiter driven at twice the tone, 32        limiter          21.2      21.2  1.000  same bytes
+Gilbert cell, 8                             mixer            36.2      36.2  1.000  same bytes
+Gilbert cell, 32                            mixer           101.3     101.3  1.000  same bytes
+LC oscillator, 8                            oscillator       54.6      54.6  1.000  same bytes
+LC oscillator, 32                           oscillator       52.0      52.0  1.000  same bytes
+corpus current_driven_rc, 4                 corpus            1.3       1.3  1.000  same bytes
+corpus dc_offset, 8                         corpus            1.3       1.3  1.000  same bytes
+corpus diode_clipper, 32                    corpus           51.4      49.2  0.957  1.7e-08 apart
+corpus diode_rectifier_rc, 32               corpus           58.3      58.4  1.001  1.3e-11 apart
+corpus fast_rc, 8                           corpus            1.3       1.3  1.000  same bytes
+corpus lc_oscillator, 7                     corpus           55.2      55.2  1.000  same bytes
+corpus negative_dc, 8                       corpus            1.3       1.3  1.000  same bytes
+corpus one_harmonic, 1                      corpus            1.2       1.2  1.000  same bytes
+corpus polynomial_2, 8                      corpus            3.2       3.2  1.000  same bytes
+corpus polynomial_3, 8                      corpus            3.3       3.3  1.000  same bytes
+corpus rc, 8                                corpus            1.3       1.3  1.000  same bytes
+corpus rc_amplitude, 8                      corpus            1.3       1.3  1.000  same bytes
+corpus ring_oscillator, 15                  corpus          103.1     103.1  1.000  same bytes
+amplifier 10, 0.1 V                         amplifier         7.8       7.8  1.000  same bytes
+amplifier 1000, 0.1 V                       amplifier       321.4     321.4  1.000  same bytes
+amplifier 1000, 0.01 V                      amplifier       225.0     225.0  1.000  same bytes
+amplifier 1000, 0.3 V                       amplifier       488.0     488.0  1.000  same bytes
+amplifier 1000, 0.5 V                       amplifier       993.8     993.8  1.000  same bytes
+amplifier of 200, unlike                    amplifier       411.4     411.4  1.000  same bytes
+amplifier of 20, 40 wires each              wires           348.7     348.7  1.000  same bytes
+Gilbert cells, 50                           mixer           805.0     805.0  1.000  same bytes
+inverters, 6, at 1 GHz                      logic            64.2      98.3  1.530  5.0e-10 apart
+inverters, 40, at 1 GHz                     logic          1679.3    1809.5  1.077  7.5e-10 apart
+buck                                        switched        970.8    1247.9  1.285  no answer from either
+64 compared, 13 different, 1 without an answer from either; the ratio 1.000 on the median, 1.569 at most

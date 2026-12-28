@@ -1,0 +1,17 @@
+deck                                  n  steps to 1e-3 (1e-6), a period of shooting; modes over 0.01
+BSIM4 switch on 20f, 8                7  1 (2) of 0; 1 (1) of 0; 1 (1) of 0
+BSIM4 switch on 1p, 8                 7  1 (2) of 0; 1 (1) of 0; 0 (0) of 0
+clocked pair, 8                      12  1 (1) of 0; 1 (1) of 0
+ring mixer, 8                        16  1 (2) of 0; 1 (2) of 0
+switched capacitor, 8                 7  2 (2) of 1; 2 (2) of 1
+rectifier, slow output, 8             4  1 (1) of 1; 1 (1) of 1; 1 (2) of 1; 1 (1) of 1; 1 (1) of 1; 1 (1) of 1
+Gilbert cell, 8                      18  1 (1) of 0; 1 (1) of 0
+corpus ring_oscillator, 15            9  3 (4) of 2; 4 (4) of 2
+amplifier 10, 0.1 V                   9  1 (1) of 0; 1 (1) of 0
+amplifier 1000, 0.1 V               449  1 (1) of 0; 1 (1) of 0
+amplifier 1000, 0.5 V               449  1 (1) of 0; 1 (1) of 0
+amplifier of 20, 40 wires each      845  1 (1) of 0; 1 (2) of 0
+Gilbert cells, 50                   312  1 (1) of 0; 1 (1) of 0
+inverters, 6, at 1 GHz               10  2 (2) of 0; 2 (3) of 1; 2 (3) of 1; 2 (3) of 1
+inverters, 40, at 1 GHz              44  2 (2) of 0; 2 (3) of 1; 2 (3) of 2; 2 (3) of 1; 2 (3) of 2; 2 (3) of 2; 2 (3) of 2; 2 (3) of 2; 1 (6) of 2
+buck                                  8  3 (4) of 2; 4 (5) of 3
