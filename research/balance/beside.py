@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Two programs on every deck: python3 -I beside.py <before> <after> [small] [part of a name]
+"""Two programs on every deck: python3 -I beside.py <before> <after> [small | pss] [part of a name]
+`.hb` of the decks of decks.py; `small`: the small signals of cases.py; `pss`: `.pss` of 256 steps on each circuit of decks.py once.
 A line a deck: the instructions of the analysis in millions (without the reading and the operating point), their ratio, whether the answers are the same bytes, and
 otherwise how far apart they are over the largest value of a column. Ends with compared, different, and without an answer from either."""
 import concurrent.futures
@@ -44,9 +45,11 @@ def judged(case):
 
 
 def main():
-    small = "small" in sys.argv[3:]
-    part = next((word for word in sys.argv[3:] if word != "small"), "")
-    if small:
+    part = next((word for word in sys.argv[3:] if word not in ("small", "pss")), "")
+    if "pss" in sys.argv[3:]:
+        once = {(deck, tone): (name.rsplit(",", 1)[0], kind, deck, f".pss {tone} 256") for name, kind, deck, tone, _ in decks.every() if part in name}
+        table = list(once.values())
+    elif "small" in sys.argv[3:]:
         import cases
         table = [case for case in cases.every() if part in case[0]]
     else:

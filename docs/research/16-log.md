@@ -41,7 +41,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | void: domains with a coarse solve against the held inverse | drawn transistors gave 77 to 236 applications where the core takes 7: no verdict | card-domains |
 | measured: where `.hb`, `.pss` and `.pac` spend their time, 64 decks | transforms 0.75 of `.hb` on the median, by a division a term; `.pss` 19.6 G instructions on 449 unknowns for its dense update; 41 frequencies about an amplifier 172 G | `research/balance/logs/today-*.txt`, cA07-hb |
 | in: the transforms from packed tables, the derivative by lags, the same bytes | `.hb` 0.34 on the median, small signals 0.26; planned since round 5 | lin-hb-tables, DECISIONS P16 |
-| open: matrix-free shooting | 1 to 6 products; 0.034, 0.078, 0.011 of `.pss` on 449, 312 and 845 unknowns | cA08-mf, `research/balance/e-free.patch` |
+| in: matrix-free shooting, oscillators too | 0.012 to 0.086 of `.pss` from 200 unknowns up, 0.82 on the median of 38 circuits, 0.997 at most; the same orbits | cA08-mf, DECISIONS P17 |
+| out: a factor object for each solve of a shooting period | 0.72 to 0.87 of the cycles from 449 unknowns on, but 36 allocations a step | cA08-mf, DECISIONS P17 |
+| out: at most 64 products a shooting update | 300 slow modes behind one source: no answer, where the dense update had one; with as many products as unknowns 0.34 of its instructions | DECISIONS P17, `tests/steady.zig` |
 | open: the march in `.hb`'s Newton, whole and in segments | 0.28 on 21 hard decks; 8 segments 1.24 times the steps, 16 of them 1.53 | hb-march, `research/balance/d-march.patch` |
 | open: one space of directions for a sweep about a period | 0.23 of the products at 41 frequencies, 0.08 at 121 | pac-space, `research/balance/sweep.py` |
 | open: a fast transform of 75, 135 and 225 samples, the kernel alone | 0.18, 0.13 and 0.10 of products of rows | hb-fast, `research/balance/fast_transform.zig` |
