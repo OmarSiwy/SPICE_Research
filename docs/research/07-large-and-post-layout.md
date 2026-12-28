@@ -11,7 +11,7 @@ Verdicts with reasoning: [07](verdicts/07-large-and-post-layout.md). The one-mat
 5. At today's evaluation cost the linear solve is nearly the whole run on these circuits: about 12 ms of evaluation for RAM128's 163,000 transistors on one core, against roughly 0.1 to 0.2 s for its refactor, and 0.7 to 1.5 s for `housekeeping`'s with 9 ms of evaluation (arithmetic from [r4 bigdesigns §2](sources/r4/bigdesigns/REPORT.md#2-larger-designs-how-the-numbers-move-with-size-m), 76 ns and 0.1 to 0.2 ns a pair).
 6. So the open questions with the largest pay-off are: remove wire nodes before simulating (TICER), share one factor over many states (Y5c, stale factor, B2), and spread wide fronts over cores.
 
-7. Taking a layout's wires away does not make its cells equal again and costs millivolts ([rep-wires](verdicts/07-large-and-post-layout.md#rep-wires-small-wires-merged-until-a-layout-folds-again-discarded)); what is left is a good start for its operating point ([rep-start](verdicts/03-operating-point-and-newton.md#rep-start-an-operating-point-begun-from-the-circuit-without-its-wires-taken-build-now)).
+7. Taking a layout's wires away does not make its cells equal again and costs millivolts ([rep-wires](verdicts/07-large-and-post-layout.md#rep-wires-small-wires-merged-until-a-layout-folds-again-discarded)); what is left is a good start for its operating point ([rep-start](verdicts/03-operating-point-and-newton.md#rep-start-an-operating-point-begun-from-the-circuit-without-its-wires-taken)).
 
 ## What to do
 

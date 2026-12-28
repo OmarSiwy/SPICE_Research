@@ -30,7 +30,7 @@ Each of these shows the same bytes at 1, 3 and 16 threads and at least half of i
 - **Nobody commits `research/audit/baseline.json`:** all five would. Each sends the lines that moved, by how much and why; the lead renews them at the merge.
 - Each part is its own commit range, whole by itself, and is offered as soon as it stands; the lead merges what is ready several at a time, one gate for all.
 
-**What every part brings:** a test seen red first, with its oracle named; its row in `docs/OPTIMIZATIONS.md` with the guard that fails when it is lost; its decision in `docs/DECISIONS.md`; the idea's status in `ideas.tsv` and a dated line in its verdict; what in it runs in parallel (rule 5 of `AGENTS.md`); nothing of `docs/BLOCKED_OPTIMIZATIONS.md`.
+**What every part brings:** a test seen red first, with its oracle named; its row in `docs/OPTIMIZATIONS.md` with the guard that fails when it is lost; its decision in `docs/DECISIONS.md`; the idea's status in `ideas.tsv` and a dated line in its verdict; its row under "Built from these paths" in `docs/research/INDEX.md` (promised, came, dropped or learnt; `check.py` asks for it), in the same merge; what in it runs in parallel (rule 5 of `AGENTS.md`); nothing of `docs/BLOCKED_OPTIMIZATIONS.md`.
 
 **After these:** `run-lanes`, `hb-fast`, `small-static`; prototypes of `fs-ask`, `search-surface`, `hb-look`, `small-lanes`; and what the list of serial loops over independent work brings (`research/parallel/RULE.md`).
 

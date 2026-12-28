@@ -439,7 +439,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What would reopen it.** Nothing by a count of runs that end. A form that keeps every state of `research/stranger/transient/states.py` and starts the pnp of `pnp-far-forward-by-its-collector`.
 - **Evidence.** measured, `states.py` on 320 runs and 588 beginnings, 2026-12-25 and 26.
 
-### rep-start An operating point begun from the circuit without its wires: TAKEN (build now)
+### rep-start An operating point begun from the circuit without its wires: TAKEN
 
 **2026-12-28, measured behind a patch** ([near](../../../research/near/README.md)). Its line, committed before the runs, is met in all five parts.
 

@@ -411,4 +411,4 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
   error bound (Monshizadeh and van der Schaft; Jongsma and others) is for linear networks with an almost equitable partition; nearly equal oscillators (Sorrentino and Pecora) are judged for stability, not bounded. None speaks of a transistor or of percents.
 - **On a card.** The same: fewer rows, the wrong answer.
 - **What in it is independent.** The union of nets is a chain on one core, milliseconds; the refinement is rep-fold's.
-- **Evidence.** measured, `research/near/logs/merged.txt`, 28 December 2026. What the same contraction is good for is a start: [rep-start](03-operating-point-and-newton.md#rep-start-an-operating-point-begun-from-the-circuit-without-its-wires-taken-build-now).
+- **Evidence.** measured, `research/near/logs/merged.txt`, 28 December 2026. What the same contraction is good for is a start: [rep-start](03-operating-point-and-newton.md#rep-start-an-operating-point-begun-from-the-circuit-without-its-wires-taken).
