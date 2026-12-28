@@ -43,7 +43,7 @@ pub const Folded = struct {
     pub fn init(gpa: Allocator, arena: Allocator, session: Session) Allocator.Error!?Folded {
         const whole = session.circuit;
         const count = core.quotient.elementCount(whole);
-        if (count < elements_min or !isAsked(session)) return null;
+        if (!isAsked(session)) return null;
         var scratch: std.heap.ArenaAllocator = .init(gpa);
         defer scratch.deinit();
         const memory = scratch.allocator();
@@ -112,8 +112,8 @@ pub const Folded = struct {
     }
 };
 
-/// Under so many elements the smaller circuit's own start costs what it saves.
-const elements_min = 100;
+/// With fewer devices the smaller circuit's own start, or the look, costs what it saves: a mesh of resistors alone is run by one held factor.
+const devices_min = 50;
 
 /// What tells nodes and elements apart beside the wiring, as it is gathered from what is asked.
 const Marks = struct {
@@ -209,6 +209,9 @@ fn isOneOf(name: []const u8, list: []const []const u8) bool {
 
 /// Whether every query is one that equal parts answer alike, and one of them is worth the look.
 fn isAsked(session: Session) bool {
+    var devices: u32 = 0;
+    for (session.circuit.batches) |batch| devices += if (batch.plane == .iteration) batch.instance_count else 0;
+    if (devices < devices_min) return false;
     var moves = false;
     for (session.queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         .op => {},

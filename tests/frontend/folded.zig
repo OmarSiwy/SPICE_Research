@@ -86,7 +86,7 @@ test "an array of equal cells gives every cell's volts, source's current and dev
     defer arena.deinit();
     const cell = "m# d# g# s# 0 n w=2u l=0.2u\nrg# in g# 50\nrd# v d# 10k\nrs# s# 0 100\ncm# d# g# 5f\nmo# c# d# e# 0 o w=5u l=1u\nrc# v c# 20k\nre# e# 0 5k\nd1# e# k# dd\n" ++
         "rk# k# 0 100k\nck# k# 0 20f\nvs# a# 0 0.3\nrv# a# k# 1meg\ne# f# 0 d# 0 2\nrf# f# h# 1k\ncf# h# 0 1p\nb# h# 0 i=1u*v(k#)\n";
-    const deck = try std.mem.concat(arena.allocator(), u8, &.{ models, ".model o nmos level=1 vto=0.4 kp=100u tox=5n cgso=0.2n cgdo=0.2n\n.model dd d is=1e-14 cjo=10f\n", "vin in 0 pulse(0 1.2 1n 0.1n 0.1n 3n 10n)\n", try copies(arena.allocator(), cell, 12), ".tran 0.05n 8n\n.save all @m3[id] @m11[gm]\n" });
+    const deck = try std.mem.concat(arena.allocator(), u8, &.{ models, ".model o nmos level=1 vto=0.4 kp=100u tox=5n cgso=0.2n cgdo=0.2n\n.model dd d is=1e-14 cjo=10f\n", "vin in 0 pulse(0 1.2 1n 0.1n 0.1n 3n 10n)\n", try copies(arena.allocator(), cell, 16), ".tran 0.05n 8n\n.save all @m3[id] @m11[gm]\n" });
     const small = try same(arena.allocator(), deck, 1e-6, 1e-4);
     // A cell's seventeen, the supply and the input.
     try testing.expectEqual(19, small);
@@ -117,7 +117,7 @@ test "what is asked of one of many keeps it apart, and what no copy can answer r
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const stage = "vg# g# 0 0.6\nm# d# g# 0 0 n w=2u l=0.2u\nr# v d# 10k\nc# d# 0 1f\nrs# d# sum 100k\n";
-    const deck = try std.mem.concat(arena.allocator(), u8, &.{ models, "rsum sum 0 1k\ncsum sum 0 1p\n", try copies(arena.allocator(), stage, 30) });
+    const deck = try std.mem.concat(arena.allocator(), u8, &.{ models, "rsum sum 0 1k\ncsum sum 0 1p\n", try copies(arena.allocator(), stage, 60) });
     // The supply, the load's two and a stage's five; one stage more where one is asked for by itself.
     inline for (.{
         .{ ".tran 0.1n 5n\n", 8 },
@@ -140,17 +140,17 @@ test "what is asked of one of many keeps it apart, and what no copy can answer r
 }
 
 test "a circuit of unlike parts is the circuit it was, to the bit, and a current nobody can know is not told" {
-    // Oracle: the same deck with every element run: bytes. Of twenty sources of one volt each with another load the currents are twenty; saved by name they are all there, and the volts alone let the sources be one.
+    // Oracle: the same deck with every element run: bytes. Of thirty sources of one volt each with another load the currents are thirty; saved by name they are all there, and the volts alone let the sources be one.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const unlike = try std.mem.concat(arena.allocator(), u8, &.{ models, "vin in 0 pulse(0 1.2 1n 0.1n 0.1n 1n 9n)\n", try copies(arena.allocator(), "m# d# in 0 0 n w=1.#u l=0.1u\nr# v d# 1#k\nc# d# 0 1#f\n", 60), ".tran 0.05n 3n\n" });
     try testing.expectEqual(null, try same(arena.allocator(), unlike, 0, 0));
 
-    const lines = try std.mem.concat(arena.allocator(), u8, &.{ models, "vin in 0 pulse(0 1.2 1n 0.1n 0.1n 1n 9n)\n", try copies(arena.allocator(), "vw# w# 0 1\nrw# w# 0 1#k\nma# da# in w# 0 n w=1u l=0.1u\nra# v da# 10k\nmb# db# in 0 0 n w=1u l=0.1u\nrb# v db# 10k\n", 20), ".tran 0.05n 3n\n" });
-    // The two outputs of a row are alike in none of the twenty but for their source.
+    const lines = try std.mem.concat(arena.allocator(), u8, &.{ models, "vin in 0 pulse(0 1.2 1n 0.1n 0.1n 1n 9n)\n", try copies(arena.allocator(), "vw# w# 0 1\nrw# w# 0 1#k\nma# da# in w# 0 n w=1u l=0.1u\nra# v da# 10k\nmb# db# in 0 0 n w=1u l=0.1u\nrb# v db# 10k\n", 30), ".tran 0.05n 3n\n" });
+    // The two outputs of a row are alike in none of the thirty but for their source.
     inline for (.{ .{ ".save v(da3) v(db4)\n", true }, .{ ".save v(da3) i(vw4)\n", false }, .{ "", false } }) |case| {
         errdefer std.debug.print("{s}", .{case[0]});
         const small = try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ lines, case[0] }), 1e-6, 1e-4);
-        try testing.expectEqual(case[1], small != null and small.? < 30);
+        try testing.expectEqual(case[1], small != null and small.? < 40);
     }
 }

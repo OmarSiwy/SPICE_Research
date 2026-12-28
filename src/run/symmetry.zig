@@ -326,23 +326,26 @@ fn kindsOf(circuit: *const Circuit, colours: []const u64, kinds: []u64) void {
 
 /// Every terminal of every table, an element's in their order.
 fn columnsOf(memory: Allocator, circuit: *const Circuit) Allocator.Error![]const Column {
-    var columns: std.ArrayList(Column) = .empty;
+    var count: usize = 7;
+    for (circuit.batches) |batch| count += batch.terminal_count;
+    var columns: std.ArrayList(Column) = try .initCapacity(memory, count);
     const sources = circuit.voltage_sources;
     const resistors = circuit.resistors;
     const coupling = circuit.coupling_capacitors;
     var next: u32 = 0;
-    for ([_][]const NodeId{ sources.plus, sources.minus }, 0..) |ends, label| try columns.append(memory, .{ .first_element = next, .label = @intCast(label), .nodes = ends });
+    for ([_][]const NodeId{ sources.plus, sources.minus }, 0..) |ends, label| columns.appendAssumeCapacity(.{ .first_element = next, .label = @intCast(label), .nodes = ends });
     next += @intCast(sources.plus.len);
-    for ([_][]const NodeId{ resistors.a, resistors.b }) |ends| try columns.append(memory, .{ .first_element = next, .label = 0, .nodes = ends });
+    for ([_][]const NodeId{ resistors.a, resistors.b }) |ends| columns.appendAssumeCapacity(.{ .first_element = next, .label = 0, .nodes = ends });
     next += @intCast(resistors.a.len);
-    try columns.append(memory, .{ .first_element = next, .label = 0, .nodes = circuit.grounded_capacitors.node });
+    columns.appendAssumeCapacity(.{ .first_element = next, .label = 0, .nodes = circuit.grounded_capacitors.node });
     next += @intCast(circuit.grounded_capacitors.node.len);
-    for ([_][]const NodeId{ coupling.a, coupling.b }) |ends| try columns.append(memory, .{ .first_element = next, .label = 0, .nodes = ends });
+    for ([_][]const NodeId{ coupling.a, coupling.b }) |ends| columns.appendAssumeCapacity(.{ .first_element = next, .label = 0, .nodes = ends });
     next += @intCast(coupling.a.len);
     for (circuit.batches) |batch| {
-        for (0..batch.terminal_count) |terminal| try columns.append(memory, .{ .first_element = next, .label = @intCast(terminal), .nodes = batch.terminal(@intCast(terminal)) });
+        for (0..batch.terminal_count) |terminal| columns.appendAssumeCapacity(.{ .first_element = next, .label = @intCast(terminal), .nodes = batch.terminal(@intCast(terminal)) });
         next += batch.instance_count;
     }
+    assert(columns.items.len == count);
     return columns.items;
 }
 
@@ -355,7 +358,7 @@ fn areUnlike(memory: Allocator, columns: []const Column, nodes: []u64, elements:
     @memcpy(colours[0..nodes.len], nodes);
     colours[nodes.len] = 1;
     const sums = try memory.alloc(u64, colours.len);
-    const met = try memory.alloc(u64, std.math.ceilPowerOfTwoAssert(usize, elements.len / 8 + 1));
+    const met = try memory.alloc(u64, std.math.ceilPowerOfTwoAssert(usize, elements.len / 2 + 1)); // over 32 bits a colour, so few share one
     var before: u64 = 0;
     while (true) {
         @memset(met, 0);

@@ -146,9 +146,16 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             asked.saves = asked.saves or control.kind == .save;
             while (cursor.peek() != 0) : (cursor.at += 1) {
                 const rest = cursor.text[cursor.at..cursor.end];
-                asked.settings.names = asked.settings.names or rest[0] == '@';
-                asked.currents = asked.currents or rest[0] == '@' or rest[0] == '#' or
-                    std.ascii.toLower(rest[0]) == 'i' and std.mem.startsWith(u8, std.mem.trimStart(u8, rest[1..], " \t"), "(") or std.ascii.startsWithIgnoreCase(rest, "all");
+                switch (rest[0]) {
+                    '@' => {
+                        asked.settings.names = true;
+                        asked.currents = true;
+                    },
+                    '#' => asked.currents = true,
+                    'i', 'I' => asked.currents = asked.currents or std.mem.startsWith(u8, std.mem.trimStart(u8, rest[1..], " \t"), "("),
+                    'a', 'A' => asked.currents = asked.currents or std.ascii.startsWithIgnoreCase(rest, "all"),
+                    else => {},
+                }
             }
         },
         .initial, .nodeset, .step, .optimize => {},
