@@ -1,6 +1,6 @@
 * A gate on a wire with resistors of 0.05 and 0.5 ohm in it, held by 1 fF to 1.2 V alone, a transistor beside it
 * rest: w3=1.2 w0=1.2
-* known: told at 1.1441 V; the warning names the nodes, and nothing says that the number is wrong. ngspice 47: singular at w1, its gmin steps fail, 1.1415 V; as a run from zero 1.2 V. With 1k for both resistors 1.200000, without the transistor too
+* until 28 December 2026 (C21): told at 1.1441 V; the warning names the nodes, and nothing says that the number is wrong. ngspice 47: singular at w1, its gmin steps fail, 1.1415 V; as a run from zero 1.2 V. With 1k for both resistors 1.200000, without the transistor too
 * By hand: a capacitor without charge has no volts across it, and the MOS1 has no oxide
 .model mn nmos(level=1 vto=0.7 kp=100u lambda=0.02)
 Vs s 0 1.2
