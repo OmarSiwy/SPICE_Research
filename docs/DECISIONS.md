@@ -7702,6 +7702,6 @@ so the bench, the driver and the tests of the core have the circuits they build;
 | `mcnc_opampal` | 183 | 119 | 1,011, 1,011 | 1.6 | 1.667 | 1.667 |
 | `jge` | 568 | 321 | 5,403, 5,403 | 1.3 | | 9e-13 apart |
 | a flash converter; a converter with 0.5 ohm between its cells; logic; layouts | | | | 1.0 | | the same bytes |
-3,200 drawn arrays (`research/repeats/drawn.py`: every kind of element, odd loads, data, nodes held, `uic`, six analyses): some 2,200 folded, no column off by over Newton's own stop but where a careful run finds both as far away; six stand at another of their operating points, for of a circuit that has several the ladder may find another where a rounding differs. The bytes are the same at 1, 4 and 16 threads.
+4,400 drawn arrays (`research/repeats/drawn.py`: every kind of element, odd loads, data, nodes held, `uic`, six analyses): 2,990 folded, no column off by over Newton's own stop but where a careful run finds both as far away; nine stand at another of their operating points, for of a circuit that has several the ladder may find another where a rounding differs. The bytes are the same at 1, 4 and 16 threads.
 *What in it is independent:* the look is one core's, 5 to 30 M instructions; the run behind it is cut as any other's, over fewer elements. *On a card:* the same factor before the first launch.
 *Open.* An `.op` deck of a memory whose cells stand between their states runs twice, folded and whole. Coils have no multiplier here and stay apart.

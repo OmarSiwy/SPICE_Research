@@ -117,7 +117,8 @@ pub const Quotient = struct {
         }
         small.batches = batches;
         small.unknown_count = next;
-        if (classes.stands != null) small.copies = .{ .instances = instances, .grounded = grounded.copies.items, .coupling = between.copies[0..kept] };
+        // Made of one that stands for a larger one itself it does not say so: nothing that asks a small circuit for a start reads it.
+        small.copies = if (classes.stands == null) null else .{ .instances = instances, .grounded = grounded.copies.items, .coupling = between.copies[0..kept] };
         for (classes.node_of, unknown_of[0..classes.node_of.len]) |node, *of| of.* = if (node == ground) next else node.index();
         unknown_of[whole.unknown_count] = next;
         small.arena = arena;
