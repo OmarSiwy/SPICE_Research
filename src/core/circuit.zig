@@ -38,6 +38,7 @@
 //! - `pub const Builder = struct`
 //!     - `pub fn init(gpa: Allocator, capacity: Capacity) Allocator.Error!Builder`
 //!     - `pub fn deinit(builder: *Builder) void`
+//!     - `pub fn adopt(builder: *Builder, cards: *[]f64) void`
 //!     - `pub fn node(builder: *Builder, name: []const u8) NodeId`
 //!     - `pub fn voltageSource(builder: *Builder, plus: NodeId, minus: NodeId, volts: f64) void`
 //!     - `pub fn voltageWaveform(builder: *Builder, plus: NodeId, minus: NodeId, shape: waveform.Shape) void`
@@ -103,7 +104,7 @@ pub const BatchSpec = struct {
     field_count: u8,
     plane: ValuePlane,
     /// The card every instance of the batch shares, one value per field of
-    /// the model. Copied.
+    /// the model. Copied, but where it lies in what the builder was given (`Builder.adopt`).
     card: []const f64,
     /// Per device unknown (terminals, then internal unknowns), the device
     /// unknown it merges into: itself, or a lower one that merges into
@@ -233,6 +234,8 @@ pub const CouplingCapacitors = struct { a: []const NodeId, b: []const NodeId, fa
 /// source; then the internal unknowns of each batch, batch by batch.
 pub const Circuit = struct {
     arena: std.heap.ArenaAllocator,
+    /// The cards the builder was given (`Builder.adopt`), beside the arena and of its allocator.
+    adopted: []f64,
     /// One offset per node plus the total; node `n` is named `name_bytes[name_starts[n]..name_starts[n + 1]]`.
     name_starts: []const u32,
     name_bytes: []const u8,
@@ -247,6 +250,7 @@ pub const Circuit = struct {
 
     /// Frees everything the circuit owns. Invalidates every slice and batch view.
     pub fn deinit(circuit: *Circuit) void {
+        circuit.arena.child_allocator.free(circuit.adopted);
         circuit.arena.deinit();
         circuit.* = undefined;
     }
@@ -284,6 +288,7 @@ pub const Circuit = struct {
 /// after a successful `finish` the builder is spent.
 pub const Builder = struct {
     arena: std.heap.ArenaAllocator,
+    adopted: []f64 = &.{},
     capacity: Capacity,
     name_starts: []u32,
     name_bytes: []u8,
@@ -332,8 +337,18 @@ pub const Builder = struct {
     /// Frees a builder that was not finished.
     pub fn deinit(builder: *Builder) void {
         assert(builder.node_count <= builder.capacity.nodes);
+        builder.arena.child_allocator.free(builder.adopted);
         builder.arena.deinit();
         builder.* = undefined;
+    }
+
+    /// Takes `cards`, asked of the `gpa` the builder was made with, and frees them with the circuit; the caller is left
+    /// with none. A batch whose card lies in them holds it there: a circuit of a card a transistor would else have each
+    /// twice while it is built. Asserts that it was given none before.
+    pub fn adopt(builder: *Builder, cards: *[]f64) void {
+        assert(builder.adopted.len == 0);
+        builder.adopted = cards.*;
+        cards.* = &.{};
     }
 
     /// Adds a node named `name` (copied) and returns it.
@@ -417,7 +432,7 @@ pub const Builder = struct {
             .instance_count = instance_capacity,
             .class_count = 0,
             .first_internal = .none,
-            .card = try memory.dupe(f64, spec.card),
+            .card = if (builder.holds(spec.card)) spec.card else try memory.dupe(f64, spec.card),
             .merges = try memory.dupe(u8, spec.merges),
             .grounded = spec.grounded,
             .terminals = terminals,
@@ -484,6 +499,7 @@ pub const Builder = struct {
 
         const circuit: Circuit = .{
             .arena = builder.arena,
+            .adopted = builder.adopted,
             .name_starts = builder.name_starts[0 .. builder.node_count + 1],
             .name_bytes = builder.name_bytes[0..builder.name_starts[builder.node_count]],
             .unknown_count = @intCast(unknown_count),
@@ -514,6 +530,12 @@ pub const Builder = struct {
     }
 
     // ---- private ----
+
+    /// Whether `card` lies in what the builder was given.
+    fn holds(builder: *const Builder, card: []const f64) bool {
+        const first = @intFromPtr(builder.adopted.ptr);
+        return @intFromPtr(card.ptr) >= first and @intFromPtr(card.ptr) + 8 * card.len <= first + 8 * builder.adopted.len;
+    }
 
     /// Asserts that `id` is ground or a node this builder created.
     fn assertNode(builder: *const Builder, id: NodeId) void {
@@ -689,6 +711,23 @@ test "a built circuit holds its nodes, tables, batches and unknowns as they were
     try testing.expectEqualSlices(f64, &.{ 10, 10, 30 }, nonlinear.field(1));
     try testing.expectEqual(UnknownId.from(4), nonlinear.internal(0, 0));
     try testing.expectEqual(UnknownId.from(6), nonlinear.internal(0, 2));
+}
+
+test "a card that lies in what the builder was given is held there and goes with the circuit" {
+    // Oracle: its address; and the testing allocator, which finds what is freed twice or never.
+    const gpa = testing.allocator;
+    var builder: Builder = try .init(gpa, .{ .nodes = 0, .batches = 2 });
+    errdefer builder.deinit();
+    var cards = try gpa.dupe(f64, &.{ 1, 2, 3 });
+    const own = cards[1..3];
+    builder.adopt(&cards);
+    try testing.expectEqual(0, cards.len);
+    for ([_][]const f64{ own, &.{ 2, 3 } }) |card| _ = try builder.batch(.{ .kind = 0, .terminal_count = 0, .field_count = 0, .plane = .iteration, .card = card }, 0);
+    var circuit = try builder.finish();
+    defer circuit.deinit();
+    try testing.expectEqual(own.ptr, circuit.batches[0].card.ptr);
+    try testing.expect(own.ptr != circuit.batches[1].card.ptr);
+    try testing.expectEqualSlices(f64, own, circuit.batches[1].card);
 }
 
 test "instances share a class exactly when their fields agree bit for bit" {

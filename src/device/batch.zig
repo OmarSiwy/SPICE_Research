@@ -14,8 +14,9 @@
 //!     - `pub fn instance(card: Self, builder: *Builder, terminals: [terminal_count]NodeId, values: D.Instance) void`
 //! - `pub fn card(builder: *Builder, comptime kind: HandWritten, model: Device(kind).Model, instance_capacity: u32) Allocator.Error!Card(kind)`
 //! - `pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geometry: []const Parameter) (CardError || Allocator.Error)![]f64`
-//! - `pub fn begin(gpa: Allocator, kind: Kind, parameters: []const Parameter) (CardError || Allocator.Error)![]f64`: what cards of the same parameters share.
-//! - `pub fn finish(gpa: Allocator, kind: Kind, begun: []const f64, geometry: []const Parameter) (CardError || Allocator.Error)![]f64`
+//! - `pub fn cardWords(kind: Kind) usize`: the words a card is prepared in, by one who has their memory.
+//! - `pub fn begin(kind: Kind, words: []f64, parameters: []const Parameter) CardError!void`: what cards of the same parameters share.
+//! - `pub fn finish(kind: Kind, words: []f64, geometry: []const Parameter) CardError![]f64`
 //! - `pub fn example(gpa: Allocator, kind: Kind) (CardError || Allocator.Error)![]f64`: a card `kind` evaluates.
 //! - `pub fn withoutKernel(kind: Kind, words: []f64) void`: a card back to its model's evaluation.
 //! - `pub fn parameterOf(batch: Batch, name: []const u8) CardError!f64`: a parameter of its card.
@@ -174,22 +175,24 @@ pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geomet
     return words;
 }
 
-/// The words from which `finish` makes every card of `parameters`, whatever its geometry: where a model has many
-/// sizes its parameters are looked up once. Caller owns them as `prepare`'s. Errors and assertion are `prepare`'s.
-pub fn begin(gpa: Allocator, kind: Kind, parameters: []const Parameter) (CardError || Allocator.Error)![]f64 {
-    const index = models.productionOf(kind).?;
-    const words = try gpa.alloc(f64, vera_map.cardWords(index));
-    errdefer gpa.free(words);
-    try vera_map.begin(index, words, parameters);
-    return words;
+/// The words a card of `kind` is prepared in. Asserts that `kind` is a production model.
+pub fn cardWords(kind: Kind) usize {
+    return vera_map.cardWords(models.productionOf(kind).?);
 }
 
-/// The card `prepare` makes of the parameters `begun` was made of and `geometry`, to the bit.
-pub fn finish(gpa: Allocator, kind: Kind, begun: []const f64, geometry: []const Parameter) (CardError || Allocator.Error)![]f64 {
-    const words = try gpa.dupe(f64, begun);
-    errdefer gpa.free(words);
-    try vera_map.finish(models.productionOf(kind).?, words, geometry);
-    return words;
+/// The first half of `prepare`, in the caller's `words`: a copy of them is where every card of `parameters` may `finish`
+/// from, whatever its geometry, so that a model with many sizes has its parameters looked up once.
+/// Asserts `cardWords` of them.
+pub fn begin(kind: Kind, words: []f64, parameters: []const Parameter) CardError!void {
+    return vera_map.begin(models.productionOf(kind).?, words, parameters);
+}
+
+/// Makes the `words` that `begin` left the card `prepare` makes of its parameters and `geometry`, to the bit, and
+/// returns the part of them that a circuit has to hold.
+pub fn finish(kind: Kind, words: []f64, geometry: []const Parameter) CardError![]f64 {
+    const index = models.productionOf(kind).?;
+    try vera_map.finish(index, words, geometry);
+    return words[0..vera_map.keptWords(index, words)];
 }
 
 /// A prepared card that `kind` evaluates: a kernel's own, one of the shape
@@ -251,20 +254,21 @@ pub fn sameCard(batch: Batch, words: []const f64) bool {
 /// unknowns are the ones the card leaves free, terminals first as the model's.
 /// Asserts that `kind` is a production model and that `model_card` is its size.
 pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard {
-    const index = vera_map.served(vera_map.baseOf(models.productionOf(kind).?), model_card);
+    const model = vera_map.baseOf(models.productionOf(kind).?);
+    const index = vera_map.served(model, model_card);
     const record = vera_map.layout(index);
     const evaluated = models.kindOfProduction(index);
     var roots: [contract.unknowns_max]u8 = undefined;
     const merges = vera_map.merges(index, model_card, roots[0..record.unknown_count]);
     // A kernel has no place for a terminal its cards hold at ground.
-    const left_out = (@as(u64, 1) << @intCast(vera_map.layout(vera_map.baseOf(index)).terminal_count)) - (@as(u64, 1) << @intCast(record.terminal_count));
+    const left_out = (@as(u64, 1) << @intCast(vera_map.layout(model).terminal_count)) - (@as(u64, 1) << @intCast(record.terminal_count));
     return .{ .kind = evaluated, .grounded = merges.grounded | left_out, .id = try builder.batch(.{
         .kind = @backingInt(evaluated),
         .terminal_count = record.terminal_count,
         .internal_count = record.unknown_count - record.terminal_count,
         .field_count = record.field_count,
         .plane = if (record.constant) .step_size else .iteration,
-        .card = model_card,
+        .card = model_card[0..vera_map.keptWords(model, model_card)],
         .merges = merges.roots,
         .grounded = merges.grounded,
     }, instance_capacity) };

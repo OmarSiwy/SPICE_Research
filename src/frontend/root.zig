@@ -94,9 +94,13 @@ pub const Deck = struct {
     io: std.Io,
     /// The deck as its other branches have it, those a pass took.
     others: std.ArrayList(Branch) = .empty,
+    /// The first of `passes` built already, by a caller who had a question of its circuit: `simulate` runs it in place of
+    /// one of its own. Not of a deck that `searches`, whose first pass has other values once it has searched.
+    ahead: ?Job = null,
 
-    /// Frees the deck. A job built from it lives on.
+    /// Frees the deck. A job built from it lives on, but for the one built ahead.
     pub fn deinit(deck: *Deck) void {
+        if (deck.ahead) |*job| job.deinit();
         deck.arena.deinit();
         deck.* = undefined;
     }

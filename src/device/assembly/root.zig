@@ -346,7 +346,7 @@ pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
 fn share(circuit: *const Circuit, layout: Layout, stage: *Stage, asked: planes.Asked) void {
     stage.shared = .{ .asked = asked, .first = layout.entries.len };
     const made = &stage.shared;
-    var columns = stage.columns[stage.columns.len / 2 ..];
+    var columns = stage.share_columns;
     for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
         const way = wayOf(stage, asked, batch, index);
         made.others = made.others or way == .alone;
