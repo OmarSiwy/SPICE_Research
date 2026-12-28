@@ -32,8 +32,8 @@ After the paper: what `ISSUES.md` lists, and first of all `let-go` f4af5e60 with
 
 The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants "the ultimate SPICE engine": a circuit-solver **core** in Zig 0.17.1, with the cleanest and most performant code, built from all the research.
 
-- **Goal: 50 times ngspice, mostly on larger circuits** (10,000 transistors up, extracted layouts). 3 times is the floor on every case. **It does not hold yet.** Over every category of circuit
-  (`research/coverage/table.tsv`, 24 December, one core, ngspice 47): with BSIM4 5.1 times in the median and never slower (78 rows); with any other model 0.94, slower on 31 of 56.
+- **Goal: 50 times ngspice, mostly on larger circuits** (10,000 transistors up, extracted layouts). 3 times is the floor on every case. **It does not hold yet.** The final measurement (section 4): 3.7 to 36 times on one core and 5.6 to 67
+  on four over the large circuits, 2.3 in the median over all; none that is right is slower.
 - **The core stands by itself**; a netlist reader is on top of it, in `src/frontend/` (`circuit-spice <deck>`; guide `docs/frontend/README.md`, for who changes it `docs/FRONTEND.md`).
   It uses the core as a library, nothing below imports it, and others can put their own in its place. A session of its own ("c6") builds it. 687 of 1,098 netlists with known answers are right; SkyWater's kit 158 of 179
   devices as ngspice 47, GlobalFoundries' 49 of 58 (50 with `mesa-nodes`; for the other 8 ngspice gives no answer).
@@ -172,29 +172,26 @@ GitHub holds `main` alone. Every branch it had on 25 December stands in the tag 
 
 ## 4. Where we stand in numbers
 
-**Each speed here has its circuit, the share of its transistors that switch, both waveforms looked at, a turn that `timed.sh` called ALONE, and our engine's commit.** `docs/paper/numbers.tsv`
-lists every speed ever published with these marks, `python3 docs/paper/numbers.py marked` those that lack one: do not quote them. *Switching*: a terminal moves by half the supply in the run.
-ngspice 47 with KLU, as it comes (`bypass` off) and with `bypass=1`, the faster one counts; *open*: not raced yet, so that ratio may still fall by up to a quarter (eight circuits lost 6 to 25% on one core). On four cores its OpenMP build, both sides on the same cores of a Ryzen 9 3950X (25 December; `research/vs-ngspice/REPORT.md` section 12, `research/finfet`).
+**The final measurement, 28 December 2026, engine 7040abab** (`docs/paper/results.md`, `research/final/README.md`; `docs/paper/numbers.tsv` lists every speed ever published and says which may be quoted, `python3 docs/paper/numbers.py marked` those
+that may not). Whole processes, ngspice 47 at its fastest setting that is right, in turns, each answer held against a careful run by both programs. *Switching*: a terminal moves by half the supply in the run. *Range*: two passes did not decide it; quote both with their spread.
 
-| Circuit | Switching | ngspice, 1 core | with `bypass=1` | Ours | Times the faster | ngspice, 4 threads | with `bypass=1` | Ours, 4 cores | Times the faster | Engine |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `logic_10k`, 10,444 BSIM4 transistors of random logic, 0.36 ns | 10% | 16.2 s | open | 0.364 s | **44.6** | 14.7 s | open | 0.164 s | **89.7** | 0e6be8f4 |
-| the same with SkyWater's transistors as drawn, 0.36 ns | 21% | 31.1 s | 27.9 s | 1.60 s | **17.5** | 27.0 s | 24.7 s | 0.633 s | **39.0** | 2dcd1acd |
-| those to 2 ns | 58% | 90.9 s | open | 7.22 s | **12.6** | 85.7 s | open | 3.31 s | **25.9** | 0e6be8f4 |
-| `logic_10k_awake`, 10,000 transistors in chains of four on one clock | 75% | 4.63 s | 4.31 s | 0.614 s | **7.0** | 2.69 s | 2.65 s | 0.185 s | **14.4** | 2dcd1acd |
-| 4,000 FinFETs of ASAP7, chains of 125 | 100% | 28.6 to 31.9 s | open | 1.66 to 1.68 s | 17 to 19 | 14.1 to 16.1 s | open | 0.47 s | 30 to 34 | 13d8dee5 |
-| 1,000 of them | 100% | 5.24 to 5.6 s | open | 0.41 to 0.42 s | 12 to 14 | 1.9 s | open | 0.126 s | 15 | 13d8dee5 |
-| `digital_pll`, an extracted layout of 4,343 transistors | 19% | | open | | 12.3 | | open | | 24.2 | f94d8910 |
+| Circuit | Switching | One core | Up to four | As typed | |
+|---|---|---|---|---|---|
+| `logic_10k`, 10,444 BSIM4 transistors of random logic, 0.36 ns | 10% | **36.4** | **67.3** | 56.4 | decided |
+| the same with SkyWater's transistors as drawn, 0.36 ns | 21% | 20.3 | 40.2 | 34.7 | range |
+| those to 2 ns | 58% | **13.2** | **25.6** | 24.3 | decided; four cores rest on one turn of ngspice's |
+| `logic_10k_awake`, chains of four on one clock | 75% | **6.4** | **13.2** | 13.6 | decided |
+| 4,000 FinFETs of ASAP7 at the cheapest setting with the right delay | 100% | 14.6 | 20.2 | 19.9 | range |
+| 1,000 of them | 100% | **11.0** | **13.8** | 13.8 | decided |
+| `digital_pll`, extracted, 4,343 transistors, settled; from its start | 19%; 7% | **10.3**; 3.7 | **18.6**; 5.6 | 16.4; 5.5 | decided; from its start 124 nodes stand elsewhere, one by our fault |
+| a grid of a million nodes at rest | | 5.9 | 8.4 | 8.4 | range |
+| IBM's `ibmpg6` at rest | | 10.0 | 10.8 | 10.9 | range |
+| `layout_rw`, 162,890 extracted transistors, 19.4 ns: 195.5 s, 140.9 on four, 131.9 as typed | 95% starting, 12% after 5 ns | 39.9 | | | ngspice's 7,795 s ran beside other work: too high by an unknown part until it has run alone at night |
 
-The first four stand together: no single number says what we gain at 10,000 transistors. Where all switch and the matrix is thin the kernels and the grouped assembly are left, 7.0 and 14.4 times;
-the rest is ngspice's dense factor (52% of its time on `logic_10k`) and transistors at rest that are not evaluated.
+**All circuits:** 159 of 174 rows measured, medians 2.28 on one core, 2.44 on up to four, 2.29 as typed: **the 3 times on every circuit do not hold** (90 of 154 are under it, mostly those that ngspice does in under 0.05 s). Two are lost
+for a wrong answer, `logic_1k_line` and `buck_converter` (`ISSUES.md`); none that is right is slower. The older table, `research/coverage/table.tsv`, is of 25 December.
 
-**All circuits** (`research/coverage/table.tsv`, 25 December, engine 1acd50ab): 143 of 174 rows count, median 2.95 on one core and 2.75 on four, 23 and 15 lost, none wrong on our side alone. The 3 times on every
-circuit does not hold yet. Over 1 s for ngspice none is lost; what stays under 3 there is mostly MOS2 and MOS3, whose kernels came after that table, and 17 of the 23 lost rows take ngspice less than 10 ms.
-
-**In no headline:** `layout_100k` (162,890 transistors, 0.3 ns) is a start from zero and then rest: all nodes come up in its first 50 ps, and 0.2% of the transistors switch after. Its 63 and 129 times ngspice, from a busy
-machine and with no volt compared, are withdrawn. **Not to be quoted yet:** `layout_rw`, the same memory writing and reading a word over 19.4 ns, is our large extracted layout at work: 95% of its transistors switch from the start, 49% after 1 ns, 12% after 5. ngspice's 3.6 hours were projected and are void: its whole run took 7,795 s on 27 December; ours 148 s on four cores, 47.5 on the RTX 3070, 20.6 on a rented H100 with 16 cores. At rest, our own before and after: a grid of a million
-nodes 19.2 to 5.6 s, IBM's `ibmpg6` 42.5 to 4.1 s, 5.4e-6 V from its published solution. They are timed once more when the open optimizations are in.
+**In no headline:** `layout_100k` is a start from zero and then rest; its 63 and 129 times are withdrawn. `logic_10k_mos1` is right by a hair.
 
 **What the first machine with real cores showed.** Four cores of one L3 group are the best team for the solve, the assembly and step control: two workers in two
 groups solve slower than one alone. Evaluation gains beyond a group. Past 4 cores whole runs gain little or lose, so what is left for layouts is, in this order: the
