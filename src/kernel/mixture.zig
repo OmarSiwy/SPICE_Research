@@ -47,21 +47,31 @@ pub const Mixture = struct {
     values: []const f64,
     /// The table of each vector of the batch in its own order, one behind the other; empty where they pass `ready_max`.
     ready: []const @Vector(width, f64),
+    /// Whether some card is held as another's (`core.circuit.Moved`), so that no kernel can read it behind its `card`.
+    has_held: bool,
     /// Whether the model limits a point by its card's words, which no table holds, an element at a time.
     limits_by_card: bool,
 
     /// What the cards of `batch` differ in among their `constants` words from `first_word` on. Slices live in `arena`
-    /// or are the batch's. A walk over all cards on one thread: 2,000 instructions a card of BSIM4, 0.3% of a run of
+    /// or are the batch's. Asserts that a model which limits by its card's words has them whole. A walk over all cards on one thread: 2,000 instructions a card of BSIM4, 0.3% of a run of
     /// 10,444 of them. Asserts several cards.
     pub fn init(arena: Allocator, batch: Batch, first_word: usize, constants: usize, limits_by_card: bool) Allocator.Error!Mixture {
         assert(batch.parts.len > 1 and batch.part_of.len == batch.instance_count);
         assert(constants <= constants_max);
-        const base = batch.parts[0].card[first_word..][0..constants];
+        const base = batch.card[first_word..][0..constants];
         var differs: [constants_max]bool = @splat(false);
-        for (batch.parts[1..]) |part| for (differs[0..constants], base, part.card[first_word..][0..constants]) |*is, first, own| {
-            // By their bits: a zero is not a minus zero.
-            is.* = is.* or @as(u64, @bitCast(first)) != @as(u64, @bitCast(own));
-        };
+        var has_held = false;
+        var compared: ?[*]const f64 = null;
+        for (batch.parts) |part| {
+            // Those of one `.model` are held by the same card.
+            if (compared != part.card.ptr) for (differs[0..constants], base, part.card[first_word..][0..constants]) |*is, first, own| {
+                // By their bits: a zero is not a minus zero.
+                is.* = is.* or @as(u64, @bitCast(first)) != @as(u64, @bitCast(own));
+            };
+            compared = part.card.ptr;
+            has_held = has_held or part.moved.which.len > 0;
+            for (inTable(part.moved, first_word).which) |word| differs[word - first_word] = true;
+        }
         const count = std.mem.countScalar(bool, differs[0..constants], true);
         const which = try arena.alloc(u16, std.mem.alignForward(usize, count, width));
         var found: usize = 0;
@@ -70,20 +80,28 @@ pub const Mixture = struct {
             found += 1;
         };
         if (count > 0) @memset(which[count..], which[count - 1]);
+        var column_of: [constants_max]u16 = undefined;
+        for (which[0..count], 0..) |constant, column| column_of[constant] = @intCast(column);
         const values = try arena.alloc(f64, which.len * batch.parts.len);
-        for (batch.parts, 0..) |part, row| for (values[row * which.len ..][0..which.len], which) |*value, constant| {
-            value.* = part.card[first_word + constant];
-        };
+        for (batch.parts, 0..) |part, row| {
+            const own = values[row * which.len ..][0..which.len];
+            for (own, which) |*value, constant| value.* = part.card[first_word + constant];
+            const moved = inTable(part.moved, first_word);
+            for (moved.which, moved.words) |word, value| own[column_of[word - first_word]] = value;
+            if (count > 0) @memset(own[count..], own[count - 1]);
+        }
         var mixture: Mixture = .{
             .parts = batch.parts,
-            .whole = .{.{ .card = batch.parts[0].card, .batch = batch.parts[0].batch, .first = 0, .count = batch.instance_count }},
+            .whole = .{.{ .card = batch.card, .batch = batch.parts[0].batch, .first = 0, .count = batch.instance_count }},
             .part_of = batch.part_of,
             .base = base,
             .which = which,
             .values = values,
             .ready = &.{},
+            .has_held = has_held,
             .limits_by_card = limits_by_card,
         };
+        assert(!(has_held and limits_by_card));
         const vectors = @divCeil(batch.instance_count, width);
         if (count == 0 or vectors * constants * @sizeOf(@Vector(width, f64)) > ready_max) return mixture;
         const ready = try arena.alloc(@Vector(width, f64), vectors * constants);
@@ -142,6 +160,18 @@ const constants_max = 1024;
 /// The bytes of tables a batch may keep: 32 transistors of BSIM4, the most that a level-2 cache holds beside their columns and their matrix.
 const ready_max = 64 * 1024;
 
+// ---- private ----
+
+/// Of what a card has otherwise than the one it is held by, that from `first_word` on.
+fn inTable(moved: core.circuit.Moved, first_word: usize) core.circuit.Moved {
+    const from = std.sort.lowerBound(u16, moved.which, first_word, struct {
+        fn order(word: usize, at: u16) std.math.Order {
+            return std.math.order(word, at);
+        }
+    }.order);
+    return .{ .which = moved.which[from..], .words = moved.words[from..] };
+}
+
 // ---- tests ----
 
 const testing = std.testing;
@@ -170,17 +200,33 @@ test "a table holds in every lane the constants of its own card, whichever cards
         batch.parts = &parts;
         batch.part_of = &part_of;
         batch.instance_count = 6;
-        const mixture: Mixture = try .init(arena.allocator(), batch, first_word, constants, false);
-        try testing.expectEqual(std.mem.alignForward(usize, differing, width), mixture.which.len);
-        var table: Table = undefined;
-        mixture.spread(&table);
-        for (0..40) |_| {
-            var beside: [width]u32 = undefined;
-            for (&beside) |*part| part.* = random.random().uintLessThan(u32, 6);
-            mixture.fill(&table, beside);
-            for (table[0..constants], first_word..) |lanes, word| for (@as([width]f64, lanes), beside) |value, part| {
-                try testing.expectEqual(@as(u64, @bitCast(words[part][word])), @as(u64, @bitCast(value)));
+        batch.card = &words[0];
+        // The same cards once more, all but the last held by the second: its words, and what each has otherwise.
+        var held = parts;
+        for (held[0..5], words[0..5]) |*part, own| {
+            var which: std.ArrayList(u16) = .empty;
+            var moved: std.ArrayList(f64) = .empty;
+            for (own, words[1], 0..) |word, other, at| if (@as(u64, @bitCast(word)) != @as(u64, @bitCast(other))) {
+                try which.append(arena.allocator(), @intCast(at));
+                try moved.append(arena.allocator(), word);
             };
+            part.card = &words[1];
+            part.moved = .{ .which = which.items, .words = moved.items };
+        }
+        for ([2][]const Part{ &parts, &held }) |of| {
+            batch.parts = of;
+            const mixture: Mixture = try .init(arena.allocator(), batch, first_word, constants, false);
+            try testing.expectEqual(std.mem.alignForward(usize, differing, width), mixture.which.len);
+            var table: Table = undefined;
+            mixture.spread(&table);
+            for (0..40) |_| {
+                var beside: [width]u32 = undefined;
+                for (&beside) |*part| part.* = random.random().uintLessThan(u32, 6);
+                mixture.fill(&table, beside);
+                for (table[0..constants], first_word..) |lanes, word| for (@as([width]f64, lanes), beside) |value, part| {
+                    try testing.expectEqual(@as(u64, @bitCast(words[part][word])), @as(u64, @bitCast(value)));
+                };
+            }
         }
     }
 }

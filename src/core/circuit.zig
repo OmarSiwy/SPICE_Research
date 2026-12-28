@@ -24,14 +24,16 @@
 //! - `pub const ValuePlane = enum(u8)`: which value plane a batch stamps.
 //! - `pub const Capacity = struct`: what a `Builder` is sized for.
 //! - `pub const BatchSpec = struct`: the shape of one batch.
+//! - `pub const held_words_max`, `pub const Moved = struct`: a card held as another's words and those it has otherwise.
 //! - `pub const Part = struct`: the instances of one card within their batch.
+//!     - `pub fn words(part: Part, room: *[held_words_max]f64) []const f64`
 //! - `pub const Batch = struct`: the columns of the instances of one card, or of several.
 //!     - `pub fn terminal(batch: Batch, index: u8) []const NodeId`
 //!     - `pub fn field(batch: Batch, index: u8) []const f64`
 //!     - `pub fn internal(batch: Batch, index: u8, instance: u32) UnknownId`
 //!     - `pub fn ownsInternal(batch: Batch, index: u8) bool`
 //!     - `pub fn unknownOf(batch: Batch, unknown: u8, instance: u32) UnknownId`
-//!     - `pub fn partOf(batch: Batch, instance: u32) *const Part`, `pub fn cardOf(batch: Batch, instance: u32) []const f64`
+//!     - `pub fn partOf(batch: Batch, instance: u32) *const Part`, `pub fn cardOf(batch: Batch, instance: u32, room: *[held_words_max]f64) []const f64`
 //! - `pub const waveform`: source shapes, their values and their breakpoints.
 //! - `pub const VoltageSources`, `pub const Resistors`, `pub const GroundedCapacitors`,
 //!   `pub const CouplingCapacitors`: the linear tables, one array per field.
@@ -51,7 +53,7 @@
 //!     - `pub fn capacitor(builder: *Builder, a: NodeId, b: NodeId, farads: f64) void`
 //!     - `pub fn batch(builder: *Builder, spec: BatchSpec, instance_capacity: u32) Allocator.Error!BatchId`
 //!     - `pub fn joint(builder: *Builder, spec: BatchSpec, instance_capacity: u32) Allocator.Error!BatchId`
-//!     - `pub fn part(builder: *Builder, id: BatchId, card: []const f64, count: u32) Allocator.Error!PartId`
+//!     - `pub fn part(builder: *Builder, id: BatchId, card: []const f64, moved: Moved, count: u32) Allocator.Error!PartId`
 //!     - `pub fn onlyPart(builder: *const Builder, id: BatchId) PartId`
 //!     - `pub fn instance(builder: *Builder, id: BatchId, terminals: []const NodeId, values: []const f64) void`
 //!     - `pub fn place(builder: *Builder, id: PartId, terminals: []const NodeId, values: []const f64) void`
@@ -129,15 +131,33 @@ pub const BatchSpec = struct {
     grounded: u64 = 0,
 };
 
+/// The most words of a card that is held as another's (`Moved`): what a reader of one keeps on its stack.
+pub const held_words_max = 8192;
+
+/// The words in which a card differs from the one it is held by: at `which`, ascending, it has `words`. Sizes by the thousand of one
+/// `.model` are kept so, some hundred numbers each in place of BSIM4's 1,500.
+pub const Moved = struct { which: []const u16 = &.{}, words: []const f64 = &.{} };
+
 /// The instances of one card, side by side in their batch.
 pub const Part = struct {
+    /// Its words where nothing is `moved`; else those of a card like it.
     card: []const f64,
+    moved: Moved = .{},
     batch: u32,
     /// Its instances, counted in the batch.
     first: u32,
     count: u32,
     /// The unknown of the first unmerged internal unknown of its first instance; `none` without one.
     first_internal: UnknownId = .none,
+
+    /// Its words: `card`, or put together in `room`.
+    pub fn words(part: Part, room: *[held_words_max]f64) []const f64 {
+        if (part.moved.which.len == 0) return part.card;
+        const own = room[0..part.card.len];
+        @memcpy(own, part.card);
+        for (part.moved.which, part.moved.words) |at, word| own[at] = word;
+        return own;
+    }
 };
 
 /// The instances of one card, or of several that one kernel serves, as columns. A view into the circuit's
@@ -206,9 +226,9 @@ pub const Batch = struct {
         return &batch.parts[if (batch.part_of.len == 0) 0 else batch.part_of[instance]];
     }
 
-    /// The card of `instance`. Asserts that `instance < instance_count`.
-    pub fn cardOf(batch: Batch, instance: u32) []const f64 {
-        return batch.partOf(instance).card;
+    /// The words of `instance`'s card, in `room` where they are held as another's. Asserts that `instance < instance_count`.
+    pub fn cardOf(batch: Batch, instance: u32, room: *[held_words_max]f64) []const f64 {
+        return batch.partOf(instance).words(room);
     }
 
     /// Whether internal unknown `index` is an unknown of the circuit, neither merged into another nor held at ground.
@@ -466,7 +486,7 @@ pub const Builder = struct {
     /// Asserts that the batch capacity is not exceeded.
     pub fn batch(builder: *Builder, spec: BatchSpec, instance_capacity: u32) Allocator.Error!BatchId {
         const id = try builder.joint(spec, instance_capacity);
-        _ = try builder.part(id, spec.card, instance_capacity);
+        _ = try builder.part(id, spec.card, .{}, instance_capacity);
         return id;
     }
 
@@ -510,21 +530,25 @@ pub const Builder = struct {
         return id;
     }
 
-    /// Gives batch `id` room for `count` instances of `card`, behind those of its parts before. The order in which the
-    /// parts of all batches are opened is the circuit's (`Circuit.parts`).
-    /// Asserts that the batch has that room and that the part capacity is not exceeded.
-    pub fn part(builder: *Builder, id: BatchId, card: []const f64, count: u32) Allocator.Error!PartId {
+    /// Gives batch `id` room for `count` instances of `card`, but for its words that are `moved`, behind those of its parts
+    /// before. The order in which the parts of all batches are opened is the circuit's (`Circuit.parts`).
+    /// Asserts that the batch has that room, that the part capacity is not exceeded, and that `moved` lies in what was adopted.
+    pub fn part(builder: *Builder, id: BatchId, card: []const f64, moved: Moved, count: u32) Allocator.Error!PartId {
         assert(builder.part_count < builder.parts.len);
         const own = &builder.batches[id.index()];
         const columns = &builder.filling[id.index()];
         assert(count <= own.instance_count - columns.given);
         const kept = if (builder.holds(card)) card else try builder.arena.allocator().dupe(f64, card);
+        assert(moved.which.len == moved.words.len);
+        assert(moved.which.len == 0 or card.len <= held_words_max and builder.holds(moved.words));
         const opened: PartId = .from(builder.part_count);
+        const made: Part = .{ .card = kept, .moved = moved, .batch = id.index(), .first = columns.given, .count = count };
         if (columns.part_count == 0) {
-            own.card = kept;
+            var room: [held_words_max]f64 = undefined;
+            own.card = if (moved.which.len == 0) kept else try builder.arena.allocator().dupe(f64, made.words(&room));
             columns.first_part = opened;
         }
-        builder.parts[opened.index()] = .{ .card = kept, .batch = id.index(), .first = columns.given, .count = count };
+        builder.parts[opened.index()] = made;
         builder.filled[opened.index()] = 0;
         columns.given += count;
         columns.part_count += 1;

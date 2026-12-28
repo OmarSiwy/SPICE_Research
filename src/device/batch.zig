@@ -100,7 +100,8 @@ pub const ProductionCard = struct {
 };
 
 /// The batch that several cards of one kernel share (`joins`), opened by the first of them, and the instances of all of them together.
-pub const Among = struct { joint: *?circuit.BatchId, instance_count: u32 };
+/// `held`: the card's words are kept as those of another and what it has otherwise.
+pub const Among = struct { joint: *?circuit.BatchId, instance_count: u32, held: ?struct { card: []const f64, moved: circuit.Moved } = null };
 
 /// Production models that remember, from accepted point to accepted point, something else than a charge of theirs: a number of the
 /// card, a value for the noise, a switch's position; HICUM and MEXTRAM a charge at nodes that noise alone moves, or one whose factor is the card's.
@@ -288,7 +289,7 @@ pub fn productionCardAmong(builder: *Builder, kind: Kind, model_card: []const f6
     const grounded = merges.grounded | left_out;
     if (among) |cards| {
         if (cards.joint.* == null) cards.joint.* = try builder.joint(spec, cards.instance_count);
-        return .{ .kind = evaluated, .grounded = grounded, .id = cards.joint.*.?, .part = try builder.part(cards.joint.*.?, spec.card, instance_capacity) };
+        return .{ .kind = evaluated, .grounded = grounded, .id = cards.joint.*.?, .part = if (cards.held) |held| try builder.part(cards.joint.*.?, held.card, held.moved, instance_capacity) else try builder.part(cards.joint.*.?, spec.card, .{}, instance_capacity) };
     }
     const id = try builder.batch(spec, instance_capacity);
     return .{ .kind = evaluated, .grounded = grounded, .id = id, .part = builder.onlyPart(id) };
@@ -330,10 +331,12 @@ pub fn sumsCharge(kind: Kind) bool {
 /// it apart: MOS1 has none until `tox` is given; a MESFET or a JFET of level 2 has none without its two capacitances. In doubt it has.
 pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool {
     if (!sumsCharge(kindOf(batch))) return false;
+    var room: [circuit.held_words_max]f64 = undefined;
     return for (batch.parts) |part| {
         var alone = batch;
-        alone.card = part.card;
-        alone.parts = (&part)[0..1];
+        alone.card = part.words(&room);
+        const whole: circuit.Part = .{ .card = alone.card, .batch = part.batch, .first = part.first, .count = part.count };
+        alone.parts = (&whole)[0..1];
         if (try chargeOf(gpa, alone)) break true;
     } else false;
 }
@@ -428,7 +431,8 @@ pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: 
     for (outputs, 0..) |*output, at| output.* = out[at * count ..].ptr;
 
     var buffer: [64]u8 = undefined;
-    const card_of = batch.cardOf(instance);
+    var room: [circuit.held_words_max]f64 = undefined;
+    const card_of = batch.cardOf(instance, &room);
     const merges = vera_map.merges(model, card_of, buffer[0..unknowns]);
     const roots = merges.roots;
     for (roots, 0..) |root, unknown| {

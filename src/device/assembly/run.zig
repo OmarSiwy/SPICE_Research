@@ -152,11 +152,11 @@ pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, re
 }
 
 /// The instances of `batch`, which stages `staged`, that go through its library together: all of them, where the constants of its cards
-/// are at hand and vectors hold elements of several; else those of one card after the other, as at width 1, the wider ones' oracle,
-/// and where the `lanes` of one instance fill the vectors.
+/// are at hand and vectors hold elements of several, or where cards are held as others' and no kernel can read one; else those of one
+/// card after the other, as at width 1, the wider ones' oracle, and where the `lanes` of one instance fill the vectors.
 pub fn partsOf(batch: Batch, staged: *const Staged, width: exec.Width, lanes: u32) []const Part {
     const mixture = staged.mixture orelse return batch.parts;
-    const is_shared = width.lanes() >= kernel.mixture.width and lanes % kernel.mixture.width != 0;
+    const is_shared = mixture.has_held or width.lanes() >= kernel.mixture.width and lanes % kernel.mixture.width != 0;
     return if (is_shared and mixture.serves(batch)) &mixture.whole else batch.parts;
 }
 
@@ -233,8 +233,9 @@ pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void {
         },
     } else {
         const columns: Pointers = .fill(stage.columns, record, stage.*, offsets, 0, stage.limited, stage.state.committed, 0);
+        var room: [core.circuit.held_words_max]f64 = undefined;
         for (0..count) |element| if (stage.junction_lanes[element % lanes]) {
-            device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = batch.cardOf(@intCast(element / lanes)).ptr, .first = element, .end = element + 1 });
+            device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = batch.cardOf(@intCast(element / lanes), &room).ptr, .first = element, .end = element + 1 });
         };
     }
 }

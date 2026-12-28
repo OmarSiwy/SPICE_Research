@@ -40,7 +40,8 @@ pub fn of(arena: Allocator, cards: []const Card, counts: []const u64) Allocator.
     for (cards, counts, keys) |*card, count, *key| {
         key.* = null;
         if (count == 0 or count >= whole) continue;
-        const kernel = device.joins(card.model.kind.?, card.words) orelse continue;
+        // Apart: a `continue` inside what `key` is set to would leave it set.
+        const kernel = card.joins orelse continue;
         key.* = .{ .kernel = kernel, .model = card.model };
         (try devices.getOrPutValue(arena, key.*.?, 0)).value_ptr.* += count;
     }

@@ -235,9 +235,10 @@ const Gathered = struct {
             if (std.mem.eql(u8, std.mem.span(named), "mfactor")) break @intCast(at);
         } else unreachable; // a kernel with an image weighs its instances
         const words = device.layoutOf(device.modelOfKernel(device.kindOf(batch))).word_count;
+        var room: [core.circuit.held_words_max]f64 = undefined;
         for (batch.parts) |part| {
             const card_index: u32 = @intCast(all.tables.items.len / record.word_count);
-            try all.tables.appendSlice(gpa, part.card[words + 1 ..][0..record.word_count]);
+            try all.tables.appendSlice(gpa, part.words(&room)[words + 1 ..][0..record.word_count]);
             try all.cards.appendNTimes(gpa, card_index, part.count);
         }
         try all.multipliers.appendSlice(gpa, batch.field(field));

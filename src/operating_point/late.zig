@@ -94,6 +94,7 @@ pub const DeviceGmin = struct {
     /// Has every production device read `siemens`; a card that cannot, for
     /// its model then has another shape, stays as it was given.
     pub fn set(devices: *DeviceGmin, siemens: f64) void {
+        var room: [core.circuit.held_words_max]f64 = undefined;
         var first: usize = 0;
         var next: usize = 0;
         for (devices.original.batches, devices.batches) |given, *batch| {
@@ -102,8 +103,11 @@ pub const DeviceGmin = struct {
             if (isProduction(given)) for (given.parts, own) |part, *into| {
                 const card = devices.words[first..][0..part.card.len];
                 first += card.len;
-                @memcpy(card, part.card);
-                into.card = if (device.setGmin(given, card, siemens)) card else |_| part.card;
+                @memcpy(card, part.words(&room));
+                // Where the model refuses, the card is the given one, word for word.
+                device.setGmin(given, card, siemens) catch @memcpy(card, part.words(&room));
+                into.card = card;
+                into.moved = .{};
             };
             batch.card = own[0].card;
         }

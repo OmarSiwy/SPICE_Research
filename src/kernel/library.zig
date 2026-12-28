@@ -177,8 +177,8 @@ noinline fn chunkMixed(batch: *const Run, first: usize, end: usize) void {
     var at = first;
     while (at < end) : (at += mixture_file.width) {
         const until = @min(end, at + mixture_file.width);
-        // One left over goes with its own card: the kernel then takes it alone, at width 1.
-        const is_alone = until - at == 1;
+        // One left over goes with its own card, where it is whole: the kernel then takes it alone, at width 1.
+        const is_alone = until - at == 1 and mixture.parts[mixed.partOf(at)].moved.which.len == 0;
         const constants: ?[*]const @Vector(mixture_file.width, f64) = if (is_alone) null else if (has_kept) mixed.kept(at) else filled: {
             var parts: [mixture_file.width]u32 = undefined;
             for (&parts, at..) |*part, element| part.* = mixed.partOf(@min(element, until - 1));

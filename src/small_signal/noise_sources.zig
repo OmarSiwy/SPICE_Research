@@ -256,10 +256,11 @@ const Pass = struct {
                 return begin.devices <= first;
             }
         }.before) - 1;
+        var room: [core.circuit.held_words_max]f64 = undefined;
         while (at < end) : (part += 1) {
             const own = pass.circuit.parts[part];
             const batch = pass.circuit.batches[own.batch];
-            const of: Of = .{ .pass = pass, .part = own, .kind = device.kindOf(batch), .batch = batch, .offsets = pass.layout.offsets[own.batch], .first = begins[part].sources };
+            const of: Of = .{ .pass = pass, .part = own, .card = own.words(&room), .kind = device.kindOf(batch), .batch = batch, .offsets = pass.layout.offsets[own.batch], .first = begins[part].sources };
             const past = @min(end, begins[part + 1].devices);
             for (at - begins[part].devices + own.first..past - begins[part].devices + own.first) |instance| {
                 if (device.handWrittenOf(of.kind)) |hand| switch (hand) {
@@ -275,6 +276,7 @@ const Pass = struct {
 const Of = struct {
     pass: *const Pass,
     part: core.circuit.Part,
+    card: []const f64,
     kind: device.Kind,
     batch: core.circuit.Batch,
     offsets: assembly.Offsets,
@@ -323,7 +325,7 @@ const Of = struct {
                 value.* = of.pass.remembered[laneIndex(of.offsets.first_state + state * of.offsets.instance_count + instance, point, of.pass.sources.point_count)];
             }
             of.gather(instance, point, values[0..n]);
-            device.entriesOf(of.kind).noise(&.{ .inputs = &in, .outputs = &out, .card = of.part.card.ptr, .first = 0, .end = 1 });
+            device.entriesOf(of.kind).noise(&.{ .inputs = &in, .outputs = &out, .card = of.card.ptr, .first = 0, .end = 1 });
             of.keep(instance, point, densities[0..generators], densities[generators..][0..generators]);
         }
     }
