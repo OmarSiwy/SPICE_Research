@@ -121,6 +121,7 @@ expect("logic_1k_line", re.search(r"ours is ([\d.]+)% rms off, over the limit of
 expect("buck_converter", re.search(r"swing is (\d+)% off in ours and (\d+)% in ngspice.*?([\d.]+)% rms for our ([\d.]+)\.", text).groups(), (f"{100 * off(buck, 't1')[1]:.0f}", f"{100 * off(buck, 's1')[1]:.0f}", f"{100 * off(buck, 's1')[0]:.1f}", f"{100 * off(buck, 't1')[0]:.1f}"))
 expect("logic_10k_mos1", re.search(r"core \((\d+) times\). Ours is ([\d.]+)% rms off and its swing (\d+)%, ngspice ([\d.]+)% and (\d+)%", text).groups(),
        (f"{ratio(mos, 't1'):.0f}", f"{100 * off(mos, 't1')[0]:.2f}", f"{100 * off(mos, 't1')[1]:.0f}", f"{100 * off(mos, 'n1')[0]:.2f}", f"{100 * off(mos, 'n1')[1]:.0f}"))
+expect("grid_1m among all circuits: ngspice on one core alone", "asked on one core alone here" in text, {r["way"] for r in circuits["grid_1m.op"] if r["way"] in CORES} == {"n1"})
 # numbers.tsv: ours, ngspice's and the gain of every line that comes from here.
 head, *rows = (line.rstrip("\n").split("\t") for line in open(HERE + "/../../docs/paper/numbers.tsv") if not line.startswith("#"))
 mine = [r for r in (dict(zip(head, row)) for row in rows) if r["page"] == "docs/paper/results.md"]
