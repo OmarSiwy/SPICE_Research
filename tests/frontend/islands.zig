@@ -131,6 +131,19 @@ test "a gate behind its own resistance keeps the charge it began with, through e
     }
 }
 
+test "how long the settling takes does not change the charge of a gate behind a wire" {
+    // Oracle: the same stage without the slow node, which nothing joins to it, and ngspice 45 as above: 0.592527 V. The longer a step, the more charge the rounding of a wire's
+    // current is: 1 V in 1 milli-ohm is 1e-13 A, and 10 ms of that are a femtocoulomb, all the gate has. 0.5129 V were told, with the output at 1.1928 V, complete.
+    const stage = ".model n nmos level=54 toxe=1.8n toxm=1.8n toxp=1.5n k1=0.5 k2=-0.1 u0=300 vth0=0.3 vsat=1.5e5\n.model p pmos level=54 toxe=1.8n toxm=1.8n toxp=1.5n k1=0.5 k2=-0.1 u0=100 vth0=-0.35 vsat=1.2e5\n" ++
+        "v1 vdd 0 1.2\nc1 w vdd 1f\nm1 y g 0 0 n w=0.4u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u\nm2 y g vdd vdd p w=0.8u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u\nrw w g ";
+    inline for (.{ "1m", "10", "100" }) |ohms| inline for (.{ "\n", "\nrs vdd c 100k\ncs c 0 1n\n", "\nrs vdd c 10meg\ncs c 0 1u\n" }) |slow| {
+        errdefer std.debug.print("{s} ohm{s}", .{ ohms, slow });
+        const volts = (try rest(&.{ "v(g)", "v(y)" }, stage ++ ohms ++ slow)).?;
+        try testing.expectApproxEqAbs(0.5925269, volts[0], 1e-7);
+        try testing.expectApproxEqAbs(0.0708830, volts[1], 1e-6);
+    };
+}
+
 test "a varactor on a gate that floats holds its level whatever the tolerances are" {
     // Oracle: ngspice 45 with `mosvar.va` through openvaf, the supply raised over 1 us from zero volts: 0.304231 V. `espice`: 0.3021 to 0.3660 V by reltol, gmin or a
     // resistor elsewhere, while the varactor passed for a device that sums a charge along its path; beside a transistor that is one, 0.3044 to 0.3086 until each step kept its charge.
