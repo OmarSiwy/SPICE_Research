@@ -32,6 +32,7 @@ typed.grid_1m.op	command	grid_1m.op.cir
 typed.opamp_two_stage.op	command	opamp_two_stage.op.cir	
 typed.filter_bank_1k.noise	command	filter_bank_1k.noise.cir	
 typed.sense_amp_column.tran	command	sense_amp_column.tran.cir	
+typed.digital_pll.tran	command	digital_pll.tran.cir	
 digital_pll, 4 workers	driver	digital_pll.txt	workers=4
 logic_10k, 4 workers	driver	logic_10k.txt	workers=4
 logic_1k, 4 workers	driver	logic_1k.txt	workers=4

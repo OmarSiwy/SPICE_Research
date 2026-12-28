@@ -1844,6 +1844,27 @@ Now 0.592526906 V at `reltol` of 1e-2 and 1e-6 alike, to nine digits.
 scatters by 1 to 3 microvolts, which is as much. 150 drawn periods of `.hb`, of which main had none in the six tried: 134 waves within 0.1 mV of a transient's thirtieth period, 15 within 0.7 mV, one 36 mV off where 24 harmonics alone draw an edge; its first four harmonics are those of 96 asked within 0.1 mV.
 *Open.* `.pss` beside such capacitors.
 
+**C21. An island keeps its charge through the settling to the last digit; and a layout's settling is that of the circuit without its wires.** (28 December 2026; the first half found while the second was built.)
+*What went wrong.* C13 lets the next step make up what Newton left of the one before: the residual of the island's rows times the step. That residual is the rounding of the currents in its wire, 1 V in 1 milli-ohm to the last digit 1e-13 A, and the step doubles up to seconds: 1e-13 A for 10 ms are a femtocoulomb, all that a gate has. So the correction
+was itself the fault, and how large it was hung on the way to rest, thus on the order of the elements. `n446` of `digital_pll` stood at 0.56294 to 0.56794 V in nine orders of the command and at 3.488 V in one of the driver; a stage behind 1 milli-ohm at 0.5129 V for 0.5925, with its output at 1.19 V for 0.07; `decks/8` at 9.66 V for 1.2. All complete.
+*The rule.* No current reaches such an island, whatever the volts, so its charge is for good what it began with, and each step is given that sum and no other. An island that is one only at the point it was asked at (C18, "asked again") may have been fed on the way: there the old way stands.
+*The start.* What is left of the settling is steps of a matrix that wires and their coupling make thick: 98.5% of `digital_pll`'s operating point. Where at least a third of the nodes are of wires, resistors of 1 kilohm and less, the circuit in which each net is one node settles in their place (`operating_point/unwired.zig` on `core.quotient`), its volts go to every node of its net, and
+the whole circuit ends at rest there by C19's solve, under the acceptance it always had. Asked for only where the ladder found no point and an island is felt, so any other circuit keeps its bytes. A bad start is refused and costs its time.
+- *Not where a charge has a path* (C14): the whole circuit would then walk another.
+- *Not where a cell then stands between two states.* A latch whose sides differ in their wires alone is even without them; its own settling chooses, and does so still.
+- *What a circuit without a rest pays:* a start gives up after 256 steps. `layout_rw`, 162,890 transistors, takes 184, the others some 60. They come on top of twice 400 of the whole circuit, with two thirds of its nodes at the most: under 22%, on `digital_pll_use` 8%, and that takes 225.8 G instructions now for 230.
+*The line.* The point of `digital_pll` in nine orders of its elements, `caravel_clocking`'s in six: every node within 3.5e-12 V of itself, `n446` at 0.5629315 V. Instructions on one core, the command, `.op` alone, main f287cdca beside it:
+| | main | charge kept | and begun without wires |
+|---|---|---|---|
+| `digital_pll`, nine orders | 19.3 to 30.7 G | 19.2 to 21.2 | 4.54 to 4.60 |
+| `caravel_clocking`, six | 11.9 to 13.3 (the driver) | | 4.55 to 4.65 |
+| `caravel_clocking_use` | | | 4.28 to 4.35 |
+| `layout_rw` | none in 1,500 s on 8 threads | | found |
+| whole transients: `digital_pll`, `caravel_clocking`, `_use` | 35.7, 17.0, 44.5 | | 9.5, 9.3, 37.0 |
+The transients lie as far from a careful run as before to every digit printed (rms 0.582, 0.0028 and 0.0045 mV). `gate_level.py`, 6,000 drawn stages on wires of 5 milli-ohm to 50 ohm: 340 over 2 mV off and 25 over half a volt, the worst by 65.6 V; now none by over 1e-12 V. `floating_nodes.py`, 6,000 circuits: none worse, three found or right that were not;
+its decks 7, 8 and 16 are right. The corpus: 0 worse of 1,097.
+*What it does not reach:* a wire that shut devices hold and no capacitor alone (`held_wires.py`, 200 draws, the same 30 wrong as before): there the climb ends, and nothing settles.
+
 ## The small-signal analyses (plan phase 3)
 
 **SS1. A complex factor is two real planes, and its magnitude is ngspice's.**
@@ -3508,6 +3529,14 @@ companion is cut among the workers by its slots; and the update of a single lane
 `drawn_10k` 0.9706 (copy 1.0048) and 0.9658 (0.9992), 21 turns each; `logic_10k` 0.9876 (1.0036); `digital_pll` 0.9993 (1.0003); `logic_1k` 1.0008 (1.0008). The same bytes over 202 runs, none without an answer. 88 lines net.
 *On a card* nothing changes: these are loops of the host.
 
+**KR14. The runs of a deck stand on the pattern of the first, and on no other run.** (28 December 2026; the first part of `run-beside`.) A step, a run of a Monte Carlo, a point of a search and a sweep of a resistor or of the temperature each built layout, system,
+orders and solver structures anew, though none of them hangs on a value. `Session.keep` leaves them in a `run.Kept`, and `Session.beside` runs another session on them: only the stamps of its resistors and capacitors and the delays of its lines are its own (`technique.withValues`). `Kept.holds` says whether a session may: the same queries,
+pins and demands on the matrix, the same elements at the same nodes, and per batch the same kernel, merges and grounded unknowns. One that does not fit, such as a size that leaves its equals, a series resistance that becomes zero or an `.if` that turns, builds its own as before. The first run goes ahead of the others already (NL27) and is the one that all stand
+on, never a neighbour, so the bytes are the same at any number of workers.
+*Counted,* one thread, old and new: an `.mc` of 1,001 runs at rest, 8 transistors, 1,795 and 1,533 M instructions; 33 runs of 666 transistors 2,972 and 2,445; the op-amp in `.ac` 0.96, in time 0.997, its search 0.97. *Bytes:* the same, words with them, on the 50 decks of the corpus that have an answer from several runs, at 1, 4 and 16 threads, and on
+every kind of card of `tests/frontend/steps.zig`, which found that a line's delay is a value.
+*Built and not used yet:* `Beside.starts`, an operating point begun at the kept one's answer (`op.solveFrom`), by the way a sweep goes from point to point: a third of the evaluations on two stages of transistors, the same answer to 1e-14. It moves last digits, so which runs may use it is decided when they do.
+
 **KR13. The circuit built for the question is the one that runs.** (28 December 2026; KR12's own reopening.) KR12's measure, elements times rounds, is read off a circuit, and the command built one, threw it away and built it again in the run. Now it is built in the run's own memory and `Deck.ahead` hands it to the first pass of `simulate`; a deck that searches builds
 anew, for its first pass then has other values. *Counted,* one thread, the ledger: `typed.opamp_two_stage.op` 0.74, `typed.names` 0.80 with what UC1 had left, `typed.vias` 0.87, `typed.saved` 0.91, `typed.coils` 0.93, `grid_1m` at rest 0.94, `typed.cards` 0.95, no line up by over 0.3%, the same answers on all. *With it* the ledger's limit on mapped memory
 went from 8 to 12 GB: `grid_1m` maps 9.7 GB where it mapped 7.6, for its blocks double and one doubling more fell into the run, and touches 4 as before.
@@ -3981,6 +4010,14 @@ for these are the decks it is for. (4) All 50 tables the same bytes. (5) `.pss` 
 *A stranger's table,* 120 cards against transients of 4,000 steps a period, on 8c519727: under 0.1% off 46, none accused; over 1% 49, 37 told; the other twelve are seven slow nodes, their means 0.7 to 5.2 mV off, 0.08 to 0.64% of themselves, and that one pulse at five counts.
 *The advice is `.pss` of 1,024 steps alone.* It was more harmonics first, and that can turn an error that is told into a larger one that is not: a slow filter 3.9% off at 32 and 6.7% at 64, a large capacitor 50% off at the number advised. `.pss` was right to 0.12% of the swing on 11 of the 12 circuits told, and to 0.93% of a ripple of 2.3 mV on the last.
 *At twice the card's tone* the mean and the first harmonic of a symmetric circuit are zero, so what is wrong in the second is seen by neither: not met in six such circuits. What was met is the fold: a limiter driven at twice the tone has no first harmonic, and on 65 samples its 33rd stands there, 1.5% of the swing, silent as long as the first look ran on the samples' own grid.
+
+**P16. The transforms of a period read packed tables, and the derivative one value a lag.** (28 December 2026; lin-hb-tables, on the owner's word of that day; the research's patch was the start.)
+*The fault.* Three quarters of `.hb`'s instructions were a transform that divided integers once a term to find its root, one harmonic at a time.
+*What was built.* `spectral.Roots` holds the roots in the order they are read: sixteen harmonics or samples of the answer side by side, a row an input. Each sum keeps the order it had, so every answer has its bytes. The last pass makes lanes past the end and drops them: no loop for a tail. The way back is the way there with the real and
+imaginary parts in each other's place. `D` hangs on the lag alone, so it is `2 S` values and as many sines a Newton round, not `S^2`; `samples.zig` went into `spectral.zig` with it.
+*The line* (`docs/NEXT.md`): every byte of the 76 answers of `research/balance/cases.py` and `decks.py`; `.hb` at most 0.55 of the instructions, small signals 0.4. *Held:* the same bytes on 62 of 62 and 14 of 14; `.hb` 0.342 on the median, 0.949 at most (an oscillator that is mostly its start in time), 0.478 on `hb_amplifier_1000`, where the patch
+had 0.548; `.pac` and `.hbnoise` 0.258 on the median, 0.341 at most. Counted, one thread, the reading and the operating point left out. Cycles of that amplifier's whole run: 0.42, on a machine at work.
+*In parallel:* every unknown is by itself: lanes now, the crew with hb-crew. *On a card* the same table is read by every unknown's thread; no launch depends on another. *Width.* Sixteen, for with eight the adder waits for its own last sum. *Memory:* 83 KB of table at 65 samples, 1.1 MB at 257, out of a core's second cache: there a fast transform (hb-fast) is next.
 
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 

@@ -169,7 +169,7 @@ rep-fold	taken, measured: 2.5 to 200 times fewer instructions where a circuit re
 rep-guess	closed, counted: 46 to 49% of a transient spent to save at most a third	closed, counted: the same, and one step more waits for another
 rep-held	closed, measured: making the factor is 0.4 to 2.5% of a layout's run	closed, counted: four inverses a run already, and tens of alike cells in a layout, each on wires of its own
 rep-monte	closed, measured: up to 98% of sigma off on logic; right on an amplifier and a converter	closed, counted: more right-hand sides cost no rounds there, and the answer is the same wrong one on logic
-rep-start	taken, measured: whole transients of two layouts 2.59 and 1.79 times fewer instructions, no circuit else touched	taken: the start is the host's, so a card's run begins sooner by the same
+rep-start	taken, measured: whole transients of two layouts 3.76 and 1.84 times fewer instructions as built, no circuit else touched	taken: the start is the host's, so a card's run begins sooner by the same
 rep-wires	closed, measured: layouts fold 1.05 to 1.15 times; where an array folds it is 17 to 79 mV off	closed, measured: the same error
 ST12-seams	taken, built: one more point a segment, and a segment again where a seam parts	taken with sweeps on a card: a seam is one more lane; where seams part the sweep is a chain and belongs on the host
 NG-Currents	open: no BSIM4 deck where it asks for anything	open: one more reduction an iteration, over devices, in a launch that is there already
@@ -605,3 +605,4 @@ hb-start	closed, measured: 1.09 for 0.6	closed: a period in time is a chain of s
 hb-nodes	closed, argued: no evaluation saved; what is left comes with hb-fast	closed, argued: harmonics a node of different number are lanes of different length
 hb-four	closed, argued: it answers another question	closed, argued: it answers another question
 lin-shooting-lanes	closed, measured: 1 to 6 products replace the columns	closed, counted: 1 to 6 sweeps in a row against one of as many columns, which a card could take side by side but need not
+serial-loops	taken: bounds of 1.03 to 8.4 on 4 to 16 cores	open: frequencies about a period, 41 to thousands, each a few hundred kilobytes of samples, are the one row with a card's shape; no path

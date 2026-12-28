@@ -500,7 +500,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 ### rep-held One factor for blocks that are nearly equal: DISCARDED
 
 - **What it is.** The factor of the mean block as preconditioner for every block drawn like it; the iteration on the whole circuit stays exact, so no answer changes.
-- **Reasoning.** The held factor is already one for all iterations, states and steps of a length, seven or eight a run. Making it is 2.0% of the instructions of `digital_pll`'s transient, 2.5 of `caravel_clocking`'s and 0.4 of the long one's (measured, behind the new start of [rep-start](03-operating-point-and-newton.md#rep-start-an-operating-point-begun-from-the-circuit-without-its-wires-taken-build-now)).
+- **Reasoning.** The held factor is already one for all iterations, states and steps of a length, seven or eight a run. Making it is 2.0% of the instructions of `digital_pll`'s transient, 2.5 of `caravel_clocking`'s and 0.4 of the long one's (measured, behind the new start of [rep-start](03-operating-point-and-newton.md#rep-start-an-operating-point-begun-from-the-circuit-without-its-wires-taken)).
   Its line, committed before, closed it under 3%. What costs is applying it, 38 to 56%, and equal blocks are applied one by one all the same.
 - **On a card.** One factor and thousands of right-hand sides is the right shape, but there are tens: the median transistor of `digital_pll` has 75 others in the same place of the same cell, and each of those cells hangs on wires of its own. The inverses there are four a run already ([card-lattice](08b-gpu-factor-and-solve.md#card-lattice-held-inverses-on-a-lattice-of-step-lengths-taken-for-cards)).
 - **What in it is independent.** The blocks, as today's subtrees: cores.

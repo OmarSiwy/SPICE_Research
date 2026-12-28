@@ -1,0 +1,102 @@
+miller5 point 0
+a whole run 7389638, kept of it 196186
+w1: 237307 = 1 cards 77508, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 2.0e-5 fu 2.6e-5 pm 1.5e-5 nin 2.5e-5 isup 1.3e-8
+l1: 297571 = 2 cards 137772, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 1.5e-7 fu 1.0e-6 pm 6.7e-5 nin 3.5e-7 isup 6.4e-8
+w6: 297730 = 2 cards 137931, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 2.5e-5 fu 1.3e-6 pm 1.7e-6 nin 2.6e-5 isup 0.0e0
+cc: 176691 = 0 cards 16892, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 7.1e-6 fu 1.1e-10 pm 1.3e-10 nin 2.0e-7 isup 0.0e0
+ibias: 176691 = 0 cards 16892, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 2.9e-6 fu 4.1e-6 pm 9.7e-6 nin 3.9e-6 isup 7.7e-11
+a point with 5 slopes: 1.187 runs; one slope 0.0321
+
+miller5 point 1
+a point with 5 slopes: 1.187 runs; one slope 0.0321
+miller5 point 2
+a point with 5 slopes: 1.187 runs; one slope 0.0321
+miller12 point 0
+a whole run 7396382, kept of it 196169
+w1: 237311 = 1 cards 77511, point 92627, phasors 13435, adjoint 9244, noise and measures 44494
+   slope off by gain 2.0e-5 fu 2.6e-5 pm 1.4e-5 nin 2.5e-5 isup 0.0e0
+l1: 237133 = 1 cards 77334, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 1.8e-6 fu 1.1e-6 pm 3.0e-6 nin 1.1e-6 isup 0.0e0
+w3: 237206 = 1 cards 77407, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 1.0e-4 fu 4.9e-6 pm 1.8e-5 nin 2.3e-5 isup 1.9e-7
+l3: 237129 = 1 cards 77330, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 4.5e-8 fu 6.0e-7 pm 3.9e-8 nin 7.9e-8 isup 0.0e0
+w5: 237210 = 1 cards 77411, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 4.0e-6 fu 4.5e-6 pm 4.6e-6 nin 3.4e-6 isup 1.1e-10
+lb: 358022 = 3 cards 198223, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 5.4e-8 fu 2.2e-7 pm 5.6e-7 nin 4.8e-7 isup 7.9e-10
+w6: 237206 = 1 cards 77407, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 1.5e-5 fu 1.8e-4 pm 3.9e-5 nin 1.6e-5 isup 1.9e-7
+l6: 237129 = 1 cards 77330, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 1.7e-7 fu 3.5e-4 pm 6.9e-6 nin 5.1e-6 isup 0.0e0
+w7: 237215 = 1 cards 77416, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 9.0e-6 fu 5.8e-6 pm 4.6e-6 nin 1.9e-6 isup 0.0e0
+cc: 176692 = 0 cards 16892, point 92628, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 8.6e-6 fu 9.1e-11 pm 1.2e-10 nin 1.9e-7 isup 0.0e0
+rz: 176691 = 0 cards 16892, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 7.1e-6 fu 0.0e0 pm 0.0e0 nin 1.9e-7 isup 0.0e0
+ibias: 176691 = 0 cards 16892, point 92627, phasors 13434, adjoint 9244, noise and measures 44494
+   slope off by gain 2.5e-6 fu 4.0e-6 pm 4.6e-6 nin 3.1e-6 isup 1.9e-10
+a point with 12 slopes: 1.403 runs; one slope 0.0314
+
+miller12 point 1
+a point with 12 slopes: 1.403 runs; one slope 0.0314
+miller12 point 2
+a point with 12 slopes: 1.403 runs; one slope 0.0314
+folded22 point 0
+a whole run 12534741, kept of it 333288
+ibias: 312517 = 0 cards 28052, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 3.6e-6 fu 4.2e-6 pm 3.5e-6 nin 2.1e-5 isup 1.4e-10
+w0: 373133 = 1 cards 88668, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 1.7e-6 fu 4.8e-6 pm 2.4e-6 nin 4.4e-6 isup 3.0e-9
+l0: 433401 = 2 cards 148936, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 9.2e-6 fu 1.4e-6 pm 1.7e-6 nin 1.5e-6 isup 9.4e-10
+wnb: 373365 = 1 cards 88900, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 5.3e-6 fu 6.7e-6 pm 5.5e-6 nin 7.8e-6 isup 3.7e-11
+w1: 373036 = 1 cards 88571, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 2.7e-5 fu 3.0e-5 pm 1.9e-5 nin 2.8e-5 isup 1.4e-7
+l1: 372959 = 1 cards 88494, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 2.2e-5 fu 1.3e-5 pm 1.8e-5 nin 1.3e-5 isup 0.0e0
+w3: 373032 = 1 cards 88567, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 4.7e-6 fu 1.1e-5 pm 9.3e-6 nin 2.7e-8 isup 1.7e-10
+l3: 433726 = 2 cards 149261, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 5.3e-7 fu 2.0e-6 pm 1.3e-6 nin 4.0e-7 isup 7.3e-10
+w5: 373032 = 1 cards 88567, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 6.2e-6 fu 2.1e-5 pm 1.7e-5 nin 7.1e-6 isup 5.8e-9
+l5: 372955 = 1 cards 88490, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 3.4e-7 fu 4.5e-5 pm 5.6e-6 nin 2.6e-6 isup 3.8e-9
+w7: 373041 = 1 cards 88576, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 1.6e-4 fu 1.1e-5 pm 8.7e-6 nin 2.3e-5 isup 1.4e-7
+l7: 372964 = 1 cards 88499, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 2.1e-6 fu 2.4e-7 pm 2.5e-7 nin 7.2e-7 isup 2.7e-7
+w9: 373036 = 1 cards 88571, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 8.4e-6 fu 1.4e-6 pm 2.7e-6 nin 1.2e-6 isup 1.4e-7
+l9: 372959 = 1 cards 88494, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 2.3e-6 fu 1.8e-7 pm 2.2e-7 nin 4.5e-6 isup 0.0e0
+w11: 373036 = 1 cards 88571, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 9.1e-6 fu 3.1e-5 pm 2.7e-5 nin 2.6e-5 isup 1.4e-7
+l11: 372959 = 1 cards 88494, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 4.8e-8 fu 1.7e-6 pm 1.4e-6 nin 5.4e-6 isup 1.4e-7
+w12: 373032 = 1 cards 88567, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 4.9e-6 fu 4.5e-6 pm 4.2e-6 nin 1.4e-5 isup 7.1e-11
+l12: 372955 = 1 cards 88490, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 1.1e-7 fu 1.3e-7 pm 3.3e-7 nin 2.1e-5 isup 0.0e0
+cc: 312517 = 0 cards 28052, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 1.5e-4 fu 2.3e-9 pm 2.2e-9 nin 2.2e-5 isup 0.0e0
+rz: 312517 = 0 cards 28052, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 8.3e-5 fu 8.1e-7 pm 4.0e-9 nin 2.2e-5 isup 0.0e0
+vcn: 312518 = 0 cards 28052, point 157008, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 4.1e-6 fu 2.4e-6 pm 3.1e-5 nin 5.6e-7 isup 1.5e-10
+vcp: 312517 = 0 cards 28052, point 157007, phasors 24368, adjoint 16144, noise and measures 86946
+   slope off by gain 4.9e-7 fu 4.4e-6 pm 1.1e-5 nin 1.5e-5 isup 1.4e-7
+a point with 22 slopes: 1.667 runs; one slope 0.0291
+
+folded22 point 1
+a point with 22 slopes: 1.669 runs; one slope 0.0292
+folded22 point 2
+a point with 22 slopes: 1.665 runs; one slope 0.0290

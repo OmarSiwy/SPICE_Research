@@ -171,7 +171,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     var calibration = advise.borrowed;
     {
         const began: std.Io.Timestamp = .now(io, .awake);
-        deck.ahead = try deck.build(if (arguments.checks) gpa else memory.allocator(), &readers, notes, &advise.borrowed.machine, passes[0]);
+        deck.ahead = try deck.build(if (arguments.checks) gpa else frontend.aheadIn(&memory, passes), &readers, notes, &advise.borrowed.machine, passes[0]);
         const building = @as(f64, @floatFromInt(began.untilNow(io, .awake).nanoseconds)) * 1e-9;
         const job = &deck.ahead.?;
         defer if (deck.searches()) {
