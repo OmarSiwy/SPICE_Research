@@ -142,23 +142,23 @@ test "from the points of another run Newton finds the point of the circuit itsel
     var nominal: At = undefined;
     try nominal.init(&notes, text, 1, 1);
     defer nominal.deinit();
-    var kept: run.Kept = .{ .gpa = testing.allocator };
+    var kept: run.Kept = .{ .gpa = testing.allocator, .wants_points = true };
     defer kept.deinit();
     nominal.job.session.keep = &kept;
     _ = try ran(arena.allocator(), nominal.job.session);
-    for ([_][2]f64{ .{ 1, 1 }, .{ 1.02, 1 }, .{ 0.98, 1.01 } }) |values| {
+    for ([_][2]f64{ .{ 1, 1 }, .{ 1.02, 1 }, .{ 0.98, 1.01 }, .{ 1.1, 1 }, .{ 1.1, 1.1 }, .{ 0.9, 1 }, .{ 0.85, 0.9 } }) |values| {
         var other: At = undefined;
         try other.init(&notes, text, values[0], values[1]);
         defer other.deinit();
         _, const usual = try ran(arena.allocator(), other.job.session);
         var session = other.job.session;
-        session.beside = .{ .kept = &kept, .starts = true };
+        session.beside = .{ .kept = &kept, .starts = kept.points };
         const beside, const evaluated = try ran(arena.allocator(), session);
         session = other.job.session;
         session.accuracy.reltol, session.accuracy.vntol, session.accuracy.abstol = .{ 1e-9, 1e-12, 1e-18 };
         const careful, _ = try ran(arena.allocator(), session);
-        for (careful.results[0].data, beside.results[0].data) |wanted, value| try testing.expectApproxEqAbs(wanted, value, 1e-9 + 1e-6 * @abs(wanted));
-        try testing.expect(2 * evaluated.evaluated < usual.evaluated);
+        for (careful.results[0].data, beside.results[0].data) |wanted, value| try testing.expectApproxEqAbs(wanted, value, 1e-12 + 1e-12 * @abs(wanted));
+        if (@abs(values[0] - 1) < 0.05) try testing.expect(2 * evaluated.evaluated < usual.evaluated);
     }
 }
 
@@ -240,4 +240,36 @@ test "a circuit built ahead of a deck's runs lasts as long as they stand on it" 
         table.* = told.results[1];
     }
     try testing.expectEqualSlices(u64, @ptrCast(tables[0].data), @ptrCast(tables[1].data));
+}
+
+test "a circuit that can hold two states leaves no point to start at, and one that has a single state does" {
+    // Oracle: by hand: two inverters in a loop, a trigger inside its band and one beside it hold two states, or would with
+    // another draw; a chain, a ring of three, whose one point swings, an amplifier and a divider have one.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const cards = "states\n.model n nmos level=1 vto=0.4 kp=200u lambda=0.05\n.model p pmos level=1 vto=-0.4 kp=80u lambda=0.05\nvdd v 0 1.2\n" ++
+        ".subckt inv a y\nmp y a v v p w=5u l=1u\nmn y a 0 0 n w=2u l=1u\n.ends\n.global v\n";
+    const trigger = "vin in 0 {p}\nmp1 pm in v v p w=10u l=1u\nmp2 out in pm v p w=10u l=1u\nmn2 out in nm 0 n w=4u l=1u\nmn1 nm in 0 0 n w=4u l=1u\nmp3 0 out pm v p w=10u l=1u\nmn3 v out nm 0 n w=4u l=1u\n";
+    for ([_]struct { []const u8, f64, bool }{
+        .{ "x1 a b inv\nx2 b a inv\n", 1, false },
+        .{ "x1 a b inv\nx2 b a inv\nr1 a 0 5k\n", 1, false },
+        .{ trigger, 0.6, false },
+        .{ trigger, 0.3, false },
+        .{ "vin in 0 0.5\nx1 in a inv\nx2 a b inv\nx3 b c inv\n", 1, true },
+        .{ "x1 a b inv\nx2 b c inv\nx3 c a inv\n", 1, true },
+        .{ "vin in 0 0.55\nm1 a in 0 0 n w=5u l=1u\nr1 v a 10k\nr2 a 0 100k\n", 1, true },
+        .{ "r1 v a 1k\nr2 a 0 1k\n", 1, true },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var at: At = undefined;
+        try at.init(&notes, try std.mem.concat(arena.allocator(), u8, &.{ cards, case[0], ".op\n" }), case[1], 1);
+        defer at.deinit();
+        var kept: run.Kept = .{ .gpa = testing.allocator, .wants_points = true };
+        defer kept.deinit();
+        at.job.session.keep = &kept;
+        _ = try ran(arena.allocator(), at.job.session);
+        try testing.expectEqual(case[2], !std.math.isNan(kept.points[0]));
+    }
 }

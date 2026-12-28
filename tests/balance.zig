@@ -247,7 +247,7 @@ test "a period of shooting stays at the operating point from any start, or says 
     var cold = try bench.cold();
     defer cold.deinit(gpa);
     const steps = 3;
-    var flow: periodic.Flow(technique) = try .init(gpa, context, trigger.lanes, steps, 0, false);
+    var flow: periodic.Flow(technique) = try .init(gpa, context, trigger.lanes, steps, false);
     defer flow.deinit(gpa);
     const given = try gpa.alloc(f64, n * trigger.lanes);
     defer gpa.free(given);

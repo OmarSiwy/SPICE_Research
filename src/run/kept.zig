@@ -9,7 +9,7 @@
 //!     - `pub fn deinit(kept: *Kept) void`
 //!     - `pub fn serves(kept: *const Kept) bool`
 //!     - `pub fn holds(kept: *const Kept, session: Session) bool`
-//!     - `pub fn take(kept: *Kept, session: Session, points: []const f64, converged: []const bool, is_singular: bool) Allocator.Error!void`
+//!     - `pub fn take(kept: *Kept, session: Session, points: []const f64, alone: []const bool, is_singular: bool) Allocator.Error!void`
 //!     - `pub fn topologyOf(kept: *const Kept, memory: Allocator, circuit: *const Circuit) Allocator.Error!Topology`
 //! - `pub const Beside = struct`: what a run beside another takes from it.
 
@@ -28,10 +28,13 @@ const NodeId = core.circuit.NodeId;
 pub const Kept = struct {
     /// Everything it holds is of this one, which the run's own scratch is not.
     gpa: Allocator,
+    /// Whether the run is made for its operating points alone, where runs beside will start: it solves nothing else, and looks
+    /// once whether each is the only one its circuit has.
+    wants_points: bool = false,
     session: ?Session = null,
     topology: ?Topology = null,
-    /// The unknowns of every row of the schedule, as `Outcome.values`; not a number for a row that stands at no operating
-    /// point. Empty where a device remembers a position, which its volts do not tell.
+    /// The unknowns of every row of the schedule, as `Outcome.values`; not a number for a row where nobody may start. Empty
+    /// where they are not wanted, and where a device remembers a position, which its volts do not tell.
     points: []f64 = &.{},
 
     /// Frees what the run left. No run beside may read it any more.
@@ -57,19 +60,19 @@ pub const Kept = struct {
         return std.meta.eql(demandsOf(own), demandsOf(session)) and isShape(own.circuit, session.circuit);
     }
 
-    /// Takes what a run of `session` leaves beside the topology, which is in its place: `points`, an equal share for each of `converged`.
+    /// Takes what a run of `session` leaves beside the topology, which is in its place where it did not stand on another's: `points`,
+    /// an equal share for each row, of which `alone` says whether others may start there.
     /// Where the matrix has no order (`is_singular`) nothing is kept, and the topology goes too.
-    pub fn take(kept: *Kept, session: Session, points: []const f64, converged: []const bool, is_singular: bool) Allocator.Error!void {
-        const topology = if (kept.topology) |*built| built else return;
+    pub fn take(kept: *Kept, session: Session, points: []const f64, alone: []const bool, is_singular: bool) Allocator.Error!void {
         if (is_singular) {
-            topology.deinit(kept.gpa);
+            if (kept.topology) |*topology| topology.deinit(kept.gpa);
             kept.topology = null;
             return;
         }
         kept.session = session;
         kept.points = try kept.gpa.dupe(f64, points);
-        const width = points.len / @max(converged.len, 1);
-        for (converged, 0..) |stands, row| if (!stands) @memset(kept.points[row * width ..][0..width], std.math.nan(f64));
+        const width = points.len / @max(alone.len, 1);
+        for (alone, 0..) |is_alone, row| if (!is_alone) @memset(kept.points[row * width ..][0..width], std.math.nan(f64));
     }
 
     /// The topology with the values of `circuit`, one of its shape: what is its own lives in `memory`, and nobody frees it by `Topology.deinit`.
@@ -102,6 +105,6 @@ pub const Kept = struct {
     }
 };
 
-/// What a run beside another takes from it: always the topology, and with `starts` the points its operating points start from. A
-/// point far from its start may be another of a circuit that has several, so `starts` is for values close to the kept ones.
-pub const Beside = struct { kept: *const Kept, starts: bool = false };
+/// What a run beside another takes from it: always the topology, and in `starts` the points its own start from, `Kept.points` of
+/// that run or of another one that it holds. From far away Newton may come to another state than from nothing, so they are for values close to those.
+pub const Beside = struct { kept: *const Kept, starts: []const f64 = &.{} };

@@ -88,7 +88,9 @@
 - **What would improve or reopen it.** Take the grid of one ordinary transient period and freeze it. Steps gather at the edges, and the map stays smooth. Test on the ring oscillator case: kill under 2x fewer steps at equal waveform error.
 - **Evidence.** An error-controlled grid makes the period map discontinuous. Best number: no number. [DECISIONS P2](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/periodic/flow.zig`.
 
-### D-P3s Matrix-free shooting: OPEN
+### D-P3s Matrix-free shooting: TAKEN
+
+**2026-12-28, built** as cA08-mf (DECISIONS P17), at every size; the limit of 2,000 is gone.
 
 **2026-12-28.** Settled with cA08-mf: it wins at every size, by 13 to 92 times from 300 unknowns up. The limit of 2,000 goes with the dense update.
 

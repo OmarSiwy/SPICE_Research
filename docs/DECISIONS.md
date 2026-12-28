@@ -3529,13 +3529,23 @@ companion is cut among the workers by its slots; and the update of a single lane
 `drawn_10k` 0.9706 (copy 1.0048) and 0.9658 (0.9992), 21 turns each; `logic_10k` 0.9876 (1.0036); `digital_pll` 0.9993 (1.0003); `logic_1k` 1.0008 (1.0008). The same bytes over 202 runs, none without an answer. 88 lines net.
 *On a card* nothing changes: these are loops of the host.
 
+**KR15. The runs of a Monte Carlo start at the operating point of the circuit they spread about, where it has one state.** (28 December 2026; the lead's word on where a common start may hold.) That circuit is no run of the deck: it is run 0 of the seed with every number drawn a billionth of itself (`Draw.is_still`), so that cards which are apart
+in the runs are apart in it, solved at rest before them all; with several steps each has its own, on the first one's pattern. Newton starts there and is held to a thousandth of its tolerances, one iteration more, so that the answer is within 3e-11 V of a careful run; where it does not arrive within `itl4`, or arrives between two states, that run starts from
+nothing. A run hangs on the seed, its number and its step, so `.mc 1 first=16` is run 16 of `.mc 40` to the bit, as before.
+*Where it may not hold.* From nothing a Schmitt trigger turns at another input than from a neighbour's answer: another state, without a word. So steps, corners and temperatures start from nothing. And a Monte Carlo does where the undrawn circuit can hold two states (`operating_point.near.isAlone`): Newton goes from four places far from its point, its
+volts turned round, all at the lowest, halfway and at the highest, 30 iterations each, and finds the circuit alone if it comes to no other point and by no iterate at which some cell stands between two states (C15); where it does not arrive, at most a tenth may be such. The second sign is the sharper one: a comparator far enough from its threshold has one state, and
+its loop could hold two after the next draw.
+*Judge:* `research/parallel/states.py`: 61 circuits of latches, memory cells, triggers at 13 inputs, comparators, references that can stand without current, rings, flops, amplifiers and regulators, at three spreads, 18,300 runs both ways and once at reltol 1e-9; and 89 decks of the coverage at rest, 2,136 runs. Started at the first run's answer with no look: 495 runs in another state.
+At the undrawn circuit with the look: one, a comparator at a spread of 30 mV, of which today's program says itself that it stands between two states; none in the decks. No answer is further from its careful run than before by over 3e-11 V.
+*Counted,* one thread, before KR14 and now: 1,001 runs of the op-amp at rest 0.647, its `.ac` 0.910, 33 runs of 666 transistors 0.625. Amplifiers, rings, chains and logic use it; what can latch keeps KR14's 0.85. *Price:* one operating point and four looks a deck and step, 5.7 M instructions for the op-amp, the saving of nine runs: `.mc 1` takes 3.5 times
+its 2.3 M, 1.4 ms, for the bits of the run it stands for.
+
 **KR14. The runs of a deck stand on the pattern of the first, and on no other run.** (28 December 2026; the first part of `run-beside`.) A step, a run of a Monte Carlo, a point of a search and a sweep of a resistor or of the temperature each built layout, system,
 orders and solver structures anew, though none of them hangs on a value. `Session.keep` leaves them in a `run.Kept`, and `Session.beside` runs another session on them: only the stamps of its resistors and capacitors and the delays of its lines are its own (`technique.withValues`). `Kept.holds` says whether a session may: the same queries,
 pins and demands on the matrix, the same elements at the same nodes, and per batch the same kernel, merges and grounded unknowns. One that does not fit, such as a size that leaves its equals, a series resistance that becomes zero or an `.if` that turns, builds its own as before. The first run goes ahead of the others already (NL27) and is the one that all stand
 on, never a neighbour, so the bytes are the same at any number of workers.
 *Counted,* one thread, old and new: an `.mc` of 1,001 runs at rest, 8 transistors, 1,795 and 1,533 M instructions; 33 runs of 666 transistors 2,972 and 2,445; the op-amp in `.ac` 0.96, in time 0.997, its search 0.97. *Bytes:* the same, words with them, on the 50 decks of the corpus that have an answer from several runs, at 1, 4 and 16 threads, and on
 every kind of card of `tests/frontend/steps.zig`, which found that a line's delay is a value.
-*Built and not used yet:* `Beside.starts`, an operating point begun at the kept one's answer (`op.solveFrom`), by the way a sweep goes from point to point: a third of the evaluations on two stages of transistors, the same answer to 1e-14. It moves last digits, so which runs may use it is decided when they do.
 
 **KR13. The circuit built for the question is the one that runs.** (28 December 2026; KR12's own reopening.) KR12's measure, elements times rounds, is read off a circuit, and the command built one, threw it away and built it again in the run. Now it is built in the run's own memory and `Deck.ahead` hands it to the first pass of `simulate`; a deck that searches builds
 anew, for its first pass then has other values. *Counted,* one thread, the ledger: `typed.opamp_two_stage.op` 0.74, `typed.names` 0.80 with what UC1 had left, `typed.vias` 0.87, `typed.saved` 0.91, `typed.coils` 0.93, `grid_1m` at rest 0.94, `typed.cards` 0.95, no line up by over 0.3%, the same answers on all. *With it* the ledger's limit on mapped memory
@@ -3841,9 +3851,8 @@ Newton accepted, its last update before the one published (SC10)
 (A08: "the factorisations are those already computed"). An oscillator adds
 the period's column, the weight's own derivative `dw/dT = -w/T`, exact for
 the discrete map, and the phase row `x(0)[entry] = level` (A08's
-`i_L(0) = 0`). The update is dense (`steady.shooting`, up to 2,000
-unknowns); matrix-free GMRES on `M - I` is not built: the planner has no
-field that would choose it (request 39). The bound is `itl1` periods, the
+`i_L(0) = 0`). The update was dense, up to 2,000 unknowns; since P17 it is GMRES
+on products with `M`, and no column is carried. The bound is `itl1` periods, the
 acceptance SPICE's update test on every unknown and `reltol` on the
 period. The trapezoid's stiff modes had multipliers near `(-1)^steps`, so
 `M - I` was singular at even step counts: the opening step of BA1 cures it.
@@ -4018,6 +4027,28 @@ imaginary parts in each other's place. `D` hangs on the lag alone, so it is `2 S
 *The line* (`docs/NEXT.md`): every byte of the 76 answers of `research/balance/cases.py` and `decks.py`; `.hb` at most 0.55 of the instructions, small signals 0.4. *Held:* the same bytes on 62 of 62 and 14 of 14; `.hb` 0.342 on the median, 0.949 at most (an oscillator that is mostly its start in time), 0.478 on `hb_amplifier_1000`, where the patch
 had 0.548; `.pac` and `.hbnoise` 0.258 on the median, 0.341 at most. Counted, one thread, the reading and the operating point left out. Cycles of that amplifier's whole run: 0.42, on a machine at work.
 *In parallel:* every unknown is by itself: lanes now, the crew with hb-crew. *On a card* the same table is read by every unknown's thread; no launch depends on another. *Width.* Sixteen, for with eight the adder waits for its own last sum. *Memory:* 83 KB of table at 65 samples, 1.1 MB at 257, out of a core's second cache: there a fast transform (hb-fast) is next.
+
+**P17. A shooting update comes from a few products with the period's map, driven or not.** (28 December 2026; cA08-mf, on the owner's word of that day; the research's patch, one driven lane, was the start.) It takes the dense update of P3 out, and SC10's two ways to move an orbit.
+*Why.* The dense update carried one column an unknown through every step: 19.6 G instructions on 449 unknowns, no run past 2,000. Next to nothing of a start survives a period, so GMRES on `(I - M) dx = x(T) - x(0)` ends after 1 to 6 products.
+*How.* `Flow` keeps, for every solve of the period, the matrix Newton ended on and its `C`, and factors all of them at the period's end, the solves the lanes of one replay. `carry` is one product: the period's own recursion on a move of the start, a solve a step. `steady.shooting.Update` holds the Krylov space, its loop the caller's. Lanes of a batch go through one sweep together, each
+with its own tolerance, and keep the bytes of their runs alone. A linear circuit has two matrices a period.
+*Tried first: a factor object for every solve,* Newton ending on it, nothing factored twice, each read side by side in a sweep. Fewer cycles on large circuits (0.86 at 449 unknowns, 0.87 at 845, 0.72 at 4,447; least of five, on a machine at work), 1.02 for 1.00 of the instructions on the smallest; but some 36 allocations a step, which `zig build hotpath` refuses. Reopen with a factor that can be
+copied out of a batch (`sparse_lu`), or lanes laid side by side after the replay.
+*An oscillator* needs no border: its phase pins `x(0)[p]`, so that entry's change is zero and its place in the vector holds the period's change, as a share of the period. The sweep adds what a longer period does to each solve, `-w` times the share of the charge that solve moved.
+*The last step* moves the orbit by the same sweep, from which every point takes its part: no sensitivities kept, no second period, no `Moved` to choose.
+*Where an update ends:* at 1e-9 of the mismatch. Its rows are volts and amperes at once, so the share is of the mismatch, which is small in the last round, and not of the state. It may take as many products as unknowns up to 2,000: **with 64 at most, 300 slow modes behind one source had no answer where the dense update had one**; now they take 0.34 of its instructions. That is a test (`tests/steady.zig`),
+seen red with 64 products: 83 periods for 3.
+*The line* (`docs/NEXT.md`): the same orbit, `.pss` at 449 and 845 unknowns under 0.1, small circuits do not pay. *Held,* counted, one thread, less the reading and the operating point, 256 steps: 0.032 to 0.036 and 0.012; over 38 circuits 0.82 on the median and 0.997 at most. Orbits: 2.2e-10 of a column's largest value apart at most, most under 1e-12. Oscillators of 303 and 337 nodes: 0.079 and 0.105 of the whole run, waves within 3e-11 of a swing, the frequency within 3e-15. An amplifier of 4,447 nodes, which had no end in 20 s, takes 6.3 G instructions.
+*What runs in parallel:* the factors of all steps, cut over the crew by lanes; the lanes of a batch; the devices of a step as before. A product is a chain over the steps, so on a card it is as many launches as steps. *Memory:* a matrix, a `C` and a factor a step: 43 MB at 449 unknowns for 26, 214 at 4,447.
+
+**P18. Harmonic balance takes `.pac`'s march in where a round is long, and begins again without it where it goes round.** (28 December 2026; hb-march, on the owner's word of that day; the research's patch was the start.)
+*What was built.* One body, `periodic.March`, real for the balance and complex for a small signal; `conversion.zig` keeps its bytes. From the 13th Krylov step of a round, and in every round after, what the mean leaves is answered by backward Euler from sample to sample. A circuit whose rounds end sooner makes no factor and no plane for it. A balance with nodes that only capacitors hold goes without: their matrix is another.
+*The line* (`docs/NEXT.md`): no deck that has an answer loses it. **The patch missed it, and its 64 decks had not shown it:** the BSIM4 switch on 20 fF had no answer at 24 harmonics and at nine of the 38 counts from 32 to 69, where the mean alone has one at each. Newton is without a rule there: 11 rounds or none in 100, by the tolerance, the harmonics or the preconditioner; no tolerance from 1 to 1e-4 of today's cured
+it. So a balance that the march was in, and that did not end, is begun again with the mean alone, as before. *Held:* six circuits that switch at every count from 3 to 69, 402 answers of 402; of 190 more cases none lost, one gained; the corpus 0 worse.
+*The price of the way back:* 1.155 of the instructions on the buck converter, which neither finds, and up to 2.4 on that switch at 17 to 26 harmonics.
+*Counted* against P16, one thread, less the reading and the operating point: 25 of 64 decks take the march in, 0.38 on their median, 0.008 at best, and 1 fF through 1 mS at 64 harmonics has an answer; 38 of the other 39 have their bytes and at most 1.001, the last is the buck converter. *Accuracy:* against the same equations solved to 1e-9 the 25 are 1.3e-7 of a column off at most, where they were 3e-3
+(`research/balance/nearer.py`). Newton may end sooner now: the rectifier of `tests/periodic_truth.zig` in 14 rounds for 17, 7e-8 V from the solved one for 2e-15, 1.3e-3 V from the truth as before; that test's line has a floor of 1e-7 V since.
+*Segments are not built.* Cut in eight they would be lanes or tasks at 1.24 times the steps, and one deck lost its answer. The march is about a tenth of a step's instructions at 129 samples, so lanes could give back a twentieth and cost a quarter. Reopen on a card, where the chain is what waits, or once transforms and derivative have shrunk (hb-fast).
 
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
@@ -5111,6 +5142,7 @@ iterations a step, which `n` solves a step outweigh there, on a card too. At
 count is a lane's, never the batch's: a lane's bits do not depend on its
 neighbours; 8 MB and not more, because a batch multiplies it. The row reports
 the way it took (`Steps.moved`), and may ask for one (`pss.Params.moved`).
+*Since P17 there is one way:* a sweep on the factors of the last period moves every point, and `Moved` is gone.
 *The oscillator's balance kept 0.58 mV:* not Newton's stop but its phase row, SC11.
 
 **SC11. Harmonic balance gives the phase row its residual.**
@@ -7107,6 +7139,11 @@ so a closed switch is open in AC and noise.
 *Other faults not followed:* under BSIM3's `noimod` 5 and 6 a device turned
 round is up to twice as loud; `M` power MOS in parallel are not `M` times one's
 flicker unless `AF` is 2.
+
+**NO6. What a single source adds to a noise is given where somebody asks for it.** (In, 28 December 2026; the owner left the default to the lead.) The sum needs each share for a moment; we kept a column a source, named it, copied it twice and wrote it: 40,888 of them for 10,000 devices.
+*The rule* is ngspice's: all of them where the card ends in a number (`pts_per_summary`, 0 is none), and with `.save all` only what there is. *Beyond ngspice* a card that names a share (`.save`, `.print`, `.probe`, `.meas`) gets that one. All are then worked out and the others let go: a list of rows asked for would save the half that is storing for whoever names one, and wants the way back from ngspice's names to ours.
+*In the core* `noise.Params.contributions`, false unless asked. `.hbnoise`, `.pnoise` and `.trannoise` keep theirs: ngspice has no rule for them.
+*Measured:* `noise_amplifier_10000` 462 to 205 million instructions and 9,389 to 227 first touches, `typed.rare` 0.57. 950 decks asked for a noise by the program before and after: every column that stays has its bits.
 
 **NO4. The noise at several ports is one matrix of voltages a frequency, by an adjoint a port.** (In, 24 December 2026.)
 `.sp` with noise wants, for any number of ports, how their noises go together. `port_noise` gives `C_ij = sum_k H_ik conj(H_jk) S_k`, the voltages at the ports as the circuit stands, with one factor a frequency and one transposed solve a port, whatever the sources.

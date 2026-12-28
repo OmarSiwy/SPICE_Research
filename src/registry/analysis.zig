@@ -143,8 +143,6 @@ pub const Steps = struct {
     evaluations: u64 = 0,
     /// Events located on the dense output and settled.
     events: u32 = 0,
-    /// How a shooting row's orbit followed the last step of its start; null elsewhere.
-    moved: ?solver.steady.shooting.Moved = null,
 };
 
 /// The unknown whose mean or first harmonic over a period is furthest from the one found, and how far, over its swing.
@@ -167,6 +165,8 @@ pub const Outcome = struct {
     values: []f64,
     /// Laid out as `values`: where the operating point of row `r` starts, not a number where nobody knows one. Empty for no row.
     starts: []const f64 = &.{},
+    /// Whether row `r` is an operating point at which other runs of its circuit may start (`operating_point.near.isAlone`). Empty: nobody asks.
+    alone: []bool = &.{},
     /// Whether row `r` met its analysis's acceptance test.
     converged: []bool,
     /// Iterations row `r` ran.

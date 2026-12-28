@@ -1,9 +1,9 @@
 //! Noise analysis: a circuit, one parameter row per lane (an operating
 //! point, an output unknown, an input source and a frequency sweep) and the
 //! accuracy options in; per lane and frequency the output noise density,
-//! the input-referred density, their integrals over the sweep so far and
-//! each source's contribution out, written as rows into the session's
-//! waveforms. Per frequency one complex factor of `Y = G + jwC` (a lane's
+//! the input-referred density, their integrals over the sweep so far and,
+//! where the row asks, each source's contribution out, written as rows into
+//! the session's waveforms. Per frequency one complex factor of `Y = G + jwC` (a lane's
 //! frequencies are the lanes of one factor, as AC's) and one
 //! transposed solve `Y^T y = e_out`: a source between rows `a` and `b` then
 //! reaches the output through `y_a - y_b`, sources are uncorrelated, and
@@ -87,6 +87,8 @@ pub const Params = struct {
     sweep: small_signal.Sweep,
     /// Rows of the circuit's resistors that make no noise: a port's own, or a user's `noisy=0`.
     silent: []const u32 = &.{},
+    /// Whether each source's own contribution is given as well: a column a source, most of a large circuit's work.
+    contributions: bool = false,
 };
 
 /// The columns of a row before the contributions: the frequency, the
@@ -104,8 +106,8 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 /// root hertz; the input-referred noise, the output's over the gain from
 /// the source (NaN without one); the integrals of both squared from the
 /// sweep's first frequency (trapezoids, a flicker source's own law between
-/// two points: `small_signal.flicker`); then each source's contribution
-/// to the output, in the output's unit squared per hertz, in
+/// two points: `small_signal.flicker`); then, where the row asks for them, each
+/// source's contribution to the output, in the output's unit squared per hertz, in
 /// `noise_sources` order. Whether every frequency had a factor. Allocates
 /// its planes from `gpa` and frees them before it returns. Errors:
 /// `OutOfMemory`. Asserts a sparse factor, outputs and sources of the circuit.
@@ -143,17 +145,17 @@ pub fn run(
 /// The result of one noise sweep: the frequency as its scale, the output
 /// and input densities (`onoise_spectrum`, `inoise_spectrum`, per root
 /// hertz), their running integrals (`onoise_integral`, `inoise_integral`,
-/// squared units) and one contribution per source (`onoise.<source>`).
+/// squared units) and, asked for, one contribution per source (`onoise.<source>`).
 /// Copies `points` into `arena`. Asserts
 /// every point, or none for a row that did not run.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     _ = names;
-    const total = noise_sources.count(circuit, carried_noise);
+    const total = if (params.contributions) noise_sources.count(circuit, carried_noise) else 0;
     const stride = leading_columns + @as(usize, total);
     assert(points.len == 0 or points.len == stride * params.sweep.count());
     const varnames = try arena.alloc([]const u8, stride);
     varnames[0..leading_columns].* = .{ "frequency", "onoise_spectrum", "inoise_spectrum", "onoise_integral", "inoise_integral" };
-    try noise_sources.names(arena, circuit, carried_noise, "onoise.", varnames[leading_columns..]);
+    if (params.contributions) try noise_sources.names(arena, circuit, carried_noise, "onoise.", varnames[leading_columns..]);
     return .{ .plotname = "Noise Spectral Density Curves", .varnames = varnames, .is_complex = false, .npoints = points.len / stride, .data = try arena.dupe(f64, points) };
 }
 
@@ -194,7 +196,8 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, frequencies);
 
     const published = probe.begin(site.io, site.ledger);
-    try waveform.points.ensureUnusedCapacity(gpa, (leading_columns + sources.count) * frequencies);
+    const told = if (row.contributions) sources.count else 0;
+    try waveform.points.ensureUnusedCapacity(gpa, (leading_columns + told) * frequencies);
     // Per flicker source: its share of the output at the frequency before, had it the density of 1 Hz there.
     const shares = try gpa.alloc(f64, sources.count);
     defer gpa.free(shares);
@@ -205,8 +208,9 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
     var white_before: [2]f64 = undefined;
     var gain_before: f64 = undefined;
     for (0..frequencies) |frequency| {
-        const header = waveform.points.items.len;
-        waveform.points.appendNTimesAssumeCapacity(0, leading_columns);
+        const header = waveform.points.addManyAsArrayAssumeCapacity(leading_columns);
+        const contributions = waveform.points.addManyAsSliceAssumeCapacity(told);
+        @memset(contributions, 0); // of a source in several rows the first has all
         const gain_squared = if (row.source == .none) std.math.nan(f64) else gain: {
             const branch = system.source_rows[row.source.index()];
             const re = adjoint.re[laneIndex(branch, frequency, frequencies)];
@@ -216,19 +220,16 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
         var white: f64 = 0;
         var flicker: f64 = 0;
         for (sources.follows, 0..) |follows, source| {
-            if (follows) {
-                waveform.points.appendAssumeCapacity(0); // in its source's first row
-                continue;
-            }
+            if (follows) continue;
             const contribution = sources.power(source, lane, noise_sources.Gains{ .adjoint = .{ adjoint.re, adjoint.im }, .frequency = frequency, .frequencies = frequencies });
             if (!sources.flickers[source]) {
-                waveform.points.appendAssumeCapacity(contribution);
+                if (told > 0) contributions[source] = contribution;
                 white += contribution;
                 continue;
             }
             const exponent = sources.exponent[laneIndex(source, lane, count)];
             const here = contribution * small_signal.flicker.at(hertz[frequency], exponent);
-            waveform.points.appendAssumeCapacity(here);
+            if (told > 0) contributions[source] = here;
             flicker += here;
             if (frequency > 0) {
                 output_integral += small_signal.flicker.integral(hertz[frequency - 1], hertz[frequency], shares[source], contribution, exponent);
@@ -245,9 +246,9 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
         }
         white_before = white_now;
         gain_before = gain_squared;
-        waveform.points.items[header..][0..leading_columns].* = .{ hertz[frequency], @sqrt(total), @sqrt(total / gain_squared), output_integral, input_integral };
+        header.* = .{ hertz[frequency], @sqrt(total), @sqrt(total / gain_squared), output_integral, input_integral };
         factored_all = factored_all and !factors.numeric.singular[frequency];
     }
-    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * (leading_columns + sources.count) * @sizeOf(f64));
+    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * (leading_columns + told) * @sizeOf(f64));
     return factored_all;
 }
