@@ -29,9 +29,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | in: the start without signal stack, a map a length and `libm` | 0.31 ms less by the least, 0.46 by the median on 56 small circuits, the same bytes, large runs 1.000 | small-start, KM9 |
 | out: a small first block of a run's memory; VerA's `pow` for the C library's | 16 to 128 pages cost 40 to 94 us in the mean of 55 small circuits; one power of 1,300 off in the last place | small-start, KM9; `research/small/first_block.py` |
 | in: runs of milliseconds timed bare in the final measurement | the harness's 1.2 ms a side are out of the next one; the page of this one says that they are in it | bare-clock |
+| measured: what the flat list brings without the passes of a step | 17 of 81 circuits over 3 with the start as built, 22 with the passes halved as well, 7 with those alone; beside the models 0.58 of the instructions for the 0.4 of its line | small-flat, `research/small/bound.py` |
 | open: one circuit's iteration as one flat list | 0.170 of the cycles beside the models under 32 unknowns, 0.38 at 32 and 37; line missed by those two | small-flat |
 | in: a noise by `.ac`'s stretches, its sources summed over lanes of frequencies | 10,000 devices at 421 frequencies 333 to 53 ms on one core, 237 to 30 on four, 404 to 29 MB; integrals moved by 3.7e-14 at most | lin-noise-output, serial-loops, SS16 |
-| out: `.pz`'s poles and zeros on a core each | 1.15 to 1.3 at 10,000 nodes, nothing at 1,000, for 24 lines | serial-loops, SS16 |
+| in: `.pz`'s poles and zeros on a core each | 1.13 to 1.36 times by the median at 1,000 and 10,000 nodes; out on 15 turns of a crowded machine, back on 31, no quiet run yet | serial-loops, SS16 |
 | out: an arena a worker for a stretch of frequencies | 3 GB for 488 MB on a ring of 1,000 SOI transistors: it keeps every length a list grew through; a buffer with the caller's allocator behind it | SS16 |
 | in: a column a noise source only where asked | 0.44 of the instructions at 10,000 devices; ngspice's number behind the card asks for all, a name for one; the same bits in what stays | noise-singles, NO6 |
 | in: `.sens` by the two rows an element stands in | a chain of 10,000 resistors 782 to 82 million instructions, 1,554 to 28 MB; 100,000 run; the same bytes on 976 decks | sens-rows, SN2 |
