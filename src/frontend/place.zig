@@ -16,7 +16,7 @@
 //! - `pub const Nodes = struct`: the nodes of one call.
 //!     - `pub fn of(nodes: Nodes, at: u32) NodeId`, `pub fn numbered(nodes: Nodes, node: u32) NodeId`
 //!     - `pub fn pair(nodes: Nodes, at: u32) [2]NodeId`
-//! - `pub fn build(gpa: Allocator, elaborator: *const Elaborator) Notes.Error!Built`
+//! - `pub fn build(gpa: Allocator, elaborator: *Elaborator) Notes.Error!Built`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -241,12 +241,9 @@ pub const Placer = struct {
     fn putSources(placer: *Placer, variant: *const Variant, nodes: Nodes) Error!void {
         const ground = core.circuit.ground;
         const rows = variant.template.of('v');
-        const followers = if (rows.place.len > 0) try behaviour.followersOf(placer.arena, variant) else &.{};
-        var next: usize = 0;
+        var followers: []const behaviour.Follower = if (rows.place.len > 0) try behaviour.followersOf(placer.arena, variant) else &.{};
         for (rows.node, variant.sources, rows.place, 0..) |at, source, place, row| {
             var plus, var minus = nodes.pair(at);
-            const from = next;
-            while (next < followers.len and followers[next].placed.sensed == row) next += 1;
             if (plus == minus) {
                 try placer.fault(.value, place, "both ends of this source are one node", .{});
                 continue;
@@ -259,7 +256,8 @@ pub const Placer = struct {
                 plus = inner;
             }
             // They stand in line behind it.
-            for (followers[from..next]) |one| {
+            while (followers.len > 0 and followers[0].placed.sensed == row) : (followers = followers[1..]) {
+                const one = followers[0];
                 const felt = try placer.own(one.place);
                 const a, const b = .{ nodes.of(one.node), try placer.metered(variant, one.letter, one.row, nodes.of(one.node + 1)) };
                 if (one.letter == 'w') try placer.putSwitch(one.placed, .{ a, b }, .{ felt, minus }, one.place) else try placer.device(one.placed, &.{ a, b, felt, minus }, one.place, one.letter == 'h');
@@ -476,9 +474,9 @@ const global_bytes = 16;
 const ohms_min = 1e-12;
 
 /// Builds the circuit of an elaborator that has run. The caller owns the
-/// circuit and must `deinit` it. Errors: `Refused` where a value or a node is
+/// circuit, which takes the elaborator's cards, and must `deinit` it. Errors: `Refused` where a value or a node is
 /// none the engine takes, `OutOfMemory`.
-pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
+pub fn build(gpa: Allocator, elaborator: *Elaborator) Error!Built {
     const arena = elaborator.arena;
     const variants = elaborator.variants.items;
     const order = elaborator.order.items;
@@ -556,6 +554,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         .batches = @intCast(batches),
     });
     errdefer builder.deinit();
+    builder.adopt(&elaborator.cards.words);
     const cards = try gpa.alloc(engine.ProductionCard, counts.len);
     defer gpa.free(cards);
     for (elaborator.cards.rows.items, counts, cards) |*card, count, *made| {

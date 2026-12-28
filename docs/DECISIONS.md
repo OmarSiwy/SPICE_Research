@@ -7589,6 +7589,19 @@ and an `.ic` card ask for (a table a body) and who follows a source's current (s
 | `logic_10k` alike | 2.95 G | 2.95 G | |
 | `logic_10k`, every width its own | 104 G | 15.4 G | 167 G |
 
+*Memory* had the same fault, 14 KB a card held twice. The reader prepared each card in a piece of its own and the builder copied it, so that both stood at once, each with room for the largest table of any kernel of its model. Now a worker prepares a card in one room and
+puts what a circuit holds of it, the model's words and its own kernel's table (`vera_map.keptWords`), behind the others in one plane, which the circuit takes (`Builder.adopt`). The pointers of a library call are one batch's again and not all of them twice, and the list of
+transistors' blocks is sized before it is filled. Peak, without huge pages, one thread:
+
+| deck | instructions before | now | ngspice 47 | peak before | now | ngspice 47 |
+|---|---|---|---|---|---|---|
+| clock tree of 6,660, alike | 5.89 G | 5.89 G | 28.3 G | 54.5 MB | 56.0 MB | 44.0 MB |
+| the same, every width and load its own | 79.8 G | 47.8 G | 28.8 G | 309 MB | 127 MB | 53.9 MB |
+| `logic_10k`, every width its own | 104 G | 15.4 G | 167 G | 522 MB | 195 MB | |
+
+What is left is 11 KB a card, and 10.4 of them are the 1,306 words of VerA's `Model`, which a kernel's evaluation never reads: noise, the ladder's `gmin` and a sensitivity do. They differ between two sizes in few places, but the library finds the table behind them, so
+holding them once a `.model` needs a field in `abi.Chunk`, and with it every model compiled again: it goes with the next change that does.
+
 Thirteen kinds of element, at rest, in time, in `.ac` and in `.noise`, 2,000 cards against 1,000: at most 2.02 times; seven of them in time, 12,000 against 6,000: at most 2.00. *Bytes:* the same on the ledger's 30 typed and read lines; its driver's lines have not run. *What is left* is 9.4 times the alike clock tree: a transistor of its own card is evaluated alone, and every loop over batches has a batch a transistor.
 *Not mended:* 65,535 cards are the most a circuit has (`Capacity.batches`), so 100,000 unlike transistors are refused by name; a sensitivity is a solve a parameter, by its nature.
-*Held by* `tests/frontend/unlike.zig`, eight times the cards in at most sixteen times the thread's own time (52 before), and the ledger's `typed.unlike`, 4,500 cards of seven kinds, 0.06 of the instructions of before.
+*Held by* `tests/frontend/unlike.zig`, eight times the cards in at most sixteen times the thread's own time (52 before), and the ledger's `typed.unlike`, 4,500 cards of seven kinds, 0.06 of the instructions and 0.57 of the memory of before; it goes red at 5% more memory.

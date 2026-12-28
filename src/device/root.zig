@@ -19,7 +19,7 @@
 //! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `handWrittenOf`,
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
-//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `begin`, `finish`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `setGmin`, `sameCard`, `ProductionCard`,
+//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `cardWords`, `begin`, `finish`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `setGmin`, `sameCard`, `ProductionCard`,
 //!   `productionCard`, `kindOf`, `sumsCharge`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
 //!   `insideOf`, `Points`, `inside`, `plane`
 //! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
@@ -78,6 +78,7 @@ pub const card = batch.card;
 /// Prepares a production model's card.
 pub const prepare = batch.prepare;
 /// The same in two halves, the first shared by the cards of one model.
+pub const cardWords = batch.cardWords;
 pub const begin = batch.begin;
 pub const finish = batch.finish;
 /// A prepared card that a given production model or kernel evaluates.

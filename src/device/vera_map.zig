@@ -34,7 +34,8 @@
 //! - `pub fn baseOf(index: u16) u16`: the model a kernel serves cards of, or the model itself.
 //! - `pub fn hasKernels(index: u16) bool`: whether its model has kernels.
 //! - `pub fn served(index: u16, card: []const f64) u16`: what evaluates a prepared card.
-//! - `pub fn cardWords(index: u16) usize`: the words of a prepared card.
+//! - `pub fn cardWords(index: u16) usize`: the words a card is prepared in.
+//! - `pub fn keptWords(index: u16, card: []const f64) usize`: how many of them are ever read.
 //! - `pub fn layout(index: u16) *const abi.Layout`: what the model declares.
 //! - `pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void`: a layout against this core.
 //! - `pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry: []const Parameter) CardError!void`, in two halves:
@@ -177,11 +178,19 @@ pub fn cardWords(index: u16) usize {
     return @as(usize, layout(index).word_count) + 1 + room;
 }
 
+/// How many words a circuit has to hold of the prepared `card` of model `index`: its table is that of the
+/// kernel that serves it, and the room for a larger one is left out.
+/// Asserts that `card` is a card `prepare` made.
+pub fn keptWords(index: u16, card: []const f64) usize {
+    const by = served(index, card);
+    return @as(usize, layout(index).word_count) + 1 + if (by == index) 0 else layout(by).word_count;
+}
+
 /// What evaluates the prepared `card` of model `index`: the kernel that
 /// admitted it, or the model itself.
-/// Asserts that `card` is a card `prepare` made.
+/// Asserts that `card` is a card `prepare` made, whole or its `keptWords`.
 pub fn served(index: u16, card: []const f64) u16 {
-    assert(card.len == cardWords(index));
+    assert(card.len > layout(index).word_count and card.len <= cardWords(index));
     const answer = card[layout(index).word_count];
     if (answer == 0) return index;
     const at: u16 = @intFromFloat(answer);
@@ -285,7 +294,7 @@ pub fn value(index: u16, card: []const f64, name: []const u8) CardError!f64 {
 /// values, whichever of them were given and whichever derived.
 pub fn same(index: u16, a: []const f64, b: []const f64) bool {
     const model = baseOf(index);
-    assert(a.len == cardWords(model) and b.len == a.len);
+    assert(a.len > layout(model).word_count and b.len == a.len);
     return cards[model].same(a.ptr, b.ptr);
 }
 
@@ -314,7 +323,7 @@ pub fn setGmin(index: u16, card: []f64, siemens: f64) CardError!void {
 /// admitted it: the path every kernel is held against.
 /// Asserts that `card` is a card `prepare` made for model `index`.
 pub fn withoutKernel(index: u16, card: []f64) void {
-    assert(card.len == cardWords(index));
+    assert(card.len > layout(index).word_count);
     @memset(card[layout(index).word_count..], 0);
 }
 
@@ -385,7 +394,7 @@ fn set(index: u16, card: []f64, parameters: []const Parameter) CardError!void {
 /// Sets parameter `name` of the prepared `card` to `to`, or without a name the simulator's `gmin`: `change` and `setGmin`.
 fn move(index: u16, card: []f64, name: ?[]const u8, to: f64) CardError!void {
     const model = baseOf(index);
-    assert(card.len == cardWords(model));
+    assert(card.len > layout(model).word_count);
     var before: [64]u8 = undefined;
     var after: [64]u8 = undefined;
     const unknowns = layout(model).unknown_count;
