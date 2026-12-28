@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 import front
 
@@ -31,6 +32,16 @@ def loop_shares(name):
 
 
 def shares(name, part=1.):
+    """`recorded`, asked again where the kernel gave no samples: its buffers are shared with whoever else records."""
+    for _ in range(5):
+        found = recorded(name, part)
+        if found:
+            return found
+        time.sleep(2)
+    raise RuntimeError(f"no samples of {name}")
+
+
+def recorded(name, part):
     core = front.deck_of(name)
     if part != 1:
         step, end, _ = front.longest_of(core)
@@ -41,7 +52,9 @@ def shares(name, part=1.):
             file.write(core)
         subprocess.run([front.PERF, "record", "-q", "-e", "instructions:u", "-c", "200003", "-o", work + "/p", front.DRIVER, path, work + "/a", "workers=1", "repeats=1"], capture_output=True)
         text = subprocess.run([front.PERF, "report", "-i", work + "/p", "--stdio", "--no-children", "-g", "none", "--percent-limit", "0"], capture_output=True, text=True).stdout
-        samples = int(re.search(r"^# Event count \(approx\.\): (\d+)", text, re.M)[1])
+        samples = re.search(r"^# Event count \(approx\.\): (\d+)", text, re.M)
+        if not samples:
+            return None
         counts = [int(v) for v in re.search(r"^steps accepted (\d+) rejected (\d+) iterations (\d+)", open(work + "/a").read(1 << 16), re.M).groups()]
     found, other = collections.Counter(), []
     for line in text.splitlines():
@@ -51,7 +64,7 @@ def shares(name, part=1.):
             found[group] += float(read[1])
             if group == "other" and float(read[1]) > 1.5:
                 other.append(f"{read[2].strip()[:58]} {read[1]}")
-    found["all"] = samples
+    found["all"] = int(samples[1])
     return counts, found, other
 
 

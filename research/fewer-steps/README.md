@@ -57,3 +57,20 @@ On logic and FinFETs a tenth is all there is with the answer known beforehand; t
 The testbed counts both sides on 47's steps: today's algorithm as `ce-budget` with `ce-publish`, and `c-ros3p` at `loose` 25, 60, 150, 400 and `cap` 1, 2, 4, the cheapest that reaches the error, by hindsight. The counts are priced by the shares of today's instructions (`shares.py`) circuit by circuit: evaluation by evaluations, a values-only one at 0.75; assembly by evaluations a round; factor and solve by their numbers; the rest by steps.
 Twice: *replayed*, as if it left out the same share of evaluations as today's loop does, and *full*, as the testbed runs it.
 It is worth a prototype in the core if *replayed* it takes at most 0.80 on the geometric mean of the circuits of 600 transistors and more, and none is over 1.00. If *replayed* is over 0.95 on the mean, it is no speed idea at today's error, with that number.
+
+## Result of the third line ([third.txt](logs/third.txt))
+
+**Passed as written, and no speed idea for the default all the same.** `c-ros3p` at the rms error of today's run, 195 runs, one refused (`chain_analog`, `loose` 400): *replayed* 0.61 of today's work on ten circuits of 600 transistors and more, the most 0.80; *full* 1.40, the most 5.55.
+*The first reading was void and said the opposite:* 0.62, but `logic_10k` 1.01 where none may be over 1.00. The formula took the set-up off one group alone and priced today's own run at 1.28 there. The set-up is now measured and taken off group by group, today prices at 1 on every circuit, and the program asserts it. Both readings are in the log.
+*What it leans on, read afterwards.* (1) How many devices it wakes: 0.67 if its two evaluations hold all that a step wakes today, 0.89 at twice that, 1.40 at all of them. (2) **The setting is the best for each circuit by hindsight.** Of twelve settings one never errs over 1.05 of today, `loose` 25 `cap` 1, and costs 1.21; every one that saves is over on two circuits or more, `ring_1k` up to 39 times.
+So it buys accuracy, as the index says, not time. Nor can it be told an error: at one setting 8 or 9 of 15 circuits lie within 3 times the median, today's rule 9.
+
+## An error asked for, and the iterations ([ask.txt](logs/ask.txt))
+
+- **The longest step alone, times 1, 2 or 4, the cheapest that keeps an rms error asked for, today's run where none does:** 0.67 of the work at 1%, 0.73 at 0.5%, 0.87 at 0.1%, on the mean over ten kinds; 22, 19 and 4 of 31 circuits gain. One run cannot know which; the first of many runs of one circuit can.
+- **Two iterations a step, a perfect guess,** saves at most 26 to 32% on logic and the PLL, 45% on 1,000 FinFETs (3.69 a step), 11 to 20% on chains, memory, samplers, rings and the mesh, 2 to 5% on the clock tree and the chain with wires.
+
+## The fourth line, committed before the patch is built: the guess by three points, behind a guard
+
+`r5t-C5` and `ES-qpred` were closed for the distance from ngspice's run (1.4 mV) and for two decks that broke at source edges. Since then the updated point is published where replay runs, which by the campaign's own table cures the first; the second lacked a guard. Trial (`guess.patch`): the first iterate of a step goes on by the parabola through the last three accepted points where all three lie on this side of the last corner, else by the line as today; `curve` 1 and 0.5 of the parabola's bend.
+Five tolerances from 0.999 to 1.001, the circuits of `front.py` that the build's models hold. Worth building if at one `curve`: at most 0.95 of the work on the geometric mean of the circuits of 600 transistors and more, none over 1.01, and no circuit over 1.02 of its rms error in either reading.
