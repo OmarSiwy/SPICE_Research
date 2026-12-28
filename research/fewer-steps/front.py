@@ -35,7 +35,11 @@ KINDS = {
     "amplifier": "opamp_loop opamp_two_stage chain_analog filter_bank_1k", "sampler": "sampler_1k crossing", "ring": "ring_1k ring_pss_1k soi_ring",
     "resonator": "lc_vco crystal_oscillator colpitts", "power": "charge_pump load_switch", "bipolar": "ecl_chain_1k", "layout": "digital_pll", "finfet": "asap7_500", "kit": "drawn_10k",
 }
+# The table's circuits that refuse over 5% of their steps at the defaults (refused.py), beside those above: judged against ngspice's careful run.
+REFUSING = "pchip g1310 mux8 smult20 mcnc_latch chip2 pc_frame mem_plus add20 todd3 schmitecl gm17"
+LONG = {"smult20", "chip2", "pc_frame"}  # over a minute a run: at one tolerance and not five
 KIND = {name: kind for kind, names in KINDS.items() for name in names.split()}
+KIND |= {name: "refusing" for name in REFUSING.split()}
 OWN = {"logic_10k_awake": A, "drawn_10k": A, "logic_10k": A, "digital_pll": F, "asap7_500": F, "clocktree": os.path.join(os.path.dirname(os.path.abspath(__file__)), "decks/")}
 # A sixteenth of the longest step at a hundredth of the tolerances; where the program stops there (logic_1k_rc) at a tenth of them.
 CARES = [(1 / 16, {"reltol": 1e-3 * k, "vntol": 1e-6 * k, "abstol": 1e-12 * k, "chgtol": 1e-14 * k, "trtol": 1.}) for k in (.01, .1)]
@@ -45,6 +49,8 @@ SETS = {
     "free": {f"free t{t:g}": (FREE, {"trtol": t}) for t in (7, 1, .3, .1, .03)},
     # After the first reading, to close the curves that ended above the default's error: it can only raise the work read there.
     "tighter": {**{f"free t{t:g}": (FREE, {"trtol": t}) for t in (.01, 3e-3, 1e-3, 3e-4)}, **{f"q16 t{t:g}": (FREE, {"chgtol": 1e-16, "trtol": t}) for t in (.07, .02, 7e-3)}},
+    # trial.patch's margin, at five tolerances; $DRIVER is the patched program.
+    "margin": {f"s{s:g} n{n:g}": (1, {"trial.safe": s, "reltol": 1e-3 * n, "vntol": 1e-6 * n, "abstol": 1e-12 * n, "chgtol": 1e-14 * n}) for s in (1, .95, .9, .8, .7) for n in (.999, .9995, 1, 1.0005, 1.001)},
     "charge": {f"q16 t{t:g}": (FREE, {"chgtol": 1e-16, "trtol": t}) for t in (70, 20, 7, 2, .7, .2)},
 }
 
@@ -63,7 +69,7 @@ def go(name, core, step, end, longest, options, work):
     core = re.sub(r"^tran .*$", f"tran {step!r} {end!r} {longest!r}", core, count=1, flags=re.M)
     with open(work + "/deck", "w") as file:
         file.write(core)
-    call = [PERF, "stat", "-x,", "-o", work + "/perf", "-e", "instructions:u", DRIVER, work + "/deck", work + "/answers", "workers=1", "repeats=1", *(f"accuracy.{k}={v!r}" for k, v in options.items())]
+    call = [PERF, "stat", "-x,", "-o", work + "/perf", "-e", "instructions:u", DRIVER, work + "/deck", work + "/answers", "workers=1", "repeats=1", *(f"{'' if '.' in k else 'accuracy.'}{k}={v}" for k, v in options.items())]
     try:
         done = subprocess.run(call, capture_output=True, text=True, timeout=LIMIT)
     except subprocess.TimeoutExpired:
@@ -81,6 +87,10 @@ def go(name, core, step, end, longest, options, work):
 def careful(name):
     """The careful run, kept: (times, unknowns)."""
     kept = f"{WORK}/{name}.npy"
+    if KIND[name] == "refusing":
+        path = P + f"coverage/fine/{name}.tran.json"
+        rows = json.load(open(path))["rows"] if os.path.exists(path) else []
+        return np.array(rows) if rows else "none"
     if not os.path.exists(kept):
         core = deck_of(name)
         step, end, longest = longest_of(core)
@@ -165,7 +175,7 @@ def one(job):
     core, row = deck_of(name), {"circuit": name, "kind": KIND[name], "set": word}
     step, end, longest = longest_of(core)
     fine = careful(name)
-    if isinstance(fine, str):
+    if isinstance(fine, str) and fine != "none":
         return {**row, "refused": "careful: " + fine}
     most = min(longest * m, end)
     with tempfile.TemporaryDirectory(dir="/dev/shm") as work:
@@ -177,17 +187,18 @@ def one(job):
                 break
     if isinstance(out, str) or isinstance(base, str):
         return {**row, "refused": out if isinstance(out, str) else "base: " + base}
-    return {**row, "work": out[0] - base[0], "base": base[0], "counts": out[1], "errors": errors(out[2], fine), "held": anatomy(out[2][:, 0], core, most, end)}
+    return {**row, "work": out[0] - base[0], "base": base[0], "counts": out[1], "errors": None if isinstance(fine, str) or fine[-1, 0] < .999 * end or fine.shape[1] != out[2].shape[1] else errors(out[2], fine), "held": anatomy(out[2][:, 0], core, most, end)}
 
 
 def run():
-    out, sets, names = sys.argv[2], sys.argv[3], sys.argv[4:] or list(KIND)
+    out, sets, names = sys.argv[2], sys.argv[3], sys.argv[4:] or [n for n in KIND if KIND[n] != "refusing" or sys.argv[3] == "margin"]
     os.makedirs(WORK, exist_ok=True)
     had = {(r["circuit"], r["set"]) for r in map(json.loads, open(out))} if os.path.exists(out) else set()
     with multiprocessing.Pool(JOBS) as pool:
         for name, fine in zip(names, pool.imap(careful, names, 1)):
             print("careful", name, fine if isinstance(fine, str) else len(fine), flush=True)
-        jobs = [(n, w, s) for n in names for w, s in SETS[sets].items() if (n, w) not in had]
+        jobs = [(n, w, s) for n in names for w, s in SETS[sets].items() if (n, w) not in had and not (n in LONG and sets == "margin" and not w.endswith("n1"))]
+        jobs.sort(key=lambda job: job[0] in LONG)
         for row in pool.imap_unordered(one, jobs, 1):
             with open(out, "a") as file:
                 file.write(json.dumps(row) + "\n")

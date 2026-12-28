@@ -15,9 +15,9 @@ READINGS = [(r, k) for r in ("own", "line") for k in (0, 1)]
 FAMILY = {"cap": "m", "free": "free", "charge": "q16"}
 found = collections.defaultdict(dict)
 for row in map(json.loads, open(sys.argv[2])):
-    if "refused" not in row:
+    if "refused" not in row and "set" in row:
         found[row["circuit"]][row["set"]] = row
-kinds = {n: d["m1"]["kind"] for n, d in found.items()}
+kinds = {n: d["m1"]["kind"] for n, d in found.items() if "m1" in d}
 mean = lambda values: math.exp(sum(map(math.log, values)) / len(values))
 
 
@@ -116,4 +116,58 @@ def told():
         print(f"{s:10}" + "".join(f"{e[round(q * (len(e) - 1))]:10.1e}" for q in (0, .1, .5, .9, 1)) + f"   {sum(middle / 3 <= v <= 3 * middle for v in e)} of {len(e)}")
 
 
-{"held": held, "equal": equal, "setting": setting, "told": told}[sys.argv[1]]()
+def margin():
+    """The second line's margin: every circuit at every `safe`, over `safe` 1 at the same tolerances, each a mean over the tolerances."""
+    of = collections.defaultdict(lambda: collections.defaultdict(list))
+    for n, d in found.items():
+        for s, r in d.items():
+            of[n][float(s.split()[0][1:])].append(r)
+    kind = {n: next(iter(d.values()))["kind"] for n, d in found.items()}
+    average = lambda rows, value: sum(map(value, rows)) / len(rows)
+    share = {n: average(d[1.], lambda r: r["counts"][1] / (r["counts"][0] + r["counts"][1])) for n, d in of.items()}
+    refusing = [n for n in of if share[n] > .05]
+    print(f"{len(of)} circuits, {len(refusing)} refuse over 5% at the defaults; no error to read on: " + ", ".join(n for n in of if n in OUT or of[n][1.][0]["errors"] is None))
+    for safe in sorted(of[refusing[0]], reverse=True)[1:]:
+        work, error = {}, {}
+        for n, d in of.items():
+            if len(d[safe]) != len(d[1.]):
+                continue
+            work[n] = average(d[safe], lambda r: r["work"]) / average(d[1.], lambda r: r["work"])
+            if n not in OUT and d[1.][0]["errors"]:
+                error[n] = max(average(d[safe], lambda r: r["errors"][w][0]) / average(d[1.], lambda r: r["errors"][w][0]) for w in ("own", "line"))
+        slow, worse = sorted((n for n in work if work[n] > 1.03), key=lambda n: -work[n]), sorted((n for n in error if error[n] > 1.02), key=lambda n: -error[n])
+        print(f"\nsafe {safe}: work of those that refuse {mean([work[n] for n in refusing if n in work]):.3f} (0.90 asked), of the others {mean([work[n] for n in work if n not in refusing]):.3f}; their error {mean([error[n] for n in refusing if n in error]):.3f} and {mean([error[n] for n in error if n not in refusing]):.3f}")
+        print(f"   over 1.03 of the work ({len(slow)}): " + ", ".join(f"{n} {work[n]:.2f}" for n in slow) + f"\n   over 1.02 of the error ({len(worse)}): " + ", ".join(f"{n} {error[n]:.2f}" for n in worse))
+        print("   " + "; ".join(f"{n} {share[n]:.0%} to {average(of[n][safe], lambda r: r['counts'][1] / (r['counts'][0] + r['counts'][1])):.0%}, work {work[n]:.2f}, error {error[n]:.2f}" if n in error else f"{n} {share[n]:.0%}, work {work[n]:.2f}" for n in sorted(refusing, key=lambda n: -share[n]) if n in work))
+
+
+def known():
+    """The known grid: work, points and iterations at today's error over today's, the better of the two norms for each circuit."""
+    of = collections.defaultdict(dict)
+    for row in map(json.loads, open(sys.argv[2])):
+        if "refused" not in row:
+            of[row["circuit"]][row["grid"]] = row
+            kinds[row["circuit"]] = row["kind"]
+    print(f"{'circuit':20}{'kind':11}{'today':>7}{'work':>9}{'points':>9}{'it/step':>14}   over today's at today's error; > no grid was that good, < the shortest already is")
+    works, points, bounds = {}, {}, collections.Counter()
+    for n, d in of.items():
+        if n in OUT:
+            continue
+        today, best = d.pop("today"), None
+        for way in sorted({g.rsplit(" ", 1)[0] for g in d}):
+            runs = [r for g, r in d.items() if g.rsplit(" ", 1)[0] == way and r["work"] > 0]
+            if not runs:
+                continue
+            read = {what: [work_at(today["errors"][r][k], [(x["errors"][r][k], value(x)) for x in runs]) for r, k in READINGS] for what, value in (("work", lambda x: x["work"]), ("points", lambda x: x["counts"][0]))}
+            mark = -1 if any(m < 0 for _, m in read["work"]) else max(read["work"])[1]
+            one = (mark < 0, max(read["work"])[0] / today["work"], max(read["points"])[0] / today["counts"][0], mark, way)
+            best = min(best, one) if best else one
+        near = min((r for g, r in d.items() if g.rsplit(" ", 1)[0] == best[4] and r["work"] > 0), key=lambda r: abs(math.log(r["work"] / today["work"] / best[1])))
+        print(f"{n:20}{kinds[n]:11}{today['counts'][0]:7}{best[1]:8.2f}{ {0: ' ', 1: '<', -1: '>'}[best[3]]}{best[2]:9.2f}{today['counts'][2] / sum(today['counts'][:2]):8.2f}{near['counts'][2] / sum(near['counts'][:2]):6.2f}   {best[4]}")
+        works[n], points[n] = best[1], best[2]
+        bounds[best[3]] += 1
+    whole, each = by_kind(works)
+    print(f"mean over kinds: work {whole:.2f}, points {by_kind(points)[0]:.2f} ({bounds[-1]} lower bounds, {bounds[1]} upper); work " + ", ".join(f"{k} {v:.2f}" for k, v in each.items()))
+
+
+{"held": held, "equal": equal, "setting": setting, "told": told, "margin": margin, "known": known}[sys.argv[1]]()

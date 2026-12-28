@@ -1,0 +1,90 @@
+diff --git a/research/vs-ngspice/driver.zig b/research/vs-ngspice/driver.zig
+index 20b2fdcd..8bb0c120 100644
+--- a/research/vs-ngspice/driver.zig
++++ b/research/vs-ngspice/driver.zig
+@@ -77,6 +77,18 @@ pub fn main(init: std.process.Init) !void {
+         session.parameters.tran = try arena.dupe(Transient, &.{watching});
+     }
+     for (arguments[5..]) |argument| {
++        if (valueOf(argument, "trial.safe=")) |value| {
++            core.trial.safe = try std.fmt.parseFloat(f64, value);
++            continue;
++        }
++        if (valueOf(argument, "trial.grid=")) |path| {
++            const times = try std.Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(1 << 26));
++            const points = try arena.alloc(f64, std.mem.countScalar(u8, times, '\n'));
++            var lines = std.mem.tokenizeScalar(u8, times, '\n');
++            for (points) |*point| point.* = try std.fmt.parseFloat(f64, lines.next() orelse return error.BadLine);
++            core.trial.grid = points;
++            continue;
++        }
+         if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument) and !try description.setting(arena, &session, argument) and !try askNoise(arena, &session, parsed.names, argument)) return error.Usage;
+     }
+ 
+diff --git a/src/core/root.zig b/src/core/root.zig
+index 6f86c7b8..2b154075 100644
+--- a/src/core/root.zig
++++ b/src/core/root.zig
+@@ -39,6 +39,11 @@ pub const accuracy = @import("accuracy.zig");
+ /// Classes of a circuit as index sets: mesh blocks, strongly connected components.
+ pub const classes = @import("classes.zig");
+ 
++/// Trial of research/fewer-steps, never merged: the share of its bound an accepted step's successor takes, and a run's points given beforehand (none: ngspice's).
++pub const trial = struct {
++    pub var safe: f64 = 1;
++    pub var grid: []const f64 = &.{};
++};
+ pub const Handle = handles.Handle;
+ pub const index_max = handles.index_max;
+ pub const UnknownId = handles.UnknownId;
+diff --git a/src/solver/integrate/clock.zig b/src/solver/integrate/clock.zig
+index a899658d..beb212cd 100644
+--- a/src/solver/integrate/clock.zig
++++ b/src/solver/integrate/clock.zig
+@@ -331,7 +331,7 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
+     assert(state.status == .running);
+     assert(state.time < lane.end);
+     var next = state;
+-    var clipped = events.breakpoints.clip(state.time, state.proposed, lane.grid.step_max, breakpoints, lane.grid.merge, if (lane.kind == .fixed) .proposed else .equal);
++    var clipped = events.breakpoints.clip(state.time, state.proposed, lane.grid.step_max, breakpoints, lane.grid.merge, if (lane.kind == .fixed or core.trial.grid.len > 0) .proposed else .equal);
+     // A step that was refused here (its target still ahead) is not stretched onto the breakpoint: it would be the refused one again.
+     // One that was stretched has its target ahead, for it always moves the time (`events.breakpoints`' test).
+     if (state.target > state.time and clipped.step > state.proposed) clipped = .{ .step = @min(clipped.step / 2, state.proposed), .lands = false };
+@@ -371,7 +371,7 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
+     const step = state.step;
+     const first = state.accepted == 0;
+     var judged: policy.Verdict = switch (lane.kind) {
+-        .ngspice => if (outcome.converged) policy.judge(state.order, step, outcome.bound, outcome.promoted, first) else policy.afterFailure(step),
++        .ngspice => if (!outcome.converged) policy.afterFailure(step) else if (core.trial.grid.len > 0) .{ .accept = true, .next = step, .order = 2 } else policy.judge(state.order, step, outcome.bound, outcome.promoted, first),
+         .fixed => if (outcome.converged) .{ .accept = true, .next = lane.print_step, .order = lane.method.order() } else policy.afterFailure(step),
+     };
+     // What is there is shorter than the run resolves: Newton has its point, and only the error asks for a step that there is not. Not
+@@ -434,6 +434,11 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
+         },
+         .fixed => {},
+     };
++    // The known grid: on to its next point; behind a corner the order stays at 1 for one step, as everywhere.
++    if (core.trial.grid.len > 0) {
++        const at = events.breakpoints.ahead(core.trial.grid, next.time * (1 + 1e-12));
++        next.proposed = if (at < core.trial.grid.len) core.trial.grid[at] - next.time else lane.grid.step_max;
++    }
+     if (next.accepted % policy.look_every == 0) {
+         // Not while it passes corners of its sources: those end, and it is they that make its steps short.
+         const passed = events.breakpoints.ahead(breakpoints, next.time) - events.breakpoints.ahead(breakpoints, state.seen_time);
+diff --git a/src/solver/integrate/policy.zig b/src/solver/integrate/policy.zig
+index 13f83015..f07d4d6b 100644
+--- a/src/solver/integrate/policy.zig
++++ b/src/solver/integrate/policy.zig
+@@ -156,9 +156,10 @@ pub fn judge(order: u8, step: f64, bound: f64, promoted: f64, first: bool) Verdi
+     if (std.math.isNan(bound)) return afterFailure(step);
+     const next = @min(2 * step, bound);
+     if (!(next > 0.9 * step)) return .{ .accept = false, .next = next, .order = order };
+-    if (order == 2 or std.math.isNan(promoted)) return .{ .accept = true, .next = next, .order = order };
++    const safe = core.trial.safe;
++    if (order == 2 or std.math.isNan(promoted)) return .{ .accept = true, .next = @min(2 * step, safe * bound), .order = order };
+     const raised = @min(2 * step, promoted);
+-    return .{ .accept = true, .next = raised, .order = if (raised > 1.05 * step) 2 else 1 };
++    return .{ .accept = true, .next = @min(2 * step, safe * promoted), .order = if (raised > 1.05 * step) 2 else 1 };
+ }
+ 
+ /// ngspice's retry after Newton did not converge on a step of `step`
