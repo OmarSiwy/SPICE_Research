@@ -546,8 +546,13 @@ pub fn preview(gpa: Allocator, arena: Allocator, io: std.Io, session: Session) E
 fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: ?*probe.Ledger, told: Session, planning: ?Planning) Error!struct { report: Report, published: probe.Scope } {
     if (core.accuracy.invalidOption(told.accuracy) != null) return error.InvalidAccuracy;
     // Before anything else sees the circuit. `told` is what is reported of.
-    var folded: ?Folded = if (told.folds) try .init(gpa, arena, told) else null;
+    var folded: ?Folded = null;
     defer if (folded) |*one| one.deinit();
+    if (told.folds) {
+        const looked = probe.begin(io, ledger);
+        folded = try .init(gpa, arena, told);
+        probe.end(looked, io, ledger, 0, .from(0), .symbolic, core.quotient.elementCount(told.circuit));
+    }
     const session = if (folded) |one| one.session else told;
     const query_count = session.queries.len;
     const n: usize = session.circuit.unknown_count;

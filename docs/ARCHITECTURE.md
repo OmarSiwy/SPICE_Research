@@ -52,7 +52,7 @@ cases.
 
 | Module | Root | May import | Owns | Status |
 |---|---|---|---|---|
-| `core` | `src/core/root.zig` | std | handles, tables, the pattern and slot map, the lane family, accuracy, precision roles, requirement codes, lever classes, query rows, the classes of a circuit as index sets (mesh blocks, strongly connected components; `classes.zig`); the result boundary | real |
+| `core` | `src/core/root.zig` | std | handles, tables, the pattern and slot map, the lane family, accuracy, precision roles, requirement codes, lever classes, query rows, the classes of a circuit as index sets (mesh blocks, strongly connected components; `classes.zig`), the smaller circuit with one node a class (`quotient`); the result boundary | real |
 | `probe` | `src/probe/root.zig` | `core` | the region enum, the ledger, the scope | real |
 | `exec` | `src/exec/root.zig` | `core`, `gompute` | backends, the thread pool, the kernel run, the device vocabulary, kernels whose threads work in groups (`group`), a queue of them on a card or the host (`Queue`), `math` | real |
 | `vera_abi` | `src/vera/abi.zig` | std | the C ABI between the model library and the core: the layout record, the chunk, `Entries` (the one description every symbol is generated from), `symbol`, `externs` (DECISIONS ML2) | real |
@@ -65,7 +65,7 @@ cases.
 | `assembly` | `src/device/assembly/root.zig` | `core`, `probe`, `exec`, `events`, `device`, `kernel`, `solver` | the device stage of the spine: the layout and the stage planes (the committed and pending state among them, `stage.zig`), `linearize`, `limitedLanes` and `accept` with their regions; a hand-written batch through its kernel, a production batch through its library's entries, one switch per batch, over any element range (`run.zig`); staged charges moved along their partials (`moved_charges.zig`) | real |
 | `window` | `src/window/root.zig` | `core`, `probe`, `exec`, `events`, `solver`, `device`, `assembly`, `registry`, `vera_abi`, `production` | consecutive time steps iterated together, one lane a step, joined by an exact sweep that walks from worker to worker: a lane's planes and turns (`lane.zig`), the three phases of a round (`enter.zig`, `pass.zig` with `crossing.zig`, `grade.zig`), the guessed grid (`grid.zig`), the sweep's vector loops (`sweep.zig`); `tran` calls it when the plan's `window` is over 1 (DECISIONS TW1 to TW10); on a card (`card/`, DECISIONS TW12): the kernels and what they read (`kernels.zig`, `view.zig`), the tables made of a circuit (`tables.zig`), the held inverses (`inverse.zig`), the rounds (`loop.zig`) and what the host decides between two (`judge.zig`) | real; a pin until its kill line is run |
 | `registry` | `src/registry/root.zig` | `core`, `probe`, `exec`, `solver`, `assembly` | the contracts of globbed files | real |
-| `operating_point` | `src/operating_point/root.zig` (and `waves.zig`, P4's pass with its memo, `wave_graph.zig`, what it knows of a circuit, and `supplies.zig`, the supply nets it tears) | `core`, `probe`, `exec`, `solver`, `device`, `assembly` | the operating-point Newton batch `op` and `dc` share: `Batch`, `Context`, `Point` (a source value, a field value and nodesets per lane), `prepare`, `solve` (DECISIONS SS6) | real |
+| `operating_point` | `src/operating_point/root.zig` (and `waves.zig`, P4's pass with its memo, `wave_graph.zig`, what it knows of a circuit, `supplies.zig`, the supply nets it tears, and `unwired.zig`, the start of a layout without its wires) | `core`, `probe`, `exec`, `solver`, `device`, `assembly` | the operating-point Newton batch `op` and `dc` share: `Batch`, `Context`, `Point` (a source value, a field value and nodesets per lane), `prepare`, `solve` (DECISIONS SS6) | real |
 | `small_signal` | `src/small_signal/root.zig` | as `operating_point` | what the small-signal analyses share: `G` and `C` at a lane batch of operating points, `G + jwC` of frequency lanes, sweeps, noise sources, parameters, the pivot order at the operating point (section 18) | real |
 | `periodic` | `src/periodic/root.zig` | as `operating_point`, and `small_signal` | what the periodic analyses share: shooting's flow over one period with its sensitivities (`Flow`), harmonic balance on collocation samples (`Balance`), the conversion matrix of PAC and PNOISE (`Conversion`) (section 19) | real |
 | `technique` | `src/technique/charge_flux_mna.zig` | `core`, `probe`, `exec`, `solver`, `device`, `kernel`, `assembly` | the one formulation, charge and flux in modified nodal analysis: the system of a topology, the planes of a lane batch, the stages that fill them (section 6.3) | real |
@@ -82,7 +82,7 @@ cases.
 | `frontend` | `src/frontend/root.zig` | `core`, `exec`, `device`, `small_signal`, `plan`, `run`, `output` | the netlist reader: a deck's text to circuits, sessions and named answers; nothing imports it but tests and tools ([FRONTEND.md](FRONTEND.md)) | real |
 | `description` | `src/description.zig` | `core`, `device`, `plan`, `run` | a plain dump of one circuit and one analysis, for tests and tools; never a netlist | real |
 | `calibrate` | `src/calibrate/root.zig` | `core`, `probe`, `exec`, `device`, `kernel`, `solver`, `assembly`, `plan` | the calibration: this host's rows (stream, the pair price, width, scaling, each model's pass by instance count), each with its sample; `tools/calibrate.zig` writes them as a machine file (DECISIONS G3, G4) | real |
-| `run` | `src/run/root.zig` | everything above but `circuits`, `cases` | the spine of a session (section 15), the features of a lane batch and the unknowns' names (`names.zig`) | real |
+| `run` | `src/run/root.zig` | everything above but `circuits`, `cases` | the spine of a session (section 15), the features of a lane batch, the unknowns' names (`names.zig`), and equal parts run once (`symmetry.zig`, `folded.zig`) | real |
 | `bottleneck` | `src/bench/root.zig` | `core`, `probe`, `exec`, `device`, `registry`, `plan`, `run`, `analyses` | the bench's runner and report, and the machine file it prices against (section 16) | real |
 | `documents` | `docs/documents.zig` | std | docs/TESTING.md embedded, so the known-gap suite's check of it is keyed on its contents | real |
 
@@ -124,6 +124,8 @@ architecture is wrong there.
 | 13 | events | dense output, device state to event times | `events` | events |
 | 14 | commit and snapshot | accepted state to committed state | `commit_snapshot` | bytes |
 | 15 | output | a batch's results into the session's rows; the result table, its names and the files through `src/output/`; teardown | `output` | bytes |
+
+Where a session asks for it (`Session.folds`, as the netlist reader does), the circuit is looked at for equal parts before stage 1, under `symbolic`, one item an element; the stages then see the smaller circuit, and stage 15 spreads its rows over the whole one (DECISIONS FO1).
 
 Stages 4 to 14 repeat inside one query; the region is charged once per batch
 each time. Set-up and teardown are the stage of the data they make or

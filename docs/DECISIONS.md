@@ -7663,3 +7663,42 @@ holding them once a `.model` needs a field in `abi.Chunk`, and with it every mod
 Thirteen kinds of element, at rest, in time, in `.ac` and in `.noise`, 2,000 cards against 1,000: at most 2.02 times; seven of them in time, 12,000 against 6,000: at most 2.00. *Bytes:* the same on the ledger's 30 typed and read lines; its driver's lines have not run. *What is left* is 9.4 times the alike clock tree: a transistor of its own card is evaluated alone, and every loop over batches has a batch a transistor.
 *Not mended:* 65,535 cards are the most a circuit has (`Capacity.batches`), so 100,000 unlike transistors are refused by name; a sensitivity is a solve a parameter, by its nature.
 *Held by* `tests/frontend/unlike.zig`, eight times the cards in at most sixteen times the thread's own time (52 before), and the ledger's `typed.unlike`, 4,500 cards of seven kinds, 0.06 of the instructions and 0.57 of the memory of before, `typed.unlike.dc` and `typed.unlike.sp`. The ledger counts the faults of a run since then, and goes red at 5% more of them or of memory; the test asks for at most sixteen times the faults as well, and asks for no huge page.
+
+## Equal parts of a circuit (branch `build-reduced`, 28 December 2026)
+
+**FO1. A circuit is folded by its symmetry before the run, and told whole.** (Idea `rep-fold`; the owner: "Fold identical parts before run could also apply to arrays in analog too".)
+*What it is.* Two nodes are one where each sees equal elements at equal terminals whose other ends are pairwise one (`run/symmetry.zig`, the coarsest equitable partition). Each has the other's equation, so the circuit with one node a class, and one element a class counted as often as
+the class has members, has the same solution at all times (`core.quotient`). It is decided from the netlist and from what is asked, once, before anything else sees the circuit; no state is ever compared, no tolerance is in it (`docs/BLOCKED_OPTIMIZATIONS.md`, first row).
+*What keeps things apart.* The values and cards, to the bit; the volts a node begins or is held at; a source that a card names, an output that `.tf` asks for; an instance of a model without a multiplier (the coil, the lines, the digital primitives).
+*A latch keeps its halves.* They are alike, and as one they are an inverter tied to itself. So of two equal nodes on one loop of devices one is marked and the refinement goes on. A loop is a strong component of who feels whom at rest (`core.classes`), without the nodes a source holds, those alone in their class, and what goes both ways between a node and two or more equal branches of it:
+there equal parts can part from each other only through themselves. The cells of a bit line are therefore no loop, six inverters in a ring are. One rule: the mark "where one element joins two equal nodes", which the research had, is a case of it.
+*The step's bound has absolute terms* (`chgtol`, `abstol`), so a charge is weighed as one device's: `Circuit.copies` says how many each element is, `StepCharges` and the card's sites divide by it. With that the folded run takes the whole one's steps: `ram2k` 1,545 points for 1,545 and 0.06 mV apart, where the folded netlist took 1,646 and lay 40 mV apart; `mcnc_opampal` 8e-10 mV.
+*What is given back.* Every node, every source's current (its share), every value inside a device, by the names of the whole circuit: the rows of a run are spread before they are published, so nothing above `run.run` knows of it. Of the devices' own values each instance is asked with its own multiplier at the volts of its class.
+*Where nobody reads the current of a source* (a `.save` that names none), a node that one holds is known, and what hangs on it tells it from no other: the word lines of a test bench are one. Such a source's current is no number, and no card can see it.
+*What runs whole:* `.op` alone; `.pz`, `.sens`, `.noise`, `.pss` and what stands on them, beside whatever else is asked; a device's field that is swept; under 50 devices; and where more than two thirds of the elements would be left. A folded run that does not come to its end, or stands between two states or on a stray node, is thrown away and the circuit runs whole:
+a failure is told of the circuit that was given. `.noise` can follow when `noise-singles` stands, for then a row has no column a device: the output and the input marked, nothing else.
+*How it lives with the rest.* The forecast, the planner, replay and the held factor see the small circuit, for `run.preview` folds as `run.run` does. Several analyses of a deck share one fold, whose marks are of all of them. Each `.step` and each run of an `.mc` asks anew; with mismatch every transistor is a kind of its own and the first count says so. The core folds only where a session asks (`Session.folds`),
+so the bench, the driver and the tests of the core have the circuits they build; the command asks unless `.option fold=0`, and says `folded: 10221 elements with equal parts run as 33`.
+*What it costs where nothing folds.* A few rounds tell every element by all it sees at once and count the kinds by bits set, a bound from below; most circuits of unlike parts are done in three. Else the classes by a work list. Instructions of the whole command: `digital_pll` and `caravel_clocking` 0.02 and 0.03%, `logic_10k` 0.15, `sampler_10k` 0.33, `tran_chain_10k` 0.52, `mesh_600` 0.80,
+`tran_post_2k` 0.97; `layout_rw`, 412,637 elements, 130 M of a run of 195 s. The bytes are the ones they were.
+*The line.* Instructions on one core, the command with the reading and the writing in it, against `.option fold=0`; the root mean square from a careful run (`reltol` 1e-6, a twentieth of the print step), mV:
+| | elements | run | points | fewer | whole | folded |
+|---|---|---|---|---|---|---|
+| `logic_10k_awake` | 10,002 | 10 | 105, 105 | 52.6 | 4.611 | 4.545 |
+| `sram_10k` | 10,221 | 33 | 141, 141 | 39.7 | 0.0597 | 0.0597 |
+| 32 x 32 pixels | 5,155 | 164 | 220, 220 | 12.9 | 0.0377 | 0.0377 |
+| `ring_10k` | 10,046 | 326 | 114, 114 | 11.6 | 1.404 | 1.387 |
+| a steering converter, 255 cells | 1,031 | 23 | 223, 223 | 11.0 | 0.268 | 0.268 |
+| a mirror of 256 cells | 520 | 10 | 220, 220 | 10.5 | 0.00193 | 0.00193 |
+| `clock_tree` | 5,102 | 98 | 538, 538 | 10.5 | 0.329 | 0.269 |
+| an amplifier in 32 fingers | 518 | 22 | 208, 208 | 9.7 | 0.0203 | 0.0203 |
+| `sense_amp_column` | 12,747 | 1,021 | 226, 226 | 7.9 | 0.966 | 0.966 |
+| `crowd` | 865 | 67 | 344, 344 | 6.3 | 0.00373 | 0.00374 |
+| `ram2k` | 14,059 | 5,921 | 1,545, 1,545 | 2.8 | no careful run | 0.06 apart |
+| `chip2` | 40,285 | 14,284 | 3,367, 3,370 | 2.0 | no careful run | 64 apart; the whole one parts from itself by 80 to 128 with `reltol` 0.000999 |
+| `mcnc_opampal` | 183 | 119 | 1,011, 1,011 | 1.6 | 1.667 | 1.667 |
+| `jge` | 568 | 321 | 5,403, 5,403 | 1.3 | | 9e-13 apart |
+| a flash converter; a converter with 0.5 ohm between its cells; logic; layouts | | | | 1.0 | | the same bytes |
+3,200 drawn arrays (`research/repeats/drawn.py`: every kind of element, odd loads, data, nodes held, `uic`, six analyses): some 2,200 folded, no column off by over Newton's own stop but where a careful run finds both as far away; six stand at another of their operating points, for of a circuit that has several the ladder may find another where a rounding differs. The bytes are the same at 1, 4 and 16 threads.
+*What in it is independent:* the look is one core's, 5 to 30 M instructions; the run behind it is cut as any other's, over fewer elements. *On a card:* the same factor before the first launch.
+*Open.* An `.op` deck of a memory whose cells stand between their states runs twice, folded and whole. Coils have no multiplier here and stay apart.

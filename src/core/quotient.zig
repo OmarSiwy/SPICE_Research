@@ -304,3 +304,41 @@ test "the circuit of the classes has their elements, and gives every unknown its
     quotient.spread(&.{ 10, 11, 12, 13, 14, 15, 0 }, &values);
     try testing.expectEqualSlices(f64, &.{ 10, 11, 11, 12, 0, 13, 14, 15, 0 }, &values);
 }
+
+test "an element that stands for its class has all their siemens, farads and devices, and says how many they are" {
+    // Oracle: by hand. Two equal stages between `in` and ground, a and b their nodes: a source each, a resistor to `in`, a capacitor and a device of two. One of each is left, with twice the value,
+    // four devices, and half of the source's current for each; the third device, unlike them, stays.
+    const gpa = testing.allocator;
+    var builder: circuits.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 3, .resistors = 2, .capacitors = 2, .batches = 1 });
+    errdefer builder.deinit();
+    const in = builder.node("i");
+    const pair = [2]NodeId{ builder.node("a"), builder.node("b") };
+    builder.voltageSource(in, ground, 1);
+    for (pair) |node| builder.voltageSource(node, in, 2);
+    for (pair) |node| builder.resistor(in, node, 4);
+    for (pair) |node| builder.capacitor(node, ground, 3e-12);
+    const batch = try builder.batch(.{ .kind = 1, .terminal_count = 1, .internal_count = 1, .field_count = 2, .plane = .iteration, .card = &.{7} }, 3);
+    for (pair) |node| builder.instance(batch, &.{node}, &.{ 5, 2 });
+    builder.instance(batch, &.{in}, &.{ 5, 2 });
+    var whole = try builder.finish();
+    defer whole.deinit();
+    try testing.expectEqual(10, elementCount(&whole));
+
+    const stands = [_]u32{ 0, 1, 1, 0, 0, 0, 0, 0, 0, 2 };
+    var quotient: Quotient = try .init(gpa, &whole, .{ .node_of = &.{ .from(0), .from(1), .from(1) }, .node_count = 2, .stands = &stands, .multipliers = &.{1} });
+    defer quotient.deinit();
+    const small = quotient.circuit;
+    try testing.expectEqualSlices(f64, &.{ 1, 2 }, small.voltage_sources.volts);
+    try testing.expectEqualSlices(u32, &.{ 1, 2 }, quotient.copies);
+    try testing.expectEqualSlices(f64, &.{0.5}, small.resistors.siemens);
+    try testing.expectEqualSlices(f64, &.{6e-12}, small.grounded_capacitors.farads);
+    try testing.expectEqualSlices(u32, &.{2}, small.copies.?.grounded);
+    try testing.expectEqualSlices(u32, &.{ 2, 1 }, small.copies.?.instances[0]);
+    // Each stays as many devices as it was, times the copies; and the two are of two kinds now.
+    try testing.expectEqualSlices(f64, &.{ 5, 5, 4, 2 }, small.batches[0].values);
+    try testing.expectEqual(2, small.batches[0].class_count);
+    // Two nodes, two currents, two inner unknowns, for three of each.
+    var values: [10]f64 = undefined;
+    quotient.spread(&.{ 10, 11, 12, 13, 14, 15, 0 }, &values);
+    try testing.expectEqualSlices(f64, &.{ 10, 11, 11, 12, 13, 13, 14, 14, 15, 0 }, &values);
+}

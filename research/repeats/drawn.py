@@ -97,7 +97,7 @@ def one(seed):
         fine = re.sub(r"(?m)^\.tran 20p 5n", ".option reltol=1e-6 vntol=1e-9 abstol=1e-15 fold=0\n.tran 20p 5n 0 1p", text)
         c, pc, _ = run(fine, folder, "fine")
         # Where that has no end, how far the whole circuit parts from itself with the last digit of `reltol` another.
-        if c != 0: _, pc, _ = run(re.sub(r"(?m)^\.tran 20p 5n", ".option reltol=0.000999 fold=0\n.tran 20p 5n", text), folder, "nudged")
+        if any(plot[0][0] == "time" and (not plot[1] or plot[1][-1][0] < 4.999e-9) for plot in pc): _, pc, _ = run(re.sub(r"(?m)^\.tran 20p 5n", ".option reltol=0.000999 fold=0\n.tran 20p 5n", text), folder, "nudged")
         far = []
         for mine in (pa, pb):
             most = 0

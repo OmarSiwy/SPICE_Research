@@ -9,6 +9,7 @@ How much of a circuit, and of a run, is the same numbers again; and what it take
 | `refine.c` | the same refinement compiled, with a work list: what it costs |
 | `dump.patch`, `states.py` | a program that writes every iterate of a run and who is awake in it; how many transistors stand in equal states, to the bit and within an edge |
 | `typed.py` | a coverage deck as a user types it |
+| `drawn.py` | the judge of the fold in the core (DECISIONS FO1): drawn arrays of every kind of element, run whole and folded by one program, every column of one against the other |
 
 ## The lines, committed before the runs of `folded.py` and `refine.c`
 

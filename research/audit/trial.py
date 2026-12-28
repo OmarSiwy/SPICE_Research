@@ -92,6 +92,7 @@ OUT = [
     ("Whose cell it is, by halving", False, "src/device/assembly/stage.zig", "        while (high - low > 1) {\n            const middle = (low + high) / 2;\n            if (layout.offsets[middle].first_cell <= cell_) low = middle else high = middle;\n        }", "        while (low + 1 < high and layout.offsets[low + 1].first_cell <= cell_) low += 1;\n        high = low;"),
     ("The circuit of the question runs", False, "tools/spice.zig", "        defer if (deck.searches()) {", "        defer if (passes.len > 0) {"),
     ("A layout's start without its wires", False, "src/operating_point/late.zig", "if (!rests and !raised and afloat.always and", "if (false and !rests and !raised and afloat.always and"),
+    ("Equal parts of a circuit run once", False, "src/run/root.zig", "    if (told.folds) {", "    if (false and told.folds) {"),
 ]
 
 
