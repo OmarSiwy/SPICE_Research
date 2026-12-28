@@ -43,6 +43,8 @@ FREE = 1e9  # times the longest step: the run's end bounds it
 SETS = {
     "cap": {f"m{m:g}": (m, {}) for m in (4, 2, 1, .5, .25)},
     "free": {f"free t{t:g}": (FREE, {"trtol": t}) for t in (7, 1, .3, .1, .03)},
+    # After the first reading, to close the curves that ended above the default's error: it can only raise the work read there.
+    "tighter": {**{f"free t{t:g}": (FREE, {"trtol": t}) for t in (.01, 3e-3, 1e-3, 3e-4)}, **{f"q16 t{t:g}": (FREE, {"chgtol": 1e-16, "trtol": t}) for t in (.07, .02, 7e-3)}},
     "charge": {f"q16 t{t:g}": (FREE, {"chgtol": 1e-16, "trtol": t}) for t in (70, 20, 7, 2, .7, .2)},
 }
 

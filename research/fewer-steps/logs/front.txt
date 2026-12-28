@@ -1,0 +1,130 @@
+=== held
+circuit             kind        steps refused it/step  longest  corner  behind   error | rms, all nodes
+logic_1k            logic         422       0    2.80      18%     30%     52%      0% | 1.25e-03
+logic_10k           logic         105       0    2.83      23%     25%     51%      1% | 4.69e-04
+logic_10k_awake     logic         104       0    2.57      27%     25%     47%      1% | 3.78e-03
+logic_1k_t50        logic         340       2    2.87       0%     34%     64%      3% | 1.59e-03
+logic_1k_pwl        logic         453       3    2.94      16%     28%     55%      0% | 3.00e-03
+tran_chain_1k       logic         231       0    2.55      75%      8%     17%      0% | 1.20e-03
+adder_monte_carlo   logic         169       0    2.20      80%      6%     14%      1% | 5.15e-04
+cell_corners        logic         259       0    2.14      87%      4%      9%      0% | 5.49e-04
+pulse_train         logic         475      39    2.93       0%     22%     48%     30% | 3.46e-03
+clocktree           logic         265       0    2.12      83%      5%     12%      0% | 6.46e-04
+mesh_600            wires         119       0    2.26      71%      8%     19%      1% | 1.40e-03
+tran_post_2k        wires         231       0    2.05      75%      8%     17%      0% | 7.26e-04
+bus_32              wires         364      30    2.90      26%     18%     40%     15% | 1.44e-03
+sram_1k             memory        140       2    2.42      51%     16%     32%      1% | 4.90e-03
+latch               memory        413       0    2.00      95%      1%      3%      0% | 1.41e-03
+sense_amp_column    memory        225       0    2.16      80%      6%     14%      0% | 9.35e-04
+strongarm_offset    memory        333       0    2.05      93%      2%      5%      0% | 3.82e-04
+opamp_loop          amplifier     419       0    2.02      92%      2%      5%      0% | 2.42e-04
+opamp_two_stage     amplifier    2007       0    2.00     100%      0%      0%      0% | 1.11e-04
+chain_analog        amplifier     419       0    2.18      92%      2%      5%      0% | 4.04e-03
+filter_bank_1k      amplifier    1007       0    2.00      99%      0%      1%      0% | 6.12e-05
+sampler_1k          sampler       258       0    2.53      59%     14%     26%      0% | 2.30e-03
+crossing            sampler       511       0    2.04      58%     14%     28%      0% | 2.28e-04
+ring_1k             ring          213       0    2.38      90%      3%      7%      0% | 5.18e-04
+ring_pss_1k         ring          131       0    4.16      88%      2%      7%      4% | 9.91e-02
+soi_ring            ring           93      47    4.05       0%      2%     11%     87% | 2.97e-02
+lc_vco              resonator    2011       0    3.09      99%      0%      0%      0% | 5.48e-01   (out)
+colpitts            resonator    2411     249    3.25      61%      0%      7%     32% | 5.36e-01   (out)
+crystal_oscillator  resonator   30012       0    2.92     100%      0%      0%      0% | 2.79e-01   (out)
+charge_pump         power       30817    1745    2.61      55%      9%     24%     11% | 4.10e-04   (out)
+load_switch         power        2292      76    2.26      86%      1%      5%      7% | 4.16e-03   (out)
+ecl_chain_1k        bipolar       396     104    5.48       1%      2%      6%     92% | 7.77e-02
+asap7_500           finfet        219       0    3.69      84%      5%     11%      0% | 1.26e-01
+logic_1k_rc         wires         422       0    2.85      18%     30%     52%      0% | 1.26e-03
+digital_pll         layout        168       0    2.95      24%     24%     51%      2% | 7.14e-04
+drawn_10k           kit           105       0    3.24      23%     25%     51%      1% | 2.81e-03
+mean of 31: longest 56%, corner 12%, behind 24%, error 8%
+=== equal
+circuit                      cap        free      charge     < even the loosest run errs less, > none is that good: a bound
+logic_1k                   1.00        1.32        1.29 
+logic_10k                  1.00        1.81        1.84 
+logic_10k_awake            1.00        1.61        1.50 
+logic_1k_t50               1.00        1.19        1.16 
+logic_1k_pwl               1.00        1.27        1.15 
+tran_chain_1k              1.00        1.33        1.29 
+adder_monte_carlo          1.00        1.99        1.94 
+cell_corners               1.00        1.27        1.37 
+pulse_train                1.00<       1.00<       1.35 
+clocktree                  1.00        0.95        1.09 
+mesh_600                   1.00        1.91        1.93 
+tran_post_2k               1.00        1.34        1.38 
+bus_32                     1.00        2.08        1.73 
+sram_1k                    1.00        1.09        1.08 
+latch                      1.00        0.48        0.36 
+sense_amp_column           1.00        0.68        0.85 
+strongarm_offset           1.00        0.82        0.90 
+opamp_loop                 1.00        0.49        0.59>
+opamp_two_stage            1.00        0.32        0.26>
+chain_analog               1.00        1.21        1.53 
+filter_bank_1k             1.00        0.60>       0.36>
+sampler_1k                 1.00        0.84        0.98 
+crossing                   1.00        0.91        1.03 
+ring_1k                    1.00        2.03        2.27 
+ring_pss_1k                1.00        1.55        1.55 
+soi_ring                   0.72<       1.00<       0.79 
+ecl_chain_1k               0.76<       1.00        1.19<
+asap7_500                  1.00        1.90        1.40 
+logic_1k_rc                1.00        1.01        1.10 
+digital_pll                1.00        1.51        1.58 
+drawn_10k                  1.00        1.21        1.16 
+cap      mean over kinds 0.962, 0 circuits a lower bound; logic 1.00, wires 1.00, memory 1.00, amplifier 1.00, sampler 1.00, ring 0.90, bipolar 0.76, finfet 1.00, layout 1.00, kit 1.00
+free     mean over kinds at least 1.144, 1 circuits a lower bound; logic 1.34, wires 1.52, memory 0.73, amplifier 0.58, sampler 0.87, ring 1.46, bipolar 1.00, finfet 1.90, layout 1.51, kit 1.21
+charge   mean over kinds at least 1.134, 3 circuits a lower bound; logic 1.37, wires 1.50, memory 0.74, amplifier 0.54, sampler 1.00, ring 1.41, bipolar 1.19, finfet 1.40, layout 1.58, kit 1.16
+=== setting
+setting        work  error  worst error   circuits over 1.05 of the default's error
+free t7        0.49   6.89       3007.2   28 of 31: filter_bank_1k 3007.2 ring_1k 245.6 opamp_two_stage 174.4 adder_monte_carlo 170.6 strongarm_offset 156.3
+free t1        0.75   2.73        598.3   22 of 31: filter_bank_1k 598.3 opamp_loop 64.2 opamp_two_stage 62.9 adder_monte_carlo 41.1 strongarm_offset 28.3
+free t0.3      0.98   1.44        237.8   19 of 31: filter_bank_1k 237.8 opamp_two_stage 25.1 opamp_loop 20.4 strongarm_offset 18.5 adder_monte_carlo 12.4
+free t0.1      1.39   0.63        112.3   13 of 31: filter_bank_1k 112.3 opamp_loop 19.4 opamp_two_stage 13.9 strongarm_offset 13.7 latch 5.6
+free t0.03     1.89   0.30         52.4   11 of 31: filter_bank_1k 52.4 opamp_loop 9.4 opamp_two_stage 7.1 strongarm_offset 5.7 latch 2.8
+=== told
+work over the default's to reach an rms error of (the best knob of all, circuit by circuit); 'out of reach' where no run is that good
+circuit              default errs      0.01     0.005     0.001    0.0001
+logic_1k                  1.4e-03      0.85      0.85      1.07      2.79
+logic_10k                 7.8e-04      0.77      0.77      0.95      2.58
+logic_10k_awake           5.2e-03      0.78      1.02      2.29       far
+logic_1k_t50              2.5e-03      1.00      1.00      1.63       far
+logic_1k_pwl              3.1e-03      0.93      0.93      1.96       far
+tran_chain_1k             1.4e-03      0.44      0.57      1.45      2.93
+adder_monte_carlo         9.9e-04      0.45      0.59      1.00      4.29
+cell_corners              6.3e-04      0.24      0.29      0.97      3.01
+pulse_train               1.1e-02      1.14       far       far       far
+clocktree                 7.4e-04      0.31      0.38      0.87      2.43
+mesh_600                  1.9e-03      0.47      0.72      1.66       far
+tran_post_2k              7.8e-04      0.23      0.26      0.93      3.31
+bus_32                    1.6e-03      0.65      0.65      1.15       far
+sram_1k                   6.4e-03      0.66      1.02      2.01       far
+latch                     1.4e-03      0.21      0.24      0.38       far
+sense_amp_column          1.2e-03      0.30      0.37      0.68       far
+strongarm_offset          3.9e-04      0.21      0.28      0.58      1.38
+opamp_loop                2.1e-04      0.07      0.10      0.23      0.59
+opamp_two_stage           1.1e-04      0.05      0.06      0.12      0.33
+chain_analog              6.6e-03      0.75      0.97      2.02       far
+filter_bank_1k            6.1e-05      0.11      0.14      0.23      0.51
+sampler_1k                2.6e-03      0.54      0.54      1.18       far
+crossing                  2.4e-04      0.34      0.34      0.40      1.43
+ring_1k                   6.0e-04      0.43      0.65      0.98      2.32
+ring_pss_1k               1.0e-01      3.08      4.56       far       far
+soi_ring                  3.0e-02      1.16      1.24      3.64       far
+ecl_chain_1k              7.6e-02      2.34      2.56       far       far
+asap7_500                 1.2e-01      5.09      5.84       far       far
+logic_1k_rc               1.8e-03      0.83      0.83      1.23      3.01
+digital_pll               9.2e-04      0.73      0.75      0.99      2.50
+drawn_10k                 4.7e-03      0.81      0.98      1.77       far
+0.01: mean over kinds 0.73 of the default's work on 31 of 31 circuits
+0.005: mean over kinds 0.84 of the default's work on 30 of 31 circuits
+0.001: mean over kinds 0.98 of the default's work on 27 of 31 circuits
+0.0001: mean over kinds 1.74 of the default's work on 15 of 31 circuits
+
+one setting on all circuits, rms error made: least, tenth, median, ninth tenth, most; and the circuits within 3 times the median
+m1           6.1e-05   2.4e-04   1.4e-03   3.0e-02   1.2e-01   17 of 31
+free t7      1.8e-03   2.7e-03   1.7e-02   1.4e-01   2.7e-01   15 of 31
+free t1      1.2e-03   1.7e-03   8.9e-03   2.7e-02   2.1e-01   18 of 31
+free t0.1    2.8e-04   4.9e-04   1.2e-03   5.2e-03   5.2e-02   17 of 31
+q16 t70      1.8e-03   2.6e-03   2.0e-02   2.8e-01   7.7e-01   12 of 31
+q16 t7       9.0e-04   1.1e-03   7.7e-03   5.2e-02   1.1e-01   15 of 31
+q16 t2       3.6e-04   4.5e-04   2.0e-03   1.3e-02   2.3e-02   14 of 31
+q16 t0.2     6.1e-05   9.1e-05   5.1e-04   2.3e-03   8.5e-03   16 of 31

@@ -17,3 +17,21 @@ Work at equal error: a family's instructions at the error of the default run, re
 2. *As a default* it needs one setting for all circuits with no circuit over 1.05 of the default's error: nothing may become less accurate than ngspice.
 3. *As an option told an error* it needs that the error asked for is the error made, within a factor of 3 either way on nine circuits of ten.
 Under 3% everywhere closes an idea.
+
+## The bounds ([front.txt](logs/front.txt), 660 runs)
+
+- **Line 1 is missed.** Without a longest step the default's error costs at least 1.14 of its work on the mean over kinds, 1.13 with `chgtol` 1e-16, where 0.85 was asked: logic 1.34, wires 1.52, ring 1.46, FinFETs 1.90, the layout 1.51. Less only for amplifiers 0.58, memory 0.73, sampler 0.87. The first reading said 0.25 for amplifiers: twelve curves ended above the default's error and were read as if they had reached it; seven tighter settings closed all but `filter_bank_1k`'s, `opamp_loop`'s and `opamp_two_stage`'s.
+- **Line 2 is missed** by every single setting: the least harmful that saves anything, the longest step doubled, is over 1.05 of the error on 28 of 31.
+- **Line 3 is missed.** At one setting the errors made spread over two orders of magnitude; at best 18 of 31 circuits lie within 3 times the median. ngspice's knobs cannot be told an error.
+- **What an asked error would save, the best knob of each circuit known beforehand:** 0.73 of the default's work at 1% rms, 0.84 at 0.5%, 0.98 at 0.1%, 1.74 at 0.01%. Amplifiers 0.05 to 0.23 at 0.1%, chains and trees 0.23 to 0.47 at 1%; circuits that are over it today cost more.
+- **What holds the steps,** mean of 31: the longest length 56%, the growth behind a corner 24%, a corner ahead 12%, the truncation test 8%. On logic with many edges corners hold 65 to 98%.
+- **Refused steps, not looked for.** Of the 103 transients of the coverage table that end (held-out ones not opened) 18 refuse over 5% of the steps they try and 10 over 10%: `soi_ring` 34%, `pchip` 23%, `ecl_chain_1k` 21%, `g1310` 20%, `mux8`, `smult20` 19%. ngspice's rule takes the whole of its bound as the next step. Half the longest step on `soi_ring` has no refusal, 0.72 of the work and 0.61 of the error.
+
+## The second line, committed before the patch is built
+
+Two trials behind a patch of the core that stays a patch (`trial.patch`), at one thread, by instructions, each at five tolerances from 0.999 to 1.001 and averaged.
+
+**A margin.** An accepted step held by the truncation test is followed by `safe` times the bound, not the whole; what is accepted does not change. `safe` 0.95, 0.9, 0.8, 0.7, one for all circuits. Judged on the 31 circuits and on those of the table that refuse over 5%.
+Worth building as the default if at one `safe`: the circuits that refuse over 5% take at most 0.90 of the work on the geometric mean; no circuit over 1.03 of its work; none over 1.02 of its rms error at its own points or along the lines.
+
+**A known grid,** the bound of every estimator and controller. The engine is given its points beforehand, spread so that each step makes the same error by the third derivative of the careful run, corners landed on, at several counts of points. If at the default's error it saves under 1.2 times on the mean over kinds, no better estimate and no better controller is worth a line, and Soderlind's filters, embedded pairs and a global goal are closed with that number for the trapezoid.
