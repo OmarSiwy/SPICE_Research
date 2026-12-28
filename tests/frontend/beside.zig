@@ -47,6 +47,10 @@ const At = struct {
 /// What a run did: its regions of symbolic work, and its transistors evaluated.
 const Work = struct { symbolic: u64 = 0, evaluated: u64 = 0 };
 
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
 // ---- private ----
 
 /// What a run of `session` comes to, and what it did.
@@ -209,4 +213,30 @@ test "a circuit of another shape does not stand on a kept run" {
         defer other.deinit();
         try testing.expectEqual(case[1], kept.holds(other.job.session));
     }
+}
+
+test "a circuit built ahead of a deck's runs lasts as long as they stand on it" {
+    // Oracle: the same deck with nothing built ahead, bit for bit; and `run.Memory`, which in a checked build ends the program
+    // where a run leaves a piece of it in use. The command built the first circuit there and ended by a signal (28 December 2026).
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var tables: [2]core.Result = undefined;
+    for (&tables, [_]bool{ false, true }) |*table, is_ahead| {
+        var memory: run.Memory = .init(gpa, testing.io);
+        defer memory.deinit();
+        var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", amplifier ++ ".param p=1 q=1\n.dc vdd 1 1.8 0.1 vin 0 1 0.1\n.dc vin 0 1 0.02\n");
+        defer deck.deinit();
+        const passes = try deck.passes(arena.allocator(), &notes);
+        try testing.expect(passes.len > 1);
+        if (is_ahead) deck.ahead = try deck.build(frontend.aheadIn(&memory, passes), &pool, &notes, &machine, passes[0]);
+        const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
+        try testing.expectEqual(2, told.results.len);
+        table.* = told.results[1];
+    }
+    try testing.expectEqualSlices(u64, @ptrCast(tables[0].data), @ptrCast(tables[1].data));
 }

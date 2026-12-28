@@ -32,6 +32,7 @@
 //!     - `pub fn build(deck: *Deck, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job`
 //!     - `pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated`
 //! - `pub const groupsIn`: how many steps and runs a deck's passes are.
+//! - `pub const aheadIn`: what the first of a deck's passes is built in ahead of the others.
 //! - `pub const Simulated = struct`: a deck's answers.
 //!     - `pub fn printFits(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
@@ -73,6 +74,8 @@ pub const Answers = @import("answers.zig").Answers;
 pub const hidden = place.hidden;
 /// How many steps and runs a deck's passes are.
 pub const groupsIn = runs.count;
+/// What the first of a deck's passes is built in ahead of the others.
+pub const aheadIn = runs.aheadIn;
 
 pub const Pass = passes_module.Pass;
 
@@ -95,7 +98,7 @@ pub const Deck = struct {
     /// The deck as its other branches have it, those a pass took.
     others: std.ArrayList(Branch) = .empty,
     /// The first of `passes` built already, by a caller who had a question of its circuit: `simulate` runs it in place of
-    /// one of its own. Not of a deck that `searches`, whose first pass has other values once it has searched.
+    /// one of its own. Built in what `aheadIn` says. Not of a deck that `searches`, whose first pass has other values once it has searched.
     ahead: ?Job = null,
 
     /// Frees the deck. A job built from it lives on, but for the one built ahead.
