@@ -182,7 +182,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Kill under 1.5x on `amp_1k`.
 - **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost). Code: PLAN step 4.
 
-**2026-12-28, research path "small".** Half of that output is columns nobody asked for: without them `noise_amplifier_10000` takes 0.45 of its instructions and a tenth of the pages at 100,000 devices ([noise-singles](05a-small-signal-periodic-envelope.md#noise-singles-the-share-of-every-single-noise-source-kept-only-where-it-is-asked-for-taken-planned)). Build that first; the sum in lanes is judged on what is left.
+**2026-12-28, research path "small".** Half of that output is columns nobody asked for: without them `noise_amplifier_10000` takes 0.45 of its instructions and a tenth of the pages at 100,000 devices ([noise-singles](05a-small-signal-periodic-envelope.md#noise-singles-the-share-of-every-single-noise-source-kept-only-where-it-is-asked-for-taken)). Build that first; the sum in lanes is judged on what is left.
 
 ### lin-shooting-lanes Shooting carries sensitivity columns as lanes: DISCARDED
 

@@ -456,11 +456,11 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Measured, 2026-12-24** ([log](../../../research/kernels/logs/noise-total.txt), `research/kernels/noise_total.py`): 16 BSIM4 decks of 3 points a decade against a thousand, where both programs meet within 1e-3. The output's total is 0.00 to 0.66% off here and 0.01 to 1.35% there, the input's 2.6 to 9.5% here and 11 to 27% there. In all 32 totals the core is nearer.
 - **Lesson.** The reference is a run at maximum accuracy, not ngspice. These decks stand as `wrong` in `research/frontend/verdicts.tsv` and are not to be mended.
 
-### noise-singles The share of every single noise source kept only where it is asked for: TAKEN (planned)
+### noise-singles The share of every single noise source kept only where it is asked for: TAKEN
 
 - **What it is.** The sum over the sources needs each share for a moment, not for ever. We keep a column a source, name it, copy it twice and write it.
 - **Result, 28 December 2026.** Without the columns `noise_amplifier_10000` takes 212 million instructions for 473, 100,000 devices 2,127 for 4,759 and 16,878 pages for 162,809. Bare walls against ngspice's Sparse 1.3 (it refuses `.noise` with KLU), least of 9: 1.04 to 3.09 times at 1,000 devices, 2.6 to 6.0, 3.3 to 10.0. Spectra and totals are the same bits. `filter_bank_1k.noise`, whose deck saves two columns, passes from 2.3 to over 3 with the same file.
-- **What must be decided.** What stands in the file when nobody asks. ngspice writes the shares only where the card gives points a summary. A name in `.save`, `.print` or `.meas` must still find its column.
+- **Built, 28 December 2026** ([NO6](../../DECISIONS.md)): the shares come with ngspice's number at the end of the card, one by one where a card names them. `noise_amplifier_10000` 462 to 205 million instructions; the same bits in what stays on 950 decks.
 - **After it.** The sum itself, a source at a time over the frequencies in lanes ([lin-noise-output](06c-linear-solver-reuse-solve-sweeps.md#lin-noise-output-noise-output-inside-the-segment-frequencies-as-lanes-taken)).
 - **Evidence.** [small](../../../research/small/README.md), `noise-singles.patch`, `logs/noise-main.txt`, `logs/noise-singles-off.txt`.
 

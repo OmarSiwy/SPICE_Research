@@ -182,7 +182,7 @@ fn noiseOf(gpa: Allocator, arena: Allocator, circuit: *const Circuit, output: u3
     defer pool.deinit(gpa);
     var ledger: probe.Ledger = try .init(gpa, 1, 2);
     defer ledger.deinit(gpa);
-    const row: noise.Params = .{ .output = .from(output), .source = .from(source), .sweep = .{ .scale = .decade, .points = per_decade, .start = 1, .stop = 1e9 } };
+    const row: noise.Params = .{ .output = .from(output), .source = .from(source), .sweep = .{ .scale = .decade, .points = per_decade, .start = 1, .stop = 1e9 }, .contributions = true };
     const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = &.{.{ .analysis = run.tagOf("noise"), .params = 0 }}, .parameters = .{ .op = &.{.{}}, .noise = &.{row} }, .accuracy = solved, .machine = &machine });
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
     // White and flicker are all these models have, so nothing is left out.
