@@ -1,6 +1,6 @@
 * A MOS1 without an oxide, its gate on 1 fF behind 300 kilohm: told 4.3 mV low, 8.3 at reltol=1e-6, where main bd40fd90 is right (gates.py, draw 860)
 * rest: i20=1.799075
-* known: since gate-level-main such a gate is settled in time, which leaves it there
+* until 28 December 2026 (C21): since gate-level-main such a gate is settled in time, which leaves it there
 * By hand: no current and no charge of its own, so it stands at i14's volts, which 1 uF holds
 .model dd d(is=1e-14)
 .model qn npn(is=1e-16 bf=100 vaf=80)

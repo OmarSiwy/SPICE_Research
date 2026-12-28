@@ -75,6 +75,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **What would improve or reopen it.** Circuits under 32 unknowns, which SO6 refuses: 0.84 against KLU's 1.61 us at 54.
 - **Evidence.** [r5 solver S1](../sources/r5/solver/REPORT.md#s1-thin-factor-by-isomorphic-lanes-lanesh-thinc), [FIDELITY §3](../sources/lead/FIDELITY.md#3-ordered-work-list)
 
+**2026-12-28, research path "small".** Reopened by its own condition, under 32 unknowns, as a part of [small-flat](02b-assembly-and-reductions.md#small-flat-one-circuits-iteration-as-one-flat-list-taken-planned-under-32-unknowns-its-line-missed-at-32-and-37).
+
 ### lin-pointer-reload Copy slice headers and fix the lane count in the column walk: TAKEN
 
 **2026-12-23, built** with `sv-by-value`, which holds the numbers.

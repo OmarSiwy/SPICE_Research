@@ -132,7 +132,7 @@ test "a noise that gate and channel share is another compiler's within 0.1% up t
     for (fixture) |row| {
         var circuit = try transistor(gpa, row.kind, 100, 0, true, null) orelse continue;
         defer circuit.deinit();
-        const report = try session(gpa, arena.allocator(), &circuit, &.{.{ .analysis = run.tagOf("noise"), .params = 0 }}, .{ .op = &.{.{}}, .noise = &.{.{ .output = drain, .silent = &.{ 0, 1 }, .sweep = .{ .scale = .linear, .points = 1, .start = row.hertz, .stop = row.hertz } }} });
+        const report = try session(gpa, arena.allocator(), &circuit, &.{.{ .analysis = run.tagOf("noise"), .params = 0 }}, .{ .op = &.{.{}}, .noise = &.{.{ .output = drain, .silent = &.{ 0, 1 }, .sweep = .{ .scale = .linear, .points = 1, .start = row.hertz, .stop = row.hertz }, .contributions = true }} });
         const result = report.results[0];
         var shared: f64 = 0;
         for (result.varnames, result.data) |varname, value| {
@@ -178,7 +178,7 @@ test "the noise of a period in which nothing moves is `noise`'s without its flic
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const sweep: small_signal.Sweep = .{ .scale = .linear, .points = 1, .start = 1.3e10, .stop = 1.3e10 };
-    const report = try session(gpa, arena.allocator(), &circuit, &.{ .{ .analysis = run.tagOf("pnoise"), .params = 0 }, .{ .analysis = run.tagOf("noise"), .params = 0 } }, .{ .op = &.{.{}}, .pss = &.{.{ .period = 1 / pump, .harmonics = 4 }}, .pnoise = &.{.{ .output = drain, .sweep = sweep }}, .noise = &.{.{ .output = drain, .sweep = sweep }} });
+    const report = try session(gpa, arena.allocator(), &circuit, &.{ .{ .analysis = run.tagOf("pnoise"), .params = 0 }, .{ .analysis = run.tagOf("noise"), .params = 0 } }, .{ .op = &.{.{}}, .pss = &.{.{ .period = 1 / pump, .harmonics = 4 }}, .pnoise = &.{.{ .output = drain, .sweep = sweep }}, .noise = &.{.{ .output = drain, .sweep = sweep, .contributions = true }} });
     try testing.expectApproxEqRel(whole(report.results[1], 0, 5, "flicker"), whole(report.results[0], 0, 2, "flicker"), 1e-6);
 }
 

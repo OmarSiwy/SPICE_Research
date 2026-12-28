@@ -70,7 +70,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 **2026-12-22, campaign.** The testbed agrees: even at vntol, three orders looser than a bit, busy circuits keep 54 to 85% of their evaluations. [report](../../../research/campaign/evaluations/REPORT.md).
 
-### r3-dedup Unique-state evaluation (P2): OPEN (arrays: worth it on a processor)
+### r3-dedup Unique-state evaluation (P2): DISCARDED (ruled out by the owner: a patent lies near)
 
 - **What it is.** Evaluate each distinct pair of instance class and terminal voltages once and let every other instance read the result.
 - **Reasoning.** 13 times fewer evaluations on a toy SRAM and 2.1 on a chain (first reported as 6; the audit could not reproduce it), nothing on analog. In the core it takes 12% off a transient chain and adds 8 to 11% on sweeps. The evaluation lane then closed everything of its kind, since a hit saves under 80 ns.
@@ -79,6 +79,14 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Evidence.** measured, toy; measured in core on chains and sweeps. [r3 prelayout P2. Unique-state](../sources/r3/prelayout/REPORT.md#p2-unique-state-evaluation); [round-3 audit 1.2 Mismatches](../sources/lead/round3-AUDIT.md#12-mismatches-stated-value-against-observed-value); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table); [r5 evaluation 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates). Code: `src/solver/nonlinear/bypass.zig`.
 
 **2026-12-22, campaign.** Its line (under 2x fewer distinct states among the devices a replay leaves awake, on `sram_10k`) is passed by far: 2,432,000 awake devices at vntol stand in 5,551 distinct states. Built behind a replay (option `distinct` of ce-trust: awake devices of one card within a set distance share one evaluation, its linear model moved to each one's level): `sram_10k` 146x fewer, `ring_1k` 14x, `sampler_1k` 1.02x, `logic_1k` 1.02x, with the same steps and iterations and the same error to five digits. **Not taken:** every cell of these arrays holds the same bit and every ring of one length starts at the same instant, so the count flatters it; and on logic the hash costs more than it finds. On 16 cores the evaluation of `sram_10k` behind r5t-R1 is 15 ms a run, so it is worth a second look there. On a card the sort costs more than the launch it shortens (D-RM4). [report](../../../research/campaign/evaluations/REPORT.md), `logs/distinct.txt`.
+
+**2026-12-28, counted again at today's costs, and the two questions it left are answered** ([repeats](../../../research/repeats/README.md)). Every iterate of a run, among the transistors that the budget leaves awake, states in one box of 1 uV: `sram_10k` 367 times fewer, with **random data in its cells 137**, `sense_amp_column` (random data, resistance in the bit lines) 92, `ring_10k` 186; `sampler_10k` 1.19, `logic_10k` 1.10, `digital_pll` 1.14, `caravel_clocking` 1.40, `mesh_600` 1.02. To the bit `sram_10k` has 7.9 and with random data 1.01, so the old exact key did miss it. **With every width off by up to 2%: 1.00 everywhere**, for no two transistors have one card.
+- *What it can save.* An evaluation is 1,500 to 2,100 instructions, to find its double 72 (`same.c`), to copy the double's line some 250 (estimated from the columns). With evaluation's share of the cycles that is at most 1.85 times on `sram_10k`, 2.0 on `ring_10k`, 1.4 on `sense_amp_column`, 1.07 on `sampler_10k`, 1.01 on `logic_10k` and `digital_pll`, 1.04 on `caravel_clocking`. Where nothing repeats it costs 3 to 5% of the evaluation, 1% of a run of logic and up to 3% where nearly all is evaluation.
+- *How it would be built.* Between the collection of the awake and their packs (`replay.zig`, `linearize`): one of each state is evaluated, the others take its point, its line and what it showed, and are carried along that line like any that sleeps. So each keeps its own first-order part, and that is what makes it safe: a latch let go at its middle grows from the difference of its halves, which a plain copy of the currents would wipe out for good.
+- *What in it is independent.* Each transistor's key (lanes), each card's table (cores, a batch a worker; the lowest number stands for a state, so the bytes are the same at every count), the evaluations and the copies as today. Only the insertion within one table is a chain.
+- *Verdict.* After [rep-fold](#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many), which takes nearly all of it without any tolerance; what is left to this is a memory with random data and one size of cell. And US 8,832,635 (cell groups whose model values are stored by voltage state; shown active to 2032-12-10) lies near: the owner decides before anybody builds.
+
+**2026-12-28, ruled out.** The owner: "state the patent in BLOCKED_OPTIMIZATIONS.md, and lets not implement it". [The page](../../BLOCKED_OPTIMIZATIONS.md). The numbers above stand; [rep-fold](#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many) is not touched by it.
 
 ### r5t-C12 ngspice's own bypass option: DISCARDED
 
@@ -132,6 +140,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Lesson.** Round 1 quoted 165 steps against 583 at unequal accuracy; round 2 repeated it at equal accuracy and half the claim fell. ngspice's own trapezoid and that run differ by 1.94 against 3.8 mV.
 - **Improve or reopen.** ESpice's 52-edge deck at matched accuracy on BSIM4 was never run. Re-measure both costs in the rule after plan step 2.
 - **Evidence.** measured in core on toys. [round 2 B5](../sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction); [round 2 A9](../sources/lead/RESEARCH-challengers-v2.md#a9-tr-bdf2-with-a-commitrollback-protocol-weakened-the-protocol-stands-the-speed-claim-does-not-survive-matched-accuracy); [DECISIONS T10](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [DECISIONS T11](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [r4 dynamics 3.3 Results](../sources/r4/dynamics/REPORT.md#33-results); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice). Code: `src/solver/integrate/step_machine.zig`; admitted by a digital share; example `trbdf2_dense_event.py`.
+
+**2026-12-28, does the reason hold under a free step? Yes, by arithmetic and a bound.** On a smooth stretch its error a step is 0.040 h^3 of the third derivative, two trapezoid steps of half the length make 0.021: at equal error 1.39 times the stages, whatever holds the step. What it saves is the restart behind a corner. The known grid of [fs-control](#fs-control-better-estimators-and-controllers-of-the-step-open-not-for-logic) spends one short step there, and on logic it still needs 0.90 of the trapezoid's work with the answer known beforehand. Gear 2, 0.222 h^3 for 0.083, asks 1.63 times the steps. Radau of order 5: not measured; order 3 needs 0.75 to 0.98 of the steps on logic, for corners hold them, and Radau's step costs three evaluations an iteration.
 
 ### r2-starter TR-BDF2 only as a starter after a breakpoint: DISCARDED
 
@@ -356,6 +366,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Lesson.** Two earlier settings passed eight small cases and failed on `crossing`, `snap` and `pulse_train`: a method with long steps misses what happens between its points. The compulsory cases caught both.
 - **Evidence.** measured, testbed, 2026-12-22 (no worse). [report](../../../research/campaign/steps/REPORT.md).
 
+**2026-12-28, at today's prices: accuracy, not time.** Asked at the error of today's default run, on 47's steps, 15 circuits, priced by the shares of today's instructions with replay. With the best of twelve settings for each circuit by hindsight 0.61 of the work on ten circuits of 600 transistors and more, if it lets as many devices sleep as today's loop; 0.67 to 0.89 if it wakes more, 1.40 if all. At one setting for all only the tightest is nowhere over 1.05 of today's error, and costs 1.21; every one that saves is over on two circuits or more. Nor does one setting give like errors: 8 or 9 of 15 circuits lie within 3 times the median. *Independent in it:* nothing from step to step; the two evaluations wait for each other, the three solves too. [fewer-steps](../../../research/fewer-steps/README.md).
+
 ### c-row One factor, four solves and three evaluations a step: DISCARDED (for c-ros3p)
 
 - **What it is.** The L-stable form of the same idea, with one evaluation and one solve more a step.
@@ -420,6 +432,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **What it teaches.** The print step is what holds ngspice's accuracy on chains and rings, not the truncation test.
 - **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
 
+**2026-12-28, judged again in the core by instructions: stays out.** 36 circuits of 12 kinds, 31 judged, today's engine with replay. At the error of today's default run a step without a longest length costs at least 1.14 of the work, 1.13 with `chgtol` at 1e-16 so that the test acts on a gate; 0.85 was asked. Logic 1.34, wires 1.52, rings 1.46, FinFETs 1.90; less for amplifiers 0.58, memory 0.73, samplers 0.87. The suite's clock tree, 0.21 of the work without a longest step, errs 33 to 63 times more so; at equal error 0.95, with every width unlike 0.88. [fewer-steps](../../../research/fewer-steps/README.md).
+
 ### rv-gap A step at most a fraction of the gap between two corners: DISCARDED
 
 **2026-12-23, not built, the lead's decision.** Our steps are ngspice's (DECISIONS SC12), and whoever wants more care has `Accuracy.trtol`. Both prices, on `sram_10k`: VACASK errs 0.22 of ngspice 45.2's rms for 1.17 times the steps (0.34 of ngspice 47's for 1.18), all its rules together, on its own grid; `trtol` 3.5 on ours errs 11.4 mV for 31.1, 0.37, at 20% more iterations (SC5). Never run on our grid.
@@ -440,3 +454,113 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **What was looked at next.** Straight only between two corners of a source: no accepted piece of any of the 36 decks runs from corner to corner, so it would change no byte and leave the lattice's 84 mV. Not built.
 - **What would reopen it.** A user's deck that shows it. The pieces read blind are echoes of a source's ramp, so the points of the past would have to carry a mark, a source's corner or one of those a delay later; with a line of its own, and a finer answer for `ltra4_1_line`, which this one could not judge and where the rms doubled.
 - **Evidence.** measured, `research/lines/bends.txt`, 2026-12-25. [lines](../../../research/lines/README.md).
+
+### rep-fold A circuit folded by its symmetry: TAKEN (build now, off for the analyses that see one of many)
+
+**2026-12-28, measured with the program as it is, on folded netlists** ([repeats](../../../research/repeats/README.md)). Two of its three lines, committed before the runs, were missed as they were worded; what missed and why stands below.
+
+- **What it is.** Partition refinement over the flat circuit, once, before the run: two nodes stay in one class while each sees equal elements at equal terminals whose other nodes are pairwise in one class; a node that a source holds against ground is known and splits nobody. Then one element a class is kept, between one node a class, and its multiplier is the class's size.
+- **Why it is exact.** Each node of a class has the same equation in the classes' volts. Times the size of the class it is the balance of the folded node. So the folded circuit is an ordinary circuit, no solver changes, and its solution, spread over the classes, solves the whole one at all times if the start respects the classes. For linear systems with constraints this is differential equivalence (Tognazzi, Tribastone, Tschaikowski, Vandin 2018 and 2022, with electrical networks as the example); for networks of equal nonlinear cells the balanced colourings of Stewart, Golubitsky and Pivato (2003). An element's law only has to be the same function, so transistors change nothing.
+- **How often it applies.** 89 rows of the coverage table have 30 transistors and more; 16 lose over a third of their elements. Most of those are ours and equal by construction (`logic_10k_awake` 1,000 times fewer elements, `sram_10k` 310, `clock_tree` 52, `ring_10k` 31, `sense_amp_column` 12.5). Of the chips from outside four do: `ram2k` 2.4, `chip2` 2.8, `jge` 1.8, `mcnc_opampal` 1.5. `logic_10k`, `smult20`, `mem_plus`, `dac`, `add32`, `sampler_10k` and the chains 1.0; extracted layouts 1.04 to 1.06, all of it fingers ([rep-fingers](#rep-fingers-transistors-side-by-side-at-the-same-four-nodes-as-one-discarded-comes-with-the-fold)). The suite's sized families but the grid, the divider and the RC line are 13 to 21 elements at every size.
+- **Gain, instructions on one core.** The folded netlist against the whole one: `sram_10k` 142 times fewer, `sense_amp_column` 10.5, `ring_10k` 17, `clock_tree` 17, `logic_10k_awake` 600, `ram2k` 2.55, `mcnc_opampal` 1.63, `jge` 1.26; the suite's clock tree of 66,666 transistors 2,470, its `.ac` amplifier of 2,000 transistors 87, `.dc` 130, `.four` of 200 transistors 27. **In the core the whole deck is read and refined first,** which those numbers leave out; with both added (each counted by itself): `sram_10k` 53, `sense_amp_column` 9, `clock_tree` 15, `ram2k` 2.5, the tree of 66,666 transistors 200.
+- **How it breaks.** One odd load bends it: the clock tree of 6,666 with 1, 10, 100 and 1,000 of its 3,333 capacitors 1 fF off runs with 154, 100, 17 and 5 times fewer instructions. Random data breaks a memory whose word lines have drivers (`sram_10k`: 1.0), not one whose word lines stand on sources (12.5). **Unlike transistors break it wholly: 1.00.** So it is nothing for a Monte Carlo run or a layout, and nothing for the goal of unlike transistors.
+- **Line 1, exact within 1 uV and the same points: missed as worded on 14 of 26 decks, for two reasons, and no judged deck is further from the truth.** (a) The step's bound has absolute terms. BSIM4's charges are divided by its multiplier before they are weighed (SC2), a capacitor's, MOS1's to 3's and a bipolar's are not, so where those terms count the folded circuit takes other steps: `ram2k` 1,545 and 1,646 points, up to 40 mV apart at an edge, where the whole one parts from itself by 82 mV when `reltol` moves by a thousandth (`ram2k` had no careful run). `toronto`, a comparator, 362 and 367 points, 34 mV apart; `jge` 5,403 and 5,427, 8 mV. With `chgtol` and `abstol` out of the bound `mcnc_opampal` agrees to 1.6e-10 V, for 1.9e-4 before. In the core every element's charge is to be divided by its class's size. (b) Newton stops elsewhere: under 500 transistors nothing is replayed. Where neither side replays the two agree to 1e-14 V (trees of 10 and 100); else they lie 0.1 to 0.5 mV apart, and from a careful run as far as the whole one or nearer (rms 0.92 mV for 0.95, 0.27 for 0.33, 1.39 for 1.40, 4.54 for 4.61, 0.060 for 0.060). So do the three chips: worst point 77.6 mV for 97.2 on `toronto`, 8.7 for 12.1 on `jge`, 34.6 for 34.6 on `mcnc_opampal`.
+- **Line 2, instructions fall by half of what the elements do: missed on `sram_10k` (142 for 155), `clock_tree` (17 for 26) and the `.ac` and `.dc` decks of 2,000 and 6,666 transistors** (87 for 333, 130 for 304): the folded run is 1 to 131 M instructions there, start, steps and output, which do not shrink with the circuit. Met on the others.
+- **Line 3, cost at most 1%: met.** Compiled with a work list (`refine.c`): 15 to 24 M instructions for 10,000 elements, 0.50% of `logic_10k`, 0.57% of `tran_chain_10k`, 0.66% of `sampler_10k`, 0.04% of `digital_pll`, 613 M for the 412,637 of `layout_rw`, whose run takes 195 s. An `.op` alone of 10,000 may take only 100 M: there it is not asked.
+- **What must not be folded.** (1) The two halves of a latch: equal halves become one inverter tied to itself, which can never fall, and the warning that the point is balanced between two states is gone (measured, one latch). Of two equal nodes that one element joins the first gets a mark of its own and the refinement goes on; that kept the latch whole and cost no other deck anything. A loop of gain between equal nodes that no single element joins is not seen by this mark: the builder tries it on the strongly connected components (`core/classes.zig`) before it is on by default. (2) Analyses in which one of many differs: `.pz` loses every mode in which the copies move against each other, `.sens` and mismatch ask for one element. `.noise`, `.tf` and `.sp` stay right where the output's node is alone in its class, for then each copy is heard alike and powers add as the multiplier says; else they run whole.
+- **What it costs to build.** Some 300 lines (estimated): the refinement 100, the folded circuit 80, the names and currents given back 80 (a source's current is its class's only where the class has one member; a transistor's own is divided by the size), the divisor in `step_charges.zig` 10. One new file and three places. A circuit in which nothing folds is handed on as it was, so its bytes stay.
+- **What in it is independent.** Within a round every element's hash and every node's sum, on lanes and on cores by owner; the rounds are a chain, as long as the circuit is wide: 2 to 31 where cells repeat, 302 on `chip2`, 2,501 on a chain of 10,000. The work list has no rounds and no independence, and takes 10 M cycles for 10,000 elements, so one core does it there; `layout_rw` takes 925 M, and there rounds on cores with a stop at the first that leaves over two thirds of the elements alone are the form to try. The run behind it is cut as today's, over fewer elements.
+- **On a card.** The same factor in every table before the first launch: better than any kernel where it applies, and nothing where it does not.
+- **To be said where it is used.** A benchmark made of equal copies measures this and not the engine: the suite's clock tree of 100,000 devices becomes a circuit of 21. The suite's sized decks should get members that differ before a curve of ours is drawn on them.
+- **Evidence.** measured and counted, `research/repeats/logs/`, 2026-12-28. Papers: [14](../14-references-and-patents.md).
+
+**2026-12-28, analogue arrays (the owner: "Fold identical parts before run could also apply to arrays in analog too").** It does: a mirror of 256 cells 15.6 times fewer instructions, a current-steering converter of 255 unary cells 14.4 (0.28 mV apart), an amplifier drawn in 32 fingers with a resistance in each gate 11.9, 32 x 32 pixels in equal light 20.9; a flash converter of 63 comparators, each at a tap of its own, 1.16. **With 0.5 ohm of ground wire between the converter's cells: 1.00.** So wires after layout end the exact form; what is nearly equal needs an idea of its own ([rep-near](#rep-near-nearly-equal-parts-one-solved-the-others-as-its-small-deviations-open-the-owner-decides-first-small-where-cells-hold-unlike-data)). Decks `research/repeats/analog.py`, log `logs/analog.txt`.
+
+### rep-near Nearly equal parts: one solved, the others as its small deviations: OPEN (the owner decides first; small where cells hold unlike data)
+
+- **What it is.** Parts that a fold would join but for small differences (a wire's drop, a percent of width, a load off by a femtofarad) are solved as their mean part, nonlinear, and each part's distance from it to first order: the same linear system for each part, with its own right-hand side, so one factor and many columns.
+- **Why it might work.** After layout, and in a Monte Carlo run with mismatch, cells differ by percents; the deviation from the mean cell is small and nearly linear, and the matrices of the deviations are one.
+- **What in it is independent.** Every part's deviation: right-hand sides in lanes, then cores, by the thousand on a card.
+- **What nobody knows yet.** How large the second order is on real cells (a cell that switches a little later than its mean is not near it at the edge); how deviations meet again on the shared nets; where it is refused; whether replay on a budget, which carries unlike transistors along their own lines, already has the gain.
+- **Evidence.** none yet, 28 December 2026.
+
+**2026-12-28, counted** ([near](../../../research/near/README.md)). Transistors grouped by the drawing alone (wires contracted, values and names left out), their volts and currents over whole runs on real BSIM4, and today's budget asked of a group's one line.
+
+- *How nearly equal.* With widths off by 2%, thresholds by 5 mV and loads by 20%, the share of time in which a transistor's volts lie within 1, 10 and 100 mV of its group's mean: pixels 9, 92, 100%; a converter 6, 42, 100%, with 0.5 ohm of ground wire between its cells 4, 27, 100%; `sampler_10k` 38, 80, 97%; `sram_10k`
+  84, 99, 100% where every cell holds one bit and 2, 2, 2% with random data, for the group then stands in two states. Of logic and layouts hardly two transistors are drawn alike as far as the whole circuit goes: `logic_10k` 10,422 groups of 10,444, `digital_pll` 2,700 of 4,343, `caravel_clocking` 3,520 of 4,624, and what is alike there is mostly fingers.
+- *What the distance is.* A constant in the mirror, the pixels and the converter with a ground wire, 92 to 100% of it. In the converter without that wire a third is constant and two thirds are neither constant nor delay, for its two outputs are drawn alike and carry different codes. In a memory with one bit 44% is a delay, of under a tenth of a picosecond. So "a common mode and a delay" describes the memory alone.
+- *What the first order leaves out* is over today's budget nearly everywhere it matters: 3% of a tolerance is 36 uV at a drain, a hundred-thousandth of a saturated transistor's current. Widths off by 0.5% pass (2.4 times fewer evaluations on fingers, 5.1 on pixels); 2%, 5 mV and 20% together do not.
+- *The bound,* evaluations fewer times evaluation's share, the width's and threshold's slopes taken from the group itself, which flatters it: `sram_10k` 1.72 times with one bit in every cell, 1.10 with random data; `sampler_10k` 1.21, `sense_amp_column` 1.19, pixels 1.05, converters 1.01, fingers 1.02, a flash converter 1.00, logic 1.00, layouts 1.08 and 1.09.
+- *Its line,* 1.2 times of a whole run on two kinds of array, committed before, **is met as it was worded**, by the memory with one bit and by the sampler. It was not built: a group's transistors would share one evaluation, which is what [the page of what we do not build](../../BLOCKED_OPTIMIZATIONS.md) rules out "in another form without the owner's word",
+  although the group here comes from the netlist and not from a table of states.
+- *Recommendation:* not worth asking for. Of the two that pass, one has a bit pattern no memory has and the other passes by 0.01.
+- *What in it is independent.* Every member's distance: lanes, cores by group; the one evaluation comes before its group's members. On a card one launch more, for evaluations that are not its bottleneck.
+- *Evidence.* `research/near/logs/`: `spreads.txt`, `spreads-first-order.txt`, `bounds.txt`.
+
+### rep-held One factor for blocks that are nearly equal: DISCARDED
+
+- **What it is.** The factor of the mean block as preconditioner for every block drawn like it; the iteration on the whole circuit stays exact, so no answer changes.
+- **Reasoning.** The held factor is already one for all iterations, states and steps of a length, seven or eight a run. Making it is 2.0% of the instructions of `digital_pll`'s transient, 2.5 of `caravel_clocking`'s and 0.4 of the long one's (measured, behind the new start of [rep-start](03-operating-point-and-newton.md#rep-start-an-operating-point-begun-from-the-circuit-without-its-wires-taken)).
+  Its line, committed before, closed it under 3%. What costs is applying it, 38 to 56%, and equal blocks are applied one by one all the same.
+- **On a card.** One factor and thousands of right-hand sides is the right shape, but there are tens: the median transistor of `digital_pll` has 75 others in the same place of the same cell, and each of those cells hangs on wires of its own. The inverses there are four a run already ([card-lattice](08b-gpu-factor-and-solve.md#card-lattice-held-inverses-on-a-lattice-of-step-lengths-taken-for-cards)).
+- **What in it is independent.** The blocks, as today's subtrees: cores.
+- **What would reopen it.** A circuit whose held factor is made for over 3% of its run, or one that does not fit in memory.
+- **Evidence.** measured, `research/near/logs/held.txt`, 28 December 2026.
+
+### rep-guess Each time step begun from the circuit without its wires: DISCARDED
+
+- **What it is.** The wireless circuit solved beside the whole one, its volts the first guess of each step's Newton.
+- **Reasoning.** The wireless transient alone is 49% of the whole one's instructions on `digital_pll` and 46% on `caravel_clocking`. They take 3.0 and 2.8 iterations a step against a floor of 2, so the best guess there is saves a third.
+- **On a card.** The same: a second run for a third of the first, and one step more waits for another.
+- **What in it is independent.** The two runs could go side by side on two cores, a step apart.
+- **Evidence.** counted, `research/near/logs/start.txt` and the driver's step counts, 28 December 2026.
+
+### rep-fingers Transistors side by side at the same four nodes as one: DISCARDED (comes with the fold)
+
+- **What it is.** Extraction writes a wide transistor as fingers. Those with the same four nodes and the same values are one transistor with a multiplier; a hash at the build finds them, no refinement needed.
+- **Reasoning.** 804 of 4,624 transistors of `caravel_clocking`, 514 of 4,343 of `digital_pll`, 5,828 of 162,890 of `layout_rw`, 638 of 14,265 of `pc_frame`. Exact: 5e-12 and 1.3 uV apart, the same points. But the transients of layouts are matrix: `caravel_clocking` 3% fewer instructions behind the operating point and 7% in it, `digital_pll` 0% behind it (4,940 and 4,974 M).
+- **A trap.** `digital_pll` whole fell from 35.7 to 24.6 G, all of it in the operating point, which is 86% of that run and a lottery: the same elements in four other orders take 25.0 to 62.5 G whole and 23.9 to 50.0 G merged. No gain may be read off that deck without shuffles.
+- **What would improve or reopen it.** It falls out of [rep-fold](#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many), which finds them first. Alone it is worth its 60 lines only on a layout whose evaluation is over half.
+- **Evidence.** measured, `research/repeats/logs/folded.txt`, `# merge`, 2026-12-28.
+
+### rep-factor Equal blocks of the matrix factored once: DISCARDED
+
+- **What it is.** In a matrix ordered by blocks (bordered, or by nested dissection) blocks with the same numbers share one factor, as a hierarchical simulator does for instances of one cell in one state.
+- **Reasoning.** Two blocks have equal numbers only if all their transistors stand in equal states. Counted by rows, at 1 uV and over all nodes, sleeping ones too: `digital_pll` 1.00 times fewer different rows, `caravel_clocking` 1.01, `sampler_10k` 1.20, `logic_10k` 1.89: nothing where the matrix is 56 to 59% of the run. Where rows repeat (`sram_10k` 244, `ring_10k` 226) the matrix is 5 to 16% of the run, and the fold leaves none of it.
+- **What it assumed.** Exact numbers. A stale factor of a like block as a preconditioner is another idea, and Y5c's one factor for all steps has taken its place.
+- **What would improve or reopen it.** A memory with random data at sizes where its matrix is over half of the run.
+- **Evidence.** counted, `research/repeats/logs/states.txt`, `rows`; shares `logs/shares.txt`, 2026-12-28.
+### fs-ask An error asked for, found on the first of many runs: OPEN
+
+**2026-12-28: prototype first.**
+
+- **What it is.** A user who sizes, draws samples or walks corners runs one circuit hundreds of times and knows what error they can bear. The first sample is run at the longest step times 4, 2, 1 and a half; the longest step that keeps the error serves the others. No new step rule and no new integrator: the fourth number of `.tran`.
+- **Reasoning.** No knob gives like errors on unlike circuits, so one run cannot be told an error: at one setting at most 18 of 31 circuits lie within 3 times the median. One circuit's error, though, falls smoothly with its longest step, by a power of 1.4 to 2.1 on 23 of 31.
+- **The bound.** Mean over ten kinds, instructions on one thread, nobody paying more than today: 0.67 of the work at 1% rms, 0.73 at 0.5%, 0.87 at 0.1%; 22, 19 and 4 of 31 circuits gain. Logic 0.69 and 0.72 at 1 and 0.5%, memory 0.41 and 0.50, amplifiers 0.40; FinFETs and the bipolar chain nothing, for they err more than that today, and SkyWater's as drawn nothing, for twice its step errs 1.03%.
+- **What it assumes, both untested.** That the distance between a run and one of half its step tells the error (here the careful run told it), and that the other samples err as the first.
+- **Its price.** Three runs more, 3.0 of today's: paid back after 9 runs at 1%, 11 at 0.5%, 23 at 0.1%.
+- **Independent in it.** The four first runs of each other, and every sample of every other: cores today; lanes, for a lane has a grid of its own; a card as far as it runs a batch of transients.
+- **Improve or reopen.** Dead over 0.85 of the work at 0.5% on 100 samples of a logic, a memory and an amplifier. Patents not searched yet: chapter 14 asks it before the prototype.
+- **Evidence.** measured, by hindsight. [fewer-steps](../../../research/fewer-steps/README.md).
+
+### fs-control Better estimators and controllers of the step: OPEN, not for logic
+
+- **What it is.** Everything that would choose the trapezoid's steps better than ngspice's bound: PI and digital-filter controllers (Soderlind 2003), embedded pairs, local extrapolation, a foretold edge, a goal at the outputs.
+- **How it was bounded.** The engine was given its points beforehand, spread from the careful answer over all unknowns so that each step errs alike, corners landed on. Today's own points fed back give today's error in every digit.
+- **Number.** Work at today's error on 23 circuits of eight kinds: 0.73 as committed, 0.68 with the best of some 100 grids a circuit by hindsight. **Logic 0.90, FinFETs 0.91**; rings 0.75, wires 0.76, samplers 0.69, memory 0.55, amplifiers 0.33. Its line, 1.2 times over all kinds, is passed, so the idea is not closed.
+- **Why not for logic.** A real estimator does not know the answer, and a tenth is all there is with it. `c-volts` was such a test and needed more steps, not fewer.
+- **What the bound leaves out.** Errors that die out weigh as much as those that stay: a goal at one instant might do better. A few circuits end at the edge of what was tried.
+- **On a card.** The same steps; each is a round, so the same tenth.
+- **Independent in it.** Nothing: a step's length waits for the step before.
+- **Improve or reopen.** For amplifiers and memory after [fs-ask](#fs-ask-an-error-asked-for-found-on-the-first-of-many-runs-open), which takes 0.40 and 0.50 there without a rule of its own.
+- **Lesson.** The first run was void: a divided difference behind a corner, where the careful run steps 1e-16 s, was rounding, and all points lay there. The check on smooth waves was green.
+- **Evidence.** measured in the core behind a patch. [fewer-steps](../../../research/fewer-steps/README.md).
+
+### fs-margin A margin under the bound of the step: DISCARDED
+
+- **What it is.** ngspice takes all of its truncation bound as the next step, so circuits held by that test overshoot and are refused. A share of it, 0.7 to 0.95, would keep below.
+- **Reasoning.** 18 of 103 transients of the coverage table refuse over 5% of the steps they try, 10 over 10% (`soi_ring` 34%, `pchip` 23, `ecl_chain_1k` 21, `mux8` and `smult20` 19). On `soi_ring` half the longest step takes 0.72 of the work at 0.61 of the error, for nothing is refused.
+- **Why it is out.** By its line on all counts. Best at 0.9: 0.964 of the work on those that refuse, 0.90 asked; at every share some circuit is over 1.02 of its error, `gm17` 7 times at 0.9. What is saved in refusals goes into shorter steps.
+- **On a card.** The same steps.
+- **Independent in it.** Nothing.
+- **Evidence.** measured in the core behind a patch, 45 circuits at five tolerances. [fewer-steps](../../../research/fewer-steps/README.md).

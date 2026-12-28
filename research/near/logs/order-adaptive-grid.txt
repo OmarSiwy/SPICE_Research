@@ -1,0 +1,5 @@
+deck                 apart from the slope at 1/100, at a share of:    0.02     0.1   0.333       1
+opamp_two_stage                                                        0.0%    0.2%    0.8%    2.4%
+logic_100                                                              4.7%    6.2%    9.0%   22.4%
+sram_100                                                              22.1%   29.5%   30.7%   31.1%
+ring_100                                                              28.0%   17.5%   18.8%   22.0%

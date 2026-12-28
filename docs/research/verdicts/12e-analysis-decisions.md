@@ -88,7 +88,11 @@
 - **What would improve or reopen it.** Take the grid of one ordinary transient period and freeze it. Steps gather at the edges, and the map stays smooth. Test on the ring oscillator case: kill under 2x fewer steps at equal waveform error.
 - **Evidence.** An error-controlled grid makes the period map discontinuous. Best number: no number. [DECISIONS P2](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/periodic/flow.zig`.
 
-### D-P3s Matrix-free shooting: OPEN
+### D-P3s Matrix-free shooting: TAKEN
+
+**2026-12-28, built** as cA08-mf (DECISIONS P17), at every size; the limit of 2,000 is gone.
+
+**2026-12-28.** Settled with cA08-mf: it wins at every size, by 13 to 92 times from 300 unknowns up. The limit of 2,000 goes with the dense update.
 
 - **What it is.** GMRES on `M - I`.
 - **Reasoning.** The start's correction needs `(M - I) dx = r`, with M the period's sensitivity. Building M costs one extra solve per unknown per step. Matrix-free GMRES needs one a Krylov step. The dense form was built because the planner had no field for the choice.
@@ -193,6 +197,8 @@
 **2026-12-22, campaign (machine).** Take. The shared-factor result for ensembles was measured on the one kind of sample that moves every transistor alike. It needs no new code but per-lane fields. Not a large-circuit item: after the trial. [report](../../../research/campaign/machine/REPORT.md)
 
 ### ES15-Tan Tangents along a transient: TAKEN (needs nothing from the model for mismatch)
+
+**2026-12-28.** For sizes inside a card no derivative of the model is wanted either: the card set again a thousandth beside, and one evaluation at the same voltages. What a search gains by such slopes is counted under [run-beside](05b-ensembles-and-mixed-signal.md#run-beside-a-run-beside-another-run-the-circuit-kept-the-cards-that-differ-changed-taken-planned).
 
 - **What it is.** Move each parameter's derivative by one solve a step on the held factor.
 - **Reasoning.** Derivatives along the run cost one extra solve per parameter and step on a factor that exists, in place of a whole second run per parameter. Exact on the same time grid, so no difference noise. Not built because models declare no parameter derivatives.

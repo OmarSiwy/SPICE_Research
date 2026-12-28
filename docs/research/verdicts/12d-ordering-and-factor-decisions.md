@@ -46,6 +46,8 @@
 - **What would improve or reopen it.** Circuits under 32 unknowns get neither. At 54 unknowns the general factor takes 0.90 us and the prototype's tape 0.84, so there is little left: test only if a case under 32 unknowns ever matters.
 - **Evidence.** Left out at the port, then measured by round 5 beside the lane factor, which won. Best number: 1.8 to 2.1x KLU against 2.9 to 5.0x for lanes (prototype, one core). [DECISIONS K6](../../DECISIONS.md#the-sparse-lu), [linear writer's verdict](../verdicts/06b-linear-solver-factor-2.md). Code: none.
 
+**2026-12-28, research path "small".** The door it left open, circuits under 32 unknowns, matters now: 50 of the 88 circuits counted under 50 ms or under 3 times ngspice. There the list is taken for the whole iteration and not for the factor alone, which is only a fifth to a third of what stands beside the models: [small-flat](02b-assembly-and-reductions.md#small-flat-one-circuits-iteration-as-one-flat-list-taken-planned-under-32-unknowns-its-line-missed-at-32-and-37).
+
 ### D-K6b Subtree and multicore refactor: TAKEN (one lane's tiles on up to four workers)
 
 **2026-12-23: built** for one lane's tiles on up to four workers (DECISIONS SO11, `crew.zig`).

@@ -206,7 +206,9 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** A window needs predictions many steps ahead; see [r5w-pred](04b-parallel-in-time.md#r5w-pred-better-guesses-for-far-steps-discarded).
 - **Evidence.** measured. [DECISIONS T12](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [r5 timeloop 3. The deaths](../sources/r5/timeloop/REPORT.md#3-the-deaths-worth-knowing); [r3 prelayout 2. Newton-level](../sources/r3/prelayout/REPORT.md#2-newton-level-modes-measured-here). Code: `src/analysis/tran.zig`.
 
-### r5t-C5 Quadratic prediction: OPEN: re-judge
+### r5t-C5 Quadratic prediction: DISCARDED
+
+**2026-12-28, judged again in the core, as this page asked: out by its line.** By the parabola through the last three points where all lie on this side of the last corner, the updated point published, five tolerances, 29 circuits. At its best, half the bend: 0.967 of the work on 19 circuits of 600 transistors and more, 0.95 asked; `asap7_500` 1.07, `tran_post_2k` 1.08; the error over 1.02 on two. Where it helps it helps by 3 to 17% (`drawn_10k` 0.83). 1,000 FinFETs, 3.69 iterations a step and the most to win, take 1.06 to 1.13 of them. *What a perfect guess would give,* two iterations a step: at most 24 to 32% on logic and the PLL, 45% on FinFETs, 34 and 38% on an ECL chain and an SOI ring, 2 to 20% on the other seven priced; so the campaign's "at most 1.4 times" becomes 1.47 on those of BSIM4 and 1.8 on FinFETs. A ring of 501 with 4.16 iterations a step was not priced. *Independent in it:* every unknown: lanes. [fewer-steps](../../../research/fewer-steps/README.md).
 
 **2026-12-22, campaign, both paths.** On a card: closed, counted: worse in a window: 374 waits against 252 on tran_chain_10k, 359 against 253 on ring_1k, 224 against 198 on logic_10k, level on sram_10k; a parabola carried up to 32 steps ahead leaves the waveform sooner than a line does.
 
@@ -436,3 +438,32 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Between the two,** also out: the limiter at zero, begun at the full first length after eight failures. It passed the 588 and sixteen latches, and on decks its author had not seen 70 stops became wrong states and 13 right runs were lost: over a long step a latch has three solutions, however its devices are limited.
 - **What would reopen it.** Nothing by a count of runs that end. A form that keeps every state of `research/stranger/transient/states.py` and starts the pnp of `pnp-far-forward-by-its-collector`.
 - **Evidence.** measured, `states.py` on 320 runs and 588 beginnings, 2026-12-25 and 26.
+
+### rep-start An operating point begun from the circuit without its wires: TAKEN
+
+**2026-12-28, measured behind a patch** ([near](../../../research/near/README.md)). Its line, committed before the runs, is met in all five parts.
+
+- **What it is.** Where every rung of the ladder has failed for a node that no direct current reaches, the circuit settles in time from zero volts ([C13-islands](#c13-islands-nodes-without-a-dc-path-from-the-charge-they-start-with-taken)). On an extracted layout that is the run: 98.5% of the operating point of `digital_pll`, which was 86% of its whole
+  transient, 913 exact factors of a matrix that wires and coupling make thick. Instead the same circuit is settled with its wires contracted (nodes joined by resistors under 1 kohm are one, their capacitors add up), its volts are spread over each net's nodes, and the whole circuit's own Newton ends there at rest, its islands by their charge (`charged.rest`, as C19 has it).
+- **Why no answer can be wrong.** The last solve is on the whole circuit under today's acceptance. A bad start costs passes and falls back to the settling.
+- **Measured,** instructions on one core, the wireless circuit's own process counted in, the decks as they stand:
+
+| Circuit | Nodes, without wires | Operating point | Whole transient | Apart from today's point |
+|---|---|---|---|---|
+| `digital_pll` | 4,127 to 1,431 | 4.22 times fewer | 2.59 times fewer | 0.35 mV at most |
+| `caravel_clocking` | 5,152 to 1,851 | 2.52 | 1.79 | 0.12 mV |
+| `caravel_clocking_use`, ten times as long | 5,152 to 1,851 | | 1.20 | 0.32 mV |
+| `layout_rw`, 162,890 transistors | 153,020 to 73,775 | 901 G instructions, where today none ends in 1,500 s on 8 threads | begins by `uic` | no point to compare |
+
+- **Over six orders of the same elements,** for today's count is a matter of luck: `digital_pll`'s operating point 4.2 to 10.2 times fewer (today 19.9 to 48.9 G, from the wireless start 4.75 to 4.79), `caravel_clocking`'s 2.5 to 2.8 (11.9 to 13.3 G; 4.79 to 4.86).
+- **And today's point is wrong in some orders, silently.** `n446`, the gate of an input nobody drives, belongs at 0.56293 V. From the wireless start it stands there in every order, all nodes of both circuits within 2.4e-12 V. The driver's settling left it at 3.488 V in one order of six, beside a supply of 1.2 V, and 13 mV off in another, with 0.29 V at a node behind it, `complete` each time;
+  `main`'s command (230f9ee8) is 2.6 to 5.0 mV off in three orders of nine, the deck's own among them (`logs/orders.txt`, `logs/level.txt`). The settling sums what Newton leaves of hundreds of steps into the island's charge; `charged.rest` asks for that charge once.
+- **The points.** As the decks stand no node of the first three is in another state than today. With every source held no node of any of the four moves by over 0.004 mV in 1 ns; that judges the states of memories and says nothing of an island's level, which keeps any charge it is given. The transients behind lie as far from a careful run as today's to every digit printed (0.5813, 0.0112 and 0.0709 mV rms). `layout_rw`: 128 s on four threads without wires and under 19 s for the whole, beside other
+  work, so upper bounds.
+- **Where it gives nothing.** A circuit whose ladder finds its point is not asked, so its bytes stay. An array's operating point is 5 to 23% of its run (counted on a mirror, a converter and a memory). `digital_pll_use`, an oscillator without a point, finds none this way either and would pay 58 G instructions on top of 230 G for the attempt.
+- **What it costs to build.** Some 150 lines (estimated): the nets 30, the contracted circuit 80, volts spread and the call in `late.climb` 40. One new file beside `late.zig`, no other place. The operating points of layouts with an island move within Newton's tolerance, so their rows in the ledger do.
+- **What in it is independent.** The wireless circuit's evaluations on lanes and cores, its factor by subtrees, as any circuit's; the whole circuit waits for it. What is left of `digital_pll`'s start is half evaluation, which cores share.
+- **On a card.** The start is the host's; a card's run behind it begins sooner by the same.
+- **Next to try, not measured:** what is left, 4.0 of 4.75 G, is the settling of the wireless circuit from zero volts.
+- **2026-12-28, built** ([DECISIONS C21](../../DECISIONS.md)), and the wrong level had a cause of its own: each step was given back what Newton had left of the last, which over long steps is the rounding of a wire's current times seconds. With the charge kept as it began `digital_pll` stands at 0.5629315 V in nine orders of nine without this start too, and takes 19.2 to 21.2 G in all of them, so the 48.9 G were that fault as well. Begun without wires 4.54 to 4.60 G. It gives up after 256 steps, which bounds the attempt on a circuit without a rest under 22%, 8% on `digital_pll_use`; and it is refused where a cell then stands between two states, for a latch may be uneven by its wires alone.
+- **Evidence.** measured, `research/near/start.patch`, `start.py`, `still.py`, `behind.py`, `logs/start.txt`, 28 December 2026.

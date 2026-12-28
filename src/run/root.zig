@@ -26,6 +26,7 @@
 //! - `pub const Evaluations`: what evaluated the devices.
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
 //! - `pub const Memory`: the allocator to give runs that follow each other: it keeps its blocks between them.
+//! - `pub const Kept`, `pub const Beside`: what a run leaves for others of the same circuit with other values, and what one takes of it.
 //! - `pub const Error`: why a run stopped.
 //! - `pub const rows_per_query`: how many rows a ledger holds for each query.
 //! - `pub const writeCurrent`: says which element an unknown that is a current belongs to.
@@ -67,6 +68,8 @@ const Circuit = core.circuit.Circuit;
 pub const Evaluations = @import("evaluations.zig").Evaluations;
 pub const writeCurrent = @import("names.zig").writeCurrent;
 pub const Memory = @import("memory.zig").Memory;
+pub const Kept = @import("kept.zig").Kept;
+pub const Beside = @import("kept.zig").Beside;
 pub const Refusal = @import("refusal.zig").Refusal;
 pub const Unmet = @import("refusal.zig").Unmet;
 pub const Planned = @import("planning.zig").Planned;
@@ -90,6 +93,10 @@ pub const Session = struct {
     destination: output.Selection = .{},
     /// The title of every plot written.
     title: []const u8 = "circuit-core",
+    /// Where this run leaves what others of its circuit's shape can stand on (`Kept.holds`); empty before. Null for a run alone.
+    keep: ?*Kept = null,
+    /// The run this one stands on, which `holds` this session; null for none.
+    beside: ?Beside = null,
 };
 
 /// What one run returns, one entry per query in query order. Lives in the
@@ -182,6 +189,8 @@ comptime {
 const Row = struct {
     /// Whether it met its analysis's acceptance test.
     converged: bool = false,
+    /// Whether it is an operating point where others may start, where the run keeps those.
+    alone: bool = false,
     iterations: u16 = 0,
     /// How its operating point was reached.
     continuation: solver.nonlinear.continuation.Record = .{},
@@ -214,17 +223,21 @@ const Spine = struct {
     rows: std.MultiArrayList(Row).Slice,
     /// The schedule the run follows; its prerequisite lists reach the analyses.
     schedule: *const sched.Schedule,
+    /// As `solutions`, where each operating point starts; empty where each finds its own start.
+    starts: []const f64,
     /// A pool of one worker, which serves any number of threads: what a
     /// batch that runs beside others gives its kernels.
     solo: exec.Pool,
     /// Set in a preview, which records each row's plan in place of running it.
     planning: ?Planning = null,
-    topology: ?Topology = null,
+    /// Its own, the one it keeps for others, or one that another run kept, with this circuit's values.
+    topology: *?Topology,
+    /// What it is built of.
+    keeps: Allocator,
     structurally_singular: bool = false,
     out_of_memory: bool = false,
 
     fn deinit(spine: *Spine, gpa: Allocator) void {
-        if (spine.topology) |*topology| topology.deinit(gpa);
         spine.solo.deinit(gpa);
         for (spine.rows.items(.waveform)) |*row| {
             row.points.deinit(gpa);
@@ -241,9 +254,9 @@ const Spine = struct {
     /// but not pinned, its trial solve (DECISIONS OR4). The evaluations and
     /// assemblies of both are their own regions.
     fn symbolic(spine: *Spine, pool: *exec.Pool) void {
-        assert(spine.topology == null);
+        assert(spine.topology.* == null);
         const scope = probe.begin(spine.io, spine.ledger);
-        spine.topology = Topology.init(spine.gpa, pool, spine.session) catch |err| switch (err) {
+        spine.topology.* = Topology.init(spine.keeps, pool, spine.session) catch |err| switch (err) {
             error.StructurallySingular => {
                 spine.structurally_singular = true;
                 return;
@@ -253,8 +266,8 @@ const Spine = struct {
                 return;
             },
         };
-        const topology = &spine.topology.?;
-        topology.hold(spine.gpa, spine.session) catch {
+        const topology = &spine.topology.*.?;
+        topology.hold(spine.keeps, spine.session) catch {
             spine.out_of_memory = true;
         };
         const slots = topology.system.conductance.pattern.slotCount();
@@ -265,7 +278,7 @@ const Spine = struct {
             break :blk null;
         };
         const extended = probe.begin(spine.io, spine.ledger);
-        topology.extend(spine.gpa, spine.session) catch |err| switch (err) {
+        topology.extend(spine.keeps, spine.session) catch |err| switch (err) {
             error.StructurallySingular => spine.structurally_singular = true,
             error.OutOfMemory => spine.out_of_memory = true,
         };
@@ -290,6 +303,8 @@ const Spine = struct {
             count += @intFromBool(status != .cancelled);
         }
         if (count == 0) return;
+        // Of a run made for its operating points nobody reads anything else.
+        if (spine.session.keep) |kept| if (kept.wants_points and view.analysis != tagOf("op")) return spine.settle(view, lane_outcomes, null);
         var running = view;
         running.lanes = live[0..count];
         spine.settle(view, lane_outcomes, spine.runLanes(running, worker, whole_pool));
@@ -301,7 +316,7 @@ const Spine = struct {
     fn runLanes(spine: *Spine, view: sched.Batch, worker: u32, whole_pool: ?*exec.Pool) ?Refusal {
         assert(view.lanes.len >= 1);
         const first = view.lanes[0];
-        const topology = if (spine.topology) |*built| built else return if (spine.structurally_singular) .structurally_singular else .out_of_memory;
+        const topology = if (spine.topology.*) |*built| built else return if (spine.structurally_singular) .structurally_singular else .out_of_memory;
         switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
             inline else => |tag| {
                 const A = analyses.Module(tag);
@@ -424,7 +439,9 @@ const Spine = struct {
                 assert(placed.what.bypass == .none or @hasField(@TypeOf(context), "bypass"));
                 if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return .{ .not_built = .estimator };
                 inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
-                    @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };
+                    @field(context, name) = switch (@field(placed.what, name)) {
+                        inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)),
+                    };
                 };
                 if (spine.planning != null) return null;
                 const schedule = spine.schedule;
@@ -436,6 +453,8 @@ const Spine = struct {
                 };
                 const outcome: registry.analysis.Outcome = .{
                     .values = spine.solutions,
+                    .starts = spine.starts,
+                    .alone = if (spine.session.keep) |kept| (if (kept.wants_points) spine.rows.items(.alone) else &.{}) else &.{},
                     .converged = spine.rows.items(.converged),
                     .iterations = spine.rows.items(.iterations),
                     .continuation = spine.rows.items(.continuation),
@@ -561,7 +580,20 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     var table: std.MultiArrayList(Row) = .empty;
     try table.ensureTotalCapacity(held, row_count);
     for (0..row_count) |_| table.appendAssumeCapacity(.{});
+    // Kept where the caller says, or freed with the run; one that another run kept is only read, but for the values.
+    var own: ?Topology = null;
+    defer if (session.beside == null) if (own) |*topology| topology.deinit(gpa);
+    if (session.keep) |kept| assert(!kept.serves());
+    // One that stands on another leaves its points alone.
+    const builds: ?*Kept = if (session.beside == null) session.keep else null;
+    if (session.beside) |beside| {
+        if (std.debug.runtime_safety) assert(beside.kept.holds(session));
+        own = try beside.kept.topologyOf(held, session.circuit);
+    }
     var spine: Spine = .{
+        .topology = if (builds) |kept| &kept.topology else &own,
+        .keeps = if (builds) |kept| kept.gpa else gpa,
+        .starts = if (session.beside) |beside| beside.starts else &.{},
         .planning = planning,
         .session = session,
         .row_queries = requests.rows.items,
@@ -582,9 +614,10 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     defer gpa.free(outcomes);
     probe.end(scheduled, io, ledger, 0, .from(0), .schedule, requests.queryCount());
 
-    if (schedule.queryCount() > 0) spine.symbolic(pool);
+    if (schedule.queryCount() > 0 and session.beside == null) spine.symbolic(pool);
     sched.run(&schedule, pool, outcomes, &spine, Spine.batch);
     if (spine.out_of_memory) return error.OutOfMemory;
+    if (session.keep) |kept| try kept.take(session, spine.solutions[0..if (kept.wants_points and remembered == 0) row_count * n else 0], spine.rows.items(.alone), spine.structurally_singular);
 
     const published = probe.begin(io, ledger);
     const varnames = try names(arena, session.circuit);
@@ -597,7 +630,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),
         .strayed = try arena.alloc(?registry.analysis.Strayed, query_count),
-        .held_refused = if (spine.topology) |*topology| topology.held_refused else null,
+        .held_refused = if (spine.topology.*) |*topology| topology.held_refused else null,
         .adrift = try operating_point.adrift.told(arena, session.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }, spine.rows.items(.continuation), spine.structurally_singular),
         .undecided = for (spine.rows.items(.continuation)) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
         .events = try arena.alloc([]const f64, query_count),
@@ -675,6 +708,7 @@ fn publish(gpa: Allocator, io: std.Io, session: Session, results: []const core.R
 
 test {
     _ = @import("memory.zig");
+    _ = @import("kept.zig");
     _ = admission;
     _ = @import("evaluations.zig");
     _ = @import("topology.zig");

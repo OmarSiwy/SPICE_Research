@@ -1,0 +1,285 @@
+diff --git a/src/analysis/pss.zig b/src/analysis/pss.zig
+index c82a1899..3b0a3886 100644
+--- a/src/analysis/pss.zig
++++ b/src/analysis/pss.zig
+@@ -251,6 +251,7 @@ fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: reg
+     for ([_]usize{ samples + 1, @max(steps_checked, 2 * samples) }, [_]bool{ false, true }) |steps, decides| {
+         var flow = try rerun(T, gpa, context, lanes, table, start, &.{length}, @intCast(steps));
+         defer flow.deinit(gpa);
++        std.debug.print("AGAIN steps={d} newton={d}\n", .{ steps, flow.iterations[0] });
+         if (flow.failed[0]) continue;
+         var furthest: registry.analysis.Strayed = .{};
+         for (0..start.len) |unknown| {
+@@ -307,6 +308,8 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
+         autonomous = autonomous or row.oscillator != null;
+     }
+ 
++    // Trial E: a driven lane alone, its update by products with the period map.
++    const is_free = count == 1 and !autonomous and std.c.getenv("BAL_FREE") != null;
+     const moved = shooting.movedBy(table[lanes.parameterRow(0)].moved, n, steps);
+     const gathered = probe.begin(site.io, site.ledger);
+     const starts = try gpa.alloc(f64, n * count + (n + 1) * count + 2 * @as(usize, count) + n * n + 3 * (n + 1) + (n + 1) * (n + 1));
+@@ -317,6 +320,8 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
+     const periods = take(&rest, count);
+     const totals = take(&rest, count);
+     const monodromy = take(&rest, n * n);
++    var krylov: ?solver.linear.gmres.Space = if (is_free) try .init(gpa, @intCast(n), @intCast(@min(n, 60)), 1) else null;
++    defer if (krylov) |*space| space.deinit(gpa);
+     const mismatch = take(&rest, n + 1);
+     const column = take(&rest, n + 1);
+     const delta = take(&rest, n + 1);
+@@ -333,8 +338,9 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
+     @memset(last, 0);
+     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
+     // The flow's step-size planes open their own regions.
+-    var flow = try flowOf(T, gpa, context, lanes, table, steps, @intCast(n + @intFromBool(autonomous)), moved == .by_sensitivities);
++    var flow = try flowOf(T, gpa, context, lanes, table, steps, if (is_free) 0 else @intCast(n + @intFromBool(autonomous)), !is_free and moved == .by_sensitivities);
+     defer flow.deinit(gpa);
++    if (is_free) try flow.keepFree(gpa, context);
+     try warmUp(T, gpa, context, lanes, table, starts[0 .. n * count], periods, steps);
+     for (0..count) |lane| {
+         const row = table[lanes.parameterRow(lane)];
+@@ -346,6 +352,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
+         if (active == 0) break;
+         try flow.period(gpa, context, starts[0 .. n * count], periods);
+         const converging = probe.begin(site.io, site.ledger);
++        std.debug.print("SHOOT n={d} steps={d} period={d} newton={d}\n", .{ n, steps, iteration + 1, flow.iterations[0] });
+         for (0..count) |lane| {
+             if (settled[lane] != 0) continue;
+             totals[lane] += @floatFromInt(flow.iterations[lane]);
+@@ -353,7 +360,9 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
+             const end = flow.point(steps);
+             for (0..n) |i| {
+                 mismatch[i] = end[laneIndex(i, lane, count)] - starts[laneIndex(i, lane, count)];
+-                for (0..n) |j| monodromy[i * n + j] = flow.sensitivity(j)[laneIndex(i, lane, count)];
++                if (!is_free) {
++                    for (0..n) |j| monodromy[i * n + j] = flow.sensitivity(j)[laneIndex(i, lane, count)];
++                }
+                 if (row.oscillator != null) column[i] = flow.sensitivity(n)[laneIndex(i, lane, count)];
+             }
+             var period_step: f64 = 0;
+@@ -361,6 +370,27 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
+                 const pinned: shooting.Phase = .{ .entry = @intCast(phase.entry.index()), .level = phase.level };
+                 period_step = shooting.autonomousStep(n, monodromy, column[0..n], mismatch[0..n], pinned, matrix, delta) catch break :autonomous_step false;
+                 break :autonomous_step true;
++            } else if (krylov) |*space| free_step: {
++                try flow.factorFree(gpa, context);
++                var norm: f64 = 0;
++                for (mismatch[0..n]) |value| norm += value * value;
++                const tolerance = 1e-6 * @sqrt(norm);
++                if (tolerance == 0) {
++                    @memset(delta[0..n], 0);
++                    break :free_step true;
++                }
++                for (column[0..n], mismatch[0..n]) |*scaled, value| scaled.* = value / tolerance;
++                space.start(column[0..n], context.pool, context.width);
++                var j: u16 = 0;
++                while (space.running()) : (j += 1) {
++                    @memcpy(space.direction(j), space.vector(j));
++                    flow.product(context, periods[lane], space.vector(j), column[0..n], false);
++                    for (column[0..n], space.vector(j)) |*image, value| image.* = (value - image.*) / tolerance;
++                    space.arnoldi(j, column[0..n], context.pool, context.width);
++                }
++                space.combine(delta[0..n], context.pool, context.width);
++                std.debug.print("FREE n={d} krylov={d}\n", .{ n, space.steps[0] });
++                break :free_step space.converged[0];
+             } else driven_step: {
+                 shooting.drivenStep(n, monodromy, mismatch[0..n], matrix[0 .. n * n], delta[0..n]) catch break :driven_step false;
+                 break :driven_step true;
+@@ -388,9 +418,9 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
+     const moving = probe.begin(site.io, site.ledger);
+     for (starts[0 .. n * count], last[0 .. n * count]) |*value, change| value.* += change;
+     for (periods, last[n * count ..]) |*length, change| length.* += change;
+-    if (moved == .by_sensitivities) flow.moveBy(last[0 .. @as(usize, flow.columns) * count]);
++    if (is_free) flow.product(context, periods[0], last[0..n], column[0..n], true) else if (moved == .by_sensitivities) flow.moveBy(last[0 .. @as(usize, flow.columns) * count]);
+     probe.end(moving, site.io, site.ledger, site.worker, site.query, .converge, count);
+-    var again: ?periodic.Flow(T) = if (moved == .by_period) try rerun(T, gpa, context, lanes, table, starts[0 .. n * count], periods, steps) else null;
++    var again: ?periodic.Flow(T) = if (moved == .by_period and !is_free) try rerun(T, gpa, context, lanes, table, starts[0 .. n * count], periods, steps) else null;
+     defer if (again) |*period| period.deinit(gpa);
+     if (again) |*period| for (settled, totals, period.failed, period.iterations) |*mark, *total, failed, iterations| {
+         if (failed) mark.* = std.math.maxInt(u16);
+diff --git a/src/periodic/balance.zig b/src/periodic/balance.zig
+index 6f502122..a6bf7afa 100644
+--- a/src/periodic/balance.zig
++++ b/src/periodic/balance.zig
+@@ -266,6 +266,11 @@ pub fn Balance(comptime T: type) type {
+                     balance.krylov.combine(balance.step, context.pool, context.width);
+                 } else @memset(balance.step, 0);
+                 krylov_iterations += balance.krylov.steps[0];
++                {
++                    var most: f64 = 0;
++                    for (balance.step[0..plane]) |v| most = @max(most, @abs(v));
++                    std.debug.print("HB n={d} S={d} round={d} rhs={e:.3} krylov={d} step={e:.3}\n", .{ plane / samples, samples, iteration + 1, norm(balance.rhs), balance.krylov.steps[0], most });
++                }
+                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, balance.krylov.steps[0]);
+                 const converging = probe.begin(site.io, site.ledger);
+                 const step = balance.step;
+diff --git a/src/periodic/conversion.zig b/src/periodic/conversion.zig
+index ee39d1fe..dec89c0e 100644
+--- a/src/periodic/conversion.zig
++++ b/src/periodic/conversion.zig
+@@ -208,6 +208,7 @@ pub fn Conversion(comptime T: type) type {
+             }
+             conversion.krylov.combine(conversion.result, context.pool, context.width);
+             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, conversion.krylov.steps[0]);
++            std.debug.print("CONV n={d} S={d} w={e:.3} krylov={d}\n", .{ conversion.result.len / 2 / conversion.sample_count, conversion.sample_count, omega, conversion.krylov.steps[0] });
+             return conversion.krylov.converged[0];
+         }
+ 
+diff --git a/src/periodic/flow.zig b/src/periodic/flow.zig
+index 7a2af0c2..34160eaf 100644
+--- a/src/periodic/flow.zig
++++ b/src/periodic/flow.zig
+@@ -52,6 +52,7 @@ const probe = @import("probe");
+ const assembly = @import("assembly");
+ const laneIndex = core.lanes.laneIndex;
+ const direct = solver.linear.direct;
++const sparse_lu = solver.linear.sparse_lu;
+ const newton = solver.nonlinear.newton;
+ const companion = solver.integrate.companion;
+ const published = solver.integrate.published;
+@@ -116,9 +117,88 @@ pub fn Flow(comptime T: type) type {
+         planes: T.Planes,
+         numeric: direct.Numeric,
+         state: newton.State,
++        /// Trial E: the last matrix and `C` of every solve of the period, the solves the lanes, and `G` and `C` at the start.
++        free: ?Free = null,
+ 
+         const Self = @This();
+ 
++        /// What a product with the period map reads, for one lane.
++        const Free = struct {
++            memory: []f64,
++            matrices: []f64,
++            charges: []f64,
++            start: [2][]f64,
++            x: []f64,
++            cx: []f64,
++            rate: []f64,
++            /// A vector a solve: the lane solve reads its right-hand side beside the others'.
++            wide: []f64,
++            factor: ?sparse_lu.Numeric = null,
++        };
++
++        /// Keeps from now on what `product` reads. One lane, no columns.
++        pub fn keepFree(flow: *Self, gpa: Allocator, context: anytype) Allocator.Error!void {
++            assert(flow.lane_count == 1 and flow.columns == 0);
++            const n: usize = context.system.unknown_count;
++            const g: usize = context.system.conductance.pattern.slotCount();
++            const c: usize = context.system.capacitance.pattern.slotCount();
++            const solves = @as(usize, flow.steps) + 1;
++            const memory = try gpa.alloc(f64, (solves + 1) * (g + c) + (3 + solves) * n);
++            var rest = memory;
++            flow.free = .{ .memory = memory, .matrices = take(&rest, solves * g), .charges = take(&rest, solves * c), .start = .{ take(&rest, g), take(&rest, c) }, .x = take(&rest, n), .cx = take(&rest, n), .rate = take(&rest, n), .wide = take(&rest, solves * n) };
++        }
++
++        /// Factors every solve's matrix, the solves the lanes of one replay.
++        pub fn factorFree(flow: *Self, gpa: Allocator, context: anytype) Allocator.Error!void {
++            const free = &flow.free.?;
++            if (free.factor) |*old| old.deinit(gpa);
++            free.factor = null;
++            free.factor = try .init(gpa, flow.steps + 1);
++            _ = try sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &free.factor.?, free.matrices, .of(context.accuracy), gpa, context.pool, context.width);
++        }
++
++        /// `out` becomes `M v`, one sweep through the period on its own factors; with `moves` every point of the orbit takes its part.
++        pub fn product(flow: *Self, context: anytype, length: f64, v: []const f64, out: []f64, moves: bool) void {
++            const free = &flow.free.?;
++            const lanes = flow.steps + 1;
++            const n = v.len;
++            const pattern = context.system.capacitance.pattern;
++            @memcpy(free.x, v);
++            solver.linear.apply(pattern, free.start[1], free.x, free.cx, 1, context.pool, context.width);
++            solver.linear.apply(context.system.conductance.pattern, free.start[0], free.x, free.rate, 1, context.pool, context.width);
++            for (free.rate, flow.charge_rows) |*rate, has| rate.* = if (has) -rate.* else 0;
++            if (moves) for (flow.orbit[0..n], v) |*value, by| {
++                value.* += by;
++            };
++            const base = 2 * @as(f64, @floatFromInt(flow.steps)) / length;
++            for (0..lanes) |solve_index| {
++                const weight = if (solve_index < 2) base / gamma else base;
++                const kept: f64, const part: f64 = if (solve_index == 0) .{ 0, opening_share } else .{ 1, 1 };
++                for (free.x, free.cx, free.rate) |*b, charge, slope| b.* = weight * charge + slope;
++                // The lane's factor on the vector alone: scattered into one lane's place would cost its stride.
++                flow.solveAt(context, @intCast(solve_index));
++                for (free.rate, free.cx) |*slope, charge| slope.* = -(weight * charge + kept * slope.*);
++                @memset(free.cx, 0);
++                for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
++                    free.cx[pattern.row_of[slot].index()] += free.charges[slot * lanes + solve_index] * free.x[column];
++                };
++                for (free.rate, free.cx) |*slope, charge| slope.* = part * (slope.* + weight * charge);
++                if (moves and solve_index > 0) for (flow.orbit[solve_index * n ..][0..n], free.x) |*value, by| {
++                    value.* += by;
++                };
++            }
++            @memcpy(out, free.x);
++        }
++
++        fn solveAt(flow: *Self, context: anytype, lane: u32) void {
++            _ = context;
++            const free = &flow.free.?;
++            const lanes = @as(usize, flow.steps) + 1;
++            for (free.x, 0..) |value, row| free.wide[row * lanes + lane] = value;
++            sparse_lu.solveLane(.direct, &free.factor.?, lane, free.wide);
++            for (free.x, 0..) |*value, row| value.* = free.wide[row * lanes + lane];
++        }
++
+         /// Allocates a flow of `steps` steps a period over `lane_count`
+         /// lanes carrying `columns` sensitivity columns, `kept` at every step
+         /// for `moveBy` or not (`steady.shooting.movedBy`), and stamps the
+@@ -133,6 +213,7 @@ pub fn Flow(comptime T: type) type {
+             assert(lane_count >= 1);
+             assert(columns <= n + 1);
+             var flow: Self = undefined;
++            flow.free = null;
+             flow.lane_count = lane_count;
+             flow.steps = steps;
+             flow.columns = columns;
+@@ -189,6 +270,10 @@ pub fn Flow(comptime T: type) type {
+         /// Frees the flow with the `gpa` that `init` used.
+         pub fn deinit(flow: *Self, gpa: Allocator) void {
+             const lanes = flow.lane_count;
++            if (flow.free) |*free| {
++                if (free.factor) |*factor| factor.deinit(gpa);
++                gpa.free(free.memory);
++            }
+             flow.state.deinit(gpa);
+             flow.numeric.deinit(gpa);
+             flow.planes.deinit(gpa);
+@@ -248,13 +333,21 @@ pub fn Flow(comptime T: type) type {
+                 flow.rate[at] = if (flow.charge_rows[row]) -flow.planes.residual[at] else 0;
+             };
+             flow.startSensitivities(context);
++            if (flow.free) |*free| {
++                @memcpy(free.start[0], flow.planes.jacobian);
++                @memcpy(free.start[1], flow.planes.capacitance);
++            }
+             flow.keep(0);
+             probe.end(started, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, flow.columns) * plane);
+ 
+             for (0..flow.steps) |step| {
+-                if (step == 0) try flow.advance(gpa, context, periods, gamma, .opening);
++                if (step == 0) {
++                    try flow.advance(gpa, context, periods, gamma, .opening);
++                    flow.keepSolve(0);
++                }
+                 if (step == 1) flow.weigh(context, periods, 1);
+                 try flow.advance(gpa, context, periods, @floatFromInt(step + 1), .step);
++                flow.keepSolve(step + 1);
+                 const kept = probe.begin(site.io, site.ledger);
+                 flow.keep(step + 1);
+                 probe.end(kept, site.io, site.ledger, site.worker, site.query, .commit_snapshot, (plane + flow.paths.len / (@as(u64, flow.steps) + 1)) * @sizeOf(f64));
+@@ -293,6 +386,13 @@ pub fn Flow(comptime T: type) type {
+ 
+         // ---- private ----
+ 
++        fn keepSolve(flow: *Self, at: usize) void {
++            const free = &(flow.free orelse return);
++            const lanes = @as(usize, flow.steps) + 1;
++            for (flow.planes.jacobian, 0..) |value, slot| free.matrices[slot * lanes + at] = value;
++            for (flow.planes.capacitance, 0..) |value, slot| free.charges[slot * lanes + at] = value;
++        }
++
+         /// Keeps the iterate and every column's `X` as the period's point `step`.
+         fn keep(flow: *Self, step: usize) void {
+             const plane = flow.x.len - flow.lane_count;

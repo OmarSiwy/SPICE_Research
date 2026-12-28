@@ -11,6 +11,7 @@
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
 //!     - `pub const unblocked`: a batch without blocks.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
+//!     - `pub fn withCards(layout: Layout, memory: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
 //!     - `pub fn closeInner(layout: *Layout, circuit: *const Circuit, replays: bool) Allocator.Error!void`
 //!     - `pub fn opened(layout: Layout) Layout`
 //!     - `pub fn closedOf(layout: Layout, index: usize) ?*const Blocked`
@@ -190,6 +191,19 @@ pub const Layout = struct {
             .state_count = @intCast(states),
             .cell_count = @intCast(cells),
         };
+    }
+
+    /// The layout for `circuit`, which has other cards than its own and the same shape (`run.Kept.holds`): what its batches of several cards
+    /// differ in is made anew. That lives in `memory`, all else is the layout's, which must outlive it; it is never to be freed by `deinit`.
+    pub fn withCards(layout: Layout, memory: Allocator, circuit: *const Circuit) Allocator.Error!Layout {
+        assert(circuit.batches.len == layout.staged.len);
+        var other = layout;
+        const staged = try memory.dupe(Staged, layout.staged);
+        for (staged, circuit.batches) |*own, batch| if (own.mixture != null) {
+            own.mixture = try staged_file.mixtureOf(memory, batch);
+        };
+        other.staged = staged;
+        return other;
     }
 
     /// Has every batch of `closed_least` or more whose kernel has inner nodes closed over them, and of any size whose model

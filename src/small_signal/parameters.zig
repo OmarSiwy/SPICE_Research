@@ -24,6 +24,7 @@
 //! - `pub fn count(circuit: *const Circuit, named: []const Named) u32`
 //! - `pub fn at(circuit: *const Circuit, named: []const Named, index: u32) Parameter`
 //! - `pub fn name(arena: Allocator, circuit: *const Circuit, named: []const Named, parameter: Parameter) Allocator.Error![]const u8`
+//! - `pub fn slopeAlong(circuit: *const Circuit, parameter: Parameter, x: []const f64, y: []const f64, held: ?[]const f64) f64`
 //! - `pub fn residualSlope(circuit: *const Circuit, parameter: Parameter, x: []const f64, out: []f64) void`
 //! - `pub fn admittanceSlope(circuit: *const Circuit, parameter: Parameter, omega: f64, x: [2][]const f64, out: [2][]f64) void`
 
@@ -84,6 +85,9 @@ pub const Named = struct {
     /// needs this.
     step: ?f64 = null,
 };
+
+/// What a resistor's or a capacitor's value moves: a current, or a charge, out of row `a` into row `b`.
+const Stamp = struct { a: NodeId, b: NodeId, moved: f64 };
 
 /// How many of `circuit`'s parameters have an exact derivative: the linear
 /// tables' values. They are the first of `at`'s order.
@@ -165,6 +169,25 @@ pub fn name(arena: Allocator, circuit: *const Circuit, named: []const Named, par
     };
 }
 
+/// `y . df/dp` at the point `x`, one value per unknown in each, read at the
+/// parameter's own rows alone, with the bits of the product over all of them.
+/// A capacitor has a charge and no current: `held . dq/dp`, zero without a
+/// `held`. Asserts an exact parameter.
+pub fn slopeAlong(circuit: *const Circuit, parameter: Parameter, x: []const f64, y: []const f64, held: ?[]const f64) f64 {
+    assert(parameter.exact());
+    assert(x.len == circuit.unknown_count);
+    assert(y.len == x.len);
+    const plane = switch (parameter.kind) {
+        .source => return 0 - y[circuit.voltage_sources.first_branch.index() + parameter.row],
+        .resistor => y,
+        .grounded_capacitor, .coupling_capacitor => held orelse return 0,
+        .instance_field, .card_field, .named => unreachable,
+    };
+    const stamp = stampOf(circuit, parameter, x);
+    // A sum begins at zero, and so has zero's sign where nothing moves.
+    return 0 + voltageOf(plane, stamp.a) * stamp.moved - voltageOf(plane, stamp.b) * stamp.moved;
+}
+
 /// Writes `df/dp` at the point `x` (one value per unknown) into `out`, zero
 /// on every row the parameter does not touch. A source's value enters its
 /// branch row as `-V`; a resistor's current `(v_a - v_b) / R` its two node
@@ -178,12 +201,8 @@ pub fn residualSlope(circuit: *const Circuit, parameter: Parameter, x: []const f
     switch (parameter.kind) {
         .source => out[circuit.voltage_sources.first_branch.index() + parameter.row] = -1,
         .resistor => {
-            const resistors = circuit.resistors;
-            const siemens = resistors.siemens[parameter.row];
-            const drop = voltageOf(x, resistors.a[parameter.row]) - voltageOf(x, resistors.b[parameter.row]);
-            // d((v_a - v_b) G) / dR with G = 1 / R: -(v_a - v_b) G^2.
-            addAt(out, resistors.a[parameter.row], -drop * siemens * siemens);
-            addAt(out, resistors.b[parameter.row], drop * siemens * siemens);
+            const stamp = stampOf(circuit, parameter, x);
+            addAcross(out, stamp, stamp.moved);
         },
         .grounded_capacitor, .coupling_capacitor => {},
         .instance_field, .card_field, .named => unreachable,
@@ -202,31 +221,16 @@ pub fn admittanceSlope(circuit: *const Circuit, parameter: Parameter, omega: f64
         assert(slope.len == part.len);
         @memset(slope, 0);
     }
-    switch (parameter.kind) {
-        .source => {},
-        .resistor => {
-            const resistors = circuit.resistors;
-            const siemens = resistors.siemens[parameter.row];
-            for (x, out) |part, slope| {
-                const drop = voltageOf(part, resistors.a[parameter.row]) - voltageOf(part, resistors.b[parameter.row]);
-                addAt(slope, resistors.a[parameter.row], -drop * siemens * siemens);
-                addAt(slope, resistors.b[parameter.row], drop * siemens * siemens);
-            }
-        },
-        .grounded_capacitor, .coupling_capacitor => {
-            const a, const b = if (parameter.kind == .grounded_capacitor)
-                .{ circuit.grounded_capacitors.node[parameter.row], core.circuit.ground }
-            else
-                .{ circuit.coupling_capacitors.a[parameter.row], circuit.coupling_capacitors.b[parameter.row] };
-            // j w (X_a - X_b) on row a, its negative on row b.
-            const re = voltageOf(x[0], a) - voltageOf(x[0], b);
-            const im = voltageOf(x[1], a) - voltageOf(x[1], b);
-            addAt(out[0], a, -omega * im);
-            addAt(out[1], a, omega * re);
-            addAt(out[0], b, omega * im);
-            addAt(out[1], b, -omega * re);
-        },
-        .instance_field, .card_field, .named => unreachable,
+    if (parameter.kind == .source) return;
+    const re = stampOf(circuit, parameter, x[0]);
+    const im = stampOf(circuit, parameter, x[1]);
+    if (parameter.kind == .resistor) {
+        addAcross(out[0], re, re.moved);
+        addAcross(out[1], im, im.moved);
+    } else {
+        // j w (X_a - X_b) on row a, its negative on row b.
+        addAcross(out[0], im, -omega * im.moved);
+        addAcross(out[1], re, omega * re.moved);
     }
 }
 
@@ -237,14 +241,31 @@ fn isHandWritten(batch: core.circuit.Batch) bool {
     return device.handWrittenOf(device.kindOf(batch)) != null;
 }
 
+/// The stamp of a resistor or a capacitor at the volts `x`.
+fn stampOf(circuit: *const Circuit, parameter: Parameter, x: []const f64) Stamp {
+    const row = parameter.row;
+    const a, const b = switch (parameter.kind) {
+        .resistor => .{ circuit.resistors.a[row], circuit.resistors.b[row] },
+        .grounded_capacitor => .{ circuit.grounded_capacitors.node[row], core.circuit.ground },
+        .coupling_capacitor => .{ circuit.coupling_capacitors.a[row], circuit.coupling_capacitors.b[row] },
+        .source, .instance_field, .card_field, .named => unreachable,
+    };
+    const drop = voltageOf(x, a) - voltageOf(x, b);
+    if (parameter.kind != .resistor) return .{ .a = a, .b = b, .moved = drop };
+    // d((v_a - v_b) G) / dR with G = 1 / R: -(v_a - v_b) G^2.
+    const siemens = circuit.resistors.siemens[row];
+    return .{ .a = a, .b = b, .moved = -drop * siemens * siemens };
+}
+
 /// Node `node`'s entry of a plane of unknowns; zero for ground.
 fn voltageOf(x: []const f64, node: NodeId) f64 {
     return if (node == core.circuit.ground) 0 else x[node.index()];
 }
 
-/// Adds `value` to node `node`'s entry of `out`; nothing for ground.
-fn addAt(out: []f64, node: NodeId, value: f64) void {
-    if (node != core.circuit.ground) out[node.index()] += value;
+/// Adds `value` to row `a` of `out` and takes it from row `b`; nothing for ground.
+fn addAcross(out: []f64, stamp: Stamp, value: f64) void {
+    if (stamp.a != core.circuit.ground) out[stamp.a.index()] += value;
+    if (stamp.b != core.circuit.ground) out[stamp.b.index()] -= value;
 }
 
 // ---- tests ----

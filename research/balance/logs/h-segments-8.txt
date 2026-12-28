@@ -1,0 +1,65 @@
+deck                                        kind            n    S rounds krylov  evals  check   Minstr transf.  said
+BSIM4 switch on 20f, 8                      switched        7   65     30    444   1950   2252    189.0    1.45  not kept: v(x) is off by 14.2%
+BSIM4 switch on 20f, 32                     switched        7  129    100   1733  12900      0   1904.8    2.20  NOT COMPLETE
+BSIM4 switch on 20f, 64                     switched        7  257     15    265   3855   2634   1012.6    2.52  not kept: v(x) is off by 4.3%
+BSIM4 switch on 100f, 8                     switched        7   65      8    141    520   2217     78.2    1.11  not kept: v(x) is off by 3.6%
+BSIM4 switch on 100f, 32                    switched        7  129      8    127   1032   2357    167.4    1.84  not kept: v(x) is off by 4.6%
+BSIM4 switch on 100f, 64                    switched        7  257      9    124   2313   2609    494.0    2.41  
+BSIM4 switch on 1p, 8                       switched        7   65      6     69    390   2214     52.0    0.82  not kept: v(ck) is off by 0.8%
+BSIM4 switch on 1p, 32                      switched        7  129      6     47    774   2341     82.9    1.37  
+BSIM4 switch on 1p, 64                      switched        7  257      5     39   1285   2599    184.8    2.03  
+1 fF through 1 mS, 8                        pumped          5   65      5     88    325   2365     38.2    1.01  not kept: v(x) is off by 36.0%
+1 fF through 1 mS, 32                       pumped          5  129      5    107    645   2522    101.7    1.82  not kept: v(x) is off by 35.7%
+1 fF through 1 mS, 64                       pumped          5  257      5    117   1285   2824    328.7    2.45  not kept: v(x) is off by 33.6%
+1 pF through 1 mS, 8                        pumped          5   65      4     57    260   2210     30.2    0.83  
+1 pF through 1 mS, 32                       pumped          5  129      4     46    516    297     38.9    2.05  
+clocked pair, 8                             switched       12   65      8    102    520   2643    116.7    0.92  
+clocked pair, 32                            switched       12  129      8     83   1032    392    161.6    2.13  
+ring mixer, 8                               mixer          16   65     13     84    845    207     59.4    1.99  
+ring mixer, 32                              mixer          16  129     13     70   1677    369    181.8    2.13  
+switched capacitor, 8                       switched        7   65      4     31    260    197     11.5    1.65  
+switched capacitor, 32                      switched        7  129      4     31    516    363     33.3    2.26  
+rectifier, slow output, 8                   rectifier       4   65     14     78    910    203     20.2    1.36  
+rectifier, slow output, 32                  rectifier       4  129     15     85   1935    390     68.8    1.71  
+rectifier, slow output, 64                  rectifier       4  257     14     79   3598    759    223.5    1.94  
+linear, 8                                   linear          5   65      2      2    130      0      1.6    0.57  
+linear, 32                                  linear          5  129      2      2    258      0      5.5    0.63  
+linear, 5 ns of 1 us, 8                     linear          3   65      2      0    130   2184     10.7    0.00  not kept: v(b) is off by 17.4%
+linear, 5 ns of 1 us, 32                    linear          3  129      2      2    258   2312     14.7    0.14  not kept: v(b) is off by 5.2%
+linear, 5 ns of 1 us, 64                    linear          3  257      2      2    514   2568     28.9    0.29  not kept: v(b) is off by 0.5%
+linear, half of 1 us, RC of 10 us, 8        linear          3   65      2      2    130   2184     10.7    0.05  not kept: v(a) is off by 1.1%
+linear, half of 1 us, RC of 10 us, 32       linear          3  129      2      2    258   2312     14.7    0.14  not kept: v(a) is off by 0.5%
+linear, half of 1 us, RC of 10 us, 64       linear          3  257      2      2    514   2568     28.9    0.29  not kept: v(a) is off by 0.3%
+linear, ringing at Q 10, 8                  linear          5   65      2      2    130   2184     13.3    0.07  not kept: i(v1) is off by 0.4%
+linear, ringing at Q 10, 32                 linear          5  129      2      2    258   2312     18.0    0.19  
+linear, ringing at Q 10, 64                 linear          5  257      2      2    514    518     23.5    0.59  
+limiter driven at twice the tone, 8         limiter         3   65      3      3    195   2198     15.5    0.05  not kept: v(x) is off by 1.4%
+limiter driven at twice the tone, 32        limiter         3  129      3      3    387   2326     21.2    0.15  not kept: v(x) is off by 0.7%
+Gilbert cell, 8                             mixer          18   65      8     38    520    207     36.2    1.66  
+Gilbert cell, 32                            mixer          18  129      8     38   1032    372    101.3    2.34  
+LC oscillator, 8                            oscillator      2   65      2     18    130   2186     54.6    0.06  
+LC oscillator, 32                           oscillator      2  129      2     18    258    262     52.0    0.24  
+corpus current_driven_rc, 4                 corpus          3   65      2      2    130      0      1.3    0.42  
+corpus dc_offset, 8                         corpus          3   65      2      2    130      0      1.3    0.40  
+corpus diode_clipper, 32                    corpus          3  129     13    110   1677    281     51.4    2.22  
+corpus diode_rectifier_rc, 32               corpus          5  129     12     67   1548    298     59.8    1.94  
+corpus fast_rc, 8                           corpus          3   65      2      2    130      0      1.3    0.40  
+corpus lc_oscillator, 7                     corpus          2   65      2     16    130   2186     55.2    0.05  
+corpus negative_dc, 8                       corpus          3   65      2      2    130      0      1.3    0.40  
+corpus one_harmonic, 1                      corpus          3   65      2      2    130      0      1.2    0.43  
+corpus polynomial_2, 8                      corpus          4   65      3      3    195    199      3.2    0.32  
+corpus polynomial_3, 8                      corpus          4   65      3      3    195    199      3.3    0.32  
+corpus rc, 8                                corpus          3   65      2      2    130      0      1.3    0.40  
+corpus rc_amplitude, 8                      corpus          3   65      2      2    130      0      1.3    0.40  
+corpus ring_oscillator, 15                  corpus          9   65      3     43    195   2303    109.2    0.31  
+amplifier 10, 0.1 V                         amplifier       9   65      4      9    260    198      7.8    0.91  
+amplifier 1000, 0.1 V                       amplifier     449   65      4      9    260    194    321.4    1.10  
+amplifier 1000, 0.01 V                      amplifier     449   65      3      5    195    134    225.0    0.88  
+amplifier 1000, 0.3 V                       amplifier     449   65      6     19    390    190    488.0    1.54  
+amplifier 1000, 0.5 V                       amplifier     449   65      8     55    520    178    993.8    2.18  
+amplifier of 200, unlike                    amplifier     405   65      4      7    260    185    411.4    0.61  
+amplifier of 20, 40 wires each              wires         845   65      4      7    260    185    348.7    1.49  
+Gilbert cells, 50                           mixer         312   65      8     38    520    208    805.0    1.29  
+inverters, 6, at 1 GHz                      logic          10   65     14    105    910    202     67.0    1.38  
+inverters, 40, at 1 GHz                     logic          44   65     66    516   4290   2877   1827.6    1.09  
+buck                                        switched        8  129    100    524  12900      0    874.2    1.66  NOT COMPLETE

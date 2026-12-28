@@ -501,3 +501,10 @@ From 256 to 128 threads a tenth is won; below that nothing changes, so the proce
 - **What closed it (2026-12-23).** Saves at most 30% of the solve: dots, updates and waits (argued from the parts of an application, RTX 3070); one product with it in f32 takes 0.72 of f64's time (measured there).
 - **Reasoning.** It is a second way to solve with its own test for when it no longer fits. The first way had to stand before it.
 - **What would reopen it.** The paid run, if waits and dots are over a third of an application on an H100; it uses the same kernels.
+
+### card-domains Domains with a coarse solve in place of the held inverse: OPEN
+
+- **What.** The device-free matrix cut into domains of 256 rows that overlap, each inverted whole, all at once and on the card, with a coarse solve that joins them.
+- **The bound.** An H100 waits 7.6 of its 21.0 s on `layout_rw` for inverses that the host makes: at most 1.57 times, on circuits of that size alone. Domains of 1,024 rows would read 627 MB an application for today's 82.
+- **The count of 28 December 2026 is void.** Its transistors were drawn, not taken from a run, and even the whole inverse then took 77 to 236 applications where the core takes 7. It says nothing for or against.
+- **Independent:** the domains, lanes of one launch; the coarse solve waits for all of them. **Next.** Matrices dumped from a run, then `research/parallel/domains.py`; kill over 1.5 times the whole inverse's applications. On processors the family is closed (A1, N1, N3). [Record](../../../research/parallel/README.md).

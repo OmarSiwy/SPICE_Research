@@ -502,31 +502,32 @@ fn dense(gpa: Allocator, bench: Bench) !void {
 fn spectra(gpa: Allocator, bench: Bench) !void {
     const spectral = solver.steady.spectral;
     const entries = 1000;
+    var pool: exec.Pool = try .init(gpa, std.testing.io, 1);
+    defer pool.deinit(gpa);
     inline for (.{ 17, 65 }) |samples| {
         const plane = entries * samples;
         const memory = try gpa.alloc(f64, 4 * plane);
         defer gpa.free(memory);
         @memset(memory, 0.5);
-        var cos: [samples]f64 = undefined;
-        var sin: [samples]f64 = undefined;
-        const roots: spectral.Roots = .{ .cos = &cos, .sin = &sin };
+        var table: [spectral.Roots.size(samples)]f64 = undefined;
+        const roots: spectral.Roots = .{ .samples = samples, .table = &table };
         roots.fill();
-        const Context = struct { roots: spectral.Roots, memory: []f64 };
-        const context: Context = .{ .roots = roots, .memory = memory };
+        const Context = struct { pool: *exec.Pool, roots: spectral.Roots, memory: []f64 };
+        const context: Context = .{ .pool = &pool, .roots = roots, .memory = memory };
         const harmonics = (samples + 1) / 2;
         bench.time(std.fmt.comptimePrint("spectral/forwardReal/S{d}", .{samples}), 4.0 * entries * harmonics * samples, &context, struct {
             fn body(c: *const Context) void {
-                spectral.forwardReal(c.roots, c.memory[0..plane], .{ .re = c.memory[plane..][0 .. entries * harmonics], .im = c.memory[2 * plane ..][0 .. entries * harmonics] });
+                spectral.forwardReal(c.pool, c.roots, c.memory[0..plane], .{ .re = c.memory[plane..][0 .. entries * harmonics], .im = c.memory[2 * plane ..][0 .. entries * harmonics] });
             }
         }.body);
         bench.time(std.fmt.comptimePrint("spectral/inverseReal/S{d}", .{samples}), 5.0 * entries * harmonics * samples, &context, struct {
             fn body(c: *const Context) void {
-                spectral.inverseReal(c.roots, .{ .re = c.memory[plane..][0 .. entries * harmonics], .im = c.memory[2 * plane ..][0 .. entries * harmonics] }, c.memory[0..plane]);
+                spectral.inverseReal(c.pool, c.roots, .{ .re = c.memory[plane..][0 .. entries * harmonics], .im = c.memory[2 * plane ..][0 .. entries * harmonics] }, c.memory[0..plane]);
             }
         }.body);
         bench.time(std.fmt.comptimePrint("spectral/forward/S{d}", .{samples}), 8.0 * entries * samples * samples, &context, struct {
             fn body(c: *const Context) void {
-                spectral.forward(c.roots, .{ .re = c.memory[0..plane], .im = c.memory[plane..][0..plane] }, .{ .re = c.memory[2 * plane ..][0..plane], .im = c.memory[3 * plane ..] });
+                spectral.forward(c.pool, c.roots, .{ .re = c.memory[0..plane], .im = c.memory[plane..][0..plane] }, .{ .re = c.memory[2 * plane ..][0..plane], .im = c.memory[3 * plane ..] });
             }
         }.body);
     }

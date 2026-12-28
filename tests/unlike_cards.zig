@@ -18,6 +18,8 @@ const cards = @import("fixtures/models/circuits.zig").cards;
 const NodeId = core.circuit.NodeId;
 const Parameter = device.Parameter;
 
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+
 /// What the two transistors of an inverter are made of.
 const Process = struct { kind: device.Kind, n: []const Parameter, p: []const Parameter, threshold: []const u8, volts: f64, length: f64 };
 
@@ -33,10 +35,13 @@ const processes = [_]Process{
 /// An odd count of each, so that vectors have elements left over.
 const stages = 27;
 
+/// What a run leaves, or takes from one that left it.
+const Beside = struct { keep: ?*run.Kept = null, beside: ?run.Beside = null };
+
 // ---- private ----
 
-/// `stages` inverters behind a pulse, each transistor of its own width and threshold, cards of one kernel `together` or a batch each.
-fn chain(gpa: std.mem.Allocator, process: Process, together: bool) !core.circuit.Circuit {
+/// `stages` inverters behind a pulse, each transistor of its own width and threshold, cards of one kernel `together` or a batch each. `off`: how far every threshold is, relatively.
+fn chain(gpa: std.mem.Allocator, process: Process, together: bool, off: f64) !core.circuit.Circuit {
     const ground = core.circuit.ground;
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = stages + 2, .name_bytes = 8 * stages, .voltage_sources = 2, .waveform_values = 7, .capacitors = stages, .batches = 2 * stages, .parts = 2 * stages });
     errdefer b.deinit();
@@ -61,7 +66,7 @@ fn chain(gpa: std.mem.Allocator, process: Process, together: bool) !core.circuit
                 .{ .name = "as", .value = width * process.length },
                 .{ .name = "pd", .value = 2 * (width + process.length) },
                 .{ .name = "ps", .value = 2 * (width + process.length) },
-                .{ .name = process.threshold, .value = threshold * (1 + 1e-3 * @as(f64, @floatFromInt(stage))) },
+                .{ .name = process.threshold, .value = threshold * (1 + off + 1e-3 * @as(f64, @floatFromInt(stage))) },
             });
             defer gpa.free(card);
             try testing.expect(device.joins(process.kind, card) != null);
@@ -74,12 +79,11 @@ fn chain(gpa: std.mem.Allocator, process: Process, together: bool) !core.circuit
 }
 
 /// Every number of a transient and of the operating point ahead of it, on `workers`.
-fn answer(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, workers: u32, pins: plan.Overrides) ![]const u8 {
+fn answer(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, workers: u32, pins: plan.Overrides, others: Beside) ![]const u8 {
     const gpa = testing.allocator;
-    const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
     var pool: exec.Pool = try .init(gpa, testing.io, workers);
     defer pool.deinit(gpa);
-    const report = try run.run(gpa, arena, testing.io, &pool, null, .{ .circuit = circuit, .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }}, .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 8e-9, .print_step = 1e-10 }} }, .machine = &machine, .overrides = pins });
+    const report = try run.run(gpa, arena, testing.io, &pool, null, .{ .circuit = circuit, .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }}, .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 8e-9, .print_step = 1e-10 }} }, .machine = &machine, .overrides = pins, .keep = others.keep, .beside = others.beside });
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
     try testing.expect(report.results[0].npoints > 20);
     return std.mem.sliceAsBytes(report.results[0].data);
@@ -94,24 +98,45 @@ test "transistors of a card each give in one batch, side by side, the bytes that
     defer arena.deinit();
     for (processes) |process| {
         errdefer std.debug.print("{t}\n", .{process.kind});
-        var apart = try chain(gpa, process, false);
+        var apart = try chain(gpa, process, false, 0);
         defer apart.deinit();
-        var together = try chain(gpa, process, true);
+        var together = try chain(gpa, process, true, 0);
         defer together.deinit();
         try testing.expectEqual(2 * stages, apart.batches.len);
         try testing.expectEqual(2, together.batches.len);
         // Without replay every transistor is evaluated at every iterate, and no plan reads the cells in another order.
-        const alone = try answer(arena.allocator(), &apart, 1, .{ .bypass = .none });
+        const alone = try answer(arena.allocator(), &apart, 1, .{ .bypass = .none }, .{});
         for ([_]exec.Width{ .w1, .w2, .w4, .w8 }) |width| for ([_]u32{ 1, 3 }) |workers| {
             errdefer std.debug.print("width {t}, {d} workers\n", .{ width, workers });
-            try testing.expect(std.mem.eql(u8, alone, try answer(arena.allocator(), &together, workers, .{ .bypass = .none, .model_width = width })));
+            try testing.expect(std.mem.eql(u8, alone, try answer(arena.allocator(), &together, workers, .{ .bypass = .none, .model_width = width }, .{})));
         };
         if (process.kind != .bsim4va) continue;
         // With it, those asleep and awake are others at every iterate, and those awake are taken together from anywhere in the batch.
-        const replayed = try answer(arena.allocator(), &together, 1, .{ .bypass = .budget, .model_width = .w1 });
+        const replayed = try answer(arena.allocator(), &together, 1, .{ .bypass = .budget, .model_width = .w1 }, .{});
         for ([_]exec.Width{ .w4, .w8 }) |width| for ([_]u32{ 1, 3 }) |workers| {
             errdefer std.debug.print("replayed, width {t}, {d} workers\n", .{ width, workers });
-            try testing.expect(std.mem.eql(u8, replayed, try answer(arena.allocator(), &together, workers, .{ .bypass = .budget, .model_width = width })));
+            try testing.expect(std.mem.eql(u8, replayed, try answer(arena.allocator(), &together, workers, .{ .bypass = .budget, .model_width = width }, .{})));
         };
+    }
+}
+
+test "a run that stands on another's layout has its own cards in every vector" {
+    // Oracle: the same circuit in a run that builds all of its own. The layout stood on is of cards whose thresholds are 2% off.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    for (processes) |process| {
+        errdefer std.debug.print("{t}\n", .{process.kind});
+        var first = try chain(gpa, process, true, 0.02);
+        defer first.deinit();
+        var second = try chain(gpa, process, true, 0);
+        defer second.deinit();
+        const alone = try answer(arena.allocator(), &second, 1, .{}, .{});
+        var kept: run.Kept = .{ .gpa = gpa };
+        defer kept.deinit();
+        const other = try answer(arena.allocator(), &first, 1, .{}, .{ .keep = &kept });
+        try testing.expect(!std.mem.eql(u8, alone, other));
+        try testing.expect(kept.serves());
+        try testing.expect(std.mem.eql(u8, alone, try answer(arena.allocator(), &second, 1, .{}, .{ .beside = .{ .kept = &kept } })));
     }
 }

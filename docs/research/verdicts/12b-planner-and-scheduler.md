@@ -201,3 +201,18 @@
 - **Evidence.** [ESpice 15, 6.](../sources/espice/15-design-sweeps.md#6-does-parallel-across-runs-always-beat-series). Added 2026-12-22 by the check: no row, verdict or topic held it.
 
 **2026-12-22, campaign (machine).** Not now. Saved unknowns first; matters for ensembles, not for one large circuit, where the waveform is 1 to 5% of a run. [report](../../../research/campaign/machine/REPORT.md)
+
+### search-surface A search on a surface through every measure: OPEN
+
+- **What.** Cubic radial functions and a plane through all points so far, for each measure and not for the score; a round of 16 asks where the surfaces say that the score is least, within several distances, and half of it around there.
+- **Counted, 28 December 2026,** four problems, ten starts each, the built search ported and checked by its 347 runs. To within 1% of the best on 16 cores: 4 runs' time for 19 (5 sizes), 22 for 111 (12), 49 for 167 (12 at five corners). On one core 64, 312 and 770 runs for 233, 1,449 and 2,565.
+- **Its line is missed.** At 12 sizes it reached from 8 starts of ten, for the last per cents of a curved valley need slopes; at 22 sizes it stopped at 0.25 to 0.42 where the built search goes on to 9e-5.
+- **Lesson.** The measures are smooth and their score is not: a surface of the score, which is what Bayesian optimization has, never came near.
+- **Independent:** the runs of a round, on cores. 256 a round, for a card, met its line: 2, 13.5 and 4 rounds for 9, 27 and 9. **Next.** Ten rounds of it, then the four ways of the built search. [Record](../../../research/parallel/README.md).
+
+### search-crowd A search by large generations: DISCARDED
+
+- **What.** CMA-ES with 16, 64 and 256 a generation; a Gaussian process of the score with 16 and 64 draws a round; the built search with four lengths of step a round.
+- **Counted, 28 December 2026.** CMA-ES reaches nearly always and late: 64, 350 and 512 runs' time on 16 cores at its best width, for 19, 111 and 167. The process of the score reached from 7 starts of 80. Four lengths of step cost 2 to 3 times the runs for no fewer rounds, and end worse at 12 sizes from nine starts of ten.
+- **A better answer?** On one problem of four: CMA-ES met every goal of `folded22` from two starts of ten, where the built search stops at a score of 9e-5. The line asked for two problems.
+- **On a card.** More rounds than the built search has, and no card runs these analyses. [Record](../../../research/parallel/README.md).

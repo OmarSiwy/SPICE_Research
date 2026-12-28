@@ -1,0 +1,8 @@
+deck                       n x S points | products, solved | one: products, solved, kept | ratio | errors: each, one
+Gilbert cell             18 x 129     41 |   410   41 |    88   12   77 |  0.21 | 2.5e-12 1.3e-13
+clocked pair             12 x 129     41 |  1231   41 |   333   14  320 |  0.27 | 2.7e-12 5.8e-14
+ring mixer               16 x 129     41 |  1558   41 |   193    7  187 |  0.12 | 3.7e-12 9.5e-12
+amplifier 10              9 x 129     41 |   246   41 |    33    7   27 |  0.13 | 1.5e-13 4.3e-14
+switched capacitor        7 x 129     41 |   345   41 |   163   18  146 |  0.47 | 4.4e-12 6.3e-14
+BSIM4 switch on 1p        7 x 129     41 |   681   41 |   162   10  153 |  0.24 | 4.9e-12 1.6e-12
+products over today's: 0.23 on the median

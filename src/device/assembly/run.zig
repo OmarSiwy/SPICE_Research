@@ -157,7 +157,10 @@ pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, re
 pub fn partsOf(batch: Batch, staged: *const Staged, width: exec.Width, lanes: u32) []const Part {
     const mixture = staged.mixture orelse return batch.parts;
     const is_shared = mixture.has_held or width.lanes() >= kernel.mixture.width and lanes % kernel.mixture.width != 0;
-    return if (is_shared and mixture.serves(batch)) &mixture.whole else batch.parts;
+    if (is_shared and mixture.serves(batch)) return &mixture.whole;
+    // One after the other a kernel reads each behind its `card`.
+    if (std.debug.runtime_safety) for (batch.parts) |part| assert(part.moved.which.len == 0);
+    return batch.parts;
 }
 
 /// Which card each element of `own`, one of `partsOf`, has, from element `first` of the batch on or at `elements`; nothing where all have `own.card`.

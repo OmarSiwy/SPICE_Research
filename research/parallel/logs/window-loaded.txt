@@ -1,0 +1,26 @@
+ring_100 | loop ms 1: 14.3, 4: 10.6, 8: 8.4, 16: 10.4 | window ms 8: 7.7, 16: 9.8
+  window 8: gain 1.08 on its team, 1.08 over the loop at its best; 6.2 to 10.7 ms; iterations 508, rounds 75, evaluations 590, steps 213, 0 against 0 rejected; 2.46 mV from the loop
+  window 16: gain 1.06 on its team, 0.86 over the loop at its best; 8.6 to 130.0 ms; iterations 508, rounds 42, evaluations 650, steps 213, 0 against 0 rejected; 2.46 mV from the loop
+logic_100 | loop ms 1: 34.1, 4: 20.1, 8: 19.9, 16: 21.4 | window ms 8: 23.3, 16: 19.4
+  window 8: gain 0.85 on its team, 0.85 over the loop at its best; 15.6 to 27.6 ms; iterations 1122, rounds 187, evaluations 1484, steps 422, 0 against 0 rejected; 0.30 mV from the loop
+  window 16: gain 1.10 on its team, 1.02 over the loop at its best; 17.1 to 25.9 ms; iterations 1122, rounds 109, evaluations 1707, steps 422, 0 against 0 rejected; 0.30 mV from the loop
+sram_100 | loop ms 1: 11.5, 4: 6.5, 8: 7.0, 16: 8.1 | window ms 8: 7.0, 16: 8.9
+  window 8: gain 1.00 on its team, 0.93 over the loop at its best; 4.6 to 12.3 ms; iterations 346, rounds 65, evaluations 493, steps 140, 2 against 2 rejected; 0.13 mV from the loop
+  window 16: gain 0.91 on its team, 0.73 over the loop at its best; 7.9 to 14.1 ms; iterations 346, rounds 45, evaluations 631, steps 140, 2 against 2 rejected; 0.13 mV from the loop
+sampler_100 | loop ms 1: 21.2, 4: 14.2, 8: 15.0, 16: 15.1 | window ms 8: 12.6, 16: 17.6
+  window 8: gain 1.19 on its team, 1.12 over the loop at its best; 12.2 to 15.4 ms; iterations 622, rounds 104, evaluations 820, steps 258, 0 against 0 rejected; 0.20 mV from the loop
+  window 16: gain 0.86 on its team, 0.80 over the loop at its best; 12.7 to 42.6 ms; iterations 622, rounds 62, evaluations 974, steps 258, 0 against 0 rejected; 0.20 mV from the loop
+ring_1k | loop ms 1: 63.9, 4: 41.6, 8: 42.1, 16: 43.2 | window ms 8: 43.6, 16: 53.5
+  window 8: gain 0.96 on its team, 0.95 over the loop at its best; 41.2 to 48.7 ms; iterations 508, rounds 75, evaluations 590, steps 213, 0 against 0 rejected; 0.00 mV from the loop
+  window 16: gain 0.81 on its team, 0.78 over the loop at its best; 47.5 to 65.1 ms; iterations 508, rounds 42, evaluations 650, steps 213, 0 against 0 rejected; 0.00 mV from the loop
+logic_1k | loop ms 1: 169.2, 4: 127.8, 8: 118.0, 16: 130.6 | window ms 8: 146.9, 16: 197.6
+  window 8: gain 0.80 on its team, 0.80 over the loop at its best; 145.2 to 243.3 ms; iterations 1180, rounds 209, evaluations 1655, steps 422, 0 against 0 rejected; 0.00 mV from the loop
+  window 16: gain 0.66 on its team, 0.60 over the loop at its best; 174.6 to 372.3 ms; iterations 1180, rounds 124, evaluations 1964, steps 422, 0 against 0 rejected; 0.00 mV from the loop
+sram_1k | loop ms 1: 52.3, 4: 35.8, 8: 35.6, 16: 35.9 | window ms 8: 36.3, 16: 37.0
+  window 8: gain 0.98 on its team, 0.98 over the loop at its best; 34.5 to 36.7 ms; iterations 343, rounds 63, evaluations 475, steps 140, 2 against 2 rejected; 0.00 mV from the loop
+  window 16: gain 0.97 on its team, 0.96 over the loop at its best; 32.6 to 49.6 ms; iterations 343, rounds 40, evaluations 544, steps 140, 2 against 2 rejected; 0.00 mV from the loop
+sampler_1k | loop ms 1: 111.9, 4: 65.7, 8: 60.7, 16: 66.6 | window ms 8: 63.5, 16: 76.0
+  window 8: gain 0.96 on its team, 0.96 over the loop at its best; 60.7 to 74.3 ms; iterations 653, rounds 105, evaluations 830, steps 258, 0 against 0 rejected; 0.00 mV from the loop
+  window 16: gain 0.88 on its team, 0.80 over the loop at its best; 57.4 to 149.4 ms; iterations 653, rounds 67, evaluations 1072, steps 258, 0 against 0 rejected; 0.00 mV from the loop
+kill line at 8 (1.5x over the loop on the same team on 4 of the 8): not met, 0: 
+kill line at 16 (1.5x over the loop on the same team on 4 of the 8): not met, 0: 

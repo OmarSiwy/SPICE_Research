@@ -91,6 +91,10 @@ OUT = [
     ("A stretch of charges reads its own columns", False, "src/device/assembly/step_charges.zig", "        const from = std.sort.partitionPoint(T, listed, first, struct {", "        if (end > first) return listed;\n        const from = std.sort.partitionPoint(T, listed, first, struct {"),
     ("Whose cell it is, by halving", False, "src/device/assembly/stage.zig", "        while (high - low > 1) {\n            const middle = (low + high) / 2;\n            if (layout.offsets[middle].first_cell <= cell_) low = middle else high = middle;\n        }", "        while (low + 1 < high and layout.offsets[low + 1].first_cell <= cell_) low += 1;\n        high = low;"),
     ("The circuit of the question runs", False, "tools/spice.zig", "        defer if (deck.searches()) {", "        defer if (passes.len > 0) {"),
+    ("Transforms of a period by packed tables, in lanes", True, "src/solver/steady/spectral.zig", "const width = 16;", "const width = 2;"),
+    ("A layout's start without its wires", False, "src/operating_point/late.zig", "if (!rests and !raised and afloat.always and", "if (false and !rests and !raised and afloat.always and"),
+    ("Shooting by products with the period's map", True, "src/analysis/pss.zig", "        update.start(mismatch, context.pool, context.width);\n", "        for (0..n) |_| _ = flow.carry(context, periods, mismatch, last_stretch, false);\n        update.start(mismatch, context.pool, context.width);\n"),
+    ("One space of answers for a sweep about a period", True, "src/periodic/sweep.zig", "const first_round = 8;", "const first_round = 1 << 20;"),
     # What a card a transistor costs beside alike ones (UC2).
     ("Small cards of one kernel in one batch", True, "src/frontend/joining.zig", "const whole = 8;", "const whole = 0;"),
     ("Unlike cards in one vector", True, "src/", ("device/assembly/run.zig|    const is_shared = mixture.has_held or width.lanes() >= kernel.mixture.width and lanes % kernel.mixture.width != 0;", "frontend/cards.zig|const whole_max = 1000;"),

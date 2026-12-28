@@ -10,7 +10,7 @@
 //! - `pub const Names = struct`: what the deck calls the elements the core numbers.
 //!     - `pub fn of(all: *const Names, called: []const u8) ?Part`
 //!     - `pub fn find(all: *const Names, arena: Allocator, asked: []const []const u8) Allocator.Error![]const ?[2]u32`
-//! - `pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8) Allocator.Error!Result`
+//! - `pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8, parts: ?Asked) Allocator.Error!Result`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -142,8 +142,9 @@ const noises = [_]struct { []const u8, []const u8, []const []const u8 }{
 const dotted = [_][]const u8{ "bsim3", "bsim4va", "b3soi" };
 
 /// A copy of `result` with the deck's names in place of the core's numbers
-/// and without the columns that are the reader's own or start with `without`.
-pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8) Allocator.Error!Result {
+/// and without the columns that are the reader's own or start with `without`;
+/// of a noise's parts those in `parts`, all of them for null.
+pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8, parts: ?Asked) Allocator.Error!Result {
     var columns: std.ArrayList(usize) = .empty;
     for (result.varnames, 0..) |column, at| {
         if (std.mem.findScalar(u8, column, hidden) != null) continue;
@@ -160,7 +161,7 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
         return .{ .plotname = try arena.dupe(u8, result.plotname), .varnames = try arena.dupe([]const u8, &.{first}), .is_complex = true, .npoints = 0, .data = &.{} };
     }
     var copy = try plots.picked(arena, result, columns.items);
-    if (std.mem.find(u8, result.plotname, "oise") != null or std.mem.find(u8, result.plotname, "NOISE") != null) copy = try parted(arena, names, copy);
+    if (std.mem.find(u8, result.plotname, "oise") != null or std.mem.find(u8, result.plotname, "NOISE") != null) copy = try parted(arena, names, copy, parts);
     if (std.mem.startsWith(u8, result.plotname, "Sensitivity")) {
         // By the ohms a card says, where the core has it by those the resistor has.
         const data = try arena.dupe(f64, copy.data);
@@ -192,8 +193,9 @@ fn noiseOf(arena: Allocator, model: []const u8, label: []const u8, nth: usize) A
 }
 
 /// A noise with its parts as ngspice has them: under its names, those of one name in one element summed; the core's are squares,
-/// ngspice's in the unit of the whole; and behind them per element the whole of its parts, `onoise_d1`.
-fn parted(arena: Allocator, names: *const Names, result: Result) Allocator.Error!Result {
+/// ngspice's in the unit of the whole; and behind them per element the whole of its parts, `onoise_d1`. Of all these only
+/// what is in `wanted`, where that is given.
+fn parted(arena: Allocator, names: *const Names, result: Result, wanted: ?Asked) Allocator.Error!Result {
     const stride = result.varnames.len;
     // Per column where it goes, and the whole it is a part of, counted from one.
     const into = try arena.alloc(usize, stride);
@@ -238,7 +240,12 @@ fn parted(arena: Allocator, names: *const Names, result: Result) Allocator.Error
     var copy = result;
     copy.varnames = varnames.items;
     copy.data = data;
-    return copy;
+    const few = wanted orelse return copy;
+    var columns: std.ArrayList(usize) = .empty;
+    for (varnames.items, 0..) |name, at| {
+        if (few.get(name) != null or !(parts.contains(name) or wholes.contains(name))) try columns.append(arena, at);
+    }
+    return plots.picked(arena, copy, columns.items);
 }
 
 /// Whether an unknown of `element` is a current its deck can ask for: that

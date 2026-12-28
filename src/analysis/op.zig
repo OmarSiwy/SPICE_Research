@@ -122,17 +122,13 @@ pub fn run(
     assert(outcome.iterations.len == outcome.converged.len);
     assert(outcome.continuation.len == outcome.converged.len);
 
-    const gathered = probe.begin(site.io, site.ledger);
-    var batch: Batch(T) = try .init(gpa, context, count);
+    // A point that holds a node has a way of its own.
+    const first = table[lanes.parameterRow(0)];
+    const is_plain = count == 1 and first.nodesets.len + first.held.len == 0;
+    const start = if (is_plain and outcome.starts.len > 0) outcome.starts[lanes.rows[0].index() * n ..][0..n] else &.{};
+    const nearby = if (start.len > 0 and !std.math.isNan(start[0])) try operating_point.near.solve(T, gpa, context, first, start) else null;
+    var batch: Batch(T) = nearby orelse try fromNothing(T, gpa, context, lanes, table);
     errdefer batch.deinit(gpa);
-    const points = try gpa.alloc(Params, count);
-    defer gpa.free(points);
-    for (points, 0..) |*point, lane| point.* = table[lanes.parameterRow(lane)];
-    try batch.prepare(gpa, context, points);
-    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
-
-    batch.stampStepSize(context);
-    try batch.solve(gpa, context);
 
     const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |row, lane| {
@@ -145,6 +141,30 @@ pub fn run(
         outcome.continuation[row.index()] = record;
         assert(outcome.converged[row.index()] == (record.converged_on != null));
     }
-    batch.deinit(gpa);
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * n * @sizeOf(f64));
+    // Whether other runs may start here.
+    if (is_plain and outcome.alone.len > 0 and outcome.converged[lanes.rows[0].index()]) {
+        outcome.alone[lanes.rows[0].index()] = batch.ladder.records[0].undecided.cells == 0 and try operating_point.near.isAlone(T, gpa, context, first, batch.x[0..n]);
+    }
+    batch.deinit(gpa);
+}
+
+// ---- private ----
+
+/// Every lane of `lanes` at its point of `table`, solved on the way that needs no other point. The caller must `deinit` the batch.
+fn fromNothing(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params) Allocator.Error!Batch(T) {
+    const site = context.site;
+    const count = lanes.count();
+    const gathered = probe.begin(site.io, site.ledger);
+    var batch: Batch(T) = try .init(gpa, context, count);
+    errdefer batch.deinit(gpa);
+    const points = try gpa.alloc(Params, count);
+    defer gpa.free(points);
+    for (points, 0..) |*point, lane| point.* = table[lanes.parameterRow(lane)];
+    try batch.prepare(gpa, context, points);
+    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
+
+    batch.stampStepSize(context);
+    try batch.solve(gpa, context);
+    return batch;
 }

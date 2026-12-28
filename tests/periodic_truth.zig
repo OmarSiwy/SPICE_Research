@@ -20,7 +20,6 @@ const solver = @import("solver");
 const analyses = @import("analyses");
 const bench = @import("fixtures/periodic.zig");
 const Circuit = core.circuit.Circuit;
-const Moved = solver.steady.shooting.Moved;
 const pss = analyses.Module(.pss);
 
 /// A host with no card: every plan runs on the CPU.
@@ -43,6 +42,10 @@ const Before = struct {
 /// The share of `from_solved` that may be left: an update later the error is of second order.
 const left = 0.1;
 
+/// What may be left whatever was before, in volts: a tenth of `vntol`. With the march behind the mean (P18) the rectifier's
+/// balance is accepted after 14 rounds in place of 17, 7e-8 V from the solved one, on an answer 1.3e-3 V from the truth by its harmonics.
+const unasked = 1e-7;
+
 /// How much further from the truth than before a run may be, as a share: Newton's
 /// part and the steps' part of the error may cancel, and did on the rectifier's
 /// shooting, 0.64% further now with nothing of Newton's part left.
@@ -63,7 +66,6 @@ const Case = struct {
     settle: u32,
     start: pss.Start = .{ .operating_point = 0 },
     oscillator: ?pss.Oscillator = null,
-    moved: ?Moved = null,
     balance: Before,
     shooting: Before,
 };
@@ -112,7 +114,7 @@ fn steadyState(gpa: Allocator, arena: Allocator, circuit: *const Circuit, case: 
     const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{
         .circuit = circuit,
         .queries = &.{.{ .analysis = run.tagOf("pss"), .params = 0 }},
-        .parameters = .{ .op = &.{.{}}, .pss = &.{.{ .period = case.period, .steps = steps, .harmonics = harmonics, .start = case.start, .oscillator = case.oscillator, .moved = case.moved }} },
+        .parameters = .{ .op = &.{.{}}, .pss = &.{.{ .period = case.period, .steps = steps, .harmonics = harmonics, .start = case.start, .oscillator = case.oscillator }} },
         .accuracy = accuracy,
         .machine = &machine,
         .overrides = .{ .steady = steady },
@@ -231,45 +233,11 @@ test "harmonic balance and shooting at the default tolerances are no further fro
             const from_truth = distance(result, exact, case.nodes);
             errdefer std.debug.print("{s}, {t}: {e} V from the truth (before {e}), {e} V from the solved grid (before {e}), {d} and {d} iterations\n", .{ case.name, steady, from_truth, before.from_truth, from_solved, before.from_solved, report.iterations[0], report.steps[0].iterations });
             try testing.expect(from_truth <= (1 + cancelling) * before.from_truth + case.doubt);
-            try testing.expect(from_solved <= left * before.from_solved);
+            try testing.expect(from_solved <= @max(unasked, left * before.from_solved));
+            // The last step moves an oscillator's period too.
+            if (steady == .shooting) try testing.expectApproxEqRel(periodOf(full), periodOf(result), 1e-9);
             try testing.expect(report.iterations[0] <= before.iterations);
             try testing.expect(report.steps[0].iterations <= before.inner);
-        }
-    }
-}
-
-test "an orbit moved along its kept sensitivities and one run again from its moved start are equally near the solved one" {
-    // Oracle: the same grid solved fully, and `Before`: each way must leave under a tenth
-    // of what the dropped update left. Left to itself, a circuit this small keeps its
-    // sensitivities. The second way costs one more period and says so. The oscillator's
-    // period moves too.
-    const gpa = testing.allocator;
-    for ([_]usize{ 0, cases.len - 1 }) |index| {
-        var arena_state: std.heap.ArenaAllocator = .init(gpa);
-        defer arena_state.deinit();
-        const arena = arena_state.allocator();
-        var case = cases[index];
-        var circuit = try case.build(gpa);
-        defer circuit.deinit();
-        const full = (try steadyState(gpa, arena, &circuit, case, .shooting, case.steps, case.harmonics, solved)).results[0];
-        const free = try steadyState(gpa, arena, &circuit, case, .shooting, case.steps, case.harmonics, .{});
-        try testing.expectEqual(Moved.by_sensitivities, free.steps[0].moved.?);
-        for ([_]Moved{ .by_sensitivities, .by_period }) |way| {
-            case.moved = way;
-            const report = try steadyState(gpa, arena, &circuit, case, .shooting, case.steps, case.harmonics, .{});
-            const result = report.results[0];
-            try testing.expectEqual(way, report.steps[0].moved.?);
-            try testing.expectEqual(free.iterations[0], report.iterations[0]);
-            try testing.expectEqual(free.steps[0].accepted + if (way == .by_period) case.steps else 0, report.steps[0].accepted);
-            if (way == .by_sensitivities) try testing.expectEqualSlices(u64, @ptrCast(free.results[0].data), @ptrCast(result.data));
-            var worst: f64 = 0;
-            for (0..full.npoints) |point| for (0..case.nodes) |node| {
-                const at_node = point * full.varnames.len + 1 + node;
-                worst = @max(worst, @abs(full.data[at_node] - result.data[at_node]));
-            };
-            errdefer std.debug.print("{s}, {t}: {e} V from the solved grid\n", .{ case.name, way, worst });
-            try testing.expect(worst <= left * case.shooting.from_solved);
-            try testing.expectApproxEqRel(periodOf(full), periodOf(result), 1e-9);
         }
     }
 }

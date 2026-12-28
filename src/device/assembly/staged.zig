@@ -13,6 +13,7 @@
 //! - `pub const Staged = struct`: what one batch stages.
 //! - `pub const Place = struct`, `pub const places_max`: where an output enters a plane.
 //! - `pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged`
+//! - `pub fn mixtureOf(arena: Allocator, batch: Batch) Allocator.Error!?*const Mixture`
 //! - `pub fn placesOf(record: *const abi.Layout, output: abi.Output, buffer: *[places_max]Place) []const Place`
 
 const std = @import("std");
@@ -72,6 +73,18 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
     return .{ .outputs = outputs[0..staged], .places = places, .place_counts = try countsOf(arena, record, outputs[0..staged]) };
 }
 
+/// What the cards of `batch` differ in, where it has several of a kernel, whose constants lie behind its model's words; else null. Slices live in `arena`.
+pub fn mixtureOf(arena: Allocator, batch: Batch) Allocator.Error!?*const Mixture {
+    const kind = device.kindOf(batch);
+    if (batch.parts.len < 2 or batch.instance_count == 0 or device.handWrittenOf(kind) != null) return null;
+    const model = device.modelOfKernel(kind);
+    if (model == kind) return null;
+    const record = device.layoutOf(kind);
+    const mixture = try arena.create(Mixture);
+    mixture.* = try .init(arena, batch, device.layoutOf(model).word_count + 1, record.word_count, record.limits_by_card);
+    return mixture;
+}
+
 /// Every place `output` of `record` enters: a current its own row, a charge
 /// each row its site is stamped in, a partial its column in those rows. An
 /// output of an unknown that floats with the record's reference is the
@@ -112,18 +125,6 @@ pub fn placesOf(record: *const abi.Layout, output: abi.Output, buffer: *[places_
 }
 
 // ---- private ----
-
-/// What the cards of `batch` differ in, where it has several of a kernel, whose constants lie behind its model's words.
-fn mixtureOf(arena: Allocator, batch: Batch) Allocator.Error!?*const Mixture {
-    const kind = device.kindOf(batch);
-    if (batch.parts.len < 2 or batch.instance_count == 0 or device.handWrittenOf(kind) != null) return null;
-    const model = device.modelOfKernel(kind);
-    if (model == kind) return null;
-    const record = device.layoutOf(kind);
-    const mixture = try arena.create(Mixture);
-    mixture.* = try .init(arena, batch, device.layoutOf(model).word_count + 1, record.word_count, record.limits_by_card);
-    return mixture;
-}
 
 /// The number of places of each of `outputs`.
 fn countsOf(arena: Allocator, record: *const abi.Layout, outputs: []const abi.Output) Allocator.Error![]const u16 {
