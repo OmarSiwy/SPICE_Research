@@ -58,6 +58,8 @@
 
 **2026-12-22, campaign (machine).** Take. One line in DECISIONS with the memo of solved stages. Shown expired. [report](../../../research/campaign/machine/REPORT.md)
 
+**2026-12-28.** Read to its claims: 1 walks a hierarchy and asks at each node whether the subcircuit's model values exist for its voltage state; 4 is the shared table of states. The later US 8,832,635 B2 (shown active to 2032-12-10) claims it for memory: groups of devices driven by a word line, values stored by the group's voltage state, others for idle groups. A circuit folded by its symmetry before the run ([rep-fold](04a-steps-and-skipping.md#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many)) has no voltage states, no groups and no stored values; r3-dedup among awake transistors has states. Nothing is concluded here; the owner decides.
+
 ### REF-P5 US 7,650,271 and transient noise: TAKEN
 
 - **What it is.** Random sources redrawn during a transient.

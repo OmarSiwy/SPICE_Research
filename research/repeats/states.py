@@ -1,10 +1,11 @@
-"""states.py <repeats.bin>...   how much of a run's evaluations and rows is the same numbers again.
+"""states.py [cardless] <repeats.bin>...   how much of a run's evaluations and rows is the same numbers again.
 
 The states that `dump.patch` writes in (each call of `linearize`: the iterate, and which transistors the replay's budget wakes); for each
 run, over all its calls: the evaluations, those left if every transistor of one card (and one set of its own fields) in one state were
 evaluated once, and the rows left if every node that sees the same transistors in the same states were assembled once. A state is the drain's, gate's and
 bulk's volts over the source, equal to the bit or in one box of an edge of 1 uV to 10 mV; a box parts some neighbours, so the counts are a little high.
-`moved`: how far a transistor had gone from the point of its last evaluation when it woke, the median and the tenth part: how wide a budget is."""
+`moved`: how far a transistor had gone from the point of its last evaluation when it woke, the median and the tenth part: how wide a budget is.
+`cardless` counts equal states of transistors whose cards differ as one: what the volts alone would allow."""
 import sys
 import numpy as np
 
@@ -40,7 +41,7 @@ def main(path):
             for _ in range(batches):
                 first, n, h, fields = map(int, take(np.uint64, 4))
                 for k in range(4): tape[k].append(take(np.uint32, n).astype(np.int64))
-                own = np.full(n, h, np.uint64)
+                own = np.full(n, 0 if 'cardless' in sys.argv else h, np.uint64)
                 for _ in range(fields): own = mix(own * A + take(np.float64, n).view(np.uint64))
                 card.append(own); lens.append(n)
             tape = [np.concatenate(t) for t in tape]; card = np.concatenate(card)
@@ -77,4 +78,5 @@ def main(path):
 
 np.seterr(over="ignore", invalid="ignore")
 print(f"{'run':18} {'devices':>7} {'cards':>6} {'calls':>6} {'evaluated':>10} {'awake':>6}  fewer " + " ".join(f"{('bits' if e == 0 else format(e, 'g') + ' V'):>8}" for e in EDGES))
-for path in sys.argv[1:]: main(path)
+for path in sys.argv[1:]:
+    if path != 'cardless': main(path)

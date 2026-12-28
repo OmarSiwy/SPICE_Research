@@ -17,3 +17,17 @@ How much of a circuit, and of a run, is the same numbers again; and what it take
 3. **Cost.** Compiled, the refinement takes at most 1% of a run's instructions on `logic_10k`, `digital_pll`, `sampler_10k` and `tran_chain_10k`, where it finds nothing.
 
 Missing line 1 closes the whole-circuit form, missing line 3 makes it an option that a deck asks for.
+
+## What came out
+
+Line 1 was missed as worded on 14 of 26 decks, by 1 uV to 40 mV, for two reasons; the eight held against a careful run are no further from it folded than whole; line 2 on `sram_10k`, `clock_tree` and the largest `.ac` and `.dc` decks; line 3 was met. The numbers and the reasons: verdict `rep-fold`. Logs, all of 28 December 2026, `main` 230f9ee8 on one core, instructions and not time:
+
+| Log | Of |
+|---|---|
+| `logs/classes.txt` | `quotient.py` over the coverage table's dumps but the four largest |
+| `logs/folded.txt` | `folded.py`, plain, `apart`, `merge` and `careful`; the netlists alone, without the reading and refining of the whole deck. `tree_odd_<n>` is the suite's clock tree of 6,666 transistors with n loads 1 fF off, `sram_10k_random` the memory with a random bit in each cell |
+| `logs/states.txt` | `states.py` over runs of the program with `dump.patch`: rows `awake`, `all` and `rows`, times fewer at each edge |
+| `logs/shares.txt` | where the cycles of those runs go, by function |
+| `logs/cost.txt` | `refine.c`, a refinement, and `same.c`, finding equal awake states |
+
+Run, with numpy: `python3 typed.py <coverage deck> > x.cir`, then `python3 folded.py <circuit-spice> <folder> x.cir`; `git apply dump.patch`, `zig build safe`, run a deck, `python3 states.py <folder>/repeats.bin`.

@@ -6,7 +6,7 @@ Two nodes stay in one class while each sees the same elements, of equal value, a
 class (the coarsest equitable partition). Then the equal nodes have equal volts at every time if they begin so, and the circuit with one
 element a class, its multiplier the class's size, has the same solution: every node equation is the full one times the class's size.
 `wiped` forgets every value but the model's kind, so it says what the wiring alone would allow. `off=n` puts n of the capacitors 1 fF off.
-In a dump a node's `start` or `nodeset` volts are part of its first colour. Sources of one waveform are equal elements; their volts hold their nodes apart."""
+In a dump a node's `start` or `nodeset` volts are part of its first colour. """
 import sys, time, zlib, random
 import numpy as np
 
@@ -77,6 +77,11 @@ def refine(elements, start, wiped):
         for node, volts in start.items():
             if node in ids: colour[ids[node]] = seed(volts)
     colour = mix(colour)
+    # A node that a source holds against ground is known: its colour is the source's waveform, whatever hangs on it, for its own equation only says the source's current.
+    held = np.zeros(n, bool); held[0] = True
+    for kind, type_, to in zip(kinds, types, ends):
+        if kind[0] == "v" and 0 in to and to[0] != to[1]:
+            node = max(to); held[node] = True; colour[node] = mix(salt[type_:type_ + 1] + np.uint64(to[0] == 0))[0]
     # Elements of one count of terminals together.
     groups = []
     symmetric = np.array([k in SYMMETRIC for k in kinds])
@@ -100,8 +105,7 @@ def refine(elements, start, wiped):
             for j in range(to.shape[1]):
                 np.add.at(seen, to[:, j], mix(h + np.uint64(0 if s else j + 1)))
         new = mix(colour * np.uint64(3) + mix(seen))
-        # Ground and what a source holds are known; they keep their colour like any other, for their equation says nothing.
-        new[0] = colour[0]
+        new[held] = colour[held]
         now = len(np.unique(new))
         if now == classes: break
         colour, classes = new, now
