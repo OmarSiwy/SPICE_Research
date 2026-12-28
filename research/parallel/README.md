@@ -79,6 +79,10 @@ Instructions a run (`logs/counts.txt`, one thread, tree 67e62320), and the floor
 
 - **What a slope costs beside its point**, est. from the counts: 0.075 M at rest, 0.05 for the cards of two transistors, 0.1 for the three or four
   frequencies that the measures read: 3% of a run of 7.06 M. So 1.5 runs for a point with 22 slopes is dear, and no derivative of a model is wanted.
+- **Measured, 28 December** (`slopes.py`, `logs/slopes.txt`; instructions, one thread): 1.19 runs with 5 slopes, 1.40 with 12, 1.67 with 22; one slope is 3.2% of a
+  run of 7.3 M, 2.9% of one of 12.5 M. Of a slope's 0.24 M the two evaluations with their solves are 0.093, the noise's sources 0.044, a card
+  set up again 0.060, the phasors and the adjoint 0.023. The expressions are not in it. At `climb`'s step, a thousandth, the worst of 195 slopes is
+  4% off a whole run's, at a hundredth of that step 0.035% (`logs/slopes-1e-5.txt`): no tolerance of a run stands in it, so it may be short.
 - **Trying four lengths of step at once** (`climb-t4`): 2 to 3 times the runs, no fewer rounds but on `miller5`, and on `miller12` a worse end nine
   times of ten.
 - **What surprised us:** a model of each *measure* is worth far more than one of the score. Bayesian optimization, which sees the score alone, never

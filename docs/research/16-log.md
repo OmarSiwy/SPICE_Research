@@ -7,6 +7,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in, on `build-runs`: the runs of a deck stand on the first one's pattern, orders and tables | a Monte Carlo at rest 0.85 and 0.82 of the instructions with 8 and 666 transistors, in `.ac` 0.96, a search 0.97; the same bytes at 1, 4 and 16 threads | KR14, run-beside |
+| measured: a point of a search with all its slopes, on the point's own factors | 1.19, 1.40 and 1.67 runs with 5, 12 and 22 sizes, where 1.5 was assumed and 2.2 closes it; a slope is 3% of its run | run-beside, `research/parallel/slopes.py` |
 | decided: a `.noise` file holds the spectra and the totals; the share of a single source only where the deck names it or asks for all, as ngspice | the owner left it to the lead, 28 December, 12:45 ("do what is best long-term"): small files, 0.45 of the instructions at 10,000 devices, no surprise for who comes from ngspice; not built before all research paths are in | `noise-singles` |
 | open, to be built: an operating point begun from the circuit without its wires | over six orders of the elements `digital_pll` 4.2 to 10.2 and `caravel_clocking` 2.5 to 2.8 times fewer instructions for the point, 2.59 and 1.79 for the transients as they stand; `layout_rw`'s point is found, where none ended in 1,500 s | rep-start, `research/near` |
 | fault: the settling leaves the charge of an island wrong in some orders of the elements | `n446` of `digital_pll` at 3.488 V beside a supply of 1.2 V in one order of six by the driver, 2.6 to 5.0 mV off in three of nine by the command, `complete` each time | `ISSUES.md`, `research/near/logs/orders.txt`, `level.txt` |
