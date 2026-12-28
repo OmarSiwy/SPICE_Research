@@ -206,7 +206,9 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** A window needs predictions many steps ahead; see [r5w-pred](04b-parallel-in-time.md#r5w-pred-better-guesses-for-far-steps-discarded).
 - **Evidence.** measured. [DECISIONS T12](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [r5 timeloop 3. The deaths](../sources/r5/timeloop/REPORT.md#3-the-deaths-worth-knowing); [r3 prelayout 2. Newton-level](../sources/r3/prelayout/REPORT.md#2-newton-level-modes-measured-here). Code: `src/analysis/tran.zig`.
 
-### r5t-C5 Quadratic prediction: OPEN: re-judge
+### r5t-C5 Quadratic prediction: DISCARDED
+
+**2026-12-28, judged again in the core, as this page asked: out by its line.** By the parabola through the last three points where all lie on this side of the last corner, the updated point published, five tolerances, 29 circuits. At its best, half the bend: 0.967 of the work on 19 circuits of 600 transistors and more, 0.95 asked; `asap7_500` 1.07, `tran_post_2k` 1.08; the error over 1.02 on two. Where it helps it helps by 3 to 17% (`drawn_10k` 0.83). 1,000 FinFETs, 3.69 iterations a step and the most to win, take 1.06 to 1.13 of them. *What a perfect guess would give,* two iterations a step: at most 24 to 32% on logic and the PLL, 45% on FinFETs, 34 and 38% on an ECL chain and an SOI ring, 2 to 20% on the other seven priced; so the campaign's "at most 1.4 times" becomes 1.47 on those of BSIM4 and 1.8 on FinFETs. A ring of 501 with 4.16 iterations a step was not priced. *Independent in it:* every unknown: lanes. [fewer-steps](../../../research/fewer-steps/README.md).
 
 **2026-12-22, campaign, both paths.** On a card: closed, counted: worse in a window: 374 waits against 252 on tran_chain_10k, 359 against 253 on ring_1k, 224 against 198 on logic_10k, level on sram_10k; a parabola carried up to 32 steps ahead leaves the waveform sooner than a line does.
 
