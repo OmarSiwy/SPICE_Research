@@ -20,3 +20,5 @@ The packages are cut by the files they touch, so all five are built at the same 
 **What every part brings:** a test seen red first, with its oracle named; its row in `docs/OPTIMIZATIONS.md` with the guard that fails when it is lost; its decision in `docs/DECISIONS.md`; the idea's status in `ideas.tsv` and a dated line in its verdict; what in it runs in parallel (rule 5 of `AGENTS.md`); nothing of `docs/BLOCKED_OPTIMIZATIONS.md`.
 
 **After these:** `run-lanes`, `hb-fast`, `small-static`; prototypes of `fs-ask`, `search-surface`, `hb-look`, `small-lanes`; and what the list of serial loops over independent work brings (`research/parallel/RULE.md`).
+
+**Behind them, the measurement once more, with one program:** the rows of `research/final`, the suite's circuits of size against ngspice, Xyce and VACASK (`spice-work/suite-clock`), their unlike twins and the two circuits at equal error (`spice-work/suite-clock-twins/run.sh <our program> <until>`, `spice-work/four-runs/equal.sh`). No table mixes two of our programs. The clock of 28 December with 230f9ee8 was stopped for that; the paper waits for this measurement.
