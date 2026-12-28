@@ -368,8 +368,18 @@ const Task = struct {
         }
         for (0..record.field_count) |field| elements.take(pointers[2 * n + field], stage.field(task.offsets, @intCast(field)));
         const width: u32 = task.width.lanes();
-        entries.limit(&.{ .inputs = @ptrCast(pointers.ptr), .outputs = pointers[n..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.at.len, .width = width });
-        entries.linearize(&.{ .inputs = @ptrCast(pointers[n..].ptr), .outputs = pointers[outputs..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.at.len, .width = width });
+        var first: usize = 0;
+        while (first < elements.at.len) {
+            const part = task.batch.partOf(@intCast(elements.at[first] / stage.lane_count));
+            const past = (part.first + part.count) * stage.lane_count;
+            // The elements ascend, so those of one card lie together.
+            const end = if (elements.at[elements.at.len - 1] < past) elements.at.len else for (elements.at[first..], first..) |element, at| {
+                if (element >= past) break at;
+            } else unreachable;
+            entries.limit(&.{ .inputs = @ptrCast(pointers.ptr), .outputs = pointers[n..].ptr, .card = part.card.ptr, .first = first, .end = end, .width = width });
+            entries.linearize(&.{ .inputs = @ptrCast(pointers[n..].ptr), .outputs = pointers[outputs..].ptr, .card = part.card.ptr, .first = first, .end = end, .width = width });
+            first = end;
+        }
         if (task.closed()) |transistors| transistors.keep(reads == .blocks, elements.at, pointers[0..n], pointers[n..][0..n], pointers[outputs..]) else task.keep(reads, elements, made);
         for (0..n) |at| elements.give(task.unknown(stage.limited, at), pointers[n + at]);
         kernel.moved.mark(.{ .lanes = stage.moved_lanes, .elements = elements.at, .unknown_count = n }, @ptrCast(pointers.ptr), @ptrCast(pointers[n..].ptr), 0, elements.at.len);

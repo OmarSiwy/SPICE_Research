@@ -15,9 +15,10 @@
 //! Contents:
 //! - `pub fn gather(n: usize, plane: []f64, offsets: Offsets, layout: Layout, lane_count: u32, x: []const f64, pool: *exec.Pool) void`
 //! - `pub const Range = struct`: elements of a batch's columns.
+//!     - `pub fn within(range: Range, own: Part, lane_count: u32) ?Range`
 //! - `pub const Report = enum`: whether a linearize reports the lanes it moved.
 //! - `pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn shareOf(scratch: [][*]f64, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, width: exec.Width) kernel.library.Run`
+//! - `pub fn shareOf(scratch: [][*]f64, batch: Batch, card: []const f64, offsets: Offsets, stage: *Stage, range: Range, report: Report, width: exec.Width) kernel.library.Run`
 //! - `pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void`
 
@@ -31,13 +32,24 @@ const planes = @import("stage.zig");
 const staging = device.staging;
 const contract = device.contract;
 const Batch = core.circuit.Batch;
+const Part = core.circuit.Part;
 const Offsets = planes.Offsets;
 const Layout = planes.Layout;
 const Stage = planes.Stage;
 
 /// Elements `first .. end` of a batch's columns: instances times lanes,
 /// element `laneIndex(instance, lane, lane_count)`.
-pub const Range = struct { first: usize, end: usize };
+pub const Range = struct {
+    first: usize,
+    end: usize,
+
+    /// Those of the instances of `own`, a part of the batch; null for none.
+    pub fn within(range: Range, own: Part, lane_count: u32) ?Range {
+        const first = @max(range.first, @as(usize, own.first) * lane_count);
+        const end = @min(range.end, @as(usize, own.first + own.count) * lane_count);
+        return if (first < end) .{ .first = first, .end = end } else null;
+    }
+};
 
 /// Whether a `linearize` says which lanes its limited points left the iterate in.
 pub const Report = enum { nothing, moved };
@@ -131,10 +143,12 @@ pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, re
     if (stage.unlimited) assert(record.limits);
     if (device.handWrittenOf(kind)) |hand| switch (hand) {
         inline else => |model| linearizeBatch(model, batch, offsets, stage, range, report, pool, width),
-    } else kernel.library.run(pool, &.{shareOf(stage.columns, batch, offsets, stage, range, report, width)});
+    } else for (batch.parts) |own| if (range.within(own, stage.lane_count)) |part| {
+        kernel.library.run(pool, &.{shareOf(stage.columns, batch, own.card, offsets, stage, part, report, width)});
+    };
 }
 
-/// What `linearize` runs of `range` of the production batch at `offsets`, as
+/// What `linearize` runs of `range` of the production batch at `offsets`, whose instances there have `card`, as
 /// its share of a run over many (`kernel.library.run`), its column pointers
 /// in `scratch`. For a model that limits, per chunk: its library's `limit`
 /// from the iterate and the previous point in `stage.limited` (which then
@@ -142,10 +156,10 @@ pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, re
 /// its `linearize` there, which carries its `f` back to the iterate along
 /// its `g` (`abi.Chunk.iterate`), as `kernel.limit.Shift` does for a
 /// hand-written model. Asserts that `scratch` holds `columnsNeeded`.
-pub fn shareOf(scratch: [][*]f64, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, width: exec.Width) kernel.library.Run {
+pub fn shareOf(scratch: [][*]f64, batch: Batch, card: []const f64, offsets: Offsets, stage: *Stage, range: Range, report: Report, width: exec.Width) kernel.library.Run {
     const kind = device.kindOf(batch);
     const record = device.layoutOf(kind);
-    if (!record.limits) return evaluationShare(scratch, batch, offsets, stage, range, width);
+    if (!record.limits) return evaluationShare(scratch, batch, card, offsets, stage, range, width);
     const entries = device.entriesOf(kind);
     const staged = stage.staged[offsets.batch];
     const columns: Pointers = .fill(scratch, record, stage.*, offsets, range.first, stage.limited, stage.state.committed, @intCast(staged.outputs.len));
@@ -155,7 +169,7 @@ pub fn shareOf(scratch: [][*]f64, batch: Batch, offsets: Offsets, stage: *Stage,
         .iterate = columns.iterate(),
         .moved = if (report == .moved) flagsOf(stage, range, record.unknown_count) else null,
         .places = if (staged.places.len == 0) null else staged.places.ptr,
-        .card = batch.card.ptr,
+        .card = card.ptr,
         .count = range.end - range.first,
         .width = width,
         .outputs = record.linearize_count,
@@ -201,7 +215,7 @@ pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void {
     } else {
         const columns: Pointers = .fill(stage.columns, record, stage.*, offsets, 0, stage.limited, stage.state.committed, 0);
         for (0..count) |element| if (stage.junction_lanes[element % lanes]) {
-            device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = batch.card.ptr, .first = element, .end = element + 1 });
+            device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = batch.cardOf(@intCast(element / lanes)).ptr, .first = element, .end = element + 1 });
         };
     }
 }
@@ -331,7 +345,7 @@ fn runEvaluation(
 
 /// One production batch's library evaluation over `range` into its
 /// staging cells, as its share of a run, its column pointers in `scratch`.
-fn evaluationShare(scratch: [][*]f64, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, width: exec.Width) kernel.library.Run {
+fn evaluationShare(scratch: [][*]f64, batch: Batch, card: []const f64, offsets: Offsets, stage: *Stage, range: Range, width: exec.Width) kernel.library.Run {
     const kind = device.kindOf(batch);
     const record = device.layoutOf(kind);
     const entries = device.entriesOf(kind);
@@ -340,16 +354,16 @@ fn evaluationShare(scratch: [][*]f64, batch: Batch, offsets: Offsets, stage: *St
     return .{
         .evaluate = .{ .call = linearization(entries, stage.*), .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .places = if (staged.places.len == 0) null else staged.places.ptr,
-        .card = batch.card.ptr,
+        .card = card.ptr,
         .count = range.end - range.first,
         .width = width,
         .outputs = record.linearize_count,
     };
 }
 
-/// Where the elements of `range`, which is the whole batch where anybody asks, report the lanes they were moved in.
+/// Where the elements of `range`, which is whole instances where anybody asks, report the lanes they were moved in.
 fn flagsOf(stage: *Stage, range: Range, unknown_count: u8) kernel.moved.Flags {
-    assert(range.first == 0);
+    assert(range.first % stage.lane_count == 0);
     return .{ .lanes = stage.moved_lanes, .unknown_count = unknown_count };
 }
 
@@ -361,15 +375,19 @@ fn linearization(entries: *const device.abi.Evaluations, stage: Stage) kernel.li
 /// Runs one stateful production batch's library `accept` into the pending state plane.
 fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void {
     const record = device.layoutOf(kind);
-    var columns: Pointers = .fill(stage.columns, record, stage.*, offsets, 0, stage.unknowns, stage.state.committed, 0);
-    for (columns.pointers[columns.first_output..][0..record.state_count], 0..) |*column, index| {
-        column.* = stage.stateColumn(stage.state.pending, offsets, @intCast(index)).ptr;
+    for (batch.parts) |own| {
+        const first = @as(usize, own.first) * stage.lane_count;
+        if (own.count == 0) continue;
+        var columns: Pointers = .fill(stage.columns, record, stage.*, offsets, first, stage.unknowns, stage.state.committed, 0);
+        for (columns.pointers[columns.first_output..][0..record.state_count], 0..) |*column, index| {
+            column.* = stage.stateColumn(stage.state.pending, offsets, @intCast(index))[first..].ptr;
+        }
+        kernel.library.run(pool, &.{.{
+            .evaluate = .{ .call = device.entriesOf(kind).accept, .inputs = columns.evaluation(), .outputs = columns.outputs() },
+            .card = own.card.ptr,
+            .count = @as(usize, own.count) * stage.lane_count,
+            .width = width,
+            .outputs = record.linearize_count,
+        }});
     }
-    kernel.library.run(pool, &.{.{
-        .evaluate = .{ .call = device.entriesOf(kind).accept, .inputs = columns.evaluation(), .outputs = columns.outputs() },
-        .card = batch.card.ptr,
-        .count = @as(usize, offsets.instance_count) * stage.lane_count,
-        .width = width,
-        .outputs = record.linearize_count,
-    }});
 }

@@ -4,7 +4,7 @@
 //! devices' staged cells over whatever numbers the caller gave the entries,
 //! out. A transistor's 18 partials enter 72 places of 16 entries: the entries
 //! are what the pattern is made from, the places only choose among them.
-//! A pull map keeps the order every sum of the system has: batch by batch, output
+//! A pull map keeps the order every sum of the system has: card by card (`Circuit.parts`), output
 //! by output, instance by instance, place by place.
 //! Cites: build brief 4.3; Nagel 1975 eq. 3.28 (the source's incidences).
 //!
@@ -16,8 +16,8 @@
 //!     - `pub fn ends(entries: *const Entries) core.pattern.Ends`
 //!     - `pub fn charged(entries: *const Entries, gpa: Allocator, slots: []const u32) Allocator.Error![]u32`
 //!     - `pub fn pull(entries: *const Entries, memory: Allocator, starts_in: Allocator, gpa: Allocator, layout: assembly.Layout, circuit: *const Circuit, plane: Plane, kind: ValuePlane, slots: []const u32, slot_count: u32) Allocator.Error!PullMap`
-//!     - `pub fn fillFrom(entries: *const Entries, making: *Making, layout: assembly.Layout, batch: usize, plane: Plane, slots: []const u32) void`
-//!     - `pub fn countFrom(entries: *const Entries, making: *Making, batch: usize, plane: Plane, slots: []const u32) void`
+//!     - `pub fn fillFrom(entries: *const Entries, making: *Making, layout: assembly.Layout, part: core.circuit.Part, plane: Plane, slots: []const u32) void`
+//!     - `pub fn countFrom(entries: *const Entries, making: *Making, part: core.circuit.Part, plane: Plane, slots: []const u32) void`
 //!     - `pub fn closedColumn(entries: *const Entries, batch: usize, row: usize, line: usize, slots: []const u32) []const u32`
 //!     - `pub fn column(entries: *const Entries, batch: usize, source: assembly.Source, slots: []const u32) []const u32`
 //! - `pub fn rowPull(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane) Allocator.Error!PullMap`
@@ -104,7 +104,9 @@ pub const Making = struct {
     /// Every place of the outputs of `plane`, `f` or `q`, of the batches of
     /// `kind`, over the unknowns; without the batches that `left_out`, one a batch, says.
     pub fn addRows(making: *Making, comptime pass: Pass, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane, left_out: ?[]const bool) void {
-        for (circuit.batches, layout.staged, layout.offsets, 0..) |batch, staged, offsets, at| {
+        for (circuit.parts) |part| {
+            const at = part.batch;
+            const batch, const staged, const offsets = .{ circuit.batches[at], layout.staged[at], layout.offsets[at] };
             if (batch.plane != kind) continue;
             if (left_out) |out| if (out[at]) continue;
             const record = device.layoutOf(device.kindOf(batch));
@@ -113,10 +115,10 @@ pub const Making = struct {
                 var buffer: [assembly.places_max]assembly.Place = undefined;
                 const places = assembly.placesOf(record, output, &buffer);
                 switch (pass) {
-                    .count => for (places) |place| for (rowsOf(batch, layout, offsets, place.row)) |row| {
+                    .count => for (places) |place| for (rowsOf(batch, layout, offsets, place.row)[part.first..][0..part.count]) |row| {
                         if (row != circuit.unknown_count) making.starts[row + 1] += 1;
                     },
-                    .fill => for (0..offsets.instance_count) |instance| for (places) |place| {
+                    .fill => for (part.first..part.first + part.count) |instance| for (places) |place| {
                         const row = rowsOf(batch, layout, offsets, place.row)[instance];
                         if (row == circuit.unknown_count) continue;
                         making.give(row, .{ .cell = @intCast(layout.cell(.from(at), @intCast(index), @intCast(instance))), .negate = place.minus });
@@ -250,31 +252,32 @@ pub const Entries = struct {
     pub fn pull(entries: *const Entries, memory: Allocator, starts_in: Allocator, gpa: Allocator, layout: assembly.Layout, circuit: *const Circuit, plane: Plane, kind: ValuePlane, slots: []const u32, slot_count: u32) Allocator.Error!PullMap {
         var making: Making = try .init(starts_in, gpa, slot_count);
         defer making.deinit(gpa);
-        for (circuit.batches, 0..) |batch, at| if (batch.plane == kind) entries.countFrom(&making, at, plane, slots);
+        for (circuit.parts) |part| if (circuit.batches[part.batch].plane == kind) entries.countFrom(&making, part, plane, slots);
         try making.counted(memory);
-        for (circuit.batches, 0..) |batch, at| if (batch.plane == kind) entries.fillFrom(&making, layout, at, plane, slots);
+        for (circuit.parts) |part| if (circuit.batches[part.batch].plane == kind) entries.fillFrom(&making, layout, part, plane, slots);
         return making.made();
     }
 
-    /// Gives `making` the terms of batch `batch` in `plane`: output by output, instance by instance, place by place.
-    pub fn fillFrom(entries: *const Entries, making: *Making, layout: assembly.Layout, batch: usize, plane: Plane, slots: []const u32) void {
+    /// Gives `making` the terms of `part` in `plane`: output by output, instance by instance, place by place.
+    pub fn fillFrom(entries: *const Entries, making: *Making, layout: assembly.Layout, part: core.circuit.Part, plane: Plane, slots: []const u32) void {
+        const batch = part.batch;
         const stencil = &entries.stencils[batch];
         const instances: usize = stencil.instance_count;
         for (layout.staged[batch].outputs, 0..) |output, index| {
             if (output.plane != plane or instances == 0) continue;
             const places = stencil.places[stencil.place_starts[index]..stencil.place_starts[index + 1]];
             const first = layout.cell(.from(batch), @intCast(index), 0);
-            for (0..instances) |instance| for (places) |place| {
+            for (part.first..part.first + part.count) |instance| for (places) |place| {
                 making.give(slots[stencil.first + place.pair * instances + instance], .{ .cell = @intCast(first + instance), .negate = place.minus });
             };
         }
     }
 
     /// Counts them.
-    pub fn countFrom(entries: *const Entries, making: *Making, batch: usize, plane: Plane, slots: []const u32) void {
-        const stencil = &entries.stencils[batch];
+    pub fn countFrom(entries: *const Entries, making: *Making, part: core.circuit.Part, plane: Plane, slots: []const u32) void {
+        const stencil = &entries.stencils[part.batch];
         for (stencil.hits, 0..) |hits, pair| {
-            making.count(slots[stencil.first + pair * stencil.instance_count ..][0..stencil.instance_count], hits[@intFromBool(plane == .c)]);
+            making.count(slots[stencil.first + pair * stencil.instance_count + part.first ..][0..part.count], hits[@intFromBool(plane == .c)]);
         }
     }
 

@@ -313,11 +313,13 @@ fn graphsOf(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: ass
     defer gpa.free(known);
     var choices: Choices = .{};
     defer choices.deinit(gpa);
-    for (circuit.batches, layout.offsets, layout.staged, 0..) |batch, offsets, staged, index| {
+    for (circuit.parts) |part| {
+        const index = part.batch;
+        const batch, const offsets, const staged = .{ circuit.batches[index], layout.offsets[index], layout.staged[index] };
         const record = device.layoutOf(device.kindOf(batch));
         var slopes: Slopes = try .init(gpa, record.unknown_count, n);
         defer slopes.deinit(gpa);
-        for (0..offsets.instance_count) |instance| {
+        for (part.first..part.first + part.count) |instance| {
             slopes.count = 1;
             @memset(slopes.values, 0);
             for (staged.outputs, 0..) |output, number| {

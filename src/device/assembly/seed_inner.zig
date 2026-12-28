@@ -45,9 +45,12 @@ pub fn ask(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f6
 pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f64) void {
     const lanes = stage.lane_count;
     assert(x.len == @as(usize, layout.entry_count) * lanes);
-    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| if (batch.plane == .iteration and batch.first_internal != .none) {
-        const own = terminalsOf(circuit, layout, stage, index);
-        for (0..@as(usize, offsets.instance_count) * lanes) |element| {
+    for (circuit.parts) |part| {
+        const batch = circuit.batches[part.batch];
+        const offsets = layout.offsets[part.batch];
+        if (batch.plane != .iteration or part.first_internal == .none or part.count == 0) continue;
+        const own = terminalsOf(circuit, layout, stage, part);
+        for (@as(usize, part.first) * lanes..@as(usize, part.first + part.count) * lanes) |element| {
             var at: [unknowns_max]usize = undefined;
             var given = false;
             for (at[0 .. batch.terminal_count + batch.internal_count], 0..) |*place, unknown| {
@@ -59,22 +62,23 @@ pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f
                 x[at[unknown]] = x[at[terminal]];
             };
         }
-    };
+    }
 }
 
 // ---- private ----
 
-/// Per unknown of the devices of batch `index` the terminal whose volts it starts at, `absent` for one that nothing ties: from
+/// Per unknown of the devices of `part` the terminal whose volts it starts at, `absent` for one that nothing ties: from
 /// the partials `stage` holds of the first of them at zero volts. A resistance conducts both ways; what goes one way is a
 /// controlled source, as a bipolar's excess phase has.
-fn terminalsOf(circuit: *const Circuit, layout: Layout, stage: *const Stage, index: usize) [unknowns_max]u8 {
+fn terminalsOf(circuit: *const Circuit, layout: Layout, stage: *const Stage, part: core.circuit.Part) [unknowns_max]u8 {
+    const index = part.batch;
     const batch = circuit.batches[index];
     const record = device.layoutOf(device.kindOf(batch));
     const offsets = layout.offsets[index];
     var ties: [unknowns_max][unknowns_max]f64 = @splat(@splat(0));
     var buffer: [staged.places_max]staged.Place = undefined;
     for (layout.staged[index].outputs, 0..) |output, number| if (output.plane == .g) {
-        const value = stage.cells[(offsets.first_cell + number * offsets.instance_count) * stage.lane_count];
+        const value = stage.cells[(offsets.first_cell + number * offsets.instance_count + part.first) * stage.lane_count];
         for (staged.placesOf(record, output, &buffer)) |place| ties[place.row][place.column.?] += if (place.minus) -value else value;
     };
     var own: [unknowns_max]u8 = @splat(absent);

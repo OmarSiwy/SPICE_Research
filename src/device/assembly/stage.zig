@@ -324,7 +324,7 @@ pub const Stage = struct {
     /// one batch behind the other those of `shares`.
     columns: [][*]f64,
     share_columns: [][*]f64,
-    /// What each batch runs of the last shared run, and whose run that was.
+    /// What each part of a batch runs of the last shared run, and whose run that was.
     shares: []kernel.library.Run,
     shared: Shared = .{},
     /// Replay's planes, when the lane batch keeps linear models on a budget (`replay`).
@@ -374,13 +374,13 @@ pub const Stage = struct {
         var needed: usize = 0;
         for (circuit.batches) |batch| {
             most = @max(most, columnsNeeded(batch));
-            needed += columnsNeeded(batch);
+            needed += columnsNeeded(batch) * batch.parts.len;
         }
         const columns = try gpa.alloc([*]f64, most);
         errdefer gpa.free(columns);
         const share_columns = try gpa.alloc([*]f64, needed);
         errdefer gpa.free(share_columns);
-        const shares = try gpa.alloc(kernel.library.Run, circuit.batches.len);
+        const shares = try gpa.alloc(kernel.library.Run, circuit.parts.len);
         errdefer gpa.free(shares);
         const junction_lanes = try gpa.alloc(bool, lane_count);
         errdefer gpa.free(junction_lanes);

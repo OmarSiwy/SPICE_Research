@@ -3380,6 +3380,9 @@ test "every allocation that fails is an error, and nothing is left behind" {
     };
     var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
     defer pool.deinit(testing.allocator);
+    // Once ahead: an arena pads a piece by where it lies, and the first run's lie elsewhere than those of all runs behind it, by a node more.
+    var ahead: testing.FailingAllocator = .init(testing.allocator, .{ .resize_fail_index = 0 });
+    try Reader.read(ahead.allocator(), &pool);
     try testing.checkAllAllocationFailures(testing.allocator, Reader.read, .{&pool});
 }
 
