@@ -7,6 +7,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in, on `build-runs`: the runs of a Monte Carlo start at the undrawn circuit's operating point, where it has one state | 0.647 and 0.625 of the instructions at rest with 8 and 666 transistors; 1 of 18,300 runs of 61 circuits in another state than from nothing, 0 of 2,136 of the coverage's decks | KR15, run-beside, `research/parallel/states.py` |
+| out: that start at the first run's answer, whatever the circuit | 495 of 18,300 runs in another state without a word: triggers, flops, comparators, references that can stand without current | KR15, `research/parallel/states.py` |
 | in, on `build-runs`: the runs of a deck stand on the first one's pattern, orders and tables | a Monte Carlo at rest 0.85 and 0.82 of the instructions with 8 and 666 transistors, in `.ac` 0.96, a search 0.97; the same bytes at 1, 4 and 16 threads | KR14, run-beside |
 | measured: a point of a search with all its slopes, on the point's own factors | 1.19, 1.40 and 1.67 runs with 5, 12 and 22 sizes, where 1.5 was assumed and 2.2 closes it; a slope is 3% of its run | run-beside, `research/parallel/slopes.py` |
 | decided: a `.noise` file holds the spectra and the totals; the share of a single source only where the deck names it or asks for all, as ngspice | the owner left it to the lead, 28 December, 12:45 ("do what is best long-term"): small files, 0.45 of the instructions at 10,000 devices, no surprise for who comes from ngspice; not built before all research paths are in | `noise-singles` |

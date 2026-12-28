@@ -53,6 +53,8 @@ Instructions a run (`logs/counts.txt`, one thread, tree 67e62320), and the floor
   the core: `args.card[instance]` becomes a card a lane. On `digital_pll_use` an H100 spends 363 of 416 ms on what does not grow: some 53 ms a further
   run, where 16 desk cores need 150 to 300: 3 to 6 times (est. from our record). An RTX 3070 needs some 385: it loses. For S it is pointless: 16
   cores are done in a second. Published: over 70 times one processor's program on memories of a few cells ([TinySPICE Plus](https://doi.org/10.1145/2966986.2967081)).
+- **Built, 28 December** (KR14, KR15): the pattern kept, and a common start at the circuit that the runs spread about: 1.16 M a run at rest for 1.79 (op-amp), 52 M for 90 (666 transistors, the undrawn circuit's own 108 M apart). Which circuits may
+  start so: `states.py`, `logs/states.txt`.
 - **Handed out as they finish** (section 5): 0.94, 0.93, 0.87 and 0.97 of the time, the same bytes. **Line missed** (0.90 on two of four asked).
 
 ## 3. Sizing by rounds
