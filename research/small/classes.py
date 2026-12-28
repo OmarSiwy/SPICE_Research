@@ -1,11 +1,12 @@
 """Where the instructions of a small run go, an iteration: the models, the assembly, factor and solve, the time loop, set-up; from samples of the driver over many repeats.
 
-    python3 -B classes.py <out.tsv> [name]...    (perf on the path; DRIVER, OURS)"""
+    python3 -B classes.py <out.tsv> [name]...    (perf on the path; DRIVER, OURS; EVENT, by itself instructions:u)"""
 import collections, os, re, subprocess, sys, tempfile
 sys.argv, asked = sys.argv[:1], sys.argv[1:]
 import race  # noqa: E402
 from race import final
 
+EVENT = os.environ.get("EVENT", "instructions:u")
 DRIVER = os.environ.get("DRIVER", final.FINAL + "/bin/vs-driver")
 known = race.record()
 names = asked[1:] or sorted((n for n in known if known[n][1] / known[n][0] < 3 or known[n][1] < race.SMALL), key=lambda n: known[n][1])
@@ -31,8 +32,8 @@ with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="small.") as folder, ope
             continue
         open(folder + "/o.cir", "w").write(final.deck_of(final.deck_path(name)))
         def count(*words):
-            said = subprocess.run(["perf", "stat", "-x,", "-e", "instructions:u", *words], cwd=folder, capture_output=True, text=True, env=os.environ | {"XDG_DATA_HOME": folder}).stderr
-            found = re.search(r"(?m)^(\d+),,instructions", said)
+            said = subprocess.run(["perf", "stat", "-x,", "-e", EVENT, *words], cwd=folder, capture_output=True, text=True, env=os.environ | {"XDG_DATA_HOME": folder}).stderr
+            found = re.search(r"(?m)^(\d+),,\w+", said)
             return int(found[1]) if found else 0
         whole = count(race.OURS, "o.cir", "out=o.raw", "format=raw", "threads=1")
         words = [DRIVER, deck, "o.txt", "workers=1"]
@@ -42,7 +43,7 @@ with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="small.") as folder, ope
         repeats = max(2, min(64, int(1.5e9 / one)))
         many = count(*words, f"repeats={repeats}")
         each = (many - one) / (repeats - 1)
-        subprocess.run(["perf", "record", "-q", "-e", "instructions:u", "-c", str(max(100_003, int(many / 5000) | 1)), "-o", "p.data", *words, f"repeats={repeats}"], cwd=folder, capture_output=True)
+        subprocess.run(["perf", "record", "-q", "-e", EVENT, "-c", str(max(100_003, int(many / 5000) | 1)), "-o", "p.data", *words, f"repeats={repeats}"], cwd=folder, capture_output=True)
         shown = subprocess.run(["perf", "report", "-i", "p.data", "--stdio", "--no-children", "-F", "sample,symbol,srcfile", "-g", "none"], cwd=folder, capture_output=True, text=True).stdout
         sums = collections.Counter()
         for line in shown.split("\n"):

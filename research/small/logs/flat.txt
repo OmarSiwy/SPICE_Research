@@ -1,0 +1,11 @@
+28 December 2026, tape.zig against the driver of 7040abab, user cycles an iteration, one core of a shared machine (perf; both sides counted alike)
+circuit              unknowns steps/it | today: models  beside them (assembly, factor and solve, loop)  other | flat list: cycles instructions misses | flat over beside | the loop would be | answer off a dense solve by
+pump.tran             6 0.46 |  2824   4615 (1941  783 1891)  603 |  464  813 0.10 | 0.100 | 2.07 times faster | 2e-16
+colpitts.tran        11 0.28 |   890   4276 (2002 1013 1261)  173 |  681 1348 0.29 | 0.159 | 3.06 | 6e-16
+load_switch.tran     12 0.43 |  2074   5226 (2272 1257 1697)  250 |  664 1375 0.16 | 0.127 | 2.53 | 1e-13
+latch.tran           16 0.50 | 11408   7863 (4248  857 2758)  565 |  987 2283 0.79 | 0.125 | 1.53 | 1e-16
+jfet_preamp.tran     16 0.50 |  1348   5939 (2496 1699 1744)  288 |  936 1969 0.57 | 0.158 | 2.94 | 8e-11
+linear_supply.tran   23 0.31 |  1732   8532 (3747 3146 1639)  338 | 1376 4106 0.32 | 0.161 | 3.08 | 1e-13
+mcnc_rca.tran        32 0.45 |  4453  10510 (4599 2417 3494) 3234 | 2423 5928 1.48 | 0.231 | 1.80 | 2e-14
+gilbert_mixer.tran   37 0.30 |  2218   8941 (3978 2659 2305) 1589 | 2879 6123 1.34 | 0.322 | 1.91 | 1e-13
+mean of the eight: 0.173; the worst: 0.322

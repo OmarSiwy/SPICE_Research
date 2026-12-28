@@ -1,0 +1,11 @@
+81 circuits under 3 in final.jsonl; over 3, bare, with:
+  as it is             4   as final.py times them   0   median of these 1.86
+  start               16   as final.py times them   4   median of these 2.26
+  loop / 2            13   as final.py times them   9   median of these 2.18
+  loop / 3            19   as final.py times them  13   median of these 2.39
+  loop / 5            26   as final.py times them  17   median of these 2.56
+  start, loop / 2     40   as final.py times them  13   median of these 2.95
+  start, loop / 3     49   as final.py times them  18   median of these 3.29
+  start, loop / 5     59   as final.py times them  24   median of these 3.64
+  start, loop / 10    62   as final.py times them  28   median of these 3.84
+  start, no loop      65   as final.py times them  34   median of these 4.23

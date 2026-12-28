@@ -10,7 +10,7 @@ for line in open(asked[0]):
     f = line.rstrip("\n").split("\t")
     walls.setdefault(f[0], {})[f[1]] = f
 rows = [line.rstrip("\n").split("\t") for line in open(asked[1])][1:]
-ways = {"as it is": (0, 1), "start": (1, 1), "loop / 2": (0, 0.5), "loop / 5": (0, 0.2), "start, loop / 2": (1, 0.5), "start, loop / 5": (1, 0.2), "start, loop / 10": (1, 0.1), "start, no loop": (1, 0)}
+ways = {"as it is": (0, 1), "start": (1, 1), "loop / 2": (0, 0.5), "loop / 3": (0, 1 / 3), "loop / 5": (0, 0.2), "start, loop / 2": (1, 0.5), "start, loop / 3": (1, 1 / 3), "start, loop / 5": (1, 0.2), "start, loop / 10": (1, 0.1), "start, no loop": (1, 0)}
 import race
 known = race.record()
 passed, harnessed, under, shown = dict.fromkeys(ways, 0), dict.fromkeys(ways, 0), 0, []
