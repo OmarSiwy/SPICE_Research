@@ -4,7 +4,8 @@
 //! free, and `admit`, out. The kernel computes every current, charge,
 //! partial, latch and limited point, `chunk.width` elements at a time; a
 //! chunk's last elements fill a vector with copies of the last one, so
-//! every element has the bits of the width-1 kernel. The cold start, the
+//! every element has the bits of the width-1 kernel; elements of several
+//! cards go four at a time over a table by lane (`abi.Chunk.mixed`). The cold start, the
 //! noise densities and the DC pattern are VerA's own entry points at the
 //! merged unknowns' potentials.
 //! Cites: VerA `docs/host/kernels.md` (what a kernel file declares), LRM
@@ -79,6 +80,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             record.floating = K.floating;
             record.conductive = coupled(.g);
             record.capacitive = coupled(.c);
+            record.limits_by_card = record.limits and !K.limits;
             record.bounding_states = boundingStates();
             record.flows = flows();
             record.seeds = seeds();
@@ -189,6 +191,8 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         // ---- private ----
 
         const evaluation_inputs = n + 1 + K.latches.len;
+        /// The lanes of `abi.Chunk.mixed`.
+        const mixed_width = 4;
         /// The bodies a kernel file declares, by name.
         const Body = enum { transient, static, values, accept, limit };
 
@@ -196,6 +200,12 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         fn run(comptime body: Body, comptime input_count: usize, comptime output_count: usize, chunk: *const abi.Chunk) void {
             assert(chunk.first <= chunk.end);
             assert(chunk.places == null); // a kernel's unknowns are merged already
+            if (chunk.mixed) |constants| {
+                assert(chunk.width == mixed_width and chunk.end - chunk.first <= mixed_width);
+                const table = constants[0..K.constant_count];
+                if (chunk.end - chunk.first == mixed_width) return line(mixed_width, body, table, chunk.inputs, chunk.outputs, chunk.first);
+                return rest(mixed_width, body, input_count, output_count, table, chunk, chunk.first);
+            }
             const table: *const [K.constant_count]f64 = chunk.card[T.word_count + 1 ..][0..K.constant_count];
             // One element alone: beside a copy of itself it waits for stores that a wider load cannot take from the store buffer.
             switch (if (chunk.end - chunk.first == 1) 1 else chunk.width) {
@@ -209,16 +219,19 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             }
         }
 
-        inline fn line(comptime width: usize, comptime body: Body, table: *const [K.constant_count]f64, in: [*]const [*]const f64, out: [*]const [*]f64, at: usize) void {
-            @field(K.Kernel(width), @tagName(body))(table, in, out, at);
+        /// One vector: of the card whose constants `table` holds, or, where it holds them once a lane, of one a lane.
+        inline fn line(comptime width: usize, comptime body: Body, table: anytype, in: [*]const [*]const f64, out: [*]const [*]f64, at: usize) void {
+            const Bodies = if (@typeInfo(@TypeOf(table)).pointer.child == [K.constant_count]f64) K.Kernel(width) else K.Mixed(width);
+            @field(Bodies, @tagName(body))(table, in, out, at);
         }
 
         /// The chunk's elements from `at` on, fewer than `width`: at the
         /// least width that holds them, beside copies of the last one.
-        fn rest(comptime width: usize, comptime body: Body, comptime input_count: usize, comptime output_count: usize, table: *const [K.constant_count]f64, chunk: *const abi.Chunk, at: usize) void {
+        fn rest(comptime width: usize, comptime body: Body, comptime input_count: usize, comptime output_count: usize, table: anytype, chunk: *const abi.Chunk, at: usize) void {
             const count = chunk.end - at;
             assert(count < width);
-            if (width > 2 and count <= width / 2) return rest_or_line(width / 2, body, input_count, output_count, table, chunk, at);
+            const is_mixed = comptime @typeInfo(@TypeOf(table)).pointer.child != [K.constant_count]f64;
+            if (!is_mixed and width > 2 and count <= width / 2) return rest_or_line(width / 2, body, input_count, output_count, table, chunk, at);
             var held: [input_count][width]f64 = undefined;
             var made: [output_count][width]f64 = undefined;
             var in: [input_count][*]const f64 = undefined;

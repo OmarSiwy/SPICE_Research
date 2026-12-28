@@ -1,0 +1,117 @@
+//! Suite: circuits whose transistors have a card each, as extracted layouts and runs with mismatch have them. The same chain of
+//! inverters with every card a batch of its own, and with the cards of one kernel in one batch, whose transistors go
+//! through the kernel side by side: the same bytes at every width and worker count.
+//! Cites: docs/DECISIONS.md UC2.
+//!
+//! Contents: tests, and the helpers only they use.
+
+const std = @import("std");
+const testing = std.testing;
+const core = @import("core");
+const device = @import("device");
+const exec = @import("exec");
+const plan = @import("plan");
+const probe = @import("probe");
+const run = @import("run");
+const sched = @import("sched");
+const cards = @import("fixtures/models/circuits.zig").cards;
+const NodeId = core.circuit.NodeId;
+const Parameter = device.Parameter;
+
+/// What the two transistors of an inverter are made of.
+const Process = struct { kind: device.Kind, n: []const Parameter, p: []const Parameter, threshold: []const u8, volts: f64, length: f64 };
+
+/// The cards the level's kernel was made on (`build/shapes.zig`, `mos1_oxide`).
+const mos1_n = [_]Parameter{ .{ .name = "cgdo", .value = 3e-10 }, .{ .name = "cgso", .value = 3e-10 }, .{ .name = "cj", .value = 0.0009 }, .{ .name = "cjsw", .value = 3e-10 }, .{ .name = "gamma", .value = 0.5 }, .{ .name = "kp", .value = 0.00017 }, .{ .name = "lambda", .value = 0.06 }, .{ .name = "phi", .value = 0.8 }, .{ .name = "tnom", .value = 27 }, .{ .name = "tox", .value = 7.6e-09 }, .{ .name = "type", .value = 1 }, .{ .name = "vto", .value = 0.6 } };
+const mos1_p = [_]Parameter{ .{ .name = "cgdo", .value = 3e-10 }, .{ .name = "cgso", .value = 3e-10 }, .{ .name = "cj", .value = 0.0009 }, .{ .name = "cjsw", .value = 3e-10 }, .{ .name = "gamma", .value = 0.5 }, .{ .name = "kp", .value = 5.8e-05 }, .{ .name = "lambda", .value = 0.06 }, .{ .name = "phi", .value = 0.8 }, .{ .name = "tnom", .value = 27 }, .{ .name = "tox", .value = 7.6e-09 }, .{ .name = "type", .value = -1 }, .{ .name = "vto", .value = -0.7 } };
+const processes = [_]Process{
+    .{ .kind = .bsim4va, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters, .threshold = "vth0", .volts = 1, .length = 1e-7 },
+    // Limits a point by its card's words and remembers Meyer's charges.
+    .{ .kind = .mos1, .n = &mos1_n, .p = &mos1_p, .threshold = "vto", .volts = 5, .length = 1e-6 },
+};
+
+/// An odd count of each, so that vectors have elements left over.
+const stages = 27;
+
+// ---- private ----
+
+/// `stages` inverters behind a pulse, each transistor of its own width and threshold, cards of one kernel `together` or a batch each.
+fn chain(gpa: std.mem.Allocator, process: Process, together: bool) !core.circuit.Circuit {
+    const ground = core.circuit.ground;
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = stages + 2, .name_bytes = 8 * stages, .voltage_sources = 2, .waveform_values = 7, .capacitors = stages, .batches = 2 * stages, .parts = 2 * stages });
+    errdefer b.deinit();
+    const vdd = b.node("vdd");
+    var in = b.node("in");
+    b.voltageSource(vdd, ground, process.volts);
+    b.voltageWaveform(in, ground, .{ .pulse = .{ .low = 0, .high = process.volts, .delay = 1e-10, .rise = 1e-10, .fall = 1e-10, .width = 5e-9 } });
+    var joint: [2]?core.circuit.BatchId = @splat(null);
+    for (0..stages) |stage| {
+        var name: [8]u8 = undefined;
+        const out = b.node(try std.fmt.bufPrint(&name, "o{d}", .{stage}));
+        b.capacitor(out, ground, 1e-15 * @as(f64, @floatFromInt(1 + stage % 5)));
+        for ([2][]const Parameter{ process.n, process.p }, [2]NodeId{ ground, vdd }, &joint, 0..) |parameters, rail, *shared, polarity| {
+            const width = process.length * (4 + 4 * @as(f64, @floatFromInt(polarity)) + 0.1 * @as(f64, @floatFromInt(stage)));
+            const threshold = for (parameters) |parameter| {
+                if (std.mem.eql(u8, parameter.name, process.threshold)) break parameter.value;
+            } else unreachable;
+            const card = try device.prepare(gpa, process.kind, parameters, &.{
+                .{ .name = "w", .value = width },
+                .{ .name = "l", .value = process.length },
+                .{ .name = "ad", .value = width * process.length },
+                .{ .name = "as", .value = width * process.length },
+                .{ .name = "pd", .value = 2 * (width + process.length) },
+                .{ .name = "ps", .value = 2 * (width + process.length) },
+                .{ .name = process.threshold, .value = threshold * (1 + 1e-3 * @as(f64, @floatFromInt(stage))) },
+            });
+            defer gpa.free(card);
+            try testing.expect(device.joins(process.kind, card) != null);
+            const own = try device.productionCardAmong(&b, process.kind, card, 1, if (together) .{ .joint = shared, .instance_count = stages } else null);
+            try own.instance(&b, &.{ out, in, rail, rail }, &.{});
+        }
+        in = out;
+    }
+    return b.finish();
+}
+
+/// Every number of a transient and of the operating point ahead of it, on `workers`.
+fn answer(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, workers: u32, pins: plan.Overrides) ![]const u8 {
+    const gpa = testing.allocator;
+    const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
+    defer pool.deinit(gpa);
+    const report = try run.run(gpa, arena, testing.io, &pool, null, .{ .circuit = circuit, .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }}, .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 8e-9, .print_step = 1e-10 }} }, .machine = &machine, .overrides = pins });
+    try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    try testing.expect(report.results[0].npoints > 20);
+    return std.mem.sliceAsBytes(report.results[0].data);
+}
+
+// ---- tests ----
+
+test "transistors of a card each give in one batch, side by side, the bytes that batches of one give" {
+    // Oracle: every card a batch of its own, on one worker: no transistor shares a vector, a table or a walk with another.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    for (processes) |process| {
+        errdefer std.debug.print("{t}\n", .{process.kind});
+        var apart = try chain(gpa, process, false);
+        defer apart.deinit();
+        var together = try chain(gpa, process, true);
+        defer together.deinit();
+        try testing.expectEqual(2 * stages, apart.batches.len);
+        try testing.expectEqual(2, together.batches.len);
+        // Without replay every transistor is evaluated at every iterate, and no plan reads the cells in another order.
+        const alone = try answer(arena.allocator(), &apart, 1, .{ .bypass = .none });
+        for ([_]exec.Width{ .w1, .w2, .w4, .w8 }) |width| for ([_]u32{ 1, 3 }) |workers| {
+            errdefer std.debug.print("width {t}, {d} workers\n", .{ width, workers });
+            try testing.expect(std.mem.eql(u8, alone, try answer(arena.allocator(), &together, workers, .{ .bypass = .none, .model_width = width })));
+        };
+        if (process.kind != .bsim4va) continue;
+        // With it, those asleep and awake are others at every iterate, and those awake are taken together from anywhere in the batch.
+        const replayed = try answer(arena.allocator(), &together, 1, .{ .bypass = .budget, .model_width = .w1 });
+        for ([_]exec.Width{ .w4, .w8 }) |width| for ([_]u32{ 1, 3 }) |workers| {
+            errdefer std.debug.print("replayed, width {t}, {d} workers\n", .{ width, workers });
+            try testing.expect(std.mem.eql(u8, replayed, try answer(arena.allocator(), &together, workers, .{ .bypass = .budget, .model_width = width })));
+        };
+    }
+}

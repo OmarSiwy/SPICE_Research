@@ -17,8 +17,10 @@
 //! - `pub const Range = struct`: elements of a batch's columns.
 //!     - `pub fn within(range: Range, own: Part, lane_count: u32) ?Range`
 //! - `pub const Report = enum`: whether a linearize reports the lanes it moved.
+//! - `pub fn partsOf(batch: Batch, staged: *const Staged, width: exec.Width) []const Part`
+//! - `pub fn mixedOf(staged: *const Staged, own: *const Part, first: usize, elements: ?[]const u32, lanes: u32) ?kernel.library.Mixed`
 //! - `pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn shareOf(scratch: [][*]f64, batch: Batch, card: []const f64, offsets: Offsets, stage: *Stage, range: Range, report: Report, width: exec.Width) kernel.library.Run`
+//! - `pub fn shareOf(scratch: [][*]f64, batch: Batch, own: *const Part, offsets: Offsets, stage: *Stage, range: Range, report: Report, width: exec.Width) kernel.library.Run`
 //! - `pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void`
 
@@ -36,6 +38,7 @@ const Part = core.circuit.Part;
 const Offsets = planes.Offsets;
 const Layout = planes.Layout;
 const Stage = planes.Stage;
+const Staged = @import("staged.zig").Staged;
 
 /// Elements `first .. end` of a batch's columns: instances times lanes,
 /// element `laneIndex(instance, lane, lane_count)`.
@@ -143,12 +146,25 @@ pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, re
     if (stage.unlimited) assert(record.limits);
     if (device.handWrittenOf(kind)) |hand| switch (hand) {
         inline else => |model| linearizeBatch(model, batch, offsets, stage, range, report, pool, width),
-    } else for (batch.parts) |own| if (range.within(own, stage.lane_count)) |part| {
-        kernel.library.run(pool, &.{shareOf(stage.columns, batch, own.card, offsets, stage, part, report, width)});
+    } else for (partsOf(batch, &stage.staged[offsets.batch], width)) |*own| if (range.within(own.*, stage.lane_count)) |part| {
+        kernel.library.run(pool, &.{shareOf(stage.columns, batch, own, offsets, stage, part, report, width)});
     };
 }
 
-/// What `linearize` runs of `range` of the production batch at `offsets`, whose instances there have `card`, as
+/// The instances of `batch`, which stages `staged`, that go through its library together: all of them, where the constants of its cards
+/// are at hand and four elements a vector; else those of one card after the other, as at width 1, the wider ones' oracle.
+pub fn partsOf(batch: Batch, staged: *const Staged, width: exec.Width) []const Part {
+    const mixture = if (staged.mixture) |*own| own else return batch.parts;
+    return if (width.lanes() >= kernel.mixture.width and mixture.serves(batch)) &mixture.whole else batch.parts;
+}
+
+/// Which card each element of `own`, one of `partsOf`, has, from element `first` of the batch on; null where all have `own.card`.
+pub fn mixedOf(staged: *const Staged, own: *const Part, first: usize, elements: ?[]const u32, lanes: u32) ?kernel.library.Mixed {
+    const mixture = if (staged.mixture) |*mixture| mixture else return null;
+    return if (own == &mixture.whole[0]) .{ .mixture = mixture, .first = first, .elements = elements, .lanes = lanes } else null;
+}
+
+/// What `linearize` runs of `range` of the production batch at `offsets`, whose instances there are `own`, as
 /// its share of a run over many (`kernel.library.run`), its column pointers
 /// in `scratch`. For a model that limits, per chunk: its library's `limit`
 /// from the iterate and the previous point in `stage.limited` (which then
@@ -156,12 +172,12 @@ pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, re
 /// its `linearize` there, which carries its `f` back to the iterate along
 /// its `g` (`abi.Chunk.iterate`), as `kernel.limit.Shift` does for a
 /// hand-written model. Asserts that `scratch` holds `columnsNeeded`.
-pub fn shareOf(scratch: [][*]f64, batch: Batch, card: []const f64, offsets: Offsets, stage: *Stage, range: Range, report: Report, width: exec.Width) kernel.library.Run {
+pub fn shareOf(scratch: [][*]f64, batch: Batch, own: *const Part, offsets: Offsets, stage: *Stage, range: Range, report: Report, width: exec.Width) kernel.library.Run {
     const kind = device.kindOf(batch);
     const record = device.layoutOf(kind);
-    if (!record.limits) return evaluationShare(scratch, batch, card, offsets, stage, range, width);
+    if (!record.limits) return evaluationShare(scratch, batch, own, offsets, stage, range, width);
     const entries = device.entriesOf(kind);
-    const staged = stage.staged[offsets.batch];
+    const staged = &stage.staged[offsets.batch];
     const columns: Pointers = .fill(scratch, record, stage.*, offsets, range.first, stage.limited, stage.state.committed, @intCast(staged.outputs.len));
     return .{
         .limit = if (stage.unlimited) null else .{ .call = entries.limit, .inputs = columns.iterate(), .outputs = columns.point() },
@@ -169,7 +185,8 @@ pub fn shareOf(scratch: [][*]f64, batch: Batch, card: []const f64, offsets: Offs
         .iterate = columns.iterate(),
         .moved = if (report == .moved) flagsOf(stage, range, record.unknown_count) else null,
         .places = if (staged.places.len == 0) null else staged.places.ptr,
-        .card = card.ptr,
+        .card = own.card.ptr,
+        .mixed = mixedOf(staged, own, range.first, null, stage.lane_count),
         .count = range.end - range.first,
         .width = width,
         .outputs = record.linearize_count,
@@ -345,16 +362,17 @@ fn runEvaluation(
 
 /// One production batch's library evaluation over `range` into its
 /// staging cells, as its share of a run, its column pointers in `scratch`.
-fn evaluationShare(scratch: [][*]f64, batch: Batch, card: []const f64, offsets: Offsets, stage: *Stage, range: Range, width: exec.Width) kernel.library.Run {
+fn evaluationShare(scratch: [][*]f64, batch: Batch, own: *const Part, offsets: Offsets, stage: *Stage, range: Range, width: exec.Width) kernel.library.Run {
     const kind = device.kindOf(batch);
     const record = device.layoutOf(kind);
     const entries = device.entriesOf(kind);
-    const staged = stage.staged[offsets.batch];
+    const staged = &stage.staged[offsets.batch];
     const columns: Pointers = .fill(scratch, record, stage.*, offsets, range.first, stage.unknowns, stage.state.committed, @intCast(staged.outputs.len));
     return .{
         .evaluate = .{ .call = linearization(entries, stage.*), .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .places = if (staged.places.len == 0) null else staged.places.ptr,
-        .card = card.ptr,
+        .card = own.card.ptr,
+        .mixed = mixedOf(staged, own, range.first, null, stage.lane_count),
         .count = range.end - range.first,
         .width = width,
         .outputs = record.linearize_count,
@@ -375,7 +393,8 @@ fn linearization(entries: *const device.abi.Evaluations, stage: Stage) kernel.li
 /// Runs one stateful production batch's library `accept` into the pending state plane.
 fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void {
     const record = device.layoutOf(kind);
-    for (batch.parts) |own| {
+    const staged = &stage.staged[offsets.batch];
+    for (partsOf(batch, staged, width)) |*own| {
         const first = @as(usize, own.first) * stage.lane_count;
         if (own.count == 0) continue;
         var columns: Pointers = .fill(stage.columns, record, stage.*, offsets, first, stage.unknowns, stage.state.committed, 0);
@@ -385,6 +404,7 @@ fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stag
         kernel.library.run(pool, &.{.{
             .evaluate = .{ .call = device.entriesOf(kind).accept, .inputs = columns.evaluation(), .outputs = columns.outputs() },
             .card = own.card.ptr,
+            .mixed = mixedOf(staged, own, first, null, stage.lane_count),
             .count = @as(usize, own.count) * stage.lane_count,
             .width = width,
             .outputs = record.linearize_count,

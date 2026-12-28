@@ -228,6 +228,8 @@
         .{ .path = "continuation.zig", .probe = .both },
         // The straight-line kernels of the build's card shapes, against their width-1 selves and VerA's evaluation.
         .{ .path = "model_kernels.zig" },
+        // Transistors of a card each in one batch, against a batch each: the same bytes.
+        .{ .path = "unlike_cards.zig" },
         // A transistor's inner nodes taken out inside it, on SkyWater's own cards, against the matrix that has them.
         .{ .path = "inner_nodes.zig" },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.
