@@ -178,7 +178,46 @@ fn wantsAll(unknowns: usize) bool {
 
 /// The poles and the zeros of lane `lane`, all or those nearest
 /// `row.around`, appended to `points` as `run` writes them; whether both were found.
+/// Neither needs anything of the other: a core each (docs/DECISIONS.md SS16).
 fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *const small_signal.Linearized(T), lane: usize, count: usize, row: Params, points: *std.ArrayList(f64)) Allocator.Error!bool {
+    const Searches = struct {
+        gpa: Allocator,
+        context: Context(T),
+        linearized: *const small_signal.Linearized(T),
+        lane: usize,
+        count: usize,
+        row: Params,
+        found: [2]pencil.Error![]dense_eigen.Root = undefined,
+
+        fn half(searches: *@This(), index: u32, _: u32) void {
+            searches.found[index] = nearest(T, searches.gpa, searches.context, searches.linearized, searches.lane, searches.count, searches.row, index == 1);
+        }
+    };
+    var searches: Searches = .{ .gpa = gpa, .context = context, .linearized = linearized, .lane = lane, .count = count, .row = row };
+    context.pool.run(2, &searches, Searches.half);
+    defer for (searches.found) |found| if (found) |roots| gpa.free(roots) else |_| {};
+    const first = points.items.len;
+    try points.appendSlice(gpa, &.{ 0, 0 });
+    for (searches.found, 0..) |found, which| {
+        const roots = found catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.SingularPencil, error.NoConvergence => {
+                // A transfer function that vanishes for every `s` has no zeros.
+                if (which == 1 and err == error.SingularPencil) return true;
+                // The poles' is regular where a point was found: its conductances were solved, or with an island's charges in
+                // the place of what they lack (DECISIONS C18).
+                points.items[first + which] = unsettled;
+                return false;
+            },
+        };
+        points.items[first + which] = @floatFromInt(roots.len);
+        for (roots) |root| try points.appendSlice(gpa, &.{ root.s.re, root.s.im, @floatFromInt(@intFromBool(root.doubtful)) });
+    }
+    return true;
+}
+
+/// The poles of lane `lane`, or `bordered` its zeros, ascending, in `gpa`'s memory.
+fn nearest(comptime T: type, gpa: Allocator, context: Context(T), linearized: *const small_signal.Linearized(T), lane: usize, count: usize, row: Params, bordered: bool) pencil.Error![]dense_eigen.Root {
     const system = context.system;
     const conductance = system.conductance.pattern;
     const n = conductance.unknownCount();
@@ -193,59 +232,43 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
     const all: u16 = if (wantsAll(n)) std.math.maxInt(u16) else nearest_default;
     assert(row.against != row.output);
     const wanted = @max(row.nearest orelse all, 1);
-    const first = points.items.len;
-    try points.appendSlice(gpa, &.{ 0, 0 });
-    // One after the other on purpose: a core each took 24 lines more and gave 1.15 to 1.3 at 10,000 nodes, nothing at 1,000 (28 December 2026).
-    for ([_]bool{ false, true }) |bordered| {
-        const a = values[0 .. slots + 3];
-        const b = values[slots + 3 ..];
-        @memset(b, 0);
-        var entry: u32 = 0;
-        for (0..n) |column| {
-            starts[column] = entry;
-            for (conductance.column_starts[column]..conductance.column_starts[column + 1]) |slot| {
-                rows[entry] = @intCast(conductance.row_of[slot].index());
-                a[entry] = linearized.conductance()[laneIndex(slot, lane, count)];
-                entry += 1;
-            }
-            if (bordered) for ([_]core.UnknownId{ row.output, row.against }, [_]f64{ 1, -1 }) |end, sign| {
-                if (end == .none or end.index() != column) continue;
-                rows[entry] = n;
-                a[entry] = sign;
-                entry += 1;
-            };
-        }
-        starts[n] = entry;
-        for (system.capacitance_slots, 0..) |slot, own| {
-            // The border's entries stand at the ends of the output's columns.
-            var shift: u32 = 0;
-            if (bordered) for ([_]core.UnknownId{ row.output, row.against }) |end| {
-                if (end != .none) shift += @intFromBool(slot >= conductance.column_starts[end.index() + 1]);
-            };
-            b[slot + shift] = linearized.capacitance()[laneIndex(own, lane, count)];
-        }
-        if (bordered) {
-            rows[entry] = @intCast(system.source_rows[row.source.index()]);
-            a[entry] = -1;
+    const a = values[0 .. slots + 3];
+    const b = values[slots + 3 ..];
+    @memset(b, 0);
+    var entry: u32 = 0;
+    for (0..n) |column| {
+        starts[column] = entry;
+        for (conductance.column_starts[column]..conductance.column_starts[column + 1]) |slot| {
+            rows[entry] = @intCast(conductance.row_of[slot].index());
+            a[entry] = linearized.conductance()[laneIndex(slot, lane, count)];
             entry += 1;
-            starts[n + 1] = entry;
         }
-        const size: usize = @as(usize, n) + @intFromBool(bordered);
-        const roots = pencil.nearest(gpa, .{ .column_starts = starts[0 .. size + 1], .rows = rows[0..entry], .a = a[0..entry], .b = b[0..entry] }, .{ .wanted = wanted, .around = row.around, .pivoting = .of(context.accuracy) }, context.pool, context.width) catch |err| switch (err) {
-            error.OutOfMemory => return error.OutOfMemory,
-            error.SingularPencil, error.NoConvergence => {
-                // A transfer function that vanishes for every `s` has no zeros.
-                if (bordered and err == error.SingularPencil) return true;
-                // The poles' is regular where a point was found: its conductances were solved, or with an island's charges in
-                // the place of what they lack (DECISIONS C18).
-                points.items[first + @intFromBool(bordered)] = unsettled;
-                return false;
-            },
+        if (bordered) for ([_]core.UnknownId{ row.output, row.against }, [_]f64{ 1, -1 }) |end, sign| {
+            if (end == .none or end.index() != column) continue;
+            rows[entry] = n;
+            a[entry] = sign;
+            entry += 1;
         };
-        defer gpa.free(roots);
-        points.items[first + @intFromBool(bordered)] = @floatFromInt(roots.len);
-        std.mem.sort(dense_eigen.Root, roots, {}, dense_eigen.ascending);
-        for (roots) |root| try points.appendSlice(gpa, &.{ root.s.re, root.s.im, @floatFromInt(@intFromBool(root.doubtful)) });
     }
-    return true;
+    starts[n] = entry;
+    for (system.capacitance_slots, 0..) |slot, own| {
+        // The border's entries stand at the ends of the output's columns.
+        var shift: u32 = 0;
+        if (bordered) for ([_]core.UnknownId{ row.output, row.against }) |end| {
+            if (end != .none) shift += @intFromBool(slot >= conductance.column_starts[end.index() + 1]);
+        };
+        b[slot + shift] = linearized.capacitance()[laneIndex(own, lane, count)];
+    }
+    if (bordered) {
+        rows[entry] = @intCast(system.source_rows[row.source.index()]);
+        a[entry] = -1;
+        entry += 1;
+        starts[n + 1] = entry;
+    }
+    const size: usize = @as(usize, n) + @intFromBool(bordered);
+    var solo = exec.Pool.init(gpa, context.site.io, 1) catch return error.OutOfMemory;
+    defer solo.deinit(gpa);
+    const roots = try pencil.nearest(gpa, .{ .column_starts = starts[0 .. size + 1], .rows = rows[0..entry], .a = a[0..entry], .b = b[0..entry] }, .{ .wanted = wanted, .around = row.around, .pivoting = .of(context.accuracy) }, &solo, context.width);
+    std.mem.sort(dense_eigen.Root, roots, {}, dense_eigen.ascending);
+    return roots;
 }
