@@ -97,6 +97,8 @@ write every one down in `docs/research`, better or worse, with the reason.
 - SPRack: two optional slots (`oscnode`, `harms`), the branch into the fork's `main`, four fixes offered upstream.
 - The final measurement: the machine is ours alone, no night has to be waited for (the owner, 26 December). It comes right behind the cleanup, with all work of our own halted. Look first whether the owner's MVM project simulates: at 07:51 that day, just as they said so, 25 of its ngspice runs were going. They are not ours to halt; ask.
 
+**A rule for the whole codebase (28 December, 12:20): "anything independant, will run in parallel. aka whatever can run in parallel due to independency will run in parallel".** It is rule 5 of `AGENTS.md`, with its one limit: work that is smaller than what handing it out costs stays on one core, and says so with the number. Where the code breaks it is being listed by `research-parallel`.
+
 **And, on 26 December, 07:52:** the paper's author is Omar El-Sawy. The program will be used commercially one day; the BSIM4 whose licence forbids it (`bsim4va.va`, CC-BY-NC 4.0) is "a problem for later": the owner wants to make a model of their own. Nobody replaces it or begins one; until then no commercial use of a build that has it.
 
 **The paper is for the owner themself** (28 December, 08:35: "Dont worry about the conference, this paper was mainly for me"): IEEE form, no venue, no blinded copy, author line "Omar El-Sawy, University Researcher", its statement on AI approved. Its circuit drawings are made with CircuiTikZ, and the PDF is opened on the owner's screen when done. Schemify cannot be paused for our timing (the same message); the PyPI entry of SPRack comes later, by the owner.

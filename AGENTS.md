@@ -87,10 +87,17 @@ paired runs on one core and on several, same bytes, or the added error.
    goes, else a select, else a mask.
 4. **SIMD always.** Bodies are generic over the lane family; a loop that
    stays scalar needs its reason in a comment. Look at the assembly.
-5. **Many cores.** Work is cut by owner so that a worker reads what it
-   wrote; no two workers write one line; a meeting costs about 1 us, so meet
-   rarely. Same bytes at every worker count. Cores share an L3 in groups:
-   say what crosses one.
+5. **What is independent runs in parallel** (the owner, 28 December 2026).
+   The items of a loop that do not need one another go to lanes, then to
+   cores, then, where they are thousands, to a card; so do whole runs: sweep
+   points, corners, Monte Carlo, the tries of a search, frequencies,
+   right-hand sides. A serial loop over independent items needs its reason in
+   a comment, with the number: its work is less than handing it out costs (a
+   meeting is about 1 us, so meet rarely). Where a method waits for its last
+   step, look for one that does more work in fewer rounds, and judge both by
+   the time to the answer. Work is cut by owner so that a worker reads what it
+   wrote; no two workers write one line. Same bytes at every worker count.
+   Cores share an L3 in groups: say what crosses one.
 6. **The right allocator.** One arena a lifetime, sized before it is used,
    planes on 64 bytes, huge pages for what is large; none in a step.
 7. **The card.** Judge every idea on a GPU too: work is cheap there,
