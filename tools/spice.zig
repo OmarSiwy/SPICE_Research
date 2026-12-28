@@ -90,8 +90,9 @@ pub fn main(init: std.process.Init) !void {
         try writer.flush();
         std.process.exit(if (words.len > 1 and std.mem.find(u8, words[1], "help") == null) 2 else 0);
     };
-    // The allocator several workers ask at once; the deck's own tables are its arenas'.
-    const gpa = std.heap.smp_allocator;
+    // The allocator several workers ask at once; the deck's own tables are its arenas'. The C library's, for Zig's own maps
+    // and unmaps 64 KB for each length it meets, 38 calls to the kernel for a deck of 16 lines.
+    const gpa = std.heap.c_allocator;
     var notes: frontend.Notes = .init(gpa);
     const status = answer(gpa, init, arguments, &notes, writer) catch |err| status: {
         if (err != error.Refused) try complaints.print("{s}: {t}\n", .{ arguments.deck, err });

@@ -9,6 +9,7 @@ Ryzen 9 3950X, one core, the machine shared (load 15 to 24), so instructions and
 | `harness.py` | how much of a small run in the final measurement was the harness |
 | `huge.py` | a small run with huge pages and with none |
 | `classes.py` | instructions an iteration by class: models, assembly, factor and solve, loop, the rest |
+| `first_block.py` | a small first block of a run's memory against a huge page (out, KM9) |
 | `bound.py` | how many circuits could pass 3 times by what is taken away |
 
 ## Lines, committed before their runs
@@ -65,6 +66,7 @@ What stays under 3 in every row is the models': `hussamp`, `gm6`, `pulse_train`,
 56 circuits: 0.40 ms less by the least of each, 0.50 by the median, the same bytes on all. Instructions of `logic_1k`, `op_chain_10k`, `tran_chain_10k` and `logic_10k` 1.000. By part:
 the signal stack is 63 first touches at every start and in every thread (`Thread.zig` keeps 256 KB a thread, zeroed by the C library: 64 pages more for each worker, counted); the reader's allocator maps 64 KB a size of piece, 38 pairs of `mmap` and `munmap` for 16 lines of deck; the loader opens `libm` for `pow` alone.
 **The huge page is a lottery.** On this machine a first touch of one has taken 0.1 to 50 ms, for the kernel moves memory together first (`/proc/vmstat`: 4.9 million such stalls since the start of the machine, 85% in vain). A run that needs 100 KB should not ask.
+*Built the same day (KM9)* without the small block, which since KM8 costs more than it saves, and without VerA's `pow`, which is not glibc's to the last bit; `logs/start-built.txt`.
 *Not done:* the C library itself. An empty program that loads it takes 230 us more than a static one (365 for 135, lower quartile of 100). The command needs it for the graphics card's driver, which it has no word for. By the line (0.15 ms) it is worth proposing.
 
 **Line 2, the flat list: missed, by the two largest.** Mean 0.222 of today's cycles beside the models where 0.2 was asked, the worst 0.384 where a third was ([flat.txt](logs/flat.txt)): `mcnc_rca` and `gilbert_mixer`, 32 and 37 unknowns.
