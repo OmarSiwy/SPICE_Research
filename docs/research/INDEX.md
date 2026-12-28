@@ -104,7 +104,7 @@ Research of 28 December 2026, a table a path, ranked by gain over cost. The boun
 | [rep-monte](verdicts/05b-ensembles-and-mixed-signal.md#rep-monte-samples-of-a-mismatch-run-as-deviations-from-the-nominal-one-discarded-for-logic-amplifiers-and-converters-by-ca05-tradj): samples of a mismatch as deviations from the nominal run | one right-hand side a step in place of a run | a sample's delay off by up to 98% of sigma on logic, 1 to 2% on an amplifier and a converter at the median; sigma within 2% at the median node of all six | needs a transient's sensitivities, planned as cA05-tradj | every sample: lanes, cores, a card by the thousand | **not worth it** for logic; the spread of analogue circuits **after cA05-tradj** |
 | [rep-held](verdicts/04a-steps-and-skipping.md#rep-held-one-factor-for-blocks-that-are-nearly-equal-discarded), [rep-guess](verdicts/04a-steps-and-skipping.md#rep-guess-each-time-step-begun-from-the-circuit-without-its-wires-discarded), [rep-wires](verdicts/07-large-and-post-layout.md#rep-wires-small-wires-merged-until-a-layout-folds-again-discarded): one factor for alike blocks; a wireless guess each step; small wires merged so that the fold applies | 0.4 to 2.5% of a layout's run; a third for 46 to 49%; 1.05 to 1.15 times fewer classes | the same, and 17 to 79 mV rms off where an array does fold | | blocks: cores; two runs a step apart; nothing | **not worth it** |
 
-**Periodic states: `.hb`, `.pss`, `.pac`, `.pnoise`** ([record](../../research/balance/README.md)).
+**Periodic states: `.hb`, `.pss`, `.pac`, `.pnoise`** ([record](../../research/balance/KILL.md)).
 
 | Idea | Bound | Measured | To build | Independent | Verdict |
 |---|---|---|---|---|---|
