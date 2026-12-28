@@ -16,13 +16,15 @@ METHODS = {
     "surface-16": lambda p, g, s: methods.surface(p, g, s, 16),
     "surface-64": lambda p, g, s: methods.surface(p, g, s, 64),
     "surface-256": lambda p, g, s: methods.surface(p, g, s, 256),
+    "joint-16": lambda p, g, s: methods.surface(p, g, s, 16, ends=True),
+    "joint-64": lambda p, g, s: methods.surface(p, g, s, 64, ends=True),
     "cma-16": lambda p, g, s: methods.cma(p, g, s, 16),
     "cma-64": lambda p, g, s: methods.cma(p, g, s, 64),
     "cma-256": lambda p, g, s: methods.cma(p, g, s, 256),
     "bo-16": lambda p, g, s: methods.bo(p, g, s, 16),
     "bo-64": lambda p, g, s: methods.bo(p, g, s, 64),
 }
-LONGEST = {"climb": 100, "climb-t4": 100, "surface-16": 60, "surface-64": 40, "surface-256": 20, "cma-16": 400, "cma-64": 200, "cma-256": 100, "bo-16": 60, "bo-64": 30}
+LONGEST = {"climb": 100, "climb-t4": 100, "surface-16": 60, "surface-64": 40, "surface-256": 20, "joint-16": 100, "joint-64": 100, "cma-16": 400, "cma-64": 200, "cma-256": 100, "bo-16": 60, "bo-64": 30}
 
 
 def start_of(problem, number):
@@ -53,6 +55,46 @@ def drive(name, method, number):
     return lines, f"{name} {method} {number}: {best:.6g} in {round_} rounds, {runs} runs, {time.time() - began:.0f} s"
 
 
+MET = 1e-6  # climb.zig's: under this score every goal is met, and nobody asks for more
+SLOPES = 1.5  # what a point with all its slopes costs where they need no run of their own, in runs
+
+
+def freed(method, each, n, corners):
+    """The runs a round where slopes need none: every round of `climb` behind the spread, and those of a joint method's way."""
+    whole = (n + 1) * corners
+    if method.startswith("climb"):
+        return np.concatenate([each[:1], np.ceil(each[1:] / (n + 1) * SLOPES)])
+    return np.where(each == whole, np.ceil(corners * SLOPES), each)
+
+
+def table(within=0.01):
+    ways = {}
+    for line in OUT.read_text().splitlines():
+        name, method, start, _, runs, best = line.split("\t")
+        ways.setdefault((name, method, int(start)), []).append((int(runs), float(best)))
+    for name, problem in problems.ALL.items():
+        mine = {k: v for k, v in ways.items() if k[0] == name}
+        if not mine:
+            continue
+        least = min(v[-1][1] for v in mine.values())
+        n, corners = len(problem.sizes), len(problem.corners)
+        print(f"\n{name}: {n} sizes, {corners} corners, least score {least:.6g}; medians to within {100 * within:g}%")
+        print(f"{'method':12s} reached  rounds   runs  | in runs of time: 1 core  8 cores 16 cores  a card")
+        for method in dict.fromkeys(k[1] for k in mine):
+            for free in ([False, True] if method.startswith(("climb", "joint")) else [False]):
+                rows = []
+                for way in (v for k, v in mine.items() if k[1] == method):
+                    at = next((i for i, (_, best) in enumerate(way) if best <= max(least * (1 + within), MET)), None)
+                    each = np.diff([0] + [r for r, _ in way[:None if at is None else at + 1]])
+                    if free:
+                        each = freed(method, each, n, corners)
+                    late = at is None
+                    rows.append([late, math.inf if late else at + 1, math.inf if late else each.sum()] + [math.inf if late else np.ceil(each / p).sum() for p in (1, 8, 16, 1 << 20)])
+                rows = np.array(rows, float)
+                middle = np.median(rows[:, 1:], 0)
+                print(f"{method + (' +' if free else ''):12s} {int((rows[:, 0] == 0).sum()):3d}/{len(rows):<3d} {middle[0]:7.1f} {middle[1]:7.0f} | {middle[2]:16.0f} {middle[3]:8.0f} {middle[4]:8.0f} {middle[5]:8.1f}")
+
+
 def main(arguments):
     asked = dict(a.split("=") for a in arguments if "=" in a)
     names = asked.get("problem", ",".join(problems.ALL)).split(",")
@@ -69,4 +111,4 @@ def main(arguments):
 
 
 if __name__ == "__main__":
-    main(sys.argv[2:])
+    table() if sys.argv[1:] == ["table"] else main(sys.argv[2:])

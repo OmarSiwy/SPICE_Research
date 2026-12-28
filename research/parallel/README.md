@@ -23,3 +23,9 @@ CMA-ES with N a generation; `bo-N`, Bayesian optimization of the score alone, N 
 3. **Slopes that cost no run:** a point with all its slopes priced at 1.5 runs. Worth building if the time on 16 cores is at most 0.6 of `climb`'s on
    all three problems with twelve sizes and more.
 4. **A better answer, not only a sooner one:** a heavier method finds it if it reaches from two starts of ten more than `climb`, on two problems.
+
+**Added after `miller5` and `miller12` had run, before the two methods below did.** (a) A score of 0 has no 1%: *reached* is within 1% of the
+least, or under 1e-6, where the program itself says that every goal is met. (b) On `miller12` the surface is far ahead for ten rounds and slow in
+the last few per cent, where `climb` is quick. `joint-N` is the one correction allowed: the surface until two rounds together take under a fifth
+off the score, then one way of `climb` from its best point, a point and its slopes a round, its bends begun from the model's. It is held to lines
+1 to 4 as they stand. Priced with free slopes (`+`), a round of its way is 1.5 runs.

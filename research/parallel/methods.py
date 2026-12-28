@@ -200,8 +200,17 @@ class Model:
         slopes = (3 * r[:, None] * off).T @ self.weights[:m] + self.weights[m + 1:]
         return self.mean + values * self.width, (slopes * self.width).T
 
+    def bends(self, x):
+        """The second slopes, measure by size by size."""
+        off = x - self.at
+        r = np.sqrt((off ** 2).sum(1)) + 1e-9
+        w = self.weights[:len(r)] * self.width
+        return 3 * (np.einsum("k,ki,jl->ijl", r, w, np.eye(len(x))) + np.einsum("ki,kj,kl,k->ijl", w, off, off, 1 / r))
 
-def surface(problem, guess, seed, width):
+
+def surface(problem, guess, seed, width, ends=False):
+    """`ends`: once two rounds together take under a fifth off the score, one `Way` goes on from the best point, a point and its slopes a
+    round, with the bends that the model has there."""
     rng = np.random.default_rng(seed)
     n = len(problem.least)
     # Measures that go by factors are modelled by their logarithm: bandwidth, noise, current.
@@ -228,8 +237,12 @@ def surface(problem, guess, seed, width):
     values = yield points
     radius = 0.4
     known = 1500
+    track = []
     while True:
         scores = problem.score(values)
+        track.append(scores[np.isfinite(scores)].min())
+        if ends and (track[-1] < 1e-6 or len(track) > 3 and track[-1] > 0.8 * track[-3]):
+            break
         fine = np.flatnonzero(np.isfinite(scores))
         order = fine[np.argsort(scores[fine])]
         best = points[order[0]]
@@ -265,6 +278,21 @@ def surface(problem, guess, seed, width):
         radius = min(radius * 1.5, 0.5) if after < 0.9 * before else max(radius * 0.5, 1e-4) if after > 0.99 * before else radius
         if radius <= 1e-4:
             radius = 0.4
+    if track[-1] < 1e-6:
+        return
+    fine = np.flatnonzero(np.isfinite(scores))
+    best = fine[np.argmin(scores[fine])]
+    near = fine[np.argsort(((points[fine] - points[best]) ** 2).sum(1))][:known]
+    model = Model(points[near], to(values[near]))
+    way = Way(problem, sizes(problem, points[best]), values[best], 1e-5, 1e-6, 1)
+    t, slopes = model(points[best])
+    factor = np.where(by_factor, np.exp(np.where(by_factor, t, 0)), 1)
+    bends = (unit * factor)[:, None, None] * (model.bends(points[best]) + by_factor[:, None, None] * np.einsum("ij,ik->ijk", slopes, slopes))
+    span = way.high - way.low
+    way.bends = bends / np.outer(span, span)
+    while way.stop is None:
+        asked = way.ask()
+        way.told((yield shares(problem, asked)))
 
 
 # ---- cma ----
