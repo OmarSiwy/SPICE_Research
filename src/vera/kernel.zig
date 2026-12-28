@@ -228,9 +228,12 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         /// The chunk's elements from `at` on, fewer than `width`: at the
         /// least width that holds them, beside copies of the last one.
         fn rest(comptime width: usize, comptime body: Body, comptime input_count: usize, comptime output_count: usize, table: anytype, chunk: *const abi.Chunk, at: usize) void {
+            if (comptime width == 1) unreachable; // a vector of one leaves nothing over
             const count = chunk.end - at;
             assert(count < width);
             const is_mixed = comptime @typeInfo(@TypeOf(table)).pointer.child != [K.constant_count]f64;
+            // Half a vector or less has gone to a narrower one, but where the table is of this width.
+            const least = if (is_mixed or width == 2) 1 else width / 2 + 1;
             if (!is_mixed and width > 2 and count <= width / 2) return rest_or_line(width / 2, body, input_count, output_count, table, chunk, at);
             var held: [input_count][width]f64 = undefined;
             var made: [output_count][width]f64 = undefined;
@@ -242,7 +245,13 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             }
             for (&made, &out) |*column, *pointer| pointer.* = column;
             line(width, body, table, &in, &out, 0);
-            for (made, chunk.outputs[0..output_count]) |values, column| @memcpy(column[at..][0..count], values[0..count]);
+            // The count is a constant of each arm: a copy of two numbers is two moves, where a call for each output is twenty instructions.
+            switch (count) {
+                inline least...width - 1 => |own| for (&made, chunk.outputs[0..output_count]) |*values, column| {
+                    column[at..][0..own].* = values[0..own].*;
+                },
+                else => unreachable, // else: fewer than a vector
+            }
         }
 
         /// `rest` at a narrower width, which may now be exact.

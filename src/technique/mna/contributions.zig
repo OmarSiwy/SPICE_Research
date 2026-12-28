@@ -118,10 +118,10 @@ pub const Making = struct {
                     .count => for (places) |place| for (rowsOf(batch, layout, offsets, place.row)[part.first..][0..part.count]) |row| {
                         if (row != circuit.unknown_count) making.starts[row + 1] += 1;
                     },
-                    .fill => for (part.first..part.first + part.count) |instance| for (places) |place| {
-                        const row = rowsOf(batch, layout, offsets, place.row)[instance];
+                    .fill => for (0..part.count) |instance| for (places) |place| {
+                        const row = rowsOf(batch, layout, offsets, place.row)[part.first..][instance];
                         if (row == circuit.unknown_count) continue;
-                        making.give(row, .{ .cell = @intCast(layout.cell(.from(at), @intCast(index), @intCast(instance))), .negate = place.minus });
+                        making.give(row, .{ .cell = @intCast(layout.cell(.from(at), @intCast(index), @intCast(part.first + instance))), .negate = place.minus });
                     },
                 }
             }
@@ -266,9 +266,10 @@ pub const Entries = struct {
         for (layout.staged[batch].outputs, 0..) |output, index| {
             if (output.plane != plane or instances == 0) continue;
             const places = stencil.places[stencil.place_starts[index]..stencil.place_starts[index + 1]];
-            const first = layout.cell(.from(batch), @intCast(index), 0);
-            for (part.first..part.first + part.count) |instance| for (places) |place| {
-                making.give(slots[stencil.first + place.pair * instances + instance], .{ .cell = @intCast(first + instance), .negate = place.minus });
+            const first = layout.cell(.from(batch), @intCast(index), part.first);
+            const own = slots[stencil.first + part.first ..];
+            for (0..part.count) |instance| for (places) |place| {
+                making.give(own[place.pair * instances + instance], .{ .cell = @intCast(first + instance), .negate = place.minus });
             };
         }
     }

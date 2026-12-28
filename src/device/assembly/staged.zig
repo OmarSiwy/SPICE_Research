@@ -35,7 +35,7 @@ pub const Staged = struct {
     /// Per staged output how many places it enters (`placesOf`).
     place_counts: []const u16,
     /// What the cards of a batch of several differ in; null for a batch of one card, or whose model has no kernel.
-    mixture: ?Mixture = null,
+    mixture: ?*const Mixture = null,
 };
 
 /// One place an output enters a plane: a row, a column for a partial, and
@@ -114,13 +114,15 @@ pub fn placesOf(record: *const abi.Layout, output: abi.Output, buffer: *[places_
 // ---- private ----
 
 /// What the cards of `batch` differ in, where it has several of a kernel, whose constants lie behind its model's words.
-fn mixtureOf(arena: Allocator, batch: Batch) Allocator.Error!?Mixture {
+fn mixtureOf(arena: Allocator, batch: Batch) Allocator.Error!?*const Mixture {
     const kind = device.kindOf(batch);
     if (batch.parts.len < 2 or batch.instance_count == 0 or device.handWrittenOf(kind) != null) return null;
     const model = device.modelOfKernel(kind);
     if (model == kind) return null;
     const record = device.layoutOf(kind);
-    return try Mixture.init(arena, batch, device.layoutOf(model).word_count + 1, record.word_count, record.limits_by_card);
+    const mixture = try arena.create(Mixture);
+    mixture.* = try .init(arena, batch, device.layoutOf(model).word_count + 1, record.word_count, record.limits_by_card);
+    return mixture;
 }
 
 /// The number of places of each of `outputs`.

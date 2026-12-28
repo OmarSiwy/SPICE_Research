@@ -15,7 +15,7 @@
 //! - `pub const Mixed = struct`: which card each element of a run has, where they have several.
 //! - `pub const Run = struct`: what one batch runs per chunk, and what an element of it costs.
 //! - `pub fn run(pool: *exec.Pool, batches: []const Run) void`
-//! - `pub fn chunk(batch: *const Run, first: usize, end: usize) void`: a range of one batch on the caller's thread.
+//! - `pub inline fn chunk(batch: *const Run, first: usize, end: usize) void`: a range of one batch on the caller's thread.
 //! - `pub fn elementsPerChunk(outputs: u32) usize`: a library chunk's elements.
 
 const std = @import("std");
@@ -34,15 +34,21 @@ pub const Call = struct { call: Entry, inputs: [*]const [*]const f64, outputs: [
 
 /// Elements of a batch of several cards: what the cards differ in, and of which each element is.
 pub const Mixed = struct {
-    mixture: *const Mixture,
+    /// Null where every element has the run's card: `first` and `lanes` are then not read.
+    mixture: ?*const Mixture = null,
     /// Element `k` of the run's columns is element `elements[k]` of the batch where they were taken together, else `first + k`.
-    first: usize,
-    elements: ?[]const u32 = null,
-    lanes: u32,
+    first: usize = undefined,
+    elements: ?[*]const u32 = null,
+    lanes: u32 = undefined,
 
     fn partOf(mixed: *const Mixed, at: usize) u32 {
         const element = if (mixed.elements) |taken| taken[at] else mixed.first + at;
-        return mixed.mixture.part_of[if (mixed.lanes == 1) element else element / mixed.lanes];
+        return mixed.mixture.?.part_of[if (mixed.lanes == 1) element else element / mixed.lanes];
+    }
+
+    /// The table kept for the vector that starts at `at`, if there is one.
+    fn kept(mixed: *const Mixed, at: usize) ?[*]const @Vector(mixture_file.width, f64) {
+        return if (mixed.elements == null and mixed.lanes == 1) mixed.mixture.?.kept(mixed.first + at) else null;
     }
 };
 
@@ -58,7 +64,7 @@ pub const Run = struct {
     moved: ?moved.Flags = null,
     /// The card of every element, or of the first where `mixed` says which each has.
     card: [*]const f64,
-    mixed: ?Mixed = null,
+    mixed: Mixed = .{},
     /// Elements of every column: instances times lanes.
     count: usize,
     /// Elements a kernel computes at a time.
@@ -118,20 +124,18 @@ pub fn run(pool: *exec.Pool, batches: []const Run) void {
     for (batches) |batch| total += batch.vectors() * batch.outputs;
     if (total == 0) return;
     const pieces: u32 = @intCast(std.math.clamp(total / worth_a_meeting, 1, pool.workerCount()));
+    // One piece, as on one worker, is run here: its bounds are then known, and nothing is divided.
+    if (pieces == 1) return Cut.piece(&.{ .batches = batches, .total = total, .pieces = 1 }, 0, 0);
     pool.run(pieces, &Cut{ .batches = batches, .total = total, .pieces = pieces }, Cut.piece);
 }
 
 /// Elements `first .. end` of `batch`: its limit, what the limit moved, its evaluation. Allocates nothing.
-/// Asserts that there is one.
-pub fn chunk(batch: *const Run, first: usize, end: usize) void {
+/// Inline, as `moved.mark` is: a circuit of a few transistors makes a call for each. Asserts that there is one.
+pub inline fn chunk(batch: *const Run, first: usize, end: usize) void {
     assert(first < end);
+    if (batch.mixed.mixture != null) return chunkMixed(batch, first, end);
     const width: u32 = batch.width.lanes();
-    if (batch.mixed) |*mixed| {
-        if (mixed.mixture.limits_by_card) limitByCard(batch, mixed, first, end);
-        if (mixed.mixture.which.len > 0) return chunkMixed(batch, mixed, first, end);
-    }
-    const by_card = if (batch.mixed) |mixed| mixed.mixture.limits_by_card else false;
-    if (batch.limit) |limit| if (!by_card) limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = batch.card, .first = first, .end = end, .width = width });
+    if (batch.limit) |limit| limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = batch.card, .first = first, .end = end, .width = width });
     const evaluate = batch.evaluate;
     // An evaluation's first inputs are the point's unknowns.
     if (batch.moved) |flags| moved.mark(flags, batch.iterate.?, evaluate.inputs, first, end);
@@ -154,22 +158,35 @@ pub fn elementsPerChunk(outputs: u32) usize {
 
 // ---- private ----
 
-/// `chunk` of elements whose cards differ in some of the kernel's constants, a vector at a time over a table by lane.
-/// Apart, so that a batch of one card has no room for a table on its stack.
-noinline fn chunkMixed(batch: *const Run, mixed: *const Mixed, first: usize, end: usize) void {
-    const mixture = mixed.mixture;
+/// `chunk` of elements of several cards: a vector at a time over a table by lane, or, where no constant of the kernel
+/// differs, as if all had the first card. Apart, so that a batch of one card has no room for a table on its stack.
+noinline fn chunkMixed(batch: *const Run, first: usize, end: usize) void {
+    const mixed = &batch.mixed;
+    const mixture = mixed.mixture.?;
+    if (mixture.limits_by_card) limitByCard(batch, first, end);
+    if (mixture.which.len == 0) {
+        var alike = batch.*;
+        alike.mixed = .{};
+        if (mixture.limits_by_card) alike.limit = null;
+        return chunk(&alike, first, end);
+    }
     const evaluate = batch.evaluate;
     var table: mixture_file.Table = undefined;
-    mixture.spread(&table);
+    const has_kept = mixed.kept(first) != null;
+    if (!has_kept) mixture.spread(&table);
     var at = first;
     while (at < end) : (at += mixture_file.width) {
         const until = @min(end, at + mixture_file.width);
-        var parts: [mixture_file.width]u32 = undefined;
-        for (&parts, at..) |*part, element| part.* = mixed.partOf(@min(element, until - 1));
         // One left over goes with its own card: the kernel then takes it alone, at width 1.
         const is_alone = until - at == 1;
-        if (!is_alone) mixture.fill(&table, parts);
-        const own: abi.Chunk = .{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = mixture.parts[parts[0]].card.ptr, .first = at, .end = until, .width = mixture_file.width, .iterate = batch.iterate, .places = batch.places, .mixed = if (is_alone) null else &table };
+        const constants: ?[*]const @Vector(mixture_file.width, f64) = if (is_alone) null else if (has_kept) mixed.kept(at) else filled: {
+            var parts: [mixture_file.width]u32 = undefined;
+            for (&parts, at..) |*part, element| part.* = mixed.partOf(@min(element, until - 1));
+            mixture.fill(&table, parts);
+            break :filled &table;
+        };
+        const card = if (is_alone) mixture.parts[mixed.partOf(at)].card.ptr else batch.card;
+        const own: abi.Chunk = .{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = card, .first = at, .end = until, .width = mixture_file.width, .iterate = batch.iterate, .places = batch.places, .mixed = constants };
         if (batch.limit) |limit| if (!mixture.limits_by_card) {
             var point = own;
             point.inputs = limit.inputs;
@@ -183,10 +200,11 @@ noinline fn chunkMixed(batch: *const Run, mixed: *const Mixed, first: usize, end
 }
 
 /// The limit of elements `first .. end` by a model that reads its card: an element at a time, as the model takes them anyway.
-fn limitByCard(batch: *const Run, mixed: *const Mixed, first: usize, end: usize) void {
+fn limitByCard(batch: *const Run, first: usize, end: usize) void {
     const limit = batch.limit orelse return;
+    const mixed = &batch.mixed;
     for (first..end) |element| {
-        limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = mixed.mixture.parts[mixed.partOf(element)].card.ptr, .first = element, .end = element + 1 });
+        limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = mixed.mixture.?.parts[mixed.partOf(element)].card.ptr, .first = element, .end = element + 1 });
     }
 }
 

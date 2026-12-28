@@ -126,7 +126,7 @@ const Pass = struct {
         var elements: [pack]u32 = undefined;
         const count = at.end - at.from;
         // Unlike cards go by fours at any width (`kernel.mixture`).
-        const is_mixed = run.partsOf(task.batch, &pass.stage.staged[at.batch], task.width).len < task.batch.parts.len;
+        const is_mixed = run.partsOf(task.batch, &pass.stage.staged[at.batch], task.width, pass.stage.lane_count).len < task.batch.parts.len;
         const padded = std.mem.alignForward(usize, count, if (is_mixed) kernel.mixture.width else @max(4, task.width.lanes()));
         if (at.whole) {
             for (&elements, at.from..) |*element, own| element.* = @intCast(own);
@@ -371,7 +371,7 @@ const Task = struct {
         }
         for (0..record.field_count) |field| elements.take(pointers[2 * n + field], stage.field(task.offsets, @intCast(field)));
         const staged = &stage.staged[task.offsets.batch];
-        const parts = run.partsOf(task.batch, staged, task.width);
+        const parts = run.partsOf(task.batch, staged, task.width, stage.lane_count);
         var first: usize = 0;
         while (first < elements.at.len) {
             const part = if (parts.len == 1) &parts[0] else task.batch.partOf(@intCast(elements.at[first] / stage.lane_count));
@@ -384,7 +384,7 @@ const Task = struct {
                 .limit = .{ .call = entries.limit, .inputs = @ptrCast(pointers.ptr), .outputs = pointers[n..].ptr },
                 .evaluate = .{ .call = entries.linearize, .inputs = @ptrCast(pointers[n..].ptr), .outputs = pointers[outputs..].ptr },
                 .card = part.card.ptr,
-                .mixed = run.mixedOf(staged, part, 0, elements.at, stage.lane_count),
+                .mixed = run.mixedOf(staged, part, elements.at[0], if (elements.whole) null else elements.at.ptr, stage.lane_count),
                 .count = end,
                 .width = task.width,
                 .outputs = record.linearize_count,

@@ -3,7 +3,8 @@
 //! every constant once a lane, for any `width` of its elements, out. Cards of
 //! one `.model` that differ in width, area or stress differ in 12 to 40 of
 //! BSIM4's 234 constants, so a table is the first card's, spread over the
-//! lanes once a range, and those few written over it for every vector.
+//! lanes once a range, and those few written over it for every vector; of a
+//! batch of a few transistors every vector's table is kept.
 //! Every lane computes with its own card's numbers, so its bits are those of
 //! the element alone (docs/DECISIONS.md UC2).
 //!
@@ -14,6 +15,7 @@
 //!     - `pub fn init(arena: Allocator, batch: Batch, first_word: usize, constants: usize, limits_by_card: bool) Allocator.Error!Mixture`
 //!     - `pub fn serves(mixture: *const Mixture, batch: Batch) bool`
 //!     - `pub fn spread(mixture: *const Mixture, table: *Table) void`
+//!     - `pub fn kept(mixture: *const Mixture, element: usize) ?[*]const @Vector(width, f64)`
 //!     - `pub fn fill(mixture: *const Mixture, table: *Table, parts: [width]u32) void`
 
 const std = @import("std");
@@ -43,6 +45,8 @@ pub const Mixture = struct {
     which: []const u16,
     /// Those of every card, a row of `which.len` a card.
     values: []const f64,
+    /// The table of each vector of the batch in its own order, one behind the other; empty where they pass `ready_max`.
+    ready: []const @Vector(width, f64),
     /// Whether the model limits a point by its card's words, which no table holds, an element at a time.
     limits_by_card: bool,
 
@@ -70,15 +74,28 @@ pub const Mixture = struct {
         for (batch.parts, 0..) |part, row| for (values[row * which.len ..][0..which.len], which) |*value, constant| {
             value.* = part.card[first_word + constant];
         };
-        return .{
+        var mixture: Mixture = .{
             .parts = batch.parts,
             .whole = .{.{ .card = batch.parts[0].card, .batch = batch.parts[0].batch, .first = 0, .count = batch.instance_count }},
             .part_of = batch.part_of,
             .base = base,
             .which = which,
             .values = values,
+            .ready = &.{},
             .limits_by_card = limits_by_card,
         };
+        const vectors = @divCeil(batch.instance_count, width);
+        if (count == 0 or vectors * constants * @sizeOf(@Vector(width, f64)) > ready_max) return mixture;
+        const ready = try arena.alloc(@Vector(width, f64), vectors * constants);
+        for (0..vectors) |vector| {
+            const table = ready[vector * constants ..][0..constants];
+            mixture.spread(table);
+            var parts: [width]u32 = undefined;
+            for (&parts, vector * width..) |*part, instance| part.* = batch.part_of[@min(instance, batch.instance_count - 1)];
+            mixture.fill(table, parts);
+        }
+        mixture.ready = ready;
+        return mixture;
     }
 
     /// Whether `batch` still has the cards the mixture was made of: a search that moves a card puts others in their place.
@@ -86,13 +103,19 @@ pub const Mixture = struct {
         return mixture.parts.ptr == batch.parts.ptr;
     }
 
+    /// The table of the vector of the batch that starts at `element`, where tables are kept and a vector starts there.
+    pub fn kept(mixture: *const Mixture, element: usize) ?[*]const @Vector(width, f64) {
+        if (mixture.ready.len == 0 or element % width != 0) return null;
+        return mixture.ready[element / width * mixture.base.len ..].ptr;
+    }
+
     /// The first card's constants in every lane of `table`, which `fill` then writes over.
-    pub fn spread(mixture: *const Mixture, table: *Table) void {
+    pub fn spread(mixture: *const Mixture, table: []@Vector(width, f64)) void {
         for (table[0..mixture.base.len], mixture.base) |*lanes, constant| lanes.* = @splat(constant);
     }
 
     /// Makes lane `k` of `table`, which was `spread`, the constants of card `parts[k]`: rows of four turned to columns.
-    pub fn fill(mixture: *const Mixture, table: *Table, parts: [width]u32) void {
+    pub fn fill(mixture: *const Mixture, table: []@Vector(width, f64), parts: [width]u32) void {
         const V = @Vector(width, f64);
         var rows: [width][*]const f64 = undefined;
         for (&rows, parts) |*row, part| row.* = mixture.values[part * mixture.which.len ..][0..mixture.which.len].ptr;
@@ -115,6 +138,9 @@ pub const Mixture = struct {
 
 /// The constants the largest kernel's table may have: 529 today.
 const constants_max = 1024;
+
+/// The bytes of tables a batch may keep: 32 transistors of BSIM4, the most that a level-2 cache holds beside their columns and their matrix.
+const ready_max = 64 * 1024;
 
 // ---- tests ----
 

@@ -353,7 +353,7 @@ fn share(circuit: *const Circuit, layout: Layout, stage: *Stage, asked: planes.A
         if (way != .shared) continue;
         const whole: run.Range = .{ .first = 0, .end = @as(usize, batch.instance_count) * stage.lane_count };
         const width = layout.widthOf(index, asked.width);
-        for (run.partsOf(batch, &stage.staged[index], width)) |*own| if (whole.within(own.*, stage.lane_count)) |range| {
+        for (run.partsOf(batch, &stage.staged[index], width, stage.lane_count)) |*own| if (whole.within(own.*, stage.lane_count)) |range| {
             stage.shares[made.count] = run.shareOf(columns, batch, own, offsets, stage, range, .moved, width);
             columns = columns[planes.columnsNeeded(batch)..];
             made.count += 1;
