@@ -305,6 +305,13 @@ def whole(where, deck, answer):
     return points
 
 
+def fresh(program, path):
+    """A copy of `program` in a new file at `path`. The old one goes first: the kernel may still hold it as running when its process has just ended, and refuses to have it written over; that ended piece 3 of `all` on 28 December."""
+    if os.path.lexists(path):
+        os.remove(path)
+    return shutil.copy(program, path)
+
+
 def once(row, way, folder, deck=None, limit=None):
     """One run in a folder of its own, by a fresh copy of the program: seconds of the process, its own seconds, cores at work, the answer's file. One stopped at `limit` seconds is `over`."""
     words, cores, start = call(row, way, deck)
@@ -319,7 +326,7 @@ def once(row, way, folder, deck=None, limit=None):
         open(here + "/.spiceinit", "w").write(start)
     program = {"circuit-spice": FINAL + "/bin/circuit-spice", "vs-driver": FINAL + "/bin/vs-driver", "ngspice": NG_OMP if SETTINGS.get(way, (0,))[0] else NG}[words[0]]
     os.makedirs(here + "/bin", exist_ok=True)
-    copy = shutil.copy(program, os.path.join(here, "bin", words[0]))  # a new file each turn: one keeps its pages, and unlucky ones cost time
+    copy = fresh(program, os.path.join(here, "bin", words[0]))  # a new file each turn: one keeps its pages, and unlucky ones cost time
     for old in glob.glob(here + "/[on].*"):
         os.remove(old)
     before, work, began = os.times(), busy(cores), time.perf_counter()
@@ -386,6 +393,25 @@ def rival(of, middle, most):
     if all(count_of(w) < min(most, 4) for w in right):
         return best, "no setting of ngspice on four threads has a turn that counts"
     return best, f"{', '.join(faster)} ran faster than {best} and has no turn that counts" if faster else ""
+
+
+def outcome(of, ours, most):
+    """What a circuit says of a way of ours beside ngspice: (its gain, ""), or (0, why it is lost), or (None, why it is in no median).
+    Ours is judged first, also where no setting of ngspice is right: there against ngspice as it comes."""
+    middle, judges = measured(of)
+    best, why = rival(of, middle, most)
+    if ours not in middle and (ours not in of or any("failed" in r for r in of[ours])):
+        return 0, "ours failed here"
+    theirs = judges.get(best) if best else next((judges[w] for w in of if w in SETTINGS and judges.get(w)), None)
+    if wrong(judges.get(ours), theirs):
+        return 0, "ours wrong"
+    if not best and any(of[w][0].get("wrong") for w in of if w in SETTINGS):
+        return None, "no setting of ngspice right, in no median"
+    if not best and not any(thrown(of[w]) for w in of if w in SETTINGS):
+        return None, "ngspice failed here, in no median"
+    if why or ours not in middle:
+        return None, "not compared, for too few turns count, in no median"
+    return middle[best] / middle[ours], ""
 
 
 def thrown(lines):
@@ -554,26 +580,16 @@ def circuits_table(every):
     print(f"all circuits: {len(old)} rows, {len(every)} run" + "".join(f"; {len(names)} {what}: {', '.join(names)}" for what, names in classes.items() if names))
     lost = len(classes["not ended by ours, lost"])
     for ours, most in (("t1", 1), ("t4", 4), ("typed", 99)):
-        gains, bad = [], {"ours failed here": [], "ours wrong": [], "ngspice failed here, in no median": [], "not compared, for too few turns count, in no median": [], "a setting of ngspice wrong and left out": [], "not judged": []}
+        gains, bad = [], {}
         for name, of in every.items():
             middle, judges = measured(of)
-            best, why = rival(of, middle, most)
-            if any(of[w][0].get("wrong") for w in of if w in SETTINGS):
-                bad["a setting of ngspice wrong and left out"].append(name)
-            if not judges.get(ours) and ours in middle:
-                bad["not judged"].append(name)
-            if ours not in middle and (ours not in of or any("failed" in r for r in of[ours])):
-                bad["ours failed here"].append(name)
-                gains.append(0)
-            elif not best and not any(thrown(of[w]) for w in of if w in SETTINGS):
-                bad["ngspice failed here, in no median"].append(name)
-            elif best and wrong(judges.get(ours), judges.get(best)):
-                bad["ours wrong"].append(name)
-                gains.append(0)
-            elif why or ours not in middle:
-                bad["not compared, for too few turns count, in no median"].append(name)
-            else:
-                gains.append(middle[best] / middle[ours])
+            gain, why = outcome(of, ours, most)
+            words = [why] if why else []
+            words += ["a setting of ngspice wrong and left out"] if any(of[w][0].get("wrong") for w in of if w in SETTINGS) else []
+            words += ["not judged"] if not judges.get(ours) and ours in middle else []
+            for word in words:
+                bad.setdefault(word, []).append(name)
+            gains += [] if gain is None else [gain]
         gains += [0] * lost
         low, middle_, high = statistics.quantiles(gains, n=4) if len(gains) > 1 else gains * 3
         print(f"all circuits, {ours} against ngspice's fastest on {'any count' if most == 99 else f'{most} or fewer' if most > 1 else 'one core'}: median {statistics.median(gains):.2f} of {len(gains)} circuits ({spread(gains)[0]:.2f} to {spread(gains)[1]:.2f} by drawing them anew), "
