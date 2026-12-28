@@ -51,6 +51,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 **2026-12-22, campaign (machine).** Take. Lists of 4 to 8 transistors of two cards: x0.51 to 0.58; 16: x0.68 to 0.77; 64: x0.99 to 1.13 (timed). Taken for lists and small blocks. Two forms: a blend a constant (free on Ice Lake, 12% on Zen 3) or a table a lane (free, but filling it costs more than it saves past 16). Open for the core's whole batches: the bound is half a vector a card, 7% of evaluation at 100 transistors, 2% at 1,000, under 0.2% at 10,000 with four cards; about 12% for 30 geometries among 1,000. After branch `kernel-rows`. [report](../../../research/campaign/machine/REPORT.md)
 
+**2026-12-28.** Built (DECISIONS UC2): [kernel-many-cards](#kernel-many-cards-one-vector-over-transistors-of-several-cards-taken). In the core the table is by lane for whole batches too, where their cards are smaller than a vector.
+
 ### r5-eval-K3 Partials by greedy vertex elimination: TAKEN
 
 - **What it is.** Form the Jacobian by eliminating vertices of the linearised graph in Markowitz order, not by forward lanes. Each operation gives edges weighted by local partials. Remove the inner vertex with the least (in-degree x out-degree), adding path products, until only inputs and outputs remain; hash-cons the products. A select's edge is `c ? w : 0`, kept outermost so a dead arm never reaches a sum.
@@ -359,7 +361,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **On a card.** The same shapes; not timed.
 - **Evidence.** [DECISIONS VK18](../../DECISIONS.md).
 
-### kernel-many-cards One vector over transistors of several cards: DISCARDED
+### kernel-many-cards One vector over transistors of several cards: TAKEN
 
 - **What it is.** A batch is one card, and with the old levels every width and length is one. A kernel reads its card from a table; with the table by lane, transistors of one shape and different sizes share a vector.
 - **Why.** `ab_integ`: 31 transistors, 19 cards, 232 ns each; `nand`, 25 on fewer, 124. Small analogue circuits all look like the first.
@@ -367,8 +369,12 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Price.** At best 0.40 of the time on `ab_integ` for today's 0.69 (estimated).
 - **What it takes.** Batches of a shape instead of a card in the library's call, or one run over many batches with gathered tables. `r5-eval-K2` measured the second on BSIM4 as free.
 - **Measured** (25 December 2026, `lead-mixed`): the last transistors of each card joined with the next card's of the same kernel, one table a lane made for each vector. `jge`, 128 cards and vectors 51% full: the same bits, 1.000 of the time.
-- **Why it is closed.** The table by lane, made anew for each vector, eats what the fuller vector saves. `r5-eval-K2`'s free table was one that stood.
-- **What would reopen it.** Tables kept by lane between iterations, or cards that differ in few entries.
+- **Why it was closed.** The table by lane, made anew for each vector, eats what the fuller vector saves. `r5-eval-K2`'s free table was one that stood. Named as what would reopen it: tables kept between iterations, or cards that differ in few entries.
+- **Reopened, 28 December 2026,** by circuits with a card a transistor, and by both of those. Sizes of one `.model` differ in 12 to 40 of BSIM4's 234 constants, so only those are written, four rows turned to columns: 5% of the instructions of `logic_10k` with 9,732 cards. A batch of up to 32 transistors keeps its tables. And the cards share a batch, which the first build had left: with a batch a card
+  every walk of the engine is as long as there are cards, 3.3 of the 11.9 G that the unlike circuit cost above the alike one in one function alone.
+- **Counted.** Unlike clock trees 0.12 of the instructions, `logic_10k` 0.27, 53 of 156 circuits of the coverage table less, 39 of the 88 under three times ngspice among them. User cycles in turns, a machine at work: `jge` 0.67, `ab_integ` 0.61, `opamp_two_stage` 0.54. The clock has not judged it.
+- **Lesson.** The first count of what an unlike card costs looked at the kernel alone. The loops over batches were half of it.
+- **Same bits:** each lane computes with its own card's numbers, and whatever has an order still goes card by card (DECISIONS UC2).
 - **On a card.** A launch a card is dear; one over many cards would help there first.
 
 ### replay-inner Replay for a transistor with a drain and a source node inside: TAKEN
