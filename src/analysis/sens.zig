@@ -170,7 +170,7 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     assert(row.output.index() < n);
     assert(row.against != row.output);
 
-    // DC: G at the point, the adjoint, df/dp and dx/dp of each exact parameter.
+    // DC: G at the point and the adjoint.
     const gathered = probe.begin(site.io, site.ledger);
     var linearized: small_signal.Linearized(T) = try .init(gpa, circuit, context.layout, system, 1);
     defer linearized.deinit(gpa);
@@ -178,10 +178,11 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     outcome.remind(&linearized.stage, 0, rested);
     var numeric: sparse_lu.Numeric = try .init(gpa, 1);
     defer numeric.deinit(gpa);
-    // Per exact parameter: df/dp, then dx/dp; and the adjoint.
-    const planes = try gpa.alloc(f64, (2 * @as(usize, exact) + 1) * n);
+    // The adjoint; behind it, where an alternating response asks how the point moves, df/dp and dx/dp of each exact parameter.
+    const moves: usize = if (row.alternating == null) 0 else exact;
+    const planes = try gpa.alloc(f64, (1 + 2 * moves) * n);
     defer gpa.free(planes);
-    const adjoint = planes[2 * @as(usize, exact) * n ..];
+    const adjoint = planes[0..n];
     var changed: small_signal.changed.Changed = try .init(gpa, circuit, context.layout, row.devices);
     defer changed.deinit(gpa);
     const at: small_signal.changed.At = .{ .stage = &linearized.stage, .x = linearized.x, .pool = context.pool, .width = context.width, .site = site };
@@ -204,39 +205,30 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     @memset(adjoint, 0);
     adjoint[row.output.index()] = 1;
     if (row.against != .none) adjoint[row.against.index()] = -1;
-    const held = try gpa.alloc(f64, if (afloat) 2 * n else 0);
+    const held = try gpa.alloc(f64, if (afloat) n else 0);
     defer gpa.free(held);
     var by_charge = false;
     if (afloat) {
         resting.solveTransposed(context, adjoint);
-        by_charge = resting.charges(adjoint, held[0..n]);
+        by_charge = resting.charges(adjoint, held);
     } else sparse_lu.solveTransposed(&numeric, adjoint, context.pool, context.width);
     var solves: u64 = 1;
-    for (0..exact) |index| {
-        const slope = planes[2 * index * n ..][0..n];
-        const move = planes[(2 * index + 1) * n ..][0..n];
+    for (0..moves) |index| {
+        const slope = planes[(1 + 2 * index) * n ..][0..n];
+        const move = planes[(2 + 2 * index) * n ..][0..n];
         parameters.residualSlope(circuit, parameters.at(circuit, row.devices, @intCast(index)), point, slope);
-        if (row.alternating == null) continue;
         for (move, slope) |*value, s| value.* = -s;
         sparse_lu.solve(&numeric, move, context.pool, context.width);
         solves += 1;
     }
     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, solves);
 
-    if (row.alternating) |alternating| return try respond(T, gpa, context, row, alternating, point, outcome, rested, planes[0 .. 2 * @as(usize, exact) * n], &changed, at, &numeric, out);
+    if (row.alternating) |alternating| return try respond(T, gpa, context, row, alternating, point, outcome, rested, planes[n..], &changed, at, &numeric, out);
     const published = probe.begin(site.io, site.ledger);
     try out.ensureUnusedCapacity(gpa, total);
     for (0..exact) |index| {
-        var sum: f64 = 0;
-        for (adjoint, planes[2 * index * n ..][0..n]) |l, s| sum += l * s;
-        if (by_charge) {
-            // A linear capacitor's charge at the point, which began without any.
-            const charge = planes[(2 * index + 1) * n ..][0..n];
-            @memset(held[n..], 0);
-            parameters.admittanceSlope(circuit, parameters.at(circuit, row.devices, @intCast(index)), 1, .{ point, held[n..] }, .{ planes[2 * index * n ..][0..n], charge });
-            for (held[0..n], charge) |l, q| sum += l * q;
-        }
-        out.appendAssumeCapacity(-sum);
+        // A linear capacitor's charge at the point, which began without any, counts where an island's level hangs on it.
+        out.appendAssumeCapacity(-parameters.slopeAlong(circuit, parameters.at(circuit, row.devices, @intCast(index)), point, adjoint, if (by_charge) held else null));
     }
     for (exact..total) |index| {
         const parameter = parameters.at(circuit, row.devices, @intCast(index));
