@@ -170,4 +170,24 @@ def known():
     print(f"mean over kinds: work {whole:.2f}, points {by_kind(points)[0]:.2f} ({bounds[-1]} lower bounds, {bounds[1]} upper); work " + ", ".join(f"{k} {v:.2f}" for k, v in each.items()))
 
 
-{"held": held, "equal": equal, "setting": setting, "told": told, "margin": margin, "known": known}[sys.argv[1]]()
+def guess():
+    """The fourth line: the guess by three points over the guess by two, each a mean over the tolerances."""
+    of = collections.defaultdict(lambda: collections.defaultdict(list))
+    for n, d in found.items():
+        for s, r in d.items():
+            of[n][float(s.split()[0][1:])].append(r)
+            kinds[n] = r["kind"]
+    large = [n for n in of if n not in "adder_monte_carlo cell_corners pulse_train bus_32 latch strongarm_offset opamp_loop opamp_two_stage chain_analog crossing".split()]
+    average = lambda rows, value: sum(map(value, rows)) / len(rows)
+    print("other models than the build's, not run:", ", ".join(sorted({r["circuit"] for r in map(json.loads, open(sys.argv[2])) if "refused" in r})) or "none")
+    for c in (1., .5):
+        work = {n: average(d[c], lambda r: r["work"]) / average(d[0.], lambda r: r["work"]) for n, d in of.items()}
+        rounds = {n: average(d[c], lambda r: r["counts"][2]) / average(d[0.], lambda r: r["counts"][2]) for n, d in of.items()}
+        error = {n: max(average(d[c], lambda r: r["errors"][w][0]) / average(d[0.], lambda r: r["errors"][w][0]) for w in ("own", "line")) for n, d in of.items()}
+        print(f"\ncurve {c:g}: work {mean([work[n] for n in large]):.3f} of {len(large)} of 600 and more (0.95 asked), {mean([work[n] for n in of if n not in large]):.3f} of the small; iterations {mean([rounds[n] for n in large]):.3f}")
+        for word, value, most in (("work over 1.01", work, 1.01), ("error over 1.02", error, 1.02)):
+            print(f"   {word}: " + (", ".join(f"{n} {value[n]:.3f}" for n in sorted(value, key=lambda n: -value[n]) if value[n] > most) or "none"))
+        print("   " + "; ".join(f"{n} {work[n]:.3f}, {rounds[n]:.3f}, {error[n]:.3f}" for n in sorted(work, key=work.get)))
+
+
+{"guess": guess, "held": held, "equal": equal, "setting": setting, "told": told, "margin": margin, "known": known}[sys.argv[1]]()

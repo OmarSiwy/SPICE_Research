@@ -74,3 +74,34 @@ So it buys accuracy, as the index says, not time. Nor can it be told an error: a
 
 `r5t-C5` and `ES-qpred` were closed for the distance from ngspice's run (1.4 mV) and for two decks that broke at source edges. Since then the updated point is published where replay runs, which by the campaign's own table cures the first; the second lacked a guard. Trial (`guess.patch`): the first iterate of a step goes on by the parabola through the last three accepted points where all three lie on this side of the last corner, else by the line as today; `curve` 1 and 0.5 of the parabola's bend.
 Five tolerances from 0.999 to 1.001, the circuits of `front.py` that the build's models hold. Worth building if at one `curve`: at most 0.95 of the work on the geometric mean of the circuits of 600 transistors and more, none over 1.01, and no circuit over 1.02 of its rms error in either reading.
+
+## Result of the fourth line: the guess is out ([guess.txt](logs/guess.txt))
+
+435 runs on 29 circuits; with the guess off the program gives the bytes of 7040abab on ten circuits, and with it `tran_chain_1k` falls from 589 iterations to 518, the campaign's own count.
+| | Work, 19 circuits of 600 and more (0.95 asked) | Over 1.01 of the work | Over 1.02 of the error |
+|---|---|---|---|
+| the whole bend | 0.973 | `asap7_500` 1.17, `ring_pss_1k` 1.11, `tran_post_2k` 1.03 | `adder_monte_carlo` 1.10 |
+| half of it | 0.967 | `tran_post_2k` 1.08, `asap7_500` 1.07, `ring_pss_1k` 1.02 | `adder_monte_carlo` 1.05, `latch` 1.04 |
+
+All three conditions are missed. Where it helps it helps by 3 to 17%: `drawn_10k` 0.83, `sampler_1k` 0.93, `logic_10k_awake` and `sram_1k` 0.94 to 0.95. The FinFETs, which had the most to win, lose: at a step as long as their edge a parabola leads further astray than a line.
+**Iterations are not work.** `tran_post_2k` has the same iterations for 1.08 of the instructions, `drawn_10k` 1.05 of them for 0.86: a guess decides which devices wake and which factors are renewed. No scatter: eight equal runs of 31 circuits lie within 0.1% in instructions ([repeat.txt](logs/repeat.txt)).
+
+## What all of it says
+
+1. **For one run, as typed, nothing here is faster at the same error on logic, layouts or FinFETs.** Corners hold 70 to 97% of logic's steps, the longest step the rest, and with the answer known beforehand the trapezoid still needs 0.90 of the work.
+2. **Nothing can be told an error in one run:** ngspice's knobs, the charge test and the third order all spread over one to two orders of magnitude at one setting.
+3. **Many runs of one circuit can,** by its first: 0.67 of the work at 1% rms, 0.73 at 0.5%, 0.87 at 0.1%, with the longest step alone. That is the one thing to prototype. Not yet known: how well the comparison of a run with one of half its step tells the error, without a careful run; and that the choice holds for the other samples. Finding it costs three runs more, at 4, 2 and a half of the step, 3.0 of today's: paid back after some 9 runs at 1% and 11 at 0.5%.
+4. Multirate, by the counts of December and today's shares: an event's scope at most 21% on `logic_1k`, 16% on `sram_1k`, 4% on `sampler_1k`, 1% on chains; every device at its own step at most 52, 30, 22 and 14%, 6% on `ring_1k`, if nothing else were needed.
+
+## Files
+
+| | |
+|---|---|
+| `front.py`, `judge.py` | the runs at every knob, and their judge: `held`, `equal`, `setting`, `told`, `margin`, `known`, `guess` |
+| `refused.py`, `repeat.py`, `ask.py`, `oneway.py` | refused steps of the coverage table; the scatter of equal runs; an error asked for and what iterations could save; one way of spreading for all |
+| `known.py`, `third.py`, `shares.py` | the known grid, with `check`; the third order at today's prices; instructions by function |
+| `clocktree.py`, `decks/` | the suite's clock tree as a description |
+| `trial.patch`, `guess.patch` | against 6a54b8a3, never merged: the margin and the known grid; these with the guess |
+
+All of it is instructions on one thread, not a clock, and circuits of up to 10,000 transistors.
+**Transistors all unlike** were asked of one circuit alone, the clock tree with every width off by up to 2%: the same 265 steps, held by the same things, 2.14 iterations a step for 2.12, and without a longest step 0.88 of the work at equal error for 0.95 ([unlike.jsonl.xz](logs/unlike.jsonl.xz)).

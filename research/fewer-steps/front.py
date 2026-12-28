@@ -39,8 +39,9 @@ KINDS = {
 REFUSING = "pchip g1310 mux8 smult20 mcnc_latch chip2 pc_frame mem_plus add20 todd3 schmitecl gm17"
 LONG = {"smult20", "chip2", "pc_frame"}  # over a minute a run: at one tolerance and not five
 KIND = {name: kind for kind, names in KINDS.items() for name in names.split()}
+KIND["clocktree_unlike"] = "unlike"
 KIND |= {name: "refusing" for name in REFUSING.split()}
-OWN = {"logic_10k_awake": A, "drawn_10k": A, "logic_10k": A, "digital_pll": F, "asap7_500": F, "clocktree": os.path.join(os.path.dirname(os.path.abspath(__file__)), "decks/")}
+OWN = {"logic_10k_awake": A, "drawn_10k": A, "logic_10k": A, "digital_pll": F, "asap7_500": F, **dict.fromkeys(("clocktree", "clocktree_unlike"), os.path.join(os.path.dirname(os.path.abspath(__file__)), "decks/"))}
 # A sixteenth of the longest step at a hundredth of the tolerances; where the program stops there (logic_1k_rc) at a tenth of them.
 CARES = [(1 / 16, {"reltol": 1e-3 * k, "vntol": 1e-6 * k, "abstol": 1e-12 * k, "chgtol": 1e-14 * k, "trtol": 1.}) for k in (.01, .1)]
 FREE = 1e9  # times the longest step: the run's end bounds it
@@ -51,6 +52,8 @@ SETS = {
     "tighter": {**{f"free t{t:g}": (FREE, {"trtol": t}) for t in (.01, 3e-3, 1e-3, 3e-4)}, **{f"q16 t{t:g}": (FREE, {"chgtol": 1e-16, "trtol": t}) for t in (.07, .02, 7e-3)}},
     # trial.patch's margin, at five tolerances; $DRIVER is the patched program.
     "margin": {f"s{s:g} n{n:g}": (1, {"trial.safe": s, "reltol": 1e-3 * n, "vntol": 1e-6 * n, "abstol": 1e-12 * n, "chgtol": 1e-14 * n}) for s in (1, .95, .9, .8, .7) for n in (.999, .9995, 1, 1.0005, 1.001)},
+    # guess.patch's parabola, at five tolerances; $DRIVER is the program built with it, of BSIM4 and BSIM-CMG alone.
+    "guess": {f"c{c:g} n{n:g}": (1, {"trial.curve": c, "reltol": 1e-3 * n, "vntol": 1e-6 * n, "abstol": 1e-12 * n, "chgtol": 1e-14 * n}) for c in (0, 1, .5) for n in (.999, .9995, 1, 1.0005, 1.001)},
     "charge": {f"q16 t{t:g}": (FREE, {"chgtol": 1e-16, "trtol": t}) for t in (70, 20, 7, 2, .7, .2)},
 }
 
@@ -191,7 +194,7 @@ def one(job):
 
 
 def run():
-    out, sets, names = sys.argv[2], sys.argv[3], sys.argv[4:] or [n for n in KIND if KIND[n] != "refusing" or sys.argv[3] == "margin"]
+    out, sets, names = sys.argv[2], sys.argv[3], sys.argv[4:] or [n for n in KIND if KIND[n] not in ("refusing", "unlike") or sys.argv[3] == "margin"]
     os.makedirs(WORK, exist_ok=True)
     had = {(r["circuit"], r["set"]) for r in map(json.loads, open(out))} if os.path.exists(out) else set()
     with multiprocessing.Pool(JOBS) as pool:
