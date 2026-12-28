@@ -1,0 +1,53 @@
+diff --git a/src/device/assembly/replay.zig b/src/device/assembly/replay.zig
+index fde93635..11f2b97a 100644
+--- a/src/device/assembly/replay.zig
++++ b/src/device/assembly/replay.zig
+@@ -446,6 +446,7 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
+     const reforms = told and !std.mem.eql(f64, stage.expected_weights, stage.block_weights);
+     const pass: Pass = .{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width, .told = told, .reforms = reforms };
+     pool.run(@intCast(kept.blocks.len), &pass, Pass.look);
++    Dump.call(circuit, layout, stage, kept, x, told);
+     pool.run(kept.collect(), &pass, Pass.evaluate);
+     stage.cells_behind = told;
+     // Not told, the blocks of those evaluated are behind.
+@@ -483,3 +484,40 @@ inline fn along(comptime F: type, zero: F.V, slopes: [directions]F.V, volts: [di
+     for (slopes, volts) |slope, volt| sum += slope * volt;
+     return sum;
+ }
++
++/// The states of a run, for research/repeats/states.py: a head with each replaying batch's card and tape, then a record a call of `linearize`
++/// with the iterate and who is awake in it. Into `repeats.bin` where the program stands.
++const Dump = struct {
++    extern "c" fn fopen(path: [*:0]const u8, mode: [*:0]const u8) ?*anyopaque;
++    extern "c" fn fwrite(bytes: [*]const u8, size: usize, count: usize, file: *anyopaque) usize;
++    extern "c" fn fflush(file: ?*anyopaque) c_int;
++    var file: ?*anyopaque = null;
++    var of: ?*const Circuit = null;
++
++    fn put(comptime T: type, values: []const T) void {
++        const bytes = std.mem.sliceAsBytes(values);
++        _ = fwrite(bytes.ptr, 1, bytes.len, file.?);
++    }
++
++    fn call(circuit: *const Circuit, layout: Layout, stage: *Stage, kept: *const Kept, x: []const f64, told: bool) void {
++        if (stage.lane_count != 1 or kept.count == 0) return;
++        if (file == null) file = fopen("repeats.bin", "wb") orelse return;
++        if (of != circuit) {
++            of = circuit;
++            var batches: u64 = 0;
++            for (0..kept.first.len) |index| batches += @intFromBool(kept.replays(index));
++            put(u64, &.{ 1, x.len, batches, kept.blocks.len, @sizeOf(Awake), kept.count });
++            for (circuit.batches, kept.first, layout.offsets, kept.shapes, 0..) |batch, first, offsets, shape, index| {
++                if (!kept.replays(index)) continue;
++                const fields = device.layoutOf(device.kindOf(batch)).field_count;
++                put(u64, &.{ first, offsets.instance_count, std.hash.Wyhash.hash(@intFromEnum(device.kindOf(batch)), std.mem.sliceAsBytes(batch.card)), fields });
++                for (shape.unknown[0..rows]) |at| put(u32, layout.entries[offsets.first_unknown + at * offsets.instance_count ..][0..offsets.instance_count]);
++                for (0..fields) |field| put(f64, stage.field(offsets, @intCast(field)));
++            }
++        }
++        put(u64, &.{ 2, @intFromBool(told) });
++        put(f64, x);
++        put(Awake, kept.standing);
++        _ = fflush(file);
++    }
++};

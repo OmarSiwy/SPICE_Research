@@ -1,0 +1,16 @@
+ 36669 nodes in 12 classes, 103334 elements in 21 fold/tran_clock_tree_100000.whole: 156.10 M instructions, 141.29 M cycles
+ 2553 nodes in 51 classes, 5102 elements in 98 typed/clock_tree: 8.48 M instructions, 4.55 M cycles
+ 5232 nodes in 5221 classes, 10453 elements in 10431 typed/logic_10k: 14.85 M instructions, 15.41 M cycles
+ 4128 nodes in 4115 classes, 13259 elements in 12732 typed/digital_pll: 15.62 M instructions, 13.14 M cycles
+ 5186 nodes in 5186 classes, 10736 elements in 10736 typed/sampler_10k: 23.97 M instructions, 14.56 M cycles
+ 5003 nodes in 5003 classes, 10002 elements in 10002 typed/tran_chain_10k: 12.60 M instructions, 7.06 M cycles
+ 5153 nodes in 5151 classes, 14482 elements in 13676 typed/caravel_clocking: 17.62 M instructions, 18.81 M cycles
+ 4850 nodes in 2090 classes, 14059 elements in 5921 typed/ram2k: 24.67 M instructions, 18.79 M cycles
+ 9198 nodes in 4599 classes, 40385 elements in 14286 typed/chip2: 52.88 M instructions, 50.54 M cycles
+ 3450 nodes in 17 classes, 10221 elements in 33 typed/sram_10k: 16.58 M instructions, 9.35 M cycles
+ 4524 nodes in 26 classes, 12747 elements in 45 typed/sense_amp_column: 15.26 M instructions, 9.47 M cycles
+ 3669 nodes in 10 classes, 10334 elements in 17 fold/tran_clock_tree_10000.whole: 13.69 M instructions, 8.36 M cycles
+1250 awake, 1140 states, 109: 71 instructions, 40 cycles an awake transistor
+4000 awake, 3400 states, 599: 72 instructions, 42 cycles an awake transistor
+4200 awake, 30 states, 29: 76 instructions, 40 cycles an awake transistor
+5100 awake, 7 states, 3: 76 instructions, 40 cycles an awake transistor

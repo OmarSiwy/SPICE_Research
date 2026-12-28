@@ -163,6 +163,9 @@ ng-bypass	closed, measured: its verdict	closed: it moves waveforms by 1.6 to 3.3
 C12-balance	taken, built: once an operating point, free where the last residual already balances	taken with the loop: one reduction over the rows, once an operating point
 C13-islands	taken, built: only climbs that have failed pay	the host's: a card's failed lanes are climbed there one by one already
 op-metastable	taken: at most one iteration of the climb or a twentieth of it, once an operating point	open: a cell is a small dense determinant, a lane each; the search for the cells is the host's
+rep-factor	closed, counted: its verdict	closed, counted: the same rows; a card would also have to find them again at each iterate
+rep-fingers	closed, measured: 0 to 3% of a transient of a layout	closed, counted: 4 to 17% fewer transistors a launch that the matrix outweighs
+rep-fold	taken, measured: 2.5 to 200 times fewer instructions where a circuit repeats, at most 0.7% more where it does not	taken, counted: the same factor on every table before the first launch
 ST12-seams	taken, built: one more point a segment, and a segment again where a seam parts	taken with sweeps on a card: a seam is one more lane; where seams part the sweep is a chain and belongs on the host
 NG-Currents	open: no BSIM4 deck where it asks for anything	open: one more reduction an iteration, over devices, in a launch that is there already
 NG-Equal	taken, measured: 0.84 of the error for 1.003 of the time, worse on some rings	taken with it: the step is chosen by the host's rule, and as many launches follow

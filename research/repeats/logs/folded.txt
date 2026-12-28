@@ -1,0 +1,48 @@
+# default tolerances, main 230f9ee8, one core
+deck                     elements    left   fewer        points     instructions, M  fewer  furthest apart
+tran_clock_tree_10             11       5    2.20    266/   266        13        10   1.24  9.99e-16 V at out3
+tran_clock_tree_100           104       9   11.56    266/   266        64        11   5.69  1.1e-14 V at out3
+tran_clock_tree_1000         1034      13   79.54    266/   266       608        13  46.33  0.000115 V at out3
+tran_clock_tree_10000       10334      17  607.88    266/   266      5457        13 406.35  0.000294 V at out3
+tran_clock_tree_100000     103334      21 4920.67    266/   266     50187        20 2472.98  0.000564 V at out3
+ac_amplifier_1000            1068      13   82.15     26/    26        13         1  10.17  2.43e-14 V at out
+four_amplifier_1000          1068      13   82.15   1008/  1008       771        29  26.93  5.33e-15 V at out
+ac_amplifier_10000          10668      16  666.75     26/    26       120         1  87.49  4.95e-14 V at out
+dc_clock_tree_1000           1034      13   79.54     12/    12        35         2  14.67  8.18e-20 V at out3
+dc_clock_tree_10000         10334      17  607.88     12/    12       332         3 129.70  4.14e-25 V at out3
+sram_10k                    10221      33  309.73    141/   141      4366        31 141.69  1.08e-06 V at qb42_1
+sram_10k_random             10221   10221    1.00    141/   141      4329      4329   1.00  0 V at vdd
+sense_amp_column            12747    1021   12.48    226/   226      3586       341  10.52  2.84e-11 V at t0
+logic_10k_awake             10002      10 1000.20    105/   105      4124         7 599.94  0.000349 V at g182_1
+ring_10k                    10046     326   30.82    114/   114      2558       149  17.15  9.36e-05 V at r185s0
+clock_tree                   5102      98   52.06    538/   538      2200       131  16.81  0.00051 V at t256
+crowd                         865      67   12.91    344/   344       601        86   6.99  2.21e-07 V at rail
+mcnc_opampal                  183     119    1.54   1011/  1011       670       412   1.63  0.000191 V at 305
+toronto                       102      85    1.20    362/   367       231       179   1.29  0.0337 V at 24
+jge                           568     321    1.77   5403/  5427      8443      6693   1.26  8.88e-16 V at 4
+tree_odd_1                  10334      53  194.98    266/   266      5446        35 153.76  0.000294 V at out3
+tree_odd_10                 10334      95  108.78    266/   266      5440        55  99.60  0.000294 V at out1
+tree_odd_100                10334     633   16.33    266/   266      5442       312  17.44  0.000294 V at out3
+tree_odd_1000               10334    2036    5.08    266/   266      5456      1079   5.06  2.15e-14 V at out1
+latch                           7       4    1.75   2008/  2008        70        61   1.15  0 V at qb
+# apart
+deck                     elements    left   fewer        points     instructions, M  fewer  furthest apart
+latch                           7       7    1.00   2008/  2008        70        70   1.00  0 V at qb
+sram_10k                    10221      33  309.73    141/   141      4366        31 141.69  1.08e-06 V at qb42_1
+crowd                         865      67   12.91    344/   344       601        86   6.99  2.21e-07 V at rail
+sense_amp_column            12747    1021   12.48    226/   226      3586       341  10.52  2.84e-11 V at t0
+# merge
+deck                     elements    left   fewer        points     instructions, M  fewer  furthest apart
+digital_pll                 13259   12745    1.04    165/   165     35688     24607   1.45  1.29e-06 V at n135
+caravel_clocking            14482   13678    1.06    165/   165     16992     16006   1.06  4.87e-12 V at n414
+# careful
+deck                     elements    left   fewer        points     instructions, M  fewer  furthest apart
+toronto                       102      85    1.20    362/   367       231       179   1.29  0.0337 V at 24  from the careful run: whole 97.163 mV, rms 18.7382; folded 77.616, 17.8825
+mcnc_opampal                  183     119    1.54   1011/  1011       670       412   1.63  0.000191 V at 305  from the careful run: whole 34.562 mV, rms 1.6674; folded 34.585, 1.6669
+jge_inside                    568     321    1.77   5403/  5427      8454      6701   1.26  0.00802 V at 150  from the careful run: whole 12.139 mV, rms 0.7210; folded 8.657, 0.3914
+deck                     elements    left   fewer        points     instructions, M  fewer  furthest apart
+tran_clock_tree_1000         1034      13   79.54    266/   266       608        13  46.33  0.000115 V at out3  from the careful run: whole 3.339 mV, rms 0.9455; folded 3.275, 0.9208
+clock_tree                   5102      98   52.06    538/   538      2200       131  16.81  0.00051 V at t256  from the careful run: whole 1.604 mV, rms 0.3285; folded 1.617, 0.2693
+ring_10k                    10046     326   30.82    114/   114      2558       149  17.15  9.36e-05 V at r185s0  from the careful run: whole 13.895 mV, rms 1.4044; folded 13.822, 1.3875
+logic_10k_awake             10002      10 1000.20    105/   105      4124         7 599.93  0.000349 V at g182_1  from the careful run: whole 19.886 mV, rms 4.6110; folded 19.865, 4.5449
+sram_10k                    10221      33  309.73    141/   141      4366        31 141.69  1.08e-06 V at qb42_1  from the careful run: whole 0.588 mV, rms 0.0597; folded 0.588, 0.0597
