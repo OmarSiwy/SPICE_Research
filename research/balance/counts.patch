@@ -1,0 +1,48 @@
+diff --git a/src/analysis/pss.zig b/src/analysis/pss.zig
+index c82a1899..6aed1255 100644
+--- a/src/analysis/pss.zig
++++ b/src/analysis/pss.zig
+@@ -251,6 +251,7 @@ fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: reg
+     for ([_]usize{ samples + 1, @max(steps_checked, 2 * samples) }, [_]bool{ false, true }) |steps, decides| {
+         var flow = try rerun(T, gpa, context, lanes, table, start, &.{length}, @intCast(steps));
+         defer flow.deinit(gpa);
++        std.debug.print("AGAIN steps={d} newton={d}\n", .{ steps, flow.iterations[0] });
+         if (flow.failed[0]) continue;
+         var furthest: registry.analysis.Strayed = .{};
+         for (0..start.len) |unknown| {
+@@ -346,6 +347,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
+         if (active == 0) break;
+         try flow.period(gpa, context, starts[0 .. n * count], periods);
+         const converging = probe.begin(site.io, site.ledger);
++        std.debug.print("SHOOT n={d} steps={d} period={d} newton={d}\n", .{ n, steps, iteration + 1, flow.iterations[0] });
+         for (0..count) |lane| {
+             if (settled[lane] != 0) continue;
+             totals[lane] += @floatFromInt(flow.iterations[lane]);
+diff --git a/src/periodic/balance.zig b/src/periodic/balance.zig
+index 6f502122..a6bf7afa 100644
+--- a/src/periodic/balance.zig
++++ b/src/periodic/balance.zig
+@@ -266,6 +266,11 @@ pub fn Balance(comptime T: type) type {
+                     balance.krylov.combine(balance.step, context.pool, context.width);
+                 } else @memset(balance.step, 0);
+                 krylov_iterations += balance.krylov.steps[0];
++                {
++                    var most: f64 = 0;
++                    for (balance.step[0..plane]) |v| most = @max(most, @abs(v));
++                    std.debug.print("HB n={d} S={d} round={d} rhs={e:.3} krylov={d} step={e:.3}\n", .{ plane / samples, samples, iteration + 1, norm(balance.rhs), balance.krylov.steps[0], most });
++                }
+                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, balance.krylov.steps[0]);
+                 const converging = probe.begin(site.io, site.ledger);
+                 const step = balance.step;
+diff --git a/src/periodic/conversion.zig b/src/periodic/conversion.zig
+index ee39d1fe..dec89c0e 100644
+--- a/src/periodic/conversion.zig
++++ b/src/periodic/conversion.zig
+@@ -208,6 +208,7 @@ pub fn Conversion(comptime T: type) type {
+             }
+             conversion.krylov.combine(conversion.result, context.pool, context.width);
+             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, conversion.krylov.steps[0]);
++            std.debug.print("CONV n={d} S={d} w={e:.3} krylov={d}\n", .{ conversion.result.len / 2 / conversion.sample_count, conversion.sample_count, omega, conversion.krylov.steps[0] });
+             return conversion.krylov.converged[0];
+         }
+ 
