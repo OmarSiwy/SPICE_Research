@@ -20,7 +20,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | out: fingers at the same four nodes merged; equal blocks of the matrix factored once | 0 and 3% of two layouts' transients; rows repeat 1.00 to 1.01 times on layouts | rep-fingers, rep-factor |
 | open: the operating point of `digital_pll` is 86% of its run, and a lottery | 30.7 of 35.7 G instructions; the same deck with its elements in four other orders takes 25.0, 25.1, 29.0 and 62.5 G. No gain may be read off it without shuffles | `ISSUES.md`, `research/repeats/README.md` |
 | measured: where a small run's time goes | start and exit 1.04 ms for the 0.28 of an empty static program; ngspice's own start is 3.8 ms, all it takes for its 17 smallest circuits; the final harness adds 1.25 ms to each side | `research/small/README.md` |
-| open: the start without signal stack, map a size, `libm` and first huge page | 0.40 to 0.50 ms less on 56 small circuits, the same bytes, large runs 1.000; line held; a patch, not in `main` | small-start |
+| in: the start without signal stack, a map a length and `libm` | 0.31 ms less by the least, 0.46 by the median on 56 small circuits, the same bytes, large runs 1.000 | small-start, KM9 |
+| out: a small first block of a run's memory; VerA's `pow` for the C library's | 16 to 128 pages cost 40 to 94 us in the mean of 55 small circuits; one power of 1,300 off in the last place | small-start, KM9; `research/small/first_block.py` |
+| in: runs of milliseconds timed bare in the final measurement | the harness's 1.2 ms a side are out of the next one; the page of this one says that they are in it | bare-clock |
 | open: one circuit's iteration as one flat list | 0.170 of the cycles beside the models under 32 unknowns, 0.38 at 32 and 37; line missed by those two | small-flat |
 | open: a column a noise source only where asked | 0.45 of the instructions at 10,000 devices, 10.0 times ngspice for 3.3 at 100,000; line held; a patch | noise-singles |
 | in: `.sens` by the two rows an element stands in | a chain of 10,000 resistors 782 to 82 million instructions, 1,554 to 28 MB; 100,000 run; the same bytes on 976 decks | sens-rows, SN2 |

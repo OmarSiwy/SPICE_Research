@@ -582,7 +582,7 @@ D-D7	closed, argued: a declaration without a caller is a promise nobody keeps; i
 V11	closed, argued: with D-D7	the same
 start-at-once	taken	does not apply: which workers the command starts is the host's
 cards-in-pairs	taken	does not apply: planning, names and set-up are the host's
-small-start	taken, measured: 0.4 to 0.5 ms of every run	does not apply: the host's start; every thread of the host starts cheaper as well
+small-start	taken, built: 0.31 to 0.46 ms of every run	does not apply: the host's start; every thread of the host starts cheaper as well
 small-static	open: 0.23 ms priced on empty programs	does not apply: a program for cards must load the driver, and so the C library
 small-flat	taken for under 32 unknowns: 0.170 of the cycles beside the models (prototype); its line up to 40 unknowns missed	closed, measured: a flat list is one thread's chain, as D-K6a, 102 to 149 ns a dependent step
 small-lanes	open: guessed 2.4 on five small sweeps	open: points as lanes are what a card is for; counts of the lockstep's loss first
@@ -590,7 +590,7 @@ noise-singles	taken, measured: 0.45 of the instructions at 10,000 devices	taken 
 sens-rows	taken, built: 782 to 82 million instructions, 1,554 to 28 MB	does not apply: a dot product a parameter
 sens-twice	open: arithmetic alone	open: the same arithmetic
 band-krylov	closed, measured: its line missed on two of six kinds; nothing for circuits under 1,000 unknowns or for decks that keep every node	closed, argued: frequencies are independent, which a card has for nothing; a space grown one factor after another is a chain
-bare-clock	taken: a measurement, not a speed	does not apply: a run on a card takes seconds
+bare-clock	taken, built: a measurement, not a speed	does not apply: a run on a card takes seconds
 fs-margin	closed, measured: 0.964 of the work on 15 circuits that refuse, 0.90 asked; the error over 1.02 somewhere at every setting	closed with it: the same steps, and a refused step is a round in both
 run-beside	taken, bound counted: 5 to 6.5x fewer instructions a run at rest, a slope 3% of its run	nothing by itself: what it saves is the host's; its lanes are run-card's
 run-card	run-beside and run-lanes on cores are its rival	open, priced: 3 to 6x on an H100, a loss on an RTX 3070

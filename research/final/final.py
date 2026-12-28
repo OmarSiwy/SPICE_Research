@@ -21,7 +21,7 @@ as long as the fastest so far is stopped there and is out.
 The judge is neither side as typed. For the headlines it is a careful run by both programs, which have to agree within a tenth of what counts as wrong, or the row is not compared (`before.py careful`); for the circuits of the table ngspice's careful
 run alone (research/coverage/fine), which is the harder judge for us. It goes by the coverage table's own rule (`coverage.wrong`, `coverage.moves`): wrong is over 0.5% of a node's own swing, root mean square over
 400 even times, and over twice as far as the other side; or a swing off by a tenth where the other's is not. A setting that is wrong is out; where we are, the row says so. An operating point is held in volts, so 5 mV are allowed there.
-Times are of the whole process, reading and writing in it, on both sides; ngspice's own "Total analysis time" is kept beside. Decks and answers lie in /dev/shm.
+Times are of the whole process, reading and writing in it, on both sides, and of nothing of ours beside it (`bare`); ngspice's own "Total analysis time" is kept beside. Decks and answers lie in /dev/shm.
 No run counts by its clock alone: its exit code is 0, it says what it should, and its answer has the length its card asks for (`whole`).
 $FINAL: the program (work/bin/final: bin/circuit-spice, bin/vs-driver, commit), built with
 `-Dmodels=all`: the default build has no bipolar, no MOS2 or MOS3, no JFET and no FinFET, which a third of the table and two headlines want; `read` and `read all` say whether it does. $FINAL_OUT: the numbers and the decks nobody keeps (work/final).
@@ -33,6 +33,7 @@ import os
 import random
 import re
 import shutil
+import signal
 import statistics
 import struct
 import subprocess
@@ -312,6 +313,26 @@ def fresh(program, path):
     return shutil.copy(program, path)
 
 
+def bare(words, cores, here, limit=None):
+    """A process in the folder `here` from its start to its end, and nothing else on the clock: held to `cores` before it begins, what it says in a file. `taskset` and the pipes of Python's subprocess took 0.5 to 1.3 ms more,
+    on either side: up to a third of our smallest run. Its seconds, its exit code, None where it was stopped at `limit` seconds, and what it said."""
+    free, back, (first, _, last) = os.sched_getaffinity(0), os.getcwd(), cores.partition("-")
+    with open(here + "/said", "w+", errors="replace") as said:
+        os.chdir(here)
+        os.sched_setaffinity(0, range(int(first), int(last or first) + 1))
+        began = time.perf_counter()
+        child = os.posix_spawn(words[0], words, {"HOME": here + "/data", "XDG_DATA_HOME": here + "/data", "PATH": "/usr/bin", "PWD": here}, file_actions=[(os.POSIX_SPAWN_DUP2, said.fileno(), out) for out in (1, 2)])
+        os.sched_setaffinity(0, free)
+        os.chdir(back)
+        signal.signal(signal.SIGALRM, lambda *_: os.kill(child, signal.SIGKILL))  # a thread that waits instead would start beside the process, 0.1 ms
+        signal.setitimer(signal.ITIMER_REAL, limit or 0)
+        _, status = os.waitpid(child, 0)
+        took = time.perf_counter() - began
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        said.seek(0)
+        return took, None if limit and took >= limit else os.waitstatus_to_exitcode(status), said.read()
+
+
 def once(row, way, folder, deck=None, limit=None):
     """One run in a folder of its own, by a fresh copy of the program: seconds of the process, its own seconds, cores at work, the answer's file. One stopped at `limit` seconds is `over`."""
     words, cores, start = call(row, way, deck)
@@ -329,21 +350,20 @@ def once(row, way, folder, deck=None, limit=None):
     copy = fresh(program, os.path.join(here, "bin", words[0]))  # a new file each turn: one keeps its pages, and unlucky ones cost time
     for old in glob.glob(here + "/[on].*"):
         os.remove(old)
-    before, work, began = os.times(), busy(cores), time.perf_counter()
-    try:
-        done = subprocess.run(["taskset", "-c", cores, copy, *words[1:]], cwd=here, capture_output=True, text=True, errors="replace", timeout=limit,
-                              env={"HOME": here + "/data", "XDG_DATA_HOME": here + "/data", "PATH": "/usr/bin"})
-    except subprocess.TimeoutExpired:
+    bare([copy, "--version"], cores, here)  # copying 310 MB has emptied the caches; no side's start is to pay for that
+    before, work = os.times(), busy(cores)
+    took, code, said = bare([copy, *words[1:]], cores, here, limit)
+    if code is None:
         return {"seconds": limit, "own": None, "cores": 0, "over": True}, None
-    took, after = time.perf_counter() - began, os.times()
+    after = os.times()
     spent = after.children_user + after.children_system - before.children_user - before.children_system
     others = max(0.0, busy(cores) - work - spent) / took
-    if done.returncode:
-        sys.exit(f"{row} {way}: exit {done.returncode}: {(done.stdout + done.stderr)[-400:]}")
+    if code:
+        sys.exit(f"{row} {way}: exit {code}: {said[-400:]}")
     own = None
     if way in SETTINGS:
-        own = float(re.search(r"Total analysis time \(seconds\) = *([\d.eE+-]+)", done.stdout + done.stderr)[1])
-        if ("Using KLU" in done.stdout + done.stderr) != (way[0] == "n"):
+        own = float(re.search(r"Total analysis time \(seconds\) = *([\d.eE+-]+)", said)[1])
+        if ("Using KLU" in said) != (way[0] == "n"):
             sys.exit(f"{row} {way}: ngspice took the other solver")
     if way[0] == "d":
         text = open(here + "/o.txt").read()
@@ -355,13 +375,13 @@ def once(row, way, folder, deck=None, limit=None):
         own = (int(re.search(r"(?m)^build_ns (\d+)", text)[1]) + int(re.search(r"(?m)^run_ns (\d+)", text)[1])) * 1e-9
     answer = next(iter(glob.glob(here + "/[on].raw")), None)
     if way == "check":
-        if not re.search(r"\d+ nodes?, \d+ elements?", done.stdout):
-            sys.exit(f"{row} check: it does not say what it read: {done.stdout[-200:]}")
+        if not re.search(r"\d+ nodes?, \d+ elements?", said):
+            sys.exit(f"{row} check: it does not say what it read: {said[-200:]}")
     elif way[0] != "d":
         if not answer:
-            sys.exit(f"{row} {way}: no answer was written: {(done.stdout + done.stderr)[-300:]}")
+            sys.exit(f"{row} {way}: no answer was written: {said[-300:]}")
         points = whole(f"{row} {way}", open(here + "/deck.cir").read(), raw(answer))
-    return {"seconds": took, "own": own, "cores": spent / took, "spent": spent, "others": others} | ({"points": points} if way != "check" and way[0] != "d" else {}), answer
+    return {"seconds": took, "bare": True, "own": own, "cores": spent / took, "spent": spent, "others": others} | ({"points": points} if way != "check" and way[0] != "d" else {}), answer
 
 
 def keep(row, way, turn, found):

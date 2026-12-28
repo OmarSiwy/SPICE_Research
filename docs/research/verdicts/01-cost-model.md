@@ -116,7 +116,7 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Improve or reopen.** Taken through the arena; nothing else to do.
 - **Evidence.** prototype. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates). Code: PLAN step 2 "Memory".
 
-**2026-12-28, research path "small".** Priced again for a processor, as a server that a script calls: it would save the start, 1.0 ms of a run today and about 0.5 after [small-start](#small-start-the-start-without-what-a-small-deck-never-uses-taken-planned). It serves only a script that starts the command thousands of times for circuits of milliseconds, and such a script's own start of a process costs as much; `.step`, Monte Carlo, `.optimize` and the library already run many points in one process. Not worth it on a processor. The card's verdict stands.
+**2026-12-28, research path "small".** Priced again for a processor, as a server that a script calls: it would save the start, 1.0 ms of a run today and about 0.5 after [small-start](#small-start-the-start-without-what-a-small-deck-never-uses-taken). It serves only a script that starts the command thousands of times for circuits of milliseconds, and such a script's own start of a process costs as much; `.step`, Monte Carlo, `.optimize` and the library already run many points in one process. Not worth it on a processor. The card's verdict stands.
 
 ### cx-batch The batch dimension test: TAKEN
 
@@ -154,18 +154,18 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Assumed.** That a second of the run is like the rest of it. A circuit that starts quietly and gets busy breaks that.
 - **Evidence.** none measured.
 
-### small-start The start without what a small deck never uses: TAKEN (planned)
+### small-start The start without what a small deck never uses: TAKEN
 
 - **What it is.** Four things every run does for nothing. Zig keeps a signal stack of 256 KB in each thread's own storage, which the loader zeroes: 63 first touches a thread. The reader's allocator maps and unmaps 64 KB for every size of piece it meets, 38 pairs for a deck of 16 lines. `libm` is opened for `pow`. And the first block of a run's memory is a huge page.
 - **Result, 28 December 2026, a patch of 71 lines.** 56 small circuits 0.40 ms faster by the least, 0.50 by the median of 41 pairs; `jfet_preamp.op` 1,974 to 1,424 us; the same bytes; `logic_1k`, `op_chain_10k`, `tran_chain_10k` and `logic_10k` at 1.000 of their instructions. Its line (0.25 ms, none over 1.005) holds.
-- **The huge page.** One first touch took 0.1 to 50 ms on a machine whose memory is full of files, for the kernel moves pages together before it answers. A run that needs 100 KB should not ask ([mem-pages](11b-cpu-memory.md#mem-pages-huge-pages-for-arenas-of-2-mb-and-up-taken) stands from the second block on).
-- **What it assumed.** That nobody reads a stack trace from a signal handler that ran out of stack: without the signal stack a crash by overflow ends without its trace. The tests' programs may keep it.
+- **Built, 28 December 2026** ([KM9](../../DECISIONS.md)), without two of its words. The small first block is out: with [KM8](../../DECISIONS.md) on main it cost 40 to 94 us in the mean of 55 small circuits at 16 to 128 pages (`first_block.py`), for a huge page at hand costs 37 us and a small one 1.37. And VerA's `pow` is out, one result of 1,300 off glibc's; `libm` is opened by the first power. What stayed: 0.31 ms by the least, 0.46 by the median of 56 circuits (`logs/start-built.txt`).
+- **What it assumed.** That nobody reads a stack trace from a signal handler that ran out of stack. A build without safety has no such handler, so nothing is lost; the tests' programs keep it.
 - **What it brings.** Alone 5 of the 81 counted circuits under 3 pass it, timed bare; with small-flat 25.
 - **Evidence.** [small](../../../research/small/README.md), `start.patch`, `logs/start-pairs.txt`.
 
 ### small-static The command without the C library: OPEN
 
-- **What it is.** After [small-start](#small-start-the-start-without-what-a-small-deck-never-uses-taken-planned) the largest piece left of the start is the loader with the C library: 230 us of an empty program's 365.
+- **What it is.** After [small-start](#small-start-the-start-without-what-a-small-deck-never-uses-taken) the largest piece left of the start is the loader with the C library: 230 us of an empty program's 365.
 - **What it costs.** Either a second program, for one binary holds all five commands and `circuit-core` needs the card's driver; or the driver opened by a helper process. The first is a line in `build.zig` and 100 s of LLVM in every release build.
 - **Kill line.** Under 0.15 ms on `jfet_preamp.op`, bare, 60 pairs, over small-start.
 - **Evidence.** [small](../../../research/small/README.md).
