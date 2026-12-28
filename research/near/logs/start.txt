@@ -1,0 +1,9 @@
+start.py, 28 December 2026: driver of 106d9958 with start.patch, wireless circuit by circuit-spice 230f9ee8, one core, instructions and not time
+.op alone
+digital_pll               4127 nodes to   1431; M instructions: wireless     4021, today    20076 (complete), begun      731 (complete);  4.22 times fewer; apart 0.000345 V, over 1 mV 0, over half a volt 0; the wires' own share 1e-05 V, median 2.4e-06
+caravel_clocking          5152 nodes to   1851; M instructions: wireless     3738, today    12092 (complete), begun     1058 (complete);  2.52 times fewer; apart 0.000122 V, over 1 mV 0, over half a volt 0; the wires' own share 1.96e-06 V, median 4.4e-08
+the whole transient
+digital_pll               4127 nodes to   1431; M instructions: wireless     4021, today    24977 (complete), begun     5634 (complete);  2.59 times fewer; apart 0.000345 V, over 1 mV 0, over half a volt 0; the wires' own share 1e-05 V, median 2.4e-06
+caravel_clocking          5152 nodes to   1851; M instructions: wireless     3738, today    16583 (complete), begun     5550 (complete);  1.79 times fewer; apart 0.000122 V, over 1 mV 0, over half a volt 0; the wires' own share 1.96e-06 V, median 4.4e-08
+digital_pll_use           no operating point without its wires either (an oscillator that runs), as today
+caravel_clocking_use      5152 nodes to   1851; M instructions: wireless     3451, today    44360 (complete), begun    33401 (complete);  1.20 times fewer; apart 0.000321 V, over 1 mV 0, over half a volt 0; the wires' own share 1.93e-06 V, median 4.4e-08

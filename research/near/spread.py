@@ -8,12 +8,12 @@ transistors in groups of two and more and all points of the run:
   today    evaluations if each transistor is carried along its own line until its remainder leaves today's budget (theta 0.03 of the tolerance at drain,
            source and gate), as a share of all: replay, emulated on the published points
   near     the same if one that leaves its budget may first take the line of its group's member nearest to the mean, evaluated once for the group, its own
-           width in it to first order; `fewer` is today over near
+           width and threshold in it to first order; `fewer` is today over near
 It counts published points and not iterates, and takes the true remainder where the engine estimates it, so `today` is a little under the engine's."""
 import os, subprocess, sys
 import numpy as np
 from folded import flat
-from contract import write
+from contract import number, write
 from groups import Drawn
 
 ENGINE = os.environ.get("ENGINE", "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/bin/main-230f9ee8/circuit-spice")
@@ -50,6 +50,8 @@ def study(folder, path, say):
     low, high = np.minimum(d, s), np.maximum(d, s)
     state = np.stack([g - low, high - low, b - low])                              # 3 x points x transistors
     slope = np.stack([gm, gds, gmbs]); size = drawn.w / drawn.l
+    shift = np.array([next((number(w[7:]) for w in elements[i][2].lower().split() if w.startswith("delvto=")), 0.0) for i in drawn.which])
+    unlike = len(np.unique(drawn.w)) > count / 2 or shift.any()
     top = max(np.abs(v).max() for v in volts.values())
     # Today's budget as a current at the drain and at the source, as a charge at the gate.
     share = 0.03; tolerance = lambda v: 1e-3 * np.abs(v) + 1e-6
@@ -74,6 +76,13 @@ def study(folder, path, say):
                 lead = order[[f + int(np.argmin(far[f:f + m])) for f, m in zip(first, many)]]; lead = np.repeat(lead, many)
                 scale = size[order] / size[lead]
                 line = [state[:, t][:, lead], current[t, lead] * scale, slope[:, t][:, lead] * scale, cgg[t, lead] * drawn.w[order] * drawn.l[order] / (drawn.w[lead] * drawn.l[lead])]
+                if unlike:
+                    # What width and threshold do to first order, from the group itself by least squares: no model says it, and this flatters the idea a little.
+                    for f, m in zip(first, many):
+                        if m < 8: continue
+                        at_, to = order[f:f + m], slice(f, f + m); own_size = np.stack([np.log(size[at_] / size[lead[f]]), shift[at_] - shift[lead[f]]], 1)
+                        for value, base in ((current[t, at_] - (line[2][:, to] * (state[:, t][:, at_] - line[0][:, to])).sum(0), line[1]), (cgg[t, at_], line[3])):
+                            wrong = value - base[to]; base[to] += own_size @ np.linalg.lstsq(own_size, wrong, rcond=None)[0]
                 near = ~leaves(t, order, *line) & (order != lead)
                 took = order[near]; shared += len(took)
                 at[0][:, took], at[1][took], at[2][:, took], at[3][took] = line[0][:, near], line[1][near], line[2][:, near], line[3][near]
