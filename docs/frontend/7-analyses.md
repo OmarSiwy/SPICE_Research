@@ -344,7 +344,7 @@ An array of cells, the fingers of a wide transistor, a memory of which most word
 folded: 10221 elements with equal parts run as 33, and told for each ('.option fold=0' runs them all)
 ```
 
-The file still has every node, every current and every value inside a device, as the whole circuit gives them. How much faster a run gets hangs on the circuit: 10 times on a mirror of 256 cells and 40 on a memory of 1,700 of which most rest, with the reading and the writing in it, not at all where no two cells are alike.
+The file still has every node, every current and every value inside a device, as the whole circuit gives them. How much faster a run gets hangs on the circuit: 10 times on a mirror of 256 cells and 39 on a memory of 1,700 of which most rest, with the reading and the writing in it, not at all where no two cells are alike.
 
 - Parts are equal only if everything about them is: the elements, their values, what they hang on and what they start from. One load that differs keeps its own part apart and leaves the others together; a wire's resistance between the cells of a row, or a width of its own for each transistor, leaves nothing to fold.
 - The two halves of a latch are alike too, and are kept two.

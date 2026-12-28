@@ -7673,6 +7673,8 @@ the class has members, has the same solution at all times (`core.quotient`). It 
 *A latch keeps its halves.* They are alike, and as one they are an inverter tied to itself. So of two equal nodes on one loop of devices one is marked and the refinement goes on. A loop is a strong component of who feels whom at rest (`core.classes`), without the nodes a source holds, those alone in their class, and what goes both ways between a node and two or more equal branches of it:
 there equal parts can part from each other only through themselves. The cells of a bit line are therefore no loop, six inverters in a ring are. One rule: the mark "where one element joins two equal nodes", which the research had, is a case of it.
 *The step's bound has absolute terms* (`chgtol`, `abstol`), so a charge is weighed as one device's: `Circuit.copies` says how many each element is, `StepCharges` and the card's sites divide by it. With that the folded run takes the whole one's steps: `ram2k` 1,545 points for 1,545 and 0.06 mV apart, where the folded netlist took 1,646 and lay 40 mV apart; `mcnc_opampal` 8e-10 mV.
+*The point that is published* is the one the whole circuit would give: from 500 transistors on it replays and publishes after Newton's last update, the small one by itself before it, twice as far off (`pll_1k` 14.2 mV rms from a careful run for 7.2, found by running every deck of the coverage set both ways). So the folded rows ask for `.updated` where the whole ones had it. All but `chip2`, `ram2k` and a
+deck of switches then lie within 0.13 mV of the whole run at every point, most within 1e-4.
 *What is given back.* Every node, every source's current (its share), every value inside a device, by the names of the whole circuit: the rows of a run are spread before they are published, so nothing above `run.run` knows of it. Of the devices' own values each instance is asked with its own multiplier at the volts of its class.
 *Where nobody reads the current of a source* (a `.save` that names none), a node that one holds is known, and what hangs on it tells it from no other: the word lines of a test bench are one. Such a source's current is no number, and no card can see it.
 *What runs whole:* `.op` alone; `.pz`, `.sens`, `.noise`, `.pss` and what stands on them, beside whatever else is asked; a device's field that is swept; under 50 devices; and where more than two thirds of the elements would be left. A folded run that does not come to its end, or stands between two states or on a stray node, is thrown away and the circuit runs whole:
@@ -7684,16 +7686,17 @@ so the bench, the driver and the tests of the core have the circuits they build;
 *The line.* Instructions on one core, the command with the reading and the writing in it, against `.option fold=0`; the root mean square from a careful run (`reltol` 1e-6, a twentieth of the print step), mV:
 | | elements | run | points | fewer | whole | folded |
 |---|---|---|---|---|---|---|
-| `logic_10k_awake` | 10,002 | 10 | 105, 105 | 52.6 | 4.611 | 4.545 |
-| `sram_10k` | 10,221 | 33 | 141, 141 | 39.7 | 0.0597 | 0.0597 |
-| 32 x 32 pixels | 5,155 | 164 | 220, 220 | 12.9 | 0.0377 | 0.0377 |
-| `ring_10k` | 10,046 | 326 | 114, 114 | 11.6 | 1.404 | 1.387 |
-| a steering converter, 255 cells | 1,031 | 23 | 223, 223 | 11.0 | 0.268 | 0.268 |
-| a mirror of 256 cells | 520 | 10 | 220, 220 | 10.5 | 0.00193 | 0.00193 |
-| `clock_tree` | 5,102 | 98 | 538, 538 | 10.5 | 0.329 | 0.269 |
+| `logic_10k_awake` | 10,002 | 10 | 105, 105 | 52.7 | 4.611 | 4.611 |
+| `sram_10k` | 10,221 | 33 | 141, 141 | 39.3 | 0.0597 | 0.0597 |
+| 32 x 32 pixels | 5,155 | 164 | 220, 220 | 11.5 | 0.0377 | 0.0377 |
+| `ring_10k` | 10,046 | 326 | 114, 114 | 10.5 | 1.404 | 1.404 |
+| a steering converter, 255 cells | 1,031 | 23 | 223, 223 | 10.0 | 0.268 | 0.268 |
+| a mirror of 256 cells | 520 | 10 | 220, 220 | 9.8 | 0.00193 | 0.00193 |
 | an amplifier in 32 fingers | 518 | 22 | 208, 208 | 9.7 | 0.0203 | 0.0203 |
+| `clock_tree` | 5,102 | 98 | 538, 538 | 9.6 | 0.329 | 0.329 |
 | `sense_amp_column` | 12,747 | 1,021 | 226, 226 | 7.9 | 0.966 | 0.966 |
-| `crowd` | 865 | 67 | 344, 344 | 6.3 | 0.00373 | 0.00374 |
+| `crowd` | 865 | 67 | 344, 344 | 5.7 | 0.00373 | 0.00373 |
+| `pll_1k` | 1,085 | 141 | 3,209, 3,209 | 2.5 | 7.25 | 7.23 |
 | `ram2k` | 14,059 | 5,921 | 1,545, 1,545 | 2.8 | no careful run | 0.06 apart |
 | `chip2` | 40,285 | 14,284 | 3,367, 3,370 | 2.0 | no careful run | 64 apart; the whole one parts from itself by 80 to 128 with `reltol` 0.000999 |
 | `mcnc_opampal` | 183 | 119 | 1,011, 1,011 | 1.6 | 1.667 | 1.667 |

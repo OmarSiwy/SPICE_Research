@@ -19,7 +19,10 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
 const operating_point = @import("operating_point");
+const assembly = @import("assembly");
 const analyses = @import("analyses");
+const plan = @import("plan");
+const features = @import("features.zig");
 const symmetry = @import("symmetry.zig");
 const Session = @import("root.zig").Session;
 const Parameters = @import("parameters.zig").Parameters;
@@ -69,6 +72,10 @@ pub const Folded = struct {
         var small = session;
         small.circuit = &quotient.circuit;
         inline for (.{ "op", "dc", "tran", "ac", "tf", "sp" }) |name| @field(small.parameters, name) = try mapped(arena, whole, quotient, @field(session.parameters, name));
+        // A large circuit replays, and its points are then those after Newton's last update. The small one that stands for it gives those too: the ones before it are twice as far off.
+        if (replays(session)) for (@constCast(small.parameters.tran)) |*row| {
+            row.published = row.published orelse .updated;
+        };
         return .{ .quotient = quotient, .session = small, .sizes = .{ .whole = count, .small = core.quotient.elementCount(&quotient.circuit) } };
     }
 
@@ -223,6 +230,14 @@ fn isAsked(session: Session) bool {
     for (session.parameters.dc) |row| if (row.swept == .field) return false;
     for (session.parameters.tran) |row| if (row.kept.len != 0) return false;
     return moves;
+}
+
+/// Whether the transients of `session` would replay on a budget with its whole circuit (`plan.Item.replay_budget`).
+fn replays(session: Session) bool {
+    for (session.parameters.tran) |row| if (features.replayBarOf(row) != .none) return false;
+    var instances: u64 = 0;
+    for (session.circuit.batches) |batch| instances += if (assembly.canReplay(batch)) batch.instance_count else 0;
+    return instances >= plan.replay_instances_min;
 }
 
 /// Whether a value of `V` can name a node, an unknown or a source.

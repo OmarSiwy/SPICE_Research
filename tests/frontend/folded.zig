@@ -154,3 +154,13 @@ test "a circuit of unlike parts is the circuit it was, to the bit, and a current
         try testing.expectEqual(case[1], small != null and small.? < 40);
     }
 }
+
+test "a circuit large enough to replay gives the points it would replay to, though what is run is small" {
+    // Oracle: the same deck with every element run: 600 transistors, from 500 on they keep their lines, and a run publishes the point after Newton's last update. The four that are left are evaluated at every
+    // iteration, and with the point before it, which a small circuit gives by itself, they lie further off (`pll_1k`: 14.2 mV rms from a careful run for 7.2).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const pair = "mn1# a# in 0 0 n w=1u l=0.1u\nmp1# a# in v v p w=2u l=0.1u\nmn2# b# a# 0 0 n w=1u l=0.1u\nmp2# b# a# v v p w=2u l=0.1u\nca# a# 0 4f\ncb# b# 0 9f\n";
+    const deck = try std.mem.concat(arena.allocator(), u8, &.{ models, "vin in 0 pulse(0 1.2 0.2n 0.05n 0.05n 0.4n 1n)\n", try copies(arena.allocator(), pair, 150), ".tran 0.02n 1.5n\n.save v(a3) v(b149)\n" });
+    try testing.expectEqual(6 + 2, try same(arena.allocator(), deck, 1e-5, 0));
+}
