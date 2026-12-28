@@ -154,23 +154,27 @@ def main():
     slot = {e: k for k, e in enumerate(lower)}
     slot |= {(k, k): len(lower) + k for k in range(n)}
     slot |= {e: len(lower) + n + k for k, e in enumerate(upper)}
-    products = []  # target, left, right; and by pivot, how many
-    scales, per_pivot = [], []
-    for k in range(n):
-        own = [e for e in lower if e[1] == k]
-        begin = len(products)
-        for i, _ in own:
-            for _, j in (e for e in upper if e[0] == k):
-                products.append((slot[(i, j)], slot[(i, k)], slot[(k, j)]))
-        per_pivot.append((len(own), len(products) - begin))
-    base = [0.0] * len(slot)
+    # The matrix keeps slots of its own, on its own pattern, and one cell more that holds zero; the factor is made column by column in a working
+    # column and only finished values are stored, as the core's rule asks (O-NV, docs/research/14-references-and-patents.md).
+    own = {at(r, c): k for k, (r, c) in enumerate(sorted(where, key=lambda e: (at(*e)[1], at(*e)[0])))}
+    zero = len(own)
+    loads, products, stores, per_pivot = [], [], [], []
+    for j in range(n):
+        column = [i for i in range(n) if (i, j) in slot]
+        loads += [(i, own.get((i, j), zero)) for i in column]
+        before = len(products)
+        for k in (k for k in column if k < j):
+            products += [(i, slot[(i, k)], k) for i in range(k + 1, n) if (i, k) in slot]
+        stores += [(slot[(k, j)], k) for k in column if k < j] + [(slot[(i, j)], i) for i in column if i > j]
+        per_pivot.append((len(column), len(products) - before, sum(k < j for k in column), sum(i > j for i in column)))
+    base = [0.0] * (len(own) + 1)
     for a, b, g, c in constant:
         if a in place and b in place:
-            base[slot[at(place[a], place[b])]] += g + weight * c
+            base[own[at(place[a], place[b])]] += g + weight * c
     for k in range(n):
         if (k, k) in where:
-            base[slot[at(k, k)]] += 1e-9
-    terms = [(slot[at(place[a], place[b])], k) for k, (a, b, _, _) in enumerate(cells) if a in place and b in place]
+            base[own[at(k, k)]] += 1e-9
+    terms = [(own[at(place[a], place[b])], k) for k, (a, b, _, _) in enumerate(cells) if a in place and b in place]
     adds = [(step_of_row[place[a]], k) for k, (a, _, _) in enumerate(currents) if a in place]
     # Forward: b[i] -= l b[j]; backward: b[i] -= u b[j], then the division.
     forward = [(i, slot[(i, j)], j) for i, j in lower]
@@ -192,7 +196,7 @@ def main():
         x[k] = (a[k][n] - sum(a[k][c] * x[c] for c in range(k + 1, n))) / a[k][k]
     wanted = [x[order[k][1]] for k in range(n)]
     ordered = [right[order[k][0]] for k in range(n)]
-    lists = [terms, adds, products, per_pivot, forward, backward, per_row, recovered, [step_of_column[place[a]] if a in place else n for a in gathers]]
+    lists = [terms, adds, loads, products, stores, per_pivot, forward, backward, per_row, recovered, [step_of_column[place[a]] if a in place else n for a in gathers]]
     values = [base, [c[2] for c in cells], [c[3] for c in cells], [c[1] for c in currents], [c[2] for c in currents], ordered, wanted]
     with open(sys.argv[2], "wb") as out:
         out.write(struct.pack("<8I", unknowns, n, len(lower), len(upper), len(cells), len(currents), len(fixed), waves))

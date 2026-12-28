@@ -1,7 +1,7 @@
 //! One circuit's iteration beside its models as flat lists over flat arrays: `tape.py`'s file in; that iteration
 //! many times, its answer held against the dense one, out. What the models would write (currents, conductances,
 //! charges, capacitances) stands in arrays, as their kernels leave it. An iteration: the unknowns gathered for the
-//! models, the system pulled, factored with its pivots looked at, solved, the sources' currents taken back, the unknowns
+//! models, the system pulled, factored in a working column with its pivots looked at, solved, the sources' currents taken back, the unknowns
 //! moved and tested. A step besides: prediction, history, sources, the charges' rates and their bound, a point kept.
 //! Usage: `tape <file> <iterations> <steps for 1000 iterations>`; time it from outside (perf stat).
 
@@ -39,8 +39,11 @@ const Tape = struct {
     lower: usize,
     terms: []const [2]u16,
     adds: []const [2]u16,
+    loads: []const [2]u16,
     products: []const [3]u16,
-    per_pivot: []const [2]u16,
+    stores: []const [2]u16,
+    /// A column's entries, its products, its entries above the diagonal and below it.
+    per_pivot: []const [4]u16,
     forward: []const [3]u16,
     backward: []const [3]u16,
     per_row: []const u16,
@@ -52,7 +55,9 @@ const Tape = struct {
     current: []const f64,
     charge: []const f64,
     right: []const f64,
+    matrix: []f64,
     values: []f64,
+    work: []f64,
     cells: []f64,
     flows: []f64,
     b: []f64,
@@ -71,26 +76,31 @@ const Tape = struct {
         k = 0;
         while (k < t.flows.len) : (k += 4) store(t.flows, k, @mulAdd(Lanes, w, load(t.charge, k), load(t.current, k)));
         k = 0;
-        while (k < t.values.len) : (k += 4) store(t.values, k, load(t.base, k));
-        for (t.terms) |term| t.values.ptr[term[0]] += t.cells.ptr[term[1]];
+        while (k < t.matrix.len) : (k += 4) store(t.matrix, k, load(t.base, k));
+        for (t.terms) |term| t.matrix.ptr[term[0]] += t.cells.ptr[term[1]];
         k = 0;
         while (k < t.n) : (k += 4) store(t.b, k, load(t.right, k));
         for (t.adds) |add| t.b.ptr[add[0]] += t.flows.ptr[add[1]];
-        // The factor: a pivot's column divided, then its products.
+        // The factor: a column loaded into the working one, its products taken off there, and what is finished stored.
         const diagonal = t.values.ptr + t.lower;
-        var column: usize = 0;
+        var loaded = t.loads.ptr;
         var product = t.products.ptr;
+        var stored = t.stores.ptr;
         var largest: f64 = 0;
         for (t.per_pivot, 0..) |counts, pivot| {
-            const inverse = 1 / diagonal[pivot];
+            for (loaded[0..counts[0]]) |l| t.work.ptr[l[0]] = t.matrix.ptr[l[1]];
+            for (product[0..counts[1]]) |p| t.work.ptr[p[0]] -= t.values.ptr[p[1]] * t.work.ptr[p[2]];
+            for (stored[0..counts[2]]) |u| t.values.ptr[u[0]] = t.work.ptr[u[1]];
+            const inverse = 1 / t.work.ptr[pivot];
             diagonal[pivot] = inverse;
-            for (0..counts[0]) |_| {
-                t.values.ptr[column] *= inverse;
-                largest = @max(largest, @abs(t.values.ptr[column]));
-                column += 1;
+            for (stored[counts[2]..][0..counts[3]]) |l| {
+                const factor = t.work.ptr[l[1]] * inverse;
+                t.values.ptr[l[0]] = factor;
+                largest = @max(largest, @abs(factor));
             }
-            for (product[0..counts[1]]) |p| t.values.ptr[p[0]] -= t.values.ptr[p[1]] * t.values.ptr[p[2]];
+            loaded += counts[0];
             product += counts[1];
+            stored += counts[2] + counts[3];
         }
         // The solve.
         for (t.forward) |f| t.b.ptr[f[0]] -= t.values.ptr[f[1]] * t.b.ptr[f[2]];
@@ -176,11 +186,11 @@ pub fn main(init: std.process.Init) !void {
     for (&head, 0..) |*value, k| value.* = std.mem.readInt(u32, bytes[4 * k ..][0..4], .little);
     var reader: Reader = .{ .bytes = bytes, .at = 32 };
     const n = head[1];
-    var lists: [9][]u16 = undefined;
+    var lists: [11][]u16 = undefined;
     for (&lists) |*one| one.* = try reader.list(u16, arena);
     var values: [7][]f64 = undefined;
     for (&values) |*one| one.* = try reader.list(f64, arena);
-    var own: [16][]f64 = undefined;
+    var own: [18][]f64 = undefined;
     for (&own) |*one| {
         one.* = try arena.alloc(f64, 256);
         @memset(one.*, 0);
@@ -191,26 +201,30 @@ pub fn main(init: std.process.Init) !void {
         .lower = head[2],
         .terms = @ptrCast(lists[0]),
         .adds = @ptrCast(lists[1]),
-        .products = @ptrCast(lists[2]),
-        .per_pivot = @ptrCast(lists[3]),
-        .forward = @ptrCast(lists[4]),
-        .backward = @ptrCast(lists[5]),
-        .per_row = lists[6],
-        .recovered = @ptrCast(lists[7]),
-        .gathers = lists[8],
+        .loads = @ptrCast(lists[2]),
+        .products = @ptrCast(lists[3]),
+        .stores = @ptrCast(lists[4]),
+        .per_pivot = @ptrCast(lists[5]),
+        .forward = @ptrCast(lists[6]),
+        .backward = @ptrCast(lists[7]),
+        .per_row = lists[8],
+        .recovered = @ptrCast(lists[9]),
+        .gathers = lists[10],
         .base = values[0],
         .conductance = values[1],
         .capacitance = values[2],
         .current = values[3],
         .charge = values[4],
         .right = values[5],
-        .values = own[0][0..values[0].len],
+        .matrix = own[16][0..values[0].len],
+        .values = own[0],
+        .work = own[17],
         .cells = own[1][0..values[1].len],
         .flows = own[2][0..values[3].len],
         .b = own[3],
         .x = own[4],
         .tolerance = own[5],
-        .seen = own[6][0..lists[8].len],
+        .seen = own[6][0..lists[10].len],
         .taken = own[7][0..head[6]],
     };
     _ = tape.iterate(1e9);

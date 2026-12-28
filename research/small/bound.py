@@ -1,9 +1,10 @@
 """How many of the circuits under 3 could pass it, by what is taken away: the start of the process, the loop's frames, or both. Arithmetic on race.tsv (bare walls) and classes.tsv (instructions by class); measures nothing.
 
-    python3 -B bound.py race.tsv classes.tsv [rows]"""
-import sys
+    python3 -B bound.py race.tsv classes.tsv [rows]     MOST=<unknowns>: only circuits of so many or fewer have their loop shortened"""
+import os, sys
+MOST = int(os.environ.get("MOST", 1 << 30))
 asked = sys.argv[1:]
-START = 750  # us of the bare start and exit that need not be: 1,037 (ours, a name it does not know) less 282 (an empty static program), least of 15 in the same turns
+START = int(os.environ.get("START", 750))  # us of the bare start and exit that need not be: 1,037 (ours, a name it does not know) less 282 (an empty static program), least of 15 in the same turns
 HARNESS = 1250  # us that taskset and Python's subprocess put on both sides of a run in final.jsonl
 walls = {}
 for line in open(asked[0]):
@@ -28,7 +29,7 @@ for f in rows:
     share = frames / (model + frames + other)
     row = []
     for way, (start, loop) in ways.items():
-        t = ours - start * START - (ours - check) * share * (1 - loop)
+        t = ours - start * START - (ours - check) * share * (1 - loop) * (int(f[1]) <= MOST)
         passed[way] += rival / t >= 3
         harnessed[way] += (rival + HARNESS) / (t + HARNESS) >= 3
         gains[way].append(rival / t)

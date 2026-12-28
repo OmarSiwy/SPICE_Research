@@ -1,3 +1,64 @@
+== START 500, loops shortened up to 31 unknowns
+81 circuits under 3 in final.jsonl; over 3, bare, with:
+  as it is             4   as final.py times them   0   median of these 1.86
+  start                5   as final.py times them   2   median of these 2.20
+  loop / 2             6   as final.py times them   2   median of these 2.12
+  loop / 3             9   as final.py times them   2   median of these 2.23
+  loop / 5            12   as final.py times them   4   median of these 2.33
+  start, loop / 2     20   as final.py times them   2   median of these 2.39
+  start, loop / 3     25   as final.py times them   5   median of these 2.54
+  start, loop / 5     31   as final.py times them   7   median of these 2.85
+  start, loop / 10    36   as final.py times them   8   median of these 2.94
+  start, no loop      40   as final.py times them  11   median of these 2.99
+== START 500, loops shortened up to 40 unknowns
+81 circuits under 3 in final.jsonl; over 3, bare, with:
+  as it is             4   as final.py times them   0   median of these 1.86
+  start                5   as final.py times them   2   median of these 2.20
+  loop / 2             6   as final.py times them   2   median of these 2.13
+  loop / 3             9   as final.py times them   2   median of these 2.24
+  loop / 5            13   as final.py times them   4   median of these 2.35
+  start, loop / 2     20   as final.py times them   2   median of these 2.45
+  start, loop / 3     26   as final.py times them   5   median of these 2.68
+  start, loop / 5     35   as final.py times them   8   median of these 2.91
+  start, loop / 10    42   as final.py times them   9   median of these 3.11
+  start, no loop      46   as final.py times them  12   median of these 3.29
+== START 500, loops shortened up to 1000000 unknowns
+81 circuits under 3 in final.jsonl; over 3, bare, with:
+  as it is             4   as final.py times them   0   median of these 1.86
+  start                5   as final.py times them   2   median of these 2.20
+  loop / 2            13   as final.py times them   9   median of these 2.18
+  loop / 3            19   as final.py times them  13   median of these 2.39
+  loop / 5            26   as final.py times them  17   median of these 2.56
+  start, loop / 2     28   as final.py times them  10   median of these 2.68
+  start, loop / 3     37   as final.py times them  17   median of these 2.95
+  start, loop / 5     48   as final.py times them  22   median of these 3.16
+  start, loop / 10    55   as final.py times them  24   median of these 3.36
+  start, no loop      61   as final.py times them  28   median of these 3.63
+== START 750, loops shortened up to 31 unknowns
+81 circuits under 3 in final.jsonl; over 3, bare, with:
+  as it is             4   as final.py times them   0   median of these 1.86
+  start               16   as final.py times them   4   median of these 2.26
+  loop / 2             6   as final.py times them   2   median of these 2.12
+  loop / 3             9   as final.py times them   2   median of these 2.23
+  loop / 5            12   as final.py times them   4   median of these 2.33
+  start, loop / 2     30   as final.py times them   6   median of these 2.63
+  start, loop / 3     36   as final.py times them   8   median of these 2.80
+  start, loop / 5     42   as final.py times them  10   median of these 3.05
+  start, loop / 10    44   as final.py times them  14   median of these 3.08
+  start, no loop      45   as final.py times them  18   median of these 3.36
+== START 750, loops shortened up to 40 unknowns
+81 circuits under 3 in final.jsonl; over 3, bare, with:
+  as it is             4   as final.py times them   0   median of these 1.86
+  start               16   as final.py times them   4   median of these 2.26
+  loop / 2             6   as final.py times them   2   median of these 2.13
+  loop / 3             9   as final.py times them   2   median of these 2.24
+  loop / 5            13   as final.py times them   4   median of these 2.35
+  start, loop / 2     32   as final.py times them   6   median of these 2.64
+  start, loop / 3     39   as final.py times them   8   median of these 2.99
+  start, loop / 5     47   as final.py times them  11   median of these 3.16
+  start, loop / 10    49   as final.py times them  15   median of these 3.50
+  start, no loop      50   as final.py times them  19   median of these 3.67
+== START 750, loops shortened up to 1000000 unknowns
 81 circuits under 3 in final.jsonl; over 3, bare, with:
   as it is             4   as final.py times them   0   median of these 1.86
   start               16   as final.py times them   4   median of these 2.26
