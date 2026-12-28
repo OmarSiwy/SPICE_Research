@@ -1,0 +1,22 @@
+# What is being built: ten improvements in five packages
+
+The owner, 28 December 2026, 13:30, on the table "Paths to the next speed" (`docs/research/INDEX.md`): "Yes, I would suggest planning out the implementation so we can just pump them out rather than implement 1 by one."
+The packages are cut by the files they touch, so all five are built at the same time. Within a package the order is fixed. A row is done when it stands on `main`.
+
+| Package, branch | Its files | In this order | Done when |
+|---|---|---|---|
+| **`build-periodic`** | `src/periodic/`, `src/solver/steady/spectral.zig`, `src/analysis/{hb,pss,pac,pnoise,hbac,hbnoise}.zig` | 1. `lin-hb-tables` (`research/balance/a-lanes.patch`) 2. `cA08-mf`, driven circuits and oscillators (`e-free.patch`) 3. `hb-march` (`d-march.patch`) 4. `pac-space`, `hb-crew` | 1: every answer's bytes, `.hb` at most 0.55, small signals 0.4 of the instructions 2: the same orbit, `.pss` at 449 and 845 unknowns under 0.1 3: no deck that has an answer loses it |
+| **`build-small`** | `src/analysis/{sens,noise}.zig`, `src/run/memory.zig`, `src/frontend/{builtin,number}.zig`, `tools/`, `research/final/final.py`; then a file of its own for the flat list | 1. `sens-rows` (`research/small/sens-rows.patch`) 2. `small-start` (`start.patch`) with `bare-clock` 3. `noise-singles`: a single source where the deck names it or asks for all 4. `small-flat`, under 32 unknowns, behind `unlike-transistors` | 1, 2: the same bytes 3: spectra and totals the same bits, a named source given 4: the same bytes, large circuits within 0.5% |
+| **`build-reduced`** | `src/operating_point/late.zig` and one new file beside it; one new file for the fold and its call; ten lines in `src/device/assembly/step_charges.zig` | 1. `rep-start`: a layout's operating point begun without its wires; red test: `n446` of `digital_pll` at 0.56293 V in every order of the elements 2. `rep-fold`: equal parts folded before the run; its red test: a latch keeps its two halves | 1: the same point in six orders, 1.8 to 2.6 times on two layouts 2: exact against the whole circuit's careful run; nothing folded, nothing changed |
+| **`build-runs`** | `src/frontend/runs.zig`, `template.zig`, the session that takes new cards | 1. the price that `run-beside` leans on: a point with all its slopes, measured 2. `run-beside` for `.mc`, `.step`, corners 3. the slopes of a search | 1: under 2.2 runs, or the search's part is dropped 2: a run hangs on the nominal one alone; the same bytes at 1, 4 and 16 threads; 5 times fewer instructions at rest |
+| **`unlike-transistors`** | `src/device/`, `src/core/circuit.zig`, `src/vera/`, `src/frontend/{cards,elaborate,place}.zig` | part 2: transistors of one kernel and unlike cards in one vector | `logic_10k` with every width its own at most 4.4 G instructions, alike circuits their bytes and within 0.5% |
+
+**Between the packages**
+- `build-runs` and `small-flat` read the card and the batch as `unlike-transistors` leaves them: both write their first part now and take its merge before the second.
+- Nobody but the owner of a file changes it. Who needs a line in another's file asks the lead, who asks the owner.
+- **Nobody commits `research/audit/baseline.json`:** all five would. Each sends the lines that moved, by how much and why; the lead renews them at the merge.
+- Each part is its own commit range, whole by itself, and is offered as soon as it stands; the lead merges what is ready several at a time, one gate for all.
+
+**What every part brings:** a test seen red first, with its oracle named; its row in `docs/OPTIMIZATIONS.md` with the guard that fails when it is lost; its decision in `docs/DECISIONS.md`; the idea's status in `ideas.tsv` and a dated line in its verdict; what in it runs in parallel (rule 5 of `AGENTS.md`); nothing of `docs/BLOCKED_OPTIMIZATIONS.md`.
+
+**After these:** `run-lanes`, `hb-fast`, `small-static`; prototypes of `fs-ask`, `search-surface`, `hb-look`, `small-lanes`; and what the list of serial loops over independent work brings (`research/parallel/RULE.md`).
