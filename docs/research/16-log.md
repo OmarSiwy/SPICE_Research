@@ -8,6 +8,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | in: no work grows with the pairs of cards | `logic_10k` with a width a transistor 104 G instructions to 15.4; alike ones as before, the same bytes on the ledger's 30 typed and read lines; thirteen kinds of element, 2,000 cards against 1,000: at most 2.02 times | UC1, cards-in-pairs, branch `unlike-transistors` |
+| fault: the kernel's time of a large set-up, which no count of ours shows | 8,000 unlike stages 2.2 s of it beside 0.56 of ours; alike ones on main 0.13 to 0.24 for 0.05 when huge pages are short. The circuit was built twice, and each 2 MB halted while the kernel looked for a huge page | KR13, KM8; the ledger counts faults now |
+| tried: a huge page told by the clock | it works, and a run reads no clock (SI2): two faults for its two ends say the same | KM8 |
 | in: a prepared card is held once | 6,660 transistors with a card each: a peak of 127 MB for 309, ngspice 54; 11 KB a card are left, 10.4 of them words no kernel reads | UC1, branch `unlike-transistors` |
 | open: the words of a `.model` held once for all its sizes | needs the table's place in `abi.Chunk`, so every model compiles again: with the next change that does; estimated 2 KB a card for 11 | UC1 |
 | measured: the final measurement, 7040abab as typed against ngspice 47 at its fastest right setting | one core, up to four, as typed: `logic_10k` 36.4, 67.3, 56.4; `drawn_10k_2ns` 13.2, 25.6, 24.3; `logic_10k_awake` 6.4, 13.2, 13.6; 1,000 FinFETs at the right delay 11.0, 13.8, 13.8; five headlines not decided after two passes; 159 of 174 circuits, medians 2.28, 2.44, 2.29, below the floor of 3, two lost, none slower | `docs/paper/results.md`, `research/final` |

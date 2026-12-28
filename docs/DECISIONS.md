@@ -3508,6 +3508,10 @@ companion is cut among the workers by its slots; and the update of a single lane
 `drawn_10k` 0.9706 (copy 1.0048) and 0.9658 (0.9992), 21 turns each; `logic_10k` 0.9876 (1.0036); `digital_pll` 0.9993 (1.0003); `logic_1k` 1.0008 (1.0008). The same bytes over 202 runs, none without an answer. 88 lines net.
 *On a card* nothing changes: these are loops of the host.
 
+**KR13. The circuit built for the question is the one that runs.** (28 December 2026; KR12's own reopening.) KR12's measure, elements times rounds, is read off a circuit, and the command built one, threw it away and built it again in the run. Now it is built in the run's own memory and `Deck.ahead` hands it to the first pass of `simulate`; a deck that searches builds
+anew, for its first pass then has other values. *Counted,* one thread, the ledger: `typed.opamp_two_stage.op` 0.74, `typed.names` 0.80 with what UC1 had left, `typed.vias` 0.87, `typed.saved` 0.91, `typed.coils` 0.93, `grid_1m` at rest 0.94, `typed.cards` 0.95, no line up by over 0.3%, the same answers on all. *With it* the ledger's limit on mapped memory
+went from 8 to 12 GB: `grid_1m` maps 9.7 GB where it mapped 7.6, for its blocks double and one doubling more fell into the run, and touches 4 as before.
+
 **KR12. A deck runs at once, and is foretold only where its transient may be long.** (The owner's yes, 27 December 2026.)
 A deck that named no thread count paid for a run's set-up once more than it needed, twice where the machine was calibrated: the forecast made it, chose between one thread and four, and threw it away ([what it cost and what it gave](../research/forecast/ask/README.md): 7.7% of `logic_10k`, 26% of `grid_1m` at
 rest, for a choice worth 10 ms at the most). *The rule:* one measure is read off before any set-up, the least rounds of the deck's queries (`forecast.least`: steps, points, frequencies) times its elements times its runs. Under 10,000 the deck runs on one worker, for it is done before others have started, and so does one of up to 30
@@ -6102,6 +6106,12 @@ a list that grows holds them up to 1.5 times over, the report's copy once more.
 Not on: keeping the points in single precision or on the disk (all of it is still written at memory's speed; what nobody asked for is better not written).
 `vs-driver` names what its deck watches. The netlist reader knows the names of `.save`, `.print`, `.plot` and `.meas` and does not pass them yet (request 77).
 
+**KM8. Huge pages for as long as the kernel has them at hand.** (28 December 2026, found by the lead on unlike transistors, UC1.) KM5 asked for them under a whole block at once. Where the machine's memory is in small pieces the kernel then halts the program at the first touch of every 2 MB and moves other
+programs' memory together, some 5 ms each (one run with 215 refusals on the machine and not one page given: 1.39 s of the kernel's for 0.35 without asking), and has none in the end. It hangs on what else ran, so the same program took 0.05 s of the kernel's in one minute and 0.24 in the next, alike circuits as well as unlike ones: 40,000 alike transistors on main 230f9ee8,
+0.04 to 0.05 s of the kernel's when it had pages and 0.13 to 0.24 when it had few, beside 0.8 to 1.9 of ours. *The rule:* a block is asked for by stretches, each as long as all before it, as its pieces are cut; the first huge page of a stretch is tried by its two ends, which are one fault where it is huge and two where it is not, and after the first
+refusal the rest of the block does without. No clock is read (SI2). *Read:* where pages were short the unlike deck of 8,000 stages spent 0.17 s for 0.43 to 0.64, KR13 in it; alike ones 0.12 to 0.13 for 0.11 to 0.12, no gain in the three turns there were; where there were enough both are the same, 5% more peak. The state in which none is left did not come back while this was measured.
+*Held by* nothing that sees the halt: `src/run/memory.zig` tests that huge pages are asked for.
+
 **KM7. Small pages in the first block: tried in two forms, out.** (Line written before the run, 25 December 2026.)
 KM5 asks huge pages for every block, and the kernel clears one whole, 2 MiB, at its first touch, whatever the run uses of it. Seen before the code, by switching huge pages off for the process
 (Ryzen 9 3950X, `vs-driver` at 1acd50ab, one core, 15 pairs, ALONE): the first run of six circuits of up to 7 transistors 250 to 364 us with them and 171 to 307 without, their second run the same to 2 us.
@@ -7587,7 +7597,7 @@ and an `.ic` card ask for (a table a body) and who follows a source's current (s
 | every area, stress, `delvto` its own | 6,371, 6,305, 6,303 M | 5,904, 5,798, 5,795 M | about 2,850 M |
 | ten widths | 769 M | 767 M | 2,885 M |
 | `logic_10k` alike | 2.95 G | 2.95 G | |
-| `logic_10k`, every width its own | 104 G | 15.4 G | 167 G |
+| `logic_10k`, every width its own | 104 G | 14.8 G | 167 G |
 
 *Memory* had the same fault, 14 KB a card held twice. The reader prepared each card in a piece of its own and the builder copied it, so that both stood at once, each with room for the largest table of any kernel of its model. Now a worker prepares a card in one room and
 puts what a circuit holds of it, the model's words and its own kernel's table (`vera_map.keptWords`), behind the others in one plane, which the circuit takes (`Builder.adopt`). The pointers of a library call are one batch's again and not all of them twice, and the list of
@@ -7595,13 +7605,40 @@ transistors' blocks is sized before it is filled. Peak, without huge pages, one 
 
 | deck | instructions before | now | ngspice 47 | peak before | now | ngspice 47 |
 |---|---|---|---|---|---|---|
-| clock tree of 6,660, alike | 5.89 G | 5.89 G | 28.3 G | 54.5 MB | 56.0 MB | 44.0 MB |
-| the same, every width and load its own | 79.8 G | 47.8 G | 28.8 G | 309 MB | 127 MB | 53.9 MB |
-| `logic_10k`, every width its own | 104 G | 15.4 G | 167 G | 522 MB | 195 MB | |
+| clock tree of 6,660, alike | 5.89 G | 5.89 G | 28.3 G | 54.5 MB | 54.9 MB | 44.0 MB |
+| the same, every width and load its own | 79.8 G | 47.5 G | 28.8 G | 309 MB | 126 MB | 53.9 MB |
+| `logic_10k`, every width its own | 104 G | 14.8 G | 167 G | 522 MB | 194 MB | |
 
-What is left is 11 KB a card, and 10.4 of them are the 1,306 words of VerA's `Model`, which a kernel's evaluation never reads: noise, the ladder's `gmin` and a sensitivity do. They differ between two sizes in few places, but the library finds the table behind them, so
+*The kernel's time* no count of ours had shown. A deck of 8,000 stages, each a transistor, a formula and a source with cards of their own, took 0.56 s of ours and 2.2 of the kernel's on a full machine. No mapping a card stood behind it, 84 in all: the circuit was built twice (KR13), and each 2 MB of it halted the
+program while the kernel looked for a huge page (KM8). Now, `threads=1`, faults without huge pages, since they then repeat to a few in 100,000:
+
+| stages | instructions | faults before | now | peak | user | system |
+|---|---|---|---|---|---|---|
+| 500 | 159 M | 9,241 | 6,588 | 27 MB | 0.02 s | 0.02 s |
+| 1,000 | 318 M | 16,588 | 11,168 | 44 MB | 0.04 | 0.04 |
+| 2,000 | 638 M | 30,839 | 20,232 | 80 MB | 0.09 | 0.07 |
+| 4,000 | 1,281 M | 60,503 | 38,920 | 152 MB | 0.16 | 0.12 |
+| 8,000 | 2,563 M | 117,708 | 75,348 | 294 MB | 0.33 | 0.21 |
+
+With huge pages, as a user has them, the largest took 0.09 to 0.18 s of the kernel's in seven runs on a machine at work, and 0.33 to 1.86 in fifteen before the two changes. A stage is 36 KB: the transistor's card 12.3, the rest the cards of the other elements, the noise's names and planes.
+
+*Every analysis,* sized decks of ESpice's suite with every width and capacitor off by up to 2% (`spice-work/unlike`), instructions in M:
+
+| deck | before | now | ngspice 47 | faults now | peak now | ngspice 47 |
+|---|---|---|---|---|---|---|
+| `.dc`, 6,666 transistors | 17,490 | 1,407 | 2,897 | 22,518 | 88 MB | 55 MB |
+| `.ac`, 2,000 | 3,610 | 287 | 672 | 13,376 | 53 MB | 30 MB |
+| `.noise`, 2,000 | 17,288 | 646 | 1,183 | 32,982 | 128 MB | 29 MB |
+| `.sp`, 2,000 | 3,652 | 325 | 704 | 15,057 | 59 MB | 30 MB |
+| `.tf`, 2,000 | 3,578 | 253 | 582 | 9,769 | 38 MB | 29 MB |
+| `.tran` with `.four` | not counted | 67,529 | 32,723 | 50,812 | 196 MB | 31 MB |
+| `.hb` | not counted | 7,206 | has none | 44,575 | 175 MB | |
+
+The first five have main's bytes. The transient is the one that still loses: its transistors are evaluated alone.
+
+*What is left* of the memory is 11 KB a card, and 10.4 of them are the 1,306 words of VerA's `Model`, which a kernel's evaluation never reads: noise, the ladder's `gmin` and a sensitivity do. They differ between two sizes in few places, but the library finds the table behind them, so
 holding them once a `.model` needs a field in `abi.Chunk`, and with it every model compiled again: it goes with the next change that does.
 
 Thirteen kinds of element, at rest, in time, in `.ac` and in `.noise`, 2,000 cards against 1,000: at most 2.02 times; seven of them in time, 12,000 against 6,000: at most 2.00. *Bytes:* the same on the ledger's 30 typed and read lines; its driver's lines have not run. *What is left* is 9.4 times the alike clock tree: a transistor of its own card is evaluated alone, and every loop over batches has a batch a transistor.
 *Not mended:* 65,535 cards are the most a circuit has (`Capacity.batches`), so 100,000 unlike transistors are refused by name; a sensitivity is a solve a parameter, by its nature.
-*Held by* `tests/frontend/unlike.zig`, eight times the cards in at most sixteen times the thread's own time (52 before), and the ledger's `typed.unlike`, 4,500 cards of seven kinds, 0.06 of the instructions and 0.57 of the memory of before; it goes red at 5% more memory.
+*Held by* `tests/frontend/unlike.zig`, eight times the cards in at most sixteen times the thread's own time (52 before), and the ledger's `typed.unlike`, 4,500 cards of seven kinds, 0.06 of the instructions and 0.57 of the memory of before, `typed.unlike.dc` and `typed.unlike.sp`. The ledger counts the faults of a run since then, and goes red at 5% more of them or of memory; the test asks for at most sixteen times the faults as well, and asks for no huge page.

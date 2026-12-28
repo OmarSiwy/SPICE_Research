@@ -228,7 +228,9 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
         while (true) {
             var pass = whole;
             pass.part = part;
-            var job = try deck.build(setting.memory.allocator(), setting.pool, notes, setting.machine, pass);
+            var job = deck.ahead orelse try deck.build(setting.memory.allocator(), setting.pool, notes, setting.machine, pass);
+            deck.ahead = null;
+            job.session.machine = setting.machine;
             defer job.deinit();
             told.drawn += job.drawn;
             if (part == .all and job.built.parted) {

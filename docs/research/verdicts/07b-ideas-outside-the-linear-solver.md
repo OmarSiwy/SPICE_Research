@@ -434,13 +434,15 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **Discarded on the way.** Eight workers for every deck (2 to 3 ms lost on those of 6 to 20 ms); one worker for every circuit of up to 30 devices (noise through a transient of 20 took 1.28 of its time); the second forecast repricing the first one's set-up (asked once, there is none).
 - **Not read.** KR8's border: 33 turns, none quiet. `logic_10k` gets eight workers where the forecast had picked four.
 - **On a card.** Nothing: which workers the command starts is the host's.
-- **Reopen.** A run that goes on from the set-up that the forecast made; the border on a machine alone.
+- **Since then** the circuit it is read off is the one that runs (KR13, 28 December 2026): 0.74 to 0.95 of the instructions where a deck is mostly set-up.
+- **Reopen.** A run that goes on from the rest of the set-up that the forecast made; the border on a machine alone.
 
 ### cards-in-pairs: No work grows with the pairs of cards: TAKEN
 
 - **What.** Six places walked over all batches once a batch: the planner's thread counts, the names of a noise's sources, the charges that bound a step, the balance of a point, and in the reader the names a formula follows and who follows a source.
 - **Measured.** 10,444 transistors of a width each: 15.4 G instructions for 104 G, all alike 2.95 G before and after; a noise over 4,440 cards 1.23 G for 51 G. The same bytes on the ledger's 30 typed and read lines.
 - **Memory.** Each card stood twice, 14 KB each: 6,660 transistors with a card each 309 MB, now 127, ngspice 54. The rest is VerA's `Model`, 10.4 KB a card, read by no kernel.
+- **The kernel's time.** 2.2 s beside 0.56 of ours at 8,000 stages, seen by the lead and by no count: the circuit was built twice (KR13) and each 2 MB waited for a huge page (KM8). Now 0.09 to 0.18; the ledger counts faults since.
 - **How it hid.** Every circuit measured had few cards; the profile named `mem.eqlBytes`, which looked like cards held against each other and was the kernel's name looked up in the machine file.
 - **On a card.** Nothing: all of it is the host's.
 - **Reopen.** Any new loop over the batches inside another.
