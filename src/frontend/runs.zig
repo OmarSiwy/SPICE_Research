@@ -9,9 +9,9 @@
 //! - `pub const Setting = struct`: what the groups of a deck run with.
 //! - `pub const Nominal = struct`: the first job of a deck, which the others stand on.
 //!     - `pub fn deinit(nominal: *Nominal) void`
-//! - `pub fn aheadIn(memory: *run.Memory, passes: []const Pass) Allocator`: where the first job of `passes` may be built before they run.
 //! - `pub const Told = struct`: what a group did that the next ones have to know.
 //! - `pub fn count(passes: []const Pass) u32`: how many groups may go side by side.
+//! - `pub fn aheadIn(memory: *run.Memory, passes: []const Pass) Allocator`: where the first job of `passes` may be built before they run.
 //! - `pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told`
 
 const std = @import("std");
@@ -62,12 +62,6 @@ pub const Nominal = struct {
     }
 };
 
-/// What `Deck.ahead` is built in: a run's own memory, which its pages are warm in, or the system behind it where others will
-/// stand on that job, for the second run takes the first one's memory again.
-pub fn aheadIn(memory: *run.Memory, passes: []const Pass) Allocator {
-    return if (passes.len > 1) memory.system else memory.allocator();
-}
-
 /// What a group did that the next ones have to know: the random numbers drawn, whether a card ran any of it, and its bytes.
 pub const Told = struct { drawn: u64 = 0, on_card: bool = false, taken: u64 = 0 };
 
@@ -89,6 +83,12 @@ pub fn count(passes: []const Pass) u32 {
     var groups: u32 = 1;
     for (passes[1..], passes[0 .. passes.len - 1]) |pass, before| groups += @intFromBool(pass.step != before.step);
     return groups;
+}
+
+/// What `Deck.ahead` is built in: a run's own memory, which its pages are warm in, or the system behind it where others will
+/// stand on that job, for the second run takes the first one's memory again.
+pub fn aheadIn(memory: *run.Memory, passes: []const Pass) Allocator {
+    return if (passes.len > 1) memory.system else memory.allocator();
 }
 
 /// Runs `passes` and puts what they come to into `answers`. Returns what they all drew. Errors: the first

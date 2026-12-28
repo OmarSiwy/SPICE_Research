@@ -3,7 +3,8 @@
 //! at once on one; and what may not stand on another.
 //! Cites: docs/DECISIONS.md KR14.
 //!
-//! Contents: tests only.
+//! Contents:
+//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
 
 const std = @import("std");
 const testing = std.testing;
