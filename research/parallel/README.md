@@ -35,3 +35,9 @@ off the score, then one way of `climb` from its best point, a point and its slop
 turns, A B B A, sixteen workers, on this machine as it is, loaded: so it asks what unequal cores cost, and not what a quiet machine of
 equal ones would gain. **To be worth building:** the same bytes; the median time at most 0.90 of today's on two of four decks (8,001 op-amps at
 rest, 4,001 in `.ac`, 321 in time, 65 of 666 transistors at rest); none over 1.02.
+
+**Domains with a coarse solve in place of one held inverse, for a card** (`domains.py`; the line written before its run). An H100 spent 7.6 of 21.0 s
+on `layout_rw` waiting for the host to make eleven inverses of the whole device-free matrix, and 11.4 on its own work. Dense inverses of small
+domains could be made on the card, all at once. That pays while the applications stay under (21.0 - 1.9) / 11.4 = 1.65 times today's, if one costs
+the same. **Worth a prototype on a card:** at most 1.5 times the whole inverse's applications on `digital_pll_use`, `caravel_clocking_use` and
+`layout_rw`, with domains of at most 1,024 rows. Over it, closed for cards; for processors it was closed before (chapter 07: A1, N1 to N3).
