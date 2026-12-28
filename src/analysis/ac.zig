@@ -12,15 +12,14 @@
 //! frequency alone, so they equal its run as a one-point sweep. The
 //! batch's spine, each stage one region: its lanes gathered (`schedule`);
 //! `G` and `C` at the operating points (`evaluate`, `stamp_linear`,
-//! `assemble`); then per lane its planes (`schedule`), `G`'s own pivot
-//! order (`factor`, `small_signal.Order`), `G + jwC` and the source's
-//! phasor per frequency (`assemble`), the complex factor of its
-//! frequencies on that order (`factor`), the solve (`solve`) and its rows
-//! (`output`).
+//! `assemble`); then per lane its rows (`schedule`), `G`'s own pivot order
+//! (`factor`), and stretch by stretch of its frequencies, a worker each
+//! (`small_signal.stretches`), `G + jwC` (`assemble`), its complex factor
+//! on that order (`factor`), the solve (`solve`) and the rows (`output`).
 //! Cites: circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md`
 //! section 1 (R1, R2, R6; `(G + jwC) X = B`, `B` the source's phasor);
 //! ngspice 44 manual 11.3.1 (`.ac`, its three scales); build brief 4.2,
-//! 4.5 and 4.6; docs/DECISIONS.md SS1 to SS4.
+//! 4.5 and 4.6; docs/DECISIONS.md SS1 to SS4, SS14, SS16.
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const family`
@@ -37,7 +36,6 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
 const technique = @import("technique");
@@ -77,10 +75,40 @@ pub const Params = struct {
     sweep: small_signal.Sweep,
 };
 
-/// The most frequencies one segment of a sweep holds, one host chunk of lanes (`groups.lanes_per_chunk`), and the bytes
-/// its factors stay under, a quarter of a core's second cache; constants, so the cut depends on neither the machine nor the workers.
-const segment_lanes = 64;
-const segment_bytes = 128 << 10;
+/// A sweep's rows and what drives it; a stretch writes the rows of its own frequencies.
+const Driven = struct {
+    hertz: []const f64,
+    /// Per frequency itself, zero, and each unknown's real and imaginary parts.
+    rows: []f64,
+    stride: usize,
+    source_row: u32,
+    magnitude: f64,
+
+    fn solve(driven: *const Driven, stretch: small_signal.stretches.Stretch) Allocator.Error!void {
+        const site = stretch.site;
+        const lanes = stretch.count;
+        const n = driven.stride / 2 - 1;
+        const solved = probe.begin(site.io, site.ledger);
+        const phasors = try sparse_lu.allocatePlane(stretch.gpa, .complex, n * lanes);
+        defer sparse_lu.freePlane(stretch.gpa, phasors);
+        @memset(phasors.re, 0);
+        @memset(phasors.im, 0);
+        @memset(phasors.re[@as(usize, driven.source_row) * lanes ..][0..lanes], driven.magnitude);
+        sparse_lu.solve(stretch.numeric, phasors, stretch.pool, stretch.width);
+        probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
+
+        const published = probe.begin(site.io, site.ledger);
+        for (0..lanes) |lane| {
+            const out = driven.rows[(stretch.first + lane) * driven.stride ..][0..driven.stride];
+            out[0..2].* = .{ driven.hertz[stretch.first + lane], 0 };
+            for (0..n) |unknown| {
+                out[2 * unknown + 2] = phasors.re[laneIndex(unknown, lane, lanes)];
+                out[2 * unknown + 3] = phasors.im[laneIndex(unknown, lane, lanes)];
+            }
+        }
+        probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, lanes) * driven.stride * @sizeOf(f64));
+    }
+};
 
 /// A sweep needs its operating point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
@@ -133,148 +161,25 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 // ---- private ----
 
 /// One lane's sweep at its operating point, lane `lane` of `linearized`:
-/// `G`'s own pivot order (`factor`), then the frequencies cut into
-/// segments of one length, which go to the workers in contiguous
-/// blocks, each segment's `G + jwC` and phasors (`assemble`), complex
-/// factor (`factor`) and solve (`solve`) on a pool of one worker while its
-/// planes are in that worker's cache; the rows appended to `waveform` in
-/// frequency order (`output`). A frequency's bytes depend on its own
-/// values alone, so they do not depend on the cut or the workers. Returns
-/// whether every frequency had a factor.
+/// its frequencies stretch by stretch (`small_signal.stretches`), each
+/// solved and written into its own rows of `waveform` by the worker that has
+/// its factors (`solve`). Returns whether every frequency had a factor.
 fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: small_signal.Linearized(T), lane: usize, row: Params, waveform: *registry.analysis.Waveform) Allocator.Error!bool {
     const site = context.site;
-    const n: usize = context.system.unknown_count;
-    const frequencies = row.sweep.count();
+    const stride = 2 * (@as(usize, context.system.unknown_count) + 1);
 
     const gathered = probe.begin(site.io, site.ledger);
-    const omega = try gpa.alloc(f64, 2 * @as(usize, frequencies));
-    defer gpa.free(omega);
-    const hertz = omega[frequencies..];
+    const hertz = try gpa.alloc(f64, row.sweep.count());
+    defer gpa.free(hertz);
     for (hertz, 0..) |*f, index| f.* = row.sweep.frequency(@intCast(index));
-    for (omega[0..frequencies], hertz) |*w, f| w.* = 2 * std.math.pi * f;
-    // Per frequency, each unknown's real and imaginary parts.
-    const phasors = try gpa.alloc(f64, 2 * n * frequencies);
-    defer gpa.free(phasors);
-    // The count holds a diagonal for every unknown, and the swept source alone brings two, its node and its branch.
-    assert(context.linear.member.sparse_lu.symbolic.counts.nonzeros >= 2);
-    const length: u32 = @intCast(std.math.clamp(segment_bytes / (8 * 16 * context.linear.member.sparse_lu.symbolic.counts.nonzeros) * 8, 8, segment_lanes));
-    const segment_count = @divCeil(frequencies, length);
-    const flags = try gpa.alloc(bool, 2 * @as(usize, segment_count));
-    defer gpa.free(flags);
-    @memset(flags, false);
-    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
+    const rows = try waveform.points.addManyAsSlice(gpa, stride * hertz.len);
+    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, hertz.len);
 
-    const ordered = probe.begin(site.io, site.ledger);
-    var order: small_signal.Order = try .init(gpa, context.linear.member.sparse_lu.symbolic, linearized.conductance(), lane, linearized.lane_count, context.accuracy, context.pool);
-    defer order.deinit(gpa);
-    probe.end(ordered, site.io, site.ledger, site.worker, site.query, .factor, context.system.conductance.pattern.slotCount());
-
-    const job: Segments(T) = .{
-        .gpa = gpa,
-        .context = context,
-        .linearized = linearized,
-        .point = @intCast(lane),
-        .order = &order,
+    return small_signal.stretches.run(gpa, context, linearized, lane, hertz, &Driven{
+        .hertz = hertz,
+        .rows = rows,
+        .stride = stride,
         .source_row = context.system.source_rows[row.source.index()],
         .magnitude = row.magnitude,
-        .omega = omega[0..frequencies],
-        .phasors = phasors,
-        .segment_length = length,
-        .singular = flags[0..segment_count],
-        .failed = flags[segment_count..],
-    };
-    context.pool.run(segment_count, &job, struct {
-        fn segment(shared: *const Segments(T), index: u32, worker: u32) void {
-            solveSegment(T, shared, index, worker) catch {
-                shared.failed[index] = true;
-            };
-        }
-    }.segment);
-    if (std.mem.findScalar(bool, job.failed, true) != null) return error.OutOfMemory;
-
-    const published = probe.begin(site.io, site.ledger);
-    try waveform.points.ensureUnusedCapacity(gpa, 2 * (n + 1) * frequencies);
-    for (0..frequencies) |frequency| {
-        waveform.points.appendSliceAssumeCapacity(&.{ hertz[frequency], 0 });
-        waveform.points.appendSliceAssumeCapacity(phasors[2 * n * frequency ..][0 .. 2 * n]);
-    }
-    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * (n + 1) * 2 * @sizeOf(f64));
-    return std.mem.findScalar(bool, job.singular, true) == null;
-}
-
-/// What every segment of one sweep reads and writes; each segment writes
-/// only its own frequencies' phasors and its own flags.
-fn Segments(comptime T: type) type {
-    return struct {
-        gpa: Allocator,
-        context: Context(T),
-        linearized: small_signal.Linearized(T),
-        point: u32,
-        order: *const small_signal.Order,
-        source_row: u32,
-        magnitude: f64,
-        omega: []const f64,
-        /// Per frequency, each unknown's real and imaginary parts.
-        phasors: []f64,
-        segment_length: u32,
-        /// Per segment: some frequency had no factor; memory ran out.
-        singular: []bool,
-        failed: []bool,
-    };
-}
-
-/// Segment `index` of `shared` on a pool of one worker whose regions are
-/// charged to `worker`: `G + jwC` and the phasors of its frequencies, their
-/// complex factor on the point's order, the solve, and the phasors copied
-/// out. Errors: `OutOfMemory`, `SystemResources` from a pool that cannot start.
-fn solveSegment(comptime T: type, shared: *const Segments(T), index: u32, worker: u32) !void {
-    const gpa = shared.gpa;
-    const system = shared.context.system;
-    const n: usize = system.unknown_count;
-    const slots: usize = system.conductance.pattern.slotCount();
-    const first = @as(usize, index) * shared.segment_length;
-    const lanes: u32 = @intCast(@min(shared.segment_length, shared.omega.len - first));
-    assert(lanes >= 1);
-    var solo: exec.Pool = try .init(gpa, shared.context.site.io, 1);
-    defer solo.deinit(gpa);
-    var site = shared.context.site;
-    site.worker = worker;
-
-    const assembled = probe.begin(site.io, site.ledger);
-    const values = try sparse_lu.allocatePlane(gpa, .complex, slots * lanes);
-    defer sparse_lu.freePlane(gpa, values);
-    const phasors = try sparse_lu.allocatePlane(gpa, .complex, n * lanes);
-    defer sparse_lu.freePlane(gpa, phasors);
-    var numeric: sparse_lu.ComplexNumeric = try .init(gpa, lanes);
-    defer numeric.deinit(gpa);
-    var point_of_lane: [segment_lanes]u32 = @splat(shared.point);
-    small_signal.admittance.fill(.{
-        .point_count = shared.linearized.lane_count,
-        .conductance_slots = @intCast(slots),
-        .conductance = shared.linearized.conductance(),
-        .capacitance = shared.linearized.capacitance(),
-        .capacitance_slots = system.capacitance_slots,
-        .delays = system.delays,
-    }, point_of_lane[0..lanes], shared.omega[first..][0..lanes], values);
-    @memset(phasors.re, 0);
-    @memset(phasors.im, 0);
-    @memset(phasors.re[@as(usize, shared.source_row) * lanes ..][0..lanes], shared.magnitude);
-    probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots + n) * lanes);
-
-    const factored = probe.begin(site.io, site.ledger);
-    const pairs = try sparse_lu.factor(shared.order.symbolic(), &numeric, .{ .re = values.re, .im = values.im }, .of(shared.context.accuracy), gpa, &solo, shared.context.width);
-    probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-
-    const solved = probe.begin(site.io, site.ledger);
-    sparse_lu.solve(&numeric, phasors, &solo, shared.context.width);
-    probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
-
-    for (0..lanes) |lane| {
-        const out = shared.phasors[2 * n * (first + lane) ..][0 .. 2 * n];
-        for (0..n) |unknown| {
-            out[2 * unknown] = phasors.re[laneIndex(unknown, lane, lanes)];
-            out[2 * unknown + 1] = phasors.im[laneIndex(unknown, lane, lanes)];
-        }
-    }
-    shared.singular[index] = std.mem.findScalar(bool, numeric.singular, true) != null;
+    }, Driven.solve);
 }

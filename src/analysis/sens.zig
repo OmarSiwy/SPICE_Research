@@ -226,6 +226,7 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     if (row.alternating) |alternating| return try respond(T, gpa, context, row, alternating, point, outcome, rested, planes[n..], &changed, at, &numeric, out);
     const published = probe.begin(site.io, site.ledger);
     try out.ensureUnusedCapacity(gpa, total);
+    // One after the other on purpose: 10 ns an element, 0.7 ms of the 55 that a ladder of 100,000 takes, and to wake others costs as much.
     for (0..exact) |index| {
         // A linear capacitor's charge at the point, which began without any, counts where an island's level hangs on it.
         out.appendAssumeCapacity(-parameters.slopeAlong(circuit, parameters.at(circuit, row.devices, @intCast(index)), point, adjoint, if (by_charge) held else null));

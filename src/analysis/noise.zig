@@ -11,17 +11,18 @@
 //! per source). The same `y` gives the gain from the input source, `y` on
 //! its branch row, so the input-referred density costs no solve. Densities
 //! are the devices' at the operating point (`small_signal.noise_sources`:
-//! thermal and shot, no flicker). The batch's spine, each stage one region:
+//! white and flicker). The batch's spine, each stage one region:
 //! its lanes gathered (`schedule`); `G` and `C` at the operating points
 //! (`evaluate`, `stamp_linear`, `assemble`); the source densities
-//! (`evaluate`); then per lane the factors of its frequencies
-//! (`small_signal.Factors`), the transposed solve
-//! (`solve`), the contributions and its rows (`output`).
+//! (`evaluate`); then per lane, stretch by stretch of its frequencies, a
+//! worker each (`small_signal.stretches`), their factors, the transposed
+//! solve (`solve`) and the sum over the sources (`output`), and at the end
+//! the integrals over the sweep (`output`).
 //! Cites: circuit-sim-by-hand `analyses/05-noise-and-sensitivity-adjoint.md`
 //! sections 1 and 2 (R1, R2, R5, R6, R7; the adjoint per frequency; sources
 //! uncorrelated; input-referred `sqrt(S_out) / |H|`); ngspice 44 manual
 //! 15.3.4 (`.noise v(out) src`, `onoise_spectrum`, `inoise_spectrum`);
-//! build brief 4.5.
+//! build brief 4.5; docs/DECISIONS.md NO2, NO6, SS16.
 //!
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const family`
@@ -95,6 +96,95 @@ pub const Params = struct {
 /// output and input densities (per root hertz) and their integrals (squared).
 pub const leading_columns = 5;
 
+/// What the frequencies of a noise sweep read; a stretch writes the rows of its own.
+const Heard = struct {
+    sources: *const noise_sources.Sources,
+    /// The operating point.
+    lane: usize,
+    unknowns: usize,
+    /// The output, and what it is measured against.
+    ends: [2]core.UnknownId,
+    /// The input source's branch.
+    branch: ?u32,
+    hertz: []const f64,
+    /// Per frequency what the sources come to, all squared, in the place of the leading columns: the white and the flicker ones' densities;
+    /// what the flicker ones add to the integral from the frequency before to here, and from here to the next; and the gain from
+    /// the input. Then each source's contribution, where asked for.
+    rows: []f64,
+    stride: usize,
+
+    /// The adjoint of a stretch and where it begins, for the sum over the sources.
+    const Part = struct { heard: *const Heard, adjoint: [2][]const f64, first: usize, count: u32 };
+
+    fn solve(heard: *const Heard, stretch: small_signal.stretches.Stretch) Allocator.Error!void {
+        const site = stretch.site;
+        const lanes = stretch.count;
+        const solved = probe.begin(site.io, site.ledger);
+        // The adjoint, with a zero row past the last unknown for ground.
+        const adjoint = try sparse_lu.allocatePlane(stretch.gpa, .complex, (heard.unknowns + 1) * lanes);
+        defer sparse_lu.freePlane(stretch.gpa, adjoint);
+        @memset(adjoint.re, 0);
+        @memset(adjoint.im, 0);
+        for (heard.ends, [_]f64{ 1, -1 }) |end, sign| if (end != .none) @memset(adjoint.re[end.index() * lanes ..][0..lanes], sign);
+        const unknowns = heard.unknowns * lanes;
+        sparse_lu.solveTransposed(stretch.numeric, .{ .re = adjoint.re[0..unknowns], .im = adjoint.im[0..unknowns] }, stretch.pool, stretch.width);
+        probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
+
+        const summed = probe.begin(site.io, site.ledger);
+        solver.groups.run(stretch.pool, stretch.width, lanes, &Part{ .heard = heard, .adjoint = .{ adjoint.re, adjoint.im }, .first = stretch.first, .count = lanes }, sum);
+        probe.end(summed, site.io, site.ledger, site.worker, site.query, .output, 0);
+    }
+
+    /// The sum over the sources at the frequencies of one group of lanes, `first` in the stretch.
+    fn sum(comptime F: type, part: *const Part, first: usize) void {
+        const heard = part.heard;
+        const sources = heard.sources;
+        const gains: noise_sources.Gains = .{ .adjoint = part.adjoint, .frequency = first, .frequencies = part.count };
+        var white = F.splat(0);
+        var flicker: [3]F.V = @splat(F.splat(0));
+        // What a flicker source's contribution at 1 Hz is worth here (`law`), known for the exponent at hand: the devices of a batch have one.
+        var exponent = std.math.nan(f64);
+        var worth: [3]F.V = undefined;
+        // The branches are on what a source is, the same for all devices of a batch.
+        for (sources.follows, sources.flickers, 0..) |follows, flickers, source| {
+            if (follows) continue;
+            var here = sources.powers(F, source, heard.lane, gains);
+            if (flickers) {
+                const own = sources.exponent[laneIndex(source, heard.lane, sources.point_count)];
+                if (own != exponent) worth = heard.law(F, own, part.first + first);
+                exponent = own;
+                const at_one = here;
+                here = at_one * worth[0];
+                for (&flicker, worth) |*total, share| total.* += at_one * share;
+            } else white += here;
+            if (heard.stride > leading_columns) for (0..F.width) |l| {
+                heard.rows[(part.first + first + l) * heard.stride + leading_columns + source] = F.lane(here, l);
+            };
+        }
+        for (0..F.width) |l| {
+            const gain = if (heard.branch) |branch| gain: {
+                const re, const im = .{ part.adjoint[0][laneIndex(branch, first + l, part.count)], part.adjoint[1][laneIndex(branch, first + l, part.count)] };
+                break :gain re * re + im * im;
+            } else std.math.nan(f64);
+            heard.rows[(part.first + first + l) * heard.stride ..][0..leading_columns].* = .{ F.lane(white, l), F.lane(flicker[0], l), F.lane(flicker[1], l), F.lane(flicker[2], l), gain };
+        }
+    }
+
+    /// Per frequency from `first` on: the share of its density at 1 Hz that a source of `exponent` has there, and what it
+    /// weighs in the integral from the frequency before and to the next.
+    fn law(heard: *const Heard, comptime F: type, exponent: f64, first: usize) [3]F.V {
+        const flicker = small_signal.flicker;
+        const hertz = heard.hertz;
+        var worth: [3][F.width]f64 = undefined;
+        for (0..F.width, first..) |l, frequency| {
+            worth[0][l] = flicker.at(hertz[frequency], exponent);
+            worth[1][l] = if (frequency > 0) flicker.weights(hertz[frequency - 1], hertz[frequency], exponent)[1] else 0;
+            worth[2][l] = if (frequency + 1 < hertz.len) flicker.weights(hertz[frequency], hertz[frequency + 1], exponent)[0] else 0;
+        }
+        return .{ F.load(&worth[0], 0), F.load(&worth[1], 0), F.load(&worth[2], 0) };
+    }
+};
+
 /// A noise sweep needs its operating point first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "op", "", "", "" }, .params = .{ params.operating_point, 0, 0, 0 }, .count = 1 };
@@ -162,93 +252,56 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 // ---- private ----
 
 /// One lane's noise sweep at its operating point, lane `lane` of
-/// `linearized` and of `sources`: the factor of every frequency
-/// (`small_signal.Factors`), `e_out` for each (`schedule`), one
-/// transposed solve (`solve`), the contributions and the rows appended to
-/// `waveform` (`output`). Returns whether every frequency had a factor.
+/// `linearized` and of `sources`: its frequencies stretch by stretch
+/// (`small_signal.stretches`), each with one transposed solve (`solve`) and
+/// the sum over the sources (`output`) on the worker that has its factors;
+/// then the integrals, which run from frequency to frequency (`output`). The
+/// rows go to `waveform`. Returns whether every frequency had a factor.
 fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: small_signal.Linearized(T), sources: noise_sources.Sources, lane: usize, row: Params, waveform: *registry.analysis.Waveform) Allocator.Error!bool {
     const site = context.site;
-    const system = context.system;
-    const n: usize = system.unknown_count;
-    const count = linearized.lane_count;
-    const frequencies = row.sweep.count();
-
-    var factors: small_signal.Factors = undefined;
-    try factors.init(gpa, context, linearized, lane, row.sweep);
-    defer factors.deinit(gpa);
-    const hertz = factors.hertz;
-
     const gathered = probe.begin(site.io, site.ledger);
-    // The adjoint, with a zero row past the last unknown for ground.
-    const adjoint = try sparse_lu.allocatePlane(gpa, .complex, (n + 1) * frequencies);
-    defer sparse_lu.freePlane(gpa, adjoint);
-    @memset(adjoint.re, 0);
-    @memset(adjoint.im, 0);
-    for (0..frequencies) |frequency| adjoint.re[laneIndex(row.output.index(), frequency, frequencies)] = 1;
-    if (row.against != .none) for (0..frequencies) |frequency| {
-        adjoint.re[laneIndex(row.against.index(), frequency, frequencies)] = -1;
-    };
-    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, frequencies);
+    const hertz = try gpa.alloc(f64, row.sweep.count());
+    defer gpa.free(hertz);
+    for (hertz, 0..) |*f, index| f.* = row.sweep.frequency(@intCast(index));
+    const stride = leading_columns + @as(usize, if (row.contributions) sources.count else 0);
+    const rows = try waveform.points.addManyAsSlice(gpa, stride * hertz.len);
+    if (row.contributions) @memset(rows, 0); // of a source in several rows the first has all
+    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, hertz.len);
 
-    const solved = probe.begin(site.io, site.ledger);
-    const unknowns = n * frequencies;
-    sparse_lu.solveTransposed(&factors.numeric, .{ .re = adjoint.re[0..unknowns], .im = adjoint.im[0..unknowns] }, context.pool, context.width);
-    probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, frequencies);
+    const factored_all = try small_signal.stretches.run(gpa, context, linearized, lane, hertz, &Heard{
+        .sources = &sources,
+        .lane = lane,
+        .unknowns = context.system.unknown_count,
+        .ends = .{ row.output, row.against },
+        .branch = if (row.source == .none) null else context.system.source_rows[row.source.index()],
+        .hertz = hertz,
+        .rows = rows,
+        .stride = stride,
+    }, Heard.solve);
 
     const published = probe.begin(site.io, site.ledger);
-    const told = if (row.contributions) sources.count else 0;
-    try waveform.points.ensureUnusedCapacity(gpa, (leading_columns + told) * frequencies);
-    // Per flicker source: its share of the output at the frequency before, had it the density of 1 Hz there.
-    const shares = try gpa.alloc(f64, sources.count);
-    defer gpa.free(shares);
-    var factored_all = true;
     var output_integral: f64 = 0;
     var input_integral: f64 = 0;
-    // The white part's density at the frequency before, as published, and the gain there.
-    var white_before: [2]f64 = undefined;
+    // At the frequency before: what its flicker adds to here, the gain, and the white part's densities as published.
+    var behind_before: f64 = undefined;
     var gain_before: f64 = undefined;
-    for (0..frequencies) |frequency| {
-        const header = waveform.points.addManyAsArrayAssumeCapacity(leading_columns);
-        const contributions = waveform.points.addManyAsSliceAssumeCapacity(told);
-        @memset(contributions, 0); // of a source in several rows the first has all
-        const gain_squared = if (row.source == .none) std.math.nan(f64) else gain: {
-            const branch = system.source_rows[row.source.index()];
-            const re = adjoint.re[laneIndex(branch, frequency, frequencies)];
-            const im = adjoint.im[laneIndex(branch, frequency, frequencies)];
-            break :gain re * re + im * im;
-        };
-        var white: f64 = 0;
-        var flicker: f64 = 0;
-        for (sources.follows, 0..) |follows, source| {
-            if (follows) continue;
-            const contribution = sources.power(source, lane, noise_sources.Gains{ .adjoint = .{ adjoint.re, adjoint.im }, .frequency = frequency, .frequencies = frequencies });
-            if (!sources.flickers[source]) {
-                if (told > 0) contributions[source] = contribution;
-                white += contribution;
-                continue;
-            }
-            const exponent = sources.exponent[laneIndex(source, lane, count)];
-            const here = contribution * small_signal.flicker.at(hertz[frequency], exponent);
-            if (told > 0) contributions[source] = here;
-            flicker += here;
-            if (frequency > 0) {
-                output_integral += small_signal.flicker.integral(hertz[frequency - 1], hertz[frequency], shares[source], contribution, exponent);
-                input_integral += small_signal.flicker.integral(hertz[frequency - 1], hertz[frequency], shares[source] / gain_before, contribution / gain_squared, exponent);
-            }
-            shares[source] = contribution;
-        }
-        const total = white + flicker;
-        const white_now = [2]f64{ @sqrt(white), @sqrt(white / gain_squared) };
+    var white_before: [2]f64 = undefined;
+    for (hertz, 0..) |f, frequency| {
+        const header = rows[frequency * stride ..][0..leading_columns];
+        const white, const flicker, const ahead, const behind, const gain = header.*;
         if (frequency > 0) {
-            const width = hertz[frequency] - hertz[frequency - 1];
+            // Without a flicker source nothing is added, and nothing over no gain either.
+            if (behind_before + ahead > 0) {
+                output_integral += behind_before + ahead;
+                input_integral += behind_before / gain_before + ahead / gain;
+            }
+            const width = f - hertz[frequency - 1];
             output_integral += width * (white + white_before[0] * white_before[0]) / 2;
-            input_integral += width * (white / gain_squared + white_before[1] * white_before[1]) / 2;
+            input_integral += width * (white / gain + white_before[1] * white_before[1]) / 2;
         }
-        white_before = white_now;
-        gain_before = gain_squared;
-        header.* = .{ hertz[frequency], @sqrt(total), @sqrt(total / gain_squared), output_integral, input_integral };
-        factored_all = factored_all and !factors.numeric.singular[frequency];
+        behind_before, gain_before, white_before = .{ behind, gain, .{ @sqrt(white), @sqrt(white / gain) } };
+        header.* = .{ f, @sqrt(white + flicker), @sqrt((white + flicker) / gain), output_integral, input_integral };
     }
-    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * (leading_columns + told) * @sizeOf(f64));
+    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, rows.len) * @sizeOf(f64));
     return factored_all;
 }

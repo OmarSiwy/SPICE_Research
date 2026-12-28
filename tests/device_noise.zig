@@ -190,6 +190,17 @@ fn noiseOf(gpa: Allocator, arena: Allocator, circuit: *const Circuit, output: u3
     return report.results[0];
 }
 
+/// The results of `queries` on `workers` at lane width `width`.
+fn runAt(gpa: Allocator, arena: Allocator, circuit: *const Circuit, rows: []const noise.Params, queries: []const core.Query, workers: u32, width: exec.Width) ![]const core.Result {
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, workers, @intCast(2 * queries.len + 2));
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = queries, .parameters = .{ .op = &.{.{}}, .noise = rows }, .accuracy = solved, .machine = &machine, .overrides = .{ .lane_width = width } });
+    for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
+    return report.results;
+}
+
 /// Expects `result` to be `deck`: the output's density and, by the columns of the first name that ends in `flicker`, its device's own.
 /// A model may write one source in two rows of one name, of which a card has one.
 fn expectDeck(name: []const u8, result: core.Result, flicker: []const u8, deck: Deck) !void {
@@ -244,6 +255,38 @@ test "the noise of a BSIM4 amplifier by both its thermal equations, a diode and 
         const result = try noiseOf(gpa, arena.allocator(), &circuit, case.output, case.source, fixture.per_decade);
         try expectDeck(case.name, result, ".flicker", case.deck);
     }
+}
+
+test "a frequency's noise has the bits of its run alone, at every lane width and on one worker or three" {
+    // Oracle: each of 109 frequencies of a BSIM4 mirror as a sweep of one point, on one worker at width 1: its densities and
+    // every source's part, white and flicker. The sweep takes them in two stretches, 64 and 45 (SS14). The integrals run over
+    // the sweep: theirs is width 1 on one worker, whose values the fixtures judge.
+    const gpa = testing.allocator;
+    const points = 109;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try mirror(gpa);
+    defer circuit.deinit();
+    const whole: noise.Params = .{ .output = .from(2), .source = .from(0), .sweep = .{ .scale = .decade, .points = 12, .start = 1, .stop = 1e9 }, .contributions = true };
+    try testing.expectEqual(points, whole.sweep.count());
+    var rows: [points]noise.Params = @splat(whole);
+    var queries: [points]core.Query = undefined;
+    for (&rows, &queries, 0..) |*row, *query, point| {
+        row.sweep = .{ .points = 1, .start = whole.sweep.frequency(@intCast(point)), .stop = whole.sweep.frequency(@intCast(point)) };
+        query.* = .{ .analysis = run.tagOf("noise"), .params = @intCast(point) };
+    }
+    const alone = try runAt(gpa, arena.allocator(), &circuit, &rows, &queries, 1, .w1);
+    const first = (try runAt(gpa, arena.allocator(), &circuit, &.{whole}, queries[0..1], 1, .w1))[0];
+    const stride = first.varnames.len;
+    for (alone, 0..) |one, point| {
+        const row = first.data[point * stride ..][0..stride];
+        try testing.expectEqualSlices(u64, @ptrCast(one.data[0..3]), @ptrCast(row[0..3]));
+        try testing.expectEqualSlices(u64, @ptrCast(one.data[noise.leading_columns..]), @ptrCast(row[noise.leading_columns..]));
+    }
+    for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+        const other = (try runAt(gpa, arena.allocator(), &circuit, &.{whole}, queries[0..1], workers, width))[0];
+        try testing.expectEqualSlices(u64, @ptrCast(first.data), @ptrCast(other.data));
+    };
 }
 
 test "the noise of the models once silent, and of two that read a slope, is ngspice's within 0.1%, at every decade and integrated" {

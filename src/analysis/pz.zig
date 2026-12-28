@@ -195,6 +195,7 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
     const wanted = @max(row.nearest orelse all, 1);
     const first = points.items.len;
     try points.appendSlice(gpa, &.{ 0, 0 });
+    // One after the other on purpose: a core each took 24 lines more and gave 1.15 to 1.3 at 10,000 nodes, nothing at 1,000 (28 December 2026).
     for ([_]bool{ false, true }) |bordered| {
         const a = values[0 .. slots + 3];
         const b = values[slots + 3 ..];
