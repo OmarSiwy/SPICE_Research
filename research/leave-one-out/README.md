@@ -16,14 +16,16 @@ Fourteen, in the order in which a time step meets them. *Plain* is what a compet
 | `guess` | A step's first iterate lies on the line through the last two points | the last point itself, as in ngspice | switch |
 | `replay` | A transistor at rest keeps its linear model and carries its currents and charges along it | every transistor is evaluated in every iteration; the point after the last update is published all the same | pin `bypass=none` |
 | `budget` | What replay may leave out is bounded by a budget per node, from the curvature each transistor has shown | ngspice's own test: replay while no voltage has moved by more than `reltol` of itself and `vntol`; still along the linear model | switch |
-| `kernels` | One straight body, without a branch, compiled for each shape of card | the model as the Verilog-A compiler writes it for every card. Only a kernel can replay, so `replay` goes with it | switch |
-| `lanes` | Bodies run four or eight elements to a vector | the same bodies one element at a time | a program of its own, and pin `lane_width=w1` |
+| `kernels`, **and `replay` with it** | One straight body, without a branch, compiled for each shape of card | the model as the Verilog-A compiler writes it for every card. Only a kernel can replay, so its row is read beside `replay`'s | switch |
+| `lanes` | Bodies run four or eight elements to a vector | the same bodies one element at a time. A compiled body is the same text and gives the same bits, but every operation in it is on one number: four calls for what was one, and no pack to fill. The factor's tiles, the rows of a thin factor and the slices of the held solve have one row or column | a program of its own, and pin `lane_width=w1` |
 | `groups` | The matrix is assembled eight entries of one shape at a time, and each transistor's block is formed once a step | each entry sums its own list, one after the other | switch |
 | `held` | A Krylov solve behind a factor that holds no device's state | an exact factor in every iteration | pin `linear=sparse_lu` |
 | `thinned` | Entries of the held factor under a thousandth are dropped | the full factor of the same matrix | switch |
 | `choice` | Held or exact, by counts and prices, before the run and for each length of step | held wherever the matrix has such a factor | switch |
 | `crew` | The factor and the solve are cut among the workers | both on one worker; evaluation and assembly stay shared. On one core it says nothing | switch |
 | `publish` | The point after Newton's last update is published | the point before it, as in ngspice, with replay as it is | switch |
+
+**Three that take a neighbour with them**, seen in the untimed pass and said here so that no row is read for more than it is. `kernels`: only a compiled body replays. `reductions` on `drawn_10k_2ns`: its transistors have inner nodes, and those replay only once these have left the matrix. `groups` there: replay reads the blocks of such transistors, so they stay and only the eights go. The pins `held` and `choice` are given to transients alone: elsewhere they would also take out the trial that says whether to tear a supply mesh from the matrix. That trial is no piece of this list, for the tearing is chosen on none of these circuits; but `grid_ac_1k` pays for it, so it is timed there by itself and told below the table (`torn`).
 
 **Not on the list, and why.** *The window of time steps, the torn mesh and the graphics card*: off by default, or on none of these circuits. *The forecast that picks the number of cores*: both counts are given here, so it has nothing to pick; and it says itself that it only advises. *Workers that stay on one cache*: the four-core runs are held to the four cores of one cache on both sides, as the headline numbers are, so nothing is left to place; its own measurement is DECISIONS KR8 (0.87 over 15 circuits). *Huge pages* (KM5, 0.96), *dealing the awake transistors anew in packs* (RB8) and the other rows of `docs/OPTIMIZATIONS.md`: how a piece is built, not a piece. *ngspice's equations, trapezoid and step rule*: no idea of ours, and another rule is another answer.
 
@@ -47,3 +49,15 @@ Twelve, none held out.
 - **The program with the switches** has to give the bytes of `work/bin/final` with nothing out and lie within 0.5% of its time, on `logic_10k` and `sram_10k.tran`, one core and four. If it does not, every switch becomes a program of its own.
 
 What each verdict means: a piece **carries** where its removal costs on some circuit and gains on none; it carries **nothing here** where no circuit shows a difference; it **costs** where a circuit gains without it, and the paper names that circuit.
+
+## What came out
+
+<!-- table.py: from here -->
+<!-- table.py: to here -->
+
+## How it was run
+
+- **The programs** are 7040abab with `switches.patch`, and with `lanes.patch` on top for `lanes`; `programs -Dmodels=all`, ReleaseFast. The same source without a patch, built again, has the machine code of `work/bin/final` byte for byte. With the switches in and nothing out the answers are that program's on all twelve circuits, for 1.0000 to 1.0028 of its instructions; the clock beside it is in the table (`final`).
+- **The untimed pass** (`leave.py meets`, 28 December, beside other work) ran every variant once on one core and on four. All end, and each has the same bytes on four cores as on one. Its record is `meets.jsonl.xz`.
+- **The timed run** is `night.sh`, detached, after the lead's own: `leave.py run`. Its record is `runs.jsonl.xz`.
+- `python3 -B table.py page` draws the tables above and `table.tsv`; `python3 -B check.py` holds both against the record by arithmetic of its own; `python3 -B leave.py test` checks the arithmetic of the runs by hand-worked numbers.
