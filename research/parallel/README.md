@@ -29,3 +29,9 @@ least, or under 1e-6, where the program itself says that every goal is met. (b) 
 the last few per cent, where `climb` is quick. `joint-N` is the one correction allowed: the surface until two rounds together take under a fifth
 off the score, then one way of `climb` from its best point, a point and its slopes a round, its bends begun from the model's. It is held to lines
 1 to 4 as they stand. Priced with free slopes (`+`), a round of its way is 1.5 runs.
+
+**Runs handed out as they finish** (`handed.diff`, 9 lines in `src/frontend/runs.zig`; the line written before its build). Today each worker of a
+`.step`, an `.mc` or a generation of a search gets an equal, fixed part of the runs. The patch gives a worker the next run that nobody has. Paired
+turns, A B B A, sixteen workers, on this machine as it is, loaded: so it asks what unequal cores cost, and not what a quiet machine of
+equal ones would gain. **To be worth building:** the same bytes; the median time at most 0.90 of today's on two of four decks (8,001 op-amps at
+rest, 4,001 in `.ac`, 321 in time, 65 of 666 transistors at rest); none over 1.02.

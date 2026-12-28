@@ -48,6 +48,8 @@ def drive(name, method, number):
         runs += len(asked) * len(problem.corners)
         best = min(best, float(problem.score(values).min()))
         lines.append(f"{name}\t{method}\t{number}\t{round_}\t{runs}\t{best:.8g}")
+        if best < MET:
+            break
         try:
             asked = way.send(values)
         except StopIteration:
