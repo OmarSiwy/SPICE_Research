@@ -2923,18 +2923,6 @@ tran_post_200_shuffled.tran	0.0055	Devices closed over their inner nodes where n
 tran_post_200_shuffled.tran	0.0055	Orders and tables built on two workers
 tran_post_200_shuffled.tran	0.0055	System without charges
 tran_post_200_shuffled.tran	0.0055	Thin factor in lanes admitted by counts
-typed.balance	0.7129	Harmonic balance without its matrix
-typed.balance	0.6148	One transposed solve for all sources
-typed.balance	0.5710	Unit roots kept as a table
-typed.balance	0.3021	Sideband noise folded by Parseval
-typed.balance	0.0719	Half the harmonics when real
-typed.balance	0.0194	Samples of a period as lanes
-typed.balance	0.0094	Lane family with scalars at width one
-typed.balance	0.0088	Lanes of one sequence replayed side by side
-typed.balance	0.0081	Estimates without branches
-typed.balance	0.0081	Steps walked in order, not by level
-typed.balance	0.0081	Frozen structure replayed
-typed.balance	0.0050	Batch lanes side by side
 typed.filter_bank_1k.noise	0.0874	One transposed solve for all sources
 typed.filter_bank_1k.noise	0.0402	Lane family with scalars at width one
 typed.filter_bank_1k.noise	0.0396	Lanes of one sequence replayed side by side
@@ -3818,3 +3806,22 @@ typed.unlike	0.0054	Scratch tables cut from one allocation
 typed.unlike	0.0054	Step solved where it lies
 typed.unlike	0.0050	One library call a chunk
 typed.unlike	0.0050	Sort key packed into one number
+typed.balance	0.7320	Harmonic balance without its matrix
+typed.balance	0.4601	A march through the period behind the mean
+typed.balance	0.3389	Transforms of a period by packed tables, in lanes
+typed.balance	0.2010	A period's derivative by lags, in lanes
+typed.balance	0.1353	Lane family with scalars at width one
+typed.balance	0.0838	Lanes of one sequence replayed side by side
+typed.balance	0.0683	Replay bodies in single precision
+typed.balance	0.0515	Transposed solve on the same factors
+typed.balance	0.0438	One transposed solve for all sources
+typed.balance	0.0271	Complex planes split, no square root
+typed.balance	0.0168	Batch lanes side by side
+typed.balance	0.0142	Sums in eight interleaved parts
+typed.balance	0.0129	Frozen structure replayed
+typed.balance	0.0116	Estimates without branches
+typed.balance	0.0116	Steps walked in order, not by level
+typed.balance	0.0103	Samples of a period as lanes
+typed.balance	0.0103	Half the harmonics when real
+typed.balance	0.0052	Frequencies as lanes
+typed.balance	0.0052	Lanes of one entry adjacent
