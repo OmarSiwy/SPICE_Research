@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided: a `.noise` file holds the spectra and the totals; the share of a single source only where the deck names it or asks for all, as ngspice | the owner left it to the lead, 28 December, 12:45 ("do what is best long-term"): small files, 0.45 of the instructions at 10,000 devices, no surprise for who comes from ngspice; not built before all research paths are in | `noise-singles` |
 | open, to be built: a circuit folded by its symmetry before the run | exact; `sram_10k` 53, `sense_amp_column` 9, the suite's largest clock tree 200, `ram2k` 2.5 times fewer instructions with reading and refinement, nothing on logic, layouts and unlike transistors; two of three lines missed as worded, both explained | rep-fold, `research/repeats` |
 | measured: equal states among awake transistors, on every iterate | within 1 uV `sram_10k` 367 times fewer, 137 with random data, `sense_amp_column` 92, logic 1.10, layouts 1.14 and 1.40, unlike transistors 1.00 | r3-dedup, `research/repeats/logs/states.txt` |
 | out: fingers at the same four nodes merged; equal blocks of the matrix factored once | 0 and 3% of two layouts' transients; rows repeat 1.00 to 1.01 times on layouts | rep-fingers, rep-factor |
