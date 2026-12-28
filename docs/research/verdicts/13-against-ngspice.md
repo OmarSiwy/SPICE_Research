@@ -170,9 +170,10 @@
 - **What it assumed.** That a careful ngspice run is the truth. It is not for bipolars of an area over 1 (47 multiplies the base-collector current by the area twice), nor for a circuit whose latches start undecided: two PLLs looked 25 times worse than ngspice until their decks gave each latch a side.
 - **What would improve or reopen it.** A new engine: the table is dated and names its commit, and only the core's side has to run again.
 
-### bare-clock Runs of milliseconds timed bare: TAKEN (for the next final measurement)
+### bare-clock Runs of milliseconds timed bare: TAKEN
 
 - **What it is.** `final.py` times `taskset`, Python's `subprocess` and the program together, after it has copied 310 MB, which empties the caches. That is 1.25 ms on each side, a third of our smallest run.
 - **What it changes.** Of 81 circuits under 3 times 4 are over it when timed bare. A constant on both sides pulls every small ratio towards 1, so no gain at the start can be seen through it: with all of the start gone and the loops at a third 36 pass bare and 8 in that harness.
+- **Built, 28 December 2026:** `final.bare`. Counted in turns: `taskset` and the subprocess 0.5 ms by the least and 1.1 to 1.3 by the median on a busy machine, the caches emptied by the copy 0.4 to 0.5 more. The copy stays, for one file keeps its pages, lucky or not; the program is started once, untimed, before each run. A thread that waited for the limit cost 0.1 ms and is an alarm now. The page names the clock its record was taken by.
 - **It is no trick.** The time stays that of a whole process from its start to its end, on both sides; what goes is the harness's own.
 - **Evidence.** [small](../../../research/small/README.md), `harness.py`.

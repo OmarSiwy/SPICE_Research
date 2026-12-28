@@ -348,3 +348,11 @@ The record from before:
 - **Lesson.** A second worker is worth the longer half: on `tran_chain_10k` and `ring_10k` the order takes a millisecond and there is nothing to gain (0.96, 0.98).
 - **What would improve or reopen it.** `symbolic` is still 18 to 20 ms of `logic_10k`'s 185 on four cores, and does not shrink past two. A third worker could take minimum degree's second numbering.
 - **Evidence.** [research/setup](../../../research/setup/README.md), [log](../../../research/setup/logs/zen2-setup.txt).
+
+### serial-loops Loops over independent items that run in a row: TAKEN (planned)
+
+- **What.** The owner's rule of 28 December 2026 asked of the code: every loop over items that do not need one another, with their number, their price, what they run on and should, the bound at 4, 8 and 16 cores and the lines. [The table](../../../research/parallel/RULE.md), sorted by gain over lines.
+- **Measured.** On eight threads `.pac`, `.pnoise`, `.pss`, `.hb` and `.noise` take as long as on one. Largest bounds at 8 cores: the points of a `.dc temp` 5.2, `.pss`' columns 5.2, `.pac`'s frequencies 5.0, the instants of a `.trannoise` 3.3 over today's, `.hb`'s transforms 2.9; a `.step` of as many values as cores 2.0, for its first run goes alone; a deck of several analyses 2.2.
+- **How it hid.** 64 lanes to a piece, right for a factor of 50 unknowns, leaves a sweep of 60 frequencies to one worker at any size; and helpers that look for work make eight cores look busy while one works.
+- **Bytes.** Stay in all sixteen rows. **On a card.** The frequencies about a period alone have its shape.
+- **Reopen.** Nothing closes it: a row goes when it is built or when its number says that handing it out costs more, which then stands in a comment at the loop.

@@ -3825,3 +3825,72 @@ typed.balance	0.0103	Samples of a period as lanes
 typed.balance	0.0103	Half the harmonics when real
 typed.balance	0.0052	Frequencies as lanes
 typed.balance	0.0052	Lanes of one entry adjacent
+typed.digital_pll.tran	0.1129	Indexed loads instead of gathers
+typed.digital_pll.tran	0.1129	Row indices of two bytes
+typed.digital_pll.tran	0.1107	Sweeps by levels in slices
+typed.digital_pll.tran	0.1106	Matrix and residual in one run, cut by work
+typed.digital_pll.tran	0.1102	Empty rows skipped in place
+typed.digital_pll.tran	0.1055	Values laid out once a solve
+typed.digital_pll.tran	0.1055	Flags in place of pool barriers
+typed.digital_pll.tran	0.1055	Solve resumed behind new factor
+typed.digital_pll.tran	0.0833	Eight slots of one shape summed side by side
+typed.digital_pll.tran	0.0823	Tiles of several target columns
+typed.digital_pll.tran	0.0775	Product with the step plane inside the row sums
+typed.digital_pll.tran	0.0772	Running sums held in a local
+typed.digital_pll.tran	0.0694	Neighbouring cells named by one word
+typed.digital_pll.tran	0.0669	Sign turned by its bit
+typed.digital_pll.tran	0.0538	Matrix product by slices of sixteen
+typed.digital_pll.tran	0.0486	The awake collected and dealt in packs
+typed.digital_pll.tran	0.0438	Run values staged by chunks
+typed.digital_pll.tran	0.0426	Full tiles skip the mask
+typed.digital_pll.tran	0.0421	Waits by stages of a run
+typed.digital_pll.tran	0.0314	One worker touches no flag
+typed.digital_pll.tran	0.0312	Lane family with scalars at width one
+typed.digital_pll.tran	0.0301	Tables only listed for short sessions
+typed.digital_pll.tran	0.0299	A run of one step inline
+typed.digital_pll.tran	0.0299	Supernode runs
+typed.digital_pll.tran	0.0277	Awake team with patience
+typed.digital_pll.tran	0.0275	Reach searched on pruned columns
+typed.digital_pll.tran	0.0247	A sleeper's rows off one line
+typed.digital_pll.tran	0.0243	Replay compiled apart with and without blocks
+typed.digital_pll.tran	0.0243	A pack of neighbours that are all awake carried whole
+typed.digital_pll.tran	0.0232	Long sums walked two at once
+typed.digital_pll.tran	0.0231	What an evaluation teaches worked out in columns at fixed places
+typed.digital_pll.tran	0.0227	Transistor's block before the slots
+typed.digital_pll.tran	0.0204	Curvature in f32, an element's own together
+typed.digital_pll.tran	0.0199	Lane batches in vectors
+typed.digital_pll.tran	0.0183	Fallback resumed where the replay failed
+typed.digital_pll.tran	0.0180	Rows taken 1,024 at a time
+typed.digital_pll.tran	0.0176	Pivots kept as reciprocals
+typed.digital_pll.tran	0.0175	Stamps in place of cleared marks
+typed.digital_pll.tran	0.0174	One lane's own way in replay and closing
+typed.digital_pll.tran	0.0174	One run over blocks of every card
+typed.digital_pll.tran	0.0167	A sleeper closed once a step
+typed.digital_pll.tran	0.0144	Earlier products two at a time
+typed.digital_pll.tran	0.0141	Curvature table turned four by eight
+typed.digital_pll.tran	0.0135	Scratch tables cut from one allocation
+typed.digital_pll.tran	0.0123	Replay on a budget
+typed.digital_pll.tran	0.0122	Tiles on up to four workers
+typed.digital_pll.tran	0.0112	Lists gathered and pruned without a branch
+typed.digital_pll.tran	0.0106	Solve rows in vectors of sixteen
+typed.digital_pll.tran	0.0106	Fill-reducing order by minimum degree
+typed.digital_pll.tran	0.0105	Lanes of one sequence replayed side by side
+typed.digital_pll.tran	0.0105	One pass of sums a direction
+typed.digital_pll.tran	0.0102	Replay bodies in single precision
+typed.digital_pll.tran	0.0099	Three weights a sleeper's test
+typed.digital_pll.tran	0.0099	Sleepers' points set by eights
+typed.digital_pll.tran	0.0099	A block that is all awake not carried along its old lines
+typed.digital_pll.tran	0.0099	Cost read off the ordering's fronts
+typed.digital_pll.tran	0.0093	Growing lists in one pool
+typed.digital_pll.tran	0.0093	Merged columns, elements and bounded degrees
+typed.digital_pll.tran	0.0093	Dense rows kept out of the graph
+typed.digital_pll.tran	0.0092	Masked product, plain store
+typed.digital_pll.tran	0.0077	Columns wait at next row
+typed.digital_pll.tran	0.0077	Bound without divisions
+typed.digital_pll.tran	0.0077	Thinned factor of the held matrix
+typed.digital_pll.tran	0.0067	Vectors in elimination order
+typed.digital_pll.tran	0.0064	Passive matrix filled by the pool
+typed.digital_pll.tran	0.0061	Table lists grown where they stay
+typed.digital_pll.tran	0.0055	Sort key packed into one number
+typed.digital_pll.tran	0.0052	Nodes above parts by thinned inverse
+typed.digital_pll.tran	0.0052	Absent outputs read a column of zeros

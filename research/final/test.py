@@ -1,5 +1,5 @@
 """What of final.py needs no simulator: every deck rewritten, a raw file read, an answer held against a careful run, the race of the settings by a stand-in for the programs, and the table. Oracle: by hand."""
-import contextlib, io, json, os, struct, subprocess, sys, tempfile
+import contextlib, io, json, os, shutil, struct, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import final
 bad = 0
 for row, r in final.ROWS.items():
@@ -77,6 +77,16 @@ with tempfile.TemporaryDirectory() as d:
     program = os.path.realpath(sys.executable); copy = final.fresh(program, d + "/p"); os.chmod(copy, 0o755); runs = subprocess.Popen([copy, "-I", "-c", "input()"], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, env=os.environ | {"PYTHONHOME": sys.base_prefix})
     try: assert runs.poll() is None and final.fresh(program, d + "/p") == copy and os.path.getsize(copy) == os.path.getsize(program)
     finally: runs.kill(); runs.wait()
+# The clock holds the process alone. By the kernel: a shell that says what it is given, where it stands and on which cores, and its exit code; one that sleeps 0.2 s takes that, and is stopped at 0.05.
+# Beside the start that final.py had, `taskset` through Python's subprocess, one that does nothing takes at least 0.3 ms less, by the least of 40 turns of each.
+with tempfile.TemporaryDirectory() as d:
+    d = os.path.realpath(d); sh = os.path.realpath(shutil.which("sh")); nothing, sleep = [shutil.which("true")], [shutil.which("sleep"), "0.2"]; free = os.sched_getaffinity(0)
+    work = {c: final.busy(str(c)) for c in free if c < os.cpu_count() // 2}; time.sleep(0.3); core = str(min(work, key=lambda c: final.busy(str(c)) - work[c]))  # where others do least
+    took, code, said = final.bare([sh, "-c", "echo $0 $PWD; echo wrong >&2; while read -r a b; do case $a in Cpus_allowed_list:) echo $b;; esac; done < /proc/self/status; exit 3", "word"], core, d); assert code == 3 and said.split() == ["word", d, "wrong", core], said
+    assert 0.2 <= final.bare(sleep, core, d)[0] < 0.4 and final.bare(sleep, core, d, 0.05)[1] is None and os.sched_getaffinity(0) == free and os.getcwd() != d
+    def old():
+        began = time.perf_counter(); subprocess.run([shutil.which("taskset"), "-c", core, *nothing], capture_output=True, text=True, cwd=d, env={"HOME": d, "PATH": "/usr/bin", "PWD": d}); return time.perf_counter() - began
+    turns = [(final.bare(nothing, core, d)[0], old()) for _ in range(40)]; least = [min(t) for t in zip(*turns)]; assert least[0] + 3e-4 < least[1], least
 print("lengths refused, a second run counts alone, a fault is void, four cores are held against four, a wrong answer is lost beside another")
 # The race. n1 takes 10 s, n1b 10.5 and stays, n4 12 (over 1.15 times n1: out after two turns), n4b 14 (stopped at 13), n8 9 but wrong, s1 fails; t4 fails on the second turn.
 with tempfile.TemporaryDirectory() as d:

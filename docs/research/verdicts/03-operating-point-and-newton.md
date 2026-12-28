@@ -439,7 +439,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What would reopen it.** Nothing by a count of runs that end. A form that keeps every state of `research/stranger/transient/states.py` and starts the pnp of `pnp-far-forward-by-its-collector`.
 - **Evidence.** measured, `states.py` on 320 runs and 588 beginnings, 2026-12-25 and 26.
 
-### rep-start An operating point begun from the circuit without its wires: TAKEN (build now)
+### rep-start An operating point begun from the circuit without its wires: TAKEN
 
 **2026-12-28, measured behind a patch** ([near](../../../research/near/README.md)). Its line, committed before the runs, is met in all five parts.
 
@@ -465,4 +465,5 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What in it is independent.** The wireless circuit's evaluations on lanes and cores, its factor by subtrees, as any circuit's; the whole circuit waits for it. What is left of `digital_pll`'s start is half evaluation, which cores share.
 - **On a card.** The start is the host's; a card's run behind it begins sooner by the same.
 - **Next to try, not measured:** what is left, 4.0 of 4.75 G, is the settling of the wireless circuit from zero volts.
+- **2026-12-28, built** ([DECISIONS C21](../../DECISIONS.md)), and the wrong level had a cause of its own: each step was given back what Newton had left of the last, which over long steps is the rounding of a wire's current times seconds. With the charge kept as it began `digital_pll` stands at 0.5629315 V in nine orders of nine without this start too, and takes 19.2 to 21.2 G in all of them, so the 48.9 G were that fault as well. Begun without wires 4.54 to 4.60 G. It gives up after 256 steps, which bounds the attempt on a circuit without a rest under 22%, 8% on `digital_pll_use`; and it is refused where a cell then stands between two states, for a latch may be uneven by its wires alone.
 - **Evidence.** measured, `research/near/start.patch`, `start.py`, `still.py`, `behind.py`, `logs/start.txt`, 28 December 2026.

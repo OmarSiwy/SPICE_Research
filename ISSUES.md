@@ -6,9 +6,8 @@ What is found from 27 December 2026 on comes here and starts no work before the 
 ## Ours: a wrong voltage without a warning
 
 All of them at a gate or a wire that nothing but capacitors holds. The commonest, a plain BSIM4 stage told at 0 V, is mended since 27 December: 1,221 of 3,077 were over 1 mV off, now 8, by 3 mV at the most.
-- **A wire that only shut devices or capacitors hold, with unequal resistances in it,** may be told at 0 V or off its charge: of 952 drawn circuits 448 are right, 167 wrong and 337 find no point, which is said. In `digital_pll` one wire stands 4.8 mV off and a net behind it 0.11 V (n1614: 0.379 V for 0.490), at rest and in the first nanosecond; the 24 nodes we compare move by 1.4 uV at most. Branch `let-go` mends it and is not ready: `HANDOFF.md`.
+- **A wire that only shut devices or capacitors hold, with unequal resistances in it,** may be told at 0 V or off its charge: of 952 drawn circuits 448 are right, 167 wrong and 337 find no point, which is said. `digital_pll`'s was another fault and is mended (C21); neither that mend nor the start without wires reaches these, for the climb ends before anything settles: 200 draws, the same 30 wrong. Branch `let-go` mends it and is not ready: `HANDOFF.md`.
 
-- **A MOS1 gate without an oxide on a femtofarad behind 300 kilohm** stands 4.3 mV low, 8.3 at `reltol=1e-6`; 1 of 2,500 drawn circuits, 5 of 6,000 plain stages over 1 mV. The warning names the node. Deck 16. It came with the mend of `gate-level-main`, before which idle resistors chose the state of 133 circuits in 600, by up to 5 V.
 - **Two resistances in a row inside one gate** (`rgatemod=1 nqsmod=1` of BSIM-CMG): 0 V for 1.137 V. Deck: `research/stranger/operating_point/decks/11-finfet-gate-told-at-0.cir`.
 - **A weak leak, 1e8 to 1e12 ohm, on a wire with a loop in it:** 6 mV to 0.23 V off, 3 of 5,000.
 - **A `.tran` whose sources stand still leaves its right point** where a very small resistance ends on a very small capacitor: 1.3 V at 100 micro-ohm on 1 fF, 8 mV at 10 milliohm. The general "may drift" is said.
@@ -19,8 +18,6 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 - **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
 - **A battery or an E source floating inside such a wire, and leaking BSIM4 gates on it:** 34 of 2,700 are refused.
-- **A gate that nobody drives stands at the wrong level in some orders of the elements, and the point is called complete.** `digital_pll`, node `n446`, belongs at 0.56293 V: 3.488 V beside a supply of 1.2 V in one order of six (driver of b0cb8d88), 2.6 to 5.0 mV off in three of nine (`main` 230f9ee8, the deck's own order among them). The settling loses the island's charge over its steps. `research/near/orders.py`, `level.py`; found by `research-near`, 28 December.
-- **The operating point of `layout_100k`** (162,890 transistors) does not end in 1,500 s at 8 threads. The deck starts with `uic` and is not asked for it; its run is right.
 - **A buck converter has no periodic state here:** `BUCK` of `research/balance/decks.py`, a BSIM4 switch, a diode, a coil at 1 MHz. `.hb 1meg 32` gives up after 100 rounds, `.pss 1meg 256` in its second period, both aloud; `.tran` runs it.
 - **`.pss`, an `.sens` at a frequency and a sweep by `.dc` beside a node that only capacitors hold** may end without an answer. `.tf`, `.sens` at rest and `.hb` have theirs since 27 December (C20).
 
@@ -35,7 +32,6 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 ## Ours: open questions
 
-- **The operating point of `digital_pll` costs 86% of its run, and how much is a matter of the order in which the elements stand** (main 230f9ee8, one core): 25.0, 25.1, 29.0 and 62.5 G instructions for the whole run with the elements shuffled four ways, 35.7 as the deck has them, of which the point is 30.7 and the 165 time points 4.9. `caravel_clocking`: 12.3 of 17.0 G. Nobody has looked which rung of the climb it is. Found by `research-repeats`, 28 December. The rung is the settling in time (`late.settle`, 98.5% of the point); from the circuit without its wires the count is the same in every order (`rep-start`).
 - **A transient behind an ideal transmission line takes too few steps, by the look of the record:** `logic_1k_line` (coverage deck) is 0.53% rms off for ngspice's 0.09%, in 423 points for 5,723; at tight tolerances the two agree. It makes the circuit count as lost in `docs/paper/results.md`. That the steps are the cause is not proved.
 - **`buck_converter`, held out: one node's swing is 36% off** the careful run's, ngspice's 8%, though its rms is 10.0% for our 2.7. Lost in `docs/paper/results.md`; the deck was not opened.
 - **The command as typed is slower than with `threads=4`** on `logic_10k` (0.185 s for 0.155), `drawn_10k`, `drawn_10k_2ns`, `pll_settled` and `pll` (final measurement, 28 December). Nobody has looked why.

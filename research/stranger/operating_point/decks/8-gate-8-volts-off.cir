@@ -1,6 +1,6 @@
 * The same with 100 fF and one resistor of 5 milliohm between others of 22k
 * rest: w4=1.2 w0=1.2
-* known: told at 9.66 V, and a .tran starts there and stays, complete, exit 0. With 0.01 ohm for the 0.005 it is 1.1999. ngspice 47: 0 V in its .op, 1.2 V as a run from zero
+* until 28 December 2026 (C21): told at 9.66 V, and a .tran starts there and stays, complete, exit 0. With 0.01 ohm for the 0.005 it is 1.1999. ngspice 47: 0 V in its .op, 1.2 V as a run from zero
 * By hand, as deck 7
 .model mn nmos(level=1 vto=0.7 kp=100u lambda=0.02)
 Vs s 0 1.2
