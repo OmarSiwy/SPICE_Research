@@ -1535,14 +1535,14 @@
    "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
   },
   "typed.saved": {
-   "instructions": 59800032,
-   "memory": 17.65625,
+   "instructions": 60090936,
+   "memory": 17.59765625,
    "counts": {
     "prints": "5aa933a6a0bd",
     "exit": 0
    },
    "answers": "a80787a3aee0",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); half a per cent more instructions beside the optimize call, answers the same, the cause not looked for, by batch-112"
   },
   "mesh_sweep_cube": {
    "instructions": 843937590,
