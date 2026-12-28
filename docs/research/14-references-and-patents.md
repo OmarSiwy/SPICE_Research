@@ -2,7 +2,7 @@
 
 ## The answer
 
-- **Three patent rules bind the code**: no joint solve for the state and a crossing time; no summed matrix of skipped devices; no elimination inside the zeroed pattern of the new factor.
+- **Four things are not built because of a patent**, all on one page, [BLOCKED_OPTIMIZATIONS](../BLOCKED_OPTIMIZATIONS.md): no joint solve for the state and a crossing time; no summed matrix of skipped devices; no elimination inside the zeroed pattern of the new factor; no evaluation shared by transistors in one state while a run goes.
 - **The owner decided to go on** with ideas near four older patents, of which three were shown as expired ([build brief, 2.5](sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research), [DECISIONS Brief 6.10](../DECISIONS.md#the-registered-items-and-the-time-loop)).
 - **Nothing here is legal advice.** Status is what Google Patents displayed on one day; the page calls it an assumption. One title search an item was made, no clearance search.
 - **The bundled BSIM4 source is non-commercial** (CC-BY-NC 4.0, [PROVENANCE, The production models](../PROVENANCE.md#the-production-models)).
@@ -34,6 +34,8 @@ When citing: open the source, mark it read, abstract, index or title; attach the
 | US 7,555,416 B2 | linear networks and cells solved apart, matched at the interface | torn Krylov (N2) | Expired, fee related; lapse 2017-06-30 | claims 1, 10, 17; dependent claims not |
 | US 6,518,742 B1 | warped multi-time oscillator analysis | S4 | Expired, fee related; 2019-10-29 | description in part, no claims |
 | US 6,577,992 B1 | shared evaluation at equal voltages in a hierarchy | P2, and closer still the solved-stage memo | Expired, lifetime; 2019-05-07 | description in part, no claims |
+| **US 8,832,635 B2** | memory cells' groups driven by a word line; model values stored by voltage state, others for idle groups | r3-dedup, not [rep-fold](verdicts/04a-steps-and-skipping.md#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many) | listed active to 2032-12-10, seen 2026-12-28 | claims 1 to 9 |
+| US 7,243,313 B1 | RC trees made smaller, equal nodes merged where the delay hardly changes | rep-fold, in its text and not in claim 1 | Expired, fee related; seen 2026-12-28 | claim 1, description in part |
 | US 7,650,271 B2 | random device noise in a transient | A6 (which draws nothing) | Expired, fee related; lapse 2018-01-19 | independent claims |
 | US 7,765,497; 8,200,470; 9,002,692; 7,627,844; 8,260,600 | multigrid and large RC networks, adaptive iteration | N2 | title only | no |
 | US 7,373,289; 9,348,957; 6,480,816; 8,453,102 | isomorphism, repetitive simulation, dynamic partitions, hierarchical variation | P2, P4, B4 | title only | no |
@@ -57,6 +59,11 @@ When citing: open the source, mark it read, abstract, index or title; attach the
 | Chen, CKTSO, arXiv 2411.14082 | factor 4.86x, solve 2.3x at 16 threads | | read |
 | Demir, Liu, Sangiovanni-Vincentelli, ICCAD 1994 | the forward noise method carries m(m+1)/2 unknowns | | read (r3) |
 | Narayan and Roychowdhury, TCAS-I 50(7), 2003 | the warped envelope's equation | its sampling law (not legible on the copy) | read |
+| Paige and Tarjan, SIAM J. Comput. 16(6), 1987, 973-989, [doi](https://doi.org/10.1137/0216062) | partition refinement with a work list, all but the largest part put back | | abstract |
+| Berkholz, Bonsma and Grohe, Theory Comput. Syst. 60(4), 2017, 581-614, [doi](https://doi.org/10.1007/s00224-016-9686-0) | colour refinement in O((n + m) log n), and none of its kind faster | | abstract |
+| Tognazzi, Tribastone, Tschaikowski and Vandin, IEEE TAC 67(7), 2022, 3484-3493, [doi](https://doi.org/10.1109/TAC.2021.3108530); CDC 2018, 3771-3776, [doi](https://doi.org/10.1109/CDC.2018.8619710) | variables of a linear system with constraints that are equal at all times, found by refinement, on electrical networks | as a result on transistors | abstracts |
+| Stewart, Golubitsky and Pivato, SIAM J. Appl. Dyn. Syst. 2(4), 2003, 609-646, [doi](https://doi.org/10.1137/S1111111103419896) | cells with like inputs may move as one, without a symmetry of the whole | | abstract |
+| Grohe, Kersting, Mladenov and Selman, ESA 2014, 505-516, [doi](https://doi.org/10.1007/978-3-662-44777-2_42) | a linear program solved on its colour classes | | abstract |
 
 **The teaching collection's 46 recalled references** ([r4 references, 1. The dagger entries](sources/r4/references/REPORT.md#1-the-dagger-entries-of-referencesmd)): 39 confirmed against an index, 1 corrected (Pelgrom 1989 is JSSC 24(5):1433-1439), 4 in a secondary bibliography only (Chua and Lin; Najm; Kundert 1995; Middlebrook 1975), 1 by title (Hui and Christopoulos), 1 unreachable (Kundert's 1986 chapter). Read in full: none. Settled conflicts: Ho, Ruehli, Brennan is pp. 504-509; Yeh, Abel, Smith is issue 4. [Copy of the list](sources/collection/REFERENCES.md); three wrong DOIs to avoid are at the end of [r4 references, Sources](sources/r4/references/REPORT.md#sources).
 

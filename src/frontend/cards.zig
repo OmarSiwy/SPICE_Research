@@ -121,7 +121,7 @@ pub const Card = struct {
     /// The first element that asks for it.
     place: Place,
     words: []f64 = &.{},
-    failure: ?(device.CardError || Allocator.Error) = null,
+    failure: ?device.CardError = null,
 };
 
 /// A row of `Outline.models` and the frame whose names its card is read in.
@@ -135,6 +135,8 @@ pub const Cards = struct {
     /// The option's, for a model that asks its card for it.
     gmin: f64 = 1e-12,
     rows: std.ArrayList(Card) = .empty,
+    /// The prepared words of every row, one card behind the other: `prepare` asks for them, and the circuit takes them.
+    words: []f64 = &.{},
     ranked: std.AutoHashMapUnmanaged(u128, u32) = .empty,
     evaluated: std.AutoHashMapUnmanaged(Found, *const Model) = .empty,
     /// By the first bin of a name, the limits of all of them, where they are plain numbers.
@@ -300,20 +302,38 @@ pub const Cards = struct {
         return entry.value_ptr.*;
     }
 
-    /// Prepares every card, side by side; their words are asked of `gpa`,
-    /// which several workers use at once, and are the caller's to free. A
+    /// Prepares every card, side by side, each in the room of its worker, and
+    /// keeps what a circuit holds of it in `words`, asked of `gpa`. A
     /// parameter of a `.model` that its model does not have is left out with a
     /// warning; one of an element is refused.
     pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void {
         const files = &evaluator.outline.files;
+        var room: usize = 0;
+        var total: usize = 0;
+        for (cards.rows.items) |card| {
+            const needed = device.cardWords(card.model.kind.?);
+            room = @max(room, needed);
+            total += needed;
+        }
+        // The most they take: what is not written is never touched.
+        cards.words = try gpa.alloc(f64, total);
+        const rooms = try gpa.alignedAlloc(f64, .@"64", std.mem.alignForward(usize, room, 8) * pool.workerCount());
+        defer gpa.free(rooms);
+        var task: Task = .{ .rows = cards.rows.items, .words = cards.words, .rooms = rooms, .workers = pool.workerCount() };
         // Once as they are; what a model does not know is then taken out, and those cards prepared again.
         for (0..2) |attempt| {
-            var task: Task = .{ .rows = cards.rows.items, .gpa = gpa };
+            // The parameters of a model with several sizes are looked up once.
+            for (cards.rows.items) |*card| if (card.words.len == 0) {
+                const entry = try task.begun.getOrPut(cards.arena, card.model);
+                if (!entry.found_existing) entry.value_ptr.* = null else if (entry.value_ptr.* == null) {
+                    const words = try cards.arena.alloc(f64, device.cardWords(card.model.kind.?));
+                    entry.value_ptr.* = if (device.begin(card.model.kind.?, words, card.model.parameters)) words else |err| err;
+                }
+            };
             pool.run(@intCast(cards.rows.items.len), &task, Task.prepare);
             var again = false;
             for (cards.rows.items) |*card| {
                 const failure = card.failure orelse continue;
-                if (failure == error.OutOfMemory) return error.OutOfMemory;
                 if (failure == error.UnknownParameter and attempt == 0) {
                     const kind = card.model.kind.?;
                     for (card.geometry) |given| {
@@ -328,9 +348,10 @@ pub const Cards = struct {
         }
     }
 
-    /// Frees what `prepare` asked of `gpa`: the circuit holds copies.
+    /// Frees what `prepare` asked of `gpa`, but where a circuit has taken it.
     pub fn release(cards: *Cards, gpa: Allocator) void {
-        for (cards.rows.items) |card| gpa.free(card.words);
+        gpa.free(cards.words);
+        cards.words = &.{};
     }
 
     /// Whether devices side by side are a parameter of this model's card: its
@@ -466,17 +487,33 @@ const named_max = 20;
 
 const Task = struct {
     rows: []Card,
-    gpa: Allocator,
+    /// Per model with several cards their words before a size is set, or why it has none; null for one with a single card.
+    begun: std.AutoHashMapUnmanaged(*const Model, ?device.CardError![]f64) = .empty,
+    /// Where the cards go, and how much of it is taken: which card lies first hangs on the workers, and nothing hangs on that.
+    words: []f64,
+    taken: std.atomic.Value(usize) = .init(0),
+    /// A card's room a worker.
+    rooms: []f64,
+    workers: u32,
 
-    fn prepare(task: *const Task, row: u32, worker: u32) void {
-        _ = worker;
+    fn prepare(task: *Task, row: u32, worker: u32) void {
         const card = &task.rows[row];
         if (card.words.len != 0) return;
         card.failure = null;
-        card.words = device.prepare(task.gpa, card.model.kind.?, card.model.parameters, card.geometry) catch |err| {
+        card.words = task.prepared(card, worker) catch |err| {
             card.failure = err;
             return;
         };
+    }
+
+    fn prepared(task: *Task, card: *const Card, worker: u32) device.CardError![]f64 {
+        const kind = card.model.kind.?;
+        const room = task.rooms[task.rooms.len / task.workers * worker ..][0..device.cardWords(kind)];
+        if (task.begun.get(card.model).?) |begun| @memcpy(room, try begun) else try device.begin(kind, room, card.model.parameters);
+        const made = try device.finish(kind, room, card.geometry);
+        const kept = task.words[task.taken.fetchAdd(made.len, .monotonic)..][0..made.len];
+        @memcpy(kept, made);
+        return kept;
     }
 };
 

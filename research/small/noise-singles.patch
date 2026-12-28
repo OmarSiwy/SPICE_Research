@@ -1,0 +1,58 @@
+diff --git a/src/analysis/noise.zig b/src/analysis/noise.zig
+index 29d03ab7..f9f6b542 100644
+--- a/src/analysis/noise.zig
++++ b/src/analysis/noise.zig
+@@ -148,17 +148,20 @@ pub fn run(
+ /// every point, or none for a row that did not run.
+ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
+     _ = names;
+-    const total = noise_sources.count(circuit, carried_noise);
++    const total: u32 = if (singles) noise_sources.count(circuit, carried_noise) else 0;
+     const stride = leading_columns + @as(usize, total);
+     assert(points.len == 0 or points.len == stride * params.sweep.count());
+     const varnames = try arena.alloc([]const u8, stride);
+     varnames[0..leading_columns].* = .{ "frequency", "onoise_spectrum", "inoise_spectrum", "onoise_integral", "inoise_integral" };
+-    try noise_sources.names(arena, circuit, carried_noise, "onoise.", varnames[leading_columns..]);
++    if (singles) try noise_sources.names(arena, circuit, carried_noise, "onoise.", varnames[leading_columns..]);
+     return .{ .plotname = "Noise Spectral Density Curves", .varnames = varnames, .is_complex = false, .npoints = points.len / stride, .data = try arena.dupe(f64, points) };
+ }
+ 
+ // ---- private ----
+ 
++/// Whether each source's own share is kept.
++const singles = false;
++
+ /// One lane's noise sweep at its operating point, lane `lane` of
+ /// `linearized` and of `sources`: the factor of every frequency
+ /// (`small_signal.Factors`), `e_out` for each (`schedule`), one
+@@ -194,7 +197,7 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
+     probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, frequencies);
+ 
+     const published = probe.begin(site.io, site.ledger);
+-    try waveform.points.ensureUnusedCapacity(gpa, (leading_columns + sources.count) * frequencies);
++    try waveform.points.ensureUnusedCapacity(gpa, (leading_columns + if (singles) sources.count else 0) * frequencies);
+     // Per flicker source: its share of the output at the frequency before, had it the density of 1 Hz there.
+     const shares = try gpa.alloc(f64, sources.count);
+     defer gpa.free(shares);
+@@ -217,18 +220,18 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
+         var flicker: f64 = 0;
+         for (sources.follows, 0..) |follows, source| {
+             if (follows) {
+-                waveform.points.appendAssumeCapacity(0); // in its source's first row
++                if (singles) waveform.points.appendAssumeCapacity(0); // in its source's first row
+                 continue;
+             }
+             const contribution = sources.power(source, lane, noise_sources.Gains{ .adjoint = .{ adjoint.re, adjoint.im }, .frequency = frequency, .frequencies = frequencies });
+             if (!sources.flickers[source]) {
+-                waveform.points.appendAssumeCapacity(contribution);
++                if (singles) waveform.points.appendAssumeCapacity(contribution);
+                 white += contribution;
+                 continue;
+             }
+             const exponent = sources.exponent[laneIndex(source, lane, count)];
+             const here = contribution * small_signal.flicker.at(hertz[frequency], exponent);
+-            waveform.points.appendAssumeCapacity(here);
++            if (singles) waveform.points.appendAssumeCapacity(here);
+             flicker += here;
+             if (frequency > 0) {
+                 output_integral += small_signal.flicker.integral(hertz[frequency - 1], hertz[frequency], shares[source], contribution, exponent);

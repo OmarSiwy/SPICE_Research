@@ -22,8 +22,18 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **The operating point of `layout_100k`** (162,890 transistors) does not end in 1,500 s at 8 threads. The deck starts with `uic` and is not asked for it; its run is right.
 - **`.pss`, an `.sens` at a frequency and a sweep by `.dc` beside a node that only capacitors hold** may end without an answer. `.tf`, `.sens` at rest and `.hb` have theirs since 27 December (C20).
 
+## Ours: slow, and by much
+
+- **Transistors that are all unlike lose most of our speed** (28 December, engine 7040abab and 230f9ee8). A geometry is part of a card, and the kernels take eight transistors of one card at a time, so a transistor with a width, an area, a stress or a `delvto`
+  of its own is evaluated alone. The suite's clock tree of 666 transistors with every width off by up to 2%: 10 times the instructions (607 M, then 6,191 M; ngspice's stay at 2.5 to 2.9 G by the build), and slower than ngspice. `logic_10k` so: 35 times (2.9 G, then
+  104 G, ngspice 139 to 167), because every card was priced once for each other: gone since UC1, 15.4 G are left. Ten widths shared by all cost a quarter more. Extracted layouts with an area for each transistor and Monte Carlo runs are such circuits.
+  Of the 174 rows of the final measurement only tiny ones are (`hussamp`, 14 sizes on 16 transistors); from 100 transistors up none has over 0.4 sizes a transistor, and the paper says so (held-out decks were not opened for this). Decks: `spice-work/unlike`. Branch `unlike-transistors`.
+
+- **An `.ac` of a small amplifier takes a fresh pivoted factor at its frequencies** (28 December): the op-amp of `research/sizing`, whose loop a coil of 1 GH opens, 31 thousand instructions a frequency, 19 thousand with a resistor in its place, for 17 unknowns. It is over half of a run of a search or a Monte Carlo there.
+
 ## Ours: open questions
 
+- **The operating point of `digital_pll` costs 86% of its run, and how much is a matter of the order in which the elements stand** (main 230f9ee8, one core): 25.0, 25.1, 29.0 and 62.5 G instructions for the whole run with the elements shuffled four ways, 35.7 as the deck has them, of which the point is 30.7 and the 165 time points 4.9. `caravel_clocking`: 12.3 of 17.0 G. Nobody has looked which rung of the climb it is. Found by `research-repeats`, 28 December.
 - **A transient behind an ideal transmission line takes too few steps, by the look of the record:** `logic_1k_line` (coverage deck) is 0.53% rms off for ngspice's 0.09%, in 423 points for 5,723; at tight tolerances the two agree. It makes the circuit count as lost in `docs/paper/results.md`. That the steps are the cause is not proved.
 - **`buck_converter`, held out: one node's swing is 36% off** the careful run's, ngspice's 8%, though its rms is 10.0% for our 2.7. Lost in `docs/paper/results.md`; the deck was not opened.
 - **The command as typed is slower than with `threads=4`** on `logic_10k` (0.185 s for 0.155), `drawn_10k`, `drawn_10k_2ns`, `pll_settled` and `pll` (final measurement, 28 December). Nobody has looked why.

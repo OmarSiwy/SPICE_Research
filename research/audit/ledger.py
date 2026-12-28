@@ -16,9 +16,9 @@ Build the `command` lines' program as the gate does, `programs -Dmodels=all`: wi
 threads run they spin while they wait, so there the counts and the answers alone are compared, and a deck as a user types it is counted once more on one thread.
 Fewer is as suspicious as more: who takes out a prefetch, a copy that brings data together or a pack by tiles counts less and runs slower. The clock decides. What a card saves
 is in no counter either: its lines are the clock's, and `CUDA_VISIBLE_DEVICES=0` asks for them. *Counts* (steps, iterations, factors,
-solves, evaluations), what the command prints, and *memory* (the peak, over `ROOM` more) must stay, and the bytes of the answers. *Clock*: red where new over old is off by over `SLOWER` more than the old one's own copy is.
+solves, evaluations), what the command prints, *memory* (the peak, over `ROOM` more) and *faults* (the pages first touched, the same share: what the kernel does for a run, which no instruction of ours shows) must stay, and the bytes of the answers. *Clock*: red where new over old is off by over `SLOWER` more than the old one's own copy is.
 What each red line may have lost is printed after it: its rows, the largest share first. A line of a held-out circuit has counts alone and names nothing.
-Decks: those of `ledger/`, written there or made by its decks.py, then of $LEDGER_DECKS: the folder that research/coverage writes (ngspice's `.cir` beside ours) and the testbed's circuits. `command` lines run circuit-spice with
+Decks: those of `ledger/`, written there or made by its decks.py, then of $LEDGER_DECKS: the folder that research/coverage writes (ngspice's `.cir` beside ours), the testbed's circuits and `unlike/`, sized decks of ESpice's suite with every width and capacitor its own (`size.py` there). `command` lines run circuit-spice with
 nothing but the deck, as a user types it: what only an option brings has not arrived; `check` lines read and build a large deck and run nothing, for beside a run the reader's work hardly shows. $LEDGER_KIT: SkyWater's kit. Needs `perf`; for `map` llvm-symbolizer too.
 """
 import collections
@@ -38,21 +38,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "ledger"))
 import decks  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
-DECKS = [os.path.join(HERE, "ledger"), *os.environ.get("LEDGER_DECKS", "/home/omare/Documents/Projects/Ongoing/spice-work/coverage/decks:/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/decks").split(":")]
+DECKS = [os.path.join(HERE, "ledger"), *os.environ.get("LEDGER_DECKS", "/home/omare/Documents/Projects/Ongoing/spice-work/coverage/decks:/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/decks:/home/omare/Documents/Projects/Ongoing/spice-work/unlike").split(":")]
 KIT = os.environ.get("LEDGER_KIT", os.path.expanduser("~/.ciel/sky130A"))
 MORE, ROOM, SLOWER = 0.005, 0.05, 0.02
 READING = 0.01  # of the lines that only read a deck
 SMALL = 64  # MB: under it a peak hangs on which page came first
+FEW = 16_000  # faults: as many pages
 SAMPLES = 20_000
 AT_ONCE = 6  # programs side by side
-# Runs a command and writes the peak memory of what it waited for: a child starts with its parent's peak, and this file's parent may just have read a large deck.
+# Runs a command and writes the peak memory of what it waited for, and its faults: a child starts with its parent's peak, and this file's parent may just have read a large deck.
 # Without huge pages (prctl 41, which children keep): how many the kernel has to give is chance, and made 45 to 71 MB of one and the same run.
 WATCH = """import ctypes, resource, subprocess, sys
 assert ctypes.CDLL(None).prctl(41, 1, 0, 0, 0) == 0
 resource.setrlimit(resource.RLIMIT_CPU, (600, 600))  # a run that has lost its end is red, and neither holds the machine nor fills it
-resource.setrlimit(resource.RLIMIT_DATA, (8 << 30, 8 << 30))
+resource.setrlimit(resource.RLIMIT_DATA, (12 << 30, 12 << 30))  # mapped, not used: a grid of a million nodes maps 7 to 10 GB for the 4 it touches
 code = subprocess.run(sys.argv[2:]).returncode
-open(sys.argv[1], "w").write(str(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
+used = resource.getrusage(resource.RUSAGE_CHILDREN)
+open(sys.argv[1], "w").write(f"{used.ru_maxrss} {used.ru_minflt}")
 sys.exit(code)"""
 SHOWN = 8  # rows named after a red line
 
@@ -143,7 +145,8 @@ def once(line, build, more=()):
         found = re.search(r"^(\d+),,instructions", open(stat).read(), re.M) if os.path.exists(stat) else None
         if not found or int(found[1]) == 0:
             raise RuntimeError(f"{line['name']}: {words[0]} did not run: {done.stderr[-300:]}")
-        return {"instructions": int(found[1]), "memory": int(open(peak).read()) / 1024, "counts": counts | {"exit": done.returncode}, "answers": answers}
+        room, faults = map(int, open(peak).read().split())
+        return {"instructions": int(found[1]), "memory": room / 1024, "faults": faults, "counts": counts | {"exit": done.returncode}, "answers": answers}
 
 
 def measure(line, build):
@@ -222,6 +225,8 @@ def counts(old, new, asked):
         more, room = 0 if uncounted else b["instructions"] / a["instructions"] - 1, 0 if line["card"] else max(b["memory"], SMALL) / max(a["memory"], SMALL) - 1  # beside a card most of it is its driver's, and moves by a tenth
         said += [f"answers {a['answers']} to {b['answers']}"] * (a["answers"] != b["answers"])
         if not line["held"]:
+            faults = 0 if line["card"] or "faults" not in a else max(b["faults"], FEW) / max(a["faults"], FEW) - 1  # a baseline from before 28 December has none
+            said += [f"faults {a.get('faults')} to {b['faults']}"] * (abs(faults) > ROOM)
             said += [f"memory {a['memory']:.0f} to {b['memory']:.0f} MB"] * (abs(room) > ROOM) + ["ask the clock"] * (abs(more) > (READING if line["program"] == "check" else MORE))
         bad = bool(said)
         if "expected" in a:

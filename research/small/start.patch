@@ -1,0 +1,71 @@
+diff --git a/src/frontend/builtin.zig b/src/frontend/builtin.zig
+index eb2f829c..38b44e74 100644
+--- a/src/frontend/builtin.zig
++++ b/src/frontend/builtin.zig
+@@ -110,7 +110,7 @@ pub const Power = enum { operator, pow, pwr };
+ pub const arguments_max = 16;
+ 
+ /// C's, as ngspice calls it: Zig's own is off by more in the last place.
+-pub extern "c" fn pow(x: f64, y: f64) f64;
++pub const pow = @import("arm_pow.zig").armPow;
+ 
+ /// What the refusal of `word` says behind its own words: where a word of PSpice's, which this reader has not (NL41), is read.
+ /// Empty for any other word.
+diff --git a/src/frontend/number.zig b/src/frontend/number.zig
+index 7ebe5af7..dca1171d 100644
+--- a/src/frontend/number.zig
++++ b/src/frontend/number.zig
+@@ -146,7 +146,7 @@ fn evaluate(token: [:0]const u8) f64 {
+ }
+ 
+ /// C's, which ngspice calls.
+-extern "c" fn pow(x: f64, y: f64) f64;
++const pow = @import("arm_pow.zig").armPow;
+ 
+ fn expectRead(token: [:0]const u8) !void {
+     var padded: [96]u8 = @splat('\n');
+diff --git a/src/run/memory.zig b/src/run/memory.zig
+index 5d7e6cc6..f7249dc2 100644
+--- a/src/run/memory.zig
++++ b/src/run/memory.zig
+@@ -124,10 +124,12 @@ pub const Memory = struct {
+             memory.end = 0;
+         }
+         if (memory.block_count == blocks_max) return null;
+-        const longest = std.mem.alignForward(usize, @max(len, lengthOf(memory.blocks[0..memory.block_count])), huge_page);
++        // The first block is a small circuit's only one: some pages, touched as they are used.
++        const first = memory.block_count == 0 and len <= 64 * page;
++        const longest = if (first) 64 * page else std.mem.alignForward(usize, @max(len, lengthOf(memory.blocks[0..memory.block_count])), huge_page);
+         const block = memory.system.alignedAlloc(u8, .fromByteUnits(huge_page), longest) catch return null;
+         // Whole huge pages, of nobody else's memory. A kernel without them, or one that refuses, leaves it as it was.
+-        if (builtin.os.tag == .linux) std.posix.madvise(block.ptr, block.len, std.os.linux.MADV.HUGEPAGE) catch {};
++        if (builtin.os.tag == .linux and !first) std.posix.madvise(block.ptr, block.len, std.os.linux.MADV.HUGEPAGE) catch {};
+         memory.current = memory.block_count;
+         memory.blocks[memory.current] = block;
+         memory.block_count += 1;
+diff --git a/tools/programs.zig b/tools/programs.zig
+index 6586d5be..2058747a 100644
+--- a/tools/programs.zig
++++ b/tools/programs.zig
+@@ -9,6 +9,8 @@
+ 
+ const std = @import("std");
+ 
++pub const std_options: std.Options = .{ .signal_stack_size = null };
++
+ /// Runs the program the process is named after. Error: `UnknownProgram`; the program's own.
+ pub fn main(init: std.process.Init) !void {
+     var arguments = init.minimal.args.iterate();
+diff --git a/tools/spice.zig b/tools/spice.zig
+index 617d5c6a..0e6c3be6 100644
+--- a/tools/spice.zig
++++ b/tools/spice.zig
+@@ -91,7 +91,7 @@ pub fn main(init: std.process.Init) !void {
+         std.process.exit(if (words.len > 1 and std.mem.find(u8, words[1], "help") == null) 2 else 0);
+     };
+     // The allocator several workers ask at once; the deck's own tables are its arenas'.
+-    const gpa = std.heap.smp_allocator;
++    const gpa = std.heap.c_allocator;
+     var notes: frontend.Notes = .init(gpa);
+     const status = answer(gpa, init, arguments, &notes, writer) catch |err| status: {
+         if (err != error.Refused) try complaints.print("{s}: {t}\n", .{ arguments.deck, err });

@@ -48,6 +48,8 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### ES-JG Job-gain and lane rows in the calibration: OPEN
 
+**2026-12-28.** Asked again as [run-card](05b-ensembles-and-mixed-signal.md#run-card-many-runs-of-one-circuit-as-more-lanes-of-the-cards-window-open): lanes of the window that is in the core and not a path of their own; circuits of 26 transistors need no card, for 16 cores do 10,000 of their runs in 0.3 s at rest and 13 s in time (measured on an op-amp).
+
 **2026-12-22, campaign, both paths.** On the CPU: the rival of the measurement: 16 cores with the same kernels, in run B. On a card: open, run B: 8,192 lanes of 26 transistors; argued at 1.7x over 16 cores; kill under 1.3x.
 
 **What it is.** Two rows the calibration lacks: the host's throughput on every core at once, and a card's time per Newton tick at 64 to 16,384 lanes.

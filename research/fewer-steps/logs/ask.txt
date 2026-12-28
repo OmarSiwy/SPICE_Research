@@ -1,0 +1,24 @@
+circuit           it/step step+other evaluate  two a step saves at most  without the evaluations
+logic_1k             2.80         8%      45%                       26%                      13%
+logic_10k            2.83         7%      33%                       27%                      17%
+logic_10k_awake      2.57         6%      79%                       21%                       3%
+tran_chain_1k        2.55        15%      14%                       18%                      15%
+clocktree            2.12         7%      77%                        5%                       1%
+logic_1k_rc          2.85        18%      34%                       24%                      14%
+mesh_600             2.26         5%      19%                       11%                       9%
+tran_post_2k         2.05        24%       1%                        2%                       2%
+sram_1k              2.42         8%      60%                       16%                       6%
+sampler_1k           2.53         7%      73%                       20%                       4%
+ring_1k              2.38         9%      60%                       15%                       5%
+digital_pll          2.95         1%      51%                       32%                      15%
+drawn_10k            3.24        18%       6%                       31%                      29%
+asap7_500            3.69         1%      90%                       46%                       4%
+ecl_chain_1k         5.48        46%      26%                       34%                      18%
+soi_ring             4.05        25%      66%                       38%                       5%
+
+asap7_500 by the longest step: {'m4': ([206, 58, 1425], 5.4, 1.9, 0.1705), 'm2': ([122, 1, 559], 4.54, 0.63, 0.2665), 'm1': ([219, 0, 809], 3.69, 1.0, 0.1168), 'm0.5': ([418, 0, 1246], 2.98, 1.64, 0.0458), 'm0.25': ([817, 0, 2388], 2.92, 3.31, 0.013)}
+
+the longest step alone, times 1, 2 or 4, the cheapest run that keeps an rms error asked for in both readings
+0.01: 0.67 of today's work, 22 of 31 circuits gain; logic 0.69, wires 0.60, memory 0.41, amplifier 0.40, sampler 0.49, ring 0.75, bipolar 1.00, finfet 1.00, layout 0.73, kit 1.00
+0.005: 0.73 of today's work, 19 of 31 circuits gain; logic 0.72, wires 0.67, memory 0.50, amplifier 0.40, sampler 0.49, ring 0.88, bipolar 1.00, finfet 1.00, layout 1.00, kit 1.00
+0.001: 0.87 of today's work, 4 of 31 circuits gain; logic 1.00, wires 1.00, memory 1.00, amplifier 0.40, sampler 0.64, ring 1.00, bipolar 1.00, finfet 1.00, layout 1.00, kit 1.00

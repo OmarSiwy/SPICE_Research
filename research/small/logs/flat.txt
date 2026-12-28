@@ -1,0 +1,16 @@
+28 December 2026, tape.zig against the driver of 7040abab, user cycles an iteration, one core of a shared machine (perf; flat.sh)
+circuit, unknowns, steps an iteration | today: models, beside them (assembly, factor and solve, loop), other | flat list: cycles, instructions, misses | flat over beside | the loop so many times faster | answer off a dense solve by
+
+The form we may build: the factor column by column in a working column, finished values stored (O-NV)
+pump.tran              6 0.46 |   2824   4615 ( 1941   783  1891)   603 |   570  1006 0.10 | 0.124 | 2.01 | 1.7e-16
+colpitts.tran         11 0.28 |    890   4276 ( 2002  1013  1261)   173 |   563  1770 0.29 | 0.132 | 3.28 | 6.1e-16
+load_switch.tran      12 0.43 |   2074   5226 ( 2272  1257  1697)   250 |   791  1798 0.45 | 0.151 | 2.42 | 1.1e-13
+latch.tran            16 0.50 |  11408   7863 ( 4248   857  2758)   565 |  1479  2461 0.51 | 0.188 | 1.47 | 1.4e-16
+jfet_preamp.tran      16 0.50 |   1348   5939 ( 2496  1699  1744)   288 |   999  2647 0.58 | 0.168 | 2.87 | 8.3e-11
+linear_supply.tran    23 0.31 |   1732   8532 ( 3747  3146  1639)   338 |  2180  5583 0.35 | 0.255 | 2.49 | 1.2e-13
+mcnc_rca.tran         32 0.45 |   4453  10510 ( 4599  2417  3494)  3234 |  3966  7517 1.48 | 0.377 | 1.56 | 1.5e-14
+gilbert_mixer.tran    37 0.30 |   2218   8941 ( 3978  2659  2305)  1589 |  3433  8332 0.34 | 0.384 | 1.76 | 1.2e-13
+mean 0.222, the worst 0.384; the six under 32 unknowns 0.170 and 0.255
+
+The first form, barred by O-NV (eliminated where it lies, in the filled pattern; commit d1838f7d)
+cycles 464 681 664 987 936 1376 2423 2879; over beside 0.100 0.159 0.127 0.125 0.158 0.161 0.231 0.322; mean 0.173

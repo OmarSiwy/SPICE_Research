@@ -153,9 +153,7 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     assert(points.len == 0 or points.len == stride * params.sweep.count());
     const varnames = try arena.alloc([]const u8, stride);
     varnames[0..leading_columns].* = .{ "frequency", "onoise_spectrum", "inoise_spectrum", "onoise_integral", "inoise_integral" };
-    for (varnames[leading_columns..], 0..) |*varname, source| {
-        varname.* = try std.fmt.allocPrint(arena, "onoise.{s}", .{try noise_sources.name(arena, circuit, @intCast(source), carried_noise)});
-    }
+    try noise_sources.names(arena, circuit, carried_noise, "onoise.", varnames[leading_columns..]);
     return .{ .plotname = "Noise Spectral Density Curves", .varnames = varnames, .is_complex = false, .npoints = points.len / stride, .data = try arena.dupe(f64, points) };
 }
 

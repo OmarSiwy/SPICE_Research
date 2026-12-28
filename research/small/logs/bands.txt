@@ -1,0 +1,6 @@
+grid of wires                    unknowns  2025 factors   2 of 100 solves   8 dimension  13 residual 8.1e-13 error 2.4e-12; the direct solve leaves 3.3e-15
+amplifiers side by side          unknowns  2242 factors   2 of 100 solves   8 dimension  13 residual 3.4e-12 error 3.1e-07; the direct solve leaves 2.8e-15
+wire with resonances             unknowns  1601 factors  15 of 100 solves  60 dimension 118 residual 1.1e-10 error 1.2e-12; the direct solve leaves 6.5e-14
+chain of crystals                unknowns   601 factors   2 of 100 solves   8 dimension  12 residual 2.6e-04 error 2.3e-08; the direct solve leaves 2.3e-13
+inverters in a chain             unknowns  3000 factors   2 of 100 solves   8 dimension  13 residual 5.9e-16 error 2.6e-09; the direct solve leaves 2.2e-16
+done

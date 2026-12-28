@@ -1,0 +1,67 @@
+== the first reading, by a formula that did not price today at 1 (void)
+circuit          awake  steps  ratio  solves  replayed   full   cheapest setting that reaches today's rms error; then replayed where the worst error counts as well
+opamp_loop         51%    419   0.30    0.44      0.26   0.45   loose 25 cap 4   | 0.26 loose 25 cap 4
+chain_analog       44%    419   0.40    0.58      0.35   0.61   loose 150 cap 4   | 0.46 loose 60 cap 4
+latch              52%    413   0.28    0.41      0.23   0.39   loose 25 cap 4   | 0.23 loose 25 cap 4
+crossing           83%    511   0.67    0.98      0.59   0.65   loose 25 cap 2   | none
+pulse_train        91%    475   1.16    1.20      0.69   0.72   loose 25 cap 1   | 0.69 loose 25 cap 1
+logic_1k           29%    422   0.97    1.04      0.76   1.47   loose 400 cap 1   | 0.76 loose 400 cap 1
+logic_1k_t50       29%    340   0.75    0.78      0.56   1.06   loose 400 cap 1   | 0.71 loose 150 cap 2
+logic_10k          12%    106   0.97    1.04      1.01   2.86   loose 400 cap 1   | 1.01 loose 400 cap 1
+logic_1k_rc        27%    422   0.85    0.90      0.69   1.18   loose 400 cap 4   | 0.78 loose 400 cap 1
+tran_chain_1k       2%    231   0.98    1.16      0.70   5.09   loose 150 cap 1   | 0.70 loose 150 cap 1
+tran_post_2k        0%    231   0.44    0.65      0.39   2.11   loose 60 cap 4   | 0.86 loose 150 cap 1
+mesh_600           45%    119   0.57    0.76      0.73   0.84   loose 400 cap 2   | 0.80 loose 150 cap 2
+sram_1k            43%    140   0.67    0.85      0.47   0.86   loose 60 cap 4   | 0.47 loose 60 cap 4
+sampler_1k         51%    258   0.58    0.69      0.41   0.71   loose 150 cap 4   | 0.41 loose 150 cap 4
+ring_1k            30%    213   0.99    1.24      0.73   1.79   loose 150 cap 1   | 0.81 loose 25 cap 2
+replayed, 600 transistors and more: 0.62 over 10 of 10, the most 1.01
+replayed, small: 0.39 over 5 of 5, the most 0.69
+full, 600 transistors and more: 1.48 over 10 of 10, the most 5.09
+full, small: 0.55 over 5 of 5, the most 0.72
+replayed, worst error too, 600 transistors and more: 0.71 over 10 of 10, the most 1.01
+replayed, worst error too, small: 0.37 over 4 of 5, the most 0.69
+
+== the reading that counts
+circuit          awake  steps  ratio  solves  replayed   full   cheapest setting that reaches today's rms error; then replayed where the worst error counts as well
+opamp_loop         51%    419   0.30    0.44      0.27   0.40   loose 25 cap 4   | 0.27 loose 25 cap 4
+chain_analog       44%    419   0.40    0.58      0.36   0.60   loose 150 cap 4   | 0.47 loose 60 cap 4
+latch              52%    413   0.28    0.41      0.25   0.36   loose 25 cap 4   | 0.25 loose 25 cap 4
+crossing           83%    511   0.67    0.98      0.62   0.67   loose 25 cap 2   | none
+pulse_train        91%    475   1.16    1.20      0.78   0.82   loose 25 cap 1   | 0.78 loose 25 cap 1
+logic_1k           29%    422   0.97    1.04      0.77   1.46   loose 400 cap 1   | 0.77 loose 400 cap 1
+logic_1k_t50       29%    340   0.75    0.78      0.58   1.07   loose 400 cap 1   | 0.73 loose 150 cap 2
+logic_10k          12%    106   0.97    1.04      0.80   2.45   loose 400 cap 1   | 0.80 loose 400 cap 1
+logic_1k_rc        27%    422   0.85    0.90      0.70   1.18   loose 400 cap 4   | 0.79 loose 400 cap 1
+tran_chain_1k       2%    231   0.98    1.16      0.73   5.55   loose 150 cap 1   | 0.73 loose 150 cap 1
+tran_post_2k        0%    231   0.44    0.65      0.39   1.40   loose 60 cap 4   | 0.85 loose 150 cap 1
+mesh_600           45%    119   0.57    0.76      0.66   0.76   loose 400 cap 2   | 0.71 loose 150 cap 2
+sram_1k            43%    140   0.67    0.85      0.49   0.88   loose 60 cap 4   | 0.49 loose 60 cap 4
+sampler_1k         51%    258   0.58    0.69      0.42   0.69   loose 150 cap 4   | 0.42 loose 150 cap 4
+ring_1k            30%    213   0.99    1.24      0.75   1.77   loose 150 cap 1   | 0.85 loose 25 cap 2
+replayed, 600 transistors and more: 0.61 over 10 of 10, the most 0.80
+replayed, small: 0.41 over 5 of 5, the most 0.78
+full, 600 transistors and more: 1.40 over 10 of 10, the most 5.55
+full, small: 0.54 over 5 of 5, the most 0.82
+replayed, worst error too, 600 transistors and more: 0.70 over 10 of 10, the most 0.85
+replayed, worst error too, small: 0.40 over 4 of 5, the most 0.78
+
+== what it leans on
+as today's mean iteration                          0.61, the most 0.80 logic_10k
+all of a step's wakings in its two evaluations     0.67, the most 0.89 logic_10k
+twice those, for the steps are longer              0.89, the most 1.36 ring_1k
+every device                                       1.40, the most 5.55 tran_chain_1k
+
+one setting for all 15: price as 'all of a step's wakings', then the circuits over 1.05 of today's error in any reading
+loose 25 cap 1   1.21 of 600 and more, 0.93 small; 0 over: 
+loose 25 cap 2   1.07 of 600 and more, 0.62 small; 2 over: crossing 1.38, tran_post_2k 1.24
+loose 25 cap 4   1.02 of 600 and more, 0.44 small; 2 over: crossing 2.88, tran_post_2k 1.16
+loose 60 cap 1   1.01 of 600 and more, 0.87 small; 3 over: ring_1k 1.84, pulse_train 1.73, crossing 1.31
+loose 60 cap 2   0.83 of 600 and more, 0.57 small; 6 over: ring_1k 2.60, tran_chain_1k 2.30, crossing 2.06, pulse_train 1.73, tran_post_2k 1.63, mesh_600 1.08
+loose 60 cap 4   0.77 of 600 and more, 0.40 small; 6 over: ring_1k 3.43, tran_chain_1k 2.32, crossing 2.06, pulse_train 1.73, tran_post_2k 1.63, mesh_600 1.23
+loose 150 cap 1  0.90 of 600 and more, 0.84 small; 3 over: ring_1k 5.22, pulse_train 2.46, crossing 1.23
+loose 150 cap 2  0.68 of 600 and more, 0.54 small; 6 over: ring_1k 5.22, pulse_train 2.46, crossing 2.11, tran_chain_1k 2.10, tran_post_2k 1.66, chain_analog 1.15
+loose 150 cap 4  0.61 of 600 and more, 0.37 small; 9 over: ring_1k 12.46, logic_1k_rc 3.63, tran_chain_1k 3.10, mesh_600 2.55, pulse_train 2.46, crossing 2.11
+loose 400 cap 1  0.84 of 600 and more, 0.80 small; 4 over: pulse_train 9.83, ring_1k 3.02, logic_1k_t50 1.77, crossing 1.23
+loose 400 cap 2  no answer on chain_analog
+loose 400 cap 4  0.50 of 600 and more, 0.41 small; 13 over: chain_analog 3517188497.53, ring_1k 38.63, pulse_train 9.83, tran_chain_1k 8.47, logic_10k 4.78, logic_1k 4.25
