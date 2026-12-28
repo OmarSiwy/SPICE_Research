@@ -129,7 +129,9 @@ test "what is asked of one of many keeps it apart, and what no copy can answer r
         .{ ".ic v(d9)=0.1 v(d7)=0.1\n.tran 0.1n 5n uic\n", 13 },
         .{ ".op\n", null },
         .{ ".tran 0.1n 5n\n.sens v(d3)\n", null },
-        .{ ".noise v(sum) vdd dec 2 1k 1meg\n", null },
+        .{ ".noise v(sum) vdd dec 2 1k 1meg\n", 8 },
+        .{ ".noise v(d3,sum) vg3 dec 2 1k 1meg\n", 13 },
+        .{ ".noise v(sum) vdd dec 2 1k 1meg 1\n", null },
     }) |case| {
         errdefer std.debug.print("{s}", .{case[0]});
         const small = try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, case[0] }), 1e-6, 1e-4);
@@ -163,4 +165,19 @@ test "a circuit large enough to replay gives the points it would replay to, thou
     const pair = "mn1# a# in 0 0 n w=1u l=0.1u\nmp1# a# in v v p w=2u l=0.1u\nmn2# b# a# 0 0 n w=1u l=0.1u\nmp2# b# a# v v p w=2u l=0.1u\nca# a# 0 4f\ncb# b# 0 9f\n";
     const deck = try std.mem.concat(arena.allocator(), u8, &.{ models, "vin in 0 pulse(0 1.2 0.2n 0.05n 0.05n 0.4n 1n)\n", try copies(arena.allocator(), pair, 150), ".tran 0.02n 1.5n\n.save v(a3) v(b149)\n" });
     try testing.expectEqual(6 + 2, try same(arena.allocator(), deck, 1e-5, 0));
+}
+
+test "the runs of a deck fold each by itself, beside others that do not" {
+    // Oracle: the same deck with every element run. By `.step` a width that spreads over the cells: the run without a spread folds and the other does not, whichever goes first and leaves its pattern to the
+    // next (DECISIONS KR14). Of a Monte Carlo of the common load every run folds, though what they start from is the whole circuit's.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cell = "m# d# in 0 0 n w={1u*(1+spread*#)} l=0.1u\nr# v d# 10k\nc# d# 0 5f\nrs# d# sum 100k\n";
+    const deck = try std.mem.concat(arena.allocator(), u8, &.{ models, ".param spread=0 load=1k\nvin in 0 dc 0.5 pulse(0 1.2 0.2n 0.05n 0.05n 0.4n 1n)\nrsum sum 0 {load}\n", try copies(arena.allocator(), cell, 60), ".save v(sum) v(d7)\n" });
+    inline for (.{ ".step param spread list 0 0.01\n.tran 0.02n 1n\n", ".step param spread list 0.01 0\n.tran 0.02n 1n\n.dc vin 0 1.2 0.2\n", ".step param load list 1k 2k 3k\n.dc vin 0 1.2 0.2\n" }) |cards| {
+        errdefer std.debug.print("{s}", .{cards});
+        try testing.expectEqual(7, try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, cards }), 1e-6, 1e-4));
+    }
+    const drawn = try std.mem.replaceOwned(u8, arena.allocator(), deck, "{load}", "{agauss(1k,50,1)}");
+    try testing.expectEqual(7, try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ drawn, ".op\n.tran 0.02n 1n\n.mc 5\n" }), 1e-6, 1e-4));
 }

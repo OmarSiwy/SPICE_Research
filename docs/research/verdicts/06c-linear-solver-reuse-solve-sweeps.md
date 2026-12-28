@@ -182,7 +182,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Kill under 1.5x on `amp_1k`.
 - **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost). Code: PLAN step 4.
 
-**2026-12-28, research path "small".** Half of that output is columns nobody asked for: without them `noise_amplifier_10000` takes 0.45 of its instructions and a tenth of the pages at 100,000 devices ([noise-singles](05a-small-signal-periodic-envelope.md#noise-singles-the-share-of-every-single-noise-source-kept-only-where-it-is-asked-for-taken-planned)). Build that first; the sum in lanes is judged on what is left.
+**2026-12-28, research path "small".** Half of that output is columns nobody asked for: without them `noise_amplifier_10000` takes 0.45 of its instructions and a tenth of the pages at 100,000 devices ([noise-singles](05a-small-signal-periodic-envelope.md#noise-singles-the-share-of-every-single-noise-source-kept-only-where-it-is-asked-for-taken)). Build that first; the sum in lanes is judged on what is left.
+
+**2026-12-28, built** ([SS16](../../DECISIONS.md)), with `.ac`'s cut for both analyses. Whole processes on one core: 1,000 devices 1.1 to 1.3 times at 36 frequencies, where start and reading are most of 5 ms, and 4.2 to 5.0 at 421; 10,000 devices 2.2 and 6.3; on four cores 7.8. The kill line's `amp_1k` was not run by itself. `width/noise_output` is off the list of known fails.
 
 ### lin-shooting-lanes Shooting carries sensitivity columns as lanes: DISCARDED
 
@@ -194,6 +196,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost). Code: PLAN step 4.
 
 ### lin-hb-tables Harmonic transforms as packed tables: TAKEN
+
+**2026-12-28, built** (DECISIONS P16). Packed as round 5 had planned it and not as the patch below: sixteen answers a pass, each pass a row an input, no tail. The same bytes on all 76 answers; `.hb` 0.342 of the instructions on the median (the patch 0.50), 0.478 on `hb_amplifier_1000` (0.548), small signals 0.258 (0.34). A part of it is the derivative, kept as one value a lag where it was `S^2` values and as many sines a Newton round.
 
 **2026-12-28, build now.** Planned in round 5 and never built, while the balance it slows went from 8 to 32 harmonics at the least. In the core as a patch, 37 lines more: the same bytes on all 62 answers of `.hb` and 14 of `.pac` and `.hbnoise`; 0.50 of the instructions on the median, 0.28 at best, 0.548 on `hb_amplifier_1000` (its line there, 0.50, is missed), 0.34 for small signals (line 0.35, held by `.pac` on that amplifier with 0.331). In cycles more, for a division is dear: 0.37 on that amplifier, 0.46 on ten times as many. *Independent:* every unknown, so lanes now and the crew with it (hb-crew). [report](../../../research/balance/KILL.md), `logs/a-*.txt`.
 

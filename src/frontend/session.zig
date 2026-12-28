@@ -24,6 +24,7 @@ const run = @import("run");
 const small_signal = @import("small_signal");
 const expression = @import("expression.zig");
 const names = @import("names.zig");
+const naming = @import("naming.zig");
 const number = @import("number.zig");
 const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
@@ -50,9 +51,10 @@ const Control = outlines.Control;
 /// sweep is called; what the names of columns nobody asked for start with;
 /// whether every point of its result is one the circuit was solved at; and of
 /// a run that drives one port the circuit's ports, in the order of their runs;
-/// what the core's result becomes; whether its period was an unknown; and what
-/// the nodes of a transient were told to start at, null for one that starts from rest.
-pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, held: ?[]const Nodeset = null };
+/// what the core's result becomes; whether its period was an unknown; what
+/// the nodes of a transient were told to start at, null for one that starts from rest;
+/// and which parts of a noise are given, null for all.
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, held: ?[]const Nodeset = null, parts: ?naming.Asked = null };
 
 /// Turns analysis cards into rows and queries.
 pub const Asker = struct {
@@ -128,8 +130,13 @@ pub const Asker = struct {
             .noise => {
                 const output, const against = try asker.quantity(cursor);
                 const from = try asker.source(cursor);
-                try asker.noise.append(arena, .{ .output = output, .against = against, .source = from, .sweep = try asker.sweepOf(control, cursor) });
+                const sweep = try asker.sweepOf(control, cursor);
+                // ngspice's points a summary, whose own rule this is: with a number there every part is given, here at every frequency.
+                const all = std.ascii.isDigit(cursor.peek()) and try evaluator.value(cursor) != 0;
+                const parts = try @import("saved.zig").parts(evaluator, arena);
+                try asker.noise.append(arena, .{ .output = output, .against = against, .source = from, .sweep = sweep, .contributions = all or parts.rows.count() > 0 });
                 try asker.query("noise", asker.noise.items.len - 1);
+                if (!all) asker.last().parts = parts;
             },
             .tf => {
                 const output, const against = try asker.quantity(cursor);
@@ -175,15 +182,8 @@ pub const Asker = struct {
             // They look at the rest of their card themselves, or in a place of their own.
             .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter, .optimize => true,
         };
-        const left = cursor.peek();
-        if (reads_all or left == 0) return;
-        const at = cursor.place();
-        // How often a noise prints what each part gives: here at every frequency.
-        if (control.kind == .noise and std.ascii.isDigit(left)) {
-            _ = try evaluator.value(cursor);
-            if (cursor.peek() == 0) return;
-        }
-        return asker.refuse(.unsupported, at, "what stands from here on this card is not read", .{});
+        if (reads_all or cursor.peek() == 0) return;
+        return asker.refuse(.unsupported, cursor.place(), "what stands from here on this card is not read", .{});
     }
 
     /// The circuit's ports by number: 1, 2 and so on, each once.

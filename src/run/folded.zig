@@ -12,6 +12,10 @@
 //!     - `pub fn spreadRows(folded: *const Folded, arena: Allocator, comptime analysis: []const u8, rows: []const f64) Allocator.Error![]const f64`
 //!     - `pub fn unknownOf(folded: *const Folded, small: core.UnknownId) core.UnknownId`
 //! - `pub const Sizes = struct`: how many elements a circuit had, and how many were run.
+//! - `pub fn look(gpa: Allocator, arena: Allocator, io: std.Io, ledger: ?*probe.Ledger, session: Session) Allocator.Error!?Folded`
+//! - `pub fn isPlain(outcomes: []const sched.Status, records: []const Record) bool`
+//! - `pub fn asTold(folded: ?Folded, unknown: ?UnknownId) ?UnknownId`
+//! - `pub fn rowsAsTold(folded: ?Folded, arena: Allocator, comptime analysis: []const u8, rows: []const f64) Allocator.Error![]const f64`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -21,6 +25,9 @@ const device = @import("device");
 const operating_point = @import("operating_point");
 const assembly = @import("assembly");
 const analyses = @import("analyses");
+const probe = @import("probe");
+const sched = @import("sched");
+const Record = @import("solver").nonlinear.continuation.Record;
 const plan = @import("plan");
 const features = @import("features.zig");
 const symmetry = @import("symmetry.zig");
@@ -71,7 +78,10 @@ pub const Folded = struct {
         errdefer quotient.deinit();
         var small = session;
         small.circuit = &quotient.circuit;
-        inline for (.{ "op", "dc", "tran", "ac", "tf", "sp" }) |name| @field(small.parameters, name) = try mapped(arena, whole, quotient, @field(session.parameters, name));
+        // Another run of the deck may fold otherwise, or not at all, and what is kept would borrow a circuit that ends with this run.
+        small.keep = null;
+        small.beside = null;
+        inline for (.{ "op", "dc", "tran", "ac", "tf", "sp", "noise" }) |name| @field(small.parameters, name) = try mapped(arena, whole, quotient, @field(session.parameters, name));
         // A large circuit replays, and its points are then those after Newton's last update. The small one that stands for it gives those too: the ones before it are twice as far off.
         if (replays(session)) for (@constCast(small.parameters.tran)) |*row| {
             row.published = row.published orelse .updated;
@@ -171,6 +181,10 @@ const Marks = struct {
             if (row.drive) |drive| for ([_]NodeId{ drive.from, drive.into }) |node| if (node != .none) marks.unknown(node.index(), unlike(node.index()));
         }
         for (parameters.sp) |row| for (row.ports) |port| marks.source(port);
+        for (parameters.noise) |row| {
+            marks.source(row.source);
+            for ([_]UnknownId{ row.output, row.against }) |one| if (one != .none) marks.unknown(one.index(), unlike(one.index()));
+        }
     }
 
     fn source(marks: Marks, row: SourceId) void {
@@ -201,6 +215,34 @@ const Marks = struct {
     }
 };
 
+/// The folded session of one that asks to be (`Session.folds`), looked for in a `symbolic` region with an item an element; null where it runs as it is.
+/// Caller must `deinit` it. Errors: `OutOfMemory`.
+pub fn look(gpa: Allocator, arena: Allocator, io: std.Io, ledger: ?*probe.Ledger, session: Session) Allocator.Error!?Folded {
+    if (!session.folds) return null;
+    const looked = probe.begin(io, ledger);
+    const folded: ?Folded = try .init(gpa, arena, session);
+    probe.end(looked, io, ledger, 0, .from(0), .symbolic, core.quotient.elementCount(session.circuit));
+    return folded;
+}
+
+/// Whether every query of a folded circuit came to its end, at a point with no cell between two states and no node that strayed.
+pub fn isPlain(outcomes: []const sched.Status, records: []const Record) bool {
+    return for (outcomes, records) |outcome, record| {
+        if (outcome != .complete or record.undecided.cells > 0 or record.stray != null) break false;
+    } else true;
+}
+
+/// An unknown of the circuit that was run as the one it was told as has it.
+pub fn asTold(folded: ?Folded, unknown: ?UnknownId) ?UnknownId {
+    const found = unknown orelse return null;
+    return if (folded) |*one| one.unknownOf(found) else found;
+}
+
+/// The `rows` that `analysis` left, as the circuit that was told has them: `Folded.spreadRows`, or themselves.
+pub fn rowsAsTold(folded: ?Folded, arena: Allocator, comptime analysis: []const u8, rows: []const f64) Allocator.Error![]const f64 {
+    return if (folded) |*one| one.spreadRows(arena, analysis, rows) else rows;
+}
+
 // ---- private ----
 
 /// A colour that no other row has.
@@ -222,13 +264,16 @@ fn isAsked(session: Session) bool {
     var moves = false;
     for (session.queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         .op => {},
-        .dc, .tran, .ac, .tf, .sp => moves = true,
+        .dc, .tran, .ac, .tf, .sp, .noise => moves = true,
         else => return false,
     };
-    // One device's own field is another than its like's; and a row that names its unknowns is no table of all.
+    // The points of a run made for those that start at them are of the circuit as it is.
+    if (session.keep) |kept| if (kept.wants_points) return false;
+    // One device's own field is another than its like's; so is its share of a noise; and a row that names its unknowns is no table of all.
     for (session.parameters.op) |row| if (row.field != null) return false;
     for (session.parameters.dc) |row| if (row.swept == .field) return false;
     for (session.parameters.tran) |row| if (row.kept.len != 0) return false;
+    for (session.parameters.noise) |row| if (row.contributions or row.silent.len != 0) return false;
     return moves;
 }
 

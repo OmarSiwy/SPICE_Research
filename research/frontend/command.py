@@ -26,6 +26,10 @@ x1 a cell
 .meas tran half when v(x1.b)=0.5 rise=1
 """
 
+# 300 kilohm in 300 pieces and as much behind them, swept twice. The runs of a deck stand on the first, whose circuit the command has built before any of
+# them: on 28 December it lay in memory that the second run took again, and the command ended by a signal. No test of the library builds one ahead.
+SWEPT = "two sweeps\n.param x=1\nv1 a0 0 1\n" + "".join(f"r{i} a{i} a{i + 1} {{1k*x}}\nc{i} a{i + 1} 0 1p\n" for i in range(300)) + "rl a300 0 300k\n.dc r1 1 1k 100\n.dc v1 0 1 0.01\n.meas dc half find v(a300) at=1\n"
+
 
 def run(spice, folder, deck, *words):
     """What the command prints on `deck`, and the bytes of its table."""
@@ -57,6 +61,12 @@ def main():
                 faults.append(f"a deck just {side} the size that several workers read has another table")
         if "at a time" in run(spice, folder, DECK)[0]:
             faults.append("a deck of one run speaks of several")
+        for threads in (1, 4):
+            told = run(spice, folder, SWEPT, f"threads={threads}")[0]
+            # A divider of two equal halves at 1 V.
+            half = re.findall(r"^\s*half\s*=?\s*(\S+)", told, re.M)
+            if not half or abs(float(half[-1]) - 0.5) > 1e-9:
+                faults.append(f"the second of two sweeps finds {half}, not 0.5, threads={threads}")
     print("\n".join(faults) or f"{due} runs at a time without 'threads=', one table at 1, 4 and 16")
     return 1 if faults else 0
 

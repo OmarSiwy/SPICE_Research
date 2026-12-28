@@ -29,6 +29,7 @@ const Climb = climbs.Climb;
 const Deck = @import("root.zig").Deck;
 const Evaluator = @import("expression.zig").Evaluator;
 const Goal = measure.Goal;
+const Nominal = @import("nominal.zig").Nominal;
 const Notes = @import("notes.zig").Notes;
 const Pass = passes.Pass;
 const Place = @import("cursor.zig").Place;
@@ -204,6 +205,11 @@ pub fn fitted(deck: *Deck, setting: runs.Setting, notes: *Notes, setup: anytype,
     var way: std.heap.ArenaAllocator = .init(setting.memory.system);
     defer way.deinit();
     var seen: ?runs.Told = null;
+    // Every point of every step stands on the first one tried.
+    var nominal: Nominal = .{ .pass = steps[0], .kept = .{ .gpa = setting.memory.system } };
+    defer nominal.deinit();
+    var standing = setting;
+    standing.nominal = &nominal;
     // ponytail: one step's search after the other; all their generations in one, once a deck of many steps leaves cores idle.
     for (steps, fits) |*step, *fit| {
         var within = try deck.under(arena, notes, step.*);
@@ -211,7 +217,7 @@ pub fn fitted(deck: *Deck, setting: runs.Setting, notes: *Notes, setup: anytype,
         for (card.parameters) |parameter| for (step.overrides) |override| if (override.target == .parameter and override.name == parameter.name) {
             return within.evaluator.refuse(.form, deck.outline.controls.items[row].card, "a .step moves '{s}', which this card searches", .{parameter.spelled});
         };
-        var search: Search(@TypeOf(setup)) = .{ .deck = deck, .setting = setting, .setup = setup, .evaluator = &within.evaluator, .answers = answers, .card = &card, .base = step.*, .way = &way, .seen = seen };
+        var search: Search(@TypeOf(setup)) = .{ .deck = deck, .setting = standing, .setup = setup, .evaluator = &within.evaluator, .answers = answers, .card = &card, .base = step.*, .way = &way, .seen = seen };
         fit.* = try if (card.how.kind == .squares) search.descend() else search.section();
         seen = search.seen;
         fit.label = try arena.print("optimize={s}{s}{s}", .{ card.name, if (step.label.len > 0) ", " else "", step.label });

@@ -1,8 +1,7 @@
 //! What the proposed packed loops give, timed beside the solver's own on
 //! the same inputs, with the outputs compared bit for bit: the dense
-//! elimination's row update, the real transform with its table over
-//! harmonics, and the sparse product
-//! with every lane of a slot taken together.
+//! elimination's row update, and the sparse product with every lane of a
+//! slot taken together. The packed real transform stands in the core now.
 //!
 //! Contents:
 //! - `pub fn run(gpa: Allocator, bench: anytype, pattern: core.pattern.Pattern) !void`
@@ -13,7 +12,6 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const solver = @import("solver");
 const Lanes = core.lanes.Lanes;
-const spectral = solver.steady.spectral;
 const V = @Vector(8, f64);
 
 pub fn run(gpa: Allocator, bench: anytype, pattern: core.pattern.Pattern) !void {
@@ -37,7 +35,6 @@ pub fn run(gpa: Allocator, bench: anytype, pattern: core.pattern.Pattern) !void 
         }
         std.debug.print("  same bits {}\n", .{std.mem.eql(u8, std.mem.sliceAsBytes(memory[3 * n * n + n ..][0..n]), std.mem.sliceAsBytes(memory[3 * n * n + 2 * n ..][0..n]))});
     };
-    if (bench.wanted("fix/spectral")) inline for (.{ 17, 65 }) |samples| try transforms(samples, gpa, bench, random);
     if (bench.wanted("fix/apply")) try product(17, gpa, bench, pattern);
     if (bench.wanted("fix/apply")) try product(64, gpa, bench, pattern);
 }
@@ -78,62 +75,6 @@ fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!void {
         rhs[k] = sum / matrix[k * order + k];
     }
 }
-
-fn transforms(comptime samples: usize, gpa: Allocator, bench: anytype, random: std.Random) !void {
-    const entries = 1000;
-    const harmonics = (samples + 1) / 2;
-    const padded = (harmonics + 7) / 8 * 8;
-    const plane = entries * samples;
-    const memory = try gpa.alloc(f64, plane + 4 * entries * harmonics + 2 * samples * padded + 2 * samples);
-    defer gpa.free(memory);
-    var rest = memory;
-    const x = core.take(&rest, plane);
-    const out = [2]sparseSplit{ .{ .re = core.take(&rest, entries * harmonics), .im = core.take(&rest, entries * harmonics) }, .{ .re = core.take(&rest, entries * harmonics), .im = core.take(&rest, entries * harmonics) } };
-    const cos = core.take(&rest, samples * padded);
-    const sin = core.take(&rest, samples * padded);
-    const roots: spectral.Roots = .{ .cos = core.take(&rest, samples), .sin = core.take(&rest, samples) };
-    roots.fill();
-    for (x) |*value| value.* = random.float(f64) - 0.5;
-    @memset(cos, 0);
-    @memset(sin, 0);
-    for (0..samples) |n| for (0..harmonics) |k| {
-        cos[n * padded + k] = roots.cos[(k * n) % samples];
-        sin[n * padded + k] = roots.sin[(k * n) % samples];
-    };
-    const Context = struct { roots: spectral.Roots, x: []f64, out: sparseSplit, cos: []f64, sin: []f64 };
-    const flops: f64 = 4 * entries * harmonics * samples;
-    bench.time(std.fmt.comptimePrint("fix/spectral/S{d}/source", .{samples}), flops, &Context{ .roots = roots, .x = x, .out = out[0], .cos = cos, .sin = sin }, struct {
-        fn body(c: *const Context) void {
-            spectral.forwardReal(c.roots, c.x, .{ .re = c.out.re, .im = c.out.im });
-        }
-    }.body);
-    bench.time(std.fmt.comptimePrint("fix/spectral/S{d}/packed", .{samples}), flops, &Context{ .roots = roots, .x = x, .out = out[1], .cos = cos, .sin = sin }, struct {
-        fn body(c: *const Context) void {
-            const scale: f64 = 1 / @as(f64, samples);
-            for (0..entries) |entry| {
-                const row = c.x[entry * samples ..][0..samples];
-                var re: [padded / 8]V = @splat(@splat(0));
-                var im: [padded / 8]V = @splat(@splat(0));
-                for (row, 0..) |value, n| {
-                    const v: V = @splat(value);
-                    inline for (0..padded / 8) |block| {
-                        re[block] += v * @as(V, c.cos[n * padded + 8 * block ..][0..8].*);
-                        im[block] -= v * @as(V, c.sin[n * padded + 8 * block ..][0..8].*);
-                    }
-                }
-                const flat_re: [padded]f64 = @bitCast(re);
-                const flat_im: [padded]f64 = @bitCast(im);
-                for (0..harmonics) |k| {
-                    c.out.re[entry * harmonics + k] = flat_re[k] * scale;
-                    c.out.im[entry * harmonics + k] = flat_im[k] * scale;
-                }
-            }
-        }
-    }.body);
-    std.debug.print("  same bits {}\n", .{std.mem.eql(u8, std.mem.sliceAsBytes(out[0].re), std.mem.sliceAsBytes(out[1].re)) and std.mem.eql(u8, std.mem.sliceAsBytes(out[0].im), std.mem.sliceAsBytes(out[1].im))});
-}
-
-const sparseSplit = struct { re: []f64, im: []f64 };
 
 fn product(comptime lanes: usize, gpa: Allocator, bench: anytype, pattern: core.pattern.Pattern) !void {
     const n: usize = pattern.unknownCount();

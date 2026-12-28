@@ -8,6 +8,8 @@ build their circuit anew, 24 to 65 times the work of one more point of a circuit
 on 16 cores and 2.6 to 11 on one. A window of steps on 16 cores is dead at today's prices. A card pays for many runs of a large circuit, on an H100, not
 on a consumer card.
 
+**Where the code breaks the rule** that what is independent runs in parallel, loop by loop: [RULE.md](RULE.md).
+
 ## 1. The map: what waits for what
 
 S: the op-amp of `research/sizing`, 8 transistors. M: 666 to 1,000 transistors. L: the extracted `digital_pll_use`, 4,343. "Bound" is all work over
@@ -53,6 +55,8 @@ Instructions a run (`logs/counts.txt`, one thread, tree 67e62320), and the floor
   the core: `args.card[instance]` becomes a card a lane. On `digital_pll_use` an H100 spends 363 of 416 ms on what does not grow: some 53 ms a further
   run, where 16 desk cores need 150 to 300: 3 to 6 times (est. from our record). An RTX 3070 needs some 385: it loses. For S it is pointless: 16
   cores are done in a second. Published: over 70 times one processor's program on memories of a few cells ([TinySPICE Plus](https://doi.org/10.1145/2966986.2967081)).
+- **Built, 28 December** (KR14, KR15): the pattern kept, and a common start at the circuit that the runs spread about: 1.16 M a run at rest for 1.79 (op-amp), 52 M for 90 (666 transistors, the undrawn circuit's own 108 M apart). Which circuits may
+  start so: `states.py`, `logs/states.txt`.
 - **Handed out as they finish** (section 5): 0.94, 0.93, 0.87 and 0.97 of the time, the same bytes. **Line missed** (0.90 on two of four asked).
 
 ## 3. Sizing by rounds
@@ -77,6 +81,10 @@ Instructions a run (`logs/counts.txt`, one thread, tree 67e62320), and the floor
 
 - **What a slope costs beside its point**, est. from the counts: 0.075 M at rest, 0.05 for the cards of two transistors, 0.1 for the three or four
   frequencies that the measures read: 3% of a run of 7.06 M. So 1.5 runs for a point with 22 slopes is dear, and no derivative of a model is wanted.
+- **Measured, 28 December** (`slopes.py`, `logs/slopes.txt`; instructions, one thread): 1.19 runs with 5 slopes, 1.40 with 12, 1.67 with 22; one slope is 3.2% of a
+  run of 7.3 M, 2.9% of one of 12.5 M. Of a slope's 0.24 M the two evaluations with their solves are 0.093, the noise's sources 0.044, a card
+  set up again 0.060, the phasors and the adjoint 0.023. The expressions are not in it. At `climb`'s step, a thousandth, the worst of 195 slopes is
+  4% off a whole run's, at a hundredth of that step 0.035% (`logs/slopes-1e-5.txt`): no tolerance of a run stands in it, so it may be short.
 - **Trying four lengths of step at once** (`climb-t4`): 2 to 3 times the runs, no fewer rounds but on `miller5`, and on `miller12` a worse end nine
   times of ten.
 - **What surprised us:** a model of each *measure* is worth far more than one of the score. Bayesian optimization, which sees the score alone, never

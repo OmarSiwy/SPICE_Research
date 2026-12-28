@@ -41,7 +41,7 @@ def drawn(seed):
     elif odd < 0.45: lines += [f"rodd{k} n1_{k} s1 {10 + k}k" for k in range(0, copies, 2)]
     elif odd < 0.55: lines += [f"vd{k} e{k} 0 {'1.2' if r.random() < .5 else '0'}\nrd{k} e{k} n0_{k} 30k" for k in range(copies)]
     lines += ["vdd vdd 0 1.2", "vin in 0 dc 0.6 ac 1 pulse(0.2 1.1 0.5n 0.1n 0.1n 1.5n 4n)", "vck ck 0 pulse(0 1.2 1n 50p 50p 1n 2n)", "rs0 s0 0 2k", "cs0 s0 0 50f", "rs1 s1 vdd 5k", "cs1 s1 0 20f"]
-    asked = r.sample([".tran 20p 5n", ".tran 20p 5n", ".tran 20p 5n uic", ".dc vin 0 1.2 0.05", ".ac dec 3 1meg 10g", ".tf v(s0) vin", ".op", ".dc vdd 0 1.2 0.1", f".tf v(n0_3) vin"], r.randint(1, 2))
+    asked = r.sample([".tran 20p 5n", ".tran 20p 5n", ".tran 20p 5n uic", ".dc vin 0 1.2 0.05", ".ac dec 3 1meg 10g", ".tf v(s0) vin", ".noise v(s0) vin dec 2 1k 1g", ".op", ".dc vdd 0 1.2 0.1", f".tf v(n0_3) vin"], r.randint(1, 2))
     if r.random() < 0.2: lines.append(f".nodeset v(n0_{r.randrange(copies)})=0.4")
     if r.random() < 0.2: lines += [f".ic v(n0_{k})=0.4" for k in range(r.choice([1, copies]))]
     if r.random() < 0.4: asked.append(".save " + r.choice(["v(s0) v(n0_1) v(n1_2)", "v(s1) v(n0_0) i(vdd)", "all", "v(n1_7) @m0_3[id]"]))
