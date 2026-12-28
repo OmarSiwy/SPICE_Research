@@ -35,6 +35,7 @@ const Behind = conversions.Behind;
 const Solve = conversions.Solve;
 const norm = conversions.norm;
 const Direction = @import("march.zig").Direction;
+const alone = @import("alone.zig");
 const Lone = core.lanes.Lanes(f64, 1);
 const Complex = std.math.Complex(f64);
 
@@ -194,7 +195,7 @@ pub fn sweep(comptime T: type, gpa: Allocator, context: anytype, conversion: *co
     defer round.space.deinit(gpa);
     if (widest > 0) {
         // The images are read behind the preconditioners of the band's middle, where a residual is near to an error.
-        const own = round.alone(0) catch return error.OutOfMemory;
+        const own = round.contextOf(0) catch return error.OutOfMemory;
         (try workers[0].?.middleAt(gpa, own, round.middle)).answer(own, direction, rhs, round.space.rest);
     }
 
@@ -230,35 +231,8 @@ pub fn sweep(comptime T: type, gpa: Allocator, context: anytype, conversion: *co
 /// Calls `one(job, context, lane)` for each of a batch's `count` lanes, whose sweeps have at most `points` frequencies: one after the other, each
 /// with the whole pool, or, where that would leave more of the pool idle, side by side, each on a pool of one. Errors: `OutOfMemory`.
 pub fn eachLane(gpa: Allocator, context: anytype, count: u32, points: u32, job: anytype, comptime one: anytype) Allocator.Error!void {
-    const workers = context.pool.workerCount();
-    if (@min(count, workers) <= @min(points, workers)) {
-        for (0..count) |lane| try one(job, context, lane);
-        return;
-    }
-    const failed = try gpa.alloc(bool, count);
-    defer gpa.free(failed);
-    const Shared = struct {
-        gpa: Allocator,
-        context: @TypeOf(context),
-        job: @TypeOf(job),
-        failed: []bool,
-
-        fn call(shared: *const @This(), lane: u32, worker: u32) !void {
-            var solo: exec.Pool = try .init(shared.gpa, shared.context.site.io, 1);
-            defer solo.deinit(shared.gpa);
-            var own = shared.context;
-            own.pool = &solo;
-            own.site.worker = worker;
-            try one(shared.job, own, lane);
-        }
-
-        fn run(shared: *const @This(), lane: u32, worker: u32) void {
-            shared.failed[lane] = if (shared.call(lane, worker)) |_| false else |_| true;
-        }
-    };
-    const shared: Shared = .{ .gpa = gpa, .context = context, .job = job, .failed = failed };
-    context.pool.run(count, &shared, Shared.run);
-    if (std.mem.findScalar(bool, failed, true) != null) return error.OutOfMemory;
+    if (@min(count, context.pool.workerCount()) > points) return alone.each(gpa, context, count, job, one);
+    for (0..count) |lane| try one(job, context, lane);
 }
 
 // ---- private ----
@@ -345,7 +319,7 @@ fn Round(comptime T: type, comptime Context: type, comptime Answers: type, compt
         }
 
         /// The context of worker `index`, which it makes if it has none.
-        fn alone(round: *Self, index: u32) !Context {
+        fn contextOf(round: *Self, index: u32) !Context {
             const own = &round.workers[index];
             if (own.* == null) own.* = try .init(round.gpa, round.context.site.io, round.conversion);
             var context = round.context;
@@ -356,7 +330,7 @@ fn Round(comptime T: type, comptime Context: type, comptime Answers: type, compt
 
         /// The answer at one place, by the span of what is kept or by a solve for the rest. Returns whether that ended.
         fn solve(round: *Self, place: usize, index: u32) !bool {
-            const context = try round.alone(index);
+            const context = try round.contextOf(index);
             const worker = &round.workers[index].?;
             const work = &worker.work;
             const space = &round.space;

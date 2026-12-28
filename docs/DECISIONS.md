@@ -4066,6 +4066,11 @@ the worst told so far is applied. Answers others are made of are solved a digit 
 *What the first thread still does alone:* the harmonics' factors, 33 lanes that the solver takes for one piece (row 8 of `RULE.md`, with `build-small`), the points as they are written, and the products of the Krylov space, whose eight running sums are a chain: cutting them would move the bytes of every solver that uses them.
 *Not asked for more than four workers:* the plan wakes four for a circuit of this size.
 
+**P21. The instants of a transient's noise go to the workers, the latest first.** (28 December 2026; row 4 of `research/parallel/RULE.md`.)
+Each instant is one backward sweep that reads the transient and nothing of another. `.trannoise` took them one after the other and shared out the small loops inside, 8.2 s on four threads and 9.1 on eight for 22 on one, with 10 to 12 s of the system's time for waking helpers. Now `periodic.alone.each` hands the instants out one by one, each on a pool of one: 5.6 s on four,
+0.07 of the system's (20 instants, 666 transistors, a machine at work with a load of 22). The same bytes at 1, 4, 8 and 16 threads. The latest go first, for a sweep is as long as its instant is late. `eachLane` of P19 uses the same few lines. An instant that has no answer still ends the row; those after it are worked out for nothing.
+*Eight threads bring 5.2 s and no more,* for the plan wakes four workers, as in P19.
+
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**
