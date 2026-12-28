@@ -134,6 +134,8 @@ Research of 28 December 2026, a table a path, ranked by gain over cost. The boun
 
 **The bottleneck depends on the circuit.** Small and pre-layout: evaluation today, then the serial chain. Extracted layouts: the matrix, 10 to 100 times the evaluation once kernels land (counted, not timed; topic 07).
 
+**Where the code breaks the rule that what is independent runs in parallel** ([serial-loops](verdicts/11a-cpu-threads.md#serial-loops-loops-over-independent-items-that-run-in-a-row-taken-planned)): [sixteen loops by gain over lines](../../research/parallel/README.md#6-where-the-code-breaks-the-rule-today), and those too small to hand out with their number. First the periodic analyses and the sweeps by passes: on eight threads they take as long as on one, and 2.9 to 5.2 times less is there at 8 cores.
+
 ## What was never settled
 
 The plan to settle all of it, and how one idea is tested: [CAMPAIGN.md](CAMPAIGN.md). It ends in a paper: [../paper/OUTLINE.md](../paper/OUTLINE.md).

@@ -11,6 +11,17 @@ The packages are cut by the files they touch, so all five are built at the same 
 | **`build-runs`** | `src/frontend/runs.zig`, `template.zig`, the session that takes new cards | 1. the price that `run-beside` leans on: a point with all its slopes, measured 2. `run-beside` for `.mc`, `.step`, corners 3. the slopes of a search | 1: under 2.2 runs, or the search's part is dropped 2: a run hangs on the nominal one alone; the same bytes at 1, 4 and 16 threads; 5 times fewer instructions at rest |
 | **`unlike-transistors`** | `src/device/`, `src/core/circuit.zig`, `src/vera/`, `src/frontend/{cards,elaborate,place}.zig` | part 2: transistors of one kernel and unlike cards in one vector | `logic_10k` with every width its own at most 4.4 G instructions, alike circuits their bytes and within 0.5% |
 
+**The owner's rule in the code** ("whatever can run in parallel due to independency will run in parallel"): sixteen loops that break it, by gain over lines, `research/parallel/README.md` section 6. Each goes to the package that has the file, behind its first parts:
+
+| Rows there | Package |
+|---|---|
+| 1, 3, 4, 5: `.pss`, `.hb`, `.trannoise`, `.pac` and `.pnoise`, which take as long on eight threads as on one; by the better methods first, then a stretch of the items a worker | `build-periodic` |
+| 2, 6, 7, 11, 15: `.dc` over a temperature or a resistor, the first run of many, several analyses of one deck, runs handed out as they finish, searches side by side | `build-runs` |
+| 8, 9, 12: the frequencies of `.noise`, `.pz`, the sum over the sources | `build-small` |
+| 13: cards prepared on the workers | `unlike-transistors` |
+| 14, 16: the factor's structure, a held factor's filling | after these; 280 lines for 1.03 to 1.8 |
+| 10: the numbers of a text file | not now: `noise-singles` takes the numbers away |
+
 **Between the packages**
 - `build-runs` and `small-flat` read the card and the batch as `unlike-transistors` leaves them: both write their first part now and take its merge before the second.
 - Nobody but the owner of a file changes it. Who needs a line in another's file asks the lead, who asks the owner.

@@ -605,3 +605,4 @@ hb-start	closed, measured: 1.09 for 0.6	closed: a period in time is a chain of s
 hb-nodes	closed, argued: no evaluation saved; what is left comes with hb-fast	closed, argued: harmonics a node of different number are lanes of different length
 hb-four	closed, argued: it answers another question	closed, argued: it answers another question
 lin-shooting-lanes	closed, measured: 1 to 6 products replace the columns	closed, counted: 1 to 6 sweeps in a row against one of as many columns, which a card could take side by side but need not
+serial-loops	taken: bounds of 1.03 to 8.4 on 4 to 16 cores	open: frequencies about a period, 41 to thousands, each a few hundred kilobytes of samples, are the one row with a card's shape; no path
