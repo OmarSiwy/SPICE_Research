@@ -5,11 +5,13 @@ python3 slopes.py <run-slopes>     (zig build run-slopes -Doptimize=ReleaseFast 
 The line, of the verdict `run-beside`: assumed 1.5 runs, dropped at 2.2 or more. Each problem at three points drawn about its
 guess (at the guess itself two transistors of the cascode have one size, and so one batch, which a slope would cut in two), every size moved by a
 thousandth of itself, as `climb.zig` moves it. The whole runs that judge a slope are at reltol 1e-9; LOOSE=1 leaves them
-their default, which changes no judgement. WORK names the folder for the decks.
+their default, which changes no judgement. WORK names the folder for the decks, STEP another share.
 """
 import os, pathlib, subprocess, sys
 import numpy as np
 from problems import ALL, CARDS, CORNERS, WORK
+
+STEP = float(os.environ.get("STEP", "1e-3"))
 
 
 def deck(problem, sizes):
@@ -35,7 +37,7 @@ for name in ("miller5", "miller12", "folded22"):
         paths[0].write_text(deck(problem, sizes))
         for j, size in enumerate(problem.names):
             beside = sizes.copy()
-            beside[j] *= 1.001
+            beside[j] *= 1 + STEP
             paths.append(folder / f"{size}.cir")
             paths[-1].write_text(deck(problem, beside))
         done = subprocess.run([sys.argv[1], *map(str, paths)], capture_output=True, text=True)
