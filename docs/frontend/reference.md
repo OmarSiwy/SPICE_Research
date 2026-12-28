@@ -68,7 +68,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.dc name start stop step [name start stop step]` | a source, R, C, L, a parameter or `temp` |
 | `.ac dec\|oct\|lin points from to` | |
 | `.tran step stop [start [longest]] [uic]` | |
-| `.noise v(out) source dec\|oct\|lin points from to` | |
+| `.noise v(out) source dec\|oct\|lin points from to [1]` | with the number behind it also the part of every element |
 | `.tf v(out)\|i(source) source` | |
 | `.sens v(out)\|v(a,b)\|i(source)` | an output between two nodes in `.tf`, `.noise`, `.pz`, `.pnoise`, `.hbnoise` and `.trannoise` too |
 | `.pz` | the circuit's poles |
@@ -120,7 +120,8 @@ Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .c
 | `i(v1)`, `i(l1)`, `i(e1)`, `i(h1)` | the current that enters the first node |
 | `time`, `frequency` | the axis of `.tran`, and of `.ac` and `.noise` |
 | `v(v-sweep)`, `i(i-sweep)`, `temp-sweep`, `res-sweep`, the parameter's name | the axis of a `.dc` |
-| `onoise_spectrum`, `inoise_spectrum`, `onoise_r1`, `onoise_r1_thermal`; `onoise_total`, `inoise_total` | `.noise` |
+| `onoise_spectrum`, `inoise_spectrum`; `onoise_total`, `inoise_total` | `.noise` |
+| `onoise_r1`, `onoise_r1_thermal` | the part of an element and of one of its sources, where a card names it or the `.noise` ends in a number |
 | `transfer_function`, `output_impedance_at_v(out)`, `v1#input_impedance` | `.tf` |
 | `r1`, `v1`, `x1.r3`, `e1_gain` | `.sens` |
 | `pole(1)`, `zero(1)` | `.pz` |

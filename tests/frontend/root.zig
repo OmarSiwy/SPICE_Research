@@ -1671,7 +1671,7 @@ test "a resistor of its own temperature has the noise of that, and the same sens
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const deck = "warm\nv1 a 0 1 ac 1\nr1 a b 1k\nr2 b 0 5k dtemp=30\nr3 b 0 10k temp=127 tc1=1m\nx1 b 0 half m=2\n.subckt half p q\nr4 p q 8k dtemp=-100\n.ends\n";
-    const told = try answer(arena.allocator(), deck ++ ".noise v(b) v1 lin 1 1k 1k\n.sens v(b)\n");
+    const told = try answer(arena.allocator(), deck ++ ".noise v(b) v1 lin 1 1k 1k 1\n.sens v(b)\n");
     const ohms = [_]f64{ 1e3, 5e3, 1.1e4, 4e3 };
     var siemens: f64 = 0;
     for (ohms) |one| siemens += 1 / one;
@@ -1684,6 +1684,42 @@ test "a resistor of its own temperature has the noise of that, and the same sens
     try testing.expectApproxEqRel(@sqrt(whole), try last(told.results[0], "onoise_spectrum"), 1e-6);
     const alone = try answer(arena.allocator(), deck ++ ".sens v(b)\n");
     for ([_][]const u8{ "r1", "r2", "r3", "x1.r4" }) |name| try testing.expectApproxEqRel(try last(alone.results[0], name), try last(told.results[1], name), 1e-9);
+}
+
+test "a noise holds the part of an element where the deck names it, of all where its card ends in a number, and else the whole" {
+    // Oracle: ngspice 47 (`noisean.c`; its manual, 11.3.4) writes the parts where the card gives points a summary, none for 0,
+    // and `.save all` is all of what it writes. By hand: each resistor of a divider sends 4 k T / R through both side by side.
+    // What stays has the bits it has beside all parts.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "parts\nv1 a 0 dc 1 ac 1\nr1 a b 1k\nr2 b 0 3k\nc1 b 0 1p\n.noise v(b) v1 lin 3 1k 3k";
+    const whole = [_][]const u8{ "frequency", "onoise_spectrum", "inoise_spectrum", "onoise_integral", "inoise_integral" };
+    const all = (try answer(arena.allocator(), deck ++ " 1\n")).results[0];
+    for ([_]struct { []const u8, []const []const u8 }{
+        .{ " 1\n", &(whole ++ .{ "onoise_r1_thermal", "onoise_r2_thermal", "onoise_r1", "onoise_r2" }) },
+        .{ "\n", &whole },
+        .{ " 0\n", &whole },
+        .{ "\n.save all\n", &whole },
+        .{ "\n.save v(b)\n", &whole },
+        .{ "\n.save onoise_r1\n", &.{ "frequency", "onoise_r1" } },
+        .{ "\n.probe v(onoise_r2)\n", &(whole ++ .{"onoise_r2"}) },
+        .{ "\n.print noise onoise_spectrum ONOISE_r2\n", &(whole ++ .{"onoise_r2"}) },
+        .{ "\n.meas noise own find onoise_r1_thermal at=2k\n.meas noise sum find onoise_total\n", &(whole ++ .{"onoise_r1_thermal"}) },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, case[0] }));
+        const spectrum = told.results[0];
+        try testing.expectEqual(case[1].len, spectrum.varnames.len);
+        for (case[1], spectrum.varnames, 0..) |due, got, column| {
+            try testing.expectEqualStrings(due, got);
+            const same = for (all.varnames, 0..) |name, at| {
+                if (std.mem.eql(u8, name, due)) break at;
+            } else unreachable;
+            for (0..3) |point| try testing.expectEqual(all.data[point * all.varnames.len + same], spectrum.data[point * spectrum.varnames.len + column]);
+        }
+        try testing.expectEqualStrings("Integrated Noise", told.results[1].plotname);
+    }
+    for ([_]f64{ 1e3, 3e3 }, [_][]const u8{ "onoise_r1", "onoise_r2_thermal" }) |ohms, name| try testing.expectApproxEqRel(@sqrt(4 * 1.380649e-23 * 300.15 / ohms) * 750, try last(all, name), 1e-6);
 }
 
 test "a resistor has the 1/f noise of its model, by its current, its size and how many of it there are" {

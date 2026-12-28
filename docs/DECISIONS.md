@@ -3529,13 +3529,23 @@ companion is cut among the workers by its slots; and the update of a single lane
 `drawn_10k` 0.9706 (copy 1.0048) and 0.9658 (0.9992), 21 turns each; `logic_10k` 0.9876 (1.0036); `digital_pll` 0.9993 (1.0003); `logic_1k` 1.0008 (1.0008). The same bytes over 202 runs, none without an answer. 88 lines net.
 *On a card* nothing changes: these are loops of the host.
 
+**KR15. The runs of a Monte Carlo start at the operating point of the circuit they spread about, where it has one state.** (28 December 2026; the lead's word on where a common start may hold.) That circuit is no run of the deck: it is run 0 of the seed with every number drawn a billionth of itself (`Draw.is_still`), so that cards which are apart
+in the runs are apart in it, solved at rest before them all; with several steps each has its own, on the first one's pattern. Newton starts there and is held to a thousandth of its tolerances, one iteration more, so that the answer is within 3e-11 V of a careful run; where it does not arrive within `itl4`, or arrives between two states, that run starts from
+nothing. A run hangs on the seed, its number and its step, so `.mc 1 first=16` is run 16 of `.mc 40` to the bit, as before.
+*Where it may not hold.* From nothing a Schmitt trigger turns at another input than from a neighbour's answer: another state, without a word. So steps, corners and temperatures start from nothing. And a Monte Carlo does where the undrawn circuit can hold two states (`operating_point.near.isAlone`): Newton goes from four places far from its point, its
+volts turned round, all at the lowest, halfway and at the highest, 30 iterations each, and finds the circuit alone if it comes to no other point and by no iterate at which some cell stands between two states (C15); where it does not arrive, at most a tenth may be such. The second sign is the sharper one: a comparator far enough from its threshold has one state, and
+its loop could hold two after the next draw.
+*Judge:* `research/parallel/states.py`: 61 circuits of latches, memory cells, triggers at 13 inputs, comparators, references that can stand without current, rings, flops, amplifiers and regulators, at three spreads, 18,300 runs both ways and once at reltol 1e-9; and 89 decks of the coverage at rest, 2,136 runs. Started at the first run's answer with no look: 495 runs in another state.
+At the undrawn circuit with the look: one, a comparator at a spread of 30 mV, of which today's program says itself that it stands between two states; none in the decks. No answer is further from its careful run than before by over 3e-11 V.
+*Counted,* one thread, before KR14 and now: 1,001 runs of the op-amp at rest 0.647, its `.ac` 0.910, 33 runs of 666 transistors 0.625. Amplifiers, rings, chains and logic use it; what can latch keeps KR14's 0.85. *Price:* one operating point and four looks a deck and step, 5.7 M instructions for the op-amp, the saving of nine runs: `.mc 1` takes 3.5 times
+its 2.3 M, 1.4 ms, for the bits of the run it stands for.
+
 **KR14. The runs of a deck stand on the pattern of the first, and on no other run.** (28 December 2026; the first part of `run-beside`.) A step, a run of a Monte Carlo, a point of a search and a sweep of a resistor or of the temperature each built layout, system,
 orders and solver structures anew, though none of them hangs on a value. `Session.keep` leaves them in a `run.Kept`, and `Session.beside` runs another session on them: only the stamps of its resistors and capacitors and the delays of its lines are its own (`technique.withValues`). `Kept.holds` says whether a session may: the same queries,
 pins and demands on the matrix, the same elements at the same nodes, and per batch the same kernel, merges and grounded unknowns. One that does not fit, such as a size that leaves its equals, a series resistance that becomes zero or an `.if` that turns, builds its own as before. The first run goes ahead of the others already (NL27) and is the one that all stand
 on, never a neighbour, so the bytes are the same at any number of workers.
 *Counted,* one thread, old and new: an `.mc` of 1,001 runs at rest, 8 transistors, 1,795 and 1,533 M instructions; 33 runs of 666 transistors 2,972 and 2,445; the op-amp in `.ac` 0.96, in time 0.997, its search 0.97. *Bytes:* the same, words with them, on the 50 decks of the corpus that have an answer from several runs, at 1, 4 and 16 threads, and on
 every kind of card of `tests/frontend/steps.zig`, which found that a line's delay is a value.
-*Built and not used yet:* `Beside.starts`, an operating point begun at the kept one's answer (`op.solveFrom`), by the way a sweep goes from point to point: a third of the evaluations on two stages of transistors, the same answer to 1e-14. It moves last digits, so which runs may use it is decided when they do.
 
 **KR13. The circuit built for the question is the one that runs.** (28 December 2026; KR12's own reopening.) KR12's measure, elements times rounds, is read off a circuit, and the command built one, threw it away and built it again in the run. Now it is built in the run's own memory and `Deck.ahead` hands it to the first pass of `simulate`; a deck that searches builds
 anew, for its first pass then has other values. *Counted,* one thread, the ledger: `typed.opamp_two_stage.op` 0.74, `typed.names` 0.80 with what UC1 had left, `typed.vias` 0.87, `typed.saved` 0.91, `typed.coils` 0.93, `grid_1m` at rest 0.94, `typed.cards` 0.95, no line up by over 0.3%, the same answers on all. *With it* the ledger's limit on mapped memory
@@ -7139,6 +7149,11 @@ so a closed switch is open in AC and noise.
 *Other faults not followed:* under BSIM3's `noimod` 5 and 6 a device turned
 round is up to twice as loud; `M` power MOS in parallel are not `M` times one's
 flicker unless `AF` is 2.
+
+**NO6. What a single source adds to a noise is given where somebody asks for it.** (In, 28 December 2026; the owner left the default to the lead.) The sum needs each share for a moment; we kept a column a source, named it, copied it twice and wrote it: 40,888 of them for 10,000 devices.
+*The rule* is ngspice's: all of them where the card ends in a number (`pts_per_summary`, 0 is none), and with `.save all` only what there is. *Beyond ngspice* a card that names a share (`.save`, `.print`, `.probe`, `.meas`) gets that one. All are then worked out and the others let go: a list of rows asked for would save the half that is storing for whoever names one, and wants the way back from ngspice's names to ours.
+*In the core* `noise.Params.contributions`, false unless asked. `.hbnoise`, `.pnoise` and `.trannoise` keep theirs: ngspice has no rule for them.
+*Measured:* `noise_amplifier_10000` 462 to 205 million instructions and 9,389 to 227 first touches, `typed.rare` 0.57. 950 decks asked for a noise by the program before and after: every column that stays has its bits.
 
 **NO4. The noise at several ports is one matrix of voltages a frequency, by an adjoint a port.** (In, 24 December 2026.)
 `.sp` with noise wants, for any number of ports, how their noises go together. `port_noise` gives `C_ij = sum_k H_ik conj(H_jk) S_k`, the voltages at the ports as the circuit stands, with one factor a frequency and one transposed solve a port, whatever the sources.

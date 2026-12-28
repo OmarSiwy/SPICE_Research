@@ -568,7 +568,7 @@ test "output noise at v_o is the collection's at 1 and 13.9 kHz, source by sourc
     const arena = arena_state.allocator();
     var rows: [fixture.noise.len]noise.Params = undefined;
     inline for (fixture.noise, &rows) |expected, *row| {
-        row.* = .{ .output = .from(Nodes.out.index()), .source = gate_source, .sweep = .{ .scale = .linear, .points = 1, .start = expected.hertz, .stop = expected.hertz } };
+        row.* = .{ .output = .from(Nodes.out.index()), .source = gate_source, .sweep = .{ .scale = .linear, .points = 1, .start = expected.hertz, .stop = expected.hertz }, .contributions = true };
     }
     var queries: [rows.len]core.Query = undefined;
     for (&queries, 0..) |*query, row| query.* = .{ .analysis = run.tagOf("noise"), .params = @intCast(row) };
@@ -660,7 +660,7 @@ test "a resistor named silent makes no noise, for its own sweep alone" {
     var rows: [silent.len]noise.Params = undefined;
     var queries: [silent.len]core.Query = undefined;
     for (&rows, &queries, silent, 0..) |*row, *query, list, index| {
-        row.* = .{ .output = .from(1), .source = .from(0), .sweep = .{ .scale = .decade, .points = 1, .start = 1, .stop = 10 }, .silent = list };
+        row.* = .{ .output = .from(1), .source = .from(0), .sweep = .{ .scale = .decade, .points = 1, .start = 1, .stop = 10 }, .silent = list, .contributions = true };
         query.* = .{ .analysis = run.tagOf("noise"), .params = @intCast(index) };
     }
     const report = try session(gpa, arena_state.allocator(), &pool, &circuit, &queries, .{ .op = &.{.{}}, .noise = &rows }, .{});

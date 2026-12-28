@@ -165,6 +165,8 @@ pub const Outcome = struct {
     values: []f64,
     /// Laid out as `values`: where the operating point of row `r` starts, not a number where nobody knows one. Empty for no row.
     starts: []const f64 = &.{},
+    /// Whether row `r` is an operating point at which other runs of its circuit may start (`operating_point.near.isAlone`). Empty: nobody asks.
+    alone: []bool = &.{},
     /// Whether row `r` met its analysis's acceptance test.
     converged: []bool,
     /// Iterations row `r` ran.
