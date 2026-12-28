@@ -43,7 +43,7 @@ EXTRA_ALLOCATIONS = 2
 REPEATS = 6
 LOOP_ARITHMETIC = 4
 SECONDS_MAX = 120
-START_FAULTS = 170
+START_FAULTS = 200
 START_CALLS = 58
 # An analysis whose length `scale` moves; the others go through one unit.
 SCALED = {"tran", "dc", "ac", "sp", "noise", "sens_ac", "pss", "pac", "pnoise"}
@@ -60,7 +60,7 @@ WIDE = {
     "krylov_dot": "linear.gmres.dot",
     "dense_solve": "linear.dense_lu.solveDense",
     "dense_eigenvalues": "linear.dense_eigen.qr",
-    "noise_output": "noise.sweep",
+    "noise_output": "noise.Heard.sum",
     "spectral_transform": "steady.spectral.forward",
     "shooting_carry": "flow.Flow(charge_flux_mna).carry",
 }

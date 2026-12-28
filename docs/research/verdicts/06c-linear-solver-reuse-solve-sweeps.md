@@ -184,6 +184,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 **2026-12-28, research path "small".** Half of that output is columns nobody asked for: without them `noise_amplifier_10000` takes 0.45 of its instructions and a tenth of the pages at 100,000 devices ([noise-singles](05a-small-signal-periodic-envelope.md#noise-singles-the-share-of-every-single-noise-source-kept-only-where-it-is-asked-for-taken)). Build that first; the sum in lanes is judged on what is left.
 
+**2026-12-28, built** ([SS16](../../DECISIONS.md)), with `.ac`'s cut for both analyses. Whole processes on one core: 1,000 devices 1.3 times at 36 frequencies, where start and reading are most of 5 ms, and 4.2 at 421; 10,000 devices 2.2 and 7.7; on four cores 9.8. The kill line's `amp_1k` was not run by itself. `width/noise_output` is off the list of known fails.
+
 ### lin-shooting-lanes Shooting carries sensitivity columns as lanes: DISCARDED
 
 **2026-12-28.** The columns go. One to six products with the period map do what one column an unknown did, on 16 circuits of 7 to 845 unknowns (cA08-mf): 2.5 to 3.4 times on something that is 20 to 90 times too dear.
