@@ -180,24 +180,24 @@
    "expected": "by the cleanup's first merge (c8a36f95); a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111"
   },
   "read.called": {
-   "instructions": 112201714,
-   "memory": 17.04296875,
+   "instructions": 111504444,
+   "memory": 17.390625,
    "counts": {
     "prints": "58e1cc355f90",
     "exit": 0
    },
    "answers": "da39a3ee5e6b",
-   "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111"
+   "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111; 1.1% and 0.6% fewer instructions in reading, same answers: the reader compiled anew beside the optimize call (climb.zig, search.zig), by batch-112"
   },
   "typed.names": {
-   "instructions": 73229533,
-   "memory": 16.6953125,
+   "instructions": 72394893,
+   "memory": 17.4296875,
    "counts": {
     "prints": "b679c1f57ba8",
     "exit": 0
    },
    "answers": "fa83b8bd6741",
-   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111"
+   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; 1.1% and 0.6% fewer instructions in reading, same answers: the reader compiled anew beside the optimize call (climb.zig, search.zig), by batch-112"
   },
   "typed.found": {
    "instructions": 6984160569,
