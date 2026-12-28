@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Two programs on every deck: python3 -I beside.py <before> <after> [small] [part of a name]
+"""Two programs on every deck: python3 -I beside.py <before> <after> [small | pss] [part of a name]
+`.hb` of the decks of decks.py; `small`: the small signals of cases.py; `pss`: `.pss` of 256 steps on each circuit of decks.py once.
 A line a deck: the instructions of the analysis in millions (without the reading and the operating point), their ratio, whether the answers are the same bytes, and
 otherwise how far apart they are over the largest value of a column. Ends with compared, different, and without an answer from either."""
 import concurrent.futures
@@ -32,7 +33,8 @@ def apart(one, two):
         a, b = (np.array([[abs(rows.at(row, column)) for column in range(1, len(columns))] for row in range(len(rows))]) for rows in (a, b))
         if a.shape != b.shape:
             return float("inf")
-        worst = max(worst, float((np.abs(a - b).max(axis=0) / np.maximum(np.abs(a).max(axis=0), 1e-30)).max(initial=0)))
+        # A column that is rounding beside the others, as a sideband held at zero, is no difference.
+        worst = max(worst, float((np.abs(a - b).max(axis=0) / np.maximum(np.abs(a).max(axis=0), 1e-12 * np.abs(a).max(initial=1e-18))).max(initial=0)))
     return worst
 
 
@@ -44,9 +46,11 @@ def judged(case):
 
 
 def main():
-    small = "small" in sys.argv[3:]
-    part = next((word for word in sys.argv[3:] if word != "small"), "")
-    if small:
+    part = next((word for word in sys.argv[3:] if word not in ("small", "pss")), "")
+    if "pss" in sys.argv[3:]:
+        once = {(deck, tone): (name.rsplit(",", 1)[0], kind, deck, f".pss {tone} 256") for name, kind, deck, tone, _ in decks.every() if part in name}
+        table = list(once.values())
+    elif "small" in sys.argv[3:]:
         import cases
         table = [case for case in cases.every() if part in case[0]]
     else:

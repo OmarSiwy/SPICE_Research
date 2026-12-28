@@ -75,6 +75,8 @@ pub const Closed = @import("charged.zig").Closed;
 pub const Resting = @import("resting.zig").Resting;
 /// Which of the nodes a point asks to be held need it (`held.zig`).
 pub const held = @import("held.zig");
+/// A point found from a known one, and whether that is the only one (`near.zig`).
+pub const near = @import("near.zig");
 const Circuit = core.circuit.Circuit;
 
 /// A voltage source of the circuit: a row of its source table.

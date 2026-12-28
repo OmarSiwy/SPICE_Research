@@ -189,6 +189,8 @@ comptime {
 const Row = struct {
     /// Whether it met its analysis's acceptance test.
     converged: bool = false,
+    /// Whether it is an operating point where others may start, where the run keeps those.
+    alone: bool = false,
     iterations: u16 = 0,
     /// How its operating point was reached.
     continuation: solver.nonlinear.continuation.Record = .{},
@@ -301,6 +303,8 @@ const Spine = struct {
             count += @intFromBool(status != .cancelled);
         }
         if (count == 0) return;
+        // Of a run made for its operating points nobody reads anything else.
+        if (spine.session.keep) |kept| if (kept.wants_points and view.analysis != tagOf("op")) return spine.settle(view, lane_outcomes, null);
         var running = view;
         running.lanes = live[0..count];
         spine.settle(view, lane_outcomes, spine.runLanes(running, worker, whole_pool));
@@ -450,6 +454,7 @@ const Spine = struct {
                 const outcome: registry.analysis.Outcome = .{
                     .values = spine.solutions,
                     .starts = spine.starts,
+                    .alone = if (spine.session.keep) |kept| (if (kept.wants_points) spine.rows.items(.alone) else &.{}) else &.{},
                     .converged = spine.rows.items(.converged),
                     .iterations = spine.rows.items(.iterations),
                     .continuation = spine.rows.items(.continuation),
@@ -578,15 +583,17 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     // Kept where the caller says, or freed with the run; one that another run kept is only read, but for the values.
     var own: ?Topology = null;
     defer if (session.beside == null) if (own) |*topology| topology.deinit(gpa);
-    if (session.keep) |kept| assert(session.beside == null and !kept.serves());
+    if (session.keep) |kept| assert(!kept.serves());
+    // One that stands on another leaves its points alone.
+    const builds: ?*Kept = if (session.beside == null) session.keep else null;
     if (session.beside) |beside| {
         if (std.debug.runtime_safety) assert(beside.kept.holds(session));
         own = try beside.kept.topologyOf(held, session.circuit);
     }
     var spine: Spine = .{
-        .topology = if (session.keep) |kept| &kept.topology else &own,
-        .keeps = if (session.keep) |kept| kept.gpa else gpa,
-        .starts = if (session.beside) |beside| if (beside.starts) beside.kept.points else &.{} else &.{},
+        .topology = if (builds) |kept| &kept.topology else &own,
+        .keeps = if (builds) |kept| kept.gpa else gpa,
+        .starts = if (session.beside) |beside| beside.starts else &.{},
         .planning = planning,
         .session = session,
         .row_queries = requests.rows.items,
@@ -610,7 +617,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     if (schedule.queryCount() > 0 and session.beside == null) spine.symbolic(pool);
     sched.run(&schedule, pool, outcomes, &spine, Spine.batch);
     if (spine.out_of_memory) return error.OutOfMemory;
-    if (session.keep) |kept| try kept.take(session, spine.solutions[0..if (remembered == 0) row_count * n else 0], spine.rows.items(.converged), spine.structurally_singular);
+    if (session.keep) |kept| try kept.take(session, spine.solutions[0..if (kept.wants_points and remembered == 0) row_count * n else 0], spine.rows.items(.alone), spine.structurally_singular);
 
     const published = probe.begin(io, ledger);
     const varnames = try names(arena, session.circuit);

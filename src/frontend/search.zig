@@ -29,6 +29,7 @@ const Climb = climbs.Climb;
 const Deck = @import("root.zig").Deck;
 const Evaluator = @import("expression.zig").Evaluator;
 const Goal = measure.Goal;
+const Nominal = @import("nominal.zig").Nominal;
 const Notes = @import("notes.zig").Notes;
 const Pass = passes.Pass;
 const Place = @import("cursor.zig").Place;
@@ -205,7 +206,7 @@ pub fn fitted(deck: *Deck, setting: runs.Setting, notes: *Notes, setup: anytype,
     defer way.deinit();
     var seen: ?runs.Told = null;
     // Every point of every step stands on the first one tried.
-    var nominal: runs.Nominal = .{ .kept = .{ .gpa = setting.memory.system } };
+    var nominal: Nominal = .{ .pass = steps[0], .kept = .{ .gpa = setting.memory.system } };
     defer nominal.deinit();
     var standing = setting;
     standing.nominal = &nominal;
