@@ -1,0 +1,53 @@
+BSIM4 switch on 20f                  .hb 8     ok     off 2.2e-01 v(x) first     told v(x) 14.2%       
+BSIM4 switch on 20f                  .hb 32    ok     off 1.6e-01 v(x) first     told v(x) 12.7%       
+BSIM4 switch on 20f                  .hb 64    ok     off 4.6e-02 v(x) first     told v(x) 4.3%        
+BSIM4 switch on 100f                 .hb 8     ok     off 5.5e-02 v(x) first     told v(x) 3.6%        
+BSIM4 switch on 100f                 .hb 32    ok     off 4.8e-02 v(x) first     told v(x) 4.6%        
+BSIM4 switch on 100f                 .hb 64    ok     off 1.1e-03 v(x) first     silent                
+BSIM4 switch on 1p                   .hb 8     ok     off 1.0e-02 v(x) first     told v(ck) 0.8%       
+BSIM4 switch on 1p                   .hb 32    ok     off 4.7e-03 v(x) first     silent                
+BSIM4 switch on 1p                   .hb 64    ok     off 1.1e-03 v(x) first     silent                
+1 fF through 1 mS                    .hb 8     ok     off 1.2e+00 v(x) first     told v(x) 36.0%       
+1 fF through 1 mS                    .hb 32    ok     off 1.2e+00 v(x) first     told v(x) 35.7%       
+1 fF through 1 mS                    .hb 64    not complete, and says so
+1 pF through 1 mS                    .hb 8     ok     off 4.8e-03 v(x) first     silent                
+1 pF through 1 mS                    .hb 32    ok     off 1.1e-03 v(x) first     silent                
+clocked pair                         .hb 8     ok     off 1.1e-04 v(t) first     silent                
+clocked pair                         .hb 32    ok     off 1.7e-07 i(vb) first    silent                
+ring mixer                           .hb 8     ok     off 3.7e-06 i(vs) first    silent                
+ring mixer                           .hb 32    ok     off 8.8e-08 i(vs) first    silent                
+switched capacitor                   .hb 8     ok     off 9.8e-08 i(vl) first    silent                
+switched capacitor                   .hb 32    ok     off 9.8e-08 i(vl) first    silent                
+rectifier, slow output               .hb 8     ok     off 4.1e-03 v(o) mean      silent                
+rectifier, slow output               .hb 32    ok     off 3.4e-03 v(o) mean      silent                
+rectifier, slow output               .hb 64    ok     off 3.4e-03 v(o) mean      silent                
+linear                               .hb 8     ok     off 1.2e-07 i(l1) first    silent                
+linear                               .hb 32    ok     off 1.2e-07 i(l1) first    silent                
+linear, 5 ns of 1 us                 .hb 8     ok     off 1.7e-01 v(b) first     told v(b) 17.4%       
+linear, 5 ns of 1 us                 .hb 32    ok     off 8.7e-02 v(b) first     told v(b) 5.2%        
+linear, 5 ns of 1 us                 .hb 64    ok     off 5.0e-03 v(b) first     told v(b) 0.5%        
+linear, half of 1 us, RC of 10 us    .hb 8     ok     off 2.7e-01 v(b) mean      told v(a) 1.1%        
+linear, half of 1 us, RC of 10 us    .hb 32    ok     off 4.5e-02 v(b) mean      told v(a) 0.5%        
+linear, half of 1 us, RC of 10 us    .hb 64    ok     off 3.8e-02 v(b) mean      told v(a) 0.3%        
+linear, ringing at Q 10              .hb 8     ok     off 4.1e-03 v(a) mean      told i(v1) 0.4%       
+linear, ringing at Q 10              .hb 32    ok     off 8.7e-04 v(a) mean      silent                
+linear, ringing at Q 10              .hb 64    ok     off 3.3e-04 v(a) mean      silent                
+limiter driven at twice the tone     .hb 8     ok     off 1.5e-02 v(x) first     told v(x) 1.4%        
+limiter driven at twice the tone     .hb 32    ok     off 7.7e-03 v(x) first     told v(x) 0.7%        
+Gilbert cell                         .hb 8     ok     off 0.0e+00                silent                
+Gilbert cell                         .hb 32    ok     off 0.0e+00                silent                
+LC oscillator                        .hb 8     ok     off 1.0e-07 i(l1) first    silent                
+LC oscillator                        .hb 32    ok     off 1.0e-07 i(l1) first    silent                
+corpus current_driven_rc             .hb 4     ok     off 0.0e+00                silent                
+corpus dc_offset                     .hb 8     ok     off 9.7e-08 i(vin) first   silent                
+corpus diode_clipper                 .hb 32    ok     off 5.6e-08 i(vin) first   silent                
+corpus diode_rectifier_rc            .hb 32    ok     off 4.3e-07 i(vin) first   silent                
+corpus fast_rc                       .hb 8     ok     off 0.0e+00                silent                
+corpus lc_oscillator                 .hb 7     ok     off 1.3e-05 i(l1) first    silent                
+corpus negative_dc                   .hb 8     ok     off 9.7e-08 i(vin) first   silent                
+corpus one_harmonic                  .hb 1     ok     off 9.7e-08 i(vin) first   silent                
+corpus polynomial_2                  .hb 8     ok     off 0.0e+00                silent                
+corpus polynomial_3                  .hb 8     ok     off 7.4e-08 i(bout) first  silent                
+corpus rc                            .hb 8     ok     off 9.7e-08 i(vin) first   silent                
+corpus rc_amplitude                  .hb 8     ok     off 9.7e-08 i(vin) first   silent                
+corpus ring_oscillator               .hb 15    ok     off 8.5e-08 i(b2) first    silent                

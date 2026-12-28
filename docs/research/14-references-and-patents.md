@@ -37,6 +37,8 @@ When citing: open the source, mark it read, abstract, index or title; attach the
 | **US 8,832,635 B2** | memory cells' groups driven by a word line; model values stored by voltage state, others for idle groups | r3-dedup, not [rep-fold](verdicts/04a-steps-and-skipping.md#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many) | listed active to 2032-12-10, seen 2026-12-28 | claims 1 to 9 |
 | US 7,243,313 B1 | RC trees made smaller, equal nodes merged where the delay hardly changes | rep-fold, in its text and not in claim 1 | Expired, fee related; seen 2026-12-28 | claim 1, description in part |
 | US 7,650,271 B2 | random device noise in a transient | A6 (which draws nothing) | Expired, fee related; lapse 2018-01-19 | independent claims |
+| US 6,151,698; 6,493,849 | shooting, and a mixed frequency-time method, whose Newton steps are solved by products alone | cA08-mf, hb-march, pac-space | both Expired, lifetime; 2017-04-28 and 2017-12-08, shown on 2026-12-28 | first claims by summary only |
+| US 5,867,416; 6,182,270 | harmonic balance with a compressed matrix, and a preconditioner of compressed blocks | hb-fast, hb-march; we compress nothing | both Expired, lifetime; 2017-04-02 and 2017-11-20, shown on 2026-12-28 | first claims by summary only |
 | US 7,765,497; 8,200,470; 9,002,692; 7,627,844; 8,260,600 | multigrid and large RC networks, adaptive iteration | N2 | title only | no |
 | US 7,373,289; 9,348,957; 6,480,816; 8,453,102 | isomorphism, repetitive simulation, dynamic partitions, hierarchical variation | P2, P4, B4 | title only | no |
 

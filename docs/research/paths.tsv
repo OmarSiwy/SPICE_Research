@@ -371,7 +371,6 @@ cA04-pz	bound 0% of a transient: it serves another analysis, and is not judged t
 D-SS8	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 cA08-mf	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 D-P3s	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
-lin-shooting-lanes	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 lin-hb-tables	bound 0% of a transient: it serves another analysis, and is not judged there by this campaign	bound 0% of a transient: as on a processor
 r3-S7	built: `.pac`, `.hbac`, `.pnoise`, `.hbnoise`	closed, argued: a chain through the samples; the mean stays there
 hb-line	open: an analysis the core refuses for such circuits, no saving of time	open: as on a processor
@@ -601,3 +600,8 @@ search-crowd	closed, measured: 3.1x the time of the built search and more on 16 
 search-surface	open: line missed at 22 sizes, 0.20 to 0.29 of the time under it	its form for a card, 256 runs a round, met its line: 2, 13.5 and 4 rounds for 9, 27 and 9; no card runs `.ac` or an operating point
 stage-par	closed, counted: at least 400 rounds where the window has 124, and the window itself does not pay	closed, counted: 2,000 rounds where the window has 326 on `digital_pll_use`
 card-domains	closed before for processors: A1, N1, N3	open: bound 1.57x on one circuit; its count was void
+hb-ladder	closed, measured: 1.02 on the median; right only for smooth waves, by a rule not run	closed: a level is a round that waits, so it makes the chain longer to save lanes, which a card has
+hb-start	closed, measured: 1.09 for 0.6	closed: a period in time is a chain of steps, the thing a card has balance to avoid
+hb-nodes	closed, argued: no evaluation saved; what is left comes with hb-fast	closed, argued: harmonics a node of different number are lanes of different length
+hb-four	closed, argued: it answers another question	closed, argued: it answers another question
+lin-shooting-lanes	closed, measured: 1 to 6 products replace the columns	closed, counted: 1 to 6 sweeps in a row against one of as many columns, which a card could take side by side but need not

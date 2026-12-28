@@ -1,0 +1,17 @@
+deck                                 n periods  evals     .pss      .hb 5 T .tran   millions of instructions, without the reading and the operating point
+BSIM4 switch on 20f, 8               7       3   1648     28.3    467.3      24.3  
+BSIM4 switch on 1p, 8                7       3   1575     27.6    164.8      23.2  
+clocked pair, 8                     12       2   1408     43.3    524.3      38.2  
+ring mixer, 8                       16       2   1332     42.9    555.8      27.2  
+switched capacitor, 8                7       2   1326     20.3     25.5      23.9  
+rectifier, slow output, 8            4       6   4426     33.5     48.4      14.9  
+Gilbert cell, 8                     18       2   1186     73.8     80.6      58.0  
+corpus ring_oscillator, 15           9       2   1540     82.0    135.0      21.7  
+amplifier 10, 0.1 V                  9       2   1408     26.3     13.0      25.2  
+amplifier 1000, 0.1 V              449       2   1128  19624.1    584.1     760.5  
+amplifier 1000, 0.5 V              449       2   1194  19665.3   2599.3     760.9  
+amplifier of 20, 40 wires each     845       2   1069  63450.5    733.2     602.9  
+Gilbert cells, 50                  312       2   1186  13802.2   1575.7    1231.8  
+inverters, 6, at 1 GHz              10       4   2950    134.0    155.0      66.4  
+inverters, 40, at 1 GHz             44       9   6837   2001.4   3845.9     243.9  
+buck                                 8       2   1396     26.1  17571.1      32.8  NOT COMPLETE

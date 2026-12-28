@@ -1,0 +1,29 @@
+deck                  card      points orbits solves krylov most   Minstr     .hb M a point  said
+Gilbert cell          hbac          41      3     47    479   12   9904.3   278.9    234.76  
+Gilbert cell          hbnoise       41      3     47    482   13   9815.1   278.9    232.59  
+Gilbert cell          pac           41      3     47    479   12   9886.6   278.9    234.33  
+Gilbert cell          pnoise        41      3     47    482   13   9801.2   278.9    232.25  
+Gilbert cells, 50     hbac          41      3     47    481   13 178661.0  5086.2   4233.53  
+Gilbert cells, 50     hbnoise       41      3     47    482   13 181201.3  5086.2   4295.49  
+Gilbert cells, 50     pac           41      3     47    481   13 178278.5  5086.2   4224.20  
+Gilbert cells, 50     pnoise        41      3     47    482   13 180880.5  5086.2   4287.67  
+clocked pair          hbac          41      3     47   1560   52  22609.5  1697.0    510.06  
+clocked pair          hbnoise       41      3     47   1609   59  23257.1  1697.0    525.86  
+clocked pair          pac           41      3     47   1560   52  22597.8  1697.0    509.78  
+clocked pair          pnoise        41      3     47   1609   59  23247.9  1697.0    525.63  
+ring mixer            hbac          41      4     50   2021   53  62889.6  3504.6   1448.41  
+ring mixer            hbnoise       41      3     47   1972   52  40031.6  3504.6    890.90  
+ring mixer            pac           41      4     50   2021   53  62880.4  3504.6   1448.19  
+ring mixer            pnoise        41      3     47   1972   52  40025.2  3504.6    890.75  
+amplifier 1000        hbac          41      3     47    326    7 172812.4  1852.1   4169.76  
+amplifier 1000        hbnoise       41      3     47    326    7 167923.7  1852.1   4050.52  
+amplifier 1000        pac           41      3     47    326    7 172506.1  1852.1   4162.29  
+amplifier 1000        pnoise        41      3     47    326    7 167704.8  1852.1   4045.19  
+switched capacitor    hbac          41      3     47    477   22   3555.0    13.6     86.37  
+switched capacitor    hbnoise       41      3     47    510   22   3665.9    13.6     89.08  
+switched capacitor    pac           41      3     47    477   22   3549.3    13.6     86.24  
+switched capacitor    pnoise        41      3     47    510   22   3661.7    13.6     88.98  
+BSIM4 switch on 1p    hbac          41      4     50    698   36  28475.9  1738.7    652.13  
+BSIM4 switch on 1p    hbnoise       41      4     50    731   36  28894.1  1738.7    662.33  
+BSIM4 switch on 1p    pac           41      5     53    705   49  47921.1  1738.7   1126.40  
+BSIM4 switch on 1p    pnoise        41      5     53    733   49  48077.1  1738.7   1130.21  

@@ -39,6 +39,15 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | out: runs handed out as they finish | 0.94, 0.93, 0.87, 0.97 of the time on 16 threads, the same bytes, ten lines; 0.90 on two of four was asked | run-handed, `research/parallel/handed.diff` |
 | measured: the window on 16 threads of this machine, loaded | 0.60 to 1.02 of the loop at its best on eight circuits, none at the 1.5 of its line; 1.7 to 4.8 times the loop's instructions since replay | r5w-W, `research/parallel/logs` |
 | void: domains with a coarse solve against the held inverse | drawn transistors gave 77 to 236 applications where the core takes 7: no verdict | card-domains |
+| measured: where `.hb`, `.pss` and `.pac` spend their time, 64 decks | transforms 0.75 of `.hb` on the median, by a division a term; `.pss` 19.6 G instructions on 449 unknowns for its dense update; 41 frequencies about an amplifier 172 G | `research/balance/logs/today-*.txt`, cA07-hb |
+| open: the transforms in lanes, the same bytes | `.hb` 0.50 on the median, small signals 0.34; planned since round 5 | lin-hb-tables, `research/balance/a-lanes.patch` |
+| open: matrix-free shooting | 1 to 6 products; 0.034, 0.078, 0.011 of `.pss` on 449, 312 and 845 unknowns | cA08-mf, `research/balance/e-free.patch` |
+| open: the march in `.hb`'s Newton, whole and in segments | 0.28 on 21 hard decks; 8 segments 1.24 times the steps, 16 of them 1.53 | hb-march, `research/balance/d-march.patch` |
+| open: one space of directions for a sweep about a period | 0.23 of the products at 41 frequencies, 0.08 at 121 | pac-space, `research/balance/sweep.py` |
+| open: a fast transform of 75, 135 and 225 samples, the kernel alone | 0.18, 0.13 and 0.10 of products of rows | hb-fast, `research/balance/fast_transform.zig` |
+| out: a ladder of harmonics for every circuit | 1.02 of the evaluations on the median; 0.26 to 0.45 on amplifiers up to 0.1 V | hb-ladder |
+| out: `.hb` started from a period in time | 1.09 of the evaluations for a line of 0.6 | hb-start |
+| fault: a buck converter has no answer by `.hb` nor by `.pss` | 100 rounds and 17.6 G instructions to say so by `.hb`; a step's Newton fails in the second period of `.pss`; `.tran` runs it | `BUCK` in `research/balance/decks.py`, ISSUES.md |
 | in: no work grows with the pairs of cards | `logic_10k` with a width a transistor 104 G instructions to 15.4; alike ones as before, the same bytes on the ledger's 30 typed and read lines; thirteen kinds of element, 2,000 cards against 1,000: at most 2.02 times | UC1, cards-in-pairs, branch `unlike-transistors` |
 | fault: the kernel's time of a large set-up, which no count of ours shows | 8,000 unlike stages 2.2 s of it beside 0.56 of ours; alike ones on main 0.13 to 0.24 for 0.05 when huge pages are short. The circuit was built twice, and each 2 MB halted while the kernel looked for a huge page | KR13, KM8; the ledger counts faults now |
 | tried: a huge page told by the clock | it works, and a run reads no clock (SI2): two faults for its two ends say the same | KM8 |
