@@ -23,3 +23,20 @@ Holds if from 300 unknowns up the better of the two takes at most a fifth of tod
 
 **F. One Krylov space for all frequencies of a sweep.** Holds if the preconditioned products summed over 41 frequencies are at most a third of today's on
 the median of the decks of `small.py`, to the same 1e-12.
+
+# Results so far, and three more lines, written at 12:50 on 28 December before their runs
+
+**A.** Same bytes on 62 of 62 answers of `.hb` and 14 of 14 small-signal ones. `.pac` 0.331: holds. `.hb` on `hb_amplifier_1000` 0.548: the line of 0.50 is
+**missed**. 0.50 on the median of all decks. **C.** Lines 1 and 2 hold; line 3 is **missed** (1.02 on the median: it ends by itself only on smooth waves, 0.21 to 0.52
+there) and line 4 too (1.34 at most), after its one correction. **D.** 0.28 on the median of the 21 decks with 15 steps a round or more, 0.01 at best: holds. On the
+others 1.066 at most, on three linear decks of 1.2 M instructions where nothing marched (the trial's own allocations): over 1.05 by the letter.
+
+**G. A period in time as the start,** where Newton has not ended after 8 rounds from the operating point: one period of the flow in as many steps as there are samples.
+Holds if, against D, the evaluations a device (the start's among them) are at most 0.6 on the median of the decks with over 12 rounds, no deck that ends today is lost, and
+decks of 8 rounds or fewer keep their bytes.
+
+**H. The march in independent segments,** each from rest, so that they are lanes or tasks. Holds if with 8 segments the Krylov steps are at most 1.4 of the whole march's on
+the median of the hard decks. (Ten decks were seen at 4 and 8 segments before this line: 1.03 to 1.40. The line is for all 21, and for 16.)
+
+**E, counted first:** the Krylov steps on `I - M` with the engine's own period map `M` of every deck of `shoot.py`, to a thousandth of the mismatch. Matrix-free shooting is worth
+building if they are at most 20 on the median and at most 40 from 300 unknowns up.
