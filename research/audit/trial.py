@@ -91,6 +91,13 @@ OUT = [
     ("A stretch of charges reads its own columns", False, "src/device/assembly/step_charges.zig", "        const from = std.sort.partitionPoint(T, listed, first, struct {", "        if (end > first) return listed;\n        const from = std.sort.partitionPoint(T, listed, first, struct {"),
     ("Whose cell it is, by halving", False, "src/device/assembly/stage.zig", "        while (high - low > 1) {\n            const middle = (low + high) / 2;\n            if (layout.offsets[middle].first_cell <= cell_) low = middle else high = middle;\n        }", "        while (low + 1 < high and layout.offsets[low + 1].first_cell <= cell_) low += 1;\n        high = low;"),
     ("The circuit of the question runs", False, "tools/spice.zig", "        defer if (deck.searches()) {", "        defer if (passes.len > 0) {"),
+    # What a card a transistor costs beside alike ones (UC2).
+    ("Small cards of one kernel in one batch", True, "src/frontend/joining.zig", "const whole = 8;", "const whole = 0;"),
+    ("Unlike cards in one vector", True, "src/", ("device/assembly/run.zig|    const is_shared = mixture.has_held or width.lanes() >= kernel.mixture.width and lanes % kernel.mixture.width != 0;", "frontend/cards.zig|const whole_max = 1000;"),
+     ("    const is_shared = width.lanes() > 64 and lanes > 64;", "const whole_max = 1 << 30;")),
+    ("Tables of a small batch kept", True, "src/kernel/mixture.zig", "const ready_max = 64 * 1024;", "const ready_max = 0;"),
+    ("A card held as another's words", True, "src/frontend/cards.zig", "const whole_max = 1000;", "const whole_max = 1 << 30;"),
+    ("One piece without the pool", False, "src/kernel/library.zig", "    if (pieces == 1) return Cut.piece(&.{ .batches = batches, .total = total, .pieces = 1 }, 0, 0);\n", ""),
 ]
 
 

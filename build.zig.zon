@@ -12,7 +12,7 @@
             .hash = "gompute-1.4.0-YJVc1u9XCABbNS2dh8sfuPWORX_ZA35Qhvv0OfKSBIil",
         },
         // VerA 0.23.0 with the core's requests on top (docs/DECISIONS.md VK6,
-        // VK9, VK10, NO3, NO5): branch `claude/straight-line-kernels`, 36 commits over
+        // VK9, VK10, NO3, NO5, UC2): branch `claude/straight-line-kernels`, 36 commits over
         // 0bc0092, the commit ESpice main pins.
         .vera = .{
             .url = "git+https://github.com/Scouren/VerA#f2fa82606516c99ffda39bbe423ac0ed36e14f45",

@@ -53,8 +53,8 @@ pub const Mixture = struct {
     limits_by_card: bool,
 
     /// What the cards of `batch` differ in among their `constants` words from `first_word` on. Slices live in `arena`
-    /// or are the batch's. Asserts that a model which limits by its card's words has them whole. A walk over all cards on one thread: 2,000 instructions a card of BSIM4, 0.3% of a run of
-    /// 10,444 of them. Asserts several cards.
+    /// or are the batch's. One thread walks over all cards: with the rest of `Layout.init` 0.6% of a run of 9,732 of them.
+    /// Asserts several cards, and that a model which limits by its card's words has them whole.
     pub fn init(arena: Allocator, batch: Batch, first_word: usize, constants: usize, limits_by_card: bool) Allocator.Error!Mixture {
         assert(batch.parts.len > 1 and batch.part_of.len == batch.instance_count);
         assert(constants <= constants_max);

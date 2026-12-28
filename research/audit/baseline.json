@@ -24,15 +24,15 @@
    "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
   },
   "typed.step": {
-   "instructions": 2590805478,
-   "memory": 17.70703125,
-   "faults": 3018,
+   "instructions": 2550020816,
+   "memory": 17.3984375,
+   "faults": 2979,
    "counts": {
     "prints": "f032805014b5",
     "exit": 0
    },
    "answers": "5f2620981fb5",
-   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector and a batch (UC2), and a run of one piece goes without the pool, by the merge of unlike-transistors"
   },
   "typed.kit": {
    "instructions": 159712879,
@@ -90,15 +90,15 @@
    "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
   },
   "typed.instants": {
-   "instructions": 3542115791,
-   "memory": 17.90234375,
-   "faults": 2081,
+   "instructions": 3504175691,
+   "memory": 17.8359375,
+   "faults": 2083,
    "counts": {
     "prints": "92bf88a28fd8",
     "exit": 0
    },
    "answers": "35b7df3150b9",
-   "expected": "a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector and a batch (UC2), and a run of one piece goes without the pool, by the merge of unlike-transistors"
   },
   "typed.measured": {
    "instructions": 7253524156,
@@ -211,15 +211,15 @@
    "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
   },
   "typed.names": {
-   "instructions": 23208997,
-   "memory": 17.65234375,
-   "faults": 2334,
+   "instructions": 23549767,
+   "memory": 17.9453125,
+   "faults": 2351,
    "counts": {
     "prints": "b679c1f57ba8",
     "exit": 0
    },
    "answers": "fa83b8bd6741",
-   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector and a batch (UC2), and a run of one piece goes without the pool, by the merge of unlike-transistors"
   },
   "typed.found": {
    "instructions": 6967243208,
@@ -277,15 +277,15 @@
    "expected": "no forecast is told before an operating point (KR12); the answers are the same, the counts are of one line less printed, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
   },
   "typed.opamp_two_stage.op": {
-   "instructions": 1586518,
-   "memory": 18.0,
-   "faults": 2004,
+   "instructions": 1339317,
+   "memory": 17.859375,
+   "faults": 2014,
    "counts": {
     "prints": "55cc9dda8df9",
     "exit": 0
    },
    "answers": "3975f6faa652",
-   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector and a batch (UC2), and a run of one piece goes without the pool, by the merge of unlike-transistors"
   },
   "typed.filter_bank_1k.noise": {
    "instructions": 327880854,
@@ -1607,37 +1607,37 @@
    "expected": "sweeps of a supply on drawn meshes: new, they guard the torn solver (N2, rule 9); the flat one of 48 a side is refused by its trial today and falls to about half when that is mended"
   },
   "typed.unlike": {
-   "instructions": 2855793437,
-   "memory": 88.328125,
-   "faults": 22262,
+   "instructions": 2221481368,
+   "memory": 66.76171875,
+   "faults": 16741,
    "counts": {
     "prints": "c60927e47211",
     "exit": 0
    },
    "answers": "cef2d71a5cc4",
-   "expected": "a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector and a batch (UC2), and a run of one piece goes without the pool, by the merge of unlike-transistors"
   },
   "typed.unlike.dc": {
-   "instructions": 1406889172,
-   "memory": 88.1953125,
-   "faults": 22493,
+   "instructions": 784645432,
+   "memory": 24.35546875,
+   "faults": 5945,
    "counts": {
     "prints": "ef7cef3da2ed",
     "exit": 0
    },
    "answers": "93e1429be61a",
-   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector and a batch (UC2), and a run of one piece goes without the pool, by the merge of unlike-transistors"
   },
   "typed.unlike.sp": {
-   "instructions": 448265797,
-   "memory": 58.9765625,
-   "faults": 15019,
+   "instructions": 380137397,
+   "memory": 39.0703125,
+   "faults": 9691,
    "counts": {
     "prints": "fc1614b18fff",
     "exit": 0
    },
    "answers": "b21bf2fac4b7",
-   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector and a batch (UC2), and a run of one piece goes without the pool, by the merge of unlike-transistors"
   }
  }
 }
