@@ -5,8 +5,8 @@
 //! (the period is the last point's time), the state at t = 0 as the row's
 //! values, whether it converged and its iterations. Two solvers, the plan's
 //! choice (`plan.Steady`): shooting, Newton on `x(T) - x(0) = 0` with the
-//! fixed-grid trapezoid as the flow and the monodromy from its step
-//! sensitivities (`periodic.Flow`, `steady.shooting`), the lanes stepping
+//! fixed-grid trapezoid as the flow and each update from a few products with
+//! its map (`periodic.Flow`, `steady.shooting`), the lanes stepping
 //! together; harmonic balance, Newton on the collocation residual of one
 //! period's `2K + 1` samples, the samples the lanes of one device stage
 //! and each lane solved on its own (`periodic.Balance`). An autonomous
@@ -59,7 +59,7 @@ pub const name = "pss";
 /// R1, R2 and R4, as a transient needs them (A08: an accurate, repeatable
 /// integrator), and R6: harmonic balance's preconditioner factors
 /// `G + jkwC` (A07). R8 is met by recomputing `G` and `C` along the period
-/// (shooting carries the sensitivities, harmonic balance holds its samples).
+/// (shooting keeps them a step, harmonic balance holds its samples).
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians, .index_one, .complex_solves });
 
 /// Device state is held at its committed value through the period: a
@@ -113,10 +113,6 @@ pub const Params = struct {
     /// The source this lane holds constant at `volts`, or `none`.
     source: SourceId = .none,
     volts: f64 = 0,
-    /// How shooting's orbit follows the last step of its start; null leaves
-    /// it to the memory it takes (`shooting.movedBy`), and `Steps.moved`
-    /// says which it was.
-    moved: ?shooting.Moved = null,
 };
 
 /// The least steps of the period in time that decides whether a found one stands.
@@ -206,8 +202,7 @@ pub fn run(
                 const row = table[lanes.parameterRow(first)];
                 var end = first + 1;
                 while (end < lanes.count()) : (end += 1) {
-                    const other = table[lanes.parameterRow(end)];
-                    if (other.steps != row.steps or other.moved != row.moved) break;
+                    if (table[lanes.parameterRow(end)].steps != row.steps) break;
                 }
                 var together = lanes;
                 together.rows = lanes.rows[first..end];
@@ -291,51 +286,49 @@ fn sourcesStray(circuit: *const Circuit, samples: usize, length: f64, share: f64
     } else false;
 }
 
-/// Shooting on every lane at once: one period of the flow, then each
-/// active lane's Newton update, until every lane is settled or failed or
-/// `itl1` periods have run (DECISIONS P2).
+/// Shooting on every lane at once: one period of the flow, then every
+/// active lane's Newton update by products with the period's map, until every
+/// lane is settled or failed or `itl1` periods have run (DECISIONS P2, P17).
 fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
     const site = context.site;
     const count = lanes.count();
     const n: usize = context.system.unknown_count;
+    const plane = n * count;
     const steps = table[lanes.parameterRow(0)].steps;
-    var autonomous = false;
+
+    const gathered = probe.begin(site.io, site.ledger);
+    const memory = try gpa.alloc(f64, 3 * plane + 3 * @as(usize, count));
+    defer gpa.free(memory);
+    var rest = memory;
+    const starts = take(&rest, plane);
+    // Each lane's last step, of its start and of its period as a share: zero until it settles.
+    const last = take(&rest, plane);
+    const last_stretch = take(&rest, count);
+    const mismatch = take(&rest, plane);
+    const periods = take(&rest, count);
+    const totals = take(&rest, count);
+    const settled = try gpa.alloc(u16, count);
+    defer gpa.free(settled);
+    const pinned = try gpa.alloc(u32, count);
+    defer gpa.free(pinned);
     for (0..count) |lane| {
         const row = table[lanes.parameterRow(lane)];
         assert(row.steps == steps);
-        assert(row.moved == table[lanes.parameterRow(0)].moved);
-        autonomous = autonomous or row.oscillator != null;
-    }
-
-    const moved = shooting.movedBy(table[lanes.parameterRow(0)].moved, n, steps);
-    const gathered = probe.begin(site.io, site.ledger);
-    const starts = try gpa.alloc(f64, n * count + (n + 1) * count + 2 * @as(usize, count) + n * n + 3 * (n + 1) + (n + 1) * (n + 1));
-    defer gpa.free(starts);
-    var rest = starts[n * count ..];
-    // Each lane's last step, of its start and then of its period: zero until it settles.
-    const last = take(&rest, (n + 1) * count);
-    const periods = take(&rest, count);
-    const totals = take(&rest, count);
-    const monodromy = take(&rest, n * n);
-    const mismatch = take(&rest, n + 1);
-    const column = take(&rest, n + 1);
-    const delta = take(&rest, n + 1);
-    const matrix = take(&rest, (n + 1) * (n + 1));
-    const settled = try gpa.alloc(u16, count);
-    defer gpa.free(settled);
-    for (0..count) |lane| {
-        const row = table[lanes.parameterRow(lane)];
         periods[lane] = row.period;
+        pinned[lane] = if (row.oscillator) |phase| @intCast(phase.entry.index()) else shooting.driven;
         for (0..n) |unknown| starts[laneIndex(unknown, lane, count)] = startValue(row, outcome, lanes, lane, unknown, n);
     }
     @memset(settled, 0);
     @memset(totals, 0);
     @memset(last, 0);
+    @memset(last_stretch, 0);
+    var update: shooting.Update = try .init(gpa, @intCast(n), pinned);
+    defer update.deinit(gpa);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
     // The flow's step-size planes open their own regions.
-    var flow = try flowOf(T, gpa, context, lanes, table, steps, @intCast(n + @intFromBool(autonomous)), moved == .by_sensitivities);
+    var flow = try flowOf(T, gpa, context, lanes, table, steps, true);
     defer flow.deinit(gpa);
-    try warmUp(T, gpa, context, lanes, table, starts[0 .. n * count], periods, steps);
+    try warmUp(T, gpa, context, lanes, table, starts, periods, steps);
     for (0..count) |lane| {
         const row = table[lanes.parameterRow(lane)];
         if (row.oscillator) |phase| starts[laneIndex(phase.entry.index(), lane, count)] = phase.level;
@@ -344,80 +337,60 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     var active = count;
     for (0..context.accuracy.itl1) |iteration| {
         if (active == 0) break;
-        try flow.period(gpa, context, starts[0 .. n * count], periods);
+        try flow.period(gpa, context, starts, periods);
+        // A lane that is done, or whose period failed, has nothing to solve.
+        for (mismatch, flow.point(steps), starts, 0..) |*miss, end, start, at| miss.* = if (settled[at % count] != 0 or flow.failed[at % count]) 0 else end - start;
+        update.start(mismatch, context.pool, context.width);
+        while (update.running()) update.take(flow.carry(context, periods, update.by, update.stretch, false), context.pool, context.width);
         const converging = probe.begin(site.io, site.ledger);
         for (0..count) |lane| {
             if (settled[lane] != 0) continue;
             totals[lane] += @floatFromInt(flow.iterations[lane]);
-            const row = table[lanes.parameterRow(lane)];
-            const end = flow.point(steps);
-            for (0..n) |i| {
-                mismatch[i] = end[laneIndex(i, lane, count)] - starts[laneIndex(i, lane, count)];
-                for (0..n) |j| monodromy[i * n + j] = flow.sensitivity(j)[laneIndex(i, lane, count)];
-                if (row.oscillator != null) column[i] = flow.sensitivity(n)[laneIndex(i, lane, count)];
-            }
-            var period_step: f64 = 0;
-            const solved = if (row.oscillator) |phase| autonomous_step: {
-                const pinned: shooting.Phase = .{ .entry = @intCast(phase.entry.index()), .level = phase.level };
-                period_step = shooting.autonomousStep(n, monodromy, column[0..n], mismatch[0..n], pinned, matrix, delta) catch break :autonomous_step false;
-                break :autonomous_step true;
-            } else driven_step: {
-                shooting.drivenStep(n, monodromy, mismatch[0..n], matrix[0 .. n * n], delta[0..n]) catch break :driven_step false;
-                break :driven_step true;
-            };
-            if (flow.failed[lane] or !solved) {
+            if (flow.failed[lane] or !std.math.isFinite(update.krylov.estimate[lane])) {
                 settled[lane] = std.math.maxInt(u16);
                 active -= 1;
                 continue;
             }
-            if (within(context, starts, delta[0..n], lane, count) and @abs(period_step) <= context.accuracy.reltol * periods[lane]) {
+            if (update.krylov.converged[lane] and within(context, starts, update.by, lane, count) and @abs(update.stretch[lane]) <= context.accuracy.reltol) {
                 settled[lane] = @intCast(iteration + 1);
                 active -= 1;
                 // Kept apart from the start, which the periods the other lanes still need run from.
-                for (0..n) |i| last[laneIndex(i, lane, count)] = delta[i];
-                last[laneIndex(n, lane, count)] = period_step;
+                for (0..n) |i| last[laneIndex(i, lane, count)] = update.by[laneIndex(i, lane, count)];
+                last_stretch[lane] = update.stretch[lane];
                 continue;
             }
-            for (0..n) |i| starts[laneIndex(i, lane, count)] += delta[i];
-            periods[lane] += period_step;
+            for (0..n) |i| starts[laneIndex(i, lane, count)] += update.by[laneIndex(i, lane, count)];
+            periods[lane] += update.stretch[lane] * periods[lane];
         }
         probe.end(converging, site.io, site.ledger, site.worker, site.query, .converge, count);
     }
 
     // The orbit after the last step of its start and period (DECISIONS SC10).
+    _ = flow.carry(context, periods, last, last_stretch, true);
     const moving = probe.begin(site.io, site.ledger);
-    for (starts[0 .. n * count], last[0 .. n * count]) |*value, change| value.* += change;
-    for (periods, last[n * count ..]) |*length, change| length.* += change;
-    if (moved == .by_sensitivities) flow.moveBy(last[0 .. @as(usize, flow.columns) * count]);
+    for (starts, last) |*value, change| value.* += change;
+    for (periods, last_stretch) |*length, share| length.* += share * length.*;
     probe.end(moving, site.io, site.ledger, site.worker, site.query, .converge, count);
-    var again: ?periodic.Flow(T) = if (moved == .by_period) try rerun(T, gpa, context, lanes, table, starts[0 .. n * count], periods, steps) else null;
-    defer if (again) |*period| period.deinit(gpa);
-    if (again) |*period| for (settled, totals, period.failed, period.iterations) |*mark, *total, failed, iterations| {
-        if (failed) mark.* = std.math.maxInt(u16);
-        total.* += @floatFromInt(iterations);
-    };
-    const orbit = if (again) |*period| period else &flow;
     const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |session_row, lane| {
         const row_index = session_row.index();
         const runs: u32 = if (settled[lane] == 0 or settled[lane] == std.math.maxInt(u16)) context.accuracy.itl1 else settled[lane];
         outcome.converged[row_index] = settled[lane] != 0 and settled[lane] != std.math.maxInt(u16);
         outcome.iterations[row_index] = @intCast(@min(runs, std.math.maxInt(u16)));
-        outcome.steps[row_index] = .{ .moved = moved, .accepted = (runs + @intFromBool(moved == .by_period)) * steps, .iterations = @intFromFloat(totals[lane]), .factors = @intFromFloat(totals[lane]), .restamps = runs };
+        outcome.steps[row_index] = .{ .accepted = runs * steps, .iterations = @intFromFloat(totals[lane]), .factors = @intFromFloat(totals[lane]), .restamps = runs };
         for (0..n) |unknown| outcome.values[row_index * n + unknown] = starts[laneIndex(unknown, lane, count)];
         const waveform = &outcome.waveforms[row_index];
         for (0..steps + 1) |step| {
             const time = periods[lane] * @as(f64, @floatFromInt(step)) / @as(f64, @floatFromInt(steps));
-            try waveform.append(gpa, time, orbit.point(step), lane, count);
+            try waveform.append(gpa, time, flow.point(step), lane, count);
         }
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * (steps + 1) * (n + 1) * @sizeOf(f64));
 }
 
-/// The flow of `lanes`, `steps` a period, each row's source held at its volts; with `columns` of sensitivities, `kept` at every
-/// step. Caller owns it.
-fn flowOf(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, steps: u32, columns: u32, kept: bool) Allocator.Error!periodic.Flow(T) {
-    var flow: periodic.Flow(T) = try .init(gpa, context, lanes.count(), steps, columns, kept);
+/// The flow of `lanes`, `steps` a period, each row's source held at its volts; `mapped` where its map is asked for. Caller owns it.
+fn flowOf(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, steps: u32, mapped: bool) Allocator.Error!periodic.Flow(T) {
+    var flow: periodic.Flow(T) = try .init(gpa, context, lanes.count(), steps, mapped);
     for (0..lanes.count()) |lane| {
         const row = table[lanes.parameterRow(lane)];
         if (row.source != .none) flow.hold(lane, @intCast(row.source.index()), row.volts);
@@ -425,10 +398,9 @@ fn flowOf(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
     return flow;
 }
 
-/// One period of the flow from `starts` over `periods`, without
-/// sensitivities: the orbit of a start that has moved. Caller owns the flow.
+/// One period of the flow from `starts` over `periods`, without its map. Caller owns the flow.
 fn rerun(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, starts: []const f64, periods: []const f64, steps: u32) Allocator.Error!periodic.Flow(T) {
-    var flow = try flowOf(T, gpa, context, lanes, table, steps, 0, false);
+    var flow = try flowOf(T, gpa, context, lanes, table, steps, false);
     errdefer flow.deinit(gpa);
     try flow.period(gpa, context, starts, periods);
     return flow;
@@ -500,7 +472,7 @@ fn warmUp(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
     var most: u16 = 0;
     for (0..count) |lane| most = @max(most, table[lanes.parameterRow(lane)].settle);
     if (most == 0) return;
-    var flow = try flowOf(T, gpa, context, lanes, table, steps, 0, false);
+    var flow = try flowOf(T, gpa, context, lanes, table, steps, false);
     defer flow.deinit(gpa);
     for (0..most) |period| {
         try flow.period(gpa, context, starts, periods);
@@ -529,11 +501,12 @@ fn startValue(row: Params, outcome: registry.analysis.Outcome, lanes: registry.a
     };
 }
 
-/// Whether lane `lane`'s update `delta` passes SPICE's test against its start.
-fn within(context: anytype, starts: []const f64, delta: []const f64, lane: usize, count: u32) bool {
+/// Whether lane `lane`'s update `by` passes SPICE's test against its start.
+fn within(context: anytype, starts: []const f64, by: []const f64, lane: usize, count: u32) bool {
     const accuracy = context.accuracy;
-    for (delta, 0..) |change, unknown| {
+    for (0..starts.len / count) |unknown| {
         const value = starts[laneIndex(unknown, lane, count)];
+        const change = by[laneIndex(unknown, lane, count)];
         const floor = if (context.system.voltage[unknown]) accuracy.vntol else accuracy.abstol;
         if (!rowWithin(core.lanes.Lanes(f64, 1), value, value + change, floor, accuracy.reltol)) return false;
     }

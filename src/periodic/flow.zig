@@ -1,7 +1,7 @@
-//! The shooting flow: one period of the transient on a fixed grid, with
-//! the derivatives of its end state. A lane batch's start states, periods
-//! and step count in; per lane the orbit's points, the end state, the
-//! monodromy matrix `M = dx(T)/dx(0)` (one column per unknown) and, for an
+//! The shooting flow: one period of the transient on a fixed grid, and how
+//! its end moves with its start. A lane batch's start states, periods
+//! and step count in; per lane the orbit's points, the end state, and
+//! products with the period map `M = dx(T)/dx(0)` and, for an
 //! autonomous circuit, `dx(T)/dT` out. The trapezoid in charge form after
 //! an opening step of TR-BDF2 (below), the
 //! transient's own pieces (the technique's companion assembly, the device
@@ -11,13 +11,14 @@
 //! the state alone: its rate is `b(0) - f(x(0))` on every row with a charge
 //! (zero elsewhere), as the collection's `tran` starts, so the map `x(0) ->
 //! x(T)` is a function of `x(0)` and its fixed point a periodic orbit of
-//! the discrete flow. Its derivative is the same recursion on the
-//! sensitivities, with each step's own factor (Newton's last, at the
-//! point before its last step, which the orbit takes: SC10): `(G + wC) X_(k+1) =
-//! w C_k X_k + Q'_k`, `Q'_(k+1) = w C_(k+1) X_(k+1) - w C_k X_k - Q'_k`;
-//! the period's column adds the weight's own derivative, `dw/dT = -w/T`.
-//! Where asked, every step's `X` is kept, so that shooting's last step, a
-//! move of the start, moves the whole orbit and no other period is run (SC10).
+//! the discrete flow. Where asked, every solve of the period keeps its
+//! matrix (Newton's last, at the point before its last step, which the orbit
+//! takes: SC10) and its `C`, and the period ends with all of them factored, the lanes of
+//! one replay. How a small move `X_0` of the start goes on is then the same
+//! recursion, one solve a step: `(G + wC) X_(k+1) = w C_k X_k + Q'_k`,
+//! `Q'_(k+1) = w C_(k+1) X_(k+1) - w C_k X_k - Q'_k`; a move of the period adds
+//! the weight's own derivative, `dw/dT = -w/T`. The same sweep moves the whole
+//! orbit with shooting's last step, and no other period is run (SC10, P17).
 //! The first step is TR-BDF2: the trapezoid to `gamma h`, then Gear-2 to
 //! `h`, both of weight `w = 2 / (gamma h)`. The trapezoid alone multiplies
 //! a mode much faster than the step, or the current of a capacitor across
@@ -34,13 +35,12 @@
 //!
 //! Contents:
 //! - `pub fn Flow(comptime T: type) type`: one lane batch's flow on technique `T`.
-//!     - `pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, columns: u32, kept: bool) Allocator.Error!Self`
+//!     - `pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, mapped: bool) Allocator.Error!Self`
 //!     - `pub fn deinit(flow: *Self, gpa: Allocator) void`
 //!     - `pub fn hold(flow: *Self, lane: usize, source: u32, volts: f64) void`
 //!     - `pub fn period(flow: *Self, gpa: Allocator, context: anytype, starts: []const f64, periods: []const f64) Allocator.Error!void`
-//!     - `pub fn moveBy(flow: *Self, by: []const f64) void`
+//!     - `pub fn carry(flow: *Self, context: anytype, periods: []const f64, by: []const f64, stretch: []const f64, moves: bool) []const f64`
 //!     - `pub fn point(flow: *const Self, step: usize) []const f64`
-//!     - `pub fn sensitivity(flow: *const Self, column: usize) []const f64`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -52,6 +52,7 @@ const probe = @import("probe");
 const assembly = @import("assembly");
 const laneIndex = core.lanes.laneIndex;
 const direct = solver.linear.direct;
+const sparse_lu = solver.linear.sparse_lu;
 const newton = solver.nonlinear.newton;
 const companion = solver.integrate.companion;
 const published = solver.integrate.published;
@@ -65,10 +66,6 @@ const gamma: f64 = 2.0 - std.math.sqrt2;
 /// formula, `q'_1 = w (q_1 - q_g) - share w (q_g - q_0)`.
 const opening_share: f64 = (1 - gamma) / 2;
 
-/// What one solve moves over: a whole step, or the trapezoid stage that
-/// opens the first one, after which Gear-2 ends it.
-const Move = enum { opening, step };
-
 /// One lane batch's shooting flow on technique `T`. `context` names the
 /// circuit, its layout, the technique's system, the linear solver's
 /// symbolic part, the accuracy options, the pool, the width and the site,
@@ -77,8 +74,6 @@ pub fn Flow(comptime T: type) type {
     return struct {
         lane_count: u32,
         steps: u32,
-        /// Sensitivity columns: none, one per unknown, or one more for the period.
-        columns: u32,
         /// The iterate: every unknown, then ground at zero.
         x: []f64,
         /// Every point of the period, `steps + 1` planes of `n` unknowns.
@@ -91,11 +86,6 @@ pub fn Flow(comptime T: type) type {
         /// linearised at, with ground, and the charges that moves (`T.moveTo`).
         update: []f64,
         moved: []f64,
-        /// Per column: the sensitivity `X`, its charges `C X`, and their rate `Q'`.
-        sensitivities: []f64,
-        /// Every column's `X` at every point of the period, `steps + 1` times
-        /// `columns` planes; empty where they are not kept.
-        paths: []f64,
         weights: []f64,
         times: []f64,
         held_volts: []f64,
@@ -116,28 +106,49 @@ pub fn Flow(comptime T: type) type {
         planes: T.Planes,
         numeric: direct.Numeric,
         state: newton.State,
+        map: ?Map = null,
 
         const Self = @This();
 
+        /// What `carry` reads of the last period.
+        const Map = struct {
+            /// Whether the matrix hangs on the step's weight alone: two for the period, else one a solve.
+            linear: bool,
+            memory: []f64,
+            /// Each matrix the period was solved with, `[slot * lanes + placeOf(at) * lane_count + lane]`, and their factors.
+            matrices: []f64,
+            numeric: sparse_lu.Numeric,
+            /// A right-hand side beside the others', as a lane's solve reads it.
+            sides: []f64,
+            /// `G` at the start, `C` there and then at each matrix, one plane after the other.
+            conductance: []f64,
+            capacitances: []f64,
+            /// The charge each solve moved, a plane a solve.
+            changes: []f64,
+            /// The weights of the past in a solve: of the charges, of `changes` and of the rate.
+            pulls: [3][]f64,
+
+            /// Where the matrix of the period's solve `at` lies: a linear circuit's first two solves weigh `C` alike, and all others do.
+            fn placeOf(map: Map, at: usize) usize {
+                return if (map.linear) @min(at / 2, 1) else at;
+            }
+        };
+
         /// Allocates a flow of `steps` steps a period over `lane_count`
-        /// lanes carrying `columns` sensitivity columns, `kept` at every step
-        /// for `moveBy` or not (`steady.shooting.movedBy`), and stamps the
+        /// lanes, `mapped` where `carry` will be asked for, and stamps the
         /// step-size planes once. Caller owns it and must `deinit` it.
         /// Errors: `OutOfMemory`, with nothing left allocated.
-        /// Asserts at least one step and lane and at most `n + 1` columns.
-        pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, columns: u32, kept: bool) Allocator.Error!Self {
+        /// Asserts at least one step and lane.
+        pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, mapped: bool) Allocator.Error!Self {
             const system = context.system;
             const n: usize = system.unknown_count;
             const plane = n * lane_count;
             assert(steps >= 1);
             assert(lane_count >= 1);
-            assert(columns <= n + 1);
             var flow: Self = undefined;
             flow.lane_count = lane_count;
             flow.steps = steps;
-            flow.columns = columns;
-            const points: usize = if (kept) @as(usize, steps) + 1 else 0;
-            const memory = try gpa.alloc(f64, 2 * (plane + lane_count) + (@as(usize, steps) + 1) * plane + 7 * plane + (3 + points) * columns * plane + 3 * @as(usize, lane_count));
+            const memory = try gpa.alloc(f64, 2 * (plane + lane_count) + (@as(usize, steps) + 1) * plane + 7 * plane + 3 * @as(usize, lane_count));
             errdefer gpa.free(memory);
             var rest = memory;
             flow.x = take(&rest, plane + lane_count);
@@ -145,8 +156,6 @@ pub fn Flow(comptime T: type) type {
             flow.orbit = take(&rest, (@as(usize, steps) + 1) * plane);
             for (&flow.charges) |*charges| charges.* = take(&rest, plane);
             inline for (.{ "rate", "history", "rhs", "base", "moved" }) |field| @field(flow, field) = take(&rest, plane);
-            flow.sensitivities = take(&rest, 3 * @as(usize, columns) * plane);
-            flow.paths = take(&rest, points * columns * plane);
             inline for (.{ "weights", "times", "held_volts" }) |field| @field(flow, field) = take(&rest, lane_count);
             assert(rest.len == 0);
             const counters = try gpa.alloc(u32, 2 * @as(usize, lane_count));
@@ -170,6 +179,11 @@ pub fn Flow(comptime T: type) type {
             errdefer flow.planes.deinit(gpa);
             flow.numeric = try .init(gpa, context.linear, lane_count);
             errdefer flow.numeric.deinit(gpa);
+            flow.map = if (mapped) try mapOf(gpa, context, lane_count, steps) else null;
+            errdefer if (flow.map) |*map| {
+                map.numeric.deinit(gpa);
+                gpa.free(map.memory);
+            };
             flow.state = try .init(gpa, lane_count, context.accuracy.itl4);
             @memset(flow.held, std.math.maxInt(u32));
             @memset(flow.held_volts, 0);
@@ -190,6 +204,10 @@ pub fn Flow(comptime T: type) type {
         pub fn deinit(flow: *Self, gpa: Allocator) void {
             const lanes = flow.lane_count;
             flow.state.deinit(gpa);
+            if (flow.map) |*map| {
+                map.numeric.deinit(gpa);
+                gpa.free(map.memory);
+            }
             flow.numeric.deinit(gpa);
             flow.planes.deinit(gpa);
             flow.stage.deinit(gpa);
@@ -198,7 +216,7 @@ pub fn Flow(comptime T: type) type {
             gpa.free(flow.volts);
             gpa.free(flow.failed.ptr[0 .. 2 * @as(usize, lanes) + flow.charge_rows.len]);
             gpa.free(flow.held.ptr[0 .. 2 * @as(usize, lanes)]);
-            gpa.free(flow.x.ptr[0 .. 2 * flow.x.len + flow.orbit.len + 7 * flow.rate.len + flow.sensitivities.len + flow.paths.len + 3 * @as(usize, lanes)]);
+            gpa.free(flow.x.ptr[0 .. 2 * flow.x.len + flow.orbit.len + 7 * flow.rate.len + 3 * @as(usize, lanes)]);
             flow.* = undefined;
         }
 
@@ -211,13 +229,10 @@ pub fn Flow(comptime T: type) type {
         }
 
         /// Integrates one period of `periods[lane]` seconds from every
-        /// lane's start state (`starts`, one plane of `n` unknowns) and
-        /// carries the sensitivity columns: column `j < n` starts at the
-        /// unit vector `e_j`, column `n` (the period's) at zero. Afterwards
-        /// `point(step)` is the orbit, `point(steps)` the end state,
-        /// `sensitivity(j)` column `j` of `dx(T)` per lane, and `failed`
-        /// the lanes whose step Newton did not converge. Errors:
-        /// `OutOfMemory` (a sparse lane's fallback factor).
+        /// lane's start state (`starts`, one plane of `n` unknowns). Afterwards
+        /// `point(step)` is the orbit, `point(steps)` the end state, and `failed`
+        /// the lanes whose step Newton did not converge; a mapped flow is ready
+        /// for `carry`. Errors: `OutOfMemory` (a sparse lane's fallback factor).
         /// Asserts one start plane and one positive period per lane.
         pub fn period(flow: *Self, gpa: Allocator, context: anytype, starts: []const f64, periods: []const f64) Allocator.Error!void {
             const system = context.system;
@@ -247,34 +262,69 @@ pub fn Flow(comptime T: type) type {
                 const at = laneIndex(row, lane, lanes);
                 flow.rate[at] = if (flow.charge_rows[row]) -flow.planes.residual[at] else 0;
             };
-            flow.startSensitivities(context);
-            flow.keep(0);
-            probe.end(started, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, flow.columns) * plane);
+            if (flow.map) |*map| {
+                @memcpy(map.conductance, flow.planes.jacobian);
+                @memcpy(map.capacitances[0..flow.planes.capacitance.len], flow.planes.capacitance);
+            }
+            @memcpy(flow.orbit[0..plane], flow.x[0..plane]);
+            probe.end(started, site.io, site.ledger, site.worker, site.query, .assemble, plane);
 
-            for (0..flow.steps) |step| {
-                if (step == 0) try flow.advance(gpa, context, periods, gamma, .opening);
-                if (step == 1) flow.weigh(context, periods, 1);
-                try flow.advance(gpa, context, periods, @floatFromInt(step + 1), .step);
+            for (0..@as(usize, flow.steps) + 1) |at| {
+                if (at == 2) flow.weigh(context, periods, 1);
+                try flow.advance(gpa, context, periods, at);
+                if (at == 0) continue;
                 const kept = probe.begin(site.io, site.ledger);
-                flow.keep(step + 1);
-                probe.end(kept, site.io, site.ledger, site.worker, site.query, .commit_snapshot, (plane + flow.paths.len / (@as(u64, flow.steps) + 1)) * @sizeOf(f64));
+                @memcpy(flow.orbit[at * plane ..][0..plane], flow.x[0..plane]);
+                probe.end(kept, site.io, site.ledger, site.worker, site.query, .commit_snapshot, plane * @sizeOf(f64));
+            }
+            if (flow.map) |*map| {
+                const factored = probe.begin(site.io, site.ledger);
+                const pairs = try sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &map.numeric, map.matrices, .of(context.accuracy), gpa, context.pool, context.width);
+                probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
             }
         }
 
-        /// Moves the last period's orbit with its start: `by` holds one plane
-        /// of `n` unknowns by which each lane's start moves, then, with a
-        /// period's column, by how much its period does. Every point moves
-        /// along its own sensitivities; nothing is evaluated.
-        /// Asserts one plane a column, and that the sensitivities were kept.
-        pub fn moveBy(flow: *Self, by: []const f64) void {
+        /// Where the last period's end goes when its start goes by `by`, one plane
+        /// of `n` unknowns, and lane `l`'s period by `stretch[l]` of itself:
+        /// `M by + T dx(T)/dT stretch`, to first order. One sweep through the period, a
+        /// solve a step. With `moves` every point of the orbit goes along.
+        /// The result is the flow's until its next call. Allocates nothing.
+        /// Asserts a mapped flow, the periods of its last `period` and the sizes.
+        pub fn carry(flow: *Self, context: anytype, periods: []const f64, by: []const f64, stretch: []const f64, moves: bool) []const f64 {
+            const capacitance = context.system.capacitance.pattern;
+            const map = &flow.map.?;
             const lanes = flow.lane_count;
             const plane = flow.x.len - lanes;
-            assert(by.len == @as(usize, flow.columns) * lanes);
-            assert(flow.paths.len == (@as(usize, flow.steps) + 1) * flow.columns * plane);
-            for (0..flow.steps + 1) |step| for (0..flow.columns) |j| {
-                const slope = flow.paths[(step * flow.columns + j) * plane ..][0..plane];
-                for (flow.orbit[step * plane ..][0..plane], slope, 0..) |*value, x, index| value.* += x * by[laneIndex(j, index % lanes, lanes)];
+            const c_plane = flow.planes.capacitance.len;
+            assert(by.len == plane and stretch.len == lanes and periods.len == lanes);
+            const site = context.site;
+            const carried = probe.begin(site.io, site.ledger);
+            // The start: the charge `C by` and the rate `-G by` on the charge rows.
+            solver.linear.apply(capacitance, map.capacitances[0..c_plane], by, flow.charges[0], lanes, context.pool, context.width);
+            solver.linear.apply(context.system.conductance.pattern, map.conductance, by, flow.rate, lanes, context.pool, context.width);
+            for (flow.charge_rows, 0..) |has, row| for (flow.rate[row * lanes ..][0..lanes]) |*rate| {
+                rate.* = if (has) -rate.* else 0;
             };
+            if (moves) add(flow.orbit[0..plane], by);
+            for (0..@as(usize, flow.steps) + 1) |at| {
+                if (at == 0 or at == 2) for (periods, stretch, flow.weights, map.pulls[0], map.pulls[1]) |length, share, *weight, *of_charge, *of_change| {
+                    weight.* = flow.weightOf(length, if (at == 0) gamma else 1);
+                    of_charge.* = -weight.*;
+                    of_change.* = -weight.* * share;
+                };
+                const place = map.placeOf(at);
+                const change = map.changes[at * plane ..][0..plane];
+                companion.history(context.pool, context.width, .{ map.pulls[0], map.pulls[1], map.pulls[2] }, .{ flow.charges[0], change, flow.rate }, flow.history);
+                flow.solveAt(place);
+                solver.linear.apply(capacitance, map.capacitances[(place + 1) * c_plane ..][0..c_plane], flow.rhs, flow.charges[1], lanes, context.pool, context.width);
+                if (at == 0) {
+                    for (flow.rate, flow.charges[1], flow.charges[0], change, 0..) |*rate, new, old, moved, index| rate.* = opening_share * flow.weights[index % lanes] * (new - old - stretch[index % lanes] * moved);
+                } else companion.rate(context.pool, context.width, flow.weights, flow.charges[1], flow.history, flow.rate);
+                std.mem.swap([]f64, &flow.charges[0], &flow.charges[1]);
+                if (moves and at > 0) add(flow.orbit[at * plane ..][0..plane], flow.rhs);
+            }
+            probe.end(carried, site.io, site.ledger, site.worker, site.query, .solve, (@as(u64, flow.steps) + 1) * lanes);
+            return flow.rhs;
         }
 
         /// The orbit's point `step` (0 the start, `steps` the end), every lane.
@@ -284,20 +334,52 @@ pub fn Flow(comptime T: type) type {
             return flow.orbit[step * plane ..][0..plane];
         }
 
-        /// Sensitivity column `column` of the end state, every lane.
-        pub fn sensitivity(flow: *const Self, column: usize) []const f64 {
-            assert(column < flow.columns);
-            const plane = flow.x.len - flow.lane_count;
-            return flow.sensitivities[3 * column * plane ..][0..plane];
-        }
-
         // ---- private ----
 
-        /// Keeps the iterate and every column's `X` as the period's point `step`.
-        fn keep(flow: *Self, step: usize) void {
-            const plane = flow.x.len - flow.lane_count;
-            @memcpy(flow.orbit[step * plane ..][0..plane], flow.x[0..plane]);
-            if (flow.paths.len != 0) for (0..flow.columns) |j| @memcpy(flow.paths[(step * flow.columns + j) * plane ..][0..plane], flow.sensitivity(j));
+        /// Room for a period of `steps` steps. Caller frees `memory` and the factors.
+        fn mapOf(gpa: Allocator, context: anytype, lane_count: u32, steps: u32) Allocator.Error!Map {
+            const n: usize = context.system.unknown_count;
+            const solves = @as(usize, steps) + 1;
+            const linear = context.circuit.isLinear();
+            const lanes = (if (linear) @min(2, solves) else solves) * lane_count;
+            const g: usize = context.system.conductance.pattern.slotCount();
+            const c: usize = context.system.capacitance.pattern.slotCount();
+            const memory = try gpa.alloc(f64, (g + n + c) * lanes + (g + c + solves * n + 3) * lane_count);
+            errdefer gpa.free(memory);
+            var rest = memory;
+            var map: Map = .{
+                .linear = linear,
+                .memory = memory,
+                .matrices = take(&rest, g * lanes),
+                .sides = take(&rest, n * lanes),
+                .conductance = take(&rest, g * lane_count),
+                .capacitances = take(&rest, c * (lanes + lane_count)),
+                .changes = take(&rest, solves * n * lane_count),
+                .pulls = undefined,
+                .numeric = try .init(gpa, @intCast(lanes)),
+            };
+            for (&map.pulls) |*pull| pull.* = take(&rest, lane_count);
+            assert(rest.len == 0);
+            @memset(map.pulls[2], -1);
+            return map;
+        }
+
+        /// `rhs` becomes what the matrix at `place` solves `-history` to, each lane beside the other matrices' lanes.
+        fn solveAt(flow: *Self, place: usize) void {
+            const map = &flow.map.?;
+            const lanes = flow.lane_count;
+            const stride = map.numeric.lane_count;
+            for (0..lanes) |lane| {
+                const beside = place * lanes + lane;
+                for (0..flow.rhs.len / lanes) |row| map.sides[laneIndex(row, beside, stride)] = -flow.history[laneIndex(row, lane, lanes)];
+                sparse_lu.solveLane(.direct, &map.numeric, @intCast(beside), map.sides);
+                for (0..flow.rhs.len / lanes) |row| flow.rhs[laneIndex(row, lane, lanes)] = map.sides[laneIndex(row, beside, stride)];
+            }
+        }
+
+        /// The weight `2 / (fraction h)` of a step `h` of a period `length`.
+        fn weightOf(flow: *const Self, length: f64, fraction: f64) f64 {
+            return 2 * @as(f64, @floatFromInt(flow.steps)) / (fraction * length);
         }
 
         /// Sets the weight `2 / (fraction h)` of every lane's step `h` and
@@ -306,24 +388,28 @@ pub fn Flow(comptime T: type) type {
             assert(fraction > 0 and fraction <= 1);
             const site = context.site;
             const stamped = probe.begin(site.io, site.ledger);
-            for (periods, flow.weights) |length, *weight| weight.* = 2 * @as(f64, @floatFromInt(flow.steps)) / (fraction * length);
+            for (periods, flow.weights) |length, *weight| weight.* = flow.weightOf(length, fraction);
             T.stampCompanion(context.system, &flow.planes, flow.weights, flow.jacobian_step, context.pool, context.width);
             probe.end(stamped, site.io, site.ledger, site.worker, site.query, .stamp_linear, flow.jacobian_step.len);
         }
 
-        /// Solves for the point `position` steps into the period and moves
-        /// the charges, the rate and every sensitivity column there.
-        fn advance(flow: *Self, gpa: Allocator, context: anytype, periods: []const f64, position: f64, move: Move) Allocator.Error!void {
+        /// Solves for the point `at` steps into the period, or, for zero, for the
+        /// trapezoid stage that opens the first one, after which Gear-2 ends it, and
+        /// moves the charges and the rate there. A flow with its map keeps the solve.
+        fn advance(flow: *Self, gpa: Allocator, context: anytype, periods: []const f64, at: usize) Allocator.Error!void {
             const system = context.system;
             const site = context.site;
             const lanes = flow.lane_count;
             const plane = flow.x.len - lanes;
-            assert(position > 0);
+            const position = if (at == 0) gamma else @as(f64, @floatFromInt(at));
             for (flow.times, periods) |*time, length| time.* = position * length / @as(f64, @floatFromInt(flow.steps));
             flow.stampSources(context, site);
             // History `-w q_k - q'_k`: the trapezoid's previous and slope weights.
             const assembled = probe.begin(site.io, site.ledger);
-            for (flow.history, flow.charges[0], flow.rate, 0..) |*h, charge, rate, at| h.* = -flow.weights[at % lanes] * charge - rate;
+            for (0..plane / lanes) |row| {
+                const first = row * lanes;
+                for (flow.history[first..][0..lanes], flow.charges[0][first..][0..lanes], flow.rate[first..][0..lanes], flow.weights) |*h, charge, rate, weight| h.* = -weight * charge - rate;
+            }
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, plane);
             try flow.solve(gpa, context);
             const measured = probe.begin(site.io, site.ledger);
@@ -332,17 +418,20 @@ pub fn Flow(comptime T: type) type {
             for (flow.settled, flow.state.verdicts) |*moves, verdict| moves.* = verdict == .converged;
             _ = published.stepsOf(flow.rhs, flow.settled, flow.update);
             T.moveTo(system, context.circuit, context.layout, &flow.stage, &flow.planes, flow.update, flow.x[0..plane], flow.charges[1], flow.moved, context.pool, context.width);
-            switch (move) {
-                .opening => for (flow.rate, flow.charges[1], flow.charges[0], 0..) |*rate, new, old, at| {
-                    rate.* = opening_share * flow.weights[at % lanes] * (new - old);
-                },
-                .step => companion.rate(context.pool, context.width, flow.weights, flow.charges[1], flow.history, flow.rate),
+            if (at == 0) {
+                for (flow.rate, flow.charges[1], flow.charges[0], 0..) |*rate, new, old, index| rate.* = opening_share * flow.weights[index % lanes] * (new - old);
+            } else companion.rate(context.pool, context.width, flow.weights, flow.charges[1], flow.history, flow.rate);
+            if (flow.map) |*map| {
+                const place = map.placeOf(at);
+                const c_plane = flow.planes.capacitance.len;
+                for (0..lanes) |lane| for (0..flow.planes.jacobian.len / lanes) |slot| {
+                    map.matrices[laneIndex(slot, place * lanes + lane, map.numeric.lane_count)] = flow.planes.jacobian[laneIndex(slot, lane, lanes)];
+                };
+                @memcpy(map.capacitances[(place + 1) * c_plane ..][0..c_plane], flow.planes.capacitance);
+                for (map.changes[at * plane ..][0..plane], flow.charges[1], flow.charges[0]) |*change, new, old| change.* = new - old;
             }
-            probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, lanes);
-            const carried = probe.begin(site.io, site.ledger);
-            try flow.carry(gpa, context, periods, move);
             std.mem.swap([]f64, &flow.charges[0], &flow.charges[1]);
-            probe.end(carried, site.io, site.ledger, site.worker, site.query, .solve, @as(u64, flow.columns) * lanes);
+            probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, lanes);
         }
 
         /// Every source at each lane's time, over the base offset (`stamp_linear`).
@@ -352,34 +441,6 @@ pub fn Flow(comptime T: type) type {
             waveform.steadyValuesAt(sources.shapes, sources.parameter_starts, sources.parameters, flow.times, flow.held, flow.held_volts, flow.volts);
             T.stampSources(context.system, &flow.planes, flow.base, flow.volts);
             probe.end(scope, site.io, site.ledger, site.worker, site.query, .stamp_linear, flow.volts.len);
-        }
-
-        /// Column `j`'s three planes: `X`, `C X`, `Q'`.
-        fn planesOf(flow: *Self, j: usize) [3][]f64 {
-            const plane = flow.x.len - flow.lane_count;
-            const first = 3 * j * plane;
-            return .{ flow.sensitivities[first..][0..plane], flow.sensitivities[first + plane ..][0..plane], flow.sensitivities[first + 2 * plane ..][0..plane] };
-        }
-
-        /// The columns at the start: `X = e_j`, `C X = C e_j`, `Q' = -G e_j`
-        /// on the charge rows (the start's rate is `b - f(x)`); the
-        /// period's column at zero.
-        fn startSensitivities(flow: *Self, context: anytype) void {
-            const n: usize = context.system.unknown_count;
-            const lanes = flow.lane_count;
-            for (0..flow.columns) |j| {
-                const planes = flow.planesOf(j);
-                @memset(planes[0], 0);
-                if (j == n) {
-                    @memset(planes[1], 0);
-                    @memset(planes[2], 0);
-                    continue;
-                }
-                for (0..lanes) |lane| planes[0][laneIndex(j, lane, lanes)] = 1;
-                solver.linear.apply(context.system.capacitance.pattern, flow.planes.capacitance, planes[0], planes[1], lanes, context.pool, context.width);
-                solver.linear.apply(context.system.conductance.pattern, flow.planes.jacobian, planes[0], planes[2], lanes, context.pool, context.width);
-                for (planes[2], 0..) |*rate, at| rate.* = if (flow.charge_rows[at / lanes]) -rate.* else 0;
-            }
         }
 
         /// One step's Newton solve on every lane, each limited to `itl4`,
@@ -432,34 +493,11 @@ pub fn Flow(comptime T: type) type {
                 solver.nonlinear.balance.refuse(flow.room, context, .{ .lanes = lanes, .x = flow.x, .planes = &flow.planes, .cells = flow.stage.cells, .residual = flow.planes.residual }, &flow.state, flow.rhs, lane);
             }
         }
-
-        /// Moves every sensitivity column one step on the step's factor
-        /// (Newton's last) and `C` where it was linearised; the
-        /// derivative of the rate `advance` leaves after the same move.
-        fn carry(flow: *Self, gpa: Allocator, context: anytype, periods: []const f64, move: Move) Allocator.Error!void {
-            const n: usize = context.system.unknown_count;
-            const lanes = flow.lane_count;
-            // An opening's rate is a share of `w (q_g - q_0)` and holds no old rate.
-            const kept: f64, const share: f64 = switch (move) { .opening => .{ 0, opening_share }, .step => .{ 1, 1 } };
-            for (0..flow.columns) |j| {
-                const x, const cx, const rate = flow.planesOf(j);
-                for (flow.rhs, cx, rate, 0..) |*b, charge, slope, at| b.* = flow.weights[at % lanes] * charge + slope;
-                // The period's column: `dw/dT (q_(k+1) - q_k)` moved to the right-hand
-                // side, `dw/dT = -w/T` with the step `T / steps`.
-                if (j == n) for (flow.rhs, flow.charges[1], flow.charges[0], 0..) |*b, new, old, at| {
-                    b.* += flow.weights[at % lanes] / periods[at % lanes] * (new - old);
-                };
-                try direct.solve(context.linear, &flow.numeric, flow.rhs, gpa, context.pool, context.width);
-                @memcpy(x, flow.rhs);
-                // `Q'_(k+1) = w C X_(k+1) - (w C X_k + Q'_k)`, the old sum still in `rate + w cx`.
-                for (rate, cx, 0..) |*slope, charge, at| slope.* = -(flow.weights[at % lanes] * charge + kept * slope.*);
-                solver.linear.apply(context.system.capacitance.pattern, flow.planes.capacitance, x, cx, lanes, context.pool, context.width);
-                for (rate, cx, 0..) |*slope, charge, at| slope.* += flow.weights[at % lanes] * charge;
-                if (j == n) for (rate, flow.charges[1], flow.charges[0], 0..) |*slope, new, old, at| {
-                    slope.* -= flow.weights[at % lanes] / periods[at % lanes] * (new - old);
-                };
-                for (rate) |*slope| slope.* *= share;
-            }
-        }
     };
+}
+
+// ---- private ----
+
+fn add(values: []f64, more: []const f64) void {
+    for (values, more) |*value, x| value.* += x;
 }

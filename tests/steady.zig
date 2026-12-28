@@ -77,6 +77,11 @@ fn sample(result: core.Result, point: usize, unknown: usize) f64 {
     return result.data[point * result.varnames.len + 1 + unknown];
 }
 
+/// The time constant of mode `mode` of `modes`: from a tenth of `period` up over `decades`, evenly by the logarithm.
+fn constantOf(period: f64, mode: usize, modes: usize, decades: f64) f64 {
+    return 0.1 * period * std.math.pow(f64, 10, decades * @as(f64, @floatFromInt(mode)) / @as(f64, @floatFromInt(modes - 1)));
+}
+
 fn time(result: core.Result, point: usize) f64 {
     return result.data[point * result.varnames.len];
 }
@@ -103,8 +108,8 @@ test "shooting reaches the collection's driven orbit, point by point" {
     // Oracle: s06_pss.py's shooting run (100 steps, the first TR-BDF2 as the fixture's
     // generator writes it, the rest the script's trapezoid, Newton to 1e-13, the
     // monodromy by central differences), its converged orbit through the fixture. The
-    // core shoots on every unknown from the operating point at t = 0 with the step
-    // sensitivities; the orbit is the same discrete one, so the two agree to Newton's
+    // core shoots on every unknown from the operating point at t = 0 by products with the
+    // period map; the orbit is the same discrete one, so the two agree to Newton's
     // tolerance: 1e-9 of each value plus 1e-12.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -232,6 +237,43 @@ test "shooting converges at any step count with a capacitor across its source an
     }
 }
 
+test "shooting's update solves a linear circuit with hundreds of slow modes, and one of over 2,000 unknowns" {
+    // Oracle: by hand, one RC a mode behind the source `sin(wt)`: `v = sin(wt - atan(x)) / sqrt(1 + x^2)`, `x = wRC`; to
+    // the square of a step in radians, and 1e-6 of the source for the opening step's own sum of it. Newton is exact on
+    // a linear circuit: one update, what its last product left, and a period that confirms it. The first circuit's time constants go from a tenth
+    // of the period to 10,000 of them, so that hardly a mode is gone after one and none is like another: an update cut
+    // off after 64 products took 83. The second has more unknowns than the dense update took.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const period: f64 = 1e-6;
+    for ([_]usize{ 250, 2100 }, [_]f64{ 5, 0 }, [_]u32{ 64, 16 }) |modes, decades, steps| {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = @intCast(modes + 1), .name_bytes = @intCast(8 * modes), .voltage_sources = 1, .waveform_values = 8, .resistors = @intCast(modes), .capacitors = @intCast(modes) });
+        const input = b.node("in");
+        b.voltageWaveform(input, ground, .{ .sine = .{ .offset = 0, .amplitude = 1, .frequency = 1 / period } });
+        for (0..modes) |mode| {
+            var name: [8]u8 = undefined;
+            const node = b.node(try std.fmt.bufPrint(&name, "a{d}", .{mode}));
+            b.resistor(input, node, 1e3);
+            b.capacitor(node, ground, constantOf(period, mode, modes, decades) / 1e3);
+        }
+        var circuit = try b.finish();
+        defer circuit.deinit();
+        const report = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = period, .steps = steps }}, .shooting, .{});
+        try testing.expectEqual(.complete, report.statuses[0]);
+        try testing.expect(report.iterations[0] <= 3);
+        const angle = 2 * std.math.pi / @as(f64, @floatFromInt(steps));
+        for (0..modes) |mode| for ([_]usize{ 0, steps / 3 }) |step| {
+            const x = 2 * std.math.pi / period * constantOf(period, mode, modes, decades);
+            const size = 1 / @sqrt(1 + x * x);
+            const want = size * @sin(angle * @as(f64, @floatFromInt(step)) - std.math.atan(x));
+            try testing.expectApproxEqAbs(want, sample(report.results[0], step, 1 + mode), angle * angle * size + 1e-6);
+        };
+    }
+}
+
 test "the oscillator's period and amplitude by shooting are the collection's, the error falling as h^2" {
     // Oracle: s06_pss.py's oscillator (RK4 at 2,000 steps, accurate far below the
     // trapezoid's own error) through the fixture: period 62.871113 us, amplitude
@@ -311,6 +353,25 @@ test "harmonic balance on the shared circuit is the collection's, and the settle
     };
     const got = harmonics(result, h.samples.len, 4);
     for (fixture.settled.vo[0..3], got[0..3]) |want, value| try testing.expectApproxEqAbs(want, value, 1e-6);
+}
+
+test "harmonic balance of a rectifier takes the march in, and half the steps; a smooth circuit takes none" {
+    // Oracle: the Krylov steps of the mean alone, on record in `tests/periodic_truth.zig` since before the march (P18): 215
+    // on the rectifier, whose diode turns off within the period, and 39 on the driven stage, whose rounds end within twelve.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var rectifier = try bench.rectifier(gpa);
+    defer rectifier.deinit();
+    const hard = try runSteady(gpa, arena.allocator(), &pool, &rectifier, &.{.{ .period = 1e-9, .harmonics = 30 }}, .harmonic_balance, .{});
+    try testing.expectEqual(.complete, hard.statuses[0]);
+    try testing.expect(hard.steps[0].iterations <= 215 / 2);
+    var driven = try bench.driven(gpa);
+    defer driven.deinit();
+    const smooth = try runSteady(gpa, arena.allocator(), &pool, &driven, &.{.{ .period = 1.0 / fixture.driven.hertz, .harmonics = 8 }}, .harmonic_balance, .{});
+    try testing.expectEqual(@as(u32, 39), smooth.steps[0].iterations);
 }
 
 test "a period that harmonic balance found says whether it was compared with one in time, or that no step of that was solved" {
@@ -400,8 +461,8 @@ test "lanes of a periodic batch equal their runs alone, and one worker equals th
 test "lanes of a shooting batch that settle after different iterations equal their runs alone" {
     // Oracle: each lane run as the only row of its session, bitwise. Twelve supplies from
     // 0.3 to 5 V put the transistor in every region, so a step's Newton takes other counts in
-    // the lanes: one that has settled must keep the factor it settled on, which carries its
-    // sensitivities, while the others iterate. At a loose, the usual and a tight tolerance,
+    // the lanes: one that has settled must keep the factor it settled on, which carries the
+    // moves of its start, while the others iterate. At a loose, the usual and a tight tolerance,
     // since a loose one leaves the last factor furthest from the settled point.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);

@@ -12,10 +12,7 @@
 //! seen through two preconditioners, one after the other: by harmonics, the
 //! orbit's mean `G + j(w + k w0) C`, the `S` harmonics the lanes of one complex
 //! factor; then, on what that leaves, one march of backward Euler through the
-//! period from rest, `(G_n + (jw + 1/h) C_n) p_n = r_n + C_(n-1) p_(n-1) / h`.
-//! The first is exact for a circuit that does not bend and knows nothing of one
-//! that switches; the second is the other way round (`docs/research/16-log.md`).
-//! A transposed solve has the transposes, the march backwards. `D` is
+//! period (`march.zig`). A transposed solve has the transposes. `D` is
 //! antisymmetric, so `J^T y = G^T y + C^T (jw y - D y)`.
 //! Cites: circuit-sim-by-hand `analyses/09-periodic-small-signal-pac-pnoise.md`
 //! section 1 (the conversion matrix on the samples; PAC forward, PXF and
@@ -23,7 +20,6 @@
 //! `s08_sup.py` (`pnoise`); Telichevesky, Kundert and White, DAC 1996.
 //!
 //! Contents:
-//! - `pub const Direction = enum(u8)`: a forward or a transposed solve.
 //! - `pub fn samplesOf(points: []const f64, unknown_count: u32) u32`: how many samples an orbit has.
 //! - `pub fn Conversion(comptime T: type) type`: the conversion matrix of one orbit on technique `T`.
 //!     - `pub fn init(gpa: Allocator, context: anytype, points: []const f64) Allocator.Error!Self`
@@ -45,9 +41,8 @@ const sparse_lu = solver.linear.sparse_lu;
 const spectral = steady.spectral;
 const Split = sparse_lu.Split;
 const Pattern = core.pattern.Pattern;
-
-/// A forward solve (`J p = b`, PAC) or a transposed one (`J^T y = c`, PNOISE).
-pub const Direction = enum(u8) { forward, transposed };
+const marching = @import("march.zig");
+const Direction = marching.Direction;
 
 /// The most GMRES steps of one solve, as harmonic balance's; six circuits that switch take 10 to 45.
 const depth = 128;
@@ -85,8 +80,8 @@ pub fn Conversion(comptime T: type) type {
         work: [3]Split([]f64),
         admittances: Split([]f64),
         factor: sparse_lu.ComplexNumeric,
-        /// The march's factor, the samples its lanes, and what the harmonics leave.
-        marched: sparse_lu.ComplexNumeric,
+        /// The march, and what the harmonics leave it.
+        march: marching.March(.complex),
         left: []f64,
         order: small_signal.Order,
         /// The Krylov workspace of one system, the operator's scaled image and the solution.
@@ -139,8 +134,8 @@ pub fn Conversion(comptime T: type) type {
             errdefer conversion.order.deinit(gpa);
             conversion.factor = try .init(gpa, samples);
             errdefer conversion.factor.deinit(gpa);
-            conversion.marched = try .init(gpa, samples);
-            errdefer conversion.marched.deinit(gpa);
+            conversion.march = try .init(gpa, samples);
+            errdefer conversion.march.deinit(gpa);
             conversion.krylov = try .init(gpa, @intCast(2 * plane), @intCast(@min(2 * plane, depth)), 1);
             return conversion;
         }
@@ -148,7 +143,7 @@ pub fn Conversion(comptime T: type) type {
         /// Frees everything with the `gpa` that `init` used.
         pub fn deinit(conversion: *Self, gpa: Allocator) void {
             conversion.krylov.deinit(gpa);
-            conversion.marched.deinit(gpa);
+            conversion.march.deinit(gpa);
             conversion.factor.deinit(gpa);
             conversion.order.deinit(gpa);
             gpa.free(conversion.memory);
@@ -182,7 +177,7 @@ pub fn Conversion(comptime T: type) type {
                 .capacitance_slots = context.system.capacitance_slots,
             }, point_of_lane[0..samples], omegas[0..samples], conversion.admittances);
             var pairs = try sparse_lu.factor(conversion.order.symbolic(), &conversion.factor, .{ .re = conversion.admittances.re, .im = conversion.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
-            pairs += try conversion.factorMarch(gpa, context, omega);
+            pairs += try conversion.march.factor(gpa, context, conversion.order.symbolic(), conversion.along(omega), conversion.admittances);
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
             const solved = probe.begin(site.io, site.ledger);
             // GMRES on the preconditioned system scaled by its tolerance: it stops at an estimate of 1.
@@ -269,7 +264,7 @@ pub fn Conversion(comptime T: type) type {
             conversion.harmonics(context, direction, in, out);
             conversion.apply(context, omega, direction, out, left);
             for (left, in) |*rest, value| rest.* = value - rest.*;
-            conversion.march(context, direction, .{ .re = left[0 .. left.len / 2], .im = left[left.len / 2 ..] });
+            conversion.march.solve(direction, context.system.capacitance.pattern, conversion.along(omega), .{ .re = left[0 .. left.len / 2], .im = left[left.len / 2 ..] });
             for (out, left) |*sum, more| sum.* += more;
         }
 
@@ -295,55 +290,14 @@ pub fn Conversion(comptime T: type) type {
             }
         }
 
-        /// One over the time between two samples.
-        fn perStep(conversion: *const Self) f64 {
-            return conversion.omega_pump * @as(f64, @floatFromInt(conversion.sample_count)) / (2 * std.math.pi);
-        }
-
-        /// Factors `G_n + (jw + 1/h) C_n` of every sample. Returns the pairs.
-        fn factorMarch(conversion: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!u64 {
-            const samples = conversion.sample_count;
-            const c = conversion.linearized.capacitance();
-            const stepped = conversion.admittances;
-            var point_of_lane: [spectral.samples_max]u32 = undefined;
-            for (point_of_lane[0..samples], 0..) |*point, sample| point.* = @intCast(sample);
-            const omegas: [spectral.samples_max]f64 = @splat(omega);
-            small_signal.admittance.fill(.{
-                .point_count = samples,
-                .conductance_slots = context.system.conductance.pattern.slotCount(),
+        /// The circuit along the orbit at the small signal's `omega`, as the march reads it.
+        fn along(conversion: *const Self, omega: f64) marching.Period {
+            return .{
                 .conductance = conversion.linearized.conductance(),
-                .capacitance = c,
-                .capacitance_slots = context.system.capacitance_slots,
-            }, point_of_lane[0..samples], omegas[0..samples], stepped);
-            for (context.system.capacitance_slots, 0..) |slot, from| {
-                for (stepped.re[slot * samples ..][0..samples], c[from * samples ..][0..samples]) |*into, value| into.* += conversion.perStep() * value;
-            }
-            return sparse_lu.factor(conversion.order.symbolic(), &conversion.marched, .{ .re = stepped.re, .im = stepped.im }, .of(context.accuracy), gpa, context.pool, context.width);
-        }
-
-        /// `r` becomes `B^-1 r` or `B^-T r`, `B` backward Euler from rest:
-        /// `B p = (G_n + (jw + 1/h) C_n) p_n - C_(n-1) p_(n-1) / h`.
-        fn march(conversion: *Self, context: anytype, direction: Direction, r: Split([]f64)) void {
-            const samples = conversion.sample_count;
-            const pattern: Pattern = context.system.capacitance.pattern;
-            const c = conversion.linearized.capacitance();
-            for (0..samples) |step| {
-                const sample: u32 = @intCast(if (direction == .forward) step else samples - 1 - step);
-                switch (direction) {
-                    .forward => sparse_lu.solveLane(.direct, &conversion.marched, sample, r),
-                    .transposed => sparse_lu.solveLane(.transposed, &conversion.marched, sample, r),
-                }
-                if (step + 1 == samples) break;
-                // What this sample's charge hands to the next one of the march.
-                const next = if (direction == .forward) sample + 1 else sample - 1;
-                for (0..pattern.unknownCount()) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-                    const row = pattern.row_of[slot].index();
-                    const into, const from, const at = if (direction == .forward) .{ row, column, sample } else .{ column, row, next };
-                    const value = conversion.perStep() * c[laneIndex(slot, at, samples)];
-                    r.re[laneIndex(into, next, samples)] += value * r.re[laneIndex(from, sample, samples)];
-                    r.im[laneIndex(into, next, samples)] += value * r.im[laneIndex(from, sample, samples)];
-                };
-            }
+                .capacitance = conversion.linearized.capacitance(),
+                .per_step = conversion.omega_pump * @as(f64, @floatFromInt(conversion.sample_count)) / (2 * std.math.pi),
+                .omega = omega,
+            };
         }
     };
 }

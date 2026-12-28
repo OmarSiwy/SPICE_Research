@@ -3851,9 +3851,8 @@ Newton accepted, its last update before the one published (SC10)
 (A08: "the factorisations are those already computed"). An oscillator adds
 the period's column, the weight's own derivative `dw/dT = -w/T`, exact for
 the discrete map, and the phase row `x(0)[entry] = level` (A08's
-`i_L(0) = 0`). The update is dense (`steady.shooting`, up to 2,000
-unknowns); matrix-free GMRES on `M - I` is not built: the planner has no
-field that would choose it (request 39). The bound is `itl1` periods, the
+`i_L(0) = 0`). The update was dense, up to 2,000 unknowns; since P17 it is GMRES
+on products with `M`, and no column is carried. The bound is `itl1` periods, the
 acceptance SPICE's update test on every unknown and `reltol` on the
 period. The trapezoid's stiff modes had multipliers near `(-1)^steps`, so
 `M - I` was singular at even step counts: the opening step of BA1 cures it.
@@ -4028,6 +4027,28 @@ imaginary parts in each other's place. `D` hangs on the lag alone, so it is `2 S
 *The line* (`docs/NEXT.md`): every byte of the 76 answers of `research/balance/cases.py` and `decks.py`; `.hb` at most 0.55 of the instructions, small signals 0.4. *Held:* the same bytes on 62 of 62 and 14 of 14; `.hb` 0.342 on the median, 0.949 at most (an oscillator that is mostly its start in time), 0.478 on `hb_amplifier_1000`, where the patch
 had 0.548; `.pac` and `.hbnoise` 0.258 on the median, 0.341 at most. Counted, one thread, the reading and the operating point left out. Cycles of that amplifier's whole run: 0.42, on a machine at work.
 *In parallel:* every unknown is by itself: lanes now, the crew with hb-crew. *On a card* the same table is read by every unknown's thread; no launch depends on another. *Width.* Sixteen, for with eight the adder waits for its own last sum. *Memory:* 83 KB of table at 65 samples, 1.1 MB at 257, out of a core's second cache: there a fast transform (hb-fast) is next.
+
+**P17. A shooting update comes from a few products with the period's map, driven or not.** (28 December 2026; cA08-mf, on the owner's word of that day; the research's patch, one driven lane, was the start.) It takes the dense update of P3 out, and SC10's two ways to move an orbit.
+*Why.* The dense update carried one column an unknown through every step: 19.6 G instructions on 449 unknowns, no run past 2,000. Next to nothing of a start survives a period, so GMRES on `(I - M) dx = x(T) - x(0)` ends after 1 to 6 products.
+*How.* `Flow` keeps, for every solve of the period, the matrix Newton ended on and its `C`, and factors all of them at the period's end, the solves the lanes of one replay. `carry` is one product: the period's own recursion on a move of the start, a solve a step. `steady.shooting.Update` holds the Krylov space, its loop the caller's. Lanes of a batch go through one sweep together, each
+with its own tolerance, and keep the bytes of their runs alone. A linear circuit has two matrices a period.
+*Tried first: a factor object for every solve,* Newton ending on it, nothing factored twice, each read side by side in a sweep. Fewer cycles on large circuits (0.86 at 449 unknowns, 0.87 at 845, 0.72 at 4,447; least of five, on a machine at work), 1.02 for 1.00 of the instructions on the smallest; but some 36 allocations a step, which `zig build hotpath` refuses. Reopen with a factor that can be
+copied out of a batch (`sparse_lu`), or lanes laid side by side after the replay.
+*An oscillator* needs no border: its phase pins `x(0)[p]`, so that entry's change is zero and its place in the vector holds the period's change, as a share of the period. The sweep adds what a longer period does to each solve, `-w` times the share of the charge that solve moved.
+*The last step* moves the orbit by the same sweep, from which every point takes its part: no sensitivities kept, no second period, no `Moved` to choose.
+*Where an update ends:* at 1e-9 of the mismatch. Its rows are volts and amperes at once, so the share is of the mismatch, which is small in the last round, and not of the state. It may take as many products as unknowns up to 2,000: **with 64 at most, 300 slow modes behind one source had no answer where the dense update had one**; now they take 0.34 of its instructions. That is a test (`tests/steady.zig`),
+seen red with 64 products: 83 periods for 3.
+*The line* (`docs/NEXT.md`): the same orbit, `.pss` at 449 and 845 unknowns under 0.1, small circuits do not pay. *Held,* counted, one thread, less the reading and the operating point, 256 steps: 0.032 to 0.036 and 0.012; over 38 circuits 0.82 on the median and 0.997 at most. Orbits: 2.2e-10 of a column's largest value apart at most, most under 1e-12. Oscillators of 303 and 337 nodes: 0.079 and 0.105 of the whole run, waves within 3e-11 of a swing, the frequency within 3e-15. An amplifier of 4,447 nodes, which had no end in 20 s, takes 6.3 G instructions.
+*What runs in parallel:* the factors of all steps, cut over the crew by lanes; the lanes of a batch; the devices of a step as before. A product is a chain over the steps, so on a card it is as many launches as steps. *Memory:* a matrix, a `C` and a factor a step: 43 MB at 449 unknowns for 26, 214 at 4,447.
+
+**P18. Harmonic balance takes `.pac`'s march in where a round is long, and begins again without it where it goes round.** (28 December 2026; hb-march, on the owner's word of that day; the research's patch was the start.)
+*What was built.* One body, `periodic.March`, real for the balance and complex for a small signal; `conversion.zig` keeps its bytes. From the 13th Krylov step of a round, and in every round after, what the mean leaves is answered by backward Euler from sample to sample. A circuit whose rounds end sooner makes no factor and no plane for it. A balance with nodes that only capacitors hold goes without: their matrix is another.
+*The line* (`docs/NEXT.md`): no deck that has an answer loses it. **The patch missed it, and its 64 decks had not shown it:** the BSIM4 switch on 20 fF had no answer at 24 harmonics and at nine of the 38 counts from 32 to 69, where the mean alone has one at each. Newton is without a rule there: 11 rounds or none in 100, by the tolerance, the harmonics or the preconditioner; no tolerance from 1 to 1e-4 of today's cured
+it. So a balance that the march was in, and that did not end, is begun again with the mean alone, as before. *Held:* six circuits that switch at every count from 3 to 69, 402 answers of 402; of 190 more cases none lost, one gained; the corpus 0 worse.
+*The price of the way back:* 1.155 of the instructions on the buck converter, which neither finds, and up to 2.4 on that switch at 17 to 26 harmonics.
+*Counted* against P16, one thread, less the reading and the operating point: 25 of 64 decks take the march in, 0.38 on their median, 0.008 at best, and 1 fF through 1 mS at 64 harmonics has an answer; 38 of the other 39 have their bytes and at most 1.001, the last is the buck converter. *Accuracy:* against the same equations solved to 1e-9 the 25 are 1.3e-7 of a column off at most, where they were 3e-3
+(`research/balance/nearer.py`). Newton may end sooner now: the rectifier of `tests/periodic_truth.zig` in 14 rounds for 17, 7e-8 V from the solved one for 2e-15, 1.3e-3 V from the truth as before; that test's line has a floor of 1e-7 V since.
+*Segments are not built.* Cut in eight they would be lanes or tasks at 1.24 times the steps, and one deck lost its answer. The march is about a tenth of a step's instructions at 129 samples, so lanes could give back a twentieth and cost a quarter. Reopen on a card, where the chain is what waits, or once transforms and derivative have shrunk (hb-fast).
 
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
@@ -5121,6 +5142,7 @@ iterations a step, which `n` solves a step outweigh there, on a card too. At
 count is a lane's, never the batch's: a lane's bits do not depend on its
 neighbours; 8 MB and not more, because a batch multiplies it. The row reports
 the way it took (`Steps.moved`), and may ask for one (`pss.Params.moved`).
+*Since P17 there is one way:* a sweep on the factors of the last period moves every point, and `Moved` is gone.
 *The oscillator's balance kept 0.58 mV:* not Newton's stop but its phase row, SC11.
 
 **SC11. Harmonic balance gives the phase row its residual.**

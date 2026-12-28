@@ -61,3 +61,8 @@ In every release: its small signal is not the slope of its own `.dc` curve for a
 - **Whom it touches:** nobody who runs `circuit-spice`, for VerA translates our models and reads the line right. It touches our judges: ngspice loads our `.va` files through openvaf-r. The
   construct stands in three of the 47 files that it takes, HiSIM2, HiSIM_HV and HiSIM_SOI, and no fixture is judged by one of those.
 - **What to do:** where openvaf-r and VerA agree, all is well. Where they part, work out the line by hand first. Written the other way round, `(2.0 * a + b) / 2.0`, both read it right.
+
+## `.hb`'s Newton has no rule on a node that is sampled fast and held
+
+The BSIM4 switch on 20 fF at 10 MHz (`research/balance/decks.py`) ends in 11 rounds or goes round for 100, by the number of harmonics, the tolerance of its linear solves or how they are helped: no answer at 30 and 31 harmonics before P18, and with the march alone
+none at ten other counts. Since P18 a balance that did not end is begun again on the mean alone, so nothing is lost, at up to 2.4 times the instructions. Not looked into: which quantity goes round, and whether a step that is damped or judged by the residual ends it.
