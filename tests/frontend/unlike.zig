@@ -102,7 +102,7 @@ test "a card held as another's words is the card, word for word, whoever prepare
     // Oracle: the same transistors in decks of 100, which keep every card whole. As many as are held, and as many as wake a crew.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    for ([_]usize{ 300, 1100 }, [_]u32{ 1, 4 }) |sizes, crew| {
+    for ([_]usize{ 1100, 1300 }, [_]u32{ 1, 4 }) |sizes, crew| {
         const together = try cardsOf(arena.allocator(), 0, sizes, crew);
         // Two models: each has a first card, which holds the others.
         try testing.expectEqual(sizes - 2, together.held);

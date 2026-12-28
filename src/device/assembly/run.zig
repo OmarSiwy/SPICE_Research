@@ -395,22 +395,28 @@ fn linearization(entries: *const device.abi.Evaluations, stage: Stage) kernel.li
 
 /// Runs one stateful production batch's library `accept` into the pending state plane.
 fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void {
-    const record = device.layoutOf(kind);
+    // One card, as nearly every batch has: nothing is looked up. An accept is short, and a small circuit makes one a batch and step.
+    if (batch.parts.len == 1) return acceptPart(kind, batch.card, .{}, 0, batch.instance_count, offsets, stage, pool, width);
     const staged = &stage.staged[offsets.batch];
     for (partsOf(batch, staged, width, stage.lane_count)) |*own| {
         const first = @as(usize, own.first) * stage.lane_count;
-        if (own.count == 0) continue;
-        var columns: Pointers = .fill(stage.columns, record, stage.*, offsets, first, stage.unknowns, stage.state.committed, 0);
-        for (columns.pointers[columns.first_output..][0..record.state_count], 0..) |*column, index| {
-            column.* = stage.stateColumn(stage.state.pending, offsets, @intCast(index))[first..].ptr;
-        }
-        kernel.library.run(pool, &.{.{
-            .evaluate = .{ .call = device.entriesOf(kind).accept, .inputs = columns.evaluation(), .outputs = columns.outputs() },
-            .card = own.card.ptr,
-            .mixed = mixedOf(staged, own, first, null, stage.lane_count),
-            .count = @as(usize, own.count) * stage.lane_count,
-            .width = width,
-            .outputs = record.linearize_count,
-        }});
+        if (own.count > 0) acceptPart(kind, own.card, mixedOf(staged, own, first, null, stage.lane_count), first, own.count, offsets, stage, pool, width);
     }
+}
+
+/// `count` instances from element `first` on, of `card` or of the cards `mixed` says.
+inline fn acceptPart(kind: device.Kind, card: []const f64, mixed: kernel.library.Mixed, first: usize, count: u32, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void {
+    const record = device.layoutOf(kind);
+    var columns: Pointers = .fill(stage.columns, record, stage.*, offsets, first, stage.unknowns, stage.state.committed, 0);
+    for (columns.pointers[columns.first_output..][0..record.state_count], 0..) |*column, index| {
+        column.* = stage.stateColumn(stage.state.pending, offsets, @intCast(index))[first..].ptr;
+    }
+    kernel.library.run(pool, &.{.{
+        .evaluate = .{ .call = device.entriesOf(kind).accept, .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .card = card.ptr,
+        .mixed = mixed,
+        .count = @as(usize, count) * stage.lane_count,
+        .width = width,
+        .outputs = record.linearize_count,
+    }});
 }

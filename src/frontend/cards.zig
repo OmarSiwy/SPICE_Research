@@ -563,8 +563,9 @@ const Task = struct {
     }
 };
 
-/// Up to so many cards a deck's are kept whole, 3 MB of BSIM4's: every reader then has them at hand.
-const whole_max = 256;
+/// Up to so many cards a deck's are kept whole, 12 MB of BSIM4's: to find what each has otherwise costs 5,000 instructions a card, 1.6% of
+/// reading 300 sizes.
+const whole_max = 1000;
 
 // ---- private ----
 
