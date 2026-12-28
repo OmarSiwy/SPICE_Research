@@ -5,7 +5,7 @@
 //! every unknown at `f + k f0` out. The circuit is linearised along the
 //! orbit the `pss` row published (its samples, `G(t)` and `C(t)` rebuilt
 //! there: R8 by recomputation), and each frequency is one forward solve of
-//! the conversion matrix (`periodic.Conversion`): the response's periodic
+//! the conversion matrix, all of a sweep together (`periodic.sweep`): the response's periodic
 //! envelope on the samples, whose harmonics are the sidebands. The batch's
 //! spine, each stage one region: the orbit linearised (`evaluate`,
 //! `stamp_linear`, `assemble`), then per frequency the preconditioner's
@@ -73,6 +73,31 @@ pub const Params = struct {
     sidebands: u16 = 2,
 };
 
+/// What the lanes of a batch read, and the table each writes its own row of.
+const Job = struct { gpa: Allocator, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome };
+
+/// How an answer is published: every sideband of every unknown.
+const Sidebands = struct {
+    roots: spectral.Roots,
+    most: u16,
+    pump: f64,
+
+    fn put(sidebands: Sidebands, pool: *exec.Pool, hertz: f64, answer: []const f64, scratch: []f64, into: []f64) void {
+        const samples = sidebands.roots.samples;
+        const plane = answer.len / 2;
+        spectral.forward(pool, sidebands.roots, .{ .re = answer[0..plane], .im = answer[plane..] }, .{ .re = scratch[0..plane], .im = scratch[plane..] });
+        const n = plane / samples;
+        const most: i32 = sidebands.most;
+        var k = -most;
+        while (k <= most) : (k += 1) {
+            const at: usize = @intCast(@mod(k, @as(i32, @intCast(samples))));
+            const row = into[@as(usize, @intCast(k + most)) * 2 * (n + 1) ..][0 .. 2 * (n + 1)];
+            row[0..2].* = .{ hertz + @as(f64, @floatFromInt(k)) * sidebands.pump, 0 };
+            for (0..n) |unknown| row[2 + 2 * unknown ..][0..2].* = .{ scratch[unknown * samples + at], scratch[plane + unknown * samples + at] };
+        }
+    }
+};
+
 /// A sweep needs its periodic steady state first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "pss", "", "", "" }, .params = .{ params.periodic, 0, 0, 0 }, .count = 1 };
@@ -94,51 +119,11 @@ pub fn run(
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = technique;
-    const site = context.site;
-    const system = context.system;
-    const n: usize = system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
-    for (lanes.rows, 0..) |session_row, lane| {
-        const row = table[lanes.parameterRow(lane)];
-        assert(row.source.index() < system.source_rows.len);
-        const points = outcome.waveforms[lanes.prerequisite(lane, 0).index()].points.items;
-        var conversion: periodic.Conversion(T) = try .init(gpa, context, points);
-        defer conversion.deinit(gpa);
-        const samples = conversion.sample_count;
-        assert(2 * @as(u32, row.sidebands) + 1 <= samples);
-        const plane = n * samples;
-
-        const gathered = probe.begin(site.io, site.ledger);
-        const rhs = try gpa.alloc(f64, 4 * plane);
-        defer gpa.free(rhs);
-        const harmonics: solver.linear.sparse_lu.Split([]f64) = .{ .re = rhs[2 * plane ..][0..plane], .im = rhs[3 * plane ..] };
-        @memset(rhs[0 .. 2 * plane], 0);
-        @memset(rhs[system.source_rows[row.source.index()] * samples ..][0..samples], row.magnitude);
-        probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, samples);
-
-        var converged = true;
-        const waveform = &outcome.waveforms[session_row.index()];
-        for (0..row.sweep.count()) |index| {
-            const hertz = row.sweep.frequency(@intCast(index));
-            converged = try conversion.solve(gpa, context, 2 * std.math.pi * hertz, .forward, rhs[0 .. 2 * plane]);
-            if (!converged) break;
-
-            const published = probe.begin(site.io, site.ledger);
-            spectral.forward(conversion.roots, conversion.solution(), harmonics);
-            const sidebands: i32 = row.sidebands;
-            try waveform.points.ensureUnusedCapacity(gpa, 2 * (n + 1) * (2 * @as(usize, row.sidebands) + 1));
-            var k: i32 = -sidebands;
-            while (k <= sidebands) : (k += 1) {
-                const at: usize = @intCast(@mod(k, @as(i32, @intCast(samples))));
-                waveform.points.appendSliceAssumeCapacity(&.{ hertz + @as(f64, @floatFromInt(k)) * conversion.omega_pump / (2 * std.math.pi), 0 });
-                for (0..n) |unknown| waveform.points.appendSliceAssumeCapacity(&.{ harmonics.re[unknown * samples + at], harmonics.im[unknown * samples + at] });
-            }
-            probe.end(published, site.io, site.ledger, site.worker, site.query, .output, (2 * @as(u64, row.sidebands) + 1) * (n + 1) * 2 * @sizeOf(f64));
-        }
-        outcome.converged[session_row.index()] = converged;
-        outcome.iterations[session_row.index()] = 0;
-    }
+    var points: u32 = 0;
+    for (0..lanes.count()) |lane| points = @max(points, table[lanes.parameterRow(lane)].sweep.count());
+    const job: Job = .{ .gpa = gpa, .lanes = lanes, .table = table, .outcome = outcome };
+    try periodic.eachLane(gpa, context, lanes.count(), points, &job, sidebandsOf);
 }
 
 /// An orbit of more samples than a small signal has room for, or more sidebands than its samples resolve.
@@ -164,4 +149,32 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     const varnames = try arena.dupe([]const u8, names);
     varnames[0] = "frequency";
     return .{ .plotname = "PAC Analysis", .varnames = varnames, .is_complex = true, .npoints = points.len / stride, .data = try arena.dupe(f64, points) };
+}
+
+// ---- private ----
+
+/// One lane's sweep about its orbit.
+fn sidebandsOf(job: *const Job, context: Context(technique), lane: usize) Allocator.Error!void {
+    const gpa = job.gpa;
+    const site = context.site;
+    const system = context.system;
+    const n: usize = system.unknown_count;
+    const row = job.table[job.lanes.parameterRow(lane)];
+    const session_row = job.lanes.rows[lane].index();
+    assert(row.source.index() < system.source_rows.len);
+    var conversion: periodic.Conversion(technique) = try .init(gpa, context, job.outcome.waveforms[job.lanes.prerequisite(lane, 0).index()].points.items);
+    defer conversion.deinit(gpa);
+    const samples = conversion.sample_count;
+    assert(2 * @as(u32, row.sidebands) + 1 <= samples);
+
+    const gathered = probe.begin(site.io, site.ledger);
+    const rhs = try gpa.alloc(f64, 2 * n * samples);
+    defer gpa.free(rhs);
+    @memset(rhs, 0);
+    @memset(rhs[system.source_rows[row.source.index()] * samples ..][0..samples], row.magnitude);
+    probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, samples);
+
+    const sidebands: Sidebands = .{ .roots = conversion.roots, .most = row.sidebands, .pump = conversion.omega_pump / (2 * std.math.pi) };
+    job.outcome.converged[session_row] = try periodic.sweep(technique, gpa, context, &conversion, row.sweep, .forward, rhs, &job.outcome.waveforms[session_row].points, 2 * (n + 1) * (2 * @as(usize, row.sidebands) + 1), sidebands, Sidebands.put);
+    job.outcome.iterations[session_row] = 0;
 }

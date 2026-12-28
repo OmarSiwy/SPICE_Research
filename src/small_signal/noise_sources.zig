@@ -28,6 +28,7 @@
 //!     - `pub fn silence(sources: *Sources, circuit: *const Circuit, point: usize, resistors: []const u32) void`
 //!     - `pub fn response(sources: *const Sources, source: usize, point: usize, gains: anytype) Response`: its rows' amplitudes at an output, summed.
 //!     - `pub fn power(sources: *const Sources, source: usize, point: usize, gains: anytype) f64`: the square of that.
+//!     - `pub fn powers(sources: *const Sources, comptime F: type, source: usize, point: usize, gains: Gains) F.V`: at adjacent frequencies.
 //! - `pub const Response = struct`: a source's gain at an output, and its density.
 //! - `pub const Gains = struct`: the gains off an adjoint over frequencies.
 //!     - `pub fn of(gains: Gains, into: u32, from: u32) [2]f64`
@@ -208,6 +209,20 @@ pub const Sources = struct {
         const answer = sources.response(source, point, gains);
         const re, const im = answer.gain;
         return (re * re + im * im) * answer.density;
+    }
+
+    /// `power` at `gains`'s frequency and those after it, `F.width` of them, with the bits each has alone.
+    pub fn powers(sources: *const Sources, comptime F: type, source: usize, point: usize, gains: Gains) F.V {
+        if (F.width == 1 or sources.next[source] != last) {
+            var each: [F.width]f64 = undefined;
+            for (&each, gains.frequency..) |*value, frequency| value.* = sources.power(source, point, Gains{ .adjoint = gains.adjoint, .frequency = frequency, .frequencies = gains.frequencies });
+            return F.load(&each, 0);
+        }
+        const enters = laneIndex(sources.row[source], gains.frequency, gains.frequencies);
+        const leaves = laneIndex(sources.return_row[source], gains.frequency, gains.frequencies);
+        const re = F.load(gains.adjoint[0], enters) - F.load(gains.adjoint[0], leaves);
+        const im = F.load(gains.adjoint[1], enters) - F.load(gains.adjoint[1], leaves);
+        return (re * re + im * im) * F.splat(sources.density[laneIndex(source, point, sources.point_count)]);
     }
 };
 

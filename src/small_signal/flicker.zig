@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub fn at(hertz: f64, exponent: f64) f64`: `f^-e`.
-//! - `pub fn integral(from: f64, to: f64, first: f64, last: f64, exponent: f64) f64`
+//! - `pub fn weights(from: f64, to: f64, exponent: f64) [2]f64`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -21,14 +21,16 @@ pub fn at(hertz: f64, exponent: f64) f64 {
     return if (exponent == 1) 1 / hertz else std.math.pow(f64, hertz, -exponent);
 }
 
-/// The integral over `from .. to` hertz of `g(f) f^-exponent`, `g` the line
-/// from `first` to `last`. Asserts `0 < from <= to`.
-pub fn integral(from: f64, to: f64, first: f64, last: f64, exponent: f64) f64 {
+/// What `g` at `from` and `g` at `to` weigh in the integral between them of
+/// `g(f) f^-exponent`, `g` a line: the integral is the sum of the two, so each
+/// end's part is known without the other's. Asserts `0 < from <= to`.
+pub fn weights(from: f64, to: f64, exponent: f64) [2]f64 {
     assert(from > 0);
     assert(to >= from);
-    if (to == from) return 0;
-    const slope = (last - first) / (to - from);
-    return (first - slope * from) * power(from, to, 1 - exponent) + slope * power(from, to, 2 - exponent);
+    if (to == from) return .{ 0, 0 };
+    const whole = power(from, to, 1 - exponent);
+    const last = (power(from, to, 2 - exponent) - from * whole) / (to - from);
+    return .{ whole - last, last };
 }
 
 // ---- private ----
@@ -46,7 +48,13 @@ fn power(from: f64, to: f64, p: f64) f64 {
 
 const testing = std.testing;
 
-test integral {
+/// The integral by its two ends.
+fn integral(from: f64, to: f64, first: f64, last: f64, exponent: f64) f64 {
+    const at_from, const at_to = weights(from, to, exponent);
+    return first * at_from + last * at_to;
+}
+
+test weights {
     // Oracle: by hand. A flat 1/f from 1 Hz to 1 GHz in one stretch is ln(1e9); f^-2 from
     // 1 to 4 is 3/4, f^-0.5 is 2; g = f under 1/f is the width; and an exponent a hair from
     // one is the logarithm to that hair. The trapezoid gives half a billion for the first.

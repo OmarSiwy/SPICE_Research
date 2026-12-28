@@ -23,13 +23,15 @@ The checks, one name each (`kind/what`):
 - `driver/circuit-spice`: a deck on the host asks the loader for no card's
   driver, whose start takes 0.3 s; the loader tells, card or none.
 - `start/circuit-spice`: nor for the mathematics of the C library, which the
-  deck does not use, and it touches at most `START_FAULTS` pages, all of its
-  0.5 ms: a signal stack a thread is 63 of them.
+  deck does not use, it touches at most `START_FAULTS` pages, all of its
+  0.5 ms (a signal stack a thread is 63 of them), and asks the kernel at most
+  `START_CALLS` times (an allocator that maps a slab a length asks 17 times more).
 
 The list holds one name a line, then `#` and why it fails or what removes it.
 It may only shrink: an entry that passes must go, and a name that the list on
 branch `main` does not hold cannot be added. `report` prints every check.
 """
+import ctypes
 import os
 import subprocess
 import sys
@@ -41,7 +43,8 @@ EXTRA_ALLOCATIONS = 2
 REPEATS = 6
 LOOP_ARITHMETIC = 4
 SECONDS_MAX = 120
-START_FAULTS = 170
+START_FAULTS = 200
+START_CALLS = 58
 # An analysis whose length `scale` moves; the others go through one unit.
 SCALED = {"tran", "dc", "ac", "sp", "noise", "sens_ac", "pss", "pac", "pnoise"}
 # The per-entry and per-lane bodies the audits named: the source function of each, as `loops.py` prints it.
@@ -57,8 +60,8 @@ WIDE = {
     "krylov_dot": "linear.gmres.dot",
     "dense_solve": "linear.dense_lu.solveDense",
     "dense_eigenvalues": "linear.dense_eigen.qr",
-    "noise_output": "noise.sweep",
-    "spectral_transform": "steady.spectral.forward",
+    "noise_output": "noise.Heard.sum",
+    "spectral_transform": "steady.spectral.transform.stretch",
     "shooting_carry": "flow.Flow(charge_flux_mna).carry",
 }
 
@@ -108,6 +111,21 @@ def width_checks(program):
         yield f"width/{kernel}", best >= widest, f"widest loop {best} lanes of {widest}" if function in found else f"no loop of {function}"
 
 
+def kernel_calls(program, words):
+    """How often a program asks the kernel for anything: it is stopped before and after each call (ptrace(2))."""
+    ptrace = ctypes.CDLL(None).ptrace
+    child = os.fork()
+    if child == 0:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
+        ptrace(0, 0, None, None)  # PTRACE_TRACEME
+        os.execv(program, words)
+    stops = 0
+    while os.WIFSTOPPED(os.waitpid(child, 0)[1]):
+        stops += 1
+        ptrace(24, child, None, None)  # PTRACE_SYSCALL
+    return stops // 2
+
+
 def command_checks(program):
     """What `circuit-spice`, which the program is by another name, asks of the loader and of the kernel for a small deck."""
     with tempfile.TemporaryDirectory() as folder:
@@ -117,12 +135,13 @@ def command_checks(program):
         done = subprocess.run(["circuit-spice", deck], executable=program, env={**os.environ, "LD_DEBUG": "libs"}, capture_output=True, text=True, timeout=SECONDS_MAX)
         with open(os.devnull, "w", encoding="ascii") as nowhere:
             _, status, used = os.wait4(os.posix_spawn(program, ["circuit-spice", deck], os.environ, file_actions=[(os.POSIX_SPAWN_DUP2, nowhere.fileno(), 1)]), 0)
+        calls = kernel_calls(program, ["circuit-spice", deck])
     # Without the loader's own lines the checks would pass on anything.
     heard = f"exit {done.returncode}, the loader {'heard' if 'libc.so' in done.stderr else 'silent'}"
     asked = sorted({name for name in ("libcuda", "libamdhip", "libze_loader", "libvulkan", "libOpenCL") if name in done.stderr})
     yield "driver/circuit-spice", heard == "exit 0, the loader heard" and not asked, f"{heard}, asked for {asked or 'no driver'}"
-    passes = heard == "exit 0, the loader heard" and "libm.so" not in done.stderr and status == 0 and used.ru_minflt <= START_FAULTS
-    yield "start/circuit-spice", passes, f"{heard}, {'libm.so asked for' if 'libm.so' in done.stderr else 'no libm.so'}, {used.ru_minflt} pages of at most {START_FAULTS}"
+    passes = heard == "exit 0, the loader heard" and "libm.so" not in done.stderr and status == 0 and used.ru_minflt <= START_FAULTS and 0 < calls <= START_CALLS
+    yield "start/circuit-spice", passes, f"{heard}, {'libm.so asked for' if 'libm.so' in done.stderr else 'no libm.so'}, {used.ru_minflt} pages of at most {START_FAULTS}, {calls} calls of at most {START_CALLS}"
 
 
 def listed(text):

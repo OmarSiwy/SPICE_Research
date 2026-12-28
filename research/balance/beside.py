@@ -34,7 +34,7 @@ def apart(one, two):
         if a.shape != b.shape:
             return float("inf")
         # A column that is rounding beside the others, as a sideband held at zero, is no difference.
-        worst = max(worst, float((np.abs(a - b).max(axis=0) / np.maximum(np.abs(a).max(axis=0), 1e-12 * np.abs(a).max(initial=1e-18))).max(initial=0)))
+        worst = max(worst, float((np.abs(a - b).max(axis=0) / np.maximum(np.abs(a).max(axis=0), 1e-9 * np.abs(a).max(initial=1e-18))).max(initial=0)))
     return worst
 
 

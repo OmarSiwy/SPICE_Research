@@ -36,6 +36,7 @@ const assembly = @import("assembly");
 const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
+const periodic = @import("periodic");
 const noise_sources = small_signal.noise_sources;
 const Circuit = core.circuit.Circuit;
 
@@ -75,6 +76,9 @@ pub const Params = struct {
     tolerance: f64 = 1e-4,
 };
 
+/// What the instants of one row read, and where each writes its own values.
+const Job = struct { gpa: Allocator, recorded: []const f64, row: Params, into: []f64, width: usize };
+
 /// It needs its transient first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "tran", "", "", "" }, .params = .{ params.transient, 0, 0, 0 }, .count = 1 };
@@ -94,12 +98,9 @@ pub fn run(
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = technique;
-    const site = context.site;
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
-    const shares = try gpa.alloc(f64, noise_sources.count(context.circuit, carried_noise));
-    defer gpa.free(shares);
+    const width = 2 + @as(usize, noise_sources.count(context.circuit, carried_noise));
     for (lanes.rows, 0..) |session_row, lane| {
         const row = table[lanes.parameterRow(lane)];
         assert(row.output.index() < n);
@@ -107,17 +108,21 @@ pub fn run(
         const recorded = outcome.waveforms[lanes.prerequisite(lane, 0).index()].points.items;
         // It is linearised about every unknown.
         assert(outcome.waveforms[lanes.prerequisite(lane, 0).index()].kept.len == 0);
+        const inside = for (row.instants, 0..) |instant, at| {
+            if (recorded.len < 2 * (n + 1) or !(instant > recorded[0] and instant <= recorded[recorded.len - n - 1])) break at;
+        } else row.instants.len;
         const points = &outcome.waveforms[session_row.index()].points;
+        const before = points.items.len;
+        try points.ensureUnusedCapacity(gpa, width * inside);
+        points.items.len += width * inside;
+        const job: Job = .{ .gpa = gpa, .recorded = recorded, .row = row, .into = points.items[before..], .width = width };
+        try periodic.alone.each(gpa, context, @intCast(inside), &job, atInstant);
+        const answered = for (0..inside) |at| {
+            if (std.math.isNan(job.into[at * width])) break at;
+        } else inside;
+        points.shrinkRetainingCapacity(before + width * answered);
         outcome.iterations[session_row.index()] = 0;
-        outcome.converged[session_row.index()] = for (row.instants) |instant| {
-            if (recorded.len < 2 * (n + 1) or !(instant > recorded[0] and instant <= recorded[recorded.len - n - 1])) break false;
-            const total = try small_signal.sampled_noise.variance(T, gpa, context, .{ .rows = recorded, .unknowns = n }, .{ .output = row.output, .against = row.against, .instant = instant, .tolerance = row.tolerance }, shares) orelse break false;
-            const published = probe.begin(site.io, site.ledger);
-            try points.ensureUnusedCapacity(gpa, 2 + shares.len);
-            points.appendSliceAssumeCapacity(&.{ instant, @sqrt(total) });
-            points.appendSliceAssumeCapacity(shares);
-            probe.end(published, site.io, site.ledger, site.worker, site.query, .output, (2 + shares.len) * @sizeOf(f64));
-        } else true;
+        outcome.converged[session_row.index()] = answered == row.instants.len;
     }
 }
 
@@ -134,4 +139,17 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     varnames[1] = "onoise_sigma";
     try noise_sources.names(arena, circuit, carried_noise, "", varnames[2..]);
     return .{ .plotname = "Transient Noise Analysis", .varnames = varnames, .is_complex = false, .npoints = points.len / columns, .data = try arena.dupe(f64, points) };
+}
+
+// ---- private ----
+
+/// The variance at one instant of the row; an output that has none leaves no number where the instant would stand.
+fn atInstant(job: *const Job, context: Context(technique), at: usize) Allocator.Error!void {
+    const site = context.site;
+    const row = job.row;
+    const into = job.into[at * job.width ..][0..job.width];
+    const total = try small_signal.sampled_noise.variance(technique, job.gpa, context, .{ .rows = job.recorded, .unknowns = context.system.unknown_count }, .{ .output = row.output, .against = row.against, .instant = row.instants[at], .tolerance = row.tolerance }, into[2..]);
+    const published = probe.begin(site.io, site.ledger);
+    into[0..2].* = .{ if (total == null) std.math.nan(f64) else row.instants[at], @sqrt(total orelse 0) };
+    probe.end(published, site.io, site.ledger, site.worker, site.query, .output, job.width * @sizeOf(f64));
 }

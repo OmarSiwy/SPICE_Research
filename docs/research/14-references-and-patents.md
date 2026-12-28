@@ -41,6 +41,7 @@ When citing: open the source, mark it read, abstract, index or title; attach the
 | US 5,867,416; 6,182,270 | harmonic balance with a compressed matrix, and a preconditioner of compressed blocks | hb-fast, hb-march; we compress nothing | both Expired, lifetime; 2017-04-02 and 2017-11-20, shown on 2026-12-28 | first claims by summary only |
 | US 7,765,497; 8,200,470; 9,002,692; 7,627,844; 8,260,600 | multigrid and large RC networks, adaptive iteration | N2 | title only | no |
 | US 7,373,289; 9,348,957; 6,480,816; 8,453,102 | isomorphism, repetitive simulation, dynamic partitions, hierarchical variation | P2, P4, B4 | title only | no |
+| US 6,151,698, US 6,636,839, US 6,493,849 (Cadence; Telichevesky, Kundert, White) | the periodic steady state by products with the period's map and an iterative solver; what one small-signal frequency found used at the others | matrix-free shooting (P17), one space of answers for all frequencies (P19) | all three "Expired - Lifetime"; adjusted expiration 8 and 19 December 2017 for the later two, the first filed 28 April 1997 | Google Patents, 28 December 2026. A search for one of Gourary, Rusakov, Ulyanov, Zharov and Mulvaney (their paper of DATE 2003 is what P19 cites) found US 7,007,253 alone, on distortion |
 
 **Papers whose status changed or whose number is easy to misuse.**
 
