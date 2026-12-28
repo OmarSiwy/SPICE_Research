@@ -6,6 +6,8 @@
 //!
 //! Contents:
 //! - `pub const Setting = struct`: what the groups of a deck run with.
+//! - `pub const Nominal = struct`: the first job of a deck, which the others stand on.
+//!     - `pub fn deinit(nominal: *Nominal) void`
 //! - `pub const Told = struct`: what a group did that the next ones have to know.
 //! - `pub fn count(passes: []const Pass) u32`: how many groups may go side by side.
 //! - `pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told`
@@ -39,6 +41,23 @@ pub const Setting = struct {
     machine: *const plan.machine.Machine,
     /// What a group of the same deck did before: then none goes ahead of the others to show it.
     seen: ?Told = null,
+    /// The job that others stand on, where the caller has more groups of the deck to run than these; else `all` sees to one.
+    nominal: ?*Nominal = null,
+    /// Whether these passes go before all others and the first of them that runs becomes the nominal one.
+    leads: bool = false,
+};
+
+/// The first job of a deck that ran, and what it left (`run.Kept`): the pattern, its order and its tables, which hang on no
+/// value. Every other job of the same shape stands on it and on no other, so that no bytes hang on who ran beside whom.
+pub const Nominal = struct {
+    job: ?Job = null,
+    kept: run.Kept,
+
+    /// Frees both. No job that stands on them may be running.
+    pub fn deinit(nominal: *Nominal) void {
+        nominal.kept.deinit();
+        if (nominal.job) |*job| job.deinit();
+    }
 };
 
 /// What a group did that the next ones have to know: the random numbers drawn, whether a card ran any of it, and its bytes.
@@ -68,7 +87,11 @@ pub fn count(passes: []const Pass) u32 {
 /// group's, in the deck's order, that failed, with what was said up to there in `notes`.
 pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told {
     const groups = try groupsOf(setting.arena, passes);
-    if (groups.len == 1) return group(deck, setting, notes, setup, passes, answers);
+    var first_job: Nominal = .{ .kept = .{ .gpa = setting.memory.system } };
+    defer first_job.deinit();
+    var within = setting;
+    if (setting.nominal == null and passes.len > 1) within.nominal, within.leads = .{ &first_job, true };
+    if (groups.len == 1) return group(deck, within, notes, setup, passes, answers);
 
     const system = setting.memory.system;
     const threads = setting.pool.workerCount();
@@ -79,12 +102,14 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
         defer scratch.deinit();
         var first = try answers.fresh(scratch.allocator());
         var few = setting.pool.first(alone);
-        var ahead = setting;
-        ahead.pool = &few;
+        var ahead = within;
+        ahead.pool, ahead.leads = .{ &few, true };
         var told = try group(deck, ahead, notes, setup, groups[0], &first);
         try answers.take(try first.settled(setting.arena, &.{}));
         told.taken = scratch.queryCapacity();
         for (setting.memory.blocks[0..setting.memory.block_count]) |block| told.taken += block.len;
+        // The nominal job lies elsewhere, and every other has one of its size.
+        if (within.nominal.?.job) |job| told.taken += job.arena.queryCapacity() + job.built.circuit.arena.queryCapacity() + @sizeOf(f64) * job.built.circuit.adopted.len;
         break :told told;
     };
     const others = groups[@intFromBool(setting.seen == null)..];
@@ -120,7 +145,8 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
         worker.* = .{ .deck = .{ .arena = own, .outline = outline, .templates = templates, .io = setting.io }, .memory = .init(system, setting.io), .pool = pool, .scratch = .init(system) };
         ready += 1;
     }
-    var context: Side(@TypeOf(setup)) = .{ .setting = setting, .setup = setup, .answers = answers, .groups = others, .slots = slots, .workers = workers };
+    within.leads = false;
+    var context: Side(@TypeOf(setup)) = .{ .setting = within, .setup = setup, .answers = answers, .groups = others, .slots = slots, .workers = workers };
     var side = setting.pool.first(at_once);
     side.run(@intCast(others.len), &context, Side(@TypeOf(setup)).one);
 
@@ -228,10 +254,15 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
         while (true) {
             var pass = whole;
             pass.part = part;
-            var job = deck.ahead orelse try deck.build(setting.memory.allocator(), setting.pool, notes, setting.machine, pass);
+            const leading = if (setting.leads and !setting.nominal.?.kept.serves()) setting.nominal else null;
+            // One that others stand on outlives the memory of this run.
+            var job = deck.ahead orelse try deck.build(if (leading != null) setting.memory.system else setting.memory.allocator(), setting.pool, notes, setting.machine, pass);
             deck.ahead = null;
             job.session.machine = setting.machine;
-            defer job.deinit();
+            // However this ends: what was left borrows the job.
+            defer if (leading != null and leading.?.kept.serves()) {
+                leading.?.job = job;
+            } else job.deinit();
             told.drawn += job.drawn;
             if (part == .all and job.built.parted) {
                 part = .resting;
@@ -265,7 +296,13 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     var passing: std.heap.ArenaAllocator = .init(gpa);
     defer passing.deinit();
     if (job.pass.step == 0) try saySilent(deck, notes, job, try run.omittedNoise(passing.allocator(), job.session));
-    const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, job.session);
+    var session = job.session;
+    if (setting.nominal) |nominal| if (nominal.kept.holds(session)) {
+        session.beside = .{ .kept = &nominal.kept };
+    } else if (setting.leads and !nominal.kept.serves()) {
+        session.keep = &nominal.kept;
+    };
+    const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, session);
     try sayHeld(deck, notes, job, &report);
     try saySteps(deck, notes, job, &report);
     try sayDelay(deck, notes, job, &report);

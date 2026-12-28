@@ -165,6 +165,8 @@ pub const Outcome = struct {
     /// Row `r`'s published values at `values[r * width ..][0..width]`, where
     /// `width` is the column count of the analysis's `schema` on the circuit.
     values: []f64,
+    /// Laid out as `values`: where the operating point of row `r` starts, not a number where nobody knows one. Empty for no row.
+    starts: []const f64 = &.{},
     /// Whether row `r` met its analysis's acceptance test.
     converged: []bool,
     /// Iterations row `r` ran.

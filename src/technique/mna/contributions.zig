@@ -20,6 +20,7 @@
 //!     - `pub fn countFrom(entries: *const Entries, making: *Making, batch: usize, plane: Plane, slots: []const u32) void`
 //!     - `pub fn closedColumn(entries: *const Entries, batch: usize, row: usize, line: usize, slots: []const u32) []const u32`
 //!     - `pub fn column(entries: *const Entries, batch: usize, source: assembly.Source, slots: []const u32) []const u32`
+//! - `pub fn linearValues(gpa: Allocator, circuit: *const Circuit, conductance: []f64, capacitance: []f64) Allocator.Error!void`
 //! - `pub fn rowPull(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane) Allocator.Error!PullMap`
 //! - `pub const Making = struct`: a pull map in the making, counted first and then filled.
 //!     - `pub fn init(memory: Allocator, gpa: Allocator, slot_count: u32) Allocator.Error!Making`
@@ -326,6 +327,26 @@ pub fn rowPull(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layou
     try making.counted(memory);
     making.addRows(.fill, circuit, layout, plane, kind, null);
     return making.made();
+}
+
+/// The values of the linear stamps of `circuit` into `conductance` and, unless it is empty, `capacitance`, those to
+/// ground left out: what `Matrix.linear_values` holds, in its order. Scratch from `gpa`. Asserts their lengths.
+pub fn linearValues(gpa: Allocator, circuit: *const Circuit, conductance: []f64, capacitance: []f64) Allocator.Error!void {
+    inline for (.{ .g, .c }, .{ conductance, capacitance }) |plane, out| if (out.len > 0) {
+        const count = linear(circuit, plane, null, 0);
+        const ends = try gpa.alloc(UnknownId, 2 * @as(usize, count));
+        defer gpa.free(ends);
+        const values = try gpa.alloc(f64, count);
+        defer gpa.free(values);
+        const stamps: Stamps = .{ .rows = ends[0..count], .columns = ends[count..], .values = values };
+        assert(linear(circuit, plane, stamps, 0) == count);
+        var next: usize = 0;
+        for (stamps.rows, stamps.columns, values) |row, column, value| if (row != .none and column != .none) {
+            out[next] = value;
+            next += 1;
+        };
+        assert(next == out.len);
+    };
 }
 
 // ---- private ----

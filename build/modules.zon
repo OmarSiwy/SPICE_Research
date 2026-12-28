@@ -146,6 +146,8 @@
         .{ .path = "frontend/line.zig" },
         // Monte Carlo and mismatch: spreads against ngspice's formulas, a run that is itself however it is computed.
         .{ .path = "frontend/scatter.zig" },
+        // A session beside another of the same circuit with other values: the bytes it has alone, and what it builds.
+        .{ .path = "frontend/beside.zig", .probe = .in },
         // Each run of a deck with several values against the deck of its own.
         .{ .path = "frontend/steps.zig" },
         // A search for parameters: values worked out by hand by every form of its cards, points without an answer, workers.
