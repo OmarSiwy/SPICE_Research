@@ -17,11 +17,31 @@ GROUPS = [("evaluate", r"Kernel\(|replay\.Pass\.evaluate|made\.Elements|\.limit|
           ("assemble", r"pull\.|gather|assemble|stamp|closed"), ("step", r"policy|bounds|past\.|step_charges|companion|elements|commit|predict|published")]
 
 
-def shares(name):
-    path = front.OWN[name] + name + ".txt" if name in front.OWN else front.C + name + ".tran.txt"
+def loop_shares(name):
+    """The loop's instructions by group, in shares of the loop: the whole run's less those of the run cut off after its first steps, group by group."""
+    counts, whole, _ = shares(name)
+    for part in (1e-9, 1e-6, 1e-4):
+        try:
+            _, start, _ = shares(name, part)
+            break
+        except AttributeError:                              # no steps are told: the run is too short for its start
+            continue
+    left = {g: max(0., whole[g] * whole["all"] - start[g] * start["all"]) for g in [g for g, _ in GROUPS] + ["other"]}
+    return counts, {g: v / sum(left.values()) for g, v in left.items()}
+
+
+def shares(name, part=1.):
+    core = front.deck_of(name)
+    if part != 1:
+        step, end, _ = front.longest_of(core)
+        core = re.sub(r"^tran .*$", f"tran {step!r} {end * part!r} {end * part!r}", core, count=1, flags=re.M)
     with tempfile.TemporaryDirectory(dir="/dev/shm") as work:
-        subprocess.run([front.PERF, "record", "-q", "-e", "instructions:u", "-c", "1000003", "-o", work + "/p", front.DRIVER, path, work + "/a", "workers=1", "repeats=1"], capture_output=True)
+        path = work + "/deck"
+        with open(path, "w") as file:
+            file.write(core)
+        subprocess.run([front.PERF, "record", "-q", "-e", "instructions:u", "-c", "200003", "-o", work + "/p", front.DRIVER, path, work + "/a", "workers=1", "repeats=1"], capture_output=True)
         text = subprocess.run([front.PERF, "report", "-i", work + "/p", "--stdio", "--no-children", "-g", "none", "--percent-limit", "0"], capture_output=True, text=True).stdout
+        samples = int(re.search(r"^# Event count \(approx\.\): (\d+)", text, re.M)[1])
         counts = [int(v) for v in re.search(r"^steps accepted (\d+) rejected (\d+) iterations (\d+)", open(work + "/a").read(1 << 16), re.M).groups()]
     found, other = collections.Counter(), []
     for line in text.splitlines():
@@ -31,6 +51,7 @@ def shares(name):
             found[group] += float(read[1])
             if group == "other" and float(read[1]) > 1.5:
                 other.append(f"{read[2].strip()[:58]} {read[1]}")
+    found["all"] = samples
     return counts, found, other
 
 
