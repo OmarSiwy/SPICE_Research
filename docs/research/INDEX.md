@@ -40,6 +40,25 @@ Everything the project has researched, in one place: what the best simulator sho
 | What attacks the matrix on real layouts? | TICER, one device-free factor (Y5c), a stale factor, threads on wide fronts, block low-rank | [07, Open](07-large-and-post-layout.md#open) |
 | May the planner choose B5 and N2 by itself? | N2 yes, since 5d61a87. B5 was taken out on 23 December (SC15) | [r2-B5](verdicts/04a-steps-and-skipping.md#r2-b5-step-machine-tr-bdf2-chosen-by-cost-discarded), [N2](verdicts/07-large-and-post-layout.md#n2-torn-krylov-with-coupling-capacitors-lumped-in-the-preconditioner-registered-item-5-taken) |
 
+## Paths to the next speed
+
+Research of 28 December 2026, a table a path, ranked by gain over cost. The bound is arithmetic on counts, "measured" says on what.
+
+**Small circuits, and the analyses without time** ([small](../../research/small/README.md)). The bound counts 81 of the 90 circuits under 3 times ngspice; two are wrong and seven the driver does not run. All counts of circuits are of runs timed bare.
+
+| Path | The bound | Measured | Cost and risk | Verdict |
+|---|---|---|---|---|
+| [bare-clock](verdicts/13-against-ngspice.md#bare-clock-runs-of-milliseconds-timed-bare-taken-for-the-next-final-measurement): runs of milliseconds timed without the harness's own 1.25 ms | without it 36 circuits pass by the two rows below, with it 8 | `rc.tran` 1.46 in the record, 2.21 bare | some 10 lines in `final.py`; none for `src/` | **build now** |
+| [small-start](verdicts/01-cost-model.md#small-start-the-start-without-what-a-small-deck-never-uses-taken-planned): no signal stack, one heap, no `libm`, a small first block | 0.75 ms of every run; alone 5 to 16 circuits | 0.40 to 0.50 ms on 56 circuits, large runs 1.000 | a patch of 71 lines in five files, and `pow` from VerA; the same bytes | **build now** |
+| [noise-singles](verdicts/05a-small-signal-periodic-envelope.md#noise-singles-the-share-of-every-single-noise-source-kept-only-where-it-is-asked-for-taken-planned): a column a noise source only where asked | all storing and naming, 55% at 10,000 devices | against ngspice 1.04, 2.6, 3.3 to 3.09, 6.0, 10.0 times at 1,000, 10,000, 100,000 devices; one circuit over 3 | some 30 lines; the default file loses columns: the owner's word | **build now** |
+| [sens-rows](verdicts/05a-small-signal-periodic-envelope.md#sens-rows-a-parameters-slope-by-the-rows-it-touches-taken-planned): `.sens` by the rows a parameter touches | 1.6 GB and nearly all of the time at 10,000 resistors | 4,390 to 135 ms by the simpler half | some 20 lines; the same bytes | **build now** |
+| [small-flat](verdicts/02b-assembly-and-reductions.md#small-flat-one-circuits-iteration-as-one-flat-list-taken-planned-under-32-unknowns-its-line-missed-at-32-and-37): the whole iteration as one flat list, under 32 unknowns | with the start, frames at a third: 25 to 36 circuits; at a fifth 31 to 42 | 0.170 of the cycles beside the models under 32 unknowns; its line missed at 32 and 37 (0.38) | 400 to 500 lines, a second path beside the lanes; the bytes can stay if every sum keeps its order | **build after small-start** |
+| [small-lanes](verdicts/12c-newton-start-and-sweep-decisions.md#small-lanes-the-pieces-of-a-sweep-as-lanes-of-one-batch-open): the pieces of a `.dc` as lanes | five circuits, about 2.4 times on their loops (guess) | nothing | the sweep's driver and its seams; a branch of a hysteresis may change | **prototype first**: count the lockstep's loss |
+| [small-static](verdicts/01-cost-model.md#small-static-the-command-without-the-c-library-open): the command without the C library | 0.23 ms of every run | on empty programs alone | a second program in every release build | **build after small-start**, if 0.15 ms show |
+| [sens-twice](verdicts/05a-small-signal-periodic-envelope.md#sens-twice-sens-at-a-frequency-by-a-second-adjoint-open): `.sens` at a frequency by a second adjoint | from parameters times devices to devices | nothing | some 150 lines, guessed; new bytes | **not worth it** until a deck asks |
+| [band-krylov](verdicts/05a-small-signal-periodic-envelope.md#band-krylov-a-band-of-ac-from-a-rational-krylov-space-discarded): a band of `.ac` from few factors | only from 10,000 unknowns, 100 points and few saved nodes | two of six kinds over the line; the residual does not bound the error | | **not worth it** |
+| [r5s-D11](verdicts/01-cost-model.md#r5s-d11-warm-process-taken-planned-for-cards): a server for runs of milliseconds | the start alone, 0.5 ms after small-start | | a protocol and a life of its own | **not worth it** on a processor |
+
 ## By factor of the cost
 
 `time = set-up + steps x (passes + iterations x (evaluations x ns / workers + assembly + factor + solve + barriers))`

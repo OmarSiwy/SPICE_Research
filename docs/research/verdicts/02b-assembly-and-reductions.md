@@ -178,3 +178,15 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **What would improve or reopen it.** A small circuit's iteration as one straight list of operations: some 850 ns are left, spread over 30 functions.
 - **On a card.** Does not apply: these are frames of the host's loop.
 - **Evidence.** [step-cost](../../../research/step-cost/README.md), DECISIONS KR10.
+
+**2026-12-28, research path "small".** "Another shape" has its number: the flat list takes 791 cycles beside the models where `load_switch` takes 5,226 today ([small-flat](#small-flat-one-circuits-iteration-as-one-flat-list-taken-planned-under-32-unknowns-its-line-missed-at-32-and-37)).
+
+### small-flat One circuit's iteration as one flat list: TAKEN (planned, under 32 unknowns; its line missed at 32 and 37)
+
+- **What it is.** What [step-frames](#step-frames-a-steps-frames-once-or-not-at-all-taken) left: beside its models an iteration of `load_switch` takes 8,900 instructions for some 300 operations. The planes, lanes, pools and shares serve circuits of thousands. For one small circuit the whole iteration is a few lists of places, made once at set-up from the maps that exist.
+- **Result, 28 December 2026, a prototype on eight circuits' own patterns.** Cycles beside the models, flat over today's: 0.124, 0.132, 0.151, 0.188, 0.168, 0.255 at 6 to 23 unknowns, 0.377 and 0.384 at 32 and 37; the mean 0.222 where 0.2 was asked. So its line is missed. `load_switch` 791 cycles for 5,226.
+- **Why it is taken all the same, under 32.** From 32 unknowns the core has its lane factor, below it nothing ([D-K6a](12d-ordering-and-factor-decisions.md#d-k6a-flat-slot-tape-for-small-factors-discarded) was closed on circuits of 34 and 48 with exactly this door left open), and 50 of the 88 counted small circuits lie there.
+- **What it leaves out.** The clock, breakpoints, the models' own frames, the probe. I promise a third, not a sixth.
+- **Rules it must keep.** O-NV: the factor goes through a column of its own, finished values alone are stored; the first form of the prototype eliminated in place, held the line (0.173) and is barred. The bytes: each sum in today's order, each pivot today's, so they can stay the same; [SI1](../../DECISIONS.md) calls a second path the last resort and wants a number: this is it.
+- **Cost.** 400 to 500 lines, guessed: the lists from the pull maps and the symbolic factor, one iteration for the time loop and the operating point, and the refusals (lines with delay, watched crossings, devices with committed state), which keep today's path.
+- **Evidence.** [small](../../../research/small/README.md), `logs/flat.txt`.

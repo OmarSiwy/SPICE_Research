@@ -121,6 +121,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 **2026-12-23: built.** `run.Memory`'s blocks are whole huge pages, asked for with `madvise`, and `vs-driver` and `circuit-core` run on it. The earlier verdict, "transients within noise", does not hold on a Ryzen 9 3950X: with four workers' planes on 4 KB pages `tran_chain_10k` missed the first data TLB five million times a run, now 0.6 million. Fifteen transients, none slower, 0.95 on four workers and 0.96 on one, half of it from keeping the memory at all (mem-arena) and about 2% from the pages. The line on `tran_chain_10k` (0.86) was missed at 0.926. It costs memory: 73 MB for 43 there. [DECISIONS KM5](../../DECISIONS.md#a-sessions-memory-between-its-runs-the-plans-step-2)
 
+**2026-12-28, research path "small".** Not for a run's first 256 KB: a first touch of a huge page took 0.1 to 50 ms here, for the kernel moves memory together first (`compact_stall` 4.9 million since the machine's start, 85% in vain), and a run of milliseconds never earns that back. With a small first block of ordinary pages large runs keep their instructions and their huge pages ([small-start](01-cost-model.md#small-start-the-start-without-what-a-small-deck-never-uses-taken-planned)).
+
 ### mem-arena One arena a lifetime, kept between batches: TAKEN
 
 - **What it is.** Topology, analysis batch, worker scratch and waveform each own one block, reset instead of freed. Topology: one arena a session. Batch: one block sized at `init`, planes on 64 bytes. Worker: a bump arena reset a segment. Waveform: reserved from the step estimate, handed over instead of copied.

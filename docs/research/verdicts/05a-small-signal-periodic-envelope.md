@@ -360,8 +360,40 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Improve or reopen.** The `linear` writer's file 07.
 - **Evidence.** measured, toys and ESpice. [A12 2.4 Projection](../sources/collection/analyses/12-exponential-integrators-and-mor.md#24-projection-methods-pvl-prima); [A12 2.3 Asymptotic](../sources/collection/analyses/12-exponential-integrators-and-mor.md#23-asymptotic-waveform-evaluation-awe-a-padé-approximation); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice); [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates).
 
+**2026-12-28, research path "small".** For the band of `.ac` it was tried and is closed: [band-krylov](#band-krylov-a-band-of-ac-from-a-rational-krylov-space-discarded). For the linear part of a transient nothing new.
+
 ### noise-total ngspice's rule between two frequencies for the integrated noise: DISCARDED
 
 - **What it is.** The core integrates each flicker source by its own law and the rest by trapezoids; ngspice (`ninteg.c`) lays one power law through the whole density and takes the last point's value where the slope is small. Where a deck has few points the totals differ, and the corpus of netlists holds ngspice's.
 - **Measured, 2026-12-24** ([log](../../../research/kernels/logs/noise-total.txt), `research/kernels/noise_total.py`): 16 BSIM4 decks of 3 points a decade against a thousand, where both programs meet within 1e-3. The output's total is 0.00 to 0.66% off here and 0.01 to 1.35% there, the input's 2.6 to 9.5% here and 11 to 27% there. In all 32 totals the core is nearer.
 - **Lesson.** The reference is a run at maximum accuracy, not ngspice. These decks stand as `wrong` in `research/frontend/verdicts.tsv` and are not to be mended.
+
+### noise-singles The share of every single noise source kept only where it is asked for: TAKEN (planned)
+
+- **What it is.** The sum over the sources needs each share for a moment, not for ever. We keep a column a source, name it, copy it twice and write it.
+- **Result, 28 December 2026.** Without the columns `noise_amplifier_10000` takes 212 million instructions for 473, 100,000 devices 2,127 for 4,759 and 16,878 pages for 162,809. Bare walls against ngspice's Sparse 1.3 (it refuses `.noise` with KLU), least of 9: 1.04 to 3.09 times at 1,000 devices, 2.6 to 6.0, 3.3 to 10.0. Spectra and totals are the same bits. `filter_bank_1k.noise`, whose deck saves two columns, passes from 2.3 to over 3 with the same file.
+- **What must be decided.** What stands in the file when nobody asks. ngspice writes the shares only where the card gives points a summary. A name in `.save`, `.print` or `.meas` must still find its column.
+- **After it.** The sum itself, a source at a time over the frequencies in lanes ([lin-noise-output](06c-linear-solver-reuse-solve-sweeps.md#lin-noise-output-noise-output-inside-the-segment-frequencies-as-lanes-taken)).
+- **Evidence.** [small](../../../research/small/README.md), `noise-singles.patch`, `logs/noise-main.txt`, `logs/noise-singles-off.txt`.
+
+### sens-rows A parameter's slope by the rows it touches: TAKEN (planned)
+
+- **What it is.** The adjoint is one solve; what we keep beside it is `df/dp` of every parameter as a dense column, all at once.
+- **Result, 28 December 2026.** One column used again: 10,000 resistors in 135 ms of processor time for 4,390 and 785 pages for 159,576, the same bytes. ngspice did not end in 60 s beside other work. Written to its rows alone the loop over all unknowns goes as well: 100,000 resistors would take what their set-up takes.
+- **Evidence.** [small](../../../research/small/README.md), `sens-rows.patch`.
+
+### sens-twice .sens at a frequency by a second adjoint: OPEN
+
+- **What it is.** `dX/dp` has two parts: the parameter's own stamp, and the move of the rest point, `dx/dp = -G^-1 df/dp`, through the devices' second slopes. Today each parameter has its own solve and its own evaluation of all devices at `x +- h dx/dp`. The second part is `g . dx/dp` with `g_k = -y . (dY/dx_k) X`, so one solve `G^T z = g` a frequency serves every parameter.
+- **What it needs.** `dY/dx_k` along each device's own terminals: differences of its slopes, two a terminal, once for the rest point and not once a parameter.
+- **Why it waits.** With p parameters and N devices the work falls from p times N to N, but none of the 88 circuits and no deck of the suite asks for it.
+- **Evidence.** [small](../../../research/small/README.md). Argued only.
+
+### band-krylov A band of .ac from a rational Krylov space: DISCARDED
+
+- **What it is.** Rational Krylov or, with one frequency, Pade by projection: few factors for many points ([cA12-mor](#ca12-mor-model-reduction-of-linear-parts-open) for the band).
+- **Result, 28 December 2026, six kinds of 600 to 3,000 unknowns, 100 points over nine decades, 1e-9 asked of the full system's residual.** A supply grid, 700 amplifiers side by side and a chain of inverters need 2 factors, a wire with 800 coils 15. A chain of crystals never gets there (2.6e-4; the direct solve leaves 2e-13), and filters whose corners lie all over the band need 10 factors for 30, 26 for 100 and over 34 for 300. The line allowed one miss.
+- **What settles it.** The error is not what the residual says: 4e-4 of the largest answer at 5.5e-10, 0.41 at 7.7e-8. ngspice and we are exact to rounding today.
+- **And the gain is narrow.** A small system of 13 to 118 unknowns costs a few to hundreds of microseconds, a frequency of ours 15 at 1,000 devices and 300 at 10,000; and a deck that keeps every node pays for all of them again when the answer is written out.
+- **On a card.** Frequencies are its lanes; the greedy choice of the next one is a chain.
+- **Evidence.** [small](../../../research/small/README.md), `logs/bands.txt`.
