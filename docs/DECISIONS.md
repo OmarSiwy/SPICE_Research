@@ -4060,6 +4060,12 @@ the worst told so far is applied. Answers others are made of are solved a digit 
 *In parallel:* the first thread's part of `pac_1000` is 7.2 G of those 17.8 with four workers. With eight given, the plan still wakes four, for it prices the devices' evaluation alone; where it wakes all, 4.9 G. More bring nothing at 41 frequencies: the rounds wait for each other. *Memory:* 190 MB for 118 on one thread, 475 on four.
 *Left:* the reader's trials solve three frequencies at the final number of harmonics, which the sweep solves again: 30 of 110 steps on that amplifier.
 
+**P20. The transforms and the derivative of a period go to the workers by unknown.** (28 December 2026; hb-crew, row 3 of `research/parallel/RULE.md`, on the owner's rule that what is independent runs in parallel.)
+*What was built.* `spectral`'s transforms and `derive` take the pool and cut a plane into stretches of 16 KB of samples, half a core's first cache; each is some 100 us of work against a microsecond for a meeting. No unknown reads another, so the bytes do not depend on the cut or the workers. A circuit of one stretch runs where it is called. In a sweep about a period (P19) each worker's own pool has one, and nothing is cut twice.
+*Counted,* `.hb` of 32 harmonics, four threads: on 2,000 transistors the first does 3.10 G instructions of 6.35 where it did 4.71, so 2.0 times less than one thread for 1.35; on 200 transistors 0.34 of 0.65 for 0.50, 1.9 times for 1.3. Half of the bound of `RULE.md` (2.3 at four cores) is 1.15. One thread pays nothing: 0.993 on the median of 64 decks, the same bytes on all, and at 1, 3 and 16 threads.
+*What the first thread still does alone:* the harmonics' factors, 33 lanes that the solver takes for one piece (row 8 of `RULE.md`, with `build-small`), the points as they are written, and the products of the Krylov space, whose eight running sums are a chain: cutting them would move the bytes of every solver that uses them.
+*Not asked for more than four workers:* the plan wakes four for a circuit of this size.
+
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**

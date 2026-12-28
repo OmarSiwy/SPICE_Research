@@ -82,10 +82,10 @@ const Sidebands = struct {
     most: u16,
     pump: f64,
 
-    fn put(sidebands: Sidebands, hertz: f64, answer: []const f64, scratch: []f64, into: []f64) void {
+    fn put(sidebands: Sidebands, pool: *exec.Pool, hertz: f64, answer: []const f64, scratch: []f64, into: []f64) void {
         const samples = sidebands.roots.samples;
         const plane = answer.len / 2;
-        spectral.forward(sidebands.roots, .{ .re = answer[0..plane], .im = answer[plane..] }, .{ .re = scratch[0..plane], .im = scratch[plane..] });
+        spectral.forward(pool, sidebands.roots, .{ .re = answer[0..plane], .im = answer[plane..] }, .{ .re = scratch[0..plane], .im = scratch[plane..] });
         const n = plane / samples;
         const most: i32 = sidebands.most;
         var k = -most;

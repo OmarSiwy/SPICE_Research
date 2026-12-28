@@ -283,7 +283,9 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Improve or reopen.** Truncating the space: Xu, Yang, Su, DAC 2025 (title only).
 - **Evidence.** counted, `research/balance/logs/f-*.txt`.
 
-### hb-crew The loops of a balance offered to the crew: TAKEN (with lin-hb-tables)
+### hb-crew The loops of a balance offered to the crew: TAKEN
+
+**2026-12-28, built** (DECISIONS P20): transforms and derivative by unknown, 16 KB of samples a stretch. Four threads bring 2.0 times where they brought 1.35 (2,000 transistors, by the first thread's instructions). The sums of products stay a chain.
 
 - **What it is.** The owner's rule of 28 December: what is independent runs in parallel. In a Krylov step all is: each unknown's transform and derivative, each harmonic's solve, each row of a product, each block of a sum.
 - **Counted.** `hb_amplifier_10000`, 2,000 transistors, 4 threads: the calling thread has 85% of the instructions, a quarter of the evaluation among them; the other three evaluate and do nothing else. By Amdahl 1.17 times at 4 cores and never over 1.24; after lin-hb-tables, where it has 74%, 1.36 and never over 1.55.

@@ -331,7 +331,7 @@ pub fn Balance(comptime T: type) type {
             T.capacitance(system, &balance.stage, &balance.planes, context.pool, context.width);
             T.charges(system, &balance.stage, &balance.planes, balance.x[0..plane], balance.product, context.pool, context.width);
             @memset(balance.derived, 0);
-            spectral.derive(balance.d, samples_count, balance.product, balance.derived, 1);
+            spectral.derive(context.pool, balance.d, samples_count, balance.product, balance.derived, 1);
             for (balance.rhs[0..plane], balance.planes.residual, balance.derived) |*r, static, dynamic| r.* = -(static + dynamic);
             if (phase) |pinned| balance.rhs[plane] = pinned.level - balance.x[pinned.entry * samples_count];
             probe.end(assembled, context.site.io, context.site.ledger, context.site.worker, context.site.query, .assemble, plane);
@@ -383,7 +383,7 @@ pub fn Balance(comptime T: type) type {
             const plane = balance.derived.len;
             solver.linear.apply(system.conductance.pattern, balance.planes.jacobian, in[0..plane], out[0..plane], samples_count, context.pool, context.width);
             solver.linear.apply(system.capacitance.pattern, balance.planes.capacitance, in[0..plane], balance.product, samples_count, context.pool, context.width);
-            spectral.derive(balance.d, samples_count, balance.product, out[0..plane], 1);
+            spectral.derive(context.pool, balance.d, samples_count, balance.product, out[0..plane], 1);
             if (phase) |pinned| {
                 for (out[0..plane], balance.derived) |*value, dynamic| value.* += in[plane] * dynamic / omega;
                 out[plane] = in[pinned.entry * samples_count];
@@ -395,9 +395,9 @@ pub fn Balance(comptime T: type) type {
         /// `G + jkwC`, and back; the frequency's entry unchanged.
         fn preconditioned(balance: *Self, context: anytype, in: []const f64, out: []f64) void {
             const plane = balance.derived.len;
-            spectral.forwardReal(balance.roots, in[0..plane], balance.harmonics);
+            spectral.forwardReal(context.pool, balance.roots, in[0..plane], balance.harmonics);
             sparse_lu.solve(&balance.factor, balance.harmonics, context.pool, context.width);
-            spectral.inverseReal(balance.roots, .{ .re = balance.harmonics.re, .im = balance.harmonics.im }, out[0..plane]);
+            spectral.inverseReal(context.pool, balance.roots, .{ .re = balance.harmonics.re, .im = balance.harmonics.im }, out[0..plane]);
             if (balance.autonomous) out[plane] = in[plane];
         }
 

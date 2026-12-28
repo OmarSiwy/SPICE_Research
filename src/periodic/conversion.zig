@@ -155,12 +155,12 @@ pub fn Conversion(comptime T: type) type {
                     .forward => {
                         solver.linear.apply(system.conductance.pattern, g, v, into, samples, context.pool, context.width);
                         solver.linear.apply(system.capacitance.pattern, c, v, q, samples, context.pool, context.width);
-                        spectral.derive(conversion.d, samples, q, into, 1);
+                        spectral.derive(context.pool, conversion.d, samples, q, into, 1);
                     },
                     .transposed => {
                         // `D^T = -D`.
                         @memset(slope, 0);
-                        spectral.derive(conversion.d, samples, v, slope, -1);
+                        spectral.derive(context.pool, conversion.d, samples, v, slope, -1);
                         @memset(into, 0);
                         transposedAdd(system.conductance.pattern, g, v, into, samples);
                         transposedAdd(system.capacitance.pattern, c, slope, into, samples);
@@ -287,15 +287,15 @@ pub fn Behind(comptime T: type) type {
             const roots = behind.conversion.roots;
             switch (direction) {
                 .forward => {
-                    spectral.forward(roots, v, bins);
+                    spectral.forward(context.pool, roots, v, bins);
                     sparse_lu.solve(&behind.factor, bins, context.pool, context.width);
-                    spectral.inverse(roots, .{ .re = bins.re, .im = bins.im }, halves(out));
+                    spectral.inverse(context.pool, roots, .{ .re = bins.re, .im = bins.im }, halves(out));
                 },
                 .transposed => {
                     // `M^T = F Lambda^T F^-1`: the transforms swap their order.
-                    spectral.inverse(roots, v, bins);
+                    spectral.inverse(context.pool, roots, v, bins);
                     sparse_lu.solveTransposed(&behind.factor, bins, context.pool, context.width);
-                    spectral.forward(roots, .{ .re = bins.re, .im = bins.im }, halves(out));
+                    spectral.forward(context.pool, roots, .{ .re = bins.re, .im = bins.im }, halves(out));
                 },
             }
         }

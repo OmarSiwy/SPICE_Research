@@ -159,7 +159,7 @@ const Space = struct {
 
 /// Solves `J(w) p = rhs`, or `J(w)^T y = rhs`, at every frequency of `band`
 /// and appends `width` values for each to `published`, in the band's order:
-/// `put(answers, hertz, answer, scratch, into)` writes them into `into`, called
+/// `put(answers, pool, hertz, answer, scratch, into)` writes them into `into`, `pool` its own to use, called
 /// once a frequency, in any order and on any worker of the pool. `answer` and `scratch` are real
 /// equivalents, `scratch` free to write. Returns whether every frequency has an answer; what is
 /// published ends before the first that has none. The bytes do not depend on
@@ -383,7 +383,7 @@ fn Round(comptime T: type, comptime Context: type, comptime Answers: type, compt
                 }
             }
             const published = probe.begin(context.site.io, context.site.ledger);
-            put(round.answers, hertz, worker.answer, work.behind.bins, round.points[at_band * round.width ..][0..round.width]);
+            put(round.answers, context.pool, hertz, worker.answer, work.behind.bins, round.points[at_band * round.width ..][0..round.width]);
             probe.end(published, context.site.io, context.site.ledger, index, context.site.query, .output, round.width * @sizeOf(f64));
             return true;
         }

@@ -109,7 +109,7 @@ const Shares = struct {
     sources: *const noise_sources.Sources,
     samples: u32,
 
-    fn put(shares: Shares, hertz: f64, y: []const f64, _: []f64, into: []f64) void {
+    fn put(shares: Shares, _: *exec.Pool, hertz: f64, y: []const f64, _: []f64, into: []f64) void {
         const sources = shares.sources;
         const samples = shares.samples;
         var total: f64 = 0;
