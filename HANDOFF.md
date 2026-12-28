@@ -97,7 +97,7 @@ write every one down in `docs/research`, better or worse, with the reason.
 
 **And, on 26 December, 07:52:** the paper's author is Omar El-Sawy. The program will be used commercially one day; the BSIM4 whose licence forbids it (`bsim4va.va`, CC-BY-NC 4.0) is "a problem for later": the owner wants to make a model of their own. Nobody replaces it or begins one; until then no commercial use of a build that has it.
 
-**The paper goes to a session of an IEEE conference** (the owner, 28 December, 08:15: "IEEE session"); which one is open. Under the name stands "University Researcher" (the university is not named yet); the paper's statement on AI is approved (both 28 December). Its circuit drawings are made with CircuiTikZ, and the PDF is opened on the owner's screen when done. Schemify cannot be paused for our timing (the same message); the PyPI entry of SPRack comes later, by the owner.
+**The paper is for the owner themself** (28 December, 08:35: "Dont worry about the conference, this paper was mainly for me"): IEEE form, no venue, no blinded copy, author line "Omar El-Sawy, University Researcher", its statement on AI approved. Its circuit drawings are made with CircuiTikZ, and the PDF is opened on the owner's screen when done. Schemify cannot be paused for our timing (the same message); the PyPI entry of SPRack comes later, by the owner.
 
 Defaults that stand until they say otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
 
