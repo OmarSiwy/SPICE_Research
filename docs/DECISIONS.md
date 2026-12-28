@@ -7071,6 +7071,11 @@ so a closed switch is open in AC and noise.
 round is up to twice as loud; `M` power MOS in parallel are not `M` times one's
 flicker unless `AF` is 2.
 
+**NO6. What a single source adds to a noise is given where somebody asks for it.** (In, 28 December 2026; the owner left the default to the lead.) The sum needs each share for a moment; we kept a column a source, named it, copied it twice and wrote it: 40,888 of them for 10,000 devices.
+*The rule* is ngspice's: all of them where the card ends in a number (`pts_per_summary`, 0 is none), and with `.save all` only what there is. *Beyond ngspice* a card that names a share (`.save`, `.print`, `.probe`, `.meas`) gets that one. All are then worked out and the others let go: a list of rows asked for would save the half that is storing for whoever names one, and wants the way back from ngspice's names to ours.
+*In the core* `noise.Params.contributions`, false unless asked. `.hbnoise`, `.pnoise` and `.trannoise` keep theirs: ngspice has no rule for them.
+*Measured:* `noise_amplifier_10000` 462 to 205 million instructions and 9,389 to 227 first touches, `typed.rare` 0.57. 950 decks asked for a noise by the program before and after: every column that stays has its bits.
+
 **NO4. The noise at several ports is one matrix of voltages a frequency, by an adjoint a port.** (In, 24 December 2026.)
 `.sp` with noise wants, for any number of ports, how their noises go together. `port_noise` gives `C_ij = sum_k H_ik conj(H_jk) S_k`, the voltages at the ports as the circuit stands, with one factor a frequency and one transposed solve a port, whatever the sources.
 Everything else is arithmetic on it and on `Y`: the currents of shorted ports are `J C J*` with `J = 1/z0 + Y` (ngspice's `Cy`), and a two-port's noise figure, its least, `Rn` and `Sopt` follow from those (`span.c`).

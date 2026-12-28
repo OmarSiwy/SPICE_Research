@@ -22,7 +22,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | out: a small first block of a run's memory; VerA's `pow` for the C library's | 16 to 128 pages cost 40 to 94 us in the mean of 55 small circuits; one power of 1,300 off in the last place | small-start, KM9; `research/small/first_block.py` |
 | in: runs of milliseconds timed bare in the final measurement | the harness's 1.2 ms a side are out of the next one; the page of this one says that they are in it | bare-clock |
 | open: one circuit's iteration as one flat list | 0.170 of the cycles beside the models under 32 unknowns, 0.38 at 32 and 37; line missed by those two | small-flat |
-| open: a column a noise source only where asked | 0.45 of the instructions at 10,000 devices, 10.0 times ngspice for 3.3 at 100,000; line held; a patch | noise-singles |
+| in: a column a noise source only where asked | 0.44 of the instructions at 10,000 devices; ngspice's number behind the card asks for all, a name for one; the same bits in what stays | noise-singles, NO6 |
 | in: `.sens` by the two rows an element stands in | a chain of 10,000 resistors 782 to 82 million instructions, 1,554 to 28 MB; 100,000 run; the same bytes on 976 decks | sens-rows, SN2 |
 | out: a band of `.ac` from a rational Krylov space | crystals and a bank of filters over the line; an error of 0.41 behind a residual of 7.7e-8 | band-krylov |
 | measured: a huge page's first touch on a machine full of files | 0.1 to 50 ms; 4.9 million stalls of the kernel since its start, 85% in vain | mem-pages |
