@@ -235,7 +235,9 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Improve or reopen.** None while the answer itself can be asked twice.
 - **Evidence.** measured; its line missed twice. `research/periodic/rough.py`, `rough-1.txt`, `rough-2.txt`.
 
-### hb-march The march behind the mean inside harmonic balance's Newton: TAKEN (build now)
+### hb-march The march behind the mean inside harmonic balance's Newton: TAKEN
+
+**2026-12-28, built** (DECISIONS P18), one body with `.pac`'s, and a way back that the patch below had not. The 64 decks showed no answer lost; the same circuits at other numbers of harmonics did: the BSIM4 switch on 20 fF had none at 24 and at nine counts from 32 to 69. A balance that does not end with the march is begun again without it. 0.38 of the instructions on the median of the 25 decks that take it (the patch's 0.28 was over the 21 hardest). Segments not built: the march is a tenth of a step.
 
 - **What it is.** r3-S7 for `.hb` itself: `(G_n + C_n / h) p_n = r_n + C_(n-1) p_(n-1) / h` behind the mean, from the 13th step of a round on and in every round after. Real matrices, the samples the lanes of one factor on the mean's order.
 - **Measured,** 28 December 2026, instructions less those of `.op`, one thread, on top of lin-hb-tables: 0.28 on the median of the 21 decks that take 15 steps a round or more (BSIM4 switches, a clocked pair, a ring mixer, pumped conductances, a rectifier), 0.05 on four of them, and an answer for one that had none (1 fF through 1 mS at 64 harmonics: 27.8 G instructions to fail, 0.29 G to end). Its line was 0.7. The other decks never reach the 13th step and keep their bytes: up to 1.066, on three linear ones of 1.2 M instructions, from the trial's own allocations; the line there was 1.05.

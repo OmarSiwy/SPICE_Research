@@ -42,6 +42,10 @@ const Before = struct {
 /// The share of `from_solved` that may be left: an update later the error is of second order.
 const left = 0.1;
 
+/// What may be left whatever was before, in volts: a tenth of `vntol`. With the march behind the mean (P18) the rectifier's
+/// balance is accepted after 14 rounds in place of 17, 7e-8 V from the solved one, on an answer 1.3e-3 V from the truth by its harmonics.
+const unasked = 1e-7;
+
 /// How much further from the truth than before a run may be, as a share: Newton's
 /// part and the steps' part of the error may cancel, and did on the rectifier's
 /// shooting, 0.64% further now with nothing of Newton's part left.
@@ -229,7 +233,7 @@ test "harmonic balance and shooting at the default tolerances are no further fro
             const from_truth = distance(result, exact, case.nodes);
             errdefer std.debug.print("{s}, {t}: {e} V from the truth (before {e}), {e} V from the solved grid (before {e}), {d} and {d} iterations\n", .{ case.name, steady, from_truth, before.from_truth, from_solved, before.from_solved, report.iterations[0], report.steps[0].iterations });
             try testing.expect(from_truth <= (1 + cancelling) * before.from_truth + case.doubt);
-            try testing.expect(from_solved <= left * before.from_solved);
+            try testing.expect(from_solved <= @max(unasked, left * before.from_solved));
             // The last step moves an oscillator's period too.
             if (steady == .shooting) try testing.expectApproxEqRel(periodOf(full), periodOf(result), 1e-9);
             try testing.expect(report.iterations[0] <= before.iterations);

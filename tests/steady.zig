@@ -355,6 +355,25 @@ test "harmonic balance on the shared circuit is the collection's, and the settle
     for (fixture.settled.vo[0..3], got[0..3]) |want, value| try testing.expectApproxEqAbs(want, value, 1e-6);
 }
 
+test "harmonic balance of a rectifier takes the march in, and half the steps; a smooth circuit takes none" {
+    // Oracle: the Krylov steps of the mean alone, on record in `tests/periodic_truth.zig` since before the march (P18): 215
+    // on the rectifier, whose diode turns off within the period, and 39 on the driven stage, whose rounds end within twelve.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var rectifier = try bench.rectifier(gpa);
+    defer rectifier.deinit();
+    const hard = try runSteady(gpa, arena.allocator(), &pool, &rectifier, &.{.{ .period = 1e-9, .harmonics = 30 }}, .harmonic_balance, .{});
+    try testing.expectEqual(.complete, hard.statuses[0]);
+    try testing.expect(hard.steps[0].iterations <= 215 / 2);
+    var driven = try bench.driven(gpa);
+    defer driven.deinit();
+    const smooth = try runSteady(gpa, arena.allocator(), &pool, &driven, &.{.{ .period = 1.0 / fixture.driven.hertz, .harmonics = 8 }}, .harmonic_balance, .{});
+    try testing.expectEqual(@as(u32, 39), smooth.steps[0].iterations);
+}
+
 test "a period that harmonic balance found says whether it was compared with one in time, or that no step of that was solved" {
     // Oracle: by hand. One Newton iteration a step never passes the test of the step before it, so the run in time ends at its first
     // step, and the balance, which has a limit of its own, does not mind: its bytes are those beside a run that is solved.

@@ -33,7 +33,8 @@ def apart(one, two):
         a, b = (np.array([[abs(rows.at(row, column)) for column in range(1, len(columns))] for row in range(len(rows))]) for rows in (a, b))
         if a.shape != b.shape:
             return float("inf")
-        worst = max(worst, float((np.abs(a - b).max(axis=0) / np.maximum(np.abs(a).max(axis=0), 1e-30)).max(initial=0)))
+        # A column that is rounding beside the others, as a sideband held at zero, is no difference.
+        worst = max(worst, float((np.abs(a - b).max(axis=0) / np.maximum(np.abs(a).max(axis=0), 1e-12 * np.abs(a).max(initial=1e-18))).max(initial=0)))
     return worst
 
 

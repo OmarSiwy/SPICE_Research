@@ -44,7 +44,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | in: matrix-free shooting, oscillators too | 0.012 to 0.086 of `.pss` from 200 unknowns up, 0.82 on the median of 38 circuits, 0.997 at most; the same orbits | cA08-mf, DECISIONS P17 |
 | out: a factor object for each solve of a shooting period | 0.72 to 0.87 of the cycles from 449 unknowns on, but 36 allocations a step | cA08-mf, DECISIONS P17 |
 | out: at most 64 products a shooting update | 300 slow modes behind one source: no answer, where the dense update had one; with as many products as unknowns 0.34 of its instructions | DECISIONS P17, `tests/steady.zig` |
-| open: the march in `.hb`'s Newton, whole and in segments | 0.28 on 21 hard decks; 8 segments 1.24 times the steps, 16 of them 1.53 | hb-march, `research/balance/d-march.patch` |
+| in: the march in `.hb`'s Newton, one body with `.pac`'s, and a way back to the mean alone | 0.38 on the 25 decks of 64 that take it; the patch alone lost answers of the BSIM4 switch on 20 fF at 10 of 39 other counts of harmonics | hb-march, DECISIONS P18 |
+| measured: the march of `.hb` in segments | 8 of them 1.24 times the steps, 16 1.53, and one deck lost; the whole march is a tenth of a step, so not built | hb-march, `research/balance/logs/h-segments-8.txt` |
+| fault: Newton of `.hb` has no rule on a node sampled fast and held | the BSIM4 switch on 20 fF ends in 11 rounds or in none of 100, by the count of harmonics, the tolerance or the preconditioner | `ISSUES.md`, DECISIONS P18 |
 | open: one space of directions for a sweep about a period | 0.23 of the products at 41 frequencies, 0.08 at 121 | pac-space, `research/balance/sweep.py` |
 | open: a fast transform of 75, 135 and 225 samples, the kernel alone | 0.18, 0.13 and 0.10 of products of rows | hb-fast, `research/balance/fast_transform.zig` |
 | out: a ladder of harmonics for every circuit | 1.02 of the evaluations on the median; 0.26 to 0.45 on amplifiers up to 0.1 V | hb-ladder |
