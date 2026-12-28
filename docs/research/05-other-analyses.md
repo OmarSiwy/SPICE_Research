@@ -11,6 +11,7 @@ AC, noise, sensitivity, poles, periodic steady state, envelope, ensembles, mixed
 5. **Ensembles**: multilevel sampling over chord iterations on one nominal factor ([r2-B4](verdicts/05b-ensembles-and-mixed-signal.md#r2-b4-multilevel-monte-carlo-over-the-iteration-index-discarded-as-a-default)), Sobol points ([r3-X4](verdicts/05b-ensembles-and-mixed-signal.md#r3-x4-scrambled-sobol-points-taken)), shifted sampling for tails ([li-IS](verdicts/05b-ensembles-and-mixed-signal.md#li-is-adaptive-mean-shift-importance-sampling-for-tails-taken-with-a-centre-for-every-region)).
 6. **Mixed-signal**: digital blocks are devices with committed bits ([dec-P9](verdicts/05b-ensembles-and-mixed-signal.md#dec-p9-digital-blocks-as-devices-with-committed-bits-taken)); TR-BDF2 with located events; cost follows pins and edges, not gates.
 7. **The largest gap is one missing input**: parameter derivatives of production models ([cA05-sens](verdicts/05a-small-signal-periodic-envelope.md#ca05-sens-sensitivity-to-device-parameters-taken)). Mismatch, control variates and pseudo-noise all wait for it.
+8. **What is stored costs more than what is solved** (28 December 2026, [small](../../research/small/README.md)): `.noise` keeps a column a source that nobody asked for, over half of its work ([noise-singles](verdicts/05a-small-signal-periodic-envelope.md#noise-singles-the-share-of-every-single-noise-source-kept-only-where-it-is-asked-for-taken-planned)), and `.sens` a dense column a parameter ([sens-rows](verdicts/05a-small-signal-periodic-envelope.md#sens-rows-a-parameters-slope-by-the-rows-it-touches-taken-planned)). A reduced model of the band of `.ac` is closed: its residual does not bound its error ([band-krylov](verdicts/05a-small-signal-periodic-envelope.md#band-krylov-a-band-of-ac-from-a-rational-krylov-space-discarded)).
 
 ## What to do
 
@@ -61,6 +62,7 @@ AC, noise, sensitivity, poles, periodic steady state, envelope, ensembles, mixed
 - [r3-cyc](verdicts/05a-small-signal-periodic-envelope.md#r3-cyc-envelope-by-skipping-cycles-discarded) cycle skipping on converters: 0.33 to 1.61x.
 - [cA13-intr](verdicts/05b-ensembles-and-mixed-signal.md#ca13-intr-intrusive-chaos-and-stochastic-testing-discarded) intrusive chaos: couples what was independent.
 - [r3-gpulogic](verdicts/05b-ensembles-and-mixed-signal.md#r3-gpulogic-gate-level-logic-on-a-card-inside-the-analog-loop-discarded) logic on a card inside an analog loop: no cycles to batch.
+- [band-krylov](verdicts/05a-small-signal-periodic-envelope.md#band-krylov-a-band-of-ac-from-a-rational-krylov-space-discarded) few factors for a whole band: two of six kinds of circuit over the line.
 
 ## Open
 

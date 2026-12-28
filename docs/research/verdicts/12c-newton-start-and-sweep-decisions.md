@@ -276,3 +276,11 @@
 - **What it is.** One form of the pull maps instead of two, and no rule to choose between them.
 - **Out, 2026-12-25.** 18 of 132 rows take 0.6 to 4.4% more instructions, all of them operating points or small-signal runs of few iterations, where the sorting is not repaid.
 - **What it showed.** `ecl_chain_1k.op` takes 0.674: the rule expects 11 iterations of an operating point, and one that climbs the ladder takes 1,274. The iterations and pivots are the same; the pass that sums the cells takes 0.46 G instructions for 1.79.
+
+### small-lanes The pieces of a sweep as lanes of one batch: OPEN
+
+- **What it is.** Four or eight pieces of a `.dc` iterate in step, one factor pattern, one evaluation in lanes over the points where a small circuit has too few devices to fill them.
+- **Why it could work.** On `bandgap.dc` 73% of the instructions are beside the models, and most of those are the same for one lane and for four.
+- **What is against it.** Newton's lanes wait for the slowest point; a hysteresis puts neighbours on two branches, and the seams must be checked as now ([ST12-seams](#st12-seams-a-sweeps-segments-joined-only-where-both-sides-of-a-seam-agree-taken)). Five circuits of the 88 are small sweeps, and [small-flat](02b-assembly-and-reductions.md#small-flat-one-circuits-iteration-as-one-flat-list-taken-planned-under-32-unknowns-its-line-missed-at-32-and-37) takes the same frames away for all analyses. So count first: the iterations of each point of a sweep give the loss, without any code.
+- **`.step` and Monte Carlo.** Each point builds its circuit anew; lanes there want a batch whose cards differ by lane, which is another and larger work.
+- **Evidence.** [small](../../../research/small/README.md). Guessed, not measured.

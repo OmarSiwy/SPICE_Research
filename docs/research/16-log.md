@@ -7,6 +7,14 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: where a small run's time goes | start and exit 1.04 ms for the 0.28 of an empty static program; ngspice's own start is 3.8 ms, all it takes for its 17 smallest circuits; the final harness adds 1.25 ms to each side | `research/small/README.md` |
+| open: the start without signal stack, map a size, `libm` and first huge page | 0.40 to 0.50 ms less on 56 small circuits, the same bytes, large runs 1.000; line held; a patch, not in `main` | small-start |
+| open: one circuit's iteration as one flat list | 0.170 of the cycles beside the models under 32 unknowns, 0.38 at 32 and 37; line missed by those two | small-flat |
+| open: a column a noise source only where asked | 0.45 of the instructions at 10,000 devices, 10.0 times ngspice for 3.3 at 100,000; line held; a patch | noise-singles |
+| open: `.sens` by one column used again | 10,000 resistors 4,390 to 135 ms, 1.6 GB to 3 MB, the same bytes; a patch | sens-rows |
+| out: a band of `.ac` from a rational Krylov space | crystals and a bank of filters over the line; an error of 0.41 behind a residual of 7.7e-8 | band-krylov |
+| measured: a huge page's first touch on a machine full of files | 0.1 to 50 ms; 4.9 million stalls of the kernel since its start, 85% in vain | mem-pages |
+| fault of ngspice 47, not ours: `.noise` with KLU gives no answer | "not (yet) supported", exit without a file: its time counts for nothing | `research/small/README.md` |
 | in: no work grows with the pairs of cards | `logic_10k` with a width a transistor 104 G instructions to 15.4; alike ones as before, the same bytes on the ledger's 30 typed and read lines; thirteen kinds of element, 2,000 cards against 1,000: at most 2.02 times | UC1, cards-in-pairs, branch `unlike-transistors` |
 | measured: the final measurement, 7040abab as typed against ngspice 47 at its fastest right setting | one core, up to four, as typed: `logic_10k` 36.4, 67.3, 56.4; `drawn_10k_2ns` 13.2, 25.6, 24.3; `logic_10k_awake` 6.4, 13.2, 13.6; 1,000 FinFETs at the right delay 11.0, 13.8, 13.8; five headlines not decided after two passes; 159 of 174 circuits, medians 2.28, 2.44, 2.29, below the floor of 3, two lost, none slower | `docs/paper/results.md`, `research/final` |
 | fault, of the harness: piece 3 of `all` died of "Text file busy" | the program's copy was written over the file of the turn before; mended, and its 20 circuits ran at 07:14: the medians up to four cores and as typed fell from 2.55 and 2.47 to 2.44 and 2.29 | `research/final/README.md` |

@@ -169,3 +169,10 @@
 - **Reasoning.** The models that lose have no kernel and are evaluated by the general path; the wrong rows were mostly defaults of model files (a bipolar's `areab`, a level 2 transistor's `nrd`) and sweeps over a hysteresis, not the solver.
 - **What it assumed.** That a careful ngspice run is the truth. It is not for bipolars of an area over 1 (47 multiplies the base-collector current by the area twice), nor for a circuit whose latches start undecided: two PLLs looked 25 times worse than ngspice until their decks gave each latch a side.
 - **What would improve or reopen it.** A new engine: the table is dated and names its commit, and only the core's side has to run again.
+
+### bare-clock Runs of milliseconds timed bare: TAKEN (for the next final measurement)
+
+- **What it is.** `final.py` times `taskset`, Python's `subprocess` and the program together, after it has copied 310 MB, which empties the caches. That is 1.25 ms on each side, a third of our smallest run.
+- **What it changes.** Of 81 circuits under 3 times 4 are over it when timed bare. A constant on both sides pulls every small ratio towards 1, so no gain at the start can be seen through it: with all of the start gone and the loops at a third 36 pass bare and 8 in that harness.
+- **It is no trick.** The time stays that of a whole process from its start to its end, on both sides; what goes is the harness's own.
+- **Evidence.** [small](../../../research/small/README.md), `harness.py`.
