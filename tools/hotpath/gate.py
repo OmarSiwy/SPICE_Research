@@ -62,7 +62,7 @@ WIDE = {
     "dense_solve": "linear.dense_lu.solveDense",
     "dense_eigenvalues": "linear.dense_eigen.qr",
     "noise_output": "noise.Heard.sum",
-    "spectral_transform": "steady.spectral.forward",
+    "spectral_transform": "steady.spectral.transform.stretch",
     "shooting_carry": "flow.Flow(charge_flux_mna).carry",
 }
 

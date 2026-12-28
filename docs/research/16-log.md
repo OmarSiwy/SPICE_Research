@@ -62,7 +62,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | in: the march in `.hb`'s Newton, one body with `.pac`'s, and a way back to the mean alone | 0.38 on the 25 decks of 64 that take it; the patch alone lost answers of the BSIM4 switch on 20 fF at 10 of 39 other counts of harmonics | hb-march, DECISIONS P18 |
 | measured: the march of `.hb` in segments | 8 of them 1.24 times the steps, 16 1.53, and one deck lost; the whole march is a tenth of a step, so not built | hb-march, `research/balance/logs/h-segments-8.txt` |
 | fault: Newton of `.hb` has no rule on a node sampled fast and held | the BSIM4 switch on 20 fF ends in 11 rounds or in none of 100, by the count of harmonics, the tolerance or the preconditioner | `ISSUES.md`, DECISIONS P18 |
-| open: one space of directions for a sweep about a period | 0.23 of the products at 41 frequencies, 0.08 at 121 | pac-space, `research/balance/sweep.py` |
+| in: the instants of `.trannoise` and the unknowns of `.hb` on the workers | 20 instants 8.2 to 5.6 s on four threads, 10.4 to 0.07 s of the system's; the first of four threads of `.hb` on 2,000 transistors 4.71 to 3.10 G | rows 3 and 4 of `research/parallel/RULE.md`, DECISIONS P20, P21 |
+| in: one space of answers for a sweep about a period, its frequencies handed to the workers | 0.49 of the whole analysis at 41 frequencies, 0.37 at 121; the first of eight threads 170.8 to 4.9 G on `pac_1000`, 7.2 while the plan wakes four | pac-space, DECISIONS P19 |
+| out: an answer looked up by the residual of its rows, each over its size | 2e-9 off, for an error was 1 to 13,000 times that | pac-space, DECISIONS P19 |
 | open: a fast transform of 75, 135 and 225 samples, the kernel alone | 0.18, 0.13 and 0.10 of products of rows | hb-fast, `research/balance/fast_transform.zig` |
 | out: a ladder of harmonics for every circuit | 1.02 of the evaluations on the median; 0.26 to 0.45 on amplifiers up to 0.1 V | hb-ladder |
 | out: `.hb` started from a period in time | 1.09 of the evaluations for a line of 0.6 | hb-start |
