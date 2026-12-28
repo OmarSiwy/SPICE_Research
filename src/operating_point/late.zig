@@ -37,6 +37,7 @@ const device = @import("device");
 const exec = @import("exec");
 const adrift = @import("adrift.zig");
 const charged = @import("charged.zig");
+const unwired = @import("unwired.zig");
 const assembly = @import("assembly");
 const direct = solver.linear.direct;
 const newton = solver.nonlinear.newton;
@@ -46,8 +47,8 @@ const Circuit = core.circuit.Circuit;
 const laneIndex = core.lanes.laneIndex;
 
 /// How a circuit begins to settle: from the volts it is given, its sources as they are or raised by shares, or at rest already but for the level of its islands,
-/// which is then found without time or not at all.
-pub const Begins = enum { as_it_is, raised, at_rest };
+/// which is then found without time or not at all; or as it is for a start alone, which gives up sooner.
+pub const Begins = enum { as_it_is, raised, at_rest, as_a_start };
 
 /// The nodes that stand by their charge (`adrift.of`), per unknown the island it is in (`adrift.islandsOf`), and whether they are that whatever the volts or
 /// only at the point they were asked at, where a current may have reached them on the way.
@@ -108,6 +109,9 @@ const rise_max = 1.0 / 16.0;
 const rise_parts = 10;
 /// The steps tried, taken or not, before the run gives up.
 const steps_max = 400;
+/// Those of a start: `layout_rw`, 162,890 transistors, takes 184. A circuit that swings has no rest either way, and its steps with at most two thirds of the nodes come on top of twice
+/// `steps_max` of its own: 256 of them are under 22% of those, 8% on `digital_pll_use`.
+const start_steps_max = 256;
 
 /// Climbs on with every lane of `batch` (`operating_point.Batch`) that its
 /// climb left waiting or failed, each as a batch of one: the devices' own
@@ -218,6 +222,12 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             var rests = !raised and !context.circuit.isLinear() and (converged or !felt and try climbHolding(gpa, context, &alone, islands)) and
                 try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, afloat, .at_rest);
             climbed = rests;
+            // The settling of a layout is its wires': where it is mostly those, the circuit without them settles, and this one ends where that one stands (DECISIONS C21).
+            if (!rests and !raised and afloat.always and !context.circuit.isLinear() and try unwired.start(T, gpa, context, &alone.stage, alone.volts, alone.x)) {
+                alone.ladder.refuseSettled(0);
+                alone.anchors.clearRetainingCapacity();
+                rests = try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, afloat, .at_rest) and try isDecided(T, gpa, context, &alone);
+            }
             if (!rests) {
                 alone.ladder.refuseSettled(0);
                 alone.anchors.clearRetainingCapacity();
@@ -243,9 +253,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             if (!try startLast(gpa, context, &alone)) @memcpy(alone.x, ended);
         }
         // No Newton step ended at a settled point, nor where a climb gave up: its matrix is assembled there.
-        assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
-        assembly.linearize(.iteration, context.circuit, context.layout, &alone.stage, alone.x, context.pool, context.width, context.site);
-        T.assemble(context.system, alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.pool, context.width, context.site);
+        assembleAt(T, context, &alone);
         if (alone.state.verdicts[0] == .converged) try alone.judge(gpa, context, 0) else alone.ladder.records[0].unbalanced = try alone.missing(gpa, context, 0);
         alone.nameSmallPivots(context);
         batch.ladder.copyLane(lane, &alone.ladder, 0);
@@ -335,7 +343,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     var rise: f64 = rise_max;
     var h: f64 = step_first;
     var asked_from: f64 = 0;
-    for (0..steps_max) |_| {
+    for (0..if (begins == .as_a_start) start_steps_max else steps_max) |_| {
         const weight = [1]f64{1 / h};
         const height = @min(1, share + rise);
         if (height != share) {
@@ -385,9 +393,9 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
         const balances = still and !turned and h >= asked_from and balances: {
             // The resting currents alone: the step's residual without what its charges moved.
             for (step, planes.residual, history, charge) |*rest, residual, past, q| rest.* = residual - (weight[0] * q + past);
-            const scratch = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
-            defer gpa.free(scratch);
             const point = .{ .circuit = circuit, .layout = layout, .system = &system, .accuracy = context.accuracy };
+            const scratch = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(point));
+            defer gpa.free(scratch);
             break :balances solver.nonlinear.balance.missing(scratch, point, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true }, 0) == null;
         };
         if (islands.always) {
@@ -447,6 +455,22 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
 /// point, for its last pivot is nothing (DECISIONS C17). Of a point that holds nodes nobody asks: nothing settles around them (C16).
 fn isRounded(batch: anytype, lane: usize) bool {
     return batch.anchors.items.len == 0 and batch.numeric.isRounded(lane);
+}
+
+/// The matrix of the one lane of `alone` where it stands.
+fn assembleAt(comptime T: type, context: anytype, alone: anytype) void {
+    assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+    assembly.linearize(.iteration, context.circuit, context.layout, &alone.stage, alone.x, context.pool, context.width, context.site);
+    T.assemble(context.system, alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.pool, context.width, context.site);
+}
+
+/// Whether no cell stands between two states where the one lane of `alone` came to rest. Without its wires a circuit may not have had what chooses one.
+fn isDecided(comptime T: type, gpa: Allocator, context: anytype, alone: anytype) Allocator.Error!bool {
+    assembleAt(T, context, alone);
+    try alone.judge(gpa, context, 0);
+    // The point that is told is judged by itself.
+    defer alone.ladder.records[0].undecided = .{};
+    return alone.ladder.records[0].undecided.cells == 0;
 }
 
 /// Climbs once more from zero, with the one lane of `alone`, with 1 S from each of `nodes` to ground: no direct current reaches them, so that holds them at

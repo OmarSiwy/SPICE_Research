@@ -144,6 +144,20 @@ test "how long the settling takes does not change the charge of a gate behind a 
     };
 }
 
+test "a layout's wires are left out of the way to its rest and never out of its answer" {
+    // Oracle: for the gate the stage above, 0.592527 V, for no current flows in its wire. For the latch the circuit's own settling from zero volts (main f287cdca), which the wires lead to a
+    // state: 0 and 1.2 V with 100 pF behind 50 ohm at one side and 900 at the other. Without its wires it is alike on both sides and stands at 0.569 V between its states, and so
+    // that start is refused.
+    const wire = "rw1 w w1 50\nrw2 w1 w2 50\nrw3 w2 w3 50\nrw4 w3 w4 50\nrw5 w4 w5 50\nrw6 w5 w6 50\nrw7 w6 g 50\n";
+    const stage = ".model n nmos level=54 toxe=1.8n toxm=1.8n toxp=1.5n k1=0.5 k2=-0.1 u0=300 vth0=0.3 vsat=1.5e5\n.model p pmos level=54 toxe=1.8n toxm=1.8n toxp=1.5n k1=0.5 k2=-0.1 u0=100 vth0=-0.35 vsat=1.2e5\n" ++
+        "v1 vdd 0 1.2\nc1 w vdd 1f\nm1 y g 0 0 n w=0.4u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u\nm2 y g vdd vdd p w=0.8u l=0.1u ad=0.2p as=0.2p pd=2.1u ps=2.1u\n" ++ wire;
+    const latch = "m3 a b1 0 0 n w=0.4u l=0.1u\nm4 a b1 vdd vdd p w=0.8u l=0.1u\nm5 b a1 0 0 n w=0.4u l=0.1u\nm6 b a1 vdd vdd p w=0.8u l=0.1u\nra a a1 50\nrb b b1 900\nca a1 0 100p\ncb b1 0 100p\n";
+    const alone = (try rest(&.{ "v(w)", "v(g)", "v(y)" }, stage)).?;
+    for ([_]f64{ 0.5925269, 0.5925269, 0.0708830 }, alone) |want, got| try testing.expectApproxEqAbs(want, got, 1e-6);
+    const beside = (try rest(&.{ "v(g)", "v(a)", "v(b)" }, stage ++ latch)).?;
+    for ([_]f64{ 0.5925269, 0, 1.2 }, beside) |want, got| try testing.expectApproxEqAbs(want, got, 1e-5);
+}
+
 test "a varactor on a gate that floats holds its level whatever the tolerances are" {
     // Oracle: ngspice 45 with `mosvar.va` through openvaf, the supply raised over 1 us from zero volts: 0.304231 V. `espice`: 0.3021 to 0.3660 V by reltol, gmin or a
     // resistor elsewhere, while the varactor passed for a device that sums a charge along its path; beside a transistor that is one, 0.3044 to 0.3086 until each step kept its charge.

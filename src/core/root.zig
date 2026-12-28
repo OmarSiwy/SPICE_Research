@@ -6,7 +6,7 @@
 //! Cites: docs/ARCHITECTURE.md sections 2, 4 and 7.
 //!
 //! Contents:
-//! - namespaces: `lanes`, `pattern`, `precision`, `requirements`, `circuit`, `accuracy`, `classes`
+//! - namespaces: `lanes`, `pattern`, `precision`, `requirements`, `circuit`, `accuracy`, `classes`, `quotient`
 //! - handles (`handles.zig`): `Handle`, `index_max`, `UnknownId`, `SlotId`, `CellId`, `QueryId`
 //! - tables (`tables.zig`): `Table`, `take`
 //! - options (`accuracy.zig`): `Accuracy`
@@ -38,6 +38,8 @@ pub const circuit = @import("circuit.zig");
 pub const accuracy = @import("accuracy.zig");
 /// Classes of a circuit as index sets: mesh blocks, strongly connected components.
 pub const classes = @import("classes.zig");
+/// A smaller circuit with one node for each class of nodes.
+pub const quotient = @import("quotient.zig");
 
 pub const Handle = handles.Handle;
 pub const index_max = handles.index_max;
@@ -79,6 +81,7 @@ test {
     _ = queries;
     _ = circuit;
     _ = classes;
+    _ = quotient;
     _ = result;
     _ = measure_card;
 }
