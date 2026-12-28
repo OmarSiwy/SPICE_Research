@@ -70,7 +70,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 **2026-12-22, campaign.** The testbed agrees: even at vntol, three orders looser than a bit, busy circuits keep 54 to 85% of their evaluations. [report](../../../research/campaign/evaluations/REPORT.md).
 
-### r3-dedup Unique-state evaluation (P2): OPEN (arrays: worth it on a processor)
+### r3-dedup Unique-state evaluation (P2): DISCARDED (ruled out by the owner: a patent lies near)
 
 - **What it is.** Evaluate each distinct pair of instance class and terminal voltages once and let every other instance read the result.
 - **Reasoning.** 13 times fewer evaluations on a toy SRAM and 2.1 on a chain (first reported as 6; the audit could not reproduce it), nothing on analog. In the core it takes 12% off a transient chain and adds 8 to 11% on sweeps. The evaluation lane then closed everything of its kind, since a hit saves under 80 ns.
@@ -85,6 +85,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - *How it would be built.* Between the collection of the awake and their packs (`replay.zig`, `linearize`): one of each state is evaluated, the others take its point, its line and what it showed, and are carried along that line like any that sleeps. So each keeps its own first-order part, and that is what makes it safe: a latch let go at its middle grows from the difference of its halves, which a plain copy of the currents would wipe out for good.
 - *What in it is independent.* Each transistor's key (lanes), each card's table (cores, a batch a worker; the lowest number stands for a state, so the bytes are the same at every count), the evaluations and the copies as today. Only the insertion within one table is a chain.
 - *Verdict.* After [rep-fold](#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many), which takes nearly all of it without any tolerance; what is left to this is a memory with random data and one size of cell. And US 8,832,635 (cell groups whose model values are stored by voltage state; shown active to 2032-12-10) lies near: the owner decides before anybody builds.
+
+**2026-12-28, ruled out.** The owner: "state the patent in BLOCKED_OPTIMIZATIONS.md, and lets not implement it". [The page](../../BLOCKED_OPTIMIZATIONS.md). The numbers above stand; [rep-fold](#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many) is not touched by it.
 
 ### r5t-C12 ngspice's own bypass option: DISCARDED
 

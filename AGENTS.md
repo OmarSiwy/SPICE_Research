@@ -197,6 +197,8 @@ governs.
   `docs/REQUESTS.md`, never an edit to their file.
 - Every borrow from ESpice, VerA, Gompute or the research scripts is a row in
   `docs/PROVENANCE.md`.
+- What `docs/BLOCKED_OPTIMIZATIONS.md` lists is not built, in no form, without the owner's word: read it before you
+  begin an optimization.
 - A new optimization brings its row in `docs/OPTIMIZATIONS.md`, with its place, its number and the guard that
   fails when it is lost, in the same branch.
 - Every idea tried, better or worse, is a row of `docs/research/ideas.tsv` with its verdict for CPU and card in
