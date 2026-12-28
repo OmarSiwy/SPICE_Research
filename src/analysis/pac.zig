@@ -5,7 +5,7 @@
 //! every unknown at `f + k f0` out. The circuit is linearised along the
 //! orbit the `pss` row published (its samples, `G(t)` and `C(t)` rebuilt
 //! there: R8 by recomputation), and each frequency is one forward solve of
-//! the conversion matrix (`periodic.Conversion`): the response's periodic
+//! the conversion matrix, all of a sweep together (`periodic.sweep`): the response's periodic
 //! envelope on the samples, whose harmonics are the sidebands. The batch's
 //! spine, each stage one region: the orbit linearised (`evaluate`,
 //! `stamp_linear`, `assemble`), then per frequency the preconditioner's
@@ -73,6 +73,36 @@ pub const Params = struct {
     sidebands: u16 = 2,
 };
 
+/// Where a sweep's answers go: every sideband of every unknown at its frequency's place among the points.
+const Sidebands = struct {
+    roots: spectral.Roots,
+    site: assembly.Site,
+    n: usize,
+    most: u16,
+    pump: f64,
+    hertz: []const f64,
+    points: []f64,
+    points_of: usize,
+
+    fn put(sidebands: Sidebands, index: u32, answer: []const f64, scratch: []f64) void {
+        const site = sidebands.site;
+        const scope = probe.begin(site.io, site.ledger);
+        const samples = sidebands.roots.samples;
+        const plane = answer.len / 2;
+        spectral.forward(sidebands.roots, .{ .re = answer[0..plane], .im = answer[plane..] }, .{ .re = scratch[0..plane], .im = scratch[plane..] });
+        var into = sidebands.points[index * sidebands.points_of ..][0..sidebands.points_of];
+        const most: i32 = sidebands.most;
+        var k = -most;
+        while (k <= most) : (k += 1) {
+            const at: usize = @intCast(@mod(k, @as(i32, @intCast(samples))));
+            into[0..2].* = .{ sidebands.hertz[index] + @as(f64, @floatFromInt(k)) * sidebands.pump, 0 };
+            for (0..sidebands.n) |unknown| into[2 + 2 * unknown ..][0..2].* = .{ scratch[unknown * samples + at], scratch[plane + unknown * samples + at] };
+            into = into[2 * (sidebands.n + 1) ..];
+        }
+        probe.end(scope, site.io, site.ledger, site.worker, site.query, .output, sidebands.points_of * @sizeOf(f64));
+    }
+};
+
 /// A sweep needs its periodic steady state first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "pss", "", "", "" }, .params = .{ params.periodic, 0, 0, 0 }, .count = 1 };
@@ -110,32 +140,28 @@ pub fn run(
         const plane = n * samples;
 
         const gathered = probe.begin(site.io, site.ledger);
-        const rhs = try gpa.alloc(f64, 4 * plane);
+        const count = row.sweep.count();
+        const rhs = try gpa.alloc(f64, 2 * plane + 2 * @as(usize, count));
         defer gpa.free(rhs);
-        const harmonics: solver.linear.sparse_lu.Split([]f64) = .{ .re = rhs[2 * plane ..][0..plane], .im = rhs[3 * plane ..] };
+        const hertz, const omegas = .{ rhs[2 * plane ..][0..count], rhs[2 * plane + count ..] };
+        for (hertz, omegas, 0..) |*f, *w, index| {
+            f.* = row.sweep.frequency(@intCast(index));
+            w.* = 2 * std.math.pi * f.*;
+        }
         @memset(rhs[0 .. 2 * plane], 0);
         @memset(rhs[system.source_rows[row.source.index()] * samples ..][0..samples], row.magnitude);
+        // Every frequency's points at once: the answers come in the sweep's own order of solves.
+        const points_of = 2 * (n + 1) * (2 * @as(usize, row.sidebands) + 1);
+        const published = &outcome.waveforms[session_row.index()].points;
+        const before = published.items.len;
+        try published.ensureUnusedCapacity(gpa, points_of * count);
+        published.items.len += points_of * count;
         probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, samples);
 
-        var converged = true;
-        const waveform = &outcome.waveforms[session_row.index()];
-        for (0..row.sweep.count()) |index| {
-            const hertz = row.sweep.frequency(@intCast(index));
-            converged = try conversion.solve(gpa, context, 2 * std.math.pi * hertz, .forward, rhs[0 .. 2 * plane]);
-            if (!converged) break;
-
-            const published = probe.begin(site.io, site.ledger);
-            spectral.forward(conversion.roots, conversion.solution(), harmonics);
-            const sidebands: i32 = row.sidebands;
-            try waveform.points.ensureUnusedCapacity(gpa, 2 * (n + 1) * (2 * @as(usize, row.sidebands) + 1));
-            var k: i32 = -sidebands;
-            while (k <= sidebands) : (k += 1) {
-                const at: usize = @intCast(@mod(k, @as(i32, @intCast(samples))));
-                waveform.points.appendSliceAssumeCapacity(&.{ hertz + @as(f64, @floatFromInt(k)) * conversion.omega_pump / (2 * std.math.pi), 0 });
-                for (0..n) |unknown| waveform.points.appendSliceAssumeCapacity(&.{ harmonics.re[unknown * samples + at], harmonics.im[unknown * samples + at] });
-            }
-            probe.end(published, site.io, site.ledger, site.worker, site.query, .output, (2 * @as(u64, row.sidebands) + 1) * (n + 1) * 2 * @sizeOf(f64));
-        }
+        const sidebands: Sidebands = .{ .roots = conversion.roots, .site = site, .n = n, .most = row.sidebands, .pump = conversion.omega_pump / (2 * std.math.pi), .hertz = hertz, .points = published.items[before..], .points_of = points_of };
+        const ended = try periodic.sweep(T, gpa, context, &conversion, omegas, .forward, rhs[0 .. 2 * plane], sidebands, Sidebands.put);
+        published.shrinkRetainingCapacity(before + points_of * ended);
+        const converged = ended == count;
         outcome.converged[session_row.index()] = converged;
         outcome.iterations[session_row.index()] = 0;
     }

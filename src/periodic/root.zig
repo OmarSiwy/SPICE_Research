@@ -14,6 +14,7 @@
 //! - `pub const Flow`: one period of the trapezoid and how its end moves with its start, a lane batch (`flow.zig`).
 //! - `pub const Balance`, `pub const BalanceResult`, `pub const Hold`: harmonic balance of one query (`balance.zig`).
 //! - `pub const Conversion`, `pub const Direction`, `pub const samplesOf`: the conversion matrix of an orbit, for PAC and PNOISE (`conversion.zig`, `march.zig`).
+//! - `pub const sweep`: a right-hand side's answers at all frequencies about an orbit (`sweep.zig`).
 
 /// One period of the shooting flow.
 pub const Flow = @import("flow.zig").Flow;
@@ -29,3 +30,5 @@ pub const Conversion = @import("conversion.zig").Conversion;
 pub const samplesOf = @import("conversion.zig").samplesOf;
 /// A forward or a transposed solve of the conversion matrix.
 pub const Direction = @import("march.zig").Direction;
+/// The answers at all frequencies about an orbit.
+pub const sweep = @import("sweep.zig").sweep;

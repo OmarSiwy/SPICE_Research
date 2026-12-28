@@ -3,8 +3,8 @@
 //! options in; per lane and frequency the output's noise density and each
 //! source's share of it out, cyclostationary sources and folding included.
 //! The circuit is linearised along the orbit the `pss` row published, and
-//! each frequency is one transposed solve of the conversion matrix
-//! (`periodic.Conversion`): `J^T y = c` with `c` the output's mean over the
+//! each frequency is one transposed solve of the conversion matrix, all of a
+//! sweep together (`periodic.sweep`): `J^T y = c` with `c` the output's mean over the
 //! samples, so `y` holds the transfer from every row at every sample (A05's
 //! adjoint, here periodic). A source between rows `a` and `b` whose
 //! density follows the orbit, `S(t_n)`, modulated into sideband `k` by
@@ -101,6 +101,35 @@ const Gains = struct {
     }
 };
 
+/// Where a sweep's answers go: the output's density and each source's share at its frequency's place among the points.
+const Shares = struct {
+    sources: *const noise_sources.Sources,
+    site: assembly.Site,
+    samples: u32,
+    hertz: []const f64,
+    points: []f64,
+
+    fn put(shares: Shares, index: u32, y: []const f64, scratch: []f64) void {
+        _ = scratch;
+        const site = shares.site;
+        const scope = probe.begin(site.io, site.ledger);
+        const sources = shares.sources;
+        const samples = shares.samples;
+        const into = shares.points[index * (2 + sources.count) ..][0 .. 2 + sources.count];
+        var total: f64 = 0;
+        for (into[2..], 0..) |*share, source| {
+            share.* = 0;
+            if (sources.follows[source]) continue; // in its source's first row
+            var sum: f64 = 0;
+            for (0..samples) |sample| sum += sources.power(source, sample, Gains{ .y = .{ y[0 .. y.len / 2], y[y.len / 2 ..] }, .ground = sources.ground, .samples = samples, .sample = sample });
+            share.* = @as(f64, @floatFromInt(samples)) * sum;
+            total += share.*;
+        }
+        into[0..2].* = .{ shares.hertz[index], @sqrt(total) };
+        probe.end(scope, site.io, site.ledger, site.worker, site.query, .output, into.len * @sizeOf(f64));
+    }
+};
+
 /// A sweep needs its periodic steady state first.
 pub fn depends(params: Params) registry.analysis.Prerequisites {
     return .{ .analyses = .{ "pss", "", "", "" }, .params = .{ params.periodic, 0, 0, 0 }, .count = 1 };
@@ -141,36 +170,28 @@ pub fn run(
         sources.evaluate(context.circuit, context.layout, conversion.linearized.x, conversion.linearized.stage.state.committed, context.pool);
         probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * samples);
 
-        const rhs = try gpa.alloc(f64, 2 * plane + sources.count);
+        const count = row.sweep.count();
+        const rhs = try gpa.alloc(f64, 2 * plane + 2 * @as(usize, count));
         defer gpa.free(rhs);
-        const shares = rhs[2 * plane ..];
+        const hertz, const omegas = .{ rhs[2 * plane ..][0..count], rhs[2 * plane + count ..] };
+        for (hertz, omegas, 0..) |*f, *w, index| {
+            f.* = row.sweep.frequency(@intCast(index));
+            w.* = 2 * std.math.pi * f.*;
+        }
         @memset(rhs[0 .. 2 * plane], 0);
         @memset(rhs[row.output.index() * samples ..][0..samples], 1 / @as(f64, @floatFromInt(samples)));
         if (row.against != .none) @memset(rhs[row.against.index() * samples ..][0..samples], -1 / @as(f64, @floatFromInt(samples)));
+        // Every frequency's points at once: the answers come in the sweep's own order of solves.
+        const points_of = 2 + sources.count;
+        const published = &outcome.waveforms[session_row.index()].points;
+        const before = published.items.len;
+        try published.ensureUnusedCapacity(gpa, points_of * count);
+        published.items.len += points_of * count;
 
-        var converged = true;
-        const waveform = &outcome.waveforms[session_row.index()];
-        for (0..row.sweep.count()) |index| {
-            const hertz = row.sweep.frequency(@intCast(index));
-            converged = try conversion.solve(gpa, context, 2 * std.math.pi * hertz, .transposed, rhs[0 .. 2 * plane]);
-            if (!converged) break;
-
-            const published = probe.begin(site.io, site.ledger);
-            const y = conversion.solution();
-            var total: f64 = 0;
-            for (shares, 0..) |*share, source| {
-                share.* = 0;
-                if (sources.follows[source]) continue; // in its source's first row
-                var sum: f64 = 0;
-                for (0..samples) |sample| sum += sources.power(source, sample, Gains{ .y = .{ y.re, y.im }, .ground = sources.ground, .samples = samples, .sample = sample });
-                share.* = @as(f64, @floatFromInt(samples)) * sum;
-                total += share.*;
-            }
-            try waveform.points.ensureUnusedCapacity(gpa, 2 + shares.len);
-            waveform.points.appendSliceAssumeCapacity(&.{ hertz, @sqrt(total) });
-            waveform.points.appendSliceAssumeCapacity(shares);
-            probe.end(published, site.io, site.ledger, site.worker, site.query, .output, (2 + shares.len) * @sizeOf(f64));
-        }
+        const shares: Shares = .{ .sources = &sources, .site = site, .samples = samples, .hertz = hertz, .points = published.items[before..] };
+        const ended = try periodic.sweep(T, gpa, context, &conversion, omegas, .transposed, rhs[0 .. 2 * plane], shares, Shares.put);
+        published.shrinkRetainingCapacity(before + points_of * ended);
+        const converged = ended == count;
         outcome.converged[session_row.index()] = converged;
         outcome.iterations[session_row.index()] = 0;
     }
