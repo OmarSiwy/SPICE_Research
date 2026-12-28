@@ -203,6 +203,7 @@ governs.
   fails when it is lost, in the same branch.
 - Every idea tried, better or worse, is a row of `docs/research/ideas.tsv` with its verdict for CPU and card in
   `paths.tsv` and its reasoning in `verdicts/`, before the branch is offered; `python3 docs/research/check.py` exits 0.
+  Once it is built, the same merge brings its row under "Built from these paths" in `docs/research/INDEX.md`: promised, came, dropped or learnt.
 - A production model is a `.va` file in `models/`, chosen with `-Dmodels`
   (docs/DECISIONS.md M2): a copy, corrected where it differs from the C of
   ngspice it was written from (M13; the owner's yes, 24 December 2026). Its
