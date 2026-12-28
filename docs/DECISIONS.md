@@ -1844,6 +1844,27 @@ Now 0.592526906 V at `reltol` of 1e-2 and 1e-6 alike, to nine digits.
 scatters by 1 to 3 microvolts, which is as much. 150 drawn periods of `.hb`, of which main had none in the six tried: 134 waves within 0.1 mV of a transient's thirtieth period, 15 within 0.7 mV, one 36 mV off where 24 harmonics alone draw an edge; its first four harmonics are those of 96 asked within 0.1 mV.
 *Open.* `.pss` beside such capacitors.
 
+**C21. An island keeps its charge through the settling to the last digit; and a layout's settling is that of the circuit without its wires.** (28 December 2026; the first half found while the second was built.)
+*What went wrong.* C13 lets the next step make up what Newton left of the one before: the residual of the island's rows times the step. That residual is the rounding of the currents in its wire, 1 V in 1 milli-ohm to the last digit 1e-13 A, and the step doubles up to seconds: 1e-13 A for 10 ms are a femtocoulomb, all that a gate has. So the correction
+was itself the fault, and how large it was hung on the way to rest, thus on the order of the elements. `n446` of `digital_pll` stood at 0.56294 to 0.56794 V in nine orders of the command and at 3.488 V in one of the driver; a stage behind 1 milli-ohm at 0.5129 V for 0.5925, with its output at 1.19 V for 0.07; `decks/8` at 9.66 V for 1.2. All complete.
+*The rule.* No current reaches such an island, whatever the volts, so its charge is for good what it began with, and each step is given that sum and no other. An island that is one only at the point it was asked at (C18, "asked again") may have been fed on the way: there the old way stands.
+*The start.* What is left of the settling is steps of a matrix that wires and their coupling make thick: 98.5% of `digital_pll`'s operating point. Where at least a third of the nodes are of wires, resistors of 1 kilohm and less, the circuit in which each net is one node settles in their place (`operating_point/unwired.zig` on `core.quotient`), its volts go to every node of its net, and
+the whole circuit ends at rest there by C19's solve, under the acceptance it always had. Asked for only where the ladder found no point and an island is felt, so any other circuit keeps its bytes. A bad start is refused and costs its time.
+- *Not where a charge has a path* (C14): the whole circuit would then walk another.
+- *Not where a cell then stands between two states.* A latch whose sides differ in their wires alone is even without them; its own settling chooses, and does so still.
+- *What a circuit without a rest pays:* a start gives up after 256 steps. `layout_rw`, 162,890 transistors, takes 184, the others some 60. They come on top of twice 400 of the whole circuit, with two thirds of its nodes at the most: under 22%, on `digital_pll_use` 8%, and that takes 225.8 G instructions now for 230.
+*The line.* The point of `digital_pll` in nine orders of its elements, `caravel_clocking`'s in six: every node within 3.5e-12 V of itself, `n446` at 0.5629315 V. Instructions on one core, the command, `.op` alone, main f287cdca beside it:
+| | main | charge kept | and begun without wires |
+|---|---|---|---|
+| `digital_pll`, nine orders | 19.3 to 30.7 G | 19.2 to 21.2 | 4.54 to 4.60 |
+| `caravel_clocking`, six | 11.9 to 13.3 (the driver) | | 4.55 to 4.65 |
+| `caravel_clocking_use` | | | 4.28 to 4.35 |
+| `layout_rw` | none in 1,500 s on 8 threads | | found |
+| whole transients: `digital_pll`, `caravel_clocking`, `_use` | 35.7, 17.0, 44.5 | | 9.5, 9.3, 37.0 |
+The transients lie as far from a careful run as before to every digit printed (rms 0.582, 0.0028 and 0.0045 mV). `gate_level.py`, 6,000 drawn stages on wires of 5 milli-ohm to 50 ohm: 340 over 2 mV off and 25 over half a volt, the worst by 65.6 V; now none by over 1e-12 V. `floating_nodes.py`, 6,000 circuits: none worse, three found or right that were not;
+its decks 7, 8 and 16 are right. The corpus: 0 worse of 1,097.
+*What it does not reach:* a wire that shut devices hold and no capacitor alone (`held_wires.py`, 200 draws, the same 30 wrong as before): there the climb ends, and nothing settles.
+
 ## The small-signal analyses (plan phase 3)
 
 **SS1. A complex factor is two real planes, and its magnitude is ngspice's.**
