@@ -37,7 +37,9 @@
 //! - `pub fn cardWords(index: u16) usize`: the words of a prepared card.
 //! - `pub fn layout(index: u16) *const abi.Layout`: what the model declares.
 //! - `pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void`: a layout against this core.
-//! - `pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry: []const Parameter) CardError!void`
+//! - `pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry: []const Parameter) CardError!void`, in two halves:
+//!     - `pub fn begin(index: u16, card: []f64, parameters: []const Parameter) CardError!void`
+//!     - `pub fn finish(index: u16, card: []f64, geometry: []const Parameter) CardError!void`
 //! - `pub fn value(index: u16, card: []const f64, name: []const u8) CardError!f64`: a prepared card's parameter.
 //! - `pub fn same(index: u16, a: []const f64, b: []const f64) bool`: whether two prepared cards hold the same values.
 //! - `pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void`: a prepared card with one parameter moved.
@@ -233,15 +235,25 @@ pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void 
 /// kernel asked.
 /// Asserts that `card` holds `cardWords(index)` words.
 pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry: []const Parameter) CardError!void {
+    try begin(index, card, parameters);
+    try finish(index, card, geometry);
+}
+
+/// The first half of `prepare`, which looks each name up among a thousand: a copy of these words is where every
+/// card of the same `parameters` may `finish` from.
+pub fn begin(index: u16, card: []f64, parameters: []const Parameter) CardError!void {
     try check(index, layout(index));
-    const model = &cards[index];
     assert(card.len == cardWords(index));
     @memset(card, 0);
-    model.initialize(card.ptr);
-    for ([_][]const Parameter{ parameters, geometry }) |list| for (list) |parameter| {
-        try refused(model.set(card.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
-    };
-    try refused(model.finish(card.ptr));
+    cards[index].initialize(card.ptr);
+    try set(index, card, parameters);
+}
+
+/// The second half of `prepare`, on the words `begin` left.
+pub fn finish(index: u16, card: []f64, geometry: []const Parameter) CardError!void {
+    assert(card.len == cardWords(index));
+    try set(index, card, geometry);
+    try refused(cards[index].finish(card.ptr));
     for (kernels, model_count..) |kernel, at| {
         if (kernel.model == index and try admits(@intCast(at), card)) return;
     }
@@ -363,6 +375,11 @@ pub fn inside(index: u16, card: []const f64, inputs: []const [*]const f64, outpu
 fn kernelAt(index: u16) *const Kernel {
     if (kernels.len == 0) unreachable;
     return &kernels[index - model_count];
+}
+
+/// Sets `parameters` of `card` in their order.
+fn set(index: u16, card: []f64, parameters: []const Parameter) CardError!void {
+    for (parameters) |parameter| try refused(cards[index].set(card.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
 }
 
 /// Sets parameter `name` of the prepared `card` to `to`, or without a name the simulator's `gmin`: `change` and `setGmin`.

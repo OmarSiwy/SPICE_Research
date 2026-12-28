@@ -397,7 +397,7 @@ test "a closed device's block, rows and inner volts are those of its whole syste
         const diagonal = output >= 2 * sides and (output - 2 * sides) % (sides * sides) % (sides + 1) == 0;
         cell.* = random.float(f64) - 0.5 + @as(f64, if (diagonal) 4 else 0);
     }
-    const blocked: Blocked = .init(shape, .{ .first_unknown = 0, .first_field = 0, .first_state = 0, .first_cell = 0, .instance_count = instances, .batch = 0 }, outputs, 0, first_node);
+    const blocked: Blocked = .init(shape, .{ .first_unknown = 0, .first_field = 0, .first_state = 0, .first_cell = 0, .instance_count = instances, .batch = 0, .first_instance = 0 }, outputs, 0, first_node);
     const weights = [lanes]f64{ 0.5, 2, 1 };
     var history: [(first_node + nodes * instances) * lanes]f64 = undefined;
     for (&history) |*past| past.* = random.float(f64);

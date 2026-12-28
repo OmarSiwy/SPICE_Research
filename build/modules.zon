@@ -137,6 +137,8 @@
         .{ .path = "frontend/radio.zig" },
         // A netlist's cards for circuits that repeat, against closed forms, a long transient and a tone put in by hand.
         .{ .path = "frontend/periodic.zig" },
+        // A card for every element: the work grows with the cards and not with their pairs.
+        .{ .path = "frontend/unlike.zig" },
         // Coupled coils of a netlist.
         .{ .path = "frontend/coils.zig" },
         // Lines without loss of a netlist.

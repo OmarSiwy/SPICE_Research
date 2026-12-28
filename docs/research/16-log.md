@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: no work grows with the pairs of cards | `logic_10k` with a width a transistor 104 G instructions to 15.4; alike ones and every byte as before; thirteen kinds of element at n and 2n: at most 2.02 times | UC1, cards-in-pairs, branch `unlike-transistors` |
 | measured: the final measurement, 7040abab as typed against ngspice 47 at its fastest right setting | one core, up to four, as typed: `logic_10k` 36.4, 67.3, 56.4; `drawn_10k_2ns` 13.2, 25.6, 24.3; `logic_10k_awake` 6.4, 13.2, 13.6; 1,000 FinFETs at the right delay 11.0, 13.8, 13.8; five headlines not decided after two passes; 159 of 174 circuits, medians 2.28, 2.44, 2.29, below the floor of 3, two lost, none slower | `docs/paper/results.md`, `research/final` |
 | fault, of the harness: piece 3 of `all` died of "Text file busy" | the program's copy was written over the file of the turn before; mended, and its 20 circuits ran at 07:14: the medians up to four cores and as typed fell from 2.55 and 2.47 to 2.44 and 2.29 | `research/final/README.md` |
 | decided: a headline that is not decided after two passes is printed, as a range | both passes with the spread of each; `numbers.py` calls it so. `layout_rw` stays marked until ngspice has had one run alone | the lead, 28 December; `docs/paper/OUTLINE.md` |

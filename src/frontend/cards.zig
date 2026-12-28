@@ -308,7 +308,14 @@ pub const Cards = struct {
         const files = &evaluator.outline.files;
         // Once as they are; what a model does not know is then taken out, and those cards prepared again.
         for (0..2) |attempt| {
-            var task: Task = .{ .rows = cards.rows.items, .gpa = gpa };
+            // The parameters of a model with several sizes are looked up once.
+            var begun: std.AutoHashMapUnmanaged(*const Model, ?[]const f64) = .empty;
+            for (cards.rows.items) |*card| if (card.words.len == 0) {
+                const entry = try begun.getOrPut(cards.arena, card.model);
+                if (!entry.found_existing) entry.value_ptr.* = null else if (entry.value_ptr.* == null) entry.value_ptr.* = device.begin(cards.arena, card.model.kind.?, card.model.parameters) catch |err|
+                    if (err == error.OutOfMemory) return error.OutOfMemory else null;
+            };
+            var task: Task = .{ .rows = cards.rows.items, .begun = &begun, .gpa = gpa };
             pool.run(@intCast(cards.rows.items.len), &task, Task.prepare);
             var again = false;
             for (cards.rows.items) |*card| {
@@ -466,6 +473,7 @@ const named_max = 20;
 
 const Task = struct {
     rows: []Card,
+    begun: *const std.AutoHashMapUnmanaged(*const Model, ?[]const f64),
     gpa: Allocator,
 
     fn prepare(task: *const Task, row: u32, worker: u32) void {
@@ -473,7 +481,9 @@ const Task = struct {
         const card = &task.rows[row];
         if (card.words.len != 0) return;
         card.failure = null;
-        card.words = device.prepare(task.gpa, card.model.kind.?, card.model.parameters, card.geometry) catch |err| {
+        const kind = card.model.kind.?;
+        const made = if (task.begun.get(card.model).?) |begun| device.finish(task.gpa, kind, begun, card.geometry) else device.prepare(task.gpa, kind, card.model.parameters, card.geometry);
+        card.words = made catch |err| {
             card.failure = err;
             return;
         };

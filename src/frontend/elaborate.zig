@@ -19,8 +19,8 @@
 //! - `pub const device_letters`: the elements that are cards of the engine's models.
 //! - `pub const Elaborator = struct`
 //!     - `pub fn run(elaborator: *Elaborator) Notes.Error!void`
-//!     - `pub fn places(elaborator: *Elaborator, count: usize) Error![]Placed`
-//!     - `pub fn followed(elaborator: *Elaborator, template: *const Template, called: names.Key, place: Place) Error!u32`
+//!     - `pub fn nodeOf(elaborator: *Elaborator, template: *const Template, name: Key) Allocator.Error!?u32`
+//!     - `pub fn rowOf(elaborator: *Elaborator, template: *const Template, letter: ?u8, name: Key) Allocator.Error!?u32`
 //!     - `pub fn linear(elaborator: *Elaborator, letter: u8, gain: f64, parallel: f64, at: Place, place: Place) Error!u32`
 //!     - `pub fn refuse(elaborator: *Elaborator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error`
 
@@ -188,6 +188,8 @@ pub const Elaborator = struct {
     /// By scope and the values handed over, the first variant that has them.
     known: std.AutoHashMapUnmanaged(Call, u32) = .empty,
     depth: u32 = 0,
+    /// Per body whose names a formula or a card asks for, the rows of its elements by letter and of its nodes (`rowOf`).
+    rows: std.AutoHashMapUnmanaged(struct { scope: u32, letter: ?u8, name: Key }, u32) = .empty,
     /// Of the body at hand, until its own elements are read.
     inner: std.ArrayList(Inner) = .empty,
     /// The card of `rshunt` in a deck that asks for noise: ngspice's makes none, so each is a source that follows its own node.
@@ -200,6 +202,24 @@ pub const Elaborator = struct {
         const everywhere = elaborator.outline.scopes.items[0].place;
         if (elaborator.settings.noise and elaborator.settings.shunt > 0) elaborator.shunt = try elaborator.linear('g', elaborator.settings.shunt, 1, everywhere, everywhere);
         try elaborator.evaluator.notes.settled();
+    }
+
+    /// The number of the node called `name` in the body of `template`; null where no card is at one.
+    pub fn nodeOf(elaborator: *Elaborator, template: *const Template, name: Key) Allocator.Error!?u32 {
+        return template.fixedOf(elaborator.outline, name) orelse elaborator.rowOf(template, null, name);
+    }
+
+    /// The row of the first element of `letter` called `name` in the body of `template`, without a letter that of its own
+    /// node of this name; null for none. The names of a letter are read once a body, however many are asked for.
+    pub fn rowOf(elaborator: *Elaborator, template: *const Template, letter: ?u8, name: Key) Allocator.Error!?u32 {
+        const all = try elaborator.rows.getOrPutValue(elaborator.arena, .{ .scope = template.scope, .letter = letter, .name = 0 }, 0);
+        if (all.value_ptr.* == 0) {
+            all.value_ptr.* = 1;
+            for (if (letter) |of| template.of(of).place else template.named, 0..) |place, row| {
+                _ = try elaborator.rows.getOrPutValue(elaborator.arena, .{ .scope = template.scope, .letter = letter, .name = names.of(elaborator.outline.files.wordAt(place)) }, @intCast(row));
+            }
+        }
+        return elaborator.rows.get(.{ .scope = template.scope, .letter = letter, .name = name });
     }
 
     // ---- private ----

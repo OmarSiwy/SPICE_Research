@@ -7570,3 +7570,25 @@ Goals that cannot all be met leave a valley whose floor the slopes do not show. 
 *Right by luck*, and the best argument for asking twice: a BSIM4 NAND under a pulse has 4.131, 3.654, 3.649, 3.652 and 3.654 nV at 10 kHz with 16, 32, 64, 100 and 256 harmonics. 32 is off by 1.5e-4 there because its error crosses zero, not because it is small: 64 is 1.2e-3 off,
 the other way, and 16 is 13% off. No look at one answer tells the two apart; the move from 16 to 32 does.
 *Not taken: foretelling it from the spectrum*, the part of `G(t)`, `C(t)` and of the noise's own sum that folds onto the low harmonics, continued by the power it falls with. Its lines were missed twice, `research/periodic/rough.py`: a push-pull stage 1.2% off was silent, and nine of fifteen numbers for a noise were more than ten times too large. *Not taken: more than 100*, which the transforms' cost and 401 samples forbid today.
+
+## A card a transistor (branch `unlike-transistors`, 28 December 2026)
+
+**UC1. No work grows with the pairs of cards.** A width, an area, a stress or a `delvto` of its own makes a transistor a card and a batch, so an extracted layout and a run with mismatch have as many cards as transistors. With 10,444 of them the core spent
+104 G instructions where alike ones take 2.9: 59% compared names of kernels in the machine file, 9% priced batches, for the planner asked every batch for its thread counts and priced all batches for each. *The rule:* what is asked once a card may not walk over the
+cards. *What walked, and its plain remedy:* the planner (one row a kernel in `plan.Features.models`, which is what a machine file prices; the widths are still a batch's own); the names of a noise's sources (written in one walk);
+the charges that bound a step (a stretch halves to its own columns); the balance of an accepted point (whose cell it is, by halving, `Layout.stagedBy`, which the wave graph had for itself; the inner nodes beside the rows); in the reader the names that a formula, an F, an H, a W
+and an `.ic` card ask for (a table a body) and who follows a source's current (sorted by source). Beside them, work done once a card that belongs to the model: a `.model`'s parameters are looked up by name once, and each size starts from a copy.
+*Counted,* `threads=1`, before and after, 666 transistors and 266 points, then 10,444 and 106:
+
+| deck | before | after | ngspice 47 |
+|---|---|---|---|
+| all alike | 607 M | 607 M | 2,816 M |
+| every width its own | 6,191 M | 5,698 M | 2,854 M |
+| every area, stress, `delvto` its own | 6,371, 6,305, 6,303 M | 5,904, 5,798, 5,795 M | about 2,850 M |
+| ten widths | 769 M | 767 M | 2,885 M |
+| `logic_10k` alike | 2.95 G | 2.95 G | |
+| `logic_10k`, every width its own | 104 G | 15.4 G | 167 G |
+
+Thirteen kinds of element, four to seven analyses each, at n and 2n up to 12,000: at most 2.02 times. *Bytes:* the same on every line of the ledger. *What is left* is 9.4 times the alike clock tree: a transistor of its own card is evaluated alone, and every loop over batches has a batch a transistor.
+*Not mended:* 65,535 cards are the most a circuit has (`Capacity.batches`), so 100,000 unlike transistors are refused by name; a sensitivity is a solve a parameter, by its nature.
+*Held by* `tests/frontend/unlike.zig`, eight times the cards in at most sixteen times the thread's own time (52 before), and the ledger's `typed.unlike`, 4,500 cards of seven kinds, 0.06 of the instructions of before.

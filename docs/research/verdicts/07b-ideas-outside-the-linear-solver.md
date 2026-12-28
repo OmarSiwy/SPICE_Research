@@ -435,3 +435,11 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **Not read.** KR8's border: 33 turns, none quiet. `logic_10k` gets eight workers where the forecast had picked four.
 - **On a card.** Nothing: which workers the command starts is the host's.
 - **Reopen.** A run that goes on from the set-up that the forecast made; the border on a machine alone.
+
+### cards-in-pairs: No work grows with the pairs of cards: TAKEN
+
+- **What.** Six places walked over all batches once a batch: the planner's thread counts, the names of a noise's sources, the charges that bound a step, the balance of a point, and in the reader the names a formula follows and who follows a source.
+- **Measured.** 10,444 transistors of a width each: 15.4 G instructions for 104 G, all alike 2.95 G before and after; a noise over 4,440 cards 1.23 G for 51 G. The same bytes on every line of the ledger.
+- **How it hid.** Every circuit measured had few cards; the profile named `mem.eqlBytes`, which looked like cards held against each other and was the kernel's name looked up in the machine file.
+- **On a card.** Nothing: all of it is the host's.
+- **Reopen.** Any new loop over the batches inside another.

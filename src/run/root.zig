@@ -310,6 +310,8 @@ const Spine = struct {
                 const planned = probe.begin(spine.io, spine.ledger);
                 const models = spine.gpa.alloc(plan.ModelCount, spine.session.circuit.batches.len) catch return .out_of_memory;
                 defer spine.gpa.free(models);
+                const kernel_of = spine.gpa.alloc(u32, models.len) catch return .out_of_memory;
+                defer spine.gpa.free(kernel_of);
                 const rows = @field(spine.session.parameters, A.name);
                 // Of every row the session has, so that no row's point depends on how its rows are cut into batches.
                 const replay_bar: plan.ReplayBar = if (@hasField(A.Params, "published")) for (rows) |row| {
@@ -330,7 +332,7 @@ const Spine = struct {
                     .fixed_nodes = topology.fixed_nodes,
                     .chooses_start = chooses_start,
                     .replay_bar = replay_bar,
-                }, models);
+                }, models, kernel_of);
                 var overrides = features.pinsFor(spine.session.overrides, problem.family, chooses_start);
                 // A row that asks for ngspice's point has its steps one at a time, unless the session pins otherwise.
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
@@ -344,11 +346,13 @@ const Spine = struct {
                 };
                 for (view.lanes) |lane| spine.rows.items(.plan)[lane.index()] = placed;
                 if (spine.planning) |planning| planning.record(view.lanes, spine.row_queries, placed, problem, overrides) catch return .out_of_memory;
-                const widths = spine.gpa.alloc(exec.Width, models.len) catch return .out_of_memory;
+                const widths = spine.gpa.alloc(exec.Width, 2 * models.len) catch return .out_of_memory;
                 defer spine.gpa.free(widths);
-                plan.modelWidths(&placed, spine.session.machine, models, widths);
+                const of_kernels = widths[models.len..][0..problem.models.len];
+                plan.modelWidths(&placed, spine.session.machine, problem.models, of_kernels);
+                for (widths[0..models.len], kernel_of) |*width, kernel| width.* = of_kernels[kernel];
                 var layout = topology.layout;
-                layout.widths = widths;
+                layout.widths = widths[0..models.len];
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
                     spine.rows.items(.published)[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
@@ -399,7 +403,7 @@ const Spine = struct {
                 };
                 assert(placed.what.technique == .charge_flux_mna);
                 // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
-                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount(), if (A.family == .transient) whole.near() else null, models)) else spine.solo;
+                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount(), if (A.family == .transient) whole.near() else null, problem.models)) else spine.solo;
                 var context: Context = .{
                     .circuit = spine.session.circuit,
                     .layout = layout,

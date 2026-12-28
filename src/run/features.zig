@@ -10,7 +10,7 @@
 //!
 //! Contents:
 //! - `pub const Analysis = struct`: what an analysis says of one batch.
-//! - `pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
+//! - `pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount, kernel_of: []u32) plan.Features`
 //! - `pub fn replayBarOf(row: anytype) plan.ReplayBar`: what a transient's row asks that replay was not judged with.
 //! - `pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides`: the pins that reach a family's batches.
 
@@ -57,19 +57,28 @@ pub const Analysis = struct {
 /// its test; a lane whose first factor pivots elsewhere stores and costs
 /// somewhat more. `trial` is N2's trial solve at the symbolic step, when it
 /// ran and solved: g and the scaled condition (DECISIONS OR4).
-/// `kernels` receives one entry per device batch of the circuit, in batch
-/// order, and is what `models` points at.
-/// Asserts that `kernels` holds one entry per device batch and that the
-/// circuit has an unknown.
-pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features {
+/// `kernels` receives one row per kernel, in the order of their first batches, and is what `models` points at; `kernel_of` each batch's row.
+/// The cards of one kernel are priced together: with a card a transistor, one row a batch made each question of the planner a walk
+/// over all of them, and its walk over the rows the square of that.
+/// Asserts that both hold one entry per device batch and that the circuit has an unknown.
+pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount, kernel_of: []u32) plan.Features {
     assert(kernels.len == circuit.batches.len);
     assert(circuit.unknown_count >= 1);
     var instances: u32 = 0;
-    for (circuit.batches, kernels) |batch, *kernel| {
+    var count: u32 = 0;
+    for (circuit.batches, kernel_of) |batch, *row| {
         const kind = device.kindOf(batch);
         const model = device.modelOfKernel(kind);
         // The model's outputs, whatever kernel serves the card: the proxy ranks models.
-        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(model).linearize_count, .gated = device.gated(batch), .model = if (model == kind) "" else @tagName(model), .in_lanes = device.inLanes(kind), .replays = assembly.canReplay(batch) };
+        const own: plan.ModelCount = .{ .kernel = kernelName(batch), .instances = 0, .outputs = device.layoutOf(model).linearize_count, .gated = device.gated(batch), .model = if (model == kind) "" else @tagName(model), .in_lanes = device.inLanes(kind), .replays = assembly.canReplay(batch) };
+        row.* = for (kernels[0..count], 0..) |known, at| {
+            if (known.kernel.ptr == own.kernel.ptr and known.gated == own.gated and known.replays == own.replays) break @intCast(at);
+        } else count;
+        if (row.* == count) {
+            kernels[count] = own;
+            count += 1;
+        }
+        kernels[row.*].instances += batch.instance_count;
         instances += batch.instance_count;
     }
     const linear: u32 = @intCast(circuit.voltage_sources.volts.len + circuit.resistors.siemens.len +
@@ -96,7 +105,7 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         .on_card = analysis.on_card,
         .fixed_nodes = analysis.fixed_nodes,
         .replay_bar = analysis.replay_bar,
-        .models = kernels,
+        .models = kernels[0..count],
         .krylov_iterations = if (trial) |measured| measured.iterations else null,
         .scaled_condition = if (trial) |measured| measured.condition else null,
     };

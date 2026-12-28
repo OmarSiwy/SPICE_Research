@@ -26,7 +26,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 - **Transistors that are all unlike lose most of our speed** (28 December, engine 7040abab and 230f9ee8). A geometry is part of a card, and the kernels take eight transistors of one card at a time, so a transistor with a width, an area, a stress or a `delvto`
   of its own is evaluated alone. The suite's clock tree of 666 transistors with every width off by up to 2%: 10 times the instructions (607 M, then 6,191 M; ngspice's stay at 2,850 M), and slower than ngspice. `logic_10k` so: 35 times (2.9 G, then
-  104 G), three quarters of it because the cards are compared with one another and priced one by one. Ten widths shared by all cost a quarter more. Extracted layouts with an area for each transistor and Monte Carlo runs are such circuits;
+  104 G), three quarters of it because every card was priced once for each other: gone since UC1, 15.4 G are left. Ten widths shared by all cost a quarter more. Extracted layouts with an area for each transistor and Monte Carlo runs are such circuits;
   none of the 174 rows of the final measurement is, and its text has to say so. Decks: `spice-work/unlike`. Branch `unlike-transistors`.
 
 ## Ours: open questions

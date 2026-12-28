@@ -32,7 +32,7 @@
 //! - `pub const Gains = struct`: the gains off an adjoint over frequencies.
 //!     - `pub fn of(gains: Gains, into: u32, from: u32) [2]f64`
 //! - `pub fn count(circuit: *const Circuit, carried: device.Carried) u32`: how many sources a circuit has.
-//! - `pub fn name(arena: Allocator, circuit: *const Circuit, source: u32, carried: device.Carried) Allocator.Error![]const u8`: a source's name.
+//! - `pub fn names(arena: Allocator, circuit: *const Circuit, carried: device.Carried, comptime prefix: []const u8, into: [][]const u8) Allocator.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -327,30 +327,22 @@ pub fn count(circuit: *const Circuit, carried: device.Carried) u32 {
     return total;
 }
 
-/// The name of source `source`, in the order `Sources` lays them out:
+/// Writes into `into` the name of every source behind `prefix`, in the order `Sources` lays them out:
 /// `<model>.<batch>.<instance>.<generator>` for a device's,
-/// `r<index>.thermal` for a linear resistor's. Allocates it from `arena`.
-/// Asserts that the source exists.
-pub fn name(arena: Allocator, circuit: *const Circuit, source: u32, carried: device.Carried) Allocator.Error![]const u8 {
-    assert(source < count(circuit, carried));
-    var first: u32 = 0;
+/// `r<index>.thermal` for a linear resistor's. Allocates them from `arena`.
+/// Asserts one entry per source.
+pub fn names(arena: Allocator, circuit: *const Circuit, carried: device.Carried, comptime prefix: []const u8, into: [][]const u8) Allocator.Error!void {
+    assert(into.len == count(circuit, carried));
+    var next: usize = 0;
     for (circuit.batches, 0..) |batch, batch_index| {
         const kind = device.kindOf(batch);
         const record = device.layoutOf(kind);
-        const here = carriedOf(record, carried) * batch.instance_count;
-        if (source < first + here) {
-            const offset = source - first;
-            var before = offset / batch.instance_count;
-            const generator = for (record.generators[0..record.generator_count]) |one| {
-                if (!carried.holds(one.kind)) continue;
-                if (before == 0) break one;
-                before -= 1;
-            } else unreachable;
-            return std.fmt.allocPrint(arena, "{s}.{d}.{d}.{s}", .{ @tagName(kind), batch_index, offset % batch.instance_count, std.mem.span(generator.name) });
-        }
-        first += here;
+        for (record.generators[0..record.generator_count]) |generator| if (carried.holds(generator.kind)) for (0..batch.instance_count) |instance| {
+            into[next] = try std.fmt.allocPrint(arena, prefix ++ "{s}.{d}.{d}.{s}", .{ @tagName(kind), batch_index, instance, std.mem.span(generator.name) });
+            next += 1;
+        };
     }
-    return std.fmt.allocPrint(arena, "r{d}.thermal", .{source - first});
+    for (into[next..], 0..) |*one, resistor| one.* = try std.fmt.allocPrint(arena, prefix ++ "r{d}.thermal", .{resistor});
 }
 
 // ---- private ----

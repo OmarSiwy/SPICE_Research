@@ -213,7 +213,8 @@ pub const Graph = struct {
             const terms = [2]u32{ currents.segment_starts[row], currents.segment_starts[row + 1] };
             for (currents.terms[terms[0]..terms[1]], live[terms[0]..terms[1]]) |term, flag| {
                 if (!flag or !wanted[row]) continue;
-                const key = instanceOf(layout, term.cell);
+                const by = layout.stagedBy(term.cell);
+                const key = @as(u64, by.batch) << 32 | by.instance;
                 // One instance reaches a row through several outputs (its merged unknowns).
                 if (std.mem.findScalar(u64, touching.items[first..], key) == null) try touching.append(gpa, key);
             }
@@ -395,22 +396,6 @@ fn solves(waves: Waves, block: u32, voltage: []const bool) bool {
         if (voltage[unknown]) return true;
     }
     return false;
-}
-
-/// The instance whose staging cell `cell` is, as `batch << 32 | instance`:
-/// the batch whose cells hold it (`layout.offsets` ascend in `first_cell`).
-fn instanceOf(layout: assembly.Layout, cell: u32) u64 {
-    var low: usize = 0;
-    var high: usize = layout.offsets.len;
-    // The last batch whose first cell is at most `cell`.
-    while (high - low > 1) {
-        const middle = (low + high) / 2;
-        if (layout.offsets[middle].first_cell <= cell) low = middle else high = middle;
-    }
-    const offsets = layout.offsets[low];
-    assert(offsets.first_cell <= cell);
-    assert(cell < layout.cell_count);
-    return @as(u64, low) << 32 | (cell - offsets.first_cell) % offsets.instance_count;
 }
 
 /// A fraction in [0, 1) that spreads the unknowns of a probe point: a

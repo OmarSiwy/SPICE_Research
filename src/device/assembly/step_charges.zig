@@ -250,9 +250,8 @@ const Reading = struct {
         const charges = of.charges;
         assert(first < end);
         @memset(of.out[first * lanes .. end * lanes], 0);
-        for (charges.columns) |column| {
+        for (within(Column, charges.columns, first, end)) |column| {
             const from, const to = shared(first, end, column.charge, column.count);
-            if (from == to) continue;
             const into = of.out[(column.charge + from) * lanes .. (column.charge + to) * lanes];
             const plane = if (column.pending) of.states else of.cells;
             const inputs: [3][]const f64 = .{ into, plane[(column.cell + from) * lanes ..][0..into.len], charges.scales[(column.charge + from) * lanes ..][0..into.len] };
@@ -260,7 +259,7 @@ const Reading = struct {
             exec.mapRange(AddScaled, W, inputs, .{into}, .{ .sign = column.sign }, 0, wide_end);
             exec.mapRange(AddScaled, 1, inputs, .{into}, .{ .sign = column.sign }, wide_end, into.len);
         }
-        for (charges.partials) |partial| {
+        for (within(Partial, charges.partials, first, end)) |partial| {
             const from, const to = shared(first, end, partial.charge, partial.count);
             for (from..to) |instance| for (0..lanes) |lane| {
                 const entry = charges.layout.entries[partial.first_entry + instance];
@@ -278,6 +277,21 @@ const Reading = struct {
         for (coupling.a[from..to], coupling.b[from..to], coupling.farads[from..to], before + from..) |a, b, farads, at| for (0..lanes) |lane| {
             of.out[laneIndex(at, lane, lanes)] = farads * (of.x[laneIndex(a.index(), lane, lanes)] - of.x[laneIndex(b.index(), lane, lanes)]);
         };
+    }
+
+    /// Those of `listed` that add into the charges `first .. end`: they were listed by ascending charge, and a card a
+    /// transistor lists as many as there are transistors.
+    fn within(comptime T: type, listed: []const T, first: usize, end: usize) []const T {
+        const from = std.sort.partitionPoint(T, listed, first, struct {
+            fn before(at: usize, one: T) bool {
+                return one.charge + one.count <= at;
+            }
+        }.before);
+        return listed[from..][0..std.sort.partitionPoint(T, listed[from..], end, struct {
+            fn before(at: usize, one: T) bool {
+                return one.charge < at;
+            }
+        }.before)];
     }
 
     /// The part of `first .. end` that lies in the `count` charges from

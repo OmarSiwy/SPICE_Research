@@ -12,14 +12,14 @@
    "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111"
   },
   "typed.monte_carlo": {
-   "instructions": 7548943509,
-   "memory": 17.3046875,
+   "instructions": 7480371447,
+   "memory": 17.5625,
    "counts": {
     "prints": "a03b9322a6b2",
     "exit": 0
    },
    "answers": "f8dc181d8c23",
-   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
+   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors"
   },
   "typed.step": {
    "instructions": 2590260411,
@@ -100,14 +100,14 @@
    "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a vector of a measurement carries its part and what is taken from it, so that vdb(a,b) is right (NL30), by batch-111"
   },
   "typed.cards": {
-   "instructions": 610064829,
-   "memory": 17.48046875,
+   "instructions": 534446543,
+   "memory": 17.4140625,
    "counts": {
     "prints": "0860be17de15",
     "exit": 0
    },
    "answers": "74e35c2904e9",
-   "expected": "by the cleanup's first merge (c8a36f95); a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111"
+   "expected": "by the cleanup's first merge (c8a36f95); a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors"
   },
   "typed.coils": {
    "instructions": 70778796,
@@ -190,14 +190,14 @@
    "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111"
   },
   "typed.names": {
-   "instructions": 73229533,
-   "memory": 16.6953125,
+   "instructions": 33410923,
+   "memory": 17.390625,
    "counts": {
     "prints": "b679c1f57ba8",
     "exit": 0
    },
    "answers": "fa83b8bd6741",
-   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111"
+   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors"
   },
   "typed.found": {
    "instructions": 6984160569,
@@ -250,24 +250,24 @@
    "expected": "no forecast is told before an operating point (KR12); the answers are the same, the counts are of one line less printed, by batch-111"
   },
   "typed.opamp_two_stage.op": {
-   "instructions": 2479425,
-   "memory": 17.48828125,
+   "instructions": 2153242,
+   "memory": 17.1875,
    "counts": {
     "prints": "55cc9dda8df9",
     "exit": 0
    },
    "answers": "3975f6faa652",
-   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors"
   },
   "typed.filter_bank_1k.noise": {
-   "instructions": 347151876,
-   "memory": 42.5,
+   "instructions": 330073006,
+   "memory": 43.796875,
    "counts": {
     "prints": "ddc49fd74468",
     "exit": 0
    },
    "answers": "67a974d3f05b",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors"
   },
   "typed.sense_amp_column.tran": {
    "instructions": 4141142552,
@@ -1573,6 +1573,16 @@
    },
    "answers": "bf24a6adda2f",
    "expected": "sweeps of a supply on drawn meshes: new, they guard the torn solver (N2, rule 9); the flat one of 48 a side is refused by its trial today and falls to about half when that is mended"
+  },
+  "typed.unlike": {
+   "instructions": 2984822383,
+   "memory": 157.91796875,
+   "counts": {
+    "prints": "c60927e47211",
+    "exit": 0
+   },
+   "answers": "cef2d71a5cc4",
+   "expected": "a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors"
   }
  }
 }
