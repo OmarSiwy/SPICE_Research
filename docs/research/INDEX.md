@@ -95,7 +95,6 @@ Research of 28 December 2026, a table a path, ranked by gain over cost. The boun
 | [search-crowd](verdicts/12b-planner-and-scheduler.md#search-crowd-a-search-by-large-generations-discarded): CMA-ES, Bayesian batches, several lengths of step | rounds under the built search's 9 to 61 | 3.1 times its time and more; a better end on one problem of four | | the runs of a round: cores | **not worth it** |
 | [r5t-C3](verdicts/04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge), [stage-par](verdicts/04b-parallel-in-time.md#stage-par-the-stages-of-a-step-in-parallel-discarded): a cheap coarse run; Radau, peer methods | 3.1 times on 16 cores before any loss; 400 rounds where the window has 124 | counts alone | a second time loop | segments, stages: cores | **not worth it** |
 
-<<<<<<< HEAD
 **Nearly equal parts, after layout and in a run with mismatch** ([record](../../research/near/README.md)).
 
 | Idea | Bound | Measured | To build | Independent | Verdict |
@@ -135,10 +134,7 @@ Research of 28 December 2026, a table a path, ranked by gain over cost. The boun
 
 **The bottleneck depends on the circuit.** Small and pre-layout: evaluation today, then the serial chain. Extracted layouts: the matrix, 10 to 100 times the evaluation once kernels land (counted, not timed; topic 07).
 
-**Where the code breaks the rule that what is independent runs in parallel** ([serial-loops](verdicts/11a-cpu-threads.md#serial-loops-loops-over-independent-items-that-run-in-a-row-taken-planned)): [sixteen loops by gain over lines](../../research/parallel/README.md#6-where-the-code-breaks-the-rule-today), and those too small to hand out with their number. First the periodic analyses and the sweeps by passes: on eight threads they take as long as on one, and 2.9 to 5.2 times less is there at 8 cores.
-=======
 **Where the code breaks the rule that what is independent runs in parallel** ([serial-loops](verdicts/11a-cpu-threads.md#serial-loops-loops-over-independent-items-that-run-in-a-row-taken-planned)): [sixteen loops by gain over lines](../../research/parallel/RULE.md), and those too small to hand out with their number. First the periodic analyses and the sweeps by passes: on eight threads they take as long as on one, and 2.9 to 5.2 times less is there at 8 cores.
->>>>>>> research-parallel
 
 ## What was never settled
 

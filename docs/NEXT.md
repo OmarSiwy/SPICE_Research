@@ -11,7 +11,7 @@ The packages are cut by the files they touch, so all five are built at the same 
 | **`build-runs`** | `src/frontend/runs.zig`, `template.zig`, the session that takes new cards | 1. the price that `run-beside` leans on: a point with all its slopes, measured 2. `run-beside` for `.mc`, `.step`, corners 3. the slopes of a search | 1: under 2.2 runs, or the search's part is dropped 2: a run hangs on the nominal one alone; the same bytes at 1, 4 and 16 threads; 5 times fewer instructions at rest |
 | **`unlike-transistors`** | `src/device/`, `src/core/circuit.zig`, `src/vera/`, `src/frontend/{cards,elaborate,place}.zig` | part 2: transistors of one kernel and unlike cards in one vector | `logic_10k` with every width its own at most 4.4 G instructions, alike circuits their bytes and within 0.5% |
 
-**The owner's rule in the code** ("whatever can run in parallel due to independency will run in parallel"): sixteen loops that break it, by gain over lines, `research/parallel/README.md` section 6. Each goes to the package that has the file, behind its first parts:
+**The owner's rule in the code** ("whatever can run in parallel due to independency will run in parallel"): sixteen loops that break it, by gain over lines, `research/parallel/RULE.md`. Each goes to the package that has the file, behind its first parts:
 
 | Rows there | Package |
 |---|---|
