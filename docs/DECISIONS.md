@@ -7589,6 +7589,6 @@ and an `.ic` card ask for (a table a body) and who follows a source's current (s
 | `logic_10k` alike | 2.95 G | 2.95 G | |
 | `logic_10k`, every width its own | 104 G | 15.4 G | 167 G |
 
-Thirteen kinds of element, four to seven analyses each, at n and 2n up to 12,000: at most 2.02 times. *Bytes:* the same on every line of the ledger. *What is left* is 9.4 times the alike clock tree: a transistor of its own card is evaluated alone, and every loop over batches has a batch a transistor.
+Thirteen kinds of element, at rest, in time, in `.ac` and in `.noise`, 2,000 cards against 1,000: at most 2.02 times; seven of them in time, 12,000 against 6,000: at most 2.00. *Bytes:* the same on the ledger's 30 typed and read lines; its driver's lines have not run. *What is left* is 9.4 times the alike clock tree: a transistor of its own card is evaluated alone, and every loop over batches has a batch a transistor.
 *Not mended:* 65,535 cards are the most a circuit has (`Capacity.batches`), so 100,000 unlike transistors are refused by name; a sensitivity is a solve a parameter, by its nature.
 *Held by* `tests/frontend/unlike.zig`, eight times the cards in at most sixteen times the thread's own time (52 before), and the ledger's `typed.unlike`, 4,500 cards of seven kinds, 0.06 of the instructions of before.
