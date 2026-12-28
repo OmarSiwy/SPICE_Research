@@ -133,6 +133,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** ESpice's 52-edge deck at matched accuracy on BSIM4 was never run. Re-measure both costs in the rule after plan step 2.
 - **Evidence.** measured in core on toys. [round 2 B5](../sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction); [round 2 A9](../sources/lead/RESEARCH-challengers-v2.md#a9-tr-bdf2-with-a-commitrollback-protocol-weakened-the-protocol-stands-the-speed-claim-does-not-survive-matched-accuracy); [DECISIONS T10](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [DECISIONS T11](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [r4 dynamics 3.3 Results](../sources/r4/dynamics/REPORT.md#33-results); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice). Code: `src/solver/integrate/step_machine.zig`; admitted by a digital share; example `trbdf2_dense_event.py`.
 
+**2026-12-28, does the reason hold under a free step? Yes, by arithmetic and a bound.** On a smooth stretch its error a step is 0.040 h^3 of the third derivative, two trapezoid steps of half the length make 0.021: at equal error 1.39 times the stages, whatever holds the step. What it saves is the restart behind a corner. The known grid of [fs-control](#fs-control-better-estimators-and-controllers-of-the-step-open-not-for-logic) spends one short step there, and on logic it still needs 0.90 of the trapezoid's work with the answer known beforehand. Gear 2, 0.222 h^3 for 0.083, asks 1.63 times the steps. Radau of order 5: not measured; order 3 needs 0.75 to 0.98 of the steps on logic, for corners hold them, and Radau's step costs three evaluations an iteration.
+
 ### r2-starter TR-BDF2 only as a starter after a breakpoint: DISCARDED
 
 **2026-12-22, campaign, both paths.** On a card: closed, counted: 0.92 to 1.23x in iterations, no reliable gain, the same counts on any machine.
@@ -356,6 +358,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Lesson.** Two earlier settings passed eight small cases and failed on `crossing`, `snap` and `pulse_train`: a method with long steps misses what happens between its points. The compulsory cases caught both.
 - **Evidence.** measured, testbed, 2026-12-22 (no worse). [report](../../../research/campaign/steps/REPORT.md).
 
+**2026-12-28, at today's prices: accuracy, not time.** Asked at the error of today's default run, on 47's steps, 15 circuits, priced by the shares of today's instructions with replay. With the best of twelve settings for each circuit by hindsight 0.61 of the work on ten circuits of 600 transistors and more, if it lets as many devices sleep as today's loop; 0.67 to 0.89 if it wakes more, 1.40 if all. At one setting for all only the tightest is nowhere over 1.05 of today's error, and costs 1.21; every one that saves is over on two circuits or more. Nor does one setting give like errors: 8 or 9 of 15 circuits lie within 3 times the median. *Independent in it:* nothing from step to step; the two evaluations wait for each other, the three solves too. [fewer-steps](../../../research/fewer-steps/README.md).
+
 ### c-row One factor, four solves and three evaluations a step: DISCARDED (for c-ros3p)
 
 - **What it is.** The L-stable form of the same idea, with one evaluation and one solve more a step.
@@ -420,6 +424,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **What it teaches.** The print step is what holds ngspice's accuracy on chains and rings, not the truncation test.
 - **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
 
+**2026-12-28, judged again in the core by instructions: stays out.** 36 circuits of 12 kinds, 31 judged, today's engine with replay. At the error of today's default run a step without a longest length costs at least 1.14 of the work, 1.13 with `chgtol` at 1e-16 so that the test acts on a gate; 0.85 was asked. Logic 1.34, wires 1.52, rings 1.46, FinFETs 1.90; less for amplifiers 0.58, memory 0.73, samplers 0.87. The suite's clock tree, 0.21 of the work without a longest step, errs 33 to 63 times more so; at equal error 0.95, with every width unlike 0.88. [fewer-steps](../../../research/fewer-steps/README.md).
+
 ### rv-gap A step at most a fraction of the gap between two corners: DISCARDED
 
 **2026-12-23, not built, the lead's decision.** Our steps are ngspice's (DECISIONS SC12), and whoever wants more care has `Accuracy.trtol`. Both prices, on `sram_10k`: VACASK errs 0.22 of ngspice 45.2's rms for 1.17 times the steps (0.34 of ngspice 47's for 1.18), all its rules together, on its own grid; `trtol` 3.5 on ours errs 11.4 mV for 31.1, 0.37, at 20% more iterations (SC5). Never run on our grid.
@@ -440,3 +446,38 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **What was looked at next.** Straight only between two corners of a source: no accepted piece of any of the 36 decks runs from corner to corner, so it would change no byte and leave the lattice's 84 mV. Not built.
 - **What would reopen it.** A user's deck that shows it. The pieces read blind are echoes of a source's ramp, so the points of the past would have to carry a mark, a source's corner or one of those a delay later; with a line of its own, and a finer answer for `ltra4_1_line`, which this one could not judge and where the rms doubled.
 - **Evidence.** measured, `research/lines/bends.txt`, 2026-12-25. [lines](../../../research/lines/README.md).
+
+### fs-ask An error asked for, found on the first of many runs: OPEN
+
+**2026-12-28: prototype first.**
+
+- **What it is.** A user who sizes, draws samples or walks corners runs one circuit hundreds of times and knows what error they can bear. The first sample is run at the longest step times 4, 2, 1 and a half; the longest step that keeps the error serves the others. No new step rule and no new integrator: the fourth number of `.tran`.
+- **Reasoning.** No knob gives like errors on unlike circuits, so one run cannot be told an error: at one setting at most 18 of 31 circuits lie within 3 times the median. One circuit's error, though, falls smoothly with its longest step, by a power of 1.4 to 2.1 on 23 of 31.
+- **The bound.** Mean over ten kinds, instructions on one thread, nobody paying more than today: 0.67 of the work at 1% rms, 0.73 at 0.5%, 0.87 at 0.1%; 22, 19 and 4 of 31 circuits gain. Logic 0.69 and 0.72 at 1 and 0.5%, memory 0.41 and 0.50, amplifiers 0.40; FinFETs and the bipolar chain nothing, for they err more than that today, and SkyWater's as drawn nothing, for twice its step errs 1.03%.
+- **What it assumes, both untested.** That the distance between a run and one of half its step tells the error (here the careful run told it), and that the other samples err as the first.
+- **Its price.** Three runs more, 3.0 of today's: paid back after 9 runs at 1%, 11 at 0.5%, 23 at 0.1%.
+- **Independent in it.** The four first runs of each other, and every sample of every other: cores today; lanes, for a lane has a grid of its own; a card as far as it runs a batch of transients.
+- **Improve or reopen.** Dead over 0.85 of the work at 0.5% on 100 samples of a logic, a memory and an amplifier. Patents not searched yet: chapter 14 asks it before the prototype.
+- **Evidence.** measured, by hindsight. [fewer-steps](../../../research/fewer-steps/README.md).
+
+### fs-control Better estimators and controllers of the step: OPEN, not for logic
+
+- **What it is.** Everything that would choose the trapezoid's steps better than ngspice's bound: PI and digital-filter controllers (Soderlind 2003), embedded pairs, local extrapolation, a foretold edge, a goal at the outputs.
+- **How it was bounded.** The engine was given its points beforehand, spread from the careful answer over all unknowns so that each step errs alike, corners landed on. Today's own points fed back give today's error in every digit.
+- **Number.** Work at today's error on 23 circuits of eight kinds: 0.73 as committed, 0.68 with the best of some 100 grids a circuit by hindsight. **Logic 0.90, FinFETs 0.91**; rings 0.75, wires 0.76, samplers 0.69, memory 0.55, amplifiers 0.33. Its line, 1.2 times over all kinds, is passed, so the idea is not closed.
+- **Why not for logic.** A real estimator does not know the answer, and a tenth is all there is with it. `c-volts` was such a test and needed more steps, not fewer.
+- **What the bound leaves out.** Errors that die out weigh as much as those that stay: a goal at one instant might do better. A few circuits end at the edge of what was tried.
+- **On a card.** The same steps; each is a round, so the same tenth.
+- **Independent in it.** Nothing: a step's length waits for the step before.
+- **Improve or reopen.** For amplifiers and memory after [fs-ask](#fs-ask-an-error-asked-for-found-on-the-first-of-many-runs-open), which takes 0.40 and 0.50 there without a rule of its own.
+- **Lesson.** The first run was void: a divided difference behind a corner, where the careful run steps 1e-16 s, was rounding, and all points lay there. The check on smooth waves was green.
+- **Evidence.** measured in the core behind a patch. [fewer-steps](../../../research/fewer-steps/README.md).
+
+### fs-margin A margin under the bound of the step: DISCARDED
+
+- **What it is.** ngspice takes all of its truncation bound as the next step, so circuits held by that test overshoot and are refused. A share of it, 0.7 to 0.95, would keep below.
+- **Reasoning.** 18 of 103 transients of the coverage table refuse over 5% of the steps they try, 10 over 10% (`soi_ring` 34%, `pchip` 23, `ecl_chain_1k` 21, `mux8` and `smult20` 19). On `soi_ring` half the longest step takes 0.72 of the work at 0.61 of the error, for nothing is refused.
+- **Why it is out.** By its line on all counts. Best at 0.9: 0.964 of the work on those that refuse, 0.90 asked; at every share some circuit is over 1.02 of its error, `gm17` 7 times at 0.9. What is saved in refusals goes into shorter steps.
+- **On a card.** The same steps.
+- **Independent in it.** Nothing.
+- **Evidence.** measured in the core behind a patch, 45 circuits at five tolerances. [fewer-steps](../../../research/fewer-steps/README.md).

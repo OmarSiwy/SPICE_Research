@@ -68,7 +68,7 @@ So it buys accuracy, as the index says, not time. Nor can it be told an error: a
 ## An error asked for, and the iterations ([ask.txt](logs/ask.txt))
 
 - **The longest step alone, times 1, 2 or 4, the cheapest that keeps an rms error asked for, today's run where none does:** 0.67 of the work at 1%, 0.73 at 0.5%, 0.87 at 0.1%, on the mean over ten kinds; 22, 19 and 4 of 31 circuits gain. One run cannot know which; the first of many runs of one circuit can.
-- **Two iterations a step, a perfect guess,** saves at most 26 to 32% on logic and the PLL, 45% on 1,000 FinFETs (3.69 a step), 11 to 20% on chains, memory, samplers, rings and the mesh, 2 to 5% on the clock tree and the chain with wires.
+- **Two iterations a step, a perfect guess,** saves at most 26 to 32% on logic and the PLL, 45% on 1,000 FinFETs (3.69 a step), 34 and 38% on the ECL chain and the SOI ring, 11 to 21% on awake logic, chains, memory, samplers, rings and the mesh, 2 to 5% on the clock tree and the chain with wires. `ring_pss_1k`, 4.16 a step, was not priced.
 
 ## The fourth line, committed before the patch is built: the guess by three points, behind a guard
 
@@ -88,7 +88,7 @@ All three conditions are missed. Where it helps it helps by 3 to 17%: `drawn_10k
 
 ## What all of it says
 
-1. **For one run, as typed, nothing here is faster at the same error on logic, layouts or FinFETs.** Corners hold 70 to 97% of logic's steps, the longest step the rest, and with the answer known beforehand the trapezoid still needs 0.90 of the work.
+1. **For one run, as typed, nothing here is faster at the same error on logic, layouts or FinFETs.** Where edges are many corners hold 70 to 97% of logic's steps, on chains and trees the longest step 75 to 87%, and with the answer known beforehand the trapezoid still needs 0.90 of the work.
 2. **Nothing can be told an error in one run:** ngspice's knobs, the charge test and the third order all spread over one to two orders of magnitude at one setting.
 3. **Many runs of one circuit can,** by its first: 0.67 of the work at 1% rms, 0.73 at 0.5%, 0.87 at 0.1%, with the longest step alone. That is the one thing to prototype. Not yet known: how well the comparison of a run with one of half its step tells the error, without a careful run; and that the choice holds for the other samples. Finding it costs three runs more, at 4, 2 and a half of the step, 3.0 of today's: paid back after some 9 runs at 1% and 11 at 0.5%.
 4. Multirate, by the counts of December and today's shares: an event's scope at most 21% on `logic_1k`, 16% on `sram_1k`, 4% on `sampler_1k`, 1% on chains; every device at its own step at most 52, 30, 22 and 14%, 6% on `ring_1k`, if nothing else were needed.

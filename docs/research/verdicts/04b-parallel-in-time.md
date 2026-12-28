@@ -227,6 +227,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 **2026-12-22, campaign.** Bounded, not settled. Every device was given its own clock (`ce-census`: the steps its own truncation bound asks for, under ngspice's longest step, breakpoints ignored): the most any multirate could save in device-steps is 1.06x on `ring_1k`, 1.13x on `ring_10k`, 1.16x on chains, 1.28x on `sampler_1k`, 1.43x on `sram_1k` and `sram_10k`, 2.10x on `logic_1k`. With the longest step out of the way 2.4x and 6.5x (100 transistors). At ngspice's defaults its reopening line, 3x fewer evaluations, cannot be met; with a coarse print step it could. On a card it is worse than nothing at these sizes: its fast steps are as many dependent rounds as before, and a launch of 10,000 devices costs 36 us and one of a few hundred 34.5 (H100 rows), so work saved there is no time saved. [report](../../../research/campaign/evaluations/REPORT.md).
 
+**2026-12-28, at today's shares.** Were every device at its own step and nothing else needed, at most 52% of the loop on `logic_1k`, 30 on `sram_1k`, 22 on `sampler_1k`, 14 on chains, 6 on `ring_1k`, by the counts of 22 December; on a shared resistive rail the toys had 0.5 to 2.5 times the evaluations. The longest step holds 56% of all steps, so this waits for a run that may take longer ones ([fs-ask](04a-steps-and-skipping.md#fs-ask-an-error-asked-for-found-on-the-first-of-many-runs-open)). *Independent:* blocks between the points where they meet: cores. [fewer-steps](../../../research/fewer-steps/README.md).
+
 ### r4-D1 The free leaky ledger: OPEN
 
 - **What it is.** Build the interface charge from currents already computed in the fast solve instead of extra evaluations, let it leak through the row's own conductance, and redo a substep that overshoots three times the tolerance.
@@ -274,6 +276,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Assumed; does it still hold?** One global step is one of ESpice's three reasons that events are slow. A supply rail puts every source in every scope.
 - **Improve or reopen.** With [r3-S1](04b-parallel-in-time.md#r3-s1-multirate-with-a-charge-ledger-open).
 - **Evidence.** argued. [round 1 A10](../sources/lead/RESEARCH-challengers.md#a10-event-scoped-multirate); [r3 timescales 1. Multirate](../sources/r3/timescales/REPORT.md#1-multirate-on-the-case-that-fails); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice). Code: `src/events/scope.zig`.
+
+**2026-12-28, at today's shares.** Of the loop's instructions evaluation is 45% on `logic_1k`, 61 on `sram_1k`, 72 on `sampler_1k`, 12 on chains, so the scope's 46, 27, 6 and 5% of evaluations are at most 21, 16, 4 and 1% of the loop, before its own cost. *Independent:* the parts an event does not reach, of each other: cores. [fewer-steps](../../../research/fewer-steps/README.md).
 
 ### r3-S1fix Two fixes that failed: an L-stable macro step, and correction without promotion: DISCARDED
 
