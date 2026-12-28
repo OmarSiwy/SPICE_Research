@@ -101,21 +101,17 @@ const Gains = struct {
     }
 };
 
-/// Where a sweep's answers go: the output's density and each source's share at its frequency's place among the points.
+/// What the lanes of a batch read, and the table each writes its own row of.
+const Job = struct { gpa: Allocator, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome };
+
+/// How an answer is published: the output's density and each source's share.
 const Shares = struct {
     sources: *const noise_sources.Sources,
-    site: assembly.Site,
     samples: u32,
-    hertz: []const f64,
-    points: []f64,
 
-    fn put(shares: Shares, index: u32, y: []const f64, scratch: []f64) void {
-        _ = scratch;
-        const site = shares.site;
-        const scope = probe.begin(site.io, site.ledger);
+    fn put(shares: Shares, hertz: f64, y: []const f64, _: []f64, into: []f64) void {
         const sources = shares.sources;
         const samples = shares.samples;
-        const into = shares.points[index * (2 + sources.count) ..][0 .. 2 + sources.count];
         var total: f64 = 0;
         for (into[2..], 0..) |*share, source| {
             share.* = 0;
@@ -125,8 +121,7 @@ const Shares = struct {
             share.* = @as(f64, @floatFromInt(samples)) * sum;
             total += share.*;
         }
-        into[0..2].* = .{ shares.hertz[index], @sqrt(total) };
-        probe.end(scope, site.io, site.ledger, site.worker, site.query, .output, into.len * @sizeOf(f64));
+        into[0..2].* = .{ hertz, @sqrt(total) };
     }
 };
 
@@ -150,51 +145,11 @@ pub fn run(
     table: []const Params,
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
-    const T = technique;
-    const site = context.site;
-    const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
-    for (lanes.rows, 0..) |session_row, lane| {
-        const row = table[lanes.parameterRow(lane)];
-        assert(row.output.index() < n);
-        assert(row.against != row.output);
-        const points = outcome.waveforms[lanes.prerequisite(lane, 0).index()].points.items;
-        var conversion: periodic.Conversion(T) = try .init(gpa, context, points);
-        defer conversion.deinit(gpa);
-        const samples = conversion.sample_count;
-        const plane = n * samples;
-
-        const densities = probe.begin(site.io, site.ledger);
-        var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, samples, carried_noise);
-        defer sources.deinit(gpa);
-        sources.evaluate(context.circuit, context.layout, conversion.linearized.x, conversion.linearized.stage.state.committed, context.pool);
-        probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * samples);
-
-        const count = row.sweep.count();
-        const rhs = try gpa.alloc(f64, 2 * plane + 2 * @as(usize, count));
-        defer gpa.free(rhs);
-        const hertz, const omegas = .{ rhs[2 * plane ..][0..count], rhs[2 * plane + count ..] };
-        for (hertz, omegas, 0..) |*f, *w, index| {
-            f.* = row.sweep.frequency(@intCast(index));
-            w.* = 2 * std.math.pi * f.*;
-        }
-        @memset(rhs[0 .. 2 * plane], 0);
-        @memset(rhs[row.output.index() * samples ..][0..samples], 1 / @as(f64, @floatFromInt(samples)));
-        if (row.against != .none) @memset(rhs[row.against.index() * samples ..][0..samples], -1 / @as(f64, @floatFromInt(samples)));
-        // Every frequency's points at once: the answers come in the sweep's own order of solves.
-        const points_of = 2 + sources.count;
-        const published = &outcome.waveforms[session_row.index()].points;
-        const before = published.items.len;
-        try published.ensureUnusedCapacity(gpa, points_of * count);
-        published.items.len += points_of * count;
-
-        const shares: Shares = .{ .sources = &sources, .site = site, .samples = samples, .hertz = hertz, .points = published.items[before..] };
-        const ended = try periodic.sweep(T, gpa, context, &conversion, omegas, .transposed, rhs[0 .. 2 * plane], shares, Shares.put);
-        published.shrinkRetainingCapacity(before + points_of * ended);
-        const converged = ended == count;
-        outcome.converged[session_row.index()] = converged;
-        outcome.iterations[session_row.index()] = 0;
-    }
+    var points: u32 = 0;
+    for (0..lanes.count()) |lane| points = @max(points, table[lanes.parameterRow(lane)].sweep.count());
+    const job: Job = .{ .gpa = gpa, .lanes = lanes, .table = table, .outcome = outcome };
+    try periodic.eachLane(gpa, context, lanes.count(), points, &job, sharesOf);
 }
 
 /// An orbit of more samples than a noise has room for.
@@ -220,4 +175,36 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     varnames[1] = "onoise_spectrum";
     try noise_sources.names(arena, circuit, carried_noise, "", varnames[2..]);
     return .{ .plotname = "PNOISE Analysis", .varnames = varnames, .is_complex = false, .npoints = points.len / columns, .data = try arena.dupe(f64, points) };
+}
+
+// ---- private ----
+
+/// One lane's sweep about its orbit.
+fn sharesOf(job: *const Job, context: Context(technique), lane: usize) Allocator.Error!void {
+    const gpa = job.gpa;
+    const site = context.site;
+    const n: usize = context.system.unknown_count;
+    const row = job.table[job.lanes.parameterRow(lane)];
+    const session_row = job.lanes.rows[lane].index();
+    assert(row.output.index() < n);
+    assert(row.against != row.output);
+    var conversion: periodic.Conversion(technique) = try .init(gpa, context, job.outcome.waveforms[job.lanes.prerequisite(lane, 0).index()].points.items);
+    defer conversion.deinit(gpa);
+    const samples = conversion.sample_count;
+
+    const densities = probe.begin(site.io, site.ledger);
+    var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, samples, carried_noise);
+    defer sources.deinit(gpa);
+    sources.evaluate(context.circuit, context.layout, conversion.linearized.x, conversion.linearized.stage.state.committed, context.pool);
+    probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * samples);
+
+    const rhs = try gpa.alloc(f64, 2 * n * samples);
+    defer gpa.free(rhs);
+    @memset(rhs, 0);
+    @memset(rhs[row.output.index() * samples ..][0..samples], 1 / @as(f64, @floatFromInt(samples)));
+    if (row.against != .none) @memset(rhs[row.against.index() * samples ..][0..samples], -1 / @as(f64, @floatFromInt(samples)));
+
+    const shares: Shares = .{ .sources = &sources, .samples = samples };
+    job.outcome.converged[session_row] = try periodic.sweep(technique, gpa, context, &conversion, row.sweep, .transposed, rhs, &job.outcome.waveforms[session_row].points, 2 + sources.count, shares, Shares.put);
+    job.outcome.iterations[session_row] = 0;
 }

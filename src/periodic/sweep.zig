@@ -9,22 +9,26 @@
 //! much, GMRES solves for the rest, and that is kept in turn. The
 //! frequencies go in rounds: a few spread over the band, each from nothing,
 //! then those halfway between, and so on. What a round finds is kept once
-//! the round has ended, so its frequencies do not wait for each other and an
-//! answer does not hang on who found it when.
+//! the round has ended, so its frequencies do not wait for each other, are
+//! handed to the workers one by one, and an answer does not hang on who found it when.
 //! Cites: Telichevesky, Kundert and White, DAC 1996 (products at one
 //! frequency used at the others); Gourary, Rusakov, Ulyanov, Zharov and
 //! Mulvaney, DATE 2003 (the same behind any preconditioner);
 //! docs/DECISIONS.md P19.
 //!
 //! Contents:
-//! - `pub fn sweep(comptime T: type, gpa: Allocator, context: anytype, conversion: *const Conversion(T), omegas: []const f64, direction: Direction, rhs: []const f64, answers: anytype, comptime put: anytype) Allocator.Error!u32`
+//! - `pub fn sweep(comptime T: type, gpa: Allocator, context: anytype, conversion: *const Conversion(T), band: small_signal.Sweep, direction: Direction, rhs: []const f64, published: *std.ArrayList(f64), width: usize, answers: anytype, comptime put: anytype) Allocator.Error!bool`
+//! - `pub fn eachLane(gpa: Allocator, context: anytype, count: u32, points: u32, job: anytype, comptime one: anytype) Allocator.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const exec = @import("exec");
+const probe = @import("probe");
 const take = core.take;
 const solver = @import("solver");
+const small_signal = @import("small_signal");
 const conversions = @import("conversion.zig");
 const Conversion = conversions.Conversion;
 const Behind = conversions.Behind;
@@ -153,78 +157,238 @@ const Space = struct {
     }
 };
 
-/// Solves `J(w) p = rhs`, or `J(w)^T y = rhs`, at every angular frequency of
-/// `omegas`, which ascend, and calls `put(answers, index, answer, scratch)`
-/// once for each, in any order: both real equivalents, `scratch` as long and
-/// free to write. Returns how many frequencies from the first on have an
-/// answer: a solve that did not end ends the sweep there. Errors:
-/// `OutOfMemory`. Asserts a frequency and the right-hand side's size.
-pub fn sweep(comptime T: type, gpa: Allocator, context: anytype, conversion: *const Conversion(T), omegas: []const f64, direction: Direction, rhs: []const f64, answers: anytype, comptime put: anytype) Allocator.Error!u32 {
-    const count: u32 = @intCast(omegas.len);
+/// Solves `J(w) p = rhs`, or `J(w)^T y = rhs`, at every frequency of `band`
+/// and appends `width` values for each to `published`, in the band's order:
+/// `put(answers, hertz, answer, scratch, into)` writes them into `into`, called
+/// once a frequency, in any order and on any worker of the pool. `answer` and `scratch` are real
+/// equivalents, `scratch` free to write. Returns whether every frequency has an answer; what is
+/// published ends before the first that has none. The bytes do not depend on
+/// the workers. Errors: `OutOfMemory`. Asserts a frequency and the right-hand side's size.
+pub fn sweep(comptime T: type, gpa: Allocator, context: anytype, conversion: *const Conversion(T), band: small_signal.Sweep, direction: Direction, rhs: []const f64, published: *std.ArrayList(f64), width: usize, answers: anytype, comptime put: anytype) Allocator.Error!bool {
+    const count = band.count();
     assert(count >= 1);
+    const before = published.items.len;
+    try published.ensureUnusedCapacity(gpa, width * count);
+    published.items.len += width * count;
     const widest = std.math.log2_int_ceil(u32, @divCeil(count, first_round));
-    var work: Solve(T) = try .init(gpa, conversion);
-    defer work.deinit(gpa);
-    const answer = try gpa.alloc(f64, rhs.len);
-    defer gpa.free(answer);
-    var space: Space = try .init(gpa, rhs.len, conversion.omega_pump, if (widest == 0) 0 else @min(count, kept_max));
-    defer space.deinit(gpa);
-    // The images are read behind the preconditioners of the band's middle, where a residual is near to an error.
-    var middle: Behind(T) = undefined;
-    if (widest > 0) {
-        middle = try .init(gpa, conversion);
-        errdefer middle.deinit(gpa);
-        try middle.factorAt(gpa, context, omegas[count / 2]);
-        middle.answer(context, direction, rhs, space.rest);
+    const workers = try gpa.alloc(?Worker(T), context.pool.workerCount());
+    @memset(workers, null);
+    defer {
+        for (workers) |*worker| if (worker.*) |*made| made.deinit(gpa);
+        gpa.free(workers);
     }
-    defer if (widest > 0) middle.deinit(gpa);
+    var round: Round(T, @TypeOf(context), @TypeOf(answers), put) = .{
+        .gpa = gpa,
+        .context = context,
+        .conversion = conversion,
+        .band = band,
+        .middle = 2 * std.math.pi * band.frequency(count / 2),
+        .direction = direction,
+        .rhs = rhs,
+        .answers = answers,
+        .points = published.items[before..],
+        .width = width,
+        .workers = workers,
+        .space = try .init(gpa, rhs.len, conversion.omega_pump, if (widest == 0) 0 else @min(count, kept_max)),
+    };
+    defer round.space.deinit(gpa);
+    if (widest > 0) {
+        // The images are read behind the preconditioners of the band's middle, where a residual is near to an error.
+        const own = round.alone(0) catch return error.OutOfMemory;
+        (try workers[0].?.middleAt(gpa, own, round.middle)).answer(own, direction, rhs, round.space.rest);
+    }
 
     var ended = count;
-    var factor: f64 = unknown_factor;
     for (0..widest + 1) |level| {
-        const part: f64 = if (level == widest) conversions.share else kept_share;
+        round.is_kept = level < widest;
+        round.part = if (round.is_kept) kept_share else conversions.share;
         var next: u32 = 0;
         while (next < ended) {
-            var round: [round_max]u32 = undefined;
-            var found: [round_max]bool = @splat(false);
-            var factors: [round_max]f64 = @splat(0);
-            var filled: u32 = 0;
-            while (next < ended and filled < round_max) : (next += 1) if (levelOf(next, count, widest) == level) {
-                round[filled] = next;
-                filled += 1;
+            round.filled = 0;
+            while (next < ended and round.filled < round_max) : (next += 1) if (levelOf(next, count, widest) == level) {
+                round.indices[round.filled] = next;
+                round.filled += 1;
             };
-            for (round[0..filled], found[0..filled], factors[0..filled], 0..) |index, *is_found, *told, place| {
-                const missing = if (space.kept == 0) 1 else space.guess(omegas[index], answer);
-                if (!(factor * missing <= conversions.share)) {
-                    if (!try work.run(gpa, context, omegas[index], direction, rhs, if (space.kept == 0) null else answer, part)) {
-                        ended = @min(ended, index);
-                        continue;
-                    }
-                    if (space.kept == 0) @memcpy(answer, work.result) else {
-                        told.* = work.off / missing;
-                        for (answer, work.result) |*x, more| x.* += more;
-                    }
-                    if (level < widest and space.kept + place < space.most) {
-                        const at = space.kept + place;
-                        @memcpy(space.vector(space.directions, at), work.result);
-                        conversion.images(context, direction, work.result, work.rhs, work.image, middle.bins);
-                        middle.answer(context, direction, work.rhs, space.vector(space.basis, 2 * at));
-                        middle.answer(context, direction, work.image, space.vector(space.basis, 2 * at + 1));
-                        is_found.* = true;
-                    }
-                }
-                put(answers, index, answer, work.behind.bins);
-            }
-            space.keep(found[0..filled]);
+            if (round.filled == 0) break;
+            round.left.store(round.filled, .monotonic);
+            context.pool.run(@min(round.filled, context.pool.workerCount()), &round, @TypeOf(round).help);
+            for (round.indices[0..round.filled], round.ends[0..round.filled]) |index, end| switch (end) {
+                .answered => {},
+                .unsolved => ended = @min(ended, index),
+                .out_of_memory => return error.OutOfMemory,
+            };
+            round.space.keep(round.found[0..round.filled]);
             // What the solves of the round told, the worst of it; from the first that did.
-            const worst = std.mem.max(f64, &factors);
-            if (worst > 0) factor = if (factor == unknown_factor) worst else @max(factor, worst);
+            const worst = std.mem.max(f64, round.factors[0..round.filled]);
+            if (worst > 0) round.factor = if (round.factor == unknown_factor) worst else @max(round.factor, worst);
         }
     }
-    return ended;
+    published.shrinkRetainingCapacity(before + width * ended);
+    return ended == count;
+}
+
+/// Calls `one(job, context, lane)` for each of a batch's `count` lanes, whose sweeps have at most `points` frequencies: one after the other, each
+/// with the whole pool, or, where that would leave more of the pool idle, side by side, each on a pool of one. Errors: `OutOfMemory`.
+pub fn eachLane(gpa: Allocator, context: anytype, count: u32, points: u32, job: anytype, comptime one: anytype) Allocator.Error!void {
+    const workers = context.pool.workerCount();
+    if (@min(count, workers) <= @min(points, workers)) {
+        for (0..count) |lane| try one(job, context, lane);
+        return;
+    }
+    const failed = try gpa.alloc(bool, count);
+    defer gpa.free(failed);
+    const Shared = struct {
+        gpa: Allocator,
+        context: @TypeOf(context),
+        job: @TypeOf(job),
+        failed: []bool,
+
+        fn call(shared: *const @This(), lane: u32, worker: u32) !void {
+            var solo: exec.Pool = try .init(shared.gpa, shared.context.site.io, 1);
+            defer solo.deinit(shared.gpa);
+            var own = shared.context;
+            own.pool = &solo;
+            own.site.worker = worker;
+            try one(shared.job, own, lane);
+        }
+
+        fn run(shared: *const @This(), lane: u32, worker: u32) void {
+            shared.failed[lane] = if (shared.call(lane, worker)) |_| false else |_| true;
+        }
+    };
+    const shared: Shared = .{ .gpa = gpa, .context = context, .job = job, .failed = failed };
+    context.pool.run(count, &shared, Shared.run);
+    if (std.mem.findScalar(bool, failed, true) != null) return error.OutOfMemory;
 }
 
 // ---- private ----
+
+/// What one worker solves with: a pool of one, for the frequencies are what is handed out, its planes, and the preconditioners of the
+/// band's middle, once it has something to keep.
+fn Worker(comptime T: type) type {
+    return struct {
+        solo: exec.Pool,
+        work: Solve(T),
+        answer: []f64,
+        middle: ?Behind(T) = null,
+
+        const Self = @This();
+
+        fn init(gpa: Allocator, io: std.Io, conversion: *const Conversion(T)) !Self {
+            var solo: exec.Pool = try .init(gpa, io, 1);
+            errdefer solo.deinit(gpa);
+            var work: Solve(T) = try .init(gpa, conversion);
+            errdefer work.deinit(gpa);
+            return .{ .solo = solo, .work = work, .answer = try gpa.alloc(f64, work.rhs.len) };
+        }
+
+        fn deinit(worker: *Self, gpa: Allocator) void {
+            if (worker.middle) |*middle| middle.deinit(gpa);
+            gpa.free(worker.answer);
+            worker.work.deinit(gpa);
+            worker.solo.deinit(gpa);
+            worker.* = undefined;
+        }
+
+        fn middleAt(worker: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!*Behind(T) {
+            if (worker.middle == null) {
+                var middle: Behind(T) = try .init(gpa, worker.work.behind.conversion);
+                errdefer middle.deinit(gpa);
+                _ = try middle.factorAt(gpa, context, omega);
+                worker.middle = middle;
+            }
+            return &worker.middle.?;
+        }
+    };
+}
+
+/// A round of a sweep: what its frequencies read, which none of them writes, and what each writes, at its place in the round.
+fn Round(comptime T: type, comptime Context: type, comptime Answers: type, comptime put: anytype) type {
+    return struct {
+        gpa: Allocator,
+        context: Context,
+        conversion: *const Conversion(T),
+        band: small_signal.Sweep,
+        /// The angular frequency of the band's middle.
+        middle: f64,
+        direction: Direction,
+        rhs: []const f64,
+        answers: Answers,
+        /// Every frequency's `width` values, one frequency after the other.
+        points: []f64,
+        width: usize,
+        /// By worker, made when it first has a frequency.
+        workers: []?Worker(T),
+        space: Space,
+        /// How far off an answer is over what it leaves behind the middle's preconditioners: the worst that a solve has told.
+        factor: f64 = unknown_factor,
+        part: f64 = conversions.share,
+        /// Whether later rounds read what this one finds.
+        is_kept: bool = false,
+        filled: u32 = 0,
+        /// The places nobody has taken: those under it.
+        left: std.atomic.Value(u32) = .init(0),
+        indices: [round_max]u32 = undefined,
+        found: [round_max]bool = undefined,
+        factors: [round_max]f64 = undefined,
+        ends: [round_max]enum { answered, unsolved, out_of_memory } = undefined,
+
+        const Self = @This();
+
+        /// Worker `index`'s part: whatever is left, the highest frequency first, for those take the most steps.
+        fn help(round: *Self, _: u32, index: u32) void {
+            while (true) {
+                const left = round.left.fetchSub(1, .monotonic);
+                if (left == 0 or left > round_max) return;
+                round.ends[left - 1] = if (round.solve(left - 1, index)) |solved| (if (solved) .answered else .unsolved) else |_| .out_of_memory;
+            }
+        }
+
+        /// The context of worker `index`, which it makes if it has none.
+        fn alone(round: *Self, index: u32) !Context {
+            const own = &round.workers[index];
+            if (own.* == null) own.* = try .init(round.gpa, round.context.site.io, round.conversion);
+            var context = round.context;
+            context.pool = &own.*.?.solo;
+            context.site.worker = index;
+            return context;
+        }
+
+        /// The answer at one place, by the span of what is kept or by a solve for the rest. Returns whether that ended.
+        fn solve(round: *Self, place: usize, index: u32) !bool {
+            const context = try round.alone(index);
+            const worker = &round.workers[index].?;
+            const work = &worker.work;
+            const space = &round.space;
+            const at_band = round.indices[place];
+            const hertz = round.band.frequency(at_band);
+            const omega = 2 * std.math.pi * hertz;
+            round.found[place] = false;
+            round.factors[place] = 0;
+            const missing = if (space.kept == 0) 1 else space.guess(omega, worker.answer);
+            if (!(round.factor * missing <= conversions.share)) {
+                if (!try work.run(round.gpa, context, omega, round.direction, round.rhs, if (space.kept == 0) null else worker.answer, round.part)) return false;
+                if (space.kept == 0) @memcpy(worker.answer, work.result) else {
+                    round.factors[place] = work.off / missing;
+                    for (worker.answer, work.result) |*x, more| x.* += more;
+                }
+                const at = space.kept + place;
+                if (round.is_kept and at < space.most) {
+                    const middle = try worker.middleAt(round.gpa, context, round.middle);
+                    @memcpy(space.vector(space.directions, at), work.result);
+                    round.conversion.images(context, round.direction, work.result, work.rhs, work.image, middle.bins);
+                    middle.answer(context, round.direction, work.rhs, space.vector(space.basis, 2 * at));
+                    middle.answer(context, round.direction, work.image, space.vector(space.basis, 2 * at + 1));
+                    round.found[place] = true;
+                }
+            }
+            const published = probe.begin(context.site.io, context.site.ledger);
+            put(round.answers, hertz, worker.answer, work.behind.bins, round.points[at_band * round.width ..][0..round.width]);
+            probe.end(published, context.site.io, context.site.ledger, index, context.site.query, .output, round.width * @sizeOf(f64));
+            return true;
+        }
+    };
+}
 
 /// The round of frequency `index` of `count`: the first has every `2^widest`th and the last, each after it those halfway between.
 fn levelOf(index: u32, count: u32, widest: u32) u32 {

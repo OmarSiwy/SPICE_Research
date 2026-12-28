@@ -29,7 +29,7 @@
 //! - `pub fn Behind(comptime T: type) type`: the preconditioners at one frequency.
 //!     - `pub fn init(gpa: Allocator, conversion: *const Conversion(T)) Allocator.Error!Self`
 //!     - `pub fn deinit(behind: *Self, gpa: Allocator) void`
-//!     - `pub fn factorAt(behind: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!void`
+//!     - `pub fn factorAt(behind: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!u64`
 //!     - `pub fn answer(behind: *Self, context: anytype, direction: Direction, in: []const f64, out: []f64) void`
 //!     - `pub fn apply(behind: *Self, context: anytype, direction: Direction, in: []const f64, out: []f64) void`
 //! - `pub fn Solve(comptime T: type) type`: one solve at a time.
@@ -234,12 +234,10 @@ pub fn Behind(comptime T: type) type {
             behind.* = undefined;
         }
 
-        /// Factors both preconditioners at the small signal's angular frequency `omega`. Errors: `OutOfMemory`.
-        pub fn factorAt(behind: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!void {
+        /// Factors both preconditioners at the small signal's angular frequency `omega`. Returns the pairs. Errors: `OutOfMemory`.
+        pub fn factorAt(behind: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!u64 {
             const conversion = behind.conversion;
             const samples = conversion.sample_count;
-            const site = context.site;
-            const factored = probe.begin(site.io, site.ledger);
             behind.omega = omega;
             var omegas: [spectral.samples_max]f64 = undefined;
             const point_of_lane: [spectral.samples_max]u32 = @splat(0);
@@ -253,9 +251,8 @@ pub fn Behind(comptime T: type) type {
                 .capacitance = conversion.mean[1],
                 .capacitance_slots = context.system.capacitance_slots,
             }, point_of_lane[0..samples], omegas[0..samples], behind.admittances);
-            var pairs = try sparse_lu.factor(conversion.order.symbolic(), &behind.factor, .{ .re = behind.admittances.re, .im = behind.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
-            pairs += try behind.march.factor(gpa, context, conversion.order.symbolic(), conversion.along(omega), behind.admittances);
-            probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
+            const pairs = try sparse_lu.factor(conversion.order.symbolic(), &behind.factor, .{ .re = behind.admittances.re, .im = behind.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
+            return pairs + try behind.march.factor(gpa, context, conversion.order.symbolic(), conversion.along(omega), behind.admittances);
         }
 
         /// `out` is what the two make of `in`: `z` from
@@ -347,7 +344,9 @@ pub fn Solve(comptime T: type) type {
         pub fn run(work: *Self, gpa: Allocator, context: anytype, omega: f64, direction: Direction, rhs: []const f64, start: ?[]const f64, part: f64) Allocator.Error!bool {
             const site = context.site;
             assert(rhs.len == work.rhs.len);
-            try work.behind.factorAt(gpa, context, omega);
+            const factored = probe.begin(site.io, site.ledger);
+            const pairs = try work.behind.factorAt(gpa, context, omega);
+            probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
             const solved = probe.begin(site.io, site.ledger);
             @memcpy(work.rhs, rhs);
             if (start) |x| {
