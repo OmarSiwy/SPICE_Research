@@ -10,6 +10,7 @@ of docs/OPTIMIZATIONS.md that its run spends its instructions in.
     ledger.py map <build> [line]...                   which rows each line carries, with the share of its instructions, into ledger-map.tsv
 
 <build>: a folder with bin/vs-driver and bin/circuit-spice (or one of them: the lines of the other are left out), or a file that `record` wrote.
+Build the `command` lines' program as the gate does, `programs -Dmodels=all`: with four models a line of the reader is 1% off, and a baseline renewed from it stops the gate (28 December).
 
 *Instructions* (user space, one worker) repeat to a millionth at any load, so they see what a clock on a busy machine cannot. Red: off by over `MORE`, up or down. Where several
 threads run they spin while they wait, so there the counts and the answers alone are compared, and a deck as a user types it is counted once more on one thread.

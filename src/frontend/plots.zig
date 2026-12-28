@@ -3,6 +3,7 @@
 //! Cites: ngspice 47 `spicelib/analysis/noisean.c` (the integrated noise).
 //!
 //! Contents:
+//! - `pub const totals_plot`, `pub const total_columns`: the integrated noise, and what of the curves it is the root of.
 //! - `pub fn width(result: Result) usize`
 //! - `pub fn columnOf(arena: Allocator, letter: u8, name: []const u8) Allocator.Error![]const u8`
 //! - `pub fn outputNames(evaluator: *const Evaluator, cursor: *Cursor, at: Place, letter: u8) Error![2]Called`
@@ -23,6 +24,12 @@ const Cursor = @import("cursor.zig").Cursor;
 const Place = @import("cursor.zig").Place;
 const Error = @import("notes.zig").Notes.Error;
 const Evaluator = @import("expression.zig").Evaluator;
+
+/// What ngspice calls the plot of a noise's totals.
+pub const totals_plot = "Integrated Noise";
+
+/// Per total the column of the curves that has its square, summed from the band's start to each frequency.
+pub const total_columns = [_][2][]const u8{ .{ "onoise_integral", "onoise_total" }, .{ "inoise_integral", "inoise_total" } };
 
 /// The doubles of one value of a result.
 pub fn width(result: Result) usize {
@@ -129,15 +136,14 @@ pub fn totals(arena: Allocator, spectrum: Result) Allocator.Error!?Result {
     if (spectrum.npoints < 2) return null;
     const stride = spectrum.varnames.len;
     const last = spectrum.data[(spectrum.npoints - 1) * stride ..];
-    const columns = [_][2][]const u8{ .{ "onoise_integral", "onoise_total" }, .{ "inoise_integral", "inoise_total" } };
-    const names = try arena.alloc([]const u8, columns.len);
-    const data = try arena.alloc(f64, columns.len);
-    for (columns, names, data) |pair, *name, *value| {
+    const names = try arena.alloc([]const u8, total_columns.len);
+    const data = try arena.alloc(f64, total_columns.len);
+    for (total_columns, names, data) |pair, *name, *value| {
         const at = for (spectrum.varnames, 0..) |column, at| {
             if (std.mem.eql(u8, column, pair[0])) break at;
         } else return null;
         name.* = pair[1];
         value.* = @sqrt(last[at]);
     }
-    return .{ .plotname = "Integrated Noise", .varnames = names, .is_complex = false, .npoints = 1, .data = data };
+    return .{ .plotname = totals_plot, .varnames = names, .is_complex = false, .npoints = 1, .data = data };
 }

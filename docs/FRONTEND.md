@@ -130,5 +130,5 @@ Pieces of text are counted from the input's size, never from the workers, so 1 a
 
 ## 8. Left out, until a user's deck needs it
 
-Spectre (one deck of 1,097). HSPICE's optimiser, `.mosra`, `.vec`, S-parameter and W-element fitting. `.control` scripts (skipped with a warning, as ESpice does). Expressions over lanes: once equal
+Spectre (one deck of 1,097). HSPICE's `.mosra`, `.vec`, S-parameter and W-element fitting. `.control` scripts (skipped with a warning, as ESpice does). Expressions over lanes: once equal
 parameter lists are evaluated once, too few are left. A cache of parsed files: 2.3 ms does not need one.

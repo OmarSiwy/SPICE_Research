@@ -69,6 +69,8 @@ fn deckOf(kind: Kind) []const u8 {
         .four => filter ++ ".tran 10n 4u\n.four {p*0.5meg} v(b)\n",
         .fft => filter ++ ".tran 10n 4u\n.fft v(b) np=64 start={p*0.5u}\n",
         .scatter => filter ++ "r2 b 0 1k\n.op\n.mc 3 {p*0.02} seed={p}\n",
+        .optimize => filter ++ ".param w=opt1({p*500}, 100, 10k)\nr2 b 0 {w}\n.model how opt relin={p*1u}\n" ++
+            ".dc v1 0 1 1 sweep optimize=opt1 results=level model=how\n.meas dc level find v(b) at=1 goal={p/8}\n",
     };
 }
 

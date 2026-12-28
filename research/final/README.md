@@ -1,35 +1,44 @@
-# The final measurement: how to run it
+# The final measurement: how to run it, and what it holds
 
-`final.py` runs and judges, `final.sh` holds the cores and calls it, `before.py` makes what needs no clock, `test.py` checks all three without a simulator. State of 27 December 2026. **`final.sh` itself has not been run yet**: begin with `asap7_1000`, two minutes, and look at its table first.
+`final.py` runs and judges, `final.sh` holds the cores and calls it, `before.py` makes what needs no clock. `look.py` lays both programs' waveforms over each other at every node, `results.py` writes `docs/paper/results.md` and the lines of `docs/paper/numbers.tsv`, `check.py` works their numbers out again by code of its own, `test.py` checks the first two and `before.py` without a simulator.
 
-**1. The program**, from `main` with `start-at-once` in it (KR12; if its border of 8,000 devices moved, `few` in `final.py` moves with it), in this repository, `W` = `spice-work/claude/work`:
+**It ran on 28 December 2026, 00:47 to 06:41,** by the programs of 7040abab: every row once, then once more each headline that was not decided or not compared. The record is `final.jsonl.xz` here (`$W/final/final.jsonl`), what the eye saw is `looks.txt`, the pictures are `$W/final/look/*.png`. The results are on `docs/paper/results.md` and nowhere else.
+
+    python3 -B results.py page > ../../docs/paper/results.md;  python3 -B check.py     # after any change of the record: exit 0, or it names the number
+
+**Two things to know.** Piece 3 of `all` ended with exit 1 at 04:37: `final.py` wrote the program's copy over the file of the turn before, which the kernel still held as running. That is mended (`fresh`), and the piece ran whole at 07:14 (`$W/final/piece3.sh`).
+`layout_rw` waits for one run of ngspice alone, at night. Its number stands on one line of `results.md` and one of `numbers.tsv`. Both come from `wall` in `night/n1.json`; "beside other work" stands in `results.py`, once in `page` and once in `rows`, and goes with it.
+
+## Running it again
+
+`W` = `spice-work/claude/work`.
+
+**1. The program**, from `main`; if the border of 8,000 devices moved (KR12), `few` in `final.py` moves with it:
 
     $W/build/busy.sh python3 -m ziglang build programs -Dmodels=all --prefix $W/bin/final
     $W/build/busy.sh python3 -m ziglang build vs-driver -Doptimize=ReleaseFast -Dmodels=all --prefix $W/bin/final
     git rev-parse HEAD > $W/bin/final/commit;  python3 -B final.py read;  python3 -B final.py read all
 
-**2. The rows**, one call each, `bash final.sh <row>`, when cores 0 to 7 are free (`$W/build/used/0` and `1` gone). It moves our own builds off them and halts nobody. Minutes at the most, by old records, without repeats; those that decide the most first:
+`ENGINE` in `results.py` and the commit in `check.py` name the program whose lines count.
+
+**2. The rows**, one call each, `bash final.sh <row>`. It moves our own builds off cores 0 to 7 and halts nobody. All of them in one detached script, `$W/final/rows.sh`. Minutes as they took on 28 December, the first pass; on a machine that others disturb a row takes up to five times as long, for a turn is asked four times before it is given up:
 
 | Order | Row | Minutes | | Order | Row | Minutes |
 |---|---|---|---|---|---|---|
-| 1 | `asap7_4000_right` | 8 | | 8 | `logic_10k_awake` | 2 |
-| 2 | `logic_10k` | 4 | | 9 | `pll_settled` | 3 |
-| 3 | `drawn_10k_2ns` | 22 | | 10 | `grid_1m` | 13 |
-| 4 | `asap7_4000` | 8 | | 11 | `ibmpg6` | 14 |
-| 5 | `asap7_1000_right` | 2 | | 12 | `layout_rw` | 38 |
-| 6 | `asap7_1000` | 2 | | 13 | `all` | 60 |
-| 7 | `drawn_10k` | 8 | | last | `pll` | 6 |
+| 1 | `asap7_4000_right` | 39, disturbed; 14 | | 8 | `logic_10k_awake` | 4 |
+| 2 | `logic_10k` | 8, disturbed; 4 | | 9 | `pll_settled` | 3 |
+| 3 | `drawn_10k_2ns` | 44, disturbed; 13 | | 10 | `grid_1m` | 16 |
+| 4 | `asap7_4000` | 10 | | 11 | `ibmpg6` | 15 |
+| 5 | `asap7_1000_right` | 5 | | 12 | `layout_rw` | 28 |
+| 6 | `asap7_1000` | 4 | | 13 | `all` | 87 |
+| 7 | `drawn_10k` | 7 | | 14 | `pll` | 5 |
 
-The 8 and 2 minutes of the `_right` rows are those of the plain ones: at half the step they take some 1.5 times as long. `grid_1m`, `ibmpg6` and `layout_rw` read more than the caches hold, which others share: they may stay NOT DECIDED.
-
-**3. What is read off.** `bash final.sh table` prints it from `$W/final/final.jsonl`; a row counts by its last run. Per row: the ratios of `typed`, `t1` and `t4` with ngspice's fastest right setting named, the processors' seconds beside, each side's error and one delay against the careful run, the models of both sides.
-Not to be quoted: a row that says NOT DECIDED (run it again), NOT COMPARED, FAILED, OURS IS WRONG, OTHER BYTES, VOID. The numbers go into `docs/paper/numbers.tsv` with commit and spread. The FinFETs: the `_right` row is the headline, the plain one stands beside it with "both 3.4% late" (delay at 5 ps a step).
-`layout_rw` has no ngspice of its own: that is `night/n1.json` and `n1b.json` here, whole runs on one core each beside other work, 27 December: **7,795 s as it comes, 8,208 s with `bypass=1`**; the first is the one to quote.
-Their waveforms: `$W/final/night/n1/n.raw` and `n1b/n.raw`. Of the 37 nodes kept 36 agree between the two to 45 mV and 8.5 ps. **`n703` is a race**: up at 2.58 ns in both, down at 17.15 ns in the one and at 6.80 ns in the other. So ngspice is no judge of that node: say which way ours goes, hold the other 36 against it, and the paper names it.
+**3. What is read off.** `bash final.sh table` prints it; a row counts by its last run. NOT DECIDED is quoted as a range, both passes with their spread. Not to be quoted: NOT COMPARED, FAILED, OURS IS WRONG, OTHER BYTES, VOID. Four cores are never held against ngspice on one: a setting on four threads must have a turn that counts, and none without such a turn may have run faster.
+The FinFETs: the `_right` row is the headline, the plain one stands beside it with "both 3.7% late" (delay at 5 ps a step).
+`layout_rw` has no ngspice of its own: that is `night/n1.json` and `n1b.json`, whole runs on one core each beside other work, 27 December: the first is the one to quote, and never as a ratio of more cores than one. **`n703` is a race**: ngspice itself decides it two ways.
 
 **4. Before a row counts.**
-- `pll` (`digital_pll`) waits for `let-go`; it is judged by the coverage table's careful runs, `before.py careful pll` makes one by both programs.
-- `finfet_sram.tran` wants `python3 -B before.py careful finfet_sram.tran` (its deck with one text for both is `$W/final/decks/finfet_sram.tran.cir`); without it the row in `all` is held against another release.
-- `typed.json` is of ad266708. For `all` take `finfet_sram.tran`, `digital_pll_use.tran` and `logic_1k_psp.tran` out of it and run `python3 -B before.py typed`: it asks what is missing.
-- Careful runs that stand and agree within 0.05%: every headline but `pll` and `layout_rw`, which gets none.
+- `pll` is judged by the coverage table's two careful runs, one from each program's start: `before.py careful pll` made one by both, and they lie 1.2% apart, for the starts differ.
+- `typed.json` is of ad266708 but for `finfet_sram.tran`, `digital_pll_use.tran`, `logic_1k_psp.tran` and `gan_half_bridge.tran`, which were asked again by 7040abab; the last three do not end.
+- Careful runs that stand and agree within 0.05%: every headline but `pll` and `layout_rw`, which gets none, and `finfet_sram.tran`.
 - Held-out circuits are timed and never opened; the table marks them, and those seen from outside.

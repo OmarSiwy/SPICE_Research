@@ -96,7 +96,11 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.save v(a) v(a,b) i(v1) node v1#branch` | |
 | `.probe v(a) i(v1)` | beside a `.save` its names are kept too |
 | `.save [all] @m1[gm] @m.x1.m1[id]` | values inside a device, in `.op`, `.dc` and `.tran` |
-| `.meas tran\|ac\|dc name trig ... targ ...` | `trig v(a) val=x rise\|fall\|cross=n\|last [td=]`, or `at=x` |
+| `.dc\|.ac\|.tran ... sweep optimize=name results=a[,b ...] [model=how]` | [a search](8-test-benches.md#letting-the-simulator-find-the-sizes), one card a deck; `a`, `b`: `.meas` cards with a goal, of any analysis |
+| `.param x=name(guess, least, most [, step [, grid]])` | what it moves; the name begins with `opt`, and `optrange` belongs to all |
+| `.model how opt [itropt=20] [relin=1e-3] [relout=1e-3] [method=bisection\|passfail]` | `level=2`, `level=3` are the two methods |
+| `.meas ... goal=x\|<x\|>x [weight=1] [minval=1e-12]` | what a search wants of it |
+| `.meas tran\|ac\|dc\|noise name trig ... targ ...` | `trig v(a) val=x rise\|fall\|cross=n\|last [td=]`, or `at=x` |
 | `.meas ... name find q at=x`, `find q when q=x` | |
 | `.meas ... name when q=x\|q [rise= fall= cross= td=]` | |
 | `.meas ... name avg\|rms\|min\|max\|min_at\|max_at\|pp\|integ q [from= to=]` | |
@@ -104,7 +108,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.meas ... name param='expression'` | of earlier results and parameters |
 | any `x`, `[from= to= td=]` | a number, an expression, or one of earlier results |
 
-`q` is `v(a)`, `v(a,b)`, `i(source)`, `par('expression')`, and for `ac` `vm vdb vp vr vi`.
+`q` is `v(a)`, `v(a,b)`, `i(source)`, `par('expression')`, for `ac` also `vm vdb vp vr vi`, and for `noise` `inoise_spectrum`, `onoise_spectrum` or another column's name. `find inoise_total` and `find onoise_total` need no `at=`; with one it is the total up to there.
 
 Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .csparam`, and options about printing.
 
