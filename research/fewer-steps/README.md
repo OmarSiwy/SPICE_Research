@@ -36,3 +36,24 @@ Two trials behind a patch of the core that stays a patch (`trial.patch`), at one
 Worth building as the default if at one `safe`: the circuits that refuse over 5% take at most 0.90 of the work on the geometric mean; no circuit over 1.03 of its work; none over 1.02 of its rms error at its own points or along the lines.
 
 **A known grid,** the bound of every estimator and controller. The engine is given its points beforehand, spread so that each step makes the same error by the third derivative of the careful run, corners landed on, at several counts of points. If at the default's error it saves under 1.2 times on the mean over kinds, no better estimate and no better controller is worth a line, and Soderlind's filters, embedded pairs and a global goal are closed with that number for the trapezoid.
+
+## Result of the second line ([second.txt](logs/second.txt))
+
+**The margin is out, by every condition.** 45 circuits, 1,125 runs. Best at `safe` 0.9: the circuits that refuse over 5% take 0.964 of the work (0.90 asked), `soi_ring` 0.87 and `colpitts` 0.88 alone more than a few per cent. At every setting some circuit is over 1.02 of its error; `gm17` 7 times. `smult20`, `chip2` and `pc_frame` were stopped unread, over a minute a run on a full machine, when the error had already failed at every setting.
+
+**The known grid is over its line, so estimators and controllers are not closed; for the circuits we are after they are.** The first run was void: a divided difference behind a corner, where the careful run steps 1e-16 s, was rounding, 1e40 for a third derivative, and the points lay there. The derivative now comes from a cubic fitted over a sixth of the longest step.
+Today's own points fed back as a known grid give today's error in every digit for 1.001 to 1.009 of the instructions (eight circuits), so what follows is the grid's doing.
+| Work at today's error, 23 circuits | all kinds | logic | wires | memory | amplifier | sampler | ring | FinFET | bipolar |
+|---|---|---|---|---|---|---|---|---|---|
+| as committed, equal error at each step | 0.73 | 1.03 | 0.86 | 0.54 | 0.43 | 0.74 | 0.69 | 0.93 | 0.78 |
+| the least of some 100 grids a circuit, by hindsight | 0.68 | 0.90 | 0.76 | 0.55 | 0.33 | 0.69 | 0.75 | 0.91 | 0.74 |
+
+The second row was added after the first was read, and can only flatter: the start behind a corner was too long, since the wrong charge current that backward Euler leaves is carried on by the long steps behind it. It is no proof of a least: a goal at one instant is not in it, and a few circuits end at the edge of what was tried.
+On logic and FinFETs a tenth is all there is with the answer known beforehand; the trapezoid needs its points there.
+
+## The third line, committed before its runs: a third order at today's prices
+
+`c-ros3p` (one factor, three solves, two evaluations a step, no Newton) stands as taken for accuracy, on prices of an engine without replay. Asked here: its cost at the error of today's default run.
+The testbed counts both sides on 47's steps: today's algorithm as `ce-budget` with `ce-publish`, and `c-ros3p` at `loose` 25, 60, 150, 400 and `cap` 1, 2, 4, the cheapest that reaches the error, by hindsight. The counts are priced by the shares of today's instructions (`shares.py`) circuit by circuit: evaluation by evaluations, a values-only one at 0.75; assembly by evaluations a round; factor and solve by their numbers; the rest by steps.
+Twice: *replayed*, as if it left out the same share of evaluations as today's loop does, and *full*, as the testbed runs it.
+It is worth a prototype in the core if *replayed* it takes at most 0.80 on the geometric mean of the circuits of 600 transistors and more, and none is over 1.00. If *replayed* is over 0.95 on the mean, it is no speed idea at today's error, with that number.
