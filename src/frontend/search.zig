@@ -233,6 +233,19 @@ pub fn fitted(deck: *Deck, setting: runs.Setting, notes: *Notes, setup: anytype,
 
 // ---- private ----
 
+/// What the ways that go measured in a generation, a place of `each` values a way; each works out its next point from its own.
+const Telling = struct {
+    ways: *[starts]Climb,
+    place: [starts]?u32 = @splat(null),
+    values: []const f64,
+    each: usize,
+
+    fn one(telling: *Telling, k: u32, _: u32) void {
+        const place = telling.place[k] orelse return;
+        telling.ways[k].told(telling.values[place * telling.each ..][0..telling.each]);
+    }
+};
+
 /// The search of one step of the deck.
 fn Search(comptime Setup: type) type {
     return struct {
@@ -340,10 +353,15 @@ fn Search(comptime Setup: type) type {
                 points.clearRetainingCapacity();
                 for (going) |*climb| if (climb.stop == null) try climb.ask(arena, &points);
                 if (points.items.len == 0 or search.hasEnded()) break;
-                var values = try search.tried(points.items, n);
-                for (going) |*climb| if (climb.stop == null) {
-                    climb.told(values[0 .. (n + 1) * m]);
-                    values = values[(n + 1) * m ..];
+                var telling: Telling = .{ .ways = going[0..starts], .values = try search.tried(points.items, n), .each = (n + 1) * m };
+                var asked: u32 = 0;
+                for (going, &telling.place) |*climb, *place| {
+                    place.* = if (climb.stop == null) asked else null;
+                    asked += @intFromBool(climb.stop == null);
+                }
+                // A way with 22 sizes thinks for a millisecond, and a meeting takes one of its thousand microseconds (KR20).
+                search.setting.pool.run(starts, &telling, Telling.one);
+                for (going, telling.place) |*climb, place| if (place != null) {
                     is_met = is_met or climb.stop == .met;
                     if (climb.stop == null) continue;
                     ended = @min(ended, climb.score);
