@@ -1,0 +1,99 @@
+ok   typed.small                        instructions -0.00%  answers f94e0db41559
+ok   typed.monte_carlo                  instructions +0.00%  answers 77cb99d8e08b
+ok   typed.monte_carlo_kit              instructions +0.00%  answers 8e389489cbb4
+ok   typed.step                         instructions -0.00%  answers 5f2620981fb5
+ok   typed.kit                          instructions -0.00%  answers 445fd602d9e3
+ok   typed.rare                         instructions -0.00%  answers a1329a04ca73
+ok   typed.periodic                     instructions -0.00%  answers b3975ec72ea4
+ok   typed.balance                      instructions -0.00%  answers 9bfa839b2e1c
+ok   typed.poles                        instructions -0.00%  answers 6a5c5ed9fd01
+ok   typed.instants                     instructions +0.00%  answers 35b7df3150b9
+ok   typed.measured                     instructions +0.00%  answers af14f2ca478a
+ok   typed.columns                      instructions +0.00%  answers bed0cc22d126
+ok   typed.cards                        instructions +0.00%  answers 74e35c2904e9
+ok   typed.coils                        instructions -0.00%  answers 1af311bc6a53
+ok   typed.vias                         instructions +0.00%  answers 39bf3bb398b1
+ok   typed.switches                     instructions +0.00%  answers 9507460ab0f8
+ok   typed.lines                        instructions -0.00%  answers e74457f0c40f
+RED  typed.network                      instructions -2.21%  ask the clock
+ok   typed.coupled                      instructions -0.00%  answers 25e3302e1bd3
+ok   typed.names                        instructions +0.00%  answers fa83b8bd6741
+ok   typed.found                        instructions -0.00%  answers e254e62d875a
+ok   typed.saved                        instructions -0.00%  answers a80787a3aee0
+ok   typed.unlike                       instructions +0.00%  answers 3b64b7839c8f
+ok   typed.unlike.dc                    instructions +0.00%  answers 93e1429be61a
+ok   typed.unlike.sp                    instructions -0.00%  answers b21bf2fac4b7
+ok   typed.unlike.kit                   instructions +0.00%  answers dd6a4c620cdb
+ok   typed.measured, raw                instructions +0.00%  answers 8c811a0e16fa
+ok   typed.logic_10k_awake.tran         instructions +0.00%  answers 8deec2678728
+ok   typed.logic_10k_awake.tran, folded instructions -0.00%  answers 973e57a88749
+RED  typed.logic_1k.tran                instructions -2.50%  ask the clock
+ok   typed.grid_1m.op                   instructions -0.00%  answers ce1f868db07b
+ok   typed.opamp_two_stage.op           instructions -0.00%  answers 3975f6faa652
+ok   typed.filter_bank_1k.noise         instructions +0.00%  answers c4ed7440c089
+ok   typed.sense_amp_column.tran        instructions +0.00%  answers 0a141ba4ab17
+RED  typed.digital_pll.tran             instructions -1.91%  ask the clock
+ok   digital_pll, 4 workers             instructions not compared  answers b2f7cf65969c
+ok   logic_10k, 4 workers               instructions not compared  answers 8cd8b436ab97
+ok   logic_1k, 4 workers                instructions not compared  answers ba7cb74475c2
+ok   tran_chain_10k, 4 workers          instructions not compared  answers 07f67bd12351
+ok   mesh_600, 4 workers                instructions not compared  answers d5cd22f8fe44
+ok   dc_sweep_1024.dc, 4 workers        instructions not compared  answers 36abf47ab4fb
+ok   logic_10k, 16 workers              instructions not compared  answers 8cd8b436ab97
+RED  logic_1k_flipflop.tran             instructions -2.69%  ask the clock
+ok   logic_1k, window                   instructions not compared  answers 77084b5cd877
+ok   ring_1k, window                    instructions not compared  answers cd698f6ae38e
+RED  logic_1k, window on one            instructions -1.50%  ask the clock
+ok   ring_1k, window on one             instructions +0.00%  answers cd698f6ae38e
+ok   mesh_600, torn                     instructions +0.00%  answers 9f708cea2561
+ok   mesh_100, dense                    instructions +0.00%  answers 7464f38ba82e
+ok   dc_sweep_1024.dc, cold             instructions -0.00%  answers 0719d4ad5158
+ok   op_chain_1k.op, waves              instructions +0.00%  answers 27fe0d8ff871
+ok   logic_1k, torn                     instructions +0.00%  answers 0b197fcafbff
+ok   mesh_sweep_cube                    instructions +0.00%  answers 54f76b56939f
+ok   mesh_sweep_flat                    instructions +0.00%  answers a9b5b20c8989
+RED  logic_10k_mos1.tran                instructions -1.95%  ask the clock
+ok   charge_pump.tran                   instructions +0.00%  answers 0e58d66de0fb
+RED  digital_pll                        instructions -3.78%  ask the clock
+RED  sram_10k.tran                      instructions -1.12%  ask the clock
+RED  logic_1k.tran                      instructions -2.69%  ask the clock
+RED  logic_10k.tran                     instructions -3.06%  ask the clock
+ok   tran_chain_10k.tran                instructions -0.00%  answers a81117186064
+ok   tran_chain_10k, rail               instructions -0.00%  answers d49f21a5a6f2
+ok   dc_sweep_1024.dc                   instructions -0.00%  answers 36abf47ab4fb
+ok   ladder_20.tran                     instructions -0.00%  answers 945108c60b79
+ok   opamp_macromodel.ac                instructions -0.00%  answers 7e6db16f01a5
+ok   dc_sweep_64.dc                     instructions -0.00%  answers 9f1ea5421192
+ok   rlc.tran                           instructions -0.00%  answers 026daf4ddeef
+ok   op_mesh_1k_shuffled.op             instructions -0.00%  answers 581842615e92
+ok   opamp_two_stage.op                 instructions -0.00%  answers ccc275c48024
+ok   ac_cs_1001.ac                      instructions +0.00%  answers c9196f054e75
+ok   op_chain_100.op                    instructions -0.00%  answers e7922f9109f0
+ok   ldo_load_step.op                   instructions -0.00%  answers ffc6ab884440
+RED  mesh_100.tran                      instructions -3.22%  ask the clock
+ok   sampler_100_t50.tran               instructions +0.00%  answers 9747b7dcda5b
+ok   opamp_two_stage.noise              instructions -0.00%  answers e15799e38824
+RED  mesh_16.tran                       instructions -2.11%  ask the clock
+ok   op_mesh_1k.op                      instructions +0.00%  answers 020fa03be137
+ok   rc.tran                            instructions -0.00%  answers ba7c7c2d29e4
+ok   ldo_load_step.ac                   instructions -0.00%  answers 0ad65b27c91d
+ok   grid_ac_1k.ac                      instructions -0.00%  answers 0b3b40797abf
+ok   tran_post_200_shuffled.tran        instructions -0.00%  answers a3581cf43be6
+ok   sense_amp_column.op                instructions -0.00%  answers e59f063cb701
+ok   ldo_load_step.noise                instructions -0.00%  answers ca2e406013af
+ok   one_transistor.tran                instructions +0.00%  answers 1c72d389ebdd
+ok   adder_monte_carlo.op               instructions +0.00%  answers 6aedd78867c5
+ok   snap.tran                          instructions -0.00%  answers 6ef08574c971
+RED  mesh_16_stiff.tran                 instructions -2.08%  ask the clock
+ok   logic_100_t50.tran                 instructions -0.00%  answers 276dbe19f564
+ok   tran_post_200.tran                 instructions +0.00%  answers 477dc2e870d2
+RED  logic_1k_ammeter.tran              instructions -2.64%  ask the clock
+RED  logic_1k_resistive.tran            instructions -1.58%  ask the clock
+RED  mesh_600.tran                      instructions -3.76%  ask the clock
+RED  logic_1k_coil.tran                 instructions -1.80%  ask the clock
+RED  logic_10k_asleep.tran              instructions -3.05%  ask the clock
+ok   logic_10k_awake.tran               instructions -0.00%  answers cc02e6817ec0
+ok   active_filter.tran                 instructions not compared  answers 9c47447dce0f
+ok   active_filter.ac                   instructions not compared  answers 458194acab13
+ok   pll_with_loop.tran                 instructions not compared  answers 21b2b40112f6
+ok   clock_tree.tran                    instructions not compared  answers 82e827e8cc88

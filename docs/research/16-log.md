@@ -7,6 +7,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: behind a solve's own factor all but the sweeps goes to the crew, and two scalar loops into lanes | `layout_rw`'s longest chain on eight threads 524.0 to 334.3 G, one core 0.947 of the instructions, `digital_pll` 0.962; main's bytes at every count of threads; by counts, no clock | HF18, own-vectors, `research/layout-threads/KILL.md` |
+| measured: what is left without own-tree | the own factor's sweeps by levels 0.46 at eight with meetings of 1 us, its making on the last pattern: chain 334 to 187 G with both, 4.6 times one core | own-levels, own-kept |
 | measured: why a layout of 162,890 transistors gains so little from eight threads | 85% of the longest chain is the factor of a solve's own matrix, made by one worker 324 times, and the 2,842 solves behind it, one worker's too; the shared rest has 6 to 7.5 of 8 cores at work | `research/layout-threads`; own-tree |
 | out: ever new lengths of step as the reason why `layout_rw` keeps few threads busy | 22 lengths and 9 held factors at the deck's longest step, 20 and 9 at half of it, 45 and 9 at twice; what differs is that 87, 22 and 89% of the solves stand behind a factor of their own | `research/layout-threads`; own-tree |
 | out: the device-free factor made again in its place, as a card does | 47,229 directions for 31,800, one core 1.37 times the instructions; the chain on eight threads 256 G for 530 | the same; own-branches |

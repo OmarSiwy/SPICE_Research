@@ -6579,8 +6579,8 @@ where under a thousandth is left), and what rounding left of the residual along 
 are even enough; three degrees of evenness are tried at every node of the tree
 and the shortest longest path is kept. The campaign's cut tried tops made of
 the last rows and of heavy columns, one level at a time.
-*Serial still:* a factor of a solve's own matrix and its solves (it may join
-parts), the f64 second try, a batch's lanes, which are one a worker already.
+*Serial still:* a factor of a solve's own matrix and its sweeps (it may join
+parts; the rest of its solves is shared since HF18), the f64 second try, a batch's lanes, which are one a worker already.
 *Rejected:* parts as many as there are workers (other bits on another
 machine); the pool's own barrier for each meeting (a release and a gather each
 time); sums over fixed runs of rows, which cut across the parts.
@@ -6778,6 +6778,13 @@ kiloohm, a whole test at the coil's node, and thirty coils took 486 iterations a
 where the deck without it is 1.5e-11; the other three are no further than their deck.
 *Where it gives nothing:* a circuit whose exact factor is cheap has that factor anyway, `logic_10k_awake` for one.
 *Not taken:* a border, the sources kept beside the held factor and eliminated from its solves. It costs a solve more for each new factor and dense vectors, and the elimination is exact without.
+
+**HF18. Behind a factor of a solve's own matrix one worker sweeps and all share the rest.** (29 December 2026.) HF6 left such a solve to one worker whole, since its factor may join two parts of the tree. That binds the sweeps alone. The matrix and the
+right-hand side taken in, the product, the sums and the updates go by the rows a worker owns, as behind a held factor, with one meeting more a direction, in which worker 0 sweeps (`gcr.zig`, `sweepAlone`; `Layout.alone`). On an extracted memory 2,842 of 3,284 solves stand behind such a factor.
+*The bytes stay:* a sum was added part by part of the tree on one worker too. *HF8* gave such a factor one layout; it has one for each number of workers now, all with its one pair of sweeps.
+*Beside it:* a residual turned out of Newton's units before the sweeps and the division by the pivots between them were loops over slices that the compiler left scalar; both are `slices.times`, in lanes.
+*Its line and every count:* [KILL.md](../research/layout-threads/KILL.md). `layout_rw`'s longest chain of instructions on eight workers 524.0 to 334.3 G, 1.57 times, and 2.21, 2.78 and 3.21 times one core at 4, 8 and 16; one worker 0.947 of the instructions there, 0.94 to 0.97 on six others. Main's bytes on seven circuits at 1, 2, 4, 8 and 16 workers. **No clock yet:** the machine was never quiet.
+*Not taken:* the factor cut by the tree (own-tree waits for the owner), its sweeps by levels (own-levels), a price of its own for how many workers such a solve gets.
 
 ## Replay on a budget (`ce-budget`; branch `replay`)
 

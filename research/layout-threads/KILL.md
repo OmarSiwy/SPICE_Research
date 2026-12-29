@@ -24,3 +24,6 @@ Less than the 1.54 foretold: 23 G of the chain is worker 0's beside the sweeps. 
 **What it is.** A direction turns the residual out of Newton's units before the sweeps and divides by the pivots between them. Both loops are `for` over slices and were never vectorized (6.0 instructions a row, counted): 58 of `layout_rw`'s 980 G on one core. In lanes of sixteen they are one or two a row. No sum is in them, so no byte moves.
 
 **The line.** The chain at eight at least 1.50 times shorter than main's; one worker at most 0.97 of main's instructions on `layout_rw` and never over 1.000 on the other six; main's bytes everywhere; at most 10 lines net.
+
+**What came, by counts** (29 December 2026, 12:50; `logs/built.txt`, `logs/ledger.txt`). The chain at eight 334.3 G, 1.57 times shorter than main's 524.0. One worker 0.947 on `layout_rw`; 0.962, 0.953, 0.961 and 0.974 on `digital_pll`, `digital_pll_use`, `caravel_clocking` and `drawn_10k`, 0.97 and 0.94 on the unlike transistors and the grid. Main's bytes on all seven at 1, 2, 4, 8 and 16. 6 lines net.
+The speed ledger against main 6b53facc: 18 lines red, every one for 1.1 to 3.8% fewer instructions, no line with more, all answers the same. No clock.
