@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: the four ways to size side by side, the climb, a surface through every measure, CMA-ES and Bayesian, ten starts on four problems, at today's prices | the climb alone arrives from all forty; the surface takes 0.53 of its time on one core with 5 sizes, 0.55 over five corners and 1.1 with 12, where it fails from 3 of 10, and fails from all with 22 | search-surface, `research/parallel/README.md` section 7 |
 | measured: how far the slopes of a search are off, 14,385 of them by size, measure and cause | 95 of 100 within 5% of their measure's largest slope, nearly all of it the straight line that a crossing is drawn on; the operating point's tolerance counts at 11 of 69 points of a folded cascode, 6% at the worst | run-beside, `research/parallel/README.md` section 6, `search_slopes.py` |
 | settled: better slopes for a search are not wanted | 143 drawn problems take as many rounds without the tolerance's errors (45.8 and 46.7 with 12 sizes) and without the crossing's (47.0); with 22 sizes 18 of 20 are still going at round 100 either way, so it is the way of searching that stops them | KR18, `research/parallel/search_rounds.py` |
 

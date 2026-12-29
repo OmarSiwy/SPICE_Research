@@ -2,6 +2,7 @@
 
     python3 rounds.py run [problem=...] [method=...] [starts=10]     a line a round into rounds.tsv: problem, method, start, round, runs, best score so far
     python3 rounds.py table [score]                                  the medians, `score` in place of 1e-6 for every goal met
+    python3 rounds.py ways                                           the four ways side by side in milliseconds, and the starts each fails from
 """
 import concurrent.futures, lzma, math, os, pathlib, sys, time
 import numpy as np
@@ -98,6 +99,37 @@ def table(within=0.01):
                 print(f"{method + (' +' if free else ''):12s} {int((rows[:, 0] == 0).sum()):3d}/{len(rows):<3d} {middle[0]:7.1f} {middle[1]:7.0f} | {middle[2]:16.0f} {middle[3]:8.0f} {middle[4]:8.0f} {middle[5]:8.1f}")
 
 
+# Milliseconds of a whole run and of a slope (KR18) on one core, main 1cc14f34, 29 December 2026, through timed.sh; five corners are five runs of the second.
+PRICES = {"miller5": (0.79, 0.24), "miller12": (0.75, 0.24), "corners12": (0.75, 0.24), "folded22": (1.31, 0.82)}
+
+
+def side_by_side(within=0.01):
+    """The time of a round on 16 cores is that of its runs dealt out sixteen at a time, a climb's points before their slopes; what a way thinks is not in it."""
+    ways = {}
+    for line in lzma.open(f"{OUT}.xz", "rt").read().splitlines():
+        name, method, start, _, runs, best = line.split("\t")
+        ways.setdefault((name, method), {}).setdefault(int(start), []).append((int(runs), float(best)))
+    print(f"{'problem':10} {'way':11} {'arrives':>7} {'rounds':>6} {'runs':>6} {'ms, 1 core':>10} {'16 cores':>8}  fails from (0: the deck's guess), and where it ends there")
+    for name, problem in problems.ALL.items():
+        least = min(rows[-1][1] for (p, _), starts in ways.items() if p == name for rows in starts.values())
+        enough = max(least * (1 + within), 1e-4)
+        n, corners, (whole, slope) = len(problem.sizes), len(problem.corners), PRICES[name]
+        for method in ("climb", "surface-16", "cma-16", "bo-16"):
+            rows, fails = [], []
+            for start, way in sorted(ways[name, method].items()):
+                at = next((i for i, (_, best) in enumerate(way) if best <= enough), None)
+                if at is None:
+                    fails.append(f"{start} ({way[-1][1]:.3g})")
+                    continue
+                each = np.diff([0] + [r for r, _ in way[:at + 1]])
+                points = np.concatenate([each[:1], each[1:] / (n + 1)]) if method == "climb" else each
+                slopes = each - points
+                rows.append((at + 1, each.sum(), (points * whole + slopes * slope).sum(), (np.ceil(points / 16) * whole + np.ceil(slopes / 16) * slope).sum()))
+            told = "%6.1f %6.0f %10.0f %8.1f" % tuple(np.median(np.array(rows, float), 0)) if rows else f"{'none':>6} {'':6} {'':10} {'':8}"
+            print(f"{name:10} {method:11} {len(rows):3} of {len(rows) + len(fails):<2}{told}  {', '.join(fails) if fails else 'none'}")
+        print(f"{'':10} enough is {enough:.6g}, the least any found {least:.6g}")
+
+
 def main(arguments):
     asked = dict(a.split("=") for a in arguments if "=" in a)
     names = asked.get("problem", ",".join(problems.ALL)).split(",")
@@ -117,5 +149,7 @@ if __name__ == "__main__":
     if sys.argv[1] == "table":
         MET = float(sys.argv[2]) if len(sys.argv) > 2 else MET
         table()
+    elif sys.argv[1] == "ways":
+        side_by_side()
     else:
         main(sys.argv[2:])

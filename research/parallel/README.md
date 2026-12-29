@@ -179,3 +179,32 @@ What there is comes from the crossing: a straight line between two of twenty fre
 | 22, 20 | 98.1 | 97.6: fewer in 2, more in 1 | 94.7: fewer in 4, more in 2 |
 
 With 22 sizes 18 of 20 searches are still going at their hundredth round whichever slopes they have. What stops them there is the way of searching, not the slopes. So the slopes stay as they are.
+
+## 7. The four ways to size, side by side (29 December 2026)
+
+`python3 rounds.py ways`: the rounds of section 3 at today's prices. Ten starts each, the deck's guess and nine drawn; medians of the starts that arrive, within 1% of the least score any
+way found or under 1e-4. A whole run costs 0.79, 0.75 and 1.31 ms with 5, 12 and 22 sizes, a slope 0.24, 0.24 and 0.82, on one core through `timed.sh`; so the first column of times is the program's.
+Sixteen cores are computed, a round's runs dealt out sixteen at a time: the program itself took 2.2, 2.0 and 3.0 times as long there on the three searches that were clocked (5, 12 and 22 sizes). What a way thinks between two
+rounds is in neither.
+
+| Problem | Way | Arrives | Rounds | Runs | ms, one core | ms, sixteen | Fails from (0: the deck's guess) |
+|---|---|---|---|---|---|---|---|
+| 5 sizes | **climb** (built) | 10 of 10 | 9 | 233 | 96 | 12.5 | none |
+| | surface, 16 a round | 10 of 10 | 4 | 64 | **51** | **3.2** | none |
+| | CMA-ES, 16 | 10 of 10 | 63.5 | 1,016 | 803 | 50 | none |
+| | Bayesian, 16 | 1 of 10 | 54 | 864 | 683 | 43 | all but 7 |
+| 12 sizes | **climb** | 10 of 10 | 27 | 1,449 | **450** | 43.5 | none |
+| | surface | 7 of 10 | 41 | 666 | 500 | 31.5 | 4, 8, 9 |
+| | CMA-ES | 9 of 10 | 347 | 5,552 | 4,164 | 260 | 9 |
+| | Bayesian | none | | | | | all |
+| 12 sizes, five corners | **climb** | 10 of 10 | 9 | 2,565 | 945 | 64 | none |
+| | surface | 10 of 10 | 8 | 690 | **518** | **33** | none |
+| | CMA-ES | 10 of 10 | 97.5 | 7,800 | 5,850 | 366 | none |
+| | Bayesian | none | | | | | all |
+| 22 sizes | **climb** | 10 of 10 | 61 | 5,697 | **4,876** | **390** | none |
+| | surface | none | | | | | all: it ends between 0.034 and 0.79 |
+| | CMA-ES | none | | | | | all: between 0.0006 and 0.11 |
+| | Bayesian | none | | | | | all |
+
+The climb is the only one that arrives from all forty starts, so it stays. The surface is twice as fast on one core where it is sure to arrive, and four times on sixteen with 5 sizes; with 12 it fails from three
+starts of ten, and with 22 from all. With slopes at a third of a run its lead over the climb on one core has gone at 12 sizes, where it had been two to one in runs.
