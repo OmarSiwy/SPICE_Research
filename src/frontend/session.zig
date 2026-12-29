@@ -11,7 +11,7 @@
 //!     - `pub fn last(asker: *Asker) *Ask`, `pub fn query(asker: *Asker, comptime analysis: []const u8, row: usize) Allocator.Error!void`
 //!     - `pub fn sweepOf(asker: *Asker, control: Control, cursor: *Cursor)`, `pub fn source(asker: *Asker, cursor: *Cursor)`, `pub fn quantity(asker: *Asker, cursor: *Cursor)`
 //! - `pub const Ask = struct`: a query's card.
-//! - `pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass) Error!struct { run.Session, []const Ask, []const Nodeset }`
+//! - `pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass, shown_from: u32) Error!struct { run.Session, []const Ask, []const Nodeset }`
 //! - `pub fn asksAny(evaluator: *Evaluator) Error!void`
 //! - `pub fn Row(comptime name: []const u8) type`
 
@@ -23,12 +23,14 @@ const plan = @import("plan");
 const run = @import("run");
 const small_signal = @import("small_signal");
 const expression = @import("expression.zig");
+const measure = @import("measure.zig");
 const names = @import("names.zig");
 const naming = @import("naming.zig");
 const number = @import("number.zig");
 const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
 const periodic = @import("periodic.zig");
+const savings = @import("saved.zig");
 const place = @import("place.zig");
 const ports_module = @import("ports.zig");
 const search = @import("search.zig");
@@ -290,6 +292,46 @@ pub const Asker = struct {
         if (given) asker.last().held = if (asker.built.charges.len == 0) asker.initial.items else &.{};
     }
 
+    /// `Params.kept` of the deck's transients: the nodes and sources that its `.save`, `.four`, `.fft` and `.meas` cards name. Every unknown where they ask for
+    /// all, where nothing is saved by name and the deck has under `shown_from` nodes, and where a name is no node's and no source's: what is inside a device
+    /// is worked out from all of them, a coil's current is found by its neighbours, and what nobody has is told from the names there are. `evaluator` says nothing.
+    fn keptOf(asker: *const Asker, evaluator: *Evaluator, shown_from: u32) Error![]const core.UnknownId {
+        const arena = asker.arena;
+        const circuit = &asker.built.circuit;
+        const saved, const all = try savings.read(evaluator, arena);
+        if (all and circuit.nodeCount() < shown_from) return &.{};
+        // What is asked of the nodes and of the sources, by their bare names.
+        var asked: [2]naming.Asked = .{ .{}, .{} };
+        for (saved) |one| if (!try wants(&asked, arena, one.column)) return &.{};
+        for (evaluator.outline.controls.items, 0..) |control, row| switch (control.kind) {
+            .trannoise => return &.{}, // it goes by the whole circuit at every point
+            .four, .fft => for ((try spectra.read(evaluator, arena, @intCast(row))).outputs) |output| for (output.columns) |column| {
+                if (!try wants(&asked, arena, column)) return &.{};
+            },
+            else => {},
+        };
+        for (try measure.list(evaluator, arena)) |card| if (card.analysis == .tran) for ([_]core.MeasureClause{ card.first, card.second }) |clause| {
+            for ([_]struct { []const u8, []const core.MeasureOp }{ .{ clause.vec, clause.ops }, .{ clause.vec2, clause.ops2 } }) |side| {
+                if (side[1].len == 0 and !try wants(&asked, arena, side[0])) return &.{};
+                for (side[1]) |operation| if (operation == .vector) for ([_][]const u8{ operation.vector.name, operation.vector.minus }) |column| {
+                    if (!try wants(&asked, arena, column)) return &.{};
+                };
+            }
+        };
+        var kept: std.ArrayList(core.UnknownId) = .empty;
+        var shown: u32 = 0;
+        for (0..circuit.nodeCount()) |row| {
+            const name = circuit.nodeName(.from(row));
+            shown += @intFromBool(name[0] != place.hidden);
+            if (asked[0].get(name) != null) try kept.append(arena, .from(row));
+        }
+        if (all and shown < shown_from) return &.{};
+        for (asker.built.names.sources, 0..) |named, row| {
+            if (!named.drives and asked[1].get(named.name) != null) try kept.append(arena, .from(circuit.voltage_sources.first_branch.index() + row));
+        }
+        return if (kept.items.len == asked[0].rows.count() + asked[1].rows.count()) kept.items else &.{};
+    }
+
     fn scaleOf(asker: *Asker, sweep: passes.Sweep) Allocator.Error![]const u8 {
         const name = try asker.arena.dupe(u8, sweep.scale());
         return std.ascii.lowerString(name, name);
@@ -438,8 +480,8 @@ pub const Nodeset = starts.Nodeset;
 
 /// The session of the analysis cards `pass` runs, in the deck's order, per
 /// query its card, and what the `.ic` cards hold. Its tables live in the evaluator's arena; it borrows
-/// the circuit and `machine`.
-pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass) Error!struct { run.Session, []const Ask, []const Nodeset } {
+/// the circuit and `machine`. `shown_from` is `Deck.shown_from`.
+pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass, shown_from: u32) Error!struct { run.Session, []const Ask, []const Nodeset } {
     var asker: Asker = .{ .evaluator = evaluator, .asked = asked, .built = built, .arena = evaluator.arena, .whole = pass.control == outlines.none, .rows = if (pass.trial) |trial| trial.rows else &.{} };
     const controls = evaluator.outline.controls.items;
     for (built.stands) |one| {
@@ -476,6 +518,14 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
         try asker.query("op", 0);
     }
     try evaluator.notes.settled();
+    if (asker.tran.items.len > 0) {
+        // Whoever works these cards out says what is wrong with them, and draws what they draw.
+        var unheard: Notes = .init(asker.arena);
+        var again = evaluator.*;
+        again.notes, again.dice = .{ &unheard, null };
+        const kept = try unlessRefused(asker.keptOf(&again, shown_from), &.{});
+        for (asker.tran.items) |*row| row.kept = kept;
+    }
     var parameters: run.Parameters = undefined;
     inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| {
         @field(parameters, field) = if (@hasField(Asker, field)) @field(asker, field).items else &.{};
@@ -495,6 +545,15 @@ pub fn Row(comptime name: []const u8) type {
 }
 
 // ---- private ----
+
+/// Puts the node or source of `column`, `v(a)` or `i(v1)`, among those `asked` for, and nothing for no name; false where it is the column of neither.
+fn wants(asked: *[2]naming.Asked, arena: Allocator, column: []const u8) Allocator.Error!bool {
+    if (column.len == 0) return true;
+    const kind = std.mem.findScalar(u8, "vi", column[0]) orelse return false;
+    if (column.len < 4 or column[1] != '(') return false;
+    _ = try asked[kind].put(arena, column[2 .. column.len - 1], 0);
+    return true;
+}
 
 /// The device behind the current source whose voltage is row `row` of the circuit's sources; null for a voltage source.
 fn driveOf(built: *const Built, row: usize) @FieldType(Row("tf"), "drive") {

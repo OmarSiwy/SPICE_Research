@@ -1,0 +1,19 @@
+== layout_rw.A=2 w8
+  schedule               calls      2 items           2  alone       12.0  path       12.0  work       12.0  at work  1.00
+  symbolic               calls      2 items     1112604  alone      484.4  path     2820.1  work     4441.2  at work  1.57
+  stamp_linear           calls   1018 items    80447948  alone       24.6  path      139.4  work      925.2  at work  6.64
+  evaluate               calls   3286 items   142255104  alone      592.6  path    35646.8  work   266509.8  at work  7.48
+  assemble               calls   4300 items  8100907992  alone        6.3  path    16073.6  work   115949.6  at work  7.21
+  factor                 calls   3284 items   831640322  alone    93927.1  path    95562.7  work   100111.0  at work  1.05
+  solve                  calls   3284 items        3284  alone   350453.4  path   365401.5  work   445437.2  at work  1.22
+  converge               calls   3284 items        3284  alone      227.9  path      786.0  work     2837.9  at work  3.61
+  step_control           calls   3048 items        3048  alone        3.2  path     7464.4  work    46527.5  at work  6.23
+  output                 calls      1 items     1224528  alone       58.4  path       58.4  work       58.4  at work  1.00
+      solve.behind_held      calls    454 items        6459  alone        0.3  path    14948.4  work    94984.0  at work  6.35
+      solve.behind_own       calls   2842 items       25341  alone   342623.9  path   342623.9  work   342623.9  at work  1.00
+      make.own               calls    324 items   360061988  alone    96404.6  path    96404.6  work    96404.6  at work  1.00
+      make.held_fill         calls      9 items           0  alone     1050.7  path     1288.5  work     2566.3  at work  1.99
+      make.held              calls      9 items    14130516  alone        0.9  path      989.7  work     3111.1  at work  3.14
+      make.held_layout       calls      9 items          72  alone        0.2  path      409.3  work     1558.3  at work  3.81
+      own.sweep              calls  50682 items           0  alone   129746.9  path   129746.9  work   129746.9  at work  1.00
+  sum of regions             alone   445790.3  path   523965.4  work   982810.4  at work  1.88

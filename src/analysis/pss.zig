@@ -244,8 +244,11 @@ fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: reg
     assert(lanes.count() == 1 and found.len == start.len * samples);
     // Not on the samples' own grid: what folds onto the first harmonic there would fold alike.
     for ([_]usize{ samples + 1, @max(steps_checked, 2 * samples) }, [_]bool{ false, true }) |steps, decides| {
-        var flow = try rerun(T, gpa, context, lanes, table, start, &.{length}, @intCast(steps));
+        var flow = try flowOf(T, gpa, context, lanes, table, @intCast(steps), false);
         defer flow.deinit(gpa);
+        // By its own points alone. Begun at `found`, a step with several solutions would take the one that is to be judged (DECISIONS P24).
+        flow.foretells = true;
+        try flow.period(gpa, context, start, &.{length});
         if (flow.failed[0]) continue;
         var furthest: registry.analysis.Strayed = .{};
         for (0..start.len) |unknown| {

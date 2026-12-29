@@ -13,6 +13,9 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **A `.tran` whose sources stand still leaves its right point** where a very small resistance ends on a very small capacitor: 1.3 V at 100 micro-ohm on 1 fF, 8 mV at 10 milliohm. The general "may drift" is said.
 - **`.option pivtol=1e-20 reltol=1e-9`** puts a floating gate at 0.428 V for 0.273 V.
 - **A floating gate of level 1, 2, 3, 6 or 9 with an oxide, where the slow rise of the sources comes nowhere:** its charge is then summed in one leap, 4.24 V for 4.38 beside a stage without any time (`b9 o 0 v=1.65-1.65*tanh(100*(v(x)-1.2))`). The general "no DC current reaches" is said (C14).
+- **A `.hb` that solves its equations on a period that does not last,** and says nothing: the run in time that checks it is one period long and starts on it. Latches held at their middle, with a drive that ought to tip them too; a divider by two of steered currents at 1 and 5 GHz (at 100 MHz it is told); rings and tanks at rest beside a small source. 130 of 427 answers of `research/balance-next/fooled.py` (29 December; the list is made of such circuits).
+  *What would tell it, not tried:* the largest multiplier of the period's map, over 1 for a period that does not last (an oscillator's own is 1), by powers of the products that `.pss` has (`Flow.carry`, P17), about the run that checks the period. A product is one solve a step and no evaluation; how many it takes is not known. The run must then keep a matrix, a `C` and a factor a step, 214 MB at 4,447 unknowns and 256 steps. A state that parts much faster than a step is long looks nearly level to the trapezoid, so its multiplier says little.
+  *Or* the check run twice, the second time with a small push, and the two compared: one more check, about 80 evaluations a device on the amplifiers. Weaker: the push must reach the state that parts, which in a latch means unequal sides, and stand above what `reltol` leaves of a step, so that slow growth, a tank's over one period, is lost in it.
 
 ## Ours: no answer, and said so
 
@@ -34,6 +37,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 ## Ours: open questions
 
+- **A `.meas tran` of a node that the deck's `.save` leaves out says "no such vector"** (29 December, main 6b53facc); ngspice 47 measures it. It is read off what is saved (`Simulated.printMeasures`), though the run holds the column since KM10. Without a `.save`, in a `.mc` and in a search it is measured.
 - **A transient behind an ideal transmission line takes too few steps, by the look of the record:** `logic_1k_line` (coverage deck) is 0.53% rms off for ngspice's 0.09%, in 423 points for 5,723; at tight tolerances the two agree. It makes the circuit count as lost in `docs/paper/results.md`. That the steps are the cause is not proved.
 - **`buck_converter`, held out: one node's swing is 36% off** the careful run's, ngspice's 8%, though its rms is 10.0% for our 2.7. Lost in `docs/paper/results.md`; the deck was not opened.
 - **The command as typed is slower than with `threads=4`** on `logic_10k` (0.185 s for 0.155), `drawn_10k`, `drawn_10k_2ns`, `pll_settled` and `pll` (final measurement, 28 December). Nobody has looked why.

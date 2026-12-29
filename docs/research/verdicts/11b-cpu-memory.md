@@ -333,11 +333,11 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 - **What it is.** A row names the unknowns it keeps, and each accepted point is written with those alone. Naming none keeps all, which another analysis that reads the transient needs.
 - **Reasoning.** An account of the largest run's memory, not of its time: 9 of its 10 GB were points, read by nobody but for one node.
-- **What it assumed.** That callers know beforehand what they want. A deck's `.save` and `.print` say so; the reader does not pass them on yet (request 77).
+- **What it assumed.** That callers know beforehand what they want. A deck's `.save` says so, and since 29 December the reader passes it on ([kept-cards](#kept-cards-the-reader-hands-a-transient-the-columns-its-cards-name-taken)).
 - **What would improve or reopen it.** A user who does want every node: blocks written to the disk as they fill.
 - **Evidence.** [DECISIONS KM6](../../DECISIONS.md). Code: `src/registry/analysis.zig` (`Waveform.append`); `tests/window.zig`.
 
-### kept-cards The reader hands a transient the columns its cards name: TAKEN, planned
+### kept-cards The reader hands a transient the columns its cards name: TAKEN
 
 - **What it is.** The core can hold named unknowns alone (KM6); the netlist reader never tells it which (request 77), holds every unknown at every point and picks the columns afterwards. The row's points then lie in memory about four times: the list, up to 1.5 times over while it grows, the report's copy, the reader's copy under its own names.
 - **Result, 28 December 2026** (`research/four-output/trial.patch`, `FOUR_KEPT`). Peak of `four_amplifier_10000` 193 to 29 MB, of 100,000 devices 1,647 to 142, of 1,000 26.7 to 10.4, where ngspice takes 10.1 and, at 10,000, 25 to 32; instructions 0.98; on one thread the kernel's time at 100,000 devices 1.14 to 0.01 s of 18.9. The same text and the same file on 294 decks of the two suites with a transient, 86 of which held fewer columns for it (`kept_bytes.py`; 242 gave no answer from either, most for want of a model in this build).
@@ -346,12 +346,13 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **The second step.** Without a `.save` and without `out=`, what the text shows is all there is: `.four`, `.fft` and `.meas` name it, and ngspice without `-r` keeps just that (`ft_savedotargs`). 26.2 to 10.4 MB at 1,000 devices. The command knows that it writes no file; a program that calls the reader as a library must say so itself, or it finds columns missing.
 - **Independent in it:** nothing to share out; less is written. A card sends home only what is kept.
 - **To build.** Some 45 lines in `src/frontend/session.zig` and one flag from `tools/spice.zig`. Risk: a column that a reader wants later and no card names, so an unknown name falls back to all.
-- **Evidence.** measured, a machine at work. `research/four-output/KILL.md`, line A: holds.
+- **Built, 29 December 2026** ([KM10](../../DECISIONS.md)). Folded, which the trial was too early for, 124 to 19 MB at 10,000 devices and 1,087 to 57 at 100,000, in 0.07 of the time; with `fold=0` 188 to 29 and 1,611 to 137. *What the trial had not seen:* the fold refused a transient that names its unknowns; the note on a run that gives up looks at every node, and the core tells it now; under `uic` the `.ic` cards were written into columns by the node's number; and `par()` in a `.meas` had kept every column.
+- **Evidence.** measured, a machine at work. `research/four-output/KILL.md`, line A: holds. `tests/frontend/kept.zig`.
 
 ### four-online Harmonics summed as the steps go: DISCARDED
 
 - **What it is.** The sums of `.four` made step by step, so that no waveform is held.
-- **Why not.** With [kept-cards](#kept-cards-the-reader-hands-a-transient-the-columns-its-cards-name-taken-planned) the waveform is one column: 1,008 points of 16 bytes, a million points 16 MB. And the last period's start is known only by its end, which a transient that stops early or is asked for other harmonics moves.
+- **Why not.** With [kept-cards](#kept-cards-the-reader-hands-a-transient-the-columns-its-cards-name-taken) the waveform is one column: 1,008 points of 16 bytes, a million points 16 MB. And the last period's start is known only by its end, which a transient that stops early or is asked for other harmonics moves.
 - **What would reopen it.** A `.four` of every node of 100,000 over a long run.
 - **On a card.** The same: the column that leaves each step is small already.
 

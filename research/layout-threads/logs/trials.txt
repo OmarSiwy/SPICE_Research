@@ -1,0 +1,36 @@
+== layout_rw.RENEW=held w8   status complete  steps accepted 1015 rejected 1 iterations 3412 factors 3412 rounds 3412 moves 0  krylov solves=3412 iterations=47229 fallbacks=0 refused=0 pairs=252602940478 held_factors=9 own_factors
+  schedule               calls      2 items           2  alone       12.0  path       12.0  work       12.0  at work  1.00
+  symbolic               calls      2 items     1112604  alone      484.4  path     2820.1  work     4441.2  at work  1.57
+  stamp_linear           calls   1018 items    80447948  alone       24.6  path      139.4  work      925.2  at work  6.64
+  evaluate               calls   3414 items   142257691  alone      597.8  path    35805.8  work   267739.5  at work  7.48
+  assemble               calls   4428 items  8404532952  alone        6.7  path    16698.4  work   120455.5  at work  7.21
+  factor                 calls   3412 items   566412902  alone    22462.0  path    49831.9  work   133849.7  at work  2.69
+  solve                  calls   3412 items        3412  alone    18375.7  path   141872.8  work   771976.9  at work  5.44
+  converge               calls   3412 items        3412  alone      228.0  path      817.7  work     2985.3  at work  3.65
+  step_control           calls   3048 items        3048  alone        3.5  path     7464.7  work    46527.2  at work  6.23
+  output                 calls      1 items     1224528  alone       58.5  path       58.5  work       58.5  at work  1.00
+      solve.behind_held      calls   1608 items       25316  alone        0.6  path    58136.1  work   373681.2  at work  6.43
+      make.held_fill         calls      9 items           0  alone     1050.7  path     1288.5  work     2566.3  at work  1.99
+      make.held              calls      9 items    14130516  alone        0.9  path      989.7  work     3111.1  at work  3.14
+      make.held_layout       calls    311 items        2488  alone        7.0  path    11432.6  work    44158.7  at work  3.86
+      make.renewed           calls    302 items   360884558  alone    35306.6  path    66742.3  work   166294.3  at work  2.49
+      solve.behind_renewed   calls   1923 items       21913  alone        0.5  path    48644.1  work   311543.7  at work  6.40
+  sum of regions             alone    42253.6  path   255521.6  work  1348971.4  at work  5.28
+== layout_rw.JOIN=drop w8   
+  schedule               calls      2 items           2  alone       12.0  path       12.0  work       12.0  at work  1.00
+  symbolic               calls      2 items     1112604  alone      484.4  path     2820.1  work     4441.2  at work  1.57
+  stamp_linear           calls   1018 items    80447948  alone       24.6  path      139.4  work      925.2  at work  6.64
+  evaluate               calls   3286 items   142254944  alone      592.7  path    35648.0  work   266509.6  at work  7.48
+  assemble               calls   4300 items  8100907992  alone        6.4  path    16073.7  work   115949.7  at work  7.21
+  factor                 calls   3284 items   836351825  alone   113411.8  path   115047.4  work   119595.6  at work  1.04
+  solve                  calls   3284 items        3284  alone   351317.1  path   365967.2  work   444379.8  at work  1.21
+  converge               calls   3284 items        3284  alone      227.9  path      786.0  work     2838.0  at work  3.61
+  step_control           calls   3048 items        3048  alone        3.3  path     7464.5  work    46527.8  at work  6.23
+  output                 calls      1 items     1224528  alone       58.4  path       58.4  work       58.4  at work  1.00
+      solve.behind_held      calls    448 items        6331  alone        0.3  path    14650.4  work    93063.0  at work  6.35
+      solve.behind_own       calls   2847 items       25381  alone   343131.4  path   343131.4  work   343131.4  at work  1.00
+      make.own               calls    325 items   361116952  alone   116246.0  path   116246.0  work   116246.0  at work  1.00
+      make.held_fill         calls      9 items           0  alone     1050.7  path     1288.5  work     2566.3  at work  1.99
+      make.held              calls      9 items    14130516  alone        0.9  path      989.7  work     3111.1  at work  3.14
+      make.held_layout       calls      9 items          72  alone        0.2  path      409.3  work     1558.4  at work  3.81
+  sum of regions             alone   466138.8  path   544017.1  work  1001237.8  at work  1.84

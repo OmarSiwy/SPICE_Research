@@ -562,7 +562,9 @@ test "a period that its own transient does not keep is told where it was asked f
     // 5 ns in a microsecond stands between 65 samples, and between 130: its mean is 0.004 V and no sample has it. A square wave of half a period
     // is high at 33 samples of 65, 0.508 V for 0.500; the filter behind it, slow by ten periods, keeps its wrong start and cannot tell. A sine of 65 times the tone stands
     // at every sample, a mean of 1 V in a swing of 2. A square wave of twice the tone has no first harmonic, and on 65 samples its 33rd, of 4 / 33 pi, stands in
-    // the first's place, 1.9% of the swing: a run on the same 65 would have it too.
+    // the first's place, 1.9% of the swing: a run on the same 65 would have it too. A conductance that falls in its middle, behind 1.1 kohm, balances at three
+    // voltages over a part of its drive and jumps between two of them, in 40 ps on 40 fF: no step of a run finds the way over the jump, which is said; a run whose
+    // steps begin at the wave that was found passes it as kept (DECISIONS P24).
     const held = "held\ni1 0 x 1n\nr1 x 0 1g\nc1 x 0 1f\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 sin(0 1 1meg) ac 1\n";
     // A deck, how many cards say that the period is not kept, and what is said.
     const cases = [_]struct { []const u8, usize, []const []const u8 }{
@@ -577,6 +579,7 @@ test "a period that its own transient does not keep is told where it was asked f
         .{ "sawtooth\nv1 a 0 pulse(0 1 3n 998n 1n 0 1u)\nr1 a 0 1k\n.pss 1meg 65\n", 0, &.{} },
         .{ "corners\nv1 a 0 pwl(0 0 101.5n 0 102n 1 105n 1 105.5n 0 1u 0)\nr1 a 0 1k\n.pss 1meg 128\n", 0, &.{"'v1' has corners that fall between the 128 points"} },
         .{ "folded\nv1 a 0 sin(0 1 2meg)\nr1 a 0 1k\nb1 0 x i='1m*tanh(1000*v(a))'\nr2 x 0 1k\nc1 x 0 1p\n.hb 1meg 8\n", 1, &.{"is off by 1."} },
+        .{ "two states\nv1 a 0 sin(0.5477 2.307 1.822e5 0 0 338)\nr1 a x 1.115k\nb1 x 0 i='-1m*v(x)+1m*v(x)*v(x)*v(x)'\nc1 x 0 40f\n.hb 1.822e5 32\n", 1, &.{"a step of that run is not solved"} },
         .{ "slow\nv1 a 0 sin(0 1 32meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 8\n", 0, &.{} },
         .{ "linear\nv1 a 0 sin(0 1 1meg)\nr1 a b 10\nl1 b c 1u\nc1 c 0 25.33n\n.hb 1meg 8\n", 0, &.{} },
         .{ "kept\nv1 a 0 sin(1 1 1meg) ac 1\nr1 a b 1k\nc1 b 0 100p\nd1 b 0 dm\n.model dm d is=1e-14\n.hb 1meg 8\n.hbac lin 1 1k 1k\n", 0, &.{} },
