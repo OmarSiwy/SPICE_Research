@@ -66,7 +66,7 @@ Judged on the branch's last program (factors in eights); the program before it, 
 # For whoever comes after
 
 1. `src/periodic/lasting.zig` does it, `Balance.growing` and `Flow.growing` hand it the points, `tellPush` in `pss.zig` writes it down, `pushOf` in `src/frontend/runs.zig` says it.
-2. `judge.py list` takes a minute, `drawn <program> 2912 200` seven, `decks` five. Whoever touches the check runs the first two and `twice.py`.
+2. `judge.py list` takes a minute, `drawn <program> 2912 200` seven, `decks` five, `arrays` and `hidden` two and one. Whoever touches the check runs all but `decks`, and `twice.py` and `early.py`.
 3. The state is `b`, not `x`: an unknown without a charge has none, and the current of a grounded source would come back turned over for ever.
 4. `.pss` is read with the period of its last run, not with the one its last step moves: a thousandth of it is a growth of its own, fivefold in 1,024 steps.
 5. A row of one-way stages accuses itself for as long as Arnoldi is not done. Two starts, not a tighter tolerance.
@@ -92,3 +92,16 @@ A folded circuit is run with one of each equal part (FO1), and a push that moves
 
 **Found on the way, and mended before seed 2913 was drawn: Arnoldi ended too early.** A trial with seed 77 (102 arrays that fold) had one that was told whole and silent folded, and folding had no part in it. A value under one was taken as the largest once a tenth of its distance from one was open, while a larger one, of which the start held little, was still hidden behind it.
 Of 4,000 maps with one value over one 134 passed so (`early.py`), and 30 of 600 circuits of three to seven nodes that settle or grow each by itself. Now a ten-thousandth may be open: 0 of 4,000 and 0 of 600, for a product more on what lasts. The lines above had not shown it, for their circuits have one or two slow states; all of them are judged again with the program as it is, and circuits of many slow states are drawn beside them (`judge.py hidden`): each of 600, seed 2914, told if and only if one of its nodes grows, no exception, the oracle being the rates themselves.
+
+*Then made cheaper, the lines as they were.* An end by a ten-thousandth took 13 products on 100,000 devices for 2. It ends now by what the start could still hide (P25): 4 products there, 2 of 6,000 maps let pass, and seeds 2914 and 2913 were run again on the last program with the same words.
+
+| Line of equal parts | Asked | Came | |
+|---|---|---|---|
+| 1 | told whole, then told folded or noted; nine in ten of flat ones and blocks told | of 207 arrays that fold 113 are told whole: 109 told folded, 4 noted; all 90 of the flat ones, those of two kinds and the blocks | holds |
+| 2 | none told folded alone | none of 94 | holds |
+| 3 | the same growth to 1e-2 | all 109 | holds |
+| 4 | 0.25 on the median, never over once | 0.148 and **1.42; 2.23 on a deck of the 236** | **missed:** a folded balance of a few elements is some 0.3 M instructions beside 4.5 M of reading; 1.24 of the whole command at most there, 1.32 at 100,000 devices |
+| 5 | nothing moves on the 236 decks | no byte and no word | holds |
+
+None of the blocks in blocks that were drawn folds: their lines hear each other both ways, and they run whole. With lines that only listen they do, three deep, some 214 elements as 22, and say what `fold=0` says, told and lasting (`judge.py arrays`, the named ones).
+Line 1 to 5 of the first part, on the last program: 136 of 139; 195 of 204 with the same nine and the same ring; 0 of 187 decks; `.pss` 64 of 67 and 0 of 72; the same bytes at 1 and 4 threads. 0.010 on the median as before; at most 0.70 whole, over once only as the table above says.

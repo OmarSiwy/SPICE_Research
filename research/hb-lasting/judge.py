@@ -267,12 +267,15 @@ def named():
         f"cx{i}y{j} x{i}y{j} 0 1n\nbx{i}y{j} x{i}y{j} 0 i='0.5m*v(x{i}y{j})+2m*v(s)-{along}m*v(w{i})-{along}m*v(q{j})'\nbw{i}y{j} 0 w{i} i='{1 / columns}m*v(x{i}y{j})'\nbq{i}y{j} 0 q{j} i='{1 / rows}m*v(x{i}y{j})'\nbs{i}y{j} 0 s i='{1 / rows / columns}m*v(x{i}y{j})'\n" for i in range(rows) for j in range(columns))
     fixed = lambda own, back: "ik 0 s sin(0 1u 1meg)\nrs s 0 1k\n" + cells("", 60, "s", None, (own, False), (back, 1))
     rings = MOS + "vdd v 0 sin(1.1 0.02 100meg)\n" + "".join(inverter(f"{k}s{j}", f"n{k}s{j}", f"n{k}s{(j + 1) % 3}") + f"c{k}s{j} n{k}s{j} 0 2f\n" for k in range(16) for j in range(3))
-    for card, tone in ((".hb {} 8", ""), (".pss {} 256", "")):
+    deep = lambda own: "ik 0 s sin(0 1u 1meg)\nrs s 0 1k\n" + "".join(f"rm{a} m{a} 0 1k\nbu{a} 0 s i='0.25m*v(m{a})'\n" + "".join(f"rl{a}c{b} l{a}c{b} 0 1k\nbt{a}c{b} 0 m{a} i='0.333333m*v(l{a}c{b})'\n" + cells(f"{a}c{b}b", 5, f"l{a}c{b}", None, (own, False), (2, 1)) for b in range(3)) for a in range(4))
+    for card in (".hb {} 8", ".pss {} 256"):
         yield f"60 steered latches, {card[:4]}", latches(60, False), card.format("1g")
         yield f"60 latches on one tail, {card[:4]}", latches(60, True), card.format("1g")
         yield f"16 rings, {card[:4]}", rings, card.format("100meg")
         yield f"60 cells held by their sum, {card[:4]}", fixed(0.5, 2), card.format("1meg")
         yield f"60 cells that last, {card[:4]}", fixed(-0.5, 2), card.format("1meg")
+        yield f"cells on lines on lines, {card[:4]}", deep(0.5), card.format("1meg")
+        yield f"the same, that last, {card[:4]}", deep(-0.5), card.format("1meg")
         yield f"a grid of 8 by 8 that lasts, {card[:4]}", split(0, 8, 8, 0.3), card.format("1meg")
         yield f"a grid of 8 by 8, a line of which grows, {card[:4]}", split(0, 8, 8, 0.7), card.format("1meg")
         yield f"a grid of 4 by 16, a line of which grows, {card[:4]}", split(0, 4, 16, 0.7), card.format("1meg")
