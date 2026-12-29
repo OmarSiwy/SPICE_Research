@@ -70,6 +70,8 @@ const abreast = 16;
 const neighbourhood = 1e-4;
 /// How often what stands among a group that has no whole count is looked for, before the group is joined to its neighbour.
 const looks_max = 3;
+/// Rounds of counting between two rounds of windows.
+const passes_max = 64;
 /// Rounds, and looks in a row after which no more of the determinant is explained.
 const rounds_max = 100;
 const idle_max = 20;
@@ -206,7 +208,7 @@ const Search = struct {
         const arena = memory.allocator();
         // What a unit of a value's count adds to the rise from one point to the other.
         const Part = struct { group: u32, rise: f64 };
-        const Asked = struct { group: u32, neighbour: f64 = std.math.inf(f64), rise: f64 = 0, own: f64 = 0, parts: []const Part = &.{} };
+        const Asked = struct { group: u32, neighbour: f64 = std.math.inf(f64), behind: f64 = std.math.inf(f64), rise: f64 = 0, own: f64 = 0, parts: []const Part = &.{} };
         var asked: std.ArrayList(Asked) = .empty;
         for (search.known.groups.items, 0..) |group, index| {
             const decade = search.determinant.decadeOf(group.center) orelse continue;
@@ -221,7 +223,9 @@ const Search = struct {
             // As near as its own bounds let: one unknown weighs four squares of this over its distance. At most a sixth of the way to a
             // neighbour that is known, for what stands farther then weighs less than the group's own.
             for (search.known.groups.items, 0..) |other, index| if (index != own.group) {
-                own.neighbour = @min(own.neighbour, other.center.sub(group.center).magnitude() - other.extent);
+                const away = other.center.sub(group.center).magnitude();
+                own.neighbour = @min(own.neighbour, away - other.extent);
+                own.behind = @min(own.behind, away + other.extent);
             };
             const radius = @max(@min(own.neighbour / 6, @max(10 * same * group.center.magnitude(), 10 * group.extent)), group.extent, 3 * group.off);
             for (points[2 * k ..][0..2], [2]f64{ 1, 3 }) |*point, times| point.* = group.center.add(.init(0, times * radius));
@@ -264,7 +268,8 @@ const Search = struct {
                 group.count = @floatFromInt(group.size);
                 const looks = try search.split.getOrPutValue(search.arena, .{ @bitCast(group.center.re), @bitCast(group.center.im) }, 0);
                 looks.value_ptr.* += 1;
-                const wider = 1.01 * own.neighbour + same * group.center.magnitude();
+                // The nearest one whole, or nothing is joined.
+                const wider = 1.01 * own.behind + same * group.center.magnitude();
                 if (looks.value_ptr.* > looks_max and wider <= finding.blur_max * group.center.magnitude()) {
                     try search.known.blurs.append(search.arena, .{ .center = group.center, .radius = wider });
                     joined = true;
@@ -356,7 +361,6 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
     var memory: std.heap.ArenaAllocator = .init(gpa);
     defer memory.deinit();
     const arena = memory.allocator();
-    const n = block.pattern.unknownCount();
     const rates = try scaled(arena, block);
     if (rates.most == 0) return .{ .roots = try gpa.alloc(Root, 0), .missing = 0 }; // no charge in it: nothing finite
     var symbolic = sparse_lu.Symbolic.init(gpa, block.pattern, .minimum_degree) catch |err| switch (err) {
@@ -382,8 +386,9 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
             .smallest = smallest,
         },
         .known = .{ .gpa = gpa, .arena = arena },
-        // A small matrix's iteration goes with the cube of it, the rest with the unknowns.
-        .vectors = @intCast(std.math.clamp(n / 60, 48, 100)),
+        // A third to two fifths of them give a root. By the clock 48 to 64 are best for a line, whose windows then share a cache; a factor
+        // that is thick is paid by more, and its circuits have crowds of equal parts, which more see through.
+        .vectors = @intCast(std.math.clamp(10 * (symbolic.lower_steps.len + symbolic.upper_steps.len) / block.pattern.unknownCount(), 48, 100)),
     };
     const determinant = &search.determinant;
     const known = &search.known;
@@ -415,7 +420,7 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
     const missing: f64 = for (0..rounds_max) |_| {
         try search.look();
         try known.gather();
-        const left: f64 = while (true) {
+        const left: f64 = for (0..passes_max) |_| {
             known.unexplained(determinant.points, determinant.logs, rest, pool);
             // A decade is open where the roots known do not make the count grow as it does; one near its end is born in the next.
             @memset(open, false);
@@ -457,7 +462,7 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
             try search.probe(open);
             if (search.picks.items.len == 0) search.guess(rest, open);
             break @max(lost, 0.5);
-        };
+        } else best;
         if (left == 0) break 0;
         if (idle > idle_max or known.values.items.len > 2 * total + 100) break left;
     } else 1;

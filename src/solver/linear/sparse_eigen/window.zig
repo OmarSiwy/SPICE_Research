@@ -156,7 +156,9 @@ fn lookOf(comptime kind: sparse_lu.Element, gpa: Allocator, pencil: Pencil, shif
         @memcpy(following, next);
         apply(kind, pencil, &numeric, following, scratch[0..length], solo);
         const before = norm(following);
-        for (0..2) |_| orthogonal(kind, basis[0 .. (size + 1) * length], following, h, size, scratch);
+        orthogonal(kind, basis[0 .. (size + 1) * length], following, h, size, scratch);
+        // Once more where that took most of it, for what is left then is as large as its rounding (Saad 1.4).
+        if (norm(following) < 0.7 * before) orthogonal(kind, basis[0 .. (size + 1) * length], following, h, size, scratch);
         const left = norm(following);
         size += 1;
         open = !(left > 1e-14 * before) or size == n;
