@@ -326,11 +326,10 @@ pub const Begun = struct {
 pub fn voltagesOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool {
     const voltage = try gpa.alloc(bool, circuit.unknown_count);
     for (voltage, 0..) |*is_voltage, unknown| is_voltage.* = unknown < circuit.nodeCount();
-    for (circuit.parts) |part| if (part.count > 0) for (0..circuit.batches[part.batch].internal_count) |internal| {
-        const batch = circuit.batches[part.batch];
+    for (circuit.batches) |batch| if (batch.instance_count > 0) for (0..batch.internal_count) |internal| {
         const flows = device.layoutOf(device.kindOf(batch)).flows;
         if (!batch.ownsInternal(@intCast(internal)) or flows >> @intCast(batch.terminal_count + internal) & 1 == 1) continue;
-        @memset(voltage[batch.internal(@intCast(internal), part.first).index()..][0..part.count], true);
+        @memset(voltage[batch.internal(@intCast(internal), 0).index()..][0..batch.instance_count], true);
     };
     return voltage;
 }

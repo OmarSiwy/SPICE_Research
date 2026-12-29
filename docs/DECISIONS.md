@@ -7799,7 +7799,7 @@ whose tables take 64 KB or less, 32 transistors of BSIM4, every vector's table i
 (`Layout.limits_by_card`), so there the limiter takes each transistor with its own card and the rest goes by fours.
 
 *The batch.* The reader puts cards of fewer than eight transistors of one kernel into one batch (`joining.zig`): by `.model` where those fill a vector, else what is left of all models together. A batch then has parts, one a card (`core.circuit.Part`), and whatever has an order, the numbers of the inner nodes, the sums of a row, the names,
-the sources of a noise, goes by the parts in the order in which the cards were opened, which is what it went by before. So no answer moves. Kernels with inner nodes of their own stay apart (SkyWater's cards, bipolars): their nodes leave the matrix batch by batch.
+the sources of a noise, goes by the parts in the order in which the cards were opened, which is what it went by before. So no answer moves. Kernels with inner nodes of their own stayed apart (SkyWater's cards, bipolars), until UC3.
 
 *The cards.* In a deck of more than 1,000 the first card of a `.model` is kept whole and each other as the words it has otherwise and their places; who reads all of one, a noise, a cold start, the ladder's `gmin`, puts it together on its stack. They are prepared by four workers where the command builds its first circuit (`Deck.crew`): of the 87 ms that
 `logic_10k` with 9,732 cards took to build, 51 are left on four and 47 on eight, and the whole run takes 0.42 s for 0.48 (read before the names had a table). One thread still walks over all cards to find in what a batch differs: with all the rest of `Layout.init` 0.6% of such a run (sampled).
@@ -7833,11 +7833,27 @@ deck enters: `hussamp` 1.003 (0.999), `latch` 0.975 (1.000). `op_chain_100` at r
 answer otherwise, and the two add up in another order; with that choice pinned the nine are equal byte for byte.
 
 *It costs* 2.7 MB of machine code with all models, 51.6 for 48.9, for each kernel stands there twice. *Not built:* eight lanes for registers of 512 bits. *Not judged:* a prefetch of the next four cards' rows. In `logic_10k` they are 3 MB read out of order, and the samples of a profile
-pile up on those four loads. *Not mended:* the cards of a circuit whose kernel has inner nodes still have a batch each.
+pile up on those four loads.
 *A run beside another* (KR14) stands on the other's layout, in which the table of what the cards differ in is the other's. Both branches were right alone; the merge would have read the other run's cards. `Layout.withCards` makes that table anew, and a kernel never reads a held card behind its `card` (an assertion of `partsOf`).
 *The set-up once, for every model.* VerA's `derive` runs `setup` itself in each of the 67 model files that have retained fields (read by a script over the generated code), and the raw files of the public suite's 1,097 decks, 740 of them with an answer, over 45 kinds and levels of model, are the same byte for byte as with the second `setup` (the lead, 28 December 2026).
 *Held by* `tests/frontend/beside.zig`, a run of 1,100 unlike transistors on another's layout; `tests/model_kernels.zig`, every entry of every kernel over unlike cards against each transistor alone at width 1, bit for bit; `tests/unlike_cards.zig`, a chain of inverters with every card a batch of its own against the same in two batches, at every width, on one worker and on three, by BSIM4 and by a level that limits by its card;
 `tests/frontend/unlike.zig`, 1,300 cards held by the first of their models against the same kept whole; `src/kernel/mixture.zig`; and the ledger's three lines of UC1, 0.78, 0.56 and 0.85 of what they counted.
+
+**UC3. Cards whose transistors have nodes inside share a batch too, and last bits may move there.** (28 December 2026; the lead's yes on two terms.) UC2 numbered the inner nodes of a joint batch card by card, so that nothing moved, and left out the kernels whose nodes leave the matrix inside each device: seven places there take a batch's inner nodes as one run of
+numbers. Now they are one: a batch's nodes are numbered by batch, whatever its cards, and any two cards of one kernel may join. It took out more code than it brought, 34 lines for 15. *Counted,* SkyWater's two tt cards in our logic decks, instructions on one worker:
+
+| deck | alike | every width its own: UC2 | with UC1's two loops mended | now | ngspice 47 |
+|---|---|---|---|---|---|
+| `logic_1k` | 3.61 G | 26.1 | 18.9 | 3.95 | 14.4 |
+| `logic_10k` | 6.96 G | 135.8 | 26.5 | 9.19 | 242.1 |
+| `logic_10k`, every area its own too | 6.96 G | 227.3 | 29.9 | 8.76 | not run |
+
+*By the clock,* against the column before, one core, undisturbed: `logic_1k` 0.199 (the old one's copy 1.005), `logic_10k` 0.326 (0.995). Its peak falls from 305 to 216 MB, for joined cards are held once. Of the old decks `bandgap` gains 4%, `arom` and `rich3` 2%. **The decks are drawn:** SkyWater's cells and our layouts give a width and a length alone, no tool here extracts, and the
+kit's SRAM macros, whose netlists do carry areas, have at most 173 lines of transistors for tens of thousands, so as many cards. A card a transistor is what a flat extraction or the kit's mismatch gives.
+*First term, alike circuits keep every byte:* 351 of 374 decks do, and the 23 others all have unlike cards of a kernel with inner nodes: old MOS levels with ends, bipolars, SkyWater's. *Second term, no further from the truth:* twelve unlike decks, each at 41 moved tolerances (0.8 to 1.25 times `reltol`, `vntol`, `abstol` and `chgtol`) by both programs in pairs, against a run at a
+thousandth of the tolerances, a hundredth for three, with its steps bounded. On ten the two take the same steps and differ by at most 0.003% of the error: `todd3`, `gm17`, `slowlatch`, `ab_opamp`, `ab_integ`, `gilbert_mixer`, `dac`, `logic_1k` and a chain with SkyWater's cards, 1,000 npn. Two take other steps in most runs, so 201 pairs: new less old, in per cent of the rms error,
+`rich3` -1.7 +- 1.2 and `arom` +0.6 +- 0.7. `sram`, `sqrt`, `pchip`, `add20` and `ram2k` move too and were not run in pairs, for their length.
+*Not done:* the held matrix still takes the mean conductance card by card, as before. *Held by* the ledger's `typed.unlike.kit`, 10.4 G then and 2.0 now; `tests/unlike_cards.zig`; `src/core/circuit.zig`.
 
 ## Equal parts of a circuit (branch `build-reduced`, 28 December 2026)
 

@@ -129,7 +129,6 @@ pub const Quotient = struct {
             if (given.part_of.len > 0) batch.part_of = try rows.column(memory, u32, given.part_of);
             batch.parts.len = 0;
         }
-        // The inner unknowns stand card by card, in the circuit's order of the cards.
         for (parts, whole.parts) |*part, given| {
             const batch = &batches[given.batch];
             part.* = given;
@@ -137,19 +136,18 @@ pub const Quotient = struct {
             const of_card = places[given.batch][given.first..][0..given.count];
             part.first = of_card[0];
             part.count = std.mem.max(u32, of_card) + 1 - part.first;
-            if (given.first_internal != .none) {
-                part.first_internal = .from(next);
-                const old = whole.batches[given.batch];
-                for (0..old.internal_count) |internal| if (old.ownsInternal(@intCast(internal))) {
-                    for (unknown_of[old.internal(@intCast(internal), given.first).index()..][0..given.count], of_card) |*of, place| of.* = next + place - part.first;
-                    next += part.count;
-                };
-            }
             const seen = batch.parts.len;
             if (seen == 0) batch.parts = if (batch.part_of.len == 0) part[0..1] else (try memory.alloc(Part, whole.batches[given.batch].parts.len))[0..1] else batch.parts.len += 1;
             @constCast(batch.parts)[seen] = part.*;
-            if (seen == 0) batch.first_internal = part.first_internal;
         }
+        // The inner unknowns stand batch by batch, as in the whole circuit.
+        for (batches, places, whole.batches) |*batch, place, old| if (old.first_internal != .none and old.instance_count > 0) {
+            batch.first_internal = .from(next);
+            for (0..old.internal_count) |internal| if (old.ownsInternal(@intCast(internal))) {
+                for (unknown_of[old.internal(@intCast(internal), 0).index()..][0..old.instance_count], place) |*of, instance| of.* = next + instance;
+                next += batch.instance_count;
+            };
+        };
         small.batches = batches;
         small.parts = parts;
         small.unknown_count = next;
@@ -380,9 +378,9 @@ test "an element that stands for its class has all their siemens, farads and dev
     try testing.expectEqualSlices(f64, &.{ 10, 11, 11, 12, 13, 13, 14, 14, 15, 0 }, &values);
 }
 
-test "the inner unknowns of a batch of two cards stand card by card, another batch's between them" {
+test "the inner unknowns of a batch of two cards stand together, though another batch's card was opened between them" {
     // Oracle: by hand. Nodes in, a, b, c, of which the last three are one. Three instances of card 7 and two of card 8 in one batch with two inner unknowns each, and between the two cards two of
-    // another batch with one. So whole: 4 nodes, 2 x 3, 2, 2 x 2 unknowns; folded: 2 nodes, 2, 2 and 2.
+    // another batch with one. So whole: 4 nodes, 2 x 5, 2 unknowns; folded: 2 nodes, 2 x 2 and 2.
     const gpa = testing.allocator;
     var builder: circuits.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .batches = 2, .parts = 1 });
     errdefer builder.deinit();
@@ -404,13 +402,13 @@ test "the inner unknowns of a batch of two cards stand card by card, another bat
     var quotient: Quotient = try .init(gpa, &whole, .{ .node_of = &.{ in, a, a, a }, .node_count = 2, .stands = &.{ 0, 0, 0, 3, 3, 0, 1 }, .multipliers = &.{ 0, 0 } });
     defer quotient.deinit();
     const small = quotient.circuit;
-    try testing.expectEqualSlices(u32, &.{ 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 5, 6, 6, 7, 7, 8 }, quotient.unknown_of);
+    try testing.expectEqualSlices(u32, &.{ 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 5, 5, 6, 7, 8 }, quotient.unknown_of);
     const joint = small.batches[0];
     try testing.expectEqualSlices(f64, &.{ 3, 2 }, joint.values);
     try testing.expectEqualSlices(u32, &.{ 0, 1 }, joint.part_of);
     try testing.expectEqualSlices(f64, &.{7}, joint.partOf(0).card);
     try testing.expectEqualSlices(f64, &.{8}, joint.partOf(1).card);
-    for ([_]u32{ 2, 6 }, 0..) |first, instance| for (0..2) |inner| try testing.expectEqual(first + inner, joint.internal(@intCast(inner), @intCast(instance)).index());
-    try testing.expectEqual(5, small.batches[1].internal(0, 1).index());
-    for (small.parts, [_]u32{ 2, 4, 6 }, [_]u32{ 1, 2, 1 }) |part, first, count| try testing.expectEqual([2]u32{ first, count }, [2]u32{ part.first_internal.index(), part.count });
+    for (0..2) |instance| for (0..2) |inner| try testing.expectEqual(2 + 2 * inner + instance, joint.internal(@intCast(inner), @intCast(instance)).index());
+    try testing.expectEqual(7, small.batches[1].internal(0, 1).index());
+    for (small.parts, [_]u32{ 1, 2, 1 }) |part, count| try testing.expectEqual(count, part.count);
 }

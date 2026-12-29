@@ -301,15 +301,12 @@ pub fn productionCardAmong(builder: *Builder, kind: Kind, model_card: []const f6
     return .{ .kind = evaluated, .grounded = grounded, .id = id, .part = builder.onlyPart(id) };
 }
 
-/// The kernel that serves the prepared `model_card` of `kind`, where one batch may hold it beside other cards of that kernel
-/// (`Among`): the vectors of a kernel take transistors of any of its cards. Null for a card its model evaluates itself, and for a kernel whose inner nodes
-/// leave the matrix inside each device (`assembly.closeInner`), which goes by the size of a batch.
+/// The kernel that serves the prepared `model_card` of `kind`: one batch may hold it beside other cards of that kernel (`Among`), whose vectors
+/// take transistors of any of them. Null for a card its model evaluates itself.
 pub fn joins(kind: Kind, model_card: []const f64) ?Kind {
     const model = models.productionOf(kind) orelse return null;
     const index = vera_map.served(vera_map.baseOf(model), model_card);
-    const record = vera_map.layout(index);
-    if (index == vera_map.baseOf(index) or (record.unknown_count > record.terminal_count and record.state_count == 0)) return null;
-    return models.kindOfProduction(index);
+    return if (index == vera_map.baseOf(index)) null else models.kindOfProduction(index);
 }
 
 /// The model of `batch`.
