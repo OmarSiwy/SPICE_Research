@@ -24,6 +24,7 @@
 //!     - `pub fn multiply(matrix: *const Matrix, comptime T: type, values: []const T, x: []const T, scale: []const T, span: Span, y: []T) void`
 //! - `pub const Side = struct`: one triangular sweep.
 //!     - `pub fn init(arena: Allocator, gpa: Allocator, n: u32, rows: []const u32, starts: []const u32, indices: []const u32, values: []const f32, direction: Direction) Allocator.Error!Side`
+//!     - `pub fn refill(side: *Side, starts: []const u32, values: []const f32) void`
 //!     - `pub fn sweep(side: *const Side, w: []f32) void`, `pub fn replace(side: *const Side, w: []f32, aside: []f32) void`
 //! - `pub const Direction = enum`: which end of the elimination a sweep starts from.
 
@@ -149,7 +150,7 @@ pub const Side = struct {
     slices: []const Slice,
     rows: []const u32,
     others: Places,
-    values: []const f32,
+    values: []f32,
 
     /// The sweep of some rows of a triangle over `n` unknowns: `rows[k]`,
     /// ascending, holds `values[e]` at unknown `indices[e]` for `e` in
@@ -228,6 +229,18 @@ pub const Side = struct {
             },
         }
         return .{ .slices = slices, .rows = taken, .others = others, .values = entries };
+    }
+
+    /// Other values on the pattern that `init` was given, whose rows were all of them: row `i` has `values[starts[i] .. starts[i + 1]]`.
+    pub fn refill(side: *Side, starts: []const u32, values: []const f32) void {
+        assert(side.rows.len + 1 == starts.len);
+        for (side.slices) |slice| for (side.rows[slice.first..][0..slice.rows], 0..) |row, l| {
+            var place: usize = slice.at + l;
+            for (values[starts[row]..starts[row + 1]]) |value| {
+                side.values[place] = value;
+                place += slice.rows;
+            }
+        };
     }
 
     /// The sweep on `w` in place, which has an entry past the unknowns.
