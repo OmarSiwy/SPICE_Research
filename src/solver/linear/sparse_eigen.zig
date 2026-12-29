@@ -273,10 +273,13 @@ const Search = struct {
             } else {
                 group.count = @floatFromInt(group.mass);
                 looks.value_ptr.* += 1;
-                // The nearest one whole, or nothing is joined: a hair away at first, and as far as makes no doubt where no look has helped.
+                // The nearest one whole, or nothing is joined: a hair away at first, and as far as makes no doubt where no look has helped
+                // and the two stand alone, for in a crowd one join would bring on the next until all were one.
                 const wider = 1.01 * own.behind + same * group.center.magnitude();
-                const blur: f64 = if (looks.value_ptr.* > 2 * looks_max) finding.doubt else finding.blur_max;
-                if (!is_whole and looks.value_ptr.* > looks_max and wider <= blur * group.center.magnitude()) {
+                const size = group.center.magnitude();
+                const joins = !is_whole and looks.value_ptr.* > looks_max and (wider <= finding.blur_max * size or
+                    looks.value_ptr.* > 2 * looks_max and wider <= finding.doubt * size and search.standsAlone(group.center, wider));
+                if (joins) {
                     try search.known.blurs.append(search.arena, .{ .center = group.center, .radius = wider });
                     joined = true;
                 } else if (search.picks.items.len < abreast) search.picks.appendAssumeCapacity(.{ .at = if (group.center.im < reach) .init(group.center.re, 0) else group.center, .reach = reach });
@@ -284,6 +287,14 @@ const Search = struct {
         }
         if (joined) try search.known.gather();
         return whole or joined;
+    }
+
+    /// Whether no group stands across the edge of the disc of `radius` about `center`, nor beside it by less than half of that.
+    fn standsAlone(search: *const Search, center: Complex, radius: f64) bool {
+        return for (search.known.groups.items) |other| {
+            const away = other.center.sub(center).magnitude();
+            if (away + other.extent > radius and away - other.extent < 1.5 * radius) break false;
+        } else true;
     }
 
     /// Picks where the determinant counts more in the neighbourhood of what is known than that: from afar a window tells one root from
