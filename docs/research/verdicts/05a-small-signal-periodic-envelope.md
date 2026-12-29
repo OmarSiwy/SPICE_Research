@@ -124,12 +124,12 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 ### pz-dense The dense eigenvalue path taken past 200 unknowns: DISCARDED
 
 - **What it is.** Hessenberg form and QR as LAPACK has them, in vectors, on several cores, with early deflation (Braman, Byers and Mathias, SIMAX 23 (2002) 948).
-- **Reasoning.** LAPACK itself takes 0.17, 1.4 and 8.5 s at 500, 1,000 and 2,000 unknowns, one core of a machine at work, and the cube makes 18 minutes of 10,000. Ours is some four times slower and has no bound on what it gives. It stays for blocks of up to 200, where it is quick and where infinity is taken out by elimination.
+- **Reasoning.** LAPACK itself takes 0.085, 0.46 and 3.4 s at 500, 1,000 and 2,000 unknowns on one thread, and the cube makes 7 minutes of 10,000: at 500 what the windows take, five times theirs at 2,000. Ours is twice as slow as LAPACK at 200 (27 ms for 12) and has no bound on what it gives. It stays for blocks of up to 200, where it is quick and where infinity is taken out by elimination.
 
 ### pz-tridiagonal A symmetric pencil brought to three diagonals, its slices counted by signs: DISCARDED
 
 - **What it is.** Where a pencil is symmetric and definite, three diagonals and slices of the spectrum whose number of roots the signs of a sparse LDL' tell (Grimes, Lewis and Simon, SIMAX 15 (1994) 228).
-- **Reasoning.** Five to ten times cheaper than the dense path and a cube all the same. A transistor's pencil is not symmetric and a coil's not definite, so it would be a third path beside two, for wires alone. The slices with a count that proves them are what [pz-count](#pz-count-roots-counted-by-the-determinant-taken) does for every pencil.
+- **Reasoning.** Five to seven times cheaper than the dense path and a cube all the same. A transistor's pencil is not symmetric and a coil's not definite, so it would be a third path beside two, for wires alone. The slices with a count that proves them are what [pz-count](#pz-count-roots-counted-by-the-determinant-taken) does for every pencil.
 
 ### pz-aberth Ehrlich-Aberth on the sparse factor: DISCARDED
 

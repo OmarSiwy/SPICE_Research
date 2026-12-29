@@ -165,7 +165,7 @@ C13-islands	taken, built: only climbs that have failed pay	the host's: a card's 
 op-metastable	taken: at most one iteration of the climb or a twentieth of it, once an operating point	open: a cell is a small dense determinant, a lane each; the search for the cells is the host's
 pz-aberth	closed, priced: 24 factors a root	open: every root a lane of one factor; needs that kernel first
 pz-count	taken, built: 110 to 150 factors of one pattern, eight abreast	open: factors of one pattern at many points are a card's batch; some 0.02 s are to be had
-pz-dense	closed, priced: the cube, 8.5 s at 2,000 unknowns where windows take under one	closed, argued: Hessenberg's half that is no matrix product stays memory-bound
+pz-dense	closed, priced: the cube, 3.4 s at 2,000 unknowns where windows take under one; at 500 the two cost the same	closed, argued: Hessenberg's half that is no matrix product stays memory-bound
 pz-equal	closed, argued: the count does it in every circuit	closed, argued: as on a processor
 pz-tridiagonal	closed, argued: resistors and capacitors alone	closed, argued: as on a processor
 pz-windows	taken, built: sixteen windows a round, a core each	closed, argued: a window is a chain of 48 to 100 solves, and a sparse solve a chain of levels

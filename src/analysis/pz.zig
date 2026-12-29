@@ -151,7 +151,7 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     for (heads, [_][]const u8{ "poles", "zeros" }) |own, what| {
         if (own.given < 0) try missed.print(arena, " (the {s} are not found: their search does not converge)", .{what});
         if (own.most == 0) continue;
-        if (params.nearest == null and own.counted >= 0) try missed.print(arena, " ({d} {s} are given and {d} are counted: they differ", .{ own.given, what, own.counted }) else try missed.print(arena, " (the {s} may not be all", .{what});
+        if (params.nearest == null and own.counted >= 0 and own.counted != own.given) try missed.print(arena, " ({d} {s} are given and {d} are counted: they differ", .{ own.given, what, own.counted }) else try missed.print(arena, " (the {s} may not be all", .{what});
         try missed.print(arena, " between {e:.0} and {e:.0} rad/s)", .{ own.least, own.most });
     }
     if (poles + zeros == 0) return .{ .plotname = try std.mem.concat(arena, u8, &.{ "Pole-Zero Analysis", missed.items }), .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };

@@ -129,19 +129,19 @@ pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.P
         const unknowns = cut.blocks.unknownsOf(@intCast(block));
         for (unknowns, 0..) |unknown, at| place[unknown] = @intCast(at);
         const before = found.items.len;
-        if (unknowns.len == 1) {
+        const whole = if (unknowns.len == 1) alone: {
             for (cut.pattern.column_starts[unknowns[0]]..cut.pattern.column_starts[unknowns[0] + 1]) |entry| {
                 if (cut.pattern.row_of[entry].index() == unknowns[0] and cut.b[entry] != 0) try found.append(gpa, .{ .s = .init(-cut.a[entry] / cut.b[entry], 0) });
             }
-        } else if (unknowns.len <= @as(usize, if (settings.wanted < unknowns.len) dense_max else dense_eigen.unknowns_max)) {
-            try denseBlock(gpa, cut, unknowns, @intCast(block), place, &found);
-        } else {
-            const seen = try sparseBlock(gpa, cut, unknowns, @intCast(block), place, settings, &found, pool, width);
-            counted = if (counted) |whole| if (seen.counted) |own| whole + own else null else null;
-            if (seen.apart) |own| apart = if (apart) |all| .{ @min(all[0], own[0]), @max(all[1], own[1]) } else own;
-            continue;
-        }
-        if (counted) |*whole| whole.* += found.items.len - before;
+            break :alone true;
+        } else if (unknowns.len <= @as(usize, if (settings.wanted < unknowns.len) dense_max else dense_eigen.unknowns_max))
+            // Where its QR gives up the windows give what they find.
+            if (denseBlock(gpa, cut, unknowns, @intCast(block), place, &found)) true else |err| if (err == error.NoConvergence) false else return err
+        else
+            false;
+        const seen: Found = if (whole) .{ .roots = &.{}, .counted = found.items.len - before } else try sparseBlock(gpa, cut, unknowns, @intCast(block), place, settings, &found, pool, width);
+        counted = if (counted) |all| if (seen.counted) |own| all + own else null else null;
+        if (seen.apart) |own| apart = if (apart) |all| .{ @min(all[0], own[0]), @max(all[1], own[1]) } else own;
     }
     std.mem.sort(Root, found.items, settings.around, nearer);
     var count: usize = @min(found.items.len, settings.wanted);

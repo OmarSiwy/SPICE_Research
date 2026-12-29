@@ -11,12 +11,12 @@
 
 ## The bounds, before any code
 
-One core. LAPACK's times are measured, 10,000 is the cube of 2,000; the windows' are arithmetic at five operations a nanosecond.
+One core. LAPACK's times are measured on one thread of a quiet machine (`dgeev` without vectors, `dsyev`), 10,000 is the cube of 2,000; the windows' are arithmetic at five operations a nanosecond. The first table held times called one core's that were four's, 2.5 to 3 times too long: numpy here is built with OpenMP and heeds `OMP_NUM_THREADS` alone (KILL.md, A).
 
 | Way | 500 | 1,000 | 2,000 | 10,000 | What makes sure that none is lost and none invented |
 |---|---|---|---|---|---|
-| dense QR as good as LAPACK's | 0.17 s | 1.4 s | 8.5 s | 18 min | it gives as many values as there are; infinity by elimination |
-| three diagonals, R and C alone | 0.02 s | 0.07 s | 0.8 s | 100 s | the signs of LDL' |
+| dense QR as good as LAPACK's | 0.085 s | 0.46 s | 3.4 s | 7 min | it gives as many values as there are; infinity by elimination |
+| three diagonals, R and C alone | 0.013 s | 0.08 s | 0.73 s | 90 s | the signs of LDL' |
 | **windows** | 0.06 s | 0.25 s | 1 s | 25 to 35 s | the determinant |
 | Ehrlich-Aberth | 0.3 s | 1.2 s | 5 s | 2 min | as many guesses as were counted |
 | contour integrals | 16 factors a region where a window has one | | | | the rank of a small matrix |

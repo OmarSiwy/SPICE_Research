@@ -202,9 +202,9 @@ const Search = struct {
         }
     }
 
-    /// Counts the groups of the decades that `open` names by the determinant beside them: true where one is whole that was not counted before.
+    /// Counts the groups of the decades that `open` names, or without it those that stand more than once, by the determinant beside them: true where one is whole that was not counted before.
     /// Those that are no whole number are picked, for a root unknown stands among them; and joined to their neighbours the next time.
-    fn recount(search: *Search, open: []const bool) Allocator.Error!bool {
+    fn recount(search: *Search, open: ?[]const bool) Allocator.Error!bool {
         var memory: std.heap.ArenaAllocator = .init(search.gpa);
         defer memory.deinit();
         const arena = memory.allocator();
@@ -214,10 +214,10 @@ const Search = struct {
         var asked: std.ArrayList(Asked) = .empty;
         for (search.known.groups.items, 0..) |group, index| {
             const decade = search.determinant.decadeOf(group.center) orelse continue;
-            if (open[decade] and !search.known.isCounted(group)) try asked.append(arena, .{ .group = @intCast(index) });
+            if ((if (open) |named| named[decade] else group.size > 1) and !search.known.isCounted(group)) try asked.append(arena, .{ .group = @intCast(index) });
         }
-        if (asked.items.len == 0) return false;
         search.picks.clearRetainingCapacity();
+        if (asked.items.len == 0) return false;
         const points = try arena.alloc(Complex, 2 * asked.items.len);
         const logs = try arena.alloc(f64, points.len);
         for (asked.items, 0..) |*own, k| {
@@ -471,7 +471,14 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
                 held = now;
                 lost = @max(lost, @abs(now));
             }
-            if (lost <= 0.1 and (!all or known.number() == total)) break 0;
+            if (lost <= 0.1 and (!all or known.number() == total)) {
+                // The sum is right. A root that windows saw more than once is believed when the determinant has counted it, for rounding
+                // makes copies too, and a copy may stand in for one that is missing.
+                if (try search.recount(null)) continue;
+                if (search.picks.items.len == 0) break 0;
+                idle += 1;
+                break 0.5;
+            }
             if (lost < best - 0.5) {
                 best = lost;
                 idle = 0;
