@@ -310,5 +310,5 @@ test "of two windows that see the same roots the one that saw more of them keeps
     try known.gather();
     try testing.expectEqual(4, known.number());
     try testing.expectEqual(2, known.groups.items.len);
-    try testing.expectEqual(-5, known.groups.items[0].center.re);
+    try testing.expectEqual(-5, known.groups.items[1].center.re); // farther along the slanting line than -2
 }

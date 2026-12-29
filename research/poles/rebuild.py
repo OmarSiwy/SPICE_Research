@@ -18,7 +18,7 @@ for node in rng.sample(nodes, min(3, len(nodes))):
     with tempfile.TemporaryDirectory() as folder:
         said, rows = run(f".pz v({node}) {src}", False, folder); value = [float(x) for x in rows[1]]; roots = {"pole": [], "zero": []}
         for k in range(0, len(value), 2): roots["pole" if "pole" in rows[0][k] else "zero"].append(complex(value[k], value[k + 1]))
-        told = re.findall(r"\([^()]*(?:not found|does not agree)[^()]*\)", said)
+        told = re.findall(r"\([^()]*(?:not found|counted|not be all)[^()]*\)", said)
         _, rows = run(".ac dec 2 1 1e12", True, folder); at = next(i for i, h in enumerate(rows[0]) if f"v({node})".lower() in h.lower())
         data = np.array([[float(x) for x in r] for r in rows[1:]]); s = 2j * np.pi * data[:, 0]; H = abs(data[:, at] + 1j * data[:, at + 1])
         built = np.array([np.log(abs(x - np.array(roots["zero"]))).sum() - np.log(abs(x - np.array(roots["pole"]))).sum() for x in s])
