@@ -1,0 +1,519 @@
+diff --color -urN clean/src/core/crew_clock.zig tree/src/core/crew_clock.zig
+--- clean/src/core/crew_clock.zig	1969-12-31 19:00:00.000000000 -0500
++++ tree/src/core/crew_clock.zig	2026-12-29 10:00:52.956118807 -0500
+@@ -0,0 +1,155 @@
++//! Research only (research/layout-threads/clock.patch): where a run's threads are, by a count that other work on the machine does not move.
++//! Every thread reads a counter of its own in user space: instructions, or with CLOCK=cycles in the environment the cycles it had. A virtual time goes
++//! with every flag: who waits takes the later of his own and the raiser's, so that the time at a run's end is its critical path, without waiting or meetings.
++//! Per region of the caller: the wall (ticks of the time stamp counter), what the caller did outside shared runs (`alone`), the critical path of the
++//! runs, and the work of all workers in them, waiting taken out.
++const std = @import("std");
++const linux = std.os.linux;
++
++pub fn ticks() u64 {
++    var low: u32 = undefined;
++    var high: u32 = undefined;
++    asm volatile ("rdtsc"
++        : [low] "={eax}" (low),
++          [high] "={edx}" (high),
++    );
++    return @as(u64, high) << 32 | low;
++}
++
++threadlocal var page: ?*volatile linux.perf_event_mmap_page = null;
++var kind: enum(u8) { unknown, instructions, cycles } = .unknown;
++
++fn openCounter() void {
++    if (kind == .unknown) kind = if (asked("CLOCK=cycles")) .cycles else .instructions;
++    var attr: linux.perf_event_attr = .{ .type = .HARDWARE, .config = if (kind == .cycles) 0 else 1, .flags = .{ .exclude_kernel = true, .exclude_hv = true } };
++    const fd = linux.perf_event_open(&attr, 0, -1, -1, 0);
++    if (linux.errno(fd) != .SUCCESS) @panic("no counter");
++    const at = linux.mmap(null, 4096, .{ .READ = true }, .{ .TYPE = .SHARED }, @intCast(fd), 0);
++    if (linux.errno(at) != .SUCCESS) @panic("no page");
++    page = @ptrFromInt(at);
++    if (!page.?.capabilities.user_rdpmc) @panic("no rdpmc");
++}
++
++/// Whether the environment holds `word`: the trials' switches.
++pub fn asked(word: []const u8) bool {
++    var text: [1 << 17]u8 = undefined;
++    const file: i32 = @intCast(linux.open("/proc/self/environ", .{}, 0));
++    var length: usize = 0;
++    while (length < text.len) {
++        const more = linux.read(file, text[length..].ptr, text.len - length);
++        if (more == 0 or more > text.len) break;
++        length += more;
++    }
++    _ = linux.close(file);
++    return std.mem.find(u8, text[0..@min(length, text.len)], word) != null;
++}
++
++/// This thread's own count.
++pub fn count() u64 {
++    if (page == null) openCounter();
++    const p = page.?;
++    while (true) {
++        const lock = p.lock;
++        asm volatile ("" ::: .{ .memory = true });
++        const index = p.index;
++        var value: i64 = p.offset;
++        if (index != 0) {
++            var low: u32 = undefined;
++            var high: u32 = undefined;
++            asm volatile ("rdpmc"
++                : [low] "={eax}" (low),
++                  [high] "={edx}" (high),
++                : [index] "{ecx}" (index - 1),
++            );
++            const width: u6 = @intCast(64 - p.pcm_width);
++            const raw: i64 = @bitCast(@as(u64, high) << 32 | low);
++            value += (raw << width) >> width;
++        }
++        asm volatile ("" ::: .{ .memory = true });
++        if (p.lock == lock and index != 0) return @intCast(value);
++        if (index == 0) std.atomic.spinLoopHint();
++    }
++}
++
++/// This thread's virtual time in a run: `virtual` at the count `base`; and what of its counts were waits.
++threadlocal var virtual: u64 = 0;
++threadlocal var base: u64 = 0;
++threadlocal var begun: u64 = 0;
++threadlocal var idle: u64 = 0;
++
++pub fn time() u64 {
++    return virtual + (count() - base);
++}
++/// Around a wait: `before` gives the time at which it began, `after` takes the raiser's.
++pub fn before() u64 {
++    const at = count();
++    virtual += at - base;
++    base = at;
++    return at;
++}
++pub fn after(from: u64, raised: u64) void {
++    const at = count();
++    idle += at - from;
++    virtual = @max(virtual, raised);
++    base = at;
++}
++
++const Line = struct { end: u64 align(128) = 0, work: u64 = 0 };
++pub var lines: [64]Line = @splat(.{});
++pub fn blockBegins() void {
++    virtual = 0;
++    base = count();
++    begun = base;
++    idle = 0;
++}
++pub fn blockEnds(worker: u32) void {
++    lines[worker] = .{ .end = time(), .work = count() - begun - idle };
++}
++
++/// Of the caller: what it did in shared runs, their critical paths and work.
++pub var in_runs: u64 = 0;
++pub var critical: u64 = 0;
++pub var work: u64 = 0;
++pub var runs: u64 = 0;
++/// After a run of `active` workers that the caller entered at its count `from`.
++pub fn runEnds(from: u64, active: u32) void {
++    var longest: u64 = 0;
++    for (lines[0..active]) |line| {
++        longest = @max(longest, line.end);
++        work += line.work;
++    }
++    critical += longest;
++    runs += 1;
++    in_runs += count() - from;
++}
++
++pub const Snapshot = struct { at: u64, count: u64, in_runs: u64, critical: u64, work: u64, runs: u64 };
++pub fn look() Snapshot {
++    return .{ .at = ticks(), .count = count(), .in_runs = in_runs, .critical = critical, .work = work, .runs = runs };
++}
++
++pub const Sum = struct { name: []const u8 = "", calls: u64 = 0, items: u64 = 0, wall: u64 = 0, alone: u64 = 0, critical: u64 = 0, work: u64 = 0, runs: u64 = 0 };
++pub var sums: [48]Sum = @splat(.{});
++pub fn add(slot: usize, name: []const u8, from: Snapshot, items: u64) void {
++    const to = look();
++    const sum = &sums[slot];
++    sum.name = name;
++    sum.calls += 1;
++    sum.items += items;
++    sum.wall += to.at - from.at;
++    sum.alone += (to.count - from.count) - (to.in_runs - from.in_runs);
++    sum.critical += to.critical - from.critical;
++    sum.work += to.work - from.work;
++    sum.runs += to.runs - from.runs;
++}
++
++/// Regions take the slots 0 to 15; 16 and on are pieces of them. Then all is forgotten: a process has more than one pool.
++pub fn print() void {
++    var any = false;
++    for (&sums) |*sum| if (sum.calls > 0) {
++        any = true;
++        std.debug.print("clock {s} calls {d} items {d} wall {d} alone {d} critical {d} work {d} runs {d}\n", .{ sum.name, sum.calls, sum.items, sum.wall, sum.alone, sum.critical, sum.work, sum.runs });
++        sum.* = .{};
++    };
++    if (any) std.debug.print("clock whole calls 1 items 0 wall 0 alone {d} critical {d} work {d} runs {d} {t}\n", .{ count() - in_runs, critical, work, runs, kind });
++}
+diff --color -urN clean/src/core/root.zig tree/src/core/root.zig
+--- clean/src/core/root.zig	2026-12-29 09:30:36.000000000 -0500
++++ tree/src/core/root.zig	2026-12-29 09:36:46.662464600 -0500
+@@ -41,6 +41,7 @@
+ /// A smaller circuit with one node for each class of nodes.
+ pub const quotient = @import("quotient.zig");
+ 
++pub const crew_clock = @import("crew_clock.zig");
+ pub const Handle = handles.Handle;
+ pub const index_max = handles.index_max;
+ pub const UnknownId = handles.UnknownId;
+diff --color -urN clean/src/exec/flag.zig tree/src/exec/flag.zig
+--- clean/src/exec/flag.zig	2026-12-29 09:30:36.000000000 -0500
++++ tree/src/exec/flag.zig	2026-12-29 09:44:26.399769196 -0500
+@@ -67,6 +67,7 @@
+ /// A round number one thread raises and any number await. Rounds only grow.
+ pub const Flag = struct {
+     round: std.atomic.Value(u64) align(line_pair) = .init(0),
++    virtual: u64 = 0,
+     /// Waiters asleep, or about to be.
+     sleepers: std.atomic.Value(u32) = .init(0),
+     /// What they sleep on: moved by a raise that finds one.
+diff --color -urN clean/src/exec/pool.zig tree/src/exec/pool.zig
+--- clean/src/exec/pool.zig	2026-12-29 09:30:36.000000000 -0500
++++ tree/src/exec/pool.zig	2026-12-29 09:44:26.397437790 -0500
+@@ -41,6 +41,7 @@
+ const assert = std.debug.assert;
+ const Allocator = std.mem.Allocator;
+ const flags = @import("flag.zig");
++const clock = @import("core").crew_clock;
+ const Flag = flags.Flag;
+ 
+ /// A contiguous range of chunks, `first` up to but not including `end`.
+@@ -97,6 +98,7 @@
+     pub fn deinit(pool: *Pool, gpa: Allocator) void {
+         assert(!pool.shared.running);
+         stopHelpers(pool.io, pool.shared, pool.threads);
++        clock.print();
+         gpa.free(pool.threads);
+         gpa.free(pool.shared.members);
+         gpa.free(pool.shared.groups);
+@@ -160,16 +162,20 @@
+         shared.running = true;
+         defer shared.running = false;
+         if (shared.word.run % runs_a_look == 0 and pool.workerCount() <= pool.near() orelse 0) shared.follow(pool.io);
++        const entered_at = clock.count();
+         shared.task = task;
+         shared.chunk_count = chunk_count;
+         shared.release(pool.io, active);
++        clock.blockBegins();
+         task.call(task.context, blockOf(0, active, chunk_count), 0);
++        clock.blockEnds(0);
+         // Down, so a group's members are seen to before its gatherer.
+         var worker = active - 1;
+         while (worker > 0) : (worker -= 1) {
+             if (shared.members[worker].done.load() < shared.word.run) shared.take(pool.io, worker, shared.word, .caller);
+         }
+         shared.gather(pool.io, 0, active);
++        clock.runEnds(entered_at, active);
+     }
+ };
+ 
+@@ -276,7 +282,9 @@
+         if (entered.cmpxchgStrong(before, word.run, .acquire, .monotonic) != null) return;
+         // Entered, so the caller waits, and changes nothing that is read here.
+         if (by == .helper) shared.join(worker);
++        clock.blockBegins();
+         shared.task.call(shared.task.context, blockOf(worker, word.active, shared.chunk_count), worker);
++        clock.blockEnds(worker);
+         shared.gather(io, worker, word.active);
+     }
+ 
+diff --color -urN clean/src/plan/plan.zig tree/src/plan/plan.zig
+--- clean/src/plan/plan.zig	2026-12-29 09:30:36.000000000 -0500
++++ tree/src/plan/plan.zig	2026-12-29 09:44:26.399929405 -0500
+@@ -246,7 +246,8 @@
+             else => if (plan.what.integrator == .none) available else if (plan.where.window == 1) transientWorkers(near, transistors) else @max(transientWorkers(null, transistors), plan.where.window),
+         };
+         assert(wanted >= 1);
+-        return @min(wanted, available);
++        // Research only: as many as there are.
++        return available;
+     }
+ 
+     /// Writes the plan as text: one line per choice with its value, class
+diff --color -urN clean/src/probe/scope.zig tree/src/probe/scope.zig
+--- clean/src/probe/scope.zig	2026-12-29 09:30:36.000000000 -0500
++++ tree/src/probe/scope.zig	2026-12-29 09:44:26.399029527 -0500
+@@ -26,14 +26,15 @@
+ pub const Ledger = if (enabled) ledgers.Recorded else ledgers.Absent;
+ 
+ /// One open region: its entry time. Zero-sized when the probe is off.
+-pub const Scope = if (enabled) struct { started: std.Io.Timestamp } else struct {};
++pub const Scope = if (enabled) struct { started: std.Io.Timestamp, clock: clock.Snapshot } else struct {};
++const clock = @import("core").crew_clock;
+ 
+ /// Opens a region on the calling worker. Call it once per batch, in the
+ /// spine, never per element. Without a `ledger` nothing is timed: a clock read twice a region was a sixth of a small netlist's run.
+ pub inline fn begin(io: std.Io, ledger: ?*const Ledger) Scope {
+     if (!enabled) return .{};
+-    if (ledger == null) return .{ .started = undefined };
+-    return .{ .started = .now(io, .awake) };
++    if (ledger == null) return .{ .started = undefined, .clock = clock.look() };
++    return .{ .started = .now(io, .awake), .clock = clock.look() };
+ }
+ 
+ /// Closes the region `scope` opened and records it for `query` on `worker`
+@@ -41,6 +42,7 @@
+ /// `ledger` is the one `begin` had; none records nothing. Asserts that `worker` and `query` are within it.
+ pub inline fn end(scope: Scope, io: std.Io, ledger: ?*Ledger, worker: u32, query: QueryId, region: Region, items: u64) void {
+     if (!enabled) return;
++    if (worker == 0) clock.add(@backingInt(region), @tagName(region), scope.clock, items);
+     const rows = ledger orelse return;
+     const elapsed = scope.started.durationTo(.now(io, .awake)).nanoseconds;
+     assert(elapsed >= 0);
+diff --color -urN clean/src/solver/linear/held/crew.zig tree/src/solver/linear/held/crew.zig
+--- clean/src/solver/linear/held/crew.zig	2026-12-29 09:30:36.000000000 -0500
++++ tree/src/solver/linear/held/crew.zig	2026-12-29 09:44:26.399615946 -0500
+@@ -30,6 +30,7 @@
+ const assert = std.debug.assert;
+ const Allocator = std.mem.Allocator;
+ const exec = @import("exec");
++const clock = @import("core").crew_clock;
+ const trees = @import("tree.zig");
+ const Tree = trees.Tree;
+ const Span = trees.Span;
+@@ -182,11 +183,20 @@
+         if (crew.size == 1) return alone(context);
+         worker.round += 1;
+         if (worker.index != 0) {
++            crew.arrived[worker.index].virtual = clock.time();
+             crew.arrived[worker.index].raise(crew.io, worker.round);
+-            return crew.go.wait(crew.io, crew.awake, worker.round);
++            const began = clock.before();
++            crew.go.wait(crew.io, crew.awake, worker.round);
++            clock.after(began, crew.go.virtual);
++            return;
++        }
++        for (crew.arrived[1..crew.size]) |*flag| {
++            const began = clock.before();
++            flag.wait(crew.io, crew.awake, worker.round);
++            clock.after(began, flag.virtual);
+         }
+-        for (crew.arrived[1..crew.size]) |*flag| flag.wait(crew.io, crew.awake, worker.round);
+         alone(context);
++        crew.go.virtual = clock.time();
+         crew.go.raise(crew.io, worker.round);
+     }
+ 
+@@ -216,8 +226,13 @@
+         const crew = worker.crew;
+         if (crew.size == 1) return visit(context, index);
+         const set = &shares.sets[index];
+-        for (if (way == .up) set.branches else set.over) |other| crew.done[other].wait(crew.io, crew.awake, worker.walks);
++        for (if (way == .up) set.branches else set.over) |other| {
++            const began = clock.before();
++            crew.done[other].wait(crew.io, crew.awake, worker.walks);
++            clock.after(began, crew.done[other].virtual);
++        }
+         visit(context, index);
++        crew.done[index].virtual = clock.time();
+         crew.done[index].raise(crew.io, worker.walks);
+     }
+ };
+diff --color -urN clean/src/solver/linear/held/root.zig tree/src/solver/linear/held/root.zig
+--- clean/src/solver/linear/held/root.zig	2026-12-29 09:30:36.000000000 -0500
++++ tree/src/solver/linear/held/root.zig	2026-12-29 09:52:33.288036493 -0500
+@@ -47,6 +47,7 @@
+ const assert = std.debug.assert;
+ const Allocator = std.mem.Allocator;
+ const core = @import("core");
++const clock = core.crew_clock;
+ const exec = @import("exec");
+ const digits = @import("../digits.zig");
+ const exact = @import("../exact.zig");
+@@ -192,7 +193,10 @@
+         const size = if (asked.system.lanes > 1) 1 else crewSize(solving.symbolic, solving.pool);
+         const layout = try lane.shelf.sweeps().layoutFor(solving.gpa, solving.symbolic.structure, solving.pool, size);
+         lane.crew.begin(solving.pool, @min(size, layout.shares.units));
+-        return lane.space.solve(solving.gpa, solving.pool, &lane.crew, solving.symbolic.structure, layout, asked);
++        const from = clock.look();
++        const ending = try lane.space.solve(solving.gpa, solving.pool, &lane.crew, solving.symbolic.structure, layout, asked);
++        if (lane.shelf.using == .own) clock.add(if (lane.shelf.owned.items[lane.shelf.using.own].branches) 23 else 17, if (lane.shelf.owned.items[lane.shelf.using.own].branches) "solve.behind_renewed" else "solve.behind_own", from, lane.space.used) else clock.add(16, "solve.behind_held", from, lane.space.used);
++        return ending;
+     }
+ 
+     /// Adds the last run of directions to what the lane counts and learns.
+@@ -354,12 +358,17 @@
+     if (ending == .unsound) return false;
+     lane.count(structure);
+     // It has cost what a factor does, or does not shrink and never will behind this one: a factor of this very matrix, and on from here.
+-    if (renews and ending != .solved and try lane.shelf.own(gpa, structure, options, values, index)) {
++    for (0..2) |_| {
++        if (!renews or ending == .solved) break;
++        if (numeric.lanes.len == 1) lane.crew.begin(solving.pool, crewSize(solving.symbolic, solving.pool));
++        if (!try lane.shelf.own(gpa, structure, options, values, index, .{ .pool = solving.pool, .crew = &lane.crew }, false)) break;
+         lane.totals.own_factors += 1;
+-        asked.limit = gcr.directions_max;
++        const by_branches = lane.shelf.owned.items[lane.shelf.using.own].branches;
++        asked.limit = if (by_branches) 2 * options.renew else gcr.directions_max;
+         asked.resumed = true;
+         ending = try lane.run(solving, asked);
+         lane.count(structure);
++        if (!by_branches) break;
+     }
+     lane.shelf.settle(ending == .solved);
+     return ending == .solved;
+diff --color -urN clean/src/solver/linear/held/shelf.zig tree/src/solver/linear/held/shelf.zig
+--- clean/src/solver/linear/held/shelf.zig	2026-12-29 09:30:36.000000000 -0500
++++ tree/src/solver/linear/held/shelf.zig	2026-12-29 09:52:33.287351785 -0500
+@@ -27,6 +27,7 @@
+ const assert = std.debug.assert;
+ const Allocator = std.mem.Allocator;
+ const exec = @import("exec");
++const clock = @import("core").crew_clock;
+ const system = @import("../system.zig");
+ const nodes = @import("nodes.zig");
+ const thinned = @import("thinned.zig");
+@@ -155,7 +156,7 @@
+             // Tired: another of its kind, unless the factor without devices has done as well at this length.
+             const kept = shelf.nearest(Held, shelf.held.items, options.same);
+             const cheaper = if (kept) |at| shelf.held.items[at].solves > 0 and shelf.held.items[at].mean * @as(f64, @floatFromInt(old.solves)) <= old.spent else false;
+-            if (!cheaper and try shelf.own(gpa, structure, options, values, lane)) {
++            if (!cheaper and try shelf.own(gpa, structure, options, values, lane, hands, true)) {
+                 products = shelf.sweeps().products;
+                 return shelf.priced(products);
+             }
+@@ -179,13 +180,17 @@
+         }
+         if (shelf.passive.len == 0) shelf.passive = try gpa.alloc(f64, structure.slot_count);
+         const passive = values.passive.?;
++        const filling = clock.look();
+         try passive.fill(passive.context, gpa, hands.pool, lane, weight, shelf.passive);
++        clock.add(19, "make.held_fill", filling, 0);
++        const from = clock.look();
+         const sweeps_of = try nodes.symmetric(gpa, structure, shelf.passive, options.cut, hands.pool, hands.crew) orelse {
+             // No such factor of this matrix: the exact one, at this length for good.
+             shelf.lengths.items[shelf.length].exact = true;
+             shelf.using = .exact;
+             return products;
+         };
++        clock.add(20, "make.held", from, sweeps_of.entries);
+         errdefer {
+             var lost = sweeps_of;
+             lost.deinit(gpa);
+@@ -205,12 +210,22 @@
+     /// place of an earlier solve's where that is what stood there;
+     /// false where a pivot leaves the diagonal, and nothing changes.
+     /// Errors: `OutOfMemory`.
+-    pub fn own(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, values: Values, lane: usize) Allocator.Error!bool {
++    pub fn own(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, values: Values, lane: usize, hands: Hands, tired: bool) Allocator.Error!bool {
+         const lanes = values.weights.?.len;
+-        var made = try thinned.whole(gpa, structure, values.jacobian, lane, lanes, options.cut) orelse return false;
++        const from = clock.look();
++        // One that failed the solve it was made for is followed by a factor of the whole matrix.
++        const failed = shelf.using == .own and shelf.owned.items[shelf.using.own].branches and shelf.owned.items[shelf.using.own].solves <= 1 and !tired;
++        const by_branches = lanes == 1 and !failed and clock.asked("RENEW=held");
++        var made = if (by_branches) blk: {
++            if (shelf.passive.len == 0) shelf.passive = try gpa.alloc(f64, structure.slot_count);
++            const passive = values.passive.?;
++            try passive.fill(passive.context, gpa, hands.pool, lane, shelf.weight, shelf.passive);
++            break :blk try nodes.symmetric(gpa, structure, shelf.passive, options.cut, hands.pool, hands.crew) orelse return false;
++        } else try thinned.whole(gpa, structure, values.jacobian, lane, lanes, options.cut) orelse return false;
++        clock.add(if (by_branches) 22 else 18, if (by_branches) "make.renewed" else "make.own", from, made.entries);
+         errdefer made.deinit(gpa);
+         if (shelf.using == .own) shelf.drop(gpa, shelf.using.own);
+-        try shelf.owned.append(gpa, .{ .weight = shelf.weight, .sweeps = made, .spent = @floatFromInt(options.renew) });
++        try shelf.owned.append(gpa, .{ .weight = shelf.weight, .sweeps = made, .spent = @floatFromInt(options.renew), .branches = by_branches });
+         shelf.made.own += 1;
+         shelf.using = .{ .own = shelf.owned.items.len - 1 };
+         shelf.leaning = null;
+@@ -303,7 +318,7 @@
+ 
+ /// A factor of one solve's whole matrix, for steps within a factor of two:
+ /// the directions spent since, its own making included.
+-const Own = struct { weight: f64, sweeps: Sweeps, spent: f64, solves: u32 = 0, tired: bool = false };
++const Own = struct { weight: f64, sweeps: Sweeps, spent: f64, solves: u32 = 0, tired: bool = false, branches: bool = false };
+ 
+ /// A length of step that leans on another's factor, and the directions that has cost it.
+ const Leaning = struct { weight: f64, spent: f64 = 0 };
+diff --color -urN clean/src/solver/linear/held/sweeps.zig tree/src/solver/linear/held/sweeps.zig
+--- clean/src/solver/linear/held/sweeps.zig	2026-12-29 09:30:36.000000000 -0500
++++ tree/src/solver/linear/held/sweeps.zig	2026-12-29 09:36:46.663686968 -0500
+@@ -20,6 +20,7 @@
+ const assert = std.debug.assert;
+ const Allocator = std.mem.Allocator;
+ const exec = @import("exec");
++const clock = @import("core").crew_clock;
+ const Shares = @import("crew.zig").Shares;
+ const Rows = @import("rows.zig").Rows;
+ const Sides = @import("sides.zig").Sides;
+@@ -120,6 +121,8 @@
+         if (sweeps.lists.len == 0) return &sweeps.layouts.items[0];
+         for (sweeps.layouts.items) |*layout| if (layout.shares.units == units) return layout;
+         assert(units >= 1 and units <= structure.tree.parts and units <= pool.workerCount());
++        const from = clock.look();
++        defer clock.add(21, "make.held_layout", from, units);
+         try sweeps.layouts.ensureUnusedCapacity(gpa, 1);
+         var arena: std.heap.ArenaAllocator = .init(gpa);
+         errdefer arena.deinit();
+diff --color -urN clean/src/solver/linear/held/thinned.zig tree/src/solver/linear/held/thinned.zig
+--- clean/src/solver/linear/held/thinned.zig	2026-12-29 09:30:36.000000000 -0500
++++ tree/src/solver/linear/held/thinned.zig	2026-12-29 10:33:36.161133939 -0500
+@@ -50,11 +50,30 @@
+     var above: std.ArrayList(u32) = .empty;
+     defer above.deinit(gpa);
+     var products: u64 = 0;
++    const drop = @import("core").crew_clock.asked("JOIN=drop");
++    const tree = &structure.tree;
++    var joins: u64 = 0;
++    var joins_given: u64 = 0;
++    const counting = @import("core").crew_clock;
++    var by_node: [64]u64 = @splat(0);
++    var last = counting.count();
++    var before_node: u32 = tree.node_of[0];
+     for (0..n) |i| {
++        const node = tree.node_of[i];
++        if (node != before_node) {
++            const at = counting.count();
++            by_node[before_node] += at - last;
++            last = at;
++            before_node = node;
++        }
+         above.clearRetainingCapacity();
+         dense[i] = 0;
+         mark[i] = @intCast(i);
+         for (structure.columns[structure.row_starts[i]..structure.row_starts[i + 1]], structure.slots[structure.row_starts[i]..structure.row_starts[i + 1]]) |j, slot| {
++            if (drop and !tree.above(tree.node_of[j], node) and !tree.above(node, tree.node_of[j])) {
++                joins_given += 1;
++                continue;
++            }
+             mark[j] = @intCast(i);
+             dense[j] = plane[slot * lanes + lane];
+             if (j < i) try below.push(gpa, j) else if (j > i) try above.append(gpa, j);
+@@ -67,6 +86,10 @@
+             const end = upper.starts.items[k + 1];
+             // The rows of U are kept over their pivots, as the sweep reads them.
+             for (upper.others.items[from..end], upper.values.items[from..end]) |j, value| {
++                if (drop and !tree.above(tree.node_of[j], node) and !tree.above(node, tree.node_of[j])) {
++                    joins += 1;
++                    continue;
++                }
+                 if (mark[j] != i) {
+                     mark[j] = @intCast(i);
+                     dense[j] = 0;
+@@ -86,5 +109,14 @@
+         lower.end();
+         upper.end();
+     }
++    by_node[before_node] += counting.count() - last;
++    if (drop) {
++        std.debug.print("nodes", .{});
++        for (by_node[0..tree.nodes.len]) |own| std.debug.print(" {d}", .{own});
++        std.debug.print(" rows", .{});
++        for (tree.nodes) |own| std.debug.print(" {d}", .{own.rows.to - own.rows.from});
++        std.debug.print("\n", .{});
++    }
++    if (drop) std.debug.print("joins {d} given {d} of {d} products, L {d} U {d}\n", .{ joins, joins_given, products, lower.others.items.len, upper.others.items.len });
+     return try .whole(gpa, structure, &lower, &upper, pivots, products);
+ }

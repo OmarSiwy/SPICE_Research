@@ -108,6 +108,14 @@ Research of 28 December 2026, a table a path, ranked by gain over cost. The boun
 | [replay-tiles](verdicts/11b-cpu-memory.md#replay-tiles-looking-and-evaluating-a-tile-at-a-time-discarded-its-line-missed), [pf-read](verdicts/11b-cpu-memory.md#pf-read-prefetch-in-the-gather-and-the-pull-discarded): 100,000 transistors by tiles, or fetched ahead | 0.54 if nothing left the caches | 0.94 and 0.99 on the mean, 0.90 and 0.93 asked | 15 lines each | tiles: cores | **not worth it** apart; the whole step by tiles if such circuits are a target |
 | [kernel-phases](verdicts/10a-device-evaluation-kernels.md#kernel-phases-a-kernel-cut-to-fit-the-instruction-cache-discarded): the kernel cut to fit the instruction cache | the kernel is 13 to 50% of a run | 1.06, 0.80 asked | a cutter in the generator | the pack: lanes | **not worth it** |
 
+**A large layout on many threads** ([record](../../research/layout-threads/README.md)). Counts of instructions along the longest chain, no clock; `layout_rw`, 162,890 transistors, gains 1.86 times from eight threads by them.
+
+| Idea | Bound | Measured | To build | Independent | Verdict |
+|---|---|---|---|---|---|
+| [own-tree](verdicts/06c-linear-solver-reuse-solve-sweeps.md#own-tree-a-solves-own-factor-made-and-swept-by-the-trees-parts-taken-planned): the factor a solve gets of its own matrix, made and swept by the tree's parts | 85% of the longest chain on eight threads; 3.5, 6.0 and 9.5 times one core at 4, 8, 16 by counts, some 3.3 at eight with today's waiting for memory | directions 25,381 for 25,341 without the 442 entries that join two parts | some 180 lines in five files of `held/`; bytes move where such a factor is made | the parts of the tree: cores | **build now**, once the owner has seen two patents (chapter 14) |
+| [own-kept](verdicts/06c-linear-solver-reuse-solve-sweeps.md#own-kept-a-solves-own-factor-refilled-on-the-last-ones-pattern-open): its numbers alone, on the last one's pattern | 0.92 of one core's instructions, 6.8 for 6.0 times at eight | nothing | some 60 lines | as above | **prototype first**, after own-tree |
+| [own-branches](verdicts/06c-linear-solver-reuse-solve-sweeps.md#own-branches-the-device-free-factor-made-again-in-place-of-a-solves-own-discarded): the device-free factor made again instead | 3.9 times at eight | one core 1.37 times the instructions | 40 lines | the parts: cores | **not worth it** |
+
 **Nearly equal parts, after layout and in a run with mismatch** ([record](../../research/near/README.md)).
 
 | Idea | Bound | Measured | To build | Independent | Verdict |

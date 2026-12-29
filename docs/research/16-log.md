@@ -7,6 +7,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: why a layout of 162,890 transistors gains so little from eight threads | 85% of the longest chain is the factor of a solve's own matrix, made by one worker 324 times, and the 2,842 solves behind it, one worker's too; the shared rest has 6 to 7.5 of 8 cores at work | `research/layout-threads`; own-tree |
+| out: the device-free factor made again in its place, as a card does | 47,229 directions for 31,800, one core 1.37 times the instructions; the chain on eight threads 256 G for 530 | the same; own-branches |
+| measured: a run's critical path in instructions, by a virtual time that goes with every flag | two runs on a full machine 530.3 and 530.4 G where the clock said 200 and 316 s, so threads can be judged there; memory and meetings are not in it | `research/layout-threads/trial.patch` |
 | decided by lines written first: `budget` and `guess` stay on `main` 1cc14f34 | `guess` for accuracy: without it 11 of 88 circuits have over 1.10 times the rms error, `latch` 1.22. `budget` for time: without it the error is 0.993 and the time 1.004 on one core and 1.001 on four, but `pll_settled` takes 1.13 and 1.08, `sram_10k` unfolded 1.14 and 1.12 | `research/leave-one-out/today/README.md`; ce-budget, r3-pred |
 | out: ngspice's test in the budget's place while a run so far took at most 2.2 iterations a step | `filter_bank_1k` 0.80 of its instructions, but `tran_chain_10k_rail` 1.057 and `sram_10k` 1.026, where at most 1.02 was allowed | the same page, `pick.patch`; ce-budget |
 | open: `guess` left out where the point after Newton's last update is published | with replay on no circuit of 86 is over 1.10 times the error without it, the mean 0.999; in the final engine `logic_10k_awake`, `sram_10k` and `ring_10k` were 3 to 14% faster without it, and all three fold today. Not timed | the same page; r3-pred |

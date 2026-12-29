@@ -530,3 +530,33 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Why it is out.** By reading: for `E` and `F` the elimination is exact and leaves nothing to border, at no solve more.
 - **What would reopen it.** A current that reads a current, `H`, alone in a large circuit.
 - **Evidence.** [DECISIONS HF17](../../DECISIONS.md#the-held-factor-candidate-as-linear-part).
+
+### own-tree A solve's own factor made and swept by the tree's parts: TAKEN (planned)
+
+- **What it is.** Once a transient switches, a solve that has spent 25 directions gets a thinned L U of its own matrix (HF4). One worker makes it and one worker does every solve behind it, the product and the vectors too (HF6: "it may join parts"). Here it is made row by row inside each node of the held factor's tree, a node after its branches, and laid out for the crew as the held one is.
+- **Reasoning.** HF6 left it serial when such factors were a handful a run. On `layout_rw` 324 are made and 2,842 of 3,284 solves stand behind one: 445 of the 530 G instructions of the longest chain on eight threads.
+- **What it assumed.** That such a factor joins the parts. It hardly does: of a million entries of the matrix 442 lie across two branches. Without them 25,381 directions for 25,341, 3,284 iterations for 3,284.
+- **The bound, by counts.** The making by nodes gains 2.99, 4.17 and 5.20 times at 4, 8 and 16 workers; its solves are taken to share as the held ones do (3.7, 6.4, 10.2, counted). The run then 3.5, 6.0 and 9.5 times one core. Memory is not in it: with today's loss of some 25 s left where it is, 3.3 at eight.
+- **What it needs.** A node above the parts is solved by its triangle's thinned inverse (HF7); this factor has two triangles, so two inverses.
+- **What in it is independent.** The parts, then the nodes of one height: cores. The rows of a level: lanes, as today.
+- **What would close it.** Under 2.5 times one core on eight threads by the clock, or one core over 1.01.
+- **Evidence.** [layout-threads](../../../research/layout-threads/README.md), counted 29 December 2026 on a loaded machine; no clock yet.
+
+### own-branches The device-free factor made again in place of a solve's own: DISCARDED
+
+- **What it is.** The held factor made anew at the present iterate when a solve has spent its 25 directions; the matrix's own only when that fails too. Its making and its sweeps are shared by the workers already, so it is 40 lines.
+- **Reasoning.** On a card this very renewal cures the same circuit (card-renew), with each card's mean conductance.
+- **Why it is out.** 47,229 directions for 31,800 on `layout_rw` and 3,412 iterations for 3,284: 1,349 G instructions for 987, so one core would take 1.37 times as long. A processor's factor leaves out entries under 1e-3, a card's under 1e-5, and a card's direction is cheap.
+- **What it would have given.** The chain on eight threads 256 G for 530; own-tree gives 164 and costs one core nothing.
+- **What would reopen it.** A renewed factor that takes at most a tenth more directions than the matrix's own.
+- **Evidence.** [trials](../../../research/layout-threads/logs/trials.txt), counted.
+
+### own-kept A solve's own factor refilled on the last one's pattern: OPEN
+
+- **What it is.** The pattern of the last own factor of that length of step is kept; each row is worked out in a working row of its worker's own and only then stored; nothing is chosen, so no heap and no sort. The pattern is made again when directions rise.
+- **Reasoning.** A making is 2.4 M products and 317 M instructions. A cheaper one also pays for itself sooner, so that solves could stand behind fresher factors.
+- **Bound.** A fifth of the making saves 0.08 of one core's instructions on `layout_rw`, and nothing where no such factor is made.
+- **Near it.** US 9,170,836 (O-NV): the new matrix is never written into the old factor's places here.
+- **What in it is independent.** As own-tree.
+- **What would close it.** Under 3% on one core behind own-tree, or over 5% more directions.
+- **Evidence.** argued from counts, [layout-threads](../../../research/layout-threads/README.md).

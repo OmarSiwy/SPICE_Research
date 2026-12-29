@@ -623,3 +623,6 @@ wake-floor	taken, measured: 0.931 of the instructions, 0.88 to 0.95 of the time	
 kernel-phases	closed, measured: 1.06 of the cycles, 0.80 asked	does not apply: no such front end; what lives across a cut would go to the group's memory, which costs a card more than a register
 replay-tiles	closed, measured: 0.94 at 100,000 transistors, 0.90 asked	does not apply: no replay there, and a card has no cache of that kind to keep warm
 step-passes	taken, built: 0.74 of the passes, 0.96 of small runs	does not apply: the host's calls; a card has one launch a step for them
+own-tree	planned: 6.0 times one core on eight threads by counts, 1.86 today	does not apply: a card applies held inverses and makes them again (card-renew)
+own-branches	closed, counted: 1.37 times the instructions on one core	taken there long ago (card-renew)
+own-kept	open: 0.92 of one core's instructions as a bound	open: card-sweeps tried the like for the device-free factor and missed its line
