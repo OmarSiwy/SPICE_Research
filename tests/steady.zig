@@ -23,6 +23,7 @@ const small_signal = @import("small_signal");
 const solver = @import("solver");
 const sparse_lu = solver.linear.sparse_lu;
 const spectral = solver.steady.spectral;
+const technique = @import("technique");
 const Topology = @import("fixtures/topology.zig").Topology;
 const run = @import("run");
 const analyses = @import("analyses");
@@ -463,6 +464,67 @@ test "harmonics in eights have the bytes of one factor of them all, keep their p
         for (0..n) |row| rows.times(row, slots, in, got[row * samples ..][0..samples]);
         try testing.expectEqualSlices(u64, @ptrCast(want), @ptrCast(got));
     }
+}
+
+test "a run's next point is foretold by as many of its points as would have foretold the last" {
+    // Oracle: by hand. Six points give the next one of any polynomial of degree five, to rounding; behind a jump that no
+    // polynomial saw coming the last point is as good as any. Nine unknowns are a vector and one.
+    const n = 9;
+    const accuracy: core.Accuracy = .{};
+    const voltage: [n]bool = @splat(true);
+    var points: [8 * n]f64 = undefined;
+    const polynomial = struct {
+        fn at(t: f64, unknown: f64) f64 {
+            return 0.5 + unknown * t - 0.3 * t * t + 0.01 * unknown * t * t * t - 1e-3 * t * t * t * t * t;
+        }
+    }.at;
+    for (&points, 0..) |*value, k| value.* = polynomial(@floatFromInt(k / n), @floatFromInt(k % n));
+    var next: [n]f64 = undefined;
+    periodic.ahead.guess(points[0 .. 7 * n], &voltage, accuracy, &next);
+    for (next, points[7 * n ..]) |got, want| try testing.expectApproxEqAbs(want, got, 1e-10);
+    @memset(points[0 .. 6 * n], 1);
+    @memset(points[6 * n ..], 1);
+    points[6 * n + 8] = 3;
+    periodic.ahead.guess(points[0 .. 7 * n], &voltage, accuracy, &next);
+    try testing.expectEqualSlices(f64, points[6 * n ..][0..n], &next);
+}
+
+test "a period that foretells its steps ends where one from the last points does, with hardly more than an evaluation a step" {
+    // Oracle: the same flow without the guess, to what Newton may leave of a point; it takes two evaluations a step at least, for the first
+    // iteration of a solve from the last point never ends it.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var circuit = try bench.driven(gpa);
+    defer circuit.deinit();
+    var topology: Topology = try .init(gpa, &circuit);
+    defer topology.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    const context = topology.context(&circuit, &pool, &ledger);
+    const n: usize = circuit.unknown_count;
+    const steps = 66;
+    const start = try gpa.alloc(f64, n);
+    defer gpa.free(start);
+    @memset(start, 0);
+    var flows: [2]periodic.Flow(technique) = undefined;
+    for (&flows, [_]bool{ false, true }) |*flow, foretells| {
+        flow.* = try .init(gpa, context, 1, steps, false);
+        flow.foretells = foretells;
+        // The start of the second period: the first is the circuit's way from zero.
+        try flow.period(gpa, context, start, &.{1.0 / fixture.driven.hertz});
+        if (!foretells) {
+            @memcpy(start, flow.point(steps));
+            try flow.period(gpa, context, start, &.{1.0 / fixture.driven.hertz});
+        }
+        try testing.expect(!flow.failed[0]);
+    }
+    defer for (&flows) |*flow| flow.deinit(gpa);
+    try testing.expect(flows[0].iterations[0] >= 2 * steps);
+    try testing.expect(flows[1].iterations[0] <= steps * 6 / 5);
+    for (0..steps + 1) |step| for (flows[0].point(step), flows[1].point(step), topology.system.voltage) |want, got, volts| {
+        try testing.expectApproxEqAbs(want, got, 2 * (context.accuracy.reltol * @abs(want) + if (volts) context.accuracy.vntol else context.accuracy.abstol));
+    };
 }
 
 test "harmonic balance of a rectifier takes the march in, and half the steps; a smooth circuit takes none" {

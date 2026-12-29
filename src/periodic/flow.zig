@@ -57,6 +57,7 @@ const newton = solver.nonlinear.newton;
 const companion = solver.integrate.companion;
 const published = solver.integrate.published;
 const waveform = core.circuit.waveform;
+const ahead = @import("ahead.zig");
 
 /// TR-BDF2's stage point, as a share of the step: with it both stages weigh `C` alike.
 const gamma: f64 = 2.0 - std.math.sqrt2;
@@ -107,6 +108,9 @@ pub fn Flow(comptime T: type) type {
         numeric: direct.Numeric,
         state: newton.State,
         map: ?Map = null,
+        /// Whether a step's Newton begins at the point its run foretells (`ahead.zig`), where its first iteration may be the last, and not
+        /// at the last point. For a flow of one lane, to be set before a period.
+        foretells: bool = false,
 
         const Self = @This();
 
@@ -148,6 +152,7 @@ pub fn Flow(comptime T: type) type {
             var flow: Self = undefined;
             flow.lane_count = lane_count;
             flow.steps = steps;
+            flow.foretells = false;
             const memory = try gpa.alloc(f64, 2 * (plane + lane_count) + (@as(usize, steps) + 1) * plane + 7 * plane + 3 * @as(usize, lane_count));
             errdefer gpa.free(memory);
             var rest = memory;
@@ -241,6 +246,7 @@ pub fn Flow(comptime T: type) type {
             const plane = n * lanes;
             assert(starts.len == plane);
             assert(periods.len == lanes);
+            assert(!flow.foretells or lanes == 1);
             if (std.debug.runtime_safety) for (periods) |length| assert(length > 0);
             const site = context.site;
             flow.weigh(context, periods, gamma);
@@ -411,7 +417,16 @@ pub fn Flow(comptime T: type) type {
                 for (flow.history[first..][0..lanes], flow.charges[0][first..][0..lanes], flow.rate[first..][0..lanes], flow.weights) |*h, charge, rate, weight| h.* = -weight * charge - rate;
             }
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, plane);
-            try flow.solve(gpa, context);
+            // Behind the opening stage `x` is past the last point of the run.
+            const foretold = flow.foretells and at > 1;
+            const failed = flow.failed[0];
+            try flow.solve(gpa, context, if (foretold) at else 0);
+            if (foretold and flow.failed[0] and !failed) {
+                // A step is unsolved where it is so from the last point.
+                flow.failed[0] = false;
+                @memcpy(flow.x[0..plane], flow.point(at - 1));
+                try flow.solve(gpa, context, 0);
+            }
             const measured = probe.begin(site.io, site.ledger);
             T.charges(system, &flow.stage, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
             // The point after Newton's last step, its charges with it (DECISIONS SC10).
@@ -444,8 +459,9 @@ pub fn Flow(comptime T: type) type {
         }
 
         /// One step's Newton solve on every lane, each limited to `itl4`,
-        /// from the last point; a lane that does not converge is marked failed.
-        fn solve(flow: *Self, gpa: Allocator, context: anytype) Allocator.Error!void {
+        /// from the last point, or from the one that the `foretold` points of the run foretell;
+        /// a lane that does not converge is marked failed.
+        fn solve(flow: *Self, gpa: Allocator, context: anytype, foretold: usize) Allocator.Error!void {
             const system = context.system;
             const site = context.site;
             const plane = flow.x.len - flow.lane_count;
@@ -455,7 +471,13 @@ pub fn Flow(comptime T: type) type {
                 verdict.* = .converged;
                 flow.state.restart(lane, context.accuracy.itl4);
             }
+            // The last point is what devices are limited from: a guess past a junction's knee would come back a thermal voltage an iteration.
             assembly.seedLimits(context.circuit, context.layout, &flow.stage, flow.x, context.pool);
+            var tested: newton.Options = .of(context.accuracy);
+            if (foretold > 0) {
+                ahead.guess(flow.orbit[0 .. foretold * plane], system.voltage, context.accuracy, unknowns);
+                tested.first_counts = true;
+            }
             probe.end(restarted, site.io, site.ledger, site.worker, site.query, .step_control, flow.lane_count);
             const step: T.Companion = .{ .weights = flow.weights, .jacobian_step = flow.jacobian_step, .history = flow.history };
             for (0..context.accuracy.itl4) |iteration| {
@@ -472,7 +494,7 @@ pub fn Flow(comptime T: type) type {
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, flow.lane_count);
                 const converged = probe.begin(site.io, site.ledger);
                 assembly.limitedLanes(context.circuit, context.layout, &flow.stage, flow.state.limited);
-                newton.accept(&flow.state, unknowns, flow.rhs, system.voltage, .of(context.accuracy), context.pool, context.width);
+                newton.accept(&flow.state, unknowns, flow.rhs, system.voltage, tested, context.pool, context.width);
                 flow.refuseUnbalanced(context, @intCast(iteration + 1));
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, flow.lane_count);
             }
