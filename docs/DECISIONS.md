@@ -7848,7 +7848,7 @@ so the bench, the driver and the tests of the core have the circuits they build;
 | `mcnc_opampal` | 183 | 119 | 1,011, 1,011 | 1.6 | 1.667 | 1.667 |
 | `jge` | 568 | 321 | 5,403, 5,403 | 1.3 | | 9e-13 apart |
 | a flash converter; a converter with 0.5 ohm between its cells; logic; layouts | | | | 1.0 | | the same bytes |
-7,000 drawn arrays (`research/repeats/drawn.py`: every kind of element, odd loads, data, nodes held, `uic`, six analyses), 4,804 folded, no fault. 4,781 agree at once: without time within 1e-5 of the largest value, in time within three times `reltol` or no further from a careful run than the whole one's own scatter. 19 do when both are asked at a
+7,000 drawn arrays (`research/repeats/drawn.py`: every kind of element, odd loads, data, nodes held, `uic`, six analyses), 4,804 folded, no fault. 4,781 agree at once: without time within 1e-5 of the largest value, in time within three times `reltol` or at most half as far again from a careful run as the whole one itself. 19 do when both are asked at a
 millionth of the tolerances from one operating point, with a few picoamperes into every node: BSIM4's charges jump by 2% where a channel's volts change sign, in ngspice too, so where a drain is level with its source a rounding of 1e-18 V decides, folded or whole. Four transients begin at another of their circuit's operating points and stay by it as the whole circuit begun there does: of a circuit
 that has several the ladder may find another where a rounding differs. The bytes are the same at 1, 4 and 16 threads.
 *What in it is independent:* the look is one core's, 5 to 30 M instructions; the run behind it is cut as any other's, over fewer elements. *On a card:* the same factor before the first launch.
