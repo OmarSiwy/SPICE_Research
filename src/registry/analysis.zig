@@ -153,6 +153,12 @@ pub const Strayed = struct {
     share: f64 = 0,
     /// A step of its own transient did not converge: nothing was compared.
     unsolved: bool = false,
+    /// What a small push of the period grows by in one, as a natural logarithm; zero where it lasts (DECISIONS P25).
+    growth: f64 = 0,
+    /// The unknown that the push moves most, and the one that goes the other way, or `.none`.
+    moved: [2]core.UnknownId = .{ .none, .none },
+    /// Whether it comes back turned over: what repeats is then two periods long.
+    doubles: bool = false,
 
     /// From here on the period does not stand: its samples are too few.
     pub const told = 3e-3;

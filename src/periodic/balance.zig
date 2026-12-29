@@ -34,6 +34,7 @@
 //!     - `pub fn deinit(balance: *Self, gpa: Allocator) void`
 //!     - `pub fn solve(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold) Allocator.Error!Result`
 //!     - `pub fn solution(balance: *const Self) []const f64`
+//!     - `pub fn growing(balance: *Self, gpa: Allocator, context: anytype, period: f64) Allocator.Error!?lasting.Growing`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -52,6 +53,8 @@ const Eights = @import("eights.zig").Eights;
 const Islands = @import("islands.zig").Islands;
 const Rows = @import("rows.zig").Rows;
 const marching = @import("march.zig");
+const lasting = @import("lasting.zig");
+const sparse_lu = solver.linear.sparse_lu;
 const Phase = steady.shooting.Phase;
 const waveform = core.circuit.waveform;
 
@@ -231,6 +234,38 @@ pub fn Balance(comptime T: type) type {
         /// The samples after Newton's last step.
         pub fn solution(balance: *const Self) []const f64 {
             return balance.x[0..balance.derived.len];
+        }
+
+        /// The push that grows about the period of `period` seconds that `solve` found, or null where it lasts, as far as its samples tell
+        /// (`lasting.zig`). A factor a sample, one for all in a linear circuit, is made in the place of the conductances, which end with
+        /// it: nothing but `solution` may follow. Errors: `OutOfMemory`.
+        pub fn growing(balance: *Self, gpa: Allocator, context: anytype, period: f64) Allocator.Error!?lasting.Growing {
+            const samples: usize = balance.sample_count;
+            const lanes: usize = if (context.circuit.isLinear()) 1 else samples;
+            const weight = 2 * @as(f64, @floatFromInt(samples)) / period;
+            const site = context.site;
+            const factored = probe.begin(site.io, site.ledger);
+            for (context.system.capacitance_slots, 0..) |slot, from| {
+                for (balance.planes.jacobian[slot * samples ..][0..samples], balance.planes.capacitance[from * samples ..][0..samples]) |*into, farads| into.* += weight * farads;
+            }
+            const slots = balance.planes.jacobian.len / samples;
+            if (lanes == 1) for (0..slots) |slot| {
+                balance.planes.jacobian[slot] = balance.planes.jacobian[slot * samples];
+            };
+            var numeric: sparse_lu.Numeric = try .init(gpa, @intCast(lanes));
+            defer numeric.deinit(gpa);
+            const pairs = try sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &numeric, balance.planes.jacobian[0 .. slots * lanes], .of(context.accuracy), gpa, context.pool, context.width);
+            probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
+            return lasting.growing(gpa, context, .{
+                .count = @intCast(samples),
+                .last = @intCast(lanes - 1),
+                .numeric = &numeric,
+                .capacitance = balance.planes.capacitance,
+                .entry_stride = samples,
+                .place_stride = 1,
+                .weight = weight,
+                .opening = weight,
+            }, balance.autonomous);
         }
 
         // ---- private ----

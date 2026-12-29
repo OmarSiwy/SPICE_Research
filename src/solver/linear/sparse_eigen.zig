@@ -23,6 +23,7 @@
 //! - `pub const infinite_share`: how far beyond the nearest a shift sees.
 //! - `pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, out: []std.math.Complex(f64), pool: *exec.Pool, width: exec.Width) Error!usize`
 //! - `pub fn inner(a: []const f64, b: []const f64) f64`
+//! - `pub fn vectorOf(h: []const f64, room: usize, size: usize, mu: Complex, before: ?[]Complex, y: []Complex) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -281,31 +282,12 @@ pub fn inner(a: []const f64, b: []const f64) f64 {
     return sum;
 }
 
-// ---- private ----
-
-/// The eigenvalues of the leading `size` rows of `h`, `room` wide.
-fn eigenvaluesOf(gpa: Allocator, h: []const f64, room: usize, size: usize, out: []Complex) Error!void {
-    const copy = try gpa.alloc(f64, size * size + 2 * size);
-    defer gpa.free(copy);
-    for (0..size) |row| @memcpy(copy[row * size ..][0..size], h[row * room ..][0..size]);
-    dense_eigen.ofHessenberg(copy[0 .. size * size], size, copy[size * size ..][0..size], copy[size * size + size ..]) catch return error.NoConvergence;
-    for (out, copy[size * size ..][0..size], copy[size * size + size ..]) |*value, re, im| value.* = .init(re, im);
-}
-
-/// The share of `mu`'s vector in the last direction: `|y_last| / |y|`.
-fn lastOf(gpa: Allocator, h: []const f64, room: usize, size: usize, mu: Complex) Allocator.Error!f64 {
-    const y = try gpa.alloc(Complex, size);
-    defer gpa.free(y);
-    vectorOf(h, room, size, mu, null, y);
-    return y[size - 1].magnitude();
-}
-
 /// The unit vector `y` of `mu` in the subspace, by Hyman's recurrence from its
 /// last entry up, scaled as it grows. After a vector `before` of other values, the
 /// next of their chain: `(H - mu) y = before`, a divided difference of the vectors
 /// by their values. It has a direction of its own where the vectors themselves
 /// have not, as those of four equal stages. Scales `before`.
-fn vectorOf(h: []const f64, room: usize, size: usize, mu: Complex, before: ?[]Complex, y: []Complex) void {
+pub fn vectorOf(h: []const f64, room: usize, size: usize, mu: Complex, before: ?[]Complex, y: []Complex) void {
     y[size - 1] = .init(if (before == null) 1 else 0, 0);
     var row = size - 1;
     while (row > 0) : (row -= 1) {
@@ -326,6 +308,25 @@ fn vectorOf(h: []const f64, room: usize, size: usize, mu: Complex, before: ?[]Co
     for (y) |value| total += value.re * value.re + value.im * value.im;
     const scale = 1 / @sqrt(total);
     for (y) |*value| value.* = .init(value.re * scale, value.im * scale);
+}
+
+// ---- private ----
+
+/// The eigenvalues of the leading `size` rows of `h`, `room` wide.
+fn eigenvaluesOf(gpa: Allocator, h: []const f64, room: usize, size: usize, out: []Complex) Error!void {
+    const copy = try gpa.alloc(f64, size * size + 2 * size);
+    defer gpa.free(copy);
+    for (0..size) |row| @memcpy(copy[row * size ..][0..size], h[row * room ..][0..size]);
+    dense_eigen.ofHessenberg(copy[0 .. size * size], size, copy[size * size ..][0..size], copy[size * size + size ..]) catch return error.NoConvergence;
+    for (out, copy[size * size ..][0..size], copy[size * size + size ..]) |*value, re, im| value.* = .init(re, im);
+}
+
+/// The share of `mu`'s vector in the last direction: `|y_last| / |y|`.
+fn lastOf(gpa: Allocator, h: []const f64, room: usize, size: usize, mu: Complex) Allocator.Error!f64 {
+    const y = try gpa.alloc(Complex, size);
+    defer gpa.free(y);
+    vectorOf(h, room, size, mu, null, y);
+    return y[size - 1].magnitude();
 }
 
 /// Larger first; a pair's halves together, the lower first.

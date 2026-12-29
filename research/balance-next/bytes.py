@@ -48,11 +48,12 @@ def judged(case):
         return name, a[0], b[0], a[1] == b[1], clean(a[2]) == clean(b[2]) and a[3] == b[3], len(a[1]) > 300, (clean(a[2]), clean(b[2]))
 
 
-rows, off, none = [], 0, 0
-with concurrent.futures.ThreadPoolExecutor(5) as pool:
-    for name, a, b, same, said, answered, words in pool.map(judged, every()):
-        rows.append(b / a); off += not (same and said); none += not answered
-        print(f"{name[:60]:60} {a/1e6:10.1f} {b/1e6:10.1f} {b/a:7.4f} {'same' if same else 'OTHER BYTES'} {'' if said else 'OTHER WORDS'} {'' if answered else 'no answer'}", flush=True)
-        if not said: print("   A", words[0][-300:], "\n   B", words[1][-300:])
-print(f"{len(rows)} compared, {off} different, {none} without an answer; instructions {statistics.median(rows):.4f} on the median, {min(rows):.4f} to {max(rows):.4f}")
-sys.exit(off > 0)
+if __name__ == "__main__":
+    rows, off, none = [], 0, 0
+    with concurrent.futures.ThreadPoolExecutor(5) as pool:
+        for name, a, b, same, said, answered, words in pool.map(judged, every()):
+            rows.append(b / a); off += not (same and said); none += not answered
+            print(f"{name[:60]:60} {a/1e6:10.1f} {b/1e6:10.1f} {b/a:7.4f} {'same' if same else 'OTHER BYTES'} {'' if said else 'OTHER WORDS'} {'' if answered else 'no answer'}", flush=True)
+            if not said: print("   A", words[0][-300:], "\n   B", words[1][-300:])
+    print(f"{len(rows)} compared, {off} different, {none} without an answer; instructions {statistics.median(rows):.4f} on the median, {min(rows):.4f} to {max(rows):.4f}")
+    sys.exit(off > 0)

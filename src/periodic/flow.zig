@@ -41,6 +41,7 @@
 //!     - `pub fn period(flow: *Self, gpa: Allocator, context: anytype, starts: []const f64, periods: []const f64) Allocator.Error!void`
 //!     - `pub fn carry(flow: *Self, context: anytype, periods: []const f64, by: []const f64, stretch: []const f64, moves: bool) []const f64`
 //!     - `pub fn point(flow: *const Self, step: usize) []const f64`
+//!     - `pub fn growing(flow: *const Self, gpa: Allocator, context: anytype, lane: usize, length: f64, autonomous: bool) Allocator.Error!?lasting.Growing`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -58,6 +59,7 @@ const companion = solver.integrate.companion;
 const published = solver.integrate.published;
 const waveform = core.circuit.waveform;
 const ahead = @import("ahead.zig");
+const lasting = @import("lasting.zig");
 
 /// TR-BDF2's stage point, as a share of the step: with it both stages weigh `C` alike.
 const gamma: f64 = 2.0 - std.math.sqrt2;
@@ -338,6 +340,28 @@ pub fn Flow(comptime T: type) type {
             assert(step <= flow.steps);
             const plane = flow.x.len - flow.lane_count;
             return flow.orbit[step * plane ..][0..plane];
+        }
+
+        /// The push that grows about lane `lane`'s last `period`, `length` seconds long, or null where it lasts, as far as its steps tell (`lasting.zig`): by the
+        /// factors that `carry` reads, the opening one, of a step shorter by its share, among them. Errors: `OutOfMemory`. Asserts a mapped flow.
+        pub fn growing(flow: *const Self, gpa: Allocator, context: anytype, lane: usize, length: f64, autonomous: bool) Allocator.Error!?lasting.Growing {
+            const map = &flow.map.?;
+            assert(lane < flow.lane_count);
+            const c_plane = flow.planes.capacitance.len;
+            // The stage before the first step has a matrix of its own, which a linear circuit's first step shares.
+            const first = map.placeOf(1);
+            return lasting.growing(gpa, context, .{
+                .count = flow.steps,
+                .last = @intCast(map.placeOf(flow.steps) - first),
+                .numeric = &map.numeric,
+                .lane = @intCast(first * flow.lane_count + lane),
+                .lane_stride = flow.lane_count,
+                .capacitance = map.capacitances[(first + 1) * c_plane + lane ..],
+                .entry_stride = flow.lane_count,
+                .place_stride = c_plane,
+                .weight = flow.weightOf(length, 1),
+                .opening = flow.weightOf(length, gamma),
+            }, autonomous);
         }
 
         // ---- private ----

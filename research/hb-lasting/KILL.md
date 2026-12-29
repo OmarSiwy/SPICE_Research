@@ -37,3 +37,11 @@ For the list `g-fooled.txt` is the truth, as the lead has it: its transient begi
 3. No answer moves by a byte and none is refused, on the 236 decks at one and four threads. A warning names the node or the pair that grows, the factor a period, and what to do.
 4. **Cost,** instructions less the reading and the operating point: at most a quarter of the analysis's own on the median of the 236 decks, never over once. The same words at 1, 3 and 16 threads.
 5. The same for `.pss` of 256 steps on the list's circuits: at least nine in ten of its answers that part are told, none that lasts.
+
+# One correction of the way, 29 December 2026, before any run that decides; the lines are unchanged
+
+**An existing test accused the first program** (`tests/frontend/periodic.zig`, a band of noise: a hold, a tank of Q 10 and a slow RC behind amplifiers; all of it lasts), which none of the 1,300 trial answers had done. In a row of stages where each hears the one before alone, a push comes through larger and larger and then is gone:
+the map is far from normal, and Arnoldi gives values that are none long before it is done. Of 3,000 rows drawn at random, each of which lasts by construction, one start accuses 1,912 (`twice.py`); with a tolerance of 1e-9 and a scale of the state still 174, among them all rows of equal stages, whose values rounding itself moves.
+*So a value over one is asked twice,* from two starts, each solved to 1e-5 of its distance from one, and is one only where the two agree to 1e-4 of that. 0 of the 3,000 are accused, and none of the 409 of the trial that grow is lost. A period that lasts pays nothing; one that does not, twice 1 to 6 products. At most 16 products a start, not 24.
+**Rows of stages are drawn too** (`judge.py`): one-way stages behind a drive, some of them switched, with gains of 0.1 to 1,000 a stage. They count for line 2.
+A node with a charge and nothing else on it had been left out of the state by the trial as well: the first test by hand found that.
