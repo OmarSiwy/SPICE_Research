@@ -1,0 +1,25 @@
+clocked pair                                            5 periods, stops at    2  sources repeat; off 1.1e-04 at v(t), by the bend 1.9e-04 at v(ip); last move 1.9e-12; from the careful run the full one is 1.4e-03 off, the stopped one 1.3e-03
+clocked pair                                           20 periods, stops at    2  sources repeat; off 1.1e-04 at v(t), by the bend 1.9e-04 at v(ip); last move 1.9e-12; from the careful run the full one is 1.4e-03 off, the stopped one 1.3e-03
+Gilbert cell                                            5 periods, stops at    2  sources repeat; off 5.0e-05 at v(on), by the bend 3.8e-06 at v(on); last move 4.2e-11; from the careful run the full one is 8.6e-04 off, the stopped one 8.5e-04
+Gilbert cell                                           20 periods, stops at    2  sources repeat; off 5.0e-05 at v(on), by the bend 3.8e-06 at v(on); last move 4.2e-11; from the careful run the full one is 8.6e-04 off, the stopped one 8.5e-04
+slow bias: 100 periods through a coupling capacitor     5 periods, stops at    4  sources repeat; off 4.8e-05 at v(d), by the bend 4.8e-05 at v(d); last move 7.7e-03; from the careful run the full one is 2.2e-05 off, the stopped one 5.5e-05
+slow bias: 100 periods through a coupling capacitor    20 periods, stops at   19  sources repeat; off 4.1e-05 at v(d), by the bend 4.1e-05 at v(d); last move 6.6e-03; from the careful run the full one is 2.2e-05 off, the stopped one 4.9e-05
+slow bias: 100 periods through a coupling capacitor   200 periods, stops at  192  sources repeat; off 5.6e-05 at v(d), by the bend 5.6e-05 at v(d); last move 1.2e-03
+the same with its bias off by 50 mV at the start        5 periods, stops at    5  sources repeat; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 2.4e+00
+the same with its bias off by 50 mV at the start       20 periods, stops at   20  sources repeat; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 2.1e+00
+the same with its bias off by 50 mV at the start      200 periods, stops at  200  sources repeat; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 3.4e-01
+beat: a second tone at 101 MHz                          5 periods, stops at    5  sources do NOT repeat: never stopped; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 1.5e+01
+beat: a second tone at 101 MHz                         20 periods, stops at   20  sources do NOT repeat: never stopped; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 1.3e+01
+half the tone: a sine of 50 MHz beside it               5 periods, stops at    5  sources do NOT repeat: never stopped; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 2.1e+02
+half the tone: a sine of 50 MHz beside it              20 periods, stops at   20  sources do NOT repeat: never stopped; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 4.5e+01
+a pulse that comes in period 15                         5 periods, stops at    2  sources do NOT repeat: never stopped; off 1.7e-06 at v(d), by the bend 4.1e-08 at v(d); last move 1.1e-11; from the careful run the full one is 3.2e-05 off, the stopped one 3.2e-05
+a pulse that comes in period 15                        20 periods, stops at    2  sources do NOT repeat: never stopped; off 1.2e+00 at v(d), by the bend 1.2e+00 at v(d); last move 1.1e-11; from the careful run the full one is 1.4e-05 off, the stopped one 1.2e+00
+an oscillator beside it that starts by itself           5 periods, stops at    5  sources repeat; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 8.3e+02
+an oscillator beside it that starts by itself          20 periods, stops at   20  sources repeat; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 4.3e+01
+the same, beside and not coupled                        5 periods, stops at    5  sources repeat; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 7.9e+02
+the same, beside and not coupled                       20 periods, stops at   20  sources repeat; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 5.8e+01
+a weak oscillator that grows from 1e-10 V               5 periods, stops at    2  sources repeat; off 1.9e-06 at v(d), by the bend 1.9e-07 at v(x); last move 2.4e-04; from the careful run the full one is 3.2e-05 off, the stopped one 3.2e-05
+a weak oscillator that grows from 1e-10 V              20 periods, stops at    2  sources repeat; off 3.2e-02 at v(x), by the bend 5.4e-02 at v(x); last move 2.4e-04; from the careful run the full one is 2.8e+00 off, the stopped one 2.8e+00
+a weak oscillator that grows from 1e-10 V              60 periods, stops at   60  sources repeat; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 5.9e+02
+self-heating: a thermal node of 1,000 periods           5 periods, stops at    5  sources repeat; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 7.7e-01
+self-heating: a thermal node of 1,000 periods          20 periods, stops at   20  sources repeat; off 0.0e+00 at v(v), by the bend 0.0e+00 at v(v); last move 7.5e-01

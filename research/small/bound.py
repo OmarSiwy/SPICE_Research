@@ -11,7 +11,9 @@ for line in open(asked[0]):
     f = line.rstrip("\n").split("\t")
     walls.setdefault(f[0], {})[f[1]] = f
 rows = [line.rstrip("\n").split("\t") for line in open(asked[1])][1:]
-ways = {"as it is": (0, 1), "start": (1, 1), "loop / 2": (0, 0.5), "loop / 3": (0, 1 / 3), "loop / 5": (0, 0.2), "start, loop / 2": (1, 0.5), "start, loop / 3": (1, 1 / 3), "start, loop / 5": (1, 0.2), "start, loop / 10": (1, 0.1), "start, no loop": (1, 0)}
+ways = {"as it is": (0, 1, 1), "start": (1, 1, 1), "loop / 2": (0, 0.5, 0.5), "loop / 3": (0, 1 / 3, 1 / 3), "loop / 5": (0, 0.2, 0.2), "start, loop / 2": (1, 0.5, 0.5), "start, loop / 3": (1, 1 / 3, 1 / 3), "start, loop / 5": (1, 0.2, 0.2), "start, loop / 10": (1, 0.1, 0.1), "start, no loop": (1, 0, 0),
+        # Apart: the pull, the factor and the solve, which a flat list takes, and the passes of a step.
+        "start, list .3": (1, 0.3, 1), "start, passes .5": (1, 1, 0.5), "list .3, passes .5": (1, 0.3, 0.5), "list .3, passes .3": (1, 0.3, 0.3)}
 import race
 known = race.record()
 passed, harnessed, under, shown = dict.fromkeys(ways, 0), dict.fromkeys(ways, 0), 0, []
@@ -26,10 +28,10 @@ for f in rows:
     else:
         ours, rival = known[name][0] * 1e6 - HARNESS, known[name][1] * 1e6 - HARNESS; check = 1300
     model, frames, other = float(f[6]), sum(map(float, f[7:10])), float(f[10])
-    share = frames / (model + frames + other)
+    share = frames / (model + frames + other); core = share * (float(f[7]) + float(f[8])) / frames if frames else 0
     row = []
-    for way, (start, loop) in ways.items():
-        t = ours - start * START - (ours - check) * share * (1 - loop) * (int(f[1]) <= MOST)
+    for way, (start, core_left, passes_left) in ways.items():
+        t = ours - start * START - (ours - check) * (core * (1 - core_left) + (share - core) * (1 - passes_left)) * (int(f[1]) <= MOST)
         passed[way] += rival / t >= 3
         harnessed[way] += (rival + HARNESS) / (t + HARNESS) >= 3
         gains[way].append(rival / t)

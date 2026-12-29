@@ -1,0 +1,7 @@
+four_amplifier_10000     1 threads, least of 5: today 1.038 s, 188 MB; columns 0.994 s, 27 MB; one evaluation 0.603 s, 27 MB; and the parabola 0.562 s, 27 MB
+four_amplifier_10000     2 threads, least of 5: today 0.605 s, 188 MB; columns 0.548 s, 28 MB; one evaluation 0.348 s, 27 MB; and the parabola 0.317 s, 27 MB
+four_amplifier_10000     4 threads, least of 5: today 0.455 s, 188 MB; columns 0.412 s, 28 MB; one evaluation 0.273 s, 27 MB; and the parabola 0.266 s, 28 MB
+four_amplifier_10000     8 threads, least of 5: today 0.395 s, 188 MB; columns 0.348 s, 27 MB; one evaluation 0.241 s, 27 MB; and the parabola 0.250 s, 27 MB
+four_amplifier_100000    4 threads, least of 2: today 4.691 s, 1610 MB; columns 4.147 s, 140 MB; one evaluation 2.739 s, 140 MB; and the parabola 2.675 s, 140 MB
+four_amplifier_100000    8 threads, least of 2: today 3.230 s, 1612 MB; columns 2.652 s, 140 MB; one evaluation 1.680 s, 140 MB; and the parabola 1.765 s, 142 MB
+DISTURBED on 0-15 (others: 371% of a core): void; work of another project: 94%; work of another project: 10%; .claude-unwrapp in ts/Projects/Ongoing/spice-work/claude/work/cc-build-periodic: 2%

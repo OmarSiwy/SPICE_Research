@@ -1,0 +1,7 @@
+four_amplifier_10000     1 threads, least of 5: today 0.995 s, 188 MB; columns 0.950 s, 27 MB; one evaluation 0.578 s, 27 MB; and the parabola 0.535 s, 27 MB
+four_amplifier_10000     2 threads, least of 5: today 0.597 s, 188 MB; columns 0.548 s, 27 MB; one evaluation 0.345 s, 27 MB; and the parabola 0.315 s, 28 MB
+four_amplifier_10000     4 threads, least of 5: today 0.455 s, 188 MB; columns 0.427 s, 28 MB; one evaluation 0.241 s, 28 MB; and the parabola 0.204 s, 27 MB
+four_amplifier_10000     8 threads, least of 5: today 0.403 s, 188 MB; columns 0.347 s, 27 MB; one evaluation 0.246 s, 27 MB; and the parabola 0.249 s, 28 MB
+four_amplifier_100000    4 threads, least of 2: today 4.790 s, 1610 MB; columns 4.142 s, 140 MB; one evaluation 2.895 s, 139 MB; and the parabola 2.677 s, 140 MB
+four_amplifier_100000    8 threads, least of 2: today 3.064 s, 1612 MB; columns 2.500 s, 142 MB; one evaluation 1.804 s, 142 MB; and the parabola 1.695 s, 142 MB
+DISTURBED on 0-15 (others: 147% of a core): void; work of another project: 100%; work of another project: 4%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 3%

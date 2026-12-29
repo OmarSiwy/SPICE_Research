@@ -36,7 +36,7 @@ DEFAULTS = {"reltol": 1e-3, "vntol": 1e-6, "abstol": 1e-12, "chgtol": 1e-14}
 A = ("bypass=none", "published=linearised", "linear=sparse_lu")
 ARMS = {"A": A, "B": ("bypass=none", "published=updated", "linear=sparse_lu"), "C": ("bypass=budget", "published=updated", "linear=sparse_lu"),
         "D": ("bypass=budget", "published=updated", "linear=held_factor"), "default": (), "care": A}
-PAIRS, JOBS, SLOW, LIMIT, CARE = 60, 12, 5.0, 300, 8
+PAIRS, JOBS, SLOW, LIMIT, CARE = 60, 12, 5.0, int(os.environ.get("LIMIT", 300)), 8    # a machine that halts its jobs for a timing asks for more
 SCALES = [.999 + .002 * k / (PAIRS - 1) for k in range(PAIRS)]
 
 
