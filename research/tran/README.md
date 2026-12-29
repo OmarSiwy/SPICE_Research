@@ -24,6 +24,21 @@ BSIM4's, 517 cycles a transistor at eight lanes, is at some three times the floo
 - Published: Korobkov, Agarwal and Venkateswaran, Efficient FinFET Device Model Implementation for SPICE Simulation, IEEE TCAD 34(10), 2015, 1696 to 1699, doi 10.1109/TCAD.2015.2424956 (abstract alone read): a compiler and computer algebra on BSIM-CMG's equations, up to 72% less simulation time; it is what VerA's kernels do.
   The neural networks fitted to BSIM-CMG (SISPAD 2024, paper 10, doi 10.1109/SISPAD62626.2024.10733248, read; 30 to 40 times its Verilog-A) are another model, with other answers.
 
+**After the three were built** (29 December 2026, main 6b53facc and `build-finfet`; cycles a transistor an iteration over the whole run, one core, by samples; another project had six cores, so read the shares, not the last digit):
+
+| | paper's 4,000, before | after | logic 1k, before | after | ring 1k, after | sampler 1k, after |
+|---|---|---|---|---|---|---|
+| all | 2,826 | 735 | 2,590 | 1,063 | 927 | 1,203 |
+| kernel, in time | 2,044 | 149 | 1,923 | 361 | 416 | 622 |
+| kernel, at rest | 488 | 305 | 134 | 87 | 152 | 55 |
+| replay around it: test, carry, learn | 0 | 103 | 0 | 184 | 183 | 299 |
+| assembly | 111 | 81 | 140 | 86 | 82 | 99 |
+| factor and solve | 69 | 46 | 315 | 282 | 48 | 60 |
+| step control | 59 | 26 | 29 | 28 | 21 | 38 |
+| the rest | 56 | 25 | 51 | 36 | 24 | 30 |
+
+On the paper's chains the largest piece left is the operating point: its iterations evaluate every transistor, for nobody may sleep there. On logic it is the kernel in time and then the factor.
+
 ## 3. For nothing
 
 On 19 BSIM4 circuits 22 to 76% of the evaluations, 52% on the median, would have stayed inside replay's own budget on the old line; on seven of FinFETs 32 to 53% (`trace.patch`, `trace.py`, `logs/trace.txt`). Refused steps are at most 1.4% where replay runs.

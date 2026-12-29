@@ -191,6 +191,11 @@ pub fn hostSolve(host: *const Host, features: *const Features) ?f64 {
 /// circuit the answer is one thread, unmeasured.
 pub fn bestThreads(host: *const Host, features: *const Features) Threads {
     var best: Threads = .{ .count = 1, .measured = false };
+    // Few machine files have a scaling row; without one no price is looked up among the rows.
+    const scales = for (host.models) |rows| {
+        if (rows.scaling.len > 0) break true;
+    } else host.factor.scaling.len > 0;
+    if (!scales) return best;
     var best_cost = threadCost(host, features, 1);
     for (features.models) |*model| {
         for (modelPrice(host, model).scaling) |row| considerThreads(host, features, row.threads, &best, &best_cost);
