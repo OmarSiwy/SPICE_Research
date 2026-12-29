@@ -11,6 +11,18 @@ The packages are cut by the files they touch, so all five are built at the same 
 | **`build-runs`** | `src/frontend/runs.zig`, `template.zig`, the session that takes new cards | 1. the price that `run-beside` leans on: a point with all its slopes, measured 2. `run-beside` for `.mc`, `.step`, corners 3. the slopes of a search | 1: under 2.2 runs, or the search's part is dropped 2: a run hangs on the nominal one alone; the same bytes at 1, 4 and 16 threads; 5 times fewer instructions at rest |
 | **`unlike-transistors`** | `src/device/`, `src/core/circuit.zig`, `src/vera/`, `src/frontend/{cards,elaborate,place}.zig` | part 2: transistors of one kernel and unlike cards in one vector | `logic_10k` with every width its own at most 4.4 G instructions, alike circuits their bytes and within 0.5% |
 
+**Where it stands, 29 December 2026, 05:30, `main` 1cc14f34:** what each part promised and what came is in `docs/research/INDEX.md`, "Built from these paths".
+
+| Package | On `main` | Left |
+|---|---|---|
+| `build-periodic` | all, ended | nothing |
+| `build-reduced` | all, ended: the start without wires, the fold, the fold of periods | nothing |
+| `unlike-transistors` | all, ended | nothing |
+| `build-small` | parts 1 to 3 and the passes of a step in fewer instructions (SC25), ended | part 4, `small-flat`: a second path, waits for the owner's word |
+| `build-runs` | the runs beside the nominal one, cards that keep the words that move, slopes at the frequencies they are read at | how far slopes are off; rows 2, 6, 7, 11, 15 below |
+
+One trial beside them: `trial-budget-guess`, whether two pieces that leave-one-out found to gain nothing on the mean may leave `main` (`research/leave-one-out/README.md`).
+
 **The owner's rule in the code** ("whatever can run in parallel due to independency will run in parallel"): sixteen loops that break it, by gain over lines, `research/parallel/RULE.md`. Each goes to the package that has the file, behind its first parts:
 
 | Rows there | Package |
@@ -34,7 +46,7 @@ Each of these shows the same bytes at 1, 3 and 16 threads and at least half of i
 
 **After these:** `run-lanes`, `hb-fast`, `small-static`; prototypes of `fs-ask`, `search-surface`, `hb-look`, `small-lanes`; and what the list of serial loops over independent work brings (`research/parallel/RULE.md`).
 
-**Speed is judged on parts that are not equal** (28 December, FO1): a circuit of equal parts runs as a few elements, so it says nothing of an engine's work. Whoever makes an analysis faster shows it on the `_unlike` twins of the suite, on logic with a width each, on layouts; for `.hb` and `.pss` too, which `build-reduced` folds next.
+**Speed is judged on parts that are not equal** (28 December, FO1): a circuit of equal parts runs as a few elements, so it says nothing of an engine's work. Whoever makes an analysis faster shows it on the `_unlike` twins of the suite, on logic with a width each, on layouts; for `.hb` and `.pss` too, which fold since 1cc14f34.
 
 **Behind them, the measurement once more, with one program:** no table mixes two of ours. 1. The rows of `research/final` (`final.sh`, runs of milliseconds timed bare). 2. The suite against ngspice, Xyce and VACASK, equal circuits, their unlike twins, the circuits at equal error and the small decks: `spice-work/suite-clock-final/run.sh <our program> <until, ddHHMM>`, some three hours on a quiet machine by its own estimate; the log ends with `EVERYTHING DONE`. 3. `python3 docs/paper/draft/suite.py take` on `suite-bench` fills the paper's table and stops where two programs of ours stand in it. The paper waits for this.
 
@@ -42,5 +54,6 @@ Each of these shows the same bytes at 1, 3 and 16 threads and at least half of i
 - *Headlines of `research/final`:* `logic_10k_awake` 52 (10,002 elements run as 10), `asap7_4000` 15.6 and `asap7_1000` 4.1 (both as 377: `chain.py cut=125` makes the chain of equal pieces; their `_right` rows are the same circuits). None of `logic_10k`, `drawn_10k`, `drawn_10k_2ns`, `pll`, `pll_settled`, `grid_1m`, `ibmpg6`, `layout_rw`.
 - *The coverage table's rows (`all`):* 15 of 159: `logic_10k_awake` 52.6, `sram_10k` 39.6, `finfet_sram` 37.8, `sram_1k` 10.8, `clock_tree` 10.5, `ring_10k` 10.5, `sense_amp_column` 7.9, `crowd` 5.9, `filter_bank_1k.ac` 3.6, `ram2k` 2.8, `pll_1k` 2.6, `sram_100` 2.2, `jge` 1.7, `mcnc_opampal` 1.6, `ring_1k` 1.5.
 - *The suite's equal circuits of size, as 9 to 23 elements,* at 100, 1,000, 10,000 and 100,000 devices: `tran_clock_tree` 5.5, 29, 64, 69; `dc_clock_tree` 2.3, 7.0, 10.6, 11.3; and from 1,000 on `four_amplifier` 15, 35, 39; `noise_amplifier` 4.7, 6.0, 6.2; `sp_amplifier` 3.9, 4.9, 5.0; `ac_amplifier` 3.4, 4.0, 4.2; `tf_amplifier` 3.2, 4.0, 4.2. `bench.py`'s `clock_tree` and `amplifier` are the same circuits, not run by themselves here. A curve over size drawn on these shows reading, writing and the fold.
-- *Not folded there:* every `_unlike` twin, and `hb_amplifier`, `op_power_grid`, `pz_rc_line`, `sens_divider`. So the twins are what measures the engine.
+- *Folds since 1cc14f34:* `hb_amplifier`, 29, 71 and 84 times at 1,000, 10,000 and 100,000 devices.
+- *Not folded there:* every `_unlike` twin, and `op_power_grid`, `pz_rc_line`, `sens_divider`. So the twins are what measures the engine.
 - *The suite's 1,101 other decks:* two, `stress/scaling_parallel_inverters_100` 26 and `_2000` 126.
