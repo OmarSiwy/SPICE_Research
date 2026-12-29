@@ -309,10 +309,54 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 
 ### hb-four .four answered by a periodic solve: DISCARDED
 
+**2026-12-28, evening.** Stands. What it left open, a transient that has settled and goes on, is [four-stop](#four-stop-a-transient-that-repeats-itself-is-not-run-to-its-end-open-the-owner-decides): it answers the deck's own question.
+
 - **What it is.** `.four` reads the last period of the deck's own `.tran`.
 - **Reasoning.** The transient is part of what the deck asks for: its waves are saved, and what is analysed is that period, settled or not. A periodic solve gives what an endless run would. On the suite's amplifiers the two agree to 0.0043 of the tolerance, since five periods settle them; behind a filter of ten periods they would not, and nothing in the deck says which it is. And the gain is under 4 times where it is right.
 - **Improve or reopen.** None. The guide may name `.hb` beside `.four`.
 - **Evidence.** counted, `research/balance/logs/today-pss.txt`.
+
+### four-bend The harmonics as integrals over the steps, each with its bend: TAKEN, planned
+
+- **What it is.** Today `.four` takes, as ngspice does, 200 samples on the lines between the points and sums them. In its place: on every step of the last period the line and a parabola on it, and the exact integral of that against each harmonic, a formula a step. The parabola's curvature is that of the three points about each end of the step, none across a corner of a source or a step where the integrator began anew at order 1: their mean where they agree within four times, the smaller where they have one sign, none where they differ in sign.
+- **Why the lines are the largest error.** A sine of n steps a period loses `(2 pi / n)^2 / 12` of itself between the points, harmonic k by k squared times that. An amplifier's own steps err by a thirtieth of it. And 200 samples fold the harmonics above 100 into the table: a pulse of 5 ns in 1 us comes out 1.5 times its size off, in ngspice too.
+- **Result, 28 December 2026** (`rules.py`, 37 circuits of 10 kinds, 0 to 9 of every node that swings, against a sixteenth of the step at a hundredth of the tolerances in both programs). The rule's own error, read on the careful wave at the run's points: **0.060, 0.034 and 0.037** of today's at 50, 100 and 200 steps on the mean over kinds, at worst 0.98. The run's whole error: 0.27, 0.18, 0.14; amplifiers 0.05, linear 0.03, mixers 0.12, logic 0.71, limiters 0.94. **Ours and ngspice's tables are equally far from the truth today,** to three digits on nearly every circuit.
+- **Where the whole error rises.** `BSIM4 switch on 100f`, 1.84 times at 50 and 100 steps: a transistor turns on inside one step and the wave at the points is 19 mV off, half a period long; the lines were off the other way and hid a part of it. No rule of the table's can mend a point. The first rule tried, cubics, fell by its line on this circuit (2.04).
+- **What it is worth in time.** At today's error at 200 steps an amplifier needs 50 (0.3 to 1.4 of that error up to 0.3 V of drive, 2.4 at 0.5 V), a mixer about 100, logic 170. The deck says the step, so the program may not take that by itself; the guide can say it, and [fs-ask](04a-steps-and-skipping.md#fs-ask-an-error-asked-for-found-on-the-first-of-many-runs-open) could.
+- **What changes for the user.** Every number of a `.four` table, by up to the error it has today: on the suite's amplifier harmonic 1 by 8e-5 of itself, harmonic 9 by seven thousandths. It then parts from ngspice's by as much, so tests that hold it against ngspice need the careful run as oracle, or ngspice with `polydegree=3`, which mends the lines and not the folding.
+- **Independent in it.** Steps and harmonics: lanes. 1,000 steps and ten harmonics are microseconds, so no cores and no card.
+- **Prior art.** K. S. Kundert, "Accurate Fourier analysis for circuit simulators", CICC 1994, 25-28, [doi](https://doi.org/10.1109/CICC.1994.379774) (title and record alone; the paper was not to be had), and US 5,610,847, claim 1: a polynomial fitted between samples of a simulator's output, each coefficient times the Fourier integral of its power of time, summed over the intervals; shown as "Expired - Lifetime" on 28 December 2026.
+- **To build.** Some 60 lines in `src/frontend/spectra.zig` for the 25 of `sample` and the sum; the corners come with the transient's result or are found again from the sources. `.fft` keeps its samples: it is defined by them.
+- **Evidence.** measured. `research/four-output/` `rules.py`, `rules_table.py`, `logs/rules-2.tsv`, `KILL.md` line B.
+
+### guess-period A step's guess from the point a period before: OPEN, prototype first
+
+- **What it is.** Newton starts a step from the unknowns at the same phase one period ago, moved by how the two periods part. It is the one thing a deck with a tone has that `.tran` alone does not.
+- **Result, 28 December 2026.** With [ground-row](04a-steps-and-skipping.md#ground-row-a-transistors-row-at-ground-has-no-budget-in-replay-taken-planned) and the early end on `four_amplifier_10000`: at 200 and 100 steps a period the parabola, which needs no memory, is as good or better (5.22 against 4.98 G, 3.01 against 2.65); at 50 and 25 steps the period wins by 1.32 and 1.35 (1.59 against 2.10 G). Without the early end 1.83 against 2.17 at 50.
+- **What it costs.** A period of every unknown: 18 MB at 100,000 devices and 50 steps, 71 at 200, beside a run that [kept-cards](11b-cpu-memory.md#kept-cards-the-reader-hands-a-transient-the-columns-its-cards-name-taken-planned) has brought to 140.
+- **When it is worth it.** Only with long steps, so after [four-bend](#four-bend-the-harmonics-as-integrals-over-the-steps-each-with-its-bend-taken-planned) has made 50 steps enough and decks use them. Its error was seen on that amplifier alone (`logs/together.txt`, unchanged), not on the kinds.
+- **Independent in it.** Every unknown: lanes, cores; on a card one more array read a step.
+- **Evidence.** measured. `research/four-output/`, `FOUR_PERIOD` of `trial.patch`, line E.
+
+### four-stop A transient that repeats itself is not run to its end: OPEN, the owner decides
+
+- **What it is.** A deck with `.four` runs some periods to settle and reads the last. Where every source repeats itself from here to the end and the state at the end of a period is the state at its start, all periods to come are the one just run, and it stands for the last. [hb-four](#hb-four-four-answered-by-a-periodic-solve-discarded) was closed because an endless run is another question than the deck's; this answers the deck's own, by a proof up to a tolerance.
+- **The rule tried.** Every node, end of a period against its start, over `reltol` of its swing in that period and `vntol`; times the periods left; times the growth from the period before; under 0.01. The sources are asked by formula, not by samples: a sine, a pulse or a table whose period divides the tone's, and past its delay.
+- **The bound and the count.** Of 37 circuits at 5 periods 21 stop after 2, one of them after 1: amplifiers, mixers, wires, switches; 0.4 of the run. At 20 periods 0.1, and nine more stop after 5 to 17. A circuit that has not settled is run to its end.
+- **How right.** The harmonics are off the full run's by 1e-13 to 5e-5, `clocked pair` by 1.1e-4. That one had come back to 2e-12 of its tolerance: against the careful run its full answer is 1.4e-3 off and the stopped one 1.3e-3, so what parts them is where the steps fall in the period.
+- **What was built to deceive it** (`stops.py`). *A slow bias* (a coupling capacitor of 100 periods) is stopped only when 4 of 5, 19 of 20, 192 of 200 periods have run, 5e-5 off; one that starts 50 mV away, never. *Self-heating of 1,000 periods:* never. *A beat* (101 beside 100 MHz) and *half the tone:* never, by the state and by the sources. *A pulse that comes in period 15:* the state says stop, the sources say no; without that question the table is 1.2 times its size off. **An oscillator that grows from 1e-10 V beside the driven part deceives it:** stopped at 2 of 20 periods, where the full run has it at some per cent. Nothing in the state shows it, and nothing cheap would.
+- **What the check costs.** One copy of the state and the swing of every node, three numbers an unknown (1 MB at 100,000 devices), under a thousandth of a step's instructions. Where no step ends on the period the state is read by a curve, good to 3e-4 of the tolerance at 187 steps a period and 0.005 at 62, and a mixer of sharp waves then does not stop (0.06 and 3), which is the safe side. No step is added.
+- **The choice.**
+
+| | What the user sees | For | Against |
+|---|---|---|---|
+| **Said, not done** (what I would build first) | the full run, the same bytes, and a line: "the circuit repeats itself from period 2 on: `.tran 50p 20n` gives this table in 0.4 of the time" | no answer changes; the user learns it for every later run of the deck | the first run is as long as today |
+| **An option,** `.options four_stop=1` | the table, and "periods 3 to 5 were not run: the state after period 2 was that after period 1, to 4e-11 of the tolerance"; the wave in the file ends there | 2.5 times at 5 periods, 10 at 20, for who asks | nobody who does not know it has it; ngspice does not read the name |
+| **The default,** only where no file is written and nothing but `.four` and `.fft` asks | the same line behind the table | everybody has it | the program runs less than the deck says, and the hidden oscillator is wrong without a word of doubt |
+
+- **Independent in it.** Nothing: a chain of steps, shorter. What it leaves is judged on a card as the transient is.
+- **A patent to read beside it before it is built,** by the rule of chapter 14: US 9,507,894 (Cadence), shown "Active", expiring 2034-07-08, on 28 December 2026. Its claims 1, 11 and 22 have: a transient on a periodic input; a steady state found on the output wave; *then one period more*; the power of that period in time and by frequency; the harmonic at which the two meet, for a harmonic balance after it. Claims 6 and 8 find the steady state by three amplitudes of three adjacent periods. Ours compares the state at two instants, runs no further period and seeks no number of harmonics. No conclusion is drawn here.
+- **Evidence.** measured. `settled.py`, `stops.py`, `logs/settled-*.txt`, `logs/stops.txt`, `KILL.md` line C (missed by one circuit, and why).
 
 ### r3-P2pc Time-domain sweep alone as the preconditioner: DISCARDED
 
