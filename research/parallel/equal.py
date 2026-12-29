@@ -4,7 +4,7 @@
     python3 equal.py table <out.tsv>
 
 The named goals of `problems.py` with 12 and with 22 sizes, the five measures alone, as `searches.py` writes them for the program. The climb is the program's: `equal.diff` moves its spread by BR_SHIFT and has it
-print every round, no more; with itropt=1000 it goes on until it stops by itself. CMA-ES, 16 a round, is `methods.cma`, and the program runs its points. Start k is one guess, drawn from the ranges, for both; and a spread of its
+print every round, no more (BR_LITTLE is for `search_ends.py`); with itropt=1000 it goes on until it stops by itself. CMA-ES, 16 a round, is `methods.cma`, and the program runs its points. Start k is one guess, drawn from the ranges, for both; and a spread of its
 own for the climb, draws of its own for CMA-ES. The ranges are the same for all, so that one least score holds for all. A round's time is its runs dealt out sixteen at a time at the prices of `rounds.py`: a whole run for CMA-ES.
 """
 import collections, concurrent.futures, math, os, pathlib, random, re, subprocess, sys, tempfile
