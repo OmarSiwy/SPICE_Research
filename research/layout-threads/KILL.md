@@ -16,7 +16,7 @@ By the fitted rates (`seconds.py`) some 77 s for 132 on the Ryzen, 2.5 times one
 3. The bytes of main 6b53facc on the seven circuits of `logs/others.txt` and `logs/layout_rw.txt` at 1, 2, 4, 8 and 16 workers.
 4. At most 40 lines more in `src/`, tests not counted.
 
-**What came, by counts** (first form, 29 December 2026, 12:20). Line 1 holds: 524.0 to 359.0 G, 1.46 times; over one core 2.18, 2.73 and 3.14 at 4, 8 and 16. Lines 2 and 3 hold: one worker 980.0 for 980.0 G on `layout_rw`, the others alike, and main's bytes on all seven circuits at all five counts. Line 4: 13 lines net. No clock.
+**What came, by counts** (first form, 29 December 2026, 12:20). Line 1 holds: 524.0 to 359.0 G, 1.46 times; over one core 2.18, 2.73 and 3.14 at 4, 8 and 16. Lines 2 and 3 hold: one worker 980.0 for 980.0 G on `layout_rw`, the others alike, and main's bytes on all seven circuits at all five counts. Line 4: 20 lines net, comments among them. No clock.
 Less than the 1.54 foretold: 23 G of the chain is worker 0's beside the sweeps. It is the division by the pivots between them, 153,020 products one by one, six instructions each.
 
 ## The two loops of a direction that stayed scalar, 29 December 2026, 12:25, before their code

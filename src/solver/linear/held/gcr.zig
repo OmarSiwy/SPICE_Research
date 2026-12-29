@@ -487,9 +487,7 @@ pub fn Space(comptime T: type) type {
             /// The residual at the rows `spans` as the sweeps take it: out of Newton's units.
             fn enter(making: *const Making, spans: []const Span) void {
                 const space = making.run.space;
-                for (spans) |span| {
-                    for (making.swept[span.from..span.to], space.residual[span.from..span.to], space.units[span.from..span.to]) |*value, residual, unit| value.* = @floatCast(residual * unit);
-                }
+                for (spans) |span| slices.times(T, space.residual[span.from..span.to], space.units[span.from..span.to], making.swept[span.from..span.to]);
             }
 
             /// Both sweeps, by worker 0: a whole matrix's factor may join parts, so no row of them is another's to do.
@@ -504,9 +502,7 @@ pub fn Space(comptime T: type) type {
 
             fn fall(making: *const Making, set: u32) void {
                 const w = making.swept;
-                for (making.run.sweeps.shares.sets[set].spans) |span| {
-                    for (w[span.from..span.to], making.run.sweeps.inverse[span.from..span.to]) |*value, inverse| value.* *= inverse;
-                }
+                for (making.run.sweeps.shares.sets[set].spans) |span| slices.times(f32, w[span.from..span.to], making.run.sweeps.inverse[span.from..span.to], w[span.from..span.to]);
                 making.run.sweeps.sides[set].fall(w, making.run.space.aside);
             }
 

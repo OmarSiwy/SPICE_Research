@@ -25,6 +25,7 @@ const Allocator = std.mem.Allocator;
 const exec = @import("exec");
 const Shares = @import("crew.zig").Shares;
 const Rows = @import("rows.zig").Rows;
+const slices = @import("slices.zig");
 const Sides = @import("sides.zig").Sides;
 const Structure = @import("structure.zig").Structure;
 
@@ -60,7 +61,7 @@ pub const Layout = struct {
         const n = layout.inverse.len;
         assert(w.len > n and w[n] == 0);
         for (layout.sides) |*sides| sides.rise(w, aside);
-        for (w[0..n], layout.inverse) |*value, inverse| value.* *= inverse;
+        slices.times(f32, w[0..n], layout.inverse, w[0..n]);
         var set = layout.sides.len;
         while (set > 0) {
             set -= 1;
