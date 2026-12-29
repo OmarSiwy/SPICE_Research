@@ -33,6 +33,7 @@ const nominal_jobs = @import("nominal.zig");
 const Nominal = nominal_jobs.Nominal;
 const Notes = @import("notes.zig").Notes;
 const Pass = @import("passes.zig").Pass;
+const wholeAgain = @import("session.zig").wholeAgain;
 
 /// `arena` keeps the answers. It and the system behind `memory` are asked by several workers at once.
 pub const Setting = struct {
@@ -255,9 +256,9 @@ fn Side(comptime Setup: type) type {
 /// step all the way, and every other analysis a thousand rows.
 fn mayTake(job: *const Job) u64 {
     const session = &job.session;
-    var rows: f64 = 1e3 * @as(f64, @floatFromInt(session.queries.len));
-    for (session.parameters.tran) |row| rows += row.end / (if (row.step_max > 0) row.step_max else @min(row.print_step, row.end / 50));
-    const written = rows * @as(f64, @floatFromInt(@sizeOf(f64) * job.built.circuit.unknown_count));
+    const every: f64 = @floatFromInt(@sizeOf(f64) * job.built.circuit.unknown_count);
+    var written = 1e3 * every * @as(f64, @floatFromInt(session.queries.len));
+    for (session.parameters.tran) |row| written += row.end / (if (row.step_max > 0) row.step_max else @min(row.print_step, row.end / 50)) * (if (row.kept.len > 0) @as(f64, @floatFromInt(@sizeOf(f64) * (row.kept.len + 1))) else every);
     // A run whose steps are no numbers beside its end is refused and takes nothing.
     const wave: u64 = if (written < 1e15) @intFromFloat(written) else 0;
     return 4 * (job.arena.queryCapacity() + job.built.circuit.arena.queryCapacity() + wave);
@@ -345,7 +346,12 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     defer passing.deinit();
     if (job.pass.step == 0) try saySilent(deck, notes, job, try run.omittedNoise(passing.allocator(), job.session));
     const session = if (setting.nominal) |nominal| nominal.placed(job, setting.leads) else job.session;
-    const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, session);
+    var report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, session);
+    // Of a point of a search nobody hears a note.
+    if (job.pass.trial == null) if (try wholeAgain(job.arena.allocator(), session, &report)) |again| {
+        job.session.parameters.tran = again.parameters.tran;
+        report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, again);
+    };
     try sayHeld(deck, notes, job, &report);
     try saySteps(deck, notes, job, &report);
     try sayDelay(deck, notes, job, &report);

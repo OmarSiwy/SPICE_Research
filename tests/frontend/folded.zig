@@ -5,12 +5,17 @@
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
+const core = @import("core");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const run = @import("run");
 const asked = @import("asked.zig");
 
 const models = ".model n nmos level=54 toxe=2.2n vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5\n.model p pmos level=54 toxe=2.3n vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5\nvdd v 0 1.2\n";
+
+/// A pulse, a coil and the load of a source `vb`; and the tile that stands beside them sixty times, each with a source of 0.3 V.
+const common = "vin in 0 pulse(0 1.2 1n 0.1n 0.1n 3n 10n)\nrb b 0 1k\nlx v k 1u\nrk k 0 1k\nck k 0 1p\n";
+const tile = "m# d# in 0 0 n w=2u l=0.2u\nr# v d# 10k\nvs# s# 0 0.3\nrs# s# d# 1meg\nc# d# 0 2f\n";
 
 // ---- private ----
 
@@ -56,6 +61,32 @@ fn same(arena: Allocator, cards: []const u8, volts: f64, share: f64) !?u32 {
         }
     }
     return if (told.folded) |sizes| sizes.small else null;
+}
+
+/// The transient of `text` for a caller without a reader: every unknown in turn, folded where `folds`; with `backwards` its row names them all, the last first.
+/// Of a run that was folded also how many elements were left.
+fn waveOf(arena: Allocator, text: []const u8, folds: bool, shows_currents: bool, backwards: bool) !struct { core.Result, ?u32 } {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+    defer deck.deinit();
+    var job = try deck.build(gpa, &pool, &notes, &asked.machine, .{});
+    defer job.deinit();
+    const names = try arena.alloc(core.UnknownId, job.built.circuit.unknown_count);
+    for (names, 1..) |*name, back| name.* = .from(names.len - back);
+    var row = job.session.parameters.tran[0];
+    row.kept = if (backwards) names else &.{};
+    job.session.parameters.tran = &.{row};
+    job.session.folds, job.session.shows_currents = .{ folds, shows_currents };
+    const report = try run.run(gpa, arena, testing.io, &pool, null, job.session);
+    try testing.expectEqual(.complete, report.statuses[0]);
+    var result = report.results[0];
+    result.varnames = try arena.dupe([]const u8, result.varnames);
+    for (@constCast(result.varnames)) |*name| name.* = try arena.dupe(u8, name.*);
+    return .{ result, if (report.folded) |sizes| sizes.small else null };
 }
 
 // ---- tests ----
@@ -250,5 +281,59 @@ test "of equal rings the one that a card names is apart, and the stages of all o
     for ([_][]const u8{ "", try copies(arena.allocator(), ".ic v(a#)=0.9 v(b#)=0.2 v(c#)=0.6\n", 9) }) |begun| {
         errdefer std.debug.print("{s}\n", .{begun});
         try testing.expectEqual(3 + 9 + 9, try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, begun, ".hb v(a0) 1.6g 5\n" }), 1e-5, 1e-4));
+    }
+}
+
+test "a transient that names its columns folds as one that names none, and has the whole circuit's" {
+    // Oracle: the same deck with every element run. By hand what is left: the supply, `vb`, the six of `common` and a tile's five. `vb` has the volts of the tiles'
+    // sources where a current is named, which keeps it apart by its load; where none is it would be one with them, and the run then ends an iteration elsewhere.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = try std.mem.concat(arena.allocator(), u8, &.{ models, common, try copies(arena.allocator(), tile, 60), ".tran 0.05n 12n\n" });
+    inline for (.{
+        .{ "0.4", ".save v(d7) v(d8)\n" }, // two nodes that were one
+        .{ "0.3", ".save i(vs3) i(vs4)\n" }, // two of sixty sources that were one
+        .{ "0.3", ".save i(vs3) i(vb) i(vdd) i(vin) v(b)\n" }, // beside those that stayed as they were
+        .{ "0.3", ".save i(lx) v(d3)\n" }, // a coil's current, for which the reader has every column
+        .{ "0.3", ".save v(d3)\n.four 0.1g v(d7,s8) v(d9,0) i(vs5)\n" }, // a difference, and ground
+        .{ "0.4", ".save v(0) v(d3)\n" },
+        .{ "0.3", "" }, // every column, as before
+    }) |case| {
+        errdefer std.debug.print("{s}", .{case[1]});
+        try testing.expectEqual(1 + 1 + 5 + 5, try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, "vb b 0 " ++ case[0] ++ "\n" ++ case[1] }), 1e-6, 1e-4));
+    }
+}
+
+test "every unknown of a folded circuit by its name, twice where two are one, is the whole circuit's" {
+    // Oracle: the same circuit with every element run, a coil in it; and that a row which names every unknown has the bytes of one that names none. Where the session
+    // does not ask for currents nobody knows how much of one that stands for several each of them carries: the sixty of the tiles, not the supply, the input and `vb`.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const text = try std.mem.concat(arena.allocator(), u8, &.{ "every\n", models, common, "vb b 0 0.4\n", try copies(arena.allocator(), tile, 60), ".tran 0.05n 12n\n" });
+    const whole, const none = try waveOf(arena.allocator(), text, false, true, false);
+    try testing.expectEqual(null, none);
+    for ([_]bool{ true, false }) |shows_currents| {
+        const every, _ = try waveOf(arena.allocator(), text, true, shows_currents, false);
+        const named, const small = try waveOf(arena.allocator(), text, true, shows_currents, true);
+        try testing.expectEqual(1 + 1 + 5 + 5, small);
+        try testing.expectEqual(whole.npoints, named.npoints);
+        const stride = whole.varnames.len;
+        var unknown: u32 = 0;
+        for (whole.varnames, 0..) |name, column| {
+            errdefer std.debug.print("{s}\n", .{name});
+            const back = if (column == 0) 0 else stride - column;
+            try testing.expectEqualStrings(name, named.varnames[back]);
+            var most: f64 = 0;
+            for (0..whole.npoints) |point| most = @max(most, @abs(whole.data[point * stride + column]));
+            const allowed = if (std.mem.startsWith(u8, name, "i(")) 1e-4 * most + 1e-12 else 1e-6;
+            const is_known = !std.math.isNan(named.data[back]);
+            unknown += @intFromBool(!is_known);
+            for (0..whole.npoints) |point| {
+                const got = named.data[point * stride + back];
+                try testing.expectEqual(@as(u64, @bitCast(every.data[point * stride + column])), @as(u64, @bitCast(got)));
+                if (is_known) try testing.expectApproxEqAbs(whole.data[point * stride + column], got, allowed) else try testing.expect(std.mem.startsWith(u8, name, "i(v") and std.math.isNan(got));
+            }
+        }
+        try testing.expectEqual(@as(u32, if (shows_currents) 0 else 60), unknown);
     }
 }

@@ -6245,7 +6245,25 @@ reads (`tnoise` linearises about every unknown) must keep all, and `tnoise` asse
 a list that grows holds them up to 1.5 times over, the report's copy once more.
 *Measured*, busy machine, four workers: IBM's transient power grid, 238,573 unknowns at 1,425 points with one node watched: peak memory 10.38 to 1.45 GB, the writing of the points 4.2 s to 0.01.
 Not on: keeping the points in single precision or on the disk (all of it is still written at memory's speed; what nobody asked for is better not written).
-`vs-driver` names what its deck watches. The netlist reader knows the names of `.save`, `.print`, `.plot` and `.meas` and does not pass them yet (request 77).
+`vs-driver` names what its deck watches, and since KM10 the netlist reader what its cards name.
+
+**KM10. The netlist reader hands a transient the columns that its deck's cards name.** (29 December 2026, `kept-cards`; request 77.) Nodes and sources that `.save`, a `.probe` beside it, `.four`, `.fft` and `.meas tran` name become `tran.Params.kept`. Every unknown is held, as before, where
+nothing is saved by name, for `.trannoise`, and where a name is no node's and no source's: what is inside a device is worked out from all of its nodes, a coil's current is known by its neighbours, and of a name that nobody has the user is told from the names there are.
+*Without a file.* `Deck.shown_from` says from how many nodes on a caller shows nothing of a transient but what the cards name; the command sets it to 400, the most columns it prints, where no `out=` is given, so that a `.four` alone is enough. It starts at "never": a program that reads the plots itself finds every column without asking.
+*A transient that gives up is run once more and holds all.* The note on it names the node that moved most in its last 16 steps, whichever that is. So such a run takes twice as long, where the core could keep those steps of every node; found by drawn cards, the trial had not looked at the notes. A search's points say nothing and are not repeated.
+*The fold goes along* (FO1): it had refused a transient that names its unknowns. Such a row has the columns of what stands for its nodes already, one of them twice where two of its nodes are one, and a source gets its share of the current; nothing is spread over the whole circuit. Whose current is not known where a session asks for none stays not a number.
+*Measured* (Ryzen 9 3950X, one core, seconds the least of 7 and 3 turns, ALONE, `ru_maxrss`), against main 6b53facc:
+
+| Deck, what its cards name | Folded | `fold=0` |
+|---|---|---|
+| `four_amplifier_10000`, one node | 0.043 to 0.007 s, 124 to 19 MB | 1.029 to 0.985 s, 188 to 29 MB |
+| `four_amplifier_100000`, one node | 0.365 to **0.025** s, 1,087 to **57** MB | 13.07 to 13.14 s, 1,611 to **137** MB |
+| `tran_clock_tree_10000`, two nodes and a current, no `.four` | 0.014 to 0.007 s, 39 to 21 MB | 0.652 to 0.641 s, 67 to 35 MB |
+| `tran_clock_tree_100000`, the same | 0.104 to 0.030 s, 278 to 60 MB | 7.95 to 7.91 s, 496 to 178 MB |
+
+With every transistor its own `four_amplifier_unlike_10000` takes 34 MB for 197. The clock tree's run is 2.4 ns: what is saved grows with the points, a column of every unknown each.
+*The same bytes:* status, text, notes and raw file, with a file and without, on 816 decks: those of the suite, the guide, the sized circuits without their `.save`, folded and whole, and 614 with cards drawn from their own columns; 118 more both programs refuse in the same words. *In parallel:* nothing to hand out. *On a card* only what is kept goes home.
+*Held by* `tests/frontend/kept.zig`: the counts by hand, each column against the run that holds all, the note; and `tests/frontend/folded.zig`: every unknown of a folded circuit by its name against the whole circuit, a coil's and sixty sources' currents among them.
 
 **KM8. Huge pages for as long as the kernel has them at hand.** (28 December 2026, found by the lead on unlike transistors, UC1.) KM5 asked for them under a whole block at once. Where the machine's memory is in small pieces the kernel then halts the program at the first touch of every 2 MB and moves other
 programs' memory together, some 5 ms each (one run with 215 refusals on the machine and not one page given: 1.39 s of the kernel's for 0.35 without asking), and has none in the end. It hangs on what else ran, so the same program took 0.05 s of the kernel's in one minute and 0.24 in the next, alike circuits as well as unlike ones: 40,000 alike transistors on main 230f9ee8,
