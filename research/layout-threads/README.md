@@ -134,3 +134,15 @@ With `own-tree` half the step would lose: a chain of some 297 G for 164, and 3.4
 - Aliaga, Bollhöfer, Martín and Quintana-Ortí, "Exploiting thread-level parallelism in the iterative solution of sparse linear systems", Parallel Computing 37(3), 2011 (abstract as a search shows it): an incomplete factor with thresholds, made and swept by the task tree of a nested dissection. The same shape.
 - Karypis and Kumar, "Parallel threshold-based ILU factorization", SC 1997 (abstract): rows inside a domain first, the ones between by independent sets.
 - Patents: US 8,302,076 and US 7,783,465, their elements beside ours in [chapter 14](../../docs/research/14-references-and-patents.md). For the owner before `own-tree` is built; nothing is concluded here.
+
+## For whoever comes after
+
+1. `layout_rw` went from 126 to 100.5 s on eight workers on 29 December. 51 of the 100 are 1.7 TB from memory at the 33.5 GB/s that eight cores get here; no sharing out takes them away.
+2. Next, by gain over effort: `tran-bytes`. Count first: which planes evaluation, assembly and step control each read, and what a sleeping transistor is read for. `clocks.py` gives bytes by region with `RAW=2115`, `2138`, `65394` in the environment, 64 bytes each, added.
+3. `own-tree` and `own-levels` wait for the owner. Only one of them is needed: both share the sweeps of a solve's own factor. Two patents stand in chapter 14 beside `own-tree`. Its counts are here (`logs/making.txt`, `trials.txt`): the 442 entries that join two parts may be left out.
+4. If `own-tree` is built, `thinned.refill` goes by the same nodes as `whole`: each reads only rows of its node and those under it.
+5. Counting instructions along the longest chain works on a full machine and says nothing of memory. Count bytes beside it, before the first line of code. Three of my forecasts in seconds were wrong for want of that.
+6. No cure on numbers from a DISTURBED slot: the patience was built on one, and taken back.
+7. Not explained: some 10 s at eight workers that the model lacks. Not tried: workers kept on their cores, sixteen workers by the clock, huge pages for the factors.
+8. A making is still one worker's, 53 G instructions a run. The rows of a level of L are independent there too.
+9. `parts_max` is 16 (`held/tree.zig`): on more cores than that the held solve stops gaining.
