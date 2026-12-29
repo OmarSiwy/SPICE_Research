@@ -7,6 +7,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured, the line first: the built climb against CMA-ES on the program's own goals, twenty starts that differ, equal runs | 22 sizes, 8,000 runs: CMA-ES 0.0134 in the middle for 0.180, 6 of 20 under 0.01 for 0; 12 sizes, 2,000 runs: the climb 0.0223 for 0.0372, 11 of 20 at the least score for 0. One circuit a size, and with thirteen goals more the two are alike | search-crowd, `research/parallel/README.md` section 8, `equal.py` |
+| out: several climbs from other starts in place of one, at the same runs | worse with 12 and with 22 sizes; a new one after a stop changes nothing | the same |
 | in, on `build-runs-4`: the points of a sweep by passes go side by side, and as many corners as fit begin at once | four cores: 166 temperatures of an op-amp 2.16, 100 resistors 1.99, a transient at three temperatures 1.92; the bytes of 156 runs as before | KR19, rows 2 and 6 of `research/parallel/RULE.md` |
 | closed by their price: several analyses of one deck side by side, the searches of a `.step` side by side | four cores: 1.00 and 0.84; 1.22 at the most | rows 7 and 15 of `research/parallel/RULE.md` |
 | measured: the four ways to size side by side, ten starts on four problems, each start another search | the climb arrives from 10, 5, 10 and 0 of ten with 5 sizes, 12, 12 over five corners and 22; the surface from 10, 7, 10 and 0 in 0.53, 0.93 and 0.49 of its time on one core; CMA-ES from 10, 9, 10 and 0; none with 22 | search-surface, `research/parallel/README.md` section 7 |

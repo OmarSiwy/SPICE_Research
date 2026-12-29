@@ -218,7 +218,9 @@ The problems are those of `problems.py`, where every transistor's room above sat
 | | CMA-ES | none | | 6,400 at round 400 | 8,384 | | 0.0006 to 0.11, the middle 0.011 |
 | | Bayesian | none | | | | | 0.065 to 0.85 |
 
-**No way arrives from every start, and none at all with 22 sizes.** There the climb and CMA-ES end alike, the climb in three quarters of the time; the surface is far behind. With 5 sizes and over the corners the surface is twice as fast on one core and as sure. With 12 it arrives more often than
+The surface's and the Bayesian way's starts differed already on 28 December, by their guess and their draws, and so did CMA-ES's; only the climb was run anew.
+
+**No way arrives from every start, and none at all with 22 sizes.** (On the program's own five goals, at equal runs and from twenty starts, CMA-ES is the better one with 22: section 8.) There the climb and CMA-ES end alike, the climb in three quarters of the time; the surface is far behind. With 5 sizes and over the corners the surface is twice as fast on one core and as sure. With 12 it arrives more often than
 the climb and as fast on one core, and CMA-ES most often of all, for eight times the time. The program itself, on the named goals of the folded cascode without the rooms, ends under 1e-4 in none of twenty: from ten guesses at 0.25 eight times, and between 0.0013 and 0.53 with the ends of
 its ranges moved by up to 5%. An earlier table here had the climb arrive from all forty starts; they were four searches, one a problem.
 
@@ -243,3 +245,24 @@ With 22 sizes some 140 of the 535 are runs that are slower, memory and clock tog
 - *A way is better* on a problem where at least five more of its twenty starts come under that score **and** its middle end is at most 0.8 of the other's. All else is no difference.
 - *Another way is recommended* with 22 sizes if it is better there, and for all sizes only if it is also not the worse one with 12.
 - *Several climbs* (two or four that share the runs, or a new one whenever one has stopped) are held to the same line against one climb; where they and CMA-ES both pass, the one with fewer lines of code goes first.
+
+**Came** (`equal.tsv.xz`, main with KR19 and KR20; the climb by a throwaway build that moves its spread, `equal.diff`). A climb's own score and the one CMA-ES is told agree to 3e-5 at all forty ends.
+
+| | runs | starts under the score that counts | under 1e-4 | middle end | best quarter under | ms, sixteen cores |
+|---|---|---|---|---|---|---|
+| **12 sizes** (within 1% of 0.02219): one climb | 2,000 | **11 of 20** | | **0.0223** | 0.0222 | 63 |
+| CMA-ES, 16 a round | 2,000 | 0 of 20 | | 0.0372 | 0.0321 | 94 |
+| two climbs of 1,000; four of 500 | 2,000 | 10%; 0% | | 0.031; 0.154 | | 60; 62 |
+| a new climb when one has stopped | 2,000 | 56% | | 0.0223 | 0.0222 | 70 |
+| **22 sizes** (0.01): one climb | 8,000 | 0 of 20 | 0 | 0.180 | 0.051 | 571 |
+| CMA-ES, 16 a round | 8,000 | **6 of 20** | 2 | **0.0134** | 0.0089 | 655 |
+| two climbs of 4,000; four of 2,000 | 8,000 | 0%; 0% | 0% | 0.26; 0.54 | | 584; 581 |
+| a new climb when one has stopped | 8,000 | 0% | 0% | 0.184 | 0.051 | 627 |
+| *Twice the runs, which decide nothing:* 12 sizes, one climb; CMA-ES; a new climb | 4,000 | 12 of 20; 1 of 20; 82% | | 0.0223; 0.0232; 0.0222 | | 67; 188; 140 |
+| 22 sizes, one climb; CMA-ES; a new climb | 16,000 | 3 of 20; 20 of 20; 17% | 0; 5; 0% | 0.096; 0.0034; 0.038 | | 796; 1,310; 1,246 |
+
+Several climbs are drawn from the twenty, 4,000 times, so their shares are in per cent. The time is computed: a round's runs dealt out sixteen at a time, so rounds times one run for CMA-ES, and for a climb a run and then as many slopes as follow each other. On one core a slope costs less than a run: in
+the 6.8 s of the climb's 8,000 runs CMA-ES has 5,200, and its middle end is 0.037 for 0.180, with 3 of 20 under 0.01 for none.
+
+**By the line:** with 22 sizes CMA-ES is better, by six starts and thirteen times in the middle; with 12 the climb is, by eleven starts and 1.7 times. Several climbs that share the runs are worse on both, for each is cut off before it comes anywhere; a new one after a stop changes nothing at these runs.
+**What it does not say.** It is one circuit a size, and nothing between 12 and 22 was asked. And it hangs on the goals: in section 7, with each transistor's room above saturation as a goal too, thirteen more, the climb and CMA-ES end alike on this same folded cascode, 0.014 and 0.011 in the middle.

@@ -13,6 +13,8 @@ import numpy as np
 BUDGET = {"miller12": (2000, 4000), "folded22": (8000, 16000)}  # runs: about what a climb takes in the program today, on which the line rests, and twice that
 PRICES = {"miller12": (0.75, 0.24), "folded22": (1.31, 0.82)}
 WIDTH = 16
+MEASURE = {"gain": ".meas ac gain find vdb(out) at=10", "fu": ".meas ac fu when vdb(out)=0 fall=1", "pm": ".meas ac pm find vp(out) when vdb(out)=0 fall=1",
+           "nin": ".meas noise nin find inoise_spectrum at=10k", "isup": ".meas dc isup max par('-i(vdd)')"}
 
 
 def problem_of(name):
@@ -29,7 +31,6 @@ def start_of(p, k):
 def climb(program, p, k):
     """Its rounds, and the score of the point it ends on by the way that CMA-ES is told its scores."""
     from problems import CARDS
-    from searches import MEASURE
     guess, shift = start_of(p, k)
     lines = ["equal", ".param dn=0 dp=0 kn=1 kp=1 vsup=1.8"] + [f".param {n}=opt1({g:.10g}, {a:.10g}, {b:.10g})" for g, (n, (_, a, b)) in zip(guess, p.sizes.items())]
     goals = [f"{MEASURE[n]} goal {side} {math.radians(goal) if n == 'pm' else goal:.10g} weight={weight}" for n, side, goal, weight in p.goals]
@@ -46,7 +47,7 @@ def climb(program, p, k):
         ms += math.ceil(points / 16) * whole + math.ceil((each - points) / 16) * slope
         rows.append((runs, best, ms))
         before = runs
-    at = np.array([[float(re.search(rf"(?m)^\s+{x}\s+=\s+(\S+)", told.stdout)[1]) for x in p.sizes]])
+    at = np.array([[float(re.search(rf"(?m)^{x}\s+=\s+(\S+)", told.stdout)[1]) for x in p.sizes]])
     return rows, float(p.score(p.run(at))[0])
 
 
@@ -122,7 +123,6 @@ if __name__ == "__main__":
         program, path, starts = sys.argv[2], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 20
         os.environ["CIRCUIT"] = program
         os.environ.setdefault("SIDE", "1")
-        sys.argv = ["equal.py", program, program, "0"]  # `searches.py` reads them where it is imported
         with concurrent.futures.ProcessPoolExecutor(int(os.environ.get("JOBS", "20"))) as pool, open(path, "w") as file:
             for (_, name, way, k), rows, again in pool.map(one, [(program, n, w, k) for n in BUDGET for w in ("climb", "cma") for k in range(1, starts + 1)]):
                 file.writelines(f"{name}\t{way}\t{k}\t{i}\t{r}\t{b:.8g}\t{ms:.2f}\n" for i, (r, b, ms) in enumerate(rows, 1))

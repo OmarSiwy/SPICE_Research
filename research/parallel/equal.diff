@@ -1,0 +1,36 @@
+diff --git a/src/frontend/climb.zig b/src/frontend/climb.zig
+index c2c0b4cc..8e17ddef 100644
+--- a/src/frontend/climb.zig
++++ b/src/frontend/climb.zig
+@@ -301,7 +301,8 @@ pub fn spreadOver(arena: Allocator, ranges: []const Range) Allocator.Error![]con
+     for (0..50) |_| root = std.math.pow(f64, 1 + root, 1 / @as(f64, @floatFromInt(n + 1)));
+     for (points, 0..) |*point, at| {
+         const range = ranges[at % n];
+-        const share = @mod(0.5 + @as(f64, @floatFromInt(at / n)) * std.math.pow(f64, root, -@as(f64, @floatFromInt(at % n + 1))), 1);
++        const shift = if (std.c.getenv("BR_SHIFT")) |text| std.fmt.parseFloat(f64, std.mem.span(text)) catch unreachable else 0.5;
++        const share = @mod(shift + @as(f64, @floatFromInt(at / n)) * std.math.pow(f64, root, -@as(f64, @floatFromInt(at % n + 1))), 1);
+         point.* = if (at < n) range.guess else range.moved(range.least, share * range.between(range.least, range.most));
+     }
+     return points;
+diff --git a/src/frontend/search.zig b/src/frontend/search.zig
+index dfce5076..d7d9c9c4 100644
+--- a/src/frontend/search.zig
++++ b/src/frontend/search.zig
+@@ -343,6 +343,7 @@ fn Search(comptime Setup: type) type {
+             // The deck's own values go first, whatever they are worth.
+             std.mem.sort(Climb, all[1..], {}, Climb.before);
+             const going = all[0..starts];
++            std.debug.print("ROUND {d} {e}\n", .{ search.runs, @min(all[0].score, all[1].score) });
+             var points: std.ArrayList(f64) = .empty;
+             var is_met = false;
+             // The least score of a way at its end, and until when a worse one goes on: twice as long as the first took.
+@@ -367,6 +368,9 @@ fn Search(comptime Setup: type) type {
+                     ended = @min(ended, climb.score);
+                     patience = @min(patience, 2 * search.generations);
+                 };
++                var least = going[0].score;
++                for (going[1..]) |*climb| least = @min(least, climb.score);
++                std.debug.print("ROUND {d} {e}\n", .{ search.runs, least });
+                 if (search.generations >= patience) for (going) |*climb| if (climb.stop == null and climb.score >= ended) {
+                     climb.stop = .itropt;
+                 };
