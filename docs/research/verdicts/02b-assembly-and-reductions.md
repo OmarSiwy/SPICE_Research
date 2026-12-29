@@ -181,6 +181,17 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 **2026-12-28, research path "small".** "Another shape" has its number: the flat list takes 791 cycles beside the models where `load_switch` takes 5,226 today ([small-flat](#small-flat-one-circuits-iteration-as-one-flat-list-taken-planned-under-32-unknowns-its-line-missed-at-32-and-37)).
 
+### step-passes The passes of a step without frames and copies: TAKEN
+
+- **What it is.** The other half of what [small-flat](#small-flat-one-circuits-iteration-as-one-flat-list-taken-planned-under-32-unknowns-its-line-missed-at-32-and-37) would take away, in today's code and with no second path: what a step's 25 passes pay for being called, and for handing over what they read.
+- **Reasoning.** A step's passes took 3,900 instructions an iteration on the median of 32 transients, and as many at 3 unknowns as at 30. Unrolled to the inlined functions (`passes.py`), most were contexts built, copied and read back through a pointer: in the prediction of a step 10 of 16 instructions a vector loaded slices again.
+- **Result, 28 December 2026.** 3,868 to 2,869 an iteration: history and rates 343 to 106, the clock 447 to 227, the pool 264 to 5, the bound 568 to 496, Newton's test 348 to 281. Whole small runs 0.96 on the median and 0.80 at best, larger ones 0.97 to 0.9994, none more. Its line, halved, is missed.
+- **What did not pay.** The body of every run forced into the general call as well: 0.3 to 0.9% more on circuits of thousands, for what was inlined once then stands outside. The two rules of the clock as `inline` with their answers returned by value: 280 instructions became 560. One bound at both orders in one pass: by reading 130 a step where a quarter of the steps are at order 1, not built.
+- **What is left.** 2,900 an iteration in some 25 passes, none over a fifth. What the devices' charges need (read, rate, bound) could go in one run over stretches: by reading 350 instructions a step for 30 to 40 lines, and on several workers one meeting for three.
+- **The pull beside it** takes 2,750 an iteration: 570 a call on the median (356 to 1,102: its context, the shares, the runs of its order), at one call an iteration and one a step for the rows' charges, so a third is the call's; the rest is the circuit's, some 70 an unknown.
+- **On a card.** Does not apply: these are the host's calls.
+- **Evidence.** [small](../../../research/small/README.md), `logs/passes.txt`; DECISIONS SC25.
+
 ### small-flat One circuit's iteration as one flat list: TAKEN (planned, under 32 unknowns; its line missed at 32 and 37)
 
 - **What it is.** What [step-frames](#step-frames-a-steps-frames-once-or-not-at-all-taken) left: beside its models an iteration of `load_switch` takes 8,900 instructions for some 300 operations. The planes, lanes, pools and shares serve circuits of thousands. For one small circuit the whole iteration is a few lists of places, made once at set-up from the maps that exist.

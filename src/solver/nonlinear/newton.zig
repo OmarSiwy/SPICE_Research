@@ -208,8 +208,8 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
     assert(step.len == x.len);
     assert(options.reltol >= 0);
     const Context = struct { state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options };
-    const context: Context = .{ .state = state, .x = x, .step = step, .voltage = voltage, .options = options };
     if (lane_count == 1) return acceptAlone(state, x, step, voltage, options, pool, width);
+    const context: Context = .{ .state = state, .x = x, .step = step, .voltage = voltage, .options = options };
     groups.run(pool, width, lane_count, &context, struct {
         fn group(comptime F: type, shared: *const Context, first: usize) void {
             const lanes = shared.state.verdicts.len;
@@ -257,10 +257,11 @@ pub inline fn rowWithin(comptime F: type, old: F.V, new: F.V, floor: F.V, reltol
 fn acceptAlone(state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options, pool: *exec.Pool, width: exec.Width) void {
     assert(state.verdicts.len == 1);
     if (state.verdicts[0] != .active) return;
-    const Context = struct { x: []f64, step: []const f64, voltage: []const bool, options: Options, moved: std.atomic.Value(bool) };
-    var context: Context = .{ .x = x, .step = step, .voltage = voltage, .options = options, .moved = .init(state.limited[0] or (state.iterations[0] == 0 and !options.first_counts)) };
-    if (!context.moved.load(.monotonic)) elements.runIn(alone_chunk, pool, width, 1, x.len, &context, struct {
-        fn pass(comptime G: type, of: *Context, _: usize, first: usize, end: usize) void {
+    const Context = struct { x: []f64, step: []const f64, voltage: []const bool, options: Options, moved: *std.atomic.Value(bool) };
+    var moved: std.atomic.Value(bool) = .init(state.limited[0] or (state.iterations[0] == 0 and !options.first_counts));
+    const context: Context = .{ .x = x, .step = step, .voltage = voltage, .options = options, .moved = &moved };
+    if (!moved.load(.monotonic)) elements.runIn(alone_chunk, pool, width, 1, x.len, &context, struct {
+        fn pass(comptime G: type, of: *const Context, _: usize, first: usize, end: usize) void {
             const F = G.F;
             var beyond = F.none;
             var unknown = first;
@@ -275,10 +276,10 @@ fn acceptAlone(state: *State, x: []f64, step: []const f64, voltage: []const bool
             if (F.any(beyond)) of.moved.store(true, .monotonic);
         }
     }.pass);
-    const converged = !context.moved.load(.monotonic);
+    const converged = !moved.load(.monotonic);
     // Where the caller keeps the last step a converged lane takes it too, as in `update`.
     if (!converged or options.keeps_last_step) elements.runIn(alone_chunk, pool, width, 1, x.len, &context, struct {
-        fn pass(comptime G: type, of: *Context, _: usize, first: usize, end: usize) void {
+        fn pass(comptime G: type, of: *const Context, _: usize, first: usize, end: usize) void {
             var unknown = first;
             while (unknown < end) : (unknown += G.step) {
                 G.F.store(of.x, unknown, G.F.load(of.x, unknown) + G.F.splat(of.options.scale) * G.F.load(of.step, unknown));

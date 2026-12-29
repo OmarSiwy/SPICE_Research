@@ -51,8 +51,8 @@ pub fn grade(window: anytype, context: anytype, lane: anytype, round: u32) void 
 pub fn boundsOf(window: anytype, context: anytype, turn: *const Turn, rates: ?[2][]const f64) grid.Bounds {
     const attempt = turn.attempt;
     const history: policy.History = .{
-        .charges = .{ turn.point.device_charge, turn.past[0].device_charge, turn.past[1].device_charge, turn.past[2].device_charge },
-        .rates = rates,
+        .charges = &.{ turn.point.device_charge, turn.past[0].device_charge, turn.past[1].device_charge, turn.past[2].device_charge },
+        .rates = if (rates) |*known| known else null,
         .steps = .{ &.{attempt.step}, &.{attempt.taken}, &.{attempt.taken_before} },
         .lane_count = 1,
     };

@@ -144,7 +144,8 @@ pub const Pool = struct {
     pub fn run(pool: *Pool, chunk_count: u32, context: anytype, comptime function: anytype) void {
         const Context = @TypeOf(context);
         comptime assert(@typeInfo(Context) == .pointer);
-        if (chunk_count == 0) return;
+        // A run of one chunk, as every pass over a small circuit is, is a call where it stands.
+        if (chunk_count <= 1) return for (0..chunk_count) |_| function(context, @as(u32, 0), @as(u32, 0));
 
         const task: Task = .{ .context = @ptrCast(@constCast(context)), .call = &struct {
             fn call(erased: *anyopaque, block: Block, worker: u32) void {
@@ -154,7 +155,6 @@ pub const Pool = struct {
         }.call };
         const active = @min(pool.workerCount(), chunk_count);
         if (active == 1) return task.call(task.context, blockOf(0, 1, chunk_count), 0);
-
         const shared = pool.shared;
         assert(!shared.running);
         shared.running = true;

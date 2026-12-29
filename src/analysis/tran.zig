@@ -321,7 +321,6 @@ fn Batch(comptime T: type) type {
         bounds: [2][]f64,
         /// Where in its step each lane's crossing lies.
         theta: []f64,
-        orders: []u8,
         outcomes: []clock.Outcome,
         results: []clock.Result,
         flags: [3][]bool,
@@ -382,7 +381,7 @@ fn Batch(comptime T: type) type {
             inline for (.{ "weights", "bounds", "flags" }) |field| for (&@field(self, field)) |*column| {
                 column.* = try own.alloc(std.meta.Child(@TypeOf(column.*)), count);
             };
-            inline for (.{ "stamped", "theta", "held_volts", "orders", "outcomes", "results", "iterations", "held", "lanes", "published", "crossings", "given" }) |field| {
+            inline for (.{ "stamped", "theta", "held_volts", "outcomes", "results", "iterations", "held", "lanes", "published", "crossings", "given" }) |field| {
                 @field(self, field) = try own.alloc(std.meta.Child(@FieldType(Self, field)), count);
             }
             const runs = try own.alloc(events.breakpoints.Run, count);
@@ -488,7 +487,7 @@ fn Batch(comptime T: type) type {
 
             const stamping = probe.begin(site.io, site.ledger);
             var items: u64 = self.volts.len;
-            if (!std.mem.eql(u8, std.mem.sliceAsBytes(self.stamped), std.mem.sliceAsBytes(self.weights[0]))) {
+            if (!std.mem.eql(f64, self.stamped, self.weights[0])) {
                 self.cache.restamp(self.stamped, self.weights[0]);
                 T.stampCompanion(context.system, &self.planes, self.weights[0], self.jacobian_step, context.pool, context.width);
                 @memcpy(self.stamped, self.weights[0]);
@@ -509,7 +508,7 @@ fn Batch(comptime T: type) type {
             self.locate(context);
             const settled = probe.begin(site.io, site.ledger);
             self.clock.settle(self.outcomes, self.results);
-            for (self.results, self.clock.column(.status), 0..) |result, *status, lane| status.* = if (result == .accepted and self.watch.settle(lane, self.x, self.clock.column(.time)[lane], self.lanes[lane].grid.step_max) and status.* == .running) .failed else status.*;
+            if (self.watch.sides.len > 0) for (self.results, self.clock.column(.status), 0..) |result, *status, lane| if (result == .accepted and self.watch.settle(lane, self.x, self.clock.column(.time)[lane], self.lanes[lane].grid.step_max) and status.* == .running) { status.* = .failed; };
             probe.end(settled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
             try self.lines.accept(self.arena.allocator(), self.x, &self.clock, self.results);
             self.commit(context);
@@ -592,7 +591,7 @@ fn Batch(comptime T: type) type {
             }
         }
 
-        /// The new point's charges and rates and each lane's bound,
+        /// The new point's charges and rates, the devices' own and theirs, and each lane's bound,
         /// ngspice's at the lane's order and, at order 1, at order 2
         /// (`step_control`).
         fn measure(self: *Self, context: Context(T)) void {
@@ -607,18 +606,12 @@ fn Batch(comptime T: type) type {
                 assembly.look(context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, context.site);
                 measured = probe.begin(context.site.io, context.site.ledger);
             }
-            self.rate(context);
-            self.clock.bounds(&self.bounding.past, context.accuracy, self.orders, self.bounds, context.pool, context.width);
-            for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1], 0..) |*outcome, verdict, bound, promoted, lane| outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted, .lost = verdict == .failed and !self.unknowns.isFinite(lane) };
-            probe.end(measured, context.site.io, context.site.ledger, context.site.worker, context.site.query, .step_control, self.lane_count);
-        }
-
-        /// The rates of the new point's charges and unknowns and, for the
-        /// bound of a step, the devices' own charges and theirs.
-        fn rate(self: *Self, context: Context(T)) void {
             self.charges.rate(self.weights[0], self.history[0], context.pool, context.width);
             if (self.watch.sides.len > 0) self.unknowns.rate(self.weights[0], self.history[1], context.pool, context.width);
             self.bounding.measure(context.circuit, &self.stage, self.x, self.onPast(), self.weights[0], context.pool, context.width);
+            self.clock.bounds(&self.bounding.past, context.accuracy, self.bounds, context.pool, context.width);
+            for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1], 0..) |*outcome, verdict, bound, promoted, lane| outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted, .lost = verdict == .failed and !self.unknowns.isFinite(lane) };
+            probe.end(measured, context.site.io, context.site.ledger, context.site.worker, context.site.query, .step_control, self.lane_count);
         }
 
         /// Moves the new point of every running lane that converged, and

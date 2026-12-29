@@ -88,7 +88,7 @@ OUT = [
     ("Terminals gathered by fours", False, "src/device/assembly/replay.zig", "const fours = if (lanes == 1) std.mem.alignBackward(usize, column.len, 4) else 0;", "const fours = 0;"),
     ("The larger of two in one instruction", False, "src/solver/nonlinear/budget.zig", "return F.select(F.cmp(.gt, a, b), a, b);", "return @max(a, b);"),
     # By name, with the branch that brought them (UC1, KR13).
-    ("A stretch of charges reads its own columns", False, "src/device/assembly/step_charges.zig", "        const from = std.sort.partitionPoint(T, listed, first, struct {", "        if (end > first) return listed;\n        const from = std.sort.partitionPoint(T, listed, first, struct {"),
+    ("A stretch of charges reads its own columns", False, "src/device/assembly/step_charges.zig", "        return listed[std.sort.partitionPoint(T, listed, first, struct {", "        if (listed.len > 0) return listed;\n        return listed[std.sort.partitionPoint(T, listed, first, struct {"),
     ("Whose cell it is, by halving", False, "src/device/assembly/stage.zig", "        while (high - low > 1) {\n            const middle = (low + high) / 2;\n            if (layout.offsets[middle].first_cell <= cell_) low = middle else high = middle;\n        }", "        while (low + 1 < high and layout.offsets[low + 1].first_cell <= cell_) low += 1;\n        high = low;"),
     ("The circuit of the question runs", False, "tools/spice.zig", "        defer if (deck.searches()) {", "        defer if (passes.len > 0) {"),
     ("Transforms of a period by packed tables, in lanes", True, "src/solver/steady/spectral.zig", "const width = 16;", "const width = 2;"),
@@ -106,6 +106,10 @@ OUT = [
      "vera/card.zig|!derivesRetained(V)"), ("            _ = names;\n            for (spelled, 0..) |own, at| if (std.ascii.eqlIgnoreCase(own, name)) return @intCast(at);\n", "(!derivesRetained(V) or true)")),
     ("Devices' own nodes in one walk a worker", True, "src/solver/linear/reduction.zig", "std.math.clamp(giving.elements / Giving.piece_least, 1, pool.workerCount())", "@max(giving.elements, 1)"),
     ("Equal parts of a circuit run once", False, "src/run/folded.zig", "    if (!session.folds) return null;", "    if (true or !session.folds) return null;"),
+    # What a step pays over a small circuit (SC25).
+    ("Pool of one runs in place", False, "src/exec/pool.zig", "        if (chunk_count <= 1) return for (0..chunk_count) |_| function(context, @as(u32, 0), @as(u32, 0));\n", "        if (chunk_count == 0) return;\n"),
+    ("A pass reads a copy of its context", False, "src/solver/integrate/elements.zig", "                const own = of.context.*;\n                pass(Group(W, .entries), &own, 0, first, wide_end);\n                pass(Group(1, .entries), &own, 0, wide_end, end);\n", "                pass(Group(W, .entries), of.context, 0, first, wide_end);\n                pass(Group(1, .entries), of.context, 0, wide_end, end);\n"),
+    ("A lane settled where its state stands", False, "src/solver/integrate/clock.zig", "            result.* = decide(lane, clock.breakpoints[clock.starts[index]..clock.starts[index + 1]], &state, outcome);\n", "            state, result.* = verdict(lane.*, clock.breakpoints[clock.starts[index]..clock.starts[index + 1]], state, outcome);\n"),
 ]
 
 

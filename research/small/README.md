@@ -9,6 +9,7 @@ Ryzen 9 3950X, one core, the machine shared (load 15 to 24), so instructions and
 | `harness.py` | how much of a small run in the final measurement was the harness |
 | `huge.py` | a small run with huge pages and with none |
 | `classes.py` | instructions an iteration by class: models, assembly, factor and solve, loop, the rest |
+| `passes.py` | the same by purpose, each sample unrolled to the inlined functions it stands in, two builds side by side |
 | `first_block.py` | a small first block of a run's memory against a huge page (out, KM9) |
 | `bound.py` | how many circuits could pass 3 times by what is taken away |
 
@@ -68,6 +69,9 @@ the signal stack is 63 first touches at every start and in every thread (`Thread
 **The huge page is a lottery.** On this machine a first touch of one has taken 0.1 to 50 ms, for the kernel moves memory together first (`/proc/vmstat`: 4.9 million such stalls since the start of the machine, 85% in vain). A run that needs 100 KB should not ask.
 *Built the same day (KM9)* without the small block, which since KM8 costs more than it saves, and without VerA's `pow`, which is not glibc's to the last bit; `logs/start-built.txt`.
 *Not done:* the C library itself. An empty program that loads it takes 230 us more than a static one (365 for 135, lower quartile of 100). The command needs it for the graphics card's driver, which it has no word for. By the line (0.15 ms) it is worth proposing.
+
+**In its place, a step's passes in today's code (SC25, `logs/passes.txt`).** 3,868 to 2,869 instructions an iteration on the median of 32 transients up to 31 unknowns, where half was asked; whole runs 0.96, `rc` 0.80. The class `loop` of `classes.py` was never the passes alone: it goes by the function a
+sample lies in, and the solve and shares of the pull had been inlined into the loop's.
 
 **Line 2, the flat list: missed, by the two largest.** Mean 0.222 of today's cycles beside the models where 0.2 was asked, the worst 0.384 where a third was ([flat.txt](logs/flat.txt)): `mcnc_rca` and `gilbert_mixer`, 32 and 37 unknowns.
 The first form held the line, 0.173 and 0.322, but eliminated where the matrix lies, in the filled pattern of the factor, and that our rule O-NV bars; the form that counts works in a column of its own and stores what is finished.

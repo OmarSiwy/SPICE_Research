@@ -5520,6 +5520,15 @@ control fall over the whole next step. Not told: a jump is written the same way,
 eight that are lost whole are all narrower than ten shortest steps, 0.4 to 8.2, and no two points of a line's history lie nearer than that (`device/assembly/lines.zig`, `accept`); of the eight others, 16 to 152 wide, the amount is wrong, up to 688 V and
 16,590 V for 1 at delays of 0.1 and 0.03 s. By reading, not tried.
 
+**SC25. What a step pays over a small circuit is calls and copies, so the passes give up theirs.** (In, 28 December 2026, in place of the flat list, which the lead put to the owner.) A small circuit's step goes through some 25 passes over 3 to 30 values, and most of what they cost was no
+arithmetic: a context built, copied into another and read through a pointer, an indirect call, a search. *What went:* (1) a run of one chunk is a call where it stands (`Pool.run`), so the compiler sees the caller's own numbers in the body; (2) a pass reads a copy of its context that nothing else
+names (`elements.runIn`), or every slice is loaded again after each value written; (3) the devices' charges get their rate in one pass and not in two, by the same sums in the same order; (4) a stretch of them is found by one search; (5) the bound is asked by pointer, goes in whole vectors alone, the last
+one reaching back over rows already read, for neither the smallest nor a NaN changes by a second look, and its first vector is not asked whether it may be left out; (6) the clock keeps where its columns lie, writes the three fields an attempt sets, and settles a lane where its state stands; (7) a lane
+remembers the last breakpoint it passed (`State.passed`) and looks on from there, where three to five searches a step halved the whole list; (8) the operating point takes `direct.step`, as the transient does. No second path, the same bytes on 922 decks and at one worker and four, as many lines in `src/` as before.
+*Counted* (`research/small/passes.py`, instructions an iteration, medians of 32 transients up to 31 unknowns): the passes 3,868 to 2,869, whole runs 0.96 of theirs, `rc` 0.80; every one of the 88 counted circuits takes fewer, those over 1,000 unknowns 0.990 to 0.9994. In cycles, a machine at work, least of 15 in turns, 0.84 to 0.985 on 26 small transients, 0.95 on
+the median, and 1.00 on `cell_corners`. *Its line, halved, is missed:* what is left is spread over 25 passes, none over a fifth of it, and a good part of the bound, the test and the charges is the circuit's by now. *Not told by a count:* two BSIM4 circuits took 5% more cycles in one build and 3% less in
+the next, by where the linker had put the model's 36 KB of code; 1 and 2.5 KB of padding turned it as well. *Rises:* `.hb` of a mixer 1.2% more instructions and no more cycles (one more `inc` in the turns of `spectral.deriveEntry`), `.trannoise` 0.4% and 3% of the cycles, 3,000 `.save` cards 0.4%.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
