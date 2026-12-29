@@ -117,9 +117,10 @@ def one(seed):
         # Two answers of one program part so far where its own steps do; a careful run judges.
         careful = lambda text: re.sub(r"(?m)^\.tran 20p 5n", ".option reltol=1e-6 vntol=1e-9 abstol=1e-15 fold=0\n.tran 20p 5n 0 1p", text)
         _, pc, _ = run(careful(text), folder, "fine")
-        # Where that has no end, how far the whole circuit parts from itself with the last digit of `reltol` another.
-        if any(plot[0][0] == "time" and (not plot[1] or plot[1][-1][0] < 4.999e-9) for plot in pc): _, pc, _ = run(re.sub(r"(?m)^\.tran 20p 5n", ".option reltol=0.000999 fold=0\n.tran 20p 5n", text), folder, "nudged")
-        far = [away(pa, pc), away(pb, pc)]; said = f"{worst[1]}; rms from a careful run {far[0]:.3g} whole, {far[1]:.3g} folded"
+        _, nudged, _ = run(re.sub(r"(?m)^\.tran 20p 5n", ".option reltol=0.000999 fold=0\n.tran 20p 5n", text), folder, "nudged")
+        # Where that has no end, how far the whole circuit parts from itself with the last digit of `reltol` another; and one that runs away, to 1e16 V, is as far as that from the careful run too.
+        if any(plot[0][0] == "time" and (not plot[1] or plot[1][-1][0] < 4.999e-9) for plot in pc): pc = nudged
+        far = [max(away(pa, pc), away(nudged, pc)), away(pb, pc)]; said = f"{worst[1]}; rms from a careful run {far[0]:.3g} whole, {far[1]:.3g} folded"
         if far[1] <= 1.5 * far[0] + 1e-5: return seed, kind, said
         # Or it began at another operating point: the whole circuit, begun there and run with care, says whether that is one.
         _, all_volts, _ = run(re.sub(r"(?m)^\.save.*\n", "", text), folder, "volts"); first = next((plot for plot in all_volts if plot[0][0] == "time" and plot[1]), None)
