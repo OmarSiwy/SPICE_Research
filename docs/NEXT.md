@@ -1,4 +1,30 @@
-# What is being built: ten improvements in five packages
+# What is being built
+
+## The second round, from 29 December 2026
+
+The owner, 29 December, on the FinFETs: "If it is within this simulator do it." All three parts are: `src/device/`, a row of the machine file, five words in `build/shapes.zig`; VerA stays as it is. And: "fix .pz to find them all, so research and go."
+
+| Package, branch | Its files | In this order | Done when |
+|---|---|---|---|
+| **`build-finfet`** | `src/device/assembly/{kept_shape,replay}.zig`, `src/bench/machine.zon`, `build/shapes.zig` | 1. `cmg-replay` (`research/tran/finfet-replay.patch`) 2. `cmg-width` 3. `cmg-units` (`finfet-units.patch`) | the paper's chains with `fold=0` at most 0.35 of today's time on one core; no added error over its limit |
+| **`build-replay`** | `src/frontend/spectra.zig`, the reader's columns, replay's test behind `build-finfet`'s part 1 | 1. `kept-cards` 2. `four-bend` 3. `ground-row` with `wake-floor`, once part 1 of `build-finfet` is on `main` | `.four` at 100,000 devices under 200 MB; `.tran` with replay at most 0.90 of today's instructions on the mean of nine kinds |
+| **`build-balance`** | `src/periodic/`, `src/solver/steady/spectral.zig` | 1. `hb-once` 2. `hb-order` 3. `hb-known` | `hb_amplifier_100000` with `fold=0` 4.50 to at most 3.2 s on one core (corrected 29 December: first written as "100,000 unlike devices", but the 4.50 were of this deck, whose transistors are equal); the unlike twin is told beside it |
+| **`pz-all`** | `src/analysis/pz.zig`, `src/solver/linear/{pencil,dense_eigen,sparse_eigen,deflation}.zig` | research, its lines, then the code: every pole and zero of a circuit past 200 unknowns, where 40 are given today | every root of circuits with closed forms to the tolerance of today's, none lost and none too many; the size up to which all are given stands by its cost |
+| **`layout-threads`** | none until its bounds are in | research: where the threads of a large layout's transient go; then what is worth building | a table of the run by region at 1, 2, 4, 8 and 16 threads, the bound of each cure, and the best one built |
+
+**Where it stands, 29 December 2026, 13:30, with batch-125.** Clocks: `vs-driver` or the command, main against the batch in turns, one of the owner's other projects beside it on one to two cores, so each is DISTURBED and tells the size of a gain, not its second digit.
+
+| Package | In batch-125 | By the clock | Left |
+|---|---|---|---|
+| `build-finfet` | `cmg-replay` (RB11), `cmg-width` | 4,000 FinFETs 1.71 to 0.54 s on one core, 0.35 to 0.19 on eight; 1,000 0.43 to 0.16 | `cmg-units` |
+| `build-balance` | all three (P22 to P24); the check's guess in another form than researched, for the first hid what it judges | `hb_amplifier_100000`, `fold=0`, without the third: 4.8 to 4.0 s on one core, 3.2 to 2.2 on eight | the quiet clock that decides the 3.2 s |
+| `build-replay` | `kept-cards` (KM10); `four-bend` is dropped: 30 circuits nobody had seen, three lines of four missed | memory: `.four` at 100,000 devices 1,087 to 57 MB, 1,611 to 137 with `fold=0` | `ground-row` with `wake-floor` |
+| `layout-threads` | `own-vectors` (HF18) | `layout_rw` on eight 126 to 110 s, where the counts foretold some 77 | where the time stays; `own-kept`; `own-tree` waits for the owner |
+| `pz-all` | nothing yet | | the windows in Zig |
+
+`hb-grow`, more of `hb-march`, `ce-certify` and `small-flat` are in none of them: they wait for the owner's word.
+
+## The first round: ten improvements in five packages
 
 The owner, 28 December 2026, 13:30, on the table "Paths to the next speed" (`docs/research/INDEX.md`): "Yes, I would suggest planning out the implementation so we can just pump them out rather than implement 1 by one."
 The packages are cut by the files they touch, so all five are built at the same time. Within a package the order is fixed. A row is done when it stands on `main`.
@@ -19,7 +45,7 @@ The packages are cut by the files they touch, so all five are built at the same 
 | `build-reduced` | all, ended: the start without wires, the fold, the fold of periods | nothing |
 | `unlike-transistors` | all, ended | nothing |
 | `build-small` | parts 1 to 3 and the passes of a step in fewer instructions (SC25), ended | part 4, `small-flat`: a second path, waits for the owner's word |
-| `build-runs` | all: the runs beside the nominal one, cards that keep the words that move, slopes at the frequencies they are read at, sweeps cut along their points, corners that begin at once (KR19), the next run to whoever is free (KR20) | the owner's word on the sizing search: when it ends by itself, several starts, a surface up to 12 sizes (`research/parallel/README.md`, sections 6 and 7) |
+| `build-runs` | all: the runs beside the nominal one, cards that keep the words that move, slopes at the frequencies they are read at, sweeps cut along their points, corners that begin at once (KR19), the next run to whoever is free (KR20) | the owner's word on the default end of a sizing search, `itropt=400 relin=1e-4 relout=1e-4` for 20, 1e-3 and 1e-3: with 22 sizes a mean score of 0.418 for 1.594, 1.06, 1.85 and 3.5 times the runs at 5, 12 and 22 sizes (`research/parallel/README.md`, section 9); CMA-ES as a method that a deck names only after two more circuits of 15 to 25 sizes |
 
 The trial beside them, `trial-budget-guess`, ended 29 December: both pieces stay, the first guess for accuracy (`latch` 1.22 times the error without it), replay's budget for time (`pll_settled` 1.13).
 

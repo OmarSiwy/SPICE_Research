@@ -49,7 +49,7 @@ pub const Crew = struct {
             // Bodies with conditions are read as calls want them, and each worker adds its own.
             const outline = try deck.outline.copied(own.allocator());
             const pool = exec.Pool.init(system, io, threads) catch return error.OutOfMemory;
-            worker.* = .{ .deck = .{ .arena = own, .outline = outline, .templates = templates, .io = io }, .memory = .init(system, io), .pool = pool, .scratch = .init(system) };
+            worker.* = .{ .deck = .{ .arena = own, .outline = outline, .templates = templates, .io = io, .shown_from = deck.shown_from }, .memory = .init(system, io), .pool = pool, .scratch = .init(system) };
             crew.workers.appendAssumeCapacity(worker);
         }
         for (crew.workers.items[0..count]) |worker| if (worker.pool.workerCount() != threads) {

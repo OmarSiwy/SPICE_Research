@@ -89,3 +89,27 @@ fetches from memory, at 0.34 instructions a cycle, on rings the columns to and f
   By the clock, over today's rule as it stands, one core: 0.88, 0.93, 0.88, 0.88, 0.88, 0.88, 0.91, 0.95 on eight circuits (`logs/wake-clock.txt`). Where the grid moves, by 40 pairs over no replay at all, ten circuits: rms 1.0001 on the mean and 1.0035 at most for the floor, 1.0003 and 1.0037 with the ground row (`logs/wake-pairs.txt`).
   *These pairs were first run with the early end, 1.0003 and 1.0037, and my report to the lead said they had not been. Run again without it the same evening; the log is the second run's.*
 - *A figure above put right:* awake in an iteration are 10% of the FinFETs on the chains and 21 to 43% elsewhere, by the evaluations of whole runs; the 12 and 26 to 58 were read off the first iterations.
+
+## 8. `cmg-sides`: a circuit that begins undecided, sixteen starts (29 December 2026, the lead's test; the line stands here before the run)
+
+**Why.** Of 226 circuits of FinFETs held against their own grid, 18 have an added error over its limit with replay. Five are over by at most 2.1 uV, where nothing moves (accepted by the lead for four; the fifth, `hot_chain_analog`, I had counted among the others by mistake).
+Thirteen were explained after they were seen: cells or latches that begin between their two states multiply any error. An explanation found afterwards is no line, and thirteen single tosses decide nothing.
+
+**The circuits,** all thirteen: `slvt_`, `cold_`, `example_` and `long_sense_amp_column`; `lvt_` and `slvt_sampler_1k`; `hot_v_sram_0v8`, `slvt_v_sram_0v8`, `lvt_w_sram_1v1`, `hot_w_sram_1v1`, `hot_u_sram_500`, `fin_u_sram_500`, `hot_sram_1k`.
+**The starts,** sixteen each (`sides.py`): the deck's operating point, every node that no source holds moved by up to 1 uV, evenly drawn, seed `"<circuit> <start>"`, starts 1 to 16; the same numbers for every run of a start, none of which solves an operating point.
+**The runs:** the careful one (tolerances a ten-thousandth), ngspice's point, today's updated point, replay (`bypass=budget`), and as control a run at a hundredth.
+**What is counted:** the cells (`q`, `qb` or `q`, `n`; a sense amplifier's `s`, `t`) whose difference has another sign than the careful run's at the end of the run, or at the first point at which all the careful run's cells are over half the supply apart: a comparator's latch is overwritten by the clock, so its end alone would show nothing.
+
+**The line.** (a) Replay's share of wrong cells is above that of ngspice's point by at most two standard errors, over all circuits together; a start is one draw, for its cells hang together. The same with every circuit weighing alike, for a column of 2,048 cells would outvote the rest: both have to hold.
+(b) No circuit has replay wrong, in one cell or more, in at least 12 of 16 starts where ngspice's point is wrong in at most 4.
+Held: replay for FinFETs goes in as it is. Missed: the kind is named and shut out, or the rule is thought through again.
+Tried before this line was committed: the operating point of `hot_u_sram_500`, to learn the cells' names; the script on two circuits that are not of the thirteen, `lvt_sram_100` and `hot_sampler_1k`, four starts each, no cell wrong in any run; no start of the thirteen.
+
+**What came, 29 December 2026: held, and it says less than it was meant to.** No cell is on the wrong side in any run of any of the 208 starts, not with replay, not with ngspice's point, not with the control: 0 against 0, with no spread to weigh.
+The starts do decide: between two of them 26 to 76 cells of a memory fall to other sides. But 1 uV is so much more than any arm's error that all arms follow it. So replay does no harm to a cell that begins even a microvolt from its balance, and the thirteen circuits were off for beginning in balance to the last digits. Whether it is wrong more often than ngspice's point where the push is as small as the errors, this run cannot say.
+
+**8b, written before its run:** the nine circuits of the thirteen that take seconds (all but the sense amplifiers), the same sixteen seeds, pushes of 1 nV and of 1 pV. The same two lines, (a) and (b), at each push. This is beside the lead's test and does not replace it; a miss is told as one.
+
+**What came of 8b, 29 December 2026.** *At 1 nV: held, again 0 against 0.* The push decides there: between two starts 26 to 76 of a memory's cells fall to other sides; 9,153 of 15,872 cells are decided at the end of the run, none on the wrong side in any arm.
+*At 1 pV: void as a test.* Nobody is wrong either, but the sides are the same for every seed and with no push at all: a run told to `start` from given numbers gets a push of its own that is larger. So no push here was as small as the arms' errors, and which arm errs more often there stays unknown.
+What it does say: with one start for all arms, even the unmoved one, no arm puts any cell on another side. The thirteen differed only where the run solved its operating point itself and began in balance to the last digits, which rounding then breaks. What pushes a real cell, 1 nV and more, replay follows as the careful run does.

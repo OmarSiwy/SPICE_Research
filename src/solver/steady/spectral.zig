@@ -6,7 +6,7 @@
 //! matrix `D` acting on the samples, and its preconditioner moves a residual
 //! to harmonics, where `G + jkwC` decouples, and back. Plane layout: each
 //! entry's samples (or harmonics) adjacent, `[entry * S + sample]`, the
-//! lanes of a stage or a factor. A sum takes `width` samples or harmonics of
+//! lanes of a stage or a factor; a real wave's harmonics lie in eights (`Cut`). A sum takes `width` samples or harmonics of
 //! the answer at once and runs over its input in order, one product after the
 //! other, so a transform's bytes are those of the plain sums. The entries are
 //! cut over the pool's workers.
@@ -22,15 +22,20 @@
 //! - `pub const Roots = struct`: the unit roots of one sample count, caller-owned.
 //!     - `pub fn size(samples: usize) usize`
 //!     - `pub fn fill(roots: Roots) void`
+//! - `pub const Cut = struct`, `pub const eight`: how a plane of a real wave's harmonics is laid out.
+//!     - `pub fn count(cut: Cut) usize`, `pub fn lanes(cut: Cut, group: usize) usize`
+//!     - `pub fn at(cut: Cut, entries: usize, entry: usize, group: usize) usize`
 //! - `pub fn harmonicOf(samples: u32, index: u32) i32`: the harmonic number a transform's index holds.
 //! - `pub fn lagsOf(samples: usize) usize`: the values `D` is kept in.
 //! - `pub fn differentiation(samples: u32, omega: f64, out: []f64) void`: `D`, one value a lag.
 //! - `pub fn derive(pool: *exec.Pool, d: []const f64, samples: u32, values: []const f64, out: []f64, sign: f64) void`: `D` applied.
+//! - `pub fn deriveEntry(d: []const f64, from: []const f64, into: []f64, sign: f64) void`: to one entry's samples.
 //! - `pub fn mean(values: []const f64, samples: u32, out: []f64) void`
 //! - `pub fn forwardReal(pool: *exec.Pool, roots: Roots, x: []const f64, out: Split([]f64)) void`
 //! - `pub fn inverseReal(pool: *exec.Pool, roots: Roots, in: Split([]const f64), out: []f64) void`
 //! - `pub fn forward(pool: *exec.Pool, roots: Roots, x: Split([]const f64), out: Split([]f64)) void`
 //! - `pub fn inverse(pool: *exec.Pool, roots: Roots, in: Split([]const f64), out: Split([]f64)) void`
+//! - `pub fn stretches(pool: *exec.Pool, entries: usize, samples: usize, planes: anytype, comptime stretch: anytype) void`: a plane's entries over the workers.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -85,6 +90,30 @@ pub const Roots = struct {
     }
 };
 
+/// The harmonics side by side in a plane, the lanes of one factor: a cache line.
+pub const eight = 8;
+
+/// How `H` harmonics `k = 0 .. H-1` lie in a plane: in groups of `eight`, the last with what is left, one group behind the other, each
+/// `[entry * lanes + lane]`, harmonic `k` in lane `k % eight` of group `k / eight`. So who works on one group reads its lines from end to end and no other's.
+pub const Cut = struct {
+    harmonics: usize,
+
+    /// The groups.
+    pub fn count(cut: Cut) usize {
+        return @divCeil(cut.harmonics, eight);
+    }
+
+    /// The lanes of group `group`.
+    pub fn lanes(cut: Cut, group: usize) usize {
+        return @min(eight, cut.harmonics - group * eight);
+    }
+
+    /// Where in a plane of `entries` entries lane 0 of `entry` stands in group `group`.
+    pub fn at(cut: Cut, entries: usize, entry: usize, group: usize) usize {
+        return entries * group * eight + entry * cut.lanes(group);
+    }
+};
+
 /// The values of an answer that one pass over the input makes. Four vectors
 /// of four: with fewer the adder waits for its own last sum.
 const width = 16;
@@ -92,6 +121,9 @@ const F = core.lanes.Lanes(f64, width);
 
 /// The samples a worker takes at a time: half a core's first cache, and at 65 samples some 100 us of a transform.
 const stretch_bytes = 16 << 10;
+
+/// Room for a wave's harmonics in whole vectors.
+const bins_max = std.mem.alignForward(usize, samples_max / 2 + 1, width);
 
 /// The harmonic number transform index `index` holds among `samples`:
 /// `0, 1, ..., S/2` then the negative ones, as a discrete transform orders
@@ -147,6 +179,19 @@ pub fn derive(pool: *exec.Pool, d: []const f64, samples: u32, values: []const f6
     }.stretch);
 }
 
+/// `derive` of one entry's samples: `into[n] += sign * sum_m D[n][m] from[m]`.
+pub fn deriveEntry(d: []const f64, from: []const f64, into: []f64, sign: f64) void {
+    const samples = from.len;
+    var first: usize = 0;
+    while (first < samples) : (first += width) {
+        var sums = F.splat(0);
+        for (from, 0..) |value, m| sums += F.splat(value) * F.load(d, samples - 1 - m + first);
+        const lanes: [width]f64 = sums;
+        const count = @min(width, samples - first);
+        for (into[first..][0..count], lanes[0..count]) |*value, sum| value.* += sign * sum;
+    }
+}
+
 /// Each slot's mean over the period, `out[slot] = sum_n values[slot * S +
 /// n] / S`. Allocates nothing. Asserts the sizes.
 pub fn mean(values: []const f64, samples: u32, out: []f64) void {
@@ -161,7 +206,7 @@ pub fn mean(values: []const f64, samples: u32, out: []f64) void {
 
 /// The harmonics `X_k = (1/S) sum_n x_n exp(-jk 2 pi n / S)`, `k = 0 ..
 /// H-1`, of every entry's `S` real samples: `x[entry * S + n]` in,
-/// `out[entry * H + k]` out, with `H = out.re.len / entries`. A real
+/// `out` as `Cut` lays it, with `H = out.re.len / entries`. A real
 /// waveform's negative harmonics are the conjugates. Allocates nothing.
 /// Asserts whole entries and `H <= S/2 + 1`.
 pub fn forwardReal(pool: *exec.Pool, roots: Roots, x: []const f64, out: Split([]f64)) void {
@@ -175,8 +220,10 @@ pub fn forwardReal(pool: *exec.Pool, roots: Roots, x: []const f64, out: Split([]
     stretches(pool, entries, samples, Planes{ .roots = roots, .x = x, .out = out, .harmonics = harmonics }, struct {
         fn stretch(planes: Planes, count: usize, first_entry: usize, end: usize) void {
             const scale = F.splat(1 / @as(f64, @floatFromInt(count)));
+            const cut: Cut = .{ .harmonics = planes.harmonics };
+            const all = planes.x.len / count;
+            var bins: [2][bins_max]f64 = undefined;
             for (first_entry..end) |entry| {
-                const row = entry * planes.harmonics;
                 var first: usize = 0;
                 while (first < planes.harmonics) : (first += width) {
                     var re = F.splat(0);
@@ -186,16 +233,20 @@ pub fn forwardReal(pool: *exec.Pool, roots: Roots, x: []const f64, out: Split([]
                         re += F.splat(value) * cos;
                         im -= F.splat(value) * sin;
                     }
-                    keep(planes.out.re[row..][0..planes.harmonics], first, re * scale);
-                    keep(planes.out.im[row..][0..planes.harmonics], first, im * scale);
+                    F.store(&bins[0], first, re * scale);
+                    F.store(&bins[1], first, im * scale);
                 }
+                for (0..cut.count()) |group| for ([2][]f64{ planes.out.re, planes.out.im }, &bins) |plane, *from| {
+                    const lanes = cut.lanes(group);
+                    @memcpy(plane[cut.at(all, entry, group)..][0..lanes], from[group * eight ..][0..lanes]);
+                };
             }
         }
     }.stretch);
 }
 
 /// The real samples `x_n = Re X_0 + 2 sum_(k>=1) Re(X_k exp(jk 2 pi n / S))`
-/// of every entry's harmonics `k = 0 .. H-1`, the inverse of `forwardReal`
+/// of every entry's harmonics `k = 0 .. H-1`, laid as `Cut` does, the inverse of `forwardReal`
 /// on an odd sample count. Allocates nothing. Asserts whole entries, an odd
 /// `S` and `H = (S + 1) / 2`.
 pub fn inverseReal(pool: *exec.Pool, roots: Roots, in: Split([]const f64), out: []f64) void {
@@ -207,10 +258,15 @@ pub fn inverseReal(pool: *exec.Pool, roots: Roots, in: Split([]const f64), out: 
     const Planes = struct { roots: Roots, in: Split([]const f64), out: []f64 };
     stretches(pool, entries, samples, Planes{ .roots = roots, .in = in, .out = out }, struct {
         fn stretch(planes: Planes, count: usize, first_entry: usize, end: usize) void {
-            const harmonics = (count + 1) / 2;
+            const cut: Cut = .{ .harmonics = (count + 1) / 2 };
+            const all = planes.out.len / count;
+            var bins: [2][bins_max]f64 = undefined;
+            const re, const im = .{ bins[0][0..cut.harmonics], bins[1][0..cut.harmonics] };
             for (first_entry..end) |entry| {
-                const row = entry * harmonics;
-                const re, const im = .{ planes.in.re[row..][0..harmonics], planes.in.im[row..][0..harmonics] };
+                for (0..cut.count()) |group| for ([2][]const f64{ planes.in.re, planes.in.im }, &bins) |plane, *into| {
+                    const lanes = cut.lanes(group);
+                    @memcpy(into[group * eight ..][0..lanes], plane[cut.at(all, entry, group)..][0..lanes]);
+                };
                 var first: usize = 0;
                 while (first < count) : (first += width) {
                     var sums = F.splat(re[0]);
@@ -241,11 +297,9 @@ pub fn inverse(pool: *exec.Pool, roots: Roots, in: Split([]const f64), out: Spli
     transform(pool, roots, .{ .re = in.im, .im = in.re }, .{ .re = out.im, .im = out.re }, 1);
 }
 
-// ---- private ----
-
 /// Calls `stretch(planes, samples, first, end)` for all of a plane's `entries`, some 16 KB of samples a call: the entries do not
 /// read each other, so whoever takes a stretch, its bytes are the same. A small circuit is one stretch, and nobody is woken for it.
-fn stretches(pool: *exec.Pool, entries: usize, samples: usize, planes: anytype, comptime stretch: anytype) void {
+pub fn stretches(pool: *exec.Pool, entries: usize, samples: usize, planes: anytype, comptime stretch: anytype) void {
     const Shared = struct { planes: @TypeOf(planes), entries: usize, samples: usize, length: usize };
     const length = @max(1, stretch_bytes / (@sizeOf(f64) * samples));
     pool.run(@intCast(@divCeil(entries, length)), &Shared{ .planes = planes, .entries = entries, .samples = samples, .length = length }, struct {
@@ -256,18 +310,7 @@ fn stretches(pool: *exec.Pool, entries: usize, samples: usize, planes: anytype, 
     }.chunk);
 }
 
-/// `derive` of one entry's samples.
-fn deriveEntry(d: []const f64, from: []const f64, into: []f64, sign: f64) void {
-    const samples = from.len;
-    var first: usize = 0;
-    while (first < samples) : (first += width) {
-        var sums = F.splat(0);
-        for (from, 0..) |value, m| sums += F.splat(value) * F.load(d, samples - 1 - m + first);
-        const lanes: [width]f64 = sums;
-        const count = @min(width, samples - first);
-        for (into[first..][0..count], lanes[0..count]) |*value, sum| value.* += sign * sum;
-    }
-}
+// ---- private ----
 
 /// `out_i = scale sum_n in_n exp(-j 2 pi i n / S)` per entry.
 fn transform(pool: *exec.Pool, roots: Roots, in: Split([]const f64), out: Split([]f64), scale: f64) void {
@@ -418,6 +461,7 @@ test "every transform and the derivative are the plain sums, to the bit" {
     for ([_]u32{ 2, 3, 15, 16, 17, 33, 64, 129, samples_max }) |samples| {
         const s: f64 = @floatFromInt(samples);
         const harmonics = samples / 2 + 1;
+        const cut: Cut = .{ .harmonics = harmonics };
         const planes = try gpa.alloc(f64, 10 * samples);
         defer gpa.free(planes);
         for (planes) |*value| value.* = prng.random().floatNorm(f64);
@@ -452,14 +496,18 @@ test "every transform and the derivative are the plain sums, to the bit" {
             const half: Split([]const f64) = .{ .re = in.re[0 .. 2 * harmonics], .im = in.im[0 .. 2 * harmonics] };
             inverseReal(&pool, roots, half, out.re);
             for (out.re, 0..) |got, at| {
-                const row = at / samples * harmonics;
-                var sum = half.re[row];
-                for (1..harmonics) |k| sum += 2 * (half.re[row + k] * rootAt(k * at, samples)[0] - half.im[row + k] * rootAt(k * at, samples)[1]);
+                var sum = half.re[cut.at(2, at / samples, 0)];
+                for (1..harmonics) |k| {
+                    const from = cut.at(2, at / samples, k / eight) + k % eight;
+                    sum += 2 * (half.re[from] * rootAt(k * at, samples)[0] - half.im[from] * rootAt(k * at, samples)[1]);
+                }
                 try testing.expectEqual(sum, got);
             }
         }
         forwardReal(&pool, roots, in.re, real);
-        for (real.re, real.im, 0..) |got_re, got_im, at| {
+        for (0..2 * harmonics) |at| {
+            const from = cut.at(2, at / harmonics, at % harmonics / eight) + at % harmonics % eight;
+            const got_re, const got_im = .{ real.re[from], real.im[from] };
             var sums: [2]f64 = @splat(0);
             for (in.re[at / harmonics * samples ..][0..samples], 0..) |value, n| {
                 sums[0] += value * rootAt(at % harmonics * n, samples)[0];

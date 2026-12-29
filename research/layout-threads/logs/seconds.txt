@@ -1,0 +1,6 @@
+Ryzen 9 3950X, 1, 4 and 8 workers: alone 0.267 s a G, shared 0.140; told and read: 195 for 195.5, 141 for 140.9, 132 for 131.9
+   own-tree at 4: 55 s, 3.5 times one core
+   own-tree at 8: 33 s, 5.9 times one core
+the lead's machine, 1 worker and 8 at three longest steps: alone 0.304 s a G, shared 0.345; told and read: 321 for 319, 163 for 163, 152 for 156, 106 for 105
+   own-tree at 4: 89 s, 3.6 times one core
+   own-tree at 8: 51 s, 6.2 times one core

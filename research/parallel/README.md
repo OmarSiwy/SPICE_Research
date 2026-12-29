@@ -187,7 +187,7 @@ What there is comes from the crossing: a straight line between two of twenty fre
 | | 5 sizes, 40 | 12 sizes, 83 | 22 sizes, 20 |
 |---|---|---|---|
 | round where it is within 1% of its end, of all | 7.7 of 19 | 27 of 45 | 88 of 97 |
-| `relout=1e-3`, the default, for the 1e-6 of these decks: runs, mean score | 0.84, the same | 0.84, 0.0786 for 0.0774; 11 end over 1% higher | 0.43, **1.12 for 0.42**; 18 end higher |
+| `relout=1e-3`, the default (the default `itropt=20` is another matter: section 9), for the 1e-6 of these decks: runs, mean score | 0.84, the same | 0.84, 0.0786 for 0.0774; 11 end over 1% higher | 0.43, **1.12 for 0.42**; 18 end higher |
 | `relout=1e-2` | 0.79, the same | 0.58, 0.098; 36 higher | 0.24, 1.49; 20 higher |
 
 So the stop that the search has, a round that takes less than `relout` off the score, ends it sooner and in the wrong place: a round of little gain is followed by one of much. No line of code here. More rounds do help: with `itropt=200` the mean score is 0.316 for 0.416, with 400 0.296, and
@@ -218,7 +218,9 @@ The problems are those of `problems.py`, where every transistor's room above sat
 | | CMA-ES | none | | 6,400 at round 400 | 8,384 | | 0.0006 to 0.11, the middle 0.011 |
 | | Bayesian | none | | | | | 0.065 to 0.85 |
 
-**No way arrives from every start, and none at all with 22 sizes.** There the climb and CMA-ES end alike, the climb in three quarters of the time; the surface is far behind. With 5 sizes and over the corners the surface is twice as fast on one core and as sure. With 12 it arrives more often than
+The surface's and the Bayesian way's starts differed already on 28 December, by their guess and their draws, and so did CMA-ES's; only the climb was run anew.
+
+**No way arrives from every start, and none at all with 22 sizes.** (On the program's own five goals, at equal runs and from twenty starts, CMA-ES is the better one with 22: section 8.) There the climb and CMA-ES end alike, the climb in three quarters of the time; the surface is far behind. With 5 sizes and over the corners the surface is twice as fast on one core and as sure. With 12 it arrives more often than
 the climb and as fast on one core, and CMA-ES most often of all, for eight times the time. The program itself, on the named goals of the folded cascode without the rooms, ends under 1e-4 in none of twenty: from ten guesses at 0.25 eight times, and between 0.0013 and 0.53 with the ends of
 its ranges moved by up to 5%. An earlier table here had the climb arrive from all forty starts; they were four searches, one a problem.
 
@@ -235,3 +237,70 @@ its ranges moved by up to 5%. An earlier table here had the climb arrive from al
 | the whole | 38 | 133 | 1,234 | 785 |
 
 With 22 sizes some 140 of the 535 are runs that are slower, memory and clock together; the rest was waiting for the worker with the longest part. That is row 11 of `RULE.md`, now built (KR20), with the ways' own work beside it. What row 15 would mend is the second line: more searches fill the rounds.
+
+## 8. The climb against CMA-ES, and several climbs against one (29 December 2026)
+
+**The line, written before any run of `equal.py`.** Two problems of the program's own decks, 12 and 22 sizes, their named goals, the same ranges for all; twenty starts, each with a guess of its own, a spread of its own for the climb and draws of its own for CMA-ES. The same number of runs for each way: 2,000 with
+12 sizes and 8,000 with 22, about what a climb takes there today; twice that is told beside it and decides nothing. The score that counts is within 1% of the least that anyone finds with 12 sizes, and 0.01 with 22, where every goal can be met; under 1e-4 is told too.
+- *A way is better* on a problem where at least five more of its twenty starts come under that score **and** its middle end is at most 0.8 of the other's. All else is no difference.
+- *Another way is recommended* with 22 sizes if it is better there, and for all sizes only if it is also not the worse one with 12.
+- *Several climbs* (two or four that share the runs, or a new one whenever one has stopped) are held to the same line against one climb; where they and CMA-ES both pass, the one with fewer lines of code goes first.
+
+**Came** (`equal.tsv.xz`, main with KR19 and KR20; the climb by a throwaway build that moves its spread, `equal.diff`). A climb's own score and the one CMA-ES is told agree to 3e-5 at all forty ends.
+
+| | runs | starts under the score that counts | under 1e-4 | middle end | best quarter under | ms, sixteen cores |
+|---|---|---|---|---|---|---|
+| **12 sizes** (within 1% of 0.02219): one climb | 2,000 | **11 of 20** | | **0.0223** | 0.0222 | 63 |
+| CMA-ES, 16 a round | 2,000 | 0 of 20 | | 0.0372 | 0.0321 | 94 |
+| two climbs of 1,000; four of 500 | 2,000 | 10%; 0% | | 0.031; 0.154 | | 60; 62 |
+| a new climb when one has stopped | 2,000 | 56% | | 0.0223 | 0.0222 | 70 |
+| **22 sizes** (0.01): one climb | 8,000 | 0 of 20 | 0 | 0.180 | 0.051 | 571 |
+| CMA-ES, 16 a round | 8,000 | **6 of 20** | 2 | **0.0134** | 0.0089 | 655 |
+| two climbs of 4,000; four of 2,000 | 8,000 | 0%; 0% | 0% | 0.26; 0.54 | | 584; 581 |
+| a new climb when one has stopped | 8,000 | 0% | 0% | 0.184 | 0.051 | 627 |
+| *Twice the runs, which decide nothing:* 12 sizes, one climb; CMA-ES; a new climb | 4,000 | 12 of 20; 1 of 20; 82% | | 0.0223; 0.0232; 0.0222 | | 67; 188; 140 |
+| 22 sizes, one climb; CMA-ES; a new climb | 16,000 | 3 of 20; 20 of 20; 17% | 0; 5; 0% | 0.096; 0.0034; 0.038 | | 796; 1,310; 1,246 |
+
+Several climbs are drawn from the twenty, 4,000 times, so their shares are in per cent. The time is computed: a round's runs dealt out sixteen at a time, so rounds times one run for CMA-ES, and for a climb a run and then as many slopes as follow each other. On one core a slope costs less than a run: in
+the 6.8 s of the climb's 8,000 runs CMA-ES has 5,200, and its middle end is 0.037 for 0.180, with 3 of 20 under 0.01 for none.
+
+**By the line:** with 22 sizes CMA-ES is better, by six starts and thirteen times in the middle; with 12 the climb is, by eleven starts and 1.7 times. Several climbs that share the runs are worse on both, for each is cut off before it comes anywhere; a new one after a stop changes nothing at these runs.
+**What it does not say.** It is one circuit a size, and nothing between 12 and 22 was asked. And it hangs on the goals: in section 7, with each transistor's room above saturation as a goal too, thirteen more, the climb and CMA-ES end alike on this same folded cascode, 0.014 and 0.011 in the middle.
+
+## 9. The default end, and several spreads against one long climb (29 December 2026)
+
+`search_ends.py`, the program with `equal.diff`, by counts: the drawn problems of section 6 with the named one of each size, 41, 84 and 21. A score is the program's own.
+
+**What a user gets who sets nothing** is not `relout=1e-3` alone but `itropt=20` with it, and it is the 20 rounds that end the search. Runs and mean score; in brackets how many end over 1% higher than with the first line:
+
+| `itropt`, `relin`, `relout` | 5 sizes | 12 sizes | 22 sizes |
+|---|---|---|---|
+| 100, 1e-5, 1e-6 | 406, 0.2630 | 1,955, 0.0767 | 6,822, 0.408 |
+| **20, 1e-3, 1e-3: nothing set** | 339, 0.2630 (0) | 991, 0.1092 (58) | 1,616, **1.594** (21) |
+| 20, 1e-3, 1e-6: a smaller `relout` alone | 376, 0.2630 (0) | 1,002, 0.1092 (58) | 1,713, 1.527 (21) |
+| 20, 1e-3, 1e-3, two rounds of little gain in a row | 363, 0.2630 (0) | 1,001, 0.1092 (58) | 1,695, 1.527 (21) |
+| 100, 1e-3, 1e-3: more rounds alone | 339, 0.2630 (0) | 1,623, 0.0779 (11) | 2,927, 1.094 (19) |
+| 100, 1e-3, 1e-3, two in a row; three | 365; 382, 0.2630 (0) | 1,783; 1,817, 0.0768 (3; 2) | 4,189; 4,505, 0.910; 0.693 (13; 12) |
+| 100, 1e-3, 1e-4 | 356, 0.2630 (0) | 1,824, 0.0767 (1) | 4,802, 0.477 (11) |
+| 400, 1e-3, 1e-4 | 356, 0.2630 (0) | 1,824, 0.0767 (1) | 5,113, 0.449 (11) |
+| **400, 1e-4, 1e-4** | 358, 0.2630 (0) | 1,834, 0.0767 (1) | 5,663, **0.418** (7; 6 end lower) |
+| 400, 1e-3, 1e-6 | 382, 0.2630 (0) | 1,882, 0.0767 (0) | 6,001, 0.408 (8; 5 end lower) |
+
+One number does not mend it, and the condition is worth less than the number: a way may gain little for three rounds and then much. `itropt=400 relin=1e-4 relout=1e-4` ends where the tight words end, for 1.06, 1.85 and 3.5 times the runs of today's default. A deck that names its words keeps them. The defaults are HSPICE's.
+
+**Several spreads,** the named problem and the first twenty drawn, four climbs of at most 100 rounds against one of at most 400:
+
+| | 12 sizes: runs, middle, mean, worst | 22 sizes |
+|---|---|---|
+| one climb, 400 rounds | 2,180, 0.0222, 0.0655, 0.201 | 9,792, 0.173, 0.294, 1.01 |
+| four of 100 rounds | 7,827, 0.0222, 0.0648, 0.201 | 26,880, 0.130, 0.162, 0.62 |
+| the four with the runs of the one | 2,180, 0.163, 0.231, 0.643 | 9,792, 0.514, 0.494, 1.01 |
+| two with the runs of the one | 2,180, 0.066, 0.119, 0.643 | 9,792, 0.325, 0.427, 1.28 |
+
+The one stops by itself long before its 400 rounds, so that four of 100 cost 3.6 and 2.7 times its runs. At equal runs they are worse with both sizes. Only who has time left after the one has stopped gains from more spreads, and only with 22 sizes.
+
+**Recommended, for the owner to decide; nothing of it is built:**
+1. *The default end:* `itropt=400 relin=1e-4 relout=1e-4` in place of 20, 1e-3, 1e-3. Three numbers in `src/frontend/search.zig`, two lines of the guide, and any test that leans on the old ones. It leaves HSPICE's habit on purpose; decks that name their words keep them.
+2. *Several starts:* no. At equal runs they are worse with 12 and with 22 sizes.
+3. *The surface up to 12 sizes:* no. On one core it saves 45 ms of 96 with 5 sizes and 37 of 537 with 12 (section 7), little for some 200 lines and a second method.
+4. *CMA-ES for some twenty sizes:* only as a method that the deck names (`method=`), with a limit of its own, and only after two more circuits with 15 to 25 sizes: section 8 has one circuit a size, and with more goals on it the two ways end alike. Some 150 lines, a guess.
