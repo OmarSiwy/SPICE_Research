@@ -124,7 +124,7 @@ pub fn exampleNamed(name: []const u8, oracle: []const u8) Example {
 
 /// Fails unless the core's operating point of `example`, at `tight`, is
 /// ngspice's within the example's tolerance at every node it lists, the
-/// core's continuation ladder converged on the rung ngspice's did, and,
+/// core's continuation ladder converged on the rung ngspice's did or on one before it, and,
 /// under the OSDI oracle (whose collapse is VerA's own), the circuit has
 /// ngspice's unknowns:
 /// `error.LaneFailed` when the core reaches no operating point.
@@ -136,8 +136,8 @@ pub fn expectOperatingPoint(gpa: Allocator, pool: *exec.Pool, example: Example) 
     if (std.mem.eql(u8, example.oracle, "osdi")) try testing.expectEqual(example.unknowns, circuit.unknown_count);
     var rung: continuation.Rung = undefined;
     const result = try operatingPointOn(gpa, arena.allocator(), &circuit, tight, pool, &rung);
-    testing.expectEqualStrings(example.rung, @tagName(rung)) catch |failure| {
-        std.debug.print("{s} ({s}): converged on another rung than ngspice\n", .{ example.name, example.oracle });
+    testing.expect(@intFromEnum(rung) <= @intFromEnum(std.meta.stringToEnum(continuation.Rung, example.rung).?)) catch |failure| {
+        std.debug.print("{s} ({s}): converged on {t}, ngspice on {s}\n", .{ example.name, example.oracle, rung, example.rung });
         return failure;
     };
     for (example.expected) |node| {

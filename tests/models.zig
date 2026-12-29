@@ -248,9 +248,9 @@ test "operating points of BSIM4 and PSP103 circuits match ngspice" {
     // Oracles, per circuit (`fixtures/models.zon`): ngspice 47 loading the
     // same `.va` through OSDI, and for BSIM4 also ngspice's own C BSIM4 on the
     // deck's original card. Tolerances are the fixture's, from ngspice's
-    // reltol 1e-10 and vntol 1e-13. The rung of the continuation ladder each
-    // converges on is the one ngspice's log shows: plain Newton for all but
-    // `psp103_chain` and `psp103_pair`, which take dynamic gmin stepping.
+    // reltol 1e-10 and vntol 1e-13. None needs a later rung of the ladder than
+    // ngspice's log shows: plain Newton, but dynamic gmin stepping for
+    // `psp103_chain` and `psp103_pair`, whose steps are bounded here (DECISIONS C22).
     // `bsim4_inverter_modes` has source, gate and body networks, whose nodes no source
     // holds: limiting refused it for ever before DECISIONS SC6.
     const gpa = testing.allocator;

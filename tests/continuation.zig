@@ -473,6 +473,26 @@ test "a latch lands in the state its nodesets select" {
     }
 }
 
+test "transistors without a limiter are settled from zero by bounded steps, on no rung" {
+    // Oracle: the point of the wave-order start, which solves one stage at a time. PSP103 limits nothing, so plain
+    // Newton's steps grow by a stage's gain at every stage and the solve ends far from the supplies; it ran on gmin stepping.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var chain = try circuits.cmosChain(gpa, .psp103, .{ .stages = 20, .input_volts = 0.55, .n = &.{.{ .name = "type", .value = 1 }}, .p = &.{.{ .name = "type", .value = -1 }} });
+    defer chain.deinit();
+    const accuracy: core.Accuracy = .{};
+    const zero = try solvePinned(gpa, arena.allocator(), &pool, &chain, accuracy, &.{.{}}, .{ .initialiser = .continuation });
+    const waved = try solvePinned(gpa, arena.allocator(), &pool, &chain, accuracy, &.{.{}}, .{ .initialiser = .wave_order });
+    try testing.expectEqual(sched.Status.complete, zero.statuses[0]);
+    try testing.expectEqual(@as(?continuation.Rung, .plain), zero.continuation[0].converged_on);
+    for (waved.results[0].data[0..chain.nodeCount()], zero.results[0].data[0..chain.nodeCount()]) |want, got| {
+        try testing.expectApproxEqAbs(want, got, 2 * (accuracy.reltol * @abs(want) + accuracy.vntol));
+    }
+}
+
 test "holding nodesets writes two entries per nodeset, whatever the circuit's size" {
     // Oracle: the planes themselves, compared bit for bit before and after one load of
     // the holds: the entries that changed are counted, not taken from the load. ngspice

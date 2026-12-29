@@ -243,6 +243,7 @@ pub fn Batch(comptime T: type) type {
             errdefer state.deinit(gpa);
             var climbs: continuation.Options = .of(context.accuracy);
             for (context.circuit.batches) |given| climbs.device_gmin = climbs.device_gmin or device.productionOf(device.kindOf(given)) != null;
+            for (context.circuit.batches) |given| climbs.bounds = climbs.bounds or (!device.layoutOf(device.kindOf(given)).limits and device.gated(given));
             var ladder: continuation.Ladder = try .init(gpa, lane_count, context.system.unknown_count, climbs);
             errdefer ladder.deinit(gpa);
             const system = context.system;
@@ -399,6 +400,7 @@ pub fn Batch(comptime T: type) type {
             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
 
             const converged = probe.begin(site.io, site.ledger);
+            newton.bound(batch.ladder.bounded, batch.volts, batch.step, context.system.voltage);
             const iterating: u64 = std.mem.countScalar(newton.Verdict, batch.state.verdicts, .active);
             assembly.limitedLanes(context.circuit, context.layout, &batch.stage, batch.state.limited);
             if (batch.ladder.isLast(0)) try batch.acceptRounding(gpa, context);

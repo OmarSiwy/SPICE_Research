@@ -81,6 +81,8 @@ pub const Options = struct {
     /// Whether the circuit has devices that read `gmin`, and so a rung that
     /// steps theirs.
     device_gmin: bool = false,
+    /// Whether a lane that plain Newton does not settle tries it once more with its voltages' steps bounded.
+    bounds: bool = false,
 
     /// The ladder's options under `accuracy`.
     /// Asserts that the options are in range (`core.accuracy.invalidOption`).
@@ -127,7 +129,8 @@ pub const Options = struct {
             else => @as(u64, options.srcsteps) + 1,
         };
         const final: u64 = if (options.gminsteps == 0) 0 else itl1;
-        return itl1 + gmin_solves * itl2 + final + source_solves * itl2;
+        const plain = if (options.bounds) 2 * itl1 else itl1;
+        return plain + gmin_solves * itl2 + final + source_solves * itl2;
     }
 };
 
