@@ -36,8 +36,8 @@ const Entries = deflation.Entries;
 const Shrinking = deflation.Shrinking;
 
 /// The largest pencil `finite` takes: 200 unknowns is 320 kB per matrix
-/// and about 1e8 multiply-adds, a stage or a cell; past it a pole-zero asks
-/// `sparse_eigen.zig` for the values nearest a point.
+/// and about 1e8 multiply-adds, a stage or a cell; a larger block of a
+/// pole-zero goes to `sparse_eigen.zig`.
 pub const unknowns_max = 200;
 
 /// A finite eigenvalue. Doubtful where the pivot of `B` that keeps it from

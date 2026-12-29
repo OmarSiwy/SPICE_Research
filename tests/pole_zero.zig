@@ -430,11 +430,9 @@ test "in a closed loop of 250 stages every pole is given, four equal ones and a 
             try testing.expect(loop.line == null and err == error.Failed);
             continue;
         };
-        const line = loop.line orelse {
-            try testing.expect(std.mem.find(u8, got.plotname, "poles are not found") != null or std.mem.find(u8, got.plotname, "poles are in doubt") != null);
-            continue;
-        };
-        try testing.expectEqualStrings("Pole-Zero Analysis", got.plotname);
+        const told = std.mem.find(u8, got.plotname, "poles are not found") != null or std.mem.find(u8, got.plotname, "poles are in doubt") != null;
+        try testing.expectEqual(loop.line == null, told);
+        const line = loop.line orelse continue;
         // All alike: the gates stand at 0.5 + u with u + 0.1 u^2 = 0.5, and a stage passes 0.2 u.
         const share = @sqrt(1.2) - 1;
         if (loop.equal == stages) for (&want, 0..) |*root, k| {

@@ -7,6 +7,12 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: every pole and zero of a circuit past 200 unknowns, by windows of shift and invert that the determinant counts | none lost and none too many of 448 to 2,824 poles on six real circuits against LAPACK; 500 poles 0.45 G instructions, 3,000 9 G, 10,000 100 G | PZ1, [poles](../../research/poles/README.md) |
+| out: the next shift at the place farthest from every disc | 224 windows for the 500 poles of an RC line and three of them lost; 39 with a disc that just touches its neighbours | `research/poles/windows.py` |
+| out: vectors doubled where a round of windows finds little | 1.5 to 2 times the time on four circuits of twelve, one converter 9 poles short in place of 62 | [poles](../../research/poles/README.md) |
+| measured: the condition of real circuits' poles at rest, the unknowns scaled by their charge | 1 to 120 at most on three real circuits; a loop of 150 stages that pass a tenth has 8e9 in the middle and 1e44 at worst | the same |
+| open: a converter of 6,361 poles comes out 62 short, 1 too many with 100 vectors a window and other luck | crowds of 30 to 320 poles within a ten-millionth of each other; vectors in blocks would see more of each | the same, `dac` |
+| fault: a plot of one point with over 400 columns prints nothing on the terminal, without a word | a `.pz` of 500 poles shows none | ISSUES |
 | decided by lines written first: `budget` and `guess` stay on `main` 1cc14f34 | `guess` for accuracy: without it 11 of 88 circuits have over 1.10 times the rms error, `latch` 1.22. `budget` for time: without it the error is 0.993 and the time 1.004 on one core and 1.001 on four, but `pll_settled` takes 1.13 and 1.08, `sram_10k` unfolded 1.14 and 1.12 | `research/leave-one-out/today/README.md`; ce-budget, r3-pred |
 | out: ngspice's test in the budget's place while a run so far took at most 2.2 iterations a step | `filter_bank_1k` 0.80 of its instructions, but `tran_chain_10k_rail` 1.057 and `sram_10k` 1.026, where at most 1.02 was allowed | the same page, `pick.patch`; ce-budget |
 | open: `guess` left out where the point after Newton's last update is published | with replay on no circuit of 86 is over 1.10 times the error without it, the mean 0.999; in the final engine `logic_10k_awake`, `sram_10k` and `ring_10k` were 3 to 14% faster without it, and all three fold today. Not timed | the same page; r3-pred |

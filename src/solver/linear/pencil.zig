@@ -1,26 +1,24 @@
-//! The finite eigenvalues of a sparse pencil nearest a point: two matrices on
-//! one pattern in; the `s` with `det(A + s B) = 0` nearest it out. The pencil
+//! The finite eigenvalues of a sparse pencil, all or those nearest a point:
+//! two matrices on one pattern in; the `s` with `det(A + s B) = 0` out. The pencil
 //! is first cut into the blocks its pattern allows: rows matched to columns,
 //! then the strongly connected components, whose eigenvalues are the whole's.
 //! This is not for speed alone. A transfer function that falls as `s^-k` has a
 //! chain of `k` at infinity, and equal stages in a row have one pole `k`
 //! times; either comes out of rounding as a ring of `eps^(1/k)`, values that
 //! are none. Such chains run from block to block, and a block alone has not
-//! got them. A block of one is `-a / b`; one of up to `dense_max`, or whose
-//! every value is wanted, is solved dense (`dense_eigen.zig`); a larger one by
-//! its nearest (`sparse_eigen.zig`).
-//! A chain inside a large block is still possible, so every value from one is
-//! tested: Newton on the block's own resolvent, a complex factor a step, must settle
-//! beside it. One it takes away is no eigenvalue, and then no answer is given.
+//! got them. A block of one is `-a / b`; one of up to
+//! `dense_eigen.unknowns_max` is solved dense, or of up to `dense_max` where
+//! not all of it is wanted; a larger one by windows of its sparse factor
+//! (`sparse_eigen.zig`), which counts its roots and tells how many are missing.
 //! Cites: Duff and Reid 1978 (the block triangular form); Golub and Van Loan,
-//! 4th ed., 7.2 (a chain's sensitivity); docs/DECISIONS.md SS13, SS15.
+//! 4th ed., 7.2 (a chain's sensitivity); docs/DECISIONS.md SS13, SS15, PZ1.
 //!
 //! Contents:
 //! - `pub const Pencil = struct`: the matrices, by column.
 //! - `pub const Settings = struct`: how many, nearest what.
 //! - `pub const Error`: why no eigenvalues came out.
 //! - `pub const Found`: the eigenvalues, and how many are missing.
-//! - `pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.Pool, width: exec.Width) Error![]dense_eigen.Root`
+//! - `pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.Pool, width: exec.Width) Error!Found`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -54,7 +52,7 @@ pub const Settings = struct {
 pub const Error = Allocator.Error || error{
     /// The determinant is zero for every `s`.
     SingularPencil,
-    /// An iteration did not settle, or what it settled on is no eigenvalue.
+    /// The dense iteration did not settle.
     NoConvergence,
 };
 

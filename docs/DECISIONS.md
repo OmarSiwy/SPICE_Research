@@ -7291,6 +7291,7 @@ long inner products run in vectors of eight (1.17 to 1.60 times the speed).
 at 300 rad/s beside others at 1e10 came alone. SS15 mended it.
 *Held* (`tests/pole_zero.zig`), and two pairs of the hot-path gate that failed on
 size now run.
+*Since 29 December 2026* all are given and the search is another (PZ1); a row of the library may still ask for the nearest.
 
 **SS14. An AC segment holds the frequencies whose factors fit a core's cache.** (The line, written before the code.)
 A segment is 64 frequencies whatever the circuit (`core-ac64`). On a grid of 1,042 nodes their factors take 24 MB, and ESpice, which
@@ -7337,6 +7338,17 @@ tenth of what has been seen, and sees five decades farther; four shifts at most.
 *Judged* by random circuits: 25,787 roots of ordinary parts against 80 digits, none lost and none invented, the worst off by 2e-9, where the old cut lost
 494; 25,787 over sixteen decades, one lost (its digits are not in the matrix) where 5,233 were. Beside ngspice 47, 3,000 circuits, 6,780 roots of its own: 35 that it alone gives, 25 of them of 1e19 to 1e22 on circuits of kilohms and nanofarads, the other ten in two
 circuits, and five that we alone give; both circuits and our fifth root settled by determinants in 120 digits, which have ours and not its. Our roots rebuild the circuit's own `.ac` in all 3,000.
+
+**PZ1. Every pole and zero is given, found by windows and counted by the determinant.** (29 December 2026; the owner: "fix .pz to find them all".)
+*The fault.* Past 200 unknowns a `.pz` gave the 40 roots nearest the origin (SS13), and only the plot's name said so; a circuit of 243 unknowns whose largest block has 57 was cut as well.
+*What finds them:* `sparse_eigen/window.zig` looks from a shift with 48 to 100 Arnoldi vectors and keeps the values nearest it that stand, with the disc they fill. Sixteen windows a round, whatever the workers, each on a core; the next go where a disc as large as its neighbours would just touch them. A shift on the real line is real arithmetic, one off it complex.
+*What counts them:* `sparse_eigen/determinant.zig`. The mean of `log |det(A + z B)|` over a circle grows by one a factor of e in the radius for every root inside, so circles a decade apart tell how many roots each decade has. The roots found must rebuild the logarithm at every point. Where they do not, that decade is searched on: first by hints, then by counting how often each root stands, by two
+points beside it, then in the neighbourhood of what is known, then where the determinant is smallest. After twenty looks that explain no more it ends, and the plot's name says `(62 of 6361 poles are not found)`. *A silent cut is no longer possible.* Newton on the resolvent, SS13's test, went with the rest of that search.
+*What a value is off by* stands beside it: its residual, its condition, and what the last bit of every conductance is worth to it by its own vector. Two windows that see one root within their bounds see one root.
+*Judged* ([record](../research/poles/README.md)): closed forms of 100 to 10,000 roots, none lost and none too many, the worst 7e-10 off; six real circuits of 448 to 2,824 poles root for root as LAPACK has them; pencils made of their roots over sixteen decades; the same bytes at 1, 3, 4 and 16 threads; the bytes of before on 21 circuits of up to 200 unknowns.
+*The cost:* 4.3 times the instructions of the 40 nearest at 500 poles, 27 at 3,000, 97 at 10,000, where it is 100 G, some 13 s on one core.
+*Not reached:* chains of hundreds of equal stages with gain, whose poles rounding makes, and crowds of hundreds within a ten-millionth on 6,361 poles: both are told.
+*Not taken,* with their costs in the index: the dense path further, three diagonals, Ehrlich-Aberth, contour integrals, the poles of one copy of equal parts. *Kept:* the dense path up to 200 unknowns, for its elimination of infinity and its bytes.
 
 **TN1. The noise of a transient at an instant: `tnoise`, a sweep back over the published run.** (In; the line was written before its first run.)
 A6's sweep (SS11) reads a store the transient never filled, under backward

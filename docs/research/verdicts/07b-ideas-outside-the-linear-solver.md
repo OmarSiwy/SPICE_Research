@@ -354,7 +354,7 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What would improve or reopen it.** None.
 - **Evidence.** [ESpice 11](../sources/espice/11-lever-gate.md#what-it-is), [ESpice 18](../sources/espice/18-lever-verdicts.md#verdicts). Code: `plan/registered.zig`.
 
-### lin-contour Contour-integral eigensolvers for pole-zero: OPEN
+### lin-contour Contour-integral eigensolvers for pole-zero: DISCARDED
 
 **2026-12-22, campaign, both paths.** A form of pole-zero, plan step 5 after lin-pz-sparse. The core must offer: the fused AC factor at complex frequencies chosen by the analysis, and a small dense eigenproblem, both of which stand.
 
@@ -364,6 +364,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each)
 
 **2026-12-22, campaign (machine).** Not now. A feature of pole-zero; after lin-pz-sparse. [report](../../../research/campaign/machine/REPORT.md)
+
+**2026-12-29: closed by its count.** A region takes 16 complex factors and 16 times as many solves as it has roots (Beyn, LAA 436 (2012) 3839; Sakurai and Sugiura, JCAM 159 (2003) 119); a window has one factor for 13 to 40 roots and three solves a root ([pz-windows](05a-small-signal-periodic-envelope.md#pz-windows-every-root-of-a-large-pencil-by-windows-of-shift-and-invert-taken)). What was good in it, that all poles of a region are found and counted, the determinant gives for 110 to 150 factors a pencil. Nothing was run.
 
 ### lin-flows Subset simulation, cross-entropy and flow-based importance sampling: TAKEN (the mixture; no flow was trained)
 

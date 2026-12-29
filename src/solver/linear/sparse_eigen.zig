@@ -9,7 +9,7 @@
 //! rebuild those logarithms: a decade in which they do not is searched
 //! on, and when all are explained none is lost, none invented and none counted wrong.
 //! *Equal parts.* A window sees one copy or two of a root that stands a thousand
-//! times. Roots nearer each other than a ten-millionth are a group, and the
+//! times. Roots nearer each other than rounding tells apart are a group, and the
 //! determinant at two points beside it counts the group.
 //! Cites: Ericsson and Ruhe, Math. Comp. 35 (1980) 1251 (one shift after the
 //! other, and a count that proves the whole); Grimes, Lewis and Simon, SIMAX 15

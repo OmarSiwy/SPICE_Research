@@ -102,6 +102,44 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 
 **2026-12-25: infinity by elimination** ([DECISIONS SS15](../../DECISIONS.md)). The cut by size at 1e-6 lost every root six decades beyond the shift, in silence. *Tried first:* the same cut at the rounding of the reciprocal, after balancing the pencil; it either keeps roots that are none or loses true ones, for the rounding of one QR is of the nearest root's size and not of the root's own. *Taken:* rows where `B` is nothing are eliminated until `B` is regular, "nothing" by a running bound on the entry's own rounding, then windows of 1e5 about shifts that go outwards. *Kept:* the peeling of rows with one entry before it; without it a cascade's zeros come to 7e-12 for 1e-12. *Doubt:* a pivot over a thousandth of which is its bound makes the farthest root doubtful, and that is told. Code: `src/solver/linear/deflation.zig`, `dense_eigen.zig`.
 
+**2026-12-29: every root** ([DECISIONS PZ1](../../DECISIONS.md)). A block over 200 unknowns gave the 40 nearest roots, and only the plot's name said so. Now all are given: windows of shift and invert over the plane ([pz-windows](#pz-windows-every-root-of-a-large-pencil-by-windows-of-shift-and-invert-taken)), counted by the determinant ([pz-count](#pz-count-roots-counted-by-the-determinant-taken)), which also says when to stop, where to look, and how many are missing if some are. *Tried first on paper:* the dense path further, three diagonals, Ehrlich-Aberth, contour integrals and the poles of one copy of equal parts, each closed below by its cost.
+
+### pz-windows Every root of a large pencil by windows of shift and invert: TAKEN
+
+- **What it is.** `(A + sigma B)^-1 B` at many shifts, 48 to 100 Arnoldi vectors each and no restart. Of a window's values those nearest the shift that stand are kept, with the disc they fill; the others say where to look next. Sixteen windows a round, whatever the threads, each on a core of its own.
+- **Reasoning.** A root costs its share of one factor, some three solves, and the products that keep the vectors at right angles, 1,100 to 2,300 operations times the square of the unknowns for all of them: a square where the dense path has a cube.
+- **What it took.** (1) The unknowns scaled by their charge: a circuit at rest is then nearly symmetric, its roots' condition 1 to 120 on five real ones. (2) A bound for each value, from its residual, its condition and the last bit of every conductance by its own vector: beside nodes of 1e13 radians a second a root at 26 is known to 3e-4 and no shift knows it better. (3) A disc ends at the last value that stands, not at the first that does not. (4) The next shift where a disc as large as its neighbours would just touch them; the farthest place first wasted seven windows of eight.
+- **Tried and left out.** Vectors doubled where a round finds little: 1.5 to 2 times the time on four circuits of twelve. A shift near a root by a thousandth of the disc is safe: the subspace closes on itself and is begun again.
+- **Evidence.** [poles](../../../research/poles/README.md). Code: `src/solver/linear/sparse_eigen.zig`, `sparse_eigen/window.zig`.
+
+### pz-count Roots counted by the determinant: TAKEN
+
+- **What it is.** The mean of `log |det(A + z B)|` over a circle grows by one a factor of e in the radius for every root inside (Jensen's formula). Four points on a half circle a decade, eight abreast in one complex factor.
+- **Reasoning.** It is what makes sure that none is lost and none invented: the roots found must rebuild the logarithm at every point. It tells the decade in which some are missing before anybody looks, and two points beside a root tell how often it stands there, which no window can: one sees one copy of a thousand, or two.
+- **What it took.** A count on the narrowest circle that the bounds allow, for a root unknown near by weighs four squares of the circle over its distance; the farthest whole number decides, for a nearer one had once been a silent zero; an order of pivots kept a decade, without which three fifths of the time went into finding them anew.
+- **Where it ends.** Two hundred equal stages with gain: rounding puts their poles a tenth off, and the count is right where the values are not. Then windows contradict each other, and the answer says that poles are missing.
+- **Evidence.** [poles](../../../research/poles/README.md). Code: `src/solver/linear/sparse_eigen/determinant.zig`, `known.zig`.
+
+### pz-dense The dense eigenvalue path taken past 200 unknowns: DISCARDED
+
+- **What it is.** Hessenberg form and QR as LAPACK has them, in vectors, on several cores, with early deflation (Braman, Byers and Mathias, SIMAX 23 (2002) 948).
+- **Reasoning.** LAPACK itself takes 0.17, 1.4 and 8.5 s at 500, 1,000 and 2,000 unknowns, one core of a machine at work, and the cube makes 18 minutes of 10,000. Ours is some four times slower and has no bound on what it gives. It stays for blocks of up to 200, where it is quick and where infinity is taken out by elimination.
+
+### pz-tridiagonal A symmetric pencil brought to three diagonals, its slices counted by signs: DISCARDED
+
+- **What it is.** Where a pencil is symmetric and definite, three diagonals and slices of the spectrum whose number of roots the signs of a sparse LDL' tell (Grimes, Lewis and Simon, SIMAX 15 (1994) 228).
+- **Reasoning.** Five to ten times cheaper than the dense path and a cube all the same. A transistor's pencil is not symmetric and a coil's not definite, so it would be a third path beside two, for wires alone. The slices with a count that proves them are what [pz-count](#pz-count-roots-counted-by-the-determinant-taken) does for every pencil.
+
+### pz-aberth Ehrlich-Aberth on the sparse factor: DISCARDED
+
+- **What it is.** As many guesses as there are roots, each moved by Newton on the determinant and pushed away by the others (Bini, Gemignani and Tisseur, SIMAX 27 (2005) 153; Bini and Noferini, LAA 439 (2013) 1130).
+- **Reasoning.** Always as many roots as counted, and every guess independent. But some twelve steps of two complex factors a root, 12,000 factors for the 160 of the windows at 500 roots; on a line three to four times the windows' time by the bound, where a factor is thick a hundred times.
+
+### pz-equal The poles of equal parts from one of them: DISCARDED
+
+- **What it is.** `.pz` is never folded, for the poles in which copies move against each other are none of the folded circuit's. They are those of one copy with its ends held.
+- **Reasoning.** True, and not needed: the determinant counts a root's copies in any circuit, also where the parts are only nearly equal or nested in rows and columns, at two factors a distinct root. A fold would save the factor's length as well, for arrays so large that this is what costs.
+
 ### cA04-sp S-parameters: TAKEN
 
 - **What it is.** Drive each port's source, read currents, form Y, then S; never by way of H, which does not exist for a gate input.
