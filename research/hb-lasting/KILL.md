@@ -29,6 +29,7 @@ The method is the textbook's: Aprille and Trick, Proc. IEEE 60(1), 1972; Peletan
 A transient begun at the point that was found (`uic`), pushed by 100 nA for a fifth of its window: first a window of a millionth of the period in 10,000 steps, then a thousandth in 10,000 steps, each begun where the last one ended, then whole periods of 1,000 steps. The short windows are there because a step much longer than a state's own time stays on a branch no circuit stays on.
 The last period is held against the found one by mean and first harmonic over the swing (`waves.compare`). Over 1e-2 it has *parted*. 600 periods, and 12 over the growth told where that is more, 6,000 at most.
 For the list `g-fooled.txt` is the truth, as the lead has it: its transient begins at the operating point.
+*Why not so for the drawn ones too.* `fooled.py` asks where the circuit goes when it is switched on, and a trigger with two periods that both last goes to one of them: of 143 drawn answers that its transient calls wrong 23 were such, found, kept, and not the one it came to (seed 101). Whether the period found lasts is asked at the period found.
 
 ## The lines
 
@@ -72,3 +73,19 @@ Judged on the branch's last program (factors in eights); the program before it, 
 6. Not seen: a state that grows much faster than a step and decays longer (ISSUES.md). The rate read along a value under one would show it, for one round more on every answer.
 7. The clock on large amplifiers was never taken alone: `clock.py` under `timed.sh`. The rounds are a chain of solves on lanes; a factor of its own for each sample would read an eighth of the lines.
 8. `samples.py` wants a program with `samples.patch`; it holds the four rules side by side against the exact exponents.
+
+# Equal parts, 29 December 2026: the lines, before the program
+
+A folded circuit is run with one of each equal part (FO1), and a push that moves the copies against each other is not in it. **P25 had said that nothing is lost. It is:** 60 cells of -0.5 mS on 1 nF, held by a line that carries their sum, are told with `fold=0`, 1.649 a period by `.hb` and `.pss`, and silent folded. 60 CMOS latches, 60 steered ones, 60 on one tail, 10 blocks of 6, dividers in a ring and coupled neighbours are not folded and are told; 8 dividers are folded and told.
+
+**The lead's proposal:** what the copies share rests, for what they push into it sums to zero; so the folded map with every unknown of a class of one taken out, and again for each larger size of class.
+**Where it cannot hold as it stands,** by argument: cells on row lines and column lines. With what all share at rest the lines still tie every cell to every other, there is one piece and no copy of it, and the struck map is that of no mode. With a line's feedback of 0.3 against a cell's own 0.5, two lines grow and one does not: it would accuse a circuit that lasts.
+**What is built:** the same nodes at rest, size by size, but a part is looked at only where the whole circuit falls into equal pieces there of which some mode exists: two pieces on the very same resting nodes with the very same elements, or more pieces than there are equations at the resting nodes. The modes so covered are counted. Where they and the folded circuit's own are fewer than the unknowns of the whole, a note says that equal parts were not looked at everywhere and that `.option fold=0` does.
+
+*The oracle* is the same program with `.option fold=0`. The decks: those above, and arrays drawn with **seed 2913** (`judge.py arrays`), flat, in blocks, in blocks of blocks, on a grid of lines, two kinds on one line, and coupled to a neighbour, of cells of one and of two nodes, whose gains are drawn so that about half of them last; 200 that are folded and have an answer.
+
+1. Of those told whole, every one is told folded or has the note, no exception; of the flat ones and the blocks at least nine in ten are told.
+2. None is told folded that is not told whole, no exception.
+3. Where nothing is noted, the growth told is the whole circuit's to 1e-2 of its logarithm.
+4. Cost: on decks that fold, with the parts looked at, the whole check at most a quarter of the analysis's own instructions on the median and never over once.
+5. Nothing moves, no byte and no word, on the 236 decks.
