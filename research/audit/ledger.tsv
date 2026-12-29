@@ -27,6 +27,8 @@ typed.unlike	command	unlike.cir
 typed.unlike.dc	command	dc_10000.cir	
 typed.unlike.sp	command	sp_10000.cir	
 typed.unlike.kit	command	unlike_kit.cir	
+typed.finfet	command	finfets.cir	
+typed.finfet.unlike	command	finfets_unlike.cir	
 typed.measured, raw	command	measured.cir	format=raw
 typed.logic_10k_awake.tran	command	logic_10k_awake.tran.cir	fold=0
 typed.logic_10k_awake.tran, folded	command	logic_10k_awake.tran.cir	
