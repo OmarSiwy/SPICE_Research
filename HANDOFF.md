@@ -26,7 +26,7 @@ After the paper: what `ISSUES.md` lists, and first of all `let-go` f4af5e60 with
 
 **The PC was started anew on 28 December, 18:10.** The helpers ended with it and came back whole: `SendMessage` to the name of a helper's transcript (`agent-<id>.jsonl` under the session's `subagents/`) wakes it with its memory. The night scripts and the alarms have to be started by hand. **Logs that go into the repository name no other project of the owner:** `work/build/private.sh` holds every commit against a list before it is published, `clean-logs.py` cleans what a branch brings, and a branch whose early commits had such names is taken as one commit.
 
-**Every table that holds a folded circuit says so** (28 December, FO1): `logic_10k_awake`, `asap7_4000` and `asap7_1000` of the headlines, 15 of 159 rows of the coverage table and nearly every equal circuit of the public suite run as a few elements now. Beside each stands its number with `.option fold=0`, and curves over size are drawn on the unlike twins; the list is in `docs/NEXT.md`. The suite's README needs that note before Monday, 4 January.
+**Every table that holds a folded circuit says so** (28 December, FO1): `logic_10k_awake`, `asap7_4000` and `asap7_1000` of the headlines, 15 of 159 rows of the coverage table and nearly every equal circuit of the public suite run as a few elements now. Beside each stands its number with `.option fold=0`, and curves over size are drawn on the unlike twins; the list is in `docs/NEXT.md`. The suite's README says so since 29 December (431ccfc and the commit behind it).
 
 **Start here, in this order**
 
