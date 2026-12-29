@@ -8,7 +8,7 @@ The smaller layouts never showed it. `digital_pll` and `caravel_clocking` make n
 
 ## How it was counted
 
-The machine was full of other work all morning (load 20 to 70), so no clock here counts, and none is given. `trial.patch` gives every thread a counter of its own instructions, read in user space, and every flag a virtual time:
+The machine was full of other work all morning (load 20 to 70), so no clock of that morning counts, and none is given here; the evening's stand under "In seconds". `trial.patch` gives every thread a counter of its own instructions, read in user space, and every flag a virtual time:
 who waits takes the later of his own and the raiser's. At a run's end that is its critical path, the instructions of the longest chain. Other work does not move it: two runs on eight workers, half an hour apart, gave 530.3 and 530.4 G, their clocks 200 and 316 s. It leaves out what waiting, meetings and memory cost.
 `region.sh` is one line: `vs-driver <deck> <out> workers=N repeats=1`, built with `-Dprobe` from the patched tree (there a transient wakes as many workers as it is given). `show.py`, `brief.py` and `path.py` read its log. Same bytes at 1, 2, 4, 8 and 16 workers on all seven circuits.
 
@@ -77,47 +77,41 @@ There is no operating point to speak of: the deck starts from given voltages. Re
 
 A direction behind the held factor, whose sweeps are shared too: 37.2, 35.5, 26.6 and 20.2, for each group of cores keeps its own part in its own cache. The rest of the run, a Newton system: evaluation 86 MB, assembly 95; a step 129 for its control. That is 0.73 of the 1.77 TB.
 
-**The rate.** The best of 22 tries of a triad over 1 GB, other work on the machine in every one: 24 GB/s on one core, 28 on two, 28 on four of one group. So one core takes nearly all that four get. Eight cores were not tried, and no try was quiet.
+**The rate** (`rate.c`, 1 GB, the lead's slot, evening of 29 December): 24.7 GB/s read on one core, 33.2 on four, 33.5 on eight. Eight cores have 1.36 of one core's memory. That is the ceiling of everything that reads.
 
-**The model** (`memory.py`, `logs/memory.txt`): a piece of the run takes its chain of instructions at one rate and its bytes at another, added, or with some overlap. Fitted to main's three quiet clocks: 0.09 to 0.15 s a G instruction, 18 to 21 GB/s on one core, 24 to 26 on several. Three numbers for three clocks, so those prove nothing. The others do:
+**The clocks** (`logs/clocks.txt`), `layout_rw` on eight workers, all our jobs halted, one to one and a half cores of other work beside it, so DISTURBED but alike:
 
-| Clock | Told | Read |
+| Program | s | Over the one before |
 |---|---|---|
-| the lead's other machine, four clocks, rates of its own | 315, 170, 153, 110 | 319, 163, 156, 105 |
-| today, `own-vectors`, 1 worker, main's clock giving the load | 310 | 299 |
-| today, 4 workers | 133 to 139 | 158 |
-| today, 8 workers | 99 to 102 | 110 |
+| main 6b53facc, this morning | 126.0, 128.1 | |
+| `own-vectors` (HF18) | 109.7, 109.9 | 0.86 |
+| the same in the evening's slots | 112.3 | |
+| and `own-kept` (HF19) | 102.9 | 0.916 |
+| and the matrix's rows sorted inside 1,024 (HF20) | **100.5** | 0.977 |
+| and 20 ms of patience, tried and taken back | 101.5 | 1.010 |
 
-On that other machine the fit finds no limit by memory at all: there the counts hold, and `own-tree` is told some 50 s for 163.
+On one and four workers every slot was void or beside other work; there the counts stand, one core 0.947 by `own-vectors` and 0.947 again by `own-kept`.
 
-**What the model lacks at 4 and 8 workers is not explained.** It was first put down to sleep: a worker that waits sleeps after 1 ms (`flag.Patience`), worker 0's sweeps take longer where memory is busy, and a slot that was void showed waits of half a millisecond and more a direction. Built and counted (HF20): 174 thousand sleeps to 16 at eight workers, and 0.989 of the time in two pairs.
-So sleep is a second of the run, and the rest of the 8 to 25 s is what other work took from the memory between main's run and the other's, or a fault of the model.
+**The model** (`memory.py`, `logs/memory.txt`): a piece of the run takes its chain of instructions at one rate, fitted, and its bytes at the memory's, measured, added or with some overlap. It tells main's three clocks of before within 5% and is 8 to 15% too quick for the four programs of the evening. What it lacks there, some 10 s at eight workers, is not explained; it was not sleep (below). So it is good for ratios, not for seconds.
 
-**Foretold for the quiet machine** (s; the two forms of the model lie within 4 of each other):
+| | Told over the time without it, at 4, 8, 16 workers |
+|---|---|
+| `own-tree` | 0.8, **0.7**, 0.6; with the 10 s that the model lacks some 0.73 at eight |
+| `own-levels` | 0.9, 0.86, 0.83 |
+| evaluation, assembly and step control at half their bytes (`tran-bytes`) | 0.9, 0.88, 0.86 |
 
-| | 1 | 4 | 8 | 16 workers |
-|---|---|---|---|---|
-| main before | 196 | 141 | 132 | 127 |
-| `own-vectors` | 190 | 116 to 124 | 105 to 112 | 95 to 103 |
-| and `own-kept` | 184 | 111 | 99 | 90 |
-| and `own-levels` | 184 | 102 | 89 | 79 |
-| `own-tree` with `own-kept` in place of levels | 184 | 94 | **74** | **60** |
+**Why it is not 60 s.** The run brings 1.70 TB from memory on eight workers. At 33.5 GB/s that is 51 of its 100 s, whatever the cores do. `own-tree` would leave 1.55 TB, 46 s, if its bytes a direction fall as the held factor's do; its gain is the serial sweeps and makings shared, not the reading. Nothing on this machine goes under some 50 s without fewer bytes. No rate was taken on sixteen cores.
+On the lead's other machine the four clocks fit without any limit by memory; there the counts hold.
 
-**Fewer bytes**, behind `own-kept`, at eight workers, 99 s:
+**Fewer bytes,** what was asked and what came:
+- *Rows sorted inside 1,024 and not 64:* 1.16 M places for 1.37, one constant, the same bytes of the answer. Built.
+- *Indices of two bytes* from a base for a step of sixteen: a tenth to a half of the steps reach too far; 2 s where 4 were asked. Closed (`held-short`).
+- *Factors in half precision:* 3 s for other bytes. Closed on the lead's word (`held-half`).
+- *A factor cut later:* at 3e-4 7% fewer directions for a factor a quarter larger, at 1e-4 13% for one three quarters larger, the same bytes (`logs/cuts.txt`). Closed (`own-cut`).
+- *Single precision* is there already: matrix, factors and vectors are `f32` since HF3. *One pass over the rows* would save some 2 of 31 MB a direction, for its sums must be known before its update (`mx-one-meeting`, closed).
+- *Evaluation, assembly and step control* bring 0.73 of the 1.77 TB, 530, 580 and 790 bytes a transistor each time, with 27% of them evaluated. Nobody has looked at what of it is read twice. The next thing to look at (`tran-bytes`).
 
-| | s | Lines, guessed | The bytes of the answer |
-|---|---|---|---|
-| the matrix's rows sorted by length inside 1,024 and not 64: 1.16 M places for 1.37 | 97 | **one constant, built** (HF20) | the same |
-| indices of two bytes from a base for a step of sixteen | 95 with it, as counted: a tenth to a half of the steps reach too far. **Closed** | 50 | the same |
-| factors' values in half precision; they are cut at a thousandth anyway | 96 | 40 | move; directions not counted |
-| all three, had the indices given what was hoped | 88; with `own-tree` 65, at sixteen 54 | | |
-| evaluation, assembly and step control at half their bytes | 86 | not known how, not my files | |
-
-Single precision is there already: matrix, factors and vectors are `f32` since HF3, and only the update is summed in `f64`. A direction in one pass over the rows would save some 2 of 31 MB, for its sums must be known before its update (`mx-one-meeting` is closed). A factor cut later is no cure: at 3e-4 7% fewer directions for a factor a quarter larger, at 1e-4 13% for one three quarters larger, the same bytes (`logs/cuts.txt`).
-
-*A caution of the same afternoon:* at a load of 11 to 13 `layout_rw` took 88 to 93 s on eight workers with `own-kept` and the constant, where the table says 97 for a quiet machine. So the rate of eight cores is above the 26 GB/s that main's clocks were fitted to, or those clocks were not quiet.
-
-**Sure:** the bytes; that memory alone is some 65 to 70 s of this run here at any number of workers, unless bytes go; that sleep costs little. **Not sure:** the quiet rates, above all on eight cores, and with them every second in the tables; that `own-tree`'s bytes a direction fall as the held factor's do, which gives it 6 of its 25 s at eight and 9 of 30 at sixteen.
+**It was not sleep.** A worker that waits sleeps after 1 ms, and worker 0's sweeps of an own factor can take longer. With 20 ms of patience inside a solve 174 thousand sleeps a run became 16, and the time stayed: 0.989 in two pairs, 1.010 in the lead's slot. Taken back.
 
 ## Why half the step keeps the threads busy
 

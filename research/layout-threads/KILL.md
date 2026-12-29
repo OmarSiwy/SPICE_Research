@@ -78,3 +78,5 @@ The rows of the held solve's matrix are sorted by length inside 1,024 and not 64
 
 The line asked for 4 of 99 s by the model, 50 lines, today's bytes, no circuit slower. The count of how far apart the sixteen indices of a step lie leaves 2 (`logs/reach.txt`). Nothing was written.
 The ledger, main 1e002c26 against the branch, `own-kept`, the constant and the patience together: 9 of 120 lines red, each for fewer instructions, `sram_10k.tran` 5.4%, `logic_10k_mos1.tran` 2.2 with other bytes (own-kept), the others 0.5 to 1.2.
+
+**The lead's slot, 29 December 2026, evening** (`logs/clocks.txt`), `layout_rw` on eight workers, s: main with own-vectors 112.3, own-kept 102.9 (0.916, 0.93 asked: **in**), the constant 100.5 (0.977: **in**), the patience 101.5 (1.010, 0.95 asked: **out**, taken back). All DISTURBED by one to one and a half cores of other work, the slots alike.
