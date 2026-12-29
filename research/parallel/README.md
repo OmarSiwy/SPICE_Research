@@ -58,6 +58,7 @@ Instructions a run (`logs/counts.txt`, one thread, tree 67e62320), and the floor
 - **Built, 28 December** (KR14, KR15): the pattern kept, and a common start at the circuit that the runs spread about: 1.16 M a run at rest for 1.79 (op-amp), 52 M for 90 (666 transistors, the undrawn circuit's own 108 M apart). Which circuits may
   start so: `states.py`, `logs/states.txt`.
 - A run made of the values that its draws reach against its deck read whole, over any decks with numbers drawn at random: `listed.py`, `listed.zig` (`run-listed`), `logs/listed.txt`.
+- Two builds of the optimizer on the sizing problems and on 200 drawn beside them: `searches.py`. How far a search's slopes are from right: `search_slopes.py`.
 - **Handed out as they finish** (section 5): 0.94, 0.93, 0.87 and 0.97 of the time, the same bytes. **Line missed** (0.90 on two of four asked).
 
 ## 3. Sizing by rounds

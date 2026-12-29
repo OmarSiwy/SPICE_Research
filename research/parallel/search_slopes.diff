@@ -1,0 +1,28 @@
+--- a/src/frontend/search.zig
++++ b/src/frontend/search.zig
+@@ -278,8 +278,9 @@
+                 if (beside == 0) continue;
+                 const trial = &step.trial.?;
+                 const at = k / (beside + 1);
+-                trial.points = &found[k];
+-                if (k % (beside + 1) == 0) trial.reads = reads[at] else trial.rows, trial.stands, trial.starts = .{ reads[at], &stands[k], &found[at * (beside + 1)] };
++                const starts_near = std.c.getenv("BR_OFF") == null;
++                if (starts_near) trial.points = &found[k];
++                if (k % (beside + 1) == 0) trial.reads = reads[at] else trial.rows, trial.stands, trial.starts = .{ reads[at], &stands[k], if (starts_near) &found[at * (beside + 1)] else null };
+             }
+             search.setting.at_a_time = @intCast(count);
+             var group: std.ArrayList(Pass) = .empty;
+@@ -294,6 +295,13 @@
+                 try group.append(arena, step.*);
+             };
+             try search.runAll(group.items);
++            if (beside > 0 and std.c.getenv("BR_SHOW") != null) for (0..count) |k| {
++                std.debug.print("AT {d} {d}", .{ search.generations, k });
++                for (points[k * n ..][0..n]) |x| std.debug.print(" {e}", .{x});
++                std.debug.print(" |", .{});
++                for (card.results) |result| std.debug.print(" {e}", .{measured[k * card.measures + result.row]});
++                std.debug.print("\n", .{});
++            };
+             search.runs += @intCast(count);
+             search.generations += 1;
+             const values = try arena.alloc(f64, count * m);

@@ -36,6 +36,8 @@ pub const Sweep = struct {
     start: f64,
     /// The last frequency, in hertz; a log sweep ends at the last point not past it, `decade_to_stop` on it.
     stop: f64,
+    /// Which of its points are asked for, ascending; empty for all.
+    rows: []const u32 = &.{},
 
     /// Whether the sweep describes points: a positive count, a band that
     /// does not run backwards, and a positive start on a log scale.
@@ -45,11 +47,25 @@ pub const Sweep = struct {
         return sweep.start >= 0;
     }
 
+    /// How many frequencies are asked for. Asserts a valid sweep.
+    pub fn count(sweep: Sweep) u32 {
+        return if (sweep.rows.len > 0) @intCast(sweep.rows.len) else sweep.whole();
+    }
+
+    /// The frequency of point `index` of those asked for, in hertz.
+    /// Asserts a valid sweep and an index inside it.
+    pub fn frequency(sweep: Sweep, index: u32) f64 {
+        assert(index < sweep.count());
+        return sweep.at(if (sweep.rows.len > 0) sweep.rows[index] else index);
+    }
+
+    // ---- private ----
+
     /// How many frequencies the sweep holds: `points` on a linear scale;
     /// on a log scale every step of the scale from `start` up to `stop`,
     /// a step short of `stop` by under a millionth of a step included.
     /// Asserts a valid sweep.
-    pub fn count(sweep: Sweep) u32 {
+    fn whole(sweep: Sweep) u32 {
         assert(sweep.valid());
         const steps: f64 = switch (sweep.scale) {
             .linear => return sweep.points,
@@ -62,20 +78,19 @@ pub const Sweep = struct {
         return @intFromFloat(total);
     }
 
-    /// The frequency of point `index`, in hertz.
-    /// Asserts a valid sweep and an index inside it.
-    pub fn frequency(sweep: Sweep, index: u32) f64 {
-        assert(index < sweep.count());
-        const at: f64 = @floatFromInt(index);
+    /// The frequency of point `row` of all it holds.
+    fn at(sweep: Sweep, row: u32) f64 {
+        assert(row < sweep.whole());
+        const steps_before: f64 = @floatFromInt(row);
         const per: f64 = @floatFromInt(sweep.points);
         return switch (sweep.scale) {
-            .linear => if (sweep.points == 1) sweep.start else sweep.start + (sweep.stop - sweep.start) * at / (per - 1),
-            .decade => sweep.start * std.math.pow(f64, 10, at / per),
-            .octave => sweep.start * std.math.pow(f64, 2, at / per),
+            .linear => if (sweep.points == 1) sweep.start else sweep.start + (sweep.stop - sweep.start) * steps_before / (per - 1),
+            .decade => sweep.start * std.math.pow(f64, 10, steps_before / per),
+            .octave => sweep.start * std.math.pow(f64, 2, steps_before / per),
             .decade_to_stop => stretched: {
                 const decades = @log10(sweep.stop / sweep.start);
-                const steps: f64 = @floatFromInt(sweep.count() - 1);
-                break :stretched sweep.start * std.math.pow(f64, 10, at / if (decades < 1) per else steps / decades);
+                const steps: f64 = @floatFromInt(sweep.whole() - 1);
+                break :stretched sweep.start * std.math.pow(f64, 10, steps_before / if (decades < 1) per else steps / decades);
             },
         };
     }
@@ -84,6 +99,15 @@ pub const Sweep = struct {
 // ---- tests ----
 
 const testing = std.testing;
+
+test "a sweep asked for some of its points has those, each as the whole has it" {
+    // Oracle: the sweep asked for all.
+    const all: Sweep = .{ .scale = .decade_to_stop, .points = 7, .start = 10, .stop = 3e6 };
+    var some = all;
+    some.rows = &.{ 0, 5, 6, 38 };
+    try testing.expectEqual(4, some.count());
+    for (some.rows, 0..) |row, index| try testing.expectEqual(all.frequency(row), some.frequency(@intCast(index)));
+}
 
 test "a sweep's count and frequencies are ngspice's points" {
     // Oracle: the manual's examples worked by hand. `dec 10 100 100k` is three decades

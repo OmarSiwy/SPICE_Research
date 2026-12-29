@@ -7,13 +7,16 @@
 //! Contents:
 //! - `pub const print`
 //! - `pub const evaluateAll`
+//! - `pub const rowsRead`
 
 const listing = @import("listing.zig");
 const card = @import("card.zig");
+const rows = @import("rows.zig");
 const Wave = @import("Wave.zig");
 
 pub const print = listing.print;
 pub const evaluateAll = card.evaluateAll;
+pub const rowsRead = rows.rowsRead;
 
 // ---- tests ----
 
@@ -24,4 +27,5 @@ test {
     _ = card;
     _ = listing;
     _ = @import("passes.zig");
+    _ = rows;
 }

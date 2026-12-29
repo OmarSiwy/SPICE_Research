@@ -48,7 +48,9 @@ pub const Target = enum { parameter, temperature, element };
 pub const Part = enum { all, resting, moving };
 
 /// What a point of a search is run for: the cards of these kinds alone, and what every `.meas` of the deck comes to.
-pub const Trial = struct { kinds: std.EnumSet(Control.Kind), into: []f64 };
+/// `rows`: per card of the deck the frequencies of its sweep that are solved, none for all; then `stands` is told whether what was
+/// measured at them is what the whole sweep would give. `reads` is told the rows that a point a little beside this one needs.
+pub const Trial = struct { kinds: std.EnumSet(Control.Kind), into: []f64, rows: []const []const u32 = &.{}, stands: ?*bool = null, reads: ?[][]const u32 = null };
 
 /// One run of the deck.
 pub const Pass = struct {

@@ -7,6 +7,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in, on `build-runs-3`: a slope of a search is solved at the frequencies that its point's measures were read at | 0.53, 0.43 and 0.55 of the processor's time with 5, 12 and 22 sizes, 200 of 200 drawn problems ending at the same score | KR18, run-beside, `research/parallel/searches.py` |
+| out, for the lead to decide: those slopes begun at the point's own operating point | 7 to 17% less again, and slopes right to 6e-7 where today's are off by up to 0.31; but hard searches end elsewhere, of 100 drawn 29 lower and 24 higher | KR18, `research/parallel/search_slopes.py`, commit 42e73a36 |
+| found: today's slopes of a folded cascode's bandwidth are off by up to 31%, since a point solved from nothing at the usual tolerances differs from its neighbour by more than a thousandth of a size does | worst of 352 slopes, the median is right to eleven digits | KR18, `research/parallel/search_slopes.py` |
 | in, on `build-runs-2`: a run holds a changed card by the words it has otherwise, and sets it up in one room | 400 runs of 666 transistors in 0.70 of the time on one thread and 0.33 on sixteen, at 0.99 of the instructions: a copy of 12 KB a card had been half of all cycles of sixteen workers | KR17, run-beside, `src/frontend/exchange.zig` |
 | fault, a slowness of ours, found by its profile: a question about a model's type was asked at run time, 911 names a card | 4,000 instructions a card, 13% of a run of 666 transistors; one word, `comptime` | KR17, `src/vera/card.zig` |
 | measured: what a card's set-up costs in a run of 666 transistors, of 32,000 instructions a transistor | the constants 9,800, one evaluation at zero volts for seven flags of merged nodes 3,300, the kernel's table 1,500, the compare and the words kept 3,700, the expressions 3,500, the solve 3,100 | KR17 |
