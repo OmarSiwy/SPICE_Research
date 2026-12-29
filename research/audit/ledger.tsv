@@ -1,6 +1,7 @@
 # The lines of ledger.py: name, program, deck, words. First as a user types them, then with pins, then as they come, then the card's, then the held-out circuits (counts alone).
 typed.small	command	small.cir	
 typed.monte_carlo	command	monte_carlo.cir	
+typed.monte_carlo_kit	command	monte_carlo_kit.cir	
 typed.step	command	step.cir	
 typed.kit	command	kit.cir	
 typed.rare	command	rare.cir	

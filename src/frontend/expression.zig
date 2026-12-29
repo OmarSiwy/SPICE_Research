@@ -17,12 +17,16 @@
 //! - `pub const Argument = struct`: a name and its value.
 //! - `pub const Frame = struct`: the parameters of one body, called once.
 //!     - `pub fn init(arena: Allocator, outline: *const Outline, scope: u32, up: ?*Frame, state: State) Allocator.Error!Frame`
+//!     - `pub fn note(frame: *Frame, arena: Allocator) Allocator.Error!void`
 //! - `pub const Caller = struct`: where an evaluator stood.
 //! - `pub const Evaluator = struct`
 //!     - `pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64`
 //!     - `pub fn formulaOf(evaluator: *Evaluator, cursor: *Cursor, into: *Formula, closed: bool) Error!f64`
+//!     - `pub fn notedCount(evaluator: *const Evaluator) usize`
+//!     - `pub fn becomes(evaluator: *Evaluator, into: Into, scales: u8) void`
 //!     - `pub fn noneLeft(evaluator: *Evaluator, cursor: *Cursor) Error!void`
 //!     - `pub fn parameter(evaluator: *Evaluator, name: Key, place: Place) Error!f64`
+//!     - `pub fn movesIn(evaluator: *Evaluator, frame: *Frame, name: Key, place: Place) Error!bool`
 //!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`
 //!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
 //!     - `pub fn leave(evaluator: *Evaluator, caller: Caller) void`
@@ -37,9 +41,13 @@ const cursors = @import("cursor.zig");
 const builtins = @import("builtin.zig");
 const Builtin = builtins.Builtin;
 const arguments_max = builtins.arguments_max;
-const pow = builtins.pow;
 const names = @import("names.zig");
 const number = @import("number.zig");
+const operators = @import("operator.zig");
+const Binding = operators.Binding;
+const Operator = operators.Operator;
+const operatorAt = operators.operatorAt;
+const apply = operators.apply;
 const outlines = @import("outline.zig");
 const Code = @import("notes.zig").Code;
 const Notes = @import("notes.zig").Notes;
@@ -50,6 +58,8 @@ const unwritten = formulas.unwritten;
 const Cursor = cursors.Cursor;
 const Dice = @import("dice.zig").Dice;
 const Owner = @import("dice.zig").Owner;
+const Into = @import("reached.zig").Into;
+const Reached = @import("reached.zig").Reached;
 const rangeOf = @import("search.zig").rangeOf;
 const What = @import("dice.zig").What;
 const Place = cursors.Place;
@@ -76,6 +86,8 @@ pub const Frame = struct {
     up: ?*Frame,
     values: []f64 = &.{},
     states: []State = &.{},
+    /// Per parameter whether its value hangs on a number that is drawn or on a step (`reached.zig`); empty where nobody asks.
+    moved: []bool = &.{},
     arguments: []const Argument = &.{},
     /// The path of the call, for what is drawn in it (`dice.zig`).
     path: u64 = 0,
@@ -86,6 +98,12 @@ pub const Frame = struct {
         const frame: Frame = .{ .scope = scope, .up = up, .values = try arena.alloc(f64, count), .states = try arena.alloc(State, count) };
         @memset(frame.states, state);
         return frame;
+    }
+
+    /// Has the frame say which of its parameters move, none of them so far.
+    pub fn note(frame: *Frame, arena: Allocator) Allocator.Error!void {
+        frame.moved = try arena.alloc(bool, frame.states.len);
+        @memset(frame.moved, false);
     }
 };
 
@@ -114,6 +132,12 @@ pub const Evaluator = struct {
     writes: ?*Formula = null,
     /// The numbers of this run of a Monte Carlo; null for a deck that has none.
     dice: ?*Dice = null,
+    /// Whether the value read last hangs on a number that is drawn or on a step, and where such values are noted; null where nobody
+    /// asks, and `moves` then says nothing.
+    moves: bool = false,
+    reached: ?*Reached = null,
+    /// `Dice.zeros` where the parameter that is worked out began.
+    silent: u32 = 0,
 
     /// The value at the cursor, which moves past it: a number, a name, or an
     /// expression in braces, in quotes or bare. A bare one goes on over an
@@ -121,13 +145,37 @@ pub const Evaluator = struct {
     /// that in `0.1 -0.2` there are two values. One that follows a voltage or
     /// a current is refused, but where that stands in products with a zero.
     pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64 {
-        return evaluator.read(cursor, null, false);
+        return if (evaluator.reached) |reached| evaluator.noted(reached, cursor, null, false) else evaluator.read(cursor, null, false);
     }
 
     /// `value`, which may follow the circuit: then it is a row of `into`, where what it computes is written down.
     /// `closed`: a bare expression goes on over blanks, as a source's does.
     pub fn formulaOf(evaluator: *Evaluator, cursor: *Cursor, into: *Formula, closed: bool) Error!f64 {
-        return evaluator.read(cursor, into, closed);
+        return if (evaluator.reached) |reached| evaluator.noted(reached, cursor, into, closed) else evaluator.read(cursor, into, closed);
+    }
+
+    /// Says what becomes of the value read last, where that is noted: `scales` times by the option's scale.
+    pub fn becomes(evaluator: *Evaluator, into: Into, scales: u8) void {
+        const reached = evaluator.reached orelse return;
+        if (!evaluator.moves) return;
+        const last = &reached.entries.items[reached.entries.items.len - 1];
+        last.into, last.scales = .{ into, scales };
+    }
+
+    /// How many values are noted.
+    pub fn notedCount(evaluator: *const Evaluator) usize {
+        return if (evaluator.reached) |reached| reached.count() else 0;
+    }
+
+    /// `read`, noted where it moves.
+    fn noted(evaluator: *Evaluator, reached: *Reached, cursor: *Cursor, into: ?*Formula, closed: bool) Error!f64 {
+        evaluator.moves = false;
+        _ = cursor.peek();
+        const place = cursor.place();
+        const owner: Owner = if (evaluator.dice) |dice| dice.owner else .{};
+        const result = try evaluator.read(cursor, into, closed);
+        if (evaluator.moves) try reached.note(evaluator.frame, .{ .place = place, .owner = owner, .value = result });
+        return result;
     }
 
     fn read(evaluator: *Evaluator, cursor: *Cursor, into: ?*Formula, closed: bool) Error!f64 {
@@ -191,6 +239,21 @@ pub const Evaluator = struct {
         return evaluator.refuse(.unknown, place, "no parameter is called '{s}'{s}", .{ evaluator.spelled(place), builtins.elsewhere(evaluator.spelled(place)) });
     }
 
+    /// Whether what `name` is worth in `frame` hangs on a number that is drawn or on a step.
+    pub fn movesIn(evaluator: *Evaluator, frame: *Frame, name: Key, place: Place) Error!bool {
+        const outer = evaluator.moves;
+        const caller = evaluator.enter(frame);
+        defer {
+            evaluator.leave(caller);
+            evaluator.moves = outer;
+        }
+        // Nobody watches what is only looked at.
+        evaluator.watched = null;
+        evaluator.moves = false;
+        _ = try evaluator.parameter(name, place);
+        return evaluator.moves;
+    }
+
     /// Whether `name` is a `.model`, or the bins of one, to the evaluator's frame.
     pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool {
         var at: ?*Frame = evaluator.frame;
@@ -226,12 +289,22 @@ pub const Evaluator = struct {
     /// The value of row `row` of `frame`, evaluated in that frame when nobody asked before.
     fn settle(evaluator: *Evaluator, frame: *Frame, row: usize, place: Place) Error!f64 {
         switch (frame.states[row]) {
-            .known => return frame.values[row],
+            .known => {
+                if (evaluator.reached != null) evaluator.moves = evaluator.moves or (frame.moved[row] and evaluator.counts());
+                return frame.values[row];
+            },
             .reading => return evaluator.refuse(.expression, place, "'{s}' is defined by itself", .{evaluator.spelled(place)}),
             .unread => {},
             .absent => unreachable, // `parameter` passed it by
         }
         frame.states[row] = .reading;
+        // Whether it moves is its own to say, also where who asks first multiplies it by zero.
+        const outer, const silent = .{ evaluator.moves, evaluator.silent };
+        evaluator.moves, evaluator.silent = .{ false, if (evaluator.dice) |dice| dice.zeros else 0 };
+        defer {
+            evaluator.silent = silent;
+            evaluator.moves = outer or (evaluator.moves and evaluator.counts());
+        }
         const caller = evaluator.enter(frame);
         defer evaluator.leave(caller);
         const parameters = &evaluator.outline.scopes.items[frame.scope].parameters;
@@ -242,7 +315,15 @@ pub const Evaluator = struct {
         frame.values[row] = try evaluator.read(&cursor, null, true);
         try evaluator.noneLeft(&cursor);
         frame.states[row] = .known;
+        if (evaluator.reached != null) frame.moved[row] = evaluator.moves;
         return frame.values[row];
+    }
+
+    /// Whether what is read is multiplied by no zero within the parameter that is worked out.
+    fn counts(evaluator: *const Evaluator) bool {
+        const dice = evaluator.dice orelse return true;
+        assert(dice.zeros >= evaluator.silent);
+        return dice.zeros == evaluator.silent;
     }
 
     fn formula(evaluator: *Evaluator, cursor: *Cursor, closed: bool) Error!f64 {
@@ -442,6 +523,8 @@ pub const Evaluator = struct {
     fn drawn(evaluator: *Evaluator, known: Builtin, given: []const f64) ?f64 {
         const dice = evaluator.dice orelse return null;
         const nominal = given[0];
+        const before = dice.owner.drawn;
+        defer evaluator.moves = evaluator.moves or (dice.owner.drawn != before and evaluator.counts());
         return switch (known) {
             .agauss => if (given[1] > 0 and given[2] > 0) nominal + given[1] / given[2] * dice.normal() else nominal,
             .gauss => if (given[1] > 0 and given[2] > 0) nominal + nominal * given[1] / given[2] * dice.normal() else nominal,
@@ -519,111 +602,7 @@ pub const Evaluator = struct {
 /// counted: each takes about a kilobyte of stack.
 const depth_max = 500;
 
-/// How tightly an operator binds, the tightest first.
-const Binding = enum(u8) { power, product, sum, comparison, both, either };
-
-const Operator = enum {
-    power,
-    times,
-    over,
-    remainder,
-    whole,
-    plus,
-    minus,
-    equal,
-    unequal,
-    less,
-    greater,
-    at_most,
-    at_least,
-    both,
-    either,
-    question,
-    none,
-
-    fn binding(operator: Operator) ?Binding {
-        return switch (operator) {
-            .power => .power,
-            .times, .over, .remainder, .whole => .product,
-            .plus, .minus => .sum,
-            .equal, .unequal, .less, .greater, .at_most, .at_least => .comparison,
-            .both => .both,
-            .either => .either,
-            .question, .none => null,
-        };
-    }
-
-    /// The bytes of its spelling; `^` is the one of two, and so is the `&` or `|` that ngspice's own formulas take once for two.
-    fn bytes(operator: Operator) u32 {
-        return switch (operator) {
-            .equal, .unequal, .at_most, .at_least => 2,
-            else => 1,
-        };
-    }
-};
-
 // ---- private ----
-
-/// The operator at the cursor, which moves past the blanks before it and,
-/// for `**`, past its first star; it stays where it is where there is none.
-/// In a bare expression one that a blank parts from what is before it and
-/// not from what follows opens a new value.
-fn operatorAt(from: *Cursor, closed: bool) Operator {
-    var copy = from.*;
-    const cursor = &copy;
-    const parted = cursor.text[cursor.at] <= ' ';
-    const byte = cursor.peek();
-    const next = if (byte == 0) 0 else cursor.text[cursor.at + 1];
-    const operator: Operator = switch (byte) {
-        '^' => .power,
-        '*' => if (next == '*') .power else .times,
-        '/' => .over,
-        '%' => .remainder,
-        '\\' => .whole,
-        '+' => .plus,
-        '-' => .minus,
-        '=' => if (next == '=') .equal else .none,
-        '!' => if (next == '=') .unequal else .none,
-        '<' => if (next == '=') .at_most else if (next == '>') .unequal else .less,
-        '>' => if (next == '=') .at_least else .greater,
-        '&' => .both,
-        '|' => .either,
-        '?' => .question,
-        else => .none,
-    };
-    const starred = byte == '*' and operator == .power;
-    const after = cursor.text[cursor.at + operator.bytes() + @intFromBool(starred)];
-    // Only a sign can open a value.
-    if (operator == .none or (!closed and parted and after > ' ' and (operator == .plus or operator == .minus))) return .none;
-    cursor.at += @intFromBool(starred);
-    from.* = copy;
-    return operator;
-}
-
-fn apply(operator: Operator, x: f64, y: f64) f64 {
-    return switch (operator) {
-        .power => pow(@abs(x), y),
-        .times => x * y,
-        .over => x / y,
-        .remainder => x - y * @trunc(x / y),
-        .whole => @trunc(@abs(x / y)),
-        .plus => x + y,
-        .minus => x - y,
-        .equal => truth(x == y),
-        .unequal => truth(x != y),
-        .less => truth(x < y),
-        .greater => truth(x > y),
-        .at_most => truth(x <= y),
-        .at_least => truth(x >= y),
-        .both => truth(x != 0 and y != 0),
-        .either => truth(x != 0 or y != 0),
-        .question, .none => unreachable,
-    };
-}
-
-fn truth(holds: bool) f64 {
-    return @floatFromInt(@intFromBool(holds));
-}
 
 fn builtin(name: Key) ?Builtin {
     return std.meta.stringToEnum(Builtin, names.spelled(&name));

@@ -57,6 +57,7 @@ Instructions a run (`logs/counts.txt`, one thread, tree 67e62320), and the floor
   cores are done in a second. Published: over 70 times one processor's program on memories of a few cells ([TinySPICE Plus](https://doi.org/10.1145/2966986.2967081)).
 - **Built, 28 December** (KR14, KR15): the pattern kept, and a common start at the circuit that the runs spread about: 1.16 M a run at rest for 1.79 (op-amp), 52 M for 90 (666 transistors, the undrawn circuit's own 108 M apart). Which circuits may
   start so: `states.py`, `logs/states.txt`.
+- A run made of the values that its draws reach against its deck read whole, over any decks with numbers drawn at random: `listed.py`, `listed.zig` (`run-listed`), `logs/listed.txt`.
 - **Handed out as they finish** (section 5): 0.94, 0.93, 0.87 and 0.97 of the time, the same bytes. **Line missed** (0.90 on two of four asked).
 
 ## 3. Sizing by rounds

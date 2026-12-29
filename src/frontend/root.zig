@@ -30,6 +30,8 @@
 //!     - `pub fn measures(deck: *Deck, arena: Allocator, notes: *Notes, pass: Pass) Error![]const core.Measure`
 //!     - `pub fn under(deck: *Deck, arena: Allocator, notes: *Notes, pass: Pass) Error!Within`
 //!     - `pub fn build(deck: *Deck, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job`
+//!     - `pub fn buildNoting(deck: *Deck, reached: *Reached, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job`
+//!     - `pub fn buildFrom(deck: *Deck, reached: *const Reached, noted: *const Job, gpa: Allocator, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!?Job`
 //!     - `pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated`
 //! - `pub const groupsIn`: how many steps and runs a deck's passes are.
 //! - `pub const aheadIn`: what the first of a deck's passes is built in ahead of the others.
@@ -66,6 +68,7 @@ const search = @import("search.zig");
 const walk = @import("walk.zig");
 const Files = @import("files.zig").Files;
 const Template = @import("template.zig").Template;
+pub const Reached = @import("reached.zig").Reached;
 const Network = @import("ports.zig").Network;
 pub const Notes = @import("notes.zig").Notes;
 pub const Note = @import("notes.zig").Note;
@@ -210,6 +213,15 @@ pub const Deck = struct {
         // What only the way there needs goes when it is over.
         var way: std.heap.ArenaAllocator = .init(gpa);
         defer way.deinit();
+        return deck.buildIn(&way, null, gpa, pool, notes, machine, pass);
+    }
+
+    /// `build`, and in `reached`, whose arena has the way there, which values of it another run of the deck may change.
+    pub fn buildNoting(deck: *Deck, reached: *Reached, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job {
+        return deck.buildIn(&reached.arena, reached, gpa, pool, notes, machine, pass);
+    }
+
+    fn buildIn(deck: *Deck, way: *std.heap.ArenaAllocator, reached: ?*Reached, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job {
         var kept: std.heap.ArenaAllocator = .init(gpa);
         errdefer kept.deinit();
         const within = try deck.under(way.allocator(), notes, pass);
@@ -227,6 +239,14 @@ pub const Deck = struct {
             .settings = .{},
             .cards = .{ .arena = way.allocator() },
         };
+        if (reached != null) {
+            // What the options asked for is worked out again, for it did not say whether it moves.
+            const frame = elaborator.evaluator.frame;
+            try frame.note(way.allocator());
+            @memset(frame.states, .unread);
+            passes_module.give(frame, within.branch.outline, pass.overrides);
+            elaborator.evaluator.reached = reached;
+        }
         asked.settings.overrides = pass.overrides;
         asked.settings.rests = asked.settings.rests and pass.part != .moving;
         // A pass without a transient has its sources at rest.
@@ -244,9 +264,40 @@ pub const Deck = struct {
         const built = try kept.allocator().create(place.Built);
         built.* = try place.build(gpa, &elaborator);
         errdefer built.circuit.deinit();
+        if (reached) |noted| {
+            noted.settings = asked.settings;
+            // Another branch of the deck has its own tables.
+            noted.is_whole = noted.is_whole and elaborator.outline == deck.outline;
+            try noted.settle(&elaborator, built.card_parts);
+        }
+        elaborator.evaluator.reached = null;
         elaborator.evaluator.arena = kept.allocator();
         var asks, const cards, const initial = try session.session(&elaborator.evaluator, &asked, built, machine, pass);
         asks.title = try kept.allocator().dupe(u8, asks.title);
+        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass, .drawn = if (within.evaluator.dice) |dice| dice.count else 0 };
+    }
+
+    /// The job of `pass`, made of `noted`, for which `reached` was noted: of a run of the same deck with other numbers. Null
+    /// where it has to be built whole: another branch of the deck, other options, a value that does not fit the circuit. It
+    /// borrows `noted`; else as `build`.
+    pub fn buildFrom(deck: *Deck, reached: *const Reached, noted: *const Job, gpa: Allocator, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!?Job {
+        if (!reached.is_whole or pass.part != noted.pass.part) return null;
+        var kept: std.heap.ArenaAllocator = .init(gpa);
+        errdefer kept.deinit();
+        const arena = kept.allocator();
+        var within = try deck.under(arena, notes, pass);
+        var asked = within.asked;
+        asked.settings.overrides = pass.overrides;
+        asked.settings.rests = asked.settings.rests and pass.part != .moving;
+        if (pass.part == .resting or pass.control != outlines.none) asked.settings.clock = null;
+        const built = try arena.create(place.Built);
+        const made = if (within.branch.outline == deck.outline and reached.isUnder(asked.settings)) try reached.builtOf(arena, &within.evaluator, noted.built) else null;
+        built.* = made orelse {
+            kept.deinit();
+            return null;
+        };
+        var asks, const cards, const initial = try session.session(&within.evaluator, &asked, built, machine, pass);
+        asks.title = try arena.dupe(u8, asks.title);
         return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass, .drawn = if (within.evaluator.dice) |dice| dice.count else 0 };
     }
 

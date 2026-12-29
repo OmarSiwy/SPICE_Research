@@ -1,0 +1,3 @@
+1144
+2288 decks, 748 refused; runs by the list 8676, read whole 564; by the list with the same bits 8676, cut otherwise 0
+read whole for: {'parameter .model': 8, 'parameter +len=1': 1}

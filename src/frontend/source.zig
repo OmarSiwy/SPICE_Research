@@ -63,6 +63,7 @@ pub fn read(evaluator: *Evaluator, cursor: *Cursor, clock: ?Clock) Error!Source 
             .dc => {
                 if (source.constant != null) return evaluator.refuse(.form, item.place, "a second value at rest", .{});
                 source.constant = try evaluator.value(cursor);
+                evaluator.becomes(.value, 0);
             },
             .ac => {
                 source.magnitude = 1;
