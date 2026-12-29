@@ -3,6 +3,14 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit; a decision made in a message is one too, and whoever makes it writes the line that day.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 29 December 2026
+
+| What | Result | Where |
+|---|---|---|
+| measured: each of fourteen pieces of the final engine taken out by itself, on twelve circuits, one core and four | 172 of 228 ratios cost, 42 show nothing, 14 gain at an equal or better error; nine pieces cost wherever they show anything. `publish` costs nothing to lose; `budget` 1.013 and 1.003 on the mean, `guess` 1.006 and 1.020, each with circuits both ways; both out together 0.994 and 1.009. `kernels` 6.7, `held` 2.4, `lanes` 2.0, `replay` 1.75. The paper's sentence holds on the mean and not circuit by circuit | `research/leave-one-out/README.md`; ce-budget, ce-publish, r3-pred |
+| measured: what the trial of the torn mesh costs where nothing is torn | 6% of `grid_ac_1k.ac`, on one core and on four | the same page, `torn`; N2 |
+| fault, of the measuring: a run on one core straight behind one of 0.9 s and more is 5 to 8% quicker | a control at every place of the turn shows it, one at the end does not | lesson 50 |
+
 ## 28 December 2026
 
 | What | Result | Where |

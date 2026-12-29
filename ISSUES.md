@@ -70,3 +70,10 @@ In every release: its small signal is not the slope of its own `.dc` curve for a
 
 The BSIM4 switch on 20 fF at 10 MHz (`research/balance/decks.py`) ends in 11 rounds or goes round for 100, by the number of harmonics, the tolerance of its linear solves or how they are helped: no answer at 30 and 31 harmonics before P18, and with the march alone
 none at ten other counts. Since P18 a balance that did not end is begun again on the mean alone, so nothing is lost, at up to 2.4 times the instructions. Not looked into: which quantity goes round, and whether a step that is damped or judged by the residual ends it.
+
+## Leads of speed from leaving one piece out, 29 December 2026
+
+Measured on 7040abab (`research/leave-one-out/README.md`), so first again on the `main` of the day. None is begun.
+- **The trial of the torn mesh** takes 6% of `grid_ac_1k.ac` and tears nothing. Not looked into: which count could spare it.
+- **A step's first guess on the line** costs `logic_10k_awake` 14%, `sram_10k` 11% and `ring_10k` 5% on one core. Not looked into: why.
+- **Replay's budget** costs `filter_bank_1k` 20% and has three times the error that ngspice's own test leaves there.

@@ -190,10 +190,12 @@ def ratios(lines):
     return out
 
 
-def level(lines):
-    """`ratios` once more without the runs that began on a processor still quick from the one before, found after the run (README, "What the night taught"): on one core a run straight behind one
+def level(lines, cores):
+    """The median of `ratios` once more without the runs that began on a processor still quick from the one before, found after the run (README, "What the night taught"): on one core a run straight behind one
     of 0.9 s and more is 5 to 8% quicker. Such a run counts for nothing here, and a variant is held to the full run on its other side where one of the two is such. Circuits that take longer
-    than that themselves run on such a processor throughout, and four cores do not show it."""
+    than that themselves run on such a processor throughout, and four cores do not show it: there the runs are left as they are. A variant none of whose runs is left is not in it."""
+    if cores > 1 or statistics.median(line["seconds"] for line in lines if not line["variant"]) >= QUICK:
+        return {variant: statistics.median(r for r, _, _ in of) for variant, of in ratios(lines).items()}
     good, before, out = {}, None, {}
     for line in lines:
         if line["seconds"] is not None and final.quiet(line) and line["same"] and not (before and before["turn"] == line["turn"] and before["phase"] == line["phase"] and before["seconds"] >= QUICK):
@@ -203,7 +205,7 @@ def level(lines):
         ends = [good[key] for key in ((phase, turn, at + k, "") for k in (0, 1)) if key in good]
         if variant and ends:
             out.setdefault(variant, []).append(seconds / statistics.mean(ends))
-    return out
+    return {variant: statistics.median(of) for variant, of in out.items()}
 
 
 def spread(lines):
