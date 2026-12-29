@@ -27,3 +27,17 @@ Less than the 1.54 foretold: 23 G of the chain is worker 0's beside the sweeps. 
 
 **What came, by counts** (29 December 2026, 12:50; `logs/built.txt`, `logs/ledger.txt`). The chain at eight 334.3 G, 1.57 times shorter than main's 524.0. One worker 0.947 on `layout_rw`; 0.962, 0.953, 0.961 and 0.974 on `digital_pll`, `digital_pll_use`, `caravel_clocking` and `drawn_10k`, 0.97 and 0.94 on the unlike transistors and the grid. Main's bytes on all seven at 1, 2, 4, 8 and 16. 6 lines net.
 The speed ledger against main 6b53facc: 18 lines red, every one for 1.1 to 3.8% fewer instructions, no line with more, all answers the same. No clock.
+
+## own-kept, 29 December 2026, 13:10: the code drafted, nothing of it compiled or run yet
+
+**What it is.** A factor of a solve's own matrix that has tired is made again on the pattern it has: every row worked out in a working row of the worker's own, its finished numbers stored (O-NV). No search, no thinning, no sort. All circuits of the coverage decks but `logic_10k_mos1`, and `layout_rw` and `digital_pll_use`, make no such factor and keep their bytes.
+
+**When the pattern is made anew,** by counts alone: when a solve ran out of its directions or stalled behind the factor it had; and after a number of makings on one pattern that is chosen on `layout_rw` and `digital_pll_use` before the errors are read, and written here.
+
+**The line** (the lead's; "today" is 321b26e5, with own-vectors).
+1. A making on the kept pattern takes at most a third of a full one's instructions on `layout_rw`.
+2. Directions behind own factors a solve at most 1.03 of today's 8.92 there. If makings are so cheap that they are worth more often, the directions of the whole run at most 1.03 of 31,800.
+3. One worker at most 0.95 of today's instructions on `layout_rw`, never over 1.00 on the six others.
+4. The same bytes at 1, 2, 4, 8 and 16 workers. They move against today's where an own factor is made, nowhere else.
+5. The total error against careful runs no further off than today's, by pairs at moved tolerances (`research/tran/judge.py`): `digital_pll_use`, `logic_10k_mos1`, and decks with stretched times, which make many such factors, memories among them, since no memory of the kinds makes one as it is. On the mean rms and worst at most 1.01, on one circuit at most 1.03 or within two standard errors. `layout_rw` on its saved nodes against one careful run, if it can be had in an hour.
+6. At most 90 lines net in `src/`, tests not counted.
