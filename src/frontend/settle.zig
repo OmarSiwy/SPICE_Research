@@ -68,8 +68,10 @@ const Trial = struct {
     counts: []const u32,
     /// The period, and those queries alone.
     session: run.Session,
+    /// What became of the circuit's elements, where a trial ran equal ones once.
+    folded: *?run.Sizes,
 
-    fn about(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, job: *const Job, orbit: u32) Allocator.Error!Trial {
+    fn about(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, job: *const Job, folded: *?run.Sizes, orbit: u32) Allocator.Error!Trial {
         const asked = job.session;
         var asks: std.ArrayList(u32) = .empty;
         var counts: std.ArrayList(u32) = .empty;
@@ -100,7 +102,7 @@ const Trial = struct {
         alone.parameters.pss = asked.parameters.pss[orbit..][0..1];
         alone.parameters.pac = signals.items;
         alone.parameters.pnoise = noises.items;
-        return .{ .gpa = gpa, .arena = arena, .io = io, .pool = pool, .asks = asks.items, .counts = counts.items, .session = alone };
+        return .{ .gpa = gpa, .arena = arena, .io = io, .pool = pool, .asks = asks.items, .counts = counts.items, .session = alone, .folded = folded };
     }
 
     /// The answers with the period solved with `harmonics`; null where one did not come to its end, and with `kept` where its own
@@ -112,6 +114,7 @@ const Trial = struct {
         orbit.checked = kept;
         session.parameters.pss = &.{orbit};
         const report = try run.run(trial.gpa, trial.arena, trial.io, trial.pool, null, session);
+        trial.folded.* = trial.folded.* orelse report.folded;
         for (report.statuses, report.strayed) |status, found| {
             if (status != .complete) return null;
             if (found) |strayed| if (strayed.share >= @TypeOf(strayed).told) return null;
@@ -174,14 +177,14 @@ const Trial = struct {
 /// Gives each period that a `.pac` or a `.pnoise` of `job` has for itself the harmonics its answers need, and says of a
 /// typed number whether it is enough. A period that no number finds, or an analysis that is refused, is left to the run,
 /// which says why. The rows live in the job's arena, and what it returns, for `tell` once the sweeps have run.
-pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, job: *Job) (Allocator.Error || run.Error)![]const Asked {
+pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, job: *Job, folded: *?run.Sizes) (Allocator.Error || run.Error)![]const Asked {
     var known: std.ArrayList(Asked) = .empty;
     const rows = try job.arena.allocator().dupe(Row("pss"), job.session.parameters.pss);
     job.session.parameters.pss = rows;
     for (rows, 0..) |*orbit, index| {
         var passing: std.heap.ArenaAllocator = .init(gpa);
         defer passing.deinit();
-        const trial: Trial = try .about(gpa, passing.allocator(), io, pool, job, @intCast(index));
+        const trial: Trial = try .about(gpa, passing.allocator(), io, pool, job, folded, @intCast(index));
         if (trial.asks.len == 0 or orbit.oscillator != null) continue;
         const kind = deck.outline.controls.items[job.asks[trial.asks[0]].control].kind;
         const is_free = kind == .pac or kind == .pnoise;

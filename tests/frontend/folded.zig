@@ -112,7 +112,8 @@ test "what is asked of one of many keeps it apart, and what no copy can answer r
         .{ ".tran 0.1n 5n\n.sens v(d3)\n", null },
         .{ ".noise v(sum) vdd dec 2 1k 1meg\n", 8 },
         .{ ".noise v(d3,sum) vg3 dec 2 1k 1meg\n", 13 },
-        .{ ".noise v(sum) vdd dec 2 1k 1meg 1\n", null },
+        .{ ".noise v(sum) vdd dec 2 1k 1meg 1\n", 8 },
+        .{ ".noise v(d3) vdd dec 2 1k 1meg 1\n", 13 },
     }) |case| {
         errdefer std.debug.print("{s}", .{case[0]});
         const small = try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, case[0] }), 1e-6, 1e-4);
@@ -221,5 +222,33 @@ test "where a card is asked for the circuit runs whole" {
         job.session.overrides = .{ .linear = .held_factor, .evaluate = backend };
         const seen = try run.preview(gpa, arena.allocator(), testing.io, job.session);
         try testing.expectEqual(nodes, seen.rows[seen.rows.len - 1].features.unknowns);
+    }
+}
+
+test "a period folds, and the small signals and the noise about it, each source's share too" {
+    // Oracle: the same deck with every element run. Fifty equal switches from one input into one load. Three of them have resistors between them, whose two ends are one: they
+    // are no elements and nothing of their noise is heard. Left are the three sources, the load's two, and a cell's two twice.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cell = "m# rf lo d# 0 n w=5u l=0.1u\nro# d# out 2k\n";
+    const deck = try std.mem.concat(arena.allocator(), u8, &.{ models, "vlo lo 0 sin(0.6 0.6 100meg)\nvrf rf 0 dc 0.5 ac 1\n", try copies(arena.allocator(), cell, 50), "rx d0 d1 3k\nry d1 d2 3k\nrz d2 d0 3k\nrl out 0 500\ncl out 0 2p\n" });
+    inline for (.{ ".hb 100meg 3\n.hbac lin 1 1meg 1meg\n.hbnoise v(out) vrf lin 1 1meg 1meg\n", ".pss 100meg 32\n" }) |cards| {
+        errdefer std.debug.print("{s}", .{cards});
+        try testing.expectEqual(3 + 2 + 2 + 2, try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, cards }), 1e-7, 1e-6));
+    }
+}
+
+test "of equal rings the one that a card names is apart, and the stages of all others stay three" {
+    // Oracle: by hand, how many elements are left, and the same deck with every element run. Nine rings of three equal inverters hang on one supply. `.hb v(a0)` pushes the first aside and says by it when a
+    // period begins: its nine elements and the supply's three. The others' stages are alike, and as one they are an inverter tied to itself, which never swings: nine more, not three (`symmetry.zig`, `markLoops`).
+    // With an `.ic` that starts all rings alike nothing but the card tells the first from them.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const ring = "mna# b# a# 0 0 n w=1u l=0.1u\nmpa# b# a# vv vv p w=2u l=0.1u\ncb# b# 0 10f\nmnb# c# b# 0 0 n w=1u l=0.1u\nmpb# c# b# vv vv p w=2u l=0.1u\ncc# c# 0 10f\n" ++
+        "mnc# a# c# 0 0 n w=1u l=0.1u\nmpc# a# c# vv vv p w=2u l=0.1u\nca# a# 0 10f\n";
+    const deck = try std.mem.concat(arena.allocator(), u8, &.{ models, "rs v vv 5\ncs vv 0 1p\n", try copies(arena.allocator(), ring, 9) });
+    for ([_][]const u8{ "", try copies(arena.allocator(), ".ic v(a#)=0.9 v(b#)=0.2 v(c#)=0.6\n", 9) }) |begun| {
+        errdefer std.debug.print("{s}\n", .{begun});
+        try testing.expectEqual(3 + 9 + 9, try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, begun, ".hb v(a0) 1.6g 5\n" }), 1e-5, 1e-4));
     }
 }
