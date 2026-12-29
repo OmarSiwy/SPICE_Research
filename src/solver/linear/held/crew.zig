@@ -183,9 +183,9 @@ pub const Worker = struct {
         worker.round += 1;
         if (worker.index != 0) {
             crew.arrived[worker.index].raise(crew.io, worker.round);
-            return crew.go.wait(crew.io, crew.awake, worker.round);
+            return crew.go.waitAtWork(crew.io, crew.awake, worker.round);
         }
-        for (crew.arrived[1..crew.size]) |*flag| flag.wait(crew.io, crew.awake, worker.round);
+        for (crew.arrived[1..crew.size]) |*flag| flag.waitAtWork(crew.io, crew.awake, worker.round);
         alone(context);
         crew.go.raise(crew.io, worker.round);
     }
@@ -216,7 +216,7 @@ pub const Worker = struct {
         const crew = worker.crew;
         if (crew.size == 1) return visit(context, index);
         const set = &shares.sets[index];
-        for (if (way == .up) set.branches else set.over) |other| crew.done[other].wait(crew.io, crew.awake, worker.walks);
+        for (if (way == .up) set.branches else set.over) |other| crew.done[other].waitAtWork(crew.io, crew.awake, worker.walks);
         visit(context, index);
         crew.done[index].raise(crew.io, worker.walks);
     }

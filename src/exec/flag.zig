@@ -17,7 +17,7 @@
 //! - `pub const Flag = struct`: a round number one thread raises and others await.
 //!     - `pub fn load(flag: *const Flag) u64`
 //!     - `pub fn raise(flag: *Flag, io: std.Io, round: u64) void`
-//!     - `pub fn wait(flag: *Flag, io: std.Io, awake: bool, round: u64) void`
+//!     - `pub fn wait(flag: *Flag, io: std.Io, awake: bool, round: u64) void`, `pub fn waitAtWork(flag: *Flag, io: std.Io, awake: bool, round: u64) void`
 //! - `pub const Near = struct`: cores that share a last-level cache.
 //! - `pub fn coresAllowed(io: std.Io) u32`: the cores this process may use.
 //! - `pub fn processorNow() ?usize`: where the calling thread runs.
@@ -37,15 +37,18 @@ pub const line_pair = 128;
 pub const Patience = struct {
     polls: u32 = 0,
     since: std.Io.Timestamp = undefined,
+    /// How long the waiter gives its core away before it sleeps.
+    awake_nanoseconds: u32 = idle_nanoseconds,
 
     /// Polls between which a waiter only pauses: some 0.1 to 1.5 us.
     const pauses = 32;
     /// Polls between two looks at the clock.
     const polls_per_look = 64;
-    /// How long a waiter gives its core away before it sleeps: past the
-    /// longest serial stretch between two parallel ones of a time step, and
-    /// far under a wasted second.
-    const awake_nanoseconds = 1_000_000;
+    /// Past the longest serial stretch between two parallel ones of a time
+    /// step, and far under a wasted second.
+    const idle_nanoseconds = 1_000_000;
+    /// For one who is at work: several times the longest that one worker of a held solve was seen to work alone.
+    const at_work_nanoseconds = 20_000_000;
 
     /// Whether the waiter should poll again now (true), after a pause or a
     /// yield, or sleep (false). With `awake` false it sleeps from the start.
@@ -57,7 +60,7 @@ pub const Patience = struct {
             return true;
         }
         if (patience.polls == pauses + 1) patience.since = .now(io, .awake);
-        if (patience.polls % polls_per_look == 0 and patience.since.durationTo(.now(io, .awake)).nanoseconds > awake_nanoseconds) return false;
+        if (patience.polls % polls_per_look == 0 and patience.since.durationTo(.now(io, .awake)).nanoseconds > patience.awake_nanoseconds) return false;
         // A host that cannot yield leaves the pause.
         std.Thread.yield() catch std.atomic.spinLoopHint();
         return true;
@@ -92,7 +95,16 @@ pub const Flag = struct {
     /// Returns once the flag stands at `round` or past it. `awake` is
     /// whether the waiter may poll (`Pool.awake`).
     pub fn wait(flag: *Flag, io: std.Io, awake: bool, round: u64) void {
-        var patience: Patience = .{};
+        flag.waitFor(io, awake, round, .{});
+    }
+
+    /// The same where whoever raises it is known to be at work on it: a waiter that slept would come late to the next loop.
+    pub fn waitAtWork(flag: *Flag, io: std.Io, awake: bool, round: u64) void {
+        flag.waitFor(io, awake, round, .{ .awake_nanoseconds = Patience.at_work_nanoseconds });
+    }
+
+    fn waitFor(flag: *Flag, io: std.Io, awake: bool, round: u64, first: Patience) void {
+        var patience = first;
         while (true) {
             if (flag.load() >= round) return;
             if (patience.staysAwake(io, awake)) continue;
@@ -209,6 +221,16 @@ test Flag {
         pair.play(0);
         other.join();
         try testing.expectEqual(@as(u64, 3 * Pair.rounds), pair.sum);
+    }
+}
+
+test Patience {
+    // Oracle: the two limits. A wait two milliseconds old is over where nobody may come, and goes on where the other is at work.
+    const now: std.Io.Timestamp = .now(testing.io, .awake);
+    const old: std.Io.Timestamp = .{ .nanoseconds = now.nanoseconds - 2_000_000 };
+    for ([_]u32{ Patience.idle_nanoseconds, Patience.at_work_nanoseconds }, [_]bool{ false, true }) |limit, stays| {
+        var patience: Patience = .{ .polls = 2 * Patience.polls_per_look - 1, .since = old, .awake_nanoseconds = limit };
+        try testing.expectEqual(stays, patience.staysAwake(testing.io, true));
     }
 }
 

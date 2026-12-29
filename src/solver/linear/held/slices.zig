@@ -1,6 +1,6 @@
 //! Sparse rows taken sixteen at a time: rows whose entries lie side by
 //! side, so that one gather reads an entry of each. Two shapes: a matrix for
-//! `y = A x`, its rows sorted by length inside windows of 64 so that a slice
+//! `y = A x`, its rows sorted by length inside windows of 1,024 so that a slice
 //! pads little; and one sweep of a triangular factor, its rows those of one
 //! level of the elimination, which do not wait for each other. Rows with no
 //! fifteen fellows in their level go alone: filling a slice up with empty
@@ -290,8 +290,8 @@ pub const Side = struct {
 /// The slices of a sweep: a level's rows by sixteens, what is left of it by the narrower ones.
 const sweep_widths = [_]comptime_int{ lanes_wide, 8, 4, 1 };
 
-/// The rows a matrix's slices are sorted within.
-const window = 64;
+/// The rows a matrix's slices are sorted within: the longer, the less padding, and a row's result still falls within a page.
+const window = 1024;
 
 /// One slice of a sweep: `rows` rows, `lanes_wide` or one, from `first` of
 /// the row list, `length` entries a row from `at` on.
