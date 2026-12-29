@@ -6831,8 +6831,8 @@ The rule was judged with that point (`ce-publish`); alone it is inside the
 limits only up to a tenth of its share. A row that asks for ngspice's point is
 refused, `Refusal.published`; the step machine, which publishes the point of
 its own stages, is a pin that does not apply. A batch of another model than
-BSIM4 as a kernel is evaluated whole beside those that replay, because the
-corners of other models are unknown to the rule.
+BSIM4 or BSIM-CMG (RB11) as a kernel is evaluated whole beside those that
+replay, because the corners of other models are unknown to the rule.
 *The point on kinds of circuit* (23 December, `research/kinds/README.md`): it fell by the line set for it and stays, the lead's decision. Its rms error over ngspice's point is 1.010 on the mean of 50 families; `adder_monte_carlo` 1.30, `ring_1k` 1.28, `ring_100` 1.23, `w_ring_many` 1.14, and as many circuits gain (`snap` 0.83, `u_mixed_chain` 0.84).
 By default it reaches `ring_1k` alone of these, from 500 transistors on: 0.45 mV rms where ngspice 47 has 0.35. Replay needs it and carries most of the speed on large circuits. **Rings are where the core is worse than ngspice, and the paper says so.** No detector and no second rule; why a ring likes the linearised point is not known.
 
@@ -6977,6 +6977,14 @@ on their way, one worker, instructions new over old (`research/replay/inside.py`
 *Voltages beyond all sense* (`research/replay/senseless.py`): 100 banks whose gates, drains, sources or bulks jump to between 10 and 1e200 V, on one transistor, one lane of every vector, one block or all. 100 compared at one and three workers and a third of them at sixteen,
 0 different; all 100 took the new way by their instructions, and 56 end in a failed run. Nothing crosses from one lane to its neighbour. A stranger's 600 drawn decks: 0 different, 22 without an answer from either, 562 on the new way.
 *Tried and left:* pauses in the learning, groups of eight, groups with sleepers among them (`docs/research`, `rb-pause`, `rb-columns`).
+
+**RB11. FinFETs replay too: BSIM-CMG's kernels, by BSIM4's rule as it stands.** (29 December 2026; the owner's yes; `cmg-replay`.)
+94% of a FinFET run was evaluation and none of it was skipped. BSIM-CMG's corners lie where BSIM4's do, at a drain-source voltage of zero; it has no limiter, so an awake one is evaluated at its iterate. A card that heats itself or has a resistance inside has no kernel, is evaluated whole and keeps its bytes.
+*Gives:* 0.59 of the instructions on the mean of 45 circuits of 500 transistors and more, 0.42 on the paper's chains, none over 0.92, the other 47 of 92 and 92 of BSIM4 the same bytes.
+*Judged* on the kinds' 92 circuits as FinFETs, and on 16 to 20 of them with seven more sets of ASAP7's cards (three thresholds, three temperatures, a long gate) and with ngspice's example card behind a kernel made for the trial. 226 could be held against their own grid solved to rounding: 208 are inside the limit. Five are over it by at most 2.1 uV, where nothing moves.
+Thirteen hold cells or latches that start between their two states, and multiply any error: there two careful runs differ as well, on nine as far as the arms do (`research/tran/doubt.py`).
+The lead's test, its line written first: sixteen starts of each of the thirteen, every node moved by up to 1 uV, the same for all runs. No cell fell to another side than the careful run's, with replay or with ngspice's point; nor on nine of them at 1 nV. They had differed for beginning in balance to the last digits (`research/tran/KILL.md`, 8). Over nine sets of cards the 402 latches of the samplers are 6.9 mV rms off with replay, 4.3 with the updated point alone, 8.4 with ngspice's. The worst total error against a careful run is on the lowest threshold's, 1.04 of ngspice's rms and 1.14 of its worst over 24 nodes, 1.015 and 1.05 with all latches watched.
+`research/tran/logs/cmg-replay-kinds.tsv`, `cmg-replay-undecided.txt`, `cmg-sides.txt`.
 
 ## A device's own nodes (branch `sky130`)
 

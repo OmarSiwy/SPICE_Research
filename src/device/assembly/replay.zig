@@ -18,9 +18,9 @@
 //! reference, the model at zero volts of its line, has a plane of its own
 //! that nothing but an evaluation writes.
 //!
-//! A batch replays when the rule has been judged for its model: BSIM4 as a
-//! kernel, four terminals, the source its reference, and no memory from step
-//! to step. Any other batch is evaluated whole, as without replay. One with inner nodes replays where
+//! A batch replays when the rule has been judged for its model: BSIM4 or
+//! BSIM-CMG as a kernel, four terminals, the source its reference, and no
+//! memory from step to step. Any other batch is evaluated whole, as without replay. One with inner nodes replays where
 //! they left the matrix, as the four-terminal device it is then (`closed_replay.zig`).
 //! Cites: docs/DECISIONS.md RB1 to RB4; the testbed's `ideas/a-timed.cpp`
 //! (`test`, `evaluate`, `learn`); docs/research/verdicts/10c, `r5-eval-freeze`
@@ -367,7 +367,8 @@ const Task = struct {
         // The iterate, the previous point and the instance fields, copied together.
         for (0..n) |at| {
             elements.take(pointers[at], task.unknown(stage.unknowns, at));
-            elements.take(pointers[n + at], task.unknown(stage.limited, at));
+            // Without a limiter the point is the iterate.
+            elements.take(pointers[n + at], task.unknown(if (record.limits) stage.limited else stage.unknowns, at));
         }
         for (0..record.field_count) |field| elements.take(pointers[2 * n + field], stage.field(task.offsets, @intCast(field)));
         const staged = &stage.staged[task.offsets.batch];
@@ -381,7 +382,7 @@ const Task = struct {
                 if (element >= past) break at;
             } else unreachable;
             kernel.library.chunk(&.{
-                .limit = .{ .call = entries.limit, .inputs = @ptrCast(pointers.ptr), .outputs = pointers[n..].ptr },
+                .limit = if (record.limits) .{ .call = entries.limit, .inputs = @ptrCast(pointers.ptr), .outputs = pointers[n..].ptr } else null,
                 .evaluate = .{ .call = entries.linearize, .inputs = @ptrCast(pointers[n..].ptr), .outputs = pointers[outputs..].ptr },
                 .card = part.card.ptr,
                 .mixed = run.mixedOf(staged, part, elements.at[0], if (elements.whole) null else elements.at.ptr, stage.lane_count),
