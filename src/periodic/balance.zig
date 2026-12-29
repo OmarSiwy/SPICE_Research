@@ -280,7 +280,7 @@ pub fn Balance(comptime T: type) type {
                     if (marches and balance.march != null) try balance.factorMarch(gpa, context, omega);
                     var j: u16 = 0;
                     while (balance.krylov.running()) : (j += 1) {
-                        balance.behindMean(context, balance.krylov.vector(j), balance.krylov.direction(j));
+                        balance.preconditioned(context, balance.krylov.vector(j), balance.krylov.direction(j));
                         if (marches and j == smooth_steps and balance.march == null) try balance.factorMarch(gpa, context, omega);
                         if (marches and balance.march != null) balance.marchBehind(context, omega, phase, balance.krylov.vector(j), balance.krylov.direction(j));
                         balance.apply(context, omega, phase, balance.krylov.direction(j), balance.image);
@@ -412,7 +412,7 @@ pub fn Balance(comptime T: type) type {
         }
 
         /// `out = M^-1 in`, `M` the mean; the frequency's entry unchanged.
-        fn behindMean(balance: *Self, context: anytype, in: []const f64, out: []f64) void {
+        fn preconditioned(balance: *Self, context: anytype, in: []const f64, out: []f64) void {
             const plane = balance.derived.len;
             balance.eights.answer(context, balance.roots, in[0..plane], out[0..plane]);
             if (balance.autonomous) out[plane] = in[plane];

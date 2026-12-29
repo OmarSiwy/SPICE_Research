@@ -421,7 +421,9 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Improve or reopen.** The first form ran on a field nobody had set and crashed at random; `Flow.init` fills its fields one by one, so a new one must be set there.
 - **Evidence.** measured, `research/balance-next/logs/cd-once-known.txt`; `HB_KNOWN=1`.
 
-### hb-order A balance's factors in eights and its products by rows: TAKEN (build now)
+### hb-order A balance's factors in eights and its products by rows: TAKEN
+
+**2026-12-29, built** (DECISIONS P23). The transforms write the harmonics where the factors read them, so the copy the trial had is gone and no second plane is held. The same bytes on 187 answers, and at 100,000 devices on 1 and 8 threads.
 
 - **What it is.** SS14's cut, which `.ac` has since 23 December and `.noise` since today, for `.hb`: a factor for each eight harmonics with planes of its own, and `G v`, `C v` and the derivative of a row together, all samples of the row at once. Today the solver goes through the whole matrix once for each eight of 33 harmonics or 65 samples, 520 bytes from one read to the next. The factor's planes are kept from round to round while the pivots stay.
 - **Reasoning.** Factor, solve and the two products are 7% of the instructions and 22 to 30% of the time on one thread; on four, where they stay with one worker, 44% (beside others' jobs). The groups are tasks, so the factors of the harmonics (row 8 of `research/parallel/RULE.md`) are handed out by the same change.
