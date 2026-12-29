@@ -41,6 +41,7 @@ const cases = [_]Case{
     .{ .what = "a parameter that an option asks for first", .text = "t\n.option temp={27+0*kg+tt}\n.param tt=3\n" ++ cards ++ "r1 d a {5k*kg}\nm1 a a 0 0 n w={8u*tt/3} l=0.2u\n.op\n.mc 4\n" },
     .{ .what = "a body with a condition on a draw", .listed = 0, .text = "t\n" ++ cards ++ ".subckt cell a w=1u s=1\n.if (s > 1)\nm1 a a 0 0 n w={w} l=0.2u\n.else\nm1 a a 0 0 n w={2*w} l=0.2u\n.endif\n.ends\nx1 a cell w=4u s={kg}\nr1 d a 5k\n.op\n.mc 4\n" },
     .{ .what = "a condition on what does not move", .text = "t\n" ++ cards ++ ".subckt cell a w=1u s=1\n.if (s > 1)\nm1 a a 0 0 n w={w} l=0.2u\n.else\nm1 a a 0 0 n w={2*w} l=0.2u\n.endif\n.ends\nx1 a cell w=4u s=2\nr1 d a {5k*kg}\n.op\n.mc 4\n" },
+    .{ .what = "coils that a step parts", .runs = 6, .listed = 6, .text = "t\n" ++ cards ++ ".param k=1\nr1 d a {5k*kg}\nl1 a b {10n*k}\nl2 b o 10n\nr2 o 0 5k\n.op\n.step param k list 1 2\n.mc 3\n" },
     .{ .what = "a corner of a wave", .listed = 0, .text = "t\n" ++ cards ++ "vg g 0 pulse(0 {gauss(1,0.1,3)} 0 1n 1n 5n 20n)\nr1 d a 5k\nm1 a g 0 0 n w=8u l=0.2u\n.tran 1n 10n\n.mc 4\n" },
     .{ .what = "the sheet of a resistor's model", .listed = 0, .text = "t\n" ++ cards ++ ".model rr r rsh={gauss(100,0.1,3)}\nr1 d a rr w=1u l=50u\nm1 a a 0 0 n w=8u l=0.2u\n.op\n.mc 4\n" },
     .{ .what = "devices side by side", .listed = 0, .text = "t\n" ++ cards ++ "r1 d a 5k\nm1 a a 0 0 n w=8u l=0.2u m={2*kg}\n.op\n.mc 4\n" },
@@ -93,6 +94,11 @@ test "a run made of the values it reaches is its deck read whole" {
                 try same(b.values, a.values);
                 try testing.expectEqual(b.parts.len, a.parts.len);
                 for (a.parts, b.parts) |x, y| try same(y.words(&rooms[0]), x.words(&rooms[1]));
+                // What is said to be one class is: a fold runs one device for all of it.
+                for (0..a.field_count) |index| for (a.field(@intCast(index)), a.class_of) |value, class| {
+                    const first = std.mem.findScalar(u32, a.class_of, class).?;
+                    try testing.expectEqual(a.field(@intCast(index))[first], value);
+                };
             }
             for (one.parts, other.parts) |x, y| try same(y.words(&rooms[0]), x.words(&rooms[1]));
             try same(other.resistors.siemens, one.resistors.siemens);

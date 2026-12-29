@@ -34,6 +34,8 @@ Each of these shows the same bytes at 1, 3 and 16 threads and at least half of i
 
 **After these:** `run-lanes`, `hb-fast`, `small-static`; prototypes of `fs-ask`, `search-surface`, `hb-look`, `small-lanes`; and what the list of serial loops over independent work brings (`research/parallel/RULE.md`).
 
+**Speed is judged on parts that are not equal** (28 December, FO1): a circuit of equal parts runs as a few elements, so it says nothing of an engine's work. Whoever makes an analysis faster shows it on the `_unlike` twins of the suite, on logic with a width each, on layouts; for `.hb` and `.pss` too, which `build-reduced` folds next.
+
 **Behind them, the measurement once more, with one program:** no table mixes two of ours. 1. The rows of `research/final` (`final.sh`, runs of milliseconds timed bare). 2. The suite against ngspice, Xyce and VACASK, equal circuits, their unlike twins, the circuits at equal error and the small decks: `spice-work/suite-clock-final/run.sh <our program> <until, ddHHMM>`, some three hours on a quiet machine by its own estimate; the log ends with `EVERYTHING DONE`. 3. `python3 docs/paper/draft/suite.py take` on `suite-bench` fills the paper's table and stops where two programs of ours stand in it. The paper waits for this.
 
 **Which rows fold (FO1), and say so in every table and picture they stand in.** Run by batch-121's program, one thread, times fewer instructions of the whole command than with `.option fold=0`, reading and writing in it; no clock was asked. A number of such a row is the fold's more than the engine's, so `.option fold=0` belongs beside it.
