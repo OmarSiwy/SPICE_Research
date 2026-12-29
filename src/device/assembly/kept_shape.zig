@@ -81,14 +81,16 @@ pub const Shape = struct {
         return shape;
     }
 
-    /// Whether replay takes `batch`, whose shape this is: its model is the one the rule was judged for, and
+    /// Whether replay takes `batch`, whose shape this is: its model is one the rule was judged for, BSIM4 or BSIM-CMG, and
     /// with inner nodes every row that has a partial stages its current or charge, in whose place its line is kept.
     pub fn judged(shape: Shape, batch: Batch) bool {
         const record = device.layoutOf(device.kindOf(batch));
         if (shape.node_count > 0) for ([2]*const [sides_max][sides_max]u8{ &shape.conductance, &shape.capacitance }, [2]*const [sides_max]u8{ &shape.current, &shape.charge }) |plane, outputs| {
             for (plane, outputs) |partials, output| if (output == absent and !std.mem.allEqual(u8, &partials, absent)) return false;
         };
-        return record.limits and std.mem.startsWith(u8, std.mem.span(record.name), "bsim4va");
+        const model = std.mem.span(record.name);
+        // BSIM-CMG by its kernels alone, which have no limiter: judged without inner nodes, as ASAP7's cards leave none.
+        return (record.limits and std.mem.startsWith(u8, model, "bsim4va")) or (shape.node_count == 0 and std.mem.startsWith(u8, model, "bsimcmg_"));
     }
 
     /// Its directions: the terminals' and its inner nodes'.
