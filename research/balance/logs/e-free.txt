@@ -1,0 +1,16 @@
+deck                                  n     dense     free  ratio  Krylov steps; apart over the swing
+BSIM4 switch on 20f, 8                5      28.3     21.1  0.748  2 1 1; 0.0e+00
+BSIM4 switch on 1p, 8                 5      27.6     20.7  0.751  2 1 2; 1.5e-14
+clocked pair, 8                      12      43.3     29.5  0.683  1 1; 2.6e-13
+ring mixer, 8                        12      42.9     20.6  0.480  2 2; 3.8e-15
+switched capacitor, 8                 7      20.3     15.9  0.786  2 2; 6.1e-13
+rectifier, slow output, 8             3      33.5     33.0  0.984  1 1 1 2 1 2 2; 3.4e-03
+Gilbert cell, 8                      18      73.7     42.0  0.569  1 1; 3.6e-11
+amplifier 10, 0.1 V                   9      26.3     18.5  0.702  1 1; 6.0e-17
+amplifier 1000, 0.1 V               449   19624.1    664.9  0.034  1 1; 2.2e-13
+amplifier 1000, 0.5 V               449   19665.3    692.0  0.035  1 1; 5.9e-14
+amplifier of 20, 40 wires each      845   63450.5    690.6  0.011  1 2; 2.9e-12
+Gilbert cells, 50                   312   13802.2   1079.4  0.078  1 1; 8.7e-11
+inverters, 6, at 1 GHz               10     134.0    116.0  0.866  2 3 3 3; 2.8e-13
+inverters, 40, at 1 GHz              44    2001.2   1137.1  0.568  2 3 3 3 3 3 3 3 6; 1.1e-11
+buck                               an answer from neither

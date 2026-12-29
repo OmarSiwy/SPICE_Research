@@ -1,0 +1,1406 @@
+node v
+node in
+node out1
+node n3
+node n4
+node n5
+node n6
+node n7
+node n8
+node n9
+node n10
+node n11
+node n12
+node n13
+node n14
+node n15
+node n16
+node n17
+node n18
+node n19
+node n20
+node n21
+node n22
+node n23
+node n24
+node n25
+node n26
+node n27
+node n28
+node n29
+node n30
+node n31
+node n32
+node n33
+node n34
+node n35
+node n36
+node n37
+node n38
+node n39
+node n40
+node n41
+node n42
+node n43
+node n44
+node n45
+node n46
+node n47
+node n48
+node n49
+node n50
+node n51
+node n52
+node n53
+node n54
+node n55
+node n56
+node n57
+node n58
+node n59
+node n60
+node n61
+node n62
+node n63
+node n64
+node n65
+node n66
+node n67
+node n68
+node n69
+node n70
+node n71
+node n72
+node n73
+node n74
+node n75
+node n76
+node n77
+node n78
+node n79
+node n80
+node n81
+node n82
+node n83
+node n84
+node n85
+node n86
+node n87
+node n88
+node n89
+node n90
+node n91
+node n92
+node n93
+node n94
+node n95
+node n96
+node n97
+node n98
+node n99
+node n100
+node n101
+node n102
+node n103
+node n104
+node n105
+node n106
+node n107
+node n108
+node n109
+node n110
+node n111
+node n112
+node n113
+node n114
+node n115
+node n116
+node n117
+node n118
+node n119
+node n120
+node n121
+node n122
+node n123
+node out2
+node n125
+node n126
+node n127
+node n128
+node n129
+node n130
+node n131
+node n132
+node n133
+node n134
+node n135
+node n136
+node n137
+node n138
+node n139
+node n140
+node n141
+node n142
+node n143
+node n144
+node n145
+node n146
+node n147
+node n148
+node n149
+node n150
+node n151
+node n152
+node n153
+node n154
+node n155
+node n156
+node n157
+node n158
+node n159
+node n160
+node n161
+node n162
+node n163
+node n164
+node n165
+node n166
+node n167
+node n168
+node n169
+node n170
+node n171
+node n172
+node n173
+node n174
+node n175
+node n176
+node n177
+node n178
+node n179
+node n180
+node n181
+node n182
+node n183
+node n184
+node n185
+node n186
+node n187
+node n188
+node n189
+node n190
+node n191
+node n192
+node n193
+node n194
+node n195
+node n196
+node n197
+node n198
+node n199
+node n200
+node n201
+node n202
+node n203
+node n204
+node n205
+node n206
+node n207
+node n208
+node n209
+node n210
+node n211
+node n212
+node n213
+node n214
+node n215
+node n216
+node n217
+node n218
+node n219
+node n220
+node n221
+node n222
+node n223
+node n224
+node n225
+node n226
+node n227
+node n228
+node n229
+node n230
+node n231
+node n232
+node n233
+node n234
+node n235
+node n236
+node n237
+node n238
+node n239
+node n240
+node n241
+node n242
+node n243
+node n244
+node n245
+node out3
+node n247
+node n248
+node n249
+node n250
+node n251
+node n252
+node n253
+node n254
+node n255
+node n256
+node n257
+node n258
+node n259
+node n260
+node n261
+node n262
+node n263
+node n264
+node n265
+node n266
+node n267
+node n268
+node n269
+node n270
+node n271
+node n272
+node n273
+node n274
+node n275
+node n276
+node n277
+node n278
+node n279
+node n280
+node n281
+node n282
+node n283
+node n284
+node n285
+node n286
+node n287
+node n288
+node n289
+node n290
+node n291
+node n292
+node n293
+node n294
+node n295
+node n296
+node n297
+node n298
+node n299
+node n300
+node n301
+node n302
+node n303
+node n304
+node n305
+node n306
+node n307
+node n308
+node n309
+node n310
+node n311
+node n312
+node n313
+node n314
+node n315
+node n316
+node n317
+node n318
+node n319
+node n320
+node n321
+node n322
+node n323
+node n324
+node n325
+node n326
+node n327
+node n328
+node n329
+node n330
+node n331
+node n332
+node n333
+node n334
+node n335
+node n336
+node n337
+node n338
+node n339
+node n340
+node n341
+node n342
+node n343
+node n344
+node n345
+node n346
+node n347
+node n348
+node n349
+node n350
+node n351
+node n352
+node n353
+node n354
+node n355
+node n356
+node n357
+node n358
+node n359
+node n360
+node n361
+node n362
+node n363
+node n364
+node n365
+node n366
+node n367
+card p bsim4va 333 geometry w=2e-6 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n bsim4va 333 geometry w=1e-6 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+vdc v 0 1.1
+vpulse in 0 0 1.1 1e-10 5e-11 5e-11 9.5e-10 2e-9
+m p n3 in v v
+m n n3 in 0 0
+r n3 n4 100
+c n4 0 20e-15
+m p n6 n4 v v
+m n n6 n4 0 0
+r n6 n7 100
+c n7 0 20e-15
+m p n8 n7 v v
+m n n8 n7 0 0
+c n8 0 5e-15
+m p n9 n7 v v
+m n n9 n7 0 0
+c n9 0 5e-15
+m p n10 n7 v v
+m n n10 n7 0 0
+c n10 0 5e-15
+m p n11 n7 v v
+m n n11 n7 0 0
+c n11 0 5e-15
+m p n12 n7 v v
+m n n12 n7 0 0
+c n12 0 5e-15
+m p n13 n7 v v
+m n n13 n7 0 0
+c n13 0 5e-15
+m p n14 n7 v v
+m n n14 n7 0 0
+c n14 0 5e-15
+m p n15 n7 v v
+m n n15 n7 0 0
+c n15 0 5e-15
+m p n16 n7 v v
+m n n16 n7 0 0
+c n16 0 5e-15
+m p n5 n7 v v
+m n n5 n7 0 0
+c n5 0 5e-15
+m p n18 n4 v v
+m n n18 n4 0 0
+r n18 n19 100
+c n19 0 20e-15
+m p n20 n19 v v
+m n n20 n19 0 0
+c n20 0 5e-15
+m p n21 n19 v v
+m n n21 n19 0 0
+c n21 0 5e-15
+m p n22 n19 v v
+m n n22 n19 0 0
+c n22 0 5e-15
+m p n23 n19 v v
+m n n23 n19 0 0
+c n23 0 5e-15
+m p n24 n19 v v
+m n n24 n19 0 0
+c n24 0 5e-15
+m p n25 n19 v v
+m n n25 n19 0 0
+c n25 0 5e-15
+m p n26 n19 v v
+m n n26 n19 0 0
+c n26 0 5e-15
+m p n27 n19 v v
+m n n27 n19 0 0
+c n27 0 5e-15
+m p n28 n19 v v
+m n n28 n19 0 0
+c n28 0 5e-15
+m p n17 n19 v v
+m n n17 n19 0 0
+c n17 0 5e-15
+m p n30 n4 v v
+m n n30 n4 0 0
+r n30 n31 100
+c n31 0 20e-15
+m p n32 n31 v v
+m n n32 n31 0 0
+c n32 0 5e-15
+m p n33 n31 v v
+m n n33 n31 0 0
+c n33 0 5e-15
+m p n34 n31 v v
+m n n34 n31 0 0
+c n34 0 5e-15
+m p n35 n31 v v
+m n n35 n31 0 0
+c n35 0 5e-15
+m p n36 n31 v v
+m n n36 n31 0 0
+c n36 0 5e-15
+m p n37 n31 v v
+m n n37 n31 0 0
+c n37 0 5e-15
+m p n38 n31 v v
+m n n38 n31 0 0
+c n38 0 5e-15
+m p n39 n31 v v
+m n n39 n31 0 0
+c n39 0 5e-15
+m p n40 n31 v v
+m n n40 n31 0 0
+c n40 0 5e-15
+m p n29 n31 v v
+m n n29 n31 0 0
+c n29 0 5e-15
+m p n42 n4 v v
+m n n42 n4 0 0
+r n42 n43 100
+c n43 0 20e-15
+m p n44 n43 v v
+m n n44 n43 0 0
+c n44 0 5e-15
+m p n45 n43 v v
+m n n45 n43 0 0
+c n45 0 5e-15
+m p n46 n43 v v
+m n n46 n43 0 0
+c n46 0 5e-15
+m p n47 n43 v v
+m n n47 n43 0 0
+c n47 0 5e-15
+m p n48 n43 v v
+m n n48 n43 0 0
+c n48 0 5e-15
+m p n49 n43 v v
+m n n49 n43 0 0
+c n49 0 5e-15
+m p n50 n43 v v
+m n n50 n43 0 0
+c n50 0 5e-15
+m p n51 n43 v v
+m n n51 n43 0 0
+c n51 0 5e-15
+m p n52 n43 v v
+m n n52 n43 0 0
+c n52 0 5e-15
+m p n41 n43 v v
+m n n41 n43 0 0
+c n41 0 5e-15
+m p n54 n4 v v
+m n n54 n4 0 0
+r n54 n55 100
+c n55 0 20e-15
+m p n56 n55 v v
+m n n56 n55 0 0
+c n56 0 5e-15
+m p n57 n55 v v
+m n n57 n55 0 0
+c n57 0 5e-15
+m p n58 n55 v v
+m n n58 n55 0 0
+c n58 0 5e-15
+m p n59 n55 v v
+m n n59 n55 0 0
+c n59 0 5e-15
+m p n60 n55 v v
+m n n60 n55 0 0
+c n60 0 5e-15
+m p n61 n55 v v
+m n n61 n55 0 0
+c n61 0 5e-15
+m p n62 n55 v v
+m n n62 n55 0 0
+c n62 0 5e-15
+m p n63 n55 v v
+m n n63 n55 0 0
+c n63 0 5e-15
+m p n64 n55 v v
+m n n64 n55 0 0
+c n64 0 5e-15
+m p n53 n55 v v
+m n n53 n55 0 0
+c n53 0 5e-15
+m p n66 n4 v v
+m n n66 n4 0 0
+r n66 n67 100
+c n67 0 20e-15
+m p n68 n67 v v
+m n n68 n67 0 0
+c n68 0 5e-15
+m p n69 n67 v v
+m n n69 n67 0 0
+c n69 0 5e-15
+m p n70 n67 v v
+m n n70 n67 0 0
+c n70 0 5e-15
+m p n71 n67 v v
+m n n71 n67 0 0
+c n71 0 5e-15
+m p n72 n67 v v
+m n n72 n67 0 0
+c n72 0 5e-15
+m p n73 n67 v v
+m n n73 n67 0 0
+c n73 0 5e-15
+m p n74 n67 v v
+m n n74 n67 0 0
+c n74 0 5e-15
+m p n75 n67 v v
+m n n75 n67 0 0
+c n75 0 5e-15
+m p n76 n67 v v
+m n n76 n67 0 0
+c n76 0 5e-15
+m p n65 n67 v v
+m n n65 n67 0 0
+c n65 0 5e-15
+m p n78 n4 v v
+m n n78 n4 0 0
+r n78 n79 100
+c n79 0 20e-15
+m p n80 n79 v v
+m n n80 n79 0 0
+c n80 0 5e-15
+m p n81 n79 v v
+m n n81 n79 0 0
+c n81 0 5e-15
+m p n82 n79 v v
+m n n82 n79 0 0
+c n82 0 5e-15
+m p n83 n79 v v
+m n n83 n79 0 0
+c n83 0 5e-15
+m p n84 n79 v v
+m n n84 n79 0 0
+c n84 0 5e-15
+m p n85 n79 v v
+m n n85 n79 0 0
+c n85 0 5e-15
+m p n86 n79 v v
+m n n86 n79 0 0
+c n86 0 5e-15
+m p n87 n79 v v
+m n n87 n79 0 0
+c n87 0 5e-15
+m p n88 n79 v v
+m n n88 n79 0 0
+c n88 0 5e-15
+m p n77 n79 v v
+m n n77 n79 0 0
+c n77 0 5e-15
+m p n90 n4 v v
+m n n90 n4 0 0
+r n90 n91 100
+c n91 0 20e-15
+m p n92 n91 v v
+m n n92 n91 0 0
+c n92 0 5e-15
+m p n93 n91 v v
+m n n93 n91 0 0
+c n93 0 5e-15
+m p n94 n91 v v
+m n n94 n91 0 0
+c n94 0 5e-15
+m p n95 n91 v v
+m n n95 n91 0 0
+c n95 0 5e-15
+m p n96 n91 v v
+m n n96 n91 0 0
+c n96 0 5e-15
+m p n97 n91 v v
+m n n97 n91 0 0
+c n97 0 5e-15
+m p n98 n91 v v
+m n n98 n91 0 0
+c n98 0 5e-15
+m p n99 n91 v v
+m n n99 n91 0 0
+c n99 0 5e-15
+m p n100 n91 v v
+m n n100 n91 0 0
+c n100 0 5e-15
+m p n89 n91 v v
+m n n89 n91 0 0
+c n89 0 5e-15
+m p n102 n4 v v
+m n n102 n4 0 0
+r n102 n103 100
+c n103 0 20e-15
+m p n104 n103 v v
+m n n104 n103 0 0
+c n104 0 5e-15
+m p n105 n103 v v
+m n n105 n103 0 0
+c n105 0 5e-15
+m p n106 n103 v v
+m n n106 n103 0 0
+c n106 0 5e-15
+m p n107 n103 v v
+m n n107 n103 0 0
+c n107 0 5e-15
+m p n108 n103 v v
+m n n108 n103 0 0
+c n108 0 5e-15
+m p n109 n103 v v
+m n n109 n103 0 0
+c n109 0 5e-15
+m p n110 n103 v v
+m n n110 n103 0 0
+c n110 0 5e-15
+m p n111 n103 v v
+m n n111 n103 0 0
+c n111 0 5e-15
+m p n112 n103 v v
+m n n112 n103 0 0
+c n112 0 5e-15
+m p n101 n103 v v
+m n n101 n103 0 0
+c n101 0 5e-15
+m p n113 n4 v v
+m n n113 n4 0 0
+r n113 n114 100
+c n114 0 20e-15
+m p n115 n114 v v
+m n n115 n114 0 0
+c n115 0 5e-15
+m p n116 n114 v v
+m n n116 n114 0 0
+c n116 0 5e-15
+m p n117 n114 v v
+m n n117 n114 0 0
+c n117 0 5e-15
+m p n118 n114 v v
+m n n118 n114 0 0
+c n118 0 5e-15
+m p n119 n114 v v
+m n n119 n114 0 0
+c n119 0 5e-15
+m p n120 n114 v v
+m n n120 n114 0 0
+c n120 0 5e-15
+m p n121 n114 v v
+m n n121 n114 0 0
+c n121 0 5e-15
+m p n122 n114 v v
+m n n122 n114 0 0
+c n122 0 5e-15
+m p n123 n114 v v
+m n n123 n114 0 0
+c n123 0 5e-15
+m p out1 n114 v v
+m n out1 n114 0 0
+c out1 0 5e-15
+m p n125 in v v
+m n n125 in 0 0
+r n125 n126 100
+c n126 0 20e-15
+m p n128 n126 v v
+m n n128 n126 0 0
+r n128 n129 100
+c n129 0 20e-15
+m p n130 n129 v v
+m n n130 n129 0 0
+c n130 0 5e-15
+m p n131 n129 v v
+m n n131 n129 0 0
+c n131 0 5e-15
+m p n132 n129 v v
+m n n132 n129 0 0
+c n132 0 5e-15
+m p n133 n129 v v
+m n n133 n129 0 0
+c n133 0 5e-15
+m p n134 n129 v v
+m n n134 n129 0 0
+c n134 0 5e-15
+m p n135 n129 v v
+m n n135 n129 0 0
+c n135 0 5e-15
+m p n136 n129 v v
+m n n136 n129 0 0
+c n136 0 5e-15
+m p n137 n129 v v
+m n n137 n129 0 0
+c n137 0 5e-15
+m p n138 n129 v v
+m n n138 n129 0 0
+c n138 0 5e-15
+m p n127 n129 v v
+m n n127 n129 0 0
+c n127 0 5e-15
+m p n140 n126 v v
+m n n140 n126 0 0
+r n140 n141 100
+c n141 0 20e-15
+m p n142 n141 v v
+m n n142 n141 0 0
+c n142 0 5e-15
+m p n143 n141 v v
+m n n143 n141 0 0
+c n143 0 5e-15
+m p n144 n141 v v
+m n n144 n141 0 0
+c n144 0 5e-15
+m p n145 n141 v v
+m n n145 n141 0 0
+c n145 0 5e-15
+m p n146 n141 v v
+m n n146 n141 0 0
+c n146 0 5e-15
+m p n147 n141 v v
+m n n147 n141 0 0
+c n147 0 5e-15
+m p n148 n141 v v
+m n n148 n141 0 0
+c n148 0 5e-15
+m p n149 n141 v v
+m n n149 n141 0 0
+c n149 0 5e-15
+m p n150 n141 v v
+m n n150 n141 0 0
+c n150 0 5e-15
+m p n139 n141 v v
+m n n139 n141 0 0
+c n139 0 5e-15
+m p n152 n126 v v
+m n n152 n126 0 0
+r n152 n153 100
+c n153 0 20e-15
+m p n154 n153 v v
+m n n154 n153 0 0
+c n154 0 5e-15
+m p n155 n153 v v
+m n n155 n153 0 0
+c n155 0 5e-15
+m p n156 n153 v v
+m n n156 n153 0 0
+c n156 0 5e-15
+m p n157 n153 v v
+m n n157 n153 0 0
+c n157 0 5e-15
+m p n158 n153 v v
+m n n158 n153 0 0
+c n158 0 5e-15
+m p n159 n153 v v
+m n n159 n153 0 0
+c n159 0 5e-15
+m p n160 n153 v v
+m n n160 n153 0 0
+c n160 0 5e-15
+m p n161 n153 v v
+m n n161 n153 0 0
+c n161 0 5e-15
+m p n162 n153 v v
+m n n162 n153 0 0
+c n162 0 5e-15
+m p n151 n153 v v
+m n n151 n153 0 0
+c n151 0 5e-15
+m p n164 n126 v v
+m n n164 n126 0 0
+r n164 n165 100
+c n165 0 20e-15
+m p n166 n165 v v
+m n n166 n165 0 0
+c n166 0 5e-15
+m p n167 n165 v v
+m n n167 n165 0 0
+c n167 0 5e-15
+m p n168 n165 v v
+m n n168 n165 0 0
+c n168 0 5e-15
+m p n169 n165 v v
+m n n169 n165 0 0
+c n169 0 5e-15
+m p n170 n165 v v
+m n n170 n165 0 0
+c n170 0 5e-15
+m p n171 n165 v v
+m n n171 n165 0 0
+c n171 0 5e-15
+m p n172 n165 v v
+m n n172 n165 0 0
+c n172 0 5e-15
+m p n173 n165 v v
+m n n173 n165 0 0
+c n173 0 5e-15
+m p n174 n165 v v
+m n n174 n165 0 0
+c n174 0 5e-15
+m p n163 n165 v v
+m n n163 n165 0 0
+c n163 0 5e-15
+m p n176 n126 v v
+m n n176 n126 0 0
+r n176 n177 100
+c n177 0 20e-15
+m p n178 n177 v v
+m n n178 n177 0 0
+c n178 0 5e-15
+m p n179 n177 v v
+m n n179 n177 0 0
+c n179 0 5e-15
+m p n180 n177 v v
+m n n180 n177 0 0
+c n180 0 5e-15
+m p n181 n177 v v
+m n n181 n177 0 0
+c n181 0 5e-15
+m p n182 n177 v v
+m n n182 n177 0 0
+c n182 0 5e-15
+m p n183 n177 v v
+m n n183 n177 0 0
+c n183 0 5e-15
+m p n184 n177 v v
+m n n184 n177 0 0
+c n184 0 5e-15
+m p n185 n177 v v
+m n n185 n177 0 0
+c n185 0 5e-15
+m p n186 n177 v v
+m n n186 n177 0 0
+c n186 0 5e-15
+m p n175 n177 v v
+m n n175 n177 0 0
+c n175 0 5e-15
+m p n188 n126 v v
+m n n188 n126 0 0
+r n188 n189 100
+c n189 0 20e-15
+m p n190 n189 v v
+m n n190 n189 0 0
+c n190 0 5e-15
+m p n191 n189 v v
+m n n191 n189 0 0
+c n191 0 5e-15
+m p n192 n189 v v
+m n n192 n189 0 0
+c n192 0 5e-15
+m p n193 n189 v v
+m n n193 n189 0 0
+c n193 0 5e-15
+m p n194 n189 v v
+m n n194 n189 0 0
+c n194 0 5e-15
+m p n195 n189 v v
+m n n195 n189 0 0
+c n195 0 5e-15
+m p n196 n189 v v
+m n n196 n189 0 0
+c n196 0 5e-15
+m p n197 n189 v v
+m n n197 n189 0 0
+c n197 0 5e-15
+m p n198 n189 v v
+m n n198 n189 0 0
+c n198 0 5e-15
+m p n187 n189 v v
+m n n187 n189 0 0
+c n187 0 5e-15
+m p n200 n126 v v
+m n n200 n126 0 0
+r n200 n201 100
+c n201 0 20e-15
+m p n202 n201 v v
+m n n202 n201 0 0
+c n202 0 5e-15
+m p n203 n201 v v
+m n n203 n201 0 0
+c n203 0 5e-15
+m p n204 n201 v v
+m n n204 n201 0 0
+c n204 0 5e-15
+m p n205 n201 v v
+m n n205 n201 0 0
+c n205 0 5e-15
+m p n206 n201 v v
+m n n206 n201 0 0
+c n206 0 5e-15
+m p n207 n201 v v
+m n n207 n201 0 0
+c n207 0 5e-15
+m p n208 n201 v v
+m n n208 n201 0 0
+c n208 0 5e-15
+m p n209 n201 v v
+m n n209 n201 0 0
+c n209 0 5e-15
+m p n210 n201 v v
+m n n210 n201 0 0
+c n210 0 5e-15
+m p n199 n201 v v
+m n n199 n201 0 0
+c n199 0 5e-15
+m p n212 n126 v v
+m n n212 n126 0 0
+r n212 n213 100
+c n213 0 20e-15
+m p n214 n213 v v
+m n n214 n213 0 0
+c n214 0 5e-15
+m p n215 n213 v v
+m n n215 n213 0 0
+c n215 0 5e-15
+m p n216 n213 v v
+m n n216 n213 0 0
+c n216 0 5e-15
+m p n217 n213 v v
+m n n217 n213 0 0
+c n217 0 5e-15
+m p n218 n213 v v
+m n n218 n213 0 0
+c n218 0 5e-15
+m p n219 n213 v v
+m n n219 n213 0 0
+c n219 0 5e-15
+m p n220 n213 v v
+m n n220 n213 0 0
+c n220 0 5e-15
+m p n221 n213 v v
+m n n221 n213 0 0
+c n221 0 5e-15
+m p n222 n213 v v
+m n n222 n213 0 0
+c n222 0 5e-15
+m p n211 n213 v v
+m n n211 n213 0 0
+c n211 0 5e-15
+m p n224 n126 v v
+m n n224 n126 0 0
+r n224 n225 100
+c n225 0 20e-15
+m p n226 n225 v v
+m n n226 n225 0 0
+c n226 0 5e-15
+m p n227 n225 v v
+m n n227 n225 0 0
+c n227 0 5e-15
+m p n228 n225 v v
+m n n228 n225 0 0
+c n228 0 5e-15
+m p n229 n225 v v
+m n n229 n225 0 0
+c n229 0 5e-15
+m p n230 n225 v v
+m n n230 n225 0 0
+c n230 0 5e-15
+m p n231 n225 v v
+m n n231 n225 0 0
+c n231 0 5e-15
+m p n232 n225 v v
+m n n232 n225 0 0
+c n232 0 5e-15
+m p n233 n225 v v
+m n n233 n225 0 0
+c n233 0 5e-15
+m p n234 n225 v v
+m n n234 n225 0 0
+c n234 0 5e-15
+m p n223 n225 v v
+m n n223 n225 0 0
+c n223 0 5e-15
+m p n235 n126 v v
+m n n235 n126 0 0
+r n235 n236 100
+c n236 0 20e-15
+m p n237 n236 v v
+m n n237 n236 0 0
+c n237 0 5e-15
+m p n238 n236 v v
+m n n238 n236 0 0
+c n238 0 5e-15
+m p n239 n236 v v
+m n n239 n236 0 0
+c n239 0 5e-15
+m p n240 n236 v v
+m n n240 n236 0 0
+c n240 0 5e-15
+m p n241 n236 v v
+m n n241 n236 0 0
+c n241 0 5e-15
+m p n242 n236 v v
+m n n242 n236 0 0
+c n242 0 5e-15
+m p n243 n236 v v
+m n n243 n236 0 0
+c n243 0 5e-15
+m p n244 n236 v v
+m n n244 n236 0 0
+c n244 0 5e-15
+m p n245 n236 v v
+m n n245 n236 0 0
+c n245 0 5e-15
+m p out2 n236 v v
+m n out2 n236 0 0
+c out2 0 5e-15
+m p n247 in v v
+m n n247 in 0 0
+r n247 n248 100
+c n248 0 20e-15
+m p n250 n248 v v
+m n n250 n248 0 0
+r n250 n251 100
+c n251 0 20e-15
+m p n252 n251 v v
+m n n252 n251 0 0
+c n252 0 5e-15
+m p n253 n251 v v
+m n n253 n251 0 0
+c n253 0 5e-15
+m p n254 n251 v v
+m n n254 n251 0 0
+c n254 0 5e-15
+m p n255 n251 v v
+m n n255 n251 0 0
+c n255 0 5e-15
+m p n256 n251 v v
+m n n256 n251 0 0
+c n256 0 5e-15
+m p n257 n251 v v
+m n n257 n251 0 0
+c n257 0 5e-15
+m p n258 n251 v v
+m n n258 n251 0 0
+c n258 0 5e-15
+m p n259 n251 v v
+m n n259 n251 0 0
+c n259 0 5e-15
+m p n260 n251 v v
+m n n260 n251 0 0
+c n260 0 5e-15
+m p n249 n251 v v
+m n n249 n251 0 0
+c n249 0 5e-15
+m p n262 n248 v v
+m n n262 n248 0 0
+r n262 n263 100
+c n263 0 20e-15
+m p n264 n263 v v
+m n n264 n263 0 0
+c n264 0 5e-15
+m p n265 n263 v v
+m n n265 n263 0 0
+c n265 0 5e-15
+m p n266 n263 v v
+m n n266 n263 0 0
+c n266 0 5e-15
+m p n267 n263 v v
+m n n267 n263 0 0
+c n267 0 5e-15
+m p n268 n263 v v
+m n n268 n263 0 0
+c n268 0 5e-15
+m p n269 n263 v v
+m n n269 n263 0 0
+c n269 0 5e-15
+m p n270 n263 v v
+m n n270 n263 0 0
+c n270 0 5e-15
+m p n271 n263 v v
+m n n271 n263 0 0
+c n271 0 5e-15
+m p n272 n263 v v
+m n n272 n263 0 0
+c n272 0 5e-15
+m p n261 n263 v v
+m n n261 n263 0 0
+c n261 0 5e-15
+m p n274 n248 v v
+m n n274 n248 0 0
+r n274 n275 100
+c n275 0 20e-15
+m p n276 n275 v v
+m n n276 n275 0 0
+c n276 0 5e-15
+m p n277 n275 v v
+m n n277 n275 0 0
+c n277 0 5e-15
+m p n278 n275 v v
+m n n278 n275 0 0
+c n278 0 5e-15
+m p n279 n275 v v
+m n n279 n275 0 0
+c n279 0 5e-15
+m p n280 n275 v v
+m n n280 n275 0 0
+c n280 0 5e-15
+m p n281 n275 v v
+m n n281 n275 0 0
+c n281 0 5e-15
+m p n282 n275 v v
+m n n282 n275 0 0
+c n282 0 5e-15
+m p n283 n275 v v
+m n n283 n275 0 0
+c n283 0 5e-15
+m p n284 n275 v v
+m n n284 n275 0 0
+c n284 0 5e-15
+m p n273 n275 v v
+m n n273 n275 0 0
+c n273 0 5e-15
+m p n286 n248 v v
+m n n286 n248 0 0
+r n286 n287 100
+c n287 0 20e-15
+m p n288 n287 v v
+m n n288 n287 0 0
+c n288 0 5e-15
+m p n289 n287 v v
+m n n289 n287 0 0
+c n289 0 5e-15
+m p n290 n287 v v
+m n n290 n287 0 0
+c n290 0 5e-15
+m p n291 n287 v v
+m n n291 n287 0 0
+c n291 0 5e-15
+m p n292 n287 v v
+m n n292 n287 0 0
+c n292 0 5e-15
+m p n293 n287 v v
+m n n293 n287 0 0
+c n293 0 5e-15
+m p n294 n287 v v
+m n n294 n287 0 0
+c n294 0 5e-15
+m p n295 n287 v v
+m n n295 n287 0 0
+c n295 0 5e-15
+m p n296 n287 v v
+m n n296 n287 0 0
+c n296 0 5e-15
+m p n285 n287 v v
+m n n285 n287 0 0
+c n285 0 5e-15
+m p n298 n248 v v
+m n n298 n248 0 0
+r n298 n299 100
+c n299 0 20e-15
+m p n300 n299 v v
+m n n300 n299 0 0
+c n300 0 5e-15
+m p n301 n299 v v
+m n n301 n299 0 0
+c n301 0 5e-15
+m p n302 n299 v v
+m n n302 n299 0 0
+c n302 0 5e-15
+m p n303 n299 v v
+m n n303 n299 0 0
+c n303 0 5e-15
+m p n304 n299 v v
+m n n304 n299 0 0
+c n304 0 5e-15
+m p n305 n299 v v
+m n n305 n299 0 0
+c n305 0 5e-15
+m p n306 n299 v v
+m n n306 n299 0 0
+c n306 0 5e-15
+m p n307 n299 v v
+m n n307 n299 0 0
+c n307 0 5e-15
+m p n308 n299 v v
+m n n308 n299 0 0
+c n308 0 5e-15
+m p n297 n299 v v
+m n n297 n299 0 0
+c n297 0 5e-15
+m p n310 n248 v v
+m n n310 n248 0 0
+r n310 n311 100
+c n311 0 20e-15
+m p n312 n311 v v
+m n n312 n311 0 0
+c n312 0 5e-15
+m p n313 n311 v v
+m n n313 n311 0 0
+c n313 0 5e-15
+m p n314 n311 v v
+m n n314 n311 0 0
+c n314 0 5e-15
+m p n315 n311 v v
+m n n315 n311 0 0
+c n315 0 5e-15
+m p n316 n311 v v
+m n n316 n311 0 0
+c n316 0 5e-15
+m p n317 n311 v v
+m n n317 n311 0 0
+c n317 0 5e-15
+m p n318 n311 v v
+m n n318 n311 0 0
+c n318 0 5e-15
+m p n319 n311 v v
+m n n319 n311 0 0
+c n319 0 5e-15
+m p n320 n311 v v
+m n n320 n311 0 0
+c n320 0 5e-15
+m p n309 n311 v v
+m n n309 n311 0 0
+c n309 0 5e-15
+m p n322 n248 v v
+m n n322 n248 0 0
+r n322 n323 100
+c n323 0 20e-15
+m p n324 n323 v v
+m n n324 n323 0 0
+c n324 0 5e-15
+m p n325 n323 v v
+m n n325 n323 0 0
+c n325 0 5e-15
+m p n326 n323 v v
+m n n326 n323 0 0
+c n326 0 5e-15
+m p n327 n323 v v
+m n n327 n323 0 0
+c n327 0 5e-15
+m p n328 n323 v v
+m n n328 n323 0 0
+c n328 0 5e-15
+m p n329 n323 v v
+m n n329 n323 0 0
+c n329 0 5e-15
+m p n330 n323 v v
+m n n330 n323 0 0
+c n330 0 5e-15
+m p n331 n323 v v
+m n n331 n323 0 0
+c n331 0 5e-15
+m p n332 n323 v v
+m n n332 n323 0 0
+c n332 0 5e-15
+m p n321 n323 v v
+m n n321 n323 0 0
+c n321 0 5e-15
+m p n334 n248 v v
+m n n334 n248 0 0
+r n334 n335 100
+c n335 0 20e-15
+m p n336 n335 v v
+m n n336 n335 0 0
+c n336 0 5e-15
+m p n337 n335 v v
+m n n337 n335 0 0
+c n337 0 5e-15
+m p n338 n335 v v
+m n n338 n335 0 0
+c n338 0 5e-15
+m p n339 n335 v v
+m n n339 n335 0 0
+c n339 0 5e-15
+m p n340 n335 v v
+m n n340 n335 0 0
+c n340 0 5e-15
+m p n341 n335 v v
+m n n341 n335 0 0
+c n341 0 5e-15
+m p n342 n335 v v
+m n n342 n335 0 0
+c n342 0 5e-15
+m p n343 n335 v v
+m n n343 n335 0 0
+c n343 0 5e-15
+m p n344 n335 v v
+m n n344 n335 0 0
+c n344 0 5e-15
+m p n333 n335 v v
+m n n333 n335 0 0
+c n333 0 5e-15
+m p n346 n248 v v
+m n n346 n248 0 0
+r n346 n347 100
+c n347 0 20e-15
+m p n348 n347 v v
+m n n348 n347 0 0
+c n348 0 5e-15
+m p n349 n347 v v
+m n n349 n347 0 0
+c n349 0 5e-15
+m p n350 n347 v v
+m n n350 n347 0 0
+c n350 0 5e-15
+m p n351 n347 v v
+m n n351 n347 0 0
+c n351 0 5e-15
+m p n352 n347 v v
+m n n352 n347 0 0
+c n352 0 5e-15
+m p n353 n347 v v
+m n n353 n347 0 0
+c n353 0 5e-15
+m p n354 n347 v v
+m n n354 n347 0 0
+c n354 0 5e-15
+m p n355 n347 v v
+m n n355 n347 0 0
+c n355 0 5e-15
+m p n356 n347 v v
+m n n356 n347 0 0
+c n356 0 5e-15
+m p n345 n347 v v
+m n n345 n347 0 0
+c n345 0 5e-15
+m p n357 n248 v v
+m n n357 n248 0 0
+r n357 n358 100
+c n358 0 20e-15
+m p n359 n358 v v
+m n n359 n358 0 0
+c n359 0 5e-15
+m p n360 n358 v v
+m n n360 n358 0 0
+c n360 0 5e-15
+m p n361 n358 v v
+m n n361 n358 0 0
+c n361 0 5e-15
+m p n362 n358 v v
+m n n362 n358 0 0
+c n362 0 5e-15
+m p n363 n358 v v
+m n n363 n358 0 0
+c n363 0 5e-15
+m p n364 n358 v v
+m n n364 n358 0 0
+c n364 0 5e-15
+m p n365 n358 v v
+m n n365 n358 0 0
+c n365 0 5e-15
+m p n366 n358 v v
+m n n366 n358 0 0
+c n366 0 5e-15
+m p n367 n358 v v
+m n n367 n358 0 0
+c n367 0 5e-15
+m p out3 n358 v v
+m n out3 n358 0 0
+c out3 0 5e-15
+tran 1e-11 2.4e-9
+watch out1 out3 n3 n4 n5 n6

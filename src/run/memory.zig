@@ -34,6 +34,9 @@ pub const Memory = struct {
     /// The block pieces are cut from, and where in it the next one starts.
     current: u32 = 0,
     end: usize = 0,
+    /// How much of the last block was asked for as huge pages, and whether the kernel had none at hand (`cover`).
+    covered: usize = 0,
+    is_refused: bool = false,
     /// The freed pieces of each length, the last freed first.
     freed: [class_count]?*Piece = @splat(null),
     /// Pieces handed out and not freed.
@@ -118,6 +121,7 @@ pub const Memory = struct {
             const at = std.mem.alignForward(usize, memory.end, @min(len, page));
             if (at + len <= block.len) {
                 memory.end = at + len;
+                if (memory.current + 1 == memory.block_count) memory.cover();
                 return block.ptr + at;
             }
             if (memory.current + 1 == memory.block_count) break;
@@ -126,13 +130,35 @@ pub const Memory = struct {
         if (memory.block_count == blocks_max) return null;
         const longest = std.mem.alignForward(usize, @max(len, lengthOf(memory.blocks[0..memory.block_count])), huge_page);
         const block = memory.system.alignedAlloc(u8, .fromByteUnits(huge_page), longest) catch return null;
-        // Whole huge pages, of nobody else's memory. A kernel without them, or one that refuses, leaves it as it was.
-        if (builtin.os.tag == .linux) std.posix.madvise(block.ptr, block.len, std.os.linux.MADV.HUGEPAGE) catch {};
         memory.current = memory.block_count;
         memory.blocks[memory.current] = block;
         memory.block_count += 1;
         memory.end = len;
+        memory.covered = 0;
+        memory.is_refused = false;
+        memory.cover();
         return block.ptr;
+    }
+
+    /// Asks for whole huge pages under what is in use of the last block, a stretch at a time, and tries the first of each:
+    /// its two ends are one fault where it is huge. A kernel that has none at hand halts whoever asks and moves other programs' memory
+    /// together, 5 ms for every 2 MB, mostly in vain: then the rest of the block does without. A stretch is as long as all before
+    /// it, and what was tried inside a long piece, whose end may never be used, is given back.
+    fn cover(memory: *Memory) void {
+        if (builtin.os.tag != .linux) return;
+        const block = memory.blocks[memory.block_count - 1];
+        const first = memory.covered;
+        while (!memory.is_refused and memory.covered < memory.end) {
+            const rest: []align(huge_page) u8 = @alignCast(block[memory.covered..]);
+            const stretch = rest[0..@min(rest.len, @max(huge_page, memory.covered))];
+            std.posix.madvise(stretch.ptr, stretch.len, std.os.linux.MADV.HUGEPAGE) catch {};
+            const before = std.posix.getrusage(std.posix.rusage.THREAD).minflt;
+            for ([_]usize{ 0, huge_page - page }) |at| @as(*volatile u8, &stretch[at]).* = 0;
+            memory.is_refused = std.posix.getrusage(std.posix.rusage.THREAD).minflt - before > 1;
+            if (memory.is_refused) std.posix.madvise(stretch.ptr, stretch.len, std.os.linux.MADV.NOHUGEPAGE) catch {};
+            if (memory.covered > first) std.posix.madvise(stretch.ptr, huge_page, std.os.linux.MADV.DONTNEED) catch {};
+            memory.covered += stretch.len;
+        }
     }
 
     fn resize(_: *anyopaque, bytes: []u8, alignment: Alignment, new_len: usize, _: usize) bool {
@@ -248,6 +274,7 @@ test "a block is asked for as huge pages" {
     defer memory.deinit();
     const piece = try memory.allocator().alloc(u8, 3 * huge_page);
     defer memory.allocator().free(piece);
+    if (memory.is_refused) return error.SkipZigTest; // a machine whose memory is in small pieces just now
     const file = try std.Io.Dir.cwd().openFile(testing.io, "/proc/self/smaps", .{});
     defer file.close(testing.io);
     var buffer: [4096]u8 = undefined;

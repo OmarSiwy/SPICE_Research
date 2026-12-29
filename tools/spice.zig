@@ -90,8 +90,9 @@ pub fn main(init: std.process.Init) !void {
         try writer.flush();
         std.process.exit(if (words.len > 1 and std.mem.find(u8, words[1], "help") == null) 2 else 0);
     };
-    // The allocator several workers ask at once; the deck's own tables are its arenas'.
-    const gpa = std.heap.smp_allocator;
+    // The allocator several workers ask at once; the deck's own tables are its arenas'. The C library's, for Zig's own maps
+    // and unmaps 64 KB for each length it meets, 38 calls to the kernel for a deck of 16 lines.
+    const gpa = std.heap.c_allocator;
     var notes: frontend.Notes = .init(gpa);
     const status = answer(gpa, init, arguments, &notes, writer) catch |err| status: {
         if (err != error.Refused) try complaints.print("{s}: {t}\n", .{ arguments.deck, err });
@@ -130,8 +131,8 @@ fn plural(count: usize) []const u8 {
 }
 
 /// The seconds of all `passes`, which are of so many `groups`: the first group as `pick` has it, and then as many at once
-/// as there are cores, each as on one thread where the forecast has that. Every pass builds its circuit first, which took
-/// `building` just now and is in no forecast.
+/// as there are cores, each as on one thread where the forecast has that. Every pass but the first builds its circuit
+/// first, which took `building` just now and is in no forecast.
 fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, passes: usize, groups: u32, building: f64) @FieldType(advise.Option, "seconds") {
     const single = for (advice.options) |*option| {
         if (option.threads == 1 and option.unpriced().count() == 0) break option;
@@ -139,7 +140,7 @@ fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, 
     const each: f64 = @floatFromInt(passes / groups);
     const rounds: f64 = @floatFromInt(std.math.divCeil(u32, groups - 1, exec.coresAllowed(io)) catch unreachable);
     var all = pick.seconds;
-    inline for (.{ "low", "middle", "high" }) |field| @field(all, field) = each * (@field(pick.seconds, field) + building + rounds * (@field(single.seconds, field) + building));
+    inline for (.{ "low", "middle", "high" }) |field| @field(all, field) = each * (@field(pick.seconds, field) + building + rounds * (@field(single.seconds, field) + building)) - building;
     return all;
 }
 
@@ -150,6 +151,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     const bytes = if (std.Io.Dir.cwd().statFile(io, arguments.deck, .{})) |file| file.size else |_| 0; // no file: `read` says so
     var readers: exec.Pool = try .init(gpa, io, if (bytes < large_deck) 1 else @min(4, exec.coresAllowed(io)));
     defer readers.deinit(gpa);
+    var memory: run.Memory = .init(gpa, io);
+    defer memory.deinit();
     var deck = try frontend.read(gpa, io, &readers, notes, arguments.deck);
     defer deck.deinit();
     const passes = try deck.passes(arena, notes);
@@ -168,9 +171,15 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     var calibration = advise.borrowed;
     {
         const began: std.Io.Timestamp = .now(io, .awake);
-        var job = try deck.build(gpa, &readers, notes, &advise.borrowed.machine, passes[0]);
+        deck.crew = @min(4, arguments.threads orelse 4, exec.coresAllowed(io));
+        defer deck.crew = 1; // the runs build side by side
+        deck.ahead = try deck.build(if (arguments.checks) gpa else frontend.aheadIn(&memory, passes), &readers, notes, &advise.borrowed.machine, passes[0]);
         const building = @as(f64, @floatFromInt(began.untilNow(io, .awake).nanoseconds)) * 1e-9;
-        defer job.deinit();
+        const job = &deck.ahead.?;
+        defer if (deck.searches()) {
+            job.deinit();
+            deck.ahead = null;
+        };
         const circuit = &job.built.circuit;
         var elements: usize = circuit.resistors.siemens.len + circuit.voltage_sources.volts.len + circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len;
         for (circuit.batches) |batch| elements += batch.instance_count;
@@ -211,9 +220,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     }
     var pool: exec.Pool = try .init(gpa, io, threads);
     defer pool.deinit(gpa);
-    var memory: run.Memory = .init(gpa, io);
-    defer memory.deinit();
     const answers = try deck.simulate(&memory, arena, io, &pool, notes, &calibration.machine, Chosen{ .alone = alone });
+    if (answers.folded) |sizes| try writer.print("folded: {d} elements with equal parts run as {d}, and told for each ('.option fold=0' runs them all)\n", .{ sizes.whole, sizes.small });
     if (arguments.out) |path| try answers.write(gpa, io, .{ .format = arguments.format, .path = path });
     var status: u8 = 0;
     for (answers.fits) |fit| if (fit.stop == .nowhere or fit.stop == .no_change) {

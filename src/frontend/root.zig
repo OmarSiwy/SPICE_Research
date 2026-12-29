@@ -30,8 +30,11 @@
 //!     - `pub fn measures(deck: *Deck, arena: Allocator, notes: *Notes, pass: Pass) Error![]const core.Measure`
 //!     - `pub fn under(deck: *Deck, arena: Allocator, notes: *Notes, pass: Pass) Error!Within`
 //!     - `pub fn build(deck: *Deck, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job`
+//!     - `pub fn buildNoting(deck: *Deck, reached: *Reached, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job`
+//!     - `pub fn buildFrom(deck: *Deck, reached: *const Reached, noted: *const Job, gpa: Allocator, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!?Job`
 //!     - `pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated`
 //! - `pub const groupsIn`: how many steps and runs a deck's passes are.
+//! - `pub const aheadIn`: what the first of a deck's passes is built in ahead of the others.
 //! - `pub const Simulated = struct`: a deck's answers.
 //!     - `pub fn printFits(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
@@ -65,6 +68,7 @@ const search = @import("search.zig");
 const walk = @import("walk.zig");
 const Files = @import("files.zig").Files;
 const Template = @import("template.zig").Template;
+pub const Reached = @import("reached.zig").Reached;
 const Network = @import("ports.zig").Network;
 pub const Notes = @import("notes.zig").Notes;
 pub const Note = @import("notes.zig").Note;
@@ -73,6 +77,8 @@ pub const Answers = @import("answers.zig").Answers;
 pub const hidden = place.hidden;
 /// How many steps and runs a deck's passes are.
 pub const groupsIn = runs.count;
+/// What the first of a deck's passes is built in ahead of the others.
+pub const aheadIn = runs.aheadIn;
 
 pub const Pass = passes_module.Pass;
 
@@ -94,9 +100,15 @@ pub const Deck = struct {
     io: std.Io,
     /// The deck as its other branches have it, those a pass took.
     others: std.ArrayList(Branch) = .empty,
+    /// The first of `passes` built already, by a caller who had a question of its circuit: `simulate` runs it in place of
+    /// one of its own. Built in what `aheadIn` says. Not of a deck that `searches`, whose first pass has other values once it has searched.
+    ahead: ?Job = null,
+    /// The workers a build may wake for `crewed` cards or more where its pool has fewer. One, but where nothing runs beside the build.
+    crew: u32 = 1,
 
-    /// Frees the deck. A job built from it lives on.
+    /// Frees the deck. A job built from it lives on, but for the one built ahead.
     pub fn deinit(deck: *Deck) void {
+        if (deck.ahead) |*job| job.deinit();
         deck.arena.deinit();
         deck.* = undefined;
     }
@@ -201,6 +213,15 @@ pub const Deck = struct {
         // What only the way there needs goes when it is over.
         var way: std.heap.ArenaAllocator = .init(gpa);
         defer way.deinit();
+        return deck.buildIn(&way, null, gpa, pool, notes, machine, pass);
+    }
+
+    /// `build`, and in `reached`, whose arena has the way there, which values of it another run of the deck may change.
+    pub fn buildNoting(deck: *Deck, reached: *Reached, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job {
+        return deck.buildIn(&reached.arena, reached, gpa, pool, notes, machine, pass);
+    }
+
+    fn buildIn(deck: *Deck, way: *std.heap.ArenaAllocator, reached: ?*Reached, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job {
         var kept: std.heap.ArenaAllocator = .init(gpa);
         errdefer kept.deinit();
         const within = try deck.under(way.allocator(), notes, pass);
@@ -218,6 +239,14 @@ pub const Deck = struct {
             .settings = .{},
             .cards = .{ .arena = way.allocator() },
         };
+        if (reached != null) {
+            // What the options asked for is worked out again, for it did not say whether it moves.
+            const frame = elaborator.evaluator.frame;
+            try frame.note(way.allocator());
+            @memset(frame.states, .unread);
+            passes_module.give(frame, within.branch.outline, pass.overrides);
+            elaborator.evaluator.reached = reached;
+        }
         asked.settings.overrides = pass.overrides;
         asked.settings.rests = asked.settings.rests and pass.part != .moving;
         // A pass without a transient has its sources at rest.
@@ -227,14 +256,48 @@ pub const Deck = struct {
         elaborator.cards.gmin = asked.settings.gmin;
         try elaborator.run();
         defer elaborator.cards.release(gpa);
-        try elaborator.cards.prepare(gpa, pool, &elaborator.evaluator);
+        const waking = if (elaborator.cards.rows.items.len >= crewed and pool.workerCount() < deck.crew) deck.crew else 0;
+        var crew: ?exec.Pool = if (waking > 0) exec.Pool.init(gpa, deck.io, waking) catch null else null;
+        defer if (crew) |*woken| woken.deinit(gpa);
+        try elaborator.cards.prepare(gpa, if (crew) |*woken| woken else pool, &elaborator.evaluator);
 
         const built = try kept.allocator().create(place.Built);
         built.* = try place.build(gpa, &elaborator);
         errdefer built.circuit.deinit();
+        if (reached) |noted| {
+            noted.settings = asked.settings;
+            // Another branch of the deck has its own tables.
+            noted.is_whole = noted.is_whole and elaborator.outline == deck.outline;
+            try noted.settle(&elaborator, &built.circuit, built.card_parts);
+        }
+        elaborator.evaluator.reached = null;
         elaborator.evaluator.arena = kept.allocator();
         var asks, const cards, const initial = try session.session(&elaborator.evaluator, &asked, built, machine, pass);
         asks.title = try kept.allocator().dupe(u8, asks.title);
+        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass, .drawn = if (within.evaluator.dice) |dice| dice.count else 0 };
+    }
+
+    /// The job of `pass`, made of `noted`, for which `reached` was noted: of a run of the same deck with other numbers. Null
+    /// where it has to be built whole: another branch of the deck, other options, a value that does not fit the circuit. It
+    /// borrows `noted`; else as `build`.
+    pub fn buildFrom(deck: *Deck, reached: *const Reached, noted: *const Job, gpa: Allocator, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!?Job {
+        if (!reached.is_whole or pass.part != noted.pass.part) return null;
+        var kept: std.heap.ArenaAllocator = .init(gpa);
+        errdefer kept.deinit();
+        const arena = kept.allocator();
+        var within = try deck.under(arena, notes, pass);
+        var asked = within.asked;
+        asked.settings.overrides = pass.overrides;
+        asked.settings.rests = asked.settings.rests and pass.part != .moving;
+        if (pass.part == .resting or pass.control != outlines.none) asked.settings.clock = null;
+        const built = try arena.create(place.Built);
+        const made = if (within.branch.outline == deck.outline and reached.isUnder(asked.settings)) try reached.builtOf(arena, &within.evaluator, noted.built) else null;
+        built.* = made orelse {
+            kept.deinit();
+            return null;
+        };
+        var asks, const cards, const initial = try session.session(&within.evaluator, &asked, built, machine, pass);
+        asks.title = try arena.dupe(u8, asks.title);
         return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass, .drawn = if (within.evaluator.dice) |dice| dice.count else 0 };
     }
 
@@ -260,7 +323,7 @@ pub const Deck = struct {
             try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[all[0].scatter].card, "nothing is drawn in this deck, and every run is the same: a kit has a switch for it ('.param mc_mm_switch=1', 'sw_stat_mismatch=1')", .{});
         };
         const results = try answers.finish(&evaluator);
-        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .measures = try answers.measures(arena), .fits = fits, .refusal = answers.refusal };
+        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .measures = try answers.measures(arena), .fits = fits, .refusal = answers.refusal, .folded = answers.folded };
     }
 };
 
@@ -277,6 +340,8 @@ pub const Simulated = struct {
     networks: []const Network,
     /// Why the engine did not run the first analysis it refused; `advise.printRefusal` says it in words.
     refusal: ?run.Refusal,
+    /// How many elements the circuit has and how many were run, where equal parts were run once.
+    folded: ?run.Sizes,
 
     /// Prints what the deck's search came to, a parameter and a result a line.
     pub fn printFits(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -377,6 +442,10 @@ pub const Job = struct {
 
 /// A deck as the conditions of its `.if` cards leave it: its structure, and per body its elements, once it was called.
 const Branch = struct { outline: *outlines.Outline, templates: *std.ArrayList(?*const Template) };
+
+/// The cards from which a build wakes its `Deck.crew`. To wake four costs 1 ms and a card takes a worker 5 us: of the 87 ms that build
+/// `logic_10k` with 9,732 cards four save 36, and eight 40 (28 December 2026, the machine shared).
+const crewed = 1000;
 
 /// Reads the netlist at `path` and every file it includes, on `pool`. The
 /// caller owns the deck and must `deinit` it. Errors: `Refused`, the notes

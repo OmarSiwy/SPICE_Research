@@ -83,7 +83,7 @@ pub fn of(elaborator: *Elaborator, template: *const Template) Error![]const Told
     for (elaborator.outline.scopes.items[template.scope].starts.items) |card| {
         var cursor = elaborator.outline.files.at(card.rest);
         while (next(&elaborator.evaluator, &cursor) catch |err| if (err == error.OutOfMemory) return err else null) |pair| {
-            const node = (if (pair.word.len > 0) template.numberOf(elaborator.outline, names.of(pair.word)) else null) orelse {
+            const node = (if (pair.word.len > 0) try elaborator.nodeOf(template, names.of(pair.word)) else null) orelse {
                 try elaborator.evaluator.notes.fault(&elaborator.outline.files, .unknown, pair.at, "no element of this subcircuit is at a node called '{s}'", .{pair.word});
                 continue;
             };

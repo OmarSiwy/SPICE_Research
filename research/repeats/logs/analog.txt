@@ -1,0 +1,8 @@
+folded.py ... apart, 28 December 2026, circuit-spice 230f9ee8, one core; decks by analog.py; saved: v(o) | v(op) v(on) | v(op) v(on) | v(o) v(y) | v(y10) v(y40) | v(c3_31) v(f3_7)
+deck                     elements    left   fewer        points     instructions, M  fewer  furthest apart
+mirror                        520      10   52.00    220/   220       139         9  15.57  3.54e-08 V at o
+steering_dac                 1031      23   44.83    223/   225       231        16  14.44  0.000278 V at op
+steering_dac_wire            1286    1286    1.00    223/   223       323       323   1.00  0 V at op
+fingers                       518      22   23.55    208/   208       193        16  11.94  9.61e-11 V at o
+flash                         445     383    1.16    220/   220       341       293   1.16  0.000553 V at y10
+pixels                       5155     164   31.43    220/   220      1210        58  20.89  1.56e-06 V at c3_31

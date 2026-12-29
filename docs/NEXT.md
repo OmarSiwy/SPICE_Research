@@ -1,0 +1,46 @@
+# What is being built: ten improvements in five packages
+
+The owner, 28 December 2026, 13:30, on the table "Paths to the next speed" (`docs/research/INDEX.md`): "Yes, I would suggest planning out the implementation so we can just pump them out rather than implement 1 by one."
+The packages are cut by the files they touch, so all five are built at the same time. Within a package the order is fixed. A row is done when it stands on `main`.
+
+| Package, branch | Its files | In this order | Done when |
+|---|---|---|---|
+| **`build-periodic`** | `src/periodic/`, `src/solver/steady/spectral.zig`, `src/analysis/{hb,pss,pac,pnoise,hbac,hbnoise}.zig` | 1. `lin-hb-tables` (`research/balance/a-lanes.patch`) 2. `cA08-mf`, driven circuits and oscillators (`e-free.patch`) 3. `hb-march` (`d-march.patch`) 4. `pac-space`, `hb-crew` | 1: every answer's bytes, `.hb` at most 0.55, small signals 0.4 of the instructions 2: the same orbit, `.pss` at 449 and 845 unknowns under 0.1 3: no deck that has an answer loses it |
+| **`build-small`** | `src/analysis/{sens,noise}.zig`, `src/run/memory.zig`, `src/frontend/{builtin,number}.zig`, `tools/`, `research/final/final.py`; then a file of its own for the flat list | 1. `sens-rows` (`research/small/sens-rows.patch`) 2. `small-start` (`start.patch`) with `bare-clock` 3. `noise-singles`: a single source where the deck names it or asks for all 4. `small-flat`, under 32 unknowns, behind `unlike-transistors` | 1, 2: the same bytes 3: spectra and totals the same bits, a named source given 4: the same bytes, large circuits within 0.5% |
+| **`build-reduced`** | `src/operating_point/late.zig` and one new file beside it; one new file for the fold and its call; ten lines in `src/device/assembly/step_charges.zig` | 1. `rep-start`: a layout's operating point begun without its wires; red test: `n446` of `digital_pll` at 0.56293 V in every order of the elements 2. `rep-fold`: equal parts folded before the run; its red test: a latch keeps its two halves | 1: the same point in six orders, 1.8 to 2.6 times on two layouts 2: exact against the whole circuit's careful run; nothing folded, nothing changed |
+| **`build-runs`** | `src/frontend/runs.zig`, `template.zig`, the session that takes new cards | 1. the price that `run-beside` leans on: a point with all its slopes, measured 2. `run-beside` for `.mc`, `.step`, corners 3. the slopes of a search | 1: under 2.2 runs, or the search's part is dropped 2: a run hangs on the nominal one alone; the same bytes at 1, 4 and 16 threads; 5 times fewer instructions at rest |
+| **`unlike-transistors`** | `src/device/`, `src/core/circuit.zig`, `src/vera/`, `src/frontend/{cards,elaborate,place}.zig` | part 2: transistors of one kernel and unlike cards in one vector | `logic_10k` with every width its own at most 4.4 G instructions, alike circuits their bytes and within 0.5% |
+
+**The owner's rule in the code** ("whatever can run in parallel due to independency will run in parallel"): sixteen loops that break it, by gain over lines, `research/parallel/RULE.md`. Each goes to the package that has the file, behind its first parts:
+
+| Rows there | Package |
+|---|---|
+| 1, 3, 4, 5: `.pss`, `.hb`, `.trannoise`, `.pac` and `.pnoise`, which take as long on eight threads as on one; by the better methods first, then a stretch of the items a worker | `build-periodic` |
+| 2, 6, 7, 11, 15: `.dc` over a temperature or a resistor, the first run of many, several analyses of one deck, runs handed out as they finish, searches side by side | `build-runs` |
+| 8, 9, 12: the frequencies of `.noise`, `.pz`, the sum over the sources | `build-small` |
+| 13: cards prepared on the workers | `unlike-transistors` |
+| 14, 16: the factor's structure, a held factor's filling | after these; 280 lines for 1.03 to 1.8 |
+| 10: the numbers of a text file | not now: `noise-singles` takes the numbers away |
+
+Each of these shows the same bytes at 1, 3 and 16 threads and at least half of its bound, for the bounds leave out memory; what does not is taken back and its number written beside the loop.
+
+**Between the packages**
+- `build-runs` and `small-flat` read the card and the batch as `unlike-transistors` leaves them: both write their first part now and take its merge before the second.
+- Nobody but the owner of a file changes it. Who needs a line in another's file asks the lead, who asks the owner.
+- **Nobody commits `research/audit/baseline.json`:** all five would. Each sends the lines that moved, by how much and why; the lead renews them at the merge.
+- Each part is its own commit range, whole by itself, and is offered as soon as it stands; the lead merges what is ready several at a time, one gate for all.
+
+**What every part brings:** a test seen red first, with its oracle named; its row in `docs/OPTIMIZATIONS.md` with the guard that fails when it is lost; its decision in `docs/DECISIONS.md`; the idea's status in `ideas.tsv` and a dated line in its verdict; its row under "Built from these paths" in `docs/research/INDEX.md` (promised, came, dropped or learnt; `check.py` asks for it), in the same merge; what in it runs in parallel (rule 5 of `AGENTS.md`); nothing of `docs/BLOCKED_OPTIMIZATIONS.md`.
+
+**After these:** `run-lanes`, `hb-fast`, `small-static`; prototypes of `fs-ask`, `search-surface`, `hb-look`, `small-lanes`; and what the list of serial loops over independent work brings (`research/parallel/RULE.md`).
+
+**Speed is judged on parts that are not equal** (28 December, FO1): a circuit of equal parts runs as a few elements, so it says nothing of an engine's work. Whoever makes an analysis faster shows it on the `_unlike` twins of the suite, on logic with a width each, on layouts; for `.hb` and `.pss` too, which `build-reduced` folds next.
+
+**Behind them, the measurement once more, with one program:** no table mixes two of ours. 1. The rows of `research/final` (`final.sh`, runs of milliseconds timed bare). 2. The suite against ngspice, Xyce and VACASK, equal circuits, their unlike twins, the circuits at equal error and the small decks: `spice-work/suite-clock-final/run.sh <our program> <until, ddHHMM>`, some three hours on a quiet machine by its own estimate; the log ends with `EVERYTHING DONE`. 3. `python3 docs/paper/draft/suite.py take` on `suite-bench` fills the paper's table and stops where two programs of ours stand in it. The paper waits for this.
+
+**Which rows fold (FO1), and say so in every table and picture they stand in.** Run by batch-121's program, one thread, times fewer instructions of the whole command than with `.option fold=0`, reading and writing in it; no clock was asked. A number of such a row is the fold's more than the engine's, so `.option fold=0` belongs beside it.
+- *Headlines of `research/final`:* `logic_10k_awake` 52 (10,002 elements run as 10), `asap7_4000` 15.6 and `asap7_1000` 4.1 (both as 377: `chain.py cut=125` makes the chain of equal pieces; their `_right` rows are the same circuits). None of `logic_10k`, `drawn_10k`, `drawn_10k_2ns`, `pll`, `pll_settled`, `grid_1m`, `ibmpg6`, `layout_rw`.
+- *The coverage table's rows (`all`):* 15 of 159: `logic_10k_awake` 52.6, `sram_10k` 39.6, `finfet_sram` 37.8, `sram_1k` 10.8, `clock_tree` 10.5, `ring_10k` 10.5, `sense_amp_column` 7.9, `crowd` 5.9, `filter_bank_1k.ac` 3.6, `ram2k` 2.8, `pll_1k` 2.6, `sram_100` 2.2, `jge` 1.7, `mcnc_opampal` 1.6, `ring_1k` 1.5.
+- *The suite's equal circuits of size, as 9 to 23 elements,* at 100, 1,000, 10,000 and 100,000 devices: `tran_clock_tree` 5.5, 29, 64, 69; `dc_clock_tree` 2.3, 7.0, 10.6, 11.3; and from 1,000 on `four_amplifier` 15, 35, 39; `noise_amplifier` 4.7, 6.0, 6.2; `sp_amplifier` 3.9, 4.9, 5.0; `ac_amplifier` 3.4, 4.0, 4.2; `tf_amplifier` 3.2, 4.0, 4.2. `bench.py`'s `clock_tree` and `amplifier` are the same circuits, not run by themselves here. A curve over size drawn on these shows reading, writing and the fold.
+- *Not folded there:* every `_unlike` twin, and `hb_amplifier`, `op_power_grid`, `pz_rc_line`, `sens_divider`. So the twins are what measures the engine.
+- *The suite's 1,101 other decks:* two, `stress/scaling_parallel_inverters_100` 26 and `_2000` 126.

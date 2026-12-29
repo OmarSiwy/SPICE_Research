@@ -2923,18 +2923,6 @@ tran_post_200_shuffled.tran	0.0055	Devices closed over their inner nodes where n
 tran_post_200_shuffled.tran	0.0055	Orders and tables built on two workers
 tran_post_200_shuffled.tran	0.0055	System without charges
 tran_post_200_shuffled.tran	0.0055	Thin factor in lanes admitted by counts
-typed.balance	0.7129	Harmonic balance without its matrix
-typed.balance	0.6148	One transposed solve for all sources
-typed.balance	0.5710	Unit roots kept as a table
-typed.balance	0.3021	Sideband noise folded by Parseval
-typed.balance	0.0719	Half the harmonics when real
-typed.balance	0.0194	Samples of a period as lanes
-typed.balance	0.0094	Lane family with scalars at width one
-typed.balance	0.0088	Lanes of one sequence replayed side by side
-typed.balance	0.0081	Estimates without branches
-typed.balance	0.0081	Steps walked in order, not by level
-typed.balance	0.0081	Frozen structure replayed
-typed.balance	0.0050	Batch lanes side by side
 typed.filter_bank_1k.noise	0.0874	One transposed solve for all sources
 typed.filter_bank_1k.noise	0.0402	Lane family with scalars at width one
 typed.filter_bank_1k.noise	0.0396	Lanes of one sequence replayed side by side
@@ -3155,48 +3143,6 @@ typed.opamp_two_stage.op	0.0085	Noise-only parameters off the card
 typed.opamp_two_stage.op	0.0085	Threads by measured gains
 typed.opamp_two_stage.op	0.0085	Equal device cards share one batch
 typed.opamp_two_stage.op	0.0085	Equal card endings ranked
-typed.periodic	0.1432	Opening step of one weight
-typed.periodic	0.0938	Shooting on the steps' own factors
-typed.periodic	0.0833	Lanes of one sequence replayed side by side
-typed.periodic	0.0417	Replay bodies in single precision
-typed.periodic	0.0365	Frozen structure replayed
-typed.periodic	0.0339	Pool of one runs in place
-typed.periodic	0.0339	Caller takes the block of a helper that is late
-typed.periodic	0.0260	Estimates without branches
-typed.periodic	0.0260	Steps walked in order, not by level
-typed.periodic	0.0260	Matrix and residual in one run, cut by work
-typed.periodic	0.0234	Balance by the last residual first
-typed.periodic	0.0234	Lane family with scalars at width one
-typed.periodic	0.0234	Batch lanes side by side
-typed.periodic	0.0182	Batches cut at 64 lanes
-typed.periodic	0.0156	Evaluation as one run cut by cost
-typed.periodic	0.0156	Groups without a shared lane skipped
-typed.periodic	0.0156	One circuit's slices by value
-typed.periodic	0.0130	Assembly in one team run
-typed.periodic	0.0104	No division for a batch that is not cut
-typed.periodic	0.0104	Moved lanes told by the chunk that limited
-typed.periodic	0.0104	One library call a chunk
-typed.periodic	0.0104	Fewer workers for little work
-typed.periodic	0.0104	First factor tried as a replay
-typed.periodic	0.0104	Lone lane's test in vectors
-typed.periodic	0.0104	Library calls at whole vectors of 8,192 outputs
-typed.periodic	0.0104	Planes re-keyed when all lanes leave
-typed.periodic	0.0104	Other lanes tried on the new pivots
-typed.periodic	0.0104	Lane batches in vectors
-typed.periodic	0.0078	Tables only listed for short sessions
-typed.periodic	0.0078	Long sums walked two at once
-typed.periodic	0.0078	No test of a refused lane
-typed.periodic	0.0078	16,384 unknowns before a second worker
-typed.periodic	0.0078	Charges pulled once under replay
-typed.periodic	0.0078	Thin factor in row lanes
-typed.periodic	0.0052	One gather for all batches of the shared run
-typed.periodic	0.0052	Stage handed on by pointer
-typed.periodic	0.0052	Calls kept between iterations
-typed.periodic	0.0052	Each output its own cell, pulled in order
-typed.periodic	0.0052	Every row's charge in one pull
-typed.periodic	0.0052	Complex planes split, no square root
-typed.periodic	0.0052	Held columns only for moving sources
-typed.periodic	0.0052	Assertions that scan run in checked builds only
 typed.rare	0.0183	Small transients keep to one cache's cores
 typed.rare	0.0183	No card driver opened unasked
 typed.rare	0.0183	Threads by measured gains
@@ -3704,3 +3650,247 @@ mesh_sweep_cube	0.0070	Running sums held in a local
 mesh_sweep_cube	0.0070	Product with the step plane inside the row sums
 mesh_sweep_cube	0.0051	Sign turned by its bit
 mesh_sweep_cube	0.0051	Best of several cuts kept
+typed.names	0.0714	Assertions that scan run in checked builds only
+typed.names	0.0571	Order beside the tables
+typed.names	0.0543	One pattern for rest and time
+typed.names	0.0543	System without charges
+typed.names	0.0514	Outputs of merged unknowns added as they are staged
+typed.names	0.0514	Planes, pointers and scratch sized once a run
+typed.names	0.0514	No plane for blocks nobody reads
+typed.names	0.0314	Equal card endings ranked
+typed.names	0.0257	A model's parameters looked up once
+typed.names	0.0229	Only the reference entries the model has
+typed.names	0.0229	Card arithmetic once, into a table
+typed.names	0.0229	Reference terminal left out of the kernel
+typed.names	0.0229	Engine defaults left unsaid
+typed.names	0.0200	Each output its own cell, pulled in order
+typed.names	0.0171	One gather for all batches of the shared run
+typed.names	0.0171	Stage handed on by pointer
+typed.names	0.0171	Calls kept between iterations
+typed.names	0.0171	Keys made at compile time
+typed.names	0.0171	Call nodes placed by offset
+typed.names	0.0171	All coil couplings one batch
+typed.names	0.0171	Lane family with scalars at width one
+typed.names	0.0171	Equal device cards share one batch
+typed.names	0.0171	Short names as their own keys
+typed.names	0.0143	Evaluation as one run cut by cost
+typed.names	0.0143	Reach searched on pruned columns
+typed.names	0.0114	No division for a batch that is not cut
+typed.names	0.0114	Lists gathered and pruned without a branch
+typed.names	0.0114	Columns sorted by two dealing passes
+typed.names	0.0114	Shapes with zeros and ones folded, then by flags alone
+typed.names	0.0114	Equal instances grouped once
+typed.names	0.0086	Moved lanes told by the chunk that limited
+typed.names	0.0086	One library call a chunk
+typed.names	0.0086	Carry to the iterate beside the evaluation
+typed.names	0.0086	Two value planes
+typed.names	0.0086	Pivot sequence made apart from the structure
+typed.names	0.0086	Expressions computed while they are read
+typed.names	0.0086	Library calls at whole vectors of 8,192 outputs
+typed.names	0.0086	Lanes of one sequence replayed side by side
+typed.names	0.0057	Residual product over stamped slots
+typed.names	0.0057	Estimates without branches
+typed.names	0.0057	Steps walked in order, not by level
+typed.names	0.0057	Pool of one runs in place
+typed.names	0.0057	Everything counted before it is built
+typed.names	0.0057	Cold start at the junctions' voltages
+typed.names	0.0057	Frozen structure replayed
+typed.names	0.0057	Caller takes the block of a helper that is late
+typed.unlike	0.0989	One lane's own way in replay and closing
+typed.unlike	0.0989	One run over blocks of every card
+typed.unlike	0.0916	A sleeper closed once a step
+typed.unlike	0.0514	Charges moved without an evaluation
+typed.unlike	0.0466	The awake collected and dealt in packs
+typed.unlike	0.0449	A sleeper's rows off one line
+typed.unlike	0.0430	Absent outputs read a column of zeros
+typed.unlike	0.0381	Sleepers' points set by eights
+typed.unlike	0.0381	A block that is all awake not carried along its old lines
+typed.unlike	0.0365	Blocks stand while the step's weight stands
+typed.unlike	0.0354	Matrix and residual in one run, cut by work
+typed.unlike	0.0318	One circuit's slices by value
+typed.unlike	0.0305	Eight slots of one shape summed side by side
+typed.unlike	0.0288	Replay compiled apart with and without blocks
+typed.unlike	0.0287	Replay on a budget
+typed.unlike	0.0270	Alike rows eliminated side by side
+typed.unlike	0.0266	Terminals gathered by fours
+typed.unlike	0.0258	Product with the step plane inside the row sums
+typed.unlike	0.0256	What an evaluation teaches worked out in columns at fixed places
+typed.unlike	0.0253	Running sums held in a local
+typed.unlike	0.0244	Evaluation as one run cut by cost
+typed.unlike	0.0227	Pivot's inverse stored
+typed.unlike	0.0224	No division for a batch that is not cut
+typed.unlike	0.0223	Transistor's block before the slots
+typed.unlike	0.0218	Inner nodes read as one stretch
+typed.unlike	0.0214	Neighbouring cells named by one word
+typed.unlike	0.0205	Wave-order start (P4)
+typed.unlike	0.0199	Near start bounded by itl4
+typed.unlike	0.0179	Lane family with scalars at width one
+typed.unlike	0.0179	A pack of neighbours that are all awake carried whole
+typed.unlike	0.0176	Lane batches in vectors
+typed.unlike	0.0165	Sign turned by its bit
+typed.unlike	0.0160	Carry to the iterate beside the evaluation
+typed.unlike	0.0154	Pool of one runs in place
+typed.unlike	0.0154	Caller takes the block of a helper that is late
+typed.unlike	0.0146	Stage handed on by pointer
+typed.unlike	0.0143	Flags in place of pool barriers
+typed.unlike	0.0140	One worker touches no flag
+typed.unlike	0.0134	Curvature in f32, an element's own together
+typed.unlike	0.0131	One lane gathered by a plain loop
+typed.unlike	0.0131	One pool run a gather
+typed.unlike	0.0131	Ground as one more entry held at zero
+typed.unlike	0.0125	Order beside the tables
+typed.unlike	0.0125	System without charges
+typed.unlike	0.0124	One pattern for rest and time
+typed.unlike	0.0121	Library calls at whole vectors of 8,192 outputs
+typed.unlike	0.0120	A range of a batch evaluated alone
+typed.unlike	0.0111	Tables only listed for short sessions
+typed.unlike	0.0108	Assertions that scan run in checked builds only
+typed.unlike	0.0099	Only the reference entries the model has
+typed.unlike	0.0099	Reference terminal left out of the kernel
+typed.unlike	0.0097	Three weights a sleeper's test
+typed.unlike	0.0097	A coil taken for a wire
+typed.unlike	0.0086	Curvature table turned four by eight
+typed.unlike	0.0081	Outputs of merged unknowns added as they are staged
+typed.unlike	0.0079	Table lists grown where they stay
+typed.unlike	0.0068	Limiting on the device's own copy
+typed.unlike	0.0067	Charges as sums of whole columns
+typed.unlike	0.0067	A stretch of charges reads its own columns
+typed.unlike	0.0062	One gather for all batches of the shared run
+typed.unlike	0.0062	Calls kept between iterations
+typed.unlike	0.0059	Terms counted, then written
+typed.unlike	0.0058	A model's parameters looked up once
+typed.unlike	0.0054	Moved lanes told by the chunk that limited
+typed.unlike	0.0054	Scratch tables cut from one allocation
+typed.unlike	0.0054	Step solved where it lies
+typed.unlike	0.0050	One library call a chunk
+typed.unlike	0.0050	Sort key packed into one number
+typed.digital_pll.tran	0.1129	Indexed loads instead of gathers
+typed.digital_pll.tran	0.1129	Row indices of two bytes
+typed.digital_pll.tran	0.1107	Sweeps by levels in slices
+typed.digital_pll.tran	0.1106	Matrix and residual in one run, cut by work
+typed.digital_pll.tran	0.1102	Empty rows skipped in place
+typed.digital_pll.tran	0.1055	Values laid out once a solve
+typed.digital_pll.tran	0.1055	Flags in place of pool barriers
+typed.digital_pll.tran	0.1055	Solve resumed behind new factor
+typed.digital_pll.tran	0.0833	Eight slots of one shape summed side by side
+typed.digital_pll.tran	0.0823	Tiles of several target columns
+typed.digital_pll.tran	0.0775	Product with the step plane inside the row sums
+typed.digital_pll.tran	0.0772	Running sums held in a local
+typed.digital_pll.tran	0.0694	Neighbouring cells named by one word
+typed.digital_pll.tran	0.0669	Sign turned by its bit
+typed.digital_pll.tran	0.0538	Matrix product by slices of sixteen
+typed.digital_pll.tran	0.0486	The awake collected and dealt in packs
+typed.digital_pll.tran	0.0438	Run values staged by chunks
+typed.digital_pll.tran	0.0426	Full tiles skip the mask
+typed.digital_pll.tran	0.0421	Waits by stages of a run
+typed.digital_pll.tran	0.0314	One worker touches no flag
+typed.digital_pll.tran	0.0312	Lane family with scalars at width one
+typed.digital_pll.tran	0.0301	Tables only listed for short sessions
+typed.digital_pll.tran	0.0299	A run of one step inline
+typed.digital_pll.tran	0.0299	Supernode runs
+typed.digital_pll.tran	0.0277	Awake team with patience
+typed.digital_pll.tran	0.0275	Reach searched on pruned columns
+typed.digital_pll.tran	0.0247	A sleeper's rows off one line
+typed.digital_pll.tran	0.0243	Replay compiled apart with and without blocks
+typed.digital_pll.tran	0.0243	A pack of neighbours that are all awake carried whole
+typed.digital_pll.tran	0.0232	Long sums walked two at once
+typed.digital_pll.tran	0.0231	What an evaluation teaches worked out in columns at fixed places
+typed.digital_pll.tran	0.0227	Transistor's block before the slots
+typed.digital_pll.tran	0.0204	Curvature in f32, an element's own together
+typed.digital_pll.tran	0.0199	Lane batches in vectors
+typed.digital_pll.tran	0.0183	Fallback resumed where the replay failed
+typed.digital_pll.tran	0.0180	Rows taken 1,024 at a time
+typed.digital_pll.tran	0.0176	Pivots kept as reciprocals
+typed.digital_pll.tran	0.0175	Stamps in place of cleared marks
+typed.digital_pll.tran	0.0174	One lane's own way in replay and closing
+typed.digital_pll.tran	0.0174	One run over blocks of every card
+typed.digital_pll.tran	0.0167	A sleeper closed once a step
+typed.digital_pll.tran	0.0144	Earlier products two at a time
+typed.digital_pll.tran	0.0141	Curvature table turned four by eight
+typed.digital_pll.tran	0.0135	Scratch tables cut from one allocation
+typed.digital_pll.tran	0.0123	Replay on a budget
+typed.digital_pll.tran	0.0122	Tiles on up to four workers
+typed.digital_pll.tran	0.0112	Lists gathered and pruned without a branch
+typed.digital_pll.tran	0.0106	Solve rows in vectors of sixteen
+typed.digital_pll.tran	0.0106	Fill-reducing order by minimum degree
+typed.digital_pll.tran	0.0105	Lanes of one sequence replayed side by side
+typed.digital_pll.tran	0.0105	One pass of sums a direction
+typed.digital_pll.tran	0.0102	Replay bodies in single precision
+typed.digital_pll.tran	0.0099	Three weights a sleeper's test
+typed.digital_pll.tran	0.0099	Sleepers' points set by eights
+typed.digital_pll.tran	0.0099	A block that is all awake not carried along its old lines
+typed.digital_pll.tran	0.0099	Cost read off the ordering's fronts
+typed.digital_pll.tran	0.0093	Growing lists in one pool
+typed.digital_pll.tran	0.0093	Merged columns, elements and bounded degrees
+typed.digital_pll.tran	0.0093	Dense rows kept out of the graph
+typed.digital_pll.tran	0.0092	Masked product, plain store
+typed.digital_pll.tran	0.0077	Columns wait at next row
+typed.digital_pll.tran	0.0077	Bound without divisions
+typed.digital_pll.tran	0.0077	Thinned factor of the held matrix
+typed.digital_pll.tran	0.0067	Vectors in elimination order
+typed.digital_pll.tran	0.0064	Passive matrix filled by the pool
+typed.digital_pll.tran	0.0061	Table lists grown where they stay
+typed.digital_pll.tran	0.0055	Sort key packed into one number
+typed.digital_pll.tran	0.0052	Nodes above parts by thinned inverse
+typed.digital_pll.tran	0.0052	Absent outputs read a column of zeros
+typed.balance	0.2583	Harmonic balance without its matrix
+typed.balance	0.2119	A balance's transforms and derivative cut over the workers
+typed.balance	0.2070	Pool of one runs in place
+typed.balance	0.2070	Caller takes the block of a helper that is late
+typed.balance	0.1970	A period's derivative by lags, in lanes
+typed.balance	0.1126	Lane family with scalars at width one
+typed.balance	0.0911	One space of answers for a sweep about a period
+typed.balance	0.0894	A march through the period behind the mean
+typed.balance	0.0844	Transforms of a period by packed tables, in lanes
+typed.balance	0.0480	Lanes of one sequence replayed side by side
+typed.balance	0.0447	One transposed solve for all sources
+typed.balance	0.0414	Transposed solve on the same factors
+typed.balance	0.0348	Replay bodies in single precision
+typed.balance	0.0182	Batch lanes side by side
+typed.balance	0.0166	Frozen structure replayed
+typed.balance	0.0132	Estimates without branches
+typed.balance	0.0132	Steps walked in order, not by level
+typed.balance	0.0116	Complex planes split, no square root
+typed.balance	0.0116	Half the harmonics when real
+typed.balance	0.0099	Sums in eight interleaved parts
+typed.periodic	0.0625	Opening step of one weight
+typed.periodic	0.0625	Matrix and residual in one run, cut by work
+typed.periodic	0.0625	Lanes of one sequence replayed side by side
+typed.periodic	0.0500	Tables only listed for short sessions
+typed.periodic	0.0375	Replay bodies in single precision
+typed.periodic	0.0375	Pool of one runs in place
+typed.periodic	0.0375	Lane batches in vectors
+typed.periodic	0.0375	Caller takes the block of a helper that is late
+typed.periodic	0.0250	Moved lanes told by the chunk that limited
+typed.periodic	0.0250	Stage handed on by pointer
+typed.periodic	0.0250	Eight slots of one shape summed side by side
+typed.periodic	0.0250	Long sums walked two at once
+typed.periodic	0.0250	Estimates without branches
+typed.periodic	0.0250	Steps walked in order, not by level
+typed.periodic	0.0250	No test of a refused lane
+typed.periodic	0.0250	Balance by the last residual first
+typed.periodic	0.0250	Rungs loaded while some lane loads
+typed.periodic	0.0250	Lone lane's test in vectors
+typed.periodic	0.0250	16,384 unknowns before a second worker
+typed.periodic	0.0250	Frozen structure replayed
+typed.periodic	0.0250	Factor kept while step holds
+typed.periodic	0.0250	Whose cell it is, by halving
+typed.periodic	0.0250	Lane family with scalars at width one
+typed.periodic	0.0125	One lane gathered by a plain loop
+typed.periodic	0.0125	No division for a batch that is not cut
+typed.periodic	0.0125	Evaluation as one run cut by cost
+typed.periodic	0.0125	One library call a chunk
+typed.periodic	0.0125	Carry to the iterate beside the evaluation
+typed.periodic	0.0125	One gather for all batches of the shared run
+typed.periodic	0.0125	Calls kept between iterations
+typed.periodic	0.0125	One pool run a gather
+typed.periodic	0.0125	Ground as one more entry held at zero
+typed.periodic	0.0125	Factored slots first in the plane
+typed.periodic	0.0125	Passes over entries in vectors
+typed.periodic	0.0125	Chunks of 4,096 elements
+typed.periodic	0.0125	Library calls at whole vectors of 8,192 outputs
+typed.periodic	0.0125	Warm sweep point
+typed.periodic	0.0125	Host kernel run in SIMD lanes
+typed.periodic	0.0125	Assertions that scan run in checked builds only
+typed.periodic	0.0125	Wave-order start where evaluations are dear
+typed.periodic	0.0125	Torn solver by one trial solve

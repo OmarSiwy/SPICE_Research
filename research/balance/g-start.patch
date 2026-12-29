@@ -1,0 +1,475 @@
+diff --git a/src/analysis/pss.zig b/src/analysis/pss.zig
+index c82a1899..22e88d58 100644
+--- a/src/analysis/pss.zig
++++ b/src/analysis/pss.zig
+@@ -251,6 +251,7 @@ fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: reg
+     for ([_]usize{ samples + 1, @max(steps_checked, 2 * samples) }, [_]bool{ false, true }) |steps, decides| {
+         var flow = try rerun(T, gpa, context, lanes, table, start, &.{length}, @intCast(steps));
+         defer flow.deinit(gpa);
++        std.debug.print("AGAIN steps={d} newton={d}\n", .{ steps, flow.iterations[0] });
+         if (flow.failed[0]) continue;
+         var furthest: registry.analysis.Strayed = .{};
+         for (0..start.len) |unknown| {
+@@ -346,6 +347,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
+         if (active == 0) break;
+         try flow.period(gpa, context, starts[0 .. n * count], periods);
+         const converging = probe.begin(site.io, site.ledger);
++        std.debug.print("SHOOT n={d} steps={d} period={d} newton={d}\n", .{ n, steps, iteration + 1, flow.iterations[0] });
+         for (0..count) |lane| {
+             if (settled[lane] != 0) continue;
+             totals[lane] += @floatFromInt(flow.iterations[lane]);
+@@ -469,7 +471,19 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
+         };
+     }
+     const pinned: ?shooting.Phase = if (row.oscillator) |phase| .{ .entry = @intCast(phase.entry.index()), .level = phase.level } else null;
+-    const result = try solve.solve(gpa, context, guess[0 .. n * samples], row.period, pinned, hold);
++    solve.limit = if (row.oscillator == null) 8 else null;
++    var result = try solve.solve(gpa, context, guess[0 .. n * samples], row.period, pinned, hold);
++    if (!result.converged and row.oscillator == null) {
++        // Trial G: one period of the flow, a step a sample, as the guess.
++        solve.limit = null;
++        var flow = try rerun(T, gpa, context, one, table, start, &.{row.period}, @intCast(samples));
++        defer flow.deinit(gpa);
++        std.debug.print("AGAIN steps={d} newton={d} as the start, failed={}\n", .{ samples, flow.iterations[0], flow.failed[0] });
++        if (!flow.failed[0]) for (0..samples) |sample| for (0..n) |unknown| {
++            guess[unknown * samples + sample] = flow.point(sample)[unknown];
++        };
++        result = try solve.solve(gpa, context, guess[0 .. n * samples], row.period, pinned, hold);
++    }
+ 
+     const published = probe.begin(site.io, site.ledger);
+     const row_index = lanes.rows[lane].index();
+diff --git a/src/periodic/balance.zig b/src/periodic/balance.zig
+index 6f502122..9f1d5da7 100644
+--- a/src/periodic/balance.zig
++++ b/src/periodic/balance.zig
+@@ -109,6 +109,13 @@ pub fn Balance(comptime T: type) type {
+         scaled: []f64,
+         image: []f64,
+         step: []f64,
++        /// Trial D: backward Euler from sample to sample behind the mean, its factors, what the mean leaves, and whether they are this round's.
++        marched: ?sparse_lu.Numeric = null,
++        left: []f64,
++        stepped: []f64,
++        marches: bool = false,
++        /// Trial G: the most rounds of the next solve, where not `itl1`.
++        limit: ?u16 = null,
+ 
+         const Self = @This();
+ 
+@@ -130,14 +137,14 @@ pub fn Balance(comptime T: type) type {
+             var balance: Self = undefined;
+             balance.sample_count = samples;
+             balance.autonomous = autonomous;
+-            balance.memory = try gpa.alloc(f64, (plane + samples) + 3 * plane + 4 * length + samples * samples + 4 * samples + g_slots + c_slots);
++            balance.memory = try gpa.alloc(f64, (plane + samples) + 3 * plane + 4 * length + 3 * samples * samples + 2 * samples + g_slots + c_slots);
+             errdefer gpa.free(balance.memory);
+             var rest = balance.memory;
+             balance.x = take(&rest, plane + samples);
+             inline for (.{ "derived", "product", "base" }) |field| @field(balance, field) = take(&rest, plane);
+             inline for (.{ "rhs", "scaled", "image", "step" }) |field| @field(balance, field) = take(&rest, length);
+             balance.d = take(&rest, samples * samples);
+-            balance.roots = .{ .cos = take(&rest, samples), .sin = take(&rest, samples) };
++            balance.roots = .{ .cos = take(&rest, samples * samples), .sin = take(&rest, samples * samples), .samples = samples };
+             balance.times = take(&rest, samples);
+             balance.held_volts = take(&rest, samples);
+             balance.mean = .{ take(&rest, g_slots), take(&rest, c_slots) };
+@@ -163,6 +170,11 @@ pub fn Balance(comptime T: type) type {
+             balance.order = null;
+             balance.islands = null;
+             balance.asked = false;
++            balance.marched = null;
++            balance.marches = false;
++            balance.limit = null;
++            balance.left = try gpa.alloc(f64, 2 * length);
++            balance.stepped = try gpa.alloc(f64, g_slots * samples);
+             // The step-size planes at zero with every source at zero (DECISIONS T4).
+             @memset(balance.x, 0);
+             @memset(balance.volts, 0);
+@@ -176,6 +188,9 @@ pub fn Balance(comptime T: type) type {
+         pub fn deinit(balance: *Self, gpa: Allocator) void {
+             if (balance.order) |*order| order.deinit(gpa);
+             if (balance.islands) |*islands| islands.deinit(gpa);
++            if (balance.marched) |*marched| marched.deinit(gpa);
++            gpa.free(balance.left);
++            gpa.free(balance.stepped);
+             balance.krylov.deinit(gpa);
+             balance.planes.deinit(gpa);
+             balance.stage.deinit(gpa);
+@@ -201,7 +216,7 @@ pub fn Balance(comptime T: type) type {
+             balance.asked = true;
+             const found = try balance.lookForIslands(gpa, context, guess, period, phase);
+             // One that had stopped short for the asking goes on as it is.
+-            return if (found or first.iterations < context.accuracy.itl1) balance.newton(gpa, context, guess, period, phase, hold) else first;
++            return if (found or first.iterations < (balance.limit orelse context.accuracy.itl1)) balance.newton(gpa, context, guess, period, phase, hold) else first;
+         }
+ 
+         /// The samples after Newton's last step.
+@@ -230,6 +245,7 @@ pub fn Balance(comptime T: type) type {
+         /// `solve` with what is known of the islands. Where they were not asked for, it stops at a mean that has no factor.
+         fn newton(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold) Allocator.Error!Result {
+             const samples = balance.sample_count;
++            const most = balance.limit orelse context.accuracy.itl1;
+             const plane = balance.derived.len;
+             assert(guess.len == plane);
+             assert(period > 0);
+@@ -243,11 +259,11 @@ pub fn Balance(comptime T: type) type {
+             var krylov_iterations: u32 = 0;
+             assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
+             const site = context.site;
+-            for (0..context.accuracy.itl1) |iteration| {
++            for (0..most) |iteration| {
+                 balance.residualAt(context, omega, phase);
+                 try balance.precondition(gpa, context, omega);
+                 if (balance.islands) |*islands| islands.close(balance.product, balance.rhs[0..plane]);
+-                if (balance.factor.singular[0] and !balance.asked and iteration + 1 < context.accuracy.itl1)
++                if (balance.factor.singular[0] and !balance.asked and iteration + 1 < most)
+                     return .{ .converged = false, .iterations = @intCast(iteration + 1), .krylov = krylov_iterations, .period = period };
+                 const solved = probe.begin(site.io, site.ledger);
+                 // GMRES on the system scaled by its tolerance, `reltol` of the
+@@ -257,8 +273,15 @@ pub fn Balance(comptime T: type) type {
+                     for (balance.scaled, balance.rhs) |*scaled, value| scaled.* = value / tolerance;
+                     balance.krylov.start(balance.scaled, context.pool, context.width);
+                     var j: u16 = 0;
++                    var ready = false;
+                     while (balance.krylov.running()) : (j += 1) {
+                         balance.preconditioned(context, balance.krylov.vector(j), balance.krylov.direction(j));
++                        if (balance.islands == null and (balance.marches or j >= setting("BAL_MARCH", 12))) {
++                            if (!ready) try balance.factorMarch(gpa, context, omega);
++                            ready = true;
++                            balance.marches = true;
++                            balance.marchBehind(context, omega, phase, balance.krylov.vector(j), balance.krylov.direction(j));
++                        }
+                         balance.apply(context, omega, phase, balance.krylov.direction(j), balance.image);
+                         for (balance.image) |*value| value.* /= tolerance;
+                         balance.krylov.arnoldi(j, balance.image, context.pool, context.width);
+@@ -266,6 +289,11 @@ pub fn Balance(comptime T: type) type {
+                     balance.krylov.combine(balance.step, context.pool, context.width);
+                 } else @memset(balance.step, 0);
+                 krylov_iterations += balance.krylov.steps[0];
++                {
++                    var step_most: f64 = 0;
++                    for (balance.step[0..plane]) |v| step_most = @max(step_most, @abs(v));
++                    std.debug.print("HB n={d} S={d} round={d} rhs={e:.3} krylov={d} step={e:.3}\n", .{ plane / samples, samples, iteration + 1, norm(balance.rhs), balance.krylov.steps[0], step_most });
++                }
+                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, balance.krylov.steps[0]);
+                 const converging = probe.begin(site.io, site.ledger);
+                 const step = balance.step;
+@@ -281,7 +309,7 @@ pub fn Balance(comptime T: type) type {
+                 if (settled) return .{ .converged = true, .iterations = @intCast(iteration + 1), .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
+                 if (!std.math.isFinite(omega) or omega <= 0) break;
+             }
+-            return .{ .converged = false, .iterations = context.accuracy.itl1, .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
++            return .{ .converged = false, .iterations = most, .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
+         }
+ 
+         /// The sources at the sample times, the devices at every sample
+@@ -374,6 +402,44 @@ pub fn Balance(comptime T: type) type {
+             if (balance.autonomous) out[plane] = in[plane];
+         }
+ 
++        /// Factors `G_n + C_n / h` of every sample, on the order of the mean.
++        fn factorMarch(balance: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!void {
++            const samples = balance.sample_count;
++            const per_step = omega * @as(f64, @floatFromInt(samples)) / (2 * std.math.pi);
++            @memcpy(balance.stepped, balance.planes.jacobian);
++            for (context.system.capacitance_slots, 0..) |slot, from| {
++                for (balance.stepped[slot * samples ..][0..samples], balance.planes.capacitance[from * samples ..][0..samples]) |*into, value| into.* += per_step * value;
++            }
++            if (balance.marched) |*marched| marched.deinit(gpa);
++            balance.marched = null;
++            balance.marched = try .init(gpa, samples);
++            _ = try sparse_lu.factor(balance.order.?.symbolic(), &balance.marched.?, balance.stepped, .of(context.accuracy), gpa, context.pool, context.width);
++        }
++
++        /// `out` is the mean's answer to `in`: the march's answer to what it leaves is added. From rest at the first sample of each segment.
++        fn marchBehind(balance: *Self, context: anytype, omega: f64, phase: ?Phase, in: []const f64, out: []f64) void {
++            const samples = balance.sample_count;
++            const plane = balance.derived.len;
++            const length = balance.rhs.len;
++            const left = balance.left[0..length];
++            balance.apply(context, omega, phase, out, left);
++            for (left, in) |*rest, value| rest.* = value - rest.*;
++            const r_plane = left[0..plane];
++            const pattern = context.system.capacitance.pattern;
++            const c = balance.planes.capacitance;
++            const per_step = omega * @as(f64, @floatFromInt(samples)) / (2 * std.math.pi);
++            const segment = std.math.divCeil(usize, samples, @intCast(setting("BAL_SEGMENTS", 1))) catch unreachable;
++            for (0..samples) |sample| {
++                sparse_lu.solveLane(.direct, &balance.marched.?, @intCast(sample), r_plane);
++                if (sample + 1 == samples or (sample + 1) % segment == 0) continue;
++                for (0..pattern.unknownCount()) |column| {
++                    const value = per_step * r_plane[column * samples + sample];
++                    for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| r_plane[pattern.row_of[slot].index() * samples + sample + 1] += c[slot * samples + sample] * value;
++                }
++            }
++            for (out[0..plane], r_plane) |*sum, more| sum.* += more;
++        }
++
+         /// Whether `step` passes SPICE's test on every sample.
+         /// Whether every row balances at every sample, the charges' rates counted (DECISIONS C12), by the last residual.
+         fn balanced(balance: *Self, gpa: Allocator, context: anytype) Allocator.Error!bool {
+@@ -403,6 +469,12 @@ pub fn Balance(comptime T: type) type {
+ // ---- private ----
+ 
+ 
++/// A trial's number from the environment.
++fn setting(name: [*:0]const u8, otherwise: usize) usize {
++    const text = std.c.getenv(name) orelse return otherwise;
++    return std.fmt.parseInt(usize, std.mem.span(text), 10) catch otherwise;
++}
++
+ fn norm(values: []const f64) f64 {
+     var sum: f64 = 0;
+     for (values) |value| sum += value * value;
+diff --git a/src/periodic/conversion.zig b/src/periodic/conversion.zig
+index ee39d1fe..1c9521d0 100644
+--- a/src/periodic/conversion.zig
++++ b/src/periodic/conversion.zig
+@@ -122,11 +122,11 @@ pub fn Conversion(comptime T: type) type {
+             errdefer conversion.linearized.deinit(gpa);
+             for (0..samples) |sample| conversion.linearized.set(sample, points[sample * (n + 1) + 1 ..][0..n]);
+             conversion.linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, context.site);
+-            conversion.memory = try gpa.alloc(f64, samples * samples + 2 * samples + g_slots + c_slots + 8 * plane + 6 * plane + 2 * g_slots * samples);
++            conversion.memory = try gpa.alloc(f64, 3 * samples * samples + g_slots + c_slots + 8 * plane + 6 * plane + 2 * g_slots * samples);
+             errdefer gpa.free(conversion.memory);
+             var rest = conversion.memory;
+             conversion.d = take(&rest, samples * samples);
+-            conversion.roots = .{ .cos = take(&rest, samples), .sin = take(&rest, samples) };
++            conversion.roots = .{ .cos = take(&rest, samples * samples), .sin = take(&rest, samples * samples), .samples = samples };
+             conversion.mean = .{ take(&rest, g_slots), take(&rest, c_slots) };
+             inline for (.{ "rhs", "image", "result", "left" }) |field| @field(conversion, field) = take(&rest, 2 * plane);
+             for (&conversion.work) |*work| work.* = .{ .re = take(&rest, plane), .im = take(&rest, plane) };
+@@ -208,6 +208,7 @@ pub fn Conversion(comptime T: type) type {
+             }
+             conversion.krylov.combine(conversion.result, context.pool, context.width);
+             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, conversion.krylov.steps[0]);
++            std.debug.print("CONV n={d} S={d} w={e:.3} krylov={d}\n", .{ conversion.result.len / 2 / conversion.sample_count, conversion.sample_count, omega, conversion.krylov.steps[0] });
+             return conversion.krylov.converged[0];
+         }
+ 
+diff --git a/src/solver/steady/spectral.zig b/src/solver/steady/spectral.zig
+index b1406e96..d83b51ce 100644
+--- a/src/solver/steady/spectral.zig
++++ b/src/solver/steady/spectral.zig
+@@ -27,29 +27,39 @@
+ 
+ const std = @import("std");
+ const assert = std.debug.assert;
++const core = @import("core");
+ const Split = @import("../linear/sparse_lu/root.zig").Split;
+ 
+ /// The most samples one period holds: 2K + 1 for K = 200 harmonics, or a
+ /// shooting orbit of 401 steps. `D` is dense, `S^2` values.
+ pub const samples_max = 401;
+ 
+-/// The unit roots `exp(-2 pi j m / S)` of one sample count, `m = 0 .. S-1`,
+-/// in two caller-owned arrays of `S` values each.
++/// The unit roots `exp(-2 pi j k n / S)` of one sample count, row `k` of `n`
++/// (or row `n` of `k`: the table is its own transpose), in two caller-owned
++/// arrays of `S^2` values each, so that a transform is a product of rows.
+ pub const Roots = struct {
+     cos: []f64,
+     sin: []f64,
++    samples: u32,
+ 
+-    /// Writes the roots: `cos[m] = cos(2 pi m / S)`, `sin[m] = sin(2 pi m / S)`.
+-    /// Asserts two arrays of one length, at most `samples_max`.
++    /// Writes the roots: `cos[k * S + n] = cos(2 pi (k n mod S) / S)`, `sin` alike.
++    /// Asserts two arrays of `S^2` values, `S` at most `samples_max`.
+     pub fn fill(roots: Roots) void {
+-        assert(roots.cos.len == roots.sin.len);
+-        assert(roots.cos.len <= samples_max);
+-        const s: f64 = @floatFromInt(roots.cos.len);
+-        for (roots.cos, roots.sin, 0..) |*c, *sn, m| {
++        const count: usize = roots.samples;
++        assert(count <= samples_max);
++        assert(roots.cos.len == count * count and roots.sin.len == count * count);
++        const s: f64 = @floatFromInt(count);
++        var cos: [samples_max]f64 = undefined;
++        var sin: [samples_max]f64 = undefined;
++        for (cos[0..count], sin[0..count], 0..) |*c, *sn, m| {
+             const angle = 2 * std.math.pi * @as(f64, @floatFromInt(m)) / s;
+             c.* = @cos(angle);
+             sn.* = @sin(angle);
+         }
++        for (0..count) |k| for (0..count) |n| {
++            roots.cos[k * count + n] = cos[(k * n) % count];
++            roots.sin[k * count + n] = sin[(k * n) % count];
++        };
+     }
+ };
+ 
+@@ -96,24 +106,27 @@ pub fn differentiation(samples: u32, omega: f64, out: []f64) void {
+ /// waveform's negative harmonics are the conjugates. Allocates nothing.
+ /// Asserts whole entries and `H <= S/2 + 1`.
+ pub fn forwardReal(roots: Roots, x: []const f64, out: Split([]f64)) void {
+-    const samples = roots.cos.len;
++    const samples: usize = roots.samples;
+     assert(x.len % samples == 0);
+     const entries = x.len / samples;
+     const harmonics = out.re.len / entries;
+     assert(out.re.len == entries * harmonics);
+     assert(2 * (harmonics - 1) <= samples);
+     const scale = 1 / @as(f64, @floatFromInt(samples));
+-    for (0..entries) |entry| for (0..harmonics) |k| {
+-        var re: f64 = 0;
+-        var im: f64 = 0;
++    for (0..entries) |entry| {
++        const re = out.re[entry * harmonics ..][0..harmonics];
++        const im = out.im[entry * harmonics ..][0..harmonics];
++        @memset(re, 0);
++        @memset(im, 0);
++        // A sample at a time into every harmonic: each sum runs over the samples in order.
+         for (x[entry * samples ..][0..samples], 0..) |value, n| {
+-            const m = (k * n) % samples;
+-            re += value * roots.cos[m];
+-            im -= value * roots.sin[m];
++            addSample(.real, re, im, roots.cos[n * samples ..][0..harmonics], roots.sin[n * samples ..][0..harmonics], .{ value, 0 }, .{ 0, -value });
+         }
+-        out.re[entry * harmonics + k] = re * scale;
+-        out.im[entry * harmonics + k] = im * scale;
+-    };
++        for (re, im) |*a, *b| {
++            a.* *= scale;
++            b.* *= scale;
++        }
++    }
+ }
+ 
+ /// The real samples `x_n = Re X_0 + 2 sum_(k>=1) Re(X_k exp(jk 2 pi n / S))`
+@@ -121,21 +134,18 @@ pub fn forwardReal(roots: Roots, x: []const f64, out: Split([]f64)) void {
+ /// on an odd sample count. Allocates nothing. Asserts whole entries, an odd
+ /// `S` and `H = (S + 1) / 2`.
+ pub fn inverseReal(roots: Roots, in: Split([]const f64), out: []f64) void {
+-    const samples = roots.cos.len;
++    const samples: usize = roots.samples;
+     assert(samples % 2 == 1);
+     assert(out.len % samples == 0);
+     const entries = out.len / samples;
+     const harmonics = (samples + 1) / 2;
+     assert(in.re.len == entries * harmonics);
+-    for (0..entries) |entry| for (0..samples) |n| {
++    for (0..entries) |entry| {
+         const row = entry * harmonics;
+-        var value = in.re[row];
+-        for (1..harmonics) |k| {
+-            const m = (k * n) % samples;
+-            value += 2 * (in.re[row + k] * roots.cos[m] - in.im[row + k] * roots.sin[m]);
+-        }
+-        out[entry * samples + n] = value;
+-    };
++        const values = out[entry * samples ..][0..samples];
++        @memset(values, in.re[row]);
++        for (1..harmonics) |k| addHarmonic(values, roots.cos[k * samples ..][0..samples], roots.sin[k * samples ..][0..samples], in.re[row + k], in.im[row + k]);
++    }
+ }
+ 
+ /// The harmonics of every entry's `S` complex samples, transform index
+@@ -143,7 +153,7 @@ pub fn inverseReal(roots: Roots, in: Split([]const f64), out: []f64) void {
+ /// exp(-j 2 pi i n / S)`. Allocates nothing. Asserts planes of one length,
+ /// whole entries.
+ pub fn forward(roots: Roots, x: Split([]const f64), out: Split([]f64)) void {
+-    transform(roots, x, out, -1, 1 / @as(f64, @floatFromInt(roots.cos.len)));
++    transform(roots, x, out, -1, 1 / @as(f64, @floatFromInt(roots.samples)));
+ }
+ 
+ /// The complex samples `x_n = sum_i X_i exp(j 2 pi i n / S)` of every
+@@ -163,33 +173,60 @@ fn sumRow(row: []const f64) f64 {
+ 
+ /// `out_i = scale sum_n in_n exp(sign j 2 pi i n / S)` per entry.
+ fn transform(roots: Roots, in: Split([]const f64), out: Split([]f64), sign: f64, scale: f64) void {
+-    const samples = roots.cos.len;
++    const samples: usize = roots.samples;
+     assert(in.re.len == in.im.len);
+     assert(out.re.len == in.re.len);
+     assert(out.im.len == in.re.len);
+     assert(in.re.len % samples == 0);
+-    for (0..in.re.len / samples) |entry| for (0..samples) |i| {
+-        var re: f64 = 0;
+-        var im: f64 = 0;
++    for (0..in.re.len / samples) |entry| {
+         const row = entry * samples;
+-        for (0..samples) |n| {
+-            const m = (i * n) % samples;
+-            const c = roots.cos[m];
+-            const s = sign * roots.sin[m];
+-            re += in.re[row + n] * c - in.im[row + n] * s;
+-            im += in.re[row + n] * s + in.im[row + n] * c;
++        const re = out.re[row..][0..samples];
++        const im = out.im[row..][0..samples];
++        @memset(re, 0);
++        @memset(im, 0);
++        for (in.re[row..][0..samples], in.im[row..][0..samples], 0..) |a, b, n| {
++            addSample(.complex, re, im, roots.cos[n * samples ..][0..samples], roots.sin[n * samples ..][0..samples], .{ a, sign * b }, .{ b, sign * a });
+         }
+-        out.re[row + i] = re * scale;
+-        out.im[row + i] = im * scale;
+-    };
++        for (re, im) |*a, *b| {
++            a.* *= scale;
++            b.* *= scale;
++        }
++    }
++}
++
++/// One sample's part of every harmonic, eight at a time: `re += c x[0] - s x[1]`, `im += s y[1] + c y[0]`; a real sample has one term each.
++inline fn addSample(comptime kind: enum { real, complex }, re: []f64, im: []f64, cos: []const f64, sin: []const f64, x: [2]f64, y: [2]f64) void {
++    var k: usize = 0;
++    inline for (.{ 8, 1 }) |width| {
++        const F = core.lanes.Lanes(f64, width);
++        while (k + width <= re.len) : (k += width) {
++            const c = F.load(cos, k);
++            const s = F.load(sin, k);
++            const more_re = if (kind == .real) F.splat(x[0]) * c else F.splat(x[0]) * c - F.splat(x[1]) * s;
++            const more_im = if (kind == .real) F.splat(y[1]) * s else F.splat(y[1]) * s + F.splat(y[0]) * c;
++            F.store(re, k, F.load(re, k) + more_re);
++            F.store(im, k, F.load(im, k) + more_im);
++        }
++    }
++}
++
++/// `values += 2 (re c - im s)`, eight samples at a time.
++inline fn addHarmonic(values: []f64, cos: []const f64, sin: []const f64, re: f64, im: f64) void {
++    var n: usize = 0;
++    inline for (.{ 8, 1 }) |width| {
++        const F = core.lanes.Lanes(f64, width);
++        while (n + width <= values.len) : (n += width) {
++            F.store(values, n, F.load(values, n) + F.splat(2) * (F.splat(re) * F.load(cos, n) - F.splat(im) * F.load(sin, n)));
++        }
++    }
+ }
+ 
+ // ---- tests ----
+ 
+ const testing = std.testing;
+ 
+-fn rootsOf(comptime samples: usize, cos: *[samples]f64, sin: *[samples]f64) Roots {
+-    const roots: Roots = .{ .cos = cos, .sin = sin };
++fn rootsOf(comptime samples: usize, cos: *[samples * samples]f64, sin: *[samples * samples]f64) Roots {
++    const roots: Roots = .{ .cos = cos, .sin = sin, .samples = samples };
+     roots.fill();
+     return roots;
+ }
+@@ -221,8 +258,8 @@ test "a real waveform's harmonics are its cosine and sine amplitudes, and the in
+     // (X_k = (a_k - j b_k) / 2), every other harmonic zero; the round trip is exact
+     // to rounding.
+     const samples = 7;
+-    var cos: [samples]f64 = undefined;
+-    var sin: [samples]f64 = undefined;
++    var cos: [samples * samples]f64 = undefined;
++    var sin: [samples * samples]f64 = undefined;
+     const roots = rootsOf(samples, &cos, &sin);
+     var x: [samples]f64 = undefined;
+     for (&x, 0..) |*value, n| {
+@@ -247,8 +284,8 @@ test "the complex transform's inverse returns its samples, and index S-1 holds h
+     // Oracle: exp(-j t) samples have their only harmonic at -1, which a transform of 5
+     // samples orders at index 4; the round trip is exact to rounding.
+     const samples = 5;
+-    var cos: [samples]f64 = undefined;
+-    var sin: [samples]f64 = undefined;
++    var cos: [samples * samples]f64 = undefined;
++    var sin: [samples * samples]f64 = undefined;
+     const roots = rootsOf(samples, &cos, &sin);
+     var x_re: [samples]f64 = undefined;
+     var x_im: [samples]f64 = undefined;

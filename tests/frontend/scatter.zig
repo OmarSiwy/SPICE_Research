@@ -112,6 +112,14 @@ test "a run is itself: on any workers, alone, and beside other cards" {
     try testing.expect(!std.mem.eql(f64, one.data, other.data));
     const beside = (try answerWith(arena.allocator(), &notes, 1, "same\nr9 z 0 5\nv9 z 0 {agauss(1,1,1)}\n.subckt cell a\ni1 0 a 1m\nr1 a 0 {agauss(1k,50,1)}\nr2 a 0 {agauss(1k,50,1)}\n.ends\nx0 y cell\nx1 a cell\nx2 b cell\n.op\n.mc 40\n")).results[0];
     try testing.expectEqualSlices(f64, try column(arena.allocator(), one, "v(b)"), try column(arena.allocator(), beside, "v(b)"));
+    // Runs of transistors start at a point that is worked out before them, and it is the same whichever of them the deck asks for
+    // (`limit` draws one end of a range, so that two undrawn circuits would be far apart).
+    const bent = "a follower\n.model n nmos level=54 version=4.8 toxe=4n vth0=0.45 rdsw=150\n.model p pmos level=54 version=4.8 toxe=4n vth0=-0.45 rdsw=300\n" ++
+        ".subckt t d g s b w=1\nmn d g s b n w={w*1u} l=0.5u delvto={agauss(0,3m,1)}\n.ends\n.subckt u d g s b w=1\nmp d g s b p w={w*1u} l=0.5u delvto={agauss(0,3m,1)}\n.ends\n" ++
+        "vdd v 0 1.8\nvin i 0 {limit(0.7,50m)}\niref b 0 {limit(10u,3u)}\nx8 b b v v u w=10\nx5 s b v v u w=20\nx7 o b v v u w=80\nx1 c o s v u w=40\nx2 e i s v u w=40\nx3 c c 0 0 t w=10\nx4 e c 0 0 t w=10\nx6 o e 0 0 t w=40\n.op\n";
+    const all = (try answerWith(arena.allocator(), &notes, 1, try text(arena.allocator(), bent, ".mc 90\n"))).results[0];
+    const last = (try answerWith(arena.allocator(), &notes, 3, try text(arena.allocator(), bent, ".mc 41 first=30\n"))).results[0];
+    try testing.expectEqualSlices(u64, @ptrCast(all.data[30 * all.varnames.len ..][0 .. 41 * all.varnames.len]), @ptrCast(last.data));
     // Two resistors of one text in one cell are two draws.
     const cell = try column(arena.allocator(), one, "v(a)");
     var differ = false;

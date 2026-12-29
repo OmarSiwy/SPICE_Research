@@ -1,6 +1,7 @@
 # The lines of ledger.py: name, program, deck, words. First as a user types them, then with pins, then as they come, then the card's, then the held-out circuits (counts alone).
 typed.small	command	small.cir	
 typed.monte_carlo	command	monte_carlo.cir	
+typed.monte_carlo_kit	command	monte_carlo_kit.cir	
 typed.step	command	step.cir	
 typed.kit	command	kit.cir	
 typed.rare	command	rare.cir	
@@ -13,7 +14,7 @@ typed.columns	command	columns.cir
 typed.cards	command	cards.cir	
 typed.coils	command	coils.cir	
 typed.vias	command	vias.cir	
-typed.switches	command	switches.cir	
+typed.switches	command	switches.cir	fold=0
 typed.lines	command	lines.cir	
 typed.network	command	network.cir	
 typed.coupled	command	coupled.cir	
@@ -22,13 +23,19 @@ read.called	check	called.cir
 typed.names	command	names.cir	
 typed.found	command	found.cir	
 typed.saved	command	saved.cir	
+typed.unlike	command	unlike.cir	
+typed.unlike.dc	command	dc_10000.cir	
+typed.unlike.sp	command	sp_10000.cir	
+typed.unlike.kit	command	unlike_kit.cir	
 typed.measured, raw	command	measured.cir	format=raw
-typed.logic_10k_awake.tran	command	logic_10k_awake.tran.cir	
+typed.logic_10k_awake.tran	command	logic_10k_awake.tran.cir	fold=0
+typed.logic_10k_awake.tran, folded	command	logic_10k_awake.tran.cir	
 typed.logic_1k.tran	command	logic_1k.tran.cir	
 typed.grid_1m.op	command	grid_1m.op.cir	
 typed.opamp_two_stage.op	command	opamp_two_stage.op.cir	
 typed.filter_bank_1k.noise	command	filter_bank_1k.noise.cir	
 typed.sense_amp_column.tran	command	sense_amp_column.tran.cir	
+typed.digital_pll.tran	command	digital_pll.tran.cir	
 digital_pll, 4 workers	driver	digital_pll.txt	workers=4
 logic_10k, 4 workers	driver	logic_10k.txt	workers=4
 logic_1k, 4 workers	driver	logic_1k.txt	workers=4

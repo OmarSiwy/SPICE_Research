@@ -141,15 +141,15 @@ pub const Tables = struct {
 
         // The linear elements, a capacitor a site too.
         for (circuit.resistors.a, circuit.resistors.b, circuit.resistors.siemens) |a, b, siemens| try making.element(0, making.rowOf(a), making.rowOf(b), siemens);
-        for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads) |a, farads| {
+        for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads, 0..) |a, farads, row| {
             try making.element(1, making.rowOf(a), making.ground, farads);
             try site_rows.append(gpa, .{ making.rowOf(a), making.ground, 0, 0 });
-            try site_scale.append(gpa, farads);
+            try site_scale.append(gpa, if (circuit.copies) |copies| farads / @as(f64, @floatFromInt(copies.grounded[row])) else farads);
         }
-        for (circuit.coupling_capacitors.a, circuit.coupling_capacitors.b, circuit.coupling_capacitors.farads) |a, b, farads| {
+        for (circuit.coupling_capacitors.a, circuit.coupling_capacitors.b, circuit.coupling_capacitors.farads, 0..) |a, b, farads, row| {
             try making.element(1, making.rowOf(a), making.rowOf(b), farads);
             try site_rows.append(gpa, .{ making.rowOf(a), making.rowOf(b), 0, 0 });
-            try site_scale.append(gpa, farads);
+            try site_scale.append(gpa, if (circuit.copies) |copies| farads / @as(f64, @floatFromInt(copies.coupling[row])) else farads);
         }
         const matrix_rows = n + @as(u32, @intCast(making.parts.items.len));
         const entries = try making.pattern(queue, view, matrix_rows);
@@ -235,10 +235,13 @@ const Gathered = struct {
             if (std.mem.eql(u8, std.mem.span(named), "mfactor")) break @intCast(at);
         } else unreachable; // a kernel with an image weighs its instances
         const words = device.layoutOf(device.modelOfKernel(device.kindOf(batch))).word_count;
-        const card_index: u32 = @intCast(all.tables.items.len / record.word_count);
-        try all.tables.appendSlice(gpa, batch.card[words + 1 ..][0..record.word_count]);
+        var room: [core.circuit.held_words_max]f64 = undefined;
+        for (batch.parts) |part| {
+            const card_index: u32 = @intCast(all.tables.items.len / record.word_count);
+            try all.tables.appendSlice(gpa, part.words(&room)[words + 1 ..][0..record.word_count]);
+            try all.cards.appendNTimes(gpa, card_index, part.count);
+        }
         try all.multipliers.appendSlice(gpa, batch.field(field));
-        try all.cards.appendNTimes(gpa, card_index, batch.instance_count);
         for (0..batch.instance_count) |i| {
             var own: [4]core.circuit.NodeId = undefined;
             for (&own, 0..) |*node, terminal| node.* = batch.terminal(@intCast(terminal))[i];

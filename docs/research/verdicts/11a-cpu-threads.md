@@ -20,6 +20,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### adm-awake Admit threads by awake devices, not by circuit size: OPEN
 
+**2026-12-28, in the core, ALONE: prototype first.** Circuits of 10,000 transistors all get eight workers here. Over four that is 0.70 of the loop with 80% awake, 0.91 on rings (30%), 1.03 on a memory (40%), 1.14 on a chain (1%), 1.24 on logic (12%). The better count of the two would take 0.93 of today's time on the mean of the five. Only the evaluation gains past one third-level cache. Dead over 0.96 with a rule that reads the awake of the steps before. [threads](../../../research/tran/logs/threads-2.txt)
+
 **2026-12-22, campaign, both paths.** Waits for run 5 of PRIORITY.md. Skipping is taken now (ce-budget), so the pending list is what candidate A shares out, and the threshold in awake devices is that run's first question. Kill as written: under 1.5x at 8 workers on 100 awake devices.
 
 - **What it is.** Start workers when the pending list's work exceeds the barriers' cost. Work an iteration = pending count x 80 ns + rows x their cost. Use p workers only while work / p is several times the barrier.
@@ -348,3 +350,12 @@ The record from before:
 - **Lesson.** A second worker is worth the longer half: on `tran_chain_10k` and `ring_10k` the order takes a millisecond and there is nothing to gain (0.96, 0.98).
 - **What would improve or reopen it.** `symbolic` is still 18 to 20 ms of `logic_10k`'s 185 on four cores, and does not shrink past two. A third worker could take minimum degree's second numbering.
 - **Evidence.** [research/setup](../../../research/setup/README.md), [log](../../../research/setup/logs/zen2-setup.txt).
+
+### serial-loops Loops over independent items that run in a row: TAKEN (planned)
+
+- **What.** The owner's rule of 28 December 2026 asked of the code: every loop over items that do not need one another, with their number, their price, what they run on and should, the bound at 4, 8 and 16 cores and the lines. [The table](../../../research/parallel/RULE.md), sorted by gain over lines.
+- **Measured.** On eight threads `.pac`, `.pnoise`, `.pss`, `.hb` and `.noise` take as long as on one. Largest bounds at 8 cores: the points of a `.dc temp` 5.2, `.pss`' columns 5.2, `.pac`'s frequencies 5.0, the instants of a `.trannoise` 3.3 over today's, `.hb`'s transforms 2.9; a `.step` of as many values as cores 2.0, for its first run goes alone; a deck of several analyses 2.2.
+- **How it hid.** 64 lanes to a piece, right for a factor of 50 unknowns, leaves a sweep of 60 frequencies to one worker at any size; and helpers that look for work make eight cores look busy while one works.
+- **Bytes.** Stay in all sixteen rows. **On a card.** The frequencies about a period alone have its shape.
+- **Rows 8, 9, 12 and `.sens`, 28 December 2026** ([SS16](../../DECISIONS.md)). 8 and 12 are built, `.noise` by `.ac`'s stretches: its bound was 1.16 each at 8 cores, and it came to 6.3 on one core and 7.8 on four at 421 frequencies, for the sum went into lanes on the way. 9, `.pz` on two cores: 24 lines, 1.13 to 1.36 by the median at 1,000 and 10,000 nodes for a bound of 1.6; built. Fifteen turns had shown nothing at 1,000: a small gain wants many turns, before it is thrown away and before it is quoted. `.sens` by an element's value: 0.7 ms at 100,000, less than waking helpers.
+- **Reopen.** Nothing closes it: a row goes when it is built or when its number says that handing it out costs more, which then stands in a comment at the loop.

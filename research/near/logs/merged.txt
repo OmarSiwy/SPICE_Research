@@ -1,0 +1,26 @@
+deck                   wires under   nodes elements  classes  fewer  rounded  fewer   furthest from the whole deck, rms
+steering_dac_wire             0 ohm     519     1286     1286   1.00     1286   1.00       0.000 mV,   0.0000
+steering_dac_wire             1 ohm     264     1031       23  44.83       23  44.83      90.554 mV,  79.4874
+steering_dac_wire             5 ohm     264     1031       23  44.83       23  44.83      90.554 mV,  79.4874
+steering_dac_wire            20 ohm     264     1031       23  44.83       23  44.83      90.554 mV,  79.4874
+steering_dac_wire          1000 ohm     262     1028       16  64.25       16  64.25      58.858 mV,  50.9455
+digital_pll                   0 ohm    4128    13259    12732   1.04    12732   1.04       0.000 mV,   0.0000
+digital_pll                   1 ohm    2984    10863    10334   1.05    10334   1.05       2.419 mV,   1.1346
+digital_pll                   5 ohm    2802    10301     9774   1.05     9774   1.05       7.456 mV,   3.3762
+digital_pll                  20 ohm    1914     7960     7433   1.07     7433   1.07       7.376 mV,   3.3783
+digital_pll                1000 ohm    1431     6617     6089   1.09     6089   1.09      80.854 mV,  31.6606
+caravel_clocking              0 ohm    5153    14482    13676   1.06    13676   1.06       0.000 mV,   0.0000
+caravel_clocking              1 ohm    3388    10679     9794   1.09     9794   1.09       0.689 mV,   0.3451
+caravel_clocking              5 ohm    3073     9569     8755   1.09     8755   1.09       1.120 mV,   0.5211
+caravel_clocking             20 ohm    2308     7507     6701   1.12     6701   1.12       1.118 mV,   0.5211
+caravel_clocking           1000 ohm    1851     6288     5482   1.15     5482   1.15       1.097 mV,   0.5296
+mesh_600                      0 ohm    2198     6127     6127   1.00     6127   1.00       0.000 mV,   0.0000
+mesh_600                      1 ohm    1552     4257     2165   1.97     2165   1.97       3.416 mV,   1.5631
+mesh_600                      5 ohm    1552     4257     2165   1.97     2165   1.97       3.416 mV,   1.5631
+mesh_600                     20 ohm    1552     4257     2165   1.97     2165   1.97       3.416 mV,   1.5631
+mesh_600                   1000 ohm     328     1248      635   1.97      635   1.97       3.416 mV,   1.5631
+sampler_10k                   0 ohm    5186    10736    10736   1.00    10736   1.00       0.000 mV,   0.0000
+sampler_10k                   1 ohm    5186    10736    10736   1.00    10736   1.00       0.000 mV,   0.0000
+sampler_10k                   5 ohm    5186    10736    10736   1.00    10736   1.00       0.000 mV,   0.0000
+sampler_10k                  20 ohm    4817    10367       35 296.20       35 296.20      27.188 mV,  16.8456
+sampler_10k                1000 ohm    4817    10367       35 296.20       35 296.20      27.188 mV,  16.8456

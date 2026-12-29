@@ -11,12 +11,14 @@
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
 //!     - `pub const unblocked`: a batch without blocks.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
+//!     - `pub fn withCards(layout: Layout, memory: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
 //!     - `pub fn closeInner(layout: *Layout, circuit: *const Circuit, replays: bool) Allocator.Error!void`
 //!     - `pub fn opened(layout: Layout) Layout`
 //!     - `pub fn closedOf(layout: Layout, index: usize) ?*const Blocked`
 //!     - `pub fn dropBlocks(layout: *Layout) void`
 //!     - `pub fn deinit(layout: *Layout, gpa: Allocator) void`
 //!     - `pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width`
+//!     - `pub fn stagedBy(layout: Layout, cell_: u32) struct { batch: u32, instance: u32 }`: whose evaluation stages a cell.
 //!     - `pub fn cell(layout: Layout, batch: BatchId, output: u32, instance: u32) u32`
 //! - `pub const Stage = struct`: the planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, bypass: Bypass) Allocator.Error!Stage`
@@ -63,8 +65,8 @@ pub const Shared = struct { asked: ?Asked = null, count: usize = 0, elements: u6
 
 /// Where one batch sits in the layout, in columns of `instance_count`
 /// entries: its unknown columns, its field columns, its committed state
-/// columns and its staging cells; and which batch it is.
-pub const Offsets = struct { first_unknown: u32, first_field: u32, first_state: u32, first_cell: u32, instance_count: u32, batch: u32 };
+/// columns and its staging cells; which batch it is, and how many instances are in those before it.
+pub const Offsets = struct { first_unknown: u32, first_field: u32, first_state: u32, first_cell: u32, instance_count: u32, batch: u32, first_instance: u32 };
 
 /// The offsets of every batch and the gather tape, built once per topology.
 /// Cells are laid out for `linearize`.
@@ -115,6 +117,7 @@ pub const Layout = struct {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         errdefer arena.deinit();
         const staged = try arena.allocator().alloc(Staged, circuit.batches.len);
+        var instances: u32 = 0;
         var unknowns: u64 = 0;
         var fields: u64 = 0;
         var states: u64 = 0;
@@ -128,7 +131,9 @@ pub const Layout = struct {
                 .first_cell = @intCast(cells),
                 .instance_count = batch.instance_count,
                 .batch = @intCast(index),
+                .first_instance = instances,
             };
+            instances += batch.instance_count;
             unknowns += @as(u64, batch.terminal_count + batch.internal_count) * batch.instance_count;
             fields += @as(u64, batch.field_count) * batch.instance_count;
             states += @as(u64, stateCount(batch)) * batch.instance_count;
@@ -139,7 +144,7 @@ pub const Layout = struct {
         for (circuit.batches, offsets) |batch, row| if (device.holdsPosition(batch)) try positions.append(arena.allocator(), .{ row.first_state, stateCount(batch) * batch.instance_count });
         const blocked_of = try arena.allocator().alloc(u32, circuit.batches.len);
         @memset(blocked_of, unblocked);
-        var blocked: std.ArrayList(Blocked) = .empty;
+        var blocked: std.ArrayList(Blocked) = try .initCapacity(arena.allocator(), circuit.batches.len);
         // The cell past the last holds zero.
         var block_cells = cells + 1;
         for (circuit.batches, offsets, staged, blocked_of) |batch, row, stages, *place| {
@@ -147,7 +152,7 @@ pub const Layout = struct {
             if (shape.node_count > 0 or !shape.judged(batch)) continue;
             place.* = @intCast(blocked.items.len);
             const own: Blocked = .init(shape, row, stages.outputs.len, @intCast(block_cells), 0);
-            try blocked.append(arena.allocator(), own);
+            blocked.appendAssumeCapacity(own);
             block_cells += @as(u64, own.column_count) * batch.instance_count;
             assert(block_cells <= staging.cell_max);
         }
@@ -188,21 +193,34 @@ pub const Layout = struct {
         };
     }
 
+    /// The layout for `circuit`, which has other cards than its own and the same shape (`run.Kept.holds`): what its batches of several cards
+    /// differ in is made anew. That lives in `memory`, all else is the layout's, which must outlive it; it is never to be freed by `deinit`.
+    pub fn withCards(layout: Layout, memory: Allocator, circuit: *const Circuit) Allocator.Error!Layout {
+        assert(circuit.batches.len == layout.staged.len);
+        var other = layout;
+        const staged = try memory.dupe(Staged, layout.staged);
+        for (staged, circuit.batches) |*own, batch| if (own.mixture != null) {
+            own.mixture = try staged_file.mixtureOf(memory, batch);
+        };
+        other.staged = staged;
+        return other;
+    }
+
     /// Has every batch of `closed_least` or more whose kernel has inner nodes closed over them, and of any size whose model
     /// replays where the session's transients do (`replays`), for a
     /// session whose assemblies all read the matrix without them: its stages
     /// then hold their entries. The layout's own batches are `circuit`'s.
     pub fn closeInner(layout: *Layout, circuit: *const Circuit, replays: bool) Allocator.Error!void {
         const memory = layout.arena.allocator();
-        var blocked: std.ArrayList(Blocked) = .empty;
-        try blocked.appendSlice(memory, layout.blocked);
+        var blocked: std.ArrayList(Blocked) = try .initCapacity(memory, circuit.batches.len);
+        blocked.appendSliceAssumeCapacity(layout.blocked);
         for (circuit.batches, layout.offsets, layout.staged, layout.blocked_of) |batch, row, stages, *place| {
             const shape = Shape.of(batch) orelse continue;
             const least: u32 = if (replays and shape.judged(batch)) 1 else closed_least;
             if (shape.node_count == 0 or batch.instance_count < least) continue;
             place.* = @intCast(blocked.items.len);
             const own: Blocked = .init(shape, row, stages.outputs.len, layout.cell_count + 1 + layout.block_cell_count, batch.internal(0, 0).index());
-            try blocked.append(memory, own);
+            blocked.appendAssumeCapacity(own);
             layout.block_cell_count += own.column_count * batch.instance_count;
             assert(layout.cell_count + 1 + layout.block_cell_count <= staging.cell_max);
             layout.closed = true;
@@ -247,6 +265,22 @@ pub const Layout = struct {
     pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width {
         if (layout.widths.len == 0) return call;
         return layout.widths[index];
+    }
+
+    /// The batch whose evaluation stages `cell`, and which of its instances: the offsets ascend in `first_cell`.
+    /// Asserts a cell of a batch.
+    pub fn stagedBy(layout: Layout, cell_: u32) struct { batch: u32, instance: u32 } {
+        assert(cell_ < layout.cell_count);
+        var low: usize = 0;
+        var high: usize = layout.offsets.len;
+        // The last batch whose first cell is at most `cell_`.
+        while (high - low > 1) {
+            const middle = (low + high) / 2;
+            if (layout.offsets[middle].first_cell <= cell_) low = middle else high = middle;
+        }
+        const offsets = layout.offsets[low];
+        assert(offsets.first_cell <= cell_);
+        return .{ .batch = @intCast(low), .instance = (cell_ - offsets.first_cell) % offsets.instance_count };
     }
 
     /// The staging cell of output `output` of instance `instance` of
@@ -299,11 +333,12 @@ pub const Stage = struct {
     state: events.state.Planes,
     /// Whether that pending state is of the point an attempt has reached (`assembly.look`).
     looked: bool = false,
-    /// The column pointers of the production batches' library calls, inputs
-    /// then outputs (`columnsNeeded`): in the first half scratch for a call
-    /// of one batch, in the second, one batch behind the other, those of `shares`.
+    /// The column pointers of a production batch's library calls, inputs
+    /// then outputs (`columnsNeeded`): scratch for a call of one batch, and
+    /// one batch behind the other those of `shares`.
     columns: [][*]f64,
-    /// What each batch runs of the last shared run, and whose run that was.
+    share_columns: [][*]f64,
+    /// What each part of a batch runs of the last shared run, and whose run that was.
     shares: []kernel.library.Run,
     shared: Shared = .{},
     /// Replay's planes, when the lane batch keeps linear models on a budget (`replay`).
@@ -349,11 +384,17 @@ pub const Stage = struct {
         errdefer gpa.free(limited);
         var state: events.state.Planes = try .init(gpa, layout.state_count, lane_count);
         errdefer state.deinit(gpa);
+        var most: usize = 0;
         var needed: usize = 0;
-        for (circuit.batches) |batch| needed += columnsNeeded(batch);
-        const columns = try gpa.alloc([*]f64, 2 * needed);
+        for (circuit.batches) |batch| {
+            most = @max(most, columnsNeeded(batch));
+            needed += columnsNeeded(batch) * batch.parts.len;
+        }
+        const columns = try gpa.alloc([*]f64, most);
         errdefer gpa.free(columns);
-        const shares = try gpa.alloc(kernel.library.Run, circuit.batches.len);
+        const share_columns = try gpa.alloc([*]f64, needed);
+        errdefer gpa.free(share_columns);
+        const shares = try gpa.alloc(kernel.library.Run, circuit.parts.len);
         errdefer gpa.free(shares);
         const junction_lanes = try gpa.alloc(bool, lane_count);
         errdefer gpa.free(junction_lanes);
@@ -365,7 +406,7 @@ pub const Stage = struct {
             const lanes = fields[@as(usize, row.first_field) * lane_count ..][0 .. batch.values.len * lane_count];
             for (batch.values, 0..) |value, entry| @memset(lanes[entry * lane_count ..][0..lane_count], value);
         }
-        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .positions = layout.positions, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .shares = shares, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes };
+        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .positions = layout.positions, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .share_columns = share_columns, .shares = shares, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {
@@ -385,6 +426,7 @@ pub const Stage = struct {
         gpa.free(stage.expected_weights);
         gpa.free(stage.limited);
         gpa.free(stage.columns);
+        gpa.free(stage.share_columns);
         gpa.free(stage.shares);
         gpa.free(stage.junction_lanes);
         gpa.free(stage.moved_lanes);
@@ -492,5 +534,5 @@ pub fn columnsNeeded(batch: Batch) usize {
 }
 
 comptime {
-    assert(@sizeOf(Offsets) == 24);
+    assert(@sizeOf(Offsets) == 28);
 }

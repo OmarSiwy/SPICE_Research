@@ -1,0 +1,5 @@
+logic_100k     today   21.90 G cycles   29.44 G instructions     5332 ms;  2: 0.992 1.003 (1.010; ms 1.003)  32: 0.993 0.982 (1.001; ms 0.953)
+sram_100k      today   27.61 G cycles   41.16 G instructions     6774 ms;  2: 0.961 0.976 (1.002; ms 0.973)  32: 0.976 0.942 (1.000; ms 0.933)
+ring_100k      today   19.19 G cycles   25.63 G instructions     4641 ms;  2: 0.882 0.882 (1.012; ms 0.882)  32: 0.850 0.891 (1.001; ms 0.875)
+sram_10k       today    1.99 G cycles    4.43 G instructions      475 ms;  2: 0.999 0.997 (1.002; ms 0.994)  32: 0.998 0.994 (1.000; ms 0.989)
+logic_1k       today    0.66 G cycles    1.52 G instructions      156 ms;  2: 0.997 0.997 (1.000; ms 0.989)  32: 1.001 1.001 (1.000; ms 1.002)

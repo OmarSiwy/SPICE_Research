@@ -1,0 +1,4 @@
+noise_amplifier_100          ours least     6.49 median     8.48  ngspice     7.52    16.39  times 1.16 1.93
+noise_amplifier_1000         ours least     7.44 median    14.76  ngspice    23.00    26.94  times 3.09 1.82
+noise_amplifier_10000        ours least    73.73 median    92.40  ngspice   444.24   484.38  times 6.03 5.24
+noise_amplifier_100000       ours least   652.58 median   922.03  ngspice  6515.87  7363.09  times 9.98 7.99

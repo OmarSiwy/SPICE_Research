@@ -11,14 +11,20 @@
 //!     - `pub fn scale(coupled: *const Coupled) f64`
 //! - `pub const sensed`: the siemens under the node that stands for a coil's current.
 //! - `pub fn of(elaborator: *Elaborator, template: *const Template, henries: []const f64) Error!Coupled`
+//! - `pub fn putWire(placer: *Placer, ends: [2]NodeId, place: Place, coupled: *const Coupled) Error!Wire`
 
 const std = @import("std");
+const ground = @import("core").circuit.ground;
+const NodeId = @import("core").circuit.NodeId;
+const hidden = @import("place.zig").hidden;
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
 const Elaborator = @import("elaborate.zig").Elaborator;
 const Notes = @import("notes.zig").Notes;
 const unlessRefused = @import("notes.zig").unlessRefused;
 const Place = @import("cursor.zig").Place;
+const Placer = @import("place.zig").Placer;
+const Wire = @import("place.zig").Wire;
 const Template = @import("template.zig").Template;
 const Error = Notes.Error;
 
@@ -168,6 +174,15 @@ pub fn of(elaborator: *Elaborator, template: *const Template, henries: []const f
         .wire = try elaborator.linear(if (is_tight) 'h' else 'f', 1, 1, cards[0], cards[0]),
         .source = try elaborator.linear('g', 1, 1, cards[0], cards[0]),
     };
+}
+
+/// Puts the wire before a coupled coil between `ends`: its current is the coil's, and the node `volts` stands for it.
+pub fn putWire(placer: *Placer, ends: [2]NodeId, place: Place, coupled: *const Coupled) Error!Wire {
+    const behind = try placer.own(place);
+    const volts = placer.builder.node(try placer.arena.print("{c}{c}{s}", .{ hidden, hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)) }));
+    try placer.device(.{ .card = coupled.wire, .parallel = 1 }, &((if (coupled.is_tight) [2]NodeId{ volts, ground } else [2]NodeId{ ground, volts }) ++ .{ ends[0], behind }), place, true);
+    if (!coupled.is_tight) try placer.device(.{ .card = coupled.source, .parallel = sensed }, &.{ volts, ground, volts, ground }, place, false);
+    return .{ .behind = behind, .volts = volts, .minus = ends[1], .place = place, .instance = @intCast(placer.lists[coupled.wire].items.len - 1) };
 }
 
 // ---- private ----

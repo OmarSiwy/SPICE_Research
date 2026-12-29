@@ -108,7 +108,9 @@ Each capacitor starts with the charge of its own `ic`, 0 V where its card says n
 
 ## .noise
 
-`.noise v(out) vin dec 20 1 1g` gives two plots. The first holds, per frequency, `onoise_spectrum`, the noise at the output, and `inoise_spectrum`, the same divided by the gain from `vin`, both in volts per root hertz, and in the same unit the part of every resistor and device: `onoise_m1` for all of a transistor, `onoise_m1_id` for one of its sources. The names are ngspice's, so those of a BSIM3, a BSIM4 and a B3SOI have points: `onoise.m1.id`, `onoise.m1.1overf`. A model ngspice has not keeps its author's names, in small letters. Parts add up by their squares. The second, `Integrated Noise`, holds the totals over the band in volts: `onoise_total` and `inoise_total`.
+`.noise v(out) vin dec 20 1 1g` gives two plots. The first holds, per frequency, `onoise_spectrum`, the noise at the output, and `inoise_spectrum`, the same divided by the gain from `vin`, both in volts per root hertz. The second, `Integrated Noise`, holds the totals over the band in volts: `onoise_total` and `inoise_total`.
+
+**Where it comes from.** A number behind the card, `.noise v(out) vin dec 20 1 1g 1`, puts the part of every resistor and device beside the two, in the same unit: `onoise_m1` for all of a transistor, `onoise_m1_id` for one of its sources. That is ngspice's `pts_per_summary`; there the number also thins out the frequencies, here every one stays. If you want a few, name them: a part that stands in a `.save`, a `.print`, a `.probe v(onoise_m1)` or a `.meas` is given without the number. `.save all` does not ask for them, as in ngspice. In a circuit of 10,000 devices all the parts are 40,000 columns and take longer than the rest of the noise. The names are ngspice's, so those of a BSIM3, a BSIM4 and a B3SOI have points: `onoise.m1.id`, `onoise.m1.1overf`. A model ngspice has not keeps its author's names, in small letters. Parts add up by their squares.
 
 **A transistor used as a switch: its noise depends on the model.** A channel without a voltage across it has the noise of its resistance, `4kT/r`, which on a sampling capacitor of 1 pF adds up to `sqrt(kT/C)`, 6.4e-5 V. BSIM4 gives that, and BSIM3 with `noimod=2` or `4`; its default, `noimod=1`, has two thirds of the power, 5.3e-5 V. MOS levels 1, 2, 3, 6 and 9, the power MOS, the JFETs and the MESFETs take their noise from `gm`, which is nothing there: 4.3e-9 V or less on that capacitor. All of it is as in ngspice.
 
@@ -330,9 +332,27 @@ Transient Noise Analysis: 1 point
 | `scale` | 1 | multiplies transistor sizes |
 | `rshunt`, `gshunt`, `cshunt` | none | a resistance, conductance or capacitance from every node to ground. They load the circuit in every analysis, make no noise and stand in no list. ngspice reads `gshunt` and does nothing with it, and one built without XSPICE passes `rshunt` over |
 | `delmax` | none | the longest step of a transient that names none |
+| `fold=0` | 1 | runs every element, also where a circuit has equal parts ([below](#equal-parts)) |
 
 Options about printing are ignored. Any other is named in a warning.
 
 Every element follows the temperature, and so does its noise. An element with `temp=60` has a temperature of its own, one with `dtemp=10` is ten degrees warmer than the circuit.
+
+## Equal parts
+
+An array of cells, the fingers of a wide transistor, a memory of which most words rest: such a circuit has parts that behave alike at all times. `circuit-spice` finds them before it runs, runs each of them once and says so:
+
+```text
+folded: 10221 elements with equal parts run as 33, and told for each ('.option fold=0' runs them all)
+```
+
+The file still has every node, every current and every value inside a device, as the whole circuit gives them. How much faster a run gets hangs on the circuit: 10 times on a mirror of 256 cells and 39 on a memory of 1,700 of which most rest, with the reading and the writing in it, not at all where no two cells are alike.
+
+- Parts are equal only if everything about them is: the elements, their values, what they hang on and what they start from. One load that differs keeps its own part apart and leaves the others together; a wire's resistance between the cells of a row, or a width of its own for each transistor, leaves nothing to fold.
+- The two halves of a latch are alike too, and are kept two. Equal diodes are run each, at nodes that are one: a diode with `m=60` leaks its `gmin` once, as in ngspice, and sixty leak it sixty times.
+- Folded are `.tran`, `.dc`, `.ac`, `.noise` (but where it is asked for each device's share), `.tf` and `.sp`, with an `.op` beside them or without. A deck with any other analysis runs whole, and so does one with fewer than 50 transistors, diodes and the like, or in which under a third of the elements would go.
+- Where a run does not come to its end, or starts between two states, the whole circuit is run after it, and what is told is of that.
+- A circuit that can rest in several states, or whose edges fall where a rounding puts them, may begin in another state or part from the unfolded run by as much as that run does from itself with another `reltol`; `.ic`, `.nodeset` or `.option fold=0` decide it.
+- With a `.save` that names no current, sources of the same voltage count as one whatever hangs on them, so more folds.
 
 Next: [test benches](8-test-benches.md).

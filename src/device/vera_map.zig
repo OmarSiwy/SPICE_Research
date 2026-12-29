@@ -34,13 +34,17 @@
 //! - `pub fn baseOf(index: u16) u16`: the model a kernel serves cards of, or the model itself.
 //! - `pub fn hasKernels(index: u16) bool`: whether its model has kernels.
 //! - `pub fn served(index: u16, card: []const f64) u16`: what evaluates a prepared card.
-//! - `pub fn cardWords(index: u16) usize`: the words of a prepared card.
+//! - `pub fn cardWords(index: u16) usize`: the words a card is prepared in.
+//! - `pub fn keptWords(index: u16, card: []const f64) usize`: how many of them are ever read.
 //! - `pub fn layout(index: u16) *const abi.Layout`: what the model declares.
 //! - `pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void`: a layout against this core.
-//! - `pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry: []const Parameter) CardError!void`
+//! - `pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry: []const Parameter) CardError!void`, in two halves:
+//!     - `pub fn begin(index: u16, card: []f64, parameters: []const Parameter) CardError!void`
+//!     - `pub fn finish(index: u16, card: []f64, geometry: []const Parameter) CardError!void`
 //! - `pub fn value(index: u16, card: []const f64, name: []const u8) CardError!f64`: a prepared card's parameter.
 //! - `pub fn same(index: u16, a: []const f64, b: []const f64) bool`: whether two prepared cards hold the same values.
 //! - `pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void`: a prepared card with one parameter moved.
+//! - `pub fn changeAll(index: u16, card: []f64, parameters: []const Parameter) CardError!void`: a prepared card with several moved.
 //! - `pub fn setGmin(index: u16, card: []f64, siemens: f64) CardError!void`: a prepared card under another `gmin`.
 //! - `pub fn example(index: u16, card: []f64) CardError!void`: a card a model or kernel evaluates.
 //! - `pub fn withoutKernel(index: u16, card: []f64) void`: hands a card back to its model.
@@ -175,11 +179,19 @@ pub fn cardWords(index: u16) usize {
     return @as(usize, layout(index).word_count) + 1 + room;
 }
 
+/// How many words a circuit has to hold of the prepared `card` of model `index`: its table is that of the
+/// kernel that serves it, and the room for a larger one is left out.
+/// Asserts that `card` is a card `prepare` made.
+pub fn keptWords(index: u16, card: []const f64) usize {
+    const by = served(index, card);
+    return @as(usize, layout(index).word_count) + 1 + if (by == index) 0 else layout(by).word_count;
+}
+
 /// What evaluates the prepared `card` of model `index`: the kernel that
 /// admitted it, or the model itself.
-/// Asserts that `card` is a card `prepare` made.
+/// Asserts that `card` is a card `prepare` made, whole or its `keptWords`.
 pub fn served(index: u16, card: []const f64) u16 {
-    assert(card.len == cardWords(index));
+    assert(card.len > layout(index).word_count and card.len <= cardWords(index));
     const answer = card[layout(index).word_count];
     if (answer == 0) return index;
     const at: u16 = @intFromFloat(answer);
@@ -233,15 +245,25 @@ pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void 
 /// kernel asked.
 /// Asserts that `card` holds `cardWords(index)` words.
 pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry: []const Parameter) CardError!void {
+    try begin(index, card, parameters);
+    try finish(index, card, geometry);
+}
+
+/// The first half of `prepare`, which looks each name up among a thousand: a copy of these words is where every
+/// card of the same `parameters` may `finish` from.
+pub fn begin(index: u16, card: []f64, parameters: []const Parameter) CardError!void {
     try check(index, layout(index));
-    const model = &cards[index];
     assert(card.len == cardWords(index));
     @memset(card, 0);
-    model.initialize(card.ptr);
-    for ([_][]const Parameter{ parameters, geometry }) |list| for (list) |parameter| {
-        try refused(model.set(card.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
-    };
-    try refused(model.finish(card.ptr));
+    cards[index].initialize(card.ptr);
+    try set(index, card, parameters);
+}
+
+/// The second half of `prepare`, on the words `begin` left.
+pub fn finish(index: u16, card: []f64, geometry: []const Parameter) CardError!void {
+    assert(card.len == cardWords(index));
+    try set(index, card, geometry);
+    try refused(cards[index].finish(card.ptr));
     for (kernels, model_count..) |kernel, at| {
         if (kernel.model == index and try admits(@intCast(at), card)) return;
     }
@@ -273,7 +295,7 @@ pub fn value(index: u16, card: []const f64, name: []const u8) CardError!f64 {
 /// values, whichever of them were given and whichever derived.
 pub fn same(index: u16, a: []const f64, b: []const f64) bool {
     const model = baseOf(index);
-    assert(a.len == cardWords(model) and b.len == a.len);
+    assert(a.len > layout(model).word_count and b.len == a.len);
     return cards[model].same(a.ptr, b.ptr);
 }
 
@@ -285,8 +307,13 @@ pub fn same(index: u16, a: []const f64, b: []const f64) bool {
 /// merges or another kernel's; `Overridden`.
 /// Asserts that the card is one of that model's or kernel's.
 pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void {
+    return changeAll(index, card, &.{.{ .name = name, .value = to }});
+}
+
+/// `change` of several parameters together, finished once: a later value of a name wins.
+pub fn changeAll(index: u16, card: []f64, parameters: []const Parameter) CardError!void {
     assert(served(baseOf(index), card) == index);
-    return move(index, card, name, to);
+    return move(index, card, parameters, null);
 }
 
 /// Has the prepared `card` of model or kernel `index` read `siemens` as the
@@ -295,14 +322,14 @@ pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void
 /// which the card is not to be used: `change`'s of its shape.
 /// Asserts that the card is one of that model's or kernel's.
 pub fn setGmin(index: u16, card: []f64, siemens: f64) CardError!void {
-    return move(index, card, null, siemens);
+    return move(index, card, &.{}, siemens);
 }
 
 /// Makes the model itself evaluate the prepared `card`, whatever kernel
 /// admitted it: the path every kernel is held against.
 /// Asserts that `card` is a card `prepare` made for model `index`.
 pub fn withoutKernel(index: u16, card: []f64) void {
-    assert(card.len == cardWords(index));
+    assert(card.len > layout(index).word_count);
     @memset(card[layout(index).word_count..], 0);
 }
 
@@ -365,19 +392,32 @@ fn kernelAt(index: u16) *const Kernel {
     return &kernels[index - model_count];
 }
 
-/// Sets parameter `name` of the prepared `card` to `to`, or without a name the simulator's `gmin`: `change` and `setGmin`.
-fn move(index: u16, card: []f64, name: ?[]const u8, to: f64) CardError!void {
+/// Sets `parameters` of `card` in their order.
+fn set(index: u16, card: []f64, parameters: []const Parameter) CardError!void {
+    for (parameters) |parameter| try refused(cards[index].set(card.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
+}
+
+/// Writes `parameters`, and `gmin` where it is given, into the prepared `card` and prepares it again for the same evaluation.
+/// A kernel admits a card only with every decision it was generated on, its merges among them; of a model's own card they are compared.
+fn move(index: u16, card: []f64, parameters: []const Parameter, gmin: ?f64) CardError!void {
     const model = baseOf(index);
-    assert(card.len == cardWords(model));
+    assert(card.len > layout(model).word_count);
     var before: [64]u8 = undefined;
     var after: [64]u8 = undefined;
     const unknowns = layout(model).unknown_count;
-    const was = merges(model, card, before[0..unknowns]);
-    if (name) |of| try refused(cards[model].set(card.ptr, of.ptr, of.len, to)) else cards[model].set_gmin(card.ptr, to);
+    const was: ?Merges = if (index == model) merges(model, card, before[0..unknowns]) else null;
+    try set(model, card, parameters);
+    if (gmin) |siemens| cards[model].set_gmin(card.ptr, siemens);
     try refused(cards[model].finish(card.ptr));
-    if (name) |of| if (try value(index, card, of) != to) return error.Overridden;
-    if (!was.eql(merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
-    if (index != model and !try admits(index, card)) return error.ShapeParameter;
+    for (parameters, 1..) |parameter, behind| {
+        const is_last = for (parameters[behind..]) |later| {
+            if (std.ascii.eqlIgnoreCase(later.name, parameter.name)) break false;
+        } else true;
+        if (is_last and try value(index, card, parameter.name) != parameter.value) return error.Overridden;
+    }
+    if (was) |given| {
+        if (!given.eql(merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
+    } else if (!try admits(index, card)) return error.ShapeParameter;
 }
 
 /// Whether kernel `index` serves the prepared `card`, which then says so

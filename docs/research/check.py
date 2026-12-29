@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mechanical checks of the knowledge base. Prints only failures; exit code 1 if there is one.
 
-    python3 check.py        links, anchors, ledger against verdicts, coverage of every source, the register of optimizations against the code
+    python3 check.py        links, anchors, ledger against verdicts, what is built against what was promised, coverage of every source, the register of optimizations against the code
     python3 check.py -b     the same, and every closed idea judged on one path only
     python3 check.py -x     the same, then runs every example (compiled ones under the heavy lock)
 """
@@ -115,6 +115,15 @@ def paths():
         bad.extend(f"paths.tsv: {i}: not judged on both paths" for i, r in judged.items() if "not judged" in (r["cpu"], r["card"]))
 
 
+def built():
+    """What a path of INDEX.md promised is held against what came: a built idea of its tables has a row under "Built from these paths"."""
+    paths, _, after = read(f"{HERE}/INDEX.md").partition("## Paths to the next speed")[2].partition("## Built from these paths")
+    named = lambda text: collections.Counter(i for line in text.splitlines() if line.startswith("|") for i in re.findall(r"\[([\w-]+)\]\(verdicts/", line.split(" | ")[0]))
+    told, status = named(after.partition("\n## ")[0]), {r["id"]: r["status"] for r in table("ideas.tsv")}
+    bad.extend(f"INDEX.md: {i} has {n} rows under 'Built from these paths'" for i, n in told.items() if n > 1)
+    bad.extend(f"INDEX.md: {i} is built and has no row under 'Built from these paths'" for i in named(paths).keys() - told if status.get(i) == "built")
+
+
 def coverage():
     covered = {r["source"] for r in table("coverage.tsv")}
     for line in read(f"{HERE}/sources/MAP.tsv").splitlines():
@@ -168,7 +177,7 @@ def examples():
 
 sys.path.insert(0, os.path.join(ROOT, "docs")); sys.dont_write_bytecode = True
 import optimizations  # noqa: E402
-links(); ledger(); paths(); coverage(); decisions(); bad.extend(optimizations.faults())
+links(); ledger(); paths(); built(); coverage(); decisions(); bad.extend(optimizations.faults())
 if "-x" in sys.argv:
     examples()
 print("\n".join(sorted(set(bad))), end="\n" if bad else "")

@@ -6,6 +6,7 @@
 //! Contents:
 //! - `pub const Saved = struct`
 //! - `pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, bool }`
+//! - `pub fn parts(evaluator: *Evaluator, arena: Allocator) Allocator.Error!naming.Asked`
 //! - `pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved: Result, named: Result) Allocator.Error!Result`
 //! - `pub fn kept(arena: Allocator, result: Result, saved: []Saved, all: bool) Allocator.Error!Result`
 //! - `pub fn sayMissing(evaluator: *Evaluator, arena: Allocator, saved: []const Saved) Allocator.Error!void`
@@ -87,6 +88,23 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
         one.found = one.column[0] != '@' and !one.is_probe;
     };
     return .{ list.items, all };
+}
+
+/// The parts of a noise that the cards name, `onoise_m1`, in small letters: a noise gives no other, unless it is asked for all.
+pub fn parts(evaluator: *Evaluator, arena: Allocator) Allocator.Error!naming.Asked {
+    var asked: naming.Asked = .{};
+    for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .probe or control.kind == .print or control.kind == .measure) {
+        var cursor = evaluator.outline.files.at(control.rest);
+        while (cursor.peek() != 0) : (cursor.at += 1) {
+            if (!std.ascii.startsWithIgnoreCase(cursor.text[cursor.at..cursor.end], "onoise")) continue;
+            var ahead = cursor;
+            const word = try std.ascii.allocLowerString(arena, ahead.word());
+            for ([_][]const u8{ "onoise_spectrum", "onoise_total", "onoise_integral" }) |whole| {
+                if (std.mem.eql(u8, word, whole)) break;
+            } else _ = try asked.put(arena, word, 0);
+        }
+    };
+    return asked;
 }
 
 /// `named` and, behind its columns, the saved values inside the devices

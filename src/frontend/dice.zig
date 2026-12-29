@@ -22,7 +22,9 @@ const std = @import("std");
 const Key = @import("names.zig").Key;
 
 /// Run `run` of the seed `seed`; `sigma`: how far every element strays, over its own value, where the deck asks for that.
-pub const Draw = struct { seed: u64 = 1, run: u32, sigma: f64 = 0 };
+/// `is_still`: the circuit that the runs spread about: every number drawn is a billionth of itself, so that what is drawn
+/// apart stays apart, as two cards do that would else be one, by an amount that moves no answer.
+pub const Draw = struct { seed: u64 = 1, run: u32, sigma: f64 = 0, is_still: bool = false };
 
 /// A resistor, a parameter and a model may have one name, and are not one.
 pub const What = enum(u64) { call = 0, parameter = 1, element = 2, model = 3 };
@@ -47,16 +49,20 @@ pub const Dice = struct {
 
     /// Evenly from -1 to 1, neither reached.
     pub fn even(dice: *Dice) f64 {
-        return 2 * dice.uniform() - 1;
+        return dice.share() * (2 * dice.uniform() - 1);
     }
 
     /// Normally distributed, mean 0 and sigma 1. Never beyond 8.6 of them, for the least uniform number is 2^-54.
     pub fn normal(dice: *Dice) f64 {
         const radius = @sqrt(-2 * @log(dice.uniform()));
-        return radius * @cos(2 * std.math.pi * dice.uniform());
+        return dice.share() * radius * @cos(2 * std.math.pi * dice.uniform());
     }
 
     // ---- private ----
+
+    fn share(dice: *const Dice) f64 {
+        return if (dice.draw.is_still) 1e-9 else 1;
+    }
 
     /// Evenly from 0 to 1, neither reached.
     fn uniform(dice: *Dice) f64 {

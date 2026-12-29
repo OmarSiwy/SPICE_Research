@@ -1,0 +1,46 @@
+diff --git a/src/analysis/sens.zig b/src/analysis/sens.zig
+index 7c251e6a..171c0872 100644
+--- a/src/analysis/sens.zig
++++ b/src/analysis/sens.zig
+@@ -179,9 +179,10 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
+     var numeric: sparse_lu.Numeric = try .init(gpa, 1);
+     defer numeric.deinit(gpa);
+     // Per exact parameter: df/dp, then dx/dp; and the adjoint.
+-    const planes = try gpa.alloc(f64, (2 * @as(usize, exact) + 1) * n);
++    const held_slopes: usize = if (row.alternating != null) exact else 1;
++    const planes = try gpa.alloc(f64, (2 * held_slopes + 1) * n);
+     defer gpa.free(planes);
+-    const adjoint = planes[2 * @as(usize, exact) * n ..];
++    const adjoint = planes[2 * held_slopes * n ..];
+     var changed: small_signal.changed.Changed = try .init(gpa, circuit, context.layout, row.devices);
+     defer changed.deinit(gpa);
+     const at: small_signal.changed.At = .{ .stage = &linearized.stage, .x = linearized.x, .pool = context.pool, .width = context.width, .site = site };
+@@ -213,10 +214,10 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
+     } else sparse_lu.solveTransposed(&numeric, adjoint, context.pool, context.width);
+     var solves: u64 = 1;
+     for (0..exact) |index| {
++        if (row.alternating == null) break;
+         const slope = planes[2 * index * n ..][0..n];
+         const move = planes[(2 * index + 1) * n ..][0..n];
+         parameters.residualSlope(circuit, parameters.at(circuit, row.devices, @intCast(index)), point, slope);
+-        if (row.alternating == null) continue;
+         for (move, slope) |*value, s| value.* = -s;
+         sparse_lu.solve(&numeric, move, context.pool, context.width);
+         solves += 1;
+@@ -228,12 +229,13 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
+     try out.ensureUnusedCapacity(gpa, total);
+     for (0..exact) |index| {
+         var sum: f64 = 0;
+-        for (adjoint, planes[2 * index * n ..][0..n]) |l, s| sum += l * s;
++        parameters.residualSlope(circuit, parameters.at(circuit, row.devices, @intCast(index)), point, planes[0..n]);
++        for (adjoint, planes[0..n]) |l, s| sum += l * s;
+         if (by_charge) {
+             // A linear capacitor's charge at the point, which began without any.
+-            const charge = planes[(2 * index + 1) * n ..][0..n];
++            const charge = planes[n..][0..n];
+             @memset(held[n..], 0);
+-            parameters.admittanceSlope(circuit, parameters.at(circuit, row.devices, @intCast(index)), 1, .{ point, held[n..] }, .{ planes[2 * index * n ..][0..n], charge });
++            parameters.admittanceSlope(circuit, parameters.at(circuit, row.devices, @intCast(index)), 1, .{ point, held[n..] }, .{ planes[0..n], charge });
+             for (held[0..n], charge) |l, q| sum += l * q;
+         }
+         out.appendAssumeCapacity(-sum);

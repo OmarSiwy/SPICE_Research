@@ -1,0 +1,33 @@
+diff --git a/src/frontend/runs.zig b/src/frontend/runs.zig
+index a6283520..eaa4e4fb 100644
+--- a/src/frontend/runs.zig
++++ b/src/frontend/runs.zig
+@@ -122,7 +122,7 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
+     }
+     var context: Side(@TypeOf(setup)) = .{ .setting = setting, .setup = setup, .answers = answers, .groups = others, .slots = slots, .workers = workers };
+     var side = setting.pool.first(at_once);
+-    side.run(@intCast(others.len), &context, Side(@TypeOf(setup)).one);
++    side.run(at_once, &context, Side(@TypeOf(setup)).share);
+ 
+     for (slots) |*slot| {
+         try notes.take(&slot.notes);
+@@ -147,9 +147,19 @@ fn Side(comptime Setup: type) type {
+         workers: []Worker,
+         /// The first group that failed so far: nobody asks for one behind it.
+         failed: std.atomic.Value(u32) = .init(std.math.maxInt(u32)),
++        next: std.atomic.Value(u32) = .init(0),
+ 
+         const Self = @This();
+ 
++        /// One worker's: the next group that nobody has, until there is none. Cores are not alike, and nor are the groups.
++        fn share(side: *Self, _: u32, which: u32) void {
++            while (true) {
++                const row = side.next.fetchAdd(1, .monotonic);
++                if (row >= side.groups.len) return;
++                side.one(row, which);
++            }
++        }
++
+         fn one(side: *Self, row: u32, which: u32) void {
+             if (row > side.failed.load(.monotonic)) return;
+             const slot = &side.slots[row];

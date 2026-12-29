@@ -13,6 +13,7 @@
 //!     - `pub fn worth(model: *const Model, name: []const u8) ?f64`
 //!     - `pub fn unlikeRelease(model: *const Model, geometry: []const device.Parameter, together: f64, warmer: f64) ?[]const u8`
 //! - `pub const Card = struct`: a model at a size.
+//!     - `pub fn whole(card: *const Card, room: *[held_words_max]f64) []const f64`
 //! - `pub const Cards = struct`
 //!     - `pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found`
 //!     - `pub fn choose(cards: *Cards, evaluator: *Evaluator, name: Key, size: ?[2]f64) Error!?Found`
@@ -22,10 +23,12 @@
 //!     - `pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void`
 //!     - `pub fn countsItself(cards: *Cards, gpa: Allocator, model: *const Model) Allocator.Error!bool`
 //!     - `pub fn release(cards: *Cards, gpa: Allocator) void`
+//! - `pub fn differing(one: []const f64, other: []const f64, room: *[held_words_max]u16) []const u16`: where two cards differ.
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
+const core = @import("core");
 const device = @import("device");
 const exec = @import("exec");
 const cursors = @import("cursor.zig");
@@ -36,6 +39,8 @@ const names = @import("names.zig");
 const outlines = @import("outline.zig");
 const passive = @import("passive.zig");
 const Notes = @import("notes.zig").Notes;
+const Moved = core.circuit.Moved;
+const held_words_max = core.circuit.held_words_max;
 const Evaluator = expression.Evaluator;
 const Frame = expression.Frame;
 const Key = names.Key;
@@ -51,6 +56,9 @@ pub const Model = struct {
     parameters: []device.Parameter,
     place: Place,
     hash: u128,
+    /// Whether some of its values are noted (`reached.zig`), and the model they are noted of where this one has fewer.
+    is_moved: bool = false,
+    read: ?*const Model = null,
 
     /// The last value given to `name`, in small letters; null for none.
     pub fn worth(model: *const Model, name: []const u8) ?f64 {
@@ -120,8 +128,19 @@ pub const Card = struct {
     geometry: []const device.Parameter,
     /// The first element that asks for it.
     place: Place,
+    /// How many elements, or texts of them, ask for it.
+    asked: u32 = 1,
+    /// Its words where nothing is `moved`, else those of the first card of its model.
     words: []f64 = &.{},
-    failure: ?(device.CardError || Allocator.Error) = null,
+    moved: Moved = .{},
+    /// The kernel whose batch may hold it with others' (`device.joins`).
+    joins: ?device.Kind = null,
+    failure: ?device.CardError = null,
+
+    /// All its words, in `room` where they are held as another's.
+    pub fn whole(card: *const Card, room: *[held_words_max]f64) []const f64 {
+        return (core.circuit.Part{ .card = card.words, .moved = card.moved, .batch = 0, .first = 0, .count = 0 }).words(room);
+    }
 };
 
 /// A row of `Outline.models` and the frame whose names its card is read in.
@@ -135,6 +154,10 @@ pub const Cards = struct {
     /// The option's, for a model that asks its card for it.
     gmin: f64 = 1e-12,
     rows: std.ArrayList(Card) = .empty,
+    /// The prepared words of every row, one card behind the other: `prepare` asks for them, and the circuit takes them.
+    words: []f64 = &.{},
+    /// Whether some of them may be held by another (`Card.moved`).
+    holds: bool = false,
     ranked: std.AutoHashMapUnmanaged(u128, u32) = .empty,
     evaluated: std.AutoHashMapUnmanaged(Found, *const Model) = .empty,
     /// By the first bin of a name, the limits of all of them, where they are plain numbers.
@@ -196,6 +219,7 @@ pub const Cards = struct {
         // ngspice's own where a card names none.
         var version: f64 = 4.8;
         var released = false;
+        const from = evaluator.notedCount();
         while (true) {
             const item = cursor.item() orelse break;
             if (item.key == 0) {
@@ -224,6 +248,7 @@ pub const Cards = struct {
             const spelled = outline.files.at(item.place);
             const end = std.mem.findAnyPos(u8, spelled.text[0..spelled.end], spelled.at, " \t\r\n=").?;
             try list.append(cards.arena, .{ .name = spelled.text[spelled.at..end], .value = value });
+            evaluator.becomes(.{ .parameter = spelled.text[spelled.at..end] }, 0);
         }
         const made = try cards.arena.create(Model);
         made.* = .{ .letter = kind.letter, .kind = null, .parameters = list.items, .place = card, .hash = 0 };
@@ -277,7 +302,10 @@ pub const Cards = struct {
             if (std.mem.eql(u8, name, "bsim4va")) if (made.unlikeVersion(version)) |what| try evaluator.notes.once(&outline.files, .ignored, card, what);
             if (released and std.mem.eql(u8, name, "bsim3")) made.parameters = try ofRelease(cards, evaluator, &outline.files, card, made.parameters, version);
         } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card);
+        if (evaluator.reached) |reached| if (made.kind != null) try reached.toModel(from, made, version);
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
+        // A model that moves is no other of the same values: its first entry is its own.
+        if (made.is_moved) made.hash ^= from + 1;
         try cards.evaluated.put(cards.arena, found, made);
         return made;
     }
@@ -296,24 +324,45 @@ pub const Cards = struct {
         if (!entry.found_existing) {
             entry.value_ptr.* = @intCast(cards.rows.items.len);
             try cards.rows.append(cards.arena, .{ .model = model, .geometry = geometry, .place = place });
-        }
+        } else cards.rows.items[entry.value_ptr.*].asked += 1;
         return entry.value_ptr.*;
     }
 
-    /// Prepares every card, side by side; their words are asked of `gpa`,
-    /// which several workers use at once, and are the caller's to free. A
+    /// Prepares every card, side by side, each in the room of its worker, and
+    /// keeps what a circuit holds of it in `words`, asked of `gpa`: of a deck of
+    /// many the first of each model, and of the others what they have otherwise. A
     /// parameter of a `.model` that its model does not have is left out with a
     /// warning; one of an element is refused.
     pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void {
         const files = &evaluator.outline.files;
+        var room: usize = 0;
+        var total: usize = 0;
+        for (cards.rows.items) |card| {
+            const needed = device.cardWords(card.model.kind.?);
+            room = @max(room, needed);
+            total += needed;
+        }
+        // The most they take: what is not written is never touched.
+        cards.words = try gpa.alloc(f64, total);
+        const rooms = try gpa.alignedAlloc(f64, .@"64", std.mem.alignForward(usize, room, 8) * pool.workerCount());
+        defer gpa.free(rooms);
+        cards.holds = cards.rows.items.len > whole_max;
+        var task: Task = .{ .rows = cards.rows.items, .words = cards.words, .rooms = rooms, .workers = pool.workerCount(), .holds = cards.holds };
         // Once as they are; what a model does not know is then taken out, and those cards prepared again.
         for (0..2) |attempt| {
-            var task: Task = .{ .rows = cards.rows.items, .gpa = gpa };
+            // The parameters of a model with several sizes are looked up once.
+            for (cards.rows.items, 0..) |*card, row| if (card.words.len == 0) {
+                const entry = try task.begun.getOrPut(cards.arena, card.model);
+                if (!entry.found_existing) entry.value_ptr.* = .{ .first = @intCast(row) } else if (entry.value_ptr.words == null) {
+                    const words = try cards.arena.alloc(f64, device.cardWords(card.model.kind.?));
+                    entry.value_ptr.words = if (device.begin(card.model.kind.?, words, card.model.parameters)) words else |err| err;
+                }
+            };
+            if (task.holds) pool.run(@intCast(cards.rows.items.len), &task, Task.prepareFirst);
             pool.run(@intCast(cards.rows.items.len), &task, Task.prepare);
             var again = false;
             for (cards.rows.items) |*card| {
                 const failure = card.failure orelse continue;
-                if (failure == error.OutOfMemory) return error.OutOfMemory;
                 if (failure == error.UnknownParameter and attempt == 0) {
                     const kind = card.model.kind.?;
                     for (card.geometry) |given| {
@@ -328,9 +377,10 @@ pub const Cards = struct {
         }
     }
 
-    /// Frees what `prepare` asked of `gpa`: the circuit holds copies.
+    /// Frees what `prepare` asked of `gpa`, but where a circuit has taken it.
     pub fn release(cards: *Cards, gpa: Allocator) void {
-        for (cards.rows.items) |card| gpa.free(card.words);
+        gpa.free(cards.words);
+        cards.words = &.{};
     }
 
     /// Whether devices side by side are a parameter of this model's card: its
@@ -416,6 +466,7 @@ pub const Cards = struct {
         if (entry.found_existing) return entry.value_ptr.*;
         const made = try cards.arena.create(Model);
         made.* = model.*;
+        made.read = model;
         entry.value_ptr.* = made;
         var kept: std.ArrayList(device.Parameter) = .empty;
         var unknown: std.ArrayList(u8) = .empty;
@@ -464,21 +515,92 @@ const Limits = struct { length: [2]f64, width: [2]f64 };
 /// The most unknown parameters of a model that are named: any of them may be the one mistyped.
 const named_max = 20;
 
+/// The cards of a deck being prepared.
 const Task = struct {
     rows: []Card,
-    gpa: Allocator,
+    begun: std.AutoHashMapUnmanaged(*const Model, Begun) = .empty,
+    /// Where the cards go, and how much of it is taken: which card lies first hangs on the workers, and nothing hangs on that.
+    words: []f64,
+    taken: std.atomic.Value(usize) = .init(0),
+    /// A card's room a worker.
+    rooms: []f64,
+    workers: u32,
+    /// Whether the cards of one model are held by the first of them.
+    holds: bool,
 
-    fn prepare(task: *const Task, row: u32, worker: u32) void {
-        _ = worker;
+    /// Of a model with cards to prepare the first of them and, where there are several, its words before a size is set, or why it has none.
+    const Begun = struct { first: u32, words: ?device.CardError![]f64 = null };
+
+    fn prepareFirst(task: *Task, row: u32, worker: u32) void {
+        const card = &task.rows[row];
+        if (card.words.len == 0 and task.begun.get(card.model).?.first == row) task.prepare(row, worker);
+    }
+
+    fn prepare(task: *Task, row: u32, worker: u32) void {
         const card = &task.rows[row];
         if (card.words.len != 0) return;
         card.failure = null;
-        card.words = device.prepare(task.gpa, card.model.kind.?, card.model.parameters, card.geometry) catch |err| {
+        task.prepared(card, row, worker) catch |err| {
             card.failure = err;
-            return;
         };
     }
+
+    fn prepared(task: *Task, card: *Card, row: u32, worker: u32) device.CardError!void {
+        const kind = card.model.kind.?;
+        const room = task.rooms[task.rooms.len / task.workers * worker ..][0..device.cardWords(kind)];
+        const begun = task.begun.get(card.model).?;
+        if (begun.words) |words| @memcpy(room, try words) else try device.begin(kind, room, card.model.parameters);
+        const made = try device.finish(kind, room, card.geometry);
+        card.joins = device.joins(kind, made);
+        // The first of the model stands since `prepareFirst`, unless it was refused.
+        const first: []f64 = if (task.holds) task.rows[begun.first].words else &.{};
+        const may_hold = row != begun.first and first.len == made.len and made.len <= held_words_max;
+        if (may_hold) if (card.joins) |kernel| if (!device.layoutOf(kernel).limits_by_card and task.hold(card, first, made)) return;
+        const kept = task.words[task.taken.fetchAdd(made.len, .monotonic)..][0..made.len];
+        @memcpy(kept, made);
+        card.words = kept;
+    }
+
+    /// Keeps of `made` the words where `first` has others, and behind them their places, four to a word: a quarter more, so worth it up to half of
+    /// the card. False, and nothing kept, past that. Apart, for its room of places on the stack is for decks of many cards.
+    noinline fn hold(task: *Task, card: *Card, first: []f64, made: []const f64) bool {
+        var room: [held_words_max]u16 = undefined;
+        const which = differing(first, made, &room);
+        if (which.len >= made.len / 2) return false;
+        const taken = which.len + @divCeil(which.len, 4);
+        const kept = task.words[task.taken.fetchAdd(taken, .monotonic)..][0..taken];
+        for (kept[0..which.len], which) |*word, at| word.* = made[at];
+        const places = @as([*]u16, @ptrCast(kept[which.len..].ptr))[0..which.len];
+        @memcpy(places, which);
+        card.words = first;
+        card.moved = .{ .which = places, .words = kept[0..which.len] };
+        return true;
+    }
 };
+
+/// Up to so many cards a deck's are kept whole, 12 MB of BSIM4's: to find what each has otherwise costs 5,000 instructions a card, 1.6% of
+/// reading 300 sizes.
+const whole_max = 1000;
+
+/// Where the bits of two cards differ, ascending, in `room`. Eight words at a time: a card has some hundred such of 1,500.
+pub fn differing(one: []const f64, other: []const f64, room: *[held_words_max]u16) []const u16 {
+    assert(one.len == other.len and one.len <= held_words_max);
+    const Words = @Vector(8, u64);
+    var count: usize = 0;
+    var at: usize = 0;
+    while (at + 8 <= one.len) : (at += 8) {
+        var bits: u8 = @bitCast(@as(Words, @bitCast(one[at..][0..8].*)) != @as(Words, @bitCast(other[at..][0..8].*)));
+        while (bits != 0) : (bits &= bits - 1) {
+            room[count] = @intCast(at + @ctz(bits));
+            count += 1;
+        }
+    }
+    while (at < one.len) : (at += 1) if (@as(u64, @bitCast(one[at])) != @as(u64, @bitCast(other[at]))) {
+        room[count] = @intCast(at);
+        count += 1;
+    };
+    return room[0..count];
+}
 
 // ---- private ----
 

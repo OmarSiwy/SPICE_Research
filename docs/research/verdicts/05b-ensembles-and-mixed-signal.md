@@ -263,3 +263,62 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Why closed.** Its line allowed no circuit 2% more error in the times of its events. One gains (0.55 of the error), three lose (1.2 to 1.9 times). The 1.3 ns that asked for it rested on one run of ngspice's, whose single runs scatter from 9.3 ns short to 2.9 long.
 - **On a card.** Does not apply: which step is taken is the host's.
 - **Evidence.** DECISIONS SC18, [times.txt](../../../research/events/logs/times.txt).
+
+### run-beside A run beside another run: the circuit kept, the cards that differ changed: TAKEN (planned)
+
+- **What.** The runs of an `.mc`, the steps of a `.step`, corners, and the points beside a point that give a search its slopes differ from a run before them in a few numbers. Today each reads, builds and plans its circuit anew. Keep all that; set the cards that differ; start Newton from the other run's answer; of an `.ac` for a slope solve the frequencies that the measures read.
+- **Counted, 28 December 2026.** A run at rest costs 1.78 M instructions with 8 transistors and 89.6 M with 666; one more point of a circuit that is kept 0.075 and 1.4 M. With 25 thousand a transistor for its card: 0.28 and 18 M, 6.5 and 5 times fewer (estimate). A slope beside its point is some 3% of an op-amp's run of 7.06 M.
+- **What a search gains,** if a point with all its slopes costs 1.5 runs: 1.7, 3.4, 3.6 and 5.2 times less time on 16 cores with 5, 12, 12 (five corners) and 22 sizes; on one core 2.6, 5.7, 3.5 and 10.6. The way is the built one's, so are the answers.
+- **What it also ends.** 666 transistors at rest gain 4.6 times on 16 threads: a run touches 24 MB, a core has 4 of L3, and its processor time grows from 12 to 34 ms.
+- **Independent:** the runs, on cores; the points beside one point, one pattern and one start, also as lanes.
+- **To build.** Some 250 to 400 lines (guess): `runs.zig`, `template.zig` or `elaborate.zig` to say which cards a pass changes, a session that takes new cards. Risk: another start moves the last digits, so a run must hang on the nominal one alone and never on its neighbour, or the bytes hang on the number of workers.
+- **2026-12-28, built, cards held by their moved words (KR17):** at 16 threads 400 runs of 666 transistors take 0.33 of the time, at the same instructions: copies of whole cards had been half of the cycles. Sixteen threads now gain 7.2 times over one on that deck, 3.4 before.
+- **2026-12-28, built, the values that the draws reach (KR16):** 0.518 and 0.732 of KR15's instructions at rest with 8 and 666 transistors, 0.231 with SkyWater's kit; against the day's start 0.336, 0.458 and 0.217. The same bits as the deck read whole in 15,450 runs of decks with numbers drawn at random. Left of the op-amp's 0.60 M a run: 0.25 its solve and 0.33 its circuit, of which its cards' set-up is 0.26. Of the 666 transistors' 40 M two thirds are the circuit, 42% the set-up, and 19% the solve.
+- **2026-12-28, built, the common start (KR15):** the runs of a Monte Carlo begin at the undrawn circuit's point: 0.65 and 0.63 of today's instructions at rest with 8 and 666 transistors. Begun at the *first run's* point 495 of 18,300 runs of circuits with two states stood in another one; at the undrawn circuit's, and only where a look from four sides shows no second state, one does. Steps, corners and temperatures start from nothing.
+- **2026-12-28, built, the first part (KR14):** every run of a deck stands on the pattern, orders and tables of the first. The same bytes; at rest 0.85 and 0.82 of the instructions with 8 and 666 transistors. Left are the cards (30% of a run at rest), the expressions (18%) and the start (24%).
+- **2026-12-28, the search's price measured: its part stands.** A point with all its slopes costs 1.19, 1.40 and 1.67 runs with 5, 12 and 22 sizes (assumed 1.5, dropped at 2.2), one slope 2.9 to 3.2% of its run: the cards that differ set up again, one Newton step on the point's factor, two corrections at the four frequencies the measures read. Against whole runs a slope over a thousandth of its size is off by 2 to 5 in 10,000 at the median, 4% at the worst. That goes with the length of the step, for one Newton step leaves its square: over a hundred thousandth it is 5 in a million and 0.035%. Counted with goals over `.op`, `.ac` and `.noise`; a goal over a `.tran` has no such slope and stays a run. Two sizes that happen to be equal are one batch, and a slope then cuts it in two: a kept circuit may not merge cards by their values. (`run-slopes`, `research/parallel/logs/slopes.txt` and `slopes-1e-5.txt`)
+- **On a card.** Nothing by itself. **Kill.** In the row. [Record](../../../research/parallel/README.md).
+
+### run-lanes Runs of a small circuit as lanes of one transient: OPEN
+
+- **What.** Four or eight runs step together, each with its own cards.
+- **Counted, 28 December 2026, a stand-in.** 16 alike op-amps in one deck take 0.34 of the instructions of 16 decks, 64 take 0.14, for quiet ones are skipped from 500 transistors on. The runs need no clocks of their own: 32 runs each of an op-amp, a clock tree under mismatch and under spread between chips, at two print steps, and a ring take the same points to the last bit; a clocked latch 193 or 194, at its own times.
+- **Where not.** At rest and in `.ac` run-beside is enough: 10,000 runs take a second on 16 cores today. From some 50 transistors on a circuit fills its vectors by itself, once a kernel takes a card a lane.
+- **Independent:** the runs, as lanes, and groups of lanes on cores. **Next.** After the second half of `unlike-transistors`. [Record](../../../research/parallel/README.md).
+
+### run-card Many runs of one circuit as more lanes of the card's window: OPEN
+
+- **What.** The matrix without its devices, its held inverses and the time points are the same for every run, so a run is one more axis of the window that is in the core.
+- **Priced, 28 December 2026, from our record.** On `digital_pll_use` an H100 spends 363 of 416 ms on what does not grow with its width: some 53 ms a further run, for 150 to 300 on 16 desk cores. An RTX 3070 needs some 385, 265 of them in transistors in double precision, whose values may not be f32 (ES-H1). A small circuit has no use for it.
+- **Independent:** runs and steps, lanes of one launch. **Next.** Only for somebody with a layout and thousands of runs; a paid run is the owner's to allow. It replaces what ES-JG asks for. [Record](../../../research/parallel/README.md).
+
+### run-handed Runs handed out as they finish: DISCARDED (its line missed)
+
+- **What.** The next run to the worker that is free, in place of equal parts fixed before.
+- **Measured, 28 December 2026.** Twelve turns A B B A, 16 threads, a loaded machine: 0.94 (8,001 runs at rest), 0.93 (`.ac`), 0.87 (in time), 0.97 (666 transistors), the same bytes. The line asked for 0.90 on two of four.
+- **Reopen.** It is ten lines and lost nowhere: worth them on a processor with fast and slow cores, or where runs differ in length. A quiet machine of equal cores was not asked. **On a card.** Does not apply. [Record](../../../research/parallel/README.md).
+### rep-monte Samples of a mismatch run as deviations from the nominal one: DISCARDED (for logic; amplifiers and converters by cA05-tradj)
+
+- **What it is.** The nominal transient once, nonlinear; every sample its distance from it to first order: one right-hand side a step, on the nominal run's factors.
+- **How it was judged.** Each sample run whole and at a hundredth of its own mismatch (widths 2%, thresholds 5 mV, one sigma); a hundred times the small one's distance is what exact sensitivities would give. No derivative of the model is needed for that, and it is real BSIM4.
+- **The first form of its line measured noise.** On time grids of their own two runs differ by more than a hundredth of a mismatch moves them: the slopes at 1/100 and 1/50 lay 22 and 28% apart on a memory and a ring. With steps of at most a twentieth of the print step they lie 0.0 to 4.2% apart. Its line counts as missed in the first form; the numbers are of the second.
+- **Measured,** 100 samples a circuit, up to 67 nodes each, the crossing of half the swing or the last level:
+
+| Circuit | Miss over sigma: median node, nine of ten, worst | Sigma by the first order over the true one: median, worst node | Nearer than a straight line, as a start |
+|---|---|---|---|
+| two-stage amplifier | 1.0, 2.4, 2.6% | 1.000, 0.998 | 0.3% of points |
+| converter of 255 cells, ground wire | 1.9, 2.4, 6.3% | 1.000, 1.007 | 10% |
+| sampler of 962 transistors | 2.8, 18, 41% | 0.999, 0.785 | 64% |
+| memory of 92 | 3.6, 13, 16% | 1.001, 0.967 | 73% |
+| logic of 98 | 4.2, 30, 98% | 1.000, 0.103 | 79% |
+| four rings | 8.0, 21, 74% | 0.981, 0.776 | 73% |
+
+- **Not measured:** `logic_1k` and `sram_1k` were begun and stopped for time, so of 1,000 transistors there is the sampler alone.
+- **What it says.** Its line, under 5% of sigma, is met at the median node of five circuits of six and at nine nodes of ten of the amplifier and the converter only. A single sample's edge in logic is up to 0.77 V off, for a late edge is no small deviation of an early one. The *spread* over the samples is right within 2% at the median node everywhere.
+- **As a start for a sample's own Newton: no.** The line was nine points of ten; it is 0.3 to 79%. Where circuits are smooth a straight line in time is better already, and where they switch the first order is off at the edge.
+- **At 100 and 10,000 samples.** Where the spread is what is asked, neither needs a sample: one sweep backwards a measure gives its slope to every parameter ([cA05-tradj](05a-small-signal-periodic-envelope.md#ca05-tradj-transient-sensitivities-by-a-backward-sweep-open)), and any number of samples is then a sum. Where whole waveforms are asked, a sample is a right-hand side a step: 9.5 us each eight at a time against 33.5
+  alone ([lin-shared-factor](06c-linear-solver-reuse-solve-sweeps.md#lin-shared-factor-one-nominal-factor-for-a-whole-batch-a4s-solver-side-taken-as-y5c)), and wrong for logic. Neither was timed here.
+- **What in it is independent.** Every sample, wholly: lanes, then cores, then a card by the thousand. That is as true of whole samples, which run side by side already.
+- **On a card.** More right-hand sides and no more rounds, for the circuits where it is right; those are small, and their nominal run does not fill a card.
+- **What would reopen it.** Smaller mismatch: the miss falls with it, on logic 6.4% at a third of this one, 1.7% at a tenth (`logs/order.txt`, waveforms).
+- **Evidence.** measured, `research/near/samples.py`, `order.py`, `logs/samples.txt`, 28 December 2026. Published: Kim, Jones and Horowitz (2010) take the same first order by periodic noise and say it holds for small variations.

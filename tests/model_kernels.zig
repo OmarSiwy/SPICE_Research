@@ -13,6 +13,7 @@ const core = @import("core");
 const device = @import("device");
 const assembly = @import("assembly");
 const exec = @import("exec");
+const kernel = @import("kernel");
 const plan = @import("plan");
 const probe = @import("probe");
 const run = @import("run");
@@ -253,6 +254,101 @@ test "every kernel gives an element the width-1 bits at every width and wherever
                     errdefer std.debug.print("{t}, span {d}, {d} inputs, carried {}, width {d}, column {d}\n", .{ kind, span, case.inputs, case.carried, width, column });
                     try testing.expectEqualSlices(u64, @ptrCast(&expected), @ptrCast(&value));
                 }
+            };
+        };
+    }
+}
+
+test "transistors of unlike cards have side by side the bits each has alone, in every entry of every kernel" {
+    // Oracle: the width-1 instantiation on each element with its own card. Half of a card's constants, another half in every
+    // round, are moved at random, so that a lane that read its neighbour's or the first card's shows in some output. What
+    // the constants mean plays no part: a table is numbers. The levels that limit by their card's words have them alike here;
+    // `tests/frontend/unlike.zig` has them apart.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var prng: std.Random.DefaultPrng = .init(0x3a11e);
+    const random = prng.random();
+    var buffer: [64]device.Kind = undefined;
+    for (kernels(&buffer), 0..) |kind, round| {
+        _ = arena.reset(.retain_capacity);
+        const record = device.layoutOf(kind);
+        const entries = device.entriesOf(kind);
+        const example = try device.example(gpa, kind);
+        defer gpa.free(example);
+        const first_word = device.layoutOf(device.modelOfKernel(kind)).word_count + 1;
+        const Part = core.circuit.Part;
+        var parts: [7]Part = undefined;
+        for (&parts) |*part| {
+            const card = try arena.allocator().dupe(f64, example);
+            for (card[first_word..][0..record.word_count], 0..) |*constant, at| {
+                if (at % 2 == round % 2) constant.* *= 1 + 1e-3 * (random.float(f64) - 0.5);
+            }
+            part.* = .{ .card = card, .batch = 0, .first = 0, .count = 1 };
+        }
+        var part_of: [count]u32 = undefined;
+        for (&part_of) |*part| part.* = random.uintLessThan(u32, parts.len);
+        var batch: core.circuit.Batch = undefined;
+        batch.card = parts[0].card;
+        // The first four as the reader holds sizes of one `.model`: the last card's words, and those they have otherwise.
+        var held = parts;
+        if (!record.limits_by_card) for (held[0..4]) |*part| {
+            const which = try arena.allocator().alloc(u16, record.word_count);
+            for (which, first_word..) |*at, word| at.* = @intCast(word);
+            part.moved = .{ .which = which, .words = part.card[first_word..][0..which.len] };
+            part.card = parts[6].card;
+        };
+        batch.parts = &held;
+        batch.part_of = &part_of;
+        batch.instance_count = count;
+        const mixture: kernel.mixture.Mixture = try .init(arena.allocator(), batch, first_word, record.word_count, record.limits_by_card);
+        const n: usize = record.unknown_count;
+        const evaluated = n + record.field_count + record.state_count;
+        const Case = struct { entry: kernel.library.Entry, outputs: usize, limits: bool = false };
+        for ([_]f64{ 1.2, 1e-3 }) |span| for ([_]Case{
+            .{ .entry = entries.linearize, .outputs = record.linearize_count },
+            .{ .entry = entries.linearize, .outputs = record.linearize_count, .limits = record.limits },
+            .{ .entry = entries.linearize_static, .outputs = staticCount(record) },
+            .{ .entry = entries.accept, .outputs = record.state_count },
+        }) |case| {
+            if (case.outputs == 0) continue;
+            // The iterate, then what an evaluation reads: the point, which a limit writes over the previous one, the fields and the state.
+            var in: [2]Columns = undefined;
+            for (&in) |*columns| columns.* = try .init(gpa, n + evaluated);
+            defer for (in) |columns| columns.deinit(gpa);
+            var given: Columns = try .init(gpa, evaluated);
+            defer given.deinit(gpa);
+            points(record, &given, random, span);
+            for (in[0].values[0..n], in[1].values[0..n]) |*one, *other| for (one, other) |*value, *same| {
+                value.* = span * (2 * random.float(f64) - 1);
+                same.* = value.*;
+            };
+            for (given.values, in[0].values[n..], in[1].values[n..]) |column, *one, *other| {
+                one.* = column;
+                other.* = column;
+            }
+            var out: [2]Columns = undefined;
+            for (&out) |*columns| columns.* = try .init(gpa, case.outputs);
+            defer for (out) |columns| columns.deinit(gpa);
+            for (part_of, 0..) |part, element| {
+                if (case.limits) entries.limit(&.{ .inputs = @ptrCast(&in[0].pointers), .outputs = in[0].pointers[n..].ptr, .card = parts[part].card.ptr, .first = element, .end = element + 1 });
+                case.entry(&.{ .inputs = @ptrCast(in[0].pointers[n..].ptr), .outputs = &out[0].pointers, .card = parts[part].card.ptr, .first = element, .end = element + 1, .iterate = if (case.limits) @ptrCast(&in[0].pointers) else null });
+            }
+            const share: kernel.library.Run = .{
+                .limit = if (case.limits) .{ .call = entries.limit, .inputs = @ptrCast(&in[1].pointers), .outputs = in[1].pointers[n..].ptr } else null,
+                .evaluate = .{ .call = case.entry, .inputs = @ptrCast(in[1].pointers[n..].ptr), .outputs = &out[1].pointers },
+                .iterate = if (case.limits) @ptrCast(&in[1].pointers) else null,
+                .card = parts[0].card.ptr,
+                .mixed = .{ .mixture = &mixture, .first = 0, .lanes = 1 },
+                .count = count,
+                .width = .w8,
+                .outputs = record.linearize_count,
+            };
+            // Cut where vectors end, with one, two and three elements left over.
+            for ([_]usize{ 0, 8, 133, 135, 142 }, [_]usize{ 8, 133, 135, 142, count }) |first, end| kernel.library.chunk(&share, first, end);
+            for ([_][2][][count]f64{ .{ in[0].values, in[1].values }, .{ out[0].values, out[1].values } }) |both| for (both[0], both[1], 0..) |expected, value, column| {
+                errdefer std.debug.print("{t}, span {d}, limits {}, column {d}\n", .{ kind, span, case.limits, column });
+                try testing.expectEqualSlices(u64, @ptrCast(&expected), @ptrCast(&value));
             };
         };
     }

@@ -111,6 +111,18 @@ test "the steady state in time and by harmonics" {
     }
 }
 
+test "a balance that goes round with the march behind the mean is begun again on the mean alone" {
+    // Oracle: the same equations in more rounds, where the march arrives: 32 on this switch, that holds a sample on
+    // 20 fF. In 20 it does not, and the mean alone does, in 11: before the way back such a deck had lost its answer (P18).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "sampler\n.model n nmos level=54 version=4.8 toxe=1.8e-9 vth0=0.35 u0=300\nvdd in 0 0.4\nvck ck 0 pulse(0 1.2 0 1n 1n 48n 100n)\n" ++
+        "m1 in ck x 0 n w=2u l=0.1u\nc1 x 0 20f\ni1 x 0 200n\nr1 x 0 10meg\n.hb 10meg 8\n";
+    const few = (try answer(arena.allocator(), deck ++ ".options itl1=20\n")).results[0];
+    const more = (try answer(arena.allocator(), deck)).results[0];
+    for (0..9) |harmonic| try expectNear(try at(more, "v(x)", harmonic), try at(few, "v(x)", harmonic), 1e-6);
+}
+
 test "a period has a source as it is once its delay is over" {
     // Oracle: by hand. A pulse high for half of its period has a mean of a half wherever it begins, and one that begins
     // a quarter later is behind by a quarter: its first harmonic, 2 / pi behind by 90 degrees, turns by -j. A sine
@@ -531,6 +543,8 @@ test "the noise of a transient at its moments, and what it leaves out is told" {
         const want = @sqrt(1.380649e-23 * 300.15 / 1e-12 * -std.math.expm1(-2 * time / 1e-9));
         try testing.expectApproxEqRel(want, (try at(result, "onoise", point)).re, 1e-3);
     }
+    // Three thirds of 20 ns are one rounding more than 20 ns, where the transient has no point.
+    try testing.expectEqual(3, (try answer(arena.allocator(), "end\nr1 out 0 1k\nc1 out 0 1p\n.tran 10p 20n\n.trannoise v(out) points=3\n")).results[1].npoints);
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
     _ = try answerWith(arena.allocator(), &notes, "told\n.model n nmos level=1 vto=0.5 kp=200u kf=1e-24\nv1 g 0 sin(1 0.1 1meg)\nvd d 0 1\nr1 d o 1k\nm1 o g 0 0 n w=1u l=1u\nc1 o 0 1p\n.pnoise v(o) v1 lin 1 1k 1k 1meg\n");

@@ -71,7 +71,7 @@ pub fn main(init: std.process.Init) !void {
         const circuit = &job.built.circuit;
         var devices: usize = 0;
         for (circuit.batches) |batch| devices += batch.instance_count;
-        try out.print("read {d:.3} ms, build {d:.3} ms, best of {d} on {d} workers: {d} nodes, {d} sources, {d} resistors, {d} capacitors, {d} devices of {d} cards\n", .{ best[0], best[1], repeats, workers, circuit.nodeCount(), circuit.voltage_sources.volts.len, circuit.resistors.siemens.len, circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len, devices, circuit.batches.len });
+        try out.print("read {d:.3} ms, build {d:.3} ms, best of {d} on {d} workers: {d} nodes, {d} sources, {d} resistors, {d} capacitors, {d} devices of {d} cards\n", .{ best[0], best[1], repeats, workers, circuit.nodeCount(), circuit.voltage_sources.volts.len, circuit.resistors.siemens.len, circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len, devices, circuit.parts.len });
         if (dump) |path| try compare(init, out, circuit, path);
         if (runs) simulate(init, gpa, out, &pool, &deck, &notes) catch |err| return refused(out, &notes, err);
         try notes.write(out);

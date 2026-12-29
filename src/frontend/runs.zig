@@ -3,11 +3,13 @@
 //! called and shows what a group takes; the others go side by side, as many at once as there are workers and as fit in
 //! half the free memory, each with an equal part of the workers. What a group says and finds stands in a slot of its own,
 //! and the slots are put together in the deck's order: so the bytes hang on no number of workers (docs/DECISIONS.md NL27).
+//! One job leaves its pattern and tables to all others of its shape (KR14), and to the runs of a Monte Carlo the point they start at (KR15).
 //!
 //! Contents:
 //! - `pub const Setting = struct`: what the groups of a deck run with.
 //! - `pub const Told = struct`: what a group did that the next ones have to know.
 //! - `pub fn count(passes: []const Pass) u32`: how many groups may go side by side.
+//! - `pub fn aheadIn(memory: *run.Memory, passes: []const Pass) Allocator`: where the first job of `passes` may be built before they run.
 //! - `pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told`
 
 const std = @import("std");
@@ -26,6 +28,8 @@ const starts = @import("starts.zig");
 const Answers = @import("answers.zig").Answers;
 const Deck = @import("root.zig").Deck;
 const Job = @import("root.zig").Job;
+const nominal_jobs = @import("nominal.zig");
+const Nominal = nominal_jobs.Nominal;
 const Notes = @import("notes.zig").Notes;
 const Pass = @import("passes.zig").Pass;
 const Template = @import("template.zig").Template;
@@ -39,6 +43,12 @@ pub const Setting = struct {
     machine: *const plan.machine.Machine,
     /// What a group of the same deck did before: then none goes ahead of the others to show it.
     seen: ?Told = null,
+    /// The job that others stand on, where the caller has more groups of the deck to run than these; else `all` sees to one.
+    nominal: ?*Nominal = null,
+    /// Whether these passes go before all others and the first of them that runs becomes the nominal one.
+    leads: bool = false,
+    /// Whether the deck is read whole also for a run that is made of what was noted: so that it says of each step what it has to say.
+    is_whole: bool = true,
 };
 
 /// What a group did that the next ones have to know: the random numbers drawn, whether a card ran any of it, and its bytes.
@@ -64,13 +74,29 @@ pub fn count(passes: []const Pass) u32 {
     return groups;
 }
 
+/// What `Deck.ahead` is built in: a run's own memory, which its pages are warm in, or the system behind it where others will
+/// stand on that job, for the second run takes the first one's memory again.
+pub fn aheadIn(memory: *run.Memory, passes: []const Pass) Allocator {
+    return if (passes.len > 1) memory.system else memory.allocator();
+}
+
 /// Runs `passes` and puts what they come to into `answers`. Returns what they all drew. Errors: the first
 /// group's, in the deck's order, that failed, with what was said up to there in `notes`.
 pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told {
     const groups = try groupsOf(setting.arena, passes);
-    if (groups.len == 1) return group(deck, setting, notes, setup, passes, answers);
-
     const system = setting.memory.system;
+    const nominals, const nominal_of = try nominal_jobs.ofGroups(system, setting.arena, groups);
+    defer {
+        for (0..nominals.len) |back| nominals[nominals.len - 1 - back].deinit();
+        system.free(nominals);
+    }
+    var within = setting;
+    if (setting.nominal == null) {
+        within.nominal = &nominals[0];
+        if (passes[0].draw != null) try nominals[0].stand(deck, &setting, setup) else within.leads = passes.len > 1;
+    }
+    if (groups.len == 1) return group(deck, within, notes, setup, passes, answers);
+
     const threads = setting.pool.workerCount();
     // What one run is best given, where the caller knows: the other workers are for the runs beside it.
     const alone: u32 = if (@hasField(@TypeOf(setup), "alone")) @min(setup.alone, threads) else threads;
@@ -79,12 +105,15 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
         defer scratch.deinit();
         var first = try answers.fresh(scratch.allocator());
         var few = setting.pool.first(alone);
-        var ahead = setting;
+        var ahead = within;
         ahead.pool = &few;
+        ahead.leads = ahead.leads or setting.nominal != null;
         var told = try group(deck, ahead, notes, setup, groups[0], &first);
         try answers.take(try first.settled(setting.arena, &.{}));
         told.taken = scratch.queryCapacity();
         for (setting.memory.blocks[0..setting.memory.block_count]) |block| told.taken += block.len;
+        // Where this group was the nominal one its job lies elsewhere, and every other has one of its size.
+        if (ahead.leads) told.taken += within.nominal.?.bytes();
         break :told told;
     };
     const others = groups[@intFromBool(setting.seen == null)..];
@@ -120,8 +149,11 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
         worker.* = .{ .deck = .{ .arena = own, .outline = outline, .templates = templates, .io = setting.io }, .memory = .init(system, setting.io), .pool = pool, .scratch = .init(system) };
         ready += 1;
     }
-    var context: Side(@TypeOf(setup)) = .{ .setting = setting, .setup = setup, .answers = answers, .groups = others, .slots = slots, .workers = workers };
+    within.leads = false;
+    var context: Side(@TypeOf(setup)) = .{ .setting = within, .setup = setup, .answers = answers, .groups = others, .slots = slots, .workers = workers, .nominals = nominals, .nominal_of = nominal_of };
     var side = setting.pool.first(at_once);
+    if (nominals.len > 1) side.run(@intCast(nominals.len - 1), &context, Side(@TypeOf(setup)).stand);
+    if (context.lacked.load(.monotonic)) return error.OutOfMemory;
     side.run(@intCast(others.len), &context, Side(@TypeOf(setup)).one);
 
     for (slots) |*slot| {
@@ -145,6 +177,10 @@ fn Side(comptime Setup: type) type {
         groups: []const []const Pass,
         slots: []Slot,
         workers: []Worker,
+        /// Of a Monte Carlo one a step, and which is whose, from the deck's first group on; else the one that the setting has.
+        nominals: []Nominal,
+        nominal_of: []const u32,
+        lacked: std.atomic.Value(bool) = .init(false),
         /// The first group that failed so far: nobody asks for one behind it.
         failed: std.atomic.Value(u32) = .init(std.math.maxInt(u32)),
 
@@ -153,17 +189,34 @@ fn Side(comptime Setup: type) type {
         fn one(side: *Self, row: u32, which: u32) void {
             if (row > side.failed.load(.monotonic)) return;
             const slot = &side.slots[row];
-            side.fill(slot, &side.workers[which], side.groups[row]) catch |failure| {
+            const at = row + (side.nominal_of.len - side.groups.len);
+            side.fill(slot, &side.workers[which], side.nominal_of[at], at == 0 or side.nominal_of[at] != side.nominal_of[at - 1], side.groups[row]) catch |failure| {
                 slot.failure = failure;
                 _ = side.failed.fetchMin(row, .monotonic);
             };
         }
 
-        fn fill(side: *Self, slot: *Slot, worker: *Worker, passes: []const Pass) Error!void {
-            defer _ = worker.scratch.reset(.retain_capacity);
+        /// The nominal job of a step behind the first. Nothing but memory ends the deck here: what else fails, fails in its runs and is told there.
+        fn stand(side: *Self, row: u32, which: u32) void {
+            const worker = &side.workers[which];
+            const own = side.of(worker, row + 1);
+            own.nominal.?.stand(&worker.deck, &own, side.setup) catch |failure| {
+                if (failure == error.OutOfMemory) side.lacked.store(true, .monotonic);
+            };
+        }
+
+        /// What `worker` runs with, for a group of nominal job `nominal`.
+        fn of(side: *Self, worker: *Worker, nominal: u32) Setting {
             var own = side.setting;
-            own.memory = &worker.memory;
-            own.pool = &worker.pool;
+            own.memory, own.pool = .{ &worker.memory, &worker.pool };
+            if (side.nominals.len > 1) own.nominal = &side.nominals[nominal];
+            return own;
+        }
+
+        fn fill(side: *Self, slot: *Slot, worker: *Worker, nominal: u32, is_whole: bool, passes: []const Pass) Error!void {
+            defer _ = worker.scratch.reset(.retain_capacity);
+            var own = side.of(worker, nominal);
+            own.is_whole = is_whole;
             var answers = try side.answers.fresh(worker.scratch.allocator());
             slot.drawn = (try group(&worker.deck, own, &slot.notes, side.setup, passes, &answers)).drawn;
             slot.answers = try answers.settled(side.setting.arena, side.answers.tables.items);
@@ -228,8 +281,22 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
         while (true) {
             var pass = whole;
             pass.part = part;
-            var job = try deck.build(setting.memory.allocator(), setting.pool, notes, setting.machine, pass);
-            defer job.deinit();
+            const leading = if (setting.leads and !setting.nominal.?.kept.serves()) setting.nominal else null;
+            // One that others stand on outlives the memory of this run.
+            // A run of a Monte Carlo is made of what was noted whichever it is, so that its bytes are the same alone.
+            const made = if (setting.nominal) |nominal| try nominal.given(deck, setting.memory.allocator(), &setting, pass) else null;
+            var job = (if (setting.is_whole) null else made) orelse deck.ahead orelse try deck.build(if (leading != null) setting.memory.system else setting.memory.allocator(), setting.pool, notes, setting.machine, pass);
+            deck.ahead = null;
+            if (made != null and setting.is_whole) {
+                job.deinit();
+                job = made.?;
+            }
+            if (leading != null) std.debug.assert(job.arena.child_allocator.ptr != @as(*anyopaque, @ptrCast(setting.memory)));
+            job.session.machine = setting.machine;
+            // However this ends: what was left borrows the job.
+            defer if (leading != null and leading.?.kept.serves()) {
+                leading.?.job = job;
+            } else job.deinit();
             told.drawn += job.drawn;
             if (part == .all and job.built.parted) {
                 part = .resting;
@@ -263,7 +330,8 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     var passing: std.heap.ArenaAllocator = .init(gpa);
     defer passing.deinit();
     if (job.pass.step == 0) try saySilent(deck, notes, job, try run.omittedNoise(passing.allocator(), job.session));
-    const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, job.session);
+    const session = if (setting.nominal) |nominal| nominal.placed(job, setting.leads) else job.session;
+    const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, session);
     try sayHeld(deck, notes, job, &report);
     try saySteps(deck, notes, job, &report);
     try sayDelay(deck, notes, job, &report);

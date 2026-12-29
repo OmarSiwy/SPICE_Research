@@ -1,0 +1,2070 @@
+node v
+node in
+node out1
+node n3
+node n4
+node n5
+node n6
+node n7
+node n8
+node n9
+node n10
+node n11
+node n12
+node n13
+node n14
+node n15
+node n16
+node n17
+node n18
+node n19
+node n20
+node n21
+node n22
+node n23
+node n24
+node n25
+node n26
+node n27
+node n28
+node n29
+node n30
+node n31
+node n32
+node n33
+node n34
+node n35
+node n36
+node n37
+node n38
+node n39
+node n40
+node n41
+node n42
+node n43
+node n44
+node n45
+node n46
+node n47
+node n48
+node n49
+node n50
+node n51
+node n52
+node n53
+node n54
+node n55
+node n56
+node n57
+node n58
+node n59
+node n60
+node n61
+node n62
+node n63
+node n64
+node n65
+node n66
+node n67
+node n68
+node n69
+node n70
+node n71
+node n72
+node n73
+node n74
+node n75
+node n76
+node n77
+node n78
+node n79
+node n80
+node n81
+node n82
+node n83
+node n84
+node n85
+node n86
+node n87
+node n88
+node n89
+node n90
+node n91
+node n92
+node n93
+node n94
+node n95
+node n96
+node n97
+node n98
+node n99
+node n100
+node n101
+node n102
+node n103
+node n104
+node n105
+node n106
+node n107
+node n108
+node n109
+node n110
+node n111
+node n112
+node n113
+node n114
+node n115
+node n116
+node n117
+node n118
+node n119
+node n120
+node n121
+node n122
+node n123
+node out2
+node n125
+node n126
+node n127
+node n128
+node n129
+node n130
+node n131
+node n132
+node n133
+node n134
+node n135
+node n136
+node n137
+node n138
+node n139
+node n140
+node n141
+node n142
+node n143
+node n144
+node n145
+node n146
+node n147
+node n148
+node n149
+node n150
+node n151
+node n152
+node n153
+node n154
+node n155
+node n156
+node n157
+node n158
+node n159
+node n160
+node n161
+node n162
+node n163
+node n164
+node n165
+node n166
+node n167
+node n168
+node n169
+node n170
+node n171
+node n172
+node n173
+node n174
+node n175
+node n176
+node n177
+node n178
+node n179
+node n180
+node n181
+node n182
+node n183
+node n184
+node n185
+node n186
+node n187
+node n188
+node n189
+node n190
+node n191
+node n192
+node n193
+node n194
+node n195
+node n196
+node n197
+node n198
+node n199
+node n200
+node n201
+node n202
+node n203
+node n204
+node n205
+node n206
+node n207
+node n208
+node n209
+node n210
+node n211
+node n212
+node n213
+node n214
+node n215
+node n216
+node n217
+node n218
+node n219
+node n220
+node n221
+node n222
+node n223
+node n224
+node n225
+node n226
+node n227
+node n228
+node n229
+node n230
+node n231
+node n232
+node n233
+node n234
+node n235
+node n236
+node n237
+node n238
+node n239
+node n240
+node n241
+node n242
+node n243
+node n244
+node n245
+node out3
+node n247
+node n248
+node n249
+node n250
+node n251
+node n252
+node n253
+node n254
+node n255
+node n256
+node n257
+node n258
+node n259
+node n260
+node n261
+node n262
+node n263
+node n264
+node n265
+node n266
+node n267
+node n268
+node n269
+node n270
+node n271
+node n272
+node n273
+node n274
+node n275
+node n276
+node n277
+node n278
+node n279
+node n280
+node n281
+node n282
+node n283
+node n284
+node n285
+node n286
+node n287
+node n288
+node n289
+node n290
+node n291
+node n292
+node n293
+node n294
+node n295
+node n296
+node n297
+node n298
+node n299
+node n300
+node n301
+node n302
+node n303
+node n304
+node n305
+node n306
+node n307
+node n308
+node n309
+node n310
+node n311
+node n312
+node n313
+node n314
+node n315
+node n316
+node n317
+node n318
+node n319
+node n320
+node n321
+node n322
+node n323
+node n324
+node n325
+node n326
+node n327
+node n328
+node n329
+node n330
+node n331
+node n332
+node n333
+node n334
+node n335
+node n336
+node n337
+node n338
+node n339
+node n340
+node n341
+node n342
+node n343
+node n344
+node n345
+node n346
+node n347
+node n348
+node n349
+node n350
+node n351
+node n352
+node n353
+node n354
+node n355
+node n356
+node n357
+node n358
+node n359
+node n360
+node n361
+node n362
+node n363
+node n364
+node n365
+node n366
+node n367
+card p1 bsim4va 1 geometry w=1.98591e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n1 bsim4va 1 geometry w=9.86034e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p2 bsim4va 1 geometry w=2.01207e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n2 bsim4va 1 geometry w=9.82897e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p3 bsim4va 1 geometry w=2.00287e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n3 bsim4va 1 geometry w=9.94628e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p4 bsim4va 1 geometry w=1.96464e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n4 bsim4va 1 geometry w=1.0003e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p5 bsim4va 1 geometry w=1.963e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n5 bsim4va 1 geometry w=9.97346e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p6 bsim4va 1 geometry w=1.96559e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n6 bsim4va 1 geometry w=9.83629e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p7 bsim4va 1 geometry w=1.99396e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n7 bsim4va 1 geometry w=1.01307e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p8 bsim4va 1 geometry w=1.9699e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n8 bsim4va 1 geometry w=9.8893e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p9 bsim4va 1 geometry w=2.01019e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n9 bsim4va 1 geometry w=1.01791e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p10 bsim4va 1 geometry w=2.00617e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n10 bsim4va 1 geometry w=9.95867e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p11 bsim4va 1 geometry w=2.0381e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n11 bsim4va 1 geometry w=9.81863e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p12 bsim4va 1 geometry w=2.02868e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n12 bsim4va 1 geometry w=9.91584e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p13 bsim4va 1 geometry w=1.97154e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n13 bsim4va 1 geometry w=9.84712e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p14 bsim4va 1 geometry w=1.98468e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n14 bsim4va 1 geometry w=1.01265e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p15 bsim4va 1 geometry w=1.97446e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n15 bsim4va 1 geometry w=1.00326e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p16 bsim4va 1 geometry w=2.01111e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n16 bsim4va 1 geometry w=9.94896e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p17 bsim4va 1 geometry w=2.00382e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n17 bsim4va 1 geometry w=9.82512e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p18 bsim4va 1 geometry w=1.96477e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n18 bsim4va 1 geometry w=9.88238e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p19 bsim4va 1 geometry w=2.01443e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n19 bsim4va 1 geometry w=9.97104e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p20 bsim4va 1 geometry w=1.98513e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n20 bsim4va 1 geometry w=1.00342e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p21 bsim4va 1 geometry w=1.99625e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n21 bsim4va 1 geometry w=9.91991e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p22 bsim4va 1 geometry w=2.02355e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n22 bsim4va 1 geometry w=1.00796e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p23 bsim4va 1 geometry w=1.97953e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n23 bsim4va 1 geometry w=1.00298e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p24 bsim4va 1 geometry w=2.00202e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n24 bsim4va 1 geometry w=1.01501e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p25 bsim4va 1 geometry w=2.01836e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n25 bsim4va 1 geometry w=9.91518e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p26 bsim4va 1 geometry w=2.03841e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n26 bsim4va 1 geometry w=9.84723e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p27 bsim4va 1 geometry w=1.99345e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n27 bsim4va 1 geometry w=1.01029e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p28 bsim4va 1 geometry w=1.97216e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n28 bsim4va 1 geometry w=9.99559e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p29 bsim4va 1 geometry w=1.96314e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n29 bsim4va 1 geometry w=1.00673e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p30 bsim4va 1 geometry w=2.02117e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n30 bsim4va 1 geometry w=1.00292e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p31 bsim4va 1 geometry w=2.03004e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n31 bsim4va 1 geometry w=9.9255e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p32 bsim4va 1 geometry w=2.01562e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n32 bsim4va 1 geometry w=1.00377e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p33 bsim4va 1 geometry w=2.00639e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n33 bsim4va 1 geometry w=9.98248e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p34 bsim4va 1 geometry w=2.0272e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n34 bsim4va 1 geometry w=1.01779e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p35 bsim4va 1 geometry w=1.99793e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n35 bsim4va 1 geometry w=1.00657e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p36 bsim4va 1 geometry w=1.96485e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n36 bsim4va 1 geometry w=1.00806e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p37 bsim4va 1 geometry w=2.01177e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n37 bsim4va 1 geometry w=1.01972e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p38 bsim4va 1 geometry w=2.02575e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n38 bsim4va 1 geometry w=9.91384e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p39 bsim4va 1 geometry w=1.99086e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n39 bsim4va 1 geometry w=1.00675e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p40 bsim4va 1 geometry w=1.96181e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n40 bsim4va 1 geometry w=9.98468e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p41 bsim4va 1 geometry w=1.97344e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n41 bsim4va 1 geometry w=9.84684e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p42 bsim4va 1 geometry w=1.96472e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n42 bsim4va 1 geometry w=1.01073e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p43 bsim4va 1 geometry w=1.97035e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n43 bsim4va 1 geometry w=9.89905e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p44 bsim4va 1 geometry w=1.99128e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n44 bsim4va 1 geometry w=1.01486e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p45 bsim4va 1 geometry w=1.96645e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n45 bsim4va 1 geometry w=9.97967e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p46 bsim4va 1 geometry w=2.00396e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n46 bsim4va 1 geometry w=1.01534e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p47 bsim4va 1 geometry w=2.02554e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n47 bsim4va 1 geometry w=1.01456e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p48 bsim4va 1 geometry w=1.98227e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n48 bsim4va 1 geometry w=9.96612e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p49 bsim4va 1 geometry w=1.9887e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n49 bsim4va 1 geometry w=1.01537e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p50 bsim4va 1 geometry w=2.03662e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n50 bsim4va 1 geometry w=9.86037e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p51 bsim4va 1 geometry w=1.9741e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n51 bsim4va 1 geometry w=9.89278e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p52 bsim4va 1 geometry w=1.97867e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n52 bsim4va 1 geometry w=9.99399e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p53 bsim4va 1 geometry w=2.00713e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n53 bsim4va 1 geometry w=9.9051e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p54 bsim4va 1 geometry w=1.96033e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n54 bsim4va 1 geometry w=9.96758e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p55 bsim4va 1 geometry w=1.98954e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n55 bsim4va 1 geometry w=1.00265e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p56 bsim4va 1 geometry w=2.03625e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n56 bsim4va 1 geometry w=1.00762e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p57 bsim4va 1 geometry w=2.00124e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n57 bsim4va 1 geometry w=1.0047e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p58 bsim4va 1 geometry w=2.0141e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n58 bsim4va 1 geometry w=9.8216e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p59 bsim4va 1 geometry w=2.03196e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n59 bsim4va 1 geometry w=1.0112e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p60 bsim4va 1 geometry w=2.02996e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n60 bsim4va 1 geometry w=1.01191e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p61 bsim4va 1 geometry w=1.99139e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n61 bsim4va 1 geometry w=9.95959e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p62 bsim4va 1 geometry w=1.96828e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n62 bsim4va 1 geometry w=1.00537e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p63 bsim4va 1 geometry w=1.96498e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n63 bsim4va 1 geometry w=9.82694e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p64 bsim4va 1 geometry w=1.9767e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n64 bsim4va 1 geometry w=9.86492e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p65 bsim4va 1 geometry w=1.9872e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n65 bsim4va 1 geometry w=9.82103e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p66 bsim4va 1 geometry w=1.96002e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n66 bsim4va 1 geometry w=9.86051e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p67 bsim4va 1 geometry w=1.96812e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n67 bsim4va 1 geometry w=9.94544e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p68 bsim4va 1 geometry w=1.96204e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n68 bsim4va 1 geometry w=1.01497e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p69 bsim4va 1 geometry w=2.00913e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n69 bsim4va 1 geometry w=9.85942e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p70 bsim4va 1 geometry w=1.98018e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n70 bsim4va 1 geometry w=9.93896e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p71 bsim4va 1 geometry w=1.98913e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n71 bsim4va 1 geometry w=9.84914e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p72 bsim4va 1 geometry w=2.02791e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n72 bsim4va 1 geometry w=1.01972e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p73 bsim4va 1 geometry w=1.99728e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n73 bsim4va 1 geometry w=9.99353e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p74 bsim4va 1 geometry w=1.96687e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n74 bsim4va 1 geometry w=9.84088e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p75 bsim4va 1 geometry w=1.98741e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n75 bsim4va 1 geometry w=9.9059e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p76 bsim4va 1 geometry w=2.02631e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n76 bsim4va 1 geometry w=9.86458e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p77 bsim4va 1 geometry w=1.96185e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n77 bsim4va 1 geometry w=1.01804e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p78 bsim4va 1 geometry w=2.00226e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n78 bsim4va 1 geometry w=9.85864e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p79 bsim4va 1 geometry w=2.00345e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n79 bsim4va 1 geometry w=9.81082e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p80 bsim4va 1 geometry w=2.00225e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n80 bsim4va 1 geometry w=1.01914e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p81 bsim4va 1 geometry w=2.02907e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n81 bsim4va 1 geometry w=1.00785e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p82 bsim4va 1 geometry w=1.98089e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n82 bsim4va 1 geometry w=9.94668e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p83 bsim4va 1 geometry w=1.97336e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n83 bsim4va 1 geometry w=1.01088e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p84 bsim4va 1 geometry w=2.00261e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n84 bsim4va 1 geometry w=1.01116e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p85 bsim4va 1 geometry w=1.98637e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n85 bsim4va 1 geometry w=9.88922e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p86 bsim4va 1 geometry w=2.02492e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n86 bsim4va 1 geometry w=1.0194e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p87 bsim4va 1 geometry w=2.02821e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n87 bsim4va 1 geometry w=1.01224e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p88 bsim4va 1 geometry w=2.02547e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n88 bsim4va 1 geometry w=1.00959e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p89 bsim4va 1 geometry w=1.97814e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n89 bsim4va 1 geometry w=1.00071e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p90 bsim4va 1 geometry w=1.98845e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n90 bsim4va 1 geometry w=9.81159e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p91 bsim4va 1 geometry w=1.96223e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n91 bsim4va 1 geometry w=9.91177e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p92 bsim4va 1 geometry w=1.98073e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n92 bsim4va 1 geometry w=1.0077e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p93 bsim4va 1 geometry w=2.03652e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n93 bsim4va 1 geometry w=9.97889e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p94 bsim4va 1 geometry w=2.03496e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n94 bsim4va 1 geometry w=1.01952e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p95 bsim4va 1 geometry w=2.0364e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n95 bsim4va 1 geometry w=9.94585e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p96 bsim4va 1 geometry w=1.97764e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n96 bsim4va 1 geometry w=9.89074e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p97 bsim4va 1 geometry w=1.97574e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n97 bsim4va 1 geometry w=9.88175e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p98 bsim4va 1 geometry w=2.00993e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n98 bsim4va 1 geometry w=1.01601e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p99 bsim4va 1 geometry w=2.02723e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n99 bsim4va 1 geometry w=9.99179e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p100 bsim4va 1 geometry w=2.01224e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n100 bsim4va 1 geometry w=1.01199e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p101 bsim4va 1 geometry w=1.96678e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n101 bsim4va 1 geometry w=1.00642e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p102 bsim4va 1 geometry w=2.03278e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n102 bsim4va 1 geometry w=1.01129e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p103 bsim4va 1 geometry w=2.02001e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n103 bsim4va 1 geometry w=9.99121e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p104 bsim4va 1 geometry w=1.97428e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n104 bsim4va 1 geometry w=1.01157e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p105 bsim4va 1 geometry w=1.9866e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n105 bsim4va 1 geometry w=1.01203e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p106 bsim4va 1 geometry w=2.03773e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n106 bsim4va 1 geometry w=9.95834e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p107 bsim4va 1 geometry w=1.99211e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n107 bsim4va 1 geometry w=1.01787e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p108 bsim4va 1 geometry w=2.01798e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n108 bsim4va 1 geometry w=9.868e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p109 bsim4va 1 geometry w=1.97016e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n109 bsim4va 1 geometry w=9.86046e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p110 bsim4va 1 geometry w=2.03239e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n110 bsim4va 1 geometry w=1.01226e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p111 bsim4va 1 geometry w=1.97169e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n111 bsim4va 1 geometry w=1.01306e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p112 bsim4va 1 geometry w=2.03842e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n112 bsim4va 1 geometry w=1.00629e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p113 bsim4va 1 geometry w=1.98803e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n113 bsim4va 1 geometry w=1.00195e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p114 bsim4va 1 geometry w=1.97048e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n114 bsim4va 1 geometry w=9.8057e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p115 bsim4va 1 geometry w=2.03767e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n115 bsim4va 1 geometry w=1.00599e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p116 bsim4va 1 geometry w=2.00213e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n116 bsim4va 1 geometry w=1.01734e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p117 bsim4va 1 geometry w=1.9947e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n117 bsim4va 1 geometry w=1.01487e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p118 bsim4va 1 geometry w=2.02609e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n118 bsim4va 1 geometry w=9.88442e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p119 bsim4va 1 geometry w=1.98015e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n119 bsim4va 1 geometry w=9.91719e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p120 bsim4va 1 geometry w=1.97924e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n120 bsim4va 1 geometry w=1.00346e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p121 bsim4va 1 geometry w=1.98075e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n121 bsim4va 1 geometry w=9.96761e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p122 bsim4va 1 geometry w=1.97049e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n122 bsim4va 1 geometry w=1.0164e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p123 bsim4va 1 geometry w=1.9883e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n123 bsim4va 1 geometry w=9.98326e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p124 bsim4va 1 geometry w=2.00667e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n124 bsim4va 1 geometry w=1.01617e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p125 bsim4va 1 geometry w=1.99365e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n125 bsim4va 1 geometry w=1.01671e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p126 bsim4va 1 geometry w=2.00013e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n126 bsim4va 1 geometry w=1.00127e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p127 bsim4va 1 geometry w=2.00188e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n127 bsim4va 1 geometry w=9.80748e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p128 bsim4va 1 geometry w=1.99521e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n128 bsim4va 1 geometry w=9.87324e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p129 bsim4va 1 geometry w=1.96031e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n129 bsim4va 1 geometry w=1.01197e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p130 bsim4va 1 geometry w=1.97379e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n130 bsim4va 1 geometry w=9.9894e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p131 bsim4va 1 geometry w=2.01802e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n131 bsim4va 1 geometry w=1.00226e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p132 bsim4va 1 geometry w=1.98608e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n132 bsim4va 1 geometry w=1.00073e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p133 bsim4va 1 geometry w=2.00444e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n133 bsim4va 1 geometry w=1.01137e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p134 bsim4va 1 geometry w=1.96849e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n134 bsim4va 1 geometry w=1.00241e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p135 bsim4va 1 geometry w=1.97988e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n135 bsim4va 1 geometry w=9.91077e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p136 bsim4va 1 geometry w=2.02178e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n136 bsim4va 1 geometry w=1.00031e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p137 bsim4va 1 geometry w=2.00494e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n137 bsim4va 1 geometry w=1.0104e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p138 bsim4va 1 geometry w=2.033e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n138 bsim4va 1 geometry w=9.9773e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p139 bsim4va 1 geometry w=2.009e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n139 bsim4va 1 geometry w=1.00022e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p140 bsim4va 1 geometry w=2.00097e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n140 bsim4va 1 geometry w=1.00771e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p141 bsim4va 1 geometry w=1.99619e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n141 bsim4va 1 geometry w=1.00133e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p142 bsim4va 1 geometry w=1.99824e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n142 bsim4va 1 geometry w=1.01766e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p143 bsim4va 1 geometry w=2.01594e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n143 bsim4va 1 geometry w=1.01506e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p144 bsim4va 1 geometry w=2.03537e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n144 bsim4va 1 geometry w=9.90384e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p145 bsim4va 1 geometry w=2.00476e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n145 bsim4va 1 geometry w=1.01773e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p146 bsim4va 1 geometry w=2.0272e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n146 bsim4va 1 geometry w=9.85485e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p147 bsim4va 1 geometry w=1.96973e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n147 bsim4va 1 geometry w=9.97685e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p148 bsim4va 1 geometry w=1.9658e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n148 bsim4va 1 geometry w=9.89626e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p149 bsim4va 1 geometry w=1.96585e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n149 bsim4va 1 geometry w=1.00678e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p150 bsim4va 1 geometry w=2.02271e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n150 bsim4va 1 geometry w=1.01588e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p151 bsim4va 1 geometry w=1.97236e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n151 bsim4va 1 geometry w=1.00864e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p152 bsim4va 1 geometry w=2.01282e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n152 bsim4va 1 geometry w=9.85719e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p153 bsim4va 1 geometry w=2.03063e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n153 bsim4va 1 geometry w=1.0187e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p154 bsim4va 1 geometry w=1.97757e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n154 bsim4va 1 geometry w=1.0181e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p155 bsim4va 1 geometry w=1.99186e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n155 bsim4va 1 geometry w=9.9949e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p156 bsim4va 1 geometry w=2.03919e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n156 bsim4va 1 geometry w=1.0133e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p157 bsim4va 1 geometry w=1.97292e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n157 bsim4va 1 geometry w=9.97261e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p158 bsim4va 1 geometry w=2.00125e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n158 bsim4va 1 geometry w=9.93565e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p159 bsim4va 1 geometry w=1.97566e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n159 bsim4va 1 geometry w=9.92741e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p160 bsim4va 1 geometry w=2.01777e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n160 bsim4va 1 geometry w=9.80779e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p161 bsim4va 1 geometry w=2.00432e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n161 bsim4va 1 geometry w=9.97618e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p162 bsim4va 1 geometry w=1.96145e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n162 bsim4va 1 geometry w=9.9326e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p163 bsim4va 1 geometry w=2.00991e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n163 bsim4va 1 geometry w=1.00049e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p164 bsim4va 1 geometry w=1.96514e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n164 bsim4va 1 geometry w=1.0194e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p165 bsim4va 1 geometry w=2.02307e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n165 bsim4va 1 geometry w=1.01887e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p166 bsim4va 1 geometry w=1.96838e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n166 bsim4va 1 geometry w=9.90623e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p167 bsim4va 1 geometry w=1.96317e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n167 bsim4va 1 geometry w=1.01116e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p168 bsim4va 1 geometry w=1.98164e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n168 bsim4va 1 geometry w=9.85182e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p169 bsim4va 1 geometry w=1.99378e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n169 bsim4va 1 geometry w=1.01646e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p170 bsim4va 1 geometry w=2.02552e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n170 bsim4va 1 geometry w=9.90344e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p171 bsim4va 1 geometry w=1.97195e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n171 bsim4va 1 geometry w=1.01677e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p172 bsim4va 1 geometry w=2.00565e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n172 bsim4va 1 geometry w=1.00802e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p173 bsim4va 1 geometry w=1.96716e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n173 bsim4va 1 geometry w=9.82301e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p174 bsim4va 1 geometry w=2.01506e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n174 bsim4va 1 geometry w=9.97013e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p175 bsim4va 1 geometry w=1.96579e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n175 bsim4va 1 geometry w=1.01753e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p176 bsim4va 1 geometry w=2.01076e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n176 bsim4va 1 geometry w=1.01207e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p177 bsim4va 1 geometry w=1.9667e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n177 bsim4va 1 geometry w=1.01425e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p178 bsim4va 1 geometry w=1.96533e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n178 bsim4va 1 geometry w=1.01451e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p179 bsim4va 1 geometry w=1.9963e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n179 bsim4va 1 geometry w=9.93566e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p180 bsim4va 1 geometry w=2.00425e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n180 bsim4va 1 geometry w=1.01707e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p181 bsim4va 1 geometry w=1.98143e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n181 bsim4va 1 geometry w=9.85169e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p182 bsim4va 1 geometry w=2.00215e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n182 bsim4va 1 geometry w=9.89537e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p183 bsim4va 1 geometry w=1.96876e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n183 bsim4va 1 geometry w=9.86458e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p184 bsim4va 1 geometry w=1.96403e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n184 bsim4va 1 geometry w=9.88071e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p185 bsim4va 1 geometry w=1.98496e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n185 bsim4va 1 geometry w=9.922e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p186 bsim4va 1 geometry w=2.02076e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n186 bsim4va 1 geometry w=9.91598e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p187 bsim4va 1 geometry w=2.00001e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n187 bsim4va 1 geometry w=9.87116e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p188 bsim4va 1 geometry w=1.98776e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n188 bsim4va 1 geometry w=9.80727e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p189 bsim4va 1 geometry w=1.98004e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n189 bsim4va 1 geometry w=9.80614e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p190 bsim4va 1 geometry w=2.01865e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n190 bsim4va 1 geometry w=1.00204e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p191 bsim4va 1 geometry w=1.97516e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n191 bsim4va 1 geometry w=9.9899e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p192 bsim4va 1 geometry w=2.03477e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n192 bsim4va 1 geometry w=9.84251e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p193 bsim4va 1 geometry w=2.02551e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n193 bsim4va 1 geometry w=9.97287e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p194 bsim4va 1 geometry w=1.9996e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n194 bsim4va 1 geometry w=1.01338e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p195 bsim4va 1 geometry w=1.99145e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n195 bsim4va 1 geometry w=1.00027e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p196 bsim4va 1 geometry w=2.01502e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n196 bsim4va 1 geometry w=1.0193e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p197 bsim4va 1 geometry w=1.98742e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n197 bsim4va 1 geometry w=1.01329e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p198 bsim4va 1 geometry w=2.01654e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n198 bsim4va 1 geometry w=1.00544e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p199 bsim4va 1 geometry w=1.99238e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n199 bsim4va 1 geometry w=9.93902e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p200 bsim4va 1 geometry w=1.96435e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n200 bsim4va 1 geometry w=9.85193e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p201 bsim4va 1 geometry w=1.96566e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n201 bsim4va 1 geometry w=1.00964e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p202 bsim4va 1 geometry w=1.98045e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n202 bsim4va 1 geometry w=9.8653e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p203 bsim4va 1 geometry w=1.96676e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n203 bsim4va 1 geometry w=1.01365e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p204 bsim4va 1 geometry w=2.02964e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n204 bsim4va 1 geometry w=1.00682e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p205 bsim4va 1 geometry w=1.98255e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n205 bsim4va 1 geometry w=9.89689e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p206 bsim4va 1 geometry w=1.98344e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n206 bsim4va 1 geometry w=9.98378e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p207 bsim4va 1 geometry w=1.9726e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n207 bsim4va 1 geometry w=9.97833e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p208 bsim4va 1 geometry w=1.98106e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n208 bsim4va 1 geometry w=1.01847e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p209 bsim4va 1 geometry w=2.03781e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n209 bsim4va 1 geometry w=1.00188e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p210 bsim4va 1 geometry w=1.97956e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n210 bsim4va 1 geometry w=1.01863e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p211 bsim4va 1 geometry w=1.98476e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n211 bsim4va 1 geometry w=9.94263e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p212 bsim4va 1 geometry w=1.96009e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n212 bsim4va 1 geometry w=9.95265e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p213 bsim4va 1 geometry w=1.99797e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n213 bsim4va 1 geometry w=1.00011e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p214 bsim4va 1 geometry w=1.97608e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n214 bsim4va 1 geometry w=1.00019e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p215 bsim4va 1 geometry w=1.9604e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n215 bsim4va 1 geometry w=9.90567e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p216 bsim4va 1 geometry w=1.96718e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n216 bsim4va 1 geometry w=9.9598e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p217 bsim4va 1 geometry w=1.96333e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n217 bsim4va 1 geometry w=9.809e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p218 bsim4va 1 geometry w=1.98434e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n218 bsim4va 1 geometry w=9.89312e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p219 bsim4va 1 geometry w=2.00685e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n219 bsim4va 1 geometry w=1.00117e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p220 bsim4va 1 geometry w=2.02004e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n220 bsim4va 1 geometry w=1.0063e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p221 bsim4va 1 geometry w=2.01728e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n221 bsim4va 1 geometry w=1.01516e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p222 bsim4va 1 geometry w=1.99116e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n222 bsim4va 1 geometry w=9.93045e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p223 bsim4va 1 geometry w=2.03878e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n223 bsim4va 1 geometry w=9.85979e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p224 bsim4va 1 geometry w=2.01793e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n224 bsim4va 1 geometry w=1.00573e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p225 bsim4va 1 geometry w=1.9635e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n225 bsim4va 1 geometry w=1.01341e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p226 bsim4va 1 geometry w=2.03136e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n226 bsim4va 1 geometry w=1.00509e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p227 bsim4va 1 geometry w=2.01871e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n227 bsim4va 1 geometry w=1.01249e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p228 bsim4va 1 geometry w=1.97114e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n228 bsim4va 1 geometry w=1.00095e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p229 bsim4va 1 geometry w=2.00035e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n229 bsim4va 1 geometry w=1.0134e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p230 bsim4va 1 geometry w=2.02437e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n230 bsim4va 1 geometry w=1.01306e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p231 bsim4va 1 geometry w=2.00672e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n231 bsim4va 1 geometry w=1.01571e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p232 bsim4va 1 geometry w=2.01463e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n232 bsim4va 1 geometry w=1.00773e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p233 bsim4va 1 geometry w=1.9784e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n233 bsim4va 1 geometry w=9.81246e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p234 bsim4va 1 geometry w=1.97065e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n234 bsim4va 1 geometry w=9.94428e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p235 bsim4va 1 geometry w=1.96839e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n235 bsim4va 1 geometry w=1.01343e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p236 bsim4va 1 geometry w=2.00468e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n236 bsim4va 1 geometry w=1.00511e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p237 bsim4va 1 geometry w=2.0101e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n237 bsim4va 1 geometry w=1.00723e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p238 bsim4va 1 geometry w=1.99914e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n238 bsim4va 1 geometry w=9.80133e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p239 bsim4va 1 geometry w=2.02382e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n239 bsim4va 1 geometry w=1.00993e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p240 bsim4va 1 geometry w=2.00024e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n240 bsim4va 1 geometry w=1.00141e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p241 bsim4va 1 geometry w=2.01274e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n241 bsim4va 1 geometry w=9.82642e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p242 bsim4va 1 geometry w=2.01894e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n242 bsim4va 1 geometry w=9.90088e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p243 bsim4va 1 geometry w=1.96596e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n243 bsim4va 1 geometry w=9.90622e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p244 bsim4va 1 geometry w=2.01835e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n244 bsim4va 1 geometry w=9.88209e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p245 bsim4va 1 geometry w=2.01919e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n245 bsim4va 1 geometry w=1.01903e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p246 bsim4va 1 geometry w=1.99952e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n246 bsim4va 1 geometry w=9.95302e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p247 bsim4va 1 geometry w=1.99832e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n247 bsim4va 1 geometry w=1.00735e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p248 bsim4va 1 geometry w=2.02136e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n248 bsim4va 1 geometry w=1.00468e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p249 bsim4va 1 geometry w=2.01142e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n249 bsim4va 1 geometry w=9.83099e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p250 bsim4va 1 geometry w=1.97179e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n250 bsim4va 1 geometry w=9.90158e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p251 bsim4va 1 geometry w=2.01946e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n251 bsim4va 1 geometry w=9.92177e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p252 bsim4va 1 geometry w=2.00542e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n252 bsim4va 1 geometry w=9.80499e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p253 bsim4va 1 geometry w=1.96485e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n253 bsim4va 1 geometry w=9.90751e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p254 bsim4va 1 geometry w=2.01376e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n254 bsim4va 1 geometry w=1.00769e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p255 bsim4va 1 geometry w=2.01406e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n255 bsim4va 1 geometry w=9.91634e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p256 bsim4va 1 geometry w=2.00132e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n256 bsim4va 1 geometry w=9.98587e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p257 bsim4va 1 geometry w=1.99731e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n257 bsim4va 1 geometry w=9.8474e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p258 bsim4va 1 geometry w=2.03149e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n258 bsim4va 1 geometry w=9.8797e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p259 bsim4va 1 geometry w=2.03825e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n259 bsim4va 1 geometry w=1.01745e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p260 bsim4va 1 geometry w=1.9614e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n260 bsim4va 1 geometry w=9.98359e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p261 bsim4va 1 geometry w=2.02559e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n261 bsim4va 1 geometry w=1.01872e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p262 bsim4va 1 geometry w=1.99596e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n262 bsim4va 1 geometry w=9.90746e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p263 bsim4va 1 geometry w=1.97679e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n263 bsim4va 1 geometry w=1.01782e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p264 bsim4va 1 geometry w=1.97686e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n264 bsim4va 1 geometry w=1.00326e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p265 bsim4va 1 geometry w=1.97134e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n265 bsim4va 1 geometry w=1.00096e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p266 bsim4va 1 geometry w=2.03622e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n266 bsim4va 1 geometry w=9.85304e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p267 bsim4va 1 geometry w=2.02562e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n267 bsim4va 1 geometry w=1.00035e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p268 bsim4va 1 geometry w=2.03095e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n268 bsim4va 1 geometry w=1.00813e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p269 bsim4va 1 geometry w=1.97851e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n269 bsim4va 1 geometry w=1.01591e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p270 bsim4va 1 geometry w=1.99889e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n270 bsim4va 1 geometry w=9.80993e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p271 bsim4va 1 geometry w=1.96029e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n271 bsim4va 1 geometry w=9.99668e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p272 bsim4va 1 geometry w=1.99606e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n272 bsim4va 1 geometry w=9.92078e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p273 bsim4va 1 geometry w=1.97126e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n273 bsim4va 1 geometry w=9.93758e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p274 bsim4va 1 geometry w=1.98529e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n274 bsim4va 1 geometry w=1.01361e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p275 bsim4va 1 geometry w=1.96014e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n275 bsim4va 1 geometry w=1.01003e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p276 bsim4va 1 geometry w=2.02713e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n276 bsim4va 1 geometry w=9.84802e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p277 bsim4va 1 geometry w=2.03411e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n277 bsim4va 1 geometry w=1.00852e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p278 bsim4va 1 geometry w=2.03213e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n278 bsim4va 1 geometry w=9.91593e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p279 bsim4va 1 geometry w=1.98978e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n279 bsim4va 1 geometry w=9.95716e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p280 bsim4va 1 geometry w=2.0399e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n280 bsim4va 1 geometry w=1.00357e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p281 bsim4va 1 geometry w=1.98886e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n281 bsim4va 1 geometry w=9.97122e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p282 bsim4va 1 geometry w=1.98201e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n282 bsim4va 1 geometry w=9.81931e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p283 bsim4va 1 geometry w=1.96814e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n283 bsim4va 1 geometry w=1.01339e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p284 bsim4va 1 geometry w=1.98285e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n284 bsim4va 1 geometry w=1.01742e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p285 bsim4va 1 geometry w=1.97995e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n285 bsim4va 1 geometry w=9.90629e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p286 bsim4va 1 geometry w=2.00088e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n286 bsim4va 1 geometry w=9.87594e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p287 bsim4va 1 geometry w=1.98987e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n287 bsim4va 1 geometry w=1.01825e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p288 bsim4va 1 geometry w=2.03074e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n288 bsim4va 1 geometry w=1.01248e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p289 bsim4va 1 geometry w=2.01047e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n289 bsim4va 1 geometry w=1.01654e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p290 bsim4va 1 geometry w=2.03526e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n290 bsim4va 1 geometry w=1.00197e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p291 bsim4va 1 geometry w=2.01757e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n291 bsim4va 1 geometry w=9.81979e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p292 bsim4va 1 geometry w=2.01859e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n292 bsim4va 1 geometry w=9.98034e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p293 bsim4va 1 geometry w=2.02021e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n293 bsim4va 1 geometry w=1.00578e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p294 bsim4va 1 geometry w=1.9829e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n294 bsim4va 1 geometry w=9.81959e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p295 bsim4va 1 geometry w=2.03414e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n295 bsim4va 1 geometry w=9.85092e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p296 bsim4va 1 geometry w=1.99777e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n296 bsim4va 1 geometry w=9.93747e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p297 bsim4va 1 geometry w=1.98382e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n297 bsim4va 1 geometry w=1.00956e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p298 bsim4va 1 geometry w=2.0381e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n298 bsim4va 1 geometry w=9.90407e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p299 bsim4va 1 geometry w=2.01248e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n299 bsim4va 1 geometry w=9.92033e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p300 bsim4va 1 geometry w=2.00459e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n300 bsim4va 1 geometry w=9.95775e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p301 bsim4va 1 geometry w=1.97339e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n301 bsim4va 1 geometry w=9.86466e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p302 bsim4va 1 geometry w=1.97663e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n302 bsim4va 1 geometry w=1.01624e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p303 bsim4va 1 geometry w=1.99977e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n303 bsim4va 1 geometry w=9.88801e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p304 bsim4va 1 geometry w=2.0325e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n304 bsim4va 1 geometry w=1.01986e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p305 bsim4va 1 geometry w=1.996e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n305 bsim4va 1 geometry w=9.85584e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p306 bsim4va 1 geometry w=1.97539e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n306 bsim4va 1 geometry w=9.83629e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p307 bsim4va 1 geometry w=1.98736e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n307 bsim4va 1 geometry w=9.83644e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p308 bsim4va 1 geometry w=1.97913e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n308 bsim4va 1 geometry w=9.90334e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p309 bsim4va 1 geometry w=2.00557e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n309 bsim4va 1 geometry w=1.01549e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p310 bsim4va 1 geometry w=2.01997e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n310 bsim4va 1 geometry w=9.96511e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p311 bsim4va 1 geometry w=1.99311e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n311 bsim4va 1 geometry w=1.00097e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p312 bsim4va 1 geometry w=1.99015e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n312 bsim4va 1 geometry w=9.93528e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p313 bsim4va 1 geometry w=1.96496e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n313 bsim4va 1 geometry w=9.91101e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p314 bsim4va 1 geometry w=2.03741e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n314 bsim4va 1 geometry w=9.85035e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p315 bsim4va 1 geometry w=2.00027e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n315 bsim4va 1 geometry w=1.00519e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p316 bsim4va 1 geometry w=2.02903e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n316 bsim4va 1 geometry w=9.88639e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p317 bsim4va 1 geometry w=1.98168e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n317 bsim4va 1 geometry w=9.89938e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p318 bsim4va 1 geometry w=1.99198e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n318 bsim4va 1 geometry w=9.97834e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p319 bsim4va 1 geometry w=2.03632e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n319 bsim4va 1 geometry w=1.01395e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p320 bsim4va 1 geometry w=2.02983e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n320 bsim4va 1 geometry w=9.80872e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p321 bsim4va 1 geometry w=1.96258e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n321 bsim4va 1 geometry w=1.00838e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p322 bsim4va 1 geometry w=2.03166e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n322 bsim4va 1 geometry w=9.98931e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p323 bsim4va 1 geometry w=2.00697e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n323 bsim4va 1 geometry w=9.80007e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p324 bsim4va 1 geometry w=1.99132e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n324 bsim4va 1 geometry w=1.01707e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p325 bsim4va 1 geometry w=2.02605e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n325 bsim4va 1 geometry w=1.01422e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p326 bsim4va 1 geometry w=2.03778e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n326 bsim4va 1 geometry w=9.89939e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p327 bsim4va 1 geometry w=1.96872e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n327 bsim4va 1 geometry w=9.86175e-07 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p328 bsim4va 1 geometry w=2.00179e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n328 bsim4va 1 geometry w=1.00728e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p329 bsim4va 1 geometry w=2.03532e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n329 bsim4va 1 geometry w=1.00887e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p330 bsim4va 1 geometry w=2.01179e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n330 bsim4va 1 geometry w=1.01059e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p331 bsim4va 1 geometry w=1.99659e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n331 bsim4va 1 geometry w=1.00206e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p332 bsim4va 1 geometry w=1.96316e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n332 bsim4va 1 geometry w=1.01129e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card p333 bsim4va 1 geometry w=1.97861e-06 l=1e-7 parameters type=-1.0 toxe=2.3e-9 vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5 ndep=2.3e17 xj=70e-9 voff=-0.09 nfactor=1.4 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+card n333 bsim4va 1 geometry w=1.0168e-06 l=1e-7 parameters type=1.0 toxe=2.2e-9 vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5 ndep=2.5e17 xj=60e-9 voff=-0.09 nfactor=1.3 eta0=0.03 cgso=0.25e-9 cgdo=0.25e-9
+vdc v 0 1.1
+vpulse in 0 0 1.1 1e-10 5e-11 5e-11 9.5e-10 2e-9
+m p1 n3 in v v
+m n1 n3 in 0 0
+r n3 n4 100
+c n4 0 20e-15
+m p2 n6 n4 v v
+m n2 n6 n4 0 0
+r n6 n7 100
+c n7 0 20e-15
+m p3 n8 n7 v v
+m n3 n8 n7 0 0
+c n8 0 5e-15
+m p4 n9 n7 v v
+m n4 n9 n7 0 0
+c n9 0 5e-15
+m p5 n10 n7 v v
+m n5 n10 n7 0 0
+c n10 0 5e-15
+m p6 n11 n7 v v
+m n6 n11 n7 0 0
+c n11 0 5e-15
+m p7 n12 n7 v v
+m n7 n12 n7 0 0
+c n12 0 5e-15
+m p8 n13 n7 v v
+m n8 n13 n7 0 0
+c n13 0 5e-15
+m p9 n14 n7 v v
+m n9 n14 n7 0 0
+c n14 0 5e-15
+m p10 n15 n7 v v
+m n10 n15 n7 0 0
+c n15 0 5e-15
+m p11 n16 n7 v v
+m n11 n16 n7 0 0
+c n16 0 5e-15
+m p12 n5 n7 v v
+m n12 n5 n7 0 0
+c n5 0 5e-15
+m p13 n18 n4 v v
+m n13 n18 n4 0 0
+r n18 n19 100
+c n19 0 20e-15
+m p14 n20 n19 v v
+m n14 n20 n19 0 0
+c n20 0 5e-15
+m p15 n21 n19 v v
+m n15 n21 n19 0 0
+c n21 0 5e-15
+m p16 n22 n19 v v
+m n16 n22 n19 0 0
+c n22 0 5e-15
+m p17 n23 n19 v v
+m n17 n23 n19 0 0
+c n23 0 5e-15
+m p18 n24 n19 v v
+m n18 n24 n19 0 0
+c n24 0 5e-15
+m p19 n25 n19 v v
+m n19 n25 n19 0 0
+c n25 0 5e-15
+m p20 n26 n19 v v
+m n20 n26 n19 0 0
+c n26 0 5e-15
+m p21 n27 n19 v v
+m n21 n27 n19 0 0
+c n27 0 5e-15
+m p22 n28 n19 v v
+m n22 n28 n19 0 0
+c n28 0 5e-15
+m p23 n17 n19 v v
+m n23 n17 n19 0 0
+c n17 0 5e-15
+m p24 n30 n4 v v
+m n24 n30 n4 0 0
+r n30 n31 100
+c n31 0 20e-15
+m p25 n32 n31 v v
+m n25 n32 n31 0 0
+c n32 0 5e-15
+m p26 n33 n31 v v
+m n26 n33 n31 0 0
+c n33 0 5e-15
+m p27 n34 n31 v v
+m n27 n34 n31 0 0
+c n34 0 5e-15
+m p28 n35 n31 v v
+m n28 n35 n31 0 0
+c n35 0 5e-15
+m p29 n36 n31 v v
+m n29 n36 n31 0 0
+c n36 0 5e-15
+m p30 n37 n31 v v
+m n30 n37 n31 0 0
+c n37 0 5e-15
+m p31 n38 n31 v v
+m n31 n38 n31 0 0
+c n38 0 5e-15
+m p32 n39 n31 v v
+m n32 n39 n31 0 0
+c n39 0 5e-15
+m p33 n40 n31 v v
+m n33 n40 n31 0 0
+c n40 0 5e-15
+m p34 n29 n31 v v
+m n34 n29 n31 0 0
+c n29 0 5e-15
+m p35 n42 n4 v v
+m n35 n42 n4 0 0
+r n42 n43 100
+c n43 0 20e-15
+m p36 n44 n43 v v
+m n36 n44 n43 0 0
+c n44 0 5e-15
+m p37 n45 n43 v v
+m n37 n45 n43 0 0
+c n45 0 5e-15
+m p38 n46 n43 v v
+m n38 n46 n43 0 0
+c n46 0 5e-15
+m p39 n47 n43 v v
+m n39 n47 n43 0 0
+c n47 0 5e-15
+m p40 n48 n43 v v
+m n40 n48 n43 0 0
+c n48 0 5e-15
+m p41 n49 n43 v v
+m n41 n49 n43 0 0
+c n49 0 5e-15
+m p42 n50 n43 v v
+m n42 n50 n43 0 0
+c n50 0 5e-15
+m p43 n51 n43 v v
+m n43 n51 n43 0 0
+c n51 0 5e-15
+m p44 n52 n43 v v
+m n44 n52 n43 0 0
+c n52 0 5e-15
+m p45 n41 n43 v v
+m n45 n41 n43 0 0
+c n41 0 5e-15
+m p46 n54 n4 v v
+m n46 n54 n4 0 0
+r n54 n55 100
+c n55 0 20e-15
+m p47 n56 n55 v v
+m n47 n56 n55 0 0
+c n56 0 5e-15
+m p48 n57 n55 v v
+m n48 n57 n55 0 0
+c n57 0 5e-15
+m p49 n58 n55 v v
+m n49 n58 n55 0 0
+c n58 0 5e-15
+m p50 n59 n55 v v
+m n50 n59 n55 0 0
+c n59 0 5e-15
+m p51 n60 n55 v v
+m n51 n60 n55 0 0
+c n60 0 5e-15
+m p52 n61 n55 v v
+m n52 n61 n55 0 0
+c n61 0 5e-15
+m p53 n62 n55 v v
+m n53 n62 n55 0 0
+c n62 0 5e-15
+m p54 n63 n55 v v
+m n54 n63 n55 0 0
+c n63 0 5e-15
+m p55 n64 n55 v v
+m n55 n64 n55 0 0
+c n64 0 5e-15
+m p56 n53 n55 v v
+m n56 n53 n55 0 0
+c n53 0 5e-15
+m p57 n66 n4 v v
+m n57 n66 n4 0 0
+r n66 n67 100
+c n67 0 20e-15
+m p58 n68 n67 v v
+m n58 n68 n67 0 0
+c n68 0 5e-15
+m p59 n69 n67 v v
+m n59 n69 n67 0 0
+c n69 0 5e-15
+m p60 n70 n67 v v
+m n60 n70 n67 0 0
+c n70 0 5e-15
+m p61 n71 n67 v v
+m n61 n71 n67 0 0
+c n71 0 5e-15
+m p62 n72 n67 v v
+m n62 n72 n67 0 0
+c n72 0 5e-15
+m p63 n73 n67 v v
+m n63 n73 n67 0 0
+c n73 0 5e-15
+m p64 n74 n67 v v
+m n64 n74 n67 0 0
+c n74 0 5e-15
+m p65 n75 n67 v v
+m n65 n75 n67 0 0
+c n75 0 5e-15
+m p66 n76 n67 v v
+m n66 n76 n67 0 0
+c n76 0 5e-15
+m p67 n65 n67 v v
+m n67 n65 n67 0 0
+c n65 0 5e-15
+m p68 n78 n4 v v
+m n68 n78 n4 0 0
+r n78 n79 100
+c n79 0 20e-15
+m p69 n80 n79 v v
+m n69 n80 n79 0 0
+c n80 0 5e-15
+m p70 n81 n79 v v
+m n70 n81 n79 0 0
+c n81 0 5e-15
+m p71 n82 n79 v v
+m n71 n82 n79 0 0
+c n82 0 5e-15
+m p72 n83 n79 v v
+m n72 n83 n79 0 0
+c n83 0 5e-15
+m p73 n84 n79 v v
+m n73 n84 n79 0 0
+c n84 0 5e-15
+m p74 n85 n79 v v
+m n74 n85 n79 0 0
+c n85 0 5e-15
+m p75 n86 n79 v v
+m n75 n86 n79 0 0
+c n86 0 5e-15
+m p76 n87 n79 v v
+m n76 n87 n79 0 0
+c n87 0 5e-15
+m p77 n88 n79 v v
+m n77 n88 n79 0 0
+c n88 0 5e-15
+m p78 n77 n79 v v
+m n78 n77 n79 0 0
+c n77 0 5e-15
+m p79 n90 n4 v v
+m n79 n90 n4 0 0
+r n90 n91 100
+c n91 0 20e-15
+m p80 n92 n91 v v
+m n80 n92 n91 0 0
+c n92 0 5e-15
+m p81 n93 n91 v v
+m n81 n93 n91 0 0
+c n93 0 5e-15
+m p82 n94 n91 v v
+m n82 n94 n91 0 0
+c n94 0 5e-15
+m p83 n95 n91 v v
+m n83 n95 n91 0 0
+c n95 0 5e-15
+m p84 n96 n91 v v
+m n84 n96 n91 0 0
+c n96 0 5e-15
+m p85 n97 n91 v v
+m n85 n97 n91 0 0
+c n97 0 5e-15
+m p86 n98 n91 v v
+m n86 n98 n91 0 0
+c n98 0 5e-15
+m p87 n99 n91 v v
+m n87 n99 n91 0 0
+c n99 0 5e-15
+m p88 n100 n91 v v
+m n88 n100 n91 0 0
+c n100 0 5e-15
+m p89 n89 n91 v v
+m n89 n89 n91 0 0
+c n89 0 5e-15
+m p90 n102 n4 v v
+m n90 n102 n4 0 0
+r n102 n103 100
+c n103 0 20e-15
+m p91 n104 n103 v v
+m n91 n104 n103 0 0
+c n104 0 5e-15
+m p92 n105 n103 v v
+m n92 n105 n103 0 0
+c n105 0 5e-15
+m p93 n106 n103 v v
+m n93 n106 n103 0 0
+c n106 0 5e-15
+m p94 n107 n103 v v
+m n94 n107 n103 0 0
+c n107 0 5e-15
+m p95 n108 n103 v v
+m n95 n108 n103 0 0
+c n108 0 5e-15
+m p96 n109 n103 v v
+m n96 n109 n103 0 0
+c n109 0 5e-15
+m p97 n110 n103 v v
+m n97 n110 n103 0 0
+c n110 0 5e-15
+m p98 n111 n103 v v
+m n98 n111 n103 0 0
+c n111 0 5e-15
+m p99 n112 n103 v v
+m n99 n112 n103 0 0
+c n112 0 5e-15
+m p100 n101 n103 v v
+m n100 n101 n103 0 0
+c n101 0 5e-15
+m p101 n113 n4 v v
+m n101 n113 n4 0 0
+r n113 n114 100
+c n114 0 20e-15
+m p102 n115 n114 v v
+m n102 n115 n114 0 0
+c n115 0 5e-15
+m p103 n116 n114 v v
+m n103 n116 n114 0 0
+c n116 0 5e-15
+m p104 n117 n114 v v
+m n104 n117 n114 0 0
+c n117 0 5e-15
+m p105 n118 n114 v v
+m n105 n118 n114 0 0
+c n118 0 5e-15
+m p106 n119 n114 v v
+m n106 n119 n114 0 0
+c n119 0 5e-15
+m p107 n120 n114 v v
+m n107 n120 n114 0 0
+c n120 0 5e-15
+m p108 n121 n114 v v
+m n108 n121 n114 0 0
+c n121 0 5e-15
+m p109 n122 n114 v v
+m n109 n122 n114 0 0
+c n122 0 5e-15
+m p110 n123 n114 v v
+m n110 n123 n114 0 0
+c n123 0 5e-15
+m p111 out1 n114 v v
+m n111 out1 n114 0 0
+c out1 0 5e-15
+m p112 n125 in v v
+m n112 n125 in 0 0
+r n125 n126 100
+c n126 0 20e-15
+m p113 n128 n126 v v
+m n113 n128 n126 0 0
+r n128 n129 100
+c n129 0 20e-15
+m p114 n130 n129 v v
+m n114 n130 n129 0 0
+c n130 0 5e-15
+m p115 n131 n129 v v
+m n115 n131 n129 0 0
+c n131 0 5e-15
+m p116 n132 n129 v v
+m n116 n132 n129 0 0
+c n132 0 5e-15
+m p117 n133 n129 v v
+m n117 n133 n129 0 0
+c n133 0 5e-15
+m p118 n134 n129 v v
+m n118 n134 n129 0 0
+c n134 0 5e-15
+m p119 n135 n129 v v
+m n119 n135 n129 0 0
+c n135 0 5e-15
+m p120 n136 n129 v v
+m n120 n136 n129 0 0
+c n136 0 5e-15
+m p121 n137 n129 v v
+m n121 n137 n129 0 0
+c n137 0 5e-15
+m p122 n138 n129 v v
+m n122 n138 n129 0 0
+c n138 0 5e-15
+m p123 n127 n129 v v
+m n123 n127 n129 0 0
+c n127 0 5e-15
+m p124 n140 n126 v v
+m n124 n140 n126 0 0
+r n140 n141 100
+c n141 0 20e-15
+m p125 n142 n141 v v
+m n125 n142 n141 0 0
+c n142 0 5e-15
+m p126 n143 n141 v v
+m n126 n143 n141 0 0
+c n143 0 5e-15
+m p127 n144 n141 v v
+m n127 n144 n141 0 0
+c n144 0 5e-15
+m p128 n145 n141 v v
+m n128 n145 n141 0 0
+c n145 0 5e-15
+m p129 n146 n141 v v
+m n129 n146 n141 0 0
+c n146 0 5e-15
+m p130 n147 n141 v v
+m n130 n147 n141 0 0
+c n147 0 5e-15
+m p131 n148 n141 v v
+m n131 n148 n141 0 0
+c n148 0 5e-15
+m p132 n149 n141 v v
+m n132 n149 n141 0 0
+c n149 0 5e-15
+m p133 n150 n141 v v
+m n133 n150 n141 0 0
+c n150 0 5e-15
+m p134 n139 n141 v v
+m n134 n139 n141 0 0
+c n139 0 5e-15
+m p135 n152 n126 v v
+m n135 n152 n126 0 0
+r n152 n153 100
+c n153 0 20e-15
+m p136 n154 n153 v v
+m n136 n154 n153 0 0
+c n154 0 5e-15
+m p137 n155 n153 v v
+m n137 n155 n153 0 0
+c n155 0 5e-15
+m p138 n156 n153 v v
+m n138 n156 n153 0 0
+c n156 0 5e-15
+m p139 n157 n153 v v
+m n139 n157 n153 0 0
+c n157 0 5e-15
+m p140 n158 n153 v v
+m n140 n158 n153 0 0
+c n158 0 5e-15
+m p141 n159 n153 v v
+m n141 n159 n153 0 0
+c n159 0 5e-15
+m p142 n160 n153 v v
+m n142 n160 n153 0 0
+c n160 0 5e-15
+m p143 n161 n153 v v
+m n143 n161 n153 0 0
+c n161 0 5e-15
+m p144 n162 n153 v v
+m n144 n162 n153 0 0
+c n162 0 5e-15
+m p145 n151 n153 v v
+m n145 n151 n153 0 0
+c n151 0 5e-15
+m p146 n164 n126 v v
+m n146 n164 n126 0 0
+r n164 n165 100
+c n165 0 20e-15
+m p147 n166 n165 v v
+m n147 n166 n165 0 0
+c n166 0 5e-15
+m p148 n167 n165 v v
+m n148 n167 n165 0 0
+c n167 0 5e-15
+m p149 n168 n165 v v
+m n149 n168 n165 0 0
+c n168 0 5e-15
+m p150 n169 n165 v v
+m n150 n169 n165 0 0
+c n169 0 5e-15
+m p151 n170 n165 v v
+m n151 n170 n165 0 0
+c n170 0 5e-15
+m p152 n171 n165 v v
+m n152 n171 n165 0 0
+c n171 0 5e-15
+m p153 n172 n165 v v
+m n153 n172 n165 0 0
+c n172 0 5e-15
+m p154 n173 n165 v v
+m n154 n173 n165 0 0
+c n173 0 5e-15
+m p155 n174 n165 v v
+m n155 n174 n165 0 0
+c n174 0 5e-15
+m p156 n163 n165 v v
+m n156 n163 n165 0 0
+c n163 0 5e-15
+m p157 n176 n126 v v
+m n157 n176 n126 0 0
+r n176 n177 100
+c n177 0 20e-15
+m p158 n178 n177 v v
+m n158 n178 n177 0 0
+c n178 0 5e-15
+m p159 n179 n177 v v
+m n159 n179 n177 0 0
+c n179 0 5e-15
+m p160 n180 n177 v v
+m n160 n180 n177 0 0
+c n180 0 5e-15
+m p161 n181 n177 v v
+m n161 n181 n177 0 0
+c n181 0 5e-15
+m p162 n182 n177 v v
+m n162 n182 n177 0 0
+c n182 0 5e-15
+m p163 n183 n177 v v
+m n163 n183 n177 0 0
+c n183 0 5e-15
+m p164 n184 n177 v v
+m n164 n184 n177 0 0
+c n184 0 5e-15
+m p165 n185 n177 v v
+m n165 n185 n177 0 0
+c n185 0 5e-15
+m p166 n186 n177 v v
+m n166 n186 n177 0 0
+c n186 0 5e-15
+m p167 n175 n177 v v
+m n167 n175 n177 0 0
+c n175 0 5e-15
+m p168 n188 n126 v v
+m n168 n188 n126 0 0
+r n188 n189 100
+c n189 0 20e-15
+m p169 n190 n189 v v
+m n169 n190 n189 0 0
+c n190 0 5e-15
+m p170 n191 n189 v v
+m n170 n191 n189 0 0
+c n191 0 5e-15
+m p171 n192 n189 v v
+m n171 n192 n189 0 0
+c n192 0 5e-15
+m p172 n193 n189 v v
+m n172 n193 n189 0 0
+c n193 0 5e-15
+m p173 n194 n189 v v
+m n173 n194 n189 0 0
+c n194 0 5e-15
+m p174 n195 n189 v v
+m n174 n195 n189 0 0
+c n195 0 5e-15
+m p175 n196 n189 v v
+m n175 n196 n189 0 0
+c n196 0 5e-15
+m p176 n197 n189 v v
+m n176 n197 n189 0 0
+c n197 0 5e-15
+m p177 n198 n189 v v
+m n177 n198 n189 0 0
+c n198 0 5e-15
+m p178 n187 n189 v v
+m n178 n187 n189 0 0
+c n187 0 5e-15
+m p179 n200 n126 v v
+m n179 n200 n126 0 0
+r n200 n201 100
+c n201 0 20e-15
+m p180 n202 n201 v v
+m n180 n202 n201 0 0
+c n202 0 5e-15
+m p181 n203 n201 v v
+m n181 n203 n201 0 0
+c n203 0 5e-15
+m p182 n204 n201 v v
+m n182 n204 n201 0 0
+c n204 0 5e-15
+m p183 n205 n201 v v
+m n183 n205 n201 0 0
+c n205 0 5e-15
+m p184 n206 n201 v v
+m n184 n206 n201 0 0
+c n206 0 5e-15
+m p185 n207 n201 v v
+m n185 n207 n201 0 0
+c n207 0 5e-15
+m p186 n208 n201 v v
+m n186 n208 n201 0 0
+c n208 0 5e-15
+m p187 n209 n201 v v
+m n187 n209 n201 0 0
+c n209 0 5e-15
+m p188 n210 n201 v v
+m n188 n210 n201 0 0
+c n210 0 5e-15
+m p189 n199 n201 v v
+m n189 n199 n201 0 0
+c n199 0 5e-15
+m p190 n212 n126 v v
+m n190 n212 n126 0 0
+r n212 n213 100
+c n213 0 20e-15
+m p191 n214 n213 v v
+m n191 n214 n213 0 0
+c n214 0 5e-15
+m p192 n215 n213 v v
+m n192 n215 n213 0 0
+c n215 0 5e-15
+m p193 n216 n213 v v
+m n193 n216 n213 0 0
+c n216 0 5e-15
+m p194 n217 n213 v v
+m n194 n217 n213 0 0
+c n217 0 5e-15
+m p195 n218 n213 v v
+m n195 n218 n213 0 0
+c n218 0 5e-15
+m p196 n219 n213 v v
+m n196 n219 n213 0 0
+c n219 0 5e-15
+m p197 n220 n213 v v
+m n197 n220 n213 0 0
+c n220 0 5e-15
+m p198 n221 n213 v v
+m n198 n221 n213 0 0
+c n221 0 5e-15
+m p199 n222 n213 v v
+m n199 n222 n213 0 0
+c n222 0 5e-15
+m p200 n211 n213 v v
+m n200 n211 n213 0 0
+c n211 0 5e-15
+m p201 n224 n126 v v
+m n201 n224 n126 0 0
+r n224 n225 100
+c n225 0 20e-15
+m p202 n226 n225 v v
+m n202 n226 n225 0 0
+c n226 0 5e-15
+m p203 n227 n225 v v
+m n203 n227 n225 0 0
+c n227 0 5e-15
+m p204 n228 n225 v v
+m n204 n228 n225 0 0
+c n228 0 5e-15
+m p205 n229 n225 v v
+m n205 n229 n225 0 0
+c n229 0 5e-15
+m p206 n230 n225 v v
+m n206 n230 n225 0 0
+c n230 0 5e-15
+m p207 n231 n225 v v
+m n207 n231 n225 0 0
+c n231 0 5e-15
+m p208 n232 n225 v v
+m n208 n232 n225 0 0
+c n232 0 5e-15
+m p209 n233 n225 v v
+m n209 n233 n225 0 0
+c n233 0 5e-15
+m p210 n234 n225 v v
+m n210 n234 n225 0 0
+c n234 0 5e-15
+m p211 n223 n225 v v
+m n211 n223 n225 0 0
+c n223 0 5e-15
+m p212 n235 n126 v v
+m n212 n235 n126 0 0
+r n235 n236 100
+c n236 0 20e-15
+m p213 n237 n236 v v
+m n213 n237 n236 0 0
+c n237 0 5e-15
+m p214 n238 n236 v v
+m n214 n238 n236 0 0
+c n238 0 5e-15
+m p215 n239 n236 v v
+m n215 n239 n236 0 0
+c n239 0 5e-15
+m p216 n240 n236 v v
+m n216 n240 n236 0 0
+c n240 0 5e-15
+m p217 n241 n236 v v
+m n217 n241 n236 0 0
+c n241 0 5e-15
+m p218 n242 n236 v v
+m n218 n242 n236 0 0
+c n242 0 5e-15
+m p219 n243 n236 v v
+m n219 n243 n236 0 0
+c n243 0 5e-15
+m p220 n244 n236 v v
+m n220 n244 n236 0 0
+c n244 0 5e-15
+m p221 n245 n236 v v
+m n221 n245 n236 0 0
+c n245 0 5e-15
+m p222 out2 n236 v v
+m n222 out2 n236 0 0
+c out2 0 5e-15
+m p223 n247 in v v
+m n223 n247 in 0 0
+r n247 n248 100
+c n248 0 20e-15
+m p224 n250 n248 v v
+m n224 n250 n248 0 0
+r n250 n251 100
+c n251 0 20e-15
+m p225 n252 n251 v v
+m n225 n252 n251 0 0
+c n252 0 5e-15
+m p226 n253 n251 v v
+m n226 n253 n251 0 0
+c n253 0 5e-15
+m p227 n254 n251 v v
+m n227 n254 n251 0 0
+c n254 0 5e-15
+m p228 n255 n251 v v
+m n228 n255 n251 0 0
+c n255 0 5e-15
+m p229 n256 n251 v v
+m n229 n256 n251 0 0
+c n256 0 5e-15
+m p230 n257 n251 v v
+m n230 n257 n251 0 0
+c n257 0 5e-15
+m p231 n258 n251 v v
+m n231 n258 n251 0 0
+c n258 0 5e-15
+m p232 n259 n251 v v
+m n232 n259 n251 0 0
+c n259 0 5e-15
+m p233 n260 n251 v v
+m n233 n260 n251 0 0
+c n260 0 5e-15
+m p234 n249 n251 v v
+m n234 n249 n251 0 0
+c n249 0 5e-15
+m p235 n262 n248 v v
+m n235 n262 n248 0 0
+r n262 n263 100
+c n263 0 20e-15
+m p236 n264 n263 v v
+m n236 n264 n263 0 0
+c n264 0 5e-15
+m p237 n265 n263 v v
+m n237 n265 n263 0 0
+c n265 0 5e-15
+m p238 n266 n263 v v
+m n238 n266 n263 0 0
+c n266 0 5e-15
+m p239 n267 n263 v v
+m n239 n267 n263 0 0
+c n267 0 5e-15
+m p240 n268 n263 v v
+m n240 n268 n263 0 0
+c n268 0 5e-15
+m p241 n269 n263 v v
+m n241 n269 n263 0 0
+c n269 0 5e-15
+m p242 n270 n263 v v
+m n242 n270 n263 0 0
+c n270 0 5e-15
+m p243 n271 n263 v v
+m n243 n271 n263 0 0
+c n271 0 5e-15
+m p244 n272 n263 v v
+m n244 n272 n263 0 0
+c n272 0 5e-15
+m p245 n261 n263 v v
+m n245 n261 n263 0 0
+c n261 0 5e-15
+m p246 n274 n248 v v
+m n246 n274 n248 0 0
+r n274 n275 100
+c n275 0 20e-15
+m p247 n276 n275 v v
+m n247 n276 n275 0 0
+c n276 0 5e-15
+m p248 n277 n275 v v
+m n248 n277 n275 0 0
+c n277 0 5e-15
+m p249 n278 n275 v v
+m n249 n278 n275 0 0
+c n278 0 5e-15
+m p250 n279 n275 v v
+m n250 n279 n275 0 0
+c n279 0 5e-15
+m p251 n280 n275 v v
+m n251 n280 n275 0 0
+c n280 0 5e-15
+m p252 n281 n275 v v
+m n252 n281 n275 0 0
+c n281 0 5e-15
+m p253 n282 n275 v v
+m n253 n282 n275 0 0
+c n282 0 5e-15
+m p254 n283 n275 v v
+m n254 n283 n275 0 0
+c n283 0 5e-15
+m p255 n284 n275 v v
+m n255 n284 n275 0 0
+c n284 0 5e-15
+m p256 n273 n275 v v
+m n256 n273 n275 0 0
+c n273 0 5e-15
+m p257 n286 n248 v v
+m n257 n286 n248 0 0
+r n286 n287 100
+c n287 0 20e-15
+m p258 n288 n287 v v
+m n258 n288 n287 0 0
+c n288 0 5e-15
+m p259 n289 n287 v v
+m n259 n289 n287 0 0
+c n289 0 5e-15
+m p260 n290 n287 v v
+m n260 n290 n287 0 0
+c n290 0 5e-15
+m p261 n291 n287 v v
+m n261 n291 n287 0 0
+c n291 0 5e-15
+m p262 n292 n287 v v
+m n262 n292 n287 0 0
+c n292 0 5e-15
+m p263 n293 n287 v v
+m n263 n293 n287 0 0
+c n293 0 5e-15
+m p264 n294 n287 v v
+m n264 n294 n287 0 0
+c n294 0 5e-15
+m p265 n295 n287 v v
+m n265 n295 n287 0 0
+c n295 0 5e-15
+m p266 n296 n287 v v
+m n266 n296 n287 0 0
+c n296 0 5e-15
+m p267 n285 n287 v v
+m n267 n285 n287 0 0
+c n285 0 5e-15
+m p268 n298 n248 v v
+m n268 n298 n248 0 0
+r n298 n299 100
+c n299 0 20e-15
+m p269 n300 n299 v v
+m n269 n300 n299 0 0
+c n300 0 5e-15
+m p270 n301 n299 v v
+m n270 n301 n299 0 0
+c n301 0 5e-15
+m p271 n302 n299 v v
+m n271 n302 n299 0 0
+c n302 0 5e-15
+m p272 n303 n299 v v
+m n272 n303 n299 0 0
+c n303 0 5e-15
+m p273 n304 n299 v v
+m n273 n304 n299 0 0
+c n304 0 5e-15
+m p274 n305 n299 v v
+m n274 n305 n299 0 0
+c n305 0 5e-15
+m p275 n306 n299 v v
+m n275 n306 n299 0 0
+c n306 0 5e-15
+m p276 n307 n299 v v
+m n276 n307 n299 0 0
+c n307 0 5e-15
+m p277 n308 n299 v v
+m n277 n308 n299 0 0
+c n308 0 5e-15
+m p278 n297 n299 v v
+m n278 n297 n299 0 0
+c n297 0 5e-15
+m p279 n310 n248 v v
+m n279 n310 n248 0 0
+r n310 n311 100
+c n311 0 20e-15
+m p280 n312 n311 v v
+m n280 n312 n311 0 0
+c n312 0 5e-15
+m p281 n313 n311 v v
+m n281 n313 n311 0 0
+c n313 0 5e-15
+m p282 n314 n311 v v
+m n282 n314 n311 0 0
+c n314 0 5e-15
+m p283 n315 n311 v v
+m n283 n315 n311 0 0
+c n315 0 5e-15
+m p284 n316 n311 v v
+m n284 n316 n311 0 0
+c n316 0 5e-15
+m p285 n317 n311 v v
+m n285 n317 n311 0 0
+c n317 0 5e-15
+m p286 n318 n311 v v
+m n286 n318 n311 0 0
+c n318 0 5e-15
+m p287 n319 n311 v v
+m n287 n319 n311 0 0
+c n319 0 5e-15
+m p288 n320 n311 v v
+m n288 n320 n311 0 0
+c n320 0 5e-15
+m p289 n309 n311 v v
+m n289 n309 n311 0 0
+c n309 0 5e-15
+m p290 n322 n248 v v
+m n290 n322 n248 0 0
+r n322 n323 100
+c n323 0 20e-15
+m p291 n324 n323 v v
+m n291 n324 n323 0 0
+c n324 0 5e-15
+m p292 n325 n323 v v
+m n292 n325 n323 0 0
+c n325 0 5e-15
+m p293 n326 n323 v v
+m n293 n326 n323 0 0
+c n326 0 5e-15
+m p294 n327 n323 v v
+m n294 n327 n323 0 0
+c n327 0 5e-15
+m p295 n328 n323 v v
+m n295 n328 n323 0 0
+c n328 0 5e-15
+m p296 n329 n323 v v
+m n296 n329 n323 0 0
+c n329 0 5e-15
+m p297 n330 n323 v v
+m n297 n330 n323 0 0
+c n330 0 5e-15
+m p298 n331 n323 v v
+m n298 n331 n323 0 0
+c n331 0 5e-15
+m p299 n332 n323 v v
+m n299 n332 n323 0 0
+c n332 0 5e-15
+m p300 n321 n323 v v
+m n300 n321 n323 0 0
+c n321 0 5e-15
+m p301 n334 n248 v v
+m n301 n334 n248 0 0
+r n334 n335 100
+c n335 0 20e-15
+m p302 n336 n335 v v
+m n302 n336 n335 0 0
+c n336 0 5e-15
+m p303 n337 n335 v v
+m n303 n337 n335 0 0
+c n337 0 5e-15
+m p304 n338 n335 v v
+m n304 n338 n335 0 0
+c n338 0 5e-15
+m p305 n339 n335 v v
+m n305 n339 n335 0 0
+c n339 0 5e-15
+m p306 n340 n335 v v
+m n306 n340 n335 0 0
+c n340 0 5e-15
+m p307 n341 n335 v v
+m n307 n341 n335 0 0
+c n341 0 5e-15
+m p308 n342 n335 v v
+m n308 n342 n335 0 0
+c n342 0 5e-15
+m p309 n343 n335 v v
+m n309 n343 n335 0 0
+c n343 0 5e-15
+m p310 n344 n335 v v
+m n310 n344 n335 0 0
+c n344 0 5e-15
+m p311 n333 n335 v v
+m n311 n333 n335 0 0
+c n333 0 5e-15
+m p312 n346 n248 v v
+m n312 n346 n248 0 0
+r n346 n347 100
+c n347 0 20e-15
+m p313 n348 n347 v v
+m n313 n348 n347 0 0
+c n348 0 5e-15
+m p314 n349 n347 v v
+m n314 n349 n347 0 0
+c n349 0 5e-15
+m p315 n350 n347 v v
+m n315 n350 n347 0 0
+c n350 0 5e-15
+m p316 n351 n347 v v
+m n316 n351 n347 0 0
+c n351 0 5e-15
+m p317 n352 n347 v v
+m n317 n352 n347 0 0
+c n352 0 5e-15
+m p318 n353 n347 v v
+m n318 n353 n347 0 0
+c n353 0 5e-15
+m p319 n354 n347 v v
+m n319 n354 n347 0 0
+c n354 0 5e-15
+m p320 n355 n347 v v
+m n320 n355 n347 0 0
+c n355 0 5e-15
+m p321 n356 n347 v v
+m n321 n356 n347 0 0
+c n356 0 5e-15
+m p322 n345 n347 v v
+m n322 n345 n347 0 0
+c n345 0 5e-15
+m p323 n357 n248 v v
+m n323 n357 n248 0 0
+r n357 n358 100
+c n358 0 20e-15
+m p324 n359 n358 v v
+m n324 n359 n358 0 0
+c n359 0 5e-15
+m p325 n360 n358 v v
+m n325 n360 n358 0 0
+c n360 0 5e-15
+m p326 n361 n358 v v
+m n326 n361 n358 0 0
+c n361 0 5e-15
+m p327 n362 n358 v v
+m n327 n362 n358 0 0
+c n362 0 5e-15
+m p328 n363 n358 v v
+m n328 n363 n358 0 0
+c n363 0 5e-15
+m p329 n364 n358 v v
+m n329 n364 n358 0 0
+c n364 0 5e-15
+m p330 n365 n358 v v
+m n330 n365 n358 0 0
+c n365 0 5e-15
+m p331 n366 n358 v v
+m n331 n366 n358 0 0
+c n366 0 5e-15
+m p332 n367 n358 v v
+m n332 n367 n358 0 0
+c n367 0 5e-15
+m p333 out3 n358 v v
+m n333 out3 n358 0 0
+c out3 0 5e-15
+tran 1e-11 2.4e-9
+watch out1 out3 n3 n4 n5 n6

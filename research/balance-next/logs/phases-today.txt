@@ -1,0 +1,110 @@
+build-periodic b1cfc62a with marks.py, one thread, the least of several runs a phase, a machine at work (load 19 to 24)
+hb_amplifier_100000.sp threads 1, the least of 4: Minstr, ms
+hb_amplifier_100000.sp threads 1, the least of 3
+init                      155.1 Mi     79.38 ms
+other                      25.0 Mi     17.64 ms
+r sources                   0.1 Mi      0.03 ms
+r evaluate               5459.4 Mi    908.64 ms
+r limited                   0.0 Mi      0.01 ms
+r assemble                360.8 Mi    448.47 ms
+r C and q                 178.2 Mi    205.93 ms
+r derive                  797.8 Mi     96.99 ms
+r rhs                      80.9 Mi     65.76 ms
+p mean                    318.0 Mi     78.83 ms
+p fill                    284.8 Mi    335.70 ms
+p order                    48.7 Mi      4.87 ms
+p factor                  591.6 Mi    646.90 ms
+k other                   781.5 Mi    360.04 ms
+k forward                1795.2 Mi    240.07 ms
+k solve                   531.3 Mi    836.43 ms
+k inverse                1810.7 Mi    316.16 ms
+k G v                     276.4 Mi    499.53 ms
+k C v                     150.9 Mi    264.55 ms
+k derive                 1769.0 Mi    133.83 ms
+k arnoldi                 552.9 Mi    223.33 ms
+a accept                  818.5 Mi    301.37 ms
+c period in time         9211.9 Mi   1551.20 ms
+c judge                   839.1 Mi     79.67 ms
+publish                   351.4 Mi     59.38 ms
+whole                   27189.3 Mi   9090.74 ms
+hb_amplifier_10000.sp threads 1, the least of 7
+init                       15.6 Mi     12.02 ms
+other                       2.6 Mi      2.16 ms
+r sources                   0.1 Mi      0.02 ms
+r evaluate                545.9 Mi     79.36 ms
+r limited                   0.0 Mi      0.01 ms
+r assemble                 36.1 Mi     28.03 ms
+r C and q                  17.8 Mi     10.69 ms
+r derive                   79.8 Mi      7.67 ms
+r rhs                       8.1 Mi      1.71 ms
+p mean                     31.8 Mi      7.82 ms
+p fill                     28.5 Mi      5.65 ms
+p order                     4.9 Mi      0.48 ms
+p factor                   59.2 Mi     48.00 ms
+k other                    78.2 Mi     14.26 ms
+k forward                 179.7 Mi     19.25 ms
+k solve                    53.1 Mi     51.45 ms
+k inverse                 181.2 Mi     18.82 ms
+k G v                      27.7 Mi     25.91 ms
+k C v                      15.1 Mi     13.76 ms
+k derive                  177.1 Mi     15.22 ms
+k arnoldi                  55.4 Mi      8.47 ms
+a accept                   81.9 Mi     17.28 ms
+c period in time          930.0 Mi    100.14 ms
+c judge                    84.0 Mi      9.64 ms
+publish                    35.3 Mi      4.49 ms
+whole                    2729.2 Mi    512.17 ms
+hb_amplifier_10000.sp threads 4, the least of 5
+init                       12.8 Mi     10.33 ms
+other                       2.2 Mi      1.96 ms
+r sources                   0.1 Mi      0.03 ms
+r evaluate                137.5 Mi     35.65 ms
+r limited                   0.0 Mi      0.01 ms
+r assemble                 10.8 Mi     17.96 ms
+r C and q                   9.2 Mi      8.93 ms
+r derive                   20.9 Mi      4.59 ms
+r rhs                       8.1 Mi      1.93 ms
+p mean                     31.8 Mi      7.77 ms
+p fill                     28.5 Mi      5.62 ms
+p order                     4.9 Mi      0.48 ms
+p factor                   59.2 Mi     45.78 ms
+k other                    78.2 Mi     14.16 ms
+k forward                  45.1 Mi     11.91 ms
+k solve                    53.1 Mi     52.17 ms
+k inverse                  45.5 Mi     11.69 ms
+k G v                      25.2 Mi     27.97 ms
+k C v                      13.7 Mi     12.80 ms
+k derive                   44.4 Mi      8.30 ms
+k arnoldi                  55.4 Mi      8.31 ms
+a accept                   81.9 Mi     16.86 ms
+c period in time          545.2 Mi     57.13 ms
+c judge                    84.0 Mi      8.75 ms
+publish                    35.3 Mi      4.00 ms
+whole                    1433.0 Mi    386.38 ms
+hb_amplifier_100000.sp threads 4, the least of 3
+init                      117.2 Mi     63.17 ms
+other                      18.6 Mi     16.30 ms
+r sources                   0.1 Mi      0.03 ms
+r evaluate               1365.5 Mi    447.68 ms
+r limited                   0.0 Mi      0.01 ms
+r assemble                 70.0 Mi    199.94 ms
+r C and q                  44.6 Mi    102.31 ms
+r derive                  207.9 Mi     38.21 ms
+r rhs                      80.9 Mi     27.86 ms
+p mean                    318.0 Mi     75.86 ms
+p fill                    284.8 Mi    334.90 ms
+p order                    48.7 Mi      5.01 ms
+p factor                  591.6 Mi    562.24 ms
+k other                   781.5 Mi    187.92 ms
+k forward                 448.5 Mi     69.05 ms
+k solve                   531.3 Mi    703.93 ms
+k inverse                 452.4 Mi     90.74 ms
+k G v                     251.5 Mi    467.04 ms
+k C v                     136.8 Mi    214.90 ms
+k derive                  441.9 Mi     60.02 ms
+k arnoldi                 552.9 Mi    310.07 ms
+a accept                  818.5 Mi    220.35 ms
+c period in time         5159.9 Mi    755.72 ms
+c judge                   839.1 Mi     79.11 ms
+publish                   351.4 Mi     56.12 ms
+whole                   13914.1 Mi   5928.13 ms

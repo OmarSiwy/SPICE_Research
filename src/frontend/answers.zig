@@ -54,6 +54,8 @@ pub const Answers = struct {
     rows: std.ArrayList(Row) = .empty,
     /// Why the engine did not run the first query it refused.
     refusal: ?run.Refusal = null,
+    /// What became of the circuit's elements in the first run that had equal ones once.
+    folded: ?run.Sizes = null,
     /// What the `.save` cards name, and whether that is beside all the rest.
     saved: []savings.Saved,
     all: bool,
@@ -113,6 +115,7 @@ pub const Answers = struct {
     pub fn take(answers: *Answers, others: Answers) Allocator.Error!void {
         const arena = answers.arena;
         answers.refusal = answers.refusal orelse others.refusal;
+        answers.folded = answers.folded orelse others.folded;
         try answers.rows.appendSlice(arena, others.rows.items);
         for (answers.saved, others.saved) |*one, other| {
             one.found = one.found or other.found;
@@ -132,10 +135,11 @@ pub const Answers = struct {
     pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void {
         const arena = answers.arena;
         for (report.refusals) |refusal| answers.refusal = answers.refusal orelse refusal;
+        answers.folded = answers.folded orelse report.folded;
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
             // The runs of one card's ports follow each other, and the last has them all behind it.
             if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
-            var named = try naming.shown(arena, &job.built.names, if (ask.held) |held| try plots.begun(arena, result, held) else result, ask.without);
+            var named = try naming.shown(arena, &job.built.names, if (ask.held) |held| try plots.begun(arena, result, held) else result, ask.without, ask.parts);
             if (ask.ports.len > 0) {
                 const parameters = try ports.withParameters(arena, ask.ports, report.results[query + 1 - ask.ports.len ..][0..ask.ports.len], named);
                 const ohms = try arena.alloc(f64, ask.ports.len);

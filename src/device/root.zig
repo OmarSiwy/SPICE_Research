@@ -19,8 +19,8 @@
 //! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `handWrittenOf`,
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
-//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `setGmin`, `sameCard`, `ProductionCard`,
-//!   `productionCard`, `kindOf`, `sumsCharge`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
+//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `cardWords`, `begin`, `finish`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `changeCardAll`, `setGmin`, `sameCard`, `ProductionCard`,
+//!   `productionCard`, `productionCardAmong`, `Among`, `joins`, `kindOf`, `sumsCharge`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
 //!   `insideOf`, `Points`, `inside`, `plane`
 //! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
 
@@ -77,12 +77,17 @@ pub const Card = batch.Card;
 pub const card = batch.card;
 /// Prepares a production model's card.
 pub const prepare = batch.prepare;
+/// The same in two halves, the first shared by the cards of one model.
+pub const cardWords = batch.cardWords;
+pub const begin = batch.begin;
+pub const finish = batch.finish;
 /// A prepared card that a given production model or kernel evaluates.
 pub const example = batch.example;
 /// A parameter of a production batch's card.
 pub const parameterOf = batch.parameterOf;
 /// A copy of a production batch's card with one parameter moved.
 pub const changeCard = batch.changeCard;
+pub const changeCardAll = batch.changeCardAll;
 /// A copy of a production batch's card under another `gmin`.
 pub const setGmin = batch.setGmin;
 /// Whether such a copy still holds the batch's values.
@@ -93,6 +98,10 @@ pub const withoutKernel = batch.withoutKernel;
 pub const ProductionCard = batch.ProductionCard;
 /// Opens a batch of a production model in a circuit builder.
 pub const productionCard = batch.productionCard;
+/// The same for a card that shares its batch with others of its kernel, and which do.
+pub const productionCardAmong = batch.productionCardAmong;
+pub const Among = batch.Among;
+pub const joins = batch.joins;
 /// The model of a circuit batch.
 pub const kindOf = batch.kindOf;
 /// Whether a batch's gate charge is a sum along a path.

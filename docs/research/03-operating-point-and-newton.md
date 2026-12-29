@@ -9,6 +9,7 @@ Starts, ladders, sweeps, acceptance, and every idea for fewer iterations. Verdic
 3. Newton itself stays SPICE's: junction and MOS limiting, prediction by a line, acceptance by a second iterate, and the point *last linearised at* published ([dec-pub](verdicts/03-operating-point-and-newton.md#dec-pub-publish-the-point-last-linearised-at-taken)).
 4. **In a transient, no trick on Newton's rate is worth much**: 2.06 to 2.8 iterations a step against a floor of 2. What could pass the floor is skipping the confirming iterate where it is provably idle ([r5t-C7](verdicts/03-operating-point-and-newton.md#r5t-c7-skip-the-confirming-iterate-on-an-estimate-of-curvature-discarded)), or one-solve methods ([r1-A14](verdicts/04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-taken-as-c-ros3p)).
 5. Sweeps run warm, in segments started by the wave order ([dc-warm](verdicts/03-operating-point-and-newton.md#dc-warm-warm-sweeps-in-segments-taken)).
+6. **An extracted layout with an undriven gate begins from itself without its wires** ([rep-start](verdicts/03-operating-point-and-newton.md#rep-start-an-operating-point-begun-from-the-circuit-without-its-wires-taken), built, C21): settling the whole of it in time was 85 and 68% of two transients.
 
 ## What to do
 
@@ -80,7 +81,7 @@ Source: [r3 prelayout 3. Hard operating points](sources/r3/prelayout/REPORT.md#3
 | Idea | State | Next |
 |---|---|---|
 | [r5t-C7](verdicts/03-operating-point-and-newton.md#r5t-c7-skip-the-confirming-iterate-on-an-estimate-of-curvature-discarded) skip an idle confirming iterate | closed because pipelining would cover it; pipelining was not built | read US 9,002,692; count skips on busy cases |
-| [r5t-C5](verdicts/03-operating-point-and-newton.md#r5t-c5-quadratic-prediction-open-re-judge) quadratic prediction | failed against ngspice's points, not against the true waveform | judge on the fine-step reference |
+| [r5t-C5](verdicts/03-operating-point-and-newton.md#r5t-c5-quadratic-prediction-open-judged-again-with-ground-row) quadratic prediction | beside ground-row 0.939 of the work where that alone has 0.969, error 0.999 of plain replay's (28 December 2026) | why two rings lose by it, up to 1.11 |
 | [r3-P3](verdicts/03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-passed-with-ce-publish-the-owner-decides), [r5-valuesonly](verdicts/04a-steps-and-skipping.md#r5-valuesonly-values-only-last-iteration-discarded-for-r3-p3) held-factor confirm | saves at most 11% of evaluations now | owner's decision |
 | [r3-P5](verdicts/03-operating-point-and-newton.md#r3-p5-deflation-all-operating-points-open) all operating points | found 3 of 3 states on toys; nothing like it in ngspice | a bandgap's dead state |
 | [cA11-MLN](verdicts/03-operating-point-and-newton.md#ca11-mln-multilevel-newton-taken) multilevel Newton | never mentioned by any round | the sampler circuits |

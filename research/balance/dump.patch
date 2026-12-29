@@ -1,0 +1,81 @@
+diff --git a/src/analysis/pss.zig b/src/analysis/pss.zig
+index c82a1899..df3800f8 100644
+--- a/src/analysis/pss.zig
++++ b/src/analysis/pss.zig
+@@ -251,6 +251,7 @@ fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: reg
+     for ([_]usize{ samples + 1, @max(steps_checked, 2 * samples) }, [_]bool{ false, true }) |steps, decides| {
+         var flow = try rerun(T, gpa, context, lanes, table, start, &.{length}, @intCast(steps));
+         defer flow.deinit(gpa);
++        std.debug.print("AGAIN steps={d} newton={d}\n", .{ steps, flow.iterations[0] });
+         if (flow.failed[0]) continue;
+         var furthest: registry.analysis.Strayed = .{};
+         for (0..start.len) |unknown| {
+@@ -346,6 +347,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
+         if (active == 0) break;
+         try flow.period(gpa, context, starts[0 .. n * count], periods);
+         const converging = probe.begin(site.io, site.ledger);
++        std.debug.print("SHOOT n={d} steps={d} period={d} newton={d}\n", .{ n, steps, iteration + 1, flow.iterations[0] });
+         for (0..count) |lane| {
+             if (settled[lane] != 0) continue;
+             totals[lane] += @floatFromInt(flow.iterations[lane]);
+@@ -356,6 +358,14 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
+                 for (0..n) |j| monodromy[i * n + j] = flow.sensitivity(j)[laneIndex(i, lane, count)];
+                 if (row.oscillator != null) column[i] = flow.sensitivity(n)[laneIndex(i, lane, count)];
+             }
++            if (std.c.getenv("BAL_MAP") != null) {
++                std.debug.print("MAP n={d} period={d}\n", .{ n, iteration + 1 });
++                for (0..n) |i| {
++                    std.debug.print("{e}", .{mismatch[i]});
++                    for (0..n) |j| std.debug.print(" {e:.12}", .{monodromy[i * n + j]});
++                    std.debug.print("\n", .{});
++                }
++            }
+             var period_step: f64 = 0;
+             const solved = if (row.oscillator) |phase| autonomous_step: {
+                 const pinned: shooting.Phase = .{ .entry = @intCast(phase.entry.index()), .level = phase.level };
+diff --git a/src/periodic/balance.zig b/src/periodic/balance.zig
+index 6f502122..a6bf7afa 100644
+--- a/src/periodic/balance.zig
++++ b/src/periodic/balance.zig
+@@ -266,6 +266,11 @@ pub fn Balance(comptime T: type) type {
+                     balance.krylov.combine(balance.step, context.pool, context.width);
+                 } else @memset(balance.step, 0);
+                 krylov_iterations += balance.krylov.steps[0];
++                {
++                    var most: f64 = 0;
++                    for (balance.step[0..plane]) |v| most = @max(most, @abs(v));
++                    std.debug.print("HB n={d} S={d} round={d} rhs={e:.3} krylov={d} step={e:.3}\n", .{ plane / samples, samples, iteration + 1, norm(balance.rhs), balance.krylov.steps[0], most });
++                }
+                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, balance.krylov.steps[0]);
+                 const converging = probe.begin(site.io, site.ledger);
+                 const step = balance.step;
+diff --git a/src/periodic/conversion.zig b/src/periodic/conversion.zig
+index ee39d1fe..0a05aac6 100644
+--- a/src/periodic/conversion.zig
++++ b/src/periodic/conversion.zig
+@@ -143,6 +143,17 @@ pub fn Conversion(comptime T: type) type {
+             conversion.marched = try .init(gpa, samples);
+             errdefer conversion.marched.deinit(gpa);
+             conversion.krylov = try .init(gpa, @intCast(2 * plane), @intCast(@min(2 * plane, depth)), 1);
++            if (std.c.getenv("BAL_ORBIT") != null) {
++                std.debug.print("ORBIT n={d} S={d} period={e}\n", .{ n, samples, period });
++                for ([2]Pattern{ system.conductance.pattern, system.capacitance.pattern }, [2][]const f64{ conversion.linearized.conductance(), conversion.linearized.capacitance() }, [2]u8{ 'G', 'C' }) |pattern, values, letter| {
++                    for (0..pattern.unknownCount()) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
++                        std.debug.print("{c} {d} {d}", .{ letter, pattern.row_of[slot].index(), column });
++                        for (values[slot * samples ..][0..samples]) |value| std.debug.print(" {e}", .{value});
++                        std.debug.print("\n", .{});
++                    };
++                }
++                std.debug.print("END\n", .{});
++            }
+             return conversion;
+         }
+ 
+@@ -208,6 +219,7 @@ pub fn Conversion(comptime T: type) type {
+             }
+             conversion.krylov.combine(conversion.result, context.pool, context.width);
+             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, conversion.krylov.steps[0]);
++            std.debug.print("CONV n={d} S={d} w={e:.3} krylov={d}\n", .{ conversion.result.len / 2 / conversion.sample_count, conversion.sample_count, omega, conversion.krylov.steps[0] });
+             return conversion.krylov.converged[0];
+         }
+ 

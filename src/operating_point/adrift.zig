@@ -22,6 +22,7 @@
 //! - `pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool`: the nodes that ideal sources alone hold.
 //! - `pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId`
 //! - `pub fn atDevice(gpa: Allocator, circuit: *const Circuit, nodes: []const core.UnknownId, trait: Trait) Allocator.Error!?core.UnknownId`
+//! - `pub fn rootOf(parent: []u32, one: u32) u32`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -279,6 +280,17 @@ pub fn atDevice(gpa: Allocator, circuit: *const Circuit, nodes: []const core.Unk
     return null;
 }
 
+/// The root of `one`'s set, every second link on the way shortened.
+pub fn rootOf(parent: []u32, one: u32) u32 {
+    var at = one;
+    while (parent[at] != at) {
+        parent[at] = parent[parent[at]];
+        at = parent[at];
+    }
+    assert(at < parent.len);
+    return at;
+}
+
 // ---- private ----
 
 /// The two graphs of `circuit`, one behind the other, over its unknowns and then ground: who passes current to whom, then who is felt against whom.
@@ -313,11 +325,13 @@ fn graphsOf(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: ass
     defer gpa.free(known);
     var choices: Choices = .{};
     defer choices.deinit(gpa);
-    for (circuit.batches, layout.offsets, layout.staged, 0..) |batch, offsets, staged, index| {
+    for (circuit.parts) |part| {
+        const index = part.batch;
+        const batch, const offsets, const staged = .{ circuit.batches[index], layout.offsets[index], layout.staged[index] };
         const record = device.layoutOf(device.kindOf(batch));
         var slopes: Slopes = try .init(gpa, record.unknown_count, n);
         defer slopes.deinit(gpa);
-        for (0..offsets.instance_count) |instance| {
+        for (part.first..part.first + part.count) |instance| {
             slopes.count = 1;
             @memset(slopes.values, 0);
             for (staged.outputs, 0..) |output, number| {
@@ -346,17 +360,6 @@ fn fractionOf(index: usize) f64 {
     bits = (bits ^ (bits >> 30)) *% 0xbf58_476d_1ce4_e5b9;
     bits = (bits ^ (bits >> 27)) *% 0x94d0_49bb_1331_11eb;
     return @as(f64, @floatFromInt((bits ^ (bits >> 31)) >> 11)) / (1 << 53);
-}
-
-/// The root of `one`'s set, every second link on the way shortened.
-fn rootOf(parent: []u32, one: u32) u32 {
-    var at = one;
-    while (parent[at] != at) {
-        parent[at] = parent[parent[at]];
-        at = parent[at];
-    }
-    assert(at < parent.len);
-    return at;
 }
 
 fn join(parent: []u32, one: u32, other: u32) void {

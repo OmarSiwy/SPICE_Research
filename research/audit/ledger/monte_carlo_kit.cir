@@ -1,0 +1,16 @@
+Forty runs at rest of an amplifier of SkyWater's kit with mismatch: three times the instructions where each run reads its deck
+.lib "KIT/libs.tech/ngspice/sky130.lib.spice" tt_mm
+vdd d 0 1.8
+vb g 0 0.8
+xm1 a g 0 0 sky130_fd_pr__nfet_01v8 w=4 l=0.5
+xm2 a a d d sky130_fd_pr__pfet_01v8 w=8 l=0.5
+xm3 b a d d sky130_fd_pr__pfet_01v8 w=8 l=0.5
+xm4 b g 0 0 sky130_fd_pr__nfet_01v8 w=4 l=0.5
+xr1 b c 0 sky130_fd_pr__res_high_po_0p35 l=5
+xr2 c 0 0 sky130_fd_pr__res_high_po_0p35 l=5
+xc1 b 0 sky130_fd_pr__cap_mim_m3_1 w=5 l=5
+xq1 0 0 e sky130_fd_pr__pnp_05v5_W3p40L3p40
+re d e 100k
+.op
+.mc 40
+.end

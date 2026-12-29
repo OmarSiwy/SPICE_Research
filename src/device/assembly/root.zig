@@ -346,19 +346,22 @@ pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
 fn share(circuit: *const Circuit, layout: Layout, stage: *Stage, asked: planes.Asked) void {
     stage.shared = .{ .asked = asked, .first = layout.entries.len };
     const made = &stage.shared;
-    var columns = stage.columns[stage.columns.len / 2 ..];
+    var columns = stage.share_columns;
     for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
         const way = wayOf(stage, asked, batch, index);
         made.others = made.others or way == .alone;
         if (way != .shared) continue;
-        const elements = @as(usize, batch.instance_count) * stage.lane_count;
-        stage.shares[made.count] = run.shareOf(columns, batch, offsets, stage, .{ .first = 0, .end = elements }, .moved, layout.widthOf(index, asked.width));
-        columns = columns[planes.columnsNeeded(batch)..];
+        const whole: run.Range = .{ .first = 0, .end = @as(usize, batch.instance_count) * stage.lane_count };
+        const width = layout.widthOf(index, asked.width);
+        for (run.partsOf(batch, &stage.staged[index], width, stage.lane_count)) |*own| if (whole.within(own.*, stage.lane_count)) |range| {
+            stage.shares[made.count] = run.shareOf(columns, batch, own, offsets, stage, range, .moved, width);
+            columns = columns[planes.columnsNeeded(batch)..];
+            made.count += 1;
+        };
         // One gather for them all: what lies between is gathered from the same iterate, or not read again.
         made.first = @min(made.first, offsets.first_unknown);
         made.end = offsets.first_unknown + @as(usize, device.layoutOf(device.kindOf(batch)).unknown_count) * batch.instance_count;
-        made.count += 1;
-        made.elements += elements;
+        made.elements += whole.end;
     }
 }
 

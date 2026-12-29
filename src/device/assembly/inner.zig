@@ -79,28 +79,9 @@ pub const Closing = struct {
     weights: []const f64,
     history: []const f64,
 
-    fn part(closing: *const Closing, index: u32, _: u32) void {
-        var left: usize = index;
-        const own = for (closing.blocked) |*own| {
-            const parts = closing.partsOf(own);
-            if (left < parts) break own;
-            left -= parts;
-        } else unreachable;
-        const count: u32 = @intCast(own.instance_count * closing.lane_count);
-        var from: u32 = @intCast(left * part_len);
-        const end = @min(from + part_len, count);
-        while (from < end) : (from += 4) {
-            // The last four are filled with the last.
-            const elements = [4]u32{ from, @min(from + 1, count - 1), @min(from + 2, count - 1), @min(from + 3, count - 1) };
-            switch (own.shape.node_count) {
-                inline 1...nodes_max => |nodes| closing.four(nodes, own, count, &elements),
-                else => unreachable,
-            }
-        }
-    }
-
-    fn partsOf(closing: *const Closing, blocked: *const Blocked) usize {
-        return if (blocked.shape.node_count == 0) 0 else @divCeil(@as(usize, blocked.instance_count) * closing.lane_count, part_len);
+    /// The fours of `blocked`, the last perhaps in part; none without inner nodes.
+    fn foursOf(closing: *const Closing, blocked: *const Blocked) usize {
+        return if (blocked.shape.node_count == 0) 0 else @divCeil(@as(usize, blocked.instance_count) * closing.lane_count, 4);
     }
 
     fn four(closing: *const Closing, comptime nodes: usize, own: *const Blocked, count: usize, elements: *const [4]u32) void {
@@ -169,8 +150,39 @@ pub const Records = struct {
     }
 };
 
-/// Elements a worker takes at a time.
-const part_len = 256;
+/// The least fours of elements that a worker is woken for.
+const piece_least = 64;
+
+/// A closing cut into pieces, each a stretch of the fours of all batches together.
+const Cut = struct {
+    closing: *const Closing,
+    fours: usize,
+    pieces: u32,
+
+    /// One walk over the batches a piece: with a batch a transistor, a search for each batch grew with their pairs (DECISIONS UC1).
+    fn piece(cut: *const Cut, index: u32, _: u32) void {
+        const from = cut.fours * index / cut.pieces;
+        const until = cut.fours * (index + 1) / cut.pieces;
+        var before: usize = 0;
+        for (cut.closing.blocked) |*own| {
+            const first = from -| before;
+            const fours = cut.closing.foursOf(own);
+            const end = @min(fours, until - before);
+            before += fours;
+            if (fours == 0) continue;
+            const last: u32 = @intCast(own.instance_count * cut.closing.lane_count - 1);
+            switch (own.shape.node_count) {
+                inline 1...nodes_max => |nodes| for (first..@max(first, end)) |four| {
+                    const at: u32 = @intCast(4 * four);
+                    // The last four are filled with the last.
+                    cut.closing.four(nodes, own, last + 1, &.{ at, @min(at + 1, last), @min(at + 2, last), @min(at + 3, last) });
+                },
+                else => unreachable,
+            }
+            if (before >= until) return;
+        }
+    }
+};
 
 /// The length of a vector of inner nodes in a record.
 pub fn nodesLen(nodes: usize) usize {
@@ -342,9 +354,11 @@ pub inline fn slopes(comptime nodes: usize, device: *const Device(nodes)) [2][di
 /// The bytes do not depend on the workers.
 pub fn close(closing: *const Closing, pool: *exec.Pool) void {
     assert(closing.weights.len == 0 or closing.weights.len == closing.lane_count);
-    var parts: usize = 0;
-    for (closing.blocked) |*own| parts += closing.partsOf(own);
-    if (parts > 0) pool.run(@intCast(parts), closing, Closing.part);
+    var fours: usize = 0;
+    for (closing.blocked) |*own| fours += closing.foursOf(own);
+    if (fours == 0) return;
+    const pieces: u32 = @intCast(std.math.clamp(fours / piece_least, 1, pool.workerCount()));
+    pool.run(pieces, &Cut{ .closing = closing, .fours = fours, .pieces = pieces }, Cut.piece);
 }
 
 /// The values of `column` at `elements`.
@@ -397,7 +411,7 @@ test "a closed device's block, rows and inner volts are those of its whole syste
         const diagonal = output >= 2 * sides and (output - 2 * sides) % (sides * sides) % (sides + 1) == 0;
         cell.* = random.float(f64) - 0.5 + @as(f64, if (diagonal) 4 else 0);
     }
-    const blocked: Blocked = .init(shape, .{ .first_unknown = 0, .first_field = 0, .first_state = 0, .first_cell = 0, .instance_count = instances, .batch = 0 }, outputs, 0, first_node);
+    const blocked: Blocked = .init(shape, .{ .first_unknown = 0, .first_field = 0, .first_state = 0, .first_cell = 0, .instance_count = instances, .batch = 0, .first_instance = 0 }, outputs, 0, first_node);
     const weights = [lanes]f64{ 0.5, 2, 1 };
     var history: [(first_node + nodes * instances) * lanes]f64 = undefined;
     for (&history) |*past| past.* = random.float(f64);
@@ -521,4 +535,68 @@ fn dense(comptime n: usize, system: *[n][n + 1]f64) [n]f64 {
     var x: [n]f64 = undefined;
     for (&x, 0..) |*value, row| value.* = system[row][n] / system[row][row];
     return x;
+}
+
+test "a batch a device is closed as one batch of them is, in eight times the time for eight times the batches" {
+    // Oracle: one batch of all of them, whose records lie where theirs do; and arithmetic, as for the nodes' way back (`solver/linear/reduction.zig`).
+    const gpa = testing.allocator;
+    const least = 1000;
+    const n = 8 * least;
+    const nodes = 1;
+    const sides = directions + nodes;
+    const outputs = 2 * sides + 2 * sides * sides;
+    var shape: Shape = .{ .unknown = @splat(Shape.absent), .node_count = nodes, .current = @splat(Shape.absent), .charge = @splat(Shape.absent), .conductance = @splat(@splat(Shape.absent)), .capacitance = @splat(@splat(Shape.absent)) };
+    shape.unknown[0 .. rows + nodes].* = .{ 0, 1, 3, 2, 4 };
+    for (0..sides) |r| {
+        shape.current[r] = @intCast(r);
+        shape.charge[r] = @intCast(sides + r);
+        for (0..sides) |k| {
+            shape.conductance[r][k] = @intCast(2 * sides + sides * r + k);
+            shape.capacitance[r][k] = @intCast(2 * sides + sides * sides + sides * r + k);
+        }
+    }
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var crew: exec.Pool = try .init(gpa, testing.io, 3);
+    defer crew.deinit(gpa);
+    var spent: [2]i96 = undefined;
+    for (&spent, [2]usize{ least, n }) |*time, count| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const memory = arena.allocator();
+        const one: Blocked = .init(shape, .{ .first_unknown = 0, .first_field = 0, .first_state = 0, .first_cell = 0, .instance_count = @intCast(count), .batch = 0, .first_instance = 0 }, outputs, 0, 0);
+        // A column a number in one batch, a device behind the other apart.
+        const cells = try memory.alloc([2]f64, outputs * count);
+        const volts = try memory.alloc([2]f64, (rows + nodes) * count);
+        const history = try memory.alloc(f64, count);
+        for ([2][][2]f64{ cells, volts }, [2]usize{ outputs, rows + nodes }) |plane, width| for (0..count) |device| for (0..width) |column| {
+            const own: f64 = @as(f64, @floatFromInt((7 * column + 13 * device) % 31)) / 31 + @as(f64, if (width == outputs and column >= 2 * sides and (column - 2 * sides) % (sides * sides) % (sides + 1) == 0) 4 else 0);
+            plane[column * count + device][0] = own;
+            plane[device * width + column][1] = own;
+        };
+        for (history, 0..) |*past, device| past.* = @floatFromInt(device % 5);
+        const apart = try memory.alloc(Blocked, count);
+        for (apart, 0..) |*own, device| own.* = .init(shape, .{ .first_unknown = @intCast((rows + nodes) * device), .first_field = 0, .first_state = 0, .first_cell = @intCast(outputs * device), .instance_count = 1, .batch = @intCast(device), .first_instance = @intCast(device) }, outputs, @intCast(@as(usize, one.column_count) * device), @intCast(device));
+        const plane = struct {
+            fn of(gpa_: std.mem.Allocator, pairs: []const [2]f64, which: usize) ![]f64 {
+                const out = try gpa_.alloc(f64, pairs.len);
+                for (out, pairs) |*value, pair| value.* = pair[which];
+                return out;
+            }
+        }.of;
+        const expected = try memory.alloc(f64, @as(usize, one.column_count) * count);
+        const out = try memory.alloc(f64, expected.len);
+        @memset(expected, 0);
+        close(&.{ .blocked = &.{one}, .cells = try plane(memory, cells, 0), .out = expected, .unknowns = try plane(memory, volts, 0), .lane_count = 1, .weights = &.{2}, .history = history }, &pool);
+        const closing: Closing = .{ .blocked = apart, .cells = try plane(memory, cells, 1), .out = out, .unknowns = try plane(memory, volts, 1), .lane_count = 1, .weights = &.{2}, .history = history };
+        for ([_]*exec.Pool{ &crew, &pool }) |workers| {
+            @memset(out, 0);
+            const start = std.Io.Clock.cpu_thread.now(testing.io);
+            close(&closing, workers);
+            time.* = start.durationTo(std.Io.Clock.cpu_thread.now(testing.io)).nanoseconds;
+            try testing.expectEqualSlices(u64, @ptrCast(expected), @ptrCast(out));
+        }
+    }
+    errdefer std.debug.print("{d} and {d} us\n", .{ @divTrunc(spent[0], 1000), @divTrunc(spent[1], 1000) });
+    try testing.expect(spent[1] < 16 * spent[0]);
 }

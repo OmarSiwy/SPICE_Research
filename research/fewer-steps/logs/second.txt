@@ -1,0 +1,85 @@
+== margin
+45 circuits, 15 refuse over 5% at the defaults; no error to read on: lc_vco, crystal_oscillator, colpitts, charge_pump, load_switch, pchip, mem_plus
+
+safe 0.95: work of those that refuse 0.988 (0.90 asked), of the others 1.000; their error 1.161 and 1.002
+   over 1.03 of the work (0): 
+   over 1.02 of the error (7): gm17 6.29, mcnc_latch 1.14, mux8 1.10, todd3 1.09, bus_32 1.06, sram_1k 1.04, ring_pss_1k 1.03
+   soi_ring 34% to 31%, work 1.00, error 0.75; pchip 23%, work 0.97; ecl_chain_1k 21% to 19%, work 1.02, error 0.95; g1310 20% to 18%, work 0.98, error 0.80; mux8 19% to 17%, work 0.98, error 1.10; mcnc_latch 16% to 13%, work 0.96, error 1.14; mem_plus 11%, work 0.98; colpitts 10%, work 0.99; add20 9% to 8%, work 0.99, error 1.01; bus_32 8% to 7%, work 1.00, error 1.06; pulse_train 8% to 8%, work 1.00, error 0.99; todd3 6% to 5%, work 0.96, error 1.09; schmitecl 6% to 6%, work 0.99, error 1.00; gm17 6% to 7%, work 1.00, error 6.29; charge_pump 5%, work 1.01
+
+safe 0.9: work of those that refuse 0.964 (0.90 asked), of the others 1.001; their error 1.136 and 0.999
+   over 1.03 of the work (0): 
+   over 1.02 of the error (5): gm17 7.05, todd3 1.19, mcnc_latch 1.08, mux8 1.05, ring_pss_1k 1.04
+   soi_ring 34% to 23%, work 0.87, error 0.76; pchip 23%, work 0.95; ecl_chain_1k 21% to 16%, work 0.97, error 0.90; g1310 20% to 16%, work 0.98, error 0.89; mux8 19% to 14%, work 0.96, error 1.05; mcnc_latch 16% to 12%, work 0.95, error 1.08; mem_plus 11%, work 0.97; colpitts 10%, work 0.88; add20 9% to 6%, work 0.98, error 0.71; bus_32 8% to 7%, work 1.00, error 1.01; pulse_train 8% to 8%, work 0.99, error 0.98; todd3 6% to 5%, work 0.97, error 1.19; schmitecl 6% to 5%, work 0.97, error 0.99; gm17 6% to 5%, work 1.01, error 7.05; charge_pump 5%, work 1.01
+
+safe 0.8: work of those that refuse 0.984 (0.90 asked), of the others 1.001; their error 1.035 and 0.989
+   over 1.03 of the work (3): g1310 1.13, pulse_train 1.06, bus_32 1.04
+   over 1.02 of the error (6): gm17 2.26, todd3 1.21, mcnc_latch 1.07, bus_32 1.05, ring_pss_1k 1.04, logic_1k_t50 1.02
+   soi_ring 34% to 16%, work 0.83, error 1.00; pchip 23%, work 0.97; ecl_chain_1k 21% to 12%, work 0.94, error 0.86; g1310 20% to 14%, work 1.13, error 0.81; mux8 19% to 13%, work 0.99, error 1.00; mcnc_latch 16% to 10%, work 0.90, error 1.07; mem_plus 11%, work 0.98; colpitts 10%, work 0.99; add20 9% to 4%, work 0.97, error 0.72; bus_32 8% to 7%, work 1.04, error 1.05; pulse_train 8% to 10%, work 1.06, error 0.96; todd3 6% to 4%, work 0.97, error 1.21; schmitecl 6% to 6%, work 1.00, error 0.99; gm17 6% to 3%, work 1.01, error 2.26; charge_pump 5%, work 1.02
+
+safe 0.7: work of those that refuse 1.001 (0.90 asked), of the others 1.004; their error 0.925 and 0.980
+   over 1.03 of the work (7): g1310 1.34, ring_pss_1k 1.08, bus_32 1.07, gm17 1.05, pulse_train 1.04, logic_1k_pwl 1.03, charge_pump 1.03
+   over 1.02 of the error (2): gm17 3.30, todd3 1.14
+   soi_ring 34% to 17%, work 0.93, error 0.79; pchip 23%, work 1.01; ecl_chain_1k 21% to 3%, work 0.86, error 0.78; g1310 20% to 12%, work 1.34, error 0.42; mux8 19% to 9%, work 1.00, error 1.00; mcnc_latch 16% to 10%, work 0.93, error 0.83; mem_plus 11%, work 1.00; colpitts 10%, work 0.97; add20 9% to 3%, work 1.00, error 0.58; bus_32 8% to 5%, work 1.07, error 0.98; pulse_train 8% to 7%, work 1.04, error 0.95; todd3 6% to 2%, work 0.94, error 1.14; schmitecl 6% to 4%, work 0.93, error 0.99; gm17 6% to 2%, work 1.05, error 3.30; charge_pump 5%, work 1.03
+
+== known grid, as committed
+circuit             kind         today     work   points       it/step   over today's at today's error; > no grid was that good, < the shortest already is
+cell_corners        logic          259    1.23>     1.20    2.14  2.09   rms
+tran_chain_1k       logic          231    0.80      0.75    2.55  2.62   largest
+adder_monte_carlo   logic          169    1.21>     1.20    2.20  2.15   rms
+clocktree           logic          265    1.23>     1.20    2.12  2.12   rms
+logic_1k            logic          422    0.95      0.91    2.80  2.89   rms
+logic_1k_t50        logic          340    0.88      0.79    2.87  3.00   rms
+tran_post_2k        wires          231    0.55      0.61    2.05  2.14   rms
+mesh_600            wires          119    1.04      0.87    2.26  2.39   largest
+logic_1k_rc         wires          422    0.87      0.83    2.85  2.95   rms
+bus_32              wires          364    1.10>     1.20    2.90  2.75   largest
+strongarm_offset    memory         333    0.89      0.88    2.05  2.07   largest
+sram_1k             memory         140    0.73      0.57    2.42  2.60   rms
+latch               memory         413    0.25      0.23    2.00  2.43   rms
+opamp_loop          amplifier      419    0.38      0.41    2.02  2.02   rms
+chain_analog        amplifier      419    0.79      0.76    2.18  2.16   rms
+ring_pss_1k         ring           131    0.84      0.84    4.16  3.96   rms
+ring_1k             ring           213    0.71>     0.60    2.38  2.66   largest
+crossing            sampler        511    0.91      0.89    2.04  2.08   rms
+sampler_1k          sampler        258    0.60      0.47    2.53  3.03   rms
+soi_ring            ring            93    0.55      0.89    4.05  4.00   largest
+opamp_two_stage     amplifier     2007    0.26      0.26    2.00  2.00   largest
+asap7_500           finfet         219    0.93      1.07    3.69  3.99   largest
+ecl_chain_1k        bipolar        396    0.78      1.13    5.48  4.56   rms
+mean over kinds: work 0.73, points 0.76 (5 lower bounds, 0 upper); work logic 1.03, wires 0.86, memory 0.54, amplifier 0.43, ring 0.69, sampler 0.74, finfet 0.93, bipolar 0.78
+
+== known grid, the least of about 100 a circuit
+circuit             kind         today     work   points       it/step   over today's at today's error; > no grid was that good, < the shortest already is
+adder_monte_carlo   logic          169    0.91>     0.91    2.20  2.21   rms start 0.3 blend inf
+cell_corners        logic          259    0.95      0.94    2.14  2.18   rms start 1 blend inf
+tran_chain_1k       logic          231    0.79      0.74    2.55  2.77   largest start 1 blend 0.1
+clocktree           logic          265    1.01      0.99    2.12  2.13   rms start 0.3 blend inf
+mesh_600            wires          119    0.90      0.77    2.26  2.51   rms start 1 blend 1
+logic_1k_t50        logic          340    0.86      0.76    2.87  3.11   rms start 1 blend 0
+logic_1k            logic          422    0.90      0.83    2.80  2.84   rms start 1 blend 0.1
+tran_post_2k        wires          231    0.52      0.59    2.05  2.27   rms start 1 blend 0
+sram_1k             memory         140    0.71      0.56    2.42  2.63   rms start 1 blend 0
+latch               memory         413    0.32<     0.30    2.00  2.32   rms start 1 blend 0.1
+bus_32              wires          364    0.82      0.87    2.90  2.95   rms start 1 blend 1
+strongarm_offset    memory         333    0.71      0.71    2.05  2.07   rms start 1 blend 1
+logic_1k_rc         wires          422    0.87      0.81    2.85  2.90   rms start 1 blend 0.1
+opamp_loop          amplifier      419    0.27<     0.30    2.02  2.04   largest start 1 blend 1
+chain_analog        amplifier      419    0.45      0.40    2.18  2.50   largest start 0.1 blend 1
+ring_pss_1k         ring           131    0.99      0.98    4.16  4.13   rms start 0.1 blend 0.1
+ring_1k             ring           213    0.79>     0.70    2.38  2.51   largest start 1 blend 0
+sampler_1k          sampler        258    0.60      0.46    2.53  2.82   rms start 1 blend 0
+crossing            sampler        511    0.79      0.77    2.04  2.16   rms start 0.3 blend 1
+soi_ring            ring            93    0.54      0.87    4.05  4.02   rms start 1 blend inf
+opamp_two_stage     amplifier     2007    0.30<     0.30    2.00  2.00   rms start 0.3 blend 1
+asap7_500           finfet         219    0.91      0.86    3.69  3.91   largest start 1 blend 0
+ecl_chain_1k        bipolar        396    0.74      1.01    5.48  4.76   rms start 1 blend inf
+mean over kinds: work 0.68, points 0.68 (2 lower bounds, 3 upper); work logic 0.90, wires 0.76, memory 0.55, amplifier 0.33, ring 0.75, sampler 0.69, finfet 0.91, bipolar 0.74
+
+== one way for all
+
+rms start 1 blend 0.1            0.73 over 23 circuits, 5 lower bounds, the worst cell_corners 1.15; logic 0.99, wires 0.86, memory 0.58, amplifier 0.39, ring 0.87, sampler 0.70, finfet 0.94, bipolar 0.77
+rms start 1 blend 1              0.73 over 23 circuits, 3 lower bounds, the worst clocktree 1.15; logic 1.02, wires 0.79, memory 0.62, amplifier 0.37, ring 0.85, sampler 0.75, finfet 0.95, bipolar 0.75
+rms start 1 blend 0              0.74 over 23 circuits, 7 lower bounds, the worst mesh_600 1.22; logic 0.99, wires 0.87, memory 0.59, amplifier 0.45, ring 0.77, sampler 0.74, finfet 0.93, bipolar 0.78
+largest start 1 blend 0.1        0.75 over 23 circuits, 6 lower bounds, the worst clocktree 1.15; logic 0.99, wires 0.84, memory 0.62, amplifier 0.39, ring 0.87, sampler 0.75, finfet 0.95, bipolar 0.77
+rms start 0.3 blend 1            0.75 over 23 circuits, 7 lower bounds, the worst clocktree 1.15; logic 1.06, wires 0.89, memory 0.64, amplifier 0.34, ring 0.85, sampler 0.75, finfet 0.98, bipolar 0.75
+largest start 1 blend 1          0.75 over 23 circuits, 4 lower bounds, the worst clocktree 1.15; logic 1.02, wires 0.80, memory 0.66, amplifier 0.37, ring 0.87, sampler 0.78, finfet 0.95, bipolar 0.76

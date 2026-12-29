@@ -1844,6 +1844,27 @@ Now 0.592526906 V at `reltol` of 1e-2 and 1e-6 alike, to nine digits.
 scatters by 1 to 3 microvolts, which is as much. 150 drawn periods of `.hb`, of which main had none in the six tried: 134 waves within 0.1 mV of a transient's thirtieth period, 15 within 0.7 mV, one 36 mV off where 24 harmonics alone draw an edge; its first four harmonics are those of 96 asked within 0.1 mV.
 *Open.* `.pss` beside such capacitors.
 
+**C21. An island keeps its charge through the settling to the last digit; and a layout's settling is that of the circuit without its wires.** (28 December 2026; the first half found while the second was built.)
+*What went wrong.* C13 lets the next step make up what Newton left of the one before: the residual of the island's rows times the step. That residual is the rounding of the currents in its wire, 1 V in 1 milli-ohm to the last digit 1e-13 A, and the step doubles up to seconds: 1e-13 A for 10 ms are a femtocoulomb, all that a gate has. So the correction
+was itself the fault, and how large it was hung on the way to rest, thus on the order of the elements. `n446` of `digital_pll` stood at 0.56294 to 0.56794 V in nine orders of the command and at 3.488 V in one of the driver; a stage behind 1 milli-ohm at 0.5129 V for 0.5925, with its output at 1.19 V for 0.07; `decks/8` at 9.66 V for 1.2. All complete.
+*The rule.* No current reaches such an island, whatever the volts, so its charge is for good what it began with, and each step is given that sum and no other. An island that is one only at the point it was asked at (C18, "asked again") may have been fed on the way: there the old way stands.
+*The start.* What is left of the settling is steps of a matrix that wires and their coupling make thick: 98.5% of `digital_pll`'s operating point. Where at least a third of the nodes are of wires, resistors of 1 kilohm and less, the circuit in which each net is one node settles in their place (`operating_point/unwired.zig` on `core.quotient`), its volts go to every node of its net, and
+the whole circuit ends at rest there by C19's solve, under the acceptance it always had. Asked for only where the ladder found no point and an island is felt, so any other circuit keeps its bytes. A bad start is refused and costs its time.
+- *Not where a charge has a path* (C14): the whole circuit would then walk another.
+- *Not where a cell then stands between two states.* A latch whose sides differ in their wires alone is even without them; its own settling chooses, and does so still.
+- *What a circuit without a rest pays:* a start gives up after 256 steps. `layout_rw`, 162,890 transistors, takes 184, the others some 60. They come on top of twice 400 of the whole circuit, with two thirds of its nodes at the most: under 22%, on `digital_pll_use` 8%, and that takes 225.8 G instructions now for 230.
+*The line.* The point of `digital_pll` in nine orders of its elements, `caravel_clocking`'s in six: every node within 3.5e-12 V of itself, `n446` at 0.5629315 V. Instructions on one core, the command, `.op` alone, main f287cdca beside it:
+| | main | charge kept | and begun without wires |
+|---|---|---|---|
+| `digital_pll`, nine orders | 19.3 to 30.7 G | 19.2 to 21.2 | 4.54 to 4.60 |
+| `caravel_clocking`, six | 11.9 to 13.3 (the driver) | | 4.55 to 4.65 |
+| `caravel_clocking_use` | | | 4.28 to 4.35 |
+| `layout_rw` | none in 1,500 s on 8 threads | | found |
+| whole transients: `digital_pll`, `caravel_clocking`, `_use` | 35.7, 17.0, 44.5 | | 9.5, 9.3, 37.0 |
+The transients lie as far from a careful run as before to every digit printed (rms 0.582, 0.0028 and 0.0045 mV). `gate_level.py`, 6,000 drawn stages on wires of 5 milli-ohm to 50 ohm: 340 over 2 mV off and 25 over half a volt, the worst by 65.6 V; now none by over 1e-12 V. `floating_nodes.py`, 6,000 circuits: none worse, three found or right that were not;
+its decks 7, 8 and 16 are right. The corpus: 0 worse of 1,097.
+*What it does not reach:* a wire that shut devices hold and no capacitor alone (`held_wires.py`, 200 draws, the same 30 wrong as before): there the climb ends, and nothing settles.
+
 ## The small-signal analyses (plan phase 3)
 
 **SS1. A complex factor is two real planes, and its magnitude is ngspice's.**
@@ -3508,6 +3529,45 @@ companion is cut among the workers by its slots; and the update of a single lane
 `drawn_10k` 0.9706 (copy 1.0048) and 0.9658 (0.9992), 21 turns each; `logic_10k` 0.9876 (1.0036); `digital_pll` 0.9993 (1.0003); `logic_1k` 1.0008 (1.0008). The same bytes over 202 runs, none without an answer. 88 lines net.
 *On a card* nothing changes: these are loops of the host.
 
+**KR17. A run holds a changed card by the words it has otherwise, and sets it up in one room.** (28 December 2026; the third part of `run-beside`.) KR16 copied every card that a draw moves whole, 12 KB of BSIM4 to change some hundred words: 8 MB a run of 666 transistors, which sixteen workers together fetch from memory. A card is told now by the first one of its `.model`
+in the noted circuit and the words in which it differs from that (`core.circuit.Moved`, UC2's form, which vectors of unlike cards read already), for the noted card and for the changed one alike. It is put together in a room that stays in a core's first cache, set up there, compared, and the room put back (`src/frontend/exchange.zig`). Whole stay the first card of a batch, which speaks for it,
+the only card of a batch, which kernels read where it lies, and those of a model that limits by its card. *Counts did not show it:* the instructions were the same, 0.992, and the time a third. Against KR16, the least of three pairs on a shared machine, one thread and sixteen: 400 runs of 666 transistors 0.70 and 0.33 of the time, 200 runs of 1,100 unlike ones 0.87 and 0.97, 20,000 runs of the op-amp
+and 2,000 of SkyWater's kit within 2% of what they took.
+*And one word:* `Card(V).finish` asked at run time, by the names of a model's 911 fields, whether its `derive` keeps what is retained: 4,000 instructions a card, 13% of a run of 666 transistors, since the card patch of the same day. The question is the compiler's now.
+*Judge:* as KR16's: the same bits as the deck read whole in every number of the circuit.
+
+**KR16. A run of a Monte Carlo is made of the values that its draws reach, and its deck is not read again.** (28 December 2026; the second part of `run-beside`.) While the undrawn circuit (KR15) is elaborated, every value that hangs on a drawn number or on a step's parameter is noted (`Reached`): where its expression stands, in which call,
+for whom it draws, and what becomes of it: a size, a parameter of a `.model`, an argument of a call, the value of a resistor, a capacitor, a coil or a constant source. An element with a card of its own, a gain or a formula, is noted whole and read again by the reader itself. A run works out those values by the same evaluator, in a copy of the same frames, for the same owners,
+and changes the cards that they move, each with one set-up (`device.changeCardAll`); all else is the undrawn circuit's. *Nothing is guessed.* A value of which nobody says what becomes, a corner of a wave, `m`, a temperature, the sheet of a resistor's model, a size that chooses a bin, has every run of the deck read whole as before; one that gives
+a card another shape, or parts two elements that share a card or two calls that share a body, has that run read whole. Two that are equal in the undrawn circuit stay one card and are compared in every run, so a deck whose thousand transistors follow one draw keeps its one card.
+*All runs go that way,* the first too, so that a run has the bits alone that it has among others; the first of each step is read whole beside it for what its deck has to say. *Oracle:* the elaborator, which reads the run's text and knows no list: `tests/frontend/reached.zig`, and `research/parallel/listed.py`, which draws numbers at random into decks: of 3,539 decks
+made from 1,283 the program takes 2,705; their 15,450 runs made of the list have the same bits in every number of the circuit, and 780 are read whole. *Counted* against KR15, one thread: 1,001 runs of the op-amp at rest 0.518, its `.ac` 0.914, 33 runs of 666 transistors 0.732, 40 runs of eight devices of SkyWater's kit with mismatch 0.231, where a run's circuit costs 0.94 M instructions for 17.2 M. On the cards of UC2, which are
+smaller and joined, against the same program without KR16: 0.528, 0.939, 0.676 and 0.328, and 0.663 and 0.738 with 40 and 1,100 transistors that are all unlike. *A batch holds several cards:* a run gives its own to the circuit's parts (`Part`), never to a batch; one that is held as another's stays so.
+*Price:* `.mc 1` 1.05 and 1.14 times KR15's;
+reading a deck of 10,000 calls 1.8% more instructions, one of 800,000 plain elements 0.5%. What the reader would warn of a later run's values alone is not said, as it was; what it refuses is.
+
+**KR15. The runs of a Monte Carlo start at the operating point of the circuit they spread about, where it has one state.** (28 December 2026; the lead's word on where a common start may hold.) That circuit is no run of the deck: it is run 0 of the seed with every number drawn a billionth of itself (`Draw.is_still`), so that cards which are apart
+in the runs are apart in it, solved at rest before them all; with several steps each has its own, on the first one's pattern. Newton starts there and is held to a thousandth of its tolerances, one iteration more, so that the answer is within 3e-11 V of a careful run; where it does not arrive within `itl4`, or arrives between two states, that run starts from
+nothing. A run hangs on the seed, its number and its step, so `.mc 1 first=16` is run 16 of `.mc 40` to the bit, as before.
+*Where it may not hold.* From nothing a Schmitt trigger turns at another input than from a neighbour's answer: another state, without a word. So steps, corners and temperatures start from nothing. And a Monte Carlo does where the undrawn circuit can hold two states (`operating_point.near.isAlone`): Newton goes from four places far from its point, its
+volts turned round, all at the lowest, halfway and at the highest, 30 iterations each, and finds the circuit alone if it comes to no other point and by no iterate at which some cell stands between two states (C15); where it does not arrive, at most a tenth may be such. The second sign is the sharper one: a comparator far enough from its threshold has one state, and
+its loop could hold two after the next draw.
+*Judge:* `research/parallel/states.py`: 61 circuits of latches, memory cells, triggers at 13 inputs, comparators, references that can stand without current, rings, flops, amplifiers and regulators, at three spreads, 18,300 runs both ways and once at reltol 1e-9; and 89 decks of the coverage at rest, 2,136 runs. Started at the first run's answer with no look: 495 runs in another state.
+At the undrawn circuit with the look: one, a comparator at a spread of 30 mV, of which today's program says itself that it stands between two states; none in the decks. No answer is further from its careful run than before by over 3e-11 V.
+*Counted,* one thread, before KR14 and now: 1,001 runs of the op-amp at rest 0.647, its `.ac` 0.910, 33 runs of 666 transistors 0.625. Amplifiers, rings, chains and logic use it; what can latch keeps KR14's 0.85. *Price:* one operating point and four looks a deck and step, 5.7 M instructions for the op-amp, the saving of nine runs: `.mc 1` takes 3.5 times
+its 2.3 M, 1.4 ms, for the bits of the run it stands for.
+
+**KR14. The runs of a deck stand on the pattern of the first, and on no other run.** (28 December 2026; the first part of `run-beside`.) A step, a run of a Monte Carlo, a point of a search and a sweep of a resistor or of the temperature each built layout, system,
+orders and solver structures anew, though none of them hangs on a value. `Session.keep` leaves them in a `run.Kept`, and `Session.beside` runs another session on them: only the stamps of its resistors and capacitors and the delays of its lines are its own (`technique.withValues`). `Kept.holds` says whether a session may: the same queries,
+pins and demands on the matrix, the same elements at the same nodes, and per batch the same kernel, merges and grounded unknowns. One that does not fit, such as a size that leaves its equals, a series resistance that becomes zero or an `.if` that turns, builds its own as before. The first run goes ahead of the others already (NL27) and is the one that all stand
+on, never a neighbour, so the bytes are the same at any number of workers.
+*Counted,* one thread, old and new: an `.mc` of 1,001 runs at rest, 8 transistors, 1,795 and 1,533 M instructions; 33 runs of 666 transistors 2,972 and 2,445; the op-amp in `.ac` 0.96, in time 0.997, its search 0.97. *Bytes:* the same, words with them, on the 50 decks of the corpus that have an answer from several runs, at 1, 4 and 16 threads, and on
+every kind of card of `tests/frontend/steps.zig`, which found that a line's delay is a value.
+
+**KR13. The circuit built for the question is the one that runs.** (28 December 2026; KR12's own reopening.) KR12's measure, elements times rounds, is read off a circuit, and the command built one, threw it away and built it again in the run. Now it is built in the run's own memory and `Deck.ahead` hands it to the first pass of `simulate`; a deck that searches builds
+anew, for its first pass then has other values. *Counted,* one thread, the ledger: `typed.opamp_two_stage.op` 0.74, `typed.names` 0.80 with what UC1 had left, `typed.vias` 0.87, `typed.saved` 0.91, `typed.coils` 0.93, `grid_1m` at rest 0.94, `typed.cards` 0.95, no line up by over 0.3%, the same answers on all. *With it* the ledger's limit on mapped memory
+went from 8 to 12 GB: `grid_1m` maps 9.7 GB where it mapped 7.6, for its blocks double and one doubling more fell into the run, and touches 4 as before.
+
 **KR12. A deck runs at once, and is foretold only where its transient may be long.** (The owner's yes, 27 December 2026.)
 A deck that named no thread count paid for a run's set-up once more than it needed, twice where the machine was calibrated: the forecast made it, chose between one thread and four, and threw it away ([what it cost and what it gave](../research/forecast/ask/README.md): 7.7% of `logic_10k`, 26% of `grid_1m` at
 rest, for a choice worth 10 ms at the most). *The rule:* one measure is read off before any set-up, the least rounds of the deck's queries (`forecast.least`: steps, points, frequencies) times its elements times its runs. Under 10,000 the deck runs on one worker, for it is done before others have started, and so does one of up to 30
@@ -3808,9 +3868,8 @@ Newton accepted, its last update before the one published (SC10)
 (A08: "the factorisations are those already computed"). An oscillator adds
 the period's column, the weight's own derivative `dw/dT = -w/T`, exact for
 the discrete map, and the phase row `x(0)[entry] = level` (A08's
-`i_L(0) = 0`). The update is dense (`steady.shooting`, up to 2,000
-unknowns); matrix-free GMRES on `M - I` is not built: the planner has no
-field that would choose it (request 39). The bound is `itl1` periods, the
+`i_L(0) = 0`). The update was dense, up to 2,000 unknowns; since P17 it is GMRES
+on products with `M`, and no column is carried. The bound is `itl1` periods, the
 acceptance SPICE's update test on every unknown and `reltol` on the
 period. The trapezoid's stiff modes had multipliers near `(-1)^steps`, so
 `M - I` was singular at even step counts: the opening step of BA1 cures it.
@@ -3977,6 +4036,58 @@ for these are the decks it is for. (4) All 50 tables the same bytes. (5) `.pss` 
 *A stranger's table,* 120 cards against transients of 4,000 steps a period, on 8c519727: under 0.1% off 46, none accused; over 1% 49, 37 told; the other twelve are seven slow nodes, their means 0.7 to 5.2 mV off, 0.08 to 0.64% of themselves, and that one pulse at five counts.
 *The advice is `.pss` of 1,024 steps alone.* It was more harmonics first, and that can turn an error that is told into a larger one that is not: a slow filter 3.9% off at 32 and 6.7% at 64, a large capacitor 50% off at the number advised. `.pss` was right to 0.12% of the swing on 11 of the 12 circuits told, and to 0.93% of a ripple of 2.3 mV on the last.
 *At twice the card's tone* the mean and the first harmonic of a symmetric circuit are zero, so what is wrong in the second is seen by neither: not met in six such circuits. What was met is the fold: a limiter driven at twice the tone has no first harmonic, and on 65 samples its 33rd stands there, 1.5% of the swing, silent as long as the first look ran on the samples' own grid.
+
+**P16. The transforms of a period read packed tables, and the derivative one value a lag.** (28 December 2026; lin-hb-tables, on the owner's word of that day; the research's patch was the start.)
+*The fault.* Three quarters of `.hb`'s instructions were a transform that divided integers once a term to find its root, one harmonic at a time.
+*What was built.* `spectral.Roots` holds the roots in the order they are read: sixteen harmonics or samples of the answer side by side, a row an input. Each sum keeps the order it had, so every answer has its bytes. The last pass makes lanes past the end and drops them: no loop for a tail. The way back is the way there with the real and
+imaginary parts in each other's place. `D` hangs on the lag alone, so it is `2 S` values and as many sines a Newton round, not `S^2`; `samples.zig` went into `spectral.zig` with it.
+*The line* (`docs/NEXT.md`): every byte of the 76 answers of `research/balance/cases.py` and `decks.py`; `.hb` at most 0.55 of the instructions, small signals 0.4. *Held:* the same bytes on 62 of 62 and 14 of 14; `.hb` 0.342 on the median, 0.949 at most (an oscillator that is mostly its start in time), 0.478 on `hb_amplifier_1000`, where the patch
+had 0.548; `.pac` and `.hbnoise` 0.258 on the median, 0.341 at most. Counted, one thread, the reading and the operating point left out. Cycles of that amplifier's whole run: 0.42, on a machine at work.
+*In parallel:* every unknown is by itself: lanes now, the crew with hb-crew. *On a card* the same table is read by every unknown's thread; no launch depends on another. *Width.* Sixteen, for with eight the adder waits for its own last sum. *Memory:* 83 KB of table at 65 samples, 1.1 MB at 257, out of a core's second cache: there a fast transform (hb-fast) is next.
+
+**P17. A shooting update comes from a few products with the period's map, driven or not.** (28 December 2026; cA08-mf, on the owner's word of that day; the research's patch, one driven lane, was the start.) It takes the dense update of P3 out, and SC10's two ways to move an orbit.
+*Why.* The dense update carried one column an unknown through every step: 19.6 G instructions on 449 unknowns, no run past 2,000. Next to nothing of a start survives a period, so GMRES on `(I - M) dx = x(T) - x(0)` ends after 1 to 6 products.
+*How.* `Flow` keeps, for every solve of the period, the matrix Newton ended on and its `C`, and factors all of them at the period's end, the solves the lanes of one replay. `carry` is one product: the period's own recursion on a move of the start, a solve a step. `steady.shooting.Update` holds the Krylov space, its loop the caller's. Lanes of a batch go through one sweep together, each
+with its own tolerance, and keep the bytes of their runs alone. A linear circuit has two matrices a period.
+*Tried first: a factor object for every solve,* Newton ending on it, nothing factored twice, each read side by side in a sweep. Fewer cycles on large circuits (0.86 at 449 unknowns, 0.87 at 845, 0.72 at 4,447; least of five, on a machine at work), 1.02 for 1.00 of the instructions on the smallest; but some 36 allocations a step, which `zig build hotpath` refuses. Reopen with a factor that can be
+copied out of a batch (`sparse_lu`), or lanes laid side by side after the replay.
+*An oscillator* needs no border: its phase pins `x(0)[p]`, so that entry's change is zero and its place in the vector holds the period's change, as a share of the period. The sweep adds what a longer period does to each solve, `-w` times the share of the charge that solve moved.
+*The last step* moves the orbit by the same sweep, from which every point takes its part: no sensitivities kept, no second period, no `Moved` to choose.
+*Where an update ends:* at 1e-9 of the mismatch. Its rows are volts and amperes at once, so the share is of the mismatch, which is small in the last round, and not of the state. It may take as many products as unknowns up to 2,000: **with 64 at most, 300 slow modes behind one source had no answer where the dense update had one**; now they take 0.34 of its instructions. That is a test (`tests/steady.zig`),
+seen red with 64 products: 83 periods for 3.
+*The line* (`docs/NEXT.md`): the same orbit, `.pss` at 449 and 845 unknowns under 0.1, small circuits do not pay. *Held,* counted, one thread, less the reading and the operating point, 256 steps: 0.032 to 0.036 and 0.012; over 38 circuits 0.82 on the median and 0.997 at most. Orbits: 2.2e-10 of a column's largest value apart at most, most under 1e-12. Oscillators of 303 and 337 nodes: 0.079 and 0.105 of the whole run, waves within 3e-11 of a swing, the frequency within 3e-15. An amplifier of 4,447 nodes, which had no end in 20 s, takes 6.3 G instructions.
+*What runs in parallel:* the factors of all steps, cut over the crew by lanes; the lanes of a batch; the devices of a step as before. A product is a chain over the steps, so on a card it is as many launches as steps. *Memory:* a matrix, a `C` and a factor a step: 43 MB at 449 unknowns for 26, 214 at 4,447.
+
+**P18. Harmonic balance takes `.pac`'s march in where a round is long, and begins again without it where it goes round.** (28 December 2026; hb-march, on the owner's word of that day; the research's patch was the start.)
+*What was built.* One body, `periodic.March`, real for the balance and complex for a small signal; `conversion.zig` keeps its bytes. From the 13th Krylov step of a round, and in every round after, what the mean leaves is answered by backward Euler from sample to sample. A circuit whose rounds end sooner makes no factor and no plane for it. A balance with nodes that only capacitors hold goes without: their matrix is another.
+*The line* (`docs/NEXT.md`): no deck that has an answer loses it. **The patch missed it, and its 64 decks had not shown it:** the BSIM4 switch on 20 fF had no answer at 24 harmonics and at nine of the 38 counts from 32 to 69, where the mean alone has one at each. Newton is without a rule there: 11 rounds or none in 100, by the tolerance, the harmonics or the preconditioner; no tolerance from 1 to 1e-4 of today's cured
+it. So a balance that the march was in, and that did not end, is begun again with the mean alone, as before. *Held:* six circuits that switch at every count from 3 to 69, 402 answers of 402; of 190 more cases none lost, one gained; the corpus 0 worse.
+*The price of the way back:* 1.155 of the instructions on the buck converter, which neither finds, and up to 2.4 on that switch at 17 to 26 harmonics.
+*Counted* against P16, one thread, less the reading and the operating point: 25 of 64 decks take the march in, 0.38 on their median, 0.008 at best, and 1 fF through 1 mS at 64 harmonics has an answer, which its own transient does not keep and the reader tells, as at 8 and 32; 38 of the other 39 have their bytes and at most 1.001, the last is the buck converter. *Accuracy:* against the same equations solved to 1e-9 the 25 are 1.3e-7 of a column off at most, where they were 3e-3
+(`research/balance/nearer.py`). Against the truth of `research/periodic/kept.py`, shooting of 4,096 steps, every other verdict is the one before. Newton may end sooner now: the rectifier of `tests/periodic_truth.zig` in 14 rounds for 17, 7e-8 V from the solved one for 2e-15, 1.3e-3 V from the truth as before; that test's line has a floor of 1e-7 V since.
+*Segments are not built.* Cut in eight they would be lanes or tasks at 1.24 times the steps, and one deck lost its answer. The march is about a tenth of a step's instructions at 129 samples, so lanes could give back a twentieth and cost a quarter. Reopen on a card, where the chain is what waits, or once transforms and derivative have shrunk (hb-fast).
+
+**P19. All frequencies of a sweep about a period share what their solves find, and go to the workers.** (28 December 2026; pac-space and row 5 of `research/parallel/RULE.md`, on the owner's word of that day.)
+*What is kept.* `J(w) = J0 + jw C`: a solve's answer `p` is kept with `J0 p` and `C p`, on one orthonormal basis of all images. At any frequency the best answer in their span is a least-squares problem of at most 48 by 24, and what it leaves is known without a product. Little left: it is the answer. Else GMRES solves for the rest, and that is kept.
+*Answers are kept, not the directions of every Krylov step* as the count in numpy had it: 9 to 15 vectors for 27 to 356, so the small problem costs nothing on circuits of a dozen unknowns, and the old way need not stay beside it.
+*Rounds.* Six to nine frequencies spread over the band from nothing, then those halfway between, and so on. A round reads what earlier rounds kept and nothing of its own, so its frequencies are handed out one by one, and the bytes are the same at 1, 3, 8 and 16 threads. A sweep of eight frequencies or fewer is one round, each solved as before. Several sweeps in one batch, such as the reader's trials at three frequencies, go side by side.
+*When is little left?* An answer looked up has to be as near as one that was solved, 1e-12 of itself. **By the residual, each row over its size, it was not:** on six circuits an error was 1 to 13,000 times that, and answers came out 2e-9 off. So the images are read behind the two preconditioners of the band's middle, where the two agree within a factor of 10, and each solve that starts from a guess tells the factor;
+the worst told so far is applied. Answers others are made of are solved a digit deeper.
+*Counted* on the 14 decks of `research/balance/cases.py`, 41 frequencies, one thread, against P18: 0.49 on the median, 0.72 at most, the orbit and the reader's six trial solves among it; 0.37 at 121 frequencies, 0.73 at 21, 1.07 at most at nine. 17 to 25 of the 41 are solved. *Accuracy:* every column within 2.2e-12 of the largest of the answers before. *Since P16 began:* `pac_1000` 172.6 G to 17.8 G.
+*In parallel:* the first thread's part of `pac_1000` is 7.2 G of those 17.8 with four workers. With eight given, the plan still wakes four, for it prices the devices' evaluation alone; where it wakes all, 4.9 G. **It stays at four, by the clock** (pairs on eight cores, a machine at work): all eight take 0.87 and 0.99 of the time on `pac_1000`, 0.85 at 121 frequencies, 0.99 for `pnoise_1000`, but 1.06 to 1.14 on circuits of a few unknowns, 1 to 4 ms. The rounds wait for each other, and each worker brings planes of its own; a rule by size would be a second number for 1% to 15%. *Memory:* 190 MB for 118 on one thread, 475 on four.
+*Left:* the reader's trials solve three frequencies at the final number of harmonics, which the sweep solves again: 30 of 110 steps on that amplifier.
+
+**P20. The transforms and the derivative of a period go to the workers by unknown.** (28 December 2026; hb-crew, row 3 of `research/parallel/RULE.md`, on the owner's rule that what is independent runs in parallel.)
+*What was built.* `spectral`'s transforms and `derive` take the pool and cut a plane into stretches of 16 KB of samples, half a core's first cache; each is some 100 us of work against a microsecond for a meeting. No unknown reads another, so the bytes do not depend on the cut or the workers. A circuit of one stretch runs where it is called. In a sweep about a period (P19) each worker's own pool has one, and nothing is cut twice.
+*Counted,* `.hb` of 32 harmonics, four threads: on 2,000 transistors the first does 3.10 G instructions of 6.35 where it did 4.71, so 2.0 times less than one thread for 1.35; on 200 transistors 0.34 of 0.65 for 0.50, 1.9 times for 1.3. Half of the bound of `RULE.md` (2.3 at four cores) is 1.15. One thread pays nothing: 0.993 on the median of 64 decks, the same bytes on all, and at 1, 3 and 16 threads.
+*What the first thread still does alone:* the harmonics' factors, 33 lanes that the solver takes for one piece (row 8 of `RULE.md`, with `build-small`), the points as they are written, and the products of the Krylov space, whose eight running sums are a chain: cutting them would move the bytes of every solver that uses them.
+*Not asked for more than four workers:* the plan wakes four for a circuit of this size.
+
+**P21. The instants of a transient's noise go to the workers, the latest first.** (28 December 2026; row 4 of `research/parallel/RULE.md`.)
+Each instant is one backward sweep that reads the transient and nothing of another. `.trannoise` took them one after the other and shared out the small loops inside, 8.2 s on four threads and 9.1 on eight for 22 on one, with 10 to 12 s of the system's time for waking helpers. Now `periodic.alone.each` hands the instants out one by one, each on a pool of one: 5.6 s on four,
+0.07 of the system's (20 instants, 666 transistors, a machine at work with a load of 22). The same bytes at 1, 4, 8 and 16 threads. The latest go first, for a sweep is as long as its instant is late. `eachLane` of P19 uses the same few lines. An instant that has no answer still ends the row; those after it are worked out for nothing.
+*Its instants wake a worker each,* `wakes_all`, up to the cores there are, where the plan would wake four by the price of the devices' evaluation; a pinned number stays. In pairs on eight cores with main's program, a machine at work: 0.56 of the time on 666 transistors (4.65 to 2.65 s), 0.93 on two nodes (twice before 0.87), 1.00 at one and two instants. On four cores of one L3 nothing changes, 1.00 on all six. The same bytes at 1, 4, 8 and 16 threads.
+*Two or three instants of a large circuit take longer than before P21:* the longest is one worker's, 1.46 and 1.10 times. In a row, each with the whole pool, two take 0.54 of that on eight cores and 0.72 on four, but 1.14 to 1.22 on two nodes, and three gain nothing on four cores. Left out: a second number, for a count nobody asks for (the card's own is 20).
 
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
@@ -5070,6 +5181,7 @@ iterations a step, which `n` solves a step outweigh there, on a card too. At
 count is a lane's, never the batch's: a lane's bits do not depend on its
 neighbours; 8 MB and not more, because a batch multiplies it. The row reports
 the way it took (`Steps.moved`), and may ask for one (`pss.Params.moved`).
+*Since P17 there is one way:* a sweep on the factors of the last period moves every point, and `Moved` is gone.
 *The oscillator's balance kept 0.58 mV:* not Newton's stop but its phase row, SC11.
 
 **SC11. Harmonic balance gives the phase row its residual.**
@@ -6102,6 +6214,18 @@ a list that grows holds them up to 1.5 times over, the report's copy once more.
 Not on: keeping the points in single precision or on the disk (all of it is still written at memory's speed; what nobody asked for is better not written).
 `vs-driver` names what its deck watches. The netlist reader knows the names of `.save`, `.print`, `.plot` and `.meas` and does not pass them yet (request 77).
 
+**KM8. Huge pages for as long as the kernel has them at hand.** (28 December 2026, found by the lead on unlike transistors, UC1.) KM5 asked for them under a whole block at once. Where the machine's memory is in small pieces the kernel then halts the program at the first touch of every 2 MB and moves other
+programs' memory together, some 5 ms each (one run with 215 refusals on the machine and not one page given: 1.39 s of the kernel's for 0.35 without asking), and has none in the end. It hangs on what else ran, so the same program took 0.05 s of the kernel's in one minute and 0.24 in the next, alike circuits as well as unlike ones: 40,000 alike transistors on main 230f9ee8,
+0.04 to 0.05 s of the kernel's when it had pages and 0.13 to 0.24 when it had few, beside 0.8 to 1.9 of ours. *The rule:* a block is asked for by stretches, each as long as all before it, as its pieces are cut; the first huge page of a stretch is tried by its two ends, which are one fault where it is huge and two where it is not, and after the first
+refusal the rest of the block does without. No clock is read (SI2). *Read:* where pages were short the unlike deck of 8,000 stages spent 0.17 s for 0.43 to 0.64, KR13 in it; alike ones 0.12 to 0.13 for 0.11 to 0.12, no gain in the three turns there were; where there were enough both are the same, 5% more peak. The state in which none is left did not come back while this was measured.
+*Held by* nothing that sees the halt: `src/run/memory.zig` tests that huge pages are asked for.
+
+**KM9. The start pays for nothing that a small deck does not use.** (In, 28 December 2026.) Three things every run did in vain. (1) Zig keeps 256 KB in each thread's own storage as a stack for signals, which the C library clears: 63 first touches a thread. It serves a trace that only
+a build with safety prints, so the programs do without (`tools/programs.zig`). (2) Zig's allocator for many threads maps and unmaps 64 KB for each length it meets, 38 calls for 16 lines of deck; the command takes the C library's. (3) The loader opened `libm`, 0.1 ms, for the one `pow` of the formulas; the first power opens it now.
+*The digits:* VerA's `pow` was to stand in its place. Held against glibc's on 16 million arguments it parts from it in one result of 1,300, and at 10^126: out, for ngspice calls glibc's.
+*The fourth of the patch is out,* a first block of 256 KB in small pages. Since KM8 a huge page that the kernel has at hand costs 37 us and a small one 1.37, so a block pays for itself up to 27 pages: 16, 32, 64 and 128 pages took 40, 52, 74 and 94 us *more* in the mean of 55 small circuits (least of 31 turns), and helped only operating points and transients of a few transistors, by 20 to 50. As KM7 found.
+*Measured,* 56 small circuits in turns with main f287cdca: 0.31 ms less by the least of each, 0.46 by the median, 0.90 of the time; the same bytes on 884 decks; no line of the ledger over 1.000 of its instructions, `typed.opamp_two_stage.op` 0.940. *In parallel:* each worker starts 63 pages cheaper.
+
 **KM7. Small pages in the first block: tried in two forms, out.** (Line written before the run, 25 December 2026.)
 KM5 asks huge pages for every block, and the kernel clears one whole, 2 MiB, at its first touch, whatever the run uses of it. Seen before the code, by switching huge pages off for the process
 (Ryzen 9 3950X, `vs-driver` at 1acd50ab, one core, 15 pairs, ALONE): the first run of six circuits of up to 7 transistors 250 to 364 us with them and 171 to 307 without, their second run the same to 2 us.
@@ -7055,6 +7179,11 @@ so a closed switch is open in AC and noise.
 round is up to twice as loud; `M` power MOS in parallel are not `M` times one's
 flicker unless `AF` is 2.
 
+**NO6. What a single source adds to a noise is given where somebody asks for it.** (In, 28 December 2026; the owner left the default to the lead.) The sum needs each share for a moment; we kept a column a source, named it, copied it twice and wrote it: 40,888 of them for 10,000 devices.
+*The rule* is ngspice's: all of them where the card ends in a number (`pts_per_summary`, 0 is none), and with `.save all` only what there is. *Beyond ngspice* a card that names a share (`.save`, `.print`, `.probe`, `.meas`) gets that one. All are then worked out and the others let go: a list of rows asked for would save the half that is storing for whoever names one, and wants the way back from ngspice's names to ours.
+*In the core* `noise.Params.contributions`, false unless asked. `.hbnoise`, `.pnoise` and `.trannoise` keep theirs: ngspice has no rule for them.
+*Measured:* `noise_amplifier_10000` 462 to 205 million instructions and 9,389 to 227 first touches, `typed.rare` 0.57. 950 decks asked for a noise by the program before and after: every column that stays has its bits.
+
 **NO4. The noise at several ports is one matrix of voltages a frequency, by an adjoint a port.** (In, 24 December 2026.)
 `.sp` with noise wants, for any number of ports, how their noises go together. `port_noise` gives `C_ij = sum_k H_ik conj(H_jk) S_k`, the voltages at the ports as the circuit stands, with one factor a frequency and one transposed solve a port, whatever the sources.
 Everything else is arithmetic on it and on `Y`: the currents of shorted ports are `J C J*` with `J = 1/z0 + Y` (ngspice's `Cy`), and a two-port's noise figure, its least, `Rn` and `Sopt` follow from those (`span.c`).
@@ -7145,6 +7274,22 @@ core or four; (3) at most 10 lines in `src/`.
 record.
 *Result: held.* On one core `ac_amp_100` 0.735, `lna_sige` 0.860, `grid_ac_1k` 0.466, `filter_bank_1k` 0.654; on four 0.753, 0.904, 0.345 and
 0.318; the five others 0.985 to 1.022. The same bytes on 1, 4 and 16 workers, 10 lines in `src/`.
+
+**SS16. A noise goes by `.ac`'s stretches, and its sources are summed there, the frequencies as lanes.** (In, 28 December 2026: rows 8, 9 and 12 of [the rule's list](../research/parallel/RULE.md) and `lin-noise-output`.)
+SS14's cut stood in `ac.zig` alone; a noise factored all its frequencies at once, 64 to a piece, so a sweep of 60 stayed on one core, and then read a line of the cache a source and frequency. The cut is `small_signal/stretches.zig` now, for both: fill, factor and what the analysis does with them, on one worker while they are in its cache.
+*The sum* takes a source at a time over the lanes. A flicker source's integral between two frequencies is linear in its values at both, so each frequency weighs its own (`flicker.weights`) and no stretch waits for another; the running integral is one pass at the end. An exponent's powers are worked out once for all devices that share it.
+*The bytes:* `.ac` as before on 950 decks, and `.noise` its densities and shares; its integrals add up in another order and moved by 3.7e-14 at most, 4e-16 in the middle. The input's integral behind a gain of nothing is infinite as its density is, and no longer NaN. The same on 1, 5 and 16 threads.
+*The memory* of a stretch is a buffer a worker, with the caller's allocator behind it for what a frequency's own pivots need: no call a stretch, which took six names off the hot-path gate's list, five of them `.ac`'s. An arena in its place kept every length a growing list had passed through: a ring of 1,000 SOI transistors held 3 GB on five threads for 488 MB. Out.
+*Measured* (the machine shared, least of 9, against the merge before it): 10,000 devices at 36 frequencies 38 to 17 ms on one core, at 421 frequencies 333 to 53 on one and 237 to 30 on four, 404 to 29 MB; 100,000 at 36, 376 to 200 ms. 142 million instructions for 205.
+*Row 9:* `.pz` searches its poles and its zeros on a core each, 24 lines; an RC line of 1,000 nodes 29 to 20 ms, of 10,000 178 to 125 (whole processes on two threads, least of 31 turns; 1.2 to 1.36 times by the median), the same bytes on 909 decks. Three measurements, none on a quiet machine: 15 turns under a load of 34 said 1.15 to 1.3 and nothing at 1,000, and I had taken it out on that word; 31 under 18 said the above; 31 under 31 to 40 said 1.1 to 1.5 by the least and 1.13 to 1.31 by the median. The bound is 1.6; a quiet run decides what it is. *Not cut:* `.sens` by an element's value, 0.7 ms of 55 at 100,000 resistors since SN2; the number stands at the loop.
+
+**SN2. A linear element's slope is read at its own two rows.** (In, 28 December 2026.)
+At DC a sensitivity kept `df/dp` and room for `dx/dp` of every resistor, capacitor and source as vectors of all unknowns: 1.6 GB for 10,000
+resistors, no answer for 100,000. The adjoint is there; the product with it needs the rows where the element stands (`parameters.slopeAlong`), summed in the
+order of the rows, so every bit is the old one. Only the response at a frequency, which solves for `dx/dp`, still keeps them; that ends with one adjoint more
+([sens-twice](research/verdicts/05a-small-signal-periodic-envelope.md)).
+*Measured:* a chain of 10,000 resistors 782 to 82 million instructions, 1,554 to 28 MB; 100,000 in a ladder 582 million and a tenth of a second. 984 decks asked for a `.sens` of their own by the
+program before and after: the same bytes in 976, and the other eight, of 4,000 unknowns and up, had run out of 4 GB before (two of them compared with 14: the same). *In parallel:* one thread; the products are under 2.4% of the 100,000's run.
 
 **SS15. Infinity is taken out of a pole-zero's pencil by elimination, never by a size.** (25 December 2026.)
 *The fault.* SS8 took every root a million times beyond the shift for infinity's and said nothing: of an RC of 1 ms beside one of 1 ns
@@ -7570,3 +7715,163 @@ Goals that cannot all be met leave a valley whose floor the slopes do not show. 
 *Right by luck*, and the best argument for asking twice: a BSIM4 NAND under a pulse has 4.131, 3.654, 3.649, 3.652 and 3.654 nV at 10 kHz with 16, 32, 64, 100 and 256 harmonics. 32 is off by 1.5e-4 there because its error crosses zero, not because it is small: 64 is 1.2e-3 off,
 the other way, and 16 is 13% off. No look at one answer tells the two apart; the move from 16 to 32 does.
 *Not taken: foretelling it from the spectrum*, the part of `G(t)`, `C(t)` and of the noise's own sum that folds onto the low harmonics, continued by the power it falls with. Its lines were missed twice, `research/periodic/rough.py`: a push-pull stage 1.2% off was silent, and nine of fifteen numbers for a noise were more than ten times too large. *Not taken: more than 100*, which the transforms' cost and 401 samples forbid today.
+
+## A card a transistor (branch `unlike-transistors`, 28 December 2026)
+
+**UC1. No work grows with the pairs of cards.** A width, an area, a stress or a `delvto` of its own makes a transistor a card and a batch, so an extracted layout and a run with mismatch have as many cards as transistors. With 10,444 of them the core spent
+104 G instructions where alike ones take 2.9: 59% compared names of kernels in the machine file, 9% priced batches, for the planner asked every batch for its thread counts and priced all batches for each. *The rule:* what is asked once a card may not walk over the
+cards. *What walked, and its plain remedy:* the planner (one row a kernel in `plan.Features.models`, which is what a machine file prices; the widths are still a batch's own); the names of a noise's sources (written in one walk);
+the charges that bound a step (a stretch halves to its own columns); the balance of an accepted point (whose cell it is, by halving, `Layout.stagedBy`, which the wave graph had for itself; the inner nodes beside the rows); in the reader the names that a formula, an F, an H, a W
+and an `.ic` card ask for (a table a body) and who follows a source's current (sorted by source). Beside them, work done once a card that belongs to the model: a `.model`'s parameters are looked up by name once, and each size starts from a copy.
+*Counted,* `threads=1`, before and after, 666 transistors and 266 points, then 10,444 and 106:
+
+| deck | before | after | ngspice 47 |
+|---|---|---|---|
+| all alike | 607 M | 607 M | 2,816 M |
+| every width its own | 6,191 M | 5,698 M | 2,854 M |
+| every area, stress, `delvto` its own | 6,371, 6,305, 6,303 M | 5,904, 5,798, 5,795 M | about 2,850 M |
+| ten widths | 769 M | 767 M | 2,885 M |
+| `logic_10k` alike | 2.95 G | 2.95 G | |
+| `logic_10k`, every width its own | 104 G | 14.8 G | 167 G |
+
+*Memory* had the same fault, 14 KB a card held twice. The reader prepared each card in a piece of its own and the builder copied it, so that both stood at once, each with room for the largest table of any kernel of its model. Now a worker prepares a card in one room and
+puts what a circuit holds of it, the model's words and its own kernel's table (`vera_map.keptWords`), behind the others in one plane, which the circuit takes (`Builder.adopt`). The pointers of a library call are one batch's again and not all of them twice, and the list of
+transistors' blocks is sized before it is filled. Peak, without huge pages, one thread:
+
+| deck | instructions before | now | ngspice 47 | peak before | now | ngspice 47 |
+|---|---|---|---|---|---|---|
+| clock tree of 6,660, alike | 5.89 G | 5.89 G | 28.3 G | 54.5 MB | 54.9 MB | 44.0 MB |
+| the same, every width and load its own | 79.8 G | 47.5 G | 28.8 G | 309 MB | 126 MB | 53.9 MB |
+| `logic_10k`, every width its own | 104 G | 14.8 G | 167 G | 522 MB | 194 MB | |
+
+*The kernel's time* no count of ours had shown. A deck of 8,000 stages, each a transistor, a formula and a source with cards of their own, took 0.56 s of ours and 2.2 of the kernel's on a full machine. No mapping a card stood behind it, 84 in all: the circuit was built twice (KR13), and each 2 MB of it halted the
+program while the kernel looked for a huge page (KM8). Now, `threads=1`, faults without huge pages, since they then repeat to a few in 100,000:
+
+| stages | instructions | faults before | now | peak | user | system |
+|---|---|---|---|---|---|---|
+| 500 | 159 M | 9,241 | 6,588 | 27 MB | 0.02 s | 0.02 s |
+| 1,000 | 318 M | 16,588 | 11,168 | 44 MB | 0.04 | 0.04 |
+| 2,000 | 638 M | 30,839 | 20,232 | 80 MB | 0.09 | 0.07 |
+| 4,000 | 1,281 M | 60,503 | 38,920 | 152 MB | 0.16 | 0.12 |
+| 8,000 | 2,563 M | 117,708 | 75,348 | 294 MB | 0.33 | 0.21 |
+
+With huge pages, as a user has them, the largest took 0.09 to 0.18 s of the kernel's in seven runs on a machine at work, and 0.33 to 1.86 in fifteen before the two changes. A stage is 36 KB: the transistor's card 12.3, the rest the cards of the other elements, the noise's names and planes.
+
+*Every analysis,* sized decks of ESpice's suite with every width and capacitor off by up to 2% (`spice-work/unlike`), instructions in M:
+
+| deck | before | now | ngspice 47 | faults now | peak now | ngspice 47 |
+|---|---|---|---|---|---|---|
+| `.dc`, 6,666 transistors | 17,490 | 1,407 | 2,897 | 22,518 | 88 MB | 55 MB |
+| `.ac`, 2,000 | 3,610 | 287 | 672 | 13,376 | 53 MB | 30 MB |
+| `.noise`, 2,000 | 17,288 | 646 | 1,183 | 32,982 | 128 MB | 29 MB |
+| `.sp`, 2,000 | 3,652 | 325 | 704 | 15,057 | 59 MB | 30 MB |
+| `.tf`, 2,000 | 3,578 | 253 | 582 | 9,769 | 38 MB | 29 MB |
+| `.tran` with `.four` | not counted | 67,529 | 32,723 | 50,812 | 196 MB | 31 MB |
+| `.hb` | not counted | 7,206 | has none | 44,575 | 175 MB | |
+
+The first five have main's bytes. The transient is the one that still lost: its transistors were evaluated alone, until UC2.
+
+*What is left* of the memory is 11 KB a card, and 10.4 of them are the 1,306 words of VerA's `Model`, which a kernel's evaluation never reads: noise, the ladder's `gmin` and a sensitivity do. They differ between two sizes in few places, but the library finds the table behind them, so
+holding them once a `.model` needs a field in `abi.Chunk`, and with it every model compiled again: it goes with the next change that does (UC2).
+
+Thirteen kinds of element, at rest, in time, in `.ac` and in `.noise`, 2,000 cards against 1,000: at most 2.02 times; seven of them in time, 12,000 against 6,000: at most 2.00. *Bytes:* the same on the ledger's 30 typed and read lines; its driver's lines have not run. *What was left,* 9.4 times the alike clock tree, a transistor of its own card evaluated alone and a batch a transistor in every loop over batches, is UC2's; so are more than 65,535 cards, which were refused by name.
+*Not mended:* a sensitivity is a solve a parameter, by its nature.
+*Two loops had been missed,* for no deck of the check had nodes inside its transistors: the inner nodes' way back after a solve (`Giving`, `solver/linear/reduction.zig`) and their closing where the held matrix is made (`Closing`, `assembly/inner.zig`) went out in pieces of 256 elements, and each piece looked for its batch from the first one on. `logic_10k` with
+SkyWater's two cards, each transistor of its own width, took 135.8 G instructions, 106.5 in the one loop and 4.9 in the other, where the alike one takes 7.0. Now a worker walks the batches once: 26.5 G, with areas of their own too 29.9 for 227.3, `logic_1k` 18.9 for 26.1; twice the cards count 2.00 to 2.02 times. The same bytes. ngspice 47 takes 242.1 and 14.4 G on the two of unlike
+widths. *Who has such cards:* SkyWater's cells give a width and a length alone, so its drawn logic has 10 to 13 cards for up to 162,890 transistors and pays nothing; extracted areas and the kit's mismatch give a card a transistor. Without `ad`, `as`, `pd` and `ps` no kernel serves its cards. *Held by* a test beside each loop, a batch a device against one batch, eight times the batches in under sixteen times the thread's time (57 and 50 before, 7.9 and 8.1 now), and by the ledger's `typed.unlike.kit`. The same check on a whole deck stayed green: in a test build all else is so slow that the square drowns.
+*Held by* `tests/frontend/unlike.zig`, eight times the cards in at most sixteen times the thread's own time (52 before), and the ledger's `typed.unlike`, 4,500 cards of seven kinds, 0.06 of the instructions and 0.57 of the memory of before, `typed.unlike.dc` and `typed.unlike.sp`. The ledger counts the faults of a run since then, and goes red at 5% more of them or of memory; the test asks for at most sixteen times the faults as well, and asks for no huge page.
+
+**UC2. Transistors of one kernel and unlike cards share a vector, and a batch.** (28 December 2026; the lead's yes to the interface.) After UC1 an unlike circuit still cost 9.4 times the alike one: a kernel read its constants from one card's table, so
+each transistor filled a vector alone, and every walk over the batches was a walk over the transistors. *The rule:* a card is what tells constants apart, not what tells batches apart. Three parts.
+
+*The vector.* VerA writes each kernel once more over a table with one value a lane (`Mixed(4)`, VerA f2fa8260), and a chunk may bring such a table (`abi.Chunk.mixed`, ABI 13, which compiled every model again once). Sizes of one `.model` differ in few constants, of BSIM4's 234 in 40 by width, 30 by area,
+12 by `delvto` and in none by a stress of which the card makes nothing; n beside p in 149. So `kernel.mixture` spreads the first card's table over the lanes once a range and writes over it, for every four transistors, what theirs have otherwise, four rows turned to columns. Of a batch
+whose tables take 64 KB or less, 32 transistors of BSIM4, every vector's table is made once and stands. Four lanes and not eight: with registers of 256 bits eight are two of four, and cost as many instructions a transistor. Where no constant differs the cards go as one, by eight. The old levels limit a point by their card's words
+(`Layout.limits_by_card`), so there the limiter takes each transistor with its own card and the rest goes by fours.
+
+*The batch.* The reader puts cards of fewer than eight transistors of one kernel into one batch (`joining.zig`): by `.model` where those fill a vector, else what is left of all models together. A batch then has parts, one a card (`core.circuit.Part`), and whatever has an order, the numbers of the inner nodes, the sums of a row, the names,
+the sources of a noise, goes by the parts in the order in which the cards were opened, which is what it went by before. So no answer moves. Kernels with inner nodes of their own stay apart (SkyWater's cards, bipolars): their nodes leave the matrix batch by batch.
+
+*The cards.* In a deck of more than 1,000 the first card of a `.model` is kept whole and each other as the words it has otherwise and their places; who reads all of one, a noise, a cold start, the ladder's `gmin`, puts it together on its stack. They are prepared by four workers where the command builds its first circuit (`Deck.crew`): of the 87 ms that
+`logic_10k` with 9,732 cards took to build, 51 are left on four and 47 on eight, and the whole run takes 0.42 s for 0.48 (read before the names had a table). One thread still walks over all cards to find in what a batch differs: with all the rest of `Layout.init` 0.6% of such a run (sampled).
+
+*Counted,* `threads=1`, instructions in M, peaks in MB without huge pages; before is `main` at 7cb4ef76, now with a card's names found by a table as well (`src/vera/card.zig`):
+
+| deck | before | now | of the alike one | ngspice 47 | peak before | now |
+|---|---|---|---|---|---|---|
+| clock tree, 666 transistors, alike | 606 | 607 | 1 | 2,816 | 18 | 18 |
+| every width its own | 5,663 | 669 | 1.10 | 2,854 | 21 | 22 |
+| every area | 5,861 | 686 | 1.13 | about 2,850 | 20 | 21 |
+| every stress | 5,752 | 645 | 1.06 | about 2,850 | 20 | 21 |
+| every `delvto` | 5,754 | 655 | 1.08 | about 2,850 | 20 | 21 |
+| `logic_10k`, alike | 2,938 | 2,939 | 1 | | 61 | 62 |
+| every width its own | 14,802 | 3,817 | 1.30 | 167,000 | 193 | 77 |
+| clock tree of 6,660, every width and load its own | 47,486 | 6,508 | 1.11 | 28,752 | 125 | 62 (ngspice 54) |
+| `.dc`, 6,666 | 1,407 | 716 | | 2,897 | 87 | 23 |
+| `.ac`, 2,000 | 286 | 197 | | 672 | 49 | 30 |
+| `.noise`, 2,000 | 327 | 242 | | 1,183 | 46 | 27 |
+| `.sp`, 2,000 | 324 | 234 | | 704 | 55 | 35 |
+| `.tf`, 2,000 | 253 | 164 | | 582 | 37 | 18 |
+| `.tran` with `.four` | 67,529 | 9,463 | | 32,723 | 197 | 177 |
+| `.hb` | 4,185 | 2,982 | | has none | 173 | 154 |
+
+*Circuits of a few cards* gain as well, for most small analogue ones have a card a pair. Of 156 circuits of the coverage table 61 count at least half a per cent less, one 0.8% more (`opamp_macromodel` at rest, 6,000 instructions) and no other over 0.2%; of the 88 under three times ngspice's speed on one core 44 gain, 29 of them 5% or more: `opamp_two_stage` 0.54, `line_driver` 0.59, `ab_integ` 0.61,
+`ab_opamp` 0.62, `jge` 0.68, `opamp_open` 0.69. An earlier build of the same thought had the same time on `jge` (`kernel-many-cards`): it made every table anew. *By the clock* now (28 December 2026, Ryzen 9 3950X, one core, 9 to 21 turns with fresh copies of the programs, all undisturbed; new over `main` 7cb4ef76, its own copy beside it): `opamp_two_stage` 0.559 (0.999), `ab_integ` 0.625 (1.002), `jge` 0.672 (0.994), the clock tree of unlike widths 0.140 (1.009),
+`logic_10k` of unlike widths 0.226 (0.998), on four threads 0.290 (1.017); alike, the clock tree 1.003 (1.002) and `logic_10k` 0.986 (0.994). At first two small ones lost, `hussamp` 1.020 and `latch` 1.011, by no work but by pages: a room of 64 KB for a held card, and one of 32 for a table, lay on the stack of frames that every deck runs through, and what they call touched pages it had not. A fault is 3 to 4 us. Both rooms are now in functions that only an unlike
+deck enters: `hussamp` 1.003 (0.999), `latch` 0.975 (1.000). `op_chain_100` at rest, 1.2 ms, stays at 1.012 (0.996).
+
+*Bytes.* The same as `main`'s on 167 circuits: 155 of the coverage table, without its three largest grids and layouts, and twelve of the decks above; and on 18 decks of an `.mc`, a `.step` or a swept temperature over unlike transistors, 28 and 1,400 of them, on one worker and on eight. The same at 1, 4 and 16 workers on ten. Large unlike circuits may move by the last bit, 1.4e-14 at most on nine decks of our own. Joined cards lie side by side, so `Tables.scattered`, by which an assembly reads blocks or partials, may
+answer otherwise, and the two add up in another order; with that choice pinned the nine are equal byte for byte.
+
+*It costs* 2.7 MB of machine code with all models, 51.6 for 48.9, for each kernel stands there twice. *Not built:* eight lanes for registers of 512 bits. *Not judged:* a prefetch of the next four cards' rows. In `logic_10k` they are 3 MB read out of order, and the samples of a profile
+pile up on those four loads. *Not mended:* the cards of a circuit whose kernel has inner nodes still have a batch each.
+*A run beside another* (KR14) stands on the other's layout, in which the table of what the cards differ in is the other's. Both branches were right alone; the merge would have read the other run's cards. `Layout.withCards` makes that table anew, and a kernel never reads a held card behind its `card` (an assertion of `partsOf`).
+*The set-up once, for every model.* VerA's `derive` runs `setup` itself in each of the 67 model files that have retained fields (read by a script over the generated code), and the raw files of the public suite's 1,097 decks, 740 of them with an answer, over 45 kinds and levels of model, are the same byte for byte as with the second `setup` (the lead, 28 December 2026).
+*Held by* `tests/frontend/beside.zig`, a run of 1,100 unlike transistors on another's layout; `tests/model_kernels.zig`, every entry of every kernel over unlike cards against each transistor alone at width 1, bit for bit; `tests/unlike_cards.zig`, a chain of inverters with every card a batch of its own against the same in two batches, at every width, on one worker and on three, by BSIM4 and by a level that limits by its card;
+`tests/frontend/unlike.zig`, 1,300 cards held by the first of their models against the same kept whole; `src/kernel/mixture.zig`; and the ledger's three lines of UC1, 0.78, 0.56 and 0.85 of what they counted.
+
+## Equal parts of a circuit (branch `build-reduced`, 28 December 2026)
+
+**FO1. A circuit is folded by its symmetry before the run, and told whole.** (Idea `rep-fold`; the owner: "Fold identical parts before run could also apply to arrays in analog too".)
+*What it is.* Two nodes are one where each sees equal elements at equal terminals whose other ends are pairwise one (`run/symmetry.zig`, the coarsest equitable partition). Each has the other's equation, so the circuit with one node a class, and one element a class counted as often as
+the class has members, has the same solution at all times (`core.quotient`). It is decided from the netlist and from what is asked, once, before anything else sees the circuit; no state is ever compared, no tolerance is in it (`docs/BLOCKED_OPTIMIZATIONS.md`, first row).
+*What keeps things apart.* The values and cards, to the bit; the volts a node begins or is held at; a source that a card names, an output that `.tf` or `.noise` asks for; an instance with a current of its own whose model has no multiplier (the coil, the lines): two ideal coils side by side say one thing twice.
+*Where a multiplier is not as many devices.* ngspice's diode leaks its `gmin` once, whatever its `m`, and so does ours; two resistors of the Compact Model Coalition draw their mismatch by it. Folded into one, 60 photodiodes leaked a sixtieth each, and a pixel of 5 fF stood at 0.776 V after a
+millisecond for 0.674. No deck of the coverage set showed it: `.tf` values of 1e-8 of three drawn arrays did, 1.3 to 12 times off. So an instance of these, and of a model without a multiplier or a current of its own, stays as often as it is there, side by side between the nodes that became one. A test asks every model of the build whether three are three times one, at drawn volts.
+*A latch keeps its halves.* They are alike, and as one they are an inverter tied to itself. So of two equal nodes on one loop of devices one is marked and the refinement goes on. A loop is a strong component of who feels whom at rest (`core.classes`), without the nodes a source holds, those alone in their class, and what goes both ways between a node and two or more equal branches of it:
+there equal parts can part from each other only through themselves. The cells of a bit line are therefore no loop, six inverters in a ring are. One rule: the mark "where one element joins two equal nodes", which the research had, is a case of it.
+*The step's bound has absolute terms* (`chgtol`, `abstol`), so a charge is weighed as one device's: `Circuit.copies` says how many each element is, `StepCharges` and the card's sites divide by it. With that the folded run takes the whole one's steps: `ram2k` 1,545 points for 1,545 and 0.06 mV apart, where the folded netlist took 1,646 and lay 40 mV apart; `mcnc_opampal` 8e-10 mV.
+*The point that is published* is the one the whole circuit would give: from 500 transistors on it replays and publishes after Newton's last update, the small one by itself before it, twice as far off (`pll_1k` 14.2 mV rms from a careful run for 7.2, found by running every deck of the coverage set both ways). So the folded rows ask for `.updated` where the whole ones had it. All but `chip2`, `ram2k` and a
+deck of switches then lie within 0.13 mV of the whole run at every point, most within 1e-4.
+*What is given back.* Every node, every source's current (its share), every value inside a device, by the names of the whole circuit: the rows of a run are spread before they are published, so nothing above `run.run` knows of it. Of the devices' own values each instance is asked with its own multiplier at the volts of its class.
+*Where nobody reads the current of a source* (a `.save` that names none), a node that one holds is known, and what hangs on it tells it from no other: the word lines of a test bench are one. Such a source's current is no number, and no card can see it.
+*What runs whole:* `.op` alone; `.pz`, `.sens`, `.pss` and what stands on them, a `.noise` that gives each device's share, beside whatever else is asked; a device's field that is swept; under 50 devices; where more than two thirds of the elements would be left; and where a card is asked for, on which no folded run was held against the processor's yet. A folded run that does not come to its end, or stands between two states or on a stray node, is thrown away and the circuit runs whole:
+a failure is told of the circuit that was given.
+*How it lives with the rest.* The forecast, the planner, replay and the held factor see the small circuit, for `run.preview` folds as `run.run` does. Several analyses of a deck share one fold, whose marks are of all of them. Each `.step` and each run of an `.mc` asks anew; with mismatch every transistor is a kind of its own and the first count says so. A folded run neither keeps its pattern for others nor stands on theirs (KR14), for the next may fold otherwise; the one that a Monte Carlo starts at (KR15) is never folded, and a run of it that folds, made of the values that its draws reach (KR16) or not, leaves that point and starts from nothing. Two tests of this were seen red. The core folds only where a session asks (`Session.folds`),
+so the bench, the driver and the tests of the core have the circuits they build; the command asks unless `.option fold=0`, and says `folded: 10221 elements with equal parts run as 33`.
+*What it costs where nothing folds.* A few rounds tell every element by all it sees at once and count the kinds by bits set, a bound from below; most circuits of unlike parts are done in three. Else the classes by a work list. Instructions of the whole command: `digital_pll` and `caravel_clocking` 0.02 and 0.03%, `logic_10k` 0.15, `sampler_10k` 0.33, `tran_chain_10k` 0.52, `mesh_600` 0.80,
+`tran_post_2k` 0.97; `layout_rw`, 412,637 elements, 130 M of a run of 195 s. The bytes are the ones they were.
+*The line.* Instructions on one core, the command with the reading and the writing in it, against `.option fold=0`; the root mean square from a careful run (`reltol` 1e-6, a twentieth of the print step), mV:
+| | elements | run | points | fewer | whole | folded |
+|---|---|---|---|---|---|---|
+| `logic_10k_awake` | 10,002 | 10 | 105, 105 | 52.7 | 4.611 | 4.611 |
+| `sram_10k` | 10,221 | 33 | 141, 141 | 39.3 | 0.0597 | 0.0597 |
+| 32 x 32 pixels | 5,155 | 164 | 220, 220 | 11.5 | 0.0377 | 0.0377 |
+| `ring_10k` | 10,046 | 326 | 114, 114 | 10.5 | 1.404 | 1.404 |
+| a steering converter, 255 cells | 1,031 | 23 | 223, 223 | 10.0 | 0.268 | 0.268 |
+| a mirror of 256 cells | 520 | 10 | 220, 220 | 9.8 | 0.00193 | 0.00193 |
+| an amplifier in 32 fingers | 518 | 22 | 208, 208 | 9.7 | 0.0203 | 0.0203 |
+| `clock_tree` | 5,102 | 98 | 538, 538 | 9.6 | 0.329 | 0.329 |
+| `sense_amp_column` | 12,747 | 1,021 | 226, 226 | 7.9 | 0.966 | 0.966 |
+| `crowd` | 865 | 67 | 344, 344 | 5.7 | 0.00373 | 0.00373 |
+| `pll_1k` | 1,085 | 141 | 3,209, 3,209 | 2.5 | 7.25 | 7.23 |
+| `ram2k` | 14,059 | 5,921 | 1,545, 1,545 | 2.8 | no careful run | 0.06 apart |
+| `chip2` | 40,285 | 14,284 | 3,367, 3,370 | 2.0 | no careful run | 64 apart; the whole one parts from itself by 80 to 128 with `reltol` 0.000999 |
+| `mcnc_opampal` | 183 | 119 | 1,011, 1,011 | 1.6 | 1.667 | 1.667 |
+| `jge` | 568 | 321 | 5,403, 5,403 | 1.3 | | 9e-13 apart |
+| a flash converter; a converter with 0.5 ohm between its cells; logic; layouts | | | | 1.0 | | the same bytes |
+7,000 drawn arrays (`research/repeats/drawn.py`: every kind of element, odd loads, data, nodes held, `uic`, six analyses), 4,804 folded, no fault. 4,781 agree at once: without time within 1e-5 of the largest value, in time within three times `reltol` or at most half as far again from a careful run as the whole one itself. 19 do when both are asked at a
+millionth of the tolerances from one operating point, with a few picoamperes into every node: BSIM4's charges jump by 2% where a channel's volts change sign, in ngspice too, so where a drain is level with its source a rounding of 1e-18 V decides, folded or whole. Four transients begin at another of their circuit's operating points and stay by it as the whole circuit begun there does: of a circuit
+that has several the ladder may find another where a rounding differs. The bytes are the same at 1, 4 and 16 threads.
+*What in it is independent:* the look is one core's, 5 to 30 M instructions; the run behind it is cut as any other's, over fewer elements. *On a card:* the same factor before the first launch, once somebody has held one against the processor.
+*Open.* An `.op` deck of a memory whose cells stand between their states runs twice, folded and whole. Coils have no multiplier here and stay apart.

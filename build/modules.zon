@@ -33,7 +33,7 @@
         // What the small-signal analyses share: G and C at operating points, G + jwC of frequency lanes, sweeps, noise sources, parameter derivatives.
         .{ .name = "small_signal", .path = "src/small_signal/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry" } },
         // What the periodic analyses share: the shooting flow, harmonic balance, the conversion matrix of PAC and PNOISE.
-        .{ .name = "periodic", .path = "src/periodic/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "operating_point", "small_signal" } },
+        .{ .name = "periodic", .path = "src/periodic/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "operating_point", "small_signal" }, .tested = false },
         // Many consecutive time steps of one transient iterated together, one a worker.
         .{ .name = "window", .path = "src/window/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "assembly", "registry", "vera_abi", "production" } },
         // The output layer, once ESpice's (docs/OUTPUT.md). One `measure`
@@ -106,6 +106,8 @@
         .{ .name = "window-memory", .path = "research/window/memory.zig" },
         .{ .name = "card-slopes", .path = "research/partials/driver.zig" },
         .{ .name = "card-shorts", .path = "research/partials/shorts.zig" },
+        .{ .name = "run-slopes", .path = "research/parallel/slopes.zig" },
+        .{ .name = "run-listed", .path = "research/parallel/listed.zig" },
     },
 
     // The suites, files under tests/. Each may import every module above, and runs with the probe as `-Dprobe` sets it
@@ -133,16 +135,23 @@
         .{ .path = "frontend/switches.zig" },
         // Nodes that capacitors alone hold: their level by charge, and that they move nothing else.
         .{ .path = "frontend/islands.zig" },
+        .{ .path = "frontend/folded.zig" },
         // A netlist's cards for radio circuits: ports of any number, each against what is worked out by hand.
         .{ .path = "frontend/radio.zig" },
         // A netlist's cards for circuits that repeat, against closed forms, a long transient and a tone put in by hand.
         .{ .path = "frontend/periodic.zig" },
+        // A card for every element: the work grows with the cards and not with their pairs.
+        .{ .path = "frontend/unlike.zig" },
         // Coupled coils of a netlist.
         .{ .path = "frontend/coils.zig" },
         // Lines without loss of a netlist.
         .{ .path = "frontend/line.zig" },
         // Monte Carlo and mismatch: spreads against ngspice's formulas, a run that is itself however it is computed.
         .{ .path = "frontend/scatter.zig" },
+        // A session beside another of the same circuit with other values: the bytes it has alone, and what it builds.
+        .{ .path = "frontend/beside.zig", .probe = .in },
+        // A run of a Monte Carlo made of the values that its numbers reach, against its deck read whole.
+        .{ .path = "frontend/reached.zig" },
         // Each run of a deck with several values against the deck of its own.
         .{ .path = "frontend/steps.zig" },
         // A search for parameters: values worked out by hand by every form of its cards, points without an answer, workers.
@@ -226,6 +235,8 @@
         .{ .path = "continuation.zig", .probe = .both },
         // The straight-line kernels of the build's card shapes, against their width-1 selves and VerA's evaluation.
         .{ .path = "model_kernels.zig" },
+        // Transistors of a card each in one batch, against a batch each: the same bytes.
+        .{ .path = "unlike_cards.zig" },
         // A transistor's inner nodes taken out inside it, on SkyWater's own cards, against the matrix that has them.
         .{ .path = "inner_nodes.zig" },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.

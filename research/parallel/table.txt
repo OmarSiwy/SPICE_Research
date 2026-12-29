@@ -1,0 +1,95 @@
+
+miller5: 5 sizes, 1 corners, least score 0.127948; medians to within 1%
+method       reached  rounds   runs  | in runs of time: 1 core  8 cores 16 cores  a card
+climb         10/10      9.0     233 |              233       30       19      9.0
+climb +       10/10      9.0      89 |               89       14       11      9.0
+climb-t4      10/10      7.0     545 |              545       69       35      7.0
+climb-t4 +    10/10      7.0     167 |              167       22       14      7.0
+surface-16    10/10      4.0      64 |               64        8        4      4.0
+surface-64    10/10      3.0     192 |              192       24       12      3.0
+surface-256   10/10      2.0     512 |              512       64       32      2.0
+cma-16        10/10     63.5    1016 |             1016      127       64     63.5
+cma-64        10/10     30.5    1952 |             1952      244      122     30.5
+cma-256       10/10     18.5    4736 |             4736      592      296     18.5
+bo-16          1/10      inf     inf |              inf      inf      inf      inf
+bo-64          0/10      inf     inf |              inf      inf      inf      inf
+joint-16      10/10      4.0      64 |               64        8        4      4.0
+joint-16 +    10/10      4.0      64 |               64        8        4      4.0
+joint-64      10/10      3.0     192 |              192       24       12      3.0
+joint-64 +    10/10      3.0     192 |              192       24       12      3.0
+
+miller12: 12 sizes, 1 corners, least score 0.0221869; medians to within 1%
+method       reached  rounds   runs  | in runs of time: 1 core  8 cores 16 cores  a card
+climb         10/10     27.0    1449 |             1449      195      111     27.0
+climb +       10/10     27.0     253 |              253       39       33     27.0
+climb-t4       1/10      inf     inf |              inf      inf      inf      inf
+climb-t4 +     1/10      inf     inf |              inf      inf      inf      inf
+surface-16     7/10     45.0     730 |              730       92       46     45.0
+surface-64     8/10     30.5    1952 |             1952      244      122     30.5
+surface-256   10/10     13.5    3456 |             3456      432      216     13.5
+cma-16         9/10    350.5    5608 |             5608      701      350    350.5
+cma-64        10/10    108.5    6944 |             6944      868      434    108.5
+cma-256       10/10     64.5   16512 |            16512     2064     1032     64.5
+bo-16          0/10      inf     inf |              inf      inf      inf      inf
+bo-64          0/10      inf     inf |              inf      inf      inf      inf
+joint-16       8/10     21.5     312 |              312       45       22     21.5
+joint-16 +     8/10     21.5     178 |              178       32       22     21.5
+joint-64       7/10     26.0     778 |              778      103       52     26.0
+joint-64 +     7/10     26.0     635 |              635       90       52     26.0
+
+corners12: 12 sizes, 5 corners, least score 0; medians to within 1%
+method       reached  rounds   runs  | in runs of time: 1 core  8 cores 16 cores  a card
+climb         10/10      9.0    2565 |             2565      325      167      9.0
+climb +       10/10      9.0     725 |              725       93       47      9.0
+climb-t4      10/10      9.0    8025 |             8025     1004      503      9.0
+climb-t4 +    10/10      9.0    1355 |             1355      170       89      9.0
+surface-16    10/10      9.0     770 |              770       97       49      9.0
+surface-64    10/10      5.0    1600 |             1600      200      100      5.0
+joint-16      10/10      9.0     770 |              770       97       49      9.0
+joint-16 +    10/10      9.0     770 |              770       97       49      9.0
+joint-64      10/10      5.0    1600 |             1600      200      100      5.0
+joint-64 +    10/10      5.0    1600 |             1600      200      100      5.0
+surface-256   10/10      4.0    5120 |             5120      640      320      4.0
+cma-16        10/10    102.5    8200 |             8200     1025      512    102.5
+cma-64        10/10     48.5   15520 |            15520     1940      970     48.5
+bo-16          0/10      inf     inf |              inf      inf      inf      inf
+bo-64          6/10     25.5    8160 |             8160     1020      510     25.5
+
+folded22: 22 sizes, 1 corners, least score 0; medians to within 1%
+method       reached  rounds   runs  | in runs of time: 1 core  8 cores 16 cores  a card
+joint-16       0/10      inf     inf |              inf      inf      inf      inf
+joint-16 +     0/10      inf     inf |              inf      inf      inf      inf
+joint-64       0/10      inf     inf |              inf      inf      inf      inf
+joint-64 +     0/10      inf     inf |              inf      inf      inf      inf
+climb          0/10      inf     inf |              inf      inf      inf      inf
+climb +        0/10      inf     inf |              inf      inf      inf      inf
+climb-t4       0/10      inf     inf |              inf      inf      inf      inf
+climb-t4 +     0/10      inf     inf |              inf      inf      inf      inf
+surface-16     0/10      inf     inf |              inf      inf      inf      inf
+cma-16         0/10      inf     inf |              inf      inf      inf      inf
+cma-64         2/10      inf     inf |              inf      inf      inf      inf
+bo-16          0/10      inf     inf |              inf      inf      inf      inf
+surface-64     0/10      inf     inf |              inf      inf      inf      inf
+cma-256        0/10      inf     inf |              inf      inf      inf      inf
+bo-64          0/10      inf     inf |              inf      inf      inf      inf
+surface-256    0/10      inf     inf |              inf      inf      inf      inf
+
+Where a score under 1e-4 counts as every goal met (looked at afterwards; no line rests on it):
+folded22: 22 sizes, 1 corners, least score 0; medians to within 1%
+method       reached  rounds   runs  | in runs of time: 1 core  8 cores 16 cores  a card
+joint-16       0/10      inf     inf |              inf      inf      inf      inf
+joint-16 +     0/10      inf     inf |              inf      inf      inf      inf
+joint-64       0/10      inf     inf |              inf      inf      inf      inf
+joint-64 +     0/10      inf     inf |              inf      inf      inf      inf
+climb         10/10     61.0    5697 |             5697      743      372     61.0
+climb +       10/10     61.0     537 |              537       83       72     61.0
+climb-t4       0/10      inf     inf |              inf      inf      inf      inf
+climb-t4 +     0/10      inf     inf |              inf      inf      inf      inf
+surface-16     0/10      inf     inf |              inf      inf      inf      inf
+cma-16         0/10      inf     inf |              inf      inf      inf      inf
+cma-64         2/10      inf     inf |              inf      inf      inf      inf
+bo-16          0/10      inf     inf |              inf      inf      inf      inf
+surface-64     0/10      inf     inf |              inf      inf      inf      inf
+cma-256        0/10      inf     inf |              inf      inf      inf      inf
+bo-64          0/10      inf     inf |              inf      inf      inf      inf
+surface-256    0/10      inf     inf |              inf      inf      inf      inf

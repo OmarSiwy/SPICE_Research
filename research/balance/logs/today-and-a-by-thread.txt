@@ -1,0 +1,36 @@
+== main-230f9ee8/circuit-spice threads=1: share by thread
+   100.00%  1781209:circuit-spice
+    61.74%  1781209:circuit-spice  [.] balance.Balance(charge_flux_mna).newton__func_7190
+    14.73%  1781209:circuit-spice  [.] bsim4va.Kernel(8).transient
+     3.67%  1781209:circuit-spice  [.] linear.sparse_lu.root.replayPlanes__func_8436__struct_8467.group__func_8475
+     3.05%  1781209:circuit-spice  [.] balance.Balance(charge_flux_mna).residualAt__func_7192
+== main-230f9ee8/circuit-spice threads=4: share by thread
+    85.26%  1781784:circuit-spice
+     5.35%  1781787:circuit-spice
+     4.80%  1781788:circuit-spice
+     4.58%  1781789:circuit-spice
+    61.87%  1781784:circuit-spice  [.] balance.Balance(charge_flux_mna).newton__func_7190
+     3.68%  1781784:circuit-spice  [.] linear.sparse_lu.root.replayPlanes__func_8436__struct_8467.group__func_8475
+     3.60%  1781788:circuit-spice  [.] bsim4va.Kernel(8).transient
+     3.55%  1781784:circuit-spice  [.] bsim4va.Kernel(8).transient
+     3.49%  1781787:circuit-spice  [.] bsim4va.Kernel(8).transient
+     3.49%  1781789:circuit-spice  [.] bsim4va.Kernel(8).transient
+     3.05%  1781784:circuit-spice  [.] balance.Balance(charge_flux_mna).residualAt__func_7192
+== balance-a/bin/circuit-spice threads=1: share by thread
+   100.00%  1782291:circuit-spice
+    30.99%  1782291:circuit-spice  [.] balance.Balance(charge_flux_mna).newton__func_7251
+    26.32%  1782291:circuit-spice  [.] bsim4va.Kernel(8).transient
+     6.60%  1782291:circuit-spice  [.] linear.sparse_lu.root.replayPlanes__func_8498__struct_8529.group__func_8537
+     5.60%  1782291:circuit-spice  [.] balance.Balance(charge_flux_mna).residualAt__func_7253
+== balance-a/bin/circuit-spice threads=4: share by thread
+    73.57%  1782560:circuit-spice
+     9.56%  1782565:circuit-spice
+     8.72%  1782567:circuit-spice
+     8.16%  1782568:circuit-spice
+    30.79%  1782560:circuit-spice  [.] balance.Balance(charge_flux_mna).newton__func_7251
+     6.91%  1782560:circuit-spice  [.] linear.sparse_lu.root.replayPlanes__func_8498__struct_8529.group__func_8537
+     6.88%  1782560:circuit-spice  [.] bsim4va.Kernel(8).transient
+     6.57%  1782565:circuit-spice  [.] bsim4va.Kernel(8).transient
+     6.57%  1782568:circuit-spice  [.] bsim4va.Kernel(8).transient
+     6.54%  1782567:circuit-spice  [.] bsim4va.Kernel(8).transient
+     5.54%  1782560:circuit-spice  [.] balance.Balance(charge_flux_mna).residualAt__func_7253

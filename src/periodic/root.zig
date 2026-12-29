@@ -1,7 +1,7 @@
 //! The `periodic` module: what the periodic analyses share, on the
 //! circuit's own devices. A circuit, the technique's system and one
-//! period's start or samples in; the shooting flow's period with its
-//! monodromy, harmonic balance's samples, and the conversion matrix of a
+//! period's start or samples in; the shooting flow's period and products with
+//! its map, harmonic balance's samples, and the conversion matrix of a
 //! periodic small-signal analysis out. The analyses of `src/analysis/`
 //! (`pss`, `pac`, `pnoise`) are its callers; each file is one transform,
 //! generic over the technique as `small_signal` is. Re-exports only.
@@ -11,9 +11,11 @@
 //! its solvers); docs/DECISIONS.md P-series.
 //!
 //! Contents:
-//! - `pub const Flow`: one period of the trapezoid with its sensitivities, a lane batch (`flow.zig`).
+//! - `pub const Flow`: one period of the trapezoid and how its end moves with its start, a lane batch (`flow.zig`).
 //! - `pub const Balance`, `pub const BalanceResult`, `pub const Hold`: harmonic balance of one query (`balance.zig`).
-//! - `pub const Conversion`, `pub const Direction`, `pub const samplesOf`: the conversion matrix of an orbit, for PAC and PNOISE (`conversion.zig`).
+//! - `pub const Conversion`, `pub const Direction`, `pub const samplesOf`: the conversion matrix of an orbit, for PAC and PNOISE (`conversion.zig`, `march.zig`).
+//! - `pub const alone`: items that do not read each other, handed to the workers one by one (`alone.zig`).
+//! - `pub const sweep`, `pub const eachLane`: a right-hand side's answers at all frequencies about an orbit, and a batch of such sweeps (`sweep.zig`).
 
 /// One period of the shooting flow.
 pub const Flow = @import("flow.zig").Flow;
@@ -28,10 +30,10 @@ pub const Conversion = @import("conversion.zig").Conversion;
 /// How many samples a published orbit has.
 pub const samplesOf = @import("conversion.zig").samplesOf;
 /// A forward or a transposed solve of the conversion matrix.
-pub const Direction = @import("conversion.zig").Direction;
-
-// ---- tests ----
-
-test {
-    _ = @import("samples.zig");
-}
+pub const Direction = @import("march.zig").Direction;
+/// The answers at all frequencies about an orbit.
+pub const sweep = @import("sweep.zig").sweep;
+/// A batch's sweeps, side by side or one after the other.
+pub const eachLane = @import("sweep.zig").eachLane;
+/// Items that do not read each other, each on a worker's own.
+pub const alone = @import("alone.zig");

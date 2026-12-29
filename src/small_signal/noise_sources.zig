@@ -28,11 +28,12 @@
 //!     - `pub fn silence(sources: *Sources, circuit: *const Circuit, point: usize, resistors: []const u32) void`
 //!     - `pub fn response(sources: *const Sources, source: usize, point: usize, gains: anytype) Response`: its rows' amplitudes at an output, summed.
 //!     - `pub fn power(sources: *const Sources, source: usize, point: usize, gains: anytype) f64`: the square of that.
+//!     - `pub fn powers(sources: *const Sources, comptime F: type, source: usize, point: usize, gains: Gains) F.V`: at adjacent frequencies.
 //! - `pub const Response = struct`: a source's gain at an output, and its density.
 //! - `pub const Gains = struct`: the gains off an adjoint over frequencies.
 //!     - `pub fn of(gains: Gains, into: u32, from: u32) [2]f64`
 //! - `pub fn count(circuit: *const Circuit, carried: device.Carried) u32`: how many sources a circuit has.
-//! - `pub fn name(arena: Allocator, circuit: *const Circuit, source: u32, carried: device.Carried) Allocator.Error![]const u8`: a source's name.
+//! - `pub fn names(arena: Allocator, circuit: *const Circuit, carried: device.Carried, comptime prefix: []const u8, into: [][]const u8) Allocator.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -47,7 +48,7 @@ const Circuit = core.circuit.Circuit;
 const Lanes = core.lanes.Lanes;
 
 /// Every noise source of a circuit at a lane batch of operating points.
-/// One row per source, device generators batch by batch, generator by
+/// One row per source, device generators card by card (`Circuit.parts`), generator by
 /// generator, instance by instance, then the linear resistors.
 pub const Sources = struct {
     count: u32,
@@ -67,6 +68,8 @@ pub const Sources = struct {
     /// The next row of the same source, `last` for none.
     next: []u32,
     carried: device.Carried,
+    /// Per part of the circuit, and one past the last, the devices and the sources before it.
+    begins: []Begin = &.{},
     /// The row index that stands for ground: the unknown count.
     ground: u32,
 
@@ -84,6 +87,8 @@ pub const Sources = struct {
         errdefer gpa.free(rows);
         const flags = try gpa.alloc(bool, 2 * @as(usize, total));
         errdefer gpa.free(flags);
+        const begins = try gpa.alloc(Begin, circuit.parts.len + 1);
+        errdefer gpa.free(begins);
         const planes = try gpa.alloc(f64, 2 * @as(usize, total) * point_count);
         @memset(flags, false);
         @memset(rows[2 * @as(usize, total) ..], last);
@@ -99,21 +104,24 @@ pub const Sources = struct {
             .flickers = flags[0..total],
             .follows = flags[total..],
             .carried = carried,
+            .begins = begins,
             .ground = circuit.unknown_count,
         };
         var next: u32 = 0;
-        for (circuit.batches, layout.offsets) |batch, offsets| {
-            const record = device.layoutOf(device.kindOf(batch));
+        begins[0] = .{ .devices = 0, .sources = 0 };
+        for (circuit.parts, begins[0..circuit.parts.len], begins[1..]) |part, begin, *past| {
+            const offsets = layout.offsets[part.batch];
+            const record = device.layoutOf(device.kindOf(circuit.batches[part.batch]));
             // By the first row of a source, where its latest one begins.
             var latest: [std.math.maxInt(u8)]u32 = undefined;
             for (record.generators[0..record.generator_count], 0..) |generator, position| {
                 if (!carried.holds(generator.kind)) continue;
-                if (generator.first != position) for (0..batch.instance_count) |instance| {
+                if (generator.first != position) for (0..part.count) |instance| {
                     sources.next[latest[generator.first] + instance] = @intCast(next + instance);
                     sources.follows[next + instance] = true;
                 };
                 latest[generator.first] = next;
-                for (0..batch.instance_count) |instance| {
+                for (part.first..part.first + part.count) |instance| {
                     const entry = offsets.first_unknown + @as(usize, generator.row) * offsets.instance_count + instance;
                     sources.row[next] = layout.entries[entry];
                     sources.flickers[next] = generator.kind == .flicker;
@@ -124,6 +132,7 @@ pub const Sources = struct {
                     next += 1;
                 }
             }
+            past.* = .{ .devices = begin.devices + part.count, .sources = next };
         }
         const resistors = circuit.resistors;
         for (resistors.a, resistors.b) |a, b| {
@@ -140,6 +149,7 @@ pub const Sources = struct {
         gpa.free(sources.row.ptr[0 .. 3 * @as(usize, sources.count)]);
         gpa.free(sources.density.ptr[0 .. 2 * sources.density.len]);
         gpa.free(sources.flickers.ptr[0 .. 2 * @as(usize, sources.count)]);
+        gpa.free(sources.begins);
         sources.* = undefined;
     }
 
@@ -148,21 +158,16 @@ pub const Sources = struct {
     /// (`Linearized.x`), `remembered` what the devices remember there (the committed
     /// state of `Linearized.stage`). Each device generator is the model's `noise` at
     /// its instance's unknowns, evaluated one point at a time (a production
-    /// model's through its library); a linear resistor's is `4 k T G`. A batch's instances
+    /// model's through its library); a linear resistor's is `4 k T G`. The devices
     /// are shared out over `pool`; the bytes do not depend on it. Allocates nothing.
     /// Asserts the sizes of both.
     pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64, remembered: []const f64, pool: *exec.Pool) void {
         const points = sources.point_count;
         assert(x.len == @as(usize, layout.entry_count) * points and remembered.len == @as(usize, layout.state_count) * points);
-        var next: usize = 0;
-        for (circuit.batches, layout.offsets) |batch, offsets| {
-            const kind = device.kindOf(batch);
-            const here = @as(usize, carriedOf(device.layoutOf(kind), sources.carried)) * batch.instance_count;
-            if (here == 0) continue;
-            const pass: Pass = .{ .sources = sources, .kind = kind, .batch = batch, .offsets = offsets, .layout = layout, .x = x, .remembered = remembered, .first = next };
-            pool.run(@divCeil(batch.instance_count, Pass.stretch), &pass, Pass.part);
-            next += here;
-        }
+        assert(sources.begins.len == circuit.parts.len + 1);
+        const devices = sources.begins[circuit.parts.len];
+        pool.run(@divCeil(devices.devices, Pass.stretch), &Pass{ .sources = sources, .circuit = circuit, .layout = layout, .x = x, .remembered = remembered }, Pass.share);
+        var next: usize = devices.sources;
         const boltzmann = device.physics.boltzmann;
         for (circuit.resistors.siemens) |siemens| {
             for (0..points) |point| sources.density[laneIndex(next, point, points)] = 4 * boltzmann * circuit.kelvin * siemens;
@@ -209,6 +214,20 @@ pub const Sources = struct {
         const re, const im = answer.gain;
         return (re * re + im * im) * answer.density;
     }
+
+    /// `power` at `gains`'s frequency and those after it, `F.width` of them, with the bits each has alone.
+    pub fn powers(sources: *const Sources, comptime F: type, source: usize, point: usize, gains: Gains) F.V {
+        if (F.width == 1 or sources.next[source] != last) {
+            var each: [F.width]f64 = undefined;
+            for (&each, gains.frequency..) |*value, frequency| value.* = sources.power(source, point, Gains{ .adjoint = gains.adjoint, .frequency = frequency, .frequencies = gains.frequencies });
+            return F.load(&each, 0);
+        }
+        const enters = laneIndex(sources.row[source], gains.frequency, gains.frequencies);
+        const leaves = laneIndex(sources.return_row[source], gains.frequency, gains.frequencies);
+        const re = F.load(gains.adjoint[0], enters) - F.load(gains.adjoint[0], leaves);
+        const im = F.load(gains.adjoint[1], enters) - F.load(gains.adjoint[1], leaves);
+        return (re * re + im * im) * F.splat(sources.density[laneIndex(source, point, sources.point_count)]);
+    }
 };
 
 /// A source's response at an output, and the density that its square is to be multiplied by.
@@ -228,56 +247,82 @@ pub const Gains = struct {
     }
 };
 
-/// One batch's densities, its first source at `first`, a stretch of its instances a part.
+/// How many devices and how many of their sources lie before a part of the circuit.
+const Begin = struct { devices: u32, sources: u32 };
+
+/// The densities of all devices, one behind the other as `Circuit.parts` has them, a stretch of them a share.
 const Pass = struct {
     sources: *Sources,
-    kind: device.Kind,
-    batch: core.circuit.Batch,
-    offsets: assembly.Offsets,
+    circuit: *const Circuit,
     layout: assembly.Layout,
     x: []const f64,
     remembered: []const f64,
-    first: usize,
 
-    /// Instances a part: some 10 us of a compact model at one point.
+    /// Devices a share: some 10 us of a compact model at one point.
     const stretch = 16;
 
-    fn part(pass: *const Pass, index: u32, worker: u32) void {
-        _ = worker;
-        const end = @min((index + 1) * stretch, pass.batch.instance_count);
-        for (index * stretch..end) |instance| {
-            if (device.handWrittenOf(pass.kind)) |hand| switch (hand) {
-                inline else => |model| pass.handWritten(model, instance),
-            } else pass.library(instance);
+    fn share(pass: *const Pass, index: u32, _: u32) void {
+        const begins = pass.sources.begins;
+        const end = @min((index + 1) * stretch, begins[begins.len - 1].devices);
+        var at = index * stretch;
+        // The last part that begins at or before the first device of the share; one without devices has none after it.
+        var part = std.sort.partitionPoint(Begin, begins, at, struct {
+            fn before(first: u32, begin: Begin) bool {
+                return begin.devices <= first;
+            }
+        }.before) - 1;
+        var room: [core.circuit.held_words_max]f64 = undefined;
+        while (at < end) : (part += 1) {
+            const own = pass.circuit.parts[part];
+            const batch = pass.circuit.batches[own.batch];
+            const of: Of = .{ .pass = pass, .part = own, .card = own.words(&room), .kind = device.kindOf(batch), .batch = batch, .offsets = pass.layout.offsets[own.batch], .first = begins[part].sources };
+            const past = @min(end, begins[part + 1].devices);
+            for (at - begins[part].devices + own.first..past - begins[part].devices + own.first) |instance| {
+                if (device.handWrittenOf(of.kind)) |hand| switch (hand) {
+                    inline else => |model| of.handWritten(model, instance),
+                } else of.library(instance);
+            }
+            at = past;
         }
     }
+};
+
+/// The devices of one part, whose sources begin at `first`.
+const Of = struct {
+    pass: *const Pass,
+    part: core.circuit.Part,
+    card: []const f64,
+    kind: device.Kind,
+    batch: core.circuit.Batch,
+    offsets: assembly.Offsets,
+    first: usize,
 
     /// Writes the unknowns of `instance` at `point` into `at`.
-    fn gather(pass: *const Pass, instance: usize, point: usize, at: []f64) void {
+    fn gather(of: *const Of, instance: usize, point: usize, at: []f64) void {
         for (at, 0..) |*value, unknown| {
-            value.* = pass.x[laneIndex(pass.layout.entries[pass.offsets.first_unknown + unknown * pass.offsets.instance_count + instance], point, pass.sources.point_count)];
+            value.* = of.pass.x[laneIndex(of.pass.layout.entries[of.offsets.first_unknown + unknown * of.offsets.instance_count + instance], point, of.pass.sources.point_count)];
         }
     }
 
     /// An instance of hand-written model `kind`.
-    fn handWritten(pass: *const Pass, comptime kind: device.HandWritten, instance: usize) void {
+    fn handWritten(of: *const Of, comptime kind: device.HandWritten, instance: usize) void {
         const D = device.Device(kind);
         if (comptime contract.generatorCount(D) == 0) return;
-        const model = device.modelOf(kind, pass.batch);
-        for (0..pass.sources.point_count) |point| {
+        const model = device.modelOf(kind, of.batch);
+        for (0..of.pass.sources.point_count) |point| {
             var at: [contract.unknownCount(D)]f64 = undefined;
-            pass.gather(instance, point, &at);
+            of.gather(instance, point, &at);
             var fields: contract.Lanes(D.Instance, f64) = undefined;
             inline for (@typeInfo(D.Instance).@"struct".field_names, 0..) |field_name, field| {
-                @field(fields, field_name) = pass.batch.field(field)[instance];
+                @field(fields, field_name) = of.batch.field(field)[instance];
             }
-            pass.keep(instance, point, &contract.noise(D, Lanes(f64, 1), at, model, fields), &contract.noiseExponents(D, Lanes(f64, 1), model, fields));
+            of.keep(instance, point, &contract.noise(D, Lanes(f64, 1), at, model, fields), &contract.noiseExponents(D, Lanes(f64, 1), model, fields));
         }
     }
 
     /// An instance of a production model through its library, one call a point.
-    fn library(pass: *const Pass, instance: usize) void {
-        const record = device.layoutOf(pass.kind);
+    fn library(of: *const Of, instance: usize) void {
+        const record = device.layoutOf(of.kind);
         const n: usize = record.unknown_count;
         const generators: usize = record.generator_count;
         const inputs = n + record.field_count + record.state_count;
@@ -289,25 +334,25 @@ const Pass = struct {
         var out: [columns_max][*]f64 = undefined;
         for (0..inputs) |column| in[column] = values[column..].ptr;
         for (0..2 * generators) |column| out[column] = densities[column..].ptr;
-        for (values[n..][0..record.field_count], 0..) |*value, field| value.* = pass.batch.field(@intCast(field))[instance];
-        for (0..pass.sources.point_count) |point| {
+        for (values[n..][0..record.field_count], 0..) |*value, field| value.* = of.batch.field(@intCast(field))[instance];
+        for (0..of.pass.sources.point_count) |point| {
             for (values[n + record.field_count ..][0..record.state_count], 0..) |*value, state| {
-                value.* = pass.remembered[laneIndex(pass.offsets.first_state + state * pass.offsets.instance_count + instance, point, pass.sources.point_count)];
+                value.* = of.pass.remembered[laneIndex(of.offsets.first_state + state * of.offsets.instance_count + instance, point, of.pass.sources.point_count)];
             }
-            pass.gather(instance, point, values[0..n]);
-            device.entriesOf(pass.kind).noise(&.{ .inputs = &in, .outputs = &out, .card = pass.batch.card.ptr, .first = 0, .end = 1 });
-            pass.keep(instance, point, densities[0..generators], densities[generators..][0..generators]);
+            of.gather(instance, point, values[0..n]);
+            device.entriesOf(of.kind).noise(&.{ .inputs = &in, .outputs = &out, .card = of.card.ptr, .first = 0, .end = 1 });
+            of.keep(instance, point, densities[0..generators], densities[generators..][0..generators]);
         }
     }
 
     /// Files one instance's densities and exponents at one point, those carried.
-    fn keep(pass: *const Pass, instance: usize, point: usize, densities: []const f64, exponents: []const f64) void {
-        const sources = pass.sources;
-        const record = device.layoutOf(pass.kind);
+    fn keep(of: *const Of, instance: usize, point: usize, densities: []const f64, exponents: []const f64) void {
+        const sources = of.pass.sources;
+        const record = device.layoutOf(of.kind);
         var held: usize = 0;
         for (record.generators[0..record.generator_count], densities, exponents) |generator, density, exponent| {
             if (!sources.carried.holds(generator.kind)) continue;
-            const at = laneIndex(pass.first + held * pass.batch.instance_count + instance, point, sources.point_count);
+            const at = laneIndex(of.first + held * of.part.count + (instance - of.part.first), point, sources.point_count);
             sources.density[at] = density;
             sources.exponent[at] = exponent;
             held += 1;
@@ -327,30 +372,22 @@ pub fn count(circuit: *const Circuit, carried: device.Carried) u32 {
     return total;
 }
 
-/// The name of source `source`, in the order `Sources` lays them out:
+/// Writes into `into` the name of every source behind `prefix`, in the order `Sources` lays them out:
 /// `<model>.<batch>.<instance>.<generator>` for a device's,
-/// `r<index>.thermal` for a linear resistor's. Allocates it from `arena`.
-/// Asserts that the source exists.
-pub fn name(arena: Allocator, circuit: *const Circuit, source: u32, carried: device.Carried) Allocator.Error![]const u8 {
-    assert(source < count(circuit, carried));
-    var first: u32 = 0;
-    for (circuit.batches, 0..) |batch, batch_index| {
-        const kind = device.kindOf(batch);
+/// `r<index>.thermal` for a linear resistor's. Allocates them from `arena`.
+/// Asserts one entry per source.
+pub fn names(arena: Allocator, circuit: *const Circuit, carried: device.Carried, comptime prefix: []const u8, into: [][]const u8) Allocator.Error!void {
+    assert(into.len == count(circuit, carried));
+    var next: usize = 0;
+    for (circuit.parts) |part| {
+        const kind = device.kindOf(circuit.batches[part.batch]);
         const record = device.layoutOf(kind);
-        const here = carriedOf(record, carried) * batch.instance_count;
-        if (source < first + here) {
-            const offset = source - first;
-            var before = offset / batch.instance_count;
-            const generator = for (record.generators[0..record.generator_count]) |one| {
-                if (!carried.holds(one.kind)) continue;
-                if (before == 0) break one;
-                before -= 1;
-            } else unreachable;
-            return std.fmt.allocPrint(arena, "{s}.{d}.{d}.{s}", .{ @tagName(kind), batch_index, offset % batch.instance_count, std.mem.span(generator.name) });
-        }
-        first += here;
+        for (record.generators[0..record.generator_count]) |generator| if (carried.holds(generator.kind)) for (part.first..part.first + part.count) |instance| {
+            into[next] = try std.fmt.allocPrint(arena, prefix ++ "{s}.{d}.{d}.{s}", .{ @tagName(kind), part.batch, instance, std.mem.span(generator.name) });
+            next += 1;
+        };
     }
-    return std.fmt.allocPrint(arena, "r{d}.thermal", .{source - first});
+    for (into[next..], 0..) |*one, resistor| one.* = try std.fmt.allocPrint(arena, prefix ++ "r{d}.thermal", .{resistor});
 }
 
 // ---- private ----

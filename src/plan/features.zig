@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Family = enum(u8)`: the lane family of a query.
-//! - `pub const ModelCount = struct`: one device batch.
+//! - `pub const ModelCount = struct`: the devices of one kernel.
 //! - `pub const Factor = struct`: what one ordering gives the factor.
 //! - `pub const FixedNodes = enum`: what became of the nodes that ideal sources fix.
 //! - `pub const ReplayBar = enum`: what replay on a budget was not judged with.
@@ -34,13 +34,12 @@ pub const Family = enum(u8) {
     frequency,
 };
 
-/// One device batch of the circuit: the instances that share a kernel and a
-/// model card. It is one batch dimension of an evaluation pass.
+/// The devices of the circuit that share a kernel, whatever their cards: a kernel has one row, or
+/// one for each way its batches differ in what is told here.
 pub const ModelCount = struct {
-    /// The model's kernel name, the key of its rows in a machine file. Two
-    /// batches may name the same kernel (an n-channel and a p-channel card).
+    /// The kernel's name, the key of its rows in a machine file.
     kernel: []const u8,
-    /// Instances in the batch, at least 1.
+    /// Its instances, at least 1.
     instances: u32,
     /// Outputs one evaluation of an instance stages (its model's values and
     /// partials): a proxy of its evaluation's price that needs no machine
@@ -53,9 +52,9 @@ pub const ModelCount = struct {
     /// The model a kernel serves the cards of: its row prices the kernel
     /// while the kernel has none. Empty for a model.
     model: []const u8 = "",
-    /// Whether the batch is evaluated in lanes, `width` elements at a time.
+    /// Whether they are evaluated in lanes, `width` elements at a time.
     in_lanes: bool = true,
-    /// Whether replay on a budget takes the batch (`assembly.canReplay`).
+    /// Whether replay on a budget takes them (`assembly.canReplay`).
     replays: bool = false,
 };
 
@@ -144,7 +143,7 @@ pub const Features = struct {
     /// Why replay on a budget may not be chosen here, whatever the transistors.
     replay_bar: ReplayBar = .none,
 
-    /// One entry per device batch, in any order.
+    /// One entry per kernel, in any order.
     models: []const ModelCount = &.{},
 
     /// g: iterations a preconditioned Krylov solve is expected to take.

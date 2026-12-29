@@ -43,6 +43,16 @@ pub fn Card(comptime V: type) type {
         /// No lane: the card's set-up reads values only.
         const Bare = vera.RefFamily(f64, &@as([n]u8, @splat(std.math.maxInt(u8))), .{ .collapse_applied = true });
         const parameters = parameterFields(V);
+        const names: Names(parameters) = .init;
+        /// Per parameter its bit in VerA's record of those given, null for one nobody asks about.
+        const given_bits: [parameters.len]?u16 = bits: {
+            @setEvalBranchQuota(10_000_000);
+            var all: [parameters.len]?u16 = @splat(null);
+            if (@hasDecl(V.Model, "given_params")) for (&all, parameters) |*bit, pair| for (V.Model.given_params, 0..) |given, at| {
+                if (std.mem.eql(u8, given, pair[1])) bit.* = at;
+            };
+            break :bits all;
+        };
 
         /// Zeroes the words, then writes VerA's default `Model` into them.
         pub fn initialize(card: [*]f64) callconv(.c) void {
@@ -55,25 +65,30 @@ pub fn Card(comptime V: type) type {
         /// simulator's own values is set by its name in `simulator`, and is
         /// no error on a device that reads none.
         pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, to: f64) callconv(.c) abi.Status {
-            @setEvalBranchQuota(100_000);
+            @setEvalBranchQuota(1_000_000);
             const model = modelOf(card);
             inline for (simulator) |pair| if (std.mem.eql(u8, name[0..name_len], pair[0])) {
                 if (@hasField(V.Model, pair[1])) @field(model, pair[1]) = to;
                 return .ok;
             };
-            inline for (parameters) |pair| if (std.ascii.eqlIgnoreCase(name[0..name_len], pair[0])) {
-                const Field = @FieldType(V.Model, pair[1]);
-                if (@typeInfo(Field) == .int) {
-                    // An `i64` carries a 32-bit value (VerA docs/host/device.md); past 2^53 no f64 is exact.
-                    const low: f64 = @floatFromInt(@max(std.math.minInt(Field), -(1 << 53)));
-                    const high: f64 = @floatFromInt(@min(std.math.maxInt(Field), 1 << 53));
-                    if (!(to == @trunc(to) and to >= low and to <= high)) return .not_an_integer;
-                }
-                @field(model, pair[1]) = tables.fromWord(Field, to);
-                if (@hasDecl(V.Model, "setGiven")) model.setGiven(pair[1]);
-                return .ok;
-            };
-            return .unknown_parameter;
+            if (parameters.len == 0) return .unknown_parameter;
+            switch (names.find(name[0..name_len]) orelse return .unknown_parameter) {
+                inline 0...parameters.len - 1 => |which| {
+                    const field = parameters[which][1];
+                    const Field = @FieldType(V.Model, field);
+                    if (@typeInfo(Field) == .int) {
+                        // An `i64` carries a 32-bit value (VerA docs/host/device.md); past 2^53 no f64 is exact.
+                        const low: f64 = @floatFromInt(@max(std.math.minInt(Field), -(1 << 53)));
+                        const high: f64 = @floatFromInt(@min(std.math.maxInt(Field), 1 << 53));
+                        if (!(to == @trunc(to) and to >= low and to <= high)) return .not_an_integer;
+                    }
+                    @field(model, field) = tables.fromWord(Field, to);
+                    // VerA's `setGiven`, which looks for the name at run time.
+                    if (given_bits[which]) |bit| model.given__.set(bit);
+                },
+                else => unreachable,
+            }
+            return .ok;
         }
 
         /// Runs VerA's card-time hooks in order, then asks the model; the
@@ -84,7 +99,8 @@ pub fn Card(comptime V: type) type {
             if (@hasDecl(V, "checkShape") and V.checkShape(model) != null) return .shape;
             if (@hasDecl(V, "checkCard") and V.checkCard(model) != null) return .out_of_range;
             if (@hasDecl(V, "checkRange") and V.checkRange(model) != null) return .out_of_range;
-            if (@hasDecl(V, "setup")) V.setup(Bare, model);
+            // A `derive` that finds what is retained has set the card up for that already.
+            if (comptime @hasDecl(V, "setup") and !derivesRetained(V)) V.setup(Bare, model);
             // A model that tests its card itself says so in a variable of this name, zero bias or any.
             inline for (if (@hasDecl(V, "op_vars")) V.op_vars else .{}, 0..) |name, index| if (comptime std.mem.eql(u8, name, "Fatal_Flag")) {
                 if (V.opVars(Bare, @splat(0), model, &V.Instance{}, .{})[index] != 0) return .out_of_range;
@@ -102,12 +118,15 @@ pub fn Card(comptime V: type) type {
         pub fn value(card: [*]const f64, name: [*]const u8, name_len: usize, into: *f64) callconv(.c) abi.Status {
             @setEvalBranchQuota(100_000);
             const model = modelOf(@constCast(card));
-            inline for (parameters) |pair| if (std.ascii.eqlIgnoreCase(name[0..name_len], pair[0])) {
-                if (@FieldType(V.Model, pair[1]) != f64) return .not_real;
-                into.* = @field(model, pair[1]);
-                return .ok;
-            };
-            return .unknown_parameter;
+            if (parameters.len == 0) return .unknown_parameter;
+            switch (names.find(name[0..name_len]) orelse return .unknown_parameter) {
+                inline 0...parameters.len - 1 => |which| {
+                    if (@FieldType(V.Model, parameters[which][1]) != f64) return .not_real;
+                    into.* = @field(model, parameters[which][1]);
+                    return .ok;
+                },
+                else => unreachable,
+            }
         }
 
         /// Whether two finished cards hold the same bits in every field but
@@ -230,4 +249,55 @@ fn parameterFields(comptime V: type) []const [2][]const u8 {
         list = list ++ .{.{ if (keyword) field[0 .. field.len - 1] else field, field }};
     }
     return list;
+}
+
+/// Whether VerA's `derive` writes `...__retained` fields, for which it runs `setup` first.
+fn derivesRetained(comptime V: type) bool {
+    @setEvalBranchQuota(1_000_000);
+    return @hasDecl(V, "derive") and for (@typeInfo(V.Model).@"struct".field_names) |field| {
+        if (std.mem.endsWith(u8, field, "__retained")) break true;
+    } else false;
+}
+
+/// The names of `parameters` in a table by their hash in small letters: of two that differ in the case alone the first is found.
+fn Names(comptime parameters: []const [2][]const u8) type {
+    return struct {
+        slots: [size]u16,
+
+        const size = std.math.ceilPowerOfTwoAssert(usize, 2 * parameters.len + 1);
+        const none = std.math.maxInt(u16);
+        const Self = @This();
+
+        const init: Self = init: {
+            @setEvalBranchQuota(10_000_000);
+            var names: Self = .{ .slots = @splat(none) };
+            for (parameters, 0..) |pair, which| {
+                var slot = hashOf(pair[0]);
+                while (names.slots[slot] != none) slot = (slot + 1) & (size - 1);
+                names.slots[slot] = which;
+            }
+            break :init names;
+        };
+
+        const spelled: [parameters.len][]const u8 = spelled: {
+            @setEvalBranchQuota(10_000_000); // BSIM-CMG has over 1,000
+            var all: [parameters.len][]const u8 = undefined;
+            for (&all, parameters) |*into, pair| into.* = pair[0];
+            break :spelled all;
+        };
+
+        fn find(names: *const Self, name: []const u8) ?u16 {
+            var slot = hashOf(name);
+            while (names.slots[slot] != none) : (slot = (slot + 1) & (size - 1)) {
+                if (std.ascii.eqlIgnoreCase(spelled[names.slots[slot]], name)) return names.slots[slot];
+            }
+            return null;
+        }
+
+        fn hashOf(name: []const u8) usize {
+            var hash: u32 = @truncate(name.len);
+            for (name) |letter| hash = (hash *% 33) ^ std.ascii.toLower(letter);
+            return (hash ^ (hash >> 11)) & (size - 1);
+        }
+    };
 }

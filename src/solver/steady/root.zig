@@ -1,7 +1,7 @@
 //! The steady-state purpose: what a periodic steady state is solved with,
 //! apart from the circuit. The fast axis (sample times, the spectral
 //! derivative, the transforms between samples and harmonics), the
-//! shooting-Newton update on a monodromy matrix; the harmonic-balance and
+//! shooting-Newton update by products with a period's map; the harmonic-balance and
 //! periodic small-signal systems are solved by the linear purpose's flexible
 //! GMRES (`solver.linear.gmres`). The analyses (`src/analysis/pss.zig`,
 //! `pac.zig`, `pnoise.zig`) evaluate the devices and drive these. Re-exports only.
@@ -15,7 +15,7 @@
 
 /// The fast axis: `D`, the transforms between samples and harmonics.
 pub const spectral = @import("spectral.zig");
-/// The shooting-Newton update on a monodromy matrix.
+/// The shooting-Newton update by products with a period's map.
 pub const shooting = @import("shooting.zig");
 
 // ---- tests ----

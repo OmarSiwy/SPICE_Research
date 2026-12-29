@@ -1,0 +1,16 @@
+deck                                        kind           before     after  ratio  answers
+Gilbert cell, .pac                          mixer          9886.6    3291.4  0.333  same bytes
+Gilbert cell, .hbnoise                      mixer          9815.1    3452.8  0.352  same bytes
+Gilbert cells, 50, .pac                     mixer        178278.6   63664.6  0.357  same bytes
+Gilbert cells, 50, .hbnoise                 mixer         42836.2   17402.5  0.406  same bytes
+clocked pair, .pac                          switched      22597.8    7788.2  0.345  same bytes
+clocked pair, .hbnoise                      switched      23257.1    8248.5  0.355  same bytes
+ring mixer, .pac                            mixer         62880.4   20540.5  0.327  same bytes
+ring mixer, .hbnoise                        mixer         40031.6   14282.4  0.357  same bytes
+amplifier 1000, .pac                        amplifier    172506.1   57086.1  0.331  same bytes
+amplifier 1000, .hbnoise                    amplifier    167923.7   59346.8  0.353  same bytes
+switched capacitor, .pac                    switched       3549.3    1163.4  0.328  same bytes
+switched capacitor, .hbnoise                switched       3665.9    1245.5  0.340  same bytes
+BSIM4 switch on 1p, .pac                    switched      47921.1   13516.4  0.282  same bytes
+BSIM4 switch on 1p, .hbnoise                switched      28894.1    8561.0  0.296  same bytes
+14 compared, 0 different, 0 without an answer from either; the ratio 0.342 on the median, 0.406 at most

@@ -10,10 +10,11 @@
 //! - `pub fn elsewhere(word: []const u8) []const u8`: what a refusal of a word of PSpice's says more.
 //! - `pub const Power = enum`: how a power is written.
 //! - `pub const arguments_max`
-//! - `pub extern "c" fn pow(x: f64, y: f64) f64`
+//! - `pub fn pow(x: f64, y: f64) f64`
 //! - `pub fn powerInSource(how: Power, x: f64, y: f64) f64`
 
 const std = @import("std");
+const builtin = @import("builtin");
 
 /// ngspice's functions. The last five draw at random: in a Monte Carlo here
 /// too, elsewhere they give their nominal value, their first argument.
@@ -109,8 +110,23 @@ pub const Power = enum { operator, pow, pwr };
 /// The most arguments of a call.
 pub const arguments_max = 16;
 
-/// C's, as ngspice calls it: Zig's own is off by more in the last place.
-pub extern "c" fn pow(x: f64, y: f64) f64;
+/// C's, as ngspice calls it: Zig's own is off by more in the last place, and VerA's parts from it in one result of 1,300.
+/// glibc keeps it in a library of its own, which takes 0.1 ms to load: the first power of a deck asks for it, no start does.
+pub fn pow(x: f64, y: f64) f64 {
+    const library = struct {
+        extern "c" fn pow(x: f64, y: f64) f64;
+        var loaded: std.atomic.Value(?*const fn (f64, f64) callconv(.c) f64) = .init(null);
+    };
+    if (comptime !builtin.target.isGnuLibC()) return library.pow(x, y);
+    const power = library.loaded.load(.monotonic) orelse load: {
+        // Two threads at once are given the same library and the same address.
+        const handle = std.c.dlopen("libm.so.6", .{ .LAZY = true }) orelse @panic("the C library has no libm.so.6");
+        const power: *const fn (f64, f64) callconv(.c) f64 = @ptrCast(std.c.dlsym(handle, "pow").?);
+        library.loaded.store(power, .monotonic);
+        break :load power;
+    };
+    return power(x, y);
+}
 
 /// What the refusal of `word` says behind its own words: where a word of PSpice's, which this reader has not (NL41), is read.
 /// Empty for any other word.
@@ -141,4 +157,20 @@ fn nearest(x: f64) f64 {
     const above = x - down;
     if (above != 0.5) return @round(x);
     return if (@mod(down, 2) == 0) down else down + 1;
+}
+
+// ---- tests ----
+
+test "a power is the C library's to the last bit" {
+    // Oracle: C's `pow`, linked into this program, on bases and exponents drawn over 26 decades.
+    const linked = struct {
+        extern "c" fn pow(x: f64, y: f64) f64;
+    };
+    var random: std.Random.DefaultPrng = .init(20261228);
+    const source = random.random();
+    for (0..20_000) |_| {
+        const x = @exp(60 * (source.float(f64) - 0.5));
+        const y = 20 * (source.float(f64) - 0.5);
+        try std.testing.expectEqual(@as(u64, @bitCast(linked.pow(x, y))), @as(u64, @bitCast(pow(x, y))));
+    }
 }

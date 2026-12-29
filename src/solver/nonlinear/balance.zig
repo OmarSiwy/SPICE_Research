@@ -104,7 +104,7 @@ fn worstRow(room: []f64, context: anytype, point: anytype, lane: usize, resting:
     assert(lane < lanes);
     const pattern = system.conductance.pattern;
     const currents = system.currents.iteration;
-    const offsets = context.layout.offsets;
+    const layout = context.layout;
     const memory = room[0..roomOf(context)];
     @memset(memory, 0);
     // Per row, the currents that meet there by size and their sum, and the node's conductance.
@@ -122,14 +122,14 @@ fn worstRow(room: []f64, context: anytype, point: anytype, lane: usize, resting:
             sum.* += if (term.negate) -current else current;
             size.* += @abs(current);
             if (system.voltage[row]) {
-                const most = &largest[instanceOf(offsets, term.cell)];
+                const most = &largest[instanceOf(layout, term.cell)];
                 most.* = @max(most.*, @abs(current));
             }
         }
     }
     const nodes = context.circuit.nodeCount();
     for (met[nodes..], nodes..) |*size, row| if (system.voltage[row]) {
-        for (currents.terms[currents.segment_starts[row]..currents.segment_starts[row + 1]]) |term| size.* += largest[instanceOf(offsets, term.cell)];
+        for (currents.terms[currents.segment_starts[row]..currents.segment_starts[row + 1]]) |term| size.* += largest[instanceOf(layout, term.cell)];
     };
     for (0..n) |column| {
         const volts = point.x[laneIndex(column, lane, lanes)];
@@ -142,7 +142,6 @@ fn worstRow(room: []f64, context: anytype, point: anytype, lane: usize, resting:
         }
     }
     // Devices closed over their inner nodes give their terminals' conductances in blocks, and those nodes' own as they are staged.
-    const layout = context.layout;
     const jacobian = if (system.closed) |closed| closed else system.jacobian;
     for (jacobian.slots, 0..) |slot, segment| {
         const row = pattern.row_of[slot].index();
@@ -166,8 +165,11 @@ fn worstRow(room: []f64, context: anytype, point: anytype, lane: usize, resting:
     const accuracy = context.accuracy;
     var found: ?Missing = null;
     var worst: f64 = if (@hasField(@TypeOf(point), "strict")) 1 else 1 / @sqrt(accuracy.reltol);
+    // Those batches ascend in their inner nodes, of which the matrix has no equation.
+    var closed = if (layout.closed) layout.blocked else layout.blocked[0..0];
     for (met, sums, conductances, 0..) |size, sum, conductance, row| {
-        const solved_within = solvedWithin(layout, row);
+        while (closed.len > 0 and row >= closed[0].first_node + @as(usize, closed[0].shape.node_count) * closed[0].instance_count) closed = closed[1..];
+        const solved_within = closed.len > 0 and row >= closed[0].first_node;
         if (solved_within and !resting) continue;
         const residual = if (solved_within) sum else point.residual[laneIndex(row, lane, lanes)];
         const floor = if (system.voltage[row]) accuracy.abstol + accuracy.vntol * @abs(conductance) else accuracy.vntol;
@@ -181,20 +183,8 @@ fn worstRow(room: []f64, context: anytype, point: anytype, lane: usize, resting:
     return found;
 }
 
-/// Whether unknown `row` is an inner node of a batch closed over those: the matrix has no equation of it.
-fn solvedWithin(layout: anytype, row: usize) bool {
-    if (!layout.closed) return false;
-    return for (layout.blocked) |*blocked| {
-        if (row >= blocked.first_node and row - blocked.first_node < @as(usize, blocked.shape.node_count) * blocked.instance_count) break true;
-    } else false;
-}
-
 /// The instance, counted through every batch, whose evaluation staged `cell`.
-fn instanceOf(offsets: anytype, cell: u32) usize {
-    var before: usize = 0;
-    for (offsets, 0..) |of, k| {
-        if (k + 1 == offsets.len or cell < offsets[k + 1].first_cell) return before + (cell - of.first_cell) % of.instance_count;
-        before += of.instance_count;
-    }
-    unreachable;
+fn instanceOf(layout: anytype, cell: u32) usize {
+    const by = layout.stagedBy(cell);
+    return layout.offsets[by.batch].first_instance + by.instance;
 }

@@ -107,6 +107,18 @@ fn at(hertz: f64) ac.Params {
     return .{ .source = gate_source, .sweep = .{ .scale = .linear, .points = 1, .start = hertz, .stop = hertz } };
 }
 
+/// A source of `volts` over `ohms` in series, the last one to ground; node `k` lies between the resistors `k - 1` and `k`.
+fn dividerOf(gpa: Allocator, arena: Allocator, volts: f64, ohms: []const f64) !Circuit {
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = @intCast(ohms.len), .name_bytes = @intCast(8 * ohms.len), .voltage_sources = 1, .resistors = @intCast(ohms.len) });
+    errdefer b.deinit();
+    const nodes = try arena.alloc(core.circuit.NodeId, ohms.len + 1);
+    for (nodes[0..ohms.len], 0..) |*node, index| node.* = b.node(try arena.print("n{d}", .{index}));
+    nodes[ohms.len] = ground;
+    b.voltageSource(nodes[0], ground, volts);
+    for (ohms, nodes[0..ohms.len], nodes[1..]) |value, above, under| b.resistor(above, under, value);
+    return b.finish();
+}
+
 /// The shared example with a second port: a source at `out` holding the
 /// operating point's own voltage there, so the operating point is the
 /// reference circuit's and the source carries no current; at AC it is
@@ -556,7 +568,7 @@ test "output noise at v_o is the collection's at 1 and 13.9 kHz, source by sourc
     const arena = arena_state.allocator();
     var rows: [fixture.noise.len]noise.Params = undefined;
     inline for (fixture.noise, &rows) |expected, *row| {
-        row.* = .{ .output = .from(Nodes.out.index()), .source = gate_source, .sweep = .{ .scale = .linear, .points = 1, .start = expected.hertz, .stop = expected.hertz } };
+        row.* = .{ .output = .from(Nodes.out.index()), .source = gate_source, .sweep = .{ .scale = .linear, .points = 1, .start = expected.hertz, .stop = expected.hertz }, .contributions = true };
     }
     var queries: [rows.len]core.Query = undefined;
     for (&queries, 0..) |*query, row| query.* = .{ .analysis = run.tagOf("noise"), .params = @intCast(row) };
@@ -648,7 +660,7 @@ test "a resistor named silent makes no noise, for its own sweep alone" {
     var rows: [silent.len]noise.Params = undefined;
     var queries: [silent.len]core.Query = undefined;
     for (&rows, &queries, silent, 0..) |*row, *query, list, index| {
-        row.* = .{ .output = .from(1), .source = .from(0), .sweep = .{ .scale = .decade, .points = 1, .start = 1, .stop = 10 }, .silent = list };
+        row.* = .{ .output = .from(1), .source = .from(0), .sweep = .{ .scale = .decade, .points = 1, .start = 1, .stop = 10 }, .silent = list, .contributions = true };
         query.* = .{ .analysis = run.tagOf("noise"), .params = @intCast(index) };
     }
     const report = try session(gpa, arena_state.allocator(), &pool, &circuit, &queries, .{ .op = &.{.{}}, .noise = &rows }, .{});
@@ -720,6 +732,35 @@ test "DC sensitivities of v_o are the collection's adjoint and the central diffe
     }
     // SQL 1 + 4, EM1 1 + 3, LRS 2 + 1, CNL 1 + 1 instance and card fields.
     try testing.expectEqual(@as(usize, 14), fields);
+}
+
+test "a ladder's two thousand sensitivities are the divider's, in the memory of a few vectors" {
+    // Oracles. The divider by hand: with S the sum of all resistors and B of those below the tap, v = V B / S, so
+    // dv/dR = V (S - B) / S^2 below the tap and -V B / S^2 above it, and dv/dV = B / S. The memory: the plain way keeps
+    // df/dp and dx/dp of each parameter as vectors of all unknowns, 2 * 2,001 * 2,001 numbers, 64 MB; a tenth of it is asked.
+    const gpa = testing.allocator;
+    const tap = 700;
+    var ohms: [2_000]f64 = undefined;
+    for (&ohms, 0..) |*value, index| value.* = @floatFromInt(1_000 + index % 7);
+    var whole: f64 = 0;
+    for (ohms) |value| whole += value;
+    var below: f64 = 0;
+    for (ohms[tap..]) |value| below += value;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var circuit = try dividerOf(gpa, arena, 2, &ohms);
+    defer circuit.deinit();
+    var counted: testing.FailingAllocator = .init(gpa, .{});
+    const report = try session(counted.allocator(), arena, &pool, &circuit, &.{.{ .analysis = run.tagOf("sens"), .params = 0 }}, .{ .op = &.{.{}}, .sens = &.{.{ .output = .from(tap) }} }, .{});
+    try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    const slopes = report.results[0].data;
+    try testing.expectEqual(1 + ohms.len, slopes.len);
+    try testing.expectApproxEqRel(below / whole, slopes[0], 1e-9);
+    for (slopes[1..], 0..) |slope, index| try testing.expectApproxEqRel(2 * (if (index >= tap) whole - below else -below) / (whole * whole), slope, 1e-9);
+    try testing.expect(counted.allocated_bytes < 6 << 20);
 }
 
 test "a sensitivity of a circuit in which nothing can be varied has no number and no point" {

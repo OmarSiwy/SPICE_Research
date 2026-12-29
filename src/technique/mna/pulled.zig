@@ -135,18 +135,21 @@ pub fn blockedOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, lay
             try conductances.counted(memory);
             try capacitances.counted(memory);
         }
-        for (circuit.batches, layout.blocked_of, 0..) |batch, place, at| {
-            if (batch.plane != .iteration) continue;
+        for (circuit.parts) |part| {
+            const at = part.batch;
+            const place = layout.blocked_of[at];
+            if (circuit.batches[at].plane != .iteration) continue;
             if (place == assembly.Layout.unblocked or !with_blocks and layout.closedOf(at) == null) {
                 for ([2]*Making{ &conductances, &capacitances }, [2]device.abi.Plane{ .g, .c }) |making, plane| {
-                    if (pass == .count) entries.countFrom(making, at, plane, slots) else entries.fillFrom(making, layout, at, plane, slots);
+                    if (pass == .count) entries.countFrom(making, part, plane, slots) else entries.fillFrom(making, layout, part, plane, slots);
                 }
                 continue;
             }
             const blocked = &layout.blocked[place];
             for (blocked.column, 0..) |columns, row| for (columns, 0..) |_, column| {
-                const own = if (blocked.shape.node_count > 0) entries.closedColumn(at, row, column, slots) else entries.column(at, blocked.shape.sourceOf(row, column, true) orelse continue, slots);
-                if (pass == .count) conductances.count(own, 1) else for (own, 0..) |slot, instance| {
+                const all = if (blocked.shape.node_count > 0) entries.closedColumn(at, row, column, slots) else entries.column(at, blocked.shape.sourceOf(row, column, true) orelse continue, slots);
+                const own = all[part.first..][0..part.count];
+                if (pass == .count) conductances.count(own, 1) else for (own, part.first..) |slot, instance| {
                     conductances.give(slot, .{ .cell = @intCast(blocked.cell(row, column, @intCast(instance))) });
                 }
             };
@@ -172,14 +175,16 @@ pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit,
         inline for ([_]contributions.Pass{ .count, .fill }) |pass| {
             if (pass == .fill) try making.counted(memory);
             making.addRows(pass, circuit, layout, plane, .iteration, left_out);
-            if (plane == .f) for (layout.blocked) |*blocked| for (blocked.terminals(), 0..) |unknown, row| {
-                if (!left_out[blocked.batch] or !blocked.hasRow(row)) continue;
-                for (0..blocked.instance_count) |at| {
+            // Those closed over their inner nodes are the last of `layout.blocked`, and of the sums.
+            if (plane == .f) for ([_]bool{ false, true }) |is_closed| for (circuit.parts) |part| {
+                if (!left_out[part.batch] or (layout.closedOf(part.batch) != null) != is_closed) continue;
+                const blocked = &layout.blocked[layout.blocked_of[part.batch]];
+                for (blocked.terminals(), 0..) |unknown, row| if (blocked.hasRow(row)) for (part.first..part.first + part.count) |at| {
                     const instance: u32 = @intCast(at);
-                    const into = circuit.batches[blocked.batch].unknownOf(unknown, instance);
+                    const into = circuit.batches[part.batch].unknownOf(unknown, instance);
                     if (into == .none) continue;
                     if (pass == .count) making.count(&.{into.index()}, 1) else making.give(into.index(), .{ .cell = @intCast(blocked.rowCell(row, instance)) });
-                }
+                };
             };
         }
         map.* = making.made();
