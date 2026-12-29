@@ -126,3 +126,14 @@ What it does say: with one start for all arms, even the unmoved one, no arm puts
 5. The same bytes at 1, 3, 4 and 8 workers.
 
 **How it is read.** `both` holds all five: both go in. Else `ground` alone is asked 2 to 5, and in 1 to save anything on the mean with none over 1.005: held, it goes in by itself, and the package's 0.90 is told as missed if it is. `floor` alone goes in on no result: it missed its own line of 0.93 in section 6. `ground` and `floor` are run through 1, 2 and 3 all the same, so that the record has each part.
+
+**What came of 9, 29 December 2026: 2 is missed, by both and by the ground row alone. Neither goes in.** 341 circuits by four builds, 336 of them with an answer from each; `logs/ground-floor-kinds.tsv`, `ground-floor-finfets.tsv`, `ground-floor-pairs.txt`, `ground-sides.txt`.
+1. *Held:* `both` 0.879 on the nine kinds (0.884 asked), none over 0.987; the floor 0.925; the ground row 0.961, most 1.002. On the 233 FinFET circuits that ran 0.913, 0.969 and 0.967.
+2. ***Missed.*** On BSIM4 the ground row is at most at 0.19 of the limit on the 79 circuits that keep their grid and where today's rule is under 0.34, and `both` at 0.41 on one, the ring at 0.6 V (1.4 uV, today's 0.21), as is the floor. On FinFETs `both` is over on resonators, 2.05, 1.07 and 0.96 of the limit where today's rule has 0.20, 0.03 and 0.06.
+   The ground row is over on FinFETs too: the chain of 200 with its wires, 0.58, 0.40, 0.40, 0.40 and 0.40 with five sets of cards or nodes where today's rule has 0.05 to 0.10, 1.2 to 2.1 uV at worst; every transistor evaluated is exact there (`doubt.py`), so it is the rule.
+   And on three memories and samplers that multiply errors but not as much as the arm's, so that they count as missed: `cold_u_sram_500` 0.76 for 0.31, `nominal_sampler_1k` 0.66 for 0.60, `hot_sampler_1k` 0.36 for 0.32.
+3. *Held:* over today's replay 1.0003 rms and 1.0004 worst on the mean of 46 families for `both`, 1.0002 and 1.0001 for the ground row, 1.0000 and 1.0000 for the floor; over no replay at most 1.0005; no circuit of 82 over 1.02. `soi_ring` fails under these pins with every build, today's too.
+4. *Held for the ground row,* the only arm asked: no cell on another side than the careful run's, thirteen circuits at 1 uV and nine at 1 nV, sixteen starts each; nor with ngspice's point.
+5. *Held:* the same bytes at 1, 3, 4 and 8 workers, eleven circuits, `ground` and `both`.
+*The research had seen neither miss:* it had 0.09 for today's rule on that ring and 0.336 for the floor, on the engine of 28 December, and FinFETs only as logic, a ring, a sampler and the paper's chain. The changes stand as `ground-row.patch`, with its test seen red, and `wake-floor.patch`.
+*What nobody has asked:* the ground row for BSIM4 alone, which passes every one of these lines on these circuits. It was seen after the runs and is no result.
