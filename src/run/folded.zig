@@ -25,6 +25,7 @@ const device = @import("device");
 const operating_point = @import("operating_point");
 const assembly = @import("assembly");
 const analyses = @import("analyses");
+const exec = @import("exec");
 const probe = @import("probe");
 const sched = @import("sched");
 const Record = @import("solver").nonlinear.continuation.Record;
@@ -39,6 +40,7 @@ const UnknownId = core.UnknownId;
 const SourceId = operating_point.SourceId;
 const Quotient = core.quotient.Quotient;
 const mix = symmetry.mix;
+const testing = std.testing;
 
 /// How many elements a circuit had, and how many of them were run.
 pub const Sizes = struct { whole: u32, small: u32 };
@@ -66,6 +68,16 @@ pub const Folded = struct {
         const most = count - count / 3;
         const stands = try symmetry.of(memory, whole, .{ .nodes = colours.nodes, .elements = colours.elements, .sums = session.shows_currents }, most) orelse return null;
 
+        // What is no multiple of itself stays as often as it was, side by side between the nodes that are now one.
+        var first: u32 = count;
+        for (whole.batches) |batch| first -= batch.instance_count;
+        for (whole.batches, multipliers) |batch, field| {
+            if (field == alone) for (stands[first..][0..batch.instance_count], 0..) |*stand, instance| {
+                stand.* = @intCast(instance);
+            };
+            first += batch.instance_count;
+        }
+
         // The first node of a class gives it its number.
         const node_of = try memory.alloc(NodeId, whole.nodeCount());
         var nodes: u32 = 0;
@@ -76,6 +88,11 @@ pub const Folded = struct {
         const quotient = try arena.create(Quotient);
         quotient.* = try .init(gpa, whole, .{ .node_of = node_of, .node_count = nodes, .stands = stands[0..count], .multipliers = multipliers });
         errdefer quotient.deinit();
+        const left = core.quotient.elementCount(&quotient.circuit);
+        if (left > most) {
+            quotient.deinit();
+            return null;
+        }
         var small = session;
         small.circuit = &quotient.circuit;
         // Another run of the deck may fold otherwise, or not at all, and what is kept would borrow a circuit that ends with this run.
@@ -86,7 +103,7 @@ pub const Folded = struct {
         if (replays(session)) for (@constCast(small.parameters.tran)) |*row| {
             row.published = row.published orelse .updated;
         };
-        return .{ .quotient = quotient, .session = small, .sizes = .{ .whole = count, .small = core.quotient.elementCount(&quotient.circuit) } };
+        return .{ .quotient = quotient, .session = small, .sizes = .{ .whole = count, .small = left } };
     }
 
     /// Frees the small circuit.
@@ -132,24 +149,29 @@ pub const Folded = struct {
 /// With fewer devices the smaller circuit's own start, or the look, costs what it saves: a mesh of resistors alone is run by one held factor.
 const devices_min = 50;
 
+/// In place of an instance field: this model has no multiplier that makes one instance of many.
+const alone = std.math.maxInt(u8);
+
 /// What tells nodes and elements apart beside the wiring, as it is gathered from what is asked.
 const Marks = struct {
     circuit: *const Circuit,
     nodes: []u64,
     elements: []u64,
 
-    /// Writes per batch its instance field that says how many devices an instance is; where a model has none, its instances stay apart.
+    /// Writes per batch its instance field that says how many devices an instance is, or `alone`. Of the last those with a current unknown of their own are like
+    /// no other: two ideal coils side by side say one thing twice.
     fn multiplied(marks: Marks, fields: []u8) void {
         var first = marks.elements.len;
         for (marks.circuit.batches) |batch| first -= batch.instance_count;
         for (marks.circuit.batches, fields) |batch, *field| {
-            const record = device.layoutOf(device.kindOf(batch));
-            field.* = for (record.field_names[0..record.field_count], 0..) |name, index| {
-                if (std.mem.eql(u8, std.mem.span(name), "mfactor")) break @intCast(index);
-            } else none: {
+            field.* = multiplierOf(device.kindOf(batch)) orelse alone;
+            const flows = device.layoutOf(device.kindOf(batch)).flows;
+            const has_current = for (0..batch.internal_count) |internal| {
+                if (flows >> @intCast(batch.terminal_count + internal) & 1 == 1 and batch.ownsInternal(@intCast(internal))) break true;
+            } else false;
+            if (field.* == alone and has_current) {
                 for (marks.elements[first..][0..batch.instance_count], 0..) |*colour, instance| colour.* = unlike(instance);
-                break :none 0;
-            };
+            }
             first += batch.instance_count;
         }
     }
@@ -244,6 +266,16 @@ pub fn rowsAsTold(folded: ?Folded, arena: Allocator, comptime analysis: []const 
 }
 
 // ---- private ----
+
+/// The instance field of `kind` by which one instance is as many devices side by side, or null: a hand-written model has none, and three read it in their own
+/// equations. ngspice's diode leaks its `gmin` once, however many it is, and heats one resistance; two resistors draw their mismatch by it.
+fn multiplierOf(kind: device.Kind) ?u8 {
+    const record = device.layoutOf(kind);
+    for ([_][]const u8{ "diode", "r2_cmc", "r3_cmc" }) |own| if (std.mem.eql(u8, @tagName(device.modelOfKernel(kind)), own)) return null;
+    return for (record.field_names[0..record.field_count], 0..) |name, index| {
+        if (std.mem.eql(u8, std.mem.span(name), "mfactor")) break @intCast(index);
+    } else null;
+}
 
 /// A colour that no other row has.
 fn unlike(row: usize) u64 {
@@ -342,4 +374,58 @@ fn mapped(arena: Allocator, whole: *const Circuit, quotient: *const Quotient, va
         },
         else => comptime unreachable,
     }
+}
+
+// ---- tests ----
+
+test "every model but those named is as many devices as its multiplier says" {
+    // Oracle: the definition of parallel devices: what goes into a node, its slopes and its charge are three times one device's. An equation of the model's own is too, which says the same as one of it.
+    // Each model of the build on the card it has for tests, at two drawn points; those named fail it on some card, `diode` on this one.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var seen: u32 = 0;
+    for (std.enums.values(device.Kind)) |kind| {
+        const is_diode = std.mem.eql(u8, @tagName(kind), "diode");
+        if (multiplierOf(kind) == null and !is_diode) continue;
+        const words = try device.example(gpa, kind);
+        defer gpa.free(words);
+        var circuit = built: {
+            var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 64, .batches = 1 });
+            errdefer builder.deinit();
+            const batch = try device.productionCard(&builder, device.modelOfKernel(kind), words, 2);
+            var nodes: [64]NodeId = undefined;
+            const terminals = nodes[0..device.layoutOf(device.modelOfKernel(kind)).terminal_count];
+            for (terminals) |*node| node.* = builder.node("");
+            batch.tie(terminals);
+            for ([_]f64{ 1, 3 }) |m| try batch.instance(&builder, terminals, &.{.{ .name = "mfactor", .value = m }});
+            break :built try builder.finish();
+        };
+        defer circuit.deinit();
+        var layout: assembly.Layout = try .init(gpa, &circuit);
+        defer layout.deinit(gpa);
+        var stage: assembly.Stage = try .init(gpa, &circuit, layout, 2, .none);
+        defer stage.deinit(gpa);
+        const x = try gpa.alloc(f64, 2 * @as(usize, layout.entry_count));
+        defer gpa.free(x);
+        // The inner unknowns of the two instances are at the same volts.
+        const placed = circuit.batches[0];
+        for (x, 0..) |*volts, at| volts.* = if (at / 2 == circuit.unknown_count) 0 else @as(f64, @floatFromInt(mix(at) % 1000)) / 1000;
+        for (0..placed.internal_count) |internal| if (placed.ownsInternal(@intCast(internal))) for (0..2) |lane| {
+            x[2 * placed.internal(@intCast(internal), 1).index() + lane] = x[2 * placed.internal(@intCast(internal), 0).index() + lane];
+        };
+        const site: assembly.Site = .{ .io = testing.io, .ledger = null, .worker = 0, .query = .from(0) };
+        assembly.seedLimits(&circuit, layout, &stage, x, &pool);
+        for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| assembly.linearize(plane, &circuit, layout, &stage, x, &pool, .w1, site);
+        var holds = true;
+        for (0..layout.staged[0].outputs.len) |number| for (0..2) |lane| {
+            const cell = 2 * @as(usize, layout.cell(.from(0), @intCast(number), 0)) + lane;
+            const one, const three = .{ stage.cells[cell], stage.cells[cell + 2] };
+            if (@abs(three - 3 * one) > 1e-12 * @abs(3 * one)) holds = false;
+        };
+        errdefer std.debug.print("{t}\n", .{kind});
+        try testing.expectEqual(!is_diode, holds);
+        seen += 1;
+    }
+    try testing.expect(seen >= 8);
 }

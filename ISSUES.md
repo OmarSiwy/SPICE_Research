@@ -39,6 +39,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **`.ac` beside a floating gate of level 2 or 3** is 1 to 13% from ngspice 47's in 5 of 200 drawn circuits, before the mend of C14 as after it. Nobody has looked.
 - **`pc_frame.op` is no line of the ledger,** though it alone shows whether the rise of C14 arrives: once it did not, at twice the instructions, and no test was red.
 - **HiSIM2:** the charge of the overlap, and the drain's behind a series resistance, are up to 1.4 and 6% from ngspice's older release.
+- **`inoise_spectrum` is `inf` and `inoise_total` `inf` or `-nan` where the output does not feel the source;** ngspice takes a gain of 1e-20 at the least and gives a large number.
 - **`astar=0` on a MESA card** is refused; ngspice runs it (`tests/mesa/mesa.cir`).
 
 ## ngspice 47 has three faults that 44.2 and 45 have not

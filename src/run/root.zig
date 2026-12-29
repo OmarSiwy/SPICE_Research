@@ -722,4 +722,5 @@ test {
     _ = @import("evaluations.zig");
     _ = @import("topology.zig");
     _ = @import("symmetry.zig");
+    _ = folding;
 }

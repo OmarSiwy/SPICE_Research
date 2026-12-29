@@ -349,7 +349,7 @@ folded: 10221 elements with equal parts run as 33, and told for each ('.option f
 The file still has every node, every current and every value inside a device, as the whole circuit gives them. How much faster a run gets hangs on the circuit: 10 times on a mirror of 256 cells and 39 on a memory of 1,700 of which most rest, with the reading and the writing in it, not at all where no two cells are alike.
 
 - Parts are equal only if everything about them is: the elements, their values, what they hang on and what they start from. One load that differs keeps its own part apart and leaves the others together; a wire's resistance between the cells of a row, or a width of its own for each transistor, leaves nothing to fold.
-- The two halves of a latch are alike too, and are kept two.
+- The two halves of a latch are alike too, and are kept two. Equal diodes are run each, at nodes that are one: a diode with `m=60` leaks its `gmin` once, as in ngspice, and sixty leak it sixty times.
 - Folded are `.tran`, `.dc`, `.ac`, `.noise` (but where it is asked for each device's share), `.tf` and `.sp`, with an `.op` beside them or without. A deck with any other analysis runs whole, and so does one with fewer than 50 transistors, diodes and the like, or in which under a third of the elements would go.
 - Where a run does not come to its end, or starts between two states, the whole circuit is run after it, and what is told is of that.
 - With a `.save` that names no current, sources of the same voltage count as one whatever hangs on them, so more folds.

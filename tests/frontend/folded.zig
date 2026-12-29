@@ -88,8 +88,8 @@ test "an array of equal cells gives every cell's volts, source's current and dev
         "rk# k# 0 100k\nck# k# 0 20f\nvs# a# 0 0.3\nrv# a# k# 1meg\ne# f# 0 d# 0 2\nrf# f# h# 1k\ncf# h# 0 1p\nb# h# 0 i=1u*v(k#)\n";
     const deck = try std.mem.concat(arena.allocator(), u8, &.{ models, ".model o nmos level=1 vto=0.4 kp=100u tox=5n cgso=0.2n cgdo=0.2n\n.model dd d is=1e-14 cjo=10f\n", "vin in 0 pulse(0 1.2 1n 0.1n 0.1n 3n 10n)\n", try copies(arena.allocator(), cell, 16), ".tran 0.05n 8n\n.save all @m3[id] @m11[gm]\n" });
     const small = try same(arena.allocator(), deck, 1e-6, 1e-4);
-    // A cell's seventeen, the supply and the input.
-    try testing.expectEqual(19, small);
+    // The supply, the input, a cell's seventeen but for its diode, and all sixteen of those.
+    try testing.expectEqual(2 + 16 + 16, small);
 }
 
 test "the halves of a latch stay two, and so do the turns of a loop that no one device closes" {
@@ -139,6 +139,16 @@ test "what is asked of one of many keeps it apart, and what no copy can answer r
     }
     const driven = try std.mem.replaceOwned(u8, arena.allocator(), deck, "vg3 g3 0 0.6\n", "vg3 g3 0 dc 0.6 ac 1\n");
     try testing.expectEqual(13, try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ driven, ".ac dec 3 1k 1g\n" }), 1e-6, 1e-4));
+}
+
+test "a diode leaks as often as it stands there" {
+    // Oracle: the same deck with every element run. ngspice's diode has its `gmin` once whatever its `m` is, and ours too: as one of `m=60` the photodiodes of these pixels drew a sixtieth of 1e-12 S each, and
+    // 5 fF stood at 0.776 V after a millisecond for 0.674. So they stay sixty, side by side.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const pixel = "mr# v r f# 0 n w=0.4u l=0.1u\nd# 0 f# dd\ncf# f# 0 5f\nms# v f# c# 0 n w=1u l=0.1u\nrl# c# 0 100k\n";
+    const deck = try std.mem.concat(arena.allocator(), u8, &.{ models, ".model dd d is=1e-18\nvr r 0 pulse(1.2 0 2n 1n 1n 1 2)\n", try copies(arena.allocator(), pixel, 60), ".tran 10u 1m\n" });
+    try testing.expectEqual(2 + 4 + 60, try same(arena.allocator(), deck, 1e-6, 1e-4));
 }
 
 test "a circuit of unlike parts is the circuit it was, to the bit, and a current nobody can know is not told" {
