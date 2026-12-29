@@ -12,19 +12,27 @@
 //!
 //! Contents:
 //! - `pub const Flow`: one period of the trapezoid and how its end moves with its start, a lane batch (`flow.zig`).
+//! - `pub const ahead`: the next point of a run by its last ones (`ahead.zig`).
 //! - `pub const Balance`, `pub const BalanceResult`, `pub const Hold`: harmonic balance of one query (`balance.zig`).
+//! - `pub const Eights`, `pub const Rows`: its harmonics' factors, eight in each, and a matrix by rows (`eights.zig`, `rows.zig`).
 //! - `pub const Conversion`, `pub const Direction`, `pub const samplesOf`: the conversion matrix of an orbit, for PAC and PNOISE (`conversion.zig`, `march.zig`).
 //! - `pub const alone`: items that do not read each other, handed to the workers one by one (`alone.zig`).
 //! - `pub const sweep`, `pub const eachLane`: a right-hand side's answers at all frequencies about an orbit, and a batch of such sweeps (`sweep.zig`).
 
 /// One period of the shooting flow.
 pub const Flow = @import("flow.zig").Flow;
+/// The next point of a run by its last ones.
+pub const ahead = @import("ahead.zig");
 /// Harmonic balance of one query.
 pub const Balance = @import("balance.zig").Balance;
 /// What one harmonic-balance solve reached.
 pub const BalanceResult = @import("balance.zig").Result;
 /// A source held through the period.
 pub const Hold = @import("balance.zig").Hold;
+/// The factors of a period's harmonics, eight in each.
+pub const Eights = @import("eights.zig").Eights;
+/// A matrix by rows, for its product with a period's samples.
+pub const Rows = @import("rows.zig").Rows;
 /// The conversion matrix of a periodic orbit.
 pub const Conversion = @import("conversion.zig").Conversion;
 /// How many samples a published orbit has.

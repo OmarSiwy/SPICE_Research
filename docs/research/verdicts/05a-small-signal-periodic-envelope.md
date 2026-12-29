@@ -382,7 +382,7 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 
 - **What it is.** Newton starts a step from the unknowns at the same phase one period ago, moved by how the two periods part. It is the one thing a deck with a tone has that `.tran` alone does not.
 - **Result, 28 December 2026.** With [ground-row](04a-steps-and-skipping.md#ground-row-a-transistors-row-at-ground-has-no-budget-in-replay-taken-planned) and the early end on `four_amplifier_10000`: at 200 and 100 steps a period the parabola, which needs no memory, is as good or better (5.22 against 4.98 G, 3.01 against 2.65); at 50 and 25 steps the period wins by 1.32 and 1.35 (1.59 against 2.10 G). Without the early end 1.83 against 2.17 at 50.
-- **What it costs.** A period of every unknown: 18 MB at 100,000 devices and 50 steps, 71 at 200, beside a run that [kept-cards](11b-cpu-memory.md#kept-cards-the-reader-hands-a-transient-the-columns-its-cards-name-taken-planned) has brought to 140.
+- **What it costs.** A period of every unknown: 18 MB at 100,000 devices and 50 steps, 71 at 200, beside a run that [kept-cards](11b-cpu-memory.md#kept-cards-the-reader-hands-a-transient-the-columns-its-cards-name-taken) has brought to 140.
 - **When it is worth it.** Only with long steps, so after [four-bend](#four-bend-the-harmonics-as-integrals-over-the-steps-each-with-its-bend-taken-planned) has made 50 steps enough and decks use them. Its error was seen on that amplifier alone (`logs/together.txt`, unchanged), not on the kinds.
 - **Independent in it.** Every unknown: lanes, cores; on a card one more array read a step.
 - **Evidence.** measured. `research/four-output/`, `FOUR_PERIOD` of `trial.patch`, line E.
@@ -439,7 +439,9 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Not looked at:** the inventors' other patents, for the list we found refuses automated reading; for Dautbegovic, Dong, Li and Pileggi a title search found none. No clearance search was made.
 - **Evidence.** measured, `research/balance-next/logs/`; the code is `trials.patch`, `HB_GROW=1`.
 
-### hb-once One evaluation for the first round of a balance: TAKEN (build now)
+### hb-once One evaluation for the first round of a balance: TAKEN
+
+**2026-12-29, built** (DECISIONS P22), as counted: the samples stand on a stage of one lane, which also does the look at zero for what never changes. The same bytes on 187 answers.
 
 **2026-12-28, evening.** It stands without hb-grow, and chooses no count of harmonics.
 
@@ -449,7 +451,10 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Independent.** What is left is one stage of one lane; the copies by row: cores. On a card one launch over a 65th of the points.
 - **Evidence.** measured, `research/balance-next/logs/cd-once-known.txt`, with hb-known; `HB_ONCE=1`.
 
-### hb-known The check of a period begun at the wave that was found: TAKEN (build now)
+### hb-known The check of a period begun at the wave that was found: TAKEN, begun by the run's own points
+
+**2026-12-29, built in another form** (DECISIONS P24), **for the wave makes the check agree with what it is to judge.** The lead asked it: where a step has several solutions, Newton begun at the found wave stays on the wave's. The 64 decks have no such circuit. Of 8,000 bistable circuits drawn at random main warns of 1,850, and the form below is silent on 7 of them.
+So a step begins at the point that the run's own last points foretell, as many of them, up to six, as would have foretold the last one best. That is silent on none of 3,655 in two samples, and takes 80 iterations on the amplifiers where the wave takes 71 and today's way 194. `research/balance-next/fooled.py`, `logs/g-fooled.txt`; the trial with every form: `guesses.patch`.
 
 - **What it is.** P15 runs the found period in time, each step's Newton from the last point: 2.9 iterations a step. The wave is known: begin at it, moved by how far the last point stood off it, and let the first iteration be the last where it is within the tolerance. The second look, of 1,024 steps, begins on the line through the last two points, for there the wave has already failed.
 - **Measured.** The same bytes and the same warnings on 64 decks and `kept.py`'s 50 answers. The check's evaluations 0.37 on the suite's amplifiers, 0.44 to 0.76 on most other driven circuits, 0.99 to 1.04 on BSIM4 switches, 0.66 on the median of the 64, where 14 linear decks have no check and count as 1: **its line of 0.6 is missed.** With hb-once 0.71 of all evaluations on the median and never more than today; instructions 0.97, 0.80 on the amplifiers. 100,000 devices with hb-once and hb-order: 4.50 to 3.18 s.
@@ -458,7 +463,9 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Improve or reopen.** The first form ran on a field nobody had set and crashed at random; `Flow.init` fills its fields one by one, so a new one must be set there.
 - **Evidence.** measured, `research/balance-next/logs/cd-once-known.txt`; `HB_KNOWN=1`.
 
-### hb-order A balance's factors in eights and its products by rows: TAKEN (build now)
+### hb-order A balance's factors in eights and its products by rows: TAKEN
+
+**2026-12-29, built** (DECISIONS P23). The transforms write the harmonics where the factors read them, so the copy the trial had is gone and no second plane is held. The same bytes on 187 answers, and at 100,000 devices on 1 and 8 threads.
 
 - **What it is.** SS14's cut, which `.ac` has since 23 December and `.noise` since today, for `.hb`: a factor for each eight harmonics with planes of its own, and `G v`, `C v` and the derivative of a row together, all samples of the row at once. Today the solver goes through the whole matrix once for each eight of 33 harmonics or 65 samples, 520 bytes from one read to the next. The factor's planes are kept from round to round while the pivots stay.
 - **Reasoning.** Factor, solve and the two products are 7% of the instructions and 22 to 30% of the time on one thread; on four, where they stay with one worker, 44% (beside others' jobs). The groups are tasks, so the factors of the harmonics (row 8 of `research/parallel/RULE.md`) are handed out by the same change.

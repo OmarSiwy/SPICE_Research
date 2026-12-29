@@ -62,3 +62,8 @@ factor and solve take at most 0.7 of their time in B, and `hb_amplifier_100000` 
 The bytes with `HB_CREW` are its own: sums in blocks.
 
 **Later that evening.** hb-grow waits for the owner: two active patents lie near, claim by claim in its verdict. No form of it takes a count from a run in time, and none is to. A, C, D and E choose no count of harmonics.
+
+# C once more, 29 December 2026: the wave hides what it is to judge
+
+The lead asked before the build whether a run begun at the found wave can agree with it for that reason alone. `fooled.py` holds circuits with several answers a step, or whose period does not last, and draws bistable ones at random. Its line, the lead's: no circuit that main warns of passes in silence.
+**The wave misses it:** 7 of 1,850 on 8,000 drawn circuits, seed 3, and one of 311 on another 1,500; none of the 64 decks and none of the list of 391 showed it. **The run's own points hold it:** 0 of 3,655 on two samples of 8,000. By form, on the amplifiers' check: 194 iterations from the last point, 71 from the wave, 80 from up to six points. `logs/g-fooled.txt`; every form tried is in `guesses.patch`, on 829ff774, chosen by `HB_FIRST` and `HB_SECOND`.

@@ -305,60 +305,6 @@ dc_sweep_64.dc	0.0070	DC graph from two probes
 dc_sweep_64.dc	0.0070	Thin factor shared by up to four workers
 dc_sweep_64.dc	0.0070	A coil taken for a wire
 dc_sweep_64.dc	0.0070	Thin factor in lanes admitted by counts
-digital_pll	0.2104	Solve resumed behind new factor
-digital_pll	0.2103	Values laid out once a solve
-digital_pll	0.2103	Flags in place of pool barriers
-digital_pll	0.2099	Indexed loads instead of gathers
-digital_pll	0.2099	Row indices of two bytes
-digital_pll	0.2060	Sweeps by levels in slices
-digital_pll	0.2056	Empty rows skipped in place
-digital_pll	0.1119	Matrix product by slices of sixteen
-digital_pll	0.1072	Replay compiled apart with and without blocks
-digital_pll	0.1060	Matrix and residual in one run, cut by work
-digital_pll	0.0950	Curvature table turned four by eight
-digital_pll	0.0877	Eight slots of one shape summed side by side
-digital_pll	0.0840	Product with the step plane inside the row sums
-digital_pll	0.0838	Running sums held in a local
-digital_pll	0.0760	Neighbouring cells named by one word
-digital_pll	0.0653	Sign turned by its bit
-digital_pll	0.0489	One lane's own way in replay and closing
-digital_pll	0.0489	One run over blocks of every card
-digital_pll	0.0485	Lane batches in vectors
-digital_pll	0.0479	One worker touches no flag
-digital_pll	0.0465	Rows taken 1,024 at a time
-digital_pll	0.0456	A sleeper closed once a step
-digital_pll	0.0408	Earlier products two at a time
-digital_pll	0.0348	Pivots kept as reciprocals
-digital_pll	0.0338	Lane family with scalars at width one
-digital_pll	0.0318	Replay on a budget
-digital_pll	0.0253	Solve rows in vectors of sixteen
-digital_pll	0.0252	A sleeper's rows off one line
-digital_pll	0.0249	One pass of sums a direction
-digital_pll	0.0244	Three weights a sleeper's test
-digital_pll	0.0213	Sleepers' points set by eights
-digital_pll	0.0175	Bound without divisions
-digital_pll	0.0175	Transistor's block before the slots
-digital_pll	0.0155	Absent outputs read a column of zeros
-digital_pll	0.0151	Tables only listed for short sessions
-digital_pll	0.0149	Inner nodes read as one stretch
-digital_pll	0.0143	Blocks stand while the step's weight stands
-digital_pll	0.0134	The awake collected and dealt in packs
-digital_pll	0.0128	Columns wait at next row
-digital_pll	0.0128	Thinned factor of the held matrix
-digital_pll	0.0123	Vectors in elimination order
-digital_pll	0.0118	Passive matrix filled by the pool
-digital_pll	0.0110	Pool of one runs in place
-digital_pll	0.0110	Caller takes the block of a helper that is late
-digital_pll	0.0103	Nodes above parts by thinned inverse
-digital_pll	0.0089	Update reach read twice only
-digital_pll	0.0079	Untouched entries copied in stretches
-digital_pll	0.0077	Long sums walked two at once
-digital_pll	0.0068	Lone lane's test in vectors
-digital_pll	0.0068	16,384 unknowns before a second worker
-digital_pll	0.0062	Scratch tables cut from one allocation
-digital_pll	0.0059	Stamps in place of cleared marks
-digital_pll	0.0050	Passes over entries in vectors
-digital_pll	0.0050	Charges moved without an evaluation
 digital_pll, 4 workers	0.2139	Sweeps by levels in slices
 digital_pll, 4 workers	0.2130	Empty rows skipped in place
 digital_pll, 4 workers	0.2111	Indexed loads instead of gathers
@@ -2008,81 +1954,6 @@ mesh_600, torn	0.0062	Tiles alone without flags
 mesh_600, torn	0.0062	Tiles of several target columns
 mesh_600, torn	0.0057	Pool of one runs in place
 mesh_600, torn	0.0057	Caller takes the block of a helper that is late
-mesh_600.tran	0.2435	Sweeps by levels in slices
-mesh_600.tran	0.2433	Empty rows skipped in place
-mesh_600.tran	0.2082	Indexed loads instead of gathers
-mesh_600.tran	0.2082	Row indices of two bytes
-mesh_600.tran	0.1534	Solve resumed behind new factor
-mesh_600.tran	0.1531	Values laid out once a solve
-mesh_600.tran	0.1531	Flags in place of pool barriers
-mesh_600.tran	0.1301	Matrix and residual in one run, cut by work
-mesh_600.tran	0.1023	Eight slots of one shape summed side by side
-mesh_600.tran	0.0977	Product with the step plane inside the row sums
-mesh_600.tran	0.0976	Running sums held in a local
-mesh_600.tran	0.0727	Neighbouring cells named by one word
-mesh_600.tran	0.0634	Matrix product by slices of sixteen
-mesh_600.tran	0.0629	Sign turned by its bit
-mesh_600.tran	0.0618	Pivots kept as reciprocals
-mesh_600.tran	0.0538	The awake collected and dealt in packs
-mesh_600.tran	0.0532	Replay compiled apart with and without blocks
-mesh_600.tran	0.0479	Lane batches in vectors
-mesh_600.tran	0.0464	Curvature table turned four by eight
-mesh_600.tran	0.0455	One worker touches no flag
-mesh_600.tran	0.0420	Columns wait at next row
-mesh_600.tran	0.0420	Thinned factor of the held matrix
-mesh_600.tran	0.0286	Replay on a budget
-mesh_600.tran	0.0280	Lane family with scalars at width one
-mesh_600.tran	0.0277	Rows taken 1,024 at a time
-mesh_600.tran	0.0261	Solve rows in vectors of sixteen
-mesh_600.tran	0.0237	Tiles on up to four workers
-mesh_600.tran	0.0226	Nodes above parts by thinned inverse
-mesh_600.tran	0.0212	Tiles alone without flags
-mesh_600.tran	0.0212	Tiles of several target columns
-mesh_600.tran	0.0199	One lane's own way in replay and closing
-mesh_600.tran	0.0199	One run over blocks of every card
-mesh_600.tran	0.0199	Stamps in place of cleared marks
-mesh_600.tran	0.0199	Earlier products two at a time
-mesh_600.tran	0.0197	Three weights a sleeper's test
-mesh_600.tran	0.0187	A sleeper closed once a step
-mesh_600.tran	0.0183	Vectors in elimination order
-mesh_600.tran	0.0183	Bound without divisions
-mesh_600.tran	0.0168	Scratch tables cut from one allocation
-mesh_600.tran	0.0161	Run values staged by chunks
-mesh_600.tran	0.0160	Full tiles skip the mask
-mesh_600.tran	0.0159	Waits by stages of a run
-mesh_600.tran	0.0151	Untouched entries copied in stretches
-mesh_600.tran	0.0149	Passive matrix filled by the pool
-mesh_600.tran	0.0141	One pass of sums a direction
-mesh_600.tran	0.0134	Pool of one runs in place
-mesh_600.tran	0.0134	Caller takes the block of a helper that is late
-mesh_600.tran	0.0129	Tables only listed for short sessions
-mesh_600.tran	0.0129	Tiny inverse entries not carried
-mesh_600.tran	0.0125	Fill-reducing order by minimum degree
-mesh_600.tran	0.0120	Cost read off the ordering's fronts
-mesh_600.tran	0.0118	Lists gathered and pruned without a branch
-mesh_600.tran	0.0113	Column rows by byte flags
-mesh_600.tran	0.0109	Growing lists in one pool
-mesh_600.tran	0.0109	Merged columns, elements and bounded degrees
-mesh_600.tran	0.0109	Dense rows kept out of the graph
-mesh_600.tran	0.0109	Lone lane's test in vectors
-mesh_600.tran	0.0109	16,384 unknowns before a second worker
-mesh_600.tran	0.0103	Charges as sums of whole columns
-mesh_600.tran	0.0098	Reach searched on pruned columns
-mesh_600.tran	0.0095	One division for three quotients
-mesh_600.tran	0.0095	Held solve in single precision
-mesh_600.tran	0.0087	Sleepers' points set by eights
-mesh_600.tran	0.0085	Passes over entries in vectors
-mesh_600.tran	0.0080	Mirrored entry found by walking along
-mesh_600.tran	0.0080	Matrix of branches without device state
-mesh_600.tran	0.0073	Update reach read twice only
-mesh_600.tran	0.0068	Absent outputs read a column of zeros
-mesh_600.tran	0.0061	Two value planes
-mesh_600.tran	0.0058	Columns sorted by two dealing passes
-mesh_600.tran	0.0055	Pattern dealt, not sorted
-mesh_600.tran	0.0052	Inner nodes read as one stretch
-mesh_600.tran	0.0050	Long sums walked two at once
-mesh_600.tran	0.0050	Unknowns' rates only where watched
-mesh_600.tran	0.0050	First iterate on a line
 one_transistor.tran	0.0588	Two value planes
 one_transistor.tran	0.0588	Unknowns' rates only where watched
 one_transistor.tran	0.0588	First iterate on a line
@@ -3894,6 +3765,159 @@ typed.periodic	0.0125	Host kernel run in SIMD lanes
 typed.periodic	0.0125	Assertions that scan run in checked builds only
 typed.periodic	0.0125	Wave-order start where evaluations are dear
 typed.periodic	0.0125	Torn solver by one trial solve
+digital_pll	0.2162	Sweeps by levels in slices
+digital_pll	0.2154	Empty rows skipped in place
+digital_pll	0.2133	Indexed loads instead of gathers
+digital_pll	0.2133	Row indices of two bytes
+digital_pll	0.1917	Solve resumed behind new factor
+digital_pll	0.1915	Rows shared behind a solve's own factor
+digital_pll	0.1914	Values laid out once a solve
+digital_pll	0.1914	Flags in place of pool barriers
+digital_pll	0.1198	Matrix product by slices of sixteen
+digital_pll	0.1131	Matrix and residual in one run, cut by work
+digital_pll	0.1117	The awake collected and dealt in packs
+digital_pll	0.0928	Eight slots of one shape summed side by side
+digital_pll	0.0883	Product with the step plane inside the row sums
+digital_pll	0.0881	Running sums held in a local
+digital_pll	0.0748	Neighbouring cells named by one word
+digital_pll	0.0648	Sign turned by its bit
+digital_pll	0.0589	Replay compiled apart with and without blocks
+digital_pll	0.0574	A sleeper's rows off one line
+digital_pll	0.0528	A pack of neighbours that are all awake carried whole
+digital_pll	0.0522	What an evaluation teaches worked out in columns at fixed places
+digital_pll	0.0514	Rows taken 1,024 at a time
+digital_pll	0.0507	Transistor's block before the slots
+digital_pll	0.0490	Lane batches in vectors
+digital_pll	0.0462	Curvature in f32, an element's own together
+digital_pll	0.0448	Earlier products two at a time
+digital_pll	0.0413	Lane family with scalars at width one
+digital_pll	0.0364	One lane's own way in replay and closing
+digital_pll	0.0364	One run over blocks of every card
+digital_pll	0.0346	A sleeper closed once a step
+digital_pll	0.0346	Curvature table turned four by eight
+digital_pll	0.0287	One pass of sums a direction
+digital_pll	0.0262	Solve rows in vectors of sixteen
+digital_pll	0.0233	Pivots kept as reciprocals
+digital_pll	0.0218	Replay on a budget
+digital_pll	0.0207	Bound without divisions
+digital_pll	0.0192	One worker touches no flag
+digital_pll	0.0190	Sleepers' points set by eights
+digital_pll	0.0190	A block that is all awake not carried along its old lines
+digital_pll	0.0187	Three weights a sleeper's test
+digital_pll	0.0181	Tables only listed for short sessions
+digital_pll	0.0147	Pool of one runs in place
+digital_pll	0.0147	Caller takes the block of a helper that is late
+digital_pll	0.0139	Columns wait at next row
+digital_pll	0.0139	Vectors in elimination order
+digital_pll	0.0139	Thinned factor of the held matrix
+digital_pll	0.0126	Passive matrix filled by the pool
+digital_pll	0.0125	Nodes above parts by thinned inverse
+digital_pll	0.0123	Blocks stand while the step's weight stands
+digital_pll	0.0109	Two value planes
+digital_pll	0.0109	Long sums walked two at once
+digital_pll	0.0106	Absent outputs read a column of zeros
+digital_pll	0.0099	Terminals gathered by fours
+digital_pll	0.0097	Inner nodes read as one stretch
+digital_pll	0.0086	Residual and pivots multiplied in lanes
+digital_pll	0.0079	Untouched entries copied in stretches
+digital_pll	0.0077	Update reach read twice only
+digital_pll	0.0068	Stamps in place of cleared marks
+digital_pll	0.0067	Scratch tables cut from one allocation
+digital_pll	0.0059	One division for three quotients
+digital_pll	0.0059	Held solve in single precision
+digital_pll	0.0058	One lane's companion cut among the workers
+digital_pll	0.0054	Four transistors closed side by side
+digital_pll	0.0052	Fill-reducing order by minimum degree
+mesh_600.tran	0.2412	Sweeps by levels in slices
+mesh_600.tran	0.2407	Empty rows skipped in place
+mesh_600.tran	0.1899	Indexed loads instead of gathers
+mesh_600.tran	0.1899	Row indices of two bytes
+mesh_600.tran	0.1327	Matrix and residual in one run, cut by work
+mesh_600.tran	0.1283	Solve resumed behind new factor
+mesh_600.tran	0.1281	Values laid out once a solve
+mesh_600.tran	0.1281	Flags in place of pool barriers
+mesh_600.tran	0.1281	Rows shared behind a solve's own factor
+mesh_600.tran	0.1129	Eight slots of one shape summed side by side
+mesh_600.tran	0.1033	Running sums held in a local
+mesh_600.tran	0.1033	Product with the step plane inside the row sums
+mesh_600.tran	0.0693	Neighbouring cells named by one word
+mesh_600.tran	0.0657	Matrix product by slices of sixteen
+mesh_600.tran	0.0618	Pivots kept as reciprocals
+mesh_600.tran	0.0577	Sign turned by its bit
+mesh_600.tran	0.0523	Columns wait at next row
+mesh_600.tran	0.0523	Thinned factor of the held matrix
+mesh_600.tran	0.0500	The awake collected and dealt in packs
+mesh_600.tran	0.0381	Lane batches in vectors
+mesh_600.tran	0.0320	Replay compiled apart with and without blocks
+mesh_600.tran	0.0294	Scratch tables cut from one allocation
+mesh_600.tran	0.0286	Rows taken 1,024 at a time
+mesh_600.tran	0.0286	Nodes above parts by thinned inverse
+mesh_600.tran	0.0278	What an evaluation teaches worked out in columns at fixed places
+mesh_600.tran	0.0273	Tiles on up to four workers
+mesh_600.tran	0.0273	Lane family with scalars at width one
+mesh_600.tran	0.0265	A sleeper's rows off one line
+mesh_600.tran	0.0265	Stamps in place of cleared marks
+mesh_600.tran	0.0265	Curvature in f32, an element's own together
+mesh_600.tran	0.0265	Transistor's block before the slots
+mesh_600.tran	0.0258	Solve rows in vectors of sixteen
+mesh_600.tran	0.0222	Tiles alone without flags
+mesh_600.tran	0.0222	Tiles of several target columns
+mesh_600.tran	0.0219	Earlier products two at a time
+mesh_600.tran	0.0201	Fill-reducing order by minimum degree
+mesh_600.tran	0.0198	Lists gathered and pruned without a branch
+mesh_600.tran	0.0196	Curvature table turned four by eight
+mesh_600.tran	0.0191	Growing lists in one pool
+mesh_600.tran	0.0191	Cost read off the ordering's fronts
+mesh_600.tran	0.0191	Merged columns, elements and bounded degrees
+mesh_600.tran	0.0191	Dense rows kept out of the graph
+mesh_600.tran	0.0183	Bound without divisions
+mesh_600.tran	0.0180	A pack of neighbours that are all awake carried whole
+mesh_600.tran	0.0178	Vectors in elimination order
+mesh_600.tran	0.0175	Full tiles skip the mask
+mesh_600.tran	0.0173	Run values staged by chunks
+mesh_600.tran	0.0173	Waits by stages of a run
+mesh_600.tran	0.0167	One worker touches no flag
+mesh_600.tran	0.0167	Tiny inverse entries not carried
+mesh_600.tran	0.0165	Tables only listed for short sessions
+mesh_600.tran	0.0165	One pass of sums a direction
+mesh_600.tran	0.0160	Untouched entries copied in stretches
+mesh_600.tran	0.0157	Replay on a budget
+mesh_600.tran	0.0124	Column rows by byte flags
+mesh_600.tran	0.0124	Three weights a sleeper's test
+mesh_600.tran	0.0121	Pool of one runs in place
+mesh_600.tran	0.0121	Caller takes the block of a helper that is late
+mesh_600.tran	0.0108	One division for three quotients
+mesh_600.tran	0.0108	Held solve in single precision
+mesh_600.tran	0.0100	Table lists grown where they stay
+mesh_600.tran	0.0100	Columns sorted by two dealing passes
+mesh_600.tran	0.0098	One lane's own way in replay and closing
+mesh_600.tran	0.0098	One run over blocks of every card
+mesh_600.tran	0.0095	Passive matrix filled by the pool
+mesh_600.tran	0.0090	A sleeper closed once a step
+mesh_600.tran	0.0090	Two value planes
+mesh_600.tran	0.0082	Reach searched on pruned columns
+mesh_600.tran	0.0082	Unknowns cut into parts for workers
+mesh_600.tran	0.0080	Sort key packed into one number
+mesh_600.tran	0.0077	Masked product, plain store
+mesh_600.tran	0.0077	Pattern dealt, not sorted
+mesh_600.tran	0.0070	A coil taken for a wire
+mesh_600.tran	0.0067	A set's rows turned once
+mesh_600.tran	0.0062	Long sums walked two at once
+mesh_600.tran	0.0062	Mirrored entry found by walking along
+mesh_600.tran	0.0062	Update reach read twice only
+mesh_600.tran	0.0062	Trial factor serves price and cut
+mesh_600.tran	0.0062	Nodes begin on whole cache lines
+mesh_600.tran	0.0062	Matrix of branches without device state
+mesh_600.tran	0.0062	A line's currents out of the held solve
+mesh_600.tran	0.0062	Symbolic work once a pattern
+mesh_600.tran	0.0062	Held or exact by fixed prices
+mesh_600.tran	0.0059	Charges as sums of whole columns
+mesh_600.tran	0.0059	A stretch of charges reads its own columns
+mesh_600.tran	0.0054	Rows that others read lie together
+mesh_600.tran	0.0052	When tiles are worth planning
+mesh_600.tran	0.0052	Residual and pivots multiplied in lanes
+mesh_600.tran	0.0052	Lone lane's test in vectors
+mesh_600.tran	0.0052	Planes kept between factors
 typed.poles	0.2009	Four vectors of a basis at a time, in eights
 typed.poles	0.1444	Lanes of one sequence replayed side by side
 typed.poles	0.1194	Replay bodies in single precision

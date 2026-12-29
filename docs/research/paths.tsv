@@ -622,10 +622,15 @@ four-stop	measured: 0.4 of a run of 5 periods, where the owner allows it	as on a
 ground-row	taken, measured: 0.72 of an amplifier's instructions, 0.969 over 47 circuits	taken with ce-certify alone: evaluations are cheap there, an iteration less is a round of launches less
 guess-period	measured on one amplifier: wins from 50 steps a period down	one more array read a step; it wins what an iteration less wins
 kept-cards	taken, measured: the peak falls 6.7 and 11.6 times	taken: only what is kept goes home each step
-cmg-replay	taken, measured: 0.57 of the instructions on seven circuits	as BSIM4's: every transistor of a window is evaluated there, choosing costs more than it saves
-cmg-width	taken, measured: 0.89 of the time	does not apply: a card's lanes are its threads
+cmg-replay	taken, built and measured: 0.59 of the instructions on 45 circuits	as BSIM4's: every transistor of a window is evaluated there, choosing costs more than it saves
+cmg-width	taken, built and measured: 0.88 to 0.90 of the time	does not apply: a card's lanes are its threads
 cmg-units	taken, measured: 0.78 and 0.86 of the kernels' cycles	would help as much there, by fewer operations a point; no FinFET kernel runs on a card yet
 wake-floor	taken, measured: 0.931 of the instructions, 0.88 to 0.95 of the time	nothing: a card evaluates every transistor of a window
 kernel-phases	closed, measured: 1.06 of the cycles, 0.80 asked	does not apply: no such front end; what lives across a cut would go to the group's memory, which costs a card more than a register
 replay-tiles	closed, measured: 0.94 at 100,000 transistors, 0.90 asked	does not apply: no replay there, and a card has no cache of that kind to keep warm
 step-passes	taken, built: 0.74 of the passes, 0.96 of small runs	does not apply: the host's calls; a card has one launch a step for them
+own-tree	planned: 6.0 times one core on eight threads by counts, 1.86 today	does not apply: a card applies held inverses and makes them again (card-renew)
+own-branches	closed, counted: 1.37 times the instructions on one core	taken there long ago (card-renew)
+own-kept	open: 0.92 of one core's instructions as a bound	open: card-sweeps tried the like for the device-free factor and missed its line
+own-vectors	taken: the chain 1.57 times shorter at eight threads, one core 0.947 of the instructions	does not apply: a card's products and vectors are shared by nature
+own-levels	open: 0.46 of the sweeps at eight threads as a bound	closed, argued: 998 launches or waits a direction, where a card applies an inverse in two

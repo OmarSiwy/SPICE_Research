@@ -17,6 +17,7 @@
 //! - `pub const lanes_wide`: the rows of a slice.
 //! - `pub const Places = union(enum)`: indices, in two bytes where they fit.
 //! - `pub inline fn gather(comptime T: type, comptime width: comptime_int, comptime I: type, values: []const T, at: *const [width]I) @Vector(width, T)`
+//! - `pub fn times(comptime T: type, a: []const T, b: []const T, out: []f32) void`: a product a row.
 //! - `pub const Matrix = struct`: the places of `A` by slices, shared by every lane.
 //!     - `pub fn init(arena: Allocator, row_starts: []const u32, columns: []const u32, slots: []const u32, spans: []const Span) Allocator.Error!Matrix`
 //!     - `pub fn fill(matrix: *const Matrix, comptime T: type, plane: []const f64, lane: usize, lanes: usize, span: Span, out: []T) void`
@@ -328,6 +329,14 @@ pub inline fn gather(comptime T: type, comptime width: comptime_int, comptime I:
     var read: @Vector(width, T) = undefined;
     inline for (0..width) |k| read[k] = values.ptr[@as(I, @truncate(indices >> (k * @bitSizeOf(I))))];
     return read;
+}
+
+/// `out[i] = a[i] b[i]`, in lanes: written as a loop over the slices it stays scalar, six instructions a row. `out` may be `a`.
+pub fn times(comptime T: type, a: []const T, b: []const T, out: []f32) void {
+    const V = @Vector(lanes_wide, T);
+    var i: usize = 0;
+    while (i + lanes_wide <= out.len) : (i += lanes_wide) out[i..][0..lanes_wide].* = @as(@Vector(lanes_wide, f32), @floatCast(@as(V, a[i..][0..lanes_wide].*) * @as(V, b[i..][0..lanes_wide].*)));
+    for (a[i..], b[i..], out[i..]) |x, y, *value| value.* = @floatCast(x * y);
 }
 
 // ---- private ----

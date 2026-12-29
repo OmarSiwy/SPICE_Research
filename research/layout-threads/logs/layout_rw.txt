@@ -1,0 +1,90 @@
+== layout_rw w8   steps accepted 1015 rejected 1 iterations 3284 factors 3284 rounds 3284 moves 0  krylov solves=3284 iterations=31800 fallbacks=0 refused=0 pairs=168741719711 held_factors=9 own_factors=324 chosen_exact=0  bytes fb2d8fa5ec1f
+  schedule               calls      2 items           2  alone       12.0  path       12.0  work       12.0  at work  1.00
+  symbolic               calls      2 items     1112604  alone      484.4  path     2820.2  work     4441.3  at work  1.57
+  stamp_linear           calls   1018 items    80447948  alone       24.6  path      139.4  work      925.2  at work  6.64
+  evaluate               calls   3286 items   142255104  alone      592.6  path    35646.9  work   266510.2  at work  7.48
+  assemble               calls   4300 items  8100907992  alone        6.4  path    16073.7  work   115949.8  at work  7.21
+  factor                 calls   3284 items   831640322  alone   100025.9  path   101661.5  work   106209.8  at work  1.04
+  solve                  calls   3284 items        3284  alone   350678.9  path   365626.7  work   445660.1  at work  1.22
+  converge               calls   3284 items        3284  alone      227.9  path      786.0  work     2837.8  at work  3.61
+  step_control           calls   3048 items        3048  alone        3.4  path     7464.5  work    46527.6  at work  6.23
+  output                 calls      1 items     1224528  alone       58.5  path       58.5  work       58.5  at work  1.00
+      solve.behind_held      calls    454 items        6459  alone        0.3  path    14948.1  work    94981.5  at work  6.35
+      solve.behind_own       calls   2842 items       25341  alone   342614.7  path   342614.7  work   342614.7  at work  1.00
+      make.own               calls    324 items   360061988  alone   102738.7  path   102738.7  work   102738.7  at work  1.00
+      make.held_fill         calls      9 items           0  alone     1050.7  path     1288.5  work     2566.3  at work  1.99
+      make.held              calls      9 items    14130516  alone        0.9  path      989.7  work     3111.1  at work  3.14
+      make.held_layout       calls      9 items          72  alone        0.2  path      409.3  work     1558.4  at work  3.81
+  sum of regions             alone   452114.9  path   530289.8  work   989132.6  at work  1.87
+== layout_rw w1   steps accepted 1015 rejected 1 iterations 3284 factors 3284 rounds 3284 moves 0  krylov solves=3284 iterations=31800 fallbacks=0 refused=0 pairs=168741719711 held_factors=9 own_factors=324 chosen_exact=0  bytes fb2d8fa5ec1f
+  schedule               calls      2 items           2  alone       12.0  path       12.0  work       12.0  at work  1.00
+  symbolic               calls      2 items     1112604  alone     4441.2  path     4441.2  work     4441.2  at work  1.00
+  stamp_linear           calls   1018 items    80447948  alone      924.9  path      924.9  work      924.9  at work  1.00
+  evaluate               calls   3286 items   142255104  alone   266507.4  path   266507.4  work   266507.4  at work  1.00
+  assemble               calls   4300 items  8100907992  alone   115937.5  path   115937.5  work   115937.5  at work  1.00
+  factor                 calls   3284 items   831640322  alone   105744.3  path   105744.3  work   105744.3  at work  1.00
+  solve                  calls   3284 items        3284  alone   443484.6  path   443484.6  work   443484.6  at work  1.00
+  converge               calls   3284 items        3284  alone     2832.5  path     2832.5  work     2832.5  at work  1.00
+  step_control           calls   3048 items        3048  alone    46512.8  path    46512.8  work    46512.8  at work  1.00
+  output                 calls      1 items     1224528  alone       58.5  path       58.5  work       58.5  at work  1.00
+      solve.behind_held      calls    454 items        6459  alone    92806.0  path    92806.0  work    92806.0  at work  1.00
+      solve.behind_own       calls   2842 items       25341  alone   342614.7  path   342614.7  work   342614.7  at work  1.00
+      make.own               calls    324 items   360061988  alone   102738.7  path   102738.7  work   102738.7  at work  1.00
+      make.held_fill         calls      9 items           0  alone     2566.1  path     2566.1  work     2566.1  at work  1.00
+      make.held              calls      9 items    14130516  alone     3100.1  path     3100.1  work     3100.1  at work  1.00
+      make.held_layout       calls      9 items           9  alone     1104.0  path     1104.0  work     1104.0  at work  1.00
+  sum of regions             alone   986456.1  path   986456.1  work   986456.1  at work  1.00
+== layout_rw w4   steps accepted 1015 rejected 1 iterations 3284 factors 3284 rounds 3284 moves 0  krylov solves=3284 iterations=31800 fallbacks=0 refused=0 pairs=168741719711 held_factors=9 own_factors=324 chosen_exact=0  bytes fb2d8fa5ec1f
+  schedule               calls      2 items           2  alone       12.0  path       12.0  work       12.0  at work  1.00
+  symbolic               calls      2 items     1112604  alone      484.4  path     2820.1  work     4441.2  at work  1.57
+  stamp_linear           calls   1018 items    80447948  alone       24.6  path      251.8  work      925.1  at work  3.67
+  evaluate               calls   3286 items   142255104  alone      592.7  path    69359.0  work   266506.8  at work  3.84
+  assemble               calls   4300 items  8100907992  alone        6.4  path    30631.5  work   115943.2  at work  3.79
+  factor                 calls   3284 items   831640322  alone   100025.9  path   102195.1  work   106045.6  at work  1.04
+  solve                  calls   3284 items        3284  alone   350678.9  path   376144.5  work   444728.7  at work  1.18
+  converge               calls   3284 items        3284  alone      227.9  path     1064.8  work     2835.1  at work  2.66
+  step_control           calls   3048 items        3048  alone        3.2  path    14394.6  work    46520.4  at work  3.23
+  output                 calls      1 items     1224528  alone       58.5  path       58.5  work       58.5  at work  1.00
+      solve.behind_held      calls    454 items        6459  alone        0.3  path    25465.9  work    94050.0  at work  3.69
+      solve.behind_own       calls   2842 items       25341  alone   342614.7  path   342614.7  work   342614.7  at work  1.00
+      make.own               calls    324 items   360061988  alone   102738.7  path   102738.7  work   102738.7  at work  1.00
+      make.held_fill         calls      9 items           0  alone     1050.7  path     1474.7  work     2566.2  at work  1.74
+      make.held              calls      9 items    14130516  alone        0.9  path     1243.6  work     3104.8  at work  2.50
+      make.held_layout       calls      9 items          36  alone        0.2  path      502.8  work     1400.5  at work  2.79
+  sum of regions             alone   452114.7  path   596932.5  work   988017.0  at work  1.66
+== layout_rw w16   steps accepted 1015 rejected 1 iterations 3284 factors 3284 rounds 3284 moves 0  krylov solves=3284 iterations=31800 fallbacks=0 refused=0 pairs=168741719711 held_factors=9 own_factors=324 chosen_exact=0  bytes fb2d8fa5ec1f
+  schedule               calls      2 items           2  alone       12.0  path       12.0  work       12.0  at work  1.00
+  symbolic               calls      2 items     1112604  alone      484.4  path     2820.1  work     4441.2  at work  1.57
+  stamp_linear           calls   1018 items    80447948  alone       24.6  path       82.6  work      925.4  at work 11.20
+  evaluate               calls   3286 items   142255104  alone      592.5  path    18419.5  work   266516.6  at work 14.47
+  assemble               calls   4300 items  8100907992  alone        6.3  path     8136.1  work   115963.2  at work 14.25
+  factor                 calls   3284 items   831640322  alone   100026.2  path   101383.6  work   106385.7  at work  1.05
+  solve                  calls   3284 items        3284  alone   350678.9  path   360138.0  work   447169.7  at work  1.24
+  converge               calls   3284 items        3284  alone      228.0  path      507.4  work     2839.1  at work  5.60
+  step_control           calls   3048 items        3048  alone        3.2  path     3979.1  work    46541.5  at work 11.70
+  output                 calls      1 items     1224528  alone       58.5  path       58.5  work       58.5  at work  1.00
+      solve.behind_held      calls    454 items        6459  alone        0.3  path     9459.4  work    96491.1  at work 10.20
+      solve.behind_own       calls   2842 items       25341  alone   342614.7  path   342614.7  work   342614.7  at work  1.00
+      make.own               calls    324 items   360061988  alone   102738.7  path   102738.7  work   102738.7  at work  1.00
+      make.held_fill         calls      9 items           0  alone     1050.7  path     1179.9  work     2566.4  at work  2.18
+      make.held              calls      9 items    14130516  alone        1.1  path      863.4  work     3123.7  at work  3.62
+      make.held_layout       calls      9 items         144  alone        0.3  path      366.2  work     1721.5  at work  4.70
+  sum of regions             alone   452114.9  path   495537.3  work   990853.2  at work  2.00
+== layout_rw w2   steps accepted 1015 rejected 1 iterations 3284 factors 3284 rounds 3284 moves 0  krylov solves=3284 iterations=31800 fallbacks=0 refused=0 pairs=168741719711 held_factors=9 own_factors=324 chosen_exact=0  bytes fb2d8fa5ec1f
+  schedule               calls      2 items           2  alone       12.0  path       12.0  work       12.0  at work  1.00
+  symbolic               calls      2 items     1112604  alone      484.4  path     2820.1  work     4441.2  at work  1.57
+  stamp_linear           calls   1018 items    80447948  alone       24.6  path      476.2  work      925.1  at work  1.94
+  evaluate               calls   3286 items   142255104  alone      592.7  path   134693.6  work   266505.1  at work  1.98
+  assemble               calls   4300 items  8100907992  alone        6.3  path    58431.3  work   115939.7  at work  1.98
+  factor                 calls   3284 items   831640322  alone   100025.9  path   103351.3  work   105890.8  at work  1.02
+  solve                  calls   3284 items        3284  alone   350678.9  path   398309.1  work   444033.1  at work  1.11
+  converge               calls   3284 items        3284  alone      227.8  path     1622.1  work     2833.8  at work  1.75
+  step_control           calls   3048 items        3048  alone        3.3  path    25252.4  work    46516.7  at work  1.84
+  output                 calls      1 items     1224528  alone       58.5  path       58.5  work       58.5  at work  1.00
+      solve.behind_held      calls    454 items        6459  alone        0.3  path    47630.5  work    93354.5  at work  1.96
+      solve.behind_own       calls   2842 items       25341  alone   342614.7  path   342614.7  work   342614.7  at work  1.00
+      make.own               calls    324 items   360061988  alone   102738.7  path   102738.7  work   102738.7  at work  1.00
+      make.held_fill         calls      9 items           0  alone     1050.7  path     1875.0  work     2566.2  at work  1.37
+      make.held              calls      9 items    14130516  alone        0.9  path     1803.5  work     3101.7  at work  1.72
+      make.held_layout       calls      9 items          18  alone        0.2  path      698.7  work     1248.8  at work  1.79
+  sum of regions             alone   452114.7  path   725027.0  work   987156.4  at work  1.36

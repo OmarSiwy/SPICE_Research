@@ -143,6 +143,8 @@
         .{ .path = "frontend/periodic.zig" },
         // A card for every element: the work grows with the cards and not with their pairs.
         .{ .path = "frontend/unlike.zig" },
+        // What a transient holds for its deck's cards.
+        .{ .path = "frontend/kept.zig" },
         // Coupled coils of a netlist.
         .{ .path = "frontend/coils.zig" },
         // Lines without loss of a netlist.

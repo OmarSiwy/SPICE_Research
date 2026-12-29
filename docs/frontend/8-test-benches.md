@@ -81,7 +81,7 @@ q                   =   -1.65943e-14 from=  0.00000e+00 to=  1.00000e-09
 
 ## Saving
 
-By default a plot holds every node and every source's current. `.save v(out) i(vsup)` keeps only what you name. `.probe v(b)` beside it keeps `v(b)` too; alone it changes nothing, for then everything is kept. `.print` and `.plot` are read and ignored: every plot goes to the file you name on the command line. Where a `.save` leaves out what such a card names, a warning says so.
+By default a plot holds every node and every source's current. `.save v(out) i(vsup)` keeps only what you name, and a transient then holds nothing else in memory: of a large circuit every node at every step is gigabytes. `.probe v(b)` beside it keeps `v(b)` too; alone it changes nothing, for then everything is kept. `.print` and `.plot` are read and ignored: every plot goes to the file you name on the command line. Where a `.save` leaves out what such a card names, a warning says so.
 
 ## Inside a transistor
 

@@ -1,0 +1,28 @@
+# 29 December 2026: do the circuits whose added error is over its limit multiply whatever they are given? doubt.py, uV rms and worst. The first column is no arm: it is a run whose tolerances are a hundredth of the deck's.
+hot_v_sram_0v8             | a hundredth: 17.9 169 | ngspice's point: 1.28 21.1 | updated: 5.98 56.5 | replay: 15.5 146
+hot_u_sram_500             | a hundredth: 1.77e+03 1.94e+04 | ngspice's point: 1.4e+04 1.56e+05 | updated: 103 1.17e+03 | replay: 5.92e+05 7.02e+05
+slvt_v_sram_0v8            | a hundredth: 3.76e+05 5.2e+05 | ngspice's point: 4.6e+03 5.28e+04 | updated: 3.76e+05 5.2e+05 | replay: 3.76e+05 5.2e+05
+lvt_w_sram_1v1             | a hundredth: 268 3.51e+03 | ngspice's point: 8.71e+03 9.67e+04 | updated: 317 4.15e+03 | replay: 9.21e+03 1.01e+05
+hot_sram_1k                | a hundredth: 9.24e+03 1.11e+05 | ngspice's point: 3.36e+03 3.8e+04 | updated: 92.7 1.11e+03 | replay: 9.53e+03 1.16e+05
+lvt_sampler_1k             | a hundredth: 99.3 5.32e+03 | ngspice's point: 81.3 3.79e+03 | updated: 98.6 5.32e+03 | replay: 127 6.39e+03
+hot_w_sram_1v1             | a hundredth: 5.07e+05 7.14e+05 | ngspice's point: 5.08e+05 7.14e+05 | updated: 5.08e+05 7.14e+05 | replay: 5.09e+05 7.14e+05
+slvt_sampler_1k            | a hundredth: 545 3.54e+04 | ngspice's point: 482 2.67e+04 | updated: 485 3.04e+04 | replay: 837 4.72e+04
+slvt_sense_amp_column      | a hundredth: 6.34e+03 7.77e+04 | ngspice's point: 5.25e+05 7e+05 | updated: 7.18e+04 3.6e+05 | replay: 5.36e+05 7e+05
+example_sense_amp_column   | a hundredth: 3.24e+05 7e+05 | ngspice's point: 1.61e+05 4.49e+05 | updated: 3.28e+05 7e+05 | replay: 3.25e+05 7e+05
+cold_sense_amp_column      | a hundredth: 1.3e+05 5.5e+05 | ngspice's point: 2.11e+05 4.28e+05 | updated: 4.16e+05 7e+05 | replay: 1.33e+05 5.56e+05
+long_sense_amp_column      | a hundredth: 3.93e+05 7e+05 | ngspice's point: 1.94e+05 4.49e+05 | updated: 3.91e+05 7e+05 | replay: 6.27e+04 6.55e+05
+fin_u_sram_500             | a hundredth: 30.8 488 | ngspice's point: 23 400 | updated: 5.16e+05 7.01e+05 | replay: 183 2.51e+03
+
+# The samplers with all 37 latches watched, pairs of tolerances: total error in mV rms and worst, iterations, and each arm over ngspice's point (judge.py; ng = ngspice's point)
+fin_all             0.0115        8.7996    101.92   1215        8.8012    101.83   1215        8.7995    102.04   1215   updated 1.0002 +-0.0000 0.9991 +-0.0000   replay 1.0000 +-0.0000 1.0012 +-0.0000
+lvt_all             0.0125       13.3906    291.61   1252       13.3957    282.30   1251       13.4255    282.30   1252   updated 1.0004 +-0.0000 0.9681 +-0.0000   replay 1.0026 +-0.0000 0.9681 +-0.0000
+nominal_all         0.0111        9.1260     99.18   1225        9.1229     98.79   1225        9.1230     98.92   1225   updated 0.9997 +-0.0000 0.9961 +-0.0000   replay 0.9997 +-0.0000 0.9974 +-0.0000
+slvt_all            0.0119       16.1879    247.79   1166       16.3438    235.12   1165       16.4326    260.42   1165   updated 1.0096 +-0.0000 0.9488 +-0.0000   replay 1.0151 +-0.0000 1.0509 +-0.0000
+fin_logic_1k_t50    0.0595        8.9653    278.38   1754        8.9688    278.40   1753        8.9688    278.40   1752   updated 1.0004 +-0.0003 1.0001 +-0.0000   replay 1.0004 +-0.0003 1.0001 +-0.0000
+fin_pulse_train     0.0512        3.7040     32.41   1455        3.7042     32.41   1455        3.7042     32.41   1455   updated 1.0000 +-0.0000 1.0000 +-0.0000   replay 1.0000 +-0.0000 1.0000 +-0.0000
+fin_sampler_1k      0.0119        4.0137    101.47   1215        4.0156    101.65   1215        4.0097    101.40   1215   updated 1.0005 +-0.0000 1.0018 +-0.0000   replay 0.9990 +-0.0000 0.9994 +-0.0000
+lvt_sampler_1k      0.0135        5.7288    184.18   1252        5.7539    184.75   1251        5.7270    185.04   1252   updated 1.0044 +-0.0000 1.0031 +-0.0000   replay 0.9997 +-0.0000 1.0046 +-0.0000
+slvt_chain_analog    0.0127       16.1761    566.14   1802       16.1923    566.21   1802       16.1923    566.21   1802   updated 1.0010 +-0.0000 1.0001 +-0.0000   replay 1.0010 +-0.0000 1.0001 +-0.0000
+slvt_sampler_1k     0.0121        6.9005    228.98   1166        6.8509    228.06   1165        7.1799    260.42   1165   updated 0.9928 +-0.0000 0.9960 +-0.0000   replay 1.0405 +-0.0000 1.1373 +-0.0000
+fin_ring_pss_1k     0.0107      207.1596    717.06  13938      203.6222    717.19  13905      201.0477    717.05  14102   updated 0.9832 +-0.0214 1.0002 +-0.0007   replay 0.9708 +-0.0282 1.0000 +-0.0006
+fin_caravel_clocking_use    0.0122        0.5383    160.18   6109        0.5371    157.80   6109        0.5371    157.80   6109   updated 0.9979 +-0.0000 0.9851 +-0.0000   replay 0.9979 +-0.0000 0.9851 +-0.0000
