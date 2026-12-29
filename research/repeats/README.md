@@ -10,6 +10,7 @@ How much of a circuit, and of a run, is the same numbers again; and what it take
 | `dump.patch`, `states.py` | a program that writes every iterate of a run and who is awake in it; how many transistors stand in equal states, to the bit and within an edge |
 | `typed.py` | a coverage deck as a user types it |
 | `drawn.py` | the judge of the fold in the core (DECISIONS FO1): drawn arrays of every kind of element, run whole and folded by one program, every column of one against the other |
+| `pair.py` | the same of any deck, `.option fold=0` against none: elements, instructions, other words, the furthest a column is apart. FO1's 78 decks are `every()` of `research/balance/decks.py` and `every(3)` of its `cases.py`, a file each |
 
 ## The lines, committed before the runs of `folded.py` and `refine.c`
 
@@ -32,3 +33,16 @@ Line 1 was missed as worded on 14 of 26 decks, by 1 uV to 40 mV, for two reasons
 | `logs/cost.txt` | `refine.c`, a refinement, and `same.c`, finding equal awake states |
 
 Run, with numpy: `python3 typed.py <coverage deck> > x.cir`, then `python3 folded.py <circuit-spice> <folder> x.cir`; `git apply dump.patch`, `zig build safe`, run a deck, `python3 states.py <folder>/repeats.bin`.
+
+## For whoever comes after
+
+1. **What holds it up.** The classes are of the netlist and of what is asked, before the run (`Marks` in `src/run/folded.zig`, `of` in `symmetry.zig`). No state is ever compared, and none may be: `docs/BLOCKED_OPTIMIZATIONS.md`.
+2. **A multiplier has to be as many devices,** in current, charge and noise. The test "every model but those named" asks each model of the library; a new model that fails it goes into `multiplierOf`, and its instances then stay side by side. The diode is there for its `gmin`.
+3. **Equal is not the same as together.** The halves of a latch and the stages of a ring are kept two and three by `markLoops` alone, and most answers do not show its loss: the tests count elements.
+4. **The same steps** need each charge divided by `Circuit.copies`, and the point after Newton's last update where the whole circuit would replay. Without either the folded run lies up to twice as far off, and nothing says so.
+5. **A new analysis** runs whole until it stands in four places of `folded.zig`: `isAsked`, `Marks.ofSession`, the list in `init`, `spreadRows`. Whatever names one node or element needs a mark there that no other has.
+6. **What refuses it:** under 50 devices; over two thirds left; `.op` alone, `.sens`, `.pz`; a swept field; a resistor without noise; a card; the circuit a Monte Carlo starts at. A run that fails or stands between two states is made again whole.
+7. **What leaves nothing to fold:** a width or a wire of its own for each cell, and a coil in each. So speed is judged on parts that are unlike, and a row that folds has its `fold=0` number beside it.
+8. **When `drawn.py` says FAULT** look first for a second operating point, for a drain level with its source (BSIM4's charges jump there), for a balance that ends at other harmonics. Then see the judge red on a broken program: a kind one hid the diode's fault for hours.
+9. **When a test is green with its guard taken out,** print in `look` whether the case was reached. Twice it was not.
+10. **Next:** a coil's multiplier (its value over m, each one's share of the current told back), for arrays of LC cells are what a radio's designer has. Then one folded run on a card held against the processor. Not more speed of the look: 0.02 to 0.97% of a run, and nothing on circuits that matter most.

@@ -32,6 +32,10 @@ Gains are bounds, 4, 8 and 16 cores over today's time on eight threads: the seri
 ten lines, 8 times on 8 cores. `.ac` with several sources and `.sp` with several ports factor one matrix once a source (`ac.zig:111`): one factor and
 as many right sides is work saved, not work shared, 1.2 times with four ports on one core. The reader has no `.alter`.
 
+**Decided, 29 December 2026** ([KR19](../../docs/DECISIONS.md)), by the clock on four cores, a gain under 1.5 being too little. **2, built:** 2.16 and 1.99 on an op-amp over temperature and a resistor, 1.61 and 1.49 on a clock tree and a kit's deck. **6, built:** a transient at
+three corners 1.92, at four 1.89, at eight 1.44, at five 1.00. **7, closed:** 1.00 on an op-amp's five analyses, of which the transient is nine tenths, and 0.84 on the clock tree. **11, built** ([KR20](../../docs/DECISIONS.md)), first closed by mistake: a search with 22 sizes 1.48, with its ways
+thinking side by side 1.69, a frequency stepped by decades 1.32, nothing slower. **15, closed on four cores:** 1.22 at the most with 5 sizes, for each search has its cores busy; on sixteen a search uses six of them, so that four at once could gain up to 2.6.
+
 **What to know before building.** (a) Lanes first, then cores: rows 1, 3 and 5 stand on the same transforms and solves. (b) `research-balance` makes rows 1 and 5
 smaller by better methods: shooting without a matrix from 300 unknowns up, one space of directions for all frequencies. The second makes the
 frequencies wait for each other; a stretch of them a worker, each with a space of its own, keeps both. (c) Row 5 takes some 90 MB a worker with 1,000 devices.

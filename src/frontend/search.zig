@@ -113,6 +113,19 @@ const starts = 4;
 /// How many values a generation of a section tries inside its window: it is then one more times narrower.
 const section_points = 7;
 
+/// What the ways that go measured in a generation, a place of `each` values a way; each works out its next point from its own.
+const Telling = struct {
+    ways: *[starts]Climb,
+    place: [starts]?u32 = @splat(null),
+    values: []const f64,
+    each: usize,
+
+    fn one(telling: *Telling, k: u32, _: u32) void {
+        const place = telling.place[k] orelse return;
+        telling.ways[k].told(telling.values[place * telling.each ..][0..telling.each]);
+    }
+};
+
 /// The range that `given`, the arguments of the call at `place`, say: `name(guess, least, most [, step [, grid]])`. Refused
 /// where they are none, and where the call is not the whole value of a parameter of the deck itself: no search moves that.
 pub fn rangeOf(evaluator: *Evaluator, given: []const f64, place: Place) Error!Range {
@@ -213,7 +226,8 @@ pub fn fitted(deck: *Deck, setting: runs.Setting, notes: *Notes, setup: anytype,
     defer crew.deinit();
     var standing = setting;
     standing.nominal, standing.crew = .{ &nominal, &crew };
-    // ponytail: one step's search after the other; all their generations in one, once a deck of many steps leaves cores idle.
+    // One step's search after the other: each has its own cores busy, four searches of an op-amp take 0.31 of one core's time on four, so that all
+    // their generations in one could gain 1.22 at the most there (29 December 2026).
     for (steps, fits) |*step, *fit| {
         var within = try deck.under(arena, notes, step.*);
         const card = try read(&within.evaluator, arena, row);
@@ -339,10 +353,15 @@ fn Search(comptime Setup: type) type {
                 points.clearRetainingCapacity();
                 for (going) |*climb| if (climb.stop == null) try climb.ask(arena, &points);
                 if (points.items.len == 0 or search.hasEnded()) break;
-                var values = try search.tried(points.items, n);
-                for (going) |*climb| if (climb.stop == null) {
-                    climb.told(values[0 .. (n + 1) * m]);
-                    values = values[(n + 1) * m ..];
+                var telling: Telling = .{ .ways = going[0..starts], .values = try search.tried(points.items, n), .each = (n + 1) * m };
+                var asked: u32 = 0;
+                for (going, &telling.place) |*climb, *place| {
+                    place.* = if (climb.stop == null) asked else null;
+                    asked += @intFromBool(climb.stop == null);
+                }
+                // A way with 22 sizes thinks for a millisecond, and a meeting takes one of its thousand microseconds (KR20).
+                search.setting.pool.run(starts, &telling, Telling.one);
+                for (going, telling.place) |*climb, place| if (place != null) {
                     is_met = is_met or climb.stop == .met;
                     if (climb.stop == null) continue;
                     ended = @min(ended, climb.score);

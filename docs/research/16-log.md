@@ -3,6 +3,26 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit; a decision made in a message is one too, and whoever makes it writes the line that day.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 29 December 2026
+
+| What | Result | Where |
+|---|---|---|
+| decided by lines written first: `budget` and `guess` stay on `main` 1cc14f34 | `guess` for accuracy: without it 11 of 88 circuits have over 1.10 times the rms error, `latch` 1.22. `budget` for time: without it the error is 0.993 and the time 1.004 on one core and 1.001 on four, but `pll_settled` takes 1.13 and 1.08, `sram_10k` unfolded 1.14 and 1.12 | `research/leave-one-out/today/README.md`; ce-budget, r3-pred |
+| out: ngspice's test in the budget's place while a run so far took at most 2.2 iterations a step | `filter_bank_1k` 0.80 of its instructions, but `tran_chain_10k_rail` 1.057 and `sram_10k` 1.026, where at most 1.02 was allowed | the same page, `pick.patch`; ce-budget |
+| open: `guess` left out where the point after Newton's last update is published | with replay on no circuit of 86 is over 1.10 times the error without it, the mean 0.999; in the final engine `logic_10k_awake`, `sram_10k` and `ring_10k` were 3 to 14% faster without it, and all three fold today. Not timed | the same page; r3-pred |
+| measured: each of fourteen pieces of the final engine taken out by itself, on twelve circuits, one core and four | 172 of 228 ratios cost, 42 show nothing, 14 gain at an equal or better error; nine pieces cost wherever they show anything. `publish` costs nothing to lose; `budget` 1.013 and 1.003 on the mean, `guess` 1.006 and 1.020, each with circuits both ways; both out together 0.994 and 1.009. `kernels` 6.7, `held` 2.4, `lanes` 2.0, `replay` 1.75. The paper's sentence holds on the mean and not circuit by circuit | `research/leave-one-out/README.md`; ce-budget, ce-publish, r3-pred |
+| measured: what the trial of the torn mesh costs where nothing is torn | 6% of `grid_ac_1k.ac`, on one core and on four | the same page, `torn`; N2 |
+| fault, of the measuring: a run on one core straight behind one of 0.9 s and more is 5 to 8% quicker | a control at every place of the turn shows it, one at the end does not | lesson 50 |
+| in, on `build-runs-4`: the points of a sweep by passes go side by side, and as many corners as fit begin at once | four cores: 166 temperatures of an op-amp 2.16, 100 resistors 1.99, a transient at three temperatures 1.92; the bytes of 156 runs as before | KR19, rows 2 and 6 of `research/parallel/RULE.md` |
+| closed by their price: several analyses of one deck side by side, the searches of a `.step` side by side | four cores: 1.00 and 0.84; 1.22 at the most | rows 7 and 15 of `research/parallel/RULE.md` |
+| measured: the four ways to size side by side, ten starts on four problems, each start another search | the climb arrives from 10, 5, 10 and 0 of ten with 5 sizes, 12, 12 over five corners and 22; the surface from 10, 7, 10 and 0 in 0.53, 0.93 and 0.49 of its time on one core; CMA-ES from 10, 9, 10 and 0; none with 22 | search-surface, `research/parallel/README.md` section 7 |
+| corrected: "the climb came to the same end from all ten starts" (28 December) | its first round is a fixed spread and the start one point of 1 + 8n: the ten were nearly one search | the same, sections 3 and 7 |
+| measured: how long a search goes on behind its last gain, and what its own stop would save | runs behind the point within 1% of the end: 50% with 5 sizes, 25% with 12, 7% with 22; `relout=1e-3` saves 16, 16 and 57% of the runs and ends 0 of 40, 11 of 83 and 18 of 20 higher: left as it is | the same, section 6 |
+| measured: where a search with 22 sizes spends 1,234 ms on sixteen threads | 285 the runs, 125 rounds that do not fill sixteen, 535 slower runs and unequal parts, 265 the ways thinking on one core, 24 the rest | the same, section 7 |
+| in, on `build-runs-4`: the next run to whoever is free, and the ways of a search side by side | four cores 1.59 with 22 sizes, 1.06 with 12; the bytes of 330 runs as before | KR20, row 11 of `research/parallel/RULE.md` |
+| measured: how far the slopes of a search are off, 14,385 of them by size, measure and cause | 95 of 100 within 5% of their measure's largest slope, nearly all of it the straight line that a crossing is drawn on; the operating point's tolerance counts at 11 of 69 points of a folded cascode, 6% at the worst | run-beside, `research/parallel/README.md` section 6, `search_slopes.py` |
+| settled: better slopes for a search are not wanted | 143 drawn problems take as many rounds without the tolerance's errors (45.8 and 46.7 with 12 sizes) and without the crossing's (47.0); with 22 sizes 18 of 20 are still going at round 100 either way, so it is the way of searching that stops them | KR18, `research/parallel/search_rounds.py` |
+
 ## 28 December 2026
 
 | What | Result | Where |

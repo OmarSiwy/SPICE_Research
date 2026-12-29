@@ -58,7 +58,8 @@ Instructions a run (`logs/counts.txt`, one thread, tree 67e62320), and the floor
 - **Built, 28 December** (KR14, KR15): the pattern kept, and a common start at the circuit that the runs spread about: 1.16 M a run at rest for 1.79 (op-amp), 52 M for 90 (666 transistors, the undrawn circuit's own 108 M apart). Which circuits may
   start so: `states.py`, `logs/states.txt`.
 - A run made of the values that its draws reach against its deck read whole, over any decks with numbers drawn at random: `listed.py`, `listed.zig` (`run-listed`), `logs/listed.txt`.
-- Two builds of the optimizer on the sizing problems and on 200 drawn beside them: `searches.py`. How far a search's slopes are from right: `search_slopes.py`.
+- Two builds of the optimizer on the sizing problems and on 200 drawn beside them: `searches.py`. How far a search's slopes are from right: `search_slopes.py`, and whether that costs rounds:
+  `search_rounds.py`. The table is in section 6.
 - **Handed out as they finish** (section 5): 0.94, 0.93, 0.87 and 0.97 of the time, the same bytes. **Line missed** (0.90 on two of four asked).
 
 ## 3. Sizing by rounds
@@ -71,6 +72,9 @@ Instructions a run (`logs/counts.txt`, one thread, tree 67e62320), and the floor
 | `miller12` | 27, 1,449, 111 | 253, **33** | 21.5, 312, **22**, 8 starts of 10 | 13.5, 3,456, 216 | 350, 5,608, 350 | none |
 | `corners12` | 9, 2,565, 167 | 725, **47** | 9, 770, **49** | 4, 5,120, 320 | 102, 8,200, 512 | 6 of 10, 510 |
 | `folded22`, under 1e-4 | 61, 5,697, 372 | 537, **72** | none | none | 2 starts of 10 | none |
+
+**Corrected, 29 December 2026.** The ten starts of `climb` here are nearly one search: its first round is a fixed spread of 1 + 8n points and the start is one point more, so that from round 2 on they take two different ways at 22 sizes and over the corners. Its columns, and what
+the lines below say of all its starts and of 9e-5 at 22 sizes, hold for that one spread. With a spread of its own for each start (`climb-s`) it arrives from 10, 5, 10 and 0 of ten: section 7.
 
 **By the lines:**
 1. *For 16 cores:* **missed.** `surface-16` and `joint-16` take 0.21, 0.20 to 0.41 and 0.29 of `climb`'s time on the first three, but from 7 and 8
@@ -149,3 +153,85 @@ on `layout_rw` waiting for the host to make eleven inverses of the whole device-
 domains could be made on the card, all at once. That pays while the applications stay under (21.0 - 1.9) / 11.4 = 1.65 times today's, if one costs
 the same. **Worth a prototype on a card:** at most 1.5 times the whole inverse's applications on `digital_pll_use`, `caravel_clocking_use` and
 `layout_rw`, with domains of at most 1,024 rows. Over it, closed for cards; for processors it was closed before (chapter 07: A1, N1 to N3).
+
+## 6. How far a search's slopes are off (29 December 2026)
+
+Points of rounds 1, 3, 6, 12, 24, 48 and the last, all four ways, of four op-amps with 5 sizes, four with 12 and three folded cascodes with 22; 14,385 slopes. The oracle is a
+central difference over a ten-thousandth at tolerances a millionth as large and 200 frequencies a decade. An error is a share of the largest slope that the measure has at that point
+by any size: 95 of 100 slopes are no further off than the first number, none than the second.
+
+| Sizes | Measure | Whole | The step (a thousandth, to one side) | The operating point's tolerance | The crossing's straight line |
+|---|---|---|---|---|---|
+| 5 | bandwidth | 3.6%, 4.8% | 0.01%, 3.2% | 3e-11, 7e-11 | 3.7%, 4.8% |
+| 5 | phase margin | 2.4%, 3.1% | 0.03%, 1.1% | 2e-11, 4e-11 | 2.5%, 3.1% |
+| 5 | gain, noise, supply | 0.05%, 0.09% | the same | 2e-10, 5e-10 | none |
+| 12 | bandwidth | 4.1%, 100% | 0.07%, 97% | 3e-11, 19% | 4.0%, 54% |
+| 12 | phase margin | 4.7%, 100% | 0.09%, 97% | 4e-11, 19% | 4.1%, 49% |
+| 12 | gain, noise, supply | 0.05%, 0.15% | the same | 1e-10, 1.5e-7 | none |
+| 22 | bandwidth | 2.2%, 9.7% | 0.7%, 9.3% | 7e-6, 6.3% | 1.9%, 11% |
+| 22 | phase margin | 3.9%, 69% | 1.3%, 40% | 2e-5, 4.9% | 2.5%, 35% |
+| 22 | gain, noise, supply | 0.6%, 21% | the same | 4e-5, 6.2% | none |
+
+What there is comes from the crossing: a straight line between two of twenty frequencies a decade, whose slope jumps where the crossing passes a frequency. The tolerance counts at 11 of
+69 points of the folded cascode and nowhere else. **It costs a search nothing.** Rounds on the mean, 100 at the most:
+
+| Sizes, problems | As it is | Without the tolerance's part | Without the line (200 a decade) |
+|---|---|---|---|
+| 5, 40 | 20.1 | 20.1 | 20.0 |
+| 12, 83 | 45.8 | 46.7: fewer in 27, more in 38 | 47.0: fewer in 29, more in 42 |
+| 22, 20 | 98.1 | 97.6: fewer in 2, more in 1 | 94.7: fewer in 4, more in 2 |
+
+**What "still going" means, and what it costs.** With 22 sizes 18 of 20 searches had not stopped by themselves at round 100, the most that these decks allow (`itropt=100`). They are not at their goal and going on for nothing: they come within 1% of the score they end on at round
+88 of 97 on the mean, and 7% of their runs lie behind that. The other sizes do go on: 25% of the runs with 12 sizes lie behind it, 50% with 5. These are the 143 drawn problems; the named one of section 7 is not among them.
+
+| | 5 sizes, 40 | 12 sizes, 83 | 22 sizes, 20 |
+|---|---|---|---|
+| round where it is within 1% of its end, of all | 7.7 of 19 | 27 of 45 | 88 of 97 |
+| `relout=1e-3`, the default, for the 1e-6 of these decks: runs, mean score | 0.84, the same | 0.84, 0.0786 for 0.0774; 11 end over 1% higher | 0.43, **1.12 for 0.42**; 18 end higher |
+| `relout=1e-2` | 0.79, the same | 0.58, 0.098; 36 higher | 0.24, 1.49; 20 higher |
+
+So the stop that the search has, a round that takes less than `relout` off the score, ends it sooner and in the wrong place: a round of little gain is followed by one of much. No line of code here. More rounds do help: with `itropt=200` the mean score is 0.316 for 0.416, with 400 0.296, and
+by round 1,000 all twenty have stopped. The slopes stay as they are.
+
+## 7. The four ways to size, side by side (29 December 2026)
+
+`python3 rounds.py ways`: ten starts each, every one another search. **"Arrives" means a score within 1% of the least that any way found, or under 1e-4 where every goal can be met; it does not mean that the search stops there.** Medians of the starts that arrive, up to the round where they do.
+The problems are those of `problems.py`, where every transistor's room above saturation is a goal too; the program's own decks (`searches.py`) have the five measures alone. A whole run costs 0.79, 0.75 and 1.31 ms with 5, 12 and 22 sizes, a slope 0.24, 0.24 and 0.82, on one core through
+`timed.sh`. Sixteen cores are computed, a round's runs dealt out sixteen at a time; what they leave out is below.
+
+| Problem | Way | Arrives | Rounds | Runs | ms, one core | ms, sixteen | Where the others end |
+|---|---|---|---|---|---|---|---|
+| 5 sizes | climb (built) | 10 of 10 | 9 | 233 | 96 | 12.5 | |
+| | surface, 16 a round | 10 of 10 | 4 | 64 | **51** | **3.2** | |
+| | CMA-ES, 16 | 10 of 10 | 63.5 | 1,016 | 803 | 50 | |
+| | Bayesian, 16 | 1 of 10 | 54 | 864 | 683 | 43 | 2 to 34% over the least |
+| 12 sizes | climb | 5 of 10 | 33 | 1,761 | 537 | 52 | 1.6 to 14% over |
+| | surface | 7 of 10 | 41 | 666 | **500** | **31.5** | 1.4 to 4% over |
+| | CMA-ES | **9 of 10** | 347 | 5,552 | 4,164 | 260 | 1.4% over |
+| | Bayesian | none | | | | | 2.5 to 10 times the least |
+| 12 sizes, five corners | climb | 10 of 10 | 10.5 | 2,955 | 1,053 | 72 | |
+| | surface | 10 of 10 | 8 | 690 | **518** | **33** | |
+| | CMA-ES | 10 of 10 | 97.5 | 7,800 | 5,850 | 366 | |
+| | Bayesian | none | | | | | 1e-4 to 0.11 |
+| 22 sizes | climb | none | | 7,509 at round 100 | 6,401 | | 0.0007 to 0.31, the middle 0.014 |
+| | surface | none | | | | | 0.034 to 0.79 |
+| | CMA-ES | none | | 6,400 at round 400 | 8,384 | | 0.0006 to 0.11, the middle 0.011 |
+| | Bayesian | none | | | | | 0.065 to 0.85 |
+
+**No way arrives from every start, and none at all with 22 sizes.** There the climb and CMA-ES end alike, the climb in three quarters of the time; the surface is far behind. With 5 sizes and over the corners the surface is twice as fast on one core and as sure. With 12 it arrives more often than
+the climb and as fast on one core, and CMA-ES most often of all, for eight times the time. The program itself, on the named goals of the folded cascode without the rooms, ends under 1e-4 in none of twenty: from ten guesses at 0.25 eight times, and between 0.0013 and 0.53 with the ends of
+its ranges moved by up to 5%. An earlier table here had the climb arrive from all forty starts; they were four searches, one a problem.
+
+**Where the time goes on sixteen threads** (a search of the program from its first deck; clocks in a throwaway build, the least of seven, on a machine that others used too, load 5; milliseconds):
+
+| | 5 sizes | 12 sizes | 22 sizes | 22 sizes with KR20 |
+|---|---|---|---|---|
+| all runs, at one core's price, shared evenly | 8 | 37 | 285 | 285 |
+| a round's runs do not divide by sixteen | 13 | 28 | 125 | 125 |
+| runs slower beside others (1.34 times with 22 sizes), and parts of unequal length | 7 | 35 | **535** | 187 |
+| the ways work out their next points | 1 | 22 | **265** | 170 |
+| one core about the runs, waking, waiting | 4 | 6 | 18 | 11 |
+| reading, the last run, writing | 6 | 5 | 6 | 6 |
+| the whole | 38 | 133 | 1,234 | 785 |
+
+With 22 sizes some 140 of the 535 are runs that are slower, memory and clock together; the rest was waiting for the worker with the longest part. That is row 11 of `RULE.md`, now built (KR20), with the ways' own work beside it. What row 15 would mend is the second line: more searches fill the rounds.

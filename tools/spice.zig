@@ -130,17 +130,19 @@ fn plural(count: usize) []const u8 {
     return if (count == 1) "" else "s";
 }
 
-/// The seconds of all `passes`, which are of so many `groups`: the first group as `pick` has it, and then as many at once
-/// as there are cores, each as on one thread where the forecast has that. Every pass but the first builds its circuit
-/// first, which took `building` just now and is in no forecast.
-fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, passes: usize, groups: u32, building: f64) @FieldType(advise.Option, "seconds") {
+/// The seconds of all `passes`, which are of so many `groups`: as many at once as there are cores, each as on one thread where the
+/// forecast has that. Where the first `leads`, a Monte Carlo's or a search's, and where it is all there is, it goes alone, as `pick` has
+/// it. Every pass but the first builds its circuit first, which took `building` just now and is in no forecast.
+fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, passes: usize, groups: u32, leads: bool, building: f64) @FieldType(advise.Option, "seconds") {
     const single = for (advice.options) |*option| {
         if (option.threads == 1 and option.unpriced().count() == 0) break option;
     } else pick;
     const each: f64 = @floatFromInt(passes / groups);
-    const rounds: f64 = @floatFromInt(std.math.divCeil(u32, groups - 1, exec.coresAllowed(io)) catch unreachable);
+    const first = if (leads or groups == 1) pick else single;
+    const beside = if (leads or groups == 1) groups - 1 else groups;
+    const rounds: f64 = @floatFromInt((std.math.divCeil(u32, beside, exec.coresAllowed(io)) catch unreachable) - @intFromBool(beside == groups));
     var all = pick.seconds;
-    inline for (.{ "low", "middle", "high" }) |field| @field(all, field) = each * (@field(pick.seconds, field) + building + rounds * (@field(single.seconds, field) + building)) - building;
+    inline for (.{ "low", "middle", "high" }) |field| @field(all, field) = each * (@field(first.seconds, field) + building + rounds * (@field(single.seconds, field) + building)) - building;
     return all;
 }
 
@@ -210,7 +212,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                 }
                 const advice = try advise.ask(gpa, arena, io, job.session, known);
                 if (advice.pick()) |pick| if (pick.unpriced().count() == 0) {
-                    const seconds = waited(&advice, pick, io, passes.len, groups, building);
+                    const seconds = waited(&advice, pick, io, passes.len, groups, deck.searches() or passes[0].draw != null, building);
                     // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told.
                     if (seconds.middle > told_from) try writer.print("between {f} and {f} on {d} thread{s}{s}\n", .{ advise.Duration{ .seconds = seconds.low }, advise.Duration{ .seconds = seconds.high }, pick.threads, plural(pick.threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
                     try writer.flush();

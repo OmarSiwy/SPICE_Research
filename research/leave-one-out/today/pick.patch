@@ -1,0 +1,82 @@
+diff --git a/research/vs-ngspice/driver.zig b/research/vs-ngspice/driver.zig
+index 250fcbde..97a991cf 100644
+--- a/research/vs-ngspice/driver.zig
++++ b/research/vs-ngspice/driver.zig
+@@ -189,6 +189,7 @@ fn writeAnswers(
+     for (report.iterations) |iterations| try writer.print(" {d}", .{iterations});
+     const steps = report.steps[0];
+     try writer.print("\nsteps accepted {d} rejected {d} iterations {d} factors {d} rounds {d} moves {d}\n", .{ steps.accepted, steps.rejected, steps.iterations, steps.factors, steps.rounds, steps.moves });
++    try writer.print("evaluated {d}\n", .{steps.evaluations});
+     // What the solves of a member that iterates did.
+     if (report.krylov[0].solves != 0) {
+         try writer.print("krylov", .{});
+diff --git a/src/analysis/tran.zig b/src/analysis/tran.zig
+index 485c4a1c..e5a64eb5 100644
+--- a/src/analysis/tran.zig
++++ b/src/analysis/tran.zig
+@@ -493,6 +493,10 @@ fn Batch(comptime T: type) type {
+                 @memcpy(self.stamped, self.weights[0]);
+                 items += self.jacobian_step.len;
+             }
++            if (self.stage.kept) |*kept| if (kept.rule) |*rule| {
++                const accepted: u64 = self.clock.column(.accepted)[0];
++                rule.plain = core.leave.without(.budget) or !core.leave.without(.always) and accepted >= 16 and 5 * @as(u64, self.iterations[0]) <= 11 * (accepted + self.clock.column(.rejected)[0]);
++            };
+             if (context.system.replayed != null) self.stage.expect(self.weights[0], self.history[0]);
+             self.stampSources(context, self.clock.column(.target));
+             probe.end(stamping, site.io, site.ledger, site.worker, site.query, .stamp_linear, items);
+diff --git a/src/core/leave.zig b/src/core/leave.zig
+index 6149ac33..8b662e46 100644
+--- a/src/core/leave.zig
++++ b/src/core/leave.zig
+@@ -7,7 +7,7 @@
+ 
+ const std = @import("std");
+ 
+-pub const Piece = enum { guess, budget };
++pub const Piece = enum { guess, budget, always };
+ 
+ /// The pieces left out.
+ var out: std.EnumSet(Piece) = .empty;
+diff --git a/src/device/assembly/made.zig b/src/device/assembly/made.zig
+index cf98d263..4207497c 100644
+--- a/src/device/assembly/made.zig
++++ b/src/device/assembly/made.zig
+@@ -149,7 +149,10 @@ const Column = [state.pack]f64;
+ /// `budget.learn` on four `elements`, whose curvature is in `shown` of their batch, in single precision, and is kept there; updates
+ /// how far they `travelled` and returns their weights.
+ pub inline fn learned(rule: budget.Rule, shown: []state.Shown, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V {
+-    if (core.leave.without(.budget)) return @splat(@splat(0));
++    if (rule.plain) {
++        travelled.* = @splat(@splat(budget.unknown_travel));
++        return @splat(@splat(0));
++    }
+     var known: budget.Known(Four.V) = undefined;
+     known.travelled = travelled.*;
+     inline for (0..directions) |k| {
+diff --git a/src/device/assembly/replay.zig b/src/device/assembly/replay.zig
+index 47a37136..f8054276 100644
+--- a/src/device/assembly/replay.zig
++++ b/src/device/assembly/replay.zig
+@@ -218,7 +218,7 @@ const Task = struct {
+         if (task.shape.node_count > 0 and !told) {
+             for (0..end - from) |at| awake[at / pack] |= @as(u64, 1) << @intCast(at % pack);
+         } else switch (task.width.built()) {
+-            inline else => |width| if (core.leave.without(.budget)) task.testAt(comptime width.lanes(), true, from, end, &awake) else task.testAt(comptime width.lanes(), false, from, end, &awake),
++            inline else => |width| if (task.rule.plain) task.testAt(comptime width.lanes(), true, from, end, &awake) else task.testAt(comptime width.lanes(), false, from, end, &awake),
+         }
+         return awake;
+     }
+diff --git a/src/solver/nonlinear/budget.zig b/src/solver/nonlinear/budget.zig
+index ba971f53..1bbc8985 100644
+--- a/src/solver/nonlinear/budget.zig
++++ b/src/solver/nonlinear/budget.zig
+@@ -73,6 +73,8 @@ pub const Rule = struct {
+     safety: f64 = 2,
+     /// No curvature is believed under the slopes over this many volts.
+     scale: f64 = 0.3,
++    /// ngspice's own test in the budget's place, and nothing learnt.
++    plain: bool = false,
+ 
+     /// The rule of a run `length` seconds long. Asserts a positive length.
+     pub fn of(accuracy: core.Accuracy, length: f64) Rule {

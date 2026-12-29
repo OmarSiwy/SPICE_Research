@@ -33,7 +33,7 @@
 //!     - `pub fn buildNoting(deck: *Deck, reached: *Reached, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job`
 //!     - `pub fn buildFrom(deck: *Deck, reached: *const Reached, noted: *const Job, gpa: Allocator, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!?Job`
 //!     - `pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated`
-//! - `pub const groupsIn`: how many steps and runs a deck's passes are.
+//! - `pub const groupsIn`: how many of a deck's passes, steps, runs or stretches of a sweep, may go side by side.
 //! - `pub const aheadIn`: what the first of a deck's passes is built in ahead of the others.
 //! - `pub const Simulated = struct`: a deck's answers.
 //!     - `pub fn printFits(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void`
@@ -57,6 +57,7 @@ const run = @import("run");
 const Dice = @import("dice.zig").Dice;
 const elaborate = @import("elaborate.zig");
 const expression = @import("expression.zig");
+const groups = @import("groups.zig");
 const measure = @import("measure.zig");
 const options = @import("options.zig");
 const outlines = @import("outline.zig");
@@ -76,7 +77,7 @@ pub const Code = @import("notes.zig").Code;
 pub const Answers = @import("answers.zig").Answers;
 pub const hidden = place.hidden;
 /// How many steps and runs a deck's passes are.
-pub const groupsIn = runs.count;
+pub const groupsIn = groups.count;
 /// What the first of a deck's passes is built in ahead of the others.
 pub const aheadIn = runs.aheadIn;
 
@@ -495,4 +496,6 @@ test {
     _ = @import("source.zig");
     _ = @import("models.zig");
     _ = @import("line.zig");
+    _ = @import("groups.zig");
+    _ = @import("runs.zig");
 }

@@ -1,0 +1,372 @@
+diff --git a/src/analysis/tran.zig b/src/analysis/tran.zig
+index 9c5289c..bf3e8af 100644
+--- a/src/analysis/tran.zig
++++ b/src/analysis/tran.zig
+@@ -483,7 +483,7 @@ fn Batch(comptime T: type) type {
+             // put them, a junction far forward. The iterate keeps the given volts, and with them the state of a latch.
+             for (self.clock.column(.anew), self.clock.column(.accepted), 0..) |anew, accepted, lane| if (anew and accepted == 0) assembly.zeroLimits(&self.stage, lane);
+             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
+-            self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
++            if (!core.leave.without(.guess)) self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
+             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
+ 
+             const stamping = probe.begin(site.io, site.ledger);
+@@ -626,6 +626,7 @@ fn Batch(comptime T: type) type {
+         /// (DECISIONS TW10). Its bounds are then of that point too: the leftover of the point before
+         /// depends on how many iterations the step took, and so would the grid.
+         fn update(self: *Self, context: Context(T)) void {
++            if (core.leave.without(.publish)) @memset(self.dx, 0);
+             for (self.flags[0], self.published, self.state.verdicts, self.clock.column(.status)) |*moves, published, verdict, status| moves.* = published == .updated and verdict == .converged and status == .running;
+             // One lane that moves takes Newton's step where it lies, ground's zero behind it.
+             const step = if (self.lane_count == 1 and self.flags[0][0]) self.dx.ptr[0..self.interpolated.len] else integrate.published.stepsOf(self.dx, self.flags[0], self.interpolated);
+diff --git a/src/core/leave.zig b/src/core/leave.zig
+new file mode 100644
+index 0000000..598f0a3
+--- /dev/null
++++ b/src/core/leave.zig
+@@ -0,0 +1,24 @@
++//! Which pieces of the design this process runs without, for
++//! `research/leave-one-out`: the names in the variable LEAVE, commas between
++//! them, in; one question a piece out. Set once by `main` before anything
++//! runs, only read afterwards.
++//! Contents:
++//! - `pub const Piece = enum`, `pub fn set(names: []const u8) error{NoSuchPiece}!void`, `pub inline fn without(piece: Piece) bool`
++
++const std = @import("std");
++
++pub const Piece = enum { start, reductions, order, guess, replay, budget, kernels, lanes, groups, held, thinned, choice, crew, publish, torn };
++
++/// The pieces left out.
++var out: std.EnumSet(Piece) = .empty;
++/// Replay is out of a run that would have it: the updated point is published all the same.
++pub var updated = false;
++
++pub fn set(names: []const u8) error{NoSuchPiece}!void {
++    var words = std.mem.tokenizeScalar(u8, names, ',');
++    while (words.next()) |word| out.insert(std.meta.stringToEnum(Piece, word) orelse return error.NoSuchPiece);
++}
++
++pub inline fn without(piece: Piece) bool {
++    return out.contains(piece);
++}
+diff --git a/src/core/root.zig b/src/core/root.zig
+index 6f86c7b..4da695f 100644
+--- a/src/core/root.zig
++++ b/src/core/root.zig
+@@ -24,6 +24,8 @@ const queries = @import("queries.zig");
+ const result = @import("result.zig");
+ const measure_card = @import("measure_card.zig");
+ 
++/// Which pieces of the design this process runs without.
++pub const leave = @import("leave.zig");
+ /// The lane family kernel bodies are generic over, and the batched layout rule.
+ pub const lanes = @import("lanes.zig");
+ /// The sparsity pattern and the slot map of pull-style assembly.
+diff --git a/src/device/assembly/made.zig b/src/device/assembly/made.zig
+index cf2b606..cf98d26 100644
+--- a/src/device/assembly/made.zig
++++ b/src/device/assembly/made.zig
+@@ -149,6 +149,7 @@ const Column = [state.pack]f64;
+ /// `budget.learn` on four `elements`, whose curvature is in `shown` of their batch, in single precision, and is kept there; updates
+ /// how far they `travelled` and returns their weights.
+ pub inline fn learned(rule: budget.Rule, shown: []state.Shown, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V {
++    if (core.leave.without(.budget)) return @splat(@splat(0));
+     var known: budget.Known(Four.V) = undefined;
+     known.travelled = travelled.*;
+     inline for (0..directions) |k| {
+diff --git a/src/device/assembly/replay.zig b/src/device/assembly/replay.zig
+index fde9363..bac4931 100644
+--- a/src/device/assembly/replay.zig
++++ b/src/device/assembly/replay.zig
+@@ -215,7 +215,7 @@ const Task = struct {
+         if (task.shape.node_count > 0 and !told) {
+             for (0..end - from) |at| awake[at / pack] |= @as(u64, 1) << @intCast(at % pack);
+         } else switch (task.width.built()) {
+-            inline else => |width| task.testAt(comptime width.lanes(), from, end, &awake),
++            inline else => |width| if (core.leave.without(.budget)) task.testAt(comptime width.lanes(), true, from, end, &awake) else task.testAt(comptime width.lanes(), false, from, end, &awake),
+         }
+         return awake;
+     }
+@@ -244,7 +244,7 @@ const Task = struct {
+     }
+ 
+     /// Sets the bits of the elements `from .. end` that must be evaluated.
+-    fn testAt(task: *const Task, comptime W: usize, from: usize, end: usize, awake: *Awake) void {
++    fn testAt(task: *const Task, comptime W: usize, comptime plain: bool, from: usize, end: usize, awake: *Awake) void {
+         comptime assert(pack % W == 0);
+         var iterate: [rows][]const f64 = undefined;
+         for (&iterate, task.shape.unknown[0..rows]) |*column, at| column.* = task.unknown(task.stage.unknowns, at);
+@@ -254,29 +254,32 @@ const Task = struct {
+             column.* = task.own(.of(name, k));
+         };
+         var element = from;
+-        while (element + W <= end) : (element += W) task.testLanes(W, element, iterate, held, lag, from, awake);
+-        while (element < end) : (element += 1) task.testLanes(1, element, iterate, held, lag, from, awake);
++        while (element + W <= end) : (element += W) task.testLanes(W, plain, element, iterate, held, lag, from, awake);
++        while (element < end) : (element += 1) task.testLanes(1, plain, element, iterate, held, lag, from, awake);
+     }
+ 
+-    inline fn testLanes(task: *const Task, comptime W: usize, element: usize, iterate: [rows][]const f64, held: [3][directions][]const f64, lag: ?[]const f64, from: usize, into: *Awake) void {
++    inline fn testLanes(task: *const Task, comptime W: usize, comptime plain: bool, element: usize, iterate: [rows][]const f64, held: [3][directions][]const f64, lag: ?[]const f64, from: usize, into: *Awake) void {
+         const F = core.lanes.Lanes(f64, W);
+         const reference = F.load(iterate[directions], element);
+         var move: [directions]F.V = undefined;
+         var weight: [directions]F.V = undefined;
+         var travelled: [directions]F.V = undefined;
+         var crossed: F.Mask = F.none;
++        var far: F.Mask = F.none;
+         inline for (0..directions) |k| {
+             const now = F.load(iterate[k], element) - reference;
+             const at = F.load(held[0][k], element);
+             move[k] = now - at;
+             // What an inner node does beside following the terminals may enter along any of them.
+             if (lag) |column| move[k] = @abs(move[k]) + F.load(column, element);
++            // ngspice's own test, over which a transistor wakes.
++            if (plain) far = F.either(far, F.not(F.cmp(.lte, @abs(move[k]), F.splat(task.rule.relative) * @max(@abs(now), @abs(at)) + F.splat(task.rule.volt))));
+             weight[k] = F.load(held[1][k], element);
+             travelled[k] = F.load(held[2][k], element);
+             // The drain, a MOS model's first terminal: at the source's voltage the two change roles.
+             if (k == 0) crossed = F.cmp(.neq, F.select(F.cmp(.gte, now, F.splat(0)), F.splat(1), F.splat(0)), F.select(F.cmp(.gte, at, F.splat(0)), F.splat(1), F.splat(0)));
+         }
+-        const awake = budget.awake(F, task.rule, move, crossed, weight, travelled);
++        const awake = if (plain) far else budget.awake(F, task.rule, move, crossed, weight, travelled);
+         const bits: @Int(.unsigned, W) = if (W == 1) @intFromBool(awake) else awake;
+         into[(element - from) / pack] |= @as(u64, bits) << @intCast((element - from) % pack);
+     }
+diff --git a/src/device/vera_map.zig b/src/device/vera_map.zig
+index 189ce52..57d41fa 100644
+--- a/src/device/vera_map.zig
++++ b/src/device/vera_map.zig
+@@ -51,6 +51,7 @@
+ 
+ const std = @import("std");
+ const assert = std.debug.assert;
++const core = @import("core");
+ const abi = @import("vera_abi");
+ const production = @import("production");
+ 
+@@ -242,9 +243,9 @@ pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry:
+         try refused(model.set(card.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
+     };
+     try refused(model.finish(card.ptr));
+-    for (kernels, model_count..) |kernel, at| {
++    if (!core.leave.without(.kernels)) for (kernels, model_count..) |kernel, at| {
+         if (kernel.model == index and try admits(@intCast(at), card)) return;
+-    }
++    };
+     withoutKernel(index, card);
+ }
+ 
+diff --git a/src/run/admission.zig b/src/run/admission.zig
+index 104fd7f..d9f2c7b 100644
+--- a/src/run/admission.zig
++++ b/src/run/admission.zig
+@@ -181,7 +181,7 @@ pub fn expectedRefactors(queries: []const core.Query) u64 {
+ pub fn layingOf(session: Session) technique.Laying {
+     var iterations = expectedRefactors(session.queries);
+     for (session.parameters.dc) |sweep| iterations = @max(iterations, @as(u64, sweep.count()) * analyses.Module(.dc).iterations_estimate);
+-    return if (iterations >= grouped_iterations_min) .grouped else .listed;
++    return if (iterations >= grouped_iterations_min and !core.leave.without(.groups)) .grouped else .listed;
+ }
+ 
+ /// Whether the session's system may hold the tables that a step of a stage
+@@ -276,6 +276,7 @@ pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) boo
+ /// chooses, the circuit is no linear one, which factors once, and no transient may hold a factor, which has the better of it.
+ pub fn mayTear(circuit: *const Circuit, overrides: plan.Overrides, queries: []const core.Query) bool {
+     if (overrides.linear) |pin| return pin == .torn_krylov;
++    if (core.leave.without(.torn)) return false;
+     return !circuit.isLinear() and !mayHold(circuit, overrides, queries);
+ }
+ 
+diff --git a/src/run/root.zig b/src/run/root.zig
+index d2114b6..ae7ea70 100644
+--- a/src/run/root.zig
++++ b/src/run/root.zig
+@@ -336,8 +336,10 @@ const Spine = struct {
+                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
+                     if (rows[spine.row_queries[lane.index()].params].published == .linearised and overrides.window == null) overrides.window = 1;
+                 };
++                if (core.leave.without(.choice) and problem.held_entries == null) overrides.linear = null;
+                 const placing = plan.place(spine.session.machine, &problem, overrides);
+                 probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
++                if (core.leave.without(.replay) and plan.Item.replay_budget.chosen(&problem)) core.leave.updated = true;
+                 const placed = placing catch |cause| {
+                     const field = plan.refusal(spine.session.machine, &problem, overrides).?.field;
+                     return .{ .pin = .{ .field = field, .cause = cause } };
+diff --git a/src/run/topology.zig b/src/run/topology.zig
+index 6241184..460da03 100644
+--- a/src/run/topology.zig
++++ b/src/run/topology.zig
+@@ -250,7 +250,7 @@ pub const Topology = struct {
+         const put_off = session.overrides.ordering == null and admission.mayHold(session.circuit, session.overrides, session.queries);
+         var dissected = if (put_off) null else try admission.dissectedOf(gpa, session.circuit.isLinear(), pattern, &sparse, session.overrides, session.queries);
+         errdefer if (dissected) |*made| made.deinit(gpa);
+-        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.queries, pool.workerCount());
++        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.queries, if (core.leave.without(.crew)) 1 else pool.workerCount());
+         errdefer if (lanes) |*made| made.deinit();
+         const dense: ?dense_lu.Symbolic = if (session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max) try .init(gpa, pattern) else null;
+         return .{ .layout = layout, .system = system, .tied = tied, .sparse = sparse, .dissected = dissected, .put_off = put_off, .dense = dense, .lanes = lanes, .fixed_nodes = fixed };
+diff --git a/src/solver/integrate/published.zig b/src/solver/integrate/published.zig
+index adaa799..5355eee 100644
+--- a/src/solver/integrate/published.zig
++++ b/src/solver/integrate/published.zig
+@@ -13,6 +13,7 @@
+ //! - `pub fn stepsOf(update: []const f64, moves: []const bool, out: []f64) []const f64`
+ 
+ const std = @import("std");
++const core = @import("core");
+ const assert = std.debug.assert;
+ 
+ /// The point of a converged step that is published: the one after Newton's
+@@ -29,7 +30,7 @@ pub const Published = enum(u8) { updated, linearised };
+ /// does not publish the point asked for. Asserts at least one step.
+ pub fn publishedBy(asked: ?Published, steps_at_once: u32, replays: bool) ?Published {
+     assert(steps_at_once >= 1);
+-    const updated_alone = steps_at_once > 1 or replays;
++    const updated_alone = steps_at_once > 1 or replays or core.leave.updated;
+     if (asked == .linearised and updated_alone) return null;
+     return asked orelse if (updated_alone) .updated else .linearised;
+ }
+diff --git a/src/solver/linear/direct.zig b/src/solver/linear/direct.zig
+index 6b1cf26..0cbd0e4 100644
+--- a/src/solver/linear/direct.zig
++++ b/src/solver/linear/direct.zig
+@@ -192,7 +192,9 @@ const Factors = union(Kind) {
+ /// for a sparse lane that falls back and for N2's direct fallbacks.
+ /// Errors: `OutOfMemory`, after which no lane's factor is to be used.
+ /// Asserts that `numeric` belongs to the member `symbolic` names.
+-pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64 {
++pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, whole: *exec.Pool, width: exec.Width) Allocator.Error!u64 {
++    var lone = whole.first(1);
++    const pool = if (core.leave.without(.crew)) &lone else whole;
+     assert(std.meta.activeTag(symbolic.member) == std.meta.activeTag(numeric.member));
+     var read = values;
+     if (symbolic.split) |split| {
+@@ -222,7 +224,9 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
+ /// Newton's step: solves `A x = -residual` for every lane into `x`, as `solve` does of the negated
+ /// residual and with its bits. The workers who share one lane's thin factor read the residual where it lies
+ /// while no source moves, each its own rows: nothing is copied (SO9).
+-pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
++pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f64, gpa: Allocator, whole: *exec.Pool, width: exec.Width) Allocator.Error!void {
++    var lone = whole.first(1);
++    const pool = if (core.leave.without(.crew)) &lone else whole;
+     assert(residual.len == x.len);
+     if (symbolic.split) |split| if (symbolic.tied == null and numeric.member == .sparse_lu and numeric.lane_count == 1 and !split.anyMoves(residual)) {
+         if (numeric.member.sparse_lu.solveStep(symbolic.member.sparse_lu, residual, split.unknowns, x, pool)) {
+@@ -238,7 +242,9 @@ pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f
+ /// `factor`. Allocates only for N2's direct fallbacks. Errors:
+ /// `OutOfMemory`, after which the lanes' results are not to be used.
+ /// Asserts that `numeric` belongs to the member `symbolic` names.
+-pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
++pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, whole: *exec.Pool, width: exec.Width) Allocator.Error!void {
++    var lone = whole.first(1);
++    const pool = if (core.leave.without(.crew)) &lone else whole;
+     assert(std.meta.activeTag(symbolic.member) == std.meta.activeTag(numeric.member));
+     const right = if (symbolic.split != null) numeric.inner else rhs;
+     if (symbolic.split) |split| split.enter(numeric.entries, rhs, right, pool, width);
+diff --git a/src/solver/linear/held/root.zig b/src/solver/linear/held/root.zig
+index 5ed7f0b..18d8b8c 100644
+--- a/src/solver/linear/held/root.zig
++++ b/src/solver/linear/held/root.zig
+@@ -261,7 +261,7 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, given: Values, accuracy: co
+ /// fall into parts, by which `structure` is cut anew. Scratch from `gpa`, freed before it returns.
+ pub fn fit(gpa: Allocator, pattern: core.pattern.Pattern, structure: *Structure, passive: []const f64) Allocator.Error!?u64 {
+     const defaults: Options = .{};
+-    var columns = try nodes.columnsOf(gpa, structure, passive, defaults.cut) orelse return null;
++    var columns = try nodes.columnsOf(gpa, structure, passive, shelf.cutOf(defaults)) orelse return null;
+     defer columns.deinit(gpa);
+     const parts = tree.partsOf(structure.n);
+     if (parts > 1) try structure.cut(gpa, pattern, columns.starts.items, columns.others.items, parts);
+diff --git a/src/solver/linear/held/shelf.zig b/src/solver/linear/held/shelf.zig
+index 5c1774a..07bb728 100644
+--- a/src/solver/linear/held/shelf.zig
++++ b/src/solver/linear/held/shelf.zig
+@@ -24,6 +24,7 @@
+ //!     - `pub fn learn(shelf: *Shelf, used: u32) void`, `pub fn settle(shelf: *Shelf, solved: bool) void`
+ 
+ const std = @import("std");
++const core = @import("core");
+ const assert = std.debug.assert;
+ const Allocator = std.mem.Allocator;
+ const exec = @import("exec");
+@@ -180,7 +181,7 @@ pub const Shelf = struct {
+         if (shelf.passive.len == 0) shelf.passive = try gpa.alloc(f64, structure.slot_count);
+         const passive = values.passive.?;
+         try passive.fill(passive.context, gpa, hands.pool, lane, weight, shelf.passive);
+-        const sweeps_of = try nodes.symmetric(gpa, structure, shelf.passive, options.cut, hands.pool, hands.crew) orelse {
++        const sweeps_of = try nodes.symmetric(gpa, structure, shelf.passive, cutOf(options), hands.pool, hands.crew) orelse {
+             // No such factor of this matrix: the exact one, at this length for good.
+             shelf.lengths.items[shelf.length].exact = true;
+             shelf.using = .exact;
+@@ -207,7 +208,7 @@ pub const Shelf = struct {
+     /// Errors: `OutOfMemory`.
+     pub fn own(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, values: Values, lane: usize) Allocator.Error!bool {
+         const lanes = values.weights.?.len;
+-        var made = try thinned.whole(gpa, structure, values.jacobian, lane, lanes, options.cut) orelse return false;
++        var made = try thinned.whole(gpa, structure, values.jacobian, lane, lanes, cutOf(options)) orelse return false;
+         errdefer made.deinit(gpa);
+         if (shelf.using == .own) shelf.drop(gpa, shelf.using.own);
+         try shelf.owned.append(gpa, .{ .weight = shelf.weight, .sweeps = made, .spent = @floatFromInt(options.renew) });
+@@ -294,6 +295,11 @@ pub const Shelf = struct {
+     }
+ };
+ 
++/// Nothing is left out where the thinning is.
++pub fn cutOf(options: Options) f64 {
++    return if (core.leave.without(.thinned)) 0 else options.cut;
++}
++
+ /// Solves at a length before their mean is held against the exact price.
+ const tried_enough = 3;
+ 
+diff --git a/src/technique/charge_flux_mna.zig b/src/technique/charge_flux_mna.zig
+index 5881be6..bc1d181 100644
+--- a/src/technique/charge_flux_mna.zig
++++ b/src/technique/charge_flux_mna.zig
+@@ -688,7 +688,7 @@ fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: asse
+     const whole: Tables = try .init(memory, if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty, rows);
+     const partials = if (reduced) |*part| &part.tables else &whole;
+     // Those closed have entries for a sleeping device or none: there replay always reads them.
+-    const replayed: ?Tables = if (wanted.charges and layout.blocked.len > 0 and (wanted.blocks == .always or wanted.blocks == .where_less and (layout.closed or partials.scattered()))) made: {
++    const replayed: ?Tables = if (wanted.charges and layout.blocked.len > 0 and (wanted.blocks == .always or wanted.blocks == .where_less and (layout.closed or partials.scattered() and !core.leave.without(.groups)))) made: {
+         const terms = try pulled.blockedOf(memory, gpa, circuit, layout, both.pattern.slotCount(), device_slots, &begun.entries, true);
+         const row_terms = try pulled.blockedRowsOf(memory, gpa, circuit, layout, true);
+         const block_rows = try pulled.rowsTable(memory, gpa, stepped, row_terms[0], row_terms[1], if (layout.closed) layout.blocked else &.{}, layout.cell_count, wanted.laying);
+diff --git a/tools/spice.zig b/tools/spice.zig
+index 117f68e..7a34fe2 100644
+--- a/tools/spice.zig
++++ b/tools/spice.zig
+@@ -10,6 +10,7 @@
+ const std = @import("std");
+ const circuit_core = @import("circuit_core.zig");
+ const advise = @import("advise");
++const core = @import("core");
+ const exec = @import("exec");
+ const frontend = @import("frontend");
+ const output = @import("output");
+@@ -72,7 +73,16 @@ const Chosen = struct {
+ 
+     /// Nothing is pinned: how many of them a run wakes is the engine's own rule.
+     pub fn prepare(_: Chosen, session: *run.Session) void {
+-        session.overrides = .{};
++        const without = core.leave.without;
++        session.overrides = .{
++            .initialiser = if (without(.start)) .continuation else null,
++            .unknowns = if (without(.reductions)) .whole else null,
++            .ordering = if (without(.order)) .minimum_degree else null,
++            .bypass = if (without(.replay)) .none else null,
++            // A transient's alone: elsewhere the pin would take the trial of the torn mesh out, which is `torn`.
++            .linear = if (session.parameters.tran.len == 0) null else if (without(.held)) .sparse_lu else if (without(.choice)) .held_factor else null,
++            .lane_width = if (without(.lanes)) .w1 else null,
++        };
+     }
+ };
+ 
+@@ -80,6 +90,7 @@ const Chosen = struct {
+ pub fn main(init: std.process.Init) !void {
+     const arena = init.arena.allocator();
+     const io = init.io;
++    if (init.environ_map.get("LEAVE")) |names| try core.leave.set(names);
+     var buffers: [2][4096]u8 = undefined;
+     var streams = [2]std.Io.File.Writer{ std.Io.File.stdout().writerStreaming(io, &buffers[0]), std.Io.File.stderr().writerStreaming(io, &buffers[1]) };
+     const writer = &streams[0].interface;

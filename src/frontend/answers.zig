@@ -112,12 +112,12 @@ pub const Answers = struct {
         return copy;
     }
 
-    /// Puts `others`, what the passes after these came to, behind them. They live in the same arena.
+    /// Puts `others`, what the passes after these came to, behind them: other steps, or more points of this one's sweeps. They live in the same arena.
     pub fn take(answers: *Answers, others: Answers) Allocator.Error!void {
         const arena = answers.arena;
         answers.refusal = answers.refusal orelse others.refusal;
         answers.folded = answers.folded orelse others.folded;
-        try answers.rows.appendSlice(arena, others.rows.items);
+        for (others.rows.items) |row| if (!try answers.extend(row)) try answers.rows.append(arena, row);
         for (answers.saved, others.saved) |*one, other| {
             one.found = one.found or other.found;
             one.offers = one.offers orelse other.offers;
@@ -352,13 +352,25 @@ pub const Answers = struct {
             }
             row.result = .{ .plotname = "DC transfer characteristic", .varnames = names, .is_complex = false, .npoints = 1, .data = data };
         }
-        for (answers.rows.items) |*known| if (known.step == row.step and known.control == row.control) {
-            try known.gathered.appendSlice(arena, row.result.data);
-            if (row.status != .complete) known.status = row.status;
-            return;
-        };
+        row.is_swept = true;
         try row.gathered.appendSlice(arena, row.result.data);
-        try answers.rows.append(arena, row);
+        if (!try answers.extend(row)) try answers.rows.append(arena, row);
+    }
+
+    /// Puts the points of `row`, a sweep's of several passes, behind those there are of it; false where there are none, or it is no such sweep.
+    fn extend(answers: *Answers, row: Row) Allocator.Error!bool {
+        if (!row.is_swept) return false;
+        var at = answers.rows.items.len;
+        // The rows of its step are the last ones.
+        while (at > 0 and answers.rows.items[at - 1].step == row.step) {
+            at -= 1;
+            const known = &answers.rows.items[at];
+            if (known.control != row.control) continue;
+            try known.gathered.appendSlice(answers.arena, row.gathered.items);
+            if (row.status != .complete) known.status = row.status;
+            return true;
+        }
+        return false;
     }
 };
 
@@ -375,7 +387,8 @@ const Row = struct {
     label: []const u8,
     status: Status,
     result: Result,
-    /// The points of a sweep of several passes, in place of the result's own.
+    /// Whether it is of a sweep of several passes, whose points are `gathered` in place of the result's own.
+    is_swept: bool = false,
     gathered: std.ArrayList(f64) = .empty,
     /// A Monte Carlo's, which holds what is saved already.
     is_table: bool = false,
