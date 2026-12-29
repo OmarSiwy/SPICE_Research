@@ -680,6 +680,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.krylov[query] = left.krylov;
         report.small_pivots[query] = folding.asTold(folded, schedule.inherited(spine.rows.items(.small_pivot), row));
         report.strayed[query] = schedule.inherited(spine.rows.items(.strayed), row);
+        if (report.strayed[query]) |*strayed| strayed.unknown = folding.asTold(folded, strayed.unknown).?;
         report.events[query] = try arena.dupe(f64, left.waveform.events.items);
         report.published[query] = left.published;
         report.plans[query] = left.plan;
@@ -692,7 +693,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         // did not run has no points; an operating point's are then NaN.
         report.results[query] = switch (@as(analyses.Tag, @fromBackingInt(session.queries[query].analysis))) {
             inline else => |tag| if (@hasDecl(analyses.Module(tag), "publish"))
-                try analyses.Module(tag).publish(arena, told.circuit, @field(told.parameters, @tagName(tag))[told.queries[query].params], try folding.rowsAsTold(folded, arena, @tagName(tag), points), varnames)
+                try analyses.Module(tag).publish(arena, told.circuit, @field(told.parameters, @tagName(tag))[told.queries[query].params], try folding.rowsAsTold(folded, arena, @tagName(tag), @field(told.parameters, @tagName(tag))[told.queries[query].params], points), varnames)
             else
                 null,
         } orelse .{
@@ -700,7 +701,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
             .varnames = varnames[1..],
             .is_complex = false,
             .npoints = 1,
-            .data = try folding.rowsAsTold(folded, arena, "op", spine.solutions[row.index() * n ..][0..n]),
+            .data = try folding.rowsAsTold(folded, arena, "op", {}, spine.solutions[row.index() * n ..][0..n]),
         };
     }
     if (planning == null) try publish(gpa, io, session, report.results);

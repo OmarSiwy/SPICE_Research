@@ -321,11 +321,11 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     const steady = job.session.overrides.steady;
     setup.prepare(&job.session);
     job.session.overrides.steady = steady;
-    if (try periodic.findStarts(gpa, job.arena.allocator(), setting.io, setting.pool, &job.session, job.initial)) |still| {
+    if (try periodic.findStarts(gpa, job.arena.allocator(), setting.io, setting.pool, &job.session, job.initial, &answers.folded)) |still| {
         const card = deck.outline.controls.items[job.asks[still].control].card;
         return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
     }
-    const tried = if (job.session.parameters.pac.len + job.session.parameters.pnoise.len == 0) &.{} else try settle.settle(gpa, setting.io, setting.pool, deck, job);
+    const tried = if (job.session.parameters.pac.len + job.session.parameters.pnoise.len == 0) &.{} else try settle.settle(gpa, setting.io, setting.pool, deck, job, &answers.folded);
     // The report's own tables go with the pass: `add` copies what stays.
     var passing: std.heap.ArenaAllocator = .init(gpa);
     defer passing.deinit();

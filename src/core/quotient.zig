@@ -7,6 +7,7 @@
 //! Contents:
 //! - `pub const Classes = struct`: which nodes are one, and which elements.
 //! - `pub const Quotient = struct`
+//!     - `pub const none`: a resistor between two nodes that are one.
 //!     - `pub fn init(gpa: Allocator, whole: *const Circuit, classes: Classes) Allocator.Error!Quotient`
 //!     - `pub fn deinit(quotient: *Quotient) void`
 //!     - `pub fn spread(quotient: *const Quotient, small: []const f64, whole: []f64) void`
@@ -43,6 +44,12 @@ pub const Quotient = struct {
     unknown_of: []const u32,
     /// Per source of the small circuit how many it stands for.
     copies: []const u32,
+    /// Per batch, per instance of the whole circuit, the one of the small that stands for it, and per resistor the row; `none` for one between two nodes that are one.
+    instance_of: []const []const u32,
+    resistor_of: []const u32,
+
+    /// A resistor between two nodes that are one: the small circuit has none for it.
+    pub const none = std.math.maxInt(u32);
 
     /// The circuit in which node `n` of `whole` is node `classes.node_of[n]` and an element stands for all of its class. Errors: `OutOfMemory`.
     /// Asserts a class a node, and that no source has both its ends in one.
@@ -76,7 +83,15 @@ pub const Quotient = struct {
             next += @intCast(branches.rows.len);
         }
 
-        const joined: Pairs = try .init(memory, classes.node_of, try cut.next(whole.resistors.a.len), whole.resistors.a, whole.resistors.b, whole.resistors.siemens);
+        const resistors = try cut.next(whole.resistors.a.len);
+        const resistor_of = try memory.alloc(u32, whole.resistors.a.len);
+        var joins: u32 = 0;
+        for (resistor_of, resistors.places, 0..) |*of, place, row| {
+            of.* = if (resistors.rows[place] != row) resistor_of[resistors.rows[place]] else if (at(classes.node_of, whole.resistors.a[row]) == at(classes.node_of, whole.resistors.b[row])) none else joins;
+            joins += @intFromBool(of.* == joins);
+        }
+        const joined: Pairs = try .init(memory, classes.node_of, resistors, whole.resistors.a, whole.resistors.b, whole.resistors.siemens);
+        assert(joined.a.len == joins);
         small.resistors = .{ .a = joined.a, .b = joined.b, .siemens = joined.value };
         // One between two nodes may have come to ground.
         const own = try cut.next(whole.grounded_capacitors.node.len);
@@ -143,7 +158,7 @@ pub const Quotient = struct {
         for (classes.node_of, unknown_of[0..classes.node_of.len]) |node, *of| of.* = if (node == ground) next else node.index();
         unknown_of[whole.unknown_count] = next;
         small.arena = arena;
-        return .{ .circuit = small, .unknown_of = unknown_of, .copies = branches.copies };
+        return .{ .circuit = small, .unknown_of = unknown_of, .copies = branches.copies, .instance_of = places, .resistor_of = resistor_of };
     }
 
     /// Frees the small circuit and what stands beside it, and nothing of the whole one.
