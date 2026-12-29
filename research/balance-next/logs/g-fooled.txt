@@ -1,0 +1,463 @@
+The fixed list of fooled.py, main 6b53facc before and the branch build-balance now, 29 December 2026; a transient kicked by 100 nA, 60 periods and more, as the truth.
+Slow outputs (the rectifier) have not settled in it; what they are stands in research/periodic/kept.py.
+latch at its middle, 0.1f, 10meg, 8                  before silent         now silent         off 4.2e+03 v(b) mean
+latch at its middle, 0.1f, 10meg, 32                 before silent         now silent         off 4.2e+03 v(b) mean
+latch at its middle, 2f, 10meg, 8                    before silent         now silent         off 4.2e+03 v(b) mean
+latch at its middle, 2f, 10meg, 32                   before silent         now silent         off 4.2e+03 v(b) mean
+latch at its middle, 50f, 10meg, 8                   before silent         now silent         off 4.2e+03 v(b) mean
+latch at its middle, 50f, 10meg, 32                  before silent         now silent         off 4.2e+03 v(b) mean
+latch at its middle, 1p, 10meg, 8                    before silent         now silent         off 4.2e+03 v(b) mean
+latch at its middle, 1p, 10meg, 32                   before silent         now silent         off 4.2e+03 v(b) mean
+latch at its middle, 0.1f, 100meg, 8                 before silent         now silent         off 4.2e+02 v(b) mean
+latch at its middle, 0.1f, 100meg, 32                before silent         now silent         off 4.2e+02 v(b) mean
+latch at its middle, 2f, 100meg, 8                   before silent         now silent         off 4.2e+02 v(b) mean
+latch at its middle, 2f, 100meg, 32                  before silent         now silent         off 4.2e+02 v(b) mean
+latch at its middle, 50f, 100meg, 8                  before silent         now silent         off 4.2e+02 v(b) mean
+latch at its middle, 50f, 100meg, 32                 before silent         now silent         off 4.2e+02 v(b) mean
+latch at its middle, 1p, 100meg, 8                   before silent         now silent         off 1.9e+02 v(b) mean, does not repeat after a period
+latch at its middle, 1p, 100meg, 32                  before silent         now silent         off 1.9e+02 v(b) mean, does not repeat after a period
+latch at its middle, 0.1f, 1g, 8                     before silent         now silent         off 4.3e+01 v(b) mean
+latch at its middle, 0.1f, 1g, 32                    before silent         now silent         off 4.3e+01 v(b) mean
+latch at its middle, 2f, 1g, 8                       before silent         now silent         off 4.3e+01 v(b) mean
+latch at its middle, 2f, 1g, 32                      before silent         now silent         off 4.3e+01 v(b) mean
+latch at its middle, 50f, 1g, 8                      before silent         now silent         off 5.4e+01 v(b) mean
+latch at its middle, 50f, 1g, 32                     before silent         now silent         off 5.4e+01 v(b) mean
+latch at its middle, 1p, 1g, 8                       before silent         now silent         off 6.9e+00 v(b) mean, does not repeat after a period
+latch at its middle, 1p, 1g, 32                      before silent         now silent         off 6.9e+00 v(b) mean, does not repeat after a period
+latch, 1nA into a, 2f, 10meg, 8                      before told 39.5%     now told 39.5%     off 2.1e+05 v(a) mean
+latch, 1nA into a, 2f, 10meg, 32                     before told 39.5%     now told 39.5%     off 2.1e+05 v(a) mean
+latch, 100nA into a, 2f, 10meg, 8                    before told 59.8%     now told 59.8%     off 2.1e+03 v(a) mean
+latch, 100nA into a, 2f, 10meg, 32                   before told 59.8%     now told 59.8%     off 2.1e+03 v(a) mean
+latch, 1uA into a, 2f, 10meg, 8                      before told 59.7%     now told 59.7%     off 2.3e+05 v(b) mean
+latch, 1uA into a, 2f, 10meg, 32                     before told 59.7%     now told 59.7%     off 2.3e+05 v(b) mean
+latch, 5uA into a, 2f, 10meg, 8                      before told 71.0%     now told 71.0%     off 4.5e+04 v(b) mean
+latch, 5uA into a, 2f, 10meg, 32                     before told 75.1%     now told 75.1%     off 4.5e+04 v(b) mean
+latch, 20uA into a, 2f, 10meg, 8                     before told 57.9%     now told 57.9%     off 1.4e+04 v(b) first
+latch, 20uA into a, 2f, 10meg, 32                    before no answer      now no answer      
+latch, 60uA into a, 2f, 10meg, 8                     before told 59.4%     now told 59.4%     off 4.7e+03 v(b) first
+latch, 60uA into a, 2f, 10meg, 32                    before no answer      now no answer      
+latch, 200uA into a, 2f, 10meg, 8                    before no answer      now no answer      
+latch, 200uA into a, 2f, 10meg, 32                   before no answer      now no answer      
+latch, 1nA into a, 50f, 10meg, 8                     before silent         now silent         off 2.1e+05 v(a) mean
+latch, 1nA into a, 50f, 10meg, 32                    before silent         now silent         off 2.1e+05 v(a) mean
+latch, 100nA into a, 50f, 10meg, 8                   before silent         now silent         off 2.1e+03 v(a) mean
+latch, 100nA into a, 50f, 10meg, 32                  before silent         now silent         off 2.1e+03 v(a) mean
+latch, 1uA into a, 50f, 10meg, 8                     before told 5.4%      now told 5.4%      off 2.3e+05 v(b) mean
+latch, 1uA into a, 50f, 10meg, 32                    before told 5.4%      now told 5.4%      off 2.3e+05 v(b) mean
+latch, 5uA into a, 50f, 10meg, 8                     before told 59.1%     now told 59.1%     off 4.6e+04 v(b) mean
+latch, 5uA into a, 50f, 10meg, 32                    before told 59.1%     now told 59.1%     off 4.6e+04 v(b) mean
+latch, 20uA into a, 50f, 10meg, 8                    before no answer      now no answer      
+latch, 20uA into a, 50f, 10meg, 32                   before no answer      now no answer      
+latch, 60uA into a, 50f, 10meg, 8                    before no answer      now no answer      
+latch, 60uA into a, 50f, 10meg, 32                   before no answer      now no answer      
+latch, 200uA into a, 50f, 10meg, 8                   before no answer      now no answer      
+latch, 200uA into a, 50f, 10meg, 32                  before no answer      now no answer      
+latch, 1nA into a, 2f, 100meg, 8                     before silent         now silent         off 2.1e+05 v(a) mean
+latch, 1nA into a, 2f, 100meg, 32                    before silent         now silent         off 2.1e+05 v(a) mean
+latch, 100nA into a, 2f, 100meg, 8                   before silent         now silent         off 2.3e+05 v(b) mean
+latch, 100nA into a, 2f, 100meg, 32                  before silent         now silent         off 2.3e+05 v(b) mean
+latch, 1uA into a, 2f, 100meg, 8                     before silent         now silent         off 2.3e+04 v(b) mean
+latch, 1uA into a, 2f, 100meg, 32                    before silent         now silent         off 2.3e+04 v(b) mean
+latch, 5uA into a, 2f, 100meg, 8                     before silent         now silent         off 4.6e+03 v(b) mean
+latch, 5uA into a, 2f, 100meg, 32                    before silent         now silent         off 4.6e+03 v(b) mean
+latch, 20uA into a, 2f, 100meg, 8                    before no answer      now no answer      
+latch, 20uA into a, 2f, 100meg, 32                   before no answer      now no answer      
+latch, 60uA into a, 2f, 100meg, 8                    before no answer      now no answer      
+latch, 60uA into a, 2f, 100meg, 32                   before no answer      now no answer      
+latch, 200uA into a, 2f, 100meg, 8                   before no answer      now no answer      
+latch, 200uA into a, 2f, 100meg, 32                  before no answer      now no answer      
+latch, 1nA into a, 50f, 100meg, 8                    before silent         now silent         off 2.1e+05 v(a) mean
+latch, 1nA into a, 50f, 100meg, 32                   before silent         now silent         off 2.1e+05 v(a) mean
+latch, 100nA into a, 50f, 100meg, 8                  before silent         now silent         off 2.3e+05 v(b) mean
+latch, 100nA into a, 50f, 100meg, 32                 before silent         now silent         off 2.3e+05 v(b) mean
+latch, 1uA into a, 50f, 100meg, 8                    before silent         now silent         off 2.3e+04 v(b) mean
+latch, 1uA into a, 50f, 100meg, 32                   before silent         now silent         off 2.3e+04 v(b) mean
+latch, 5uA into a, 50f, 100meg, 8                    before silent         now silent         off 4.6e+03 v(b) mean
+latch, 5uA into a, 50f, 100meg, 32                   before silent         now silent         off 4.6e+03 v(b) mean
+latch, 20uA into a, 50f, 100meg, 8                   before told 1.4%      now told 1.4%      off 1.2e+03 v(b) mean
+latch, 20uA into a, 50f, 100meg, 32                  before told 1.4%      now told 1.4%      off 1.2e+03 v(b) mean
+latch, 60uA into a, 50f, 100meg, 8                   before no answer      now no answer      
+latch, 60uA into a, 50f, 100meg, 32                  before no answer      now no answer      
+latch, 200uA into a, 50f, 100meg, 8                  before no answer      now no answer      
+latch, 200uA into a, 50f, 100meg, 32                 before no answer      now no answer      
+Schmitt of six, 0.55 0.55, 0.1f, 1meg, 8             before no answer      now no answer      
+Schmitt of six, 0.55 0.55, 0.1f, 1meg, 32            before no answer      now no answer      
+Schmitt of six, 0.55 0.2, 0.1f, 1meg, 8              before silent         now silent         off 4.4e-04 v(o) first
+Schmitt of six, 0.55 0.2, 0.1f, 1meg, 32             before silent         now silent         off 1.2e-06 i(vdd) first
+Schmitt of six, 0.4 0.3, 0.1f, 1meg, 8               before no answer      now no answer      
+Schmitt of six, 0.4 0.3, 0.1f, 1meg, 32              before no answer      now no answer      
+Schmitt of six, 0.7 0.3, 0.1f, 1meg, 8               before told 0.7%      now told 0.7%      off 7.8e-03 v(o) first
+Schmitt of six, 0.7 0.3, 0.1f, 1meg, 32              before no answer      now no answer      
+Schmitt of six, 0.55 0.55, 5f, 1meg, 8               before no answer      now no answer      
+Schmitt of six, 0.55 0.55, 5f, 1meg, 32              before no answer      now no answer      
+Schmitt of six, 0.55 0.2, 5f, 1meg, 8                before silent         now silent         off 3.3e-04 v(o) first
+Schmitt of six, 0.55 0.2, 5f, 1meg, 32               before silent         now silent         off 1.2e-06 i(vdd) first
+Schmitt of six, 0.4 0.3, 5f, 1meg, 8                 before no answer      now no answer      
+Schmitt of six, 0.4 0.3, 5f, 1meg, 32                before no answer      now no answer      
+Schmitt of six, 0.7 0.3, 5f, 1meg, 8                 before no answer      now no answer      
+Schmitt of six, 0.7 0.3, 5f, 1meg, 32                before no answer      now no answer      
+Schmitt of six, 0.55 0.55, 200f, 1meg, 8             before no answer      now no answer      
+Schmitt of six, 0.55 0.55, 200f, 1meg, 32            before no answer      now no answer      
+Schmitt of six, 0.55 0.2, 200f, 1meg, 8              before silent         now silent         off 9.1e-06 v(y) first
+Schmitt of six, 0.55 0.2, 200f, 1meg, 32             before silent         now silent         off 1.2e-06 i(vdd) first
+Schmitt of six, 0.4 0.3, 200f, 1meg, 8               before no answer      now no answer      
+Schmitt of six, 0.4 0.3, 200f, 1meg, 32              before no answer      now no answer      
+Schmitt of six, 0.7 0.3, 200f, 1meg, 8               before no answer      now no answer      
+Schmitt of six, 0.7 0.3, 200f, 1meg, 32              before no answer      now no answer      
+Schmitt of six, 0.55 0.55, 0.1f, 100meg, 8           before no answer      now no answer      
+Schmitt of six, 0.55 0.55, 0.1f, 100meg, 32          before no answer      now no answer      
+Schmitt of six, 0.55 0.2, 0.1f, 100meg, 8            before no answer      now no answer      
+Schmitt of six, 0.55 0.2, 0.1f, 100meg, 32           before no answer      now no answer      
+Schmitt of six, 0.4 0.3, 0.1f, 100meg, 8             before no answer      now no answer      
+Schmitt of six, 0.4 0.3, 0.1f, 100meg, 32            before no answer      now no answer      
+Schmitt of six, 0.7 0.3, 0.1f, 100meg, 8             before no answer      now no answer      
+Schmitt of six, 0.7 0.3, 0.1f, 100meg, 32            before no answer      now no answer      
+Schmitt of six, 0.55 0.55, 5f, 100meg, 8             before no answer      now no answer      
+Schmitt of six, 0.55 0.55, 5f, 100meg, 32            before no answer      now no answer      
+Schmitt of six, 0.55 0.2, 5f, 100meg, 8              before no answer      now no answer      
+Schmitt of six, 0.55 0.2, 5f, 100meg, 32             before no answer      now no answer      
+Schmitt of six, 0.4 0.3, 5f, 100meg, 8               before no answer      now no answer      
+Schmitt of six, 0.4 0.3, 5f, 100meg, 32              before no answer      now no answer      
+Schmitt of six, 0.7 0.3, 5f, 100meg, 8               before no answer      now no answer      
+Schmitt of six, 0.7 0.3, 5f, 100meg, 32              before no answer      now no answer      
+Schmitt of six, 0.55 0.55, 200f, 100meg, 8           before silent         now silent         off 2.6e-04 v(x) mean
+Schmitt of six, 0.55 0.55, 200f, 100meg, 32          before silent         now silent         off 2.6e-05 i(vin) first
+Schmitt of six, 0.55 0.2, 200f, 100meg, 8            before silent         now silent         off 1.6e-05 i(vin) first
+Schmitt of six, 0.55 0.2, 200f, 100meg, 32           before silent         now silent         off 1.6e-05 i(vin) first
+Schmitt of six, 0.4 0.3, 200f, 100meg, 8             before silent         now silent         off 1.0e-04 i(vdd) first
+Schmitt of six, 0.4 0.3, 200f, 100meg, 32            before silent         now silent         off 1.0e-04 i(vdd) first
+Schmitt of six, 0.7 0.3, 200f, 100meg, 8             before silent         now silent         off 1.9e-05 i(vin) first
+Schmitt of six, 0.7 0.3, 200f, 100meg, 32            before silent         now silent         off 1.9e-05 i(vin) first
+buffer fed back, 0.55 0.55, 0.1f, 1meg, 8            before told 27.0%     now told 26.9%     off 2.7e-01 v(c) first, does not repeat after a period
+buffer fed back, 0.55 0.55, 0.1f, 1meg, 32           before no answer      now no answer      
+buffer fed back, 0.55 0.25, 0.1f, 1meg, 8            before no answer      now no answer      
+buffer fed back, 0.55 0.25, 0.1f, 1meg, 32           before no answer      now no answer      
+buffer fed back, 0.4 0.4, 0.1f, 1meg, 8              before silent         now silent         off 1.2e-03 v(c) first
+buffer fed back, 0.4 0.4, 0.1f, 1meg, 32             before silent         now silent         off 3.7e-05 v(c) first
+buffer fed back, 0.7 0.4, 0.1f, 1meg, 8              before silent         now silent         off 6.7e-05 v(b) first
+buffer fed back, 0.7 0.4, 0.1f, 1meg, 32             before silent         now silent         off 1.9e-06 v(a) first
+buffer fed back, 0.55 0.55, 5f, 1meg, 8              before unsolved       now unsolved       off 2.7e-01 v(c) first
+buffer fed back, 0.55 0.55, 5f, 1meg, 32             before unsolved       now told 17.1%     off 3.6e-01 v(c) first
+buffer fed back, 0.55 0.25, 5f, 1meg, 8              before told 54.3%     now told 54.3%     off 3.1e+01 v(c) first
+buffer fed back, 0.55 0.25, 5f, 1meg, 32             before no answer      now no answer      
+buffer fed back, 0.4 0.4, 5f, 1meg, 8                before silent         now silent         off 3.5e-04 i(vdd) first
+buffer fed back, 0.4 0.4, 5f, 1meg, 32               before silent         now silent         off 3.7e-04 i(vdd) first
+buffer fed back, 0.7 0.4, 5f, 1meg, 8                before silent         now silent         off 1.2e-04 v(b) first
+buffer fed back, 0.7 0.4, 5f, 1meg, 32               before silent         now silent         off 7.3e-06 v(b) first
+buffer fed back, 0.55 0.55, 0.1f, 100meg, 8          before silent         now silent         off 2.0e-03 v(c) first
+buffer fed back, 0.55 0.55, 0.1f, 100meg, 32         before silent         now silent         off 5.9e-05 v(c) mean
+buffer fed back, 0.55 0.25, 0.1f, 100meg, 8          before silent         now silent         off 5.2e+01 v(c) mean
+buffer fed back, 0.55 0.25, 0.1f, 100meg, 32         before silent         now silent         off 5.2e+01 v(c) mean
+buffer fed back, 0.4 0.4, 0.1f, 100meg, 8            before silent         now silent         off 2.7e-05 i(vdd) first
+buffer fed back, 0.4 0.4, 0.1f, 100meg, 32           before silent         now silent         off 2.7e-05 i(vdd) first
+buffer fed back, 0.7 0.4, 0.1f, 100meg, 8            before silent         now silent         off 7.0e-06 i(vdd) first
+buffer fed back, 0.7 0.4, 0.1f, 100meg, 32           before silent         now silent         off 7.0e-06 i(vdd) first
+buffer fed back, 0.55 0.55, 5f, 100meg, 8            before silent         now silent         off 6.0e-04 v(c) first
+buffer fed back, 0.55 0.55, 5f, 100meg, 32           before silent         now silent         off 4.5e-05 v(c) first
+buffer fed back, 0.55 0.25, 5f, 100meg, 8            before silent         now silent         off 5.2e+01 v(c) mean
+buffer fed back, 0.55 0.25, 5f, 100meg, 32           before silent         now silent         off 5.2e+01 v(c) mean
+buffer fed back, 0.4 0.4, 5f, 100meg, 8              before silent         now silent         off 4.4e-05 i(vdd) first
+buffer fed back, 0.4 0.4, 5f, 100meg, 32             before silent         now silent         off 4.4e-05 i(vdd) first
+buffer fed back, 0.7 0.4, 5f, 100meg, 8              before silent         now silent         off 3.6e-06 i(vdd) first
+buffer fed back, 0.7 0.4, 5f, 100meg, 32             before silent         now silent         off 3.7e-06 i(vdd) first
+tanh fed back, 0 1, 1f, 8                            before unsolved       now unsolved       off 2.7e-01 v(q) first
+tanh fed back, 0 1, 1f, 32                           before no answer      now no answer      
+tanh fed back, 0 0.6, 1f, 8                          before no answer      now no answer      
+tanh fed back, 0 0.6, 1f, 32                         before no answer      now no answer      
+tanh fed back, 0.3 0.6, 1f, 8                        before no answer      now no answer      
+tanh fed back, 0.3 0.6, 1f, 32                       before no answer      now no answer      
+tanh fed back, -0.3 0.9, 1f, 8                       before no answer      now no answer      
+tanh fed back, -0.3 0.9, 1f, 32                      before no answer      now no answer      
+tanh fed back, 0 0.45, 1f, 8                         before no answer      now no answer      
+tanh fed back, 0 0.45, 1f, 32                        before unsolved       now unsolved       off 6.5e-01 v(q) first, does not repeat after a period
+tanh fed back, 0 1, 1p, 8                            before told 25.0%     now told 25.0%     off 2.5e-01 v(q) first
+tanh fed back, 0 1, 1p, 32                           before told 17.7%     now told 17.7%     off 1.8e-01 v(q) first
+tanh fed back, 0 0.6, 1p, 8                          before told 49.5%     now told 49.5%     off 4.9e-01 v(q) first
+tanh fed back, 0 0.6, 1p, 32                         before no answer      now no answer      
+tanh fed back, 0.3 0.6, 1p, 8                        before told 55.4%     now told 55.4%     off 3.1e+05 v(q) first
+tanh fed back, 0.3 0.6, 1p, 32                       before no answer      now no answer      
+tanh fed back, -0.3 0.9, 1p, 8                       before told 30.9%     now told 30.9%     off 3.1e-01 v(q) first, does not repeat after a period
+tanh fed back, -0.3 0.9, 1p, 32                      before no answer      now no answer      
+tanh fed back, 0 0.45, 1p, 8                         before told 72.9%     now told 72.9%     off 7.3e-01 v(q) first
+tanh fed back, 0 0.45, 1p, 32                        before no answer      now no answer      
+cubic, 0 2, 1f, 8                                    before no answer      now no answer      
+cubic, 0 2, 1f, 32                                   before no answer      now no answer      
+cubic, 0 1, 1f, 8                                    before no answer      now no answer      
+cubic, 0 1, 1f, 32                                   before no answer      now no answer      
+cubic, 0.5 1, 1f, 8                                  before unsolved       now unsolved       off 1.7e-01 i(vin) first, does not repeat after a period
+cubic, 0.5 1, 1f, 32                                 before no answer      now no answer      
+cubic, -0.5 1.5, 1f, 8                               before unsolved       now unsolved       off 1.1e-01 i(vin) first, does not repeat after a period
+cubic, -0.5 1.5, 1f, 32                              before unsolved       now unsolved       off 7.9e-02 i(vin) first, does not repeat after a period
+cubic, 0 0.3, 1f, 8                                  before no answer      now no answer      
+cubic, 0 0.3, 1f, 32                                 before no answer      now no answer      
+cubic, 1 0.3, 1f, 8                                  before silent         now silent         off 1.8e-06 v(in) first
+cubic, 1 0.3, 1f, 32                                 before silent         now silent         off 1.8e-06 v(in) first
+cubic, 0.2 0.05, 1f, 8                               before silent         now silent         off 1.7e+01 i(vin) mean
+cubic, 0.2 0.05, 1f, 32                              before silent         now silent         off 1.7e+01 i(vin) mean
+cubic, 0 2, 1p, 8                                    before told 5.4%      now told 5.4%      off 1.1e-01 i(vin) first
+cubic, 0 2, 1p, 32                                   before no answer      now no answer      
+cubic, 0 1, 1p, 8                                    before no answer      now no answer      
+cubic, 0 1, 1p, 32                                   before no answer      now no answer      
+cubic, 0.5 1, 1p, 8                                  before no answer      now no answer      
+cubic, 0.5 1, 1p, 32                                 before no answer      now no answer      
+cubic, -0.5 1.5, 1p, 8                               before no answer      now no answer      
+cubic, -0.5 1.5, 1p, 32                              before no answer      now no answer      
+cubic, 0 0.3, 1p, 8                                  before no answer      now no answer      
+cubic, 0 0.3, 1p, 32                                 before no answer      now no answer      
+cubic, 1 0.3, 1p, 8                                  before silent         now silent         off 1.8e-06 v(in) first
+cubic, 1 0.3, 1p, 32                                 before silent         now silent         off 1.8e-06 v(in) first
+cubic, 0.2 0.05, 1p, 8                               before told 86.0%     now told 86.0%     off 2.8e+01 v(x) mean
+cubic, 0.2 0.05, 1p, 32                              before told 86.0%     now told 86.0%     off 2.8e+01 v(x) mean
+cubic, 0 2, 20p, 8                                   before silent         now silent         off 2.3e-06 i(vin) first
+cubic, 0 2, 20p, 32                                  before silent         now silent         off 4.9e-06 i(vin) first
+cubic, 0 1, 20p, 8                                   before silent         now silent         off 5.2e-06 i(vin) first
+cubic, 0 1, 20p, 32                                  before silent         now silent         off 5.9e-06 i(vin) first
+cubic, 0.5 1, 20p, 8                                 before silent         now silent         off 4.9e-06 i(vin) first
+cubic, 0.5 1, 20p, 32                                before silent         now silent         off 5.2e-06 i(vin) first
+cubic, -0.5 1.5, 20p, 8                              before silent         now silent         off 2.7e-06 i(vin) first
+cubic, -0.5 1.5, 20p, 32                             before silent         now silent         off 5.0e-06 i(vin) first
+cubic, 0 0.3, 20p, 8                                 before told 9.0%      now told 9.0%      off 2.3e+00 i(vin) mean
+cubic, 0 0.3, 20p, 32                                before told 9.0%      now told 9.0%      off 2.3e+00 i(vin) mean
+cubic, 1 0.3, 20p, 8                                 before silent         now silent         off 1.8e-06 v(in) first
+cubic, 1 0.3, 20p, 32                                before silent         now silent         off 1.8e-06 v(in) first
+cubic, 0.2 0.05, 20p, 8                              before told 20.4%     now told 20.4%     off 2.8e+01 v(x) mean
+cubic, 0.2 0.05, 20p, 32                             before told 20.4%     now told 20.4%     off 2.8e+01 v(x) mean
+bipolar trigger, 2 1.5, 1p, 8                        before no answer      now no answer      
+bipolar trigger, 2 1.5, 1p, 32                       before no answer      now no answer      
+bipolar trigger, 2 0.6, 1p, 8                        before no answer      now no answer      
+bipolar trigger, 2 0.6, 1p, 32                       before no answer      now no answer      
+bipolar trigger, 1.7 0.6, 1p, 8                      before no answer      now no answer      
+bipolar trigger, 1.7 0.6, 1p, 32                     before no answer      now no answer      
+bipolar trigger, 2.3 1, 1p, 8                        before silent         now silent         off 3.2e-05 i(vdd) first
+bipolar trigger, 2.3 1, 1p, 32                       before silent         now silent         off 2.4e-06 i(vdd) first
+bipolar trigger, 2 1.5, 20p, 8                       before unsolved       now unsolved       off 1.6e-01 v(c2) first, does not repeat after a period
+bipolar trigger, 2 1.5, 20p, 32                      before no answer      now no answer      
+bipolar trigger, 2 0.6, 20p, 8                       before no answer      now no answer      
+bipolar trigger, 2 0.6, 20p, 32                      before no answer      now no answer      
+bipolar trigger, 1.7 0.6, 20p, 8                     before no answer      now no answer      
+bipolar trigger, 1.7 0.6, 20p, 32                    before no answer      now no answer      
+bipolar trigger, 2.3 1, 20p, 8                       before silent         now silent         off 1.8e-04 v(c1) first
+bipolar trigger, 2.3 1, 20p, 32                      before silent         now silent         off 5.5e-06 i(vdd) first
+set and reset, 0.5f, 10meg, 8                        before no answer      now no answer      
+set and reset, 0.5f, 10meg, 32                       before no answer      now no answer      
+set and reset, 0.5f, 100meg, 8                       before no answer      now no answer      
+set and reset, 0.5f, 100meg, 32                      before no answer      now no answer      
+set and reset, 5f, 10meg, 8                          before no answer      now no answer      
+set and reset, 5f, 10meg, 32                         before no answer      now no answer      
+set and reset, 5f, 100meg, 8                         before no answer      now no answer      
+set and reset, 5f, 100meg, 32                        before silent         now silent         off 3.0e-03 v(m1) first
+set and reset, 50f, 10meg, 8                         before no answer      now no answer      
+set and reset, 50f, 10meg, 32                        before no answer      now no answer      
+set and reset, 50f, 100meg, 8                        before no answer      now no answer      
+set and reset, 50f, 100meg, 32                       before told 0.3%      now told 0.3%      off 3.7e-03 v(m1) first
+divider, sine, 0.5f, 50meg, 8                        before no answer      now no answer      
+divider, sine, 0.5f, 50meg, 32                       before no answer      now no answer      
+divider, pulse, 0.5f, 50meg, 8                       before no answer      now no answer      
+divider, pulse, 0.5f, 50meg, 32                      before no answer      now no answer      
+divider, sine, 0.5f, 1g, 8                           before no answer      now no answer      
+divider, sine, 0.5f, 1g, 32                          before no answer      now no answer      
+divider, pulse, 0.5f, 1g, 8                          before no answer      now no answer      
+divider, pulse, 0.5f, 1g, 32                         before no answer      now no answer      
+divider, sine, 5f, 50meg, 8                          before no answer      now no answer      
+divider, sine, 5f, 50meg, 32                         before no answer      now no answer      
+divider, pulse, 5f, 50meg, 8                         before no answer      now no answer      
+divider, pulse, 5f, 50meg, 32                        before no answer      now no answer      
+divider, sine, 5f, 1g, 8                             before no answer      now no answer      
+divider, sine, 5f, 1g, 32                            before no answer      now no answer      
+divider, pulse, 5f, 1g, 8                            before no answer      now no answer      
+divider, pulse, 5f, 1g, 32                           before no answer      now no answer      
+divider of currents, 5f, 100meg, 1, 8                before told 74.5%     now told 74.5%     off 6.6e-01 v(m) mean, does not repeat after a period
+divider of currents, 5f, 100meg, 1, 32               before told 70.5%     now told 70.5%     off 6.6e-01 v(m) mean, does not repeat after a period
+divider of currents, 5f, 100meg, 1.001, 8            before told 78.0%     now told 78.0%     off 6.6e-01 v(m) mean, does not repeat after a period
+divider of currents, 5f, 100meg, 1.001, 32           before told 73.5%     now told 73.5%     off 6.6e-01 v(m) mean, does not repeat after a period
+divider of currents, 5f, 100meg, 1.02, 8             before told 82.2%     now told 82.2%     off 6.6e-01 v(m) mean, does not repeat after a period
+divider of currents, 5f, 100meg, 1.02, 32            before no answer      now no answer      
+divider of currents, 5f, 1g, 1, 8                    before silent         now silent         off 5.0e-01 v(qb) first, does not repeat after a period
+divider of currents, 5f, 1g, 1, 32                   before silent         now silent         off 5.0e-01 v(qb) first, does not repeat after a period
+divider of currents, 5f, 1g, 1.001, 8                before silent         now silent         off 5.0e-01 v(qb) first, does not repeat after a period
+divider of currents, 5f, 1g, 1.001, 32               before silent         now silent         off 5.0e-01 v(qb) first, does not repeat after a period
+divider of currents, 5f, 1g, 1.02, 8                 before silent         now silent         off 5.0e-01 v(qb) first, does not repeat after a period
+divider of currents, 5f, 1g, 1.02, 32                before silent         now silent         off 5.0e-01 v(qb) first, does not repeat after a period
+divider of currents, 5f, 5g, 1, 8                    before silent         now silent         off 5.2e-01 v(mb) first, does not repeat after a period
+divider of currents, 5f, 5g, 1, 32                   before silent         now silent         off 5.2e-01 v(mb) first, does not repeat after a period
+divider of currents, 5f, 5g, 1.001, 8                before silent         now silent         off 6.9e-01 v(mb) mean, does not repeat after a period
+divider of currents, 5f, 5g, 1.001, 32               before silent         now silent         off 6.9e-01 v(mb) mean, does not repeat after a period
+divider of currents, 5f, 5g, 1.02, 8                 before silent         now silent         off 5.7e-01 v(mb) mean, does not repeat after a period
+divider of currents, 5f, 5g, 1.02, 32                before silent         now silent         off 5.7e-01 v(mb) mean, does not repeat after a period
+divider of currents, 50f, 100meg, 1, 8               before told 55.5%     now told 55.5%     off 6.1e-01 v(q) first, does not repeat after a period
+divider of currents, 50f, 100meg, 1, 32              before told 56.3%     now told 56.3%     off 6.1e-01 v(q) first, does not repeat after a period
+divider of currents, 50f, 100meg, 1.001, 8           before told 66.1%     now told 66.1%     off 6.1e-01 v(q) first, does not repeat after a period
+divider of currents, 50f, 100meg, 1.001, 32          before told 63.8%     now told 63.8%     off 6.1e-01 v(q) first, does not repeat after a period
+divider of currents, 50f, 100meg, 1.02, 8            before told 70.9%     now told 70.9%     off 6.1e-01 v(q) first, does not repeat after a period
+divider of currents, 50f, 100meg, 1.02, 32           before no answer      now no answer      
+divider of currents, 50f, 1g, 1, 8                   before silent         now silent         off 4.5e-01 v(qb) first, does not repeat after a period
+divider of currents, 50f, 1g, 1, 32                  before silent         now silent         off 4.5e-01 v(qb) first, does not repeat after a period
+divider of currents, 50f, 1g, 1.001, 8               before silent         now silent         off 4.5e-01 v(qb) first, does not repeat after a period
+divider of currents, 50f, 1g, 1.001, 32              before silent         now silent         off 4.5e-01 v(qb) first, does not repeat after a period
+divider of currents, 50f, 1g, 1.02, 8                before silent         now silent         off 4.5e-01 v(qb) first, does not repeat after a period
+divider of currents, 50f, 1g, 1.02, 32               before silent         now silent         off 4.5e-01 v(qb) first, does not repeat after a period
+divider of currents, 50f, 5g, 1, 8                   before silent         now silent         off 1.3e+00 v(mb) mean, does not repeat after a period
+divider of currents, 50f, 5g, 1, 32                  before silent         now silent         off 1.3e+00 v(mb) mean, does not repeat after a period
+divider of currents, 50f, 5g, 1.001, 8               before silent         now silent         off 2.6e+00 v(mb) mean, does not repeat after a period
+divider of currents, 50f, 5g, 1.001, 32              before silent         now silent         off 2.6e+00 v(mb) mean, does not repeat after a period
+divider of currents, 50f, 5g, 1.02, 8                before silent         now silent         off 2.5e+00 v(m) mean, does not repeat after a period
+divider of currents, 50f, 5g, 1.02, 32               before silent         now silent         off 2.5e+00 v(m) mean, does not repeat after a period
+ring of 3 at rest, 1f, 100meg, 8                     before silent         now silent         off 1.9e+00 i(vdd) mean, does not repeat after a period
+ring of 3 at rest, 1f, 100meg, 32                    before silent         now silent         off 1.9e+00 i(vdd) mean, does not repeat after a period
+ring of 3, 1 uA, 1f, 100meg, 8                       before silent         now silent         off 2.5e+00 i(vdd) mean, does not repeat after a period
+ring of 3, 1 uA, 1f, 100meg, 32                      before silent         now silent         off 2.5e+00 i(vdd) mean, does not repeat after a period
+ring of 3 at rest, 1f, 1g, 8                         before silent         now silent         off 2.1e+00 i(vdd) mean, does not repeat after a period
+ring of 3 at rest, 1f, 1g, 32                        before silent         now silent         off 2.1e+00 i(vdd) mean, does not repeat after a period
+ring of 3, 1 uA, 1f, 1g, 8                           before silent         now silent         off 2.4e+00 i(vdd) mean, does not repeat after a period
+ring of 3, 1 uA, 1f, 1g, 32                          before silent         now silent         off 2.4e+00 i(vdd) mean, does not repeat after a period
+ring of 3 at rest, 1f, 7g, 8                         before silent         now silent         off 1.1e-02 v(n0) mean
+ring of 3 at rest, 1f, 7g, 32                        before silent         now silent         off 1.1e-02 v(n0) mean
+ring of 3, 1 uA, 1f, 7g, 8                           before silent         now silent         off 2.4e+00 v(n2) mean, does not repeat after a period
+ring of 3, 1 uA, 1f, 7g, 32                          before silent         now silent         off 2.4e+00 v(n2) mean, does not repeat after a period
+ring of 3 at rest, 20f, 100meg, 8                    before silent         now silent         off 1.3e+00 i(vdd) mean, does not repeat after a period
+ring of 3 at rest, 20f, 100meg, 32                   before silent         now silent         off 1.3e+00 i(vdd) mean, does not repeat after a period
+ring of 3, 1 uA, 20f, 100meg, 8                      before silent         now silent         off 1.7e+00 i(vdd) mean, does not repeat after a period
+ring of 3, 1 uA, 20f, 100meg, 32                     before silent         now silent         off 1.7e+00 i(vdd) mean, does not repeat after a period
+ring of 3 at rest, 20f, 1g, 8                        before silent         now silent         off 1.4e+00 i(vdd) mean, does not repeat after a period
+ring of 3 at rest, 20f, 1g, 32                       before silent         now silent         off 1.4e+00 i(vdd) mean, does not repeat after a period
+ring of 3, 1 uA, 20f, 1g, 8                          before silent         now silent         off 1.7e+00 i(vdd) mean, does not repeat after a period
+ring of 3, 1 uA, 20f, 1g, 32                         before silent         now silent         off 1.7e+00 i(vdd) mean, does not repeat after a period
+ring of 3 at rest, 20f, 7g, 8                        before silent         now silent         off 1.6e-02 v(n1) mean
+ring of 3 at rest, 20f, 7g, 32                       before silent         now silent         off 1.6e-02 v(n1) mean
+ring of 3, 1 uA, 20f, 7g, 8                          before silent         now silent         off 3.8e+00 v(n1) mean, does not repeat after a period
+ring of 3, 1 uA, 20f, 7g, 32                         before silent         now silent         off 3.8e+00 v(n1) mean, does not repeat after a period
+ring of 5 at rest, 1f, 100meg, 8                     before silent         now silent         off 1.2e+00 i(vdd) mean, does not repeat after a period
+ring of 5 at rest, 1f, 100meg, 32                    before silent         now silent         off 1.2e+00 i(vdd) mean, does not repeat after a period
+ring of 5, 1 uA, 1f, 100meg, 8                       before silent         now silent         off 2.6e+00 i(vdd) mean, does not repeat after a period
+ring of 5, 1 uA, 1f, 100meg, 32                      before silent         now silent         off 2.6e+00 i(vdd) mean, does not repeat after a period
+ring of 5 at rest, 1f, 1g, 8                         before silent         now silent         off 2.0e+00 i(vdd) mean, does not repeat after a period
+ring of 5 at rest, 1f, 1g, 32                        before silent         now silent         off 2.0e+00 i(vdd) mean, does not repeat after a period
+ring of 5, 1 uA, 1f, 1g, 8                           before silent         now silent         off 2.5e+00 i(vdd) mean, does not repeat after a period
+ring of 5, 1 uA, 1f, 1g, 32                          before silent         now silent         off 2.5e+00 i(vdd) mean, does not repeat after a period
+ring of 5 at rest, 1f, 7g, 8                         before silent         now silent         off 1.3e-02 v(n2) mean
+ring of 5 at rest, 1f, 7g, 32                        before silent         now silent         off 1.3e-02 v(n2) mean
+ring of 5, 1 uA, 1f, 7g, 8                           before silent         now silent         off 9.0e+00 v(n2) mean, does not repeat after a period
+ring of 5, 1 uA, 1f, 7g, 32                          before silent         now silent         off 9.0e+00 v(n2) mean, does not repeat after a period
+ring of 5 at rest, 20f, 100meg, 8                    before silent         now silent         off 1.4e+00 i(vdd) mean, does not repeat after a period
+ring of 5 at rest, 20f, 100meg, 32                   before silent         now silent         off 1.4e+00 i(vdd) mean, does not repeat after a period
+ring of 5, 1 uA, 20f, 100meg, 8                      before silent         now silent         off 1.7e+00 i(vdd) mean, does not repeat after a period
+ring of 5, 1 uA, 20f, 100meg, 32                     before silent         now silent         off 1.7e+00 i(vdd) mean, does not repeat after a period
+ring of 5 at rest, 20f, 1g, 8                        before silent         now silent         off 2.7e+00 v(n2) mean, does not repeat after a period
+ring of 5 at rest, 20f, 1g, 32                       before silent         now silent         off 2.7e+00 v(n2) mean, does not repeat after a period
+ring of 5, 1 uA, 20f, 1g, 8                          before silent         now silent         off 1.7e+00 i(vdd) mean, does not repeat after a period
+ring of 5, 1 uA, 20f, 1g, 32                         before silent         now silent         off 1.7e+00 i(vdd) mean, does not repeat after a period
+ring of 5 at rest, 20f, 7g, 8                        before silent         now silent         off 1.7e-02 v(n1) mean
+ring of 5 at rest, 20f, 7g, 32                       before silent         now silent         off 1.7e-02 v(n1) mean
+ring of 5, 1 uA, 20f, 7g, 8                          before silent         now silent         off 1.8e+01 v(n2) mean, does not repeat after a period
+ring of 5, 1 uA, 20f, 7g, 32                         before silent         now silent         off 1.8e+01 v(n2) mean, does not repeat after a period
+tank, 1uA, 1meg, 8                                   before silent         now silent         off 4.7e-03 i(l1) first, does not repeat after a period
+tank, 1uA, 1meg, 32                                  before silent         now silent         off 4.7e-03 i(l1) first, does not repeat after a period
+tank, 100uA, 1meg, 8                                 before silent         now silent         off 4.3e-03 i(l1) first, does not repeat after a period
+tank, 100uA, 1meg, 32                                before silent         now silent         off 4.3e-03 i(l1) first, does not repeat after a period
+tank, 10mA, 1meg, 8                                  before silent         now silent         off 3.4e-03 v(x) first, does not repeat after a period
+tank, 10mA, 1meg, 32                                 before silent         now silent         off 3.4e-03 v(x) first, does not repeat after a period
+tank, 1uA, 5meg, 8                                   before silent         now silent         off 5.0e-01 v(x) first
+tank, 1uA, 5meg, 32                                  before silent         now silent         off 5.0e-01 v(x) first
+tank, 100uA, 5meg, 8                                 before silent         now silent         off 5.0e-01 v(x) first
+tank, 100uA, 5meg, 32                                before silent         now silent         off 5.0e-01 v(x) first
+tank, 10mA, 5meg, 8                                  before silent         now silent         off 3.1e-05 i(l1) first
+tank, 10mA, 5meg, 32                                 before silent         now silent         off 3.1e-05 i(l1) first
+tank, 1uA, 5.03meg, 8                                before silent         now silent         off 5.0e-01 v(x) first
+tank, 1uA, 5.03meg, 32                               before silent         now silent         off 5.0e-01 v(x) first
+tank, 100uA, 5.03meg, 8                              before silent         now silent         off 5.1e-01 v(x) first
+tank, 100uA, 5.03meg, 32                             before silent         now silent         off 5.1e-01 v(x) first
+tank, 10mA, 5.03meg, 8                               before silent         now silent         off 5.0e-04 v(x) first
+tank, 10mA, 5.03meg, 32                              before silent         now silent         off 5.0e-04 v(x) first
+tank, 1uA, 20meg, 8                                  before silent         now silent         off 1.1e+00 v(x) mean, does not repeat after a period
+tank, 1uA, 20meg, 32                                 before silent         now silent         off 1.1e+00 v(x) mean, does not repeat after a period
+tank, 100uA, 20meg, 8                                before silent         now silent         off 1.2e+00 v(x) mean, does not repeat after a period
+tank, 100uA, 20meg, 32                               before silent         now silent         off 1.2e+00 v(x) mean, does not repeat after a period
+tank, 10mA, 20meg, 8                                 before silent         now silent         off 1.4e+00 v(x) mean, does not repeat after a period
+tank, 10mA, 20meg, 32                                before silent         now silent         off 1.4e+00 v(x) mean, does not repeat after a period
+BSIM4 switch on 20f, 8                               before told 14.2%     now told 14.2%     off 2.2e-01 v(x) first
+BSIM4 switch on 20f, 32                              before told 12.7%     now told 12.7%     off 1.6e-01 v(x) first
+BSIM4 switch on 20f, 64                              before told 4.3%      now told 4.3%      off 4.5e-02 v(x) first
+BSIM4 switch on 100f, 8                              before told 3.6%      now told 3.6%      off 5.5e-02 v(x) first
+BSIM4 switch on 100f, 32                             before told 4.6%      now told 4.6%      off 4.8e-02 v(x) first
+BSIM4 switch on 100f, 64                             before silent         now silent         off 1.2e-03 v(x) first
+BSIM4 switch on 1p, 8                                before told 0.8%      now told 0.8%      off 1.1e-02 v(x) first
+BSIM4 switch on 1p, 32                               before silent         now silent         off 4.7e-03 v(x) first
+BSIM4 switch on 1p, 64                               before silent         now silent         off 1.2e-03 v(x) first
+1 fF through 1 mS, 8                                 before told 36.0%     now told 36.0%     off 1.2e+00 v(x) first, does not repeat after a period
+1 fF through 1 mS, 32                                before told 35.7%     now told 35.7%     off 1.2e+00 v(x) first, does not repeat after a period
+1 fF through 1 mS, 64                                before told 33.6%     now told 33.6%     off 1.0e+00 v(x) first, does not repeat after a period
+1 pF through 1 mS, 8                                 before silent         now silent         off 4.8e-03 v(x) first
+1 pF through 1 mS, 32                                before silent         now silent         off 1.1e-03 v(x) first
+clocked pair, 8                                      before silent         now silent         off 1.1e-04 v(t) first
+clocked pair, 32                                     before silent         now silent         off 5.2e-06 v(t) first
+ring mixer, 8                                        before silent         now silent         off 3.9e-06 i(vs) first
+ring mixer, 32                                       before silent         now silent         off 2.0e-06 v(y) first
+switched capacitor, 8                                before silent         now silent         off 1.7e-06 i(vl) first
+switched capacitor, 32                               before silent         now silent         off 1.7e-06 v(lo) first
+rectifier, slow output, 8                            before silent         now silent         off 1.5e-02 v(o) mean
+rectifier, slow output, 32                           before silent         now silent         off 1.4e-02 v(o) mean
+rectifier, slow output, 64                           before silent         now silent         off 1.4e-02 v(o) mean
+linear, 8                                            before silent         now silent         off 2.0e-06 v(c) first
+linear, 32                                           before silent         now silent         off 2.0e-06 v(c) first
+linear, 5 ns of 1 us, 8                              before told 17.4%     now told 17.4%     off 1.7e-01 v(b) first
+linear, 5 ns of 1 us, 32                             before told 5.2%      now told 5.2%      off 8.8e-02 v(b) first
+linear, 5 ns of 1 us, 64                             before told 0.5%      now told 0.5%      off 4.7e-03 v(b) first
+linear, half of 1 us, RC of 10 us, 8                 before told 1.1%      now told 1.1%      off 3.2e-01 v(b) mean
+linear, half of 1 us, RC of 10 us, 32                before told 0.5%      now told 0.5%      off 9.7e-02 v(b) mean
+linear, half of 1 us, RC of 10 us, 64                before told 0.3%      now told 0.3%      off 8.9e-02 v(b) mean
+linear, ringing at Q 10, 8                           before told 0.4%      now told 0.4%      off 4.1e-03 v(a) mean
+linear, ringing at Q 10, 32                          before silent         now silent         off 8.7e-04 v(a) mean
+linear, ringing at Q 10, 64                          before silent         now silent         off 3.3e-04 v(a) mean
+limiter driven at twice the tone, 8                  before told 1.4%      now told 1.4%      off 1.5e-02 v(x) first, does not repeat after a period
+limiter driven at twice the tone, 32                 before told 0.7%      now told 0.7%      off 7.7e-03 v(x) first, does not repeat after a period
+Gilbert cell, 8                                      before silent         now silent         off 1.5e-06 i(vrn) first
+Gilbert cell, 32                                     before silent         now silent         off 1.5e-06 i(vrn) first
+LC oscillator, 8                                     before silent         now silent         an oscillator's own, by kept.py
+LC oscillator, 32                                    before silent         now silent         an oscillator's own, by kept.py
+corpus current_driven_rc, 4                          before silent         now silent         off 3.3e-06 v(out) first
+corpus dc_offset, 8                                  before silent         now silent         off 3.3e-06 v(out) first
+corpus diode_clipper, 32                             before silent         now silent         off 1.8e-06 v(out) first
+corpus diode_rectifier_rc, 32                        before silent         now silent         off 1.7e-06 v(a) first
+corpus fast_rc, 8                                    before silent         now silent         off 3.5e-06 v(out) first
+corpus lc_oscillator, 7                              before silent         now silent         an oscillator's own, by kept.py
+corpus negative_dc, 8                                before silent         now silent         off 3.3e-06 v(out) first
+corpus one_harmonic, 1                               before silent         now silent         off 3.3e-06 v(out) first
+corpus polynomial_2, 8                               before silent         now silent         off 1.7e-06 v(in) first
+corpus polynomial_3, 8                               before silent         now silent         off 1.7e-06 v(in) first
+corpus rc, 8                                         before silent         now silent         off 3.3e-06 v(out) first
+corpus rc_amplitude, 8                               before silent         now silent         off 1.6e-06 i(vin) first
+corpus ring_oscillator, 15                           before silent         now silent         an oscillator's own, by kept.py
+latch held           asked  24, no answer   0, main warns   0, this   0, both silent and over 1% off the transient  24, differs 0
+latch driven         asked  56, no answer  20, main warns  16, this  16, both silent and over 1% off the transient  20, differs 0
+Schmitt              asked 100, no answer  49, main warns  13, this  13, both silent and over 1% off the transient   4, differs 0
+hysteresis           asked  58, no answer  27, main warns  11, this  11, both silent and over 1% off the transient   2, differs 0
+memory               asked  12, no answer  10, main warns   1, this   1, both silent and over 1% off the transient   0, differs 0
+divider              asked  52, no answer  18, main warns  10, this  10, both silent and over 1% off the transient  24, differs 0
+oscillator at rest   asked  72, no answer   0, main warns   0, this   0, both silent and over 1% off the transient  62, differs 0
+P15                  asked  53, no answer   0, main warns  18, this  18, both silent and over 1% off the transient   3, differs 0
+
+Drawn at random, 8,000 circuits each, seeds 3 and 4: main against the branch
+8000 drawn, 4372 have an answer by main, 0 by one alone, 0 with other bytes; main warns of 1850; SILENT 0; warns where main does not 0; another sentence 123
+where both name a share: 918, apart by 0.0000 of it on the median, 0.003 at 95%, 0.613 at most
+8000 drawn, 4323 have an answer by main, 0 by one alone, 0 with other bytes; main warns of 1805; SILENT 0; warns where main does not 4; another sentence 139
+where both name a share: 881, apart by 0.0000 of it on the median, 0.002 at 95%, 0.176 at most
+('tanh 2172, 32', (False, False, [], False), (False, True, [], False), True)
+('cubic 2384, 4', (False, False, [], False), (False, True, [], False), True)
+('cubic 3539, 4', (False, False, [], False), (True, False, [68.7], False), True)
+('latch 6425, 16', (False, False, [], False), (False, True, [], False), True)
+
+The trial's forms (guesses.patch) on seed 3, before the limits went by the last point and before the way back: 'wave,line' is hb-known as it was researched, 'best6,best6' what is built
+8000 drawn, 0 refused, 4372 have an answer, 1850 told from the last point
+last,last              silent where told   0  told where silent   0  another sentence   0  iterations 1.000
+wave,line              silent where told   7  told where silent   3  another sentence 270  iterations 0.751
+best6,best6            silent where told   0  told where silent   3  another sentence 174  iterations 0.731
+silent with the wave:
+cubic 1410, 32 ['wave', 'line'] last: (False, True, [], 2557) this: (False, False, [0.00094897], 343)
+cubic 2302, 4 ['wave', 'line'] last: (False, True, [], 2315) this: (False, False, [0.00089929], 234)
+cubic 3186, 32 ['wave', 'line'] last: (False, True, [], 2534) this: (False, False, [0.0008327], 290)
+cubic 3234, 100 ['wave', 'line'] last: (False, True, [0.004475], 3017) this: (False, False, [0.0], 842)
+cubic 4463, 64 ['wave', 'line'] last: (False, True, [0.0037498], 2762) this: (False, False, [0.00095067], 561)
+cubic 7099, 100 ['wave', 'line'] last: (False, True, [], 3345) this: (False, False, [0.0008235], 864)
+cubic 7584, 4 ['wave', 'line'] last: (False, True, [], 2322) this: (False, False, [0.0], 185)
+
+The check's iterations by form on hb_amplifier_1000: last point 194, line 136, parabola 134, four points 110, five 87, six 87, seven 91; as many as foretold the last point best, up to four 111, five 86, six, seven and eight 80; the wave 71

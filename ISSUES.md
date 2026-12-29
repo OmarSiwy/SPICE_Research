@@ -13,6 +13,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **A `.tran` whose sources stand still leaves its right point** where a very small resistance ends on a very small capacitor: 1.3 V at 100 micro-ohm on 1 fF, 8 mV at 10 milliohm. The general "may drift" is said.
 - **`.option pivtol=1e-20 reltol=1e-9`** puts a floating gate at 0.428 V for 0.273 V.
 - **A floating gate of level 1, 2, 3, 6 or 9 with an oxide, where the slow rise of the sources comes nowhere:** its charge is then summed in one leap, 4.24 V for 4.38 beside a stage without any time (`b9 o 0 v=1.65-1.65*tanh(100*(v(x)-1.2))`). The general "no DC current reaches" is said (C14).
+- **A `.hb` that solves its equations on a period that does not last,** and says nothing: the run in time that checks it is one period long and starts on it. Latches held at their middle, with a drive that ought to tip them too; a divider by two of steered currents at 1 and 5 GHz (at 100 MHz it is told); rings and tanks at rest beside a small source. 130 of 427 answers of `research/balance-next/fooled.py` (29 December; the list is made of such circuits). The multipliers of the period would say it, which `.pss` has and `.hb` has not.
 
 ## Ours: no answer, and said so
 

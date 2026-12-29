@@ -12,6 +12,7 @@
 //!
 //! Contents:
 //! - `pub const Flow`: one period of the trapezoid and how its end moves with its start, a lane batch (`flow.zig`).
+//! - `pub const ahead`: the next point of a run by its last ones (`ahead.zig`).
 //! - `pub const Balance`, `pub const BalanceResult`, `pub const Hold`: harmonic balance of one query (`balance.zig`).
 //! - `pub const Eights`, `pub const Rows`: its harmonics' factors, eight in each, and a matrix by rows (`eights.zig`, `rows.zig`).
 //! - `pub const Conversion`, `pub const Direction`, `pub const samplesOf`: the conversion matrix of an orbit, for PAC and PNOISE (`conversion.zig`, `march.zig`).
@@ -20,6 +21,8 @@
 
 /// One period of the shooting flow.
 pub const Flow = @import("flow.zig").Flow;
+/// The next point of a run by its last ones.
+pub const ahead = @import("ahead.zig");
 /// Harmonic balance of one query.
 pub const Balance = @import("balance.zig").Balance;
 /// What one harmonic-balance solve reached.
