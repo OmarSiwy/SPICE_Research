@@ -54,3 +54,18 @@ All instructions there and on `layout_rw`, over those without refills: 4 makings
 5. Holds: rms and worst 1.0000 on each of sixteen circuits, 24 pairs each, among them two memories, `sram_10k` ten- and thirtyfold. The two arms differ by 3e-9 to 5e-7 V, looked at on three, where the error is millivolts. `layout_rw`: kept and today's lie under 0.01 uV apart at all 37 saved nodes and have the same points, so its careful run was begun and stopped: it could tell nothing.
 6. Holds: 87 lines net.
 The chain at eight 334.3 to 291.2 G, 1.15 times; over one core of its own 3.02, over main's before both changes 3.4. The ledger against 321b26e5: one line of 120 red, `logic_10k_mos1.tran`, 1.8% fewer instructions and other bytes, as meant.
+
+## own-awake, 29 December 2026, 15:55, before its code
+
+**Why a millisecond.** `flag.Patience` pauses for 32 polls, then yields between polls, then sleeps after 1 ms: "past the longest serial stretch between two parallel ones of a time step, and far under a wasted second" (`src/exec/flag.zig`; D-A2, D-F5; OPTIMIZATIONS "Awake team with patience"). The yields are for a host whose cores have other work: round 5 measured 8 to 40 ms a barrier for a spin that never yields where threads outnumber cores.
+More workers than the process may use sleep at once (`Pool.awake`). The sleep after 1 ms is for a pool with nothing to do. None of this is touched: only a wait inside a held solve, where the other is at work, goes on yielding for 20 ms before it sleeps. Worker 0's sweeps are 1.5 to 3 ms on `layout_rw`; twenty hold for a circuit ten times as large.
+
+**The line** (the lead's).
+1. On a full machine, eight workers: `layout_rw` no more than 1.02 of the time without it, in turns. And four workers on four cores that four spinning programs share: no more than 1.02.
+2. By the quiet clock, `layout_rw` at eight at most 0.95. The lead's slot.
+3. The same bytes; one worker the same instructions, for it never waits.
+4. At most 12 lines.
+
+## held-window, 29 December 2026, 15:55, before its code
+
+The rows of the held solve's matrix are sorted by length inside 1,024 and not 64 (`slices.window`). **The line:** the same bytes everywhere; one worker's instructions at most 1.000 on the six other circuits and 0.99 on `layout_rw`; the ledger red only for fewer.
