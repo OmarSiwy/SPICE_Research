@@ -543,6 +543,8 @@ test "the noise of a transient at its moments, and what it leaves out is told" {
         const want = @sqrt(1.380649e-23 * 300.15 / 1e-12 * -std.math.expm1(-2 * time / 1e-9));
         try testing.expectApproxEqRel(want, (try at(result, "onoise", point)).re, 1e-3);
     }
+    // Three thirds of 20 ns are one rounding more than 20 ns, where the transient has no point.
+    try testing.expectEqual(3, (try answer(arena.allocator(), "end\nr1 out 0 1k\nc1 out 0 1p\n.tran 10p 20n\n.trannoise v(out) points=3\n")).results[1].npoints);
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
     _ = try answerWith(arena.allocator(), &notes, "told\n.model n nmos level=1 vto=0.5 kp=200u kf=1e-24\nv1 g 0 sin(1 0.1 1meg)\nvd d 0 1\nr1 d o 1k\nm1 o g 0 0 n w=1u l=1u\nc1 o 0 1p\n.pnoise v(o) v1 lin 1 1k 1k 1meg\n");

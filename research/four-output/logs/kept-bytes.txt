@@ -1,0 +1,4 @@
+no answer 242
+same, all columns 208
+same, fewer columns 12
+same, fewer columns without a file 74

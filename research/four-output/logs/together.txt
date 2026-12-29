@@ -1,0 +1,14 @@
+the truth is sure to 4.1e-08
+ 200 steps, today                      8.99 G, 1.000; error by the lines 1.89e-04, by the bend 1.06e-05; distortion 38.1055 and 38.1173%
+ 200 steps, one evaluation             5.34 G, 0.594; error by the lines 1.89e-04, by the bend 1.06e-05; distortion 38.1054 and 38.1173%
+ 200 steps, and the parabola           4.98 G, 0.554; error by the lines 1.89e-04, by the bend 1.06e-05; distortion 38.1054 and 38.1173%
+ 200 steps, and the period's guess     5.22 G, 0.580; error by the lines 1.89e-04, by the bend 1.06e-05; distortion 38.1054 and 38.1173%
+ 100 steps, today                      4.57 G, 0.508; error by the lines 6.99e-04, by the bend 4.37e-05; distortion 38.0734 and 38.1170%
+ 100 steps, one evaluation             4.39 G, 0.488; error by the lines 7.00e-04, by the bend 4.40e-05; distortion 38.0734 and 38.1170%
+ 100 steps, and the parabola           2.65 G, 0.294; error by the lines 6.99e-04, by the bend 4.37e-05; distortion 38.0734 and 38.1170%
+ 100 steps, and the period's guess     3.01 G, 0.335; error by the lines 7.00e-04, by the bend 4.37e-05; distortion 38.0734 and 38.1170%
+  50 steps, today                      2.37 G, 0.263; error by the lines 2.43e-03, by the bend 1.91e-04; distortion 37.9649 and 38.1142%
+  50 steps, one evaluation             2.30 G, 0.256; error by the lines 2.43e-03, by the bend 1.91e-04; distortion 37.9649 and 38.1142%
+  50 steps, and the parabola           2.10 G, 0.234; error by the lines 2.43e-03, by the bend 1.91e-04; distortion 37.9649 and 38.1142%
+  50 steps, and the period's guess     1.59 G, 0.177; error by the lines 2.43e-03, by the bend 1.91e-04; distortion 37.9649 and 38.1142%
+distortion of the truth 38.1173%

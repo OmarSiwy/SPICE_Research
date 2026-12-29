@@ -171,6 +171,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     var calibration = advise.borrowed;
     {
         const began: std.Io.Timestamp = .now(io, .awake);
+        deck.crew = @min(4, arguments.threads orelse 4, exec.coresAllowed(io));
+        defer deck.crew = 1; // the runs build side by side
         deck.ahead = try deck.build(if (arguments.checks) gpa else frontend.aheadIn(&memory, passes), &readers, notes, &advise.borrowed.machine, passes[0]);
         const building = @as(f64, @floatFromInt(began.untilNow(io, .awake).nanoseconds)) * 1e-9;
         const job = &deck.ahead.?;

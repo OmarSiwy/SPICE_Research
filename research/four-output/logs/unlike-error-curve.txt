@@ -1,0 +1,5 @@
+amplifier, 600 unlike, 0.1 V       rms 1.0000 +- 0.0000 of 0.0007 mV; worst 1.0000 +- 0.0000 of 0.0207 mV; steps, refused, iterations, evaluations [1007, 0, 2014, 1144885] and [1007, 0, 1153, 596629]
+amplifier, 600 unlike, 0.4 V       rms 1.0000 +- 0.0000 of 0.0152 mV; worst 1.0000 +- 0.0000 of 0.0748 mV; steps, refused, iterations, evaluations [1007, 0, 2024, 1206413] and [1007, 0, 1364, 728390]
+amplifier, 600 unlike, 50 steps    rms 1.0000 +- 0.0000 of 0.0034 mV; worst 1.0000 +- 0.0000 of 0.0296 mV; steps, refused, iterations, evaluations [257, 0, 554, 307929] and [257, 0, 474, 276983]
+Gilbert cells, 100 unlike          rms 1.0001 +- 0.0000 of 0.0074 mV; worst 0.9986 +- 0.0000 of 0.0441 mV; steps, refused, iterations, evaluations [1007, 0, 2092, 1284078] and [1007, 0, 1308, 730807]
+clock tree, 1,000 unlike           rms 1.0000 +- 0.0000 of 0.7824 mV; worst 1.0000 +- 0.0000 of 2.8158 mV; steps, refused, iterations, evaluations [265, 0, 569, 310647] and [265, 0, 506, 269069]

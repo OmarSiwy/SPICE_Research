@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Flags = struct`: where a batch's elements report, and which lane each is.
-//! - `pub fn mark(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]const f64, first: usize, end: usize) void`
+//! - `pub inline fn mark(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]const f64, first: usize, end: usize) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -23,19 +23,20 @@ pub const Flags = struct {
     unknown_count: u8,
 };
 
-/// Elements compared at a time.
-const width = 8;
+/// Elements compared at a time, and what is left over by fours: a batch of a few transistors has no eight.
+const widths = .{ 8, 4 };
 
 /// Sets the flag of every lane that has an element in `first .. end` whose
 /// point, over its unknowns' columns, is not its iterate; a terminal that
 /// rounding alone moved (`rebuilt`) has not moved. Safe beside itself on
-/// other elements: a flag is stored atomically. Allocates nothing.
+/// other elements: a flag is stored atomically. Inline, for most batches of a small circuit are one element, and a call is as long as
+/// what it does for that. Allocates nothing.
 /// Asserts that there is a lane and an unknown.
-pub fn mark(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]const f64, first: usize, end: usize) void {
+pub inline fn mark(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]const f64, first: usize, end: usize) void {
     assert(flags.lanes.len >= 1);
     assert(flags.unknown_count >= 1);
     var element = first;
-    while (element + width <= end) : (element += width) {
+    inline for (widths) |width| while (element + width <= end) : (element += width) {
         const V = @Vector(width, f64);
         var differ: @Vector(width, bool) = @splat(false);
         for (iterate[0..flags.unknown_count], point[0..flags.unknown_count]) |at, evaluated| {
@@ -44,7 +45,7 @@ pub fn mark(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]con
         }
         if (!@reduce(.Or, differ)) continue;
         for (element..element + width) |one| markOne(flags, iterate, point, one);
-    }
+    };
     while (element < end) : (element += 1) markOne(flags, iterate, point, element);
 }
 

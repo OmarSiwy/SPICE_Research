@@ -11,6 +11,7 @@
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
 //!     - `pub const unblocked`: a batch without blocks.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
+//!     - `pub fn withCards(layout: Layout, memory: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
 //!     - `pub fn closeInner(layout: *Layout, circuit: *const Circuit, replays: bool) Allocator.Error!void`
 //!     - `pub fn opened(layout: Layout) Layout`
 //!     - `pub fn closedOf(layout: Layout, index: usize) ?*const Blocked`
@@ -192,6 +193,19 @@ pub const Layout = struct {
         };
     }
 
+    /// The layout for `circuit`, which has other cards than its own and the same shape (`run.Kept.holds`): what its batches of several cards
+    /// differ in is made anew. That lives in `memory`, all else is the layout's, which must outlive it; it is never to be freed by `deinit`.
+    pub fn withCards(layout: Layout, memory: Allocator, circuit: *const Circuit) Allocator.Error!Layout {
+        assert(circuit.batches.len == layout.staged.len);
+        var other = layout;
+        const staged = try memory.dupe(Staged, layout.staged);
+        for (staged, circuit.batches) |*own, batch| if (own.mixture != null) {
+            own.mixture = try staged_file.mixtureOf(memory, batch);
+        };
+        other.staged = staged;
+        return other;
+    }
+
     /// Has every batch of `closed_least` or more whose kernel has inner nodes closed over them, and of any size whose model
     /// replays where the session's transients do (`replays`), for a
     /// session whose assemblies all read the matrix without them: its stages
@@ -324,7 +338,7 @@ pub const Stage = struct {
     /// one batch behind the other those of `shares`.
     columns: [][*]f64,
     share_columns: [][*]f64,
-    /// What each batch runs of the last shared run, and whose run that was.
+    /// What each part of a batch runs of the last shared run, and whose run that was.
     shares: []kernel.library.Run,
     shared: Shared = .{},
     /// Replay's planes, when the lane batch keeps linear models on a budget (`replay`).
@@ -374,13 +388,13 @@ pub const Stage = struct {
         var needed: usize = 0;
         for (circuit.batches) |batch| {
             most = @max(most, columnsNeeded(batch));
-            needed += columnsNeeded(batch);
+            needed += columnsNeeded(batch) * batch.parts.len;
         }
         const columns = try gpa.alloc([*]f64, most);
         errdefer gpa.free(columns);
         const share_columns = try gpa.alloc([*]f64, needed);
         errdefer gpa.free(share_columns);
-        const shares = try gpa.alloc(kernel.library.Run, circuit.batches.len);
+        const shares = try gpa.alloc(kernel.library.Run, circuit.parts.len);
         errdefer gpa.free(shares);
         const junction_lanes = try gpa.alloc(bool, lane_count);
         errdefer gpa.free(junction_lanes);
