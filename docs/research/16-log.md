@@ -84,6 +84,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | out: a ladder of harmonics for every circuit | 1.02 of the evaluations on the median; 0.26 to 0.45 on amplifiers up to 0.1 V | hb-ladder |
 | measured: where `.hb` on 1,000 to 100,000 devices goes, and why ESpice is as fast | 450 evaluations a transistor for its 120: 65 samples for 30, and a check of 190 that it has not; it is right to 2.9e-7 of the swing there | `research/balance-next`, `logs/phases-today.txt` |
 | open: samples that grow with Newton's rounds, the last residual the check | 100,000 devices 4.50 to 0.89 s with all trials, 3.09 to 0.48 on eight threads; 395 of 664 circuits take it, none lost | hb-grow, `research/balance-next` |
+| decided: hb-grow waits for the owner, and never takes a count of harmonics from a run in time | US 9,507,894 and 8,131,521 laid beside it claim by claim; oscillators, counts by node and several tones left out as well | hb-grow, [14](14-references-and-patents.md) |
+| seen: a patent near the march that is built | US 8,209,154, active to 2030: phase noise, a choice between solutions preconditioned in time and by frequency | hb-march, [14](14-references-and-patents.md) |
 | open: SS14's cut for a balance | the same bytes; 0.84 of the run at 100,000 devices on one thread, 0.70 on eight; at 10,000 0.94, over its line | hb-order, `logs/alone.txt` |
 | open: the first round of a balance evaluated once, its check begun at the found wave | the same bytes on 64 decks; 0.71 of the evaluations on the median; the check 0.66 for a line of 0.6 | hb-once, hb-known |
 | measured: every loop of a balance on eight workers | a quarter of the instructions with the first, and 1.8 times in time for a line of 4: memory | hb-owner, `logs/alone.txt` |

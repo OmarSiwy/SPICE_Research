@@ -237,6 +237,8 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 
 ### hb-march The march behind the mean inside harmonic balance's Newton: TAKEN
 
+**2026-12-28, evening: a patent seen near it after it was built.** US 8,209,154 B2 (Synopsys, Bouaricha), shown active to 2030-03-11; all 21 claims read. It claims, for the phase noise of a circuit, a series of systems preconditioned in time and a series preconditioned by frequency, each with its approximate solutions, and a choice between the two (claims 9 to 14: by stalls or divergence of the residual). Here one flexible GMRES applies the mean and then the march to every vector, and combines all of them; the march is taken in by a count of steps, and a balance that does not end is begun again without it (P18). `.pnoise` uses both from its first step. Nothing concluded: for the owner.
+
 **2026-12-28, built** (DECISIONS P18), one body with `.pac`'s, and a way back that the patch below had not. The 64 decks showed no answer lost; the same circuits at other numbers of harmonics did: the BSIM4 switch on 20 fF had none at 24 and at nine counts from 32 to 69. A balance that does not end with the march is begun again without it. 0.38 of the instructions on the median of the 25 decks that take it (the patch's 0.28 was over the 21 hardest). Segments not built: the march is a tenth of a step.
 
 - **What it is.** r3-S7 for `.hb` itself: `(G_n + C_n / h) p_n = r_n + C_(n-1) p_(n-1) / h` behind the mean, from the 13th step of a round on and in every round after. Real matrices, the samples the lanes of one factor on the mean's order.
@@ -259,7 +261,7 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 
 ### hb-ladder A ladder of harmonics: DISCARDED (as a rule for every circuit)
 
-**2026-12-28, evening.** There is a rule that knows when: the last harmonics of the second round on 17 samples, and their rate. With it, and with one round on the finer samples in place of a level solved to its end, it is [hb-grow](#hb-grow-samples-that-grow-with-newtons-rounds-the-last-residual-the-check-taken-build-now): 0.19 of the evaluations on 395 of 664 circuits, the others with their bytes.
+**2026-12-28, evening.** There is a rule that knows when: the last harmonics of the second round on 17 samples, and their rate. With it, and with one round on the finer samples in place of a level solved to its end, it is [hb-grow](#hb-grow-samples-that-grow-with-newtons-rounds-the-last-residual-the-check-open-the-owner-decides-patents-lie-near): 0.19 of the evaluations on 395 of 664 circuits, the others with their bytes.
 
 - **What it is.** 8, 16, 32 harmonics, each from the answer before; it ends where doubling moved nothing by 1e-6 of its swing and the last quarter of the harmonics is under 1e-5 of it, and then P15's run in time is not needed, for the doubling has asked the same.
 - **Reasoning.** An amplifier asked for 7 harmonics is solved with 32: 260 evaluations a transistor and 194 for the check. With the ladder 199 in all, 84 at a tenth of the drive.
@@ -365,20 +367,42 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Independent in it.** Nothing: a chain of steps, shorter. What it leaves is judged on a card as the transient is.
 - **A patent to read beside it before it is built,** by the rule of chapter 14: US 9,507,894 (Cadence), shown "Active", expiring 2034-07-08, on 28 December 2026. Its claims 1, 11 and 22 have: a transient on a periodic input; a steady state found on the output wave; *then one period more*; the power of that period in time and by frequency; the harmonic at which the two meet, for a harmonic balance after it. Claims 6 and 8 find the steady state by three amplitudes of three adjacent periods. Ours compares the state at two instants, runs no further period and seeks no number of harmonics. No conclusion is drawn here.
 - **Evidence.** measured. `settled.py`, `stops.py`, `logs/settled-*.txt`, `logs/stops.txt`, `KILL.md` line C (missed by one circuit, and why).
-### hb-grow Samples that grow with Newton's rounds, the last residual the check: TAKEN (build now)
+### hb-grow Samples that grow with Newton's rounds, the last residual the check: OPEN (the owner decides, patents lie near)
 
 - **What it is.** hb-ladder with a rule. From the operating point: one evaluation; rounds of 17 samples until what the next step would move is under 1e-4 of a swing; then one round on 33 samples, to which nothing was fitted. How far that round moves the wave is the error of what was found, so it is the check too, and no run in time follows. Where 17 samples are too few by a little (the 7th and 8th harmonic between 3e-3 and 1e-1 of the swing), one round on 33 decides by the rate from there to the 16th, and the last round is on 65. A source with corners is never tried. Anything else goes today's way, from its beginning.
 - **Reasoning.** On the public suite's `hb_amplifier_*`, at any size, today takes 450 evaluations a transistor: four rounds of 65 samples and 190 in the check. Harmonics there fall to 1e-5 of the swing at the 8th, 1e-7 at the 16th, 1e-13 at the 32nd. ESpice takes 120 (four evaluations of 30 samples, read in `src/analysis/pss/mhb_newton.zig` at 9578555, no line taken): it carries the 7 harmonics asked for, checks nothing, uses one thread, and is right to 2.9e-7 of the swing on the deck of 1,000 without a way to know it. That is why it is as fast at 100,000 devices.
 - **Measured,** 28 December 2026. 68 evaluations. With hb-once, hb-order and hb-owner, alone on the machine, against main 7cb4ef76: 100,000 devices 4.50 to 0.89 s on one thread, 3.07 to 0.54 on four, 3.09 to 0.48 on eight, 1,460 to 1,008 MB; 10,000 devices 378 to 88 ms, 249 to 53, 250 to 51; all transistors unlike 577 to 121, 338 to 79, 336 to 73.
 - **Right?** 10 of the 64 decks of `research/balance` take the short way, at 0.19 of the evaluations on their median and 0.35 at most, 0.31 of the instructions; all end within 9.1e-9 of a swing of the equations solved with twice the harmonics and `reltol` 1e-9. The other 54 keep their bytes. **Those 64 decks have hidden lost answers before (hb-march), so 600 more circuits were drawn:** 385 take it at 0.194 of the evaluations, none lost, none over 1e-6 further off than today, none silent where today warned; 215 keep their bytes. `kept.py` prints the same lines to the digit.
 - **Lines missed.** A deck that tries in vain was to pay 1.02 of its instructions: 1.093 at most, on circuits of 9 to 110 M; its evaluations are never more than today's, for hb-once saves more than the try costs. Memory was to be 0.6: 0.79 while both levels stood, 0.69 with the low one given back first.
-- **To settle when building.** `.pac` and `.hbnoise` about such a period have 33 samples where they had 65: 0.31 to 0.41 of the instructions on amplifiers and a switched capacitor, their columns within 3.1e-7; a Gilbert cell's `.pac` 6.1e-6 (`logs/about-a-period.txt`). Either that is taken, or the wave is widened to the samples asked. The published wave has fewer points too.
+- **To settle when building.** `.pac` and `.hbnoise` about such a period have 33 samples where they had 65: 0.31 to 0.41 of the instructions on amplifiers and a switched capacitor, their columns within 3.1e-7; a Gilbert cell's `.pac` 6.1e-6 (`logs/about-a-period.txt`). Either that is taken, or the wave is widened to the samples asked. The lead, 28 December: widened where a small signal follows in the deck, if that costs under a tenth of the balance; else taken. The published wave has fewer points too.
 - **Independent.** Within a round every sample of every device and every unknown: lanes, cores, a card. The rounds wait: four or five. For a card the larger gain is the check that goes, a chain of 190 iterations.
 - **Published before.** The number of harmonics raised during an analysis until the spectrum stands: Tinttunen, Dautbegovic, Karanko, ICESTARS D2.12, 2010 (read; no numbers for it).
-- **Assumed.** One tone. Several tones on a lattice of fewer points is an active patent's ([14](../14-references-and-patents.md)).
+- **Assumed.** One tone, a driven circuit.
+- **Patents to read beside it,** by the rule of [chapter 14](../14-references-and-patents.md): all claims read on Google Patents on 28 December 2026, set side by side, nothing concluded; the owner decides.
+
+| US 9,507,894 B1 (Cadence, Lai and Wang), shown active to 2034-07-08; claims 1, 11, 22 | hb-grow |
+|---|---|
+| a transient of the circuit under a periodic input, period after period | none: it starts at the operating point, and every round is a balance |
+| a steady state found on the transient's output (claims 6, 8, 9, 14 to 16: by the amplitudes of three periods, to 1 or 3%) | none looked for |
+| one period more, run once that state is found | none run |
+| from that period a power in time and a power by frequency (claims 5, 20, 26: an integral, and a Fourier sum to the i-th harmonic) | neither. Read are the last harmonics of Newton's iterate over its swing, their rate, and the step of a round on finer samples |
+| the harmonic at which the two powers meet, node by node (4, 19, 25), as the count for a balance behind it (2, 23) | the count is a quarter, a half or all of today's, which the card gives; one for all nodes; settled inside the balance |
+| oscillators too (7, 9, 13, 27) | driven circuits alone |
+
+| US 8,131,521 B1 (AWR-APLAC, now Cadence; Karanko and Tinttunen of ICESTARS D2.12, Virtanen), shown active to 2029-12-24; claims 1, 21 | hb-grow |
+|---|---|
+| blocks of the circuit identified by the program, some of them selected | no blocks |
+| one set of frequencies for a first block and another for a second, the equations solved for both | one set for all unknowns at any moment; between levels it changes for all |
+| claim 13: the blocks selected by an error estimate during an iteration; 14, 30: by oversampling; 20: a block's harmonics by an estimate of how the equations' error would fall | an error estimate during an iteration chooses the level for the whole circuit |
+
+- **Expired, as shown:** US 5,666,367 (Hewlett-Packard, filed 1996): in each iteration a subset of the frequencies at each node, chosen by the size of the residual there, is solved for; all of them where the error stops falling. US 5,808,915, the same inventor: only a part of the Jacobian's spectra stored. ICESTARS D2.12 itself is a published report, not a claim.
+- **Forms left out for this,** in a trial and in a build: (1) any count of harmonics or samples taken from a run in time, that of P15's check above all: the check says that a period is not kept, names the count it was asked with, and chooses none; hb-known changes where its steps begin and nothing else. (2) Oscillators, whose balance starts from a period in time: the short way is not tried there. (3) Harmonics of different number by node or block (hb-nodes, closed for its own reasons). (4) Several tones on a lattice.
+- **Not looked at:** the inventors' other patents, for the list we found refuses automated reading; for Dautbegovic, Dong, Li and Pileggi a title search found none. No clearance search was made.
 - **Evidence.** measured, `research/balance-next/logs/`; the code is `trials.patch`, `HB_GROW=1`.
 
 ### hb-once One evaluation for the first round of a balance: TAKEN (build now)
+
+**2026-12-28, evening.** It stands without hb-grow, and chooses no count of harmonics.
 
 - **What it is.** Every sample of a driven balance starts at the operating point, so the first round evaluates one point 65 times. Once, and its cells given to all samples.
 - **Reasoning.** It answers "start from the small signal": the first round is that already, one Krylov step on the exact matrix.

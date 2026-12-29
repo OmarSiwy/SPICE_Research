@@ -60,3 +60,5 @@ factor and solve take at most 0.7 of their time in B, and `hb_amplifier_100000` 
 
 **The files.** `trials.patch` applies to main 7cb4ef76 and holds everything, with counters: A without a switch, `HB_ONCE`, `HB_KNOWN`, `HB_GROW`, `HB_CREW`, `HB_EIGHTS` = 1 for the others. `growth.py` judges on the 64 decks, `drawn.py` on circuits drawn at random, `about.py` small signals, `ticks.py` times phases, `whole.py` whole runs.
 The bytes with `HB_CREW` are its own: sums in blocks.
+
+**Later that evening.** hb-grow waits for the owner: two active patents lie near, claim by claim in its verdict. No form of it takes a count from a run in time, and none is to. A, C, D and E choose no count of harmonics.
