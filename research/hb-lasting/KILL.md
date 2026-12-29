@@ -105,3 +105,19 @@ Of 4,000 maps with one value over one 134 passed so (`early.py`), and 30 of 600 
 
 None of the blocks in blocks that were drawn folds: their lines hear each other both ways, and they run whole. With lines that only listen they do, three deep, some 214 elements as 22, and say what `fold=0` says, told and lasting (`judge.py arrays`, the named ones).
 Line 1 to 5 of the first part, on the last program: 136 of 139; 195 of 204 with the same nine and the same ring; 0 of 187 decks; `.pss` 64 of 67 and 0 of 72; the same bytes at 1 and 4 threads. 0.010 on the median as before; at most 0.70 whole, over once only as the table above says.
+
+# The price on large circuits, and equal parts in few lines, 29 December 2026: the lines, before the program
+
+The lead's word: at 100,000 devices the check takes back of `.hb` what `hb-once`, `hb-order` and `hb-known` had won, and equal parts may cost 80 lines and a fiftieth of a folded run. Counted on 58833a51: 0.09 to 0.12 of the instructions of `hb_amplifier_*` with `fold=0`, some 1.1 to 1.26 of the time by disturbed clocks, 190 MB more; folded 1.32 of the whole command, a walk of 107 M instructions.
+
+**What is tried first: nothing is looked at where nothing can grow.** The lead's cut by strong components does not part these circuits: 100,000 transistors hang between one mesh of wires and another, and their own capacitance from drain to gate closes every loop, so all is one block. What parts them is what the block is made of.
+The mean `G` and `C` that the balance ends with are read once. Two unknowns that hear each other alike, by a conductance or a capacitance below zero off the diagonal, are one mesh, and a mesh with nothing below zero to ground gives no energy. An entry of `G` whose mirror is nothing is a transistor that hears its gate: one way, from mesh to mesh. Where these ways go round nowhere, a push can only run down them, and the way back through such a transistor's own capacitance adds to its gate's mesh what a capacitance and a conductance above zero add.
+Anything else is looked at as before: a mesh that hears itself through a transistor, two unknowns that hear each other unlike (a transistor whose source moves, a feedback resistor), a conductance below zero, a coil, a controlled source with a current of its own.
+*Proved* only for a chain of stages with constant values; so it is held against the look itself.
+
+**Equal parts in few lines.** Whether the copies lie in each other is asked only where something can grow, on the whole circuit's own tables, once: the copies are taken in the order they are told, and each element's nodes have to belong to one copy of the finest of them. Where that holds, each size of class held at rest is a way for whole copies to part (as before), and all ways are covered; where not, the note.
+
+1. `hb_amplifier_10000` and `_100000` with `fold=0`, and their unlike twins: at most 1.04 of main's instructions, and of its time on one thread and on four, alone by `timed.sh` with a second copy of main beside it within 1.01; at most 1.03 of its peak.
+2. Every warning of the lists (`list`, `drawn 2912`, `pss`, `hidden 2914`, the named arrays) as on 58833a51, its growth to 1%; a warning of equal parts may give way to the note on a grid. The 236 decks: no byte, no new word.
+3. The rule is right: of 600 circuits drawn with **seed 2915** (`judge.py oneway`), transistors with their sources on a rail between random meshes of resistors and capacitors, each with a size and a drive of its own, some with a way back, whatever 58833a51 finds growing is found as before, no exception.
+4. Equal parts: at most 80 lines of `src/` in all, and at most a fiftieth of the instructions of the folded run of `hb_amplifier_100000`, which has no note.
