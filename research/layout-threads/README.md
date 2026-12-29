@@ -59,9 +59,35 @@ There is no operating point to speak of: the deck starts from given voltages. Re
 | a wider tree by another order | | | HF7's trial stands: 5 to 25% more entries on one core, no gain at 2 to 16 parts. The sixteen parts here hold 79% of the making's work, the fullest 1.19 times their mean; the rest is the nodes above them |
 | the held matrix filled by workers (row 16 of `parallel/RULE.md`) | 1.05 of 530 | 1.002 | not worth it here |
 
-**What counts do not say: memory.** On quiet clocks of before (`docs/paper/results.md`) the run took 195.5, 140.9 and 131.9 s on one, four and eight. By the chain it should have been 118 and 105: some 25 s at either are waiting, meetings and memory, and they lie in the parts that are shared already.
-If they stay as they are, `own-tree` brings 131.9 s to some 60: **3.3 times over one core, not four.** Which region they lie in needs the quiet machine.
-A direction reads some 29 MB (own factor 8.9, matrix 8.3, vectors 12, by arithmetic), over one L3 of 16 MB and under two; so eight cores may do better there than counts say, or four worse.
+## In seconds
+
+Counts leave out memory and meetings, but quiet clocks can be read by them. Two rates, seconds a G instruction of what the first thread does alone and of the shared runs' chain, fitted by least squares (`seconds.py`):
+
+| Machine | Alone | Shared | Told and read |
+|---|---|---|---|
+| Ryzen 9 3950X (`docs/paper/results.md`): 1, 4, 8 workers | 0.267 | 0.140 | 195, 141, 132 s for 195.5, 140.9, 131.9 |
+| the lead's, 29 December: 1 worker; 8 at the deck's longest step, at half of it, at 1/500 of the run | 0.304 | 0.345 | 321, 163, 152, 106 s for 319, 163, 156, 105 |
+
+So the shared parts lose hardly anything, and on the Ryzen the serial part is dearer than its count says: some 120 of the 132 s on eight. By these rates `own-tree` takes 33 s there, **5.9 times one core**, and 6.2 on the other machine.
+Memory may take some of it back: the solves behind own factors read some 735 GB (29 MB a direction, by arithmetic), 16 to 21 s at an assumed 35 to 45 GB/s where the rates say 14. That makes some 5 times. No clock of `own-tree` exists.
+
+*Corrected the same day.* This page first said 3.3 times: it took one rate for all instructions, and what then did not fit, some 25 s, for waiting in the shared parts. The three clocks deny that.
+
+## Why half the step keeps the threads busy
+
+The lead saw half the longest step make twice the points in the same time, with 5.5 cores at work for 2.55, and asked whether the lengths of step are the cause. **They are not** (`logs/steps.txt`, 8 workers, counts):
+
+| Longest step | Points | Different lengths | Solves at the longest | Factors: held, own, exact | Solves behind own ones | Directions a solve at the longest, held and own | Chain, of it alone | All work |
+|---|---|---|---|---|---|---|---|---|
+| half the deck's, 10 ps | 1,987 | 20 | 97% | 9, 175, 0 | 22% | 13.2 and 8.0 | 465, 216 G | 1,880 G |
+| the deck's, 20 ps | 1,015 | 22 | 94% | 9, 324, 0 | 87% | 16.3 and 8.9 | 524, 446 G | 983 G |
+| 1/500 of the run, 38.8 ps | 554 | 45 | 88% | 9, 226, 0 | 89% | 15.8 and 9.5 | 340, 292 G | 623 G |
+
+The longest step binds at the deck's own too, nine held factors serve every length at all three, and no solve is exact. What moves is how long the factor without the devices' state lasts. The shorter the step, the more the capacitances rule the matrix,
+and a solve behind it seldom reaches the 25 directions at which it is given up. At 20 ps, once the memory switches, it does nearly always; from there on all is one worker's. So half the step trades serial work for twice as much shared work.
+
+The three cures that would have followed: fewer lengths, and held factors shared by near ones (done already, within 2.1 times): all making of held factors is 6.8 of 983 G, 2.7 of the chain's 524, so at most 0.5% on eight. Their making on more threads: the same 0.5%. The branch `fewer-widths` is of SIMD widths in the program (ML12), not of steps.
+With `own-tree` half the step would lose: a chain of some 297 G for 164.
 
 ## Others' work
 

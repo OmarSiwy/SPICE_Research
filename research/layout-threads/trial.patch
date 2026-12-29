@@ -366,7 +366,7 @@ diff --color -urN clean/src/solver/linear/held/root.zig tree/src/solver/linear/h
      return ending == .solved;
 diff --color -urN clean/src/solver/linear/held/shelf.zig tree/src/solver/linear/held/shelf.zig
 --- clean/src/solver/linear/held/shelf.zig	2026-12-29 09:30:36.000000000 -0500
-+++ tree/src/solver/linear/held/shelf.zig	2026-12-29 09:52:33.287351785 -0500
++++ tree/src/solver/linear/held/shelf.zig	2026-12-29 10:49:52.990576743 -0500
 @@ -27,6 +27,7 @@
  const assert = std.debug.assert;
  const Allocator = std.mem.Allocator;
@@ -375,7 +375,33 @@ diff --color -urN clean/src/solver/linear/held/shelf.zig tree/src/solver/linear/
  const system = @import("../system.zig");
  const nodes = @import("nodes.zig");
  const thinned = @import("thinned.zig");
-@@ -155,7 +156,7 @@
+@@ -103,9 +104,14 @@
+     /// The passive matrix, on the pattern.
+     passive: []f64 = &.{},
+     made: Made = .{},
++    seen: std.ArrayList(f64) = .empty,
++    changes: u32 = 0,
+ 
+     /// Frees every factor.
+     pub fn deinit(shelf: *Shelf, gpa: Allocator) void {
++        for (shelf.lengths.items) |own_length| std.debug.print("length weight {e:.3} held solves {d} directions {d} made {d} own solves {d} directions {d} made {d}\n", .{ own_length.weight, own_length.behind[0][0], own_length.behind[0][1], own_length.made[0], own_length.behind[1][0], own_length.behind[1][1], own_length.made[1] });
++        std.debug.print("lengths exact values {d}, changes from solve to solve {d}\n", .{ shelf.seen.items.len, shelf.changes });
++        shelf.seen.deinit(gpa);
+         for (shelf.held.items) |*held| held.sweeps.deinit(gpa);
+         for (shelf.owned.items) |*own_factor| own_factor.sweeps.deinit(gpa);
+         shelf.held.deinit(gpa);
+@@ -135,6 +141,10 @@
+     /// the products done. Errors: `OutOfMemory`. Asserts a positive weight.
+     pub fn choose(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, price: ?Price, values: Values, lane: usize, weight: f64, hands: Hands) Allocator.Error!u64 {
+         assert(weight > 0);
++        if (weight != shelf.weight) shelf.changes += 1;
++        for (shelf.seen.items) |old| {
++            if (@abs(old / weight - 1) < 1e-9) break;
++        } else try shelf.seen.append(gpa, weight);
+         shelf.weight = weight;
+         shelf.price = price;
+         shelf.structure_entries = structure.slot_count;
+@@ -155,7 +165,7 @@
              // Tired: another of its kind, unless the factor without devices has done as well at this length.
              const kept = shelf.nearest(Held, shelf.held.items, options.same);
              const cheaper = if (kept) |at| shelf.held.items[at].solves > 0 and shelf.held.items[at].mean * @as(f64, @floatFromInt(old.solves)) <= old.spent else false;
@@ -384,7 +410,7 @@ diff --color -urN clean/src/solver/linear/held/shelf.zig tree/src/solver/linear/
                  products = shelf.sweeps().products;
                  return shelf.priced(products);
              }
-@@ -179,13 +180,17 @@
+@@ -179,13 +189,17 @@
          }
          if (shelf.passive.len == 0) shelf.passive = try gpa.alloc(f64, structure.slot_count);
          const passive = values.passive.?;
@@ -402,7 +428,15 @@ diff --color -urN clean/src/solver/linear/held/shelf.zig tree/src/solver/linear/
          errdefer {
              var lost = sweeps_of;
              lost.deinit(gpa);
-@@ -205,12 +210,22 @@
+@@ -196,6 +210,7 @@
+         }
+         try shelf.held.append(gpa, .{ .weight = weight, .sweeps = sweeps_of });
+         shelf.made.held += 1;
++        shelf.lengths.items[shelf.length].made[0] += 1;
+         shelf.using = .{ .held = shelf.held.items.len - 1 };
+         assert(shelf.made.held == before.held + 1);
+         return shelf.priced(products + sweeps_of.products);
+@@ -205,13 +220,24 @@
      /// place of an earlier solve's where that is what stood there;
      /// false where a pivot leaves the diagonal, and nothing changes.
      /// Errors: `OutOfMemory`.
@@ -426,9 +460,21 @@ diff --color -urN clean/src/solver/linear/held/shelf.zig tree/src/solver/linear/
 -        try shelf.owned.append(gpa, .{ .weight = shelf.weight, .sweeps = made, .spent = @floatFromInt(options.renew) });
 +        try shelf.owned.append(gpa, .{ .weight = shelf.weight, .sweeps = made, .spent = @floatFromInt(options.renew), .branches = by_branches });
          shelf.made.own += 1;
++        shelf.lengths.items[shelf.length].made[1] += 1;
          shelf.using = .{ .own = shelf.owned.items.len - 1 };
          shelf.leaning = null;
-@@ -303,7 +318,7 @@
+         _ = shelf.priced(0);
+@@ -240,6 +266,9 @@
+             },
+         }
+         shelf.spent += taken * shelf.direction;
++        const behind = &shelf.lengths.items[shelf.length].behind[@intFromBool(shelf.using == .own)];
++        behind[0] += 1;
++        behind[1] += used;
+     }
+ 
+     /// Ends a solve, `solved` or left to the exact factor: with prices, whether its length is solved exactly from now on.
+@@ -303,13 +332,13 @@
  
  /// A factor of one solve's whole matrix, for steps within a factor of two:
  /// the directions spent since, its own making included.
@@ -437,6 +483,13 @@ diff --color -urN clean/src/solver/linear/held/shelf.zig tree/src/solver/linear/
  
  /// A length of step that leans on another's factor, and the directions that has cost it.
  const Leaning = struct { weight: f64, spent: f64 = 0 };
+ 
+ /// A length of step, the mean price of its solves, and whether they are exact from now on.
+-const Length = struct { weight: f64, solves: u32 = 0, mean: f64 = 0, exact: bool = false };
++const Length = struct { weight: f64, solves: u32 = 0, mean: f64 = 0, exact: bool = false, behind: [2][2]u64 = @splat(@splat(0)), made: [2]u32 = @splat(0) };
+ 
+ // ---- private ----
+ 
 diff --color -urN clean/src/solver/linear/held/sweeps.zig tree/src/solver/linear/held/sweeps.zig
 --- clean/src/solver/linear/held/sweeps.zig	2026-12-29 09:30:36.000000000 -0500
 +++ tree/src/solver/linear/held/sweeps.zig	2026-12-29 09:36:46.663686968 -0500

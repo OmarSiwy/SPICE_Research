@@ -536,11 +536,12 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What it is.** Once a transient switches, a solve that has spent 25 directions gets a thinned L U of its own matrix (HF4). One worker makes it and one worker does every solve behind it, the product and the vectors too (HF6: "it may join parts"). Here it is made row by row inside each node of the held factor's tree, a node after its branches, and laid out for the crew as the held one is.
 - **Reasoning.** HF6 left it serial when such factors were a handful a run. On `layout_rw` 324 are made and 2,842 of 3,284 solves stand behind one: 445 of the 530 G instructions of the longest chain on eight threads.
 - **What it assumed.** That such a factor joins the parts. It hardly does: of a million entries of the matrix 442 lie across two branches. Without them 25,381 directions for 25,341, 3,284 iterations for 3,284.
-- **The bound, by counts.** The making by nodes gains 2.99, 4.17 and 5.20 times at 4, 8 and 16 workers; its solves are taken to share as the held ones do (3.7, 6.4, 10.2, counted). The run then 3.5, 6.0 and 9.5 times one core. Memory is not in it: with today's loss of some 25 s left where it is, 3.3 at eight.
+- **The bound, by counts.** The making by nodes gains 2.99, 4.17 and 5.20 times at 4, 8 and 16 workers; its solves are taken to share as the held ones do (3.7, 6.4, 10.2, counted). The run then 3.5, 6.0 and 9.5 times one core. Memory is not in it: rates fitted to quiet clocks of two machines say 5.9 and 6.2 at eight, some 5 if memory binds the sweeps.
 - **What it needs.** A node above the parts is solved by its triangle's thinned inverse (HF7); this factor has two triangles, so two inverses.
 - **What in it is independent.** The parts, then the nodes of one height: cores. The rows of a level: lanes, as today.
 - **What would close it.** Under 2.5 times one core on eight threads by the clock, or one core over 1.01.
 - **Evidence.** [layout-threads](../../../research/layout-threads/README.md), counted 29 December 2026 on a loaded machine; no clock yet.
+- **Why half the longest step keeps eight threads busy** (the lead's runs): not for fewer lengths, for nine held factors serve all of them at every step tried, but because the held factor lasts there: 22% of the solves stand behind one of their own for 87%.
 
 ### own-branches The device-free factor made again in place of a solve's own: DISCARDED
 
