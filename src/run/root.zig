@@ -417,8 +417,9 @@ const Spine = struct {
                     .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .taken = if (topology.held.?.currents) |*taken| taken else null, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else admission.heldPrice(&problem) } },
                 };
                 assert(placed.what.technique == .charge_flux_mna);
-                // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
-                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount(), if (A.family == .transient) whole.near() else null, problem.models)) else spine.solo;
+                // The caller's pool is the most a run may use; the plan says how much of it this batch wakes, by the price of the devices'
+                // evaluation. An analysis that hands out whole solves (`wakes_all`) wakes them all, as far as there are cores, unless pinned.
+                var team = if (whole_pool) |whole| whole.first(if (@hasDecl(A, "wakes_all") and placed.reasonOf(.threads) != .pinned) @min(whole.workerCount(), exec.coresAllowed(spine.io)) else placed.workers(whole.workerCount(), if (A.family == .transient) whole.near() else null, problem.models)) else spine.solo;
                 var context: Context = .{
                     .circuit = spine.session.circuit,
                     .layout = layout,
