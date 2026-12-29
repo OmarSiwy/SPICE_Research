@@ -113,6 +113,19 @@ const starts = 4;
 /// How many values a generation of a section tries inside its window: it is then one more times narrower.
 const section_points = 7;
 
+/// What the ways that go measured in a generation, a place of `each` values a way; each works out its next point from its own.
+const Telling = struct {
+    ways: *[starts]Climb,
+    place: [starts]?u32 = @splat(null),
+    values: []const f64,
+    each: usize,
+
+    fn one(telling: *Telling, k: u32, _: u32) void {
+        const place = telling.place[k] orelse return;
+        telling.ways[k].told(telling.values[place * telling.each ..][0..telling.each]);
+    }
+};
+
 /// The range that `given`, the arguments of the call at `place`, say: `name(guess, least, most [, step [, grid]])`. Refused
 /// where they are none, and where the call is not the whole value of a parameter of the deck itself: no search moves that.
 pub fn rangeOf(evaluator: *Evaluator, given: []const f64, place: Place) Error!Range {
@@ -232,19 +245,6 @@ pub fn fitted(deck: *Deck, setting: runs.Setting, notes: *Notes, setup: anytype,
 }
 
 // ---- private ----
-
-/// What the ways that go measured in a generation, a place of `each` values a way; each works out its next point from its own.
-const Telling = struct {
-    ways: *[starts]Climb,
-    place: [starts]?u32 = @splat(null),
-    values: []const f64,
-    each: usize,
-
-    fn one(telling: *Telling, k: u32, _: u32) void {
-        const place = telling.place[k] orelse return;
-        telling.ways[k].told(telling.values[place * telling.each ..][0..telling.each]);
-    }
-};
 
 /// The search of one step of the deck.
 fn Search(comptime Setup: type) type {
