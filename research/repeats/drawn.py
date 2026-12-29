@@ -1,9 +1,12 @@
 """drawn.py <circuit-spice> <how many> [first seed]   drawn arrays, run whole (`.option fold=0`) and as they come: every column of every plot against the other.
 
 A cell is drawn from every kind of element the reader has, between its own nodes and a few shared ones, and stands 8 to 40 times; some copies get an odd load, a node begun or held elsewhere, or data of
-their own; sources of a cell's own among them, sometimes with another load each. Then one or two analyses, with or without `.save`. A fault: another exit, plot or column; a number missing on one side; volts
-further apart than Newton's own stop allows (three times `reltol` of the plot's largest and 30 uV at equal points in time, 20 mV where the points differ). What differs by more is held against a careful run
-of the whole circuit and is a fault only if the folded one lies further from it than the whole one does by over half. Exit 1 with a fault."""
+their own; sources of a cell's own among them, sometimes with another load each. Then one or two analyses, with or without `.save`.
+Without time the two answers are one within 1e-5 of the plot's largest, or they are asked again, at tolerances a millionth of SPICE's and with the whole circuit begun at the folded one's operating
+point: then they are, or it is a fault. (Until 28 December 3 `reltol` was let pass there, and a diode's `gmin`, once for all it stood for, with it.)
+In time they are one within three times `reltol`, or 2% where the points differ, or a careful run of the whole circuit judges: the folded one must not lie further from it than the whole one by over half.
+What began at another of its operating points is told apart: the whole circuit begun there with care must stay by it.
+A fault too: another exit, plot or column, a number missing on one side, other bytes where nothing folds. Exit 1 with one."""
 import collections, os, random, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
@@ -70,14 +73,15 @@ def one(seed):
     text = drawn(seed); first, rest = text.split("\n", 1)
     with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="fold.") as folder:
         a, pa, _ = run(first + "\n.option fold=0\n" + rest, folder, "whole"); b, pb, sizes = run(text, folder, "folded"); kind = "folded" if sizes else "whole"
-        if "late" in (a, b): return seed, "late", ""
+        if b == "late" != a: return seed, "FAULT", "folded it has no end in time"
+        if a == "late": return seed, "late", "folded too" if b == "late" else "whole alone"
         if a != b: return seed, "FAULT", f"exit {a} whole, {b} folded"
         if a == 2: return seed, "refused", ""
         if len(pa) != len(pb): return seed, "FAULT", f"{len(pa)} plots, {len(pb)}"
-        worst = (0, "", False)
+        worst = loose = (0, "")
         for (ha, ra), (hb, rb) in zip(pa, pb):
             if ha != hb: return seed, "FAULT", "columns " + " ".join(sorted(set(ha) ^ set(hb))[:4])
-            if not sizes and ra != rb: return seed, "FAULT", "nothing folded and other numbers"
+            if not sizes and repr(ra) != repr(rb): return seed, "FAULT", "nothing folded and other numbers"
             is_time = ha[0] == "time" and len(ra) > 1; same = len(ra) == len(rb) and (not is_time or all(abs(x[0] - y[0]) <= 1e-9 * abs(x[0]) for x, y in zip(ra, rb)))
             if not same and not is_time: return seed, "FAULT", f"{len(ra)} points, {len(rb)}"
             if not ra: continue
@@ -87,33 +91,58 @@ def one(seed):
                 if name.endswith("impedance") or name.startswith("i(") and max(abs(row[k]) for row in ra) < 1e-9: continue
                 wa = [row[k] for row in ra]; wb = [row[k] for row in rb] if same else at_times((hb, rb), k, [row[0] for row in ra])
                 if any((x != x) != (y != y) for x, y in zip(wa, wb)): return seed, "FAULT", f"no number of {name}"
-                apart = max((abs(x - y) for x, y in zip(wa, wb) if x == x), default=0); other = ((k - 1) ^ 1) + 1 if ha[0] == "frequency" and k else k
+                apart = max((abs(x - y) for x, y in zip(wa, wb) if x == x), default=0); other = k ^ 1 if ha[0] == "frequency_re" else k
                 size = largest if k in volts else max(max(abs(row[way]) for row in ra for way in (k, other)), 1e-8)
-                bound = (3e-3 * size + 3e-5 * (k in volts)) if same else 0.02 * size
-                worst = max(worst, (apart / bound, f"{name} {apart:.3g} of {size:.3g}, {len(ra)}/{len(rb)} points", is_time))
+                bound = 0.02 * size if not same else (3e-3 if is_time else 1e-5) * size + (3e-5 if is_time else 1e-7) * (k in volts)
+                if is_time: worst = max(worst, (apart / bound, f"{name} {apart:.3g} of {size:.3g}, {len(ra)}/{len(rb)} points"))
+                elif apart > bound: loose = max(loose, (apart / size, f"{name} {apart:.3g} of {size:.3g} in {ha[0]}"))
+        if loose[1]:
+            # BSIM4's charges jump by some percent where a channel's volts change sign, so where a drain is level with its source a rounding decides: a few picoamperes into every node of a cell do instead.
+            nudges = "".join(f"inudge{k}_{c} 0 n{k}_{c} {int(k) + 1}p\n" for k, c in sorted(set(re.findall(r"\bn(\d+)_(\d+)\b", text))))
+            still = re.sub(r"(?m)^\.(tran|op|save|ic).*\n", "", text).replace("* drawn\n", "* drawn\n.option reltol=1e-9 vntol=1e-14 abstol=1e-18\n.op\n" + nudges)
+            _, pb, _ = run(still, folder, "still"); plot = next((p for p in pb if p[0][0] == "v(v-sweep)" and p[1]), pb[0] if pb else ([], []))
+            at = [(h, v) for h, v in zip(plot[0], plot[1][0]) if h.startswith("v(") and h != "v(v-sweep)"] if plot[1] else []
+            begun = ".option fold=0\n.nodeset " + " ".join(f"{h}={v:.17g}" for h, v in at) + "\n.end\n"
+            _, pa, _ = run(still.replace(".end\n", begun), folder, "begun"); most = 0
+            if len(pa) != len(pb) or not at: return seed, "FAULT", loose[1] + ", and nothing at tight tolerances"
+            for (h, ra), (_, rb) in zip(pa, pb):
+                size = max((abs(row[k]) for row in ra for k, name in enumerate(h) if name.startswith("v(")), default=1) or 1
+                for k, name in enumerate(h):
+                    if name.startswith(("transfer", "onoise_spectrum")): size = max(abs(row[k]) for row in ra) or 1
+                    elif not name.startswith("v("): continue
+                    most = max([most] + [abs(x[k] - y[k]) / size for x, y in zip(ra, rb)])
+            if most > 1e-5: return seed, "FAULT", f"{loose[1]}; at tight tolerances, begun at one point, {most:.3g} of the largest"
+            if worst[0] <= 1: return seed, "one when asked tightly", loose[1]
         if worst[0] <= 1: return seed, kind, worst[1]
-        if not worst[2]: return seed, "another point", worst[1]
         # Two answers of one program part so far where its own steps do; a careful run judges.
-        fine = re.sub(r"(?m)^\.tran 20p 5n", ".option reltol=1e-6 vntol=1e-9 abstol=1e-15 fold=0\n.tran 20p 5n 0 1p", text)
-        c, pc, _ = run(fine, folder, "fine")
+        careful = lambda text: re.sub(r"(?m)^\.tran 20p 5n", ".option reltol=1e-6 vntol=1e-9 abstol=1e-15 fold=0\n.tran 20p 5n 0 1p", text)
+        _, pc, _ = run(careful(text), folder, "fine")
         # Where that has no end, how far the whole circuit parts from itself with the last digit of `reltol` another.
         if any(plot[0][0] == "time" and (not plot[1] or plot[1][-1][0] < 4.999e-9) for plot in pc): _, pc, _ = run(re.sub(r"(?m)^\.tran 20p 5n", ".option reltol=0.000999 fold=0\n.tran 20p 5n", text), folder, "nudged")
-        far = []
-        for mine in (pa, pb):
-            most = 0
-            for (h, rows), (_, truth) in zip(mine, pc):
-                if h[0] != "time" or len(rows) < 2 or len(truth) < 2: continue
-                for k, name in enumerate(h):
-                    if name.startswith("v("): most = max(most, sum((x - row[k]) ** 2 for x, row in zip(at_times((h, rows), k, [row[0] for row in truth]), truth)) / len(truth))
-            far.append(most ** .5)
-        return seed, kind if far[1] <= 1.5 * far[0] + 1e-5 else "FAULT", f"{worst[1]}; rms from a careful run {far[0]:.3g} whole, {far[1]:.3g} folded"
+        far = [away(pa, pc), away(pb, pc)]; said = f"{worst[1]}; rms from a careful run {far[0]:.3g} whole, {far[1]:.3g} folded"
+        if far[1] <= 1.5 * far[0] + 1e-5: return seed, kind, said
+        # Or it began at another operating point: the whole circuit, begun there and run with care, says whether that is one.
+        _, all_volts, _ = run(re.sub(r"(?m)^\.save.*\n", "", text), folder, "volts"); first = next((plot for plot in all_volts if plot[0][0] == "time" and plot[1]), None)
+        if not first: return seed, "FAULT", said
+        begun = ".nodeset " + " ".join(f"{h}={v:.17g}" for h, v in zip(first[0], first[1][0]) if h.startswith("v(")) + "\n.end\n"
+        _, pc, _ = run(careful(text).replace(".end\n", begun), folder, "there"); there = away(pb, pc)
+        return seed, "another point" if there <= 1.5 * far[0] + 1e-5 else "FAULT", f"{said}, {there:.3g} from one begun where it began"
+
+def away(mine, careful):
+    """The largest root mean square, over the volts of the runs in time, of how far `mine` is from `careful` at the times of the latter."""
+    most = 0
+    for (h, rows), (_, truth) in zip(mine, careful):
+        if h[0] != "time" or len(rows) < 2 or len(truth) < 2: continue
+        for k, name in enumerate(h):
+            if name.startswith("v("): most = max(most, sum((x - row[k]) ** 2 for x, row in zip(at_times((h, rows), k, [row[0] for row in truth]), truth)) / len(truth))
+    return most ** .5
 
 def main():
     counts = collections.Counter()
     with ThreadPoolExecutor(int(os.environ.get("AT_ONCE", "6"))) as pool:
         for seed, verdict, said in pool.map(one, range(FIRST, FIRST + MANY)):
             counts[verdict] += 1
-            if verdict == "FAULT" or verdict == "another point" or "careful" in said: print(seed, verdict, said, flush=True)
+            if verdict not in ("folded", "whole", "refused") or "careful" in said: print(seed, verdict, said, flush=True)
     print(dict(counts)); sys.exit(1 if counts["FAULT"] else 0)
 
 if __name__ == "__main__": main()
