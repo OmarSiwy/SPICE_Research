@@ -6837,6 +6837,9 @@ right-hand side taken in, the product, the sums and the updates go by the rows a
 Total error 1.0000 of before on sixteen circuits, 24 pairs each against careful runs. **No clock yet.**
 *Not taken:* a pattern without a limit (up to 1.2 times the directions on layouts with stretched times); a limit that follows the directions, for two circuits would ask for two of them; the making shared by the workers, which waits with own-tree and own-levels.
 
+**HF20. A held solve's matrix has its rows sorted by length inside 1,024, and who waits inside such a solve stays awake for 20 ms.** (29 December 2026.) *The rows:* a slice of sixteen is as long as its longest row; inside 64 a fifth of the places of a large layout's matrix were padding, inside 1,024 a twenty-fifth. A row's sum does not depend on its slice, so no byte moves; one worker's instructions 0.984 to 0.998 on seven circuits.
+*The wait:* between two runs of the pool a waiter sleeps after 1 ms, for nobody may come (TM1); inside a held solve the other is at work and the sleep makes the sleeper late. `Flag.waitAtWork` yields for 20 ms first. Where there are more workers than cores it sleeps at once, as before. On `layout_rw` at eight workers 174 thousand sleeps became 16, and the time 0.989 of what it was in two pairs. **It waits for the quiet clock and goes out over 0.95**, which is expected ([KILL.md](../research/layout-threads/KILL.md)).
+
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
 **RB1. Replay is a third bypass, and what it keeps has planes of its own.**

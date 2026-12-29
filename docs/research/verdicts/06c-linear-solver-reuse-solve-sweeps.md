@@ -586,35 +586,37 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would close it.** Under 1.15 times on `layout_rw` at eight by the clock.
 - **Evidence.** [levels](../../../research/layout-threads/logs/levels.txt).
 
-### own-awake Workers that wait inside a solve stay awake past a millisecond: TAKEN (planned)
+### own-awake Workers that wait inside a solve stay awake past a millisecond: OPEN (built, waits for the clock)
 
-- **What it is.** `flag.Patience` lets a waiter sleep after 1 ms, which was chosen for the stretches between two shared regions. Inside a held solve the wait is for worker 0's sweeps of an own factor, 1.5 to 3 ms, and always ends. So a wait inside a run gets a longer patience, and the pool's helpers between runs keep theirs.
-- **Counted.** 16,142 sleeps over 5,814 directions on eight workers, 491 with 20 ms of patience; 10,643 and 127 on four.
-- **By the clock,** void for others' work: worker 0 waits 0.46 and 1.45 ms a direction as it is, 0.07 and 0.12 with it. The model lacks 0.3 to 0.4 ms at eight workers, some 8 to 11 s of `layout_rw`.
-- **What it costs.** A processor kept busy for some milliseconds more while another works. On a machine with other work the yields stay, so a neighbour still gets the core.
-- **What would close it.** Under 0.97 of the time at eight on `layout_rw`, or any circuit over 1.005.
-- **Evidence.** [waits](../../../research/layout-threads/logs/waits.txt).
+- **What it is.** `flag.Patience` lets a waiter sleep after 1 ms, chosen for the stretches between two shared regions. Inside a held solve the wait is for worker 0's sweeps of an own factor and always ends, so there it goes on yielding for 20 ms (`Flag.waitAtWork`). The pool's helpers between runs keep theirs.
+- **Counted** on `layout_rw` whole, eight workers: 174 and 159 thousand sleeps, 16 and 14 with it.
+- **By the clock it is worth little.** In the same turns 93.0 and 92.2 s to 91.7 and 91.4, 0.989. So a sleep costs some 7 us of the run, and the 8 to 11 s that the model had missed at eight workers were not these. That reading, of the same afternoon, was wrong: the slot that showed it was void.
+- **On a full machine** no verdict: six turns each at eight workers, 88 to 128 s without it and 88 to 167 with it, the means 1.05, the middle ones 1.02, the least 0.99; on a short piece of the deck 0.90 over six each; four workers on four cores with a spinning program on each 0.97. All with the same bytes.
+- **What would close it.** Its line: over 0.95 of the time at eight by the quiet clock. That is expected.
+- **Evidence.** [the turns](../../../research/layout-threads/logs/awake.txt).
 
-### held-window The matrix's rows sorted by length inside 1,024 and not 64: TAKEN (planned)
+### held-window The matrix's rows sorted by length inside 1,024 and not 64: TAKEN
 
-- **What it is.** Rows of one slice have the length of the longest. Sorted inside a longer stretch they are more alike: 1.15 M places for 1.37 on `layout_rw`, 1.11 M being entries.
-- **Counted.** The product reads 1.8 MB less of 31 a direction; one worker 15 G instructions fewer of 928; the same bytes of the answer.
-- **What it assumed.** That 64 was chosen by the clock; no record says so. Rows then write their results farther apart, inside 4 KB.
-- **What would close it.** A small circuit over 1.005 by the clock.
+- **What it is.** Rows of one slice have the length of the longest. Sorted inside a longer stretch they are more alike: 1.16 M places for 1.37 on `layout_rw`, 1.11 M being entries. One constant, `slices.window`.
+- **Counted.** The same bytes of the answer everywhere; one worker's instructions 0.984 to 0.998 on seven circuits; the product reads 1.7 MB less of 31 a direction.
+- **By the clock** nothing decided: small circuits in turns on one core and on four, 0.97 and 0.95 on the mean, with copies of the old program as far off.
+- **What it assumed.** That 64 was chosen by the clock; no record says so. A row's result still falls within a page.
 - **Evidence.** [memory](../../../research/layout-threads/README.md#in-seconds-it-waits-for-memory).
 
-### held-short Two bytes an index past 65,535 unknowns: OPEN
+### held-short Two bytes an index past 65,535 unknowns: DISCARDED
 
-- **What it is.** card-upper on the processor: an index in two bytes, and its upper half once for the sixteen entries of a step of a slice. A step whose sixteen do not share one takes two.
-- **Bound.** 6.25 bytes a place for 8 in the matrix and both kinds of factor: some 6 of 99 s of `layout_rw` at eight workers. Nothing under 65,536 unknowns, where it is so already (HF10).
-- **What would close it.** Over a tenth of the steps having two uppers, or under 0.97 of the time.
-- **Evidence.** arithmetic on the sizes.
+- **What it is.** card-upper on the processor: an index in two bytes from a base that the sixteen entries of a step share. It would take the place of the four-byte form that large circuits have, so no second path.
+- **Why it is out: counted before any code** (`logs/reach.txt`). The sixteen entries of a step come from sixteen rows, one of which reads its own part and another the nodes above the parts, at the end of the vector. Of the matrix's steps 12% reach over 65,536, of an own factor's 22 and 27%, of a held one's 15 to 53%.
+- **What is left.** With such steps cut in two the matrix takes 0.87 of its bytes and an own factor 0.98: some 2 of 97 s of `layout_rw` by the model, where the line asked for 4. Left at four bytes behind a branch a step 0.81 and 0.85, some 4 s less the branches.
+- **What would reopen it.** An order in which what a part reads lies within 65,536, or a processor whose memory binds harder.
+- **Evidence.** `short.py`, [counts](../../../research/layout-threads/logs/reach.txt).
 
-### held-half A factor's values in half precision: OPEN
+### held-half A factor's values in half precision: DISCARDED
 
 - **What it is.** The factors leave out what is under a thousandth of a pivot; half precision rounds to a two-thousandth. Eight values are widened by one instruction on a processor with F16C.
-- **Bound.** 2 of 8 bytes a place of the factors: some 3 of 99 s at eight workers, if no direction more is needed. The answers' bytes move.
-- **What would close it.** Over 1.02 of the directions on one of the held circuits.
+- **Bound.** 2 of 8 bytes a place of the factors: some 3 of 99 s at eight workers, if no direction more is needed.
+- **Why it is out.** The lead's word, 29 December 2026: other bytes and directions nobody has counted, for 3 s.
+- **What would reopen it.** Factors that take most of a direction's bytes.
 - **Evidence.** arithmetic; not run.
 
 ### own-cut A solve's own factor cut later, for fewer directions: DISCARDED
@@ -623,3 +625,12 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Counted on `layout_rw`.** 23,659 and 22,169 directions behind own factors for 25,341, with factors of 1.38 and 1.94 M entries for 1.11: the same bytes within a hundredth at 3e-4, 1.07 times at 1e-4, and more to make.
 - **What would reopen it.** Directions that fall as fast as entries grow.
 - **Evidence.** [cuts](../../../research/layout-threads/logs/cuts.txt).
+
+### tran-bytes What evaluation, assembly and step control read twice, or read and do not use: OPEN
+
+- **What it is.** On `layout_rw` they take 726 of the 1,770 GB that a run brings from memory: evaluation 86 MB a Newton system, assembly 95, step control 129 a step. That is 530, 580 and 790 bytes a transistor each time, though only 27% of the transistors are evaluated in a system.
+- **What to ask.** Which planes are read by two of the three, with everything else in between; what a sleeping transistor's cells are read for; which columns of a step's charges no bound uses.
+- **Bound.** At half their bytes some 14 of 99 s at eight workers, and more behind own-tree, 65 to 51 s with the other savings.
+- **What in it is independent.** The transistors: lanes, cores.
+- **What would close it.** A count that finds under a fifth read twice or unused.
+- **Evidence.** [bytes by region](../../../research/layout-threads/logs/bytes.txt).

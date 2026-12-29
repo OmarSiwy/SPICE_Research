@@ -38,6 +38,7 @@ print("\nforetold quiet, s at 1, 4, 8, 16 workers (n 1 / n 1.5)")
 def show(name, run, wait=0.0): print(f"   {name:58s}" + "  ".join(f"{time(run, p, *fits[1], 1, wait):4.0f}/{time(run, p, *fits[1.5], 1.5, wait):3.0f}" for p in P))
 show("main before", main); show("own-vectors, waits of 0.3 ms a direction", batch, .3); show("own-vectors, no waits", batch); show("and own-kept", kept); show("and own-levels", levels); show("own-tree with own-kept", whole)
 show("own-vectors and own-kept, indices of two bytes", fewer(kept, .85, .80)); show("  and the matrix padded less", fewer(kept, .80, .75)); show("  and factors in half precision", fewer(kept, .73, .63)); show("own-tree with all three", fewer(whole, .73, .63))
+show("own-kept and rows inside 1,024", fewer(kept, .95, .95)); show("  and indices of two bytes as counted, far steps cut in two", fewer(kept, .95 * .957, .95 * .90))
 show("own-kept, evaluation, assembly and steps at half their bytes", fewer(kept, 1, 1, .5)); show("own-tree with all, and those at half", fewer(whole, .73, .63, .5))
 # The other machine's four clocks: one core and eight workers at the deck's longest step; eight at half of it and at a fivehundredth of the run.
 half = {"evaluation": ((0, 0, 55.8, 0), (0, 0, 485, 0)), "assembly": ((0, 0, 29.7, 0), (0, 0, 574, 0)), "steps": ((0, 0, 14.6, 0), (0, 0, 256, 0)), "rest": ((0, 0, 4.3, 0), (0, 0, 12, 0)), "held": ((0, 0, 145, 0), (0, 0, 1749, 0)), "own!": ((0, 0, 146.4, 0), (0, 0, 10515 * .0345, 0)), "making!": ((0, 0, 58.7, 0), (0, 0, 13, 0))}

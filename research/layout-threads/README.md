@@ -90,16 +90,15 @@ A direction behind the held factor, whose sweeps are shared too: 37.2, 35.5, 26.
 
 On that other machine the fit finds no limit by memory at all: there the counts hold, and `own-tree` is told some 50 s for 163.
 
-**What the model lacks at 4 and 8 workers is waiting, and it has a cause.** 0.3 to 0.4 ms a direction at eight, 0.8 to 1.0 at four. A worker that waits sleeps after 1 ms (`flag.Patience`), and worker 0's sweeps take 1.5 to 3. So the others go to sleep in nearly every direction, and one of them wakes late.
-Counted over 2.2 ns, 5,814 directions: 10,643 sleeps on four workers and 16,142 on eight; with 20 ms of patience 127 and 491. By the clock, in turns, four workers, 310% of a core of others' work, so void: worker 0 waited 0.46 and 1.45 ms a direction as it is, 0.07 and 0.12 with the patience (`logs/waits.txt`).
+**What the model lacks at 4 and 8 workers is not explained.** It was first put down to sleep: a worker that waits sleeps after 1 ms (`flag.Patience`), worker 0's sweeps take longer where memory is busy, and a slot that was void showed waits of half a millisecond and more a direction. Built and counted (HF20): 174 thousand sleeps to 16 at eight workers, and 0.989 of the time in two pairs.
+So sleep is a second of the run, and the rest of the 8 to 25 s is what other work took from the memory between main's run and the other's, or a fault of the model.
 
 **Foretold for the quiet machine** (s; the two forms of the model lie within 4 of each other):
 
 | | 1 | 4 | 8 | 16 workers |
 |---|---|---|---|---|
 | main before | 196 | 141 | 132 | 127 |
-| `own-vectors` with waits of 0.3 ms | 190 | 124 | 112 | 103 |
-| and longer patience | 190 | 116 | 105 | 95 |
+| `own-vectors` | 190 | 116 to 124 | 105 to 112 | 95 to 103 |
 | and `own-kept` | 184 | 111 | 99 | 90 |
 | and `own-levels` | 184 | 102 | 89 | 79 |
 | `own-tree` with `own-kept` in place of levels | 184 | 94 | **74** | **60** |
@@ -108,15 +107,17 @@ Counted over 2.2 ns, 5,814 directions: 10,643 sleeps on four workers and 16,142 
 
 | | s | Lines, guessed | The bytes of the answer |
 |---|---|---|---|
-| the matrix's rows sorted by length inside 1,024 and not 64: 1.15 M places for 1.37 | 97 | **one constant** | the same (run, fb2d8fa5ec1f) |
-| indices of two bytes and an upper half a step of sixteen, in matrix and factors | 93 | 50 | the same |
+| the matrix's rows sorted by length inside 1,024 and not 64: 1.16 M places for 1.37 | 97 | **one constant, built** (HF20) | the same |
+| indices of two bytes from a base for a step of sixteen | 95 with it, as counted: a tenth to a half of the steps reach too far. **Closed** | 50 | the same |
 | factors' values in half precision; they are cut at a thousandth anyway | 96 | 40 | move; directions not counted |
-| all three | 88; with `own-tree` 65, at sixteen 54 | | |
+| all three, had the indices given what was hoped | 88; with `own-tree` 65, at sixteen 54 | | |
 | evaluation, assembly and step control at half their bytes | 86 | not known how, not my files | |
 
 Single precision is there already: matrix, factors and vectors are `f32` since HF3, and only the update is summed in `f64`. A direction in one pass over the rows would save some 2 of 31 MB, for its sums must be known before its update (`mx-one-meeting` is closed). A factor cut later is no cure: at 3e-4 7% fewer directions for a factor a quarter larger, at 1e-4 13% for one three quarters larger, the same bytes (`logs/cuts.txt`).
 
-**Sure:** the bytes; that memory alone is some 65 to 70 s of this run here at any number of workers, unless bytes go; that the workers sleep. **Not sure:** the quiet rates, above all on eight cores; what the waits cost on a quiet machine; that `own-tree`'s bytes a direction fall as the held factor's do, which gives it 6 of its 25 s at eight and 9 of 30 at sixteen.
+*A caution of the same afternoon:* at a load of 11 to 13 `layout_rw` took 88 to 93 s on eight workers with `own-kept` and the constant, where the table says 97 for a quiet machine. So the rate of eight cores is above the 26 GB/s that main's clocks were fitted to, or those clocks were not quiet.
+
+**Sure:** the bytes; that memory alone is some 65 to 70 s of this run here at any number of workers, unless bytes go; that sleep costs little. **Not sure:** the quiet rates, above all on eight cores, and with them every second in the tables; that `own-tree`'s bytes a direction fall as the held factor's do, which gives it 6 of its 25 s at eight and 9 of 30 at sixteen.
 
 ## Why half the step keeps the threads busy
 

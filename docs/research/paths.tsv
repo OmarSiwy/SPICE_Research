@@ -628,8 +628,9 @@ own-branches	closed, counted: 1.37 times the instructions on one core	taken ther
 own-kept	taken: 0.947 of one core's instructions on `layout_rw`, the chain on eight threads 1.15 times shorter	open: card-sweeps tried the like for the device-free factor and missed its line
 own-vectors	taken: the chain 1.57 times shorter at eight threads, one core 0.947 of the instructions	does not apply: a card's products and vectors are shared by nature
 own-levels	open: 0.46 of the sweeps at eight threads as a bound	closed, argued: 998 launches or waits a direction, where a card applies an inverse in two
-own-awake	planned: 0.03 of the sleeps	does not apply: nobody sleeps on a card
-held-window	planned: 0.84 of the places	open: held products are cut in pieces there, not slices
-held-short	open: 0.78 of the bytes an entry as a bound	built there (card-upper)
-held-half	open: 0.75 of the bytes an entry of a factor as a bound	open: the same, for held inverses, which are bound by processors
+own-awake	built, in doubt: 0.09 of the sleeps, 0.989 of the time	does not apply: nobody sleeps on a card
+held-window	taken: 0.85 of the places	open: held products are cut in pieces there, not slices
+held-short	closed, counted: 0.87 and 0.98 of the bytes, for sixteen rows read far and near	built there (card-upper)
+held-half	closed, argued: 3 of 99 s for other bytes	closed, argued: held inverses are bound by processors there
 own-cut	closed, counted	closed there: an inverse is cut at 1e-5 because a direction is cheap
+tran-bytes	open: 14 of 99 s as a bound	open: a card evaluates all and reads all, 18 s of `layout_rw` on an RTX 3070 (card-asleep)

@@ -69,3 +69,12 @@ More workers than the process may use sleep at once (`Pool.awake`). The sleep af
 ## held-window, 29 December 2026, 15:55, before its code
 
 The rows of the held solve's matrix are sorted by length inside 1,024 and not 64 (`slices.window`). **The line:** the same bytes everywhere; one worker's instructions at most 1.000 on the six other circuits and 0.99 on `layout_rw`; the ledger red only for fewer.
+
+**What came of both** (29 December 2026, 16:45; `logs/awake.txt`).
+*held-window* holds: the same bytes on eight circuits, one worker's instructions 0.984 to 0.998 on seven.
+*own-awake.* 3 and 4 hold. 1 is not decided: at eight workers on a full machine six turns each on the whole deck gave a mean of 1.05, a median of 1.02 and a least of 0.99, single runs 88 to 167 s; on 1.6 ns of it 0.90 over six each; four workers beside four spinning programs 0.97. 2 waits for the slot. It is expected to miss: in two pairs at a load of 11 to 13 it took 0.989 of the time, though it slept a tenth as often.
+
+## held-short, 29 December 2026, 16:20: closed before its code
+
+The line asked for 4 of 99 s by the model, 50 lines, today's bytes, no circuit slower. The count of how far apart the sixteen indices of a step lie leaves 2 (`logs/reach.txt`). Nothing was written.
+The ledger, main 1e002c26 against the branch, `own-kept`, the constant and the patience together: 9 of 120 lines red, each for fewer instructions, `sram_10k.tran` 5.4%, `logic_10k_mos1.tran` 2.2 with other bytes (own-kept), the others 0.5 to 1.2.
