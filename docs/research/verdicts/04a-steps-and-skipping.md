@@ -291,6 +291,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### ce-publish Publish the point after the last update: TAKEN
 
+**2026-12-29, taken out of the final engine (7040abab) by itself, with replay left as it is: no difference in time on any of eight circuits, one core and four, and an equal error against the careful run, 5% smaller on `ring_10k`.** So it is free, and nothing in that measure asks for it; what does is the added error on one time grid, below, by which replay's budget was judged. [leave one out](../../../research/leave-one-out/README.md).
+
 - **What it is.** ngspice accepts a step because its last update is small, and then publishes the point without that update. This publishes the point with it: voltages x + dx, charges at that point along each device's linear model, and the charge currents that belong to them.
 - **Reasoning.** The update is already computed, so it costs one assembly of values: no evaluation, no factor, no solve. What is left of Newton's error is second order in the last update in place of first.
 - **Class: `no worse`.** Added error at most 0.001 of the limit on all 28 shared cases and five large ones, 10,000 transistors included; on the 12 small cases where it was printed, under 0.1% of ngspice's own. It cures the window (4.9 times over without it), ES-C2 (16.8) and r5t-C5 (2.3). It does not touch the error of the steps' lengths, the larger part, so by itself it does not bring a run much nearer the truth: the total moves either way by up to 9%.
@@ -308,6 +310,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### ce-budget Replay on a budget per terminal: TAKEN (with ce-publish)
+
+**2026-12-29, ngspice's own test in its place, still along the line, in the final engine (7040abab): 1.013 of the time on one core and 1.003 on four, over eight circuits.** The budget pays on `sram_10k` (1.18), `pll_settled` (1.13), `logic_10k` (1.11, 1.07 in the recount) and `ring_10k` (1.08); it costs on `filter_bank_1k`, 0.80 of the time without it at a third of the error, and on `logic_10k_awake`, 0.89. Replay itself is worth 1.75. It stays: the circuits built to break skipping (`latch`, `crossing`, `crowd`, `snap`, `sleeper`) were not among the eight, and the plain test has no bound at a node. Reopen with those five; it would save 164 lines and 144 bytes a transistor. [leave one out](../../../research/leave-one-out/README.md).
 
 **2026-12-22, built in the core as a pin (`bypass=budget`), one step at a time.** `a-timed`'s evaluations to 0.1% and the loop's steps on 25 cases and two layouts, error at most a tenth of the limit. Whole runs on one core over the loop with the held factor: 2.08x on `tran_chain_10k`, 1.40 on `logic_10k`, 1.30 on `ring_10k`, 1.21 on `sram_10k`, 1.10 on `caravel_clocking`, **1.03 on `digital_pll`, where 1.4 was asked** (BENCH 35). `a-timed`'s 2.3x on `logic_10k` was over a loop that learns while it replays nothing. Off by default: it publishes the updated point, and which point is published by default is the owner's to decide. Not in the window yet.
 

@@ -199,6 +199,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### r3-pred Linear prediction of the next time point: TAKEN
 
+**2026-12-29, taken out of the final engine (7040abab) by itself: 1.006 of the time on one core and 1.020 on four, over ten circuits.** It pays on five on one core and on seven on four, up to 1.11 on `asap7_1000`, and costs on three: without it `logic_10k_awake` takes 0.86 and 0.89 of its time, `sram_10k` 0.89 and 0.95, `ring_10k` 0.95 and 0.97, at an equal error. Why there was not looked into; two of the three are folded on `main` since. It stays: the mean is for it, and the parabola (r5t-C5) is the better question. [leave one out](../../../research/leave-one-out/README.md).
+
 - **What it is.** Start each step's Newton from the line through the last two accepted points.
 - **Reasoning.** ngspice does it, so matching its points requires it: without it the chain lay 5.4 mV from ngspice at an edge, with it 7.6 uV. Turning it off costs 682 iterations instead of 589.
 - **Assumed; does it still hold?** Holds. Round 3 compared its modes with "no predictor" and so overstated every gain by 13 to 26%.
