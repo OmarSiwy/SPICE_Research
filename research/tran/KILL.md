@@ -110,3 +110,6 @@ The starts do decide: between two of them 26 to 76 cells of a memory fall to oth
 
 **8b, written before its run:** the nine circuits of the thirteen that take seconds (all but the sense amplifiers), the same sixteen seeds, pushes of 1 nV and of 1 pV. The same two lines, (a) and (b), at each push. This is beside the lead's test and does not replace it; a miss is told as one.
 
+**What came of 8b, 29 December 2026.** *At 1 nV: held, again 0 against 0.* The push decides there: between two starts 26 to 76 of a memory's cells fall to other sides; 9,153 of 15,872 cells are decided at the end of the run, none on the wrong side in any arm.
+*At 1 pV: void as a test.* Nobody is wrong either, but the sides are the same for every seed and with no push at all: a run told to `start` from given numbers gets a push of its own that is larger. So no push here was as small as the arms' errors, and which arm errs more often there stays unknown.
+What it does say: with one start for all arms, even the unmoved one, no arm puts any cell on another side. The thirteen differed only where the run solved its operating point itself and began in balance to the last digits, which rounding then breaks. What pushes a real cell, 1 nV and more, replay follows as the careful run does.

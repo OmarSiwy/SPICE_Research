@@ -40,5 +40,5 @@ At 100,000 **143 of 424 MB come in the last 70 ms:** the waveform of every node,
 
 ## Tools
 
-`regions.py`, `threads.py` (a driver built with `-Dprobe`); `sample.py` (any event by function); `added.py`, `judge.py`, `wake.py` (error on the same grid, by pairs, settings of the rule); `kernel.py` (what a generated kernel is made of); `finfets.py`, `cards.py`, `copies.py` (circuits as FinFETs, other cards for them, several times over); `doubt.py` (does a circuit multiply whatever it is given); `phases/`, `fold/` (kernels alone).
+`regions.py`, `threads.py` (a driver built with `-Dprobe`); `sample.py` (any event by function); `added.py`, `judge.py`, `wake.py` (error on the same grid, by pairs, settings of the rule); `kernel.py` (what a generated kernel is made of); `finfets.py`, `cards.py`, `copies.py` (circuits as FinFETs, other cards for them, several times over); `doubt.py` (does a circuit multiply whatever it is given), `sides.py` (on which side its cells fall, from many starts); `phases/`, `fold/` (kernels alone).
 The rule's trial: research-four's `trial.patch`, and in `budget.zig` `.safety` and `.scale` from the environment. `finfet-replay.patch`, `finfet-units.patch`: the two for FinFETs.

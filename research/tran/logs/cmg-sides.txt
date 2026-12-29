@@ -1,3 +1,4 @@
+# KILL.md 8, sides.py, sixteen starts a circuit, 29 December 2026: pushes of up to 1 uV, the lead's test: thirteen circuits
 circuit                     cells undecided       a hundredth   ngspice's point           updated            replay   wrong cells of all starts (starts with one)
 slvt_sense_amp_column        2056      2055             0 (0)             0 (0)             0 (0)             0 (0)
 cold_sense_amp_column        2056      2048             0 (0)             0 (0)             0 (0)             0 (0)
@@ -14,3 +15,32 @@ hot_sram_1k                   160       160             0 (0)             0 (0) 
 fin_u_sram_500                 81        81             0 (0)             0 (0)             0 (0)             0 (0)
 all cells together: shares a hundredth 0.00000, ngspice's point 0.00000, updated 0.00000, replay 0.00000; replay less ngspice's point +0.00000 +- 0.00000: held
 every circuit alike: shares a hundredth 0.00000, ngspice's point 0.00000, updated 0.00000, replay 0.00000; replay less ngspice's point +0.00000 +- 0.00000: held
+
+# KILL.md 8, sides.py, sixteen starts a circuit, 29 December 2026: pushes of up to 1 nV: the nine that take seconds
+circuit                     cells undecided       a hundredth   ngspice's point           updated            replay   wrong cells of all starts (starts with one)
+lvt_sampler_1k                 37        37             0 (0)             0 (0)             0 (0)             0 (0)
+slvt_sampler_1k                37        37             0 (0)             0 (0)             0 (0)             0 (0)
+hot_v_sram_0v8                 77        77             0 (0)             0 (0)             0 (0)             0 (0)
+slvt_v_sram_0v8                77        77             0 (0)             0 (0)             0 (0)             0 (0)
+lvt_w_sram_1v1                221       221             0 (0)             0 (0)             0 (0)             0 (0)
+hot_w_sram_1v1                221       221             0 (0)             0 (0)             0 (0)             0 (0)
+hot_u_sram_500                 81        81             0 (0)             0 (0)             0 (0)             0 (0)
+hot_sram_1k                   160       160             0 (0)             0 (0)             0 (0)             0 (0)
+fin_u_sram_500                 81        81             0 (0)             0 (0)             0 (0)             0 (0)
+all cells together: shares a hundredth 0.00000, ngspice's point 0.00000, updated 0.00000, replay 0.00000; replay less ngspice's point +0.00000 +- 0.00000: held
+every circuit alike: shares a hundredth 0.00000, ngspice's point 0.00000, updated 0.00000, replay 0.00000; replay less ngspice's point +0.00000 +- 0.00000: held
+
+# KILL.md 8, sides.py, sixteen starts a circuit, 29 December 2026: pushes of up to 1 pV: void, the start's own push is larger
+circuit                     cells undecided       a hundredth   ngspice's point           updated            replay   wrong cells of all starts (starts with one)
+lvt_sampler_1k                 37        37             0 (0)             0 (0)             0 (0)             0 (0)
+slvt_sampler_1k                37        37             0 (0)             0 (0)             0 (0)             0 (0)
+hot_v_sram_0v8                 77        77             0 (0)             0 (0)             0 (0)             0 (0)
+slvt_v_sram_0v8                77        77             0 (0)             0 (0)             0 (0)             0 (0)
+lvt_w_sram_1v1                221       221             0 (0)             0 (0)             0 (0)             0 (0)
+hot_w_sram_1v1                221       221             0 (0)             0 (0)             0 (0)             0 (0)
+hot_u_sram_500                 81        81             0 (0)             0 (0)             0 (0)             0 (0)
+hot_sram_1k                   160       160             0 (0)             0 (0)             0 (0)             0 (0)
+fin_u_sram_500                 81        81             0 (0)             0 (0)             0 (0)             0 (0)
+all cells together: shares a hundredth 0.00000, ngspice's point 0.00000, updated 0.00000, replay 0.00000; replay less ngspice's point +0.00000 +- 0.00000: held
+every circuit alike: shares a hundredth 0.00000, ngspice's point 0.00000, updated 0.00000, replay 0.00000; replay less ngspice's point +0.00000 +- 0.00000: held
+
