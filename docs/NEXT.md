@@ -17,7 +17,7 @@ The owner, 29 December, on the FinFETs: "If it is within this simulator do it." 
 | Package | In batch-125 | By the clock | Left |
 |---|---|---|---|
 | `build-finfet` | `cmg-replay` (RB11), `cmg-width` | 4,000 FinFETs 1.71 to 0.54 s on one core, 0.35 to 0.19 on eight; 1,000 0.43 to 0.16 | `cmg-units` |
-| `build-balance` | all three (P22 to P24); the check's guess in another form than researched, for the first hid what it judges | `hb_amplifier_100000`, `fold=0`, without the third: 4.8 to 4.0 s on one core, 3.2 to 2.2 on eight | the quiet clock that decides the 3.2 s |
+| `build-balance`, ended | all three (P22 to P24); the check's guess in another form than researched, for the first hid what it judges | alone on the machine: `hb_amplifier_100000`, `fold=0`, 4.46 to **3.10 s** on one core (3.2 asked), 3.10 to 1.83 on eight; the unlike twin 5.12 to 3.53 and 3.39 to 2.15 | nothing; on the way: eight threads bring nothing over four, for the plan wakes four; a period that does not last is told by nobody (ISSUES.md) |
 | `build-replay` | `kept-cards` (KM10); `four-bend` is dropped: 30 circuits nobody had seen, three lines of four missed | memory: `.four` at 100,000 devices 1,087 to 57 MB, 1,611 to 137 with `fold=0` | `ground-row` with `wake-floor` |
 | `layout-threads` | `own-vectors` (HF18) | `layout_rw` on eight 126 to 110 s, where the counts foretold some 77 | where the time stays; `own-kept`; `own-tree` waits for the owner |
 | `pz-all` | nothing yet | | the windows in Zig |
