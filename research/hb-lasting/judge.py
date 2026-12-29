@@ -25,7 +25,7 @@ for folder in ("balance-next", "balance", "periodic"):
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), folder))
 import fooled  # noqa: E402
 from fooled import MOS, hertz, inverter  # noqa: E402
-from waves import compare, plots_of, shape  # noqa: E402
+from waves import plots_of  # noqa: E402
 
 PARTED = 1e-2
 SAYS = re.compile(r"no circuit keeps it: a small push of (.*?) grows (over a million|[0-9.]+) times in a period(, turned over)?")
@@ -42,21 +42,45 @@ def ran(program, text, threads=1, limit=900):
     return [(name, columns, np.array([[rows.at(row, column) for column in range(len(columns))] for row in range(len(rows))])) for name, columns, rows in plots if len(rows)], said
 
 
+def harmonics(plot, period, count):
+    """Per column the mean and `count` harmonics of the plot's last `period`, each twice its coefficient, and the swing."""
+    _, columns, rows = plot
+    time = rows[:, 0].real
+    grid = np.linspace(time[-1] - period, time[-1], 8001)
+    turns = np.exp(-2j * np.pi * np.outer(np.arange(count + 1), (grid - grid[0]) / period))
+    found = {}
+    for at, column in enumerate(columns[1:], 1):
+        wave = np.interp(grid, time, rows[:, at].real)
+        values = 2 * np.trapezoid(turns * wave, grid, axis=1) / period
+        found[column] = np.concatenate(([values[0] / 2], values[1:])), np.ptp(wave)
+    return found
+
+
+def apart(found, plot, period):
+    """The furthest harmonic of any column of the plot from the one found, over the plot's swing, and where. Not the mean and the first alone, as `waves.compare`: a tank that swings at five times the tone has neither."""
+    worst = 0.0, ""
+    for column, (values, swing) in harmonics(plot, period, len(next(iter(found.values()))) - 1).items():
+        if swing > (1e-6 if column.startswith("v(") else 1e-12):
+            off = np.abs(values - found[column]) / swing
+            worst = max(worst, (float(off.max()), f"{column} harmonic {off.argmax()}"))
+    return worst
+
+
 def period_of(plots):
-    """The period found: its shapes as `waves.compare` reads them, the volts it begins at, and its length; null for none."""
+    """The period found: the mean and the harmonics of every column, the volts it begins at, and its length; null for none."""
     for name, columns, rows in plots:
         if "Harmonic" in name:
             volts = {column: rows[:, at].real.sum() for at, column in enumerate(columns) if column.startswith("v(")}
-            return {column: (rows[0, at].real, rows[1, at], 0, 0) for at, column in enumerate(columns) if at}, volts, 1 / rows[1, 0].real
+            return {column: rows[:, at] for at, column in enumerate(columns) if at}, volts, 1 / rows[1, 0].real
         if "Periodic" in name:
             length = rows[-1, 0].real
-            return shape((name, columns, rows), length), {column: rows[0, at].real for at, column in enumerate(columns) if column.startswith("v(")}, length
+            return {column: values for column, (values, _) in harmonics((name, columns, rows), length, 16).items()}, {column: rows[0, at].real for at, column in enumerate(columns) if column.startswith("v(")}, length
     return None
 
 
 def parts(program, deck, found, growth=0.0):
-    """How far a transient begun at the point found and pushed ends from the period found, by mean and first harmonic over the swing, and where."""
-    shapes, volts, period = found
+    """How far a transient begun at the point found and pushed ends from the period found, and where."""
+    values, volts, period = found
     node = next(n for n in ("x", "a", "q", "n0", "o", "c1", "p", "m") if re.search(rf"(?m)^[rcmb]\w* .*\b{n}\b", deck))
     bare = re.sub(r"(?mi)^\.ic.*\n", "", deck)
     cycles = int(min(max(600, 12 / growth if growth > 0 else 0), 6000))
@@ -71,8 +95,7 @@ def parts(program, deck, found, growth=0.0):
             return None, "no transient"
         name, columns, rows = plots[0]
         volts = {column: rows[-1, at].real for at, column in enumerate(columns) if column.startswith("v(")}
-    off, where, _ = compare(shapes, shape(plots[0], period))
-    return off, where
+    return apart(values, plots[0], period)
 
 
 def strongarm(farads, clock, width):
@@ -96,7 +119,7 @@ def tank(henries, farads, siemens, amps, tone):
     return f"l1 x 0 {henries:.4g}\nc1 x 0 {farads:.4g}\nb1 x 0 i='{siemens:.4g}*v(x)+1m*v(x)*v(x)*v(x)'\ni1 0 x sin(0 {amps:.3g} {tone})\n"
 
 
-def stages(r, tone):
+def one_way(r, tone):
     """A row of stages, each of which hears the one before alone: it lasts, however large what comes through is for a while. One of them may be switched."""
     alike = r.random() < 0.5
     rate = 10 ** r.uniform(-2, 1.5) * float(tone)
@@ -134,7 +157,7 @@ def draw(number, seed):
     elif kind == "divider": deck = fooled.divider_of_currents(far(-15, -13), tone, r.choice((1, 1.001, 1.02)))
     elif kind == "strongarm": deck = strongarm(far(-16, -12.5), clock, r.choice((1, 2, 4)))
     elif kind == "shorted": deck = shorted(far(-16, -12.5), clock, r.uniform(0.2, 8))
-    elif kind == "row": deck = stages(r, tone)
+    elif kind == "row": deck = one_way(r, tone)
     else: deck = pumped(far(-16, -11), tone, r.uniform(-0.5, 1.2))
     return f"{kind} {number}", deck, tone, str(r.choice((4, 8, 16, 32, 32, 64)))
 

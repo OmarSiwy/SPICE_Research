@@ -45,3 +45,5 @@ the map is far from normal, and Arnoldi gives values that are none long before i
 *So a value over one is asked twice,* from two starts, each solved to 1e-5 of its distance from one, and is one only where the two agree to 1e-4 of that. 0 of the 3,000 are accused, and none of the 409 of the trial that grow is lost. A period that lasts pays nothing; one that does not, twice 1 to 6 products. At most 16 products a start, not 24.
 **Rows of stages are drawn too** (`judge.py`): one-way stages behind a drive, some of them switched, with gains of 0.1 to 1,000 a stage. They count for line 2.
 A node with a charge and nothing else on it had been left out of the state by the trial as well: the first test by hand found that.
+
+**The truth compares every harmonic that is published** (`judge.apart`; of a `.pss` the first 16), not the mean and the first alone. The list, judged first, shows why: six tanks driven at 1 MHz swing at 5 MHz, 6 to 7 times larger from one period to the next, and the log has them 4e-3 off. Written before the drawn circuits were judged.
