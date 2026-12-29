@@ -67,6 +67,8 @@ pub const Determinant = struct {
     low: usize = 0,
     high: usize = 0,
     asked: usize = 0,
+    /// Whether the count is one number at last, however far out.
+    settled: bool = true,
 
     /// The pencil with the order of its pivots that suits `z`.
     pub fn pencilAt(determinant: *const Determinant, z: Complex) window.Pencil {
@@ -247,10 +249,17 @@ pub const Determinant = struct {
         try determinant.putInOrder();
         const rounded = try determinant.arena.alloc(bool, circles * angles);
         try determinant.logsAt(determinant.points, determinant.logs, rounded);
-        // The farthest three steps in a row that agree on a whole number: rounding may count one too many out there, and that is told,
-        // where one too few would be lost in silence.
+        // The farthest three steps in a row that agree on a whole number. It is the count if they are the last there are: where the
+        // logarithm goes on moving behind them, for terms that cancel have left rounding in it (a chain at infinity inside the block, a
+        // farad afloat beside femtofarads), nobody knows how many roots there are, and only what lies within the last circle before that is asked for.
         var last = circles - 1;
         while (last >= 3 and !determinant.agrees(last)) last -= 1;
+        determinant.settled = last == circles - 1;
+        while (!determinant.settled and last + 1 < circles) : (last += 1) {
+            const touched = std.mem.findScalar(bool, rounded[(last + 1) * angles ..][0..angles], true) != null;
+            // Nor does a count ever fall.
+            if (touched or !(growth(determinant.logs, last) > growth(determinant.logs, @max(last, 1) - 1) - 0.1)) break;
+        }
         if (last < 3) return error.SingularPencil;
         // The circles down to where rounding makes pivots: what lies within is counted by the smallest of them.
         determinant.low = last;

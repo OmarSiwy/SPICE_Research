@@ -44,7 +44,7 @@ pub fn main(init: std.process.Init) !void {
                 if (roots) std.debug.print("{e} {e} {d}\n", .{ root.s.re, root.s.im, @intFromBool(root.doubtful) });
             }
             const apart = found.apart orelse .{ 0, 0 };
-            std.debug.print("{s} {d} unknowns: {d} roots of {d}, apart {e:.0} to {e:.0}, {d} in doubt, {d:.2} ms\n", .{ std.fs.path.basename(argument), given.column_starts.len - 1, found.roots.len, found.counted, apart[0], apart[1], doubtful, least });
+            std.debug.print("{s} {d} unknowns: {d} roots of {?d}, apart {e:.0} to {e:.0}, {d} in doubt, {d:.2} ms\n", .{ std.fs.path.basename(argument), given.column_starts.len - 1, found.roots.len, found.counted, apart[0], apart[1], doubtful, least });
         }
     }
 }

@@ -48,10 +48,10 @@ pub const Block = struct {
     width: exec.Width,
 };
 
-/// The roots, and how many the determinant counts where all are asked for.
+/// The roots, and how many the determinant counts, null where it cannot say.
 pub const Found = struct {
     roots: []Root,
-    counted: usize,
+    counted: ?usize,
     /// The sizes between which the roots and the count differ; null where every root is there.
     apart: ?[2]f64 = null,
 };
@@ -263,16 +263,19 @@ const Search = struct {
             // How many stand at which of its values is not known, which weighs by the square of their distance from the middle.
             const spread = group.extent / reach;
             const open_share: f64 = if (spread < 0.2) 0.5 * group.count * spread * spread else 0;
-            if (@abs(group.count - @round(group.count)) <= @min(0.1 + open_share, 0.4)) {
+            const is_whole = @abs(group.count - @round(group.count)) <= @min(0.1 + open_share, 0.4);
+            // As many as are counted, or it matters little which of them stands more than once.
+            const is_told = @round(group.count) == @as(f64, @floatFromInt(group.mass)) or group.extent <= finding.doubt * group.center.magnitude();
+            const looks = try search.split.getOrPutValue(search.arena, .{ @bitCast(group.center.re), @bitCast(group.center.im) }, 0);
+            if (is_whole and (is_told or looks.value_ptr.* >= looks_max)) {
                 try search.known.settle(group, @round(group.count));
                 whole = true;
             } else {
                 group.count = @floatFromInt(group.mass);
-                const looks = try search.split.getOrPutValue(search.arena, .{ @bitCast(group.center.re), @bitCast(group.center.im) }, 0);
                 looks.value_ptr.* += 1;
                 // The nearest one whole, or nothing is joined.
                 const wider = 1.01 * own.behind + same * group.center.magnitude();
-                if (looks.value_ptr.* > looks_max and wider <= finding.blur_max * group.center.magnitude()) {
+                if (!is_whole and looks.value_ptr.* > looks_max and wider <= finding.blur_max * group.center.magnitude()) {
                     try search.known.blurs.append(search.arena, .{ .center = group.center, .radius = wider });
                     joined = true;
                 } else if (search.picks.items.len < abreast) search.picks.appendAssumeCapacity(.{ .at = if (group.center.im < reach) .init(group.center.re, 0) else group.center, .reach = reach });
@@ -358,15 +361,18 @@ const Search = struct {
         errdefer roots.deinit(search.gpa);
         const within = search.determinant.smallest * std.math.pow(f64, step, @floatFromInt(search.determinant.asked));
         for (search.known.groups.items) |group| {
-            const unsure = missing > 0 and !search.known.isCounted(group) and open[search.determinant.decadeOf(group.center) orelse continue];
+            const outside = group.center.magnitude() > within;
+            if (outside and search.determinant.settled) continue;
+            const unsure = outside or missing > 0 and !search.known.isCounted(group) and open[search.determinant.decadeOf(group.center) orelse continue];
             const members = search.known.values.items[group.first..][0..group.size];
             // Rounding makes pairs of some equal roots and leaves others on the real line: a group is so many roots, not so many values.
             var left: usize = if (unsure) 1 else @intFromFloat(@round(group.count));
             var k: usize = 0;
             while (left > 0) : (k += 1) {
                 const value = members[k % members.len];
-                if (value.s.magnitude() > within) break;
-                const doubtful = unsure or value.off > finding.doubt * value.s.magnitude();
+                // Nor is it known which of a wide group stands more than once.
+                const guessed = k >= members.len and group.extent > finding.doubt * value.s.magnitude();
+                const doubtful = unsure or guessed or value.off > finding.doubt * value.s.magnitude();
                 const pair = value.s.im != 0 and (left >= 2 or unsure);
                 try roots.append(search.gpa, .{ .s = if (pair) value.s else .init(value.s.re, 0), .doubtful = doubtful });
                 if (pair) try roots.append(search.gpa, .{ .s = value.s.conjugate(), .doubtful = doubtful });
@@ -374,8 +380,10 @@ const Search = struct {
             }
         }
         // What is handed on is held against the count once more, whatever was found before.
-        const apart: ?[2]f64 = if (missing == 0 and (!all or total == roots.items.len)) null else search.apartOver(open);
-        return .{ .roots = try roots.toOwnedSlice(search.gpa), .counted = total, .apart = apart };
+        var apart: ?[2]f64 = if (missing == 0 and (!all or total == roots.items.len)) null else search.apartOver(open);
+        // Where nobody can count, nothing is said to be all.
+        if (!search.determinant.settled) apart = .{ if (apart) |own| own[0] else within, std.math.inf(f64) };
+        return .{ .roots = try roots.toOwnedSlice(search.gpa), .counted = if (all) total else null, .apart = apart };
     }
 };
 
@@ -421,8 +429,8 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
     defer determinant.deinit();
     try search.picks.ensureTotalCapacity(arena, abreast);
     const total = try determinant.count(wanted, circles);
-    if (total == 0) return .{ .roots = try gpa.alloc(Root, 0), .counted = 0 };
-    const all = wanted >= total;
+    if (total == 0 and determinant.settled) return .{ .roots = try gpa.alloc(Root, 0), .counted = 0 };
+    const all = wanted >= total and determinant.settled;
     // The first round where the count grows, evenly over the roots.
     const inside = growth(determinant.logs, determinant.high - 1);
     var next: f64 = inside / (abreast + 1);

@@ -277,6 +277,55 @@ test "the poles of a lossy LC line of 1500 sections come in its closed form's pa
     try expectSame(&want, got.poles, 1e-8);
 }
 
+test "a line of 250 sections has no finite zero at its end, and with two equal branches and a stage a double one and one in the right half plane" {
+    // Oracle: by hand. What a plain line's end sees has no zero. A branch of a resistor and a capacitor to ground shorts its node at
+    // `s = -1 / R C`, so two alike give that twice; and a stage whose capacitor from gate to drain feeds forward passes nothing
+    // at `s = gm / C`. Three poles more: one behind each branch, and the drain's.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const sections = 250;
+    var plain = try ladder(gpa, sections, .{ .ohms = 100, .farads = 1e-15 });
+    defer plain.deinit();
+    const none = try rootsOf(gpa, arena.allocator(), &plain, .{ .source = .from(0), .output = .from(sections) });
+    try testing.expectEqualStrings("Pole-Zero Analysis", none.plotname);
+    try testing.expectEqual(0, none.zeros.len);
+    try testing.expectEqual(sections, none.poles.len);
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = sections + 5, .name_bytes = 8 * (sections + 5), .voltage_sources = 1, .resistors = sections + 3, .capacitors = sections + 3, .batches = 1 });
+        errdefer b.deinit();
+        var label: [8]u8 = undefined;
+        var from = b.node("in");
+        b.voltageSource(from, ground, 1);
+        const words = try device.prepare(gpa, .vccs, &.{.{ .name = "gain", .value = 1e-3 }}, &.{});
+        defer gpa.free(words);
+        const stage = try device.productionCard(&b, .vccs, words, 1);
+        for (1..sections + 1) |k| {
+            const to = b.node(try std.fmt.bufPrint(&label, "n{d}", .{k}));
+            b.resistor(from, to, 100);
+            b.capacitor(to, ground, 1e-15);
+            from = to;
+            if (k == 60 or k == 90) {
+                const behind = b.node(try std.fmt.bufPrint(&label, "b{d}", .{k}));
+                b.resistor(to, behind, 1e4);
+                b.capacitor(behind, ground, 1e-13);
+            }
+            if (k == 180) {
+                from = b.node("drain");
+                try stage.instance(&b, &.{ from, ground, to, ground }, &.{});
+                b.resistor(from, ground, 1e3);
+                b.capacitor(to, from, 1e-14);
+            }
+        }
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    const got = try rootsOf(gpa, arena.allocator(), &circuit, .{ .source = .from(0), .output = .from(sections + 3) });
+    try testing.expectEqualStrings("Pole-Zero Analysis", got.plotname);
+    try expectSame(&.{ .init(-1e9, 0), .init(-1e9, 0), .init(1e11, 0) }, got.zeros, 1e-6);
+    try testing.expectEqual(sections + 3, got.poles.len);
+}
+
 test "a pole that 250 equal cells share is found as often as it is asked for, and all 250 times" {
     // Oracle: by hand: each cell is R and C from the source, -1 / RC; one more cell ten times slower. Behind a resistor of their own,
     // where all cells are one block, the cells move against each other as before, 249 times, and together with the rail's
@@ -350,6 +399,7 @@ test "poles or zeros that are not found are named in the plot" {
         .{ &(.{ 1, 3, 1e6, 1e8 } ++ none ++ .{ -5, 0, 0 }), "Pole-Zero Analysis (1 poles are given and 3 are counted: they differ between 1e6 and 1e8 rad/s)", 1 },
         .{ &(.{ 0, 250, 0, 1e9 } ++ none), "Pole-Zero Analysis (0 poles are given and 250 are counted: they differ between 0e0 and 1e9 rad/s)", 0 },
         .{ &(none ++ .{ 1, 0, 0, 1e3 } ++ .{ -5, 0, 0 }), "Pole-Zero Analysis (1 zeros are given and 0 are counted: they differ between 0e0 and 1e3 rad/s)", 1 },
+        .{ &(.{ 1, -1, 1e8, std.math.inf(f64) } ++ none ++ .{ -5, 0, 0 }), "Pole-Zero Analysis (the poles may not be all between 1e8 and inf rad/s)", 1 },
         .{ &(none ++ none), "Pole-Zero Analysis", 0 },
         .{ &.{}, "Pole-Zero Analysis", 0 },
     }) |case| {

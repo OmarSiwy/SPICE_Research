@@ -121,7 +121,7 @@ pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.P
     defer cut.deinit();
     var found: std.ArrayList(Root) = .empty;
     defer found.deinit(gpa);
-    var counted: usize = 0;
+    var counted: ?usize = 0;
     var apart: ?[2]f64 = null;
     const place = try gpa.alloc(u32, cut.pattern.unknownCount());
     defer gpa.free(place);
@@ -137,11 +137,11 @@ pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.P
             try denseBlock(gpa, cut, unknowns, @intCast(block), place, &found);
         } else {
             const seen = try sparseBlock(gpa, cut, unknowns, @intCast(block), place, settings, &found, pool, width);
-            counted += seen.counted;
+            counted = if (counted) |whole| if (seen.counted) |own| whole + own else null else null;
             if (seen.apart) |own| apart = if (apart) |all| .{ @min(all[0], own[0]), @max(all[1], own[1]) } else own;
             continue;
         }
-        counted += found.items.len - before;
+        if (counted) |*whole| whole.* += found.items.len - before;
     }
     std.mem.sort(Root, found.items, settings.around, nearer);
     var count: usize = @min(found.items.len, settings.wanted);

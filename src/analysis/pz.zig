@@ -83,7 +83,7 @@ pub const Params = struct {
 /// The roots in doubt that a plot's name names.
 const doubted_max = 8;
 
-/// In the place of the number of poles or zeros whose search does not converge.
+/// In the place of the number of poles or zeros whose search does not converge, and of their count where nobody can count them.
 const unsettled = -1;
 
 /// What stands before the roots in a waveform, of the poles and of the zeros: how many are given, how many there are, and the sizes between
@@ -151,7 +151,7 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     for (heads, [_][]const u8{ "poles", "zeros" }) |own, what| {
         if (own.given < 0) try missed.print(arena, " (the {s} are not found: their search does not converge)", .{what});
         if (own.most == 0) continue;
-        if (params.nearest == null) try missed.print(arena, " ({d} {s} are given and {d} are counted: they differ", .{ own.given, what, own.counted }) else try missed.print(arena, " (the {s} may not be all", .{what});
+        if (params.nearest == null and own.counted >= 0) try missed.print(arena, " ({d} {s} are given and {d} are counted: they differ", .{ own.given, what, own.counted }) else try missed.print(arena, " (the {s} may not be all", .{what});
         try missed.print(arena, " between {e:.0} and {e:.0} rad/s)", .{ own.least, own.most });
     }
     if (poles + zeros == 0) return .{ .plotname = try std.mem.concat(arena, u8, &.{ "Pole-Zero Analysis", missed.items }), .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
@@ -222,7 +222,7 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
                 return false;
             },
         };
-        heads[which] = .{ .given = @floatFromInt(seen.roots.len), .counted = @floatFromInt(seen.counted) };
+        heads[which] = .{ .given = @floatFromInt(seen.roots.len), .counted = if (seen.counted) |counted| @floatFromInt(counted) else unsettled };
         if (seen.apart) |apart| heads[which].least, heads[which].most = apart;
         // None of those there are is no answer.
         some = some and (seen.roots.len > 0 or seen.apart == null);
