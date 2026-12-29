@@ -7,6 +7,7 @@
 //! Contents:
 //! - `pub const Classes = struct`: which nodes are one, and which elements.
 //! - `pub const Quotient = struct`
+//!     - `pub const none`: a resistor between two nodes that are one.
 //!     - `pub fn init(gpa: Allocator, whole: *const Circuit, classes: Classes) Allocator.Error!Quotient`
 //!     - `pub fn deinit(quotient: *Quotient) void`
 //!     - `pub fn spread(quotient: *const Quotient, small: []const f64, whole: []f64) void`
@@ -47,6 +48,7 @@ pub const Quotient = struct {
     instance_of: []const []const u32,
     resistor_of: []const u32,
 
+    /// A resistor between two nodes that are one: the small circuit has none for it.
     pub const none = std.math.maxInt(u32);
 
     /// The circuit in which node `n` of `whole` is node `classes.node_of[n]` and an element stands for all of its class. Errors: `OutOfMemory`.

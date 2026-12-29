@@ -11,6 +11,7 @@ import collections, os, random, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 PROGRAM, MANY, FIRST = os.path.abspath(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 0
+PERIODIC = 100000  # from this seed on the analyses are of a period, of small signals about one, and of a noise with each source's share
 MODELS = """.model n nmos level=54 toxe=2.2n vth0=0.32 k1=0.35 u0=0.028 vsat=1.1e5
 .model p pmos level=54 toxe=2.3n vth0=-0.33 k1=0.36 u0=0.0095 vsat=0.9e5
 .model o nmos level=1 vto=0.4 kp=100u tox=5n cgso=0.2n cgdo=0.2n lambda=0.02
@@ -48,6 +49,11 @@ def drawn(seed):
     if r.random() < 0.2: lines.append(f".nodeset v(n0_{r.randrange(copies)})=0.4")
     if r.random() < 0.2: lines += [f".ic v(n0_{k})=0.4" for k in range(r.choice([1, copies]))]
     if r.random() < 0.4: asked.append(".save " + r.choice(["v(s0) v(n0_1) v(n1_2)", "v(s1) v(n0_0) i(vdd)", "all", "v(n1_7) @m0_3[id]"]))
+    if seed >= PERIODIC:
+        # The sources' own period is 4 ns; half of the decks have sines in their place, which harmonics hold.
+        sweep = "dec 1 1meg 100meg"
+        asked = r.choice([[".hb 250meg 7"], [".hb 250meg 7", f".hbac {sweep}"], [".hb 250meg 7", f".hbnoise v(s0) vin {sweep}"], [".pss 250meg 200"], [f".pac 250meg {sweep} 2"], [f".pnoise v(n0_3) vin {sweep} 250meg"], [f".noise v(s0) vin {sweep} 1"]])
+        if r.random() < 0.5: lines = [re.sub(r"pulse\(0\.2.*", "sin(0.6 0.4 250meg)", re.sub(r"pulse\(0 1\.2.*", "sin(0.6 0.6 500meg)", l)) for l in lines]
     return "* drawn\n" + MODELS + "\n".join(lines + asked) + "\n.end\n"
 
 def run(text, folder, tag):
@@ -59,7 +65,7 @@ def run(text, folder, tag):
         path = f"{at}/o.csv" + (f".{k}" if k > 1 else "")
         if not os.path.exists(path): break
         lines = open(path).read().strip().split("\n"); plots.append((lines[0].lower().split(","), [[float(x) for x in l.split(",")] for l in lines[1:]]))
-    folded = re.search(r"folded: (\d+) \S+ .* as (\d+)", done.stdout)
+    open(at + "/said", "w").write(done.stdout + done.stderr); folded = re.search(r"folded: (\d+) \S+ .* as (\d+)", done.stdout)
     return done.returncode, plots, folded and (int(folded[1]), int(folded[2]))
 
 def at_times(plot, column, times):
@@ -73,8 +79,9 @@ def one(seed):
     text = drawn(seed); first, rest = text.split("\n", 1)
     with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="fold.") as folder:
         a, pa, _ = run(first + "\n.option fold=0\n" + rest, folder, "whole"); b, pb, sizes = run(text, folder, "folded"); kind = "folded" if sizes else "whole"
-        if b == "late" != a: return seed, "FAULT", "folded it has no end in time"
-        if a == "late": return seed, "late", "folded too" if b == "late" else "whole alone"
+        # Without an answer the folded run is made again whole, which takes the time of both.
+        if b == "late" and a == 0: return seed, "FAULT", "folded it has no end in time"
+        if "late" in (a, b): return seed, "late", "folded too" if a == b else "whole alone" if a == "late" else "folded, and no answer whole"
         if a != b: return seed, "FAULT", f"exit {a} whole, {b} folded"
         if a == 2: return seed, "refused", ""
         if len(pa) != len(pb): return seed, "FAULT", f"{len(pa)} plots, {len(pb)}"
@@ -82,7 +89,7 @@ def one(seed):
         for (ha, ra), (hb, rb) in zip(pa, pb):
             if ha != hb: return seed, "FAULT", "columns " + " ".join(sorted(set(ha) ^ set(hb))[:4])
             if not sizes and repr(ra) != repr(rb): return seed, "FAULT", "nothing folded and other numbers"
-            is_time = ha[0] == "time" and len(ra) > 1; same = len(ra) == len(rb) and (not is_time or all(abs(x[0] - y[0]) <= 1e-9 * abs(x[0]) for x, y in zip(ra, rb)))
+            is_time = ha[0] == "time" and len(ra) > 1 and ".pss" not in text; same = len(ra) == len(rb) and (not is_time or all(abs(x[0] - y[0]) <= 1e-9 * abs(x[0]) for x, y in zip(ra, rb)))
             if not same and not is_time: return seed, "FAULT", f"{len(ra)} points, {len(rb)}"
             if not ra: continue
             volts = [k for k, h in enumerate(ha) if h.startswith("v(")]; largest = max((abs(row[k]) for row in ra for k in volts), default=1) or 1
@@ -92,7 +99,9 @@ def one(seed):
                 wa = [row[k] for row in ra]; wb = [row[k] for row in rb] if same else at_times((hb, rb), k, [row[0] for row in ra])
                 if any((x != x) != (y != y) for x, y in zip(wa, wb)): return seed, "FAULT", f"no number of {name}"
                 apart = max((abs(x - y) for x, y in zip(wa, wb) if x == x), default=0); other = k ^ 1 if ha[0] == "frequency_re" else k
-                size = largest if k in volts else max(max(abs(row[way]) for row in ra for way in (k, other)), 1e-8)
+                # A share of a noise, and what rounding leaves of one, goes by the whole noise.
+                loudest = ha.index("onoise_spectrum") if name.startswith("onoise") and "onoise_spectrum" in ha and "integral" not in name else k
+                size = largest if k in volts else max(abs(row[loudest]) for row in ra) or 1 if loudest != k or name == "onoise_spectrum" else max(max(abs(row[way]) for row in ra for way in (k, other)), 1e-8)
                 bound = 0.02 * size if not same else (3e-3 if is_time else 1e-5) * size + (3e-5 if is_time else 1e-7) * (k in volts)
                 if is_time: worst = max(worst, (apart / bound, f"{name} {apart:.3g} of {size:.3g}, {len(ra)}/{len(rb)} points"))
                 elif apart > bound: loose = max(loose, (apart / size, f"{name} {apart:.3g} of {size:.3g} in {ha[0]}"))
@@ -104,6 +113,9 @@ def one(seed):
             at = [(h, v) for h, v in zip(plot[0], plot[1][0]) if h.startswith("v(") and h != "v(v-sweep)"] if plot[1] else []
             begun = ".option fold=0\n.nodeset " + " ".join(f"{h}={v:.17g}" for h, v in at) + "\n.end\n"
             _, pa, _ = run(still.replace(".end\n", begun), folder, "begun"); most = 0
+            # A `.pac` takes harmonics until its answer stands, or no period is found: with how many, the reader says.
+            taken = [re.findall(r"solved with (\d+) harmonics", open(f"{folder}/{tag}/said").read()) for tag in ("whole", "folded")]
+            if taken[0] != taken[1]: return seed, "other harmonics", f"{loose[1]}, {' '.join(taken[0]) or 'as asked'} whole, {' '.join(taken[1]) or 'as asked'} folded"
             if len(pa) != len(pb) or not at: return seed, "FAULT", loose[1] + ", and nothing at tight tolerances"
             for (h, ra), (_, rb) in zip(pa, pb):
                 size = max((abs(row[k]) for row in ra for k, name in enumerate(h) if name.startswith("v(")), default=1) or 1
