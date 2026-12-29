@@ -1,8 +1,29 @@
 diff --git a/src/frontend/climb.zig b/src/frontend/climb.zig
-index c2c0b4cc..8e17ddef 100644
+index c2c0b4cc..56f43d4d 100644
 --- a/src/frontend/climb.zig
 +++ b/src/frontend/climb.zig
-@@ -301,7 +301,8 @@ pub fn spreadOver(arena: Allocator, ranges: []const Range) Allocator.Error![]con
+@@ -111,6 +111,7 @@ pub const Climb = struct {
+     move: []f64,
+     trial: []f64,
+     stop: ?Stop,
++    little: u32 = 0,
+ 
+     /// A way that begins at `at`, whose results measured `values`.
+     pub fn init(arena: Allocator, aim: *const Aim, at: []const f64, values: []const f64) Allocator.Error!Climb {
+@@ -178,7 +179,11 @@ pub const Climb = struct {
+             if (!is_first) climb.bend();
+         }
+         if (is_better) {
+-            if (!is_first and !(score < climb.score * (1 - aim.relout))) climb.stop = .settled;
++            if (!is_first and !(score < climb.score * (1 - aim.relout))) {
++                climb.little += 1;
++                const enough = if (std.c.getenv("BR_LITTLE")) |text| std.fmt.parseInt(u32, std.mem.span(text), 10) catch unreachable else 1;
++                if (climb.little >= enough) climb.stop = .settled;
++            } else climb.little = 0;
+             climb.score = score;
+             @memcpy(climb.at, climb.next);
+             @memcpy(climb.values, values[0..m]);
+@@ -301,7 +306,8 @@ pub fn spreadOver(arena: Allocator, ranges: []const Range) Allocator.Error![]con
      for (0..50) |_| root = std.math.pow(f64, 1 + root, 1 / @as(f64, @floatFromInt(n + 1)));
      for (points, 0..) |*point, at| {
          const range = ranges[at % n];

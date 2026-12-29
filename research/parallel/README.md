@@ -187,7 +187,7 @@ What there is comes from the crossing: a straight line between two of twenty fre
 | | 5 sizes, 40 | 12 sizes, 83 | 22 sizes, 20 |
 |---|---|---|---|
 | round where it is within 1% of its end, of all | 7.7 of 19 | 27 of 45 | 88 of 97 |
-| `relout=1e-3`, the default, for the 1e-6 of these decks: runs, mean score | 0.84, the same | 0.84, 0.0786 for 0.0774; 11 end over 1% higher | 0.43, **1.12 for 0.42**; 18 end higher |
+| `relout=1e-3`, the default (the default `itropt=20` is another matter: section 9), for the 1e-6 of these decks: runs, mean score | 0.84, the same | 0.84, 0.0786 for 0.0774; 11 end over 1% higher | 0.43, **1.12 for 0.42**; 18 end higher |
 | `relout=1e-2` | 0.79, the same | 0.58, 0.098; 36 higher | 0.24, 1.49; 20 higher |
 
 So the stop that the search has, a round that takes less than `relout` off the score, ends it sooner and in the wrong place: a round of little gain is followed by one of much. No line of code here. More rounds do help: with `itropt=200` the mean score is 0.316 for 0.416, with 400 0.296, and
@@ -266,3 +266,35 @@ the 6.8 s of the climb's 8,000 runs CMA-ES has 5,200, and its middle end is 0.03
 
 **By the line:** with 22 sizes CMA-ES is better, by six starts and thirteen times in the middle; with 12 the climb is, by eleven starts and 1.7 times. Several climbs that share the runs are worse on both, for each is cut off before it comes anywhere; a new one after a stop changes nothing at these runs.
 **What it does not say.** It is one circuit a size, and nothing between 12 and 22 was asked. And it hangs on the goals: in section 7, with each transistor's room above saturation as a goal too, thirteen more, the climb and CMA-ES end alike on this same folded cascode, 0.014 and 0.011 in the middle.
+
+## 9. The default end, and several spreads against one long climb (29 December 2026)
+
+`search_ends.py`, the program with `equal.diff`, by counts: the drawn problems of section 6 with the named one of each size, 41, 84 and 21. A score is the program's own.
+
+**What a user gets who sets nothing** is not `relout=1e-3` alone but `itropt=20` with it, and it is the 20 rounds that end the search. Runs and mean score; in brackets how many end over 1% higher than with the first line:
+
+| `itropt`, `relin`, `relout` | 5 sizes | 12 sizes | 22 sizes |
+|---|---|---|---|
+| 100, 1e-5, 1e-6 | 406, 0.2630 | 1,955, 0.0767 | 6,822, 0.408 |
+| **20, 1e-3, 1e-3: nothing set** | 339, 0.2630 (0) | 991, 0.1092 (58) | 1,616, **1.594** (21) |
+| 20, 1e-3, 1e-6: a smaller `relout` alone | 376, 0.2630 (0) | 1,002, 0.1092 (58) | 1,713, 1.527 (21) |
+| 20, 1e-3, 1e-3, two rounds of little gain in a row | 363, 0.2630 (0) | 1,001, 0.1092 (58) | 1,695, 1.527 (21) |
+| 100, 1e-3, 1e-3: more rounds alone | 339, 0.2630 (0) | 1,623, 0.0779 (11) | 2,927, 1.094 (19) |
+| 100, 1e-3, 1e-3, two in a row; three | 365; 382, 0.2630 (0) | 1,783; 1,817, 0.0768 (3; 2) | 4,189; 4,505, 0.910; 0.693 (13; 12) |
+| 100, 1e-3, 1e-4 | 356, 0.2630 (0) | 1,824, 0.0767 (1) | 4,802, 0.477 (11) |
+| 400, 1e-3, 1e-4 | 356, 0.2630 (0) | 1,824, 0.0767 (1) | 5,113, 0.449 (11) |
+| **400, 1e-4, 1e-4** | 358, 0.2630 (0) | 1,834, 0.0767 (1) | 5,663, **0.418** (7; 6 end lower) |
+| 400, 1e-3, 1e-6 | 382, 0.2630 (0) | 1,882, 0.0767 (0) | 6,001, 0.408 (8; 5 end lower) |
+
+One number does not mend it, and the condition is worth less than the number: a way may gain little for three rounds and then much. `itropt=400 relin=1e-4 relout=1e-4` ends where the tight words end, for 1.06, 1.85 and 3.5 times the runs of today's default. A deck that names its words keeps them. The defaults are HSPICE's.
+
+**Several spreads,** the named problem and the first twenty drawn, four climbs of at most 100 rounds against one of at most 400:
+
+| | 12 sizes: runs, middle, mean, worst | 22 sizes |
+|---|---|---|
+| one climb, 400 rounds | 2,180, 0.0222, 0.0655, 0.201 | 9,792, 0.173, 0.294, 1.01 |
+| four of 100 rounds | 7,827, 0.0222, 0.0648, 0.201 | 26,880, 0.130, 0.162, 0.62 |
+| the four with the runs of the one | 2,180, 0.163, 0.231, 0.643 | 9,792, 0.514, 0.494, 1.01 |
+| two with the runs of the one | 2,180, 0.066, 0.119, 0.643 | 9,792, 0.325, 0.427, 1.28 |
+
+The one stops by itself long before its 400 rounds, so that four of 100 cost 3.6 and 2.7 times its runs. At equal runs they are worse with both sizes. Only who has time left after the one has stopped gains from more spreads, and only with 22 sizes.
