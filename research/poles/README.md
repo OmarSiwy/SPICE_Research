@@ -6,6 +6,7 @@
 |---|---|
 | `windows.py` | the trial in Python the core was written from: windows, the count by the determinant, groups; `python windows.py <kind> <size> <vectors>`, or a circuit's name with `PENCILS=<folder>` |
 | `pencils.py` | reads a dumped pencil ("PENCIL n", then "row column a b", then "END") and cuts it into its blocks |
+| `rebuild.py` | poles and zeros against the circuit's own `.ac`, for outputs drawn from its nodes |
 | `driver.zig` | `zig build poles-driver`: the core's answer to such a file, its time, and what is missing |
 
 ## The bounds, before any code
@@ -20,22 +21,27 @@ One core. LAPACK's times are measured, 10,000 is the cube of 2,000; the windows'
 | Ehrlich-Aberth | 0.3 s | 1.2 s | 5 s | 2 min | as many guesses as were counted |
 | contour integrals | 16 factors a region where a window has one | | | | the rank of a small matrix |
 
-## What came, in instructions
+## What came
 
-The whole command on one thread, poles and zeros, in millions; `main` 6b53facc gave the 40 nearest past 200 unknowns.
+The whole command on one thread, poles and zeros, in millions of instructions; `main` 6b53facc gave the 40 nearest past 200 unknowns.
 
 | Circuit | roots | 40 nearest | all | | Circuit | poles | 40 nearest | all |
 |---|---|---|---|---|---|---|---|---|
-| RC line, 50 | 50 | 8.4 | 8.4 | | `logic_1k` | 523 | 1,231 | 4,032 |
-| 100 | 100 | 43.3 | 43.3 | | `mcnc_opampal` | 448 | 995 | 3,269 |
-| 190 | 190 | 259.3 | 259.2 | | `logic_1k_psp` | 1,569 | 929 | 3,164 |
-| 500 | 500 | 103 | 448 | | `tran_post_200_shuffled` | 1,090 | 711 | 4,843 |
-| 1,000 | 1,000 | 167 | 1,374 | | `pchip` | 2,220 | 1,318 | 31,067 |
-| 2,000 | 2,000 | 235 | 4,610 | | `add20` | 2,395 | none found | 32,538 |
-| 3,000 | 3,000 | 331 | 8,983 | | `sqrt` | 2,824 | none found | 44,456 |
-| 10,000 | 10,000 | 1,027 | 99,558 | | 1,000 equal cells | 2,001 | 322 | 725 |
+| RC line, 50 | 50 | 8.4 | 8.4 | | `logic_1k` | 523 | 1,231 | 5,039 |
+| 100 | 100 | 43.3 | 43.3 | | `mcnc_opampal` | 448 | 995 | 3,658 |
+| 190 | 190 | 259.3 | 259.2 | | `logic_1k_psp` | 1,569 | 929 | 3,668 |
+| 500 | 500 | 103 | 569 | | `tran_post_200_shuffled` | 1,090 | 711 | 5,641 |
+| 1,000 | 1,000 | 167 | 1,670 | | `pchip` | 2,220 | 1,318 | 34,217 |
+| 2,000 | 2,000 | 235 | 5,405 | | `add20` | 2,395 | none found | 38,076 |
+| 3,000 | 3,000 | 331 | 10,410 | | `sqrt` | 2,824 | none found | 49,283 |
+| 10,000 | 10,000 | 1,027 | 110,196 | | 1,000 equal cells | 2,001 | 322 | 1,223 |
 
-Poles alone, four threads, by the clock of a machine at work: 500 in 0.02 to 0.04 s, 3,000 in 0.4 to 0.7, 10,000 in 6 to 13; `pchip`, `add20` and `sqrt` in 0.6 to 1.5.
+Poles alone, `poles-driver`, least of three, in milliseconds; 2 to 3 of the machine's other cores were at work on the same group, so these are upper bounds:
+
+| | 500 | 1,000 | 2,000 | 3,000 | 10,000 | coils, 3,000 | `logic_1k` | `pchip` | `add20` | `sqrt` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| one thread | 74 | 230 | 780 | 1,482 | 16,183 | 7,444 | 282 | 2,018 | 2,298 | 2,788 |
+| four | 29 | 86 | 280 | 547 | 7,786 | 2,357 | 100 | 683 | 860 | 1,122 |
 
 ## The judges
 
@@ -51,10 +57,19 @@ Poles alone, four threads, by the clock of a machine at work: 500 in 0.02 to 0.0
 | `add20` | 2,395 | 0 | 0 | 3e-15 | 7e-4, a root at 26 rad/s beside nodes at 1e13 |
 | `sqrt` | 2,824 | 0 | 0 | 3e-15 | 4e-5 |
 
+- **The circuit's own `.ac`,** for zeros as well: `H(jw)` is `K prod(jw - z) / prod(jw - p)` with one `K`. Six outputs drawn from the nodes of each of six circuits: 28 answers call themselves whole, and `K` is constant to 5e-5 at worst over the band, mostly to 1e-9; the other eight say how many zeros are missing (1 to 421), all with the output a thousand to 1e21 times under the source. `main` gave no zero at all for the five of those that were tried, twice without a word.
+- **ngspice 47** is no judge past some 60 sections of an RC line: 30 and 60 poles within 3e-6, 92 of 100 at 100 sections and up to 0.9% off, 19 of 250 at 250.
 - **Bytes:** the same at 1, 3, 4 and 16 threads on eight circuits; 21 circuits of up to 200 unknowns give the bytes they gave before.
+
+**What the judges caught.** The `.ac` found a list that called itself whole and was six zeros short: the count was right, and in a crowd where rounding had split double roots into pairs the last step handed on values where it should have handed on roots. The list is held against the count once more now, after everything else. The count itself was once a silent zero, where rounding touched every circle and the empty ones agreed.
 
 ## Where it does not get all, and says so
 
-- `dac`, 6,361 poles: 62 are missing, some 0.6 G instructions a pole found. It has crowds of 30 to 320 poles within a ten-millionth of each other.
-- `ecl_chain_1k`, a thousand equal stages with gain: 2,363 of 3,006. Such a chain's poles are made by rounding: 250 stages that pass a tenth each have conditions of 8e9 in the middle and 1e44 at worst.
-- Random networks of 300 to 600 nodes with a transconductance at every third: 7 to 75 of a hundred missing on five of six.
+- `dac`, 6,361 poles: 62 are missing. It has crowds of 30 to 320 poles within a ten-millionth of each other.
+- `ecl_chain_1k`, a thousand equal stages with gain: 2,363 of 3,006. Such poles are made by rounding: a loop of 150 stages that pass a tenth each has conditions of 8e9 in the middle and 1e44 at worst.
+- Zeros from a source to an output that hardly hears it, as above.
+- Random networks with a transconductance at every third node: whole or up to 4 short at 300 nodes, 30 and 208 short at 600.
+
+## Units
+
+Along a chain the voltages shrink a billion times from the source on, and what a node does to the output grows as much. In volts all round such a matrix is far from normal and rounding makes its eigenvalues. Each circle of the count therefore guesses the size of every row and column of `M` by products with random signs (Chen and Demmel, LAA 309 (2000) 261) and measures each unknown in a unit that makes the two equal, where that makes the whole at least ten times smaller. `pchip` had 385 zeros missing to one output and has them all; networks of 300 nodes with gain went from 37 to 87 missing poles to none or a few. Taken always, it made circuits without gain worse: `logic_1k` ten times slower, for the guesses are right to a factor of two only.

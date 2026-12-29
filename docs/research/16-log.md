@@ -7,8 +7,11 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in: every pole and zero of a circuit past 200 unknowns, by windows of shift and invert that the determinant counts | none lost and none too many of 448 to 2,824 poles on six real circuits against LAPACK; 500 poles 0.45 G instructions, 3,000 9 G, 10,000 100 G | PZ1, [poles](../../research/poles/README.md) |
+| in: every pole and zero of a circuit past 200 unknowns, by windows of shift and invert that the determinant counts | none lost and none too many of 448 to 2,824 poles on six real circuits against LAPACK; 500 poles 0.57 G instructions, 3,000 10 G, 10,000 110 G | PZ1, [poles](../../research/poles/README.md) |
 | out: the next shift at the place farthest from every disc | 224 windows for the 500 poles of an RC line and three of them lost; 39 with a disc that just touches its neighbours | `research/poles/windows.py` |
+| in: units of their own for a chain's unknowns, by products with random signs | 385 missing zeros of `pchip` to none, networks with gain of 300 nodes from 37 to 87 missing poles to four at most; taken always it made `logic_1k` ten times slower | [poles](../../research/poles/README.md), Units |
+| fault, before it was offered: a list of zeros that called itself whole was six short | found by rebuilding the circuit's own `.ac`, not by LAPACK on the poles nor by any closed form | the same |
+| measured: ngspice 47's `.pz` on RC lines | 60 poles of 60 within 3e-6, 92 of 100, 19 of 250: it judges small circuits only | the same |
 | out: vectors doubled where a round of windows finds little | 1.5 to 2 times the time on four circuits of twelve, one converter 9 poles short in place of 62 | [poles](../../research/poles/README.md) |
 | measured: the condition of real circuits' poles at rest, the unknowns scaled by their charge | 1 to 120 at most on three real circuits; a loop of 150 stages that pass a tenth has 8e9 in the middle and 1e44 at worst | the same |
 | open: a converter of 6,361 poles comes out 62 short, 1 too many with 100 vectors a window and other luck | crowds of 30 to 320 poles within a ten-millionth of each other; vectors in blocks would see more of each | the same, `dac` |
