@@ -337,15 +337,9 @@ pub fn sumsCharge(kind: Kind) bool {
 /// it apart: MOS1 has none until `tox` is given; a MESFET or a JFET of level 2 has none without its two capacitances. In doubt it has.
 pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool {
     if (!sumsCharge(kindOf(batch))) return false;
-    // Not on the stack: nearly no card is held as another's, and every deck comes by with a stack that is not yet touched so deep.
-    const room = try gpa.create([circuit.held_words_max]f64);
-    defer gpa.destroy(room);
     return for (batch.parts) |part| {
-        var alone = batch;
-        alone.card = part.words(room);
-        const whole: circuit.Part = .{ .card = alone.card, .batch = part.batch, .first = part.first, .count = part.count };
-        alone.parts = (&whole)[0..1];
-        if (try chargeOf(gpa, alone)) break true;
+        const is_charged = if (part.moved.which.len == 0) try chargeOfWords(gpa, batch, part, part.card) else try chargeOfHeld(gpa, batch, part);
+        if (is_charged) break true;
     } else false;
 }
 
@@ -439,9 +433,10 @@ pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: 
     for (outputs, 0..) |*output, at| output.* = out[at * count ..].ptr;
 
     var buffer: [64]u8 = undefined;
-    const room = try gpa.create([circuit.held_words_max]f64);
-    defer gpa.destroy(room);
-    const card_of = batch.cardOf(instance, room);
+    const part = batch.partOf(instance);
+    const held = if (part.moved.which.len == 0) null else try gpa.create([circuit.held_words_max]f64);
+    defer if (held) |room| gpa.destroy(room);
+    const card_of = if (held) |room| part.words(room) else part.card;
     const merges = vera_map.merges(model, card_of, buffer[0..unknowns]);
     const roots = merges.roots;
     for (roots, 0..) |root, unknown| {
@@ -473,6 +468,21 @@ pub fn plane(comptime D: type) ValuePlane {
 }
 
 // ---- private ----
+
+/// `chargeOfPath` of `part`, whose card is held as another's. Apart, so that no other call has its room on the stack.
+noinline fn chargeOfHeld(gpa: Allocator, batch: Batch, part: circuit.Part) Allocator.Error!bool {
+    var room: [circuit.held_words_max]f64 = undefined;
+    return chargeOfWords(gpa, batch, part, part.words(&room));
+}
+
+/// The same of a card of these `words`.
+fn chargeOfWords(gpa: Allocator, batch: Batch, part: circuit.Part, words: []const f64) Allocator.Error!bool {
+    var alone = batch;
+    alone.card = words;
+    const whole: circuit.Part = .{ .card = words, .batch = part.batch, .first = part.first, .count = part.count };
+    alone.parts = (&whole)[0..1];
+    return chargeOf(gpa, alone);
+}
 
 /// `chargeOfPath` of a batch of one card.
 fn chargeOf(gpa: Allocator, batch: Batch) Allocator.Error!bool {

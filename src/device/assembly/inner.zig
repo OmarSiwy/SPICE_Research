@@ -536,3 +536,67 @@ fn dense(comptime n: usize, system: *[n][n + 1]f64) [n]f64 {
     for (&x, 0..) |*value, row| value.* = system[row][n] / system[row][row];
     return x;
 }
+
+test "a batch a device is closed as one batch of them is, in eight times the time for eight times the batches" {
+    // Oracle: one batch of all of them, whose records lie where theirs do; and arithmetic, as for the nodes' way back (`solver/linear/reduction.zig`).
+    const gpa = testing.allocator;
+    const least = 1000;
+    const n = 8 * least;
+    const nodes = 1;
+    const sides = directions + nodes;
+    const outputs = 2 * sides + 2 * sides * sides;
+    var shape: Shape = .{ .unknown = @splat(Shape.absent), .node_count = nodes, .current = @splat(Shape.absent), .charge = @splat(Shape.absent), .conductance = @splat(@splat(Shape.absent)), .capacitance = @splat(@splat(Shape.absent)) };
+    shape.unknown[0 .. rows + nodes].* = .{ 0, 1, 3, 2, 4 };
+    for (0..sides) |r| {
+        shape.current[r] = @intCast(r);
+        shape.charge[r] = @intCast(sides + r);
+        for (0..sides) |k| {
+            shape.conductance[r][k] = @intCast(2 * sides + sides * r + k);
+            shape.capacitance[r][k] = @intCast(2 * sides + sides * sides + sides * r + k);
+        }
+    }
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var crew: exec.Pool = try .init(gpa, testing.io, 3);
+    defer crew.deinit(gpa);
+    var spent: [2]i96 = undefined;
+    for (&spent, [2]usize{ least, n }) |*time, count| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const memory = arena.allocator();
+        const one: Blocked = .init(shape, .{ .first_unknown = 0, .first_field = 0, .first_state = 0, .first_cell = 0, .instance_count = @intCast(count), .batch = 0, .first_instance = 0 }, outputs, 0, 0);
+        // A column a number in one batch, a device behind the other apart.
+        const cells = try memory.alloc([2]f64, outputs * count);
+        const volts = try memory.alloc([2]f64, (rows + nodes) * count);
+        const history = try memory.alloc(f64, count);
+        for ([2][][2]f64{ cells, volts }, [2]usize{ outputs, rows + nodes }) |plane, width| for (0..count) |device| for (0..width) |column| {
+            const own: f64 = @as(f64, @floatFromInt((7 * column + 13 * device) % 31)) / 31 + @as(f64, if (width == outputs and column >= 2 * sides and (column - 2 * sides) % (sides * sides) % (sides + 1) == 0) 4 else 0);
+            plane[column * count + device][0] = own;
+            plane[device * width + column][1] = own;
+        };
+        for (history, 0..) |*past, device| past.* = @floatFromInt(device % 5);
+        const apart = try memory.alloc(Blocked, count);
+        for (apart, 0..) |*own, device| own.* = .init(shape, .{ .first_unknown = @intCast((rows + nodes) * device), .first_field = 0, .first_state = 0, .first_cell = @intCast(outputs * device), .instance_count = 1, .batch = @intCast(device), .first_instance = @intCast(device) }, outputs, @intCast(@as(usize, one.column_count) * device), @intCast(device));
+        const plane = struct {
+            fn of(gpa_: std.mem.Allocator, pairs: []const [2]f64, which: usize) ![]f64 {
+                const out = try gpa_.alloc(f64, pairs.len);
+                for (out, pairs) |*value, pair| value.* = pair[which];
+                return out;
+            }
+        }.of;
+        const expected = try memory.alloc(f64, @as(usize, one.column_count) * count);
+        const out = try memory.alloc(f64, expected.len);
+        @memset(expected, 0);
+        close(&.{ .blocked = &.{one}, .cells = try plane(memory, cells, 0), .out = expected, .unknowns = try plane(memory, volts, 0), .lane_count = 1, .weights = &.{2}, .history = history }, &pool);
+        const closing: Closing = .{ .blocked = apart, .cells = try plane(memory, cells, 1), .out = out, .unknowns = try plane(memory, volts, 1), .lane_count = 1, .weights = &.{2}, .history = history };
+        for ([_]*exec.Pool{ &crew, &pool }) |workers| {
+            @memset(out, 0);
+            const start = std.Io.Clock.cpu_thread.now(testing.io);
+            close(&closing, workers);
+            time.* = start.durationTo(std.Io.Clock.cpu_thread.now(testing.io)).nanoseconds;
+            try testing.expectEqualSlices(u64, @ptrCast(expected), @ptrCast(out));
+        }
+    }
+    errdefer std.debug.print("{d} and {d} us\n", .{ @divTrunc(spent[0], 1000), @divTrunc(spent[1], 1000) });
+    try testing.expect(spent[1] < 16 * spent[0]);
+}
