@@ -171,14 +171,13 @@ const Cut = struct {
             before += fours;
             if (fours == 0) continue;
             const last: u32 = @intCast(own.instance_count * cut.closing.lane_count - 1);
-            for (first..@max(first, end)) |four| {
-                const at: u32 = @intCast(4 * four);
-                // The last four are filled with the last.
-                const elements = [4]u32{ at, @min(at + 1, last), @min(at + 2, last), @min(at + 3, last) };
-                switch (own.shape.node_count) {
-                    inline 1...nodes_max => |nodes| cut.closing.four(nodes, own, last + 1, &elements),
-                    else => unreachable,
-                }
+            switch (own.shape.node_count) {
+                inline 1...nodes_max => |nodes| for (first..@max(first, end)) |four| {
+                    const at: u32 = @intCast(4 * four);
+                    // The last four are filled with the last.
+                    cut.closing.four(nodes, own, last + 1, &.{ at, @min(at + 1, last), @min(at + 2, last), @min(at + 3, last) });
+                },
+                else => unreachable,
             }
             if (before >= until) return;
         }
