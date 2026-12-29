@@ -122,7 +122,7 @@ pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.P
     defer cut.deinit();
     var found: std.ArrayList(Root) = .empty;
     defer found.deinit(gpa);
-    var missing: usize = 0;
+    var missing: u32 = 0;
     const place = try gpa.alloc(u32, cut.pattern.unknownCount());
     defer gpa.free(place);
     for (0..cut.blocks.count()) |block| {
@@ -134,7 +134,7 @@ pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.P
             }
         } else if (unknowns.len <= @as(usize, if (settings.wanted < unknowns.len) dense_max else dense_eigen.unknowns_max)) {
             try denseBlock(gpa, cut, unknowns, @intCast(block), place, &found);
-        } else missing += try sparseBlock(gpa, cut, unknowns, @intCast(block), place, settings, &found, pool, width);
+        } else missing +|= try sparseBlock(gpa, cut, unknowns, @intCast(block), place, settings, &found, pool, width);
     }
     std.mem.sort(Root, found.items, settings.around, nearer);
     var count: usize = @min(found.items.len, settings.wanted);
@@ -188,7 +188,7 @@ fn denseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place
 }
 
 /// Appends the eigenvalues of `block`, all or as many as are wanted nearest the point; how many of them are missing.
-fn sparseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place: []const u32, settings: Settings, found: *std.ArrayList(Root), pool: *exec.Pool, width: exec.Width) Error!usize {
+fn sparseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place: []const u32, settings: Settings, found: *std.ArrayList(Root), pool: *exec.Pool, width: exec.Width) Error!u32 {
     var memory: std.heap.ArenaAllocator = .init(gpa);
     defer memory.deinit();
     const arena = memory.allocator();

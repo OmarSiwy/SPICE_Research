@@ -80,7 +80,7 @@ pub const Params = struct {
     around: f64 = 0,
 };
 
-/// In the place of a count of poles or zeros whose search does not converge.
+/// In the place of a count of poles or zeros whose search does not converge, and of how many are missing where nothing tells.
 const unsettled = -1;
 
 /// What stands before the roots in a waveform: two counts, and how many of each are missing.
@@ -100,7 +100,7 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 /// counted and not found, then each pole and each zero as a real and an imaginary part and whether it is in doubt. The poles stand whatever
 /// the zeros do: a zeros' pencil that is singular is a transfer function
 /// that vanishes for every `s`, which has no zeros, and one whose iteration
-/// does not converge fails the lane with its poles written. A lane whose poles'
+/// does not converge, or that finds none of those there are, fails the lane with its poles written. A lane whose poles'
 /// search does not converge does not converge either. Where one of the two is not found, `unsettled` stands in the place of its count. Allocates its
 /// planes from `gpa` and frees them before it returns. Errors:
 /// `OutOfMemory`. Asserts sources and outputs of the circuit.
@@ -144,10 +144,13 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     const poles: usize = @intFromFloat(@max(0, counts[0]));
     const zeros: usize = @intFromFloat(@max(0, counts[1]));
     const kinds = [_][]const u8{ "poles", "zeros" };
-    const missed = for (counts[0..2], kinds) |count, what| {
-        if (count < 0) break try std.fmt.allocPrint(arena, " (the {s} are not found: their search does not converge)", .{what});
-    } else "";
-    if (poles + zeros == 0) return .{ .plotname = try std.mem.concat(arena, u8, &.{ "Pole-Zero Analysis", missed }), .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
+    var missed: std.ArrayList(u8) = .empty;
+    for (counts[0..2], counts[2..], kinds) |given, lost, what| {
+        if (given < 0) try missed.print(arena, " (the {s} are not found: their search does not converge)", .{what});
+        if (lost < 0) try missed.print(arena, " (the {s} are in doubt: the determinant does not agree with them)", .{what});
+        if (lost > 0) try missed.print(arena, " ({d} of {d} {s} are not found)", .{ lost, given + lost, what });
+    }
+    if (poles + zeros == 0) return .{ .plotname = try std.mem.concat(arena, u8, &.{ "Pole-Zero Analysis", missed.items }), .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
     assert(poles <= circuit.unknown_count);
     assert(points.len == head + 3 * (poles + zeros));
     const varnames = try arena.alloc([]const u8, poles + zeros);
@@ -161,10 +164,7 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
         if (root[2] != 0) try doubts.print(arena, "{s}{s}", .{ if (doubts.items.len == 0) " (in doubt, for rounding may have made them: " else ", ", varname });
     }
     if (doubts.items.len > 0) try doubts.append(arena, ')');
-    try doubts.appendSlice(arena, missed);
-    for (counts[2..], kinds, [_]usize{ poles, zeros }) |lost, what, given| {
-        if (lost > 0) try doubts.print(arena, " ({d} of {d} {s} are not found)", .{ lost, @as(f64, @floatFromInt(given)) + lost, what });
-    }
+    try doubts.appendSlice(arena, missed.items);
     const plotname = if (params.nearest == null) try std.fmt.allocPrint(arena, "Pole-Zero Analysis{s}", .{doubts.items}) else try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} poles and {d} zeros nearest {d} rad/s){s}", .{ poles, zeros, params.around, doubts.items });
     return .{ .plotname = plotname, .varnames = varnames, .is_complex = true, .npoints = 1, .data = data };
 }
@@ -193,10 +193,13 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
     defer solo.deinit(gpa);
     const large = context.system.unknown_count > dense_eigen.unknowns_max;
     var searches: Searches = .{ .gpa = gpa, .context = context, .linearized = linearized, .lane = lane, .count = count, .row = row, .pool = if (large) context.pool else &solo };
-    if (large) for (0..2) |half| searches.half(@intCast(half), 0) else context.pool.run(2, &searches, Searches.half);
+    if (large) {
+        for (0..2) |half| searches.half(@intCast(half), 0);
+    } else context.pool.run(2, &searches, Searches.half);
     defer for (searches.found) |found| if (found) |seen| gpa.free(seen.roots) else |_| {};
     const first = points.items.len;
     try points.appendSlice(gpa, &@as([head]f64, @splat(0)));
+    var some = true;
     for (searches.found, 0..) |found, which| {
         const seen = found catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
@@ -210,10 +213,12 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
             },
         };
         points.items[first + which] = @floatFromInt(seen.roots.len);
-        points.items[first + 2 + which] = @floatFromInt(seen.missing);
+        points.items[first + 2 + which] = if (seen.missing == pencil.Found.unknown) unsettled else @floatFromInt(seen.missing);
+        // None of those there are is no answer.
+        some = some and (seen.roots.len > 0 or seen.missing == 0);
         for (seen.roots) |root| try points.appendSlice(gpa, &.{ root.s.re, root.s.im, @floatFromInt(@intFromBool(root.doubtful)) });
     }
-    return true;
+    return some;
 }
 
 /// The poles of lane `lane`, or `bordered` its zeros, ascending, in `gpa`'s memory.

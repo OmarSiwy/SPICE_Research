@@ -20,6 +20,7 @@
 //! Contents:
 //! - `pub const Block = struct`: the matrices, and how a pivot is tested.
 //! - `pub const Found = struct`: the roots, and how many are missing.
+//!     - `pub const unknown`
 //! - `pub const Error`: why no eigenvalues came out.
 //! - `pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Error!Found`
 
@@ -45,14 +46,18 @@ pub const Block = struct {
 };
 
 /// The roots, and how many of those asked for the determinant counts and no window showed.
-pub const Found = struct { roots: []Root, missing: usize };
+pub const Found = struct {
+    roots: []Root,
+    missing: u32,
+
+    /// In the place of `missing`: the determinant does not agree with the roots, and no number tells how.
+    pub const unknown = std.math.maxInt(u32);
+};
 
 /// Why no eigenvalues came out.
 pub const Error = Allocator.Error || error{
     /// The determinant is zero for every `s`, or rounding alone: its logarithm settles on no whole number of roots.
     SingularPencil,
-    /// More roots were found than there are: rounding makes them.
-    NoConvergence,
 };
 
 const Eight = @Vector(8, f64);
@@ -106,9 +111,11 @@ const Search = struct {
     /// `log |det|` at `angles` points of each circle, no number where rounding made it.
     points: []Complex = &.{},
     logs: []f64 = &.{},
-    /// The circles counted by: `low .. high + 1`, and the roots that lie within.
+    /// The circles counted by, `low .. high + 1`; and the last within which every root is asked for, whose count the roots between it and
+    /// `high` still touch.
     low: usize = 0,
     high: usize = 0,
+    asked: usize = 0,
     known: std.ArrayList(Known) = .empty,
     groups: std.ArrayList(Group) = .empty,
     discs: std.ArrayList(Disc) = .empty,
@@ -246,12 +253,12 @@ const Search = struct {
         if (last - search.low < 3) search.low = last - 3;
         const total = @round(growth(search.logs, last - 1));
         search.high = last;
-        if (@as(f64, @floatFromInt(wanted)) < total) {
-            for (search.low..last) |j| if (growth(search.logs, j) >= @as(f64, @floatFromInt(wanted)) - 1e-3) {
-                search.high = j + 1;
-                break;
-            };
-        }
+        search.asked = last;
+        if (@as(f64, @floatFromInt(wanted)) < total) for (search.low..last) |j| if (growth(search.logs, j) >= @as(f64, @floatFromInt(wanted)) - 1e-3) {
+            search.asked = j + 1;
+            search.high = @min(j + 2, last);
+            break;
+        };
         return @intFromFloat(@max(total, 0));
     }
 
@@ -276,7 +283,7 @@ const Search = struct {
     }
 
     /// Looks from every pick, side by side, and takes in what was seen, in the order of the picks.
-    fn look(search: *Search) Error!void {
+    fn look(search: *Search) Allocator.Error!void {
         const Work = struct {
             search: *Search,
             picks: []const Pick,
@@ -297,11 +304,11 @@ const Search = struct {
         }
         var work: Work = .{ .search = search, .picks = picks };
         search.pool.run(@intCast(picks.len), &work, Work.one);
-        var failed: ?window.Error = null;
+        var short = false;
         defer for (work.seen[0..picks.len]) |*result| if (result.*) |*seen| seen.deinit(search.gpa) else |_| {};
         for (picks, work.seen[0..picks.len]) |pick, result| {
             const seen = result catch |err| {
-                if (err == error.OutOfMemory) failed = err;
+                short = short or err == error.OutOfMemory;
                 continue;
             };
             try search.learn(seen.values);
@@ -312,7 +319,7 @@ const Search = struct {
             if (pick.at.im != 0) try search.cover(pick.at.conjugate(), radius);
             for (seen.beyond) |place| if (search.decadeOf(place) != null) try search.hints.append(search.arena, search.placed(place, &.{}));
         }
-        if (failed) |err| return err;
+        if (short) return error.OutOfMemory;
     }
 
     /// Takes in a window's values. Within both their bounds of another window's they are the same roots, and the window that saw more
@@ -384,7 +391,7 @@ const Search = struct {
         }
         for (known, 0..) |value, k| for (known[k + 1 ..], k + 1..) |other, l| {
             const apart = other.s.re - value.s.re;
-            const link = @max(same * value.s.magnitude(), 10 * @max(value.off, other.off));
+            const link = @max(same * value.s.magnitude(), @min(10 * @max(value.off, other.off), 3 * doubt * value.s.magnitude()));
             if (apart > @max(blur_max * value.s.magnitude(), widest)) break;
             if (other.s.sub(value.s).magnitude() > link and !search.isBlurred(value.s, other.s)) continue;
             const p, const q = .{ leaderOf(leader, @intCast(k)), leaderOf(leader, @intCast(l)) };
@@ -616,21 +623,31 @@ const Search = struct {
         defer memory.deinit();
         const arena = memory.allocator();
         var points: std.ArrayList(Complex) = .empty;
-        var centers: std.ArrayList(Complex) = .empty;
-        for (search.groups.items) |group| {
+        // A neighbourhood's first group, which is its middle, and how many more it holds.
+        const Near = struct { first: usize, count: usize };
+        var nears: std.ArrayList(Near) = .empty;
+        for (search.groups.items, 0..) |group, index| {
             if (!open[search.decadeOf(group.center) orelse continue]) continue;
             const radius = neighbourhood * group.center.magnitude();
-            if (centers.items.len > 0 and group.center.sub(centers.items[centers.items.len - 1]).magnitude() < radius) continue;
-            try centers.append(arena, group.center);
+            if (nears.items.len > 0) {
+                const last = &nears.items[nears.items.len - 1];
+                if (group.center.sub(search.groups.items[last.first].center).magnitude() < radius) {
+                    last.count = index - last.first;
+                    continue;
+                }
+            }
+            try nears.append(arena, .{ .first = index, .count = 0 });
             for ([2]f64{ 1, 3 }) |times| try points.append(arena, group.center.add(.init(0, times * radius)));
         }
-        if (centers.items.len == 0) return;
+        if (nears.items.len == 0) return;
         const logs = try arena.alloc(f64, points.items.len);
         try search.determinants(points.items, logs, null);
-        for (centers.items, 0..) |center, k| {
+        for (nears.items, 0..) |near, k| {
             var left = logs[2 * k + 1] - logs[2 * k];
             for (search.groups.items) |group| left -= group.count * search.riseOf(group, points.items[2 * k ..][0..2].*);
             if (left / @log(3.0) < 0.5 or search.picks.items.len == abreast) continue;
+            // Beside any of them: which hides another nothing tells.
+            const center = search.groups.items[near.first + search.random.random().uintAtMost(usize, near.count)].center;
             search.picks.appendAssumeCapacity(.{ .at = center, .reach = neighbourhood * center.magnitude() * std.math.pow(f64, 10, -3 * search.random.random().float(f64)) });
         }
     }
@@ -653,10 +670,10 @@ const Search = struct {
 
     /// The roots within the last circle, each group's as often as it counts: its values, the best known first, and from the first again.
     /// Where some are missing, a group of a decade that `open` names is given once, in doubt, until the determinant has counted it.
-    fn finish(search: *const Search, all: bool, total: usize, missing: f64, open: []const bool) Error!Found {
+    fn finish(search: *const Search, all: bool, total: usize, missing: f64, open: []const bool) Allocator.Error!Found {
         var roots: std.ArrayList(Root) = .empty;
         errdefer roots.deinit(search.gpa);
-        const within = search.smallest * std.math.pow(f64, step, @floatFromInt(search.high));
+        const within = search.smallest * std.math.pow(f64, step, @floatFromInt(search.asked));
         for (search.groups.items) |group| {
             const unsure = missing > 0 and !search.sure.contains(keyOf(group.center)) and open[search.decadeOf(group.center) orelse continue];
             for (0..if (unsure) 1 else @as(usize, @intFromFloat(@round(group.count)))) |k| {
@@ -667,15 +684,14 @@ const Search = struct {
                 if (value.s.im != 0) try roots.append(search.gpa, .{ .s = value.s.conjugate(), .doubtful = doubtful });
             }
         }
-        if (missing > 0 and all and roots.items.len >= total) return error.NoConvergence;
-        const lost: usize = if (missing == 0) 0 else if (all) total - roots.items.len else @intFromFloat(@ceil(missing));
-        return .{ .roots = try roots.toOwnedSlice(search.gpa), .missing = lost };
+        const lost: usize = if (missing == 0) 0 else if (all and total > roots.items.len) total - roots.items.len else Found.unknown;
+        return .{ .roots = try roots.toOwnedSlice(search.gpa), .missing = @intCast(lost) };
     }
 };
 
 /// The eigenvalues of `block`, nearest the origin first: at least the `wanted` nearest, or all there are, each as often as
 /// it stands, and how many of them were not found. The same for every number of workers. The caller owns the roots.
-/// Allocates from `gpa`. Errors: `SingularPencil`, `NoConvergence`, `OutOfMemory`. Asserts that something is wanted.
+/// Allocates from `gpa`. Errors: `SingularPencil`, `OutOfMemory`. Asserts that something is wanted.
 pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Error!Found {
     assert(wanted >= 1);
     var memory: std.heap.ArenaAllocator = .init(gpa);
@@ -739,7 +755,7 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
             var lost: f64 = 0;
             var held: f64 = 0;
             var over = false;
-            for (search.low..search.high) |j| {
+            for (search.low..search.asked) |j| {
                 const now = growth(rest, j);
                 over = over or now < held - 0.1;
                 if (@abs(now - held) > 0.1) {
@@ -754,7 +770,8 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
                 best = lost;
                 idle = 0;
             } else idle += 1;
-            if (idle > idle_max) {
+            // Far more values than roots: what windows say of one does not agree, for rounding makes them, and more windows make more.
+            if (idle > idle_max or search.known.items.len > 2 * total + 100) {
                 if (try search.recount(open)) continue;
                 break lost;
             }
@@ -769,7 +786,7 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
             break @max(lost, 0.5);
         };
         if (left == 0) break 0;
-        if (idle > idle_max) break left;
+        if (idle > idle_max or search.known.items.len > 2 * total + 100) break left;
     } else 1;
     return search.finish(all, total, missing, open);
 }
