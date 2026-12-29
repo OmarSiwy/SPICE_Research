@@ -1,0 +1,3 @@
+== layout_rw.MAX=0+CUT=1000 w8	krylov solves=3284 iterations=31800 fallbacks=0 refused=0 pairs=168741719711 held_factors=9 own_factors=324 c
+== layout_rw.MAX=0+CUT=300 w8	krylov solves=3244 iterations=29864 fallbacks=0 refused=0 pairs=164773120536 held_factors=9 own_factors=302 ch
+== layout_rw.MAX=0+CUT=100 w8	krylov solves=3148 iterations=26784 fallbacks=0 refused=0 pairs=160406430767 held_factors=9 own_factors=278 ch

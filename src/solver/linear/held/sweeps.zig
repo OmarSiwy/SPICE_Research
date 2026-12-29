@@ -14,8 +14,9 @@
 //! - `pub const Lists = struct`: one node's columns, and its triangle's inverse.
 //! - `pub const Layout = struct`: the sweeps for one number of workers.
 //!     - `pub fn apply(layout: *const Layout, w: []f32, aside: []f32) void`
+//! - `pub const Whole = struct`: a whole matrix's factor as it was made.
 //! - `pub const Sweeps = struct`: a factor.
-//!     - `pub fn whole(gpa: Allocator, structure: *const Structure, lower: *const Rows, upper: *const Rows, pivots: []const f64, products: u64) Allocator.Error!Sweeps`
+//!     - `pub fn whole(gpa: Allocator, structure: *const Structure, lower: Rows, upper: Rows, pivots: []const f64, products: u64) Allocator.Error!Sweeps`
 //!     - `pub fn deinit(sweeps: *Sweeps, gpa: Allocator) void`
 //!     - `pub fn layoutFor(sweeps: *Sweeps, gpa: Allocator, structure: *const Structure, pool: *exec.Pool, units: u32) Allocator.Error!*const Layout`
 
@@ -78,29 +79,32 @@ pub const Layout = struct {
     }
 };
 
+/// A whole matrix's factor: its one pair of sweeps, and its rows, on whose pattern `thinned.refill` makes it again.
+pub const Whole = struct { sides: [1]Sides, lower: Rows, upper: Rows };
+
 /// A factor `L D U` with unit triangles.
 pub const Sweeps = struct {
     /// `1 / D`.
     inverse: []f32,
-    /// Per node of the tree; none for a whole matrix's factor, whose one pair of sweeps is `whole_sides`.
+    /// Per node of the tree; none for a whole matrix's factor, which has `alone`.
     lists: []Lists = &.{},
-    whole_sides: []Sides = &.{},
+    alone: ?*Whole = null,
     layouts: std.ArrayList(Layout) = .empty,
     /// Twice the entries of L, what a direction is priced by whatever form
     /// the sweeps take, and the products its making took.
     entries: u32,
     products: u64,
 
-    /// The factor of a whole matrix made by rows, its sweeps one worker's.
-    /// Caller owns the result and must `deinit` it with `gpa`.
-    pub fn whole(gpa: Allocator, structure: *const Structure, lower: *const Rows, upper: *const Rows, pivots: []const f64, products: u64) Allocator.Error!Sweeps {
+    /// The factor of a whole matrix made by rows, its sweeps one worker's. Takes `lower` and `upper` over
+    /// unless it fails. Caller owns the result and must `deinit` it with `gpa`.
+    pub fn whole(gpa: Allocator, structure: *const Structure, lower: Rows, upper: Rows, pivots: []const f64, products: u64) Allocator.Error!Sweeps {
         const inverse = try gpa.alloc(f32, pivots.len);
         errdefer gpa.free(inverse);
         for (inverse, pivots) |*value, pivot| value.* = @floatCast(1 / pivot);
-        const sides = try gpa.alloc(Sides, 1);
-        errdefer gpa.free(sides);
-        sides[0] = try .whole(gpa, structure.n, lower, upper);
-        return .{ .inverse = inverse, .whole_sides = sides, .entries = @intCast(lower.others.items.len + upper.others.items.len), .products = products };
+        const made = try gpa.create(Whole);
+        errdefer gpa.destroy(made);
+        made.* = .{ .sides = .{try .whole(gpa, structure.n, &lower, &upper)}, .lower = lower, .upper = upper };
+        return .{ .inverse = inverse, .alone = made, .entries = @intCast(lower.others.items.len + upper.others.items.len), .products = products };
     }
 
     /// Frees the factor and its layouts, with the `gpa` they came from.
@@ -109,8 +113,12 @@ pub const Sweeps = struct {
         sweeps.layouts.deinit(gpa);
         for (sweeps.lists) |*lists| lists.deinit(gpa);
         gpa.free(sweeps.lists);
-        for (sweeps.whole_sides) |*sides| sides.deinit();
-        gpa.free(sweeps.whole_sides);
+        if (sweeps.alone) |made| {
+            made.sides[0].deinit();
+            made.lower.deinit(gpa);
+            made.upper.deinit(gpa);
+            gpa.destroy(made);
+        }
         gpa.free(sweeps.inverse);
         sweeps.* = undefined;
     }
@@ -125,8 +133,8 @@ pub const Sweeps = struct {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         errdefer arena.deinit();
         var shares: Shares = try .init(arena.allocator(), &structure.tree, units);
-        if (sweeps.whole_sides.len > 0) {
-            sweeps.layouts.appendAssumeCapacity(.{ .arena = arena, .shares = shares, .sides = sweeps.whole_sides, .alone = true, .inverse = sweeps.inverse });
+        if (sweeps.alone) |made| {
+            sweeps.layouts.appendAssumeCapacity(.{ .arena = arena, .shares = shares, .sides = &made.sides, .alone = true, .inverse = sweeps.inverse });
             return &sweeps.layouts.items[sweeps.layouts.items.len - 1];
         }
         const sides = try arena.allocator().alloc(Sides, shares.sets.len);
