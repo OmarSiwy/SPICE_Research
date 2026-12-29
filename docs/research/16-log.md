@@ -3,6 +3,13 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit; a decision made in a message is one too, and whoever makes it writes the line that day.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 29 December 2026
+
+| What | Result | Where |
+|---|---|---|
+| measured: how far the slopes of a search are off, 14,385 of them by size, measure and cause | 95 of 100 within 5% of their measure's largest slope, nearly all of it the straight line that a crossing is drawn on; the operating point's tolerance counts at 11 of 69 points of a folded cascode, 6% at the worst | run-beside, `research/parallel/README.md` section 6, `search_slopes.py` |
+| settled: better slopes for a search are not wanted | 143 drawn problems take as many rounds without the tolerance's errors (45.8 and 46.7 with 12 sizes) and without the crossing's (47.0); with 22 sizes 18 of 20 are still going at round 100 either way, so it is the way of searching that stops them | KR18, `research/parallel/search_rounds.py` |
+
 ## 28 December 2026
 
 | What | Result | Where |

@@ -58,7 +58,8 @@ Instructions a run (`logs/counts.txt`, one thread, tree 67e62320), and the floor
 - **Built, 28 December** (KR14, KR15): the pattern kept, and a common start at the circuit that the runs spread about: 1.16 M a run at rest for 1.79 (op-amp), 52 M for 90 (666 transistors, the undrawn circuit's own 108 M apart). Which circuits may
   start so: `states.py`, `logs/states.txt`.
 - A run made of the values that its draws reach against its deck read whole, over any decks with numbers drawn at random: `listed.py`, `listed.zig` (`run-listed`), `logs/listed.txt`.
-- Two builds of the optimizer on the sizing problems and on 200 drawn beside them: `searches.py`. How far a search's slopes are from right: `search_slopes.py`.
+- Two builds of the optimizer on the sizing problems and on 200 drawn beside them: `searches.py`. How far a search's slopes are from right: `search_slopes.py`, and whether that costs rounds:
+  `search_rounds.py`. The table is in section 6.
 - **Handed out as they finish** (section 5): 0.94, 0.93, 0.87 and 0.97 of the time, the same bytes. **Line missed** (0.90 on two of four asked).
 
 ## 3. Sizing by rounds
@@ -149,3 +150,32 @@ on `layout_rw` waiting for the host to make eleven inverses of the whole device-
 domains could be made on the card, all at once. That pays while the applications stay under (21.0 - 1.9) / 11.4 = 1.65 times today's, if one costs
 the same. **Worth a prototype on a card:** at most 1.5 times the whole inverse's applications on `digital_pll_use`, `caravel_clocking_use` and
 `layout_rw`, with domains of at most 1,024 rows. Over it, closed for cards; for processors it was closed before (chapter 07: A1, N1 to N3).
+
+## 6. How far a search's slopes are off (29 December 2026)
+
+Points of rounds 1, 3, 6, 12, 24, 48 and the last, all four ways, of four op-amps with 5 sizes, four with 12 and three folded cascodes with 22; 14,385 slopes. The oracle is a
+central difference over a ten-thousandth at tolerances a millionth as large and 200 frequencies a decade. An error is a share of the largest slope that the measure has at that point
+by any size: 95 of 100 slopes are no further off than the first number, none than the second.
+
+| Sizes | Measure | Whole | The step (a thousandth, to one side) | The operating point's tolerance | The crossing's straight line |
+|---|---|---|---|---|---|
+| 5 | bandwidth | 3.6%, 4.8% | 0.01%, 3.2% | 3e-11, 7e-11 | 3.7%, 4.8% |
+| 5 | phase margin | 2.4%, 3.1% | 0.03%, 1.1% | 2e-11, 4e-11 | 2.5%, 3.1% |
+| 5 | gain, noise, supply | 0.05%, 0.09% | the same | 2e-10, 5e-10 | none |
+| 12 | bandwidth | 4.1%, 100% | 0.07%, 97% | 3e-11, 19% | 4.0%, 54% |
+| 12 | phase margin | 4.7%, 100% | 0.09%, 97% | 4e-11, 19% | 4.1%, 49% |
+| 12 | gain, noise, supply | 0.05%, 0.15% | the same | 1e-10, 1.5e-7 | none |
+| 22 | bandwidth | 2.2%, 9.7% | 0.7%, 9.3% | 7e-6, 6.3% | 1.9%, 11% |
+| 22 | phase margin | 3.9%, 69% | 1.3%, 40% | 2e-5, 4.9% | 2.5%, 35% |
+| 22 | gain, noise, supply | 0.6%, 21% | the same | 4e-5, 6.2% | none |
+
+What there is comes from the crossing: a straight line between two of twenty frequencies a decade, whose slope jumps where the crossing passes a frequency. The tolerance counts at 11 of
+69 points of the folded cascode and nowhere else. **It costs a search nothing.** Rounds on the mean, 100 at the most:
+
+| Sizes, problems | As it is | Without the tolerance's part | Without the line (200 a decade) |
+|---|---|---|---|
+| 5, 40 | 20.1 | 20.1 | 20.0 |
+| 12, 83 | 45.8 | 46.7: fewer in 27, more in 38 | 47.0: fewer in 29, more in 42 |
+| 22, 20 | 98.1 | 97.6: fewer in 2, more in 1 | 94.7: fewer in 4, more in 2 |
+
+With 22 sizes 18 of 20 searches are still going at their hundredth round whichever slopes they have. What stops them there is the way of searching, not the slopes. So the slopes stay as they are.
