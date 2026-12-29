@@ -2,7 +2,8 @@
 //! they are made: a matrix and its elimination order in, the two sweeps that
 //! stand for its inverse out. It has an `L U` while its pivots stay on the diagonal, and one under
 //! 1e-3 of its row's largest entry, ngspice's own bound, refuses it. It is made
-//! by one worker and swept by one. The factor of a symmetric matrix of
+//! by one worker and swept by one; the rest of a solve behind it is the crew's
+//! (`gcr.zig`). The factor of a symmetric matrix of
 //! branches is made in `nodes.zig`.
 //!
 //! Both are computed in f64 in a working row or column of their own and

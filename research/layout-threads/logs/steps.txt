@@ -1,0 +1,125 @@
+== rw_half.A=1 w8
+length weight 5.000e12 held solves 7 directions 58 made 1 own solves 0 directions 0 made 0
+length weight 2.956e13 held solves 4 directions 28 made 1 own solves 0 directions 0 made 0
+length weight 1.478e13 held solves 2 directions 19 made 0 own solves 0 directions 0 made 0
+length weight 7.389e12 held solves 3 directions 30 made 0 own solves 0 directions 0 made 0
+length weight 5.753e12 held solves 3 directions 26 made 0 own solves 0 directions 0 made 0
+length weight 2.877e12 held solves 3 directions 29 made 0 own solves 0 directions 0 made 0
+length weight 1.937e12 held solves 3 directions 31 made 1 own solves 0 directions 0 made 0
+length weight 1.322e12 held solves 3 directions 28 made 0 own solves 0 directions 0 made 0
+length weight 7.894e11 held solves 3 directions 35 made 1 own solves 0 directions 0 made 0
+length weight 4.836e11 held solves 40 directions 453 made 1 own solves 0 directions 0 made 0
+length weight 1.107e12 held solves 4 directions 63 made 0 own solves 0 directions 0 made 0
+length weight 5.534e11 held solves 3 directions 32 made 0 own solves 0 directions 0 made 0
+length weight 2.767e11 held solves 63 directions 766 made 1 own solves 0 directions 0 made 0
+length weight 2.000e11 held solves 4538 directions 59983 made 1 own solves 1315 directions 10515 made 175
+length weight 2.432e11 held solves 36 directions 450 made 1 own solves 0 directions 0 made 0
+length weight 1.000e12 held solves 61 directions 642 made 1 own solves 0 directions 0 made 0
+lengths exact values 20, changes from solve to solve 75
+steps accepted 1987 rejected 1 iterations 6060 factors 6060 rounds 6060 moves 0
+krylov solves=6060 iterations=73188 fallbacks=0 refused=0 pairs=394394464986 held_factors=9 own_factors=175 chosen_exact=0
+== rw_long.A=1 w8
+length weight 5.000e12 held solves 7 directions 58 made 1 own solves 0 directions 0 made 0
+length weight 2.956e13 held solves 4 directions 28 made 1 own solves 0 directions 0 made 0
+length weight 1.478e13 held solves 2 directions 19 made 0 own solves 0 directions 0 made 0
+length weight 7.389e12 held solves 3 directions 30 made 0 own solves 0 directions 0 made 0
+length weight 5.753e12 held solves 3 directions 26 made 0 own solves 0 directions 0 made 0
+length weight 2.877e12 held solves 3 directions 29 made 0 own solves 0 directions 0 made 0
+length weight 1.937e12 held solves 3 directions 31 made 1 own solves 0 directions 0 made 0
+length weight 1.322e12 held solves 3 directions 28 made 0 own solves 0 directions 0 made 0
+length weight 7.894e11 held solves 3 directions 35 made 1 own solves 0 directions 0 made 0
+length weight 4.836e11 held solves 14 directions 169 made 0 own solves 0 directions 0 made 0
+length weight 1.107e12 held solves 4 directions 63 made 0 own solves 0 directions 0 made 0
+length weight 5.534e11 held solves 3 directions 32 made 0 own solves 0 directions 0 made 0
+length weight 2.767e11 held solves 39 directions 467 made 1 own solves 0 directions 0 made 0
+length weight 1.384e11 held solves 6 directions 77 made 0 own solves 0 directions 0 made 0
+length weight 7.693e10 held solves 6 directions 74 made 1 own solves 8 directions 60 made 0
+length weight 1.549e11 held solves 5 directions 65 made 0 own solves 6 directions 67 made 0
+length weight 3.873e11 held solves 18 directions 190 made 1 own solves 0 directions 0 made 0
+length weight 1.937e11 held solves 6 directions 70 made 0 own solves 3 directions 33 made 0
+length weight 1.253e11 held solves 11 directions 150 made 0 own solves 9 directions 114 made 3
+length weight 9.662e10 held solves 4 directions 50 made 0 own solves 16 directions 139 made 3
+length weight 5.818e10 held solves 3 directions 34 made 0 own solves 10 directions 64 made 1
+length weight 5.155e10 held solves 47 directions 742 made 1 own solves 1708 directions 16247 made 215
+length weight 6.641e10 held solves 8 directions 120 made 0 own solves 6 directions 54 made 1
+length weight 8.757e10 held solves 5 directions 70 made 0 own solves 14 directions 127 made 3
+length weight 3.222e11 held solves 14 directions 172 made 1 own solves 0 directions 0 made 0
+lengths exact values 45, changes from solve to solve 67
+steps accepted 554 rejected 1 iterations 1998 factors 1998 rounds 1998 moves 0
+krylov solves=1998 iterations=19734 fallbacks=0 refused=0 pairs=103454962876 held_factors=9 own_factors=226 chosen_exact=0
+== layout_rw.A=1 w8
+length weight 5.000e12 held solves 7 directions 58 made 1 own solves 0 directions 0 made 0
+length weight 2.956e13 held solves 4 directions 28 made 1 own solves 0 directions 0 made 0
+length weight 1.478e13 held solves 2 directions 19 made 0 own solves 0 directions 0 made 0
+length weight 7.389e12 held solves 3 directions 30 made 0 own solves 0 directions 0 made 0
+length weight 5.753e12 held solves 3 directions 26 made 0 own solves 0 directions 0 made 0
+length weight 2.877e12 held solves 3 directions 29 made 0 own solves 0 directions 0 made 0
+length weight 1.937e12 held solves 3 directions 31 made 1 own solves 0 directions 0 made 0
+length weight 1.322e12 held solves 3 directions 28 made 0 own solves 0 directions 0 made 0
+length weight 7.894e11 held solves 3 directions 35 made 1 own solves 0 directions 0 made 0
+length weight 4.836e11 held solves 74 directions 850 made 1 own solves 0 directions 0 made 0
+length weight 1.107e12 held solves 4 directions 63 made 0 own solves 0 directions 0 made 0
+length weight 5.534e11 held solves 3 directions 32 made 0 own solves 0 directions 0 made 0
+length weight 2.767e11 held solves 3 directions 34 made 1 own solves 0 directions 0 made 0
+length weight 1.384e11 held solves 9 directions 127 made 0 own solves 0 directions 0 made 0
+length weight 1.000e11 held solves 261 directions 4244 made 1 own solves 2831 directions 25218 made 323
+length weight 1.250e11 held solves 31 directions 359 made 1 own solves 11 directions 123 made 1
+length weight 2.500e11 held solves 33 directions 405 made 1 own solves 0 directions 0 made 0
+length weight 2.000e11 held solves 5 directions 61 made 0 own solves 0 directions 0 made 0
+lengths exact values 22, changes from solve to solve 68
+steps accepted 1015 rejected 1 iterations 3284 factors 3284 rounds 3284 moves 0
+krylov solves=3284 iterations=31800 fallbacks=0 refused=0 pairs=168741719711 held_factors=9 own_factors=324 chosen_exact=0
+== rw_half.A=1 w8
+  schedule               calls      2 items           2  alone       12.0  path       12.0  work       12.0  at work  1.00
+  symbolic               calls      2 items     1112604  alone      484.4  path     2820.1  work     4441.2  at work  1.57
+  stamp_linear           calls   1990 items    88280888  alone       28.3  path      152.9  work     1005.5  at work  6.58
+  evaluate               calls   6062 items   215919988  alone     1030.1  path    55767.1  work   419911.5  at work  7.53
+  assemble               calls   8048 items 14983334616  alone       11.8  path    29666.3  work   214002.7  at work  7.21
+  factor                 calls   6060 items   482745022  alone    49413.6  path    51103.7  work    55738.3  at work  1.09
+  solve                  calls   6060 items        6060  alone   164617.6  path   309615.2  work  1088877.5  at work  3.52
+  converge               calls   6060 items        6060  alone      229.0  path     1231.2  work     4915.1  at work  3.99
+  step_control           calls   5964 items        5964  alone        6.6  path    14571.5  work    90779.2  at work  6.23
+  output                 calls      1 items     1224528  alone       58.4  path       58.4  work       58.4  at work  1.00
+      solve.behind_held      calls   4776 items       62673  alone        1.4  path   144999.0  work   924261.3  at work  6.37
+      solve.behind_own       calls   1315 items       10515  alone   146356.5  path   146356.5  work   146356.5  at work  1.00
+      make.own               calls    175 items   208107144  alone    58686.9  path    58686.9  work    58686.9  at work  1.00
+      make.held_fill         calls      9 items           0  alone     1050.7  path     1288.5  work     2566.3  at work  1.99
+      make.held              calls      9 items    14707718  alone        0.9  path     1030.8  work     3204.2  at work  3.11
+      make.held_layout       calls      9 items          72  alone        0.2  path      422.6  work     1606.1  at work  3.80
+  sum of regions             alone   215892.5  path   464999.0  work  1879742.2  at work  4.04
+== rw_long.A=1 w8
+  schedule               calls      2 items           2  alone       12.0  path       12.0  work       12.0  at work  1.00
+  symbolic               calls      2 items     1112604  alone      484.4  path     2820.1  work     4441.2  at work  1.57
+  stamp_linear           calls    557 items    79314138  alone       22.8  path      136.2  work      912.5  at work  6.70
+  evaluate               calls   2000 items    99211819  alone      364.6  path    24270.3  work   180999.3  at work  7.46
+  assemble               calls   2553 items  4909299120  alone        3.9  path     9776.4  work    70522.3  at work  7.21
+  factor                 calls   1998 items   537110010  alone    60888.9  path    62516.7  work    67056.0  at work  1.07
+  solve                  calls   1998 items        1998  alone   229502.6  path   236156.4  work   271367.7  at work  1.15
+  converge               calls   1998 items        1998  alone      227.3  path      582.5  work     1887.9  at work  3.24
+  step_control           calls   1665 items        1665  alone        1.8  path     4093.7  work    25539.4  at work  6.24
+  output                 calls      1 items     1224528  alone       58.4  path       58.4  work       58.4  at work  1.00
+      solve.behind_held      calls    224 items        2829  alone        0.2  path     6653.9  work    41865.3  at work  6.29
+      solve.behind_own       calls   1780 items       16905  alone   225222.4  path   225222.4  work   225222.4  at work  1.00
+      make.own               calls    226 items   234442248  alone    61499.2  path    61499.2  work    61499.2  at work  1.00
+      make.held_fill         calls      9 items           0  alone     1050.7  path     1288.5  work     2566.3  at work  1.99
+      make.held              calls      9 items    14071266  alone        0.9  path      983.1  work     3099.1  at work  3.15
+      make.held_layout       calls      9 items          72  alone        0.2  path      408.1  work     1553.6  at work  3.81
+  sum of regions             alone   291567.0  path   340422.9  work   622797.0  at work  1.83
+== layout_rw.A=1 w8
+  schedule               calls      2 items           2  alone       12.0  path       12.0  work       12.0  at work  1.00
+  symbolic               calls      2 items     1112604  alone      484.4  path     2820.1  work     4441.2  at work  1.57
+  stamp_linear           calls   1018 items    80447948  alone       24.6  path      139.4  work      925.2  at work  6.64
+  evaluate               calls   3286 items   142255104  alone      592.6  path    35646.9  work   266510.2  at work  7.48
+  assemble               calls   4300 items  8100907992  alone        6.4  path    16073.8  work   115949.8  at work  7.21
+  factor                 calls   3284 items   831640322  alone    93927.0  path    95562.6  work   100110.9  at work  1.05
+  solve                  calls   3284 items        3284  alone   350444.8  path   365390.9  work   445421.0  at work  1.22
+  converge               calls   3284 items        3284  alone      227.9  path      786.0  work     2837.8  at work  3.61
+  step_control           calls   3048 items        3048  alone        3.4  path     7464.6  work    46527.7  at work  6.23
+  output                 calls      1 items     1224528  alone       58.4  path       58.4  work       58.4  at work  1.00
+      solve.behind_held      calls    454 items        6459  alone        0.3  path    14946.4  work    94976.5  at work  6.35
+      solve.behind_own       calls   2842 items       25341  alone   342615.2  path   342615.2  work   342615.2  at work  1.00
+      make.own               calls    324 items   360061988  alone    96404.6  path    96404.6  work    96404.6  at work  1.00
+      make.held_fill         calls      9 items           0  alone     1050.7  path     1288.5  work     2566.3  at work  1.99
+      make.held              calls      9 items    14130516  alone        0.9  path      989.7  work     3111.1  at work  3.14
+      make.held_layout       calls      9 items          72  alone        0.2  path      409.3  work     1558.3  at work  3.81
+  sum of regions             alone   445781.9  path   523955.1  work   982794.6  at work  1.88

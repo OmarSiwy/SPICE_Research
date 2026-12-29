@@ -660,7 +660,7 @@ test "a tree holds every row once, each part's own until it meets another's, in 
 test "solves on a cut structure have the same bits for every crew, and are the exact factor's solutions" {
     // Oracle: one worker's bits; the exact factor within the stop. Crews of two, three and
     // four, one that does not divide the parts among them, through a length of its own, one
-    // that leans, a factor of a solve's own matrix, whose sweeps one worker has.
+    // that leans, a factor of a solve's own matrix, whose sweeps one worker has and whose rows all share.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xc3e3);
     var grid: Grid = try .init(gpa, 24, prng.random());
@@ -710,6 +710,7 @@ test "solves on a cut structure have the same bits for every crew, and are the e
         @memset(x, 1);
         const rhs = try gpa.alloc(f64, n);
         defer gpa.free(rhs);
+        var shared_own = false;
         for (steps, [_][2]u32{ .{ 1, 4 }, .{ 3, 3 }, .{ 2, 1 }, .{ 4, 2 }, .{ 1, 1 } }, 0..) |step, crews, index| {
             grid.stamp(step.weights[0], step.drives[0], 0, 1, plane);
             var random: std.Random.DefaultPrng = .init(77 + index);
@@ -720,10 +721,12 @@ test "solves on a cut structure have the same bits for every crew, and are the e
             _ = try held.factor(sized, &numeric, values, .{}, gpa, &four, .w1);
             sized.options.crew = crews[1];
             try held.solve(sized, &numeric, rhs, gpa, &four, .w1);
-            // It had its own number of workers, but behind a factor of its own matrix, which has one.
-            try testing.expectEqual(if (numeric.lanes[0].shelf.using == .own) 1 else crews[1], numeric.lanes[0].crew.size);
+            // Every solve had its own number of workers, also behind a factor of its own matrix, where all but the sweeps is shared.
+            try testing.expectEqual(crews[1], numeric.lanes[0].crew.size);
+            shared_own = shared_own or (numeric.lanes[0].shelf.using == .own and crews[1] > 1);
             try testing.expectEqualSlices(u64, @ptrCast(one[index * n ..][0..n]), @ptrCast(rhs));
         }
+        try testing.expect(shared_own);
     }
     // One source in one part after another: what a worker sees of the solve is then nearly nothing for the others.
     var crewed: exec.Pool = try .init(gpa, testing.io, 3);
