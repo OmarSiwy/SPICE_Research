@@ -36,8 +36,9 @@ pub const doubt = 1e-3;
 /// A value of a window, and which window's.
 pub const Value = struct { s: Complex, off: f64, by: u32 };
 
-/// Values nearer each other than rounding or `same` tells apart: `size` of them from `first` on, the best known first, and the roots they stand for.
-pub const Group = struct { center: Complex, extent: f64, off: f64, first: u32, size: u32, count: f64 };
+/// Values nearer each other than rounding or `same` tells apart: `size` of them from `first` on, the best known first. They are `mass`
+/// roots, a pair two, and stand for `count`.
+pub const Group = struct { center: Complex, extent: f64, off: f64, first: u32, size: u32, mass: u32, count: f64 };
 
 /// A part of the plane.
 pub const Disc = struct { center: Complex, radius: f64 };
@@ -109,23 +110,21 @@ pub const Known = struct {
         while (try known.regroup(leader)) {}
     }
 
-    /// What one more of every value of `group` adds to the determinant's logarithm from one point to the other, on their mean.
+    /// What one more root of `group` adds to the determinant's logarithm from one point to the other, on the mean of its values.
     pub fn riseOf(known: *const Known, group: Group, points: [2]Complex) f64 {
         var rise: f64 = 0;
         for (known.values.items[group.first..][0..group.size]) |member| for ([_]Complex{ member.s, member.s.conjugate() }, 0..) |s, half| {
             if (half == 1 and s.im == 0) continue;
             rise += @log(points[1].sub(s).magnitude() / points[0].sub(s).magnitude());
         };
-        return rise / @as(f64, @floatFromInt(group.size));
+        return rise / @as(f64, @floatFromInt(group.mass));
     }
 
     /// The roots known, a pair for two.
     pub fn number(known: *const Known) usize {
         var sum: f64 = 0;
-        for (known.groups.items) |group| for (known.values.items[group.first..][0..group.size]) |member| {
-            sum += group.count / @as(f64, @floatFromInt(group.size)) * @as(f64, if (member.s.im == 0) 1 else 2);
-        };
-        return @intFromFloat(@round(sum));
+        for (known.groups.items) |group| sum += @round(group.count);
+        return @intFromFloat(sum);
     }
 
     /// What of the determinant's logarithms at `points` the roots known do not explain, into `rest`.
@@ -148,7 +147,7 @@ pub const Known = struct {
                 }
                 var sum: Eight = @splat(0);
                 for (own.groups.items) |group| {
-                    const weight: Eight = @splat(group.count / @as(f64, @floatFromInt(group.size)) / 2);
+                    const weight: Eight = @splat(group.count / @as(f64, @floatFromInt(group.mass)) / 2);
                     for (own.values.items[group.first..][0..group.size]) |member| {
                         const across = @as(Eight, x) - @as(Eight, @splat(member.s.re));
                         const up = @as(Eight, y) - @as(Eight, @splat(member.s.im));
@@ -205,7 +204,7 @@ pub const Known = struct {
         for (pairs, values, 0..) |pair, *value, k| {
             value.* = pair.value;
             leader[k] = if (k > 0 and pairs[k - 1].leader == pair.leader) leader[k - 1] else @intCast(k);
-            if (k == 0 or pairs[k - 1].leader != pair.leader) try known.groups.append(known.arena, .{ .center = .init(0, 0), .extent = 0, .off = 0, .first = @intCast(k), .size = 0, .count = 0 });
+            if (k == 0 or pairs[k - 1].leader != pair.leader) try known.groups.append(known.arena, .{ .center = .init(0, 0), .extent = 0, .off = 0, .first = @intCast(k), .size = 0, .mass = 0, .count = 0 });
             known.groups.items[known.groups.items.len - 1].size += 1;
         }
         for (known.groups.items) |*group| {
@@ -215,8 +214,9 @@ pub const Known = struct {
             for (members) |member| {
                 group.extent = @max(group.extent, member.s.sub(group.center).magnitude());
                 group.off = @max(group.off, member.off);
+                group.mass += if (member.s.im == 0) 1 else 2;
             }
-            group.count = known.sure.get(keyOf(group.center)) orelse @floatFromInt(group.size);
+            group.count = known.sure.get(keyOf(group.center)) orelse @floatFromInt(group.mass);
         }
         var joined = false;
         for (known.groups.items, 0..) |group, k| for (known.groups.items[k + 1 ..]) |other| {
@@ -257,4 +257,46 @@ fn leftOf(_: void, x: Value, y: Value) bool {
     if (x.s.re != y.s.re) return x.s.re < y.s.re;
     if (x.s.im != y.s.im) return x.s.im < y.s.im;
     return x.off < y.off;
+}
+
+// ---- tests ----
+
+const testing = std.testing;
+
+test "a group that rounding has split into a pair and a real value counts roots, a pair for two" {
+    // Oracle: by hand. Four roots at -1 in the products `(z + 1)^4`: one window saw one of them on the real line and two as a pair a
+    // hair off it. From 1e-6 to three times that above -1 the logarithm of four rises by 4 log 3, and each root's share is log 3.
+    const gpa = testing.allocator;
+    var memory: std.heap.ArenaAllocator = .init(gpa);
+    defer memory.deinit();
+    var known: Known = .{ .gpa = gpa, .arena = memory.allocator() };
+    try known.learn(&.{ .{ .s = .init(-1, 0), .off = 1e-12 }, .{ .s = .init(-1, 1e-12), .off = 1e-12 } }, 0);
+    try known.gather();
+    try testing.expectEqual(1, known.groups.items.len);
+    try testing.expectEqual(3, known.number());
+    const group = &known.groups.items[0];
+    const rise = known.riseOf(group.*, .{ .init(-1, 1e-6), .init(-1, 3e-6) });
+    try testing.expectApproxEqAbs(@log(3.0), rise, 1e-5);
+    try known.settle(group, @round(4 * @log(3.0) / rise));
+    try testing.expectEqual(4, known.number());
+    // Its logarithm at a point elsewhere is that of four.
+    var rest: [1]f64 = undefined;
+    var pool = try exec.Pool.init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    known.unexplained(&.{.init(1, 0)}, &.{4 * @log(2.0)}, &rest, &pool);
+    try testing.expectApproxEqAbs(0, rest[0], 1e-9);
+}
+
+test "of two windows that see the same roots the one that saw more of them keeps them" {
+    // Oracle: by hand: a double root seen once from afar and twice from near, and one that only the first window saw.
+    const gpa = testing.allocator;
+    var memory: std.heap.ArenaAllocator = .init(gpa);
+    defer memory.deinit();
+    var known: Known = .{ .gpa = gpa, .arena = memory.allocator() };
+    try known.learn(&.{ .{ .s = .init(-2, 0), .off = 1e-7 }, .{ .s = .init(-5, 3), .off = 1e-9 } }, 0);
+    try known.learn(&.{ .{ .s = .init(-2.0000001, 0), .off = 1e-12 }, .{ .s = .init(-2.0000001, 0), .off = 1e-12 } }, 1);
+    try known.gather();
+    try testing.expectEqual(4, known.number());
+    try testing.expectEqual(2, known.groups.items.len);
+    try testing.expectEqual(-5, known.groups.items[0].center.re);
 }

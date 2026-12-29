@@ -265,7 +265,7 @@ const Search = struct {
                 try search.known.settle(group, @round(group.count));
                 whole = true;
             } else {
-                group.count = @floatFromInt(group.size);
+                group.count = @floatFromInt(group.mass);
                 const looks = try search.split.getOrPutValue(search.arena, .{ @bitCast(group.center.re), @bitCast(group.center.im) }, 0);
                 looks.value_ptr.* += 1;
                 // The nearest one whole, or nothing is joined.
@@ -306,14 +306,22 @@ const Search = struct {
         if (nears.items.len == 0) return;
         const logs = try arena.alloc(f64, points.items.len);
         try search.determinant.logsAt(points.items, logs, null);
+        var hiding: usize = 0;
         for (nears.items, 0..) |near, k| {
             var left = logs[2 * k + 1] - logs[2 * k];
             for (search.known.groups.items) |group| left -= group.count * search.known.riseOf(group, points.items[2 * k ..][0..2].*);
-            if (left / @log(3.0) < 0.5 or search.picks.items.len == abreast) continue;
-            // Beside any of them: which hides another nothing tells.
-            const center = search.known.groups.items[near.first + search.random.random().uintAtMost(usize, near.count)].center;
-            search.picks.appendAssumeCapacity(.{ .at = center, .reach = neighbourhood * center.magnitude() * std.math.pow(f64, 10, -3 * search.random.random().float(f64)) });
+            if (left / @log(3.0) < 0.5) continue;
+            nears.items[hiding] = near;
+            hiding += 1;
         }
+        // Beside any of a neighbourhood's, from nearer or farther: which hides another nothing tells, so a whole round looks.
+        const random = search.random.random();
+        if (hiding > 0) for (0..@max(hiding, abreast / 2)) |k| {
+            if (search.picks.items.len == abreast) break;
+            const near = nears.items[k % hiding];
+            const center = search.known.groups.items[near.first + random.uintAtMost(usize, near.count)].center;
+            search.picks.appendAssumeCapacity(.{ .at = center, .reach = neighbourhood * center.magnitude() * std.math.pow(f64, 10, -3 * random.float(f64)) });
+        };
     }
 
     /// Picks the places where the determinant is smaller than the roots known explain, in the decades that miss some.
@@ -340,15 +348,24 @@ const Search = struct {
         const within = search.determinant.smallest * std.math.pow(f64, step, @floatFromInt(search.determinant.asked));
         for (search.known.groups.items) |group| {
             const unsure = missing > 0 and !search.known.isCounted(group) and open[search.determinant.decadeOf(group.center) orelse continue];
-            for (0..if (unsure) 1 else @as(usize, @intFromFloat(@round(group.count)))) |k| {
-                const value = search.known.values.items[group.first + k % group.size];
-                if (value.s.magnitude() > within) continue;
-                const doubtful = unsure or (value.s.magnitude() > 0 and value.off > finding.doubt * value.s.magnitude());
-                try roots.append(search.gpa, .{ .s = value.s, .doubtful = doubtful });
-                if (value.s.im != 0) try roots.append(search.gpa, .{ .s = value.s.conjugate(), .doubtful = doubtful });
+            const members = search.known.values.items[group.first..][0..group.size];
+            // Rounding makes pairs of some equal roots and leaves others on the real line: a group is so many roots, not so many values.
+            var left: usize = if (unsure) 1 else @intFromFloat(@round(group.count));
+            var k: usize = 0;
+            while (left > 0) : (k += 1) {
+                const value = members[k % members.len];
+                if (value.s.magnitude() > within) break;
+                const doubtful = unsure or value.off > finding.doubt * value.s.magnitude();
+                const pair = value.s.im != 0 and (left >= 2 or unsure);
+                try roots.append(search.gpa, .{ .s = if (pair) value.s else .init(value.s.re, 0), .doubtful = doubtful });
+                if (pair) try roots.append(search.gpa, .{ .s = value.s.conjugate(), .doubtful = doubtful });
+                left -|= if (pair) 2 else 1;
             }
         }
-        const lost: usize = if (missing == 0) 0 else if (all and total > roots.items.len) total - roots.items.len else Found.unknown;
+        // What is handed on is held against the count once more, whatever was found before.
+        const short = all and total > roots.items.len;
+        const whole = missing == 0 and (!all or total == roots.items.len);
+        const lost: usize = if (whole) 0 else if (short) total - roots.items.len else Found.unknown;
         return .{ .roots = try roots.toOwnedSlice(search.gpa), .missing = @intCast(lost) };
     }
 };
@@ -380,7 +397,7 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
         .determinant = .{
             .gpa = gpa,
             .arena = arena,
-            .pencil = .{ .pattern = block.pattern, .a = rates.a, .b = rates.b, .symbolic = &symbolic, .pivoting = block.pivoting, .width = block.width },
+            .pencil = .{ .pattern = block.pattern, .a = rates.a, .b = rates.b, .symbolic = &symbolic, .units = rates.units, .pivoting = block.pivoting, .width = block.width },
             .pool = pool,
             .solo = &solo,
             .smallest = smallest,
@@ -479,12 +496,14 @@ fn narrowed(hint: Hint, disc: Disc) Hint {
 
 /// `block`'s matrices with a unit of every unknown worth about as much charge, which makes a circuit without gain symmetric but
 /// for its sources and its vectors at right angles; and the rates of the slowest and of the fastest unknown.
-fn scaled(arena: Allocator, block: Block) Allocator.Error!struct { a: []f64, b: []f64, least: f64, most: f64 } {
+fn scaled(arena: Allocator, block: Block) Allocator.Error!struct { a: []f64, b: []f64, units: []const f64, least: f64, most: f64 } {
     const n: usize = block.pattern.unknownCount();
     const starts = block.pattern.column_starts;
     const a = try arena.dupe(f64, block.a);
     const b = try arena.dupe(f64, block.b);
     const weights = try arena.alloc(f64, 4 * n);
+    const units = try arena.alloc(f64, n);
+    @memset(units, 1);
     @memset(weights, 0);
     // The rows' currents and charges, then the columns'.
     const rows, const columns = .{ weights[0 .. 2 * n], weights[2 * n ..] };
@@ -497,7 +516,7 @@ fn scaled(arena: Allocator, block: Block) Allocator.Error!struct { a: []f64, b: 
             whole[which] += size;
         }
     };
-    if (whole[1] == 0) return .{ .a = a, .b = b, .least = 0, .most = 0 };
+    if (whole[1] == 0) return .{ .a = a, .b = b, .units = units, .least = 0, .most = 0 };
     for ([_][]f64{ rows, columns }) |sizes| for (sizes[0..n], sizes[n..]) |*own, charge| {
         const heft = if (charge > 0) charge else own.* * whole[1] / whole[0];
         own.* = if (heft > 0) 1 / @sqrt(heft) else 1;
@@ -518,5 +537,11 @@ fn scaled(arena: Allocator, block: Block) Allocator.Error!struct { a: []f64, b: 
         most = @max(most, sizes[0] / sizes[1]);
     }
     // Charge without a current anywhere: every root stands at the origin, and any rate tells that.
-    return if (most == 0) .{ .a = a, .b = b, .least = 1, .most = 1 } else .{ .a = a, .b = b, .least = least, .most = most };
+    return if (most == 0) .{ .a = a, .b = b, .units = units, .least = 1, .most = 1 } else .{ .a = a, .b = b, .units = units, .least = least, .most = most };
+}
+
+// ---- tests ----
+
+test {
+    _ = finding;
 }

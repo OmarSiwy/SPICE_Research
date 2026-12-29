@@ -9,7 +9,8 @@
 //! factor that looks for them anew costs ten that do not.
 //! Cites: Ahlfors, Complex Analysis, 3rd ed., 5.3.1 (Jensen's formula);
 //! Kamgnia and Philippe, ETNA 40 (2013) 1 (eigenvalues counted by the
-//! determinant of a sparse factor); docs/DECISIONS.md PZ1.
+//! determinant of a sparse factor); Chen and Demmel, LAA 309 (2000) 261
+//! (balancing by products alone); docs/DECISIONS.md PZ1.
 //!
 //! Contents:
 //! - `pub const angles`, `pub const step`: the points of a half circle, and the ratio of two circles.
@@ -56,6 +57,8 @@ pub const Determinant = struct {
     /// The pivots' order that each circle's own first factor chose, the pencil's where that held: `A` leads near the origin and `B` far
     /// out, and a factor that finds its pivots anew costs ten that find them where they were.
     orders: []?sparse_lu.Symbolic = &.{},
+    /// The unknowns' units that suit each circle, one after the other.
+    units: []f64 = &.{},
     /// `log |det|` at `angles` points of each circle, no number where rounding made it.
     points: []Complex = &.{},
     logs: []f64 = &.{},
@@ -68,11 +71,13 @@ pub const Determinant = struct {
     /// The pencil with the order of its pivots that suits `z`.
     pub fn pencilAt(determinant: *const Determinant, z: Complex) window.Pencil {
         var pencil = determinant.pencil;
-        const circle = @round(@log(z.magnitude() / determinant.smallest) / @log(step));
-        const last: f64 = @floatFromInt(determinant.orders.len - 1);
-        // The origin's logarithm is no number that a circle has.
-        const own = &determinant.orders[@intFromFloat(if (circle > 0) @min(circle, last) else 0)];
-        if (own.*) |*suited| pencil.symbolic = suited;
+        const nearest = @round(@log(z.magnitude() / determinant.smallest) / @log(step));
+        // Within the smallest circle that counts rounding chooses, and the origin's logarithm is no number that a circle has.
+        const least: f64 = @floatFromInt(determinant.low);
+        const circle: usize = @intFromFloat(if (nearest > least) @min(nearest, @as(f64, @floatFromInt(determinant.orders.len - 1))) else least);
+        if (determinant.orders[circle]) |*suited| pencil.symbolic = suited;
+        const n = pencil.units.len;
+        pencil.units = determinant.units[circle * n ..][0..n];
         return pencil;
     }
 
@@ -100,10 +105,73 @@ pub const Determinant = struct {
         defer sparse_lu.freePlane(gpa, matrix);
         window.shifted(pencil, determinant.points[circle * angles], matrix, 0, 1);
         _ = try sparse_lu.factor(pencil.symbolic, &numeric, .{ .re = matrix.re, .im = matrix.im }, pencil.pivoting, gpa, determinant.solo, pencil.width);
+        if (!numeric.singular[0]) try determinant.balance(&numeric, determinant.units[circle * pencil.units.len ..][0..pencil.units.len]);
         // The planes go without the structure they lie on, which stays here.
         if (numeric.seat == .owned) {
             determinant.orders[circle] = numeric.seat.owned;
             numeric.seat = .{ .borrowed = pencil.symbolic };
+        }
+    }
+
+    /// The units in which `M = (A + z B)^-1 B` has rows as large as its columns, by products with vectors of signs alone (Chen and
+    /// Demmel). Along a chain of stages the voltages shrink a billion times and what they do to its end grows as much; in volts all round
+    /// such a matrix has no eigenvalues to rounding, in units of its own it is as good as any.
+    fn balance(determinant: *Determinant, numeric: *sparse_lu.ComplexNumeric, units: []f64) Allocator.Error!void {
+        const gpa = determinant.gpa;
+        const pencil = determinant.pencil;
+        const n = units.len;
+        const starts = pencil.pattern.column_starts;
+        const rows = try sparse_lu.allocatePlane(gpa, .complex, n);
+        defer sparse_lu.freePlane(gpa, rows);
+        const columns = try sparse_lu.allocatePlane(gpa, .complex, n);
+        defer sparse_lu.freePlane(gpa, columns);
+        const scratch = try gpa.alloc(f64, 3 * n);
+        defer gpa.free(scratch);
+        const signs, const across, const down = .{ scratch[0..n], scratch[n..][0..n], scratch[2 * n ..] };
+        var random: std.Random.DefaultPrng = .init(0x5eed);
+        var first: f64 = 0;
+        for (0..balancings) |turn| {
+            @memset(scratch[n..], 0);
+            for (0..guesses) |_| {
+                for (signs) |*sign| sign.* = if (random.random().boolean()) 1 else -1;
+                // `D^-1 M D` on the signs: the squares of its rows.
+                @memset(rows.re, 0);
+                @memset(rows.im, 0);
+                for (0..n) |column| for (starts[column]..starts[column + 1]) |slot| {
+                    rows.re[pencil.pattern.row_of[slot].index()] += pencil.b[slot] * units[column] * signs[column];
+                };
+                sparse_lu.solve(numeric, rows, determinant.solo, pencil.width);
+                // Its transpose on them: those of its columns.
+                for (columns.re, columns.im, signs, units) |*re, *im, sign, unit| {
+                    re.* = sign / unit;
+                    im.* = 0;
+                }
+                sparse_lu.solveTransposed(numeric, columns, determinant.solo, pencil.width);
+                for (0..n) |column| {
+                    var sum: [2]f64 = .{ 0, 0 };
+                    for (starts[column]..starts[column + 1]) |slot| {
+                        const row = pencil.pattern.row_of[slot].index();
+                        sum[0] += pencil.b[slot] * columns.re[row];
+                        sum[1] += pencil.b[slot] * columns.im[row];
+                    }
+                    const unit = units[column] * units[column];
+                    across[column] += (rows.re[column] * rows.re[column] + rows.im[column] * rows.im[column]) / unit;
+                    down[column] += (sum[0] * sum[0] + sum[1] * sum[1]) * unit;
+                }
+            }
+            var whole: f64 = 0;
+            for (across) |square| whole += square / @as(f64, @floatFromInt(n));
+            if (turn == 0) first = whole;
+            if (turn + 1 == balancings) {
+                // Units that do not make the matrix a good deal smaller are but the guesses' own.
+                if (!(whole < worth * worth * first)) @memset(units, 1);
+                return;
+            }
+            for (units, across, down) |*unit, square, other| {
+                // An unknown without charge moves no other: it is only to be no larger than they are.
+                const times = @sqrt(@sqrt(square / if (other > 0) other else whole));
+                if (std.math.isFinite(times) and times > 0) unit.* *= times;
+            }
         }
     }
 
@@ -174,6 +242,8 @@ pub const Determinant = struct {
         }
         determinant.orders = try determinant.arena.alloc(?sparse_lu.Symbolic, circles);
         @memset(determinant.orders, null);
+        determinant.units = try determinant.arena.alloc(f64, circles * determinant.pencil.units.len);
+        @memset(determinant.units, 1);
         try determinant.putInOrder();
         const rounded = try determinant.arena.alloc(bool, circles * angles);
         try determinant.logsAt(determinant.points, determinant.logs, rounded);
@@ -224,6 +294,12 @@ pub const Determinant = struct {
 };
 
 const Complex = std.math.Complex(f64);
+
+/// Rounds of balancing a circle, and vectors of signs a round, whose mean tells a row's size to a factor of two or so.
+const balancings = 5;
+const guesses = 4;
+/// The size, over what it was, under which a balanced matrix is worth its units.
+const worth = 0.1;
 
 /// How many roots lie within circles `j` and `j + 1` of `logs`, on the mean of all between.
 pub fn growth(logs: []const f64, j: usize) f64 {

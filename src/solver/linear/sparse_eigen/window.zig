@@ -39,6 +39,8 @@ pub const Pencil = struct {
     a: []const f64,
     b: []const f64,
     symbolic: *const sparse_lu.Symbolic,
+    /// The unit each unknown is measured in, so that none weighs more on the others than they on it.
+    units: []const f64,
     pivoting: sparse_lu.Pivoting,
     width: exec.Width,
 };
@@ -229,13 +231,19 @@ fn settled(comptime kind: sparse_lu.Element, gpa: Allocator, arena: Allocator, p
     return .{ .values = values, .beyond = try beyond.toOwnedSlice(gpa), .radius = radius };
 }
 
-/// `x <- M x`, `product` scratch of its length.
+/// `x <- M x` in the pencil's units, `product` scratch of its length.
 fn apply(comptime kind: sparse_lu.Element, pencil: Pencil, numeric: *sparse_lu.NumericOf(kind), x: []f64, product: []f64, pool: *exec.Pool) void {
     const n = pencil.pattern.unknownCount();
+    for (0..x.len / n) |half| for (x[half * n ..][0..n], pencil.units) |*value, size| {
+        value.* *= size;
+    };
     @memset(product, 0);
     times(kind, pencil, pencil.b, x, product);
     @memcpy(x, product);
     sparse_lu.solve(numeric, if (kind == .real) x else .{ .re = x[0..n], .im = x[n..] }, pool, pencil.width);
+    for (0..x.len / n) |half| for (x[half * n ..][0..n], pencil.units) |*value, size| {
+        value.* /= size;
+    };
 }
 
 /// `product <- product + values x`, by column. Scalar: a column has three entries or four.
@@ -362,19 +370,32 @@ fn weighed(comptime kind: sparse_lu.Element, pencil: Pencil, basis: []const f64,
         p.* -= other;
         q.* += own;
     };
-    for (sizes, re, im) |*size, p, q| size.* = @sqrt(p * p + q * q);
-    var charge: f64 = 0;
+    for (sizes, re, im, pencil.units) |*size, *p, *q, own| {
+        p.* *= own;
+        q.* *= own;
+        size.* = @sqrt(p.* * p.* + q.* * q.*);
+    }
+    // In volts and in the pencil's units, the larger: what rounding does to a value asks for neither.
+    var charges: [2]f64 = .{ 0, 0 };
     for ([_][]const f64{ re, im }) |part| {
         @memset(rows, 0);
         times(.real, pencil, pencil.b, part, rows);
-        charge += norm(rows) * norm(rows);
+        for (&charges) |*charge| {
+            charge.* += norm(rows) * norm(rows);
+            for (rows, pencil.units) |*row, own| row.* /= own;
+        }
     }
     @memset(rows, 0);
     const starts = pencil.pattern.column_starts;
     for (0..n) |column| for (starts[column]..starts[column + 1]) |slot| {
         rows[pencil.pattern.row_of[slot].index()] += @abs(pencil.a[slot]) * sizes[column];
     };
-    return norm(rows) / @sqrt(charge);
+    var most: f64 = 0;
+    for (charges) |charge| {
+        most = @max(most, norm(rows) / @sqrt(charge));
+        for (rows, pencil.units) |*row, own| row.* /= own;
+    }
+    return most;
 }
 
 /// Larger first; a pair's halves together, the upper first.

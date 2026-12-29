@@ -57,7 +57,7 @@ OUT = [
     ("Sets joined by halved paths", False, "src/operating_point/supplies.zig", "            supplies.joined[at] = supplies.joined[supplies.joined[at]];\n", ""),
     ("Plain sweep as one query", False, "src/frontend/passes.zig", "return sweep.outer == null and sweep.inner.is_source;", "return sweep.outer == null and sweep.inner.is_source and sweep.inner.spelled.len == 0;"),
     ("Krylov steps bounded by their worth", False, "src/solver/linear/torn_krylov/root.zig", "return if (bound < 1) 1 else if (bound >= depth_max) depth_max else @intFromFloat(bound);", "return if (bound < 1e300) depth_max else 1;"),
-    ("A pivot order kept a decade of the plane", False, "src/solver/linear/sparse_eigen/determinant.zig", "if (own.*) |*suited| pencil.symbolic = suited;", "if (own.*) |*suited| _ = suited;"),
+    ("A pivot order kept a decade of the plane", False, "src/solver/linear/sparse_eigen/determinant.zig", "if (determinant.orders[circle]) |*suited| pencil.symbolic = suited;", "if (determinant.orders[circle]) |*suited| _ = suited;"),
     ("Four vectors of a basis at a time, in eights", False, "src/solver/linear/sparse_eigen/window.zig", "    const whole = n - n % 8;", "    const whole = (n - n % 8) * 0;"),
     ("Fallen lane's direct factor kept", False, "src/solver/linear/torn_krylov/root.zig", "if (numeric.fallbacks[lane].epoch != numeric.epoch) pairs", "if (numeric.fallbacks[lane].epoch <= numeric.epoch) pairs"),
     ("Crossings only where sides changed", False, "src/solver/integrate/watch.zig", "            if (sideOf(new, level) == side) continue;\n            const cubic = dense_output.cubicOf(ends, node, lane, level);\n",
