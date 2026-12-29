@@ -19,7 +19,7 @@ The packages are cut by the files they touch, so all five are built at the same 
 | `build-reduced` | all, ended: the start without wires, the fold, the fold of periods | nothing |
 | `unlike-transistors` | all, ended | nothing |
 | `build-small` | parts 1 to 3 and the passes of a step in fewer instructions (SC25), ended | part 4, `small-flat`: a second path, waits for the owner's word |
-| `build-runs` | all: the runs beside the nominal one, cards that keep the words that move, slopes at the frequencies they are read at, sweeps cut along their points, corners that begin at once (KR19), the next run to whoever is free (KR20) | the owner's word on the sizing search: when it ends by itself, several starts, a surface up to 12 sizes (`research/parallel/README.md`, sections 6 and 7) |
+| `build-runs` | all: the runs beside the nominal one, cards that keep the words that move, slopes at the frequencies they are read at, sweeps cut along their points, corners that begin at once (KR19), the next run to whoever is free (KR20) | the owner's word on the default end of a sizing search, `itropt=400 relin=1e-4 relout=1e-4` for 20, 1e-3 and 1e-3: with 22 sizes a mean score of 0.418 for 1.594, 1.06, 1.85 and 3.5 times the runs at 5, 12 and 22 sizes (`research/parallel/README.md`, section 9); CMA-ES as a method that a deck names only after two more circuits of 15 to 25 sizes |
 
 The trial beside them, `trial-budget-guess`, ended 29 December: both pieces stay, the first guess for accuracy (`latch` 1.22 times the error without it), replay's budget for time (`pll_settled` 1.13).
 
