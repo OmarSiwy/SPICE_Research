@@ -1,0 +1,157 @@
+diff --git a/research/vs-ngspice/driver.zig b/research/vs-ngspice/driver.zig
+index 20b2fdcd..250fcbde 100644
+--- a/research/vs-ngspice/driver.zig
++++ b/research/vs-ngspice/driver.zig
+@@ -49,6 +49,7 @@ pub fn main(init: std.process.Init) !void {
+     const io = init.io;
+     const arena = init.arena.allocator();
+     const arguments = try init.minimal.args.toSlice(arena);
++    if (init.environ_map.get("LEAVE")) |names| try core.leave.set(names);
+     if (arguments.len < 5) return error.Usage;
+     const workers = try std.fmt.parseInt(u32, valueOf(arguments[3], "workers=") orelse return error.Usage, 10);
+     const repeats = try std.fmt.parseInt(u32, valueOf(arguments[4], "repeats=") orelse return error.Usage, 10);
+diff --git a/src/analysis/tran.zig b/src/analysis/tran.zig
+index b0b9519d..485c4a1c 100644
+--- a/src/analysis/tran.zig
++++ b/src/analysis/tran.zig
+@@ -482,7 +482,7 @@ fn Batch(comptime T: type) type {
+             // put them, a junction far forward. The iterate keeps the given volts, and with them the state of a latch.
+             for (self.clock.column(.anew), self.clock.column(.accepted), 0..) |anew, accepted, lane| if (anew and accepted == 0) assembly.zeroLimits(&self.stage, lane);
+             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
+-            self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
++            if (!core.leave.without(.guess)) self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
+             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
+ 
+             const stamping = probe.begin(site.io, site.ledger);
+diff --git a/src/core/root.zig b/src/core/root.zig
+index ede8e91d..9aa17462 100644
+--- a/src/core/root.zig
++++ b/src/core/root.zig
+@@ -24,6 +24,8 @@ const queries = @import("queries.zig");
+ const result = @import("result.zig");
+ const measure_card = @import("measure_card.zig");
+ 
++/// Which pieces of the design this process runs without.
++pub const leave = @import("leave.zig");
+ /// The lane family kernel bodies are generic over, and the batched layout rule.
+ pub const lanes = @import("lanes.zig");
+ /// The sparsity pattern and the slot map of pull-style assembly.
+diff --git a/src/device/assembly/made.zig b/src/device/assembly/made.zig
+index cf2b6065..cf98d263 100644
+--- a/src/device/assembly/made.zig
++++ b/src/device/assembly/made.zig
+@@ -149,6 +149,7 @@ const Column = [state.pack]f64;
+ /// `budget.learn` on four `elements`, whose curvature is in `shown` of their batch, in single precision, and is kept there; updates
+ /// how far they `travelled` and returns their weights.
+ pub inline fn learned(rule: budget.Rule, shown: []state.Shown, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V {
++    if (core.leave.without(.budget)) return @splat(@splat(0));
+     var known: budget.Known(Four.V) = undefined;
+     known.travelled = travelled.*;
+     inline for (0..directions) |k| {
+diff --git a/src/device/assembly/replay.zig b/src/device/assembly/replay.zig
+index d86ac399..47a37136 100644
+--- a/src/device/assembly/replay.zig
++++ b/src/device/assembly/replay.zig
+@@ -218,7 +218,7 @@ const Task = struct {
+         if (task.shape.node_count > 0 and !told) {
+             for (0..end - from) |at| awake[at / pack] |= @as(u64, 1) << @intCast(at % pack);
+         } else switch (task.width.built()) {
+-            inline else => |width| task.testAt(comptime width.lanes(), from, end, &awake),
++            inline else => |width| if (core.leave.without(.budget)) task.testAt(comptime width.lanes(), true, from, end, &awake) else task.testAt(comptime width.lanes(), false, from, end, &awake),
+         }
+         return awake;
+     }
+@@ -247,7 +247,7 @@ const Task = struct {
+     }
+ 
+     /// Sets the bits of the elements `from .. end` that must be evaluated.
+-    fn testAt(task: *const Task, comptime W: usize, from: usize, end: usize, awake: *Awake) void {
++    fn testAt(task: *const Task, comptime W: usize, comptime plain: bool, from: usize, end: usize, awake: *Awake) void {
+         comptime assert(pack % W == 0);
+         var iterate: [rows][]const f64 = undefined;
+         for (&iterate, task.shape.unknown[0..rows]) |*column, at| column.* = task.unknown(task.stage.unknowns, at);
+@@ -257,29 +257,32 @@ const Task = struct {
+             column.* = task.own(.of(name, k));
+         };
+         var element = from;
+-        while (element + W <= end) : (element += W) task.testLanes(W, element, iterate, held, lag, from, awake);
+-        while (element < end) : (element += 1) task.testLanes(1, element, iterate, held, lag, from, awake);
++        while (element + W <= end) : (element += W) task.testLanes(W, plain, element, iterate, held, lag, from, awake);
++        while (element < end) : (element += 1) task.testLanes(1, plain, element, iterate, held, lag, from, awake);
+     }
+ 
+-    inline fn testLanes(task: *const Task, comptime W: usize, element: usize, iterate: [rows][]const f64, held: [3][directions][]const f64, lag: ?[]const f64, from: usize, into: *Awake) void {
++    inline fn testLanes(task: *const Task, comptime W: usize, comptime plain: bool, element: usize, iterate: [rows][]const f64, held: [3][directions][]const f64, lag: ?[]const f64, from: usize, into: *Awake) void {
+         const F = core.lanes.Lanes(f64, W);
+         const reference = F.load(iterate[directions], element);
+         var move: [directions]F.V = undefined;
+         var weight: [directions]F.V = undefined;
+         var travelled: [directions]F.V = undefined;
+         var crossed: F.Mask = F.none;
++        var far: F.Mask = F.none;
+         inline for (0..directions) |k| {
+             const now = F.load(iterate[k], element) - reference;
+             const at = F.load(held[0][k], element);
+             move[k] = now - at;
+             // What an inner node does beside following the terminals may enter along any of them.
+             if (lag) |column| move[k] = @abs(move[k]) + F.load(column, element);
++            // ngspice's own test, over which a transistor wakes.
++            if (plain) far = F.either(far, F.not(F.cmp(.lte, @abs(move[k]), F.splat(task.rule.relative) * @max(@abs(now), @abs(at)) + F.splat(task.rule.volt))));
+             weight[k] = F.load(held[1][k], element);
+             travelled[k] = F.load(held[2][k], element);
+             // The drain, a MOS model's first terminal: at the source's voltage the two change roles.
+             if (k == 0) crossed = F.cmp(.neq, F.select(F.cmp(.gte, now, F.splat(0)), F.splat(1), F.splat(0)), F.select(F.cmp(.gte, at, F.splat(0)), F.splat(1), F.splat(0)));
+         }
+-        const awake = budget.awake(F, task.rule, move, crossed, weight, travelled);
++        const awake = if (plain) far else budget.awake(F, task.rule, move, crossed, weight, travelled);
+         const bits: @Int(.unsigned, W) = if (W == 1) @intFromBool(awake) else awake;
+         into[(element - from) / pack] |= @as(u64, bits) << @intCast((element - from) % pack);
+     }
+diff --git a/tools/spice.zig b/tools/spice.zig
+index 26987a60..ea3afcd3 100644
+--- a/tools/spice.zig
++++ b/tools/spice.zig
+@@ -10,6 +10,7 @@
+ const std = @import("std");
+ const circuit_core = @import("circuit_core.zig");
+ const advise = @import("advise");
++const core = @import("core");
+ const exec = @import("exec");
+ const frontend = @import("frontend");
+ const output = @import("output");
+@@ -80,6 +81,7 @@ const Chosen = struct {
+ pub fn main(init: std.process.Init) !void {
+     const arena = init.arena.allocator();
+     const io = init.io;
++    if (init.environ_map.get("LEAVE")) |names| try core.leave.set(names);
+     var buffers: [2][4096]u8 = undefined;
+     var streams = [2]std.Io.File.Writer{ std.Io.File.stdout().writerStreaming(io, &buffers[0]), std.Io.File.stderr().writerStreaming(io, &buffers[1]) };
+     const writer = &streams[0].interface;
+diff --git a/src/core/leave.zig b/src/core/leave.zig
+new file mode 100644
+index 00000000..6149ac33
+--- /dev/null
++++ b/src/core/leave.zig
+@@ -0,0 +1,22 @@
++//! Which pieces of the design this process runs without, for
++//! `research/leave-one-out`: the names in the variable LEAVE, commas between
++//! them, in; one question a piece out. Set once by `main` before anything
++//! runs, only read afterwards.
++//! Contents:
++//! - `pub const Piece = enum`, `pub fn set(names: []const u8) error{NoSuchPiece}!void`, `pub inline fn without(piece: Piece) bool`
++
++const std = @import("std");
++
++pub const Piece = enum { guess, budget };
++
++/// The pieces left out.
++var out: std.EnumSet(Piece) = .empty;
++
++pub fn set(names: []const u8) error{NoSuchPiece}!void {
++    var words = std.mem.tokenizeScalar(u8, names, ',');
++    while (words.next()) |word| out.insert(std.meta.stringToEnum(Piece, word) orelse return error.NoSuchPiece);
++}
++
++pub inline fn without(piece: Piece) bool {
++    return out.contains(piece);
++}

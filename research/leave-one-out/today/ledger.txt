@@ -1,0 +1,23 @@
+# The ledger's lines that move without the budget: instructions on one worker, over those with it; the others keep their bytes
+0.8766 logic_10k_awake.tran                   4.14 G
+0.8837 typed.logic_10k_awake.tran             4.40 G
+0.9475 typed.unlike.kit                       2.00 G
+0.9550 typed.sense_amp_column.tran            4.08 G
+0.9556 clock_tree.tran                        2.15 G
+0.9766 typed.unlike                           1.85 G
+0.9854 tran_chain_10k.tran                    2.18 G
+1.0121 logic_1k_resistive.tran                2.69 G
+1.0218 mesh_600, torn                         1.70 G
+1.0405 mesh_600.tran                          0.90 G
+1.0525 typed.digital_pll.tran                 9.82 G
+1.0527 logic_1k_coil.tran                     2.22 G
+1.0557 logic_10k.tran                         2.95 G
+1.0660 logic_1k, torn                         2.05 G
+1.0758 logic_10k_asleep.tran                  1.99 G
+1.0830 typed.logic_1k.tran                    1.60 G
+1.0878 logic_1k_ammeter.tran                  1.52 G
+1.0891 logic_1k.tran                          1.49 G
+1.0895 logic_1k_flipflop.tran                 1.49 G
+1.0932 digital_pll                            4.98 G
+1.0940 sram_10k.tran                          4.36 G
+1.1155 tran_chain_10k, rail                   3.93 G

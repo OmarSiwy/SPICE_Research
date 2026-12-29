@@ -199,6 +199,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### r3-pred Linear prediction of the next time point: TAKEN
 
+**2026-12-29, the same question put to `main` 1cc14f34: it stays, for accuracy, whatever the clock says.** Without it, on 88 circuits in 40 pairs of runs each as a user has them, eleven have over 1.10 times the rms error: `latch` 1.22 (0.88 to 1.07 mV, 5.6 to 6.9 at worst), `opamp_open` 1.32, `opamp_loop` 1.22, `adder_monte_carlo` 1.18, `tran_post_200` 1.14 and six of rings. The mean is 1.002, for others gain, `w_tank` 0.19 and `snap` 0.84. All eleven publish the point before Newton's last update, as circuits under 500 transistors do. **Open:** with replay on, which publishes the point after it, no circuit of 86 is over 1.10 without the guess and the mean is 0.999; the circuits that were faster without it (`logic_10k_awake`, `sram_10k`, `ring_10k`) all replay. To leave it out there alone was not tried. [today](../../../research/leave-one-out/today/README.md).
+
 **2026-12-29, taken out of the final engine (7040abab) by itself: 1.006 of the time on one core and 1.020 on four, over ten circuits.** It pays on five on one core and on seven on four, up to 1.11 on `asap7_1000`, and costs on three: without it `logic_10k_awake` takes 0.86 and 0.89 of its time, `sram_10k` 0.89 and 0.95, `ring_10k` 0.95 and 0.97, at an equal error. Why there was not looked into; two of the three are folded on `main` since. It stays: the mean is for it, and the parabola (r5t-C5) is the better question. [leave one out](../../../research/leave-one-out/README.md).
 
 - **What it is.** Start each step's Newton from the line through the last two accepted points.
