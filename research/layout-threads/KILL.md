@@ -80,3 +80,5 @@ The line asked for 4 of 99 s by the model, 50 lines, today's bytes, no circuit s
 The ledger, main 1e002c26 against the branch, `own-kept`, the constant and the patience together: 9 of 120 lines red, each for fewer instructions, `sram_10k.tran` 5.4%, `logic_10k_mos1.tran` 2.2 with other bytes (own-kept), the others 0.5 to 1.2.
 
 **The lead's slot, 29 December 2026, evening** (`logs/clocks.txt`), `layout_rw` on eight workers, s: main with own-vectors 112.3, own-kept 102.9 (0.916, 0.93 asked: **in**), the constant 100.5 (0.977: **in**), the patience 101.5 (1.010, 0.95 asked: **out**, taken back). All DISTURBED by one to one and a half cores of other work, the slots alike.
+
+**On the offer,** batch-126 taken in (17:45): `zig build test`, the solver's tests with the probe and in ReleaseFast, the held and window suites with every model, style and the index at 0. Corpus: 0 worse, 0 moved. Ledger against batch-126: 9 of 122 lines red, all for fewer instructions, as listed above; `logic_10k_mos1.tran` alone has other bytes, from own-kept. `layout_rw` and `digital_pll_use` keep the bytes that were judged.
