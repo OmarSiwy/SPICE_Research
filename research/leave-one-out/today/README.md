@@ -28,3 +28,9 @@ A circuit under 10 uV rms on both sides says nothing, nor does one whose error e
 - **Else it stays.** A mean between the lines after two rounds is "stays, undecided by so much".
 
 **Both together** go only by the same lines, measured as a pair.
+
+## A criterion for `budget`, written before its first run (29 December, 06:35)
+
+After the first round (below) `budget` alone may not go: four circuits of eight are 7 to 14% slower without it on one core. Two are 10 and 21% faster. Of the counts a run already has, the iterations a step takes tell most of it over 48 decks that replay (`screen.py`): at 2.16 and below all four are faster without the budget (0.795 to 0.996 of the instructions), from 2.26 on 34 of 44 are slower. The share of transistors awake tells nothing: `filter_bank_1k` 0.795 at 40% awake, `sram_10k` 1.094 at 41%.
+So the trial's criterion: from the sixteenth accepted step on ngspice's own test, and nothing learnt, while the run so far took at most 2.2 iterations a step. What the budget knows of a transistor evaluated meanwhile counts as unmeasured.
+It is judged by line 3 as it stands and by one more: no deck of the 48 takes over 1.02 of its instructions with it.
