@@ -1,6 +1,7 @@
 //! The poles of a pencil from a file, without a circuit around it: files of
 //! "PENCIL n", then "row column a b" an entry, then "END" (`pencils.py`) in;
-//! how many roots there are, how many are missing and the time, out.
+//! how many roots there are, how many are missing (-1: the count does not
+//! agree, and no number tells how) and the time, out.
 //!
 //! Usage: `poles-driver <file>... [which=<n>] [threads=<n>] [nearest=<n>] [repeats=<n>] [roots=true]`
 //!
@@ -42,7 +43,8 @@ pub fn main(init: std.process.Init) !void {
                 doubtful += @intFromBool(root.doubtful);
                 if (roots) std.debug.print("{e} {e} {d}\n", .{ root.s.re, root.s.im, @intFromBool(root.doubtful) });
             }
-            std.debug.print("{s} {d} unknowns: {d} roots, {d} missing, {d} in doubt, {d:.2} ms\n", .{ std.fs.path.basename(argument), given.column_starts.len - 1, found.roots.len, found.missing, doubtful, least });
+            const missing: i64 = if (found.missing == pencil.Found.unknown) -1 else found.missing;
+            std.debug.print("{s} {d} unknowns: {d} roots, {d} missing, {d} in doubt, {d:.2} ms\n", .{ std.fs.path.basename(argument), given.column_starts.len - 1, found.roots.len, missing, doubtful, least });
         }
     }
 }

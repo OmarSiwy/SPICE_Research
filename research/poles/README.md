@@ -43,6 +43,8 @@ Poles alone, `poles-driver`, least of three, in milliseconds; 2 to 3 of the mach
 | one thread | 74 | 230 | 780 | 1,482 | 16,183 | 7,444 | 282 | 2,018 | 2,298 | 2,788 |
 | four | 29 | 86 | 280 | 547 | 7,786 | 2,357 | 100 | 683 | 860 | 1,122 |
 
+**The largest,** eight threads of a machine at work: `mem_plus`, 17,788 unknowns, all its 17,707 poles in 116 s, none missing; `pc_frame`, 35,098, gives up after 216 s with 14,046 of 32,349. The 40 nearest take 11 and 5 s there, and 29 s on `smult20`, 28,759 unknowns, where the count does not agree with them.
+
 ## The judges
 
 - **Closed forms:** RC lines of 100 to 10,000 sections, the worst root 7e-10 off; LC lines of 125 to 1,500, 2e-14; a line whose slow modes creep and whose fast ones ring, 1e-12; 700 equal cells, 1,401 poles of which five differ, 6e-14.
