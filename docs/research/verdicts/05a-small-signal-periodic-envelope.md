@@ -248,6 +248,8 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 
 ### hb-fast A fast transform between samples and harmonics: TAKEN (after hb-march)
 
+**2026-12-28, evening.** Nothing for `hb_amplifier_*` once hb-grow stands: at 17 and 33 samples transforms and derivative take about an eighth of the time. It stays for 64 harmonics and more.
+
 - **What it is.** `S = 2K + 1` is 65, 129, 257, which have no small factors; a few harmonics more give 75, 135, 225 or 243. A Stockham transform of factors 3 and 5 on eight real unknowns as four complex ones.
 - **Reasoning.** After lin-hb-tables and hb-march the transforms and `derive` still take 27, 28 and 29% at 65 samples and 63 to 66% at 129 and 257 (`logs/b-shares-after-a-and-d.txt`): over the lines of a tenth and a third that were to decide it. The kernel alone takes 0.18, 0.13 and 0.10 of the products of rows at 75, 135 and 225 samples, 4e-15 to 8e-15 apart. The core's own products are tighter than the kernel's, about 20 thousand instructions an unknown and step at 65, so 3 times there and about 6 at 129 is the honest expectation: 0.8 of a run at 65 samples, 0.5 at 129.
 - **What it opens.** NL35 stops at 100 harmonics for the transforms' cost and 401 samples. A thousand samples would be 14 times 65's cost here and not 240.
@@ -256,6 +258,8 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Evidence.** measured, `research/balance/logs/b-kernel.txt`.
 
 ### hb-ladder A ladder of harmonics: DISCARDED (as a rule for every circuit)
+
+**2026-12-28, evening.** There is a rule that knows when: the last harmonics of the second round on 17 samples, and their rate. With it, and with one round on the finer samples in place of a level solved to its end, it is [hb-grow](#hb-grow-samples-that-grow-with-newtons-rounds-the-last-residual-the-check-taken-build-now): 0.19 of the evaluations on 395 of 664 circuits, the others with their bytes.
 
 - **What it is.** 8, 16, 32 harmonics, each from the answer before; it ends where doubling moved nothing by 1e-6 of its swing and the last quarter of the harmonics is under 1e-5 of it, and then P15's run in time is not needed, for the doubling has asked the same.
 - **Reasoning.** An amplifier asked for 7 harmonics is solved with 32: 260 evaluations a transistor and 194 for the check. With the ladder 199 in all, 84 at a tenth of the drive.
@@ -285,6 +289,8 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 
 ### hb-crew The loops of a balance offered to the crew: TAKEN
 
+**2026-12-28, evening.** At 100,000 devices the first of eight workers still has half of the instructions and the plan wakes four; what is left alone waits for memory: hb-order, then hb-owner.
+
 **2026-12-28, built** (DECISIONS P20): transforms and derivative by unknown, 16 KB of samples a stretch. Four threads bring 2.0 times where they brought 1.35 (2,000 transistors, by the first thread's instructions). The sums of products stay a chain.
 
 - **What it is.** The owner's rule of 28 December: what is independent runs in parallel. In a Krylov step all is: each unknown's transform and derivative, each harmonic's solve, each row of a product, each block of a sum.
@@ -293,7 +299,9 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Assumed.** Not run. A Krylov step of 449 unknowns is some 7 M instructions, over a millisecond: far over a meeting's microsecond.
 - **Evidence.** counted, `research/balance/logs/today-and-a-by-thread.txt`.
 
-### hb-look A found period held against its equations between the samples: OPEN (prototype first)
+### hb-look A found period held against its equations between the samples: DISCARDED (as a path of its own)
+
+**2026-12-28.** Where waves are smooth it is hb-grow's last round, and right on 395 circuits. Where they are not, the mean knows nothing of the circuit, as this verdict feared, and the check stays a run in time, cheaper by hb-known.
 
 - **What it is.** P15 asks what the wave does between the samples by 66 steps in a row and often by 1,024 more. The equations can be asked there directly: `S` evaluations, lanes of one stage, no step waits for another.
 - **Counted.** The check is 0.42 of the evaluations of a `.hb` on the median, 0.41 on amplifiers, 0.53 on switches, 0.80 on pumped conductances: with hb-march it is the dearest part of them. In lanes and once it would be a tenth to a third of that.
@@ -357,6 +365,92 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Independent in it.** Nothing: a chain of steps, shorter. What it leaves is judged on a card as the transient is.
 - **A patent to read beside it before it is built,** by the rule of chapter 14: US 9,507,894 (Cadence), shown "Active", expiring 2034-07-08, on 28 December 2026. Its claims 1, 11 and 22 have: a transient on a periodic input; a steady state found on the output wave; *then one period more*; the power of that period in time and by frequency; the harmonic at which the two meet, for a harmonic balance after it. Claims 6 and 8 find the steady state by three amplitudes of three adjacent periods. Ours compares the state at two instants, runs no further period and seeks no number of harmonics. No conclusion is drawn here.
 - **Evidence.** measured. `settled.py`, `stops.py`, `logs/settled-*.txt`, `logs/stops.txt`, `KILL.md` line C (missed by one circuit, and why).
+### hb-grow Samples that grow with Newton's rounds, the last residual the check: TAKEN (build now)
+
+- **What it is.** hb-ladder with a rule. From the operating point: one evaluation; rounds of 17 samples until what the next step would move is under 1e-4 of a swing; then one round on 33 samples, to which nothing was fitted. How far that round moves the wave is the error of what was found, so it is the check too, and no run in time follows. Where 17 samples are too few by a little (the 7th and 8th harmonic between 3e-3 and 1e-1 of the swing), one round on 33 decides by the rate from there to the 16th, and the last round is on 65. A source with corners is never tried. Anything else goes today's way, from its beginning.
+- **Reasoning.** On the public suite's `hb_amplifier_*`, at any size, today takes 450 evaluations a transistor: four rounds of 65 samples and 190 in the check. Harmonics there fall to 1e-5 of the swing at the 8th, 1e-7 at the 16th, 1e-13 at the 32nd. ESpice takes 120 (four evaluations of 30 samples, read in `src/analysis/pss/mhb_newton.zig` at 9578555, no line taken): it carries the 7 harmonics asked for, checks nothing, uses one thread, and is right to 2.9e-7 of the swing on the deck of 1,000 without a way to know it. That is why it is as fast at 100,000 devices.
+- **Measured,** 28 December 2026. 68 evaluations. With hb-once, hb-order and hb-owner, alone on the machine, against main 7cb4ef76: 100,000 devices 4.50 to 0.89 s on one thread, 3.07 to 0.54 on four, 3.09 to 0.48 on eight, 1,460 to 1,008 MB; 10,000 devices 378 to 88 ms, 249 to 53, 250 to 51; all transistors unlike 577 to 121, 338 to 79, 336 to 73.
+- **Right?** 10 of the 64 decks of `research/balance` take the short way, at 0.19 of the evaluations on their median and 0.35 at most, 0.31 of the instructions; all end within 9.1e-9 of a swing of the equations solved with twice the harmonics and `reltol` 1e-9. The other 54 keep their bytes. **Those 64 decks have hidden lost answers before (hb-march), so 600 more circuits were drawn:** 385 take it at 0.194 of the evaluations, none lost, none over 1e-6 further off than today, none silent where today warned; 215 keep their bytes. `kept.py` prints the same lines to the digit.
+- **Lines missed.** A deck that tries in vain was to pay 1.02 of its instructions: 1.093 at most, on circuits of 9 to 110 M; its evaluations are never more than today's, for hb-once saves more than the try costs. Memory was to be 0.6: 0.79 while both levels stood, 0.69 with the low one given back first.
+- **To settle when building.** `.pac` and `.hbnoise` about such a period have 33 samples where they had 65: 0.31 to 0.41 of the instructions on amplifiers and a switched capacitor, their columns within 3.1e-7; a Gilbert cell's `.pac` 6.1e-6 (`logs/about-a-period.txt`). Either that is taken, or the wave is widened to the samples asked. The published wave has fewer points too.
+- **Independent.** Within a round every sample of every device and every unknown: lanes, cores, a card. The rounds wait: four or five. For a card the larger gain is the check that goes, a chain of 190 iterations.
+- **Published before.** The number of harmonics raised during an analysis until the spectrum stands: Tinttunen, Dautbegovic, Karanko, ICESTARS D2.12, 2010 (read; no numbers for it).
+- **Assumed.** One tone. Several tones on a lattice of fewer points is an active patent's ([14](../14-references-and-patents.md)).
+- **Evidence.** measured, `research/balance-next/logs/`; the code is `trials.patch`, `HB_GROW=1`.
+
+### hb-once One evaluation for the first round of a balance: TAKEN (build now)
+
+- **What it is.** Every sample of a driven balance starts at the operating point, so the first round evaluates one point 65 times. Once, and its cells given to all samples.
+- **Reasoning.** It answers "start from the small signal": the first round is that already, one Krylov step on the exact matrix.
+- **Measured.** The same bytes on 64 of 64 decks; 64 evaluations a transistor fewer (128 with 64 harmonics), 0.86 of all on the suite's amplifiers. Some 25 lines.
+- **Independent.** What is left is one stage of one lane; the copies by row: cores. On a card one launch over a 65th of the points.
+- **Evidence.** measured, `research/balance-next/logs/cd-once-known.txt`, with hb-known; `HB_ONCE=1`.
+
+### hb-known The check of a period begun at the wave that was found: TAKEN (build now)
+
+- **What it is.** P15 runs the found period in time, each step's Newton from the last point: 2.9 iterations a step. The wave is known: begin at it, moved by how far the last point stood off it, and let the first iteration be the last where it is within the tolerance. The second look, of 1,024 steps, begins on the line through the last two points, for there the wave has already failed.
+- **Measured.** The same bytes and the same warnings on 64 decks and `kept.py`'s 50 answers. The check's evaluations 0.37 on the suite's amplifiers, 0.44 to 0.76 on most other driven circuits, 0.99 to 1.04 on BSIM4 switches, 0.66 on the median of the 64, where 14 linear decks have no check and count as 1: **its line of 0.6 is missed.** With hb-once 0.71 of all evaluations on the median and never more than today; instructions 0.97, 0.80 on the amplifiers. 100,000 devices with hb-once and hb-order: 4.50 to 3.18 s.
+- **What it is for.** What hb-grow leaves: circuits that switch, clip or are driven hard, and those with a pulse.
+- **Independent.** Nothing new: the steps stay a chain; the wave at a step is a sum an unknown, lanes and cores. On a card the chain stays the wrong shape.
+- **Improve or reopen.** The first form ran on a field nobody had set and crashed at random; `Flow.init` fills its fields one by one, so a new one must be set there.
+- **Evidence.** measured, `research/balance-next/logs/cd-once-known.txt`; `HB_KNOWN=1`.
+
+### hb-order A balance's factors in eights and its products by rows: TAKEN (build now)
+
+- **What it is.** SS14's cut, which `.ac` has since 23 December and `.noise` since today, for `.hb`: a factor for each eight harmonics with planes of its own, and `G v`, `C v` and the derivative of a row together, all samples of the row at once. Today the solver goes through the whole matrix once for each eight of 33 harmonics or 65 samples, 520 bytes from one read to the next. The factor's planes are kept from round to round while the pivots stay.
+- **Reasoning.** Factor, solve and the two products are 7% of the instructions and 22 to 30% of the time on one thread; on four, where they stay with one worker, 44% (beside others' jobs). The groups are tasks, so the factors of the harmonics (row 8 of `research/parallel/RULE.md`) are handed out by the same change.
+- **Measured,** the same bytes at 1 and 8 threads. Alone on the machine those phases take 0.43 of their time at 100,000 devices and 0.57 at 10,000, the whole run 0.84 and 0.94 on one thread, 0.72 and 0.80 on four, 0.70 and 0.79 on eight; transistors all unlike 0.99, 0.84, 0.84. Its line (0.5 and 0.85) **holds at 100,000 and is missed at 10,000.** On a machine at work it had looked held at both: what waits for memory suffers most from others.
+- **Cost.** A copy between the layout by unknown and by group takes 48 ms where 745 are saved; the transforms could write there straight. Some 150 lines. P17's note that a factor object a step reads faster (0.72 to 0.87 of the cycles) is the same effect: shooting's map and `.pac`'s factors over 129 samples are next.
+- **Independent.** The groups of harmonics and the rows: cores; the harmonics of a group: lanes. On a card the lanes must stay together, so nothing changes there.
+- **Evidence.** measured, `research/balance-next/logs/alone.txt`; `trials.patch` without a switch.
+
+### hb-owner Every loop of a balance handed out, the sums in blocks: TAKEN (after hb-grow)
+
+- **What it is.** What the first worker still did alone after hb-crew and hb-order: means, right-hand side, scaling, acceptance a sample, the measures, and the sums of the Krylov space in blocks of 4,096 entries added in order; and all workers woken, where the plan prices one sample of the devices and wakes four.
+- **Measured.** The same bytes at 1, 3 and 8 threads, though not today's: sums in blocks. With hb-grow at 100,000 devices the first of eight workers has 1.27 to 1.44 G of 5.16 G instructions, 3.6 to 4.1 times fewer. **In time 1.6 on four and 1.8 on eight** (888, 540, 482 ms, alone on the machine), for a line of 4: missed. The processor's time grows from 0.88 to 2.16 s: the cores wait for memory. 10,000 devices: 1.7.
+- **What it would take to give 6 times on 8 cores.** Not more handing out. What is left alone is the reading, the operating point, the first touch of the planes, the order and the writing, some 0.15 s of 0.48; the rest waits for 1 GB of planes behind two channels of memory. So less data (hb-lean, hb-single), each worker the first to touch its rows, and the factors cut by branch of the tree, for 9 and 17 harmonics are two and three tasks.
+- **Improve or reopen.** The sums in blocks belong into `gmres.zig` for all its callers, with their bytes moving once.
+- **Independent.** Every row, sample and block: cores. **On a card** nothing: these loops are launches already.
+- **Evidence.** measured, `research/balance-next/logs/alone.txt`, `e-phases.txt`; `HB_CREW=1`.
+
+### hb-lean A balance with its constants held once and its last residual in pieces: OPEN (prototype first)
+
+- **What the memory is.** 1,460 MB at 100,000 devices: 1.73 M numbers a sample (planes 0.77 M, the devices' cells 0.38 M, eight vectors 0.36 M, gathered voltages and their last ones 0.16 M, the guess, the cards) times 65 is 900 MB; the harmonics' matrices and factors some 230; the Krylov vectors 160; the rest reading, start and answer.
+- **What it is.** (a) 0.36 M of the 1.73 M are the same number in every sample: `G` and `C` of the resistors and capacitors, the charges at zero, the devices' fields. (b) The last round of hb-grow needs a residual and no matrix: take its samples eight at a time, and solve the low harmonics with the low level's matrix and the high ones with the mean.
+- **Bound.** (a) a fifth of the planes; (b) by arithmetic some 450 MB in place of 1,008, and the last round without its products. Not run.
+- **Assumed.** That a last step with the low level's matrix still tells its own error: it contracts by a share and not by a square.
+- **Line for a trial.** At most 0.4 of 1,460 MB, `drawn.py` and `growth.py` no worse, no slower on one thread.
+- **Independent.** The pieces of eight samples: cores, a card's batches.
+- **Evidence.** counted, `research/balance-next/logs/phases-today.txt` and the sizes the trial printed.
+
+### hb-single The Krylov side of a balance in f32: OPEN (prototype first)
+
+- **What it is.** The residual stays f64; what only finds the step goes to f32: `G` and `C` at the samples, the harmonics' factors, the Krylov vectors. GMRES stops at a thousandth, far over f32's rounding.
+- **Bound.** With hb-grow those phases are 0.36 of the time at 100,000 devices on one thread and 0.45 on eight, 0.3 at 10,000, and wait for memory: half of them is 0.8 of the run, 0.85 at 10,000.
+- **Assumed.** Not run. The complex factor has no f32 form; a pivot that is small in f32 needs the way back that HF15 found.
+- **Line for a trial.** 0.85 of the time at 10,000 and 100,000 devices, no round more on the 64 decks.
+- **Independent.** As hb-order. On a card the same, and there f32 is worth more.
+- **Evidence.** counted, `research/balance-next/logs/e-phases.txt`.
+
+### hb-eights Seven, fifteen and thirty-one harmonics, so that lanes are full: DISCARDED
+
+- **What it is.** 17 samples are 9 harmonics, eight lanes and one alone, which costs a factor of its own. 15, 31 and 63 samples fill their lanes.
+- **Measured.** 62 evaluations where the last quarter of the harmonics passes; but at 15 harmonics that quarter ends one earlier, and on the suite's own circuits it is 1.0e-6 to 1.9e-6 of the swing for a limit of 1e-6. So they go on to 65 samples: 127 evaluations for 68, twice hb-grow's time and 1.8 times its memory. The limit was not moved to fit them.
+- **Improve or reopen.** A limit that is taken from the error allowed and not from a quarter of the harmonics; or lanes of the last harmonic beside another level's.
+- **Evidence.** measured, `research/balance-next/logs/f-eights.txt`; `HB_EIGHTS=1`.
+
+### hb-chord A balance's factors held from round to round: DISCARDED
+
+- **What it is.** Chord Newton: the factors of a round used in the next.
+- **Reasoning.** Means, filling, order and factors are 10% of today's time at 100,000 devices and 12% with hb-grow, where each level has harmonics of its own: one factor of 9 lanes among four could go, a fortieth of the run. Under 3%, the least that is worth a trial.
+- **Evidence.** counted, `research/balance-next/logs/alone.txt`, `e-phases.txt`.
+
+### hb-moved Only the devices whose waves moved evaluated again: DISCARDED
+
+- **What it is.** Replay by wave: a device whose waves moved by less than a budget since its last evaluation keeps it.
+- **Reasoning.** 44,448 of 44,449 unknowns swing by over a microvolt, and the last step but one still moves waves by up to 5.6e-4 V, for a budget of a microvolt. With hb-grow a device is evaluated in four rounds, each on other samples. Nothing is left to keep.
+- **Improve or reopen.** A circuit whose bias network is most of its transistors: they stand still over the period, and one sample would do for all.
+- **Evidence.** counted on the suite's amplifiers.
 
 ### r3-P2pc Time-domain sweep alone as the preconditioner: DISCARDED
 

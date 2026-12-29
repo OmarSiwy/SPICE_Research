@@ -1,0 +1,68 @@
+deck                                      kind         evals  after  ratio  check  after   Minstr  ratio  bytes       off    after  warned grown  how
+BSIM4 switch on 20f, 8                    switched      4332   4286   0.99   2252   2270    146.7  1.004  same    1.8e-01  1.8e-01  yy        
+BSIM4 switch on 20f, 32                   switched      6012   5899   0.98   2400   2415    314.0  1.003  same    3.9e-02  3.9e-02  yy        
+BSIM4 switch on 20f, 64                   switched      6489   6313   0.97   2634   2714    447.5  1.006  same        nan      nan  yy        
+BSIM4 switch on 100f, 8                   switched      2672   2654   0.99   2217   2263     51.5  1.016  same    4.0e-02  4.0e-02  yy        
+BSIM4 switch on 100f, 32                  switched      3389   3288   0.97   2357   2384     89.9  1.010  same    1.6e-02  1.6e-02  yy        
+BSIM4 switch on 100f, 64                  switched      4922   4765   0.97   2609   2708    207.6  1.014  same        nan      nan  nn        
+BSIM4 switch on 1p, 8                     switched      2604   2550   0.98   2214   2224     40.4  1.012  same    5.4e-03  5.4e-03  yy        
+BSIM4 switch on 1p, 32                    switched      3115   2986   0.96   2341   2340     54.7  1.013  same    2.1e-03  2.1e-03  nn        
+BSIM4 switch on 1p, 64                    switched      3884   3612   0.93   2599   2583     91.7  1.020  same        nan      nan  nn        
+1 fF through 1 mS, 8                      pumped        2690   1936   0.72   2365   1675     31.4  0.899  same    4.9e-03  4.9e-03  yy        
+1 fF through 1 mS, 32                     pumped        3167   2320   0.73   2522   1803     63.9  0.952  same    2.0e-02  2.0e-02  yy        
+1 fF through 1 mS, 64                     pumped        4109   3088   0.75   2824   2059    167.6  0.987  same        nan      nan  yy        
+1 pF through 1 mS, 8                      pumped        2470   1444   0.58   2210   1248     23.7  0.808  same    1.5e-03  1.5e-03  nn        
+1 pF through 1 mS, 32                     pumped         813    648   0.80    297    260     19.1  1.010  same    3.3e-04  3.3e-04  nn        
+clocked pair, 8                           switched      3163   1999   0.63   2643   1543     95.5  0.826  same    5.3e-05  5.3e-05  nn        
+clocked pair, 32                          switched      1424   1167   0.82    392    263     98.0  0.983  same    1.6e-05  1.6e-05  nn        
+ring mixer, 8                             mixer         1052    914   0.87    207    133     41.9  0.989  same    1.1e-05  1.1e-05  nn        
+ring mixer, 32                            mixer         2046   1771   0.87    369    222    108.6  0.995  same    7.3e-07  7.3e-07  nn        
+switched capacitor, 8                     switched       457    321   0.70    197    125      8.9  0.927  same    6.9e-10  6.9e-10  nn        
+switched capacitor, 32                    switched       879    548   0.62    363    160     21.7  0.925  same    6.5e-10  6.5e-10  nn        
+rectifier, slow output, 8                 rectifier     1113    980   0.88    203    134     10.1  0.981  same    3.2e-04  3.2e-04  nn        
+rectifier, slow output, 32                rectifier     2325   2064   0.89    390    257     24.4  0.992  same    1.1e-07  1.1e-07  nn        
+rectifier, slow output, 64                rectifier     4357   3810   0.87    759    468     67.5  1.002  same        nan      nan  nn        
+linear, 8                                 linear         130     66   0.51      0      0      1.0  1.010  same    7.2e-16  7.2e-16  nn        
+linear, 32                                linear         258    130   0.50      0      0      2.7  1.005  same    9.5e-16  9.5e-16  nn        
+linear, 5 ns of 1 us, 8                   linear        2314   1165   0.50   2184   1099     10.2  0.730  same    7.8e-02  7.8e-02  yy        
+linear, 5 ns of 1 us, 32                  linear        2570   1426   0.55   2312   1296     12.1  0.812  same    3.5e-02  3.5e-02  yy        
+linear, 5 ns of 1 us, 64                  linear        3082   1810   0.59   2568   1552     18.0  0.929  same        nan      nan  yy        
+linear, half of 1 us, RC of 10 us, 8      linear        2314   1232   0.53   2184   1166     10.2  0.748  same    2.2e-01  2.2e-01  yy        
+linear, half of 1 us, RC of 10 us, 32     linear        2570   1422   0.55   2312   1292     12.2  0.811  same    7.5e-03  7.5e-03  yy        
+linear, half of 1 us, RC of 10 us, 64     linear        3082   1801   0.58   2568   1543     18.0  0.928  same        nan      nan  yy        
+linear, ringing at Q 10, 8                linear        2314   1477   0.64   2184   1411     12.7  0.833  same    7.5e-03  7.5e-03  yy        
+linear, ringing at Q 10, 32               linear        2570   1660   0.65   2312   1530     15.2  0.880  same    1.2e-03  1.2e-03  nn        
+linear, ringing at Q 10, 64               linear        1032    775   0.75    518    517     11.9  1.140  same        nan      nan  nn        
+limiter driven at twice the tone, 8       limiter       2393   1328   0.55   2198   1197     14.6  0.708  same    3.5e-03  3.5e-03  yy        
+limiter driven at twice the tone, 32      limiter       2713   1582   0.58   2326   1323     17.1  0.765  same    2.0e-03  2.0e-03  yy        
+Gilbert cell, 8                           mixer          727    590   0.81    207    134     28.4  0.932  same    4.3e-08  4.3e-08  nn        
+Gilbert cell, 32                          mixer         1404   1156   0.82    372    252     68.8  0.958  same    1.5e-11  1.5e-11  nn        
+LC oscillator, 8                          oscillator    2316   1467   0.63   2186   1337     54.0  0.934  same    4.8e-08  4.8e-08  nn        
+LC oscillator, 32                         oscillator     520    393   0.76    262    135     48.2  0.995  same    4.8e-08  4.8e-08  nn        
+corpus current_driven_rc, 4               corpus         130     66   0.51      0      0      0.7  1.013  same    5.3e-16  5.3e-16  nn        
+corpus dc_offset, 8                       corpus         130     66   0.51      0      0      0.8  1.005  same    6.4e-15  6.4e-15  nn        
+corpus diode_clipper, 32                  corpus        1958   1690   0.86    281    141     24.7  0.995  same    3.0e-08  3.0e-08  nn        
+corpus diode_rectifier_rc, 32             corpus        1846   1647   0.89    298    227     30.3  1.001  same    7.1e-06  7.1e-06  nn        
+corpus fast_rc, 8                         corpus         130     66   0.51      0      0      0.8  1.005  same    7.5e-16  7.5e-16  nn        
+corpus lc_oscillator, 7                   corpus        2316   1471   0.64   2186   1341     54.3  0.934  same    6.0e-07  6.0e-07  nn        
+corpus negative_dc, 8                     corpus         130     66   0.51      0      0      0.8  1.005  same    7.1e-15  7.1e-15  nn        
+corpus one_harmonic, 1                    corpus         130     66   0.51      0      0      0.7  1.006  same    4.5e-16  4.5e-16  nn        
+corpus polynomial_2, 8                    corpus         394    198   0.50    199     67      2.3  0.786  same    3.3e-16  3.3e-16  nn        
+corpus polynomial_3, 8                    corpus         394    198   0.50    199     67      2.4  0.780  same    2.8e-16  2.8e-16  nn        
+corpus rc, 8                              corpus         130     66   0.51      0      0      0.8  1.005  same    4.5e-16  4.5e-16  nn        
+corpus rc_amplitude, 8                    corpus         130     66   0.51      0      0      0.8  1.005  same    5.3e-16  5.3e-16  nn        
+corpus ring_oscillator, 15                corpus        2498   2030   0.81   2303   1835     99.6  0.974  same    1.3e-05  1.3e-05  nn        
+amplifier 10, 0.1 V                       amplifier      458    267   0.58    198     71      6.0  0.806  same    5.1e-12  5.1e-12  nn        
+amplifier 1000, 0.1 V                     amplifier      454    267   0.59    194     71    285.8  0.798  same    1.7e-12  1.7e-12  nn        
+amplifier 1000, 0.01 V                    amplifier      329    202   0.61    134     71    204.9  0.838  same    3.2e-12  3.2e-12  nn        
+amplifier 1000, 0.3 V                     amplifier      580    414   0.71    190     88    415.2  0.881  same    3.5e-11  3.5e-11  nn        
+amplifier 1000, 0.5 V                     amplifier      698    581   0.83    178    125    800.3  0.964  same    6.9e-07  6.9e-07  nn        
+amplifier of 200, unlike                  amplifier      445    269   0.60    185     73    385.1  0.690  same    6.8e-14  6.8e-14  nn        
+amplifier of 20, 40 wires each            wires          445    269   0.60    185     73    294.2  0.886  same    2.4e-13  2.4e-13  nn        
+Gilbert cells, 50                         mixer          728    590   0.81    208    134    710.7  0.911  same    4.4e-08  4.4e-08  nn        
+inverters, 6, at 1 GHz                    logic         1112    981   0.88    202    135     50.9  0.949  same    2.4e-05  2.4e-05  nn        
+inverters, 40, at 1 GHz                   logic         7167   6410   0.89   2877   2184   1470.2  0.933  same    7.8e-05  7.8e-05  nn        
+buck                                      switched     25929  25673   0.99      0      0   5107.5  1.000  same        nan      nan  nn        
+all: 64 decks, evaluations 0.71 on the median, 0.99 at most; the check's 0.66; instructions 0.969, 1.140 at most
+not grown: 64 decks, evaluations 0.71 on the median, 0.99 at most; the check's 0.66; instructions 0.969, 1.140 at most
+0 against the lines

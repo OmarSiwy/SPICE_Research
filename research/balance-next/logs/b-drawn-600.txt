@@ -1,0 +1,19 @@
+41 bipolar grown
+9 bipolar same
+1 cell grown
+69 cell same
+43 class c grown
+9 class c same
+53 clipper grown
+11 clipper same
+43 level1 grown
+18 level1 same
+54 pair grown
+21 pair same
+98 stage grown
+24 stage same
+41 tanh grown
+12 tanh same
+11 two sines grown
+42 two sines same
+385 grown, 2.7e-12 off on the median, 9.2e-07 at most; their evaluations 0.194 of today's

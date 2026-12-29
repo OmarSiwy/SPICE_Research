@@ -1,0 +1,72 @@
+Alone on the machine (timed.sh all), 19:41 and 19:46 on 28 December 2026. main is 7cb4ef76; order is trial A; known C and D on it; all is A, B, D, E with the low level given back.
+hb_amplifier_10000.sp, the least of 5 in turns: wall ms, processor ms, peak MB
+main             1:    378.3     375.2    177   2:    292.1     485.2    178   4:    249.2     666.8    178   8:    249.9     676.4    178
+order            1:    354.8     344.7    182   2:    248.6     446.6    184   4:    200.0     627.1    184   8:    198.4     636.1    184
+order+known      1:    284.9     282.9    182   2:    210.0     369.8    184   4:    173.4     530.0    184   8:    173.6     532.7    184
+all              1:     88.1      87.3    148   2:     60.2     109.2    148   4:     52.7     169.3    148   8:     50.7     277.6    148
+hb_amplifier_unlike_10000.sp, the least of 3 in turns: wall ms, processor ms, peak MB
+main             1:    576.8     572.4    203   4:    337.5     926.7    203   8:    336.2     928.6    203
+order            1:    568.6     563.5    207   4:    282.2     888.0    209   8:    281.3     887.0    209
+order+known      1:    407.6     404.5    207   4:    233.2     690.2    209   8:    231.2     682.7    209
+all              1:    121.3     120.3    173   4:     79.3     208.9    173   8:     73.3     309.4    173
+ALONE on 0-15 (others: 34% of a core)
+hb_amplifier_10000.sp threads 1, the least of 7
+init                       15.6 Mi      7.61 ms       16.2 Mi      7.93 ms
+other                       2.6 Mi      1.31 ms        2.6 Mi      1.33 ms
+r sources                   0.1 Mi      0.02 ms        0.1 Mi      0.02 ms
+r evaluate                545.9 Mi     70.54 ms      545.9 Mi     72.44 ms
+r limited                   0.0 Mi      0.00 ms        0.0 Mi      0.00 ms
+r assemble                 36.1 Mi     15.57 ms       36.1 Mi     15.44 ms
+r C and q                  17.8 Mi      6.15 ms       17.8 Mi      6.23 ms
+r derive                   79.8 Mi      5.48 ms       79.8 Mi      5.77 ms
+r rhs                       8.1 Mi      1.12 ms        8.1 Mi      1.13 ms
+p mean                     31.8 Mi      4.97 ms       31.8 Mi      5.10 ms
+p fill                     28.5 Mi      4.18 ms        0.0 Mi      0.00 ms
+p order                     4.9 Mi      0.37 ms        4.9 Mi      0.59 ms
+p factor                   59.2 Mi     27.86 ms       90.6 Mi     12.51 ms
+k other                    78.2 Mi     10.35 ms       78.2 Mi     10.98 ms
+k forward                 179.7 Mi     15.85 ms      198.9 Mi     17.86 ms
+k solve                    53.1 Mi     25.83 ms       51.6 Mi     12.03 ms
+k inverse                 181.2 Mi     14.46 ms      201.0 Mi     17.39 ms
+k G v                      27.7 Mi     13.91 ms                          
+k C v                      15.1 Mi      7.34 ms                          
+k derive                  177.1 Mi     11.06 ms      220.5 Mi     26.53 ms
+k arnoldi                  55.4 Mi      5.08 ms       55.4 Mi      5.38 ms
+a accept                   81.9 Mi     11.76 ms       81.3 Mi     11.75 ms
+c period in time          930.0 Mi     90.74 ms      930.0 Mi     91.56 ms
+c judge                    84.0 Mi      7.09 ms       84.0 Mi      7.33 ms
+publish                    35.3 Mi      3.46 ms       35.3 Mi      3.39 ms
+whole                    2729.2 Mi    362.25 ms     2770.2 Mi    334.10 ms
+hb_amplifier_100000.sp threads 1, the least of 2
+init                      155.1 Mi     46.93 ms      160.6 Mi     48.02 ms
+other                      25.0 Mi     12.26 ms       25.0 Mi     12.24 ms
+r sources                   0.1 Mi      0.02 ms        0.1 Mi      0.02 ms
+r evaluate               5459.4 Mi    711.58 ms     5459.4 Mi    714.34 ms
+r limited                   0.0 Mi      0.00 ms        0.0 Mi      0.00 ms
+r assemble                360.8 Mi    177.95 ms      360.8 Mi    177.16 ms
+r C and q                 178.2 Mi     74.84 ms      178.2 Mi     74.69 ms
+r derive                  797.8 Mi     56.52 ms      797.8 Mi     56.03 ms
+r rhs                      80.9 Mi     14.04 ms       80.9 Mi     13.63 ms
+p mean                    318.0 Mi     46.44 ms      318.0 Mi     46.98 ms
+p fill                    284.7 Mi     56.97 ms        0.0 Mi      0.00 ms
+p order                    48.7 Mi      3.98 ms       48.7 Mi      4.00 ms
+p factor                  591.5 Mi    330.01 ms      905.5 Mi    207.39 ms
+k other                   781.5 Mi    119.92 ms      781.5 Mi    119.63 ms
+k forward                1795.2 Mi    158.13 ms     1987.3 Mi    183.17 ms
+k solve                   531.3 Mi    475.14 ms      515.4 Mi    138.58 ms
+k inverse                1810.7 Mi    148.55 ms     2008.4 Mi    171.75 ms
+k G v                     276.4 Mi    276.65 ms                          
+k C v                     150.9 Mi    158.17 ms                          
+k derive                 1769.0 Mi    111.37 ms     2203.4 Mi    268.90 ms
+k arnoldi                 552.9 Mi    104.93 ms      552.9 Mi    103.65 ms
+a accept                  818.5 Mi    162.44 ms      812.7 Mi    161.99 ms
+c period in time         9211.9 Mi    966.59 ms     9211.9 Mi    971.33 ms
+c judge                   839.1 Mi     73.13 ms      839.1 Mi     72.95 ms
+publish                   351.4 Mi     41.29 ms      351.4 Mi     41.20 ms
+whole                   27189.1 Mi   4327.85 ms    27599.0 Mi   3589.62 ms
+hb_amplifier_100000.sp, the least of 2 in turns: wall ms, processor ms, peak MB
+main             1:   4501.9    4461.7   1462   4:   3071.6    6285.5   1460   8:   3089.1    6366.6   1460
+order            1:   3776.4    3745.5   1518   4:   2218.5    6402.1   1518   8:   2175.4    6343.9   1518
+order+known      1:   3180.2    3154.8   1518   4:   1971.6    5349.2   1518   8:   2000.0    5377.2   1518
+all              1:    887.7     880.4   1008   4:    540.4    1512.7   1006   8:    482.3    2160.1   1014
+ALONE on 0-15 (others: 23% of a core)
