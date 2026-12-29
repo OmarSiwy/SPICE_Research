@@ -84,13 +84,25 @@ pub const Graph = struct {
     /// The graph of `pass`'s circuit as built: `pass` is one lane with no
     /// instance field of its own, and its source values are not read. Evaluates every
     /// iteration instance twice and leaves the devices' previous points at
-    /// the last probe; the iterate `pass.x` is not touched. Null when P4 has
-    /// nothing to offer: no zero-free diagonal (a node with no DC path), or
+    /// the last probe; the iterate `pass.x` is not touched. What an insulated gate lets
+    /// through ties nothing, or a chain would be one component; but where it is all that
+    /// holds some node, which has no diagonal without it, the graph is made with it.
+    /// Null when P4 has nothing to offer: no zero-free diagonal (a node with no DC path), or
     /// one component past `block_max` that holds over half the unknowns
     /// (its registered kill line). Caller owns the result and must `deinit`
     /// it with `gpa`, which scratch comes from too.
     /// Asserts one lane and the sizes of the planes.
     pub fn init(comptime T: type, gpa: Allocator, pass: Pass(T)) Allocator.Error!?Graph {
+        return for ([_]bool{ true, false }) |insulates| {
+            break ordered(T, gpa, pass, insulates) catch |failure| switch (failure) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.StructurallySingular => continue,
+            };
+        } else null;
+    }
+
+    /// `init` with or without what insulated gates let through. `StructurallySingular` where its order may be found with it.
+    fn ordered(comptime T: type, gpa: Allocator, pass: Pass(T), insulates: bool) (Allocator.Error || solver.nonlinear.wave_order.Error)!?Graph {
         const n: usize = pass.system.unknown_count;
         const pattern = pass.system.conductance.pattern;
         assert(pass.stage.lane_count == 1);
@@ -106,7 +118,7 @@ pub const Graph = struct {
         const live = flags[pattern.slotCount()..];
         var supplies: Supplies = try .init(gpa, pass.circuit);
         errdefer supplies.deinit(gpa);
-        try probed(T, gpa, pass, &supplies, dc, live);
+        const leaves_out = try probed(T, gpa, pass, &supplies, dc, live, insulates);
 
         const site = pass.site;
         const built = probe.begin(site.io, site.ledger);
@@ -127,6 +139,7 @@ pub const Graph = struct {
         var waves = Waves.init(gpa, pattern, dc) catch |failure| switch (failure) {
             error.OutOfMemory => return error.OutOfMemory,
             error.StructurallySingular => {
+                if (leaves_out) return error.StructurallySingular;
                 supplies.deinit(gpa);
                 return null;
             },
@@ -313,6 +326,9 @@ pub const Graph = struct {
 /// What `classify` hashes before each row: no batch index looks like it.
 const row_mark: u64 = std.math.maxInt(u64);
 
+/// A gate is insulated where its current is under this share of its transistor's: 1e-7 for ASAP7's FinFETs, 4e-4 for a planar one under 1.8 nm of oxide.
+const leak_max = 2e-3;
+
 /// What the pass reads and writes of one lane batch on technique `T`: the
 /// stage and planes are the batch's own, `volts` every source's value per
 /// lane, `x` its iterate (one entry per unknown, then ground), and the
@@ -344,8 +360,9 @@ pub fn Pass(comptime T: type) type {
 /// a MOS has no drain voltage and so no transconductance either, and a
 /// probe there would cut every gate's edge. Flags in `dc` and `live` what
 /// was nonzero, and frees from `supplies` the nodes their nets do not hold;
-/// one freed at the first probe is spread at the second.
-fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, dc: []bool, live: []bool) Allocator.Error!void {
+/// one freed at the first probe is spread at the second. Returns whether
+/// `insulates` left something out.
+fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, dc: []bool, live: []bool, insulates: bool) Allocator.Error!bool {
     const n: usize = pass.system.unknown_count;
     const volts = pass.circuit.voltage_sources.volts;
     @memset(dc, false);
@@ -355,6 +372,7 @@ fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, 
     var span: f64 = 0;
     for (volts) |value| span = @max(span, @abs(value));
     if (span == 0) span = 1;
+    var leaves_out = false;
     for ([_]bool{ false, true }) |mirrored| {
         for (point[0..n], 0..) |*value, unknown| {
             const spread = probeFraction(unknown);
@@ -364,6 +382,7 @@ fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, 
         supplies.write(pass.circuit, volts, 1, point);
         assembly.seedLimits(pass.circuit, pass.layout, pass.stage, point, pass.pool);
         assembly.linearize(.iteration, pass.circuit, pass.layout, pass.stage, point, pass.pool, pass.width, pass.site);
+        if (insulates) leaves_out = insulate(pass.circuit, pass.layout, pass.stage) or leaves_out;
         // Read whole, the held nodes' rows and columns too.
         const pulled = probe.begin(pass.site.io, pass.site.ledger);
         T.restingJacobian(pass.system, pass.stage.*, pass.planes);
@@ -372,6 +391,41 @@ fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, 
         for (pass.system.currents.iteration.terms, live) |term, *flag| flag.* = flag.* or pass.stage.cells[term.cell] != 0;
         supplies.release(pass.system.conductance.pattern, pass.planes.jacobian);
     }
+    return leaves_out;
+}
+
+/// Zeroes in the cells of a stage of one lane what insulated gates let through: of each batch with a gate, the current and the partials of every
+/// terminal whose current is in no transistor over `leak_max` of the greatest of the batch. The pass reads them so, or as an evaluation left them: a
+/// start is off by the leak. Returns whether there was any.
+// ponytail: a batch whose transistors are all shut at a probe keeps its leak there, and so its ties, as does a gate behind a resistor of its model.
+fn insulate(circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage) bool {
+    assert(stage.lane_count == 1);
+    var found = false;
+    for (circuit.batches, layout.offsets, layout.staged) |batch, offsets, staged| {
+        if (!device.gated(batch)) continue;
+        assert(batch.terminal_count <= device.contract.unknowns_max);
+        var currents: [device.contract.unknowns_max]f64 = undefined;
+        const own = currents[0..batch.terminal_count];
+        @memset(own, 0);
+        // The currents are the first outputs. Scalar: three reads a transistor, twice a circuit, beside its evaluation.
+        const flows = for (staged.outputs, 0..) |output, at| {
+            if (output.plane != .f) break at;
+            if (output.row >= own.len) continue;
+            for (columnOf(stage, offsets, at)) |value| own[output.row] = @max(own[output.row], @abs(value));
+        } else staged.outputs.len;
+        const leak = leak_max * std.mem.max(f64, own);
+        for (staged.outputs[0..flows]) |flow| {
+            if (flow.row >= own.len or own[flow.row] == 0 or own[flow.row] > leak) continue;
+            for (staged.outputs, 0..) |output, at| if (output.row == flow.row and (output.plane == .f or output.plane == .g)) @memset(columnOf(stage, offsets, at), 0);
+            found = true;
+        }
+    }
+    return found;
+}
+
+/// Output `at` of every instance of a batch.
+fn columnOf(stage: *assembly.Stage, offsets: assembly.Offsets, at: usize) []f64 {
+    return device.staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(at), stage.lane_count);
 }
 
 /// `entry`'s name in the block whose boundary starts at `first`; an unknown

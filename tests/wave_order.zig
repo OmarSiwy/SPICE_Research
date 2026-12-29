@@ -43,6 +43,11 @@ const Fixture = struct {
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
+/// The bench's two cards with the tunnelling of their gates switched on; `pigcd` as published cards give it.
+const leaking = [_]device.Parameter{ .{ .name = "igcmod", .value = 1 }, .{ .name = "pigcd", .value = 1 } };
+const leaking_nch: []const device.Parameter = cards.bsim4_nch.parameters ++ leaking;
+const leaking_pch: []const device.Parameter = cards.bsim4_pch.parameters ++ leaking;
+
 /// An allocator that hands out memory whose every `f64` is NaN, so that a value read
 /// before it is written shows in the answer.
 const Poisoned = struct {
@@ -130,18 +135,18 @@ fn censusOf(gpa: Allocator, circuit: *const Circuit) !op.Census {
     return batch.census;
 }
 
-/// One nMOS, its gate at 0.8 V, 10 kohm from the 1.2 V supply to its drain. Nodes: `vdd`, `g`, `out`.
-fn commonSource(gpa: Allocator) !Circuit {
+/// One nMOS, its gate at 0.8 V or at nothing, 10 kohm from the 1.2 V supply to its drain. Nodes: `vdd`, `g`, `out`.
+fn commonSource(gpa: Allocator, parameters: []const device.Parameter, is_driven: bool) !Circuit {
     var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 7, .voltage_sources = 2, .resistors = 1, .batches = 1 });
     errdefer builder.deinit();
-    const prepared = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } });
+    const prepared = try device.prepare(gpa, .bsim4va, parameters, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } });
     defer gpa.free(prepared);
     const transistors = try device.productionCard(&builder, .bsim4va, prepared, 1);
     const supply = builder.node("vdd");
     const gate = builder.node("g");
     const drain = builder.node("out");
     builder.voltageSource(supply, core.circuit.ground, 1.2);
-    builder.voltageSource(gate, core.circuit.ground, 0.8);
+    if (is_driven) builder.voltageSource(gate, core.circuit.ground, 0.8);
     builder.resistor(supply, drain, 10e3);
     try transistors.instance(&builder, &.{ drain, gate, core.circuit.ground, core.circuit.ground }, &.{});
     return builder.finish();
@@ -207,6 +212,30 @@ test "a chain cuts into one wave per stage with the rails torn" {
     try testing.expectEqual(@as(u32, 2), census.left);
 }
 
+test "gates that leak tie no stage to the next, and one that its leak alone holds still has its place in the order" {
+    // Oracle: by hand, as above. With `igcmod` a gate draws some 1e-10 A, which its drain's voltage moves: every
+    // stage's node reads the next one's, and a chain past 64 stages would be one component, which has no start. The
+    // leak is under 1e-5 of the stage's current, so the order is that of a chain without it; the point is the one
+    // the ladder reaches from zero. A gate that nothing drives has no other current: its row orders nothing without it.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var chain = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 70, .n = leaking_nch, .p = leaking_pch });
+    defer chain.deinit();
+    const census = try censusOf(gpa, &chain);
+    try testing.expectEqual(@as(u32, 1), census.largest);
+    try testing.expectEqual(@as(u32, 2), census.left);
+    const zero = try operatingPoint(gpa, arena.allocator(), &chain, .{ .initialiser = .continuation });
+    const waved = try operatingPoint(gpa, arena.allocator(), &chain, .{ .initialiser = .wave_order });
+    try testing.expectEqual(.complete, waved.statuses[0]);
+    try testing.expect(waved.iterations[0] <= 3 and waved.iterations[0] < zero.iterations[0]);
+    try expectWithinAcceptance(&chain, zero.results[0].data, waved.results[0].data);
+
+    var idle = try commonSource(gpa, leaking_nch, false);
+    defer idle.deinit();
+    try testing.expect((try censusOf(gpa, &idle)).waves > 0);
+}
+
 test "on supply meshes that drop, the torn start reaches Newton's point from zero in at most five iterations" {
     // Oracle: the operating point the ladder reaches from zero on the whole mesh, within the
     // acceptance test; and the plan's line for the torn start, 5 Newton iterations. Every
@@ -237,7 +266,7 @@ test "a node a transistor drives through its load resistor is not torn from the 
     // the load is over 1, so the supply does not hold the drain; its point is the ladder's,
     // some 33 uA through the load, over 0.2 V under the supply.
     const gpa = testing.allocator;
-    var circuit = try commonSource(gpa);
+    var circuit = try commonSource(gpa, cards.bsim4_nch.parameters, true);
     defer circuit.deinit();
     const census = try censusOf(gpa, &circuit);
     try testing.expectEqual(@as(u32, 0), census.torn);
