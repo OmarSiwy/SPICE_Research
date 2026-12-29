@@ -562,8 +562,9 @@ pub fn build(gpa: Allocator, elaborator: *Elaborator) Error!Built {
     const cards = try gpa.alloc(engine.ProductionCard, counts.len);
     defer gpa.free(cards);
     const joining = try joins.of(arena, elaborator.cards.rows.items, counts);
-    const room = try gpa.create([core.circuit.held_words_max]f64);
-    defer gpa.destroy(room);
+    // Asked for only where a card is put together in it.
+    const room = if (elaborator.cards.holds) try gpa.create([core.circuit.held_words_max]f64) else undefined;
+    defer if (elaborator.cards.holds) gpa.destroy(room);
     for (elaborator.cards.rows.items, counts, joining.of, cards) |*card, count, group, *made| {
         if (count == 0) continue;
         const joint = if (group == outlines.none) null else &joining.groups[group];
