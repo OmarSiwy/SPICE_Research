@@ -11,7 +11,7 @@ The packages are cut by the files they touch, so all five are built at the same 
 | **`build-runs`** | `src/frontend/runs.zig`, `template.zig`, the session that takes new cards | 1. the price that `run-beside` leans on: a point with all its slopes, measured 2. `run-beside` for `.mc`, `.step`, corners 3. the slopes of a search | 1: under 2.2 runs, or the search's part is dropped 2: a run hangs on the nominal one alone; the same bytes at 1, 4 and 16 threads; 5 times fewer instructions at rest |
 | **`unlike-transistors`** | `src/device/`, `src/core/circuit.zig`, `src/vera/`, `src/frontend/{cards,elaborate,place}.zig` | part 2: transistors of one kernel and unlike cards in one vector | `logic_10k` with every width its own at most 4.4 G instructions, alike circuits their bytes and within 0.5% |
 
-**Where it stands, 29 December 2026, 05:30, `main` 1cc14f34:** what each part promised and what came is in `docs/research/INDEX.md`, "Built from these paths".
+**Where it stands, 29 December 2026, with batch-124:** what each part promised and what came is in `docs/research/INDEX.md`, "Built from these paths".
 
 | Package | On `main` | Left |
 |---|---|---|
@@ -19,7 +19,7 @@ The packages are cut by the files they touch, so all five are built at the same 
 | `build-reduced` | all, ended: the start without wires, the fold, the fold of periods | nothing |
 | `unlike-transistors` | all, ended | nothing |
 | `build-small` | parts 1 to 3 and the passes of a step in fewer instructions (SC25), ended | part 4, `small-flat`: a second path, waits for the owner's word |
-| `build-runs` | the runs beside the nominal one, cards that keep the words that move, slopes at the frequencies they are read at | how far slopes are off; rows 2, 6, 7, 11, 15 below |
+| `build-runs` | all: the runs beside the nominal one, cards that keep the words that move, slopes at the frequencies they are read at, sweeps cut along their points, corners that begin at once (KR19), the next run to whoever is free (KR20) | the owner's word on the sizing search: when it ends by itself, several starts, a surface up to 12 sizes (`research/parallel/README.md`, sections 6 and 7) |
 
 The trial beside them, `trial-budget-guess`, ended 29 December: both pieces stay, the first guess for accuracy (`latch` 1.22 times the error without it), replay's budget for time (`pll_settled` 1.13).
 
