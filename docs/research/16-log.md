@@ -8,6 +8,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | in, on `build-replay`: a transient holds the columns that its deck's cards name | `.four` at 100,000 devices 1,087 to 57 MB and 0.365 to 0.025 s folded, 1,611 to 137 MB with `fold=0`; the same bytes on 816 decks, 614 of them with drawn cards | KM10, kept-cards |
+| open, the lead decides: `four-bend` misses "no harmonic further from the careful run than today's" | by the whole error 427 of 18,941 harmonics are further at 100 steps a period, 278 of 14,459 at 200, though the tables' error falls to 0.158 and 0.119 of today's on the mean over ten kinds; no rule tried has none | `research/four-output/KILL.md`, line F; four-bend |
+| out: a bend held back by its point and not by its step | 4.2 times today's error on a BSIM4 switch at 50 steps | the same |
 | found by drawn cards: the note on a transient that gives up reads the last steps of every node | the core names the node from the integrator's own three points: on 350 decks with a planted load that has no answer the planted node 87 times for 68 by the last sixteen steps, the same node 296 times | KM10, `Steps.moved` |
 | out, built and taken back: the last seventeen points of every unknown in a ring, for the old words | 10 MB at 100,000 devices with `fold=0`, 0.55% of the instructions of `rc.tran`, nothing by the clock at 10,000 | KM10, commit 7a78cc7f |
 | measured: sources of one voltage that count as one where no current is asked for (FO1) leave the run an iteration elsewhere | 0.16 mV at 0.45 V on a deck of sixty stages beside a source under another load, under `reltol`; to 1e-15 V where a current is named; main 6b53facc the same | `tests/frontend/folded.zig` |
