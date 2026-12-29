@@ -8,6 +8,9 @@
 | `pencils.py` | reads a dumped pencil ("PENCIL n", then "row column a b", then "END") and cuts it into its blocks |
 | `rebuild.py` | poles and zeros against the circuit's own `.ac`, for outputs drawn from its nodes |
 | `driver.zig` | `zig build poles-driver`: the core's answer to such a file, its time, and what is missing |
+| `hard.py` | pencils whose roots are known and whose count should be hard |
+| `exact.py` | how many roots lie within a small circle, by the determinant in 60 digits: who is right where double precision is not enough |
+| `KILL.md` | the lines written before the runs that decided |
 
 ## The bounds, before any code
 
@@ -23,27 +26,36 @@ One core. LAPACK's times are measured on one thread of a quiet machine (`dgeev` 
 
 ## What came
 
-The whole command on one thread, poles and zeros, in millions of instructions; `main` 6b53facc gave the 40 nearest past 200 unknowns.
+The whole command, poles and zeros, `out=` a file, 6b53facc (the 40 nearest past 200 unknowns) and now; milliseconds, least of three, on four cores with an L3 of their own, some of the machine's others at work. The unknowns are the largest block's.
 
-| Circuit | roots | 40 nearest | all | | Circuit | poles | 40 nearest | all |
-|---|---|---|---|---|---|---|---|---|
-| RC line, 50 | 50 | 8.4 | 8.4 | | `logic_1k` | 523 | 1,231 | 5,039 |
-| 100 | 100 | 43.3 | 43.3 | | `mcnc_opampal` | 448 | 995 | 3,658 |
-| 190 | 190 | 259.3 | 259.2 | | `logic_1k_psp` | 1,569 | 929 | 3,668 |
-| 500 | 500 | 103 | 569 | | `tran_post_200_shuffled` | 1,090 | 711 | 5,641 |
-| 1,000 | 1,000 | 167 | 1,670 | | `pchip` | 2,220 | 1,318 | 34,217 |
-| 2,000 | 2,000 | 235 | 5,405 | | `add20` | 2,395 | none found | 38,076 |
-| 3,000 | 3,000 | 331 | 10,410 | | `sqrt` | 2,824 | none found | 49,283 |
-| 10,000 | 10,000 | 1,027 | 110,196 | | 1,000 equal cells | 2,001 | 322 | 1,223 |
+| Circuit | unknowns | roots, both kinds | 40 nearest, 1 thread | all, 1 thread | 40 nearest, 4 | all, 4 | all, M instructions |
+|---|---|---|---|---|---|---|---|
+| RC line | 200 | 400 | 8 | 32 | 9 | 32 | |
+| | 201 | 402 | 8 | 30 | 8 | 12 | |
+| | 500 | 1,000 | 14 | 78 | 12 | 31 | 606 |
+| | 1,000 | 2,000 | 21 | 236 | 19 | 92 | 1,791 |
+| | 2,000 | 4,000 | 26 | 693 | 25 | 278 | 5,414 |
+| | 10,000 | 20,000 | 112 | 14,612 | 115 | 4,543 | 108,357 |
+| coils | 200 | 400 | 7 | 36 | 8 | 15 | |
+| | 202 | 404 | 8 | 41 | 7 | 16 | |
+| | 500 | 1,000 | 13 | 167 | 12 | 60 | |
+| | 1,000 | 2,000 | 19 | 494 | 23 | 166 | 3,754 |
+| | 2,000 | 4,000 | 37 | 3,391 | 36 | 1,018 | 25,080 |
+| equal cells | 201 | 402 | 4 | 20 | 5 | 8 | |
+| | 501 | 1,002 | 10 | 36 | 10 | 14 | |
+| | 1,001 | 2,002 | 16 | 66 | 17 | 26 | |
+| | 2,001 | 4,002 | 32 | 131 | 31 | 50 | 1,223 |
+| | 10,001 | 20,002 | 150 | 614 | 145 | 254 | |
+| `mcnc_opampal` | 518 | 896 | 82 | 341 | 79 | 169 | 3,577 |
+| `logic_1k` | 541 | 1,046 | 122 | 469 | 77 | 192 | 4,835 |
+| `tran_post_200_shuffled` | 1,094 | 2,180 | 62 | 486 | 41 | 170 | 3,941 |
+| `pchip` | 2,298 | 4,440 | 128 | 3,449 | 86 | 1,193 | 33,338 |
+| `add20` | 2,479 | 4,790 | 141, none found | 4,148 | 91 | 1,452 | 38,928 |
+| `sqrt` | 2,900 | 5,648 | 61, none found | 4,306 | 41 | 1,372 | 41,586 |
 
-Poles alone, `poles-driver`, least of three, in milliseconds; 2 to 3 of the machine's other cores were at work on the same group, so these are upper bounds:
+Eight cores were not taken: more than four want the whole machine. Under 200 unknowns the bytes are the ones they were.
 
-| | 500 | 1,000 | 2,000 | 3,000 | 10,000 | coils, 3,000 | `logic_1k` | `pchip` | `add20` | `sqrt` |
-|---|---|---|---|---|---|---|---|---|---|---|
-| one thread | 74 | 230 | 780 | 1,482 | 16,183 | 7,444 | 282 | 2,018 | 2,298 | 2,788 |
-| four | 29 | 86 | 280 | 547 | 7,786 | 2,357 | 100 | 683 | 860 | 1,122 |
-
-**The largest,** eight threads of a machine at work: `mem_plus`, 17,788 unknowns, all its 17,707 poles in 116 s, none missing; `pc_frame`, 35,098, gives up after 216 s with 14,046 of 32,349. The 40 nearest take 11 and 5 s there, and 29 s on `smult20`, 28,759 unknowns, where the count does not agree with them.
+**The largest,** poles alone: `mem_plus`, 17,788 unknowns, all its 17,707 poles, one of them in doubt, in 223 s on one thread and 151 s on twelve (100 vectors of 17,788 complex numbers a window are more than a cache holds: memory is the limit); coils of 5,000 sections, all 10,000, in 21 s and 16 s on four; PCFRAME
 
 ## The judges
 
@@ -59,7 +71,7 @@ Poles alone, `poles-driver`, least of three, in milliseconds; 2 to 3 of the mach
 | `add20` | 2,395 | 0 | 0 | 3e-15 | 7e-4, a root at 26 rad/s beside nodes at 1e13 |
 | `sqrt` | 2,824 | 0 | 0 | 3e-15 | 4e-5 |
 
-- **The circuit's own `.ac`,** for zeros as well: `H(jw)` is `K prod(jw - z) / prod(jw - p)` with one `K`. Six outputs drawn from the nodes of each of six circuits: 28 answers call themselves whole, and `K` is constant to 5e-5 at worst over the band, mostly to 1e-9; the other eight say how many zeros are missing (1 to 421), all with the output a thousand to 1e21 times under the source. `main` gave no zero at all for the five of those that were tried, twice without a word.
+- **The circuit's own `.ac`,** for zeros as well: `H(jw)` is `K prod(jw - z) / prod(jw - p)` with one `K`. Six outputs drawn from the nodes of each of six circuits: 29 answers call themselves whole, and `K` is constant to 6e-5 at worst over the band, mostly to 1e-9; the other seven say how many zeros are given and counted (1 to 285 short), all with the output ten thousand to 1e21 times under the source. `main` gave no zero at all for the five of those that were tried, twice without a word.
 - **ngspice 47** is no judge past some 60 sections of an RC line: 30 and 60 poles within 3e-6, 92 of 100 at 100 sections and up to 0.9% off, 19 of 250 at 250.
 - **Bytes:** the same at 1, 3, 4 and 16 threads on eight circuits; 21 circuits of up to 200 unknowns give the bytes they gave before.
 
@@ -67,10 +79,35 @@ Poles alone, `poles-driver`, least of three, in milliseconds; 2 to 3 of the mach
 
 ## Where it does not get all, and says so
 
-- `dac`, 6,361 poles: 62 are missing. It has crowds of 30 to 320 poles within a ten-millionth of each other.
-- `ecl_chain_1k`, a thousand equal stages with gain: 2,363 of 3,006. Such poles are made by rounding: a loop of 150 stages that pass a tenth each has conditions of 8e9 in the middle and 1e44 at worst.
+- `dac`: 6,363 poles where 6,362 are counted, 71 in doubt. It has crowds of 30 to 320 poles within a ten-millionth of each other.
+- `ecl_chain_1k`, a thousand equal stages with gain: 126 of 3,006. Such poles are made by rounding: a loop of 150 stages that pass a tenth each has conditions of 8e9 in the middle and 1e44 at worst.
 - Zeros from a source to an output that hardly hears it, as above.
-- Random networks with a transconductance at every third node: whole or up to 4 short at 300 nodes, 30 and 208 short at 600.
+- Random networks with a transconductance at every third node: whole or up to 7 short at 300 nodes, 26 and 183 short at 600.
+
+## Where the count must fail (KILL.md, C)
+
+| Pencil | Given | Counted | Said |
+|---|---|---|---|
+| 60 roots within a millionth of a circle's radius: on it, below, above, across | all 270 | 270 | nothing: whole |
+| 250 unknowns whose determinant is 1e130000 | as any: logarithms are added | | nothing |
+| chains at infinity of 2, 5 and 20 inside one block | 161, 146 and 210 of 210 | **nobody can** | "may not be all", from 1e6, 9 and 0.09 rad/s on |
+| no finite root at all, but such chains | none | **nobody can** | the same |
+| 1 F afloat behind 1 nS on each side, beside nodes of 1 fF and 1 S | 95 of 249, 61 in doubt | 248, **one too few** | 95 given, 248 counted, between 2e-11 and 2e17 rad/s |
+| a double root and three pairs in the right half plane, behind chains | 167 of 188 | **nobody can** | "may not be all" |
+
+**Between the sizes named no root is to be relied on,** in doubt or not: of those not in doubt 9 are wrong with chains of 5, 2 with chains of 20 and 20 beside the farad, by up to half; every one lies between them. With chains of 2 the 157 not in doubt are right to 1e-14.
+
+The line holds as it stands now, and did not on the first run: the chains came out as "0 of 0", whole, without a word, for the farthest three steps that agreed on a whole number were those before the first root. A count is believed now only if nothing moves behind it; else what lies within the last quiet circle is given and nothing is called all. What cannot be counted has either exact cancellation inside a block, whose rounding gives a chain at infinity a root of its own far out, or a range `s C / g` past 1e16 at one node. In a circuit the zeros are the place for the first, and there the pattern takes the chains out before the search (`pencil.zig`); none of the six circuits' 36 outputs met one.
+
+**Two more lists that called themselves whole and were not,** both found on the way. `add20` had six copies of the wrong neighbours, a half per cent off, in a group of 35 that was seen 29 times: such a group is looked at again, and what is still a guess is in doubt. A network of 150 nodes with gain had one root 19 times in the place of 18 others, so that the sum was right: a root seen more than once is believed when the determinant beside it has counted it.
+
+## The dense path under 200 unknowns (KILL.md, B)
+
+It stays: the line is missed. By instructions the windows cost 26 times the dense path at 20 unknowns, 13 at 50, 2.7 at 100, 1.5 at 150 and 0.9 at 200, over 91 circuits and lines; they cross at about 190, so the limit of 200 stays too. Three networks with gain over sixteen decades, of 150 and 200 nodes, came out short that are whole today. The other way round one of 200 nodes, on which the dense QR gives up, has 174 of its 180 by the windows, and they step in there now.
+
+## The forecast (KILL.md, D)
+
+The line is missed, by the equal cells alone. Seconds between `2e-8` and `2e-7` times unknowns times entries, over the threads to the power 0.7, hold the clock of every line of resistors or coils and of every real circuit over a second, from 2,000 to 17,788 unknowns, on one thread and on four. 8,000 equal cells take 1.4 s where that says 20 to 205: what is alike nobody sees in the size of a matrix. As an upper bound alone `2e-6 n^2 / sqrt(threads)` holds for all of them, and that is what is proposed for the command.
 
 ## Units
 

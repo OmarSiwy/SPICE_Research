@@ -211,7 +211,9 @@ test "a pencil made of its roots gives them back: 16 decades of them, pairs, and
         defer gpa.free(found.roots);
         if (case.chains > 0) {
             try testing.expectEqual(null, found.counted);
+            // What lies within the last quiet circle is given whole; the roots go to 1e8.
             try testing.expectEqual(std.math.inf(f64), found.apart.?[1]);
+            try testing.expect(found.apart.?[0] > 1e3 and found.apart.?[0] < 1e8);
             for (found.roots) |root| if (!root.doubtful) {
                 var nearest = std.math.inf(f64);
                 for (want[0..rooted]) |s| nearest = @min(nearest, s.sub(root.s).magnitude());

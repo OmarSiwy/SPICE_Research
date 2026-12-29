@@ -381,9 +381,10 @@ const Search = struct {
             }
         }
         // What is handed on is held against the count once more, whatever was found before.
-        var apart: ?[2]f64 = if (missing == 0 and (!all or total == roots.items.len)) null else search.apartOver(open);
+        const seen: ?[2]f64 = if (missing == 0 and (!all or total == roots.items.len)) null else search.apartOver(open);
         // Where nobody can count, nothing is said to be all.
-        if (!search.determinant.settled) apart = .{ if (apart) |own| own[0] else within, std.math.inf(f64) };
+        const least = if (seen) |own| own[0] else within;
+        const apart = if (search.determinant.settled) seen else .{ least, std.math.inf(f64) };
         return .{ .roots = try roots.toOwnedSlice(search.gpa), .counted = if (all) total else null, .apart = apart };
     }
 };

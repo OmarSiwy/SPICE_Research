@@ -141,7 +141,10 @@ pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.P
             false;
         const seen: Found = if (whole) .{ .roots = &.{}, .counted = found.items.len - before } else try sparseBlock(gpa, cut, unknowns, @intCast(block), place, settings, &found, pool, width);
         counted = if (counted) |all| if (seen.counted) |own| all + own else null else null;
-        if (seen.apart) |own| apart = if (apart) |all| .{ @min(all[0], own[0]), @max(all[1], own[1]) } else own;
+        if (seen.apart) |own| {
+            const least, const most = apart orelse own;
+            apart = .{ @min(least, own[0]), @max(most, own[1]) };
+        }
     }
     std.mem.sort(Root, found.items, settings.around, nearer);
     var count: usize = @min(found.items.len, settings.wanted);
