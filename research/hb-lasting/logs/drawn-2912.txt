@@ -9,4 +9,3 @@ MISSED row 570                                      off 0.02310909320626192 v(n9
 MISSED row 604                                      off 0.01274848435055902 v(n9) harmonic 0 
 MISSED row 803                                      off 0.013842385984161118 v(n6) harmonic 0 
 1000 asked, 301 without an answer, 236 told by P15, 0 without a truth; 195 told of 204 that part; 1 accused of 259 that come back
-True

@@ -20,13 +20,13 @@ const Circuit = core.circuit.Circuit;
 const Parting = core.circuit.Parting;
 const mix = symmetry.mix;
 
-/// The most looks: a size of class each. Circuits of blocks in blocks have two or three.
+/// The most looks: a size of class each. Circuits of blocks in blocks have two to six.
 const looks_max = 8;
 
 /// No class.
 const none = std.math.maxInt(u32);
 
-/// A piece of the whole circuit with some nodes at rest.
+/// A piece of the whole circuit with some nodes at rest, or a sum to cancel: what the equal elements of a kind of piece push into one resting node.
 const Piece = struct {
     /// The least class in it: two pieces that share one class share all.
     kind: u32,
@@ -38,18 +38,43 @@ const Piece = struct {
     }
 };
 
-/// A sum to cancel: what the equal elements of one kind of piece push into one resting node.
-const Sum = Piece;
-
-/// Which nodes stand still in a look: ground, and those of a class of `most` or fewer.
-const Rests = struct {
-    size: []const u32,
+/// The whole circuit in pieces. At first every node rests and an element is a piece; a node that is let go joins the elements at it.
+const Pieces = struct {
+    graph: symmetry.Graph,
+    /// Per vertex the first of its class, itself a vertex.
     class_of: []const u32,
-    nodes: u32,
-    most: u32,
+    /// Whether a source against ground says what the node does, whatever is pushed into it; ground itself.
+    is_fixed: []const bool,
+    moves: []bool,
+    root: []u32,
+    /// At each root its piece; `kind` is `none` where nothing in it has an unknown.
+    piece: []Piece,
 
-    fn are(rests: Rests, vertex: u32) bool {
-        return vertex == rests.nodes or vertex < rests.nodes and rests.size[rests.class_of[vertex]] <= rests.most;
+    fn rootOf(pieces: *Pieces, vertex: u32) u32 {
+        const root = pieces.root;
+        var at = vertex;
+        while (root[at] != at) {
+            root[at] = root[root[at]];
+            at = root[at];
+        }
+        return at;
+    }
+
+    /// Lets `node` go.
+    fn free(pieces: *Pieces, node: u32) void {
+        pieces.moves[node] = true;
+        pieces.piece[node] = .{ .kind = pieces.class_of[node], .seat = mix(pieces.class_of[node]) };
+        for (pieces.graph.at(node), pieces.graph.labels(node)) |element, label| {
+            const one, const other = .{ pieces.rootOf(node), pieces.rootOf(element) };
+            const from, const into = .{ @max(one, other), @min(one, other) };
+            if (from != into) {
+                pieces.root[from] = into;
+                pieces.piece[into].kind = @min(pieces.piece[into].kind, pieces.piece[from].kind);
+                pieces.piece[into].seat +%= pieces.piece[from].seat;
+            }
+            // It no longer hangs on this node.
+            if (!pieces.is_fixed[node]) pieces.piece[into].seat -%= sumOf(pieces.class_of[element], label, node);
+        }
     }
 };
 
@@ -65,76 +90,94 @@ pub fn of(gpa: Allocator, memory: Allocator, whole: *const Circuit, stands: []co
     const graph: symmetry.Graph = try .init(scratch, try symmetry.columnsOf(scratch, whole), nodes, stands.len - nodes);
     const vertices = graph.vertices();
     const class_of = try scratch.alloc(u32, vertices);
-    const size = try scratch.alloc(u32, vertices);
-    classesOf(whole, stands, nodes, class_of, size);
+    classesOf(whole, stands, nodes, class_of);
     const owner = try scratch.alloc(u32, whole.unknown_count);
     ownersOf(whole, nodes, owner);
-    const has_own = try scratch.alloc(bool, vertices);
-    @memset(has_own, false);
-    for (owner) |vertex| has_own[vertex] = true;
-    // A source against ground says what its node does, whatever is pushed into it.
-    const is_fixed = try scratch.alloc(bool, @as(usize, nodes) + 1);
-    @memset(is_fixed, false);
-    is_fixed[nodes] = true;
-    for (whole.voltage_sources.plus, whole.voltage_sources.minus) |plus, minus| {
-        if (plus == .none) is_fixed[minus.index()] = true else if (minus == .none) is_fixed[plus.index()] = true;
-    }
+    var pieces = try begun(scratch, whole, graph, class_of, owner);
+    // Per unknown of the small circuit one that it stands for.
+    const one_of = try scratch.alloc(u32, unknown_of[whole.unknown_count]);
+    for (owner, unknown_of[0..owner.len]) |vertex, unknown| one_of[unknown] = vertex;
 
-    var covered: u64 = 0;
-    for (owner) |vertex| covered += @intFromBool(class_of[vertex] == vertex);
-    const root = try scratch.alloc(u32, vertices);
-    const pieces = try scratch.alloc(Piece, vertices);
-    // Per class the unknowns of the kind that it was last the least of: a kind that loses no node is the one that was looked at.
+    // The circuit's own ways to move: one a class of unknowns.
+    var leaders: std.ArrayList(u32) = .empty;
+    for (owner) |vertex| if (class_of[vertex] == vertex) try leaders.append(scratch, vertex);
+    var covered: u64 = leaders.items.len;
+    const sizes = try sizesOf(scratch, class_of[0..nodes]);
+    // Per class the unknowns of the kind that it was last the least of: a kind that no node has joined was looked at before.
     const seen = try scratch.alloc(u32, vertices);
     @memset(seen, 0);
     const width = try scratch.alloc(u32, vertices);
+    @memset(width, 0);
     var looks: std.ArrayList([]const bool) = .empty;
-    var resting: u32 = 0;
-    while (nextSize(size[0..nodes], class_of, resting)) |larger| {
-        if (looks.items.len == looks_max) break;
-        resting = larger;
-        const rests: Rests = .{ .size = size, .class_of = class_of, .nodes = nodes, .most = resting };
-        join(graph, rests, root);
-        // The least class of each piece, and what it hangs on.
-        for (pieces) |*piece| piece.* = .{ .kind = none, .seat = 0 };
-        for (0..vertices) |vertex| {
-            if (vertex == nodes or rests.are(@intCast(vertex))) continue;
-            if (graph.isElement(@intCast(vertex)) and !has_own[vertex] and root[vertex] == vertex and isAlone(graph, rests, @intCast(vertex))) continue;
-            const piece = &pieces[root[vertex]];
-            piece.kind = @min(piece.kind, class_of[vertex]);
-            piece.seat +%= mix(class_of[vertex]);
-            if (graph.isElement(@intCast(vertex))) for (graph.at(vertex), graph.labels(vertex)) |node, label| {
-                if (rests.are(node) and !is_fixed[node]) piece.seat +%= sumOf(class_of[vertex], label, node);
-            };
+    var resting = sizes.members;
+    for (0..looks_max) |look| {
+        if (look > 0) {
+            // The largest classes that still rest are let go.
+            if (resting.len == 0) break;
+            const largest = sizes.count[class_of[resting[0]]];
+            while (resting.len > 0 and sizes.count[class_of[resting[0]]] == largest) : (resting = resting[1..]) pieces.free(resting[0]);
+            if (resting.len == 0) break; // nothing rests: the circuit itself
         }
-        @memset(width, 0);
-        for (owner) |vertex| if (class_of[vertex] == vertex and !rests.are(vertex)) {
-            width[pieces[root[vertex]].kind] += 1;
+        for (leaders.items) |vertex| if (vertex > nodes or pieces.moves[vertex]) {
+            width[pieces.piece[pieces.rootOf(vertex)].kind] += 1;
         };
-        const moves = try waysOf(scratch, graph, rests, is_fixed, class_of, root, pieces);
-        const free = try memory.alloc(bool, unknown_of[whole.unknown_count]);
-        @memset(free, false);
+        const ways = try waysOf(scratch, &pieces);
+        const free = try memory.alloc(bool, one_of.len);
         var any = false;
-        for (width, seen, moves, 0..) |unknowns, *last, ways, kind| if (unknowns > 0) {
-            if (last.* == unknowns) moves[kind] = 0 else covered += @as(u64, ways) * unknowns;
-            last.* = unknowns;
-            any = any or moves[kind] > 0;
-        };
-        if (!any) continue;
-        for (owner, unknown_of[0..owner.len]) |vertex, unknown| {
-            if (!rests.are(vertex) and moves[pieces[root[vertex]].kind] > 0) free[unknown] = true;
+        for (free, one_of) |*moves, vertex| {
+            moves.* = false;
+            if (vertex < nodes and !pieces.moves[vertex]) continue;
+            const kind = pieces.piece[pieces.rootOf(vertex)].kind;
+            moves.* = ways[kind] > 0 and seen[kind] != width[kind];
+            any = any or moves.*;
         }
-        try looks.append(memory, free);
+        for (leaders.items) |vertex| if (vertex > nodes or pieces.moves[vertex]) {
+            const kind = pieces.piece[pieces.rootOf(vertex)].kind;
+            if (width[kind] > 0 and seen[kind] != width[kind]) covered += @as(u64, ways[kind]) * width[kind];
+            if (width[kind] > 0) seen[kind] = width[kind];
+            width[kind] = 0;
+        };
+        if (any) try looks.append(memory, free);
     }
     return .{ .looks = looks.items, .covers = covered == whole.unknown_count };
 }
 
 // ---- private ----
 
-/// Per vertex of the graph the first of its class, itself a vertex, and at that one how many the class has.
-fn classesOf(whole: *const Circuit, stands: []const u32, nodes: u32, class_of: []u32, size: []u32) void {
+/// Every node at rest and every element a piece of its own.
+fn begun(scratch: Allocator, whole: *const Circuit, graph: symmetry.Graph, class_of: []const u32, owner: []const u32) Allocator.Error!Pieces {
+    const nodes = graph.nodes;
+    const vertices = graph.vertices();
+    const is_fixed = try scratch.alloc(bool, @as(usize, nodes) + 1);
+    @memset(is_fixed, false);
+    is_fixed[nodes] = true;
+    for (whole.voltage_sources.plus, whole.voltage_sources.minus) |plus, minus| {
+        if (plus == .none) is_fixed[minus.index()] = true else if (minus == .none) is_fixed[plus.index()] = true;
+    }
+    const moves = try scratch.alloc(bool, @as(usize, nodes) + 1);
+    @memset(moves, false);
+    const root = try scratch.alloc(u32, vertices);
+    const piece = try scratch.alloc(Piece, vertices);
+    for (root, piece, 0..) |*first, *own, vertex| {
+        first.* = @intCast(vertex);
+        own.* = .{ .kind = none, .seat = 0 };
+        if (graph.isElement(@intCast(vertex))) {
+            own.seat = mix(class_of[vertex]);
+            for (graph.at(vertex), graph.labels(vertex)) |node, label| if (!is_fixed[node]) {
+                own.seat +%= sumOf(class_of[vertex], label, node);
+            };
+        }
+    }
+    for (owner) |vertex| if (vertex > nodes) {
+        piece[vertex].kind = class_of[vertex];
+    };
+    return .{ .graph = graph, .class_of = class_of, .is_fixed = is_fixed, .moves = moves, .root = root, .piece = piece };
+}
+
+/// Per vertex of the graph the first of its class, itself a vertex.
+fn classesOf(whole: *const Circuit, stands: []const u32, nodes: u32, class_of: []u32) void {
     const count = stands.len - nodes;
-    for (class_of[0..nodes], stands[count..]) |*class, first| class.* = first;
+    @memcpy(class_of[0..nodes], stands[count..]);
     class_of[nodes] = nodes;
     var before: u32 = 0;
     const tables = [_]usize{ whole.voltage_sources.volts.len, whole.resistors.a.len, whole.grounded_capacitors.node.len, whole.coupling_capacitors.a.len };
@@ -143,8 +186,6 @@ fn classesOf(whole: *const Circuit, stands: []const u32, nodes: u32, class_of: [
         for (class_of[nodes + 1 + before ..][0..rows], stands[before..][0..rows]) |*class, first| class.* = nodes + 1 + before + first;
         before += rows;
     }
-    @memset(size, 0);
-    for (class_of) |class| size[class] += 1;
 }
 
 /// Per unknown of `whole` the node it is, or the element whose current or inner node it is.
@@ -164,78 +205,67 @@ fn ownersOf(whole: *const Circuit, nodes: u32, owner: []u32) void {
     }
 }
 
-/// The least size of a class of nodes over `after`, or null.
-fn nextSize(size: []const u32, class_of: []const u32, after: u32) ?u32 {
-    var next: u32 = none;
-    for (size, 0..) |count, node| if (class_of[node] == node and count > after) {
-        next = @min(next, count);
-    };
-    return if (next == none) null else next;
-}
-
-/// Per vertex the first of its piece: elements and moving nodes that hang together without the resting ones.
-fn join(graph: symmetry.Graph, rests: Rests, root: []u32) void {
-    for (root, 0..) |*of_vertex, vertex| of_vertex.* = @intCast(vertex);
-    for (graph.nodes + 1..root.len) |element| for (graph.at(element)) |node| {
-        if (rests.are(node)) continue;
-        const one, const other = .{ rootOf(root, @intCast(element)), rootOf(root, node) };
-        root[@max(one, other)] = @min(one, other);
-    };
-    for (0..root.len) |vertex| root[vertex] = rootOf(root, @intCast(vertex));
-}
-
-fn rootOf(root: []u32, vertex: u32) u32 {
-    var at = vertex;
-    while (root[at] != at) {
-        root[at] = root[root[at]];
-        at = root[at];
+/// Per class of nodes how many it has, and the nodes by that, the largest classes first.
+fn sizesOf(scratch: Allocator, class_of: []const u32) Allocator.Error!struct { count: []const u32, members: []const u32 } {
+    const count = try scratch.alloc(u32, class_of.len);
+    @memset(count, 0);
+    for (class_of) |class| count[class] += 1;
+    // Counted out by size: `from[n]` is where the nodes of classes of `n` begin.
+    const from = try scratch.alloc(u32, class_of.len + 1);
+    @memset(from, 0);
+    for (class_of) |class| from[count[class]] += 1;
+    var before: u32 = 0;
+    var size = from.len;
+    while (size > 0) {
+        size -= 1;
+        const own = from[size];
+        from[size] = before;
+        before += own;
     }
-    return at;
-}
-
-/// Whether every terminal of `element` rests.
-fn isAlone(graph: symmetry.Graph, rests: Rests, element: u32) bool {
-    return for (graph.at(element)) |node| {
-        if (!rests.are(node)) break false;
-    } else true;
+    const members = try scratch.alloc(u32, class_of.len);
+    for (class_of, 0..) |class, node| {
+        members[from[count[class]]] = @intCast(node);
+        from[count[class]] += 1;
+    }
+    return .{ .count = count, .members = members };
 }
 
 /// What an element of class `class` pushes by its terminal `label` into the resting `node`.
 fn sumOf(class: u32, label: u8, node: u32) u64 {
-    return mix(mix(mix(@as(u64, class) + 1) +% label) +% node);
+    return mix((@as(u64, class) << 32 | node) +% mix(@as(u64, label) + 1));
 }
 
 /// Per kind of piece how many ways its pieces can move against each other with nothing left at any resting node: each but the first of those on one seat,
 /// or the pieces less the sums that are to cancel, whichever is more.
-fn waysOf(scratch: Allocator, graph: symmetry.Graph, rests: Rests, is_fixed: []const bool, class_of: []const u32, root: []const u32, pieces: []const Piece) Allocator.Error![]u32 {
-    const ways = try scratch.alloc(u32, pieces.len);
+fn waysOf(scratch: Allocator, pieces: *Pieces) Allocator.Error![]u32 {
+    const graph = pieces.graph;
+    const ways = try scratch.alloc(u32, pieces.root.len);
     @memset(ways, 0);
-    const count = try scratch.alloc(u32, pieces.len);
-    @memset(count, 0);
-    var sorted: std.ArrayList(Piece) = try .initCapacity(scratch, pieces.len);
-    for (pieces) |piece| if (piece.kind != none) sorted.appendAssumeCapacity(piece);
+    var sorted: std.ArrayList(Piece) = .empty;
+    for (pieces.piece, pieces.root, 0..) |piece, root, vertex| if (root == vertex and piece.kind != none) try sorted.append(scratch, piece);
     std.mem.sortUnstable(Piece, sorted.items, {}, Piece.isLess);
     var is_even = true;
-    for (sorted.items, 0..) |piece, at| {
-        count[piece.kind] += 1;
-        const before = if (at == 0) null else sorted.items[at - 1];
-        if (before != null and before.?.kind == piece.kind) if (before.?.seat == piece.seat) {
-            ways[piece.kind] += 1;
-        } else {
-            is_even = false;
-        };
-    }
+    for (sorted.items[0..sorted.items.len -| 1], sorted.items[@min(1, sorted.items.len)..]) |before, piece| if (before.kind == piece.kind) {
+        ways[piece.kind] += @intFromBool(before.seat == piece.seat);
+        is_even = is_even and before.seat == piece.seat;
+    };
     // Where all pieces of a kind have one seat, there is one sum too many and no need to count them.
     if (is_even) return ways;
-    var sums: std.ArrayList(Sum) = .empty;
-    for (graph.nodes + 1..root.len) |element| for (graph.at(element), graph.labels(element)) |node, label| {
-        const kind = pieces[root[element]].kind;
-        if (kind != none and rests.are(node) and !is_fixed[node]) try sums.append(scratch, .{ .kind = kind, .seat = sumOf(class_of[element], label, node) });
-    };
-    std.mem.sortUnstable(Sum, sums.items, {}, Sum.isLess);
-    for (sums.items, 0..) |sum, at| {
-        if (at == 0 or sum.kind != sums.items[at - 1].kind or sum.seat != sums.items[at - 1].seat) count[sum.kind] -|= 1;
+    const left = try scratch.alloc(u32, ways.len);
+    @memset(left, 0);
+    for (sorted.items) |piece| left[piece.kind] += 1;
+    sorted.clearRetainingCapacity();
+    for (graph.nodes + 1..graph.vertices()) |element| {
+        const kind = pieces.piece[pieces.rootOf(@intCast(element))].kind;
+        if (kind == none) continue;
+        for (graph.at(element), graph.labels(element)) |node, label| if (!pieces.moves[node] and !pieces.is_fixed[node]) {
+            try sorted.append(scratch, .{ .kind = kind, .seat = sumOf(pieces.class_of[element], label, node) });
+        };
     }
-    for (ways, count) |*own, left| own.* = @max(own.*, left);
+    std.mem.sortUnstable(Piece, sorted.items, {}, Piece.isLess);
+    for (sorted.items, 0..) |sum, at| {
+        if (at == 0 or Piece.isLess({}, sorted.items[at - 1], sum)) left[sum.kind] -|= 1;
+    }
+    for (ways, left) |*own, more| own.* = @max(own.*, more);
     return ways;
 }

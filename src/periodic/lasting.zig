@@ -100,11 +100,13 @@ const looked = told / 4.0;
 /// values crowd under one, does not end in 24.
 const products_max = 16;
 
-/// The share of a value's distance from one that may be open of it: of one that lasts, for which `looked` serves where it is nearer, and of one that grows.
-/// At a tenth a smaller value looks settled while a larger one is still hidden behind it: 134 of 4,000 maps with one value over one passed as lasting, at a
-/// hundredth 16, here none, for a product more (`research/hb-lasting/early.py`).
-const open = 1e-4;
-const open_growing = 1e-5;
+/// A period lasts where no value over one is found and one the start held at least this share of, of what it holds of a state on the average, would have been.
+/// To end as soon as the largest value found was settled to a tenth let 217 of 6,000 maps with one value over one pass, for it hid the other;
+/// this lets 2, and large amplifiers take 4 products (`research/hb-lasting/early.py`).
+const hidden = 1e-4;
+
+/// The share of the distance from one that may be open of a value that grows.
+const open = 1e-5;
 
 /// Two starts that find one value agree to this share of its distance from one. In a row of stages that hear nothing of the next, what
 /// comes through looks for a while as if it grew, and Arnoldi, which sees some directions of the row, gives values that are none: from
@@ -112,6 +114,15 @@ const open_growing = 1e-5;
 const agreed = 1e-4;
 
 const Complex = std.math.Complex(f64);
+
+/// What the leading `size` rows of `h` say of the map.
+const Values = struct {
+    /// The value of largest size, the upper one of a pair; of an `autonomous` circuit without the one nearest one, and nothing where that is all.
+    largest: Complex,
+    /// The least that the product of all distances, from a point of size one to each value, can be. The start, sent through the polynomial that has these
+    /// zeros, has the length of all remainders multiplied; a value over one would have been stretched by this at least.
+    beyond: f64,
+};
 
 /// The largest value of the period's map from one start.
 const Search = struct {
@@ -135,6 +146,8 @@ const Search = struct {
             value.* = if (holds) drawn else 0;
         }
         scale(search.basis[0..n], 1 / @sqrt(inner(search.basis[0..n], search.basis[0..n])));
+        const unseen = hidden / @sqrt(@as(f64, @floatFromInt(search.room)));
+        var length: f64 = 1;
         for (1..@min(m, search.room) + 1) |size| {
             const next = search.basis[size * n ..][0..n];
             @memcpy(next, search.basis[(size - 1) * n ..][0..n]);
@@ -151,14 +164,15 @@ const Search = struct {
             // A push that outgrows a number in one period is none that the period in time (DECISIONS P15) lets pass.
             if (!std.math.isFinite(left)) return null;
             h[size * m + size - 1] = left;
+            length *= left;
             // The subspace closes on itself: what it holds is exact.
             const closed = left <= 1e-12 * @sqrt(inner(h[0 .. m * size], h[0 .. m * size]));
-            if (largestOf(h[0 .. m * size], size, autonomous)) |value| {
-                sparse_eigen.vectorOf(&h, m, size, value, null, vector[0..size]);
+            const values = valuesOf(h[0 .. m * size], size, autonomous) orelse return null;
+            const over = values.largest.magnitude() - 1;
+            if (over > looked) {
+                sparse_eigen.vectorOf(&h, m, size, values.largest, null, vector[0..size]);
                 const lacks = if (closed) 0 else left * vector[size - 1].magnitude();
-                const over = value.magnitude() - 1;
-                if (over <= looked and size > 1 and lacks <= open * @max(@abs(over), looked)) return null;
-                if (over > looked and lacks <= open_growing * over) {
+                if (lacks <= open * over) {
                     for (pushes, 0..) |push, part| {
                         @memset(push, 0);
                         for (vector[0..size], 0..) |share, row| {
@@ -166,9 +180,9 @@ const Search = struct {
                             for (push, search.basis[row * n ..][0..n]) |*sum, other| sum.* += weight * other;
                         }
                     }
-                    return value;
+                    return values.largest;
                 }
-            }
+            } else if (length <= unseen * values.beyond) return null;
             if (closed) return null;
             scale(next, 1 / left);
         }
@@ -448,8 +462,8 @@ fn keep(system: anytype, free: ?[]const bool, kept: []bool) usize {
     return std.mem.countScalar(bool, kept, true);
 }
 
-/// The value of largest size of the leading `size` rows of `h`, the upper one of a pair; of an `autonomous` circuit without the one nearest one. Null for none.
-fn largestOf(h: []const f64, size: usize, autonomous: bool) ?Complex {
+/// `Values` of `h`, or null where its values do not settle.
+fn valuesOf(h: []const f64, size: usize, autonomous: bool) ?Values {
     const m = products_max;
     var small: [m * m]f64 = undefined;
     var real: [m]f64 = undefined;
@@ -465,13 +479,13 @@ fn largestOf(h: []const f64, size: usize, autonomous: bool) ?Complex {
             phase = at;
         }
     };
-    var most: ?Complex = null;
+    var values: Values = .{ .largest = .init(0, 0), .beyond = 1 };
     for (real[0..size], imaginary[0..size], 0..) |re, im, at| {
-        if (at == phase or im < 0) continue;
         const value: Complex = .init(re, im);
-        if (most == null or value.magnitude() > most.?.magnitude()) most = value;
+        values.beyond *= @max(1 - value.magnitude(), looked);
+        if (at != phase and im >= 0 and value.magnitude() > values.largest.magnitude()) values.largest = value;
     }
-    return most;
+    return values;
 }
 
 fn scale(values: []f64, by: f64) void {
