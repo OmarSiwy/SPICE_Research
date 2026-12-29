@@ -268,7 +268,7 @@ pub const Deck = struct {
             noted.settings = asked.settings;
             // Another branch of the deck has its own tables.
             noted.is_whole = noted.is_whole and elaborator.outline == deck.outline;
-            try noted.settle(&elaborator, built.card_parts);
+            try noted.settle(&elaborator, &built.circuit, built.card_parts);
         }
         elaborator.evaluator.reached = null;
         elaborator.evaluator.arena = kept.allocator();

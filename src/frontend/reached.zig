@@ -16,7 +16,7 @@
 //!     - `pub fn toSpot(reached: *Reached, at: *const anyopaque, table: Table, rows: usize) Allocator.Error!void`
 //!     - `pub fn toCall(reached: *Reached, evaluator: *Evaluator, variant: *const Variant, frame: *Frame, place: Place) Notes.Error!void`
 //!     - `pub fn toModel(reached: *Reached, from: usize, model: *Model, version: f64) Allocator.Error!void`
-//!     - `pub fn settle(reached: *Reached, elaborator: *const Elaborator, part_of: []const u32) Allocator.Error!void`
+//!     - `pub fn settle(reached: *Reached, elaborator: *const Elaborator, circuit: *const Circuit, part_of: []const u32) Allocator.Error!void`
 //!     - `pub fn isUnder(reached: *const Reached, settings: Settings) bool`
 //!     - `pub fn builtOf(reached: *const Reached, arena: Allocator, evaluator: *Evaluator, built: *const Built) Notes.Error!?Built`
 //! - `pub const Computed = struct`: an element whose card is read again.
@@ -28,12 +28,11 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
-const Batch = core.circuit.Batch;
 const Circuit = core.circuit.Circuit;
-const Part = core.circuit.Part;
 const none = @import("outline.zig").none;
-const cards_module = @import("cards.zig");
-const Model = cards_module.Model;
+const Model = @import("cards.zig").Model;
+const Exchange = @import("exchange.zig").Exchange;
+const Like = @import("exchange.zig").Like;
 const Built = @import("place.zig").Built;
 const Key = @import("names.zig").Key;
 const Source = @import("source.zig").Source;
@@ -91,7 +90,7 @@ pub const Reached = struct {
     ranks: std.AutoHashMapUnmanaged(*const Frame, u32) = .empty,
     /// Whether every value noted has its use, and no other way was found in which one moves the circuit.
     is_whole: bool = true,
-    /// Per card that changes its part, and which of `sets` are its own.
+    /// Per card that changes its part, which of `sets` are its own and by which card it is told; those of one such card stand together.
     changed: []const Changed = &.{},
     sets: []const Set = &.{},
     /// Which entries are the values of one parameter of one card or of one formula, and which parameters those of one body, for two
@@ -99,8 +98,9 @@ pub const Reached = struct {
     twins: std.ArrayList([2]u32) = .empty,
     alike: std.ArrayList(Alike) = .empty,
     formulas: std.ArrayList(Computed) = .empty,
-    /// Per formula the part of its card (`Circuit.parts`), once the circuit stands; and the elaborator that read it all.
+    /// Per formula the part of its card (`Circuit.parts`), once the circuit stands, and by which card it is told; and the elaborator that read it all.
     parts: []const u32 = &.{},
+    likes: []const Like = &.{},
     elaborator: ?Elaborator = null,
     /// The entry of each element, and where the elements stand in the circuit.
     elements: std.AutoHashMapUnmanaged(usize, u32) = .empty,
@@ -108,7 +108,18 @@ pub const Reached = struct {
     /// The `.model` cards that move.
     units: std.ArrayList(Units) = .empty,
 
-    const Changed = struct { part: u32, first: u32, count: u32 };
+    const Changed = struct {
+        part: u32,
+        first: u32,
+        count: u32,
+        like: Like,
+
+        /// By the card that tells them, then in the order of the parts.
+        fn before(_: void, one: Changed, other: Changed) bool {
+            const a, const b = .{ @intFromPtr(one.like.card.ptr), @intFromPtr(other.like.card.ptr) };
+            return if (a != b) a < b else one.part < other.part;
+        }
+    };
     const Set = struct { entry: u32, name: []const u8 };
     const Alike = struct { name: Key, one: u32, other: u32 };
     const Spot = struct { entry: u32, row: u32, table: Table };
@@ -207,9 +218,9 @@ pub const Reached = struct {
         };
     }
 
-    /// Ends the notes of a circuit that stands: which cards change by which of them, card `k` of `elaborator` being part `part_of[k]`, `none`
+    /// Ends the notes of `circuit`, which stands: which cards change by which of them, card `k` of `elaborator` being part `part_of[k]`, `none`
     /// for one that no element has.
-    pub fn settle(reached: *Reached, elaborator: *const Elaborator, part_of: []const u32) Allocator.Error!void {
+    pub fn settle(reached: *Reached, elaborator: *const Elaborator, circuit: *const Circuit, part_of: []const u32) Allocator.Error!void {
         const arena = reached.arena.allocator();
         const cards = &elaborator.cards;
         reached.elaborator = elaborator.*;
@@ -228,7 +239,13 @@ pub const Reached = struct {
         const by_formula = try arena.alloc(std.ArrayList(u32), cards.rows.items.len);
         @memset(by_formula, .empty);
         const parts = try arena.alloc(u32, reached.formulas.items.len);
-        for (parts, reached.formulas.items) |*part, computed| part.* = part_of[computed.placed.card];
+        const likes = try arena.alloc(Like, parts.len);
+        for (parts, likes, reached.formulas.items) |*part, *like, computed| {
+            var first: ?[]const f64 = null;
+            part.* = part_of[computed.placed.card];
+            like.* = if (part.* == none) .{} else try .of(arena, circuit, part.*, &first);
+        }
+        var firsts: std.AutoHashMapUnmanaged(*const Model, ?[]const f64) = .empty;
         for (reached.entries.items, 0..) |entry, row| switch (entry.into) {
             .model => |of| try (try by_model.getOrPutValue(arena, of.model, .empty)).value_ptr.append(arena, @intCast(row)),
             .card => |of| try by_card[of.card].append(arena, @intCast(row)),
@@ -261,9 +278,12 @@ pub const Reached = struct {
                 reached.is_whole = reached.is_whole and isSame(reached.entries.items[twin].value, reached.entries.items[row].value);
             }
             if (own.items.len != card.asked * (sets.items.len - begun) and own.items.len > 0) reached.is_whole = false;
-            if (sets.items.len > first) try changed.append(arena, .{ .part = part, .first = @intCast(first), .count = @intCast(sets.items.len - first) });
+            if (sets.items.len == first) continue;
+            const like: Like = try .of(arena, circuit, part, (try firsts.getOrPutValue(arena, card.model, null)).value_ptr);
+            try changed.append(arena, .{ .part = part, .first = @intCast(first), .count = @intCast(sets.items.len - first), .like = like });
         }
-        reached.changed, reached.sets, reached.parts = .{ changed.items, sets.items, parts };
+        std.mem.sort(Changed, changed.items, {}, Changed.before);
+        reached.changed, reached.sets, reached.parts, reached.likes = .{ changed.items, sets.items, parts, likes };
     }
 
     /// `built`, which was noted, with the values that `evaluator`, in the frame of the deck's own body, gives the entries;
@@ -280,7 +300,7 @@ pub const Reached = struct {
             else => if (!isSame(values[twin[0]], values[twin[1]])) return null,
         };
         var exchange: Exchange = try .init(arena, circuit);
-        for (reached.formulas.items, computed, reached.parts) |*of, now, part| {
+        for (reached.formulas.items, computed, reached.parts, reached.likes) |*of, now, part, *like| {
             // One that shares its card has done it.
             if (part == none or exchange.is_done[part]) continue;
             var moved: std.ArrayList(device.Parameter) = .empty;
@@ -290,15 +310,16 @@ pub const Reached = struct {
                 if (!std.mem.eql(u8, old.name, new.name)) return null;
                 if (!isSame(old.value, new.value)) try moved.append(arena, new);
             }
-            if (!try exchange.change(part, moved.items)) return null;
+            if (!try exchange.change(part, like, moved.items)) return null;
         }
         const parameters = try arena.alloc(device.Parameter, reached.sets.len);
-        for (reached.changed) |changed| {
+        for (reached.changed) |*changed| {
             const sets = reached.sets[changed.first..][0..changed.count];
             for (parameters[0..sets.len], sets) |*parameter, set| parameter.* = .{ .name = set.name, .value = values[set.entry] };
-            if (!try exchange.change(changed.part, parameters[0..sets.len])) return null;
+            if (!try exchange.change(changed.part, &changed.like, parameters[0..sets.len])) return null;
         }
-        const batches = try exchange.batches();
+        try exchange.finish();
+        const batches = exchange.batches;
         var other = built.*;
         other.circuit.arena, other.circuit.adopted, other.circuit.batches, other.circuit.parts = .{ .init(arena), &.{}, batches, exchange.parts };
         if (reached.spots.items.len == 0) return other;
@@ -450,59 +471,6 @@ pub const Reached = struct {
             if (!isSame(both[0], both[1])) return null;
         }
         return values;
-    }
-};
-
-/// A circuit's cards while some of them are given other values. The rest stay the circuit's, and none is read by its batch,
-/// which may hold several.
-const Exchange = struct {
-    arena: Allocator,
-    circuit: *const Circuit,
-    parts: []Part,
-    is_done: []bool,
-
-    fn init(arena: Allocator, circuit: *const Circuit) Allocator.Error!Exchange {
-        const exchange: Exchange = .{ .arena = arena, .circuit = circuit, .parts = try arena.dupe(Part, circuit.parts), .is_done = try arena.alloc(bool, circuit.parts.len) };
-        @memset(exchange.is_done, false);
-        return exchange;
-    }
-
-    /// Gives the card of part `row` other `parameters`; false where it then has another shape or refuses them.
-    fn change(exchange: *Exchange, row: u32, parameters: []const device.Parameter) Allocator.Error!bool {
-        const given = &exchange.circuit.parts[row];
-        const own = &exchange.parts[row];
-        assert(!exchange.is_done[row]);
-        exchange.is_done[row] = true;
-        // One that is held as another's stays so, or ten thousand sizes are 120 MB a run; but the first of a batch, which speaks for it.
-        var room: [core.circuit.held_words_max]f64 = undefined;
-        const is_held = given.moved.which.len > 0 and given.first > 0;
-        const words = given.words(&room);
-        const card = if (is_held) room[0..words.len] else try exchange.arena.dupe(f64, words);
-        device.changeCardAll(exchange.circuit.batches[given.batch], card, parameters) catch return false;
-        if (!is_held) {
-            own.card, own.moved = .{ card, .{} };
-            return true;
-        }
-        var places: [core.circuit.held_words_max]u16 = undefined;
-        const which = try exchange.arena.dupe(u16, cards_module.differing(given.card, card, &places));
-        const moved = try exchange.arena.alloc(f64, which.len);
-        for (moved, which) |*word, at| word.* = card[at];
-        own.moved = .{ .which = which, .words = moved };
-        return true;
-    }
-
-    /// The batches with these parts, in the order that the circuit's have theirs.
-    fn batches(exchange: *const Exchange) Allocator.Error![]Batch {
-        const all = try exchange.arena.dupe(Batch, exchange.circuit.batches);
-        for (all) |*batch| if (batch.part_of.len > 0) {
-            batch.parts = try exchange.arena.dupe(Part, batch.parts);
-        };
-        for (exchange.parts, exchange.is_done, 0..) |*part, is_done, row| {
-            const batch = &all[part.batch];
-            if (batch.part_of.len == 0) batch.parts = exchange.parts[row..][0..1] else @constCast(&batch.parts[batch.part_of[part.first]]).* = part.*;
-            if (is_done and part.first == 0) batch.card = part.card;
-        }
-        return all;
     }
 };
 
