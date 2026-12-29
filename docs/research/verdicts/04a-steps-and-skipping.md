@@ -603,5 +603,6 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Its line** asked 0.93 over unseen kinds and 0.5 of the limit everywhere: 0.937, and those two circuits. Missed by the letter.
 - **Not taken with it:** the safety factor at 1 saves some 2% more and passes 0.5 on a resonator; a share of 0.1 comes to 1.5 of the limit on logic beside a safety of 1 and a floor at 1 V.
 - **What would close it.** The judge of `research/kinds`, 102 circuits in pairs: over 1.02 on the mean, or 1.10 on one.
+- **How, by research-four.** One new arm, floor and ground row together: `ARMS=C LIMIT=7200 python3 research/kinds/arms.py errors <out>`, `$DRIVER` a script that sets both. The arms without them are there, `trial` "none" in `research/four-output/logs/runs.jsonl.xz`, made on 0d8e62a7: see first that a few circuits of the new build, without the two, give the same errors. `research/four-output/ground_judge.py` judges. Look at `opamp_open` and `latch` first: `ce-trust` fell on an open amplifier and a latch.
 - **Independent in it.** Every transistor: lanes, cores.
 - **Evidence.** measured. [README](../../../research/tran/README.md), [lines](../../../research/tran/KILL.md), `logs/wake-*`.
