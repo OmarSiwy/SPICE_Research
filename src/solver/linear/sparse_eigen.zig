@@ -1,7 +1,6 @@
 //! The finite eigenvalues of one large block of a sparse pencil, all or those
 //! nearest the origin: its matrices on one pattern in; each `s` with
-//! `det(A + s B) = 0`, as often as it is one, and the number of those not found
-//! out. Windows (`window.zig`) find them, a round of them side by side; the
+//! `det(A + s B) = 0`, as often as it is one, and how many there are, out. Windows (`window.zig`) find them, a round of them side by side; the
 //! determinant counts them, and says when to stop and where to look.
 //! *The count.* The mean of `log |det(A + z B)|` over a circle grows by one a
 //! factor of e in its radius for every root inside (Jensen), so four points on a half circle a
@@ -19,8 +18,7 @@
 //!
 //! Contents:
 //! - `pub const Block = struct`: the matrices, and how a pivot is tested.
-//! - `pub const Found = struct`: the roots, and how many are missing.
-//!     - `pub const unknown`
+//! - `pub const Found = struct`: the roots, how many are counted, and where the two differ.
 //! - `pub const Error`: why no eigenvalues came out.
 //! - `pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Error!Found`
 
@@ -50,13 +48,12 @@ pub const Block = struct {
     width: exec.Width,
 };
 
-/// The roots, and how many of those asked for the determinant counts and no window showed.
+/// The roots, and how many the determinant counts where all are asked for.
 pub const Found = struct {
     roots: []Root,
-    missing: u32,
-
-    /// In the place of `missing`: the determinant does not agree with the roots, and no number tells how.
-    pub const unknown = std.math.maxInt(u32);
+    counted: usize,
+    /// The sizes between which the roots and the count differ; null where every root is there.
+    apart: ?[2]f64 = null,
 };
 
 /// Why no eigenvalues came out.
@@ -73,14 +70,15 @@ const looks_max = 3;
 /// Rounds of counting between two rounds of windows.
 const passes_max = 64;
 /// Rounds, and looks in a row after which no more of the determinant is explained.
-const rounds_max = 100;
+const rounds_max = 100; // and one more for every sixteen roots
 const idle_max = 20;
 
 /// Where to look, and how large a disc may come of it.
 const Pick = struct { at: Complex, reach: f64 };
 
-/// A place where a root may stand: how far outside of every disc it lies, and how large a disc about it may turn out.
-const Hint = struct { at: Complex, gap: f64, reach: f64 };
+/// A place where a root may stand: how far outside of every disc it lies, how large a disc about it may turn out, and how many of its
+/// window's values stood nearer that did not stand either: the farther out, the less it is one.
+const Hint = struct { at: Complex, gap: f64, reach: f64, rank: f64 = 0 };
 
 /// One block's search.
 const Search = struct {
@@ -134,7 +132,11 @@ const Search = struct {
             const radius = if (seen.radius > 0) seen.radius else if (seen.beyond.len > 0) 0.5 * seen.beyond[0].sub(pick.at).magnitude() else continue;
             try search.cover(pick.at, radius);
             if (pick.at.im != 0) try search.cover(pick.at.conjugate(), radius);
-            for (seen.beyond) |place| if (search.determinant.decadeOf(place) != null) try search.hints.append(search.arena, search.placed(place, &.{}));
+            for (seen.beyond, 0..) |place, rank| if (search.determinant.decadeOf(place) != null) {
+                var hint = search.placed(place, &.{});
+                hint.rank = @floatFromInt(rank);
+                try search.hints.append(search.arena, hint);
+            };
         }
         if (short) return error.OutOfMemory;
     }
@@ -178,7 +180,7 @@ const Search = struct {
             for (pool) |hint| {
                 if (hint.gap <= 1e-6 * hint.at.magnitude()) continue;
                 const times = hint.gap / (0.9 * hint.reach);
-                const score = @max(times, 1 / times);
+                const score = @max(times, 1 / times) * (1 + hint.rank);
                 if (score < least) {
                     least = score;
                     best = hint;
@@ -341,6 +343,15 @@ const Search = struct {
     }
 
     /// The roots within the last circle, each group's as often as it counts: its values, the best known first, and from the first again.
+    /// The sizes that the decades `open` names lie between, or all.
+    fn apartOver(search: *const Search, open: []const bool) [2]f64 {
+        const determinant = &search.determinant;
+        const first = std.mem.findScalar(bool, open, true) orelse 0;
+        const last = std.mem.findScalarLast(bool, open, true) orelse open.len - 1;
+        const radius = determinant.smallest * std.math.pow(f64, step, @floatFromInt(determinant.low));
+        return .{ if (first == 0) 0 else radius * std.math.pow(f64, step, @floatFromInt(first - 1)), radius * std.math.pow(f64, step, @floatFromInt(last)) };
+    }
+
     /// Where some are missing, a group of a decade that `open` names is given once, in doubt, until the determinant has counted it.
     fn finish(search: *const Search, all: bool, total: usize, missing: f64, open: []const bool) Allocator.Error!Found {
         var roots: std.ArrayList(Root) = .empty;
@@ -363,15 +374,13 @@ const Search = struct {
             }
         }
         // What is handed on is held against the count once more, whatever was found before.
-        const short = all and total > roots.items.len;
-        const whole = missing == 0 and (!all or total == roots.items.len);
-        const lost: usize = if (whole) 0 else if (short) total - roots.items.len else Found.unknown;
-        return .{ .roots = try roots.toOwnedSlice(search.gpa), .missing = @intCast(lost) };
+        const apart: ?[2]f64 = if (missing == 0 and (!all or total == roots.items.len)) null else search.apartOver(open);
+        return .{ .roots = try roots.toOwnedSlice(search.gpa), .counted = total, .apart = apart };
     }
 };
 
 /// The eigenvalues of `block`, nearest the origin first: at least the `wanted` nearest, or all there are, each as often as
-/// it stands, and how many of them were not found. The same for every number of workers. The caller owns the roots.
+/// it stands, how many there are, and where some are missing. The same for every number of workers. The caller owns the roots.
 /// Allocates from `gpa`. Errors: `SingularPencil`, `OutOfMemory`. Asserts that something is wanted.
 pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Error!Found {
     assert(wanted >= 1);
@@ -379,7 +388,7 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
     defer memory.deinit();
     const arena = memory.allocator();
     const rates = try scaled(arena, block);
-    if (rates.most == 0) return .{ .roots = try gpa.alloc(Root, 0), .missing = 0 }; // no charge in it: nothing finite
+    if (rates.most == 0) return .{ .roots = try gpa.alloc(Root, 0), .counted = 0 }; // no charge in it: nothing finite
     var symbolic = sparse_lu.Symbolic.init(gpa, block.pattern, .minimum_degree) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.StructurallySingular => return error.SingularPencil,
@@ -412,7 +421,7 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
     defer determinant.deinit();
     try search.picks.ensureTotalCapacity(arena, abreast);
     const total = try determinant.count(wanted, circles);
-    if (total == 0) return .{ .roots = try gpa.alloc(Root, 0), .missing = 0 };
+    if (total == 0) return .{ .roots = try gpa.alloc(Root, 0), .counted = 0 };
     const all = wanted >= total;
     // The first round where the count grows, evenly over the roots.
     const inside = growth(determinant.logs, determinant.high - 1);
@@ -434,7 +443,7 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
     var idle: u32 = 0;
     var afresh = false;
     var best = std.math.inf(f64);
-    const missing: f64 = for (0..rounds_max) |_| {
+    const missing: f64 = for (0..rounds_max + total / abreast) |_| {
         try search.look();
         try known.gather();
         const left: f64 = for (0..passes_max) |_| {
@@ -491,7 +500,7 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
 /// `hint` once there is `disc`: the scale about a disc is its own, and larger the farther one is.
 fn narrowed(hint: Hint, disc: Disc) Hint {
     const away = hint.at.sub(disc.center).magnitude();
-    return .{ .at = hint.at, .gap = @min(hint.gap, away - disc.radius), .reach = @min(hint.reach, @max(disc.radius, 0.5 * away)) };
+    return .{ .at = hint.at, .rank = hint.rank, .gap = @min(hint.gap, away - disc.radius), .reach = @min(hint.reach, @max(disc.radius, 0.5 * away)) };
 }
 
 /// `block`'s matrices with a unit of every unknown worth about as much charge, which makes a circuit without gain symmetric but

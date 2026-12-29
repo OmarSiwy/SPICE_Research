@@ -100,7 +100,7 @@ pub const Known = struct {
             widest = @max(widest, 10 * value.off);
         }
         for (values, 0..) |value, k| for (values[k + 1 ..], k + 1..) |other, l| {
-            const apart = other.s.re - value.s.re;
+            const apart = along(other.s) - along(value.s);
             const link = @max(same * value.s.magnitude(), @min(10 * @max(value.off, other.off), 3 * doubt * value.s.magnitude()));
             if (apart > @max(blur_max * value.s.magnitude(), widest)) break;
             if (other.s.sub(value.s).magnitude() > link and !known.isBlurred(value.s, other.s)) continue;
@@ -218,8 +218,12 @@ pub const Known = struct {
             }
             group.count = known.sure.get(keyOf(group.center)) orelse @floatFromInt(group.mass);
         }
+        var most: f64 = 0;
+        for (known.groups.items) |group| most = @max(most, group.extent, 3 * group.off);
         var joined = false;
+        // By their first members along one line; a centre lies within its extent of its own first.
         for (known.groups.items, 0..) |group, k| for (known.groups.items[k + 1 ..]) |other| {
+            if (along(other.center) - along(group.center) > 3 * (most + @max(group.extent, 3 * group.off))) break;
             const near = @max(group.extent, other.extent, 3 * group.off, 3 * other.off);
             if (other.center.sub(group.center).magnitude() - group.extent - other.extent > near) continue;
             leader[leaderOf(leader, other.first)] = leaderOf(leader, group.first);
@@ -253,8 +257,14 @@ fn leaderOf(leader: []u32, k: u32) u32 {
     return at;
 }
 
+/// Where `s` lies along a slanting line, on which neither the poles of resistors nor those of coils fall together: no two points are
+/// farther apart there than in the plane.
+fn along(s: Complex) f64 {
+    return 0.6 * s.re + 0.8 * s.im;
+}
+
 fn leftOf(_: void, x: Value, y: Value) bool {
-    if (x.s.re != y.s.re) return x.s.re < y.s.re;
+    if (along(x.s) != along(y.s)) return along(x.s) < along(y.s);
     if (x.s.im != y.s.im) return x.s.im < y.s.im;
     return x.off < y.off;
 }

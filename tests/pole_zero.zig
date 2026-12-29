@@ -205,7 +205,8 @@ test "a pencil made of its roots gives them back: 16 decades of them, pairs, and
         defer pool.deinit(gpa);
         const found = try pencil.nearest(gpa, .{ .column_starts = columns.items, .rows = rows.items, .a = values[0].items, .b = values[1].items }, .{ .wanted = n, .pivoting = .of(.{}) }, &pool, exec.width_suggested);
         defer gpa.free(found.roots);
-        try testing.expectEqual(0, found.missing);
+        try testing.expectEqual(n, found.counted);
+        try testing.expectEqual(null, found.apart);
         const got = try gpa.alloc(Complex, found.roots.len);
         defer gpa.free(got);
         for (got, found.roots) |*s, root| s.* = root.s;
@@ -336,18 +337,20 @@ test "a pole that 250 equal cells share is found as often as it is asked for, an
 }
 
 test "poles or zeros that are not found are named in the plot" {
-    // Oracle: by hand, from what `run` writes in the place of a count, -1 for a search that does not converge, and behind it of how many are missing.
+    // Oracle: by hand, from what `run` writes before the roots, of the poles and then of the zeros: how many are given, -1 for a search that
+    // does not converge, how many there are, and the sizes between which the two differ.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var circuit = try ladder(testing.allocator, 3, .{ .ohms = 1e3, .farads = 1e-12 });
     defer circuit.deinit();
+    const none = [_]f64{ 0, 0, 0, 0 };
     for ([_]struct { []const f64, []const u8, u32 }{
-        .{ &.{ -1, 0, 0, 0 }, "Pole-Zero Analysis (the poles are not found: their search does not converge)", 0 },
-        .{ &.{ 1, -1, 0, 0, -5, 0, 0 }, "Pole-Zero Analysis (the zeros are not found: their search does not converge)", 1 },
-        .{ &.{ 1, 0, 2, 0, -5, 0, 0 }, "Pole-Zero Analysis (2 of 3 poles are not found)", 1 },
-        .{ &.{ 0, 0, 250, 0 }, "Pole-Zero Analysis (250 of 250 poles are not found)", 0 },
-        .{ &.{ 0, 1, 0, -1, -5, 0, 0 }, "Pole-Zero Analysis (the zeros are in doubt: the determinant does not agree with them)", 1 },
-        .{ &.{ 0, 0, 0, 0 }, "Pole-Zero Analysis", 0 },
+        .{ &(.{ -1, 0, 0, 0 } ++ none), "Pole-Zero Analysis (the poles are not found: their search does not converge)", 0 },
+        .{ &(.{ 1, 1, 0, 0 } ++ .{ -1, 0, 0, 0 } ++ .{ -5, 0, 0 }), "Pole-Zero Analysis (the zeros are not found: their search does not converge)", 1 },
+        .{ &(.{ 1, 3, 1e6, 1e8 } ++ none ++ .{ -5, 0, 0 }), "Pole-Zero Analysis (1 poles are given and 3 are counted: they differ between 1e6 and 1e8 rad/s)", 1 },
+        .{ &(.{ 0, 250, 0, 1e9 } ++ none), "Pole-Zero Analysis (0 poles are given and 250 are counted: they differ between 0e0 and 1e9 rad/s)", 0 },
+        .{ &(none ++ .{ 1, 0, 0, 1e3 } ++ .{ -5, 0, 0 }), "Pole-Zero Analysis (1 zeros are given and 0 are counted: they differ between 0e0 and 1e3 rad/s)", 1 },
+        .{ &(none ++ none), "Pole-Zero Analysis", 0 },
         .{ &.{}, "Pole-Zero Analysis", 0 },
     }) |case| {
         const result = try pz.publish(arena.allocator(), &circuit, .{ .source = .from(0), .output = .from(1) }, case[0], &.{});
@@ -430,7 +433,7 @@ test "in a closed loop of 250 stages every pole is given, four equal ones and a 
             try testing.expect(loop.line == null and err == error.Failed);
             continue;
         };
-        const told = std.mem.find(u8, got.plotname, "poles are not found") != null or std.mem.find(u8, got.plotname, "poles are in doubt") != null;
+        const told = std.mem.find(u8, got.plotname, "250 are counted") != null;
         try testing.expectEqual(loop.line == null, told);
         const line = loop.line orelse continue;
         // All alike: the gates stand at 0.5 + u with u + 0.1 u^2 = 0.5, and a stage passes 0.2 u.

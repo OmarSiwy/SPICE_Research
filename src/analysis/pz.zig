@@ -80,11 +80,16 @@ pub const Params = struct {
     around: f64 = 0,
 };
 
-/// In the place of a count of poles or zeros whose search does not converge, and of how many are missing where nothing tells.
+/// The roots in doubt that a plot's name names.
+const doubted_max = 8;
+
+/// In the place of the number of poles or zeros whose search does not converge.
 const unsettled = -1;
 
-/// What stands before the roots in a waveform: two counts, and how many of each are missing.
-const head = 4;
+/// What stands before the roots in a waveform, of the poles and of the zeros: how many are given, how many there are, and the sizes between
+/// which the two differ, the larger 0 where they do not.
+const Head = extern struct { given: f64 = 0, counted: f64 = 0, least: f64 = 0, most: f64 = 0 };
+const head = 2 * @divExact(@sizeOf(Head), @sizeOf(f64));
 
 /// A complex number.
 const Complex = std.math.Complex(f64);
@@ -96,8 +101,7 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 
 /// Runs one lane batch of pole-zero analyses on `technique`: lane `l` is
 /// session row `lanes.rows[l]` at its row of `table`. Writes into that
-/// row's waveform the count of poles, the count of zeros, how many of each are
-/// counted and not found, then each pole and each zero as a real and an imaginary part and whether it is in doubt. The poles stand whatever
+/// row's waveform a `Head` of the poles and one of the zeros, then each pole and each zero as a real and an imaginary part and whether it is in doubt. The poles stand whatever
 /// the zeros do: a zeros' pencil that is singular is a transfer function
 /// that vanishes for every `s`, which has no zeros, and one whose iteration
 /// does not converge, or that finds none of those there are, fails the lane with its poles written. A lane whose poles'
@@ -140,29 +144,33 @@ pub fn run(
 /// Asserts the counts `run` wrote.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     _ = names;
-    const counts: [4]f64 = if (points.len == 0) @splat(0) else points[0..4].*;
-    const poles: usize = @intFromFloat(@max(0, counts[0]));
-    const zeros: usize = @intFromFloat(@max(0, counts[1]));
-    const kinds = [_][]const u8{ "poles", "zeros" };
+    const heads: [2]Head = if (points.len == 0) @splat(.{}) else @as(*const [2]Head, @ptrCast(points[0..head])).*;
+    const poles: usize = @intFromFloat(@max(0, heads[0].given));
+    const zeros: usize = @intFromFloat(@max(0, heads[1].given));
     var missed: std.ArrayList(u8) = .empty;
-    for (counts[0..2], counts[2..], kinds) |given, lost, what| {
-        if (given < 0) try missed.print(arena, " (the {s} are not found: their search does not converge)", .{what});
-        if (lost < 0) try missed.print(arena, " (the {s} are in doubt: the determinant does not agree with them)", .{what});
-        if (lost > 0) try missed.print(arena, " ({d} of {d} {s} are not found)", .{ lost, given + lost, what });
+    for (heads, [_][]const u8{ "poles", "zeros" }) |own, what| {
+        if (own.given < 0) try missed.print(arena, " (the {s} are not found: their search does not converge)", .{what});
+        if (own.most == 0) continue;
+        if (params.nearest == null) try missed.print(arena, " ({d} {s} are given and {d} are counted: they differ", .{ own.given, what, own.counted }) else try missed.print(arena, " (the {s} may not be all", .{what});
+        try missed.print(arena, " between {e:.0} and {e:.0} rad/s)", .{ own.least, own.most });
     }
     if (poles + zeros == 0) return .{ .plotname = try std.mem.concat(arena, u8, &.{ "Pole-Zero Analysis", missed.items }), .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
-    assert(poles <= circuit.unknown_count);
+    _ = circuit;
     assert(points.len == head + 3 * (poles + zeros));
     const varnames = try arena.alloc([]const u8, poles + zeros);
     for (varnames[0..poles], 1..) |*varname, k| varname.* = try std.fmt.allocPrint(arena, "pole({d})", .{k});
     for (varnames[poles..], 1..) |*varname, k| varname.* = try std.fmt.allocPrint(arena, "zero({d})", .{k});
     const data = try arena.alloc(f64, 2 * (poles + zeros));
     var doubts: std.ArrayList(u8) = .empty;
+    var doubted: usize = 0;
     for (varnames, 0..) |varname, k| {
         const root = points[head + 3 * k ..][0..3];
         data[2 * k ..][0..2].* = root[0..2].*;
-        if (root[2] != 0) try doubts.print(arena, "{s}{s}", .{ if (doubts.items.len == 0) " (in doubt, for rounding may have made them: " else ", ", varname });
+        if (root[2] == 0) continue;
+        if (doubted < doubted_max) try doubts.print(arena, "{s}{s}", .{ if (doubted == 0) " (in doubt, for rounding may have made them: " else ", ", varname });
+        doubted += 1;
     }
+    if (doubted > doubted_max) try doubts.print(arena, " and {d} more", .{doubted - doubted_max});
     if (doubts.items.len > 0) try doubts.append(arena, ')');
     try doubts.appendSlice(arena, missed.items);
     const plotname = if (params.nearest == null) try std.fmt.allocPrint(arena, "Pole-Zero Analysis{s}", .{doubts.items}) else try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} poles and {d} zeros nearest {d} rad/s){s}", .{ poles, zeros, params.around, doubts.items });
@@ -198,7 +206,9 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
     } else context.pool.run(2, &searches, Searches.half);
     defer for (searches.found) |found| if (found) |seen| gpa.free(seen.roots) else |_| {};
     const first = points.items.len;
-    try points.appendSlice(gpa, &@as([head]f64, @splat(0)));
+    try points.appendNTimes(gpa, 0, head);
+    var heads: [2]Head = @splat(.{});
+    defer points.items[first..][0..head].* = @as(*const [head]f64, @ptrCast(&heads)).*;
     var some = true;
     for (searches.found, 0..) |found, which| {
         const seen = found catch |err| switch (err) {
@@ -208,14 +218,14 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
                 if (which == 1 and err == error.SingularPencil) return true;
                 // The poles' is regular where a point was found: its conductances were solved, or with an island's charges in
                 // the place of what they lack (DECISIONS C18).
-                points.items[first + which] = unsettled;
+                heads[which].given = unsettled;
                 return false;
             },
         };
-        points.items[first + which] = @floatFromInt(seen.roots.len);
-        points.items[first + 2 + which] = if (seen.missing == pencil.Found.unknown) unsettled else @floatFromInt(seen.missing);
+        heads[which] = .{ .given = @floatFromInt(seen.roots.len), .counted = @floatFromInt(seen.counted) };
+        if (seen.apart) |apart| heads[which].least, heads[which].most = apart;
         // None of those there are is no answer.
-        some = some and (seen.roots.len > 0 or seen.missing == 0);
+        some = some and (seen.roots.len > 0 or seen.apart == null);
         for (seen.roots) |root| try points.appendSlice(gpa, &.{ root.s.re, root.s.im, @floatFromInt(@intFromBool(root.doubtful)) });
     }
     return some;

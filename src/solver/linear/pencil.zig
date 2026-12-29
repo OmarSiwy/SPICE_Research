@@ -17,7 +17,7 @@
 //! - `pub const Pencil = struct`: the matrices, by column.
 //! - `pub const Settings = struct`: how many, nearest what.
 //! - `pub const Error`: why no eigenvalues came out.
-//! - `pub const Found`: the eigenvalues, and how many are missing.
+//! - `pub const Found`: the eigenvalues, how many are counted, and where the two differ.
 //! - `pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.Pool, width: exec.Width) Error!Found`
 
 const std = @import("std");
@@ -56,7 +56,7 @@ pub const Error = Allocator.Error || error{
     NoConvergence,
 };
 
-/// The eigenvalues, and how many of those asked for were counted and not found.
+/// The eigenvalues, how many there are where all are asked for, and where the two differ.
 pub const Found = sparse_eigen.Found;
 
 /// The pencil's structure without its empty entries, its rows renamed to
@@ -121,25 +121,33 @@ pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.P
     defer cut.deinit();
     var found: std.ArrayList(Root) = .empty;
     defer found.deinit(gpa);
-    var missing: u32 = 0;
+    var counted: usize = 0;
+    var apart: ?[2]f64 = null;
     const place = try gpa.alloc(u32, cut.pattern.unknownCount());
     defer gpa.free(place);
     for (0..cut.blocks.count()) |block| {
         const unknowns = cut.blocks.unknownsOf(@intCast(block));
         for (unknowns, 0..) |unknown, at| place[unknown] = @intCast(at);
+        const before = found.items.len;
         if (unknowns.len == 1) {
             for (cut.pattern.column_starts[unknowns[0]]..cut.pattern.column_starts[unknowns[0] + 1]) |entry| {
                 if (cut.pattern.row_of[entry].index() == unknowns[0] and cut.b[entry] != 0) try found.append(gpa, .{ .s = .init(-cut.a[entry] / cut.b[entry], 0) });
             }
         } else if (unknowns.len <= @as(usize, if (settings.wanted < unknowns.len) dense_max else dense_eigen.unknowns_max)) {
             try denseBlock(gpa, cut, unknowns, @intCast(block), place, &found);
-        } else missing +|= try sparseBlock(gpa, cut, unknowns, @intCast(block), place, settings, &found, pool, width);
+        } else {
+            const seen = try sparseBlock(gpa, cut, unknowns, @intCast(block), place, settings, &found, pool, width);
+            counted += seen.counted;
+            if (seen.apart) |own| apart = if (apart) |all| .{ @min(all[0], own[0]), @max(all[1], own[1]) } else own;
+            continue;
+        }
+        counted += found.items.len - before;
     }
     std.mem.sort(Root, found.items, settings.around, nearer);
     var count: usize = @min(found.items.len, settings.wanted);
     // A pair stands together, its lower half first.
     if (count < found.items.len and found.items[count - 1].s.im < 0 and found.items[count].s.im == -found.items[count - 1].s.im) count += 1;
-    return .{ .roots = try gpa.dupe(Root, found.items[0..count]), .missing = missing };
+    return .{ .roots = try gpa.dupe(Root, found.items[0..count]), .counted = counted, .apart = apart };
 }
 
 // ---- private ----
@@ -186,8 +194,8 @@ fn denseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place
     found.items.len += count;
 }
 
-/// Appends the eigenvalues of `block`, all or as many as are wanted nearest the point; how many of them are missing.
-fn sparseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place: []const u32, settings: Settings, found: *std.ArrayList(Root), pool: *exec.Pool, width: exec.Width) Error!u32 {
+/// Appends the eigenvalues of `block`, all or as many as are wanted nearest the point, and tells what was counted; its own list is freed.
+fn sparseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place: []const u32, settings: Settings, found: *std.ArrayList(Root), pool: *exec.Pool, width: exec.Width) Error!Found {
     var memory: std.heap.ArenaAllocator = .init(gpa);
     defer memory.deinit();
     const arena = memory.allocator();
@@ -217,7 +225,7 @@ fn sparseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, plac
     const seen = try sparse_eigen.every(gpa, .{ .pattern = pattern, .a = a[0..count], .b = b[0..count], .pivoting = settings.pivoting, .width = width }, settings.wanted, pool);
     defer gpa.free(seen.roots);
     for (seen.roots) |root| try found.append(gpa, .{ .s = root.s.add(.init(settings.around, 0)), .doubtful = root.doubtful });
-    return seen.missing;
+    return .{ .roots = &.{}, .counted = seen.counted, .apart = seen.apart };
 }
 
 /// Nearer to `around` first; a pair's halves together, the lower first.
