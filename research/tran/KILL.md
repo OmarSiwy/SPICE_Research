@@ -89,3 +89,18 @@ fetches from memory, at 0.34 instructions a cycle, on rings the columns to and f
   By the clock, over today's rule as it stands, one core: 0.88, 0.93, 0.88, 0.88, 0.88, 0.88, 0.91, 0.95 on eight circuits (`logs/wake-clock.txt`). Where the grid moves, by 40 pairs over no replay at all, ten circuits: rms 1.0001 on the mean and 1.0035 at most for the floor, 1.0003 and 1.0037 with the ground row (`logs/wake-pairs.txt`).
   *These pairs were first run with the early end, 1.0003 and 1.0037, and my report to the lead said they had not been. Run again without it the same evening; the log is the second run's.*
 - *A figure above put right:* awake in an iteration are 10% of the FinFETs on the chains and 21 to 43% elsewhere, by the evaluations of whole runs; the 12 and 26 to 58 were read off the first iterations.
+
+## 8. `cmg-sides`: a circuit that begins undecided, sixteen starts (29 December 2026, the lead's test; the line stands here before the run)
+
+**Why.** Of 226 circuits of FinFETs held against their own grid, 18 have an added error over its limit with replay. Five are over by at most 2.1 uV, where nothing moves (accepted by the lead for four; the fifth, `hot_chain_analog`, I had counted among the others by mistake).
+Thirteen were explained after they were seen: cells or latches that begin between their two states multiply any error. An explanation found afterwards is no line, and thirteen single tosses decide nothing.
+
+**The circuits,** all thirteen: `slvt_`, `cold_`, `example_` and `long_sense_amp_column`; `lvt_` and `slvt_sampler_1k`; `hot_v_sram_0v8`, `slvt_v_sram_0v8`, `lvt_w_sram_1v1`, `hot_w_sram_1v1`, `hot_u_sram_500`, `fin_u_sram_500`, `hot_sram_1k`.
+**The starts,** sixteen each (`sides.py`): the deck's operating point, every node that no source holds moved by up to 1 uV, evenly drawn, seed `"<circuit> <start>"`, starts 1 to 16; the same numbers for every run of a start, none of which solves an operating point.
+**The runs:** the careful one (tolerances a ten-thousandth), ngspice's point, today's updated point, replay (`bypass=budget`), and as control a run at a hundredth.
+**What is counted:** the cells (`q`, `qb` or `q`, `n`; a sense amplifier's `s`, `t`) whose difference has another sign than the careful run's at the end of the run, or at the first point at which all the careful run's cells are over half the supply apart: a comparator's latch is overwritten by the clock, so its end alone would show nothing.
+
+**The line.** (a) Replay's share of wrong cells is above that of ngspice's point by at most two standard errors, over all circuits together; a start is one draw, for its cells hang together. The same with every circuit weighing alike, for a column of 2,048 cells would outvote the rest: both have to hold.
+(b) No circuit has replay wrong, in one cell or more, in at least 12 of 16 starts where ngspice's point is wrong in at most 4.
+Held: replay for FinFETs goes in as it is. Missed: the kind is named and shut out, or the rule is thought through again.
+Tried before this line was committed: the operating point of `hot_u_sram_500`, to learn the cells' names; the script on two circuits that are not of the thirteen, `lvt_sram_100` and `hot_sampler_1k`, four starts each, no cell wrong in any run; no start of the thirteen.
