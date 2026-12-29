@@ -404,7 +404,7 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### rep-wires Small wires merged until a layout folds again: DISCARDED
 
-- **What it is.** Wires under a limit are merged, then [rep-fold](04a-steps-and-skipping.md#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many) is asked again.
+- **What it is.** Wires under a limit are merged, then [rep-fold](04a-steps-and-skipping.md#rep-fold-a-circuit-folded-by-its-symmetry-taken) is asked again.
 - **Reasoning.** A layout does not fold because its cells differ in what they are joined to, not in their wires alone. With every wire merged and every value rounded to 5%, `digital_pll` has 1.09 times fewer classes than elements and `caravel_clocking` 1.15.
 - **Where it folds it is wrong.** `sampler_10k` folds 296 times once its wires of 10 to 20 ohm are gone, 16.8 mV rms off; a converter with 0.5 ohm of ground wire 45 times, 79 mV rms off, for the drop along that wire is its error. The two layouts lie 0.35 to 3.4 mV rms off with wires under 5 ohm merged, against 0.01 and 0.58 mV that the engine is off today.
 - **Bounds from the literature do not help.** Approximate differential equivalence (Cardelli and others, 2018, read) gives a guaranteed bound for polynomial equations; it was shown on a linear tree of resistors and capacitors with a tolerance of 0.01%, explains "perturbations up to ca 0.1% at best", took 474 s for a tree of depth 7 and passed three hours at depth 8. Clustering with an

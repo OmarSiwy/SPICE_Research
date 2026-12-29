@@ -1660,15 +1660,15 @@
    "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "typed.unlike.sp": {
-   "instructions": 357231371,
-   "memory": 34.98828125,
-   "faults": 8701,
+   "instructions": 359353372,
+   "memory": 35.1953125,
+   "faults": 8696,
    "counts": {
     "prints": "fc1614b18fff",
     "exit": 0
    },
    "answers": "b21bf2fac4b7",
-   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
+   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the look for equal parts before a run (FO1), the same answers, by batch-121"
   },
   "typed.digital_pll.tran": {
    "instructions": 9844731380,
@@ -1702,6 +1702,17 @@
    },
    "answers": "dd6a4c620cdb",
    "expected": "new with batch-120: transistors of SkyWater's kit with a size each, no loop grows with the pairs of cards (UC1)"
+  },
+  "typed.logic_10k_awake.tran, folded": {
+   "instructions": 359156172,
+   "memory": 27.44140625,
+   "faults": 6752,
+   "counts": {
+    "prints": "a518f84953ba",
+    "exit": 0
+   },
+   "answers": "973e57a88749",
+   "expected": "new with batch-121: equal parts run once (FO1)"
   }
  }
 }
