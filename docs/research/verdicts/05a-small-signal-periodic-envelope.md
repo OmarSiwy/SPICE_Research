@@ -412,7 +412,10 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Independent.** What is left is one stage of one lane; the copies by row: cores. On a card one launch over a 65th of the points.
 - **Evidence.** measured, `research/balance-next/logs/cd-once-known.txt`, with hb-known; `HB_ONCE=1`.
 
-### hb-known The check of a period begun at the wave that was found: TAKEN (build now)
+### hb-known The check of a period begun at the wave that was found: TAKEN, begun by the run's own points
+
+**2026-12-29, built in another form** (DECISIONS P24), **for the wave makes the check agree with what it is to judge.** The lead asked it: where a step has several solutions, Newton begun at the found wave stays on the wave's. The 64 decks have no such circuit. Of 8,000 bistable circuits drawn at random main warns of 1,850, and the form below is silent on 7 of them.
+So a step begins at the point that the run's own last points foretell, as many of them, up to six, as would have foretold the last one best. That is silent on none of 3,655 in two samples, and takes 80 iterations on the amplifiers where the wave takes 71 and today's way 194. `research/balance-next/fooled.py`, `logs/g-fooled.txt`; the trial with every form: `guesses.patch`.
 
 - **What it is.** P15 runs the found period in time, each step's Newton from the last point: 2.9 iterations a step. The wave is known: begin at it, moved by how far the last point stood off it, and let the first iteration be the last where it is within the tolerance. The second look, of 1,024 steps, begins on the line through the last two points, for there the wave has already failed.
 - **Measured.** The same bytes and the same warnings on 64 decks and `kept.py`'s 50 answers. The check's evaluations 0.37 on the suite's amplifiers, 0.44 to 0.76 on most other driven circuits, 0.99 to 1.04 on BSIM4 switches, 0.66 on the median of the 64, where 14 linear decks have no check and count as 1: **its line of 0.6 is missed.** With hb-once 0.71 of all evaluations on the median and never more than today; instructions 0.97, 0.80 on the amplifiers. 100,000 devices with hb-once and hb-order: 4.50 to 3.18 s.
