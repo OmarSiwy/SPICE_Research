@@ -1,0 +1,220 @@
+diff --git a/src/core/root.zig b/src/core/root.zig
+index ede8e91d..a646df60 100644
+--- a/src/core/root.zig
++++ b/src/core/root.zig
+@@ -30,6 +30,8 @@ pub const lanes = @import("lanes.zig");
+ pub const pattern = @import("pattern.zig");
+ /// The float types a plan may pick for a preconditioner.
+ pub const precision = @import("precision.zig");
++/// A trial's switches.
++pub const trial = @import("trial.zig");
+ /// Requirement codes R1 to R11 and the check that a combination meets them.
+ pub const requirements = @import("requirements.zig");
+ /// The immutable circuit and its in-memory builder.
+diff --git a/src/core/trial.zig b/src/core/trial.zig
+new file mode 100644
+index 00000000..b69ec7a2
+--- /dev/null
++++ b/src/core/trial.zig
+@@ -0,0 +1,13 @@
++//! A trial's switches from the environment. Never merged: `research/quick-start/trial.patch`.
++const std = @import("std");
++
++/// The number `name` holds in the environment, or `otherwise`.
++pub fn number(name: [*:0]const u8, otherwise: f64) f64 {
++    const text = std.c.getenv(name) orelse return otherwise;
++    return std.fmt.parseFloat(f64, std.mem.span(text)) catch otherwise;
++}
++
++/// Whether `name` stands in the environment.
++pub fn set(name: [*:0]const u8) bool {
++    return std.c.getenv(name) != null;
++}
+diff --git a/src/operating_point/root.zig b/src/operating_point/root.zig
+index b2df1aef..1bffcf30 100644
+--- a/src/operating_point/root.zig
++++ b/src/operating_point/root.zig
+@@ -402,6 +402,7 @@ pub fn Batch(comptime T: type) type {
+             const iterating: u64 = std.mem.countScalar(newton.Verdict, batch.state.verdicts, .active);
+             assembly.limitedLanes(context.circuit, context.layout, &batch.stage, batch.state.limited);
+             if (batch.ladder.isLast(0)) try batch.acceptRounding(gpa, context);
++            if (core.trial.set("QS_TRACE")) batch.tell(context);
+             newton.accept(&batch.state, unknowns, batch.step, context.system.voltage, optionsOf(context), context.pool, context.width);
+             try batch.refuseUnbalanced(gpa, context);
+             if (batch.ladder.advance(&batch.state, unknowns)) batch.reseed(context);
+@@ -432,6 +433,9 @@ pub fn Batch(comptime T: type) type {
+             try late.climb(T, gpa, context, batch);
+             batch.nameSmallPivots(context);
+             assert(!batch.state.running());
++            if (core.trial.set("QS_TRACE")) std.debug.print("QS end {t} {?t} undecided={d} {any}\n", .{ context.initialiser, batch.ladder.records[0].converged_on, batch.ladder.records[0].undecided.cells, batch.ladder.records[0].iterations.values });
++            if (core.trial.set("QS_POINT")) for (batch.x[0..context.system.unknown_count], context.system.voltage, 0..) |value, is, unknown| std.debug.print("QP {d} {d} {e}\n", .{ unknown, @intFromBool(is), value });
++            if (core.trial.set("QS_OP")) std.process.exit(0);
+         }
+ 
+         /// Solves the one lane of the batch at `next`, a sweep's next
+@@ -561,6 +565,30 @@ pub fn Batch(comptime T: type) type {
+ 
+         // ---- private ----
+ 
++        fn tell(batch: *Self, context: Context(T)) void {
++            if (batch.lane_count != 1) return;
++            const n = context.system.unknown_count;
++            var most: f64 = 0;
++            var where: usize = 0;
++            var top: f64 = 0;
++            var refusing: usize = 0;
++            var moving: [3]usize = @splat(0);
++            for (batch.x[0..n], batch.step[0..n], context.system.voltage, 0..) |x, by, is, unknown| {
++                if (is and (@abs(by) > most or std.math.isNan(by))) {
++                    most = @abs(by);
++                    where = unknown;
++                }
++                if (is) top = @max(top, @abs(x));
++                const floor = if (is) context.accuracy.vntol else context.accuracy.abstol;
++                refusing += @intFromBool(!(@abs(by) <= context.accuracy.reltol * @max(@abs(x), @abs(x + by)) + floor));
++                if (is) for (&moving, [3]f64{ 1e-3, 2e-2, 0.3 }) |*count, bound| {
++                    count.* += @intFromBool(!(@abs(by) <= bound));
++                };
++            }
++            const ladder = &batch.ladder;
++            std.debug.print("QS {t} g={e:.3} s={d:.6} it={d} limited={} singular={} step={e:.3}@{d} x={e:.3} refusing={d}/{d} moving={d},{d},{d}\n", .{ ladder.phases[0], ladder.diagonal[0] + ladder.device_gmin[0], ladder.scale[0], batch.state.iterations[0], batch.state.limited[0], batch.numeric.singular()[0], most, where, top, refusing, n, moving[0], moving[1], moving[2] });
++        }
++
+         /// `waveGraph` where the context's system is of the whole matrix and `planes` are its.
+         fn graphOn(batch: *Self, gpa: Allocator, context: Context(T), planes: *T.Planes) Allocator.Error!?Graph {
+             if (batch.isPlain()) return Graph.init(T, gpa, batch.passOf(context, planes));
+@@ -690,6 +718,7 @@ pub fn Batch(comptime T: type) type {
+             defer if (own) |*built| built.deinit(gpa);
+             if (context.graph orelse if (own) |*built| built else null) |graph| {
+                 batch.census = try waves.start(T, gpa, graph, batch.passOf(whole, given));
++                if (core.trial.set("QS_TRACE")) std.debug.print("QS waves {any}\n", .{batch.census});
+                 for (batch.state.limits, 0..) |*limit, lane| limit.* = batch.ladder.nearStart(lane) orelse limit.*;
+                 assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+             } else assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+diff --git a/src/operating_point/wave_graph.zig b/src/operating_point/wave_graph.zig
+index 42f9b7a1..46ff53e5 100644
+--- a/src/operating_point/wave_graph.zig
++++ b/src/operating_point/wave_graph.zig
+@@ -47,6 +47,10 @@ const Pattern = core.pattern.Pattern;
+ /// The largest component the pass solves densely.
+ pub const block_max = 64;
+ 
++/// What an insulated gate lets through moves with no volt by over this share of the greatest slope among the transistors of its batch, nor
++/// is it over this share of their greatest current: 1e-7 for ASAP7's FinFETs, up to 1e-3 for a planar transistor with 1.8 nm of oxide.
++const leak_max = 2e-3;
++
+ /// A row, slot, position or component that names nothing.
+ pub const none = std.math.maxInt(u32);
+ 
+@@ -84,13 +88,25 @@ pub const Graph = struct {
+     /// The graph of `pass`'s circuit as built: `pass` is one lane with no
+     /// instance field of its own, and its source values are not read. Evaluates every
+     /// iteration instance twice and leaves the devices' previous points at
+-    /// the last probe; the iterate `pass.x` is not touched. Null when P4 has
+-    /// nothing to offer: no zero-free diagonal (a node with no DC path), or
++    /// the last probe; the iterate `pass.x` is not touched. What an insulated gate lets
++    /// through ties nothing, or a chain would be one component; but where it is all that
++    /// holds some node, which has no diagonal without it, the graph is made with it.
++    /// Null when P4 has nothing to offer: no zero-free diagonal (a node with no DC path), or
+     /// one component past `block_max` that holds over half the unknowns
+     /// (its registered kill line). Caller owns the result and must `deinit`
+     /// it with `gpa`, which scratch comes from too.
+     /// Asserts one lane and the sizes of the planes.
+     pub fn init(comptime T: type, gpa: Allocator, pass: Pass(T)) Allocator.Error!?Graph {
++        return for ([_]bool{ true, false }) |insulates| {
++            break ordered(T, gpa, pass, insulates) catch |failure| switch (failure) {
++                error.OutOfMemory => return error.OutOfMemory,
++                error.StructurallySingular => continue,
++            };
++        } else null;
++    }
++
++    /// `init` with or without what insulated gates let through. `StructurallySingular` where its order may be found with it.
++    fn ordered(comptime T: type, gpa: Allocator, pass: Pass(T), insulates: bool) (Allocator.Error || solver.nonlinear.wave_order.Error)!?Graph {
+         const n: usize = pass.system.unknown_count;
+         const pattern = pass.system.conductance.pattern;
+         assert(pass.stage.lane_count == 1);
+@@ -106,7 +122,7 @@ pub const Graph = struct {
+         const live = flags[pattern.slotCount()..];
+         var supplies: Supplies = try .init(gpa, pass.circuit);
+         errdefer supplies.deinit(gpa);
+-        try probed(T, gpa, pass, &supplies, dc, live);
++        const leaves_out = try probed(T, gpa, pass, &supplies, dc, live, insulates);
+ 
+         const site = pass.site;
+         const built = probe.begin(site.io, site.ledger);
+@@ -127,11 +143,13 @@ pub const Graph = struct {
+         var waves = Waves.init(gpa, pattern, dc) catch |failure| switch (failure) {
+             error.OutOfMemory => return error.OutOfMemory,
+             error.StructurallySingular => {
++                if (leaves_out) return error.StructurallySingular;
+                 supplies.deinit(gpa);
+                 return null;
+             },
+         };
+         errdefer waves.deinit(gpa);
++        if (core.trial.set("QS_TRACE")) std.debug.print("QS graph largest={d} of {d} insulates={} leaves_out={}\n", .{ waves.largest, n, insulates, leaves_out });
+         if (waves.largest > block_max and 2 * @as(usize, waves.largest) > n) {
+             waves.deinit(gpa);
+             supplies.deinit(gpa);
+@@ -344,8 +362,9 @@ pub fn Pass(comptime T: type) type {
+ /// a MOS has no drain voltage and so no transconductance either, and a
+ /// probe there would cut every gate's edge. Flags in `dc` and `live` what
+ /// was nonzero, and frees from `supplies` the nodes their nets do not hold;
+-/// one freed at the first probe is spread at the second.
+-fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, dc: []bool, live: []bool) Allocator.Error!void {
++/// one freed at the first probe is spread at the second. Returns whether
++/// `insulates` left something out.
++fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, dc: []bool, live: []bool, insulates: bool) Allocator.Error!bool {
+     const n: usize = pass.system.unknown_count;
+     const volts = pass.circuit.voltage_sources.volts;
+     @memset(dc, false);
+@@ -355,6 +374,7 @@ fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies,
+     var span: f64 = 0;
+     for (volts) |value| span = @max(span, @abs(value));
+     if (span == 0) span = 1;
++    var leaves_out = false;
+     for ([_]bool{ false, true }) |mirrored| {
+         for (point[0..n], 0..) |*value, unknown| {
+             const spread = probeFraction(unknown);
+@@ -364,6 +384,7 @@ fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies,
+         supplies.write(pass.circuit, volts, 1, point);
+         assembly.seedLimits(pass.circuit, pass.layout, pass.stage, point, pass.pool);
+         assembly.linearize(.iteration, pass.circuit, pass.layout, pass.stage, point, pass.pool, pass.width, pass.site);
++        if (insulates) leaves_out = insulate(pass.circuit, pass.layout, pass.stage) or leaves_out;
+         // Read whole, the held nodes' rows and columns too.
+         const pulled = probe.begin(pass.site.io, pass.site.ledger);
+         T.restingJacobian(pass.system, pass.stage.*, pass.planes);
+@@ -372,6 +393,32 @@ fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies,
+         for (pass.system.currents.iteration.terms, live) |term, *flag| flag.* = flag.* or pass.stage.cells[term.cell] != 0;
+         supplies.release(pass.system.conductance.pattern, pass.planes.jacobian);
+     }
++    return leaves_out;
++}
++
++/// Zeroes in the cells of a stage of one lane what insulated gates let through: of each batch with a gate, the currents and the partials that are
++/// nowhere over `leak_max` of the batch's greatest. The pass reads them so, or as an evaluation left them: a start is off by the leak. Returns whether any was.
++// ponytail: a batch of one transistor that is shut at a probe keeps its leak there, and so its tie; ask its model for the gate if such circuits ever climb.
++fn insulate(circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage) bool {
++    assert(stage.lane_count == 1);
++    var found = false;
++    for (circuit.batches, layout.offsets, layout.staged) |batch, offsets, staged| {
++        if (!device.gated(batch)) continue;
++        for ([_]device.abi.Plane{ .f, .g }) |plane| {
++            var greatest: f64 = 0;
++            for ([_]bool{ false, true }) |judges| for (staged.outputs, 0..) |output, at| {
++                if (output.plane != plane) continue;
++                const cells = device.staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(at), 1);
++                var largest: f64 = 0;
++                for (cells) |value| largest = @max(largest, @abs(value));
++                greatest = @max(greatest, largest);
++                if (!judges or largest == 0 or largest > leak_max * greatest) continue;
++                @memset(cells, 0);
++                found = true;
++            };
++        }
++    }
++    return found;
+ }
+ 
+ /// `entry`'s name in the block whose boundary starts at `first`; an unknown

@@ -1,0 +1,32 @@
+# Kill lines of `research/quick-start`, each committed before the runs that decide and never edited
+
+Engine: batch-126 (6b4a3a2d), Ryzen 9 3950X, instructions of one thread, nothing folded. Tools: `pairs.py` (operating points two ways), `whole.py` (whole runs), `kinds.py` (the campaign's circuits on other transistors), `trace.patch` (what a build says of its operating point; it stays a patch).
+
+## What was counted before (29 December 2026)
+
+The paper's 4,000 FinFETs: 251 iterations at rest, 5 of plain Newton and 246 of `gmin` stepping, 150 of these on three rungs that fail at their 50. ngspice 47 on the same model: 472, by dynamic `gmin` too.
+Plain Newton has nothing to start from. The wave-order start (P4) solves components of up to 64 unknowns; ASAP7's gates tunnel (`igcmod=1`), so each gate's row reads its drain, by 1e-8 of what the drain reads the gate by, and a chain of 125 stages is one component. Newton then begins at zero, its update grows by a stage's gain at each stage, and the third matrix holds 1e109 V.
+
+## 1. `gate-leak`: what an insulated gate lets through does not order the start (29 December 2026)
+
+**The change** (`src/operating_point/wave_graph.zig`): at the two probes, the current and the partials of a gated transistor's terminal whose current is nowhere in its batch over 2e-3 of the batch's greatest are left out of the graph. Newton judges the whole circuit as before. Where a node has nothing else to hold it, the graph is made with them.
+*Dropped on the way, `ties.patch`:* entries under 1e-8, 1e-7 and 1e-6 of their row left out of a component that is too large. It does the same for ASAP7, but a planar gate under 1.8 nm lets 4e-4 of the current through and stays tied, and at 1e-6 it cuts stacks that matter (`logic_1k` with wires: 178 iterations for 2).
+
+**Looked at while it was made,** so that they decide nothing by themselves: the coverage table's 157 decks, the 79 of them with BSIM4 alone as FinFETs, on PSP103's defaults and with BSIM4's tunnelling on (`kinds.py`), the paper's two chains.
+
+**The line.**
+1. The paper's chains (`asap7_500`, `asap7_2000`): at most **0.75** of the whole run's instructions.
+2. Every deck that has an operating point has one, in all sets below. One that needs a later rung than today is named.
+3. *The same state.* No node of any circuit stands over a tenth of its largest voltage from today's, but in cells that today's point leaves undecided (C15's count). Those are judged so: today's point, every node that no source holds moved by up to 1 uV, and by up to 1 nV, sixteen seeds each, followed in time by a careful run with every source still. A cell that at least 15 of the 16 starts of a push decide alike must be decided so by the new point; and from the new point itself no node moves by over 1 mV in 1 ns.
+4. *The point.* Its greatest distance from a careful one (`reltol` 1e-6, `vntol` 1e-9, `abstol` 1e-15), over Newton's own bound at each node, is at most 1, or at most today's.
+5. No deck takes over **1.005** of today's instructions, whole run. A deck whose count today's build itself moves by as much, when `reltol` is changed in its fifth digit, is named with both counts.
+6. BSIM4 without tunnelling, and every model that is no gated transistor, keeps the bytes of its point; a node behind a bulk's or a gate's leak may move by rounding.
+**The sets:** those above; the corpus of 1,097 netlists (0 worse); the ledger (red lines only for fewer); the kits' layouts of the coverage table; and the unseen set of section 3.
+
+## 2. `step-bound`: a voltage moves at most half the largest source an iteration where a gated transistor's model has no limiter (29 December 2026)
+
+**Why.** BSIM-CMG and PSP103 limit nothing (BSIM4 has `fetlim` and `limvds`). What the start leaves to Newton, rings, supplies with a resistance, columns of memory, climbs the ladder after a step of 1e5 V.
+The campaign's clamp (ES-DVOPT) took 17 circuits of PSP103 from 952 iterations to 167 at 1 V on 1.2 V, 333 at 0.5 V; here the bound hangs on the circuit's own sources.
+
+**The line:** 2, 3, 4 and 5 of section 1, against the build with part 1; and the iterations at rest of the circuits that climb with part 1 (`ring_1k`, `ring_10k`, `crowd`, `v_ring_0v6`, `sense_amp_column`, `sram_10k` as FinFETs; `crowd`, the rings and the samplers on PSP103) at most **0.5** of what they are, summed.
+No other model's circuit moves by a bit.
