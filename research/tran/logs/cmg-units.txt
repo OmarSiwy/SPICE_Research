@@ -47,4 +47,4 @@ DISTURBED on 4-7 (others: 507% of a core): void; work of another project: 426%; 
 
 # The added error with these kernels (added.py, 207 circuits, 203 with a verdict): over the limit are
 # by at most 2.1 uV: fin_filter_bank_1k fin_opamp_two_stage fin_tran_post_2k hot_chain_analog sram_chain_analog
-# undecided at the start: cold_u_sram_500 cold_w_sram_1v1 fin_sram_1k fin_u_sram_500 fin_w_sram_1v1 hot_sense_amp_column hot_sram_1k hot_u_sram_500 hot_v_sram_0v8 lvt_sram_1k nominal_sense_amp_column slvt_sampler_1k slvt_sense_amp_column slvt_sram_1k slvt_u_sram_500
+# undecided at the start, by the driver's own `undecided` (C15; 39 of 223 circuits have such cells, 16 of these never over): cold_u_sram_500 cold_w_sram_1v1 fin_sram_1k fin_u_sram_500 fin_w_sram_1v1 hot_sense_amp_column hot_sram_1k hot_u_sram_500 hot_v_sram_0v8 lvt_sram_1k nominal_sense_amp_column slvt_sampler_1k slvt_sense_amp_column slvt_sram_1k slvt_u_sram_500
