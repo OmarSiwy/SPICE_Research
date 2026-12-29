@@ -375,6 +375,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Counted.** Unlike clock trees 0.12 of the instructions, `logic_10k` 0.27, 61 of 156 circuits of the coverage table less, 44 of the 88 under three times ngspice among them. By the clock: `jge` 0.672, `ab_integ` 0.625, `opamp_two_stage` 0.559, `logic_10k` 0.226; `hussamp` and `latch`, which join nothing or little, 1.003 and 0.975, once two rooms had left the stack of every deck.
 - **Lesson.** The first count of what an unlike card costs looked at the kernel alone. The loops over batches were half of it.
 - **Same bits:** each lane computes with its own card's numbers, and whatever has an order still goes card by card (DECISIONS UC2).
+- **Nodes inside** (28 December 2026, DECISIONS UC3). SkyWater's cards and the bipolars had stayed apart, for a joint batch numbered its inner nodes card by card and seven places take them as one run. Numbered by batch they join: `logic_1k` with a width a transistor 0.199 of the time, `logic_10k` 0.326. There last bits move; twelve unlike decks in pairs against a careful run are no further off. It took code out, so the bytes had been bought with more code, not less.
 - **On a card.** A launch a card is dear; one over many cards would help there first.
 
 ### replay-inner Replay for a transistor with a drain and a source node inside: TAKEN

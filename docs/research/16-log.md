@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: cards whose transistors have nodes inside join as well | SkyWater's, a width a transistor: `logic_1k` 18.9 to 3.95 G instructions (ngspice 47: 14.4), `logic_10k` 26.5 to 9.19 (242); by the clock 0.199 and 0.326. Drawn decks: no layout here has areas. Last bits move there, twelve decks in pairs no further from a careful run | UC3 |
 | in: transistors of unlike cards share a vector and a batch | instructions: clock trees of 666 sizes 669 M for 5,663 and 607 alike, `logic_10k` of 9,732 sizes 3.82 G for 14.8 and 2.94 alike; 61 of 156 circuits of the coverage table less, one 0.8% more; the same bytes on 167. By the clock `jge` 0.672, `ab_integ` 0.625, `logic_10k` 0.226 | UC2, kernel-many-cards, branch `unlike-transistors` |
 | fault, on main since the inner nodes are closed: two loops over closed batches grew with the pairs of cards | `logic_10k` with SkyWater's cards, a width a transistor, 135.8 G instructions, now 26.5; ngspice 242. No deck of UC1's check had nodes inside its transistors | UC1, `typed.unlike.kit` |
 | fault, of the measuring: four circuits timed at 0.6 ms each | the program is five in one and goes by the name it is called with; a copy called `a` ended at once with status 1, which nobody read. Every timed run asks for status 0 now | the copies stand in folders |
