@@ -6,7 +6,7 @@
 //! Cites: docs/DECISIONS.md KR15 and C15; ngspice `dctrcurv.c`, a sweep's point from the one before.
 //!
 //! Contents:
-//! - `pub fn solve(comptime T: type, gpa: Allocator, context: Context(T), point: Point, start: []const f64) Allocator.Error!?Batch(T)`
+//! - `pub fn solve(comptime T: type, gpa: Allocator, context: Context(T), point: Point, start: []const f64, follows: bool) Allocator.Error!?Batch(T)`
 //! - `pub fn isAlone(comptime T: type, gpa: Allocator, context: Context(T), point: Point, found: []const f64) Allocator.Error!bool`
 
 const std = @import("std");
@@ -30,9 +30,10 @@ const look_iterations = 30;
 const look_share = 0.1;
 
 /// The one lane of a new batch at `point`, Newton begun at `start`; null where it does not end within `itl4`, or ends between
-/// two states: that point is then to be solved from nothing. The caller must `deinit` the batch with `gpa`.
+/// two states: that point is then to be solved from nothing. Not so where it `follows` the start, whose state is meant whichever
+/// it is. The caller must `deinit` the batch with `gpa`.
 /// Asserts a point that holds no node and a value for each unknown.
-pub fn solve(comptime T: type, gpa: Allocator, context: Context(T), point: Point, start: []const f64) Allocator.Error!?Batch(T) {
+pub fn solve(comptime T: type, gpa: Allocator, context: Context(T), point: Point, start: []const f64, follows: bool) Allocator.Error!?Batch(T) {
     var close = context;
     inline for (.{ "reltol", "vntol", "abstol" }) |tolerance| @field(close.accuracy, tolerance) *= nearer;
     var batch = try begun(T, gpa, close, point, start, context.accuracy.itl4);
@@ -40,7 +41,7 @@ pub fn solve(comptime T: type, gpa: Allocator, context: Context(T), point: Point
     while (batch.state.running() and !batch.ladder.moved[0]) try batch.iterate(gpa, close);
     if (batch.state.verdicts[0] == .converged) {
         try batch.judge(gpa, close, 0);
-        if (batch.ladder.records[0].undecided.cells == 0) return batch;
+        if (follows or batch.ladder.records[0].undecided.cells == 0) return batch;
     }
     batch.deinit(gpa);
     return null;

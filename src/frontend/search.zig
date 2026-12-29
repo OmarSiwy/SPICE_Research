@@ -251,8 +251,8 @@ fn Search(comptime Setup: type) type {
         const Self = @This();
 
         /// Runs the deck at each of `points`, a value a parameter; what the results measure, point by point, until the next
-        /// call. Behind each stand `beside` points a little beside it, which are run once it is and at the frequencies that its measures were
-        /// read at: 73% of a search of an op-amp was the others. Where a crossing leaves them a point is run whole (docs/DECISIONS.md KR18).
+        /// call. Behind each stand `beside` points a little beside it, which are run once it is, from its operating points and at the frequencies
+        /// that its measures were read at: 73% of a search of an op-amp was the others. Where a crossing leaves them a point is run whole (docs/DECISIONS.md KR18).
         fn tried(search: *Self, points: []const f64, beside: usize) (Error || run.Error)![]const f64 {
             _ = search.way.reset(.retain_capacity);
             const arena = search.way.allocator();
@@ -264,6 +264,8 @@ fn Search(comptime Setup: type) type {
             const steps = try arena.alloc(Pass, count);
             const stands = try arena.alloc(bool, count);
             @memset(stands, true);
+            const found = try arena.alloc(run.Points, count);
+            @memset(found, .{ .gpa = arena });
             const reads = try arena.alloc([][]const u32, count / (beside + 1));
             for (reads) |*rows| {
                 rows.* = try arena.alloc([]const u32, search.deck.outline.controls.items.len);
@@ -275,7 +277,9 @@ fn Search(comptime Setup: type) type {
                 step.trial = .{ .kinds = card.kinds, .into = measured[k * card.measures ..][0..card.measures] };
                 if (beside == 0) continue;
                 const trial = &step.trial.?;
-                if (k % (beside + 1) == 0) trial.reads = reads[k / (beside + 1)] else trial.rows, trial.stands = .{ reads[k / (beside + 1)], &stands[k] };
+                const at = k / (beside + 1);
+                trial.points = &found[k];
+                if (k % (beside + 1) == 0) trial.reads = reads[at] else trial.rows, trial.stands, trial.starts = .{ reads[at], &stands[k], &found[at * (beside + 1)] };
             }
             search.setting.at_a_time = @intCast(count);
             var group: std.ArrayList(Pass) = .empty;

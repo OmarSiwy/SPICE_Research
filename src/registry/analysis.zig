@@ -165,6 +165,9 @@ pub const Outcome = struct {
     values: []f64,
     /// Laid out as `values`: where the operating point of row `r` starts, not a number where nobody knows one. Empty for no row.
     starts: []const f64 = &.{},
+    /// Whether the operating points are those of a search, compared with each other a thousandth apart: each is held as near as one begun nearby
+    /// is (`operating_point.near`), and one that starts at another is meant to be in its state.
+    is_compared: bool = false,
     /// Whether row `r` is an operating point at which other runs of its circuit may start (`operating_point.near.isAlone`). Empty: nobody asks.
     alone: []bool = &.{},
     /// Whether row `r` met its analysis's acceptance test.

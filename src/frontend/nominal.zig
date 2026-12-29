@@ -90,11 +90,13 @@ pub const Nominal = struct {
     /// The session of `job` as it runs: beside the nominal one where that has its shape; with `leads`, and none there yet, as the nominal one.
     pub fn placed(nominal: *Nominal, job: *const Job, leads: bool) run.Session {
         var session = job.session;
+        if (job.pass.trial) |trial| session.points = trial.points;
         const under = if (nominal.kept.serves()) &nominal.kept else if (nominal.base) |base| &base.kept else {
             if (leads) session.keep = &nominal.kept;
             return session;
         };
-        if (under.holds(session)) session.beside = .{ .kept = under, .starts = if (nominal.isAt(job.pass)) nominal.kept.points else &.{} };
+        const starts: []const f64 = if (nominal.isAt(job.pass)) nominal.kept.points else if (job.pass.trial) |trial| (if (trial.starts) |known| known.values else &.{}) else &.{};
+        if (under.holds(session)) session.beside = .{ .kept = under, .starts = starts };
         return session;
     }
 
