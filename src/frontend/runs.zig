@@ -1,14 +1,13 @@
 //! The passes of a deck, run: the steps of a `.step` and the runs of an `.mc` in, the plots and tables they come to out.
-//! The passes that make up one step or one run are a group. The first group has every worker, reads every body that is
-//! called and shows what a group takes; the others go side by side, as many at once as there are workers and as fit in
-//! half the free memory, each with an equal part of the workers. What a group says and finds stands in a slot of its own,
+//! They go in groups (`groups.zig`), side by side, as many at once as there are workers and as fit in half the free memory, each with
+//! an equal part of the workers. The first shows what a group takes. Where its circuit was built before and says that others fit beside
+//! it, a worker each begin with it and stand on nobody (KR19); else it goes alone. What a group says and finds stands in a slot of its own,
 //! and the slots are put together in the deck's order: so the bytes hang on no number of workers (docs/DECISIONS.md NL27).
 //! One job leaves its pattern and tables to all others of its shape (KR14), and to the runs of a Monte Carlo the point they start at (KR15).
 //!
 //! Contents:
 //! - `pub const Setting = struct`: what the groups of a deck run with.
 //! - `pub const Told = struct`: what a group did that the next ones have to know.
-//! - `pub fn count(passes: []const Pass) u32`: how many groups may go side by side.
 //! - `pub fn aheadIn(memory: *run.Memory, passes: []const Pass) Allocator`: where the first job of `passes` may be built before they run.
 //! - `pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told`
 
@@ -19,13 +18,13 @@ const device = @import("device");
 const exec = @import("exec");
 const plan = @import("plan");
 const run = @import("run");
-const measure = @import("measure.zig");
+const groups_module = @import("groups.zig");
 const periodic = @import("periodic.zig");
 const hidden = @import("place.zig").hidden;
-const spectra = @import("spectra.zig");
 const settle = @import("settle.zig");
 const starts = @import("starts.zig");
 const Answers = @import("answers.zig").Answers;
+const Asked = groups_module.Asked;
 const Crew = @import("crew.zig").Crew;
 const Worker = @import("crew.zig").Worker;
 const Deck = @import("root.zig").Deck;
@@ -50,6 +49,8 @@ pub const Setting = struct {
     leads: bool = false,
     /// Whether the deck is read whole also for a run that is made of what was noted: so that it says of each step what it has to say.
     is_whole: bool = true,
+    /// Whether a group is a part of a step, of which nothing is asked before all its parts are there.
+    is_cut: bool = false,
     /// The workers that go from one call to the next, where the caller has several; and how many runs it has at a time in all of them, for
     /// each gets an equal part of the threads and not more because some wait for others.
     crew: ?*Crew = null,
@@ -67,14 +68,15 @@ const Slot = struct {
     notes: Notes,
     drawn: u64 = 0,
     failure: ?Error = null,
-};
 
-/// How many steps and runs `passes` are: more than so many workers have nothing to do.
-pub fn count(passes: []const Pass) u32 {
-    var groups: u32 = 1;
-    for (passes[1..], passes[0 .. passes.len - 1]) |pass, before| groups += @intFromBool(pass.step != before.step);
-    return groups;
-}
+    /// Puts what it holds behind what the groups before it gave.
+    fn give(slot: *const Slot, notes: *Notes, answers: *Answers, told: *Told) Error!void {
+        try notes.take(&slot.notes);
+        if (slot.failure) |failure| return failure;
+        try answers.take(slot.answers);
+        told.drawn += slot.drawn;
+    }
+};
 
 /// What `Deck.ahead` is built in: a run's own memory, which its pages are warm in, or the system behind it where others will
 /// stand on that job, for the second run takes the first one's memory again.
@@ -85,7 +87,7 @@ pub fn aheadIn(memory: *run.Memory, passes: []const Pass) Allocator {
 /// Runs `passes` and puts what they come to into `answers`. Returns what they all drew. Errors: the first
 /// group's, in the deck's order, that failed, with what was said up to there in `notes`.
 pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told {
-    const groups = try groupsOf(setting.arena, passes);
+    const groups = try groups_module.of(setting.arena, passes);
     const system = setting.memory.system;
     const nominals, const nominal_of = try nominal_jobs.ofGroups(system, setting.arena, groups);
     defer {
@@ -98,55 +100,59 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
         if (passes[0].draw != null) try nominals[0].stand(deck, &setting, setup) else within.leads = passes.len > 1;
     }
     if (groups.len == 1) return group(deck, within, notes, setup, passes, answers);
+    within.is_cut = groups_module.isCut(passes);
+    var asked: ?Asked = if (within.is_cut) try .read(deck, system, setting.arena, notes, passes[0]) else null;
+    defer if (asked) |*own| own.deinit();
 
     const threads = setting.pool.workerCount();
     // What one run is best given, where the caller knows: the other workers are for the runs beside it.
-    const alone: u32 = if (@hasField(@TypeOf(setup), "alone")) @min(setup.alone, threads) else threads;
-    var told = setting.seen orelse told: {
-        var scratch: std.heap.ArenaAllocator = .init(system);
-        defer scratch.deinit();
-        var first = try answers.fresh(scratch.allocator());
-        var few = setting.pool.first(alone);
-        var ahead = within;
-        ahead.pool = &few;
-        ahead.leads = ahead.leads or setting.nominal != null;
-        var told = try group(deck, ahead, notes, setup, groups[0], &first);
-        try answers.take(try first.settled(setting.arena, &.{}));
-        told.taken = scratch.queryCapacity();
-        for (setting.memory.blocks[0..setting.memory.block_count]) |block| told.taken += block.len;
-        // Where this group was the nominal one its job lies elsewhere, and every other has one of its size.
-        if (ahead.leads) told.taken += within.nominal.?.bytes();
-        break :told told;
-    };
-    const others = groups[@intFromBool(setting.seen == null)..];
-
-    const wanted: u32 = @intCast(@min(threads, others.len));
-    const free = if (freeBytes(setting.io)) |bytes| bytes / 2 else std.math.maxInt(u64);
-    const fits: u32 = @intCast(std.math.clamp(free / @max(told.taken, 1), 1, wanted));
-    // A card serves one run at a time.
-    const at_once = if (told.on_card) 1 else fits;
-    if (fits < wanted) try notes.warn(&deck.outline.files, .ignored, deck.outline.scopes.items[0].place, "{d} runs at once for {d}: one takes {d} MB, and half of the free memory is {d}", .{ fits, wanted, told.taken >> 20, free >> 20 });
-
-    const slots = try system.alloc(Slot, others.len);
+    const knows = @hasField(@TypeOf(setup), "alone");
+    const alone: u32 = if (knows) @min(setup.alone, threads) else threads;
+    const slots = try system.alloc(Slot, groups.len);
     defer system.free(slots);
     for (slots) |*slot| slot.* = .{ .notes = .init(system) };
     defer for (slots) |*slot| slot.notes.deinit();
     var passing: Crew = .{ .system = system };
     defer passing.deinit();
-    const workers = try (setting.crew orelse &passing).first(deck, setting.io, at_once, @min(alone, @max(1, threads / @max(at_once, setting.at_a_time))));
+    const crew = setting.crew orelse &passing;
+    const free = if (freeBytes(setting.io)) |bytes| bytes / 2 else std.math.maxInt(u64);
+    var context: Side(@TypeOf(setup)) = .{ .setting = within, .setup = setup, .answers = answers, .groups = groups, .slots = slots, .workers = &.{}, .nominals = nominals, .nominal_of = nominal_of };
+    var told = setting.seen orelse told: {
+        // A caller who does not say what one run is best given may have it run on a card, which serves one at a time.
+        const first: u32 = if (knows and passes[0].draw == null and deck.ahead != null) @intCast(std.math.clamp(free / mayTake(&deck.ahead.?), 1, @min(threads, groups.len))) else 1;
+        var few = setting.pool.first(alone);
+        context.setting.pool = &few;
+        context.setting.leads = within.leads or setting.nominal != null;
+        context.groups = groups[0..first];
+        context.deck = deck;
+        if (first > 1) {
+            context.workers = try crew.first(deck, setting.io, first, @min(alone, @max(1, threads / first)));
+            context.setting.pool = &context.workers[0].pool;
+            var side = setting.pool.first(first);
+            side.run(first, &context, Side(@TypeOf(setup)).early);
+        } else context.early(0, 0);
+        for (slots[0..first]) |*slot| try slot.give(notes, answers, &context.told);
+        break :told context.told;
+    };
+    const others = groups[if (setting.seen == null) context.groups.len else 0..];
+
+    const wanted: u32 = @intCast(@max(1, @min(threads, others.len)));
+    const fits: u32 = @intCast(std.math.clamp(free / @max(told.taken, 1), 1, wanted));
+    // A card serves one run at a time.
+    const at_once = if (told.on_card) 1 else fits;
+    if (fits < wanted) try notes.warn(&deck.outline.files, .ignored, deck.outline.scopes.items[0].place, "{d} runs at once for {d}: one takes {d} MB, and half of the free memory is {d}", .{ fits, wanted, told.taken >> 20, free >> 20 });
+
+    const workers = if (others.len == 0) &.{} else try crew.first(deck, setting.io, at_once, @min(alone, @max(1, threads / @max(at_once, setting.at_a_time))));
     within.leads = false;
-    var context: Side(@TypeOf(setup)) = .{ .setting = within, .setup = setup, .answers = answers, .groups = others, .slots = slots, .workers = workers, .nominals = nominals, .nominal_of = nominal_of };
+    context.setting, context.groups, context.slots, context.workers = .{ within, others, slots[groups.len - others.len ..], workers };
     var side = setting.pool.first(at_once);
     if (nominals.len > 1) side.run(@intCast(nominals.len - 1), &context, Side(@TypeOf(setup)).stand);
     if (context.lacked.load(.monotonic)) return error.OutOfMemory;
-    side.run(@intCast(others.len), &context, Side(@TypeOf(setup)).one);
-
-    for (slots) |*slot| {
-        try notes.take(&slot.notes);
-        if (slot.failure) |failure| return failure;
-        try answers.take(slot.answers);
-        told.drawn += slot.drawn;
-    }
+    // In equal parts, dealt out before. The next one to whoever is free was 1.31 times as fast on four cores where a stepped frequency makes the last
+    // runs the longest, 1.0 with equal runs and 0.8 with the 166 points of a small sweep (29 December 2026): too little for a second way.
+    if (others.len > 0) side.run(@intCast(others.len), &context, Side(@TypeOf(setup)).one);
+    for (context.slots) |*slot| try slot.give(notes, answers, &told);
+    if (asked) |*own| try own.tell(deck, notes, answers);
     return told;
 }
 
@@ -168,8 +174,32 @@ fn Side(comptime Setup: type) type {
         lacked: std.atomic.Value(bool) = .init(false),
         /// The first group that failed so far: nobody asks for one behind it.
         failed: std.atomic.Value(u32) = .init(std.math.maxInt(u32)),
+        /// Of the groups that begin: the deck itself, whose first job may be built, for the first of them, and what that one tells.
+        deck: *Deck = undefined,
+        told: Told = .{},
 
         const Self = @This();
+
+        /// One of the groups that nobody went before: the first, which others will stand on, or one that stands on nobody.
+        fn early(side: *Self, row: u32, _: u32) void {
+            const slot = &side.slots[row];
+            (if (row == 0) side.lead(slot) else side.fill(slot, side.workers[row], null, true, side.groups[row])) catch |failure| {
+                slot.failure = failure;
+            };
+        }
+
+        fn lead(side: *Self, slot: *Slot) Error!void {
+            const memory = side.setting.memory;
+            var scratch: std.heap.ArenaAllocator = .init(memory.system);
+            defer scratch.deinit();
+            var answers = try side.answers.fresh(scratch.allocator());
+            side.told = try group(side.deck, side.setting, &slot.notes, side.setup, side.groups[0], &answers);
+            slot.answers = try answers.settled(side.setting.arena, &.{});
+            side.told.taken = scratch.queryCapacity();
+            for (memory.blocks[0..memory.block_count]) |block| side.told.taken += block.len;
+            // Where this group was the nominal one its job lies elsewhere, and every other has one of its size.
+            if (side.setting.leads) side.told.taken += side.setting.nominal.?.bytes();
+        }
 
         fn one(side: *Self, row: u32, which: u32) void {
             if (row > side.failed.load(.monotonic)) return;
@@ -190,15 +220,17 @@ fn Side(comptime Setup: type) type {
             };
         }
 
-        /// What `worker` runs with, for a group of nominal job `nominal`.
-        fn of(side: *Self, worker: *Worker, nominal: u32) Setting {
+        /// What `worker` runs with, for a group of nominal job `nominal`, or of none.
+        fn of(side: *Self, worker: *Worker, nominal: ?u32) Setting {
             var own = side.setting;
             own.memory, own.pool = .{ &worker.memory, &worker.pool };
-            if (side.nominals.len > 1) own.nominal = &side.nominals[nominal];
+            if (nominal) |which| {
+                if (side.nominals.len > 1) own.nominal = &side.nominals[which];
+            } else own.nominal, own.leads = .{ null, false };
             return own;
         }
 
-        fn fill(side: *Self, slot: *Slot, worker: *Worker, nominal: u32, is_whole: bool, passes: []const Pass) Error!void {
+        fn fill(side: *Self, slot: *Slot, worker: *Worker, nominal: ?u32, is_whole: bool, passes: []const Pass) Error!void {
             defer _ = worker.scratch.reset(.retain_capacity);
             var own = side.of(worker, nominal);
             own.is_whole = is_whole;
@@ -209,16 +241,16 @@ fn Side(comptime Setup: type) type {
     };
 }
 
-/// `passes` cut where a new step or run begins.
-fn groupsOf(arena: Allocator, passes: []const Pass) Allocator.Error![]const []const Pass {
-    var groups: std.ArrayList([]const Pass) = .empty;
-    var from: usize = 0;
-    for (1..passes.len + 1) |at| {
-        if (at < passes.len and passes[at].step == passes[from].step) continue;
-        try groups.append(arena, passes[from..at]);
-        from = at;
-    }
-    return groups.items;
+/// The bytes that a run of `job` may take, which has not run: four times what it is made of and what it writes if a transient takes the longest
+/// step all the way, and every other analysis a thousand rows.
+fn mayTake(job: *const Job) u64 {
+    const session = &job.session;
+    var rows: f64 = 1e3 * @as(f64, @floatFromInt(session.queries.len));
+    for (session.parameters.tran) |row| rows += row.end / (if (row.step_max > 0) row.step_max else @min(row.print_step, row.end / 50));
+    const written = rows * @as(f64, @floatFromInt(@sizeOf(f64) * job.built.circuit.unknown_count));
+    // A run whose steps are no numbers beside its end is refused and takes nothing.
+    const wave: u64 = if (written < 1e15) @intFromFloat(written) else 0;
+    return 4 * (job.arena.queryCapacity() + job.built.circuit.arena.queryCapacity() + wave);
 }
 
 /// The bytes a program can have before others are pushed out; null where the system does not say.
@@ -242,24 +274,8 @@ fn group(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: [
 /// Runs the passes of one step or run, one after the other.
 fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: []const Pass, answers: *Answers) Error!Told {
     var told: Told = .{};
-    // What is asked of the waves afterwards, by the values of this step or run: those of its first pass, for the others are
-    // the points of its sweeps.
-    var way: std.heap.ArenaAllocator = .init(setting.memory.system);
-    defer way.deinit();
-    var measured: []const core.Measure = &.{};
-    var spectrums: std.ArrayList(spectra.Card) = .empty;
-    const asks_after = for (deck.outline.controls.items) |control| switch (control.kind) {
-        .measure, .four, .fft => break true,
-        else => {},
-    } else false;
-    if (asks_after) {
-        var within = try deck.under(way.allocator(), notes, passes[0]);
-        measured = try measure.list(&within.evaluator, setting.arena);
-        try notes.settled();
-        for (within.evaluator.outline.controls.items, 0..) |control, row| if ((control.kind == .four or control.kind == .fft) and passes[0].asks(control.kind)) {
-            try spectrums.append(way.allocator(), try spectra.read(&within.evaluator, setting.arena, @intCast(row)));
-        };
-    }
+    var asked: Asked = if (setting.is_cut) .{ .way = .init(setting.memory.system) } else try .read(deck, setting.memory.system, setting.arena, notes, passes[0]);
+    defer asked.deinit();
     for (passes) |whole| {
         defer setting.memory.settle();
         var part = whole.part;
@@ -293,13 +309,12 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
         }
     }
     if (passes[0].trial) |trial| {
-        try answers.read(measured, trial.into);
-        const stands = try answers.rowsRead(setting.arena, measured, trial.into, trial.rows, trial.reads);
+        try answers.read(asked.measured, trial.into);
+        const stands = try answers.rowsRead(setting.arena, asked.measured, trial.into, trial.rows, trial.reads);
         if (trial.stands) |is| is.* = stands;
     }
-    if (passes[0].draw != null) try answers.gather(passes[passes.len - 1], measured);
-    for (spectrums.items) |*card| try answers.addSpectra(&deck.outline.files, notes, card);
-    for (answers.rows.items) |*row| row.measures = measured;
+    if (passes[0].draw != null) try answers.gather(passes[passes.len - 1], asked.measured);
+    try asked.tell(deck, notes, answers);
     return told;
 }
 
@@ -589,4 +604,24 @@ fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const c
 fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, cells: u32, node: u32) Allocator.Error!void {
     const name = if (node < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(node)) else "inside a device";
     try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "cells of this operating point balanced between two states: {d} (first: {s}); a transient from here may fall either way; give a .nodeset or .ic to choose", .{ cells, name });
+}
+
+// ---- tests ----
+
+test mayTake {
+    // Oracle: by hand. A transient of 1 ms in steps of 1 ns writes a million rows of the three unknowns of a divider, 24 MB, and four times
+    // that is asked for; its own few kilobytes are under a megabyte. One of 1 us takes less than that.
+    const gpa = std.testing.allocator;
+    var notes: Notes = .init(gpa);
+    defer notes.deinit();
+    var pool: exec.Pool = try .init(gpa, std.testing.io, 1);
+    defer pool.deinit(gpa);
+    inline for (.{ "1m", "1u" }, .{ 96_000_000, 0 }) |end, written| {
+        var deck = try @import("root.zig").readText(gpa, std.testing.io, &pool, &notes, "deck", "divider\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n.tran 1n " ++ end ++ "\n");
+        defer deck.deinit();
+        var job = try deck.build(gpa, &pool, &notes, &.{ .host = .{ .name = "fixture" } }, .{});
+        defer job.deinit();
+        const taken = mayTake(&job);
+        try std.testing.expect(taken >= written and taken < written + 1_000_000);
+    }
 }
