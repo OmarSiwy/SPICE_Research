@@ -1,0 +1,50 @@
+diff --git a/src/solver/nonlinear/budget.zig b/src/solver/nonlinear/budget.zig
+index ba971f53..82dc6fea 100644
+--- a/src/solver/nonlinear/budget.zig
++++ b/src/solver/nonlinear/budget.zig
+@@ -71,8 +71,6 @@ pub const Rule = struct {
+     cap: f64 = 0.02,
+     /// An exponential's growth within `cap`, `e^(20 mV / 35 mV)`, and a little.
+     safety: f64 = 2,
+-    /// No curvature is believed under the slopes over this many volts.
+-    scale: f64 = 0.3,
+ 
+     /// The rule of a run `length` seconds long. Asserts a positive length.
+     pub fn of(accuracy: core.Accuracy, length: f64) Rule {
+@@ -127,13 +125,13 @@ pub inline fn learn(comptime F: type, rule: Rule, known: *Known(F.V), move: [dir
+     const most = @max(size[0], @max(size[1], size[2]));
+     const teaches = F.both(F.cmp(.gte, most, F.splat(1e-6)), F.cmp(.lte, most, F.splat(10 * rule.cap)));
+     const per_move = F.splat(1) / F.select(teaches, most, F.splat(1));
+-    const slopes = [2][2][rows]F.V{ .{ magnitudes(F, now.g, null), magnitudes(F, now.g, before.g) }, .{ magnitudes(F, now.c, null), magnitudes(F, now.c, before.c) } };
++    const changes = [2][rows]F.V{ changed(F, now.g, before.g), changed(F, now.c, before.c) };
+     const half = F.splat(0.5);
+     inline for (0..directions) |k| {
+         const along = F.both(teaches, F.cmp(.gte, size[k], F.splat(0.25) * most));
+         known.travelled[k] = F.select(along, F.splat(0), known.travelled[k] + most);
+-        inline for ([2]*[rows]F.V{ &known.current[k], &known.charge[k] }, slopes) |curvature, of| inline for (curvature, of[0], of[1]) |*held, whole, change| {
+-            held.* = F.select(along, half * larger(F, change * per_move, whole * F.splat(1 / rule.scale)), held.*);
++        inline for ([2]*[rows]F.V{ &known.current[k], &known.charge[k] }, changes) |curvature, of| inline for (curvature, of) |*held, change| {
++            held.* = F.select(along, half * change * per_move, held.*);
+         };
+     }
+     var weight: [directions]F.V = @splat(F.splat(0));
+@@ -157,15 +155,15 @@ inline fn larger(comptime F: type, a: F.V, b: F.V) F.V {
+     return F.select(F.cmp(.gt, a, b), a, b);
+ }
+ 
+-/// Per row the sum of the magnitudes of `now`, or of `now - before`, over
+-/// the row's four columns, the reference's row and column included.
+-inline fn magnitudes(comptime F: type, now: [directions][directions]F.V, before: ?[directions][directions]F.V) [rows]F.V {
++/// Per row the sum of the magnitudes of `now - before` over the row's four
++/// columns, the reference's row and column included.
++inline fn changed(comptime F: type, now: [directions][directions]F.V, before: [directions][directions]F.V) [rows]F.V {
+     var out: [rows]F.V = @splat(F.splat(0));
+     var last: [rows]F.V = @splat(F.splat(0));
+     inline for (0..directions) |r| {
+         var sum = F.splat(0);
+         inline for (0..directions) |k| {
+-            const value = if (before) |from| now[r][k] - from[r][k] else now[r][k];
++            const value = now[r][k] - before[r][k];
+             out[r] += @abs(value);
+             sum += value;
+             last[k] += value;

@@ -52,11 +52,16 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
     .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n },
     .{ .name = "psp103_p", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p },
-    .{ .name = "bsimcmg_asap7_n", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n },
-    .{ .name = "bsimcmg_asap7_n_cold", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_cold },
-    .{ .name = "bsimcmg_asap7_n_nominal", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_nominal },
-    .{ .name = "bsimcmg_asap7_p", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p },
-    .{ .name = "bsimcmg_asap7_p_long", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p_long },
+    .{ .name = "bsimcmg_asap7_n", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n },
+    .{ .name = "bsimcmg_asap7_n_cold", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_cold },
+    .{ .name = "bsimcmg_asap7_n_nominal", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_nominal },
+    .{ .name = "bsimcmg_asap7_p", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p },
+    .{ .name = "bsimcmg_asap7_p_long", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p_long },
+    .{ .name = "bsimcmg_asap7_n_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n },
+    .{ .name = "bsimcmg_asap7_n_cold_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_cold },
+    .{ .name = "bsimcmg_asap7_n_nominal_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_nominal },
+    .{ .name = "bsimcmg_asap7_p_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p },
+    .{ .name = "bsimcmg_asap7_p_long_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p_long },
     .{ .name = "diode_plain", .model = "diode", .reference = "c", .units = false, .cards = &diode_plain },
     .{ .name = "diode_stored", .model = "diode", .reference = "c", .units = false, .cards = &diode_stored },
     .{ .name = "diode_bare", .model = "diode", .reference = "c", .units = false, .cards = &diode_bare },
@@ -118,12 +123,13 @@ const psp_p = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \
 /// ASAP7's 7 nm FinFETs (`tests/fixtures/frontend/asap7_rvt.pm`), three fins of 20 nm: no resistance outside the channel,
 /// no self-heating, so nothing inside and four terminals. The kit's eight cards share these flags. An n card's `ucs` is an
 /// exponent that is 1 at the 25 degrees it was fitted at, and falls through 1 there; a p channel's short-channel term
-/// ends between 20 and 24 nm. So three shapes and two serve the kit at any temperature, up to 100 nm and more.
-const asap7_n = [_]Shape.Card{.{ .path = "models/cards/asap7_nmos_rvt.zon", .parameters = fins("20e-9") }};
-const asap7_n_cold = [_]Shape.Card{.{ .path = "models/cards/asap7_nmos_rvt.zon", .parameters = kelvin("273.15") ++ fins("20e-9") }};
-const asap7_n_nominal = [_]Shape.Card{.{ .path = "models/cards/asap7_nmos_rvt.zon", .parameters = kelvin("298.15") ++ fins("20e-9") }};
-const asap7_p = [_]Shape.Card{.{ .path = "models/cards/asap7_pmos_rvt.zon", .parameters = fins("20e-9") }};
-const asap7_p_long = [_]Shape.Card{.{ .path = "models/cards/asap7_pmos_rvt.zon", .parameters = fins("30e-9") }};
+/// ends between 20 and 24 nm. So three shapes and two serve the kit at any temperature, up to 100 nm and more. The second card of each keeps
+/// from folding what is 0 or 1 by chance: a factor that rounds to 1 on most cards, and the numbers that mismatch moves.
+const asap7_n = asap7("n", "20e-9", .{ "300.15", "300.15" });
+const asap7_n_cold = asap7("n", "20e-9", .{ "273.15", "258.15" });
+const asap7_n_nominal = asap7("n", "20e-9", .{ "298.15", "298.15" });
+const asap7_p = asap7("p", "20e-9", .{ "300.15", "348.15" });
+const asap7_p_long = asap7("p", "30e-9", .{ "300.15", "348.15" });
 /// A vertical npn with its three resistances: an ECL gate's card and one of MCNC's, with leakages and a base resistance that falls.
 const npn = [_]Shape.Card{
     .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"is\", .value = 1e-17 }, .{ .name = \"bf\", .value = 100 }, .{ .name = \"vaf\", .value = 40 }, .{ .name = \"ikf\", .value = 0.005 }, .{ .name = \"rb\", .value = 120 }, .{ .name = \"rc\", .value = 40 }, .{ .name = \"re\", .value = 8 }, .{ .name = \"cje\", .value = 3e-14 }, .{ .name = \"cjc\", .value = 2e-14 }, .{ .name = \"cjs\", .value = 4e-14 }, .{ .name = \"tf\", .value = 1e-11 }," },
@@ -287,14 +293,13 @@ fn mos(comptime width: []const u8, comptime length: []const u8, comptime more: [
     return more ++ " .{ .name = \"w\", .value = " ++ width ++ " }, .{ .name = \"l\", .value = " ++ length ++ " }";
 }
 
-/// Three fins of `length` metres, as ZON text.
-fn fins(comptime length: []const u8) []const u8 {
-    return " .{ .name = \"l\", .value = " ++ length ++ " }, .{ .name = \"nfin\", .value = 3 }";
-}
-
-/// A device's own temperature, as ZON text.
-fn kelvin(comptime temperature: []const u8) []const u8 {
-    return ".{ .name = \"$temperature\", .value = " ++ temperature ++ " }, ";
+/// ASAP7's card of `polarity`, three fins of `length` metres, at the first of `kelvins`; and at the second as one of many unlike
+/// transistors, with the mobility of the kit's fastest n card.
+fn asap7(comptime polarity: []const u8, comptime length: []const u8, comptime kelvins: [2][]const u8) [2]Shape.Card {
+    const path = "models/cards/asap7_" ++ polarity ++ "mos_rvt.zon";
+    const same = " .{ .name = \"l\", .value = " ++ length ++ " }, .{ .name = \"nfin\", .value = 3 }, .{ .name = \"$temperature\", .value = ";
+    const unlike = " }, .{ .name = \"u0\", .value = 0.0303 }, .{ .name = \"u0mult\", .value = 1.01 }, .{ .name = \"ids0mult\", .value = 1.01 }, .{ .name = \"delvtrand\", .value = 0.01 }";
+    return .{ .{ .path = path, .parameters = same ++ kelvins[0] ++ " }" }, .{ .path = path, .parameters = same ++ kelvins[1] ++ unlike } };
 }
 
 /// A drain and a source of `area` square metres and `perimeter` metres, as ZON text.

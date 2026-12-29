@@ -213,6 +213,10 @@ test "a kernel serves every transistor of the published cards at eight lanes, fr
         .{ "pmos_rvt l=20n nfin=3", ".temp -40", "bsimcmg_asap7_p" },
         .{ "pmos_rvt l=20n nfin=3", ".temp 25", "bsimcmg_asap7_p" },
         .{ "pmos_rvt l=100n nfin=3", ".temp 125", "bsimcmg_asap7_p_long" },
+        // The kit's fastest n card, one with mismatch, and one with traps, which are zero in the kit and break the pattern.
+        .{ "nmos_rvt l=20n nfin=3 u0=0.0303", ".temp 27", "bsimcmg_asap7_n" },
+        .{ "pmos_rvt l=20n nfin=3 delvtrand=5m u0mult=0.98 ids0mult=1.02", ".temp 27", "bsimcmg_asap7_p" },
+        .{ "nmos_rvt l=20n nfin=3 cit=0.001", ".temp 27", "bsimcmg_asap7_n_flags" },
         .{ "warm l=20n nfin=3", ".temp 27", "bsimcmg" },
     }) |case| {
         errdefer std.debug.print("{s} {s}\n", .{ case[0], case[1] });
