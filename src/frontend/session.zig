@@ -68,6 +68,8 @@ pub const Asker = struct {
     asks: std.ArrayList(Ask) = .empty,
     /// The row of the card at hand.
     control: u32 = 0,
+    /// Of a point of a search the frequencies of each card (`passes.Trial.rows`).
+    rows: []const []const u32 = &.{},
     nodesets: std.ArrayList(Nodeset) = .empty,
     initial: std.ArrayList(Nodeset) = .empty,
     /// The last .ic card; asked for where there is one.
@@ -349,6 +351,7 @@ pub const Asker = struct {
         // A whole number, halves up, as ngspice reads one (`inpgval.c`).
         if (points >= 0.5 and points <= 1e8) sweep.points = @intFromFloat(@floor(points + 0.5));
         if (!sweep.valid()) return asker.refuse(.value, control.card, "a sweep of {d} points from {e} to {e}", .{ points, from, to });
+        if (asker.rows.len > 0) sweep.rows = asker.rows[asker.control];
         return sweep;
     }
 
@@ -437,7 +440,7 @@ pub const Nodeset = starts.Nodeset;
 /// query its card, and what the `.ic` cards hold. Its tables live in the evaluator's arena; it borrows
 /// the circuit and `machine`.
 pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass) Error!struct { run.Session, []const Ask, []const Nodeset } {
-    var asker: Asker = .{ .evaluator = evaluator, .asked = asked, .built = built, .arena = evaluator.arena, .whole = pass.control == outlines.none };
+    var asker: Asker = .{ .evaluator = evaluator, .asked = asked, .built = built, .arena = evaluator.arena, .whole = pass.control == outlines.none, .rows = if (pass.trial) |trial| trial.rows else &.{} };
     const controls = evaluator.outline.controls.items;
     for (built.stands) |one| {
         try (if (one.is_held) &asker.initial else &asker.nodesets).append(asker.arena, one.given);

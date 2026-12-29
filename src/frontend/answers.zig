@@ -17,6 +17,7 @@
 //!     - `pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void`
 //!     - `pub fn gather(answers: *Answers, pass: passes.Pass, cards: []const core.Measure) Allocator.Error!void`
 //!     - `pub fn read(answers: *const Answers, cards: []const core.Measure, into: []f64) Allocator.Error!void`
+//!     - `pub fn rowsRead(answers: *const Answers, arena: Allocator, cards: []const core.Measure, values: []const f64, of: []const []const u32, into: ?[][]const u32) Allocator.Error!bool`
 //!     - `pub fn addSpectra(answers: *Answers, files: *const Files, notes: *Notes, card: *const spectra.Card) Allocator.Error!void`
 //!     - `pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]core.Result`
 //!     - `pub fn networks(answers: *const Answers, arena: Allocator, results: []const Result) Allocator.Error![]const ports.Network`
@@ -250,6 +251,28 @@ pub const Answers = struct {
                 there.* = value;
             };
         };
+    }
+
+    /// Whether what `cards` measured, `values`, was read at rows of its sweeps that stand side by side in the whole ones, of which `of` says per
+    /// card of the deck which were solved, none for all; and in `into`, where it is asked, which rows of each a point a little beside this one
+    /// needs, none for all of them, in `arena`.
+    pub fn rowsRead(answers: *const Answers, arena: Allocator, cards: []const core.Measure, values: []const f64, of: []const []const u32, into: ?[][]const u32) Allocator.Error!bool {
+        var stands = true;
+        for (answers.rows.items) |*row| {
+            const analysis = measure.analysisOf(row.result) orelse continue;
+            if (analysis != .ac and analysis != .noise) continue;
+            const result = row.whole();
+            const is_read = try arena.alloc(bool, result.npoints);
+            @memset(is_read, false);
+            const solved = if (of.len > 0) of[row.control] else &.{};
+            const is_told = row.status == .complete and output.measureRows(cards, analysis, result, values, solved, is_read);
+            stands = stands and (is_told or solved.len == 0);
+            const needed = &(into orelse continue)[row.control];
+            var rows: std.ArrayList(u32) = .empty;
+            if (is_told) for (is_read, 0..) |is, at| if (is) try rows.append(arena, @intCast(at));
+            needed.* = rows.items;
+        }
+        return stands;
     }
 
     /// The spectra `card` asks of its transient, a set a step.
