@@ -327,7 +327,7 @@ pub const Deck = struct {
             try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[all[0].scatter].card, "nothing is drawn in this deck, and every run is the same: a kit has a switch for it ('.param mc_mm_switch=1', 'sw_stat_mismatch=1')", .{});
         };
         const results = try answers.finish(&evaluator);
-        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .measures = try answers.measures(arena), .fits = fits, .refusal = answers.refusal, .folded = answers.folded };
+        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .networks = try answers.networks(arena, results), .measures = try answers.measures(arena), .wholes = try answers.wholes(arena), .fits = fits, .refusal = answers.refusal, .folded = answers.folded };
     }
 };
 
@@ -338,6 +338,8 @@ pub const Simulated = struct {
     statuses: []const @typeInfo(@FieldType(run.Report, "statuses")).pointer.child,
     /// Per plot what the `.meas` cards ask of it, by the values of its step.
     measures: []const []const core.Measure,
+    /// The same plots before the `.save` cards cut them, which is what the `.meas` cards read.
+    wholes: []const core.Result,
     /// What the deck's search came to, one a step; the plots are of the values it found.
     fits: []const search.Fit,
     /// The port parameters of every `.sp`, whole.
@@ -354,11 +356,11 @@ pub const Simulated = struct {
 
     /// Prints what the deck measures of each plot, as ngspice prints it.
     pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer) std.Io.Writer.Error!void {
-        for (simulated.results, simulated.measures) |result, cards| {
+        for (simulated.results, simulated.wholes, simulated.measures) |result, whole, cards| {
             const analysis = measure.analysisOf(result) orelse continue;
             for (cards) |card| if (card.analysis == analysis) break else {} else continue;
             if (std.mem.findScalar(u8, result.plotname, '(')) |at| try writer.print("{s}\n", .{result.plotname[at..]});
-            try output.printMeasures(writer, writer, cards, analysis, result);
+            try output.printMeasures(writer, writer, cards, analysis, whole);
         }
     }
 
