@@ -332,9 +332,27 @@ Transient Noise Analysis: 1 point
 | `scale` | 1 | multiplies transistor sizes |
 | `rshunt`, `gshunt`, `cshunt` | none | a resistance, conductance or capacitance from every node to ground. They load the circuit in every analysis, make no noise and stand in no list. ngspice reads `gshunt` and does nothing with it, and one built without XSPICE passes `rshunt` over |
 | `delmax` | none | the longest step of a transient that names none |
+| `fold=0` | 1 | runs every element, also where a circuit has equal parts ([below](#equal-parts)) |
 
 Options about printing are ignored. Any other is named in a warning.
 
 Every element follows the temperature, and so does its noise. An element with `temp=60` has a temperature of its own, one with `dtemp=10` is ten degrees warmer than the circuit.
+
+## Equal parts
+
+An array of cells, the fingers of a wide transistor, a memory of which most words rest: such a circuit has parts that behave alike at all times. `circuit-spice` finds them before it runs, runs each of them once and says so:
+
+```text
+folded: 10221 elements with equal parts run as 33, and told for each ('.option fold=0' runs them all)
+```
+
+The file still has every node, every current and every value inside a device, as the whole circuit gives them. How much faster a run gets hangs on the circuit: 10 times on a mirror of 256 cells and 39 on a memory of 1,700 of which most rest, with the reading and the writing in it, not at all where no two cells are alike.
+
+- Parts are equal only if everything about them is: the elements, their values, what they hang on and what they start from. One load that differs keeps its own part apart and leaves the others together; a wire's resistance between the cells of a row, or a width of its own for each transistor, leaves nothing to fold.
+- The two halves of a latch are alike too, and are kept two. Equal diodes are run each, at nodes that are one: a diode with `m=60` leaks its `gmin` once, as in ngspice, and sixty leak it sixty times.
+- Folded are `.tran`, `.dc`, `.ac`, `.noise` (but where it is asked for each device's share), `.tf` and `.sp`, with an `.op` beside them or without. A deck with any other analysis runs whole, and so does one with fewer than 50 transistors, diodes and the like, or in which under a third of the elements would go.
+- Where a run does not come to its end, or starts between two states, the whole circuit is run after it, and what is told is of that.
+- A circuit that can rest in several states, or whose edges fall where a rounding puts them, may begin in another state or part from the unfolded run by as much as that run does from itself with another `reltol`; `.ic`, `.nodeset` or `.option fold=0` decide it.
+- With a `.save` that names no current, sources of the same voltage count as one whatever hangs on them, so more folds.
 
 Next: [test benches](8-test-benches.md).

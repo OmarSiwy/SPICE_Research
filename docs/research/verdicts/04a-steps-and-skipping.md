@@ -84,9 +84,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - *What it can save.* An evaluation is 1,500 to 2,100 instructions, to find its double 72 (`same.c`), to copy the double's line some 250 (estimated from the columns). With evaluation's share of the cycles that is at most 1.85 times on `sram_10k`, 2.0 on `ring_10k`, 1.4 on `sense_amp_column`, 1.07 on `sampler_10k`, 1.01 on `logic_10k` and `digital_pll`, 1.04 on `caravel_clocking`. Where nothing repeats it costs 3 to 5% of the evaluation, 1% of a run of logic and up to 3% where nearly all is evaluation.
 - *How it would be built.* Between the collection of the awake and their packs (`replay.zig`, `linearize`): one of each state is evaluated, the others take its point, its line and what it showed, and are carried along that line like any that sleeps. So each keeps its own first-order part, and that is what makes it safe: a latch let go at its middle grows from the difference of its halves, which a plain copy of the currents would wipe out for good.
 - *What in it is independent.* Each transistor's key (lanes), each card's table (cores, a batch a worker; the lowest number stands for a state, so the bytes are the same at every count), the evaluations and the copies as today. Only the insertion within one table is a chain.
-- *Verdict.* After [rep-fold](#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many), which takes nearly all of it without any tolerance; what is left to this is a memory with random data and one size of cell. And US 8,832,635 (cell groups whose model values are stored by voltage state; shown active to 2032-12-10) lies near: the owner decides before anybody builds.
+- *Verdict.* After [rep-fold](#rep-fold-a-circuit-folded-by-its-symmetry-taken), which takes nearly all of it without any tolerance; what is left to this is a memory with random data and one size of cell. And US 8,832,635 (cell groups whose model values are stored by voltage state; shown active to 2032-12-10) lies near: the owner decides before anybody builds.
 
-**2026-12-28, ruled out.** The owner: "state the patent in BLOCKED_OPTIMIZATIONS.md, and lets not implement it". [The page](../../BLOCKED_OPTIMIZATIONS.md). The numbers above stand; [rep-fold](#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many) is not touched by it.
+**2026-12-28, ruled out.** The owner: "state the patent in BLOCKED_OPTIMIZATIONS.md, and lets not implement it". [The page](../../BLOCKED_OPTIMIZATIONS.md). The numbers above stand; [rep-fold](#rep-fold-a-circuit-folded-by-its-symmetry-taken) is not touched by it.
 
 ### r5t-C12 ngspice's own bypass option: DISCARDED
 
@@ -473,7 +473,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **What would reopen it.** A user's deck that shows it. The pieces read blind are echoes of a source's ramp, so the points of the past would have to carry a mark, a source's corner or one of those a delay later; with a line of its own, and a finer answer for `ltra4_1_line`, which this one could not judge and where the rms doubled.
 - **Evidence.** measured, `research/lines/bends.txt`, 2026-12-25. [lines](../../../research/lines/README.md).
 
-### rep-fold A circuit folded by its symmetry: TAKEN (build now, off for the analyses that see one of many)
+### rep-fold A circuit folded by its symmetry: TAKEN
 
 **2026-12-28, measured with the program as it is, on folded netlists** ([repeats](../../../research/repeats/README.md)). Two of its three lines, committed before the runs, were missed as they were worded; what missed and why stands below.
 
@@ -493,6 +493,10 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Evidence.** measured and counted, `research/repeats/logs/`, 2026-12-28. Papers: [14](../14-references-and-patents.md).
 
 **2026-12-28, analogue arrays (the owner: "Fold identical parts before run could also apply to arrays in analog too").** It does: a mirror of 256 cells 15.6 times fewer instructions, a current-steering converter of 255 unary cells 14.4 (0.28 mV apart), an amplifier drawn in 32 fingers with a resistance in each gate 11.9, 32 x 32 pixels in equal light 20.9; a flash converter of 63 comparators, each at a tap of its own, 1.16. **With 0.5 ohm of ground wire between the converter's cells: 1.00.** So wires after layout end the exact form; what is nearly equal needs an idea of its own ([rep-near](#rep-near-nearly-equal-parts-one-solved-the-others-as-its-small-deviations-open-the-owner-decides-first-small-where-cells-hold-unlike-data)). Decks `research/repeats/analog.py`, log `logs/analog.txt`.
+
+**2026-12-28, built** ([DECISIONS FO1](../../DECISIONS.md)). What building it changed: (1) with every charge divided by its class's size the folded run takes the whole one's points on all but one of the decks that parted before, `ram2k` 1,545 and 1,545 and 0.06 mV apart for 40; so the reason (a) above was the whole of it there. Reason (b) was the published point: a large circuit replays and gives the one after Newton's last update, and with that asked for the two lie within 1e-4 mV of each other on trees, rings and memories. (2) The mark on two equal nodes that one element joins is a case of the loop's, and
+only that is built: a strong component of who feels whom at rest, in which equal branches of a node are cut, or the cells of a bit line would count as one loop. (3) The look costs 0.02 to 0.97%: a few rounds with a bound from below on the number of kinds tell most circuits of unlike parts before the classes are begun, `layout_rw` in 130 M instructions for 613. (4) The gain is of the whole command and so smaller than
+that of a folded netlist: `sram_10k` 39.3 times, for its 10,221 elements are read and every node is written. (5) A source's current is what kept memories with ideal word lines whole, so those are one only where no card names a current. (6) A folded run that does not end, or starts between two states, is thrown away and the whole one made. (7) A multiplier is not always as many devices: ngspice's diode leaks its `gmin` once. Its instances stay side by side at the folded nodes. Judge: `research/repeats/drawn.py`, 7,000 arrays; as first written it let 3 `reltol` pass where there is no time, and that fault with it.
 
 ### rep-near Nearly equal parts: one solved, the others as its small deviations: OPEN (the owner decides first; small where cells hold unlike data)
 
@@ -538,7 +542,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **What it is.** Extraction writes a wide transistor as fingers. Those with the same four nodes and the same values are one transistor with a multiplier; a hash at the build finds them, no refinement needed.
 - **Reasoning.** 804 of 4,624 transistors of `caravel_clocking`, 514 of 4,343 of `digital_pll`, 5,828 of 162,890 of `layout_rw`, 638 of 14,265 of `pc_frame`. Exact: 5e-12 and 1.3 uV apart, the same points. But the transients of layouts are matrix: `caravel_clocking` 3% fewer instructions behind the operating point and 7% in it, `digital_pll` 0% behind it (4,940 and 4,974 M).
 - **A trap.** `digital_pll` whole fell from 35.7 to 24.6 G, all of it in the operating point, which is 86% of that run and a lottery: the same elements in four other orders take 25.0 to 62.5 G whole and 23.9 to 50.0 G merged. No gain may be read off that deck without shuffles.
-- **What would improve or reopen it.** It falls out of [rep-fold](#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many), which finds them first. Alone it is worth its 60 lines only on a layout whose evaluation is over half.
+- **What would improve or reopen it.** It falls out of [rep-fold](#rep-fold-a-circuit-folded-by-its-symmetry-taken), which finds them first. Alone it is worth its 60 lines only on a layout whose evaluation is over half.
 - **Evidence.** measured, `research/repeats/logs/folded.txt`, `# merge`, 2026-12-28.
 
 ### rep-factor Equal blocks of the matrix factored once: DISCARDED
