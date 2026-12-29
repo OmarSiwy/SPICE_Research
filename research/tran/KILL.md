@@ -104,3 +104,9 @@ Thirteen were explained after they were seen: cells or latches that begin betwee
 (b) No circuit has replay wrong, in one cell or more, in at least 12 of 16 starts where ngspice's point is wrong in at most 4.
 Held: replay for FinFETs goes in as it is. Missed: the kind is named and shut out, or the rule is thought through again.
 Tried before this line was committed: the operating point of `hot_u_sram_500`, to learn the cells' names; the script on two circuits that are not of the thirteen, `lvt_sram_100` and `hot_sampler_1k`, four starts each, no cell wrong in any run; no start of the thirteen.
+
+**What came, 29 December 2026: held, and it says less than it was meant to.** No cell is on the wrong side in any run of any of the 208 starts, not with replay, not with ngspice's point, not with the control: 0 against 0, with no spread to weigh.
+The starts do decide: between two of them 26 to 76 cells of a memory fall to other sides. But 1 uV is so much more than any arm's error that all arms follow it. So replay does no harm to a cell that begins even a microvolt from its balance, and the thirteen circuits were off for beginning in balance to the last digits. Whether it is wrong more often than ngspice's point where the push is as small as the errors, this run cannot say.
+
+**8b, written before its run:** the nine circuits of the thirteen that take seconds (all but the sense amplifiers), the same sixteen seeds, pushes of 1 nV and of 1 pV. The same two lines, (a) and (b), at each push. This is beside the lead's test and does not replace it; a miss is told as one.
+

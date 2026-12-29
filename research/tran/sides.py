@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """On which side do the cells of a circuit that begins undecided fall? KILL.md, 8.
-    sides.py <today's driver> <the other driver> <into.tsv> <deck.txt>... [starts=16] [at_once=4]
-Each start is the deck's own operating point, every node that no source holds moved by up to 1 uV, evenly drawn by `random.Random("<deck> <start>")`; all runs of a start
+    sides.py <today's driver> <the other driver> <into.tsv> <deck.txt>... [starts=16] [at_once=4] [push=1e-6]
+Each start is the deck's own operating point, every node that no source holds moved by up to `push` volts, evenly drawn by `random.Random("<deck> <start>")`; all runs of a start
 begin at the same numbers and solve no operating point. A cell is a pair q, qb or q, n, or a sense amplifier's s, t. It is on the wrong side where the sign of its difference is
-not the careful run's at the end, or at the first point at which all the careful run's cells are over half the supply apart. One line a start: cells, and how many each arm has wrong."""
+not the careful run's at the end, or at the first point at which all the careful run's cells are over half the supply apart. One line a start: cells, those decided at the end, and how many each arm has wrong."""
 import concurrent.futures
 import os
 import random
@@ -33,7 +33,7 @@ def run(driver, deck, folder, tag, scale=1, pins=()):
 
 
 def start(job):
-    path, k = job
+    path, k, push = job
     name = os.path.basename(path)[:-4]
     text = re.sub(r"(?m)^watch .*\n?", "", open(path).read())
     held = {l.split()[1] for l in text.split("\n") if l.startswith(("vdc", "vpulse"))}
@@ -41,7 +41,7 @@ def start(job):
         open(folder + "/op.txt", "w").write(re.sub(r"(?m)^tran .*$", "op", text))
         place, rows = run(sys.argv[1], folder + "/op.txt", folder, "op")
         draw = random.Random(f"{name} {k}")
-        at = {n: v if n in held else v + draw.uniform(-1e-6, 1e-6) for n, v in zip(place, rows[0][list(place.values())])}
+        at = {n: v if n in held else v + draw.uniform(-push, push) for n, v in zip(place, rows[0][list(place.values())])}
         deck = folder + "/run.txt"
         open(deck, "w").write(re.sub(r"(?m)^(tran .*)$", lambda m: "\n".join(f"start {n} {float(v)!r}" for n, v in at.items()) + "\n" + m[1], re.sub(r"(?m)^nodeset .*\n?", "", text)))
         whole = ["bypass=none", "published=updated"]
@@ -58,25 +58,25 @@ def start(job):
     for rows in arms:
         there = [np.array([np.interp(careful[i, 0], rows[:, 0], rows[:, a] - rows[:, b]) for a, b in cells]) for i in instants]
         wrong.append(int(np.logical_or.reduce([np.sign(d) != np.sign(apart[i]) for d, i in zip(there, instants)]).sum()))
-    return name, k, len(cells), int((np.abs(apart[0]) < supply / 10).sum()), 1e12 * careful[settled[0], 0] if len(settled) else float("nan"), *wrong
+    return name, k, len(cells), int((np.abs(apart[0]) < supply / 10).sum()), int((np.abs(apart[-1]) > supply / 2).sum()), 1e12 * careful[settled[0], 0] if len(settled) else float("nan"), *wrong
 
 
 def main():
     words = [w for w in sys.argv[4:] if "=" not in w]
     asked = dict(w.split("=") for w in sys.argv[4:] if "=" in w)
-    jobs = [(path, k) for path in words for k in range(1, int(asked.get("starts", 16)) + 1)]
+    jobs = [(path, k, float(asked.get("push", 1e-6))) for path in words for k in range(1, int(asked.get("starts", 16)) + 1)]
     with concurrent.futures.ProcessPoolExecutor(int(asked.get("at_once", 4))) as pool, open(sys.argv[3], "w") as out:
-        print("circuit", "start", "cells", "undecided at the start", "settled at ps", *ARMS, sep="\t", file=out)
+        print("circuit", "start", "cells", "undecided at the start", "decided at the end", "settled at ps", *ARMS, sep="\t", file=out)
         rows = []
         for row in pool.map(start, jobs):
             rows.append(row)
-            print(*row[:4], f"{row[4]:.1f}", *row[5:], sep="\t", file=out, flush=True)
+            print(*row[:5], f"{row[5]:.1f}", *row[6:], sep="\t", file=out, flush=True)
     judge(rows)
 
 
 def judge(rows):
     cells = sum(r[2] for r in rows)
-    wrong = np.array([r[5:] for r in rows], float)
+    wrong = np.array([r[6:] for r in rows], float)
     share = wrong / np.array([[r[2]] for r in rows])
     names = [r[0] for r in rows]
     print(f"{'circuit':26}{'cells':>7}{'undecided':>10}" + "".join(f"{a:>18}" for a in ARMS) + "   wrong cells of all starts (starts with one)")
