@@ -159,7 +159,7 @@ pub fn elementsPerChunk(outputs: u32) usize {
 // ---- private ----
 
 /// `chunk` of elements of several cards: a vector at a time over a table by lane, or, where no constant of the kernel
-/// differs, as if all had the first card. Apart, so that a batch of one card has no room for a table on its stack.
+/// differs, as if all had the first card. Apart, for few batches have several cards.
 noinline fn chunkMixed(batch: *const Run, first: usize, end: usize) void {
     const mixed = &batch.mixed;
     const mixture = mixed.mixture.?;
@@ -170,33 +170,44 @@ noinline fn chunkMixed(batch: *const Run, first: usize, end: usize) void {
         if (mixture.limits_by_card) alike.limit = null;
         return chunk(&alike, first, end);
     }
-    const evaluate = batch.evaluate;
+    if (mixed.kept(first) != null) vectors(batch, first, end, null) else filled(batch, first, end);
+    if (batch.moved) |flags| moved.mark(flags, batch.iterate.?, batch.evaluate.inputs, first, end);
+}
+
+/// The vectors of a batch that keeps no table. Apart, for the 32 KB of one on the stack would push whatever a small circuit calls into pages it had not touched.
+noinline fn filled(batch: *const Run, first: usize, end: usize) void {
     var table: mixture_file.Table = undefined;
-    const has_kept = mixed.kept(first) != null;
-    if (!has_kept) mixture.spread(&table);
+    batch.mixed.mixture.?.spread(&table);
+    vectors(batch, first, end, &table);
+}
+
+/// Elements `first .. end`, four at a time, over the tables kept or over `table`, which is filled for each four.
+inline fn vectors(batch: *const Run, first: usize, end: usize, table: ?*mixture_file.Table) void {
+    const mixed = &batch.mixed;
+    const mixture = mixed.mixture.?;
+    const evaluate = batch.evaluate;
     var at = first;
     while (at < end) : (at += mixture_file.width) {
         const until = @min(end, at + mixture_file.width);
         // One left over goes with its own card, where it is whole: the kernel then takes it alone, at width 1.
         const is_alone = until - at == 1 and mixture.parts[mixed.partOf(at)].moved.which.len == 0;
-        const constants: ?[*]const @Vector(mixture_file.width, f64) = if (is_alone) null else if (has_kept) mixed.kept(at) else filled: {
+        const constants: ?[*]const @Vector(mixture_file.width, f64) = if (is_alone) null else if (table) |own| made: {
             var parts: [mixture_file.width]u32 = undefined;
             for (&parts, at..) |*part, element| part.* = mixed.partOf(@min(element, until - 1));
-            mixture.fill(&table, parts);
-            break :filled &table;
-        };
+            mixture.fill(own, parts);
+            break :made own;
+        } else mixed.kept(at);
         const card = if (is_alone) mixture.parts[mixed.partOf(at)].card.ptr else batch.card;
-        const own: abi.Chunk = .{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = card, .first = at, .end = until, .width = mixture_file.width, .iterate = batch.iterate, .places = batch.places, .mixed = constants };
+        const chunk_of: abi.Chunk = .{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = card, .first = at, .end = until, .width = mixture_file.width, .iterate = batch.iterate, .places = batch.places, .mixed = constants };
         if (batch.limit) |limit| if (!mixture.limits_by_card) {
-            var point = own;
+            var point = chunk_of;
             point.inputs = limit.inputs;
             point.outputs = limit.outputs;
             point.iterate = null;
             limit.call(&point);
         };
-        evaluate.call(&own);
+        evaluate.call(&chunk_of);
     }
-    if (batch.moved) |flags| moved.mark(flags, batch.iterate.?, evaluate.inputs, first, end);
 }
 
 /// The limit of elements `first .. end` by a model that reads its card: an element at a time, as the model takes them anyway.

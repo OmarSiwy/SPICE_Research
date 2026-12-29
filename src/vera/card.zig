@@ -100,7 +100,7 @@ pub fn Card(comptime V: type) type {
             if (@hasDecl(V, "checkCard") and V.checkCard(model) != null) return .out_of_range;
             if (@hasDecl(V, "checkRange") and V.checkRange(model) != null) return .out_of_range;
             // A `derive` that finds what is retained has set the card up for that already.
-            if (@hasDecl(V, "setup") and !derivesRetained(V)) V.setup(Bare, model);
+            if (comptime @hasDecl(V, "setup") and !derivesRetained(V)) V.setup(Bare, model);
             // A model that tests its card itself says so in a variable of this name, zero bias or any.
             inline for (if (@hasDecl(V, "op_vars")) V.op_vars else .{}, 0..) |name, index| if (comptime std.mem.eql(u8, name, "Fatal_Flag")) {
                 if (V.opVars(Bare, @splat(0), model, &V.Instance{}, .{})[index] != 0) return .out_of_range;
