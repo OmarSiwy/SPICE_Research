@@ -60,6 +60,7 @@ const published = solver.integrate.published;
 const waveform = core.circuit.waveform;
 const ahead = @import("ahead.zig");
 const lasting = @import("lasting.zig");
+const oneway = @import("oneway.zig");
 
 /// TR-BDF2's stage point, as a share of the step: with it both stages weigh `C` alike.
 const gamma: f64 = 2.0 - std.math.sqrt2;
@@ -343,16 +344,36 @@ pub fn Flow(comptime T: type) type {
         }
 
         /// The push that grows about lane `lane`'s last `period`, `length` seconds long, or null where it lasts, as far as its steps tell (`lasting.zig`): by the
-        /// factors that `carry` reads, the opening one, of a step shorter by its share, among them. Errors: `OutOfMemory`. Asserts a mapped flow.
+        /// factors that `carry` reads, the opening one, of a step shorter by its share, among them. Nothing is sent through a circuit whose mean leaves no way back. Errors: `OutOfMemory`. Asserts a mapped flow.
         pub fn growing(flow: *const Self, gpa: Allocator, context: anytype, lane: usize, length: f64, autonomous: bool) Allocator.Error!lasting.Found {
             const map = &flow.map.?;
             assert(lane < flow.lane_count);
             const c_plane = flow.planes.capacitance.len;
             // The stage before the first step has a matrix of its own, which a linear circuit's first step shares.
             const first = map.placeOf(1);
+            const last = map.placeOf(flow.steps);
+            // The mean over the steps of one length, all but the first where there are others.
+            const slots = context.system.capacitance_slots;
+            const g = flow.planes.jacobian.len / flow.lane_count;
+            const mean = try gpa.alloc(f64, g + slots.len);
+            defer gpa.free(mean);
+            @memset(mean, 0);
+            const from = @min(first + 1, last);
+            const share = 1 / @as(f64, @floatFromInt(last + 1 - from));
+            const weight = flow.weightOf(length, if (last == first) gamma else 1);
+            for (mean[0..g], 0..) |*sum, slot| for (from..last + 1) |place| {
+                sum.* += share * map.matrices[laneIndex(slot, place * flow.lane_count + lane, map.numeric.lane_count)];
+            };
+            for (mean[g..], slots, 0..) |*sum, slot, entry| {
+                for (from..last + 1) |place| sum.* += share * map.capacitances[(place + 1) * c_plane + laneIndex(entry, lane, flow.lane_count)];
+                const weighed = weight * sum.*;
+                // What a matrix holds of `C` alone leaves its last digits.
+                mean[slot] = if (@abs(mean[slot] - weighed) <= 1e-12 * @abs(weighed)) 0 else mean[slot] - weighed;
+            }
+            if (!try oneway.returns(gpa, context.system, mean[0..g], mean[g..])) return .{};
             return lasting.growing(gpa, context, .{
                 .count = flow.steps,
-                .last = @intCast(map.placeOf(flow.steps) - first),
+                .last = @intCast(last - first),
                 .numerics = (&map.numeric)[0..1],
                 .block = map.numeric.lane_count,
                 .lane = @intCast(first * flow.lane_count + lane),

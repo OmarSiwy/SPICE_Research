@@ -1,0 +1,1 @@
+600 circuits, 586 with an answer; one way 250, of which 0 grow by looking; with a way back 336, of which 58 grow; 0 differ

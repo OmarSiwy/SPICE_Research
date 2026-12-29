@@ -7,6 +7,7 @@ Usage: python3 judge.py list <program>                 the answers of ../balance
        python3 judge.py decks <main> <program>         the periodic decks of ../balance-next/bytes.py: who is warned, and what the check costs
        python3 judge.py arrays <main> <program> [<seed> <many>]   circuits of equal parts, folded and whole: the named ones, or <many> drawn that fold
        python3 judge.py hidden <program> <seed> <many> nodes that settle or grow each by itself, by a rate that is typed: who is told?
+       python3 judge.py words <before> <program>       every circuit of `list`, `pss`, `drawn` 2912, `arrays` 2913 and those named: who says other words, or other bytes?
        python3 judge.py oneway <before> <program> <seed> <many>  transistors between meshes of wires: what the program before finds by looking, this one has to find
 The truth of `drawn`, `pss` and of a warned deck is a transient begun at the point found and pushed by 100 nA. Ends with 1 where a line is missed. Needs numpy, `decks` perf."""
 import concurrent.futures
@@ -141,7 +142,7 @@ def draw(number, seed):
     """A name, a deck without its card, the tone and the harmonics: half of `fooled.drawn`'s families, half of those that part and come back within a period, or swing by themselves."""
     r = random.Random(seed * 1000003 + number)
     if r.random() < 0.5:
-        sys.argv[5:6] = [str(seed)]
+        sys.argv[:] = (sys.argv + [""] * 5)[:5] + [str(seed)]
         name, text = fooled.drawn(number)
         deck, card = text.split("\n", 1)[1].split(".hb ")
         return name, deck, *card.split()[:2]
@@ -355,6 +356,37 @@ def oneway(before, program, seed, many):
     return bool(differ) or any(g and not d[2] for g, d in zip(grows, drawn))
 
 
+def words(before, program):
+    """Every deck of the lines above through two programs, by its bytes and its words."""
+    cases = [(f"{name}, {count}", f"{deck}.hb {tone} {count}") for name, _, deck, tone, counts in fooled.every() for count in counts]
+    cases += [(f"{name} .pss", f"{deck}.pss {tone} 256") for name, _, deck, tone, _ in fooled.every()]
+    cases += [(name, f"{deck}.hb {tone} {count}") for name, deck, tone, count in (draw(k, 2912) for k in range(1000))]
+    cases += [(name, deck + card) for name, deck, card in named()]
+    shapes = ("flat", "two kinds", "blocks", "blocks of blocks", "neighbours", "grid")
+    cases += [(f"{shapes[k % 6]} {k}", array(shapes[k % 6], random.Random(2913 * 1000003 + k)) + random.Random(k).choice((".hb 1meg 8", ".pss 1meg 128"))) for k in range(510)]
+
+    def one(case):
+        said = []
+        for own in (before, program):
+            with tempfile.TemporaryDirectory() as folder:
+                with open(f"{folder}/d.cir", "w") as file:
+                    file.write(f"t\n{case[1]}\n.end\n")
+                told = subprocess.run([own, f"{folder}/d.cir", f"out={folder}/o.raw", "format=raw", "threads=1"], capture_output=True, text=True, timeout=1800)
+                raw = open(f"{folder}/o.raw", "rb").read() if os.path.exists(f"{folder}/o.raw") else b""
+                said.append(((told.stdout + told.stderr).replace(folder, ""), re.sub(rb"(?m)^Date:.*$", b"", raw)))
+        return said
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        rows = list(pool.map(one, cases))
+    other = 0
+    for (name, _), (old, new) in zip(cases, rows):
+        if old != new:
+            other += 1
+            push = [SAYS.search(text) for text, _ in (old, new)]
+            print(name, "OTHER BYTES" if old[1] != new[1] else "", "|".join(one[0] if one else "nothing" for one in push), "| noted", *("in every way" in text for text, _ in (old, new)))
+    print(f"{len(cases)} decks, {sum(bool(SAYS.search(new[0])) for _, new in rows)} warned of, {other} with other words or bytes")
+    return other > 0
+
+
 def judged(program, deck, card):
     """What is said of the answer: `none`, `told` by P15, or the growth, zero for none; and how far its transient parts."""
     plots, said = ran(program, f"t\n{deck}{card}\n.end\n")
@@ -471,6 +503,8 @@ if __name__ == "__main__":
     what, program = sys.argv[1], sys.argv[2]
     if what == "list":
         sys.exit(listed(program))
+    if what == "words":
+        sys.exit(words(*sys.argv[2:4]))
     if what == "oneway":
         sys.exit(oneway(*sys.argv[2:4], int(sys.argv[4]), int(sys.argv[5])))
     if what == "hidden":
