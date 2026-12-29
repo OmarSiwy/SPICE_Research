@@ -119,6 +119,7 @@ pub const Folded = struct {
     pub fn spreadRows(folded: *const Folded, arena: Allocator, comptime analysis: []const u8, asked: anytype, rows: []const f64) Allocator.Error![]const f64 {
         if (comptime std.mem.eql(u8, analysis, "noise")) return if (asked.contributions) folded.spreadShares(arena, analyses.Module(.noise), analyses.Module(.noise).leading_columns, rows) else rows;
         if (comptime std.mem.eql(u8, analysis, "pnoise")) return folded.spreadShares(arena, analyses.Module(.pnoise), 2, rows);
+        if (comptime std.mem.eql(u8, analysis, "tran")) if (asked.kept.len > 0) return folded.sharedRows(arena, asked.kept, rows);
         // A row begins with its time, voltage or frequency, but an operating point's; a phasor is two numbers.
         const leading = if (comptime std.mem.eql(u8, analysis, "op")) 0 else if (comptime isOneOf(analysis, &.{ "tran", "dc", "ac", "pss", "pac" })) 1 else return rows;
         const parts = if (comptime isOneOf(analysis, &.{ "ac", "pac" })) 2 else 1;
@@ -133,8 +134,7 @@ pub const Folded = struct {
         for (0..rows.len / stride) |row| {
             @memcpy(own, rows[row * stride ..][0..stride]);
             if (sources.first_branch != .none) for (quotient.copies, sources.first_branch.index()..) |copies, branch| for (own[parts * (leading + branch) ..][0..parts]) |*value| {
-                // Of sources that were one whatever hung on them nobody knows whose is how much of it.
-                value.* = if (copies == 1 or folded.session.shows_currents) value.* / @as(f64, @floatFromInt(copies)) else std.math.nan(f64);
+                value.* = folded.shareOf(value.*, copies);
             };
             const into = out[row * parts * (leading + unknown_of.len) ..][0 .. parts * (leading + unknown_of.len)];
             @memcpy(into[0 .. parts * leading], own[0 .. parts * leading]);
@@ -142,6 +142,28 @@ pub const Folded = struct {
             for (unknown_of, 0..) |of, unknown| into[parts * (leading + unknown) ..][0..parts].* = values[parts * of ..][0..parts].*;
         }
         return out;
+    }
+
+    /// The `rows` of a transient that holds `kept` alone, unknowns of the whole circuit: each has the column of what stands for it already, and a source its own share of the current.
+    fn sharedRows(folded: *const Folded, arena: Allocator, kept: []const UnknownId, rows: []const f64) Allocator.Error![]const f64 {
+        const quotient = folded.quotient;
+        const sources = quotient.circuit.voltage_sources;
+        const out = try arena.dupe(f64, rows);
+        assert(rows.len % (kept.len + 1) == 0);
+        if (sources.first_branch != .none) for (kept, 1..) |unknown, column| {
+            assert(unknown != .none); // ground has no column, and its place here is past the last unknown
+            const own = quotient.unknown_of[unknown.index()];
+            const first = sources.first_branch.index();
+            if (own < first or own >= first + quotient.copies.len) continue;
+            var at = column;
+            while (at < out.len) : (at += kept.len + 1) out[at] = folded.shareOf(out[at], quotient.copies[own - first]);
+        };
+        return out;
+    }
+
+    /// What one of `copies` equal sources carries of `current`. Of sources that were one whatever hung on them nobody knows whose is how much of it.
+    fn shareOf(folded: *const Folded, current: f64, copies: u32) f64 {
+        return if (copies == 1 or folded.session.shows_currents) current / @as(f64, @floatFromInt(copies)) else std.math.nan(f64);
     }
 
     /// The rows of the noise analysis `A`, `leading` columns and then a power for each source as `noise_sources` lists them, with a column for each of the whole
@@ -357,10 +379,9 @@ fn isAsked(session: Session) bool {
     if (session.keep) |kept| if (kept.wants_points) return false;
     // Nobody has held a folded run on a card against the processor's (`copies` in `window/card/tables.zig`).
     if ((session.overrides.evaluate orelse .cpu) != .cpu) return false;
-    // One device's own field is another than its like's; so is a resistor that makes no noise; and a row that names its unknowns is no table of all.
+    // One device's own field is another than its like's; so is a resistor that makes no noise.
     for (session.parameters.op) |row| if (row.field != null) return false;
     for (session.parameters.dc) |row| if (row.swept == .field) return false;
-    for (session.parameters.tran) |row| if (row.kept.len != 0) return false;
     for (session.parameters.noise) |row| if (row.silent.len != 0) return false;
     return moves;
 }

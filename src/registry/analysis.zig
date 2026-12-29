@@ -125,6 +125,8 @@ pub const Steps = struct {
     unresolved: solver.integrate.clock.Unresolved = .{},
     /// Of a run that failed, the row's crossing whose turns undid themselves then, by its place among them; null for none (DECISIONS SC22).
     restless: ?u32 = null,
+    /// Of a run that failed, the node that moved most over its last two steps and that no source gives its volts; null where none moved, and of a window of steps.
+    moved: ?core.UnknownId = null,
     /// Newton iterations over every attempt; each factors once unless its factor stands.
     iterations: u32 = 0,
     /// Newton iterations that had to follow one another: every one, or the

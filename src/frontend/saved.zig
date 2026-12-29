@@ -111,7 +111,6 @@ pub fn parts(evaluator: *Evaluator, arena: Allocator) Allocator.Error!naming.Ask
 /// of `built`, each worked out at every point of `solved`: the same
 /// result as the core gave it, a scale at most and then every unknown.
 pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved: Result, named: Result) Allocator.Error!Result {
-    const scale = solved.varnames.len - built.circuit.unknown_count;
     var rows: std.ArrayList(u32) = .empty;
     var asked: std.ArrayList([]const u8) = .empty;
     for (saved, 0..) |one, row| {
@@ -121,6 +120,7 @@ pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved:
         try asked.append(arena, one.column[1..open]);
     }
     if (rows.items.len == 0) return named;
+    const scale = solved.varnames.len - built.circuit.unknown_count;
     const places = try built.names.find(arena, asked.items);
     var columns: std.ArrayList([]const u8) = try .initCapacity(arena, rows.items.len);
     const points = named.npoints;
