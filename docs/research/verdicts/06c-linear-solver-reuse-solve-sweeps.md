@@ -552,17 +552,18 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would reopen it.** A renewed factor that takes at most a tenth more directions than the matrix's own.
 - **Evidence.** [trials](../../../research/layout-threads/logs/trials.txt), counted.
 
-### own-kept A solve's own factor refilled on the last one's pattern: OPEN
+### own-kept A solve's own factor refilled on the last one's pattern: TAKEN
 
-- **What it is.** The pattern of the last own factor of that length of step is kept; each row is worked out in a working row of its worker's own and only then stored; nothing is chosen, so no heap and no sort. The pattern is made again when directions rise.
-- **Reasoning.** A making is 2.4 M products and 317 M instructions. A cheaper one also pays for itself sooner, so that solves could stand behind fresher factors.
-- **Bound.** A fifth of the making saves 0.08 of one core's instructions on `layout_rw`, and nothing where no such factor is made.
-- **Near it.** US 9,170,836 (O-NV): the new matrix is never written into the old factor's places here.
-- **What in it is independent.** As own-tree.
-- **What would close it.** Under 3% on one core behind own-tree, or over 5% more directions.
-- **Evidence.** argued from counts, [layout-threads](../../../research/layout-threads/README.md).
-
-**2026-12-29, by itself, without own-tree.** The chain at eight threads 334 to 257 G if a making costs a fifth, and with own-levels 187: 4.6 times the one core of then. The rows of L's levels need nothing of each other when the numbers are made anew either, so the making could be shared as those sweeps are.
+- **What it is.** A factor of a solve's own matrix that has tired is made again on the pattern it has: each row is worked out in a working row of its worker's own and only then stored; an entry left out stays out, so no heap, no thinning and no sort. Eight times on one pattern, then a whole one; a solve that fails behind a factor gets a whole one at once. All by counts.
+- **Reasoning.** A whole making on `layout_rw` takes 2.4 M products and 297 M instructions, most of them heaps, marks and sorting. On the pattern it is 80 M, 0.27.
+- **What came, counted.** `layout_rw`: 483 makings, 61 of them whole, for 324 whole ones; makings 96.2 to 53.1 G instructions; directions behind own factors 0.988 a solve; one core 0.947 of the instructions, the chain on eight threads 334.3 to 291.2 G. `logic_10k_mos1` 0.982, `digital_pll_use` 0.997. The other circuits make no such factor and keep their bytes.
+- **How a pattern ages.** On `layout_rw` not at all, 8.9 directions a solve behind the first and the thirtieth. On layouts and logic with times stretched ten- and thirtyfold up to 1.2 times the directions without a limit, 1.05 on the mean and 1.07 at most with eight. Four is better there (0.972 of all instructions for 0.978), eight on `layout_rw` (0.940 for 0.951).
+- **Error.** 1.0000 of today's, rms and worst, on sixteen circuits by 24 pairs each against careful runs, eight of them not used to choose; the two arms lie at most 0.5 uV apart where the error is millivolts. On `layout_rw` under 0.01 uV at all 37 saved nodes, so no careful run was needed.
+- **Lesson.** The bound had guessed a fifth of the making for the numbers alone; it is 0.27. Only a third of that is products: rows of seven entries are mostly loop.
+- **Near it.** US 9,170,836 (O-NV): the new matrix is never written into the old factor's places; `thinned.refill` says where that is held.
+- **What in it is independent.** The rows of a level of L, or the parts of the tree: cores, not built.
+- **What would improve or reopen it.** A limit that follows how the directions rise; the making shared.
+- **Evidence.** [the line and what came](../../../research/layout-threads/KILL.md), [counts](../../../research/layout-threads/logs/kept.txt), [the choice](../../../research/layout-threads/logs/kept-choice.txt), [errors](../../../research/layout-threads/logs/kept-error.txt).
 
 ### own-vectors All but the sweeps shared behind a solve's own factor: TAKEN
 

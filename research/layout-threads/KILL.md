@@ -45,3 +45,12 @@ The speed ledger against main 6b53facc: 18 lines red, every one for 1.1 to 3.8% 
 **The rule's numbers, chosen by counts, 29 December 2026, 13:30, before any error was read** (`logs/kept-choice.txt`). A pattern serves nine makings, the whole one and `refills_max` = 8 by the numbers alone; a making by the numbers alone is priced at 12 directions, a whole one at 25 as before; a solve that fails gets a whole one at once.
 On `layout_rw` a pattern hardly ages: 8.9 directions a solve behind its first factor and behind its thirtieth. On layouts and logic with times stretched ten- and thirtyfold it does, up to 1.2 times the directions if it is never made anew, so those six decks were asked too, which the line did not foresee.
 All instructions there and on `layout_rw`, over those without refills: 4 makings 0.972 and 0.951, **8 makings 0.978 and 0.940**, 16 on `layout_rw` 0.936, 12 on the six 0.981. Since the six helped to choose, the errors are read on other stretched decks as well.
+
+**What came, by counts** (29 December 2026, 14:20; `logs/kept.txt`, `logs/kept-error.txt`).
+1. Holds: 80 M instructions for 297, 0.27.
+2. Holds: 0.988 of today's directions a solve behind own factors on `layout_rw`, 31,373 in the run for 31,800.
+3. Holds, by a hair: 0.947 on `layout_rw`; `digital_pll_use` 0.997, the others 1.00001, 34 thousand instructions, and their bytes. `logic_10k_mos1` 0.982 in the ledger.
+4. Holds: the same bytes at 1, 2, 4, 8 and 16 on all seven. Of them `layout_rw` and `digital_pll_use` moved against today.
+5. Holds: rms and worst 1.0000 on each of sixteen circuits, 24 pairs each, among them two memories, `sram_10k` ten- and thirtyfold. The two arms differ by 3e-9 to 5e-7 V, looked at on three, where the error is millivolts. `layout_rw`: kept and today's lie under 0.01 uV apart at all 37 saved nodes and have the same points, so its careful run was begun and stopped: it could tell nothing.
+6. Holds: 87 lines net.
+The chain at eight 334.3 to 291.2 G, 1.15 times; over one core of its own 3.02, over main's before both changes 3.4. The ledger against 321b26e5: one line of 120 red, `logic_10k_mos1.tran`, 1.8% fewer instructions and other bytes, as meant.

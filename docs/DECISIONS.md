@@ -6786,6 +6786,13 @@ right-hand side taken in, the product, the sums and the updates go by the rows a
 *Its line and every count:* [KILL.md](../research/layout-threads/KILL.md). `layout_rw`'s longest chain of instructions on eight workers 524.0 to 334.3 G, 1.57 times, and 2.21, 2.78 and 3.21 times one core at 4, 8 and 16; one worker 0.947 of the instructions there, 0.94 to 0.97 on six others. Main's bytes on seven circuits at 1, 2, 4, 8 and 16 workers. **No clock yet:** the machine was never quiet.
 *Not taken:* the factor cut by the tree (own-tree waits for the owner), its sweeps by levels (own-levels), a price of its own for how many workers such a solve gets.
 
+**HF19. A solve's own factor that has tired is made again on the pattern it has, by its numbers alone.** (29 December 2026.) A making is mostly the search for its entries. A factor of a whole matrix now keeps its rows (`sweeps.Whole`), and `thinned.refill` works out each of them for the new matrix on the places it had; an entry left out stays out.
+*When the pattern is made anew,* by counts alone: when a solve ran out of its directions or stalled behind the factor it had, and after eight makings on one pattern (`Options.refills_max`). Such a making is priced at 12 directions (`refill`), a whole one at 25 as before.
+*O-NV:* a row is worked out in a working row of the worker's own, its finished numbers alone are stored. The new matrix never stands in the factor's places.
+*Its line, the choice of the two numbers and every count:* [KILL.md](../research/layout-threads/KILL.md). On `layout_rw` a making takes 80 M instructions for 297, one worker 0.947 of all, the chain on eight 334.3 to 291.2 G; the same bytes at 1, 2, 4, 8 and 16 workers, others than before where such a factor is made, on no other circuit.
+Total error 1.0000 of before on sixteen circuits, 24 pairs each against careful runs. **No clock yet.**
+*Not taken:* a pattern without a limit (up to 1.2 times the directions on layouts with stretched times); a limit that follows the directions, for two circuits would ask for two of them; the making shared by the workers, which waits with own-tree and own-levels.
+
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
 **RB1. Replay is a third bypass, and what it keeps has planes of its own.**

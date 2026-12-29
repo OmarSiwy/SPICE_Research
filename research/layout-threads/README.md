@@ -56,7 +56,7 @@ There is no operating point to speak of: the deck starts from given voltages. Re
 | `own-branches`: the device-free factor made again, whose code is parallel already | 256 at 8 | 3.9 at 8 | 47,229 directions for 31,800, all work 1,349 G for 987: **one core 1.37 times slower.** Out |
 | the own part shared perfectly | 263, 141, 78 | 3.8, 7.0, 12.6 | the most that any cure of it can give |
 | **`own-vectors`, built** (HF18, [KILL.md](KILL.md)): all but the sweeps shared | 420, 334, 289 | 2.3, 2.9, 3.4 over one core of before | the same bytes; 2.21, 2.78, 3.21 over its own one core (928 G) |
-| `own-kept`, behind `own-tree`: numbers alone into the last own factor's places | 253, 145, 89 at a fifth of the making | 3.9, 6.8, 11.1 | not run. A making is 2.4 M products and 317 M instructions, 130 a product: heaps and lists |
+| **`own-kept`, built** behind `own-vectors` (HF19, [KILL.md](KILL.md)): a tired own factor's numbers made anew on its pattern | 376, 291, 247 | 2.6, 3.4, 4.0 over one core of before | 2.34, 3.02, 3.56 over its own one core (879 G); a making 80 M instructions for 297; error 1.0000 of before |
 | a wider tree by another order | | | HF7's trial stands: 5 to 25% more entries on one core, no gain at 2 to 16 parts. The sixteen parts here hold 79% of the making's work, the fullest 1.19 times their mean; the rest is the nodes above them |
 | the held matrix filled by workers (row 16 of `parallel/RULE.md`) | 1.05 of 530 | 1.002 | not worth it here |
 

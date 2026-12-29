@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: a solve's own factor that has tired made again on its pattern, by its numbers alone | a making 0.27 of a whole one, `layout_rw` 0.947 of the instructions on one core and its chain on eight threads 334.3 to 291.2 G; error 1.0000 of before on sixteen circuits; by counts, no clock | HF19, own-kept, `research/layout-threads/KILL.md` |
 | in: behind a solve's own factor all but the sweeps goes to the crew, and two scalar loops into lanes | `layout_rw`'s longest chain on eight threads 524.0 to 334.3 G, one core 0.947 of the instructions, `digital_pll` 0.962; main's bytes at every count of threads; by counts, no clock | HF18, own-vectors, `research/layout-threads/KILL.md` |
 | measured: what is left without own-tree | the own factor's sweeps by levels 0.46 at eight with meetings of 1 us, its making on the last pattern: chain 334 to 187 G with both, 4.6 times one core | own-levels, own-kept |
 | measured: why a layout of 162,890 transistors gains so little from eight threads | 85% of the longest chain is the factor of a solve's own matrix, made by one worker 324 times, and the 2,842 solves behind it, one worker's too; the shared rest has 6 to 7.5 of 8 cores at work | `research/layout-threads`; own-tree |

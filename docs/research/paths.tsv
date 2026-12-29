@@ -625,6 +625,6 @@ replay-tiles	closed, measured: 0.94 at 100,000 transistors, 0.90 asked	does not 
 step-passes	taken, built: 0.74 of the passes, 0.96 of small runs	does not apply: the host's calls; a card has one launch a step for them
 own-tree	planned: 6.0 times one core on eight threads by counts, 1.86 today	does not apply: a card applies held inverses and makes them again (card-renew)
 own-branches	closed, counted: 1.37 times the instructions on one core	taken there long ago (card-renew)
-own-kept	open: 0.92 of one core's instructions as a bound	open: card-sweeps tried the like for the device-free factor and missed its line
+own-kept	taken: 0.947 of one core's instructions on `layout_rw`, the chain on eight threads 1.15 times shorter	open: card-sweeps tried the like for the device-free factor and missed its line
 own-vectors	taken: the chain 1.57 times shorter at eight threads, one core 0.947 of the instructions	does not apply: a card's products and vectors are shared by nature
 own-levels	open: 0.46 of the sweeps at eight threads as a bound	closed, argued: 998 launches or waits a direction, where a card applies an inverse in two
