@@ -90,11 +90,6 @@ pub const Roots = struct {
     }
 };
 
-/// The values of an answer that one pass over the input makes. Four vectors
-/// of four: with fewer the adder waits for its own last sum.
-const width = 16;
-const F = core.lanes.Lanes(f64, width);
-
 /// The harmonics side by side in a plane, the lanes of one factor: a cache line.
 pub const eight = 8;
 
@@ -118,6 +113,11 @@ pub const Cut = struct {
         return entries * group * eight + entry * cut.lanes(group);
     }
 };
+
+/// The values of an answer that one pass over the input makes. Four vectors
+/// of four: with fewer the adder waits for its own last sum.
+const width = 16;
+const F = core.lanes.Lanes(f64, width);
 
 /// The samples a worker takes at a time: half a core's first cache, and at 65 samples some 100 us of a transform.
 const stretch_bytes = 16 << 10;
