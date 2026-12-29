@@ -12,7 +12,6 @@
 //!     - `pub fn sweepOf(asker: *Asker, control: Control, cursor: *Cursor)`, `pub fn source(asker: *Asker, cursor: *Cursor)`, `pub fn quantity(asker: *Asker, cursor: *Cursor)`
 //! - `pub const Ask = struct`: a query's card.
 //! - `pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass, shown_from: u32) Error!struct { run.Session, []const Ask, []const Nodeset }`
-//! - `pub fn wholeAgain(arena: Allocator, ran: run.Session, report: *const run.Report) Allocator.Error!?run.Session`
 //! - `pub fn asksAny(evaluator: *Evaluator) Error!void`
 //! - `pub fn Row(comptime name: []const u8) type`
 
@@ -532,20 +531,6 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
         @field(parameters, field) = if (@hasField(Asker, field)) @field(asker, field).items else &.{};
     }
     return .{ .{ .circuit = &built.circuit, .queries = asker.queries.items, .parameters = parameters, .accuracy = asked.accuracy, .machine = machine, .overrides = .{ .steady = asker.steady }, .title = evaluator.outline.title, .folds = asked.folds, .shows_currents = !asked.saves or asked.currents }, asker.asks.items, asker.initial.items };
-}
-
-/// `ran` with every unknown held, where a transient of it that held a part of them gave up on its way; else null. Which node still moved is read off the last
-/// steps of all of them. The new rows live in `arena`.
-/// ponytail: the run once more, so one that gives up takes twice as long; the core could keep the last steps of every node where that is felt.
-pub fn wholeAgain(arena: Allocator, ran: run.Session, report: *const run.Report) Allocator.Error!?run.Session {
-    for (ran.queries, report.statuses, report.refusals) |of, status, refusal| {
-        if (of.analysis == (comptime run.tagOf("tran")) and status == .failed and refusal == null and ran.parameters.tran[of.params].kept.len > 0) break;
-    } else return null;
-    const rows = try arena.dupe(Row("tran"), ran.parameters.tran);
-    for (rows) |*row| row.kept = &.{};
-    var again = ran;
-    again.parameters.tran, again.keep = .{ rows, null };
-    return again;
 }
 
 /// Whether any card asks for an analysis; refused where none does.

@@ -43,6 +43,7 @@
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
+//! - `pub fn ending(arena: Allocator, row: registry.analysis.Waveform, names: []const []const u8) Allocator.Error!?core.Result`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -161,6 +162,13 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     for (varnames, 0..) |*column, at| column.* = names[if (every or at == 0) at else 1 + params.kept[at - 1].index()];
     assert(points.len % varnames.len == 0);
     return .{ .plotname = "Transient Analysis", .varnames = varnames, .is_complex = false, .npoints = points.len / varnames.len, .data = try arena.dupe(f64, points) };
+}
+
+/// The last points of a row that keeps some unknowns with every one of them, for whoever asks why it gave up; null for a row that keeps all. Copies them into `arena`.
+pub fn ending(arena: Allocator, row: registry.analysis.Waveform, names: []const []const u8) Allocator.Error!?core.Result {
+    const points = row.ending();
+    assert(points.len % names.len == 0);
+    return if (points.len == 0) null else .{ .plotname = "Transient Analysis", .varnames = names, .is_complex = false, .npoints = points.len / names.len, .data = try arena.dupe(f64, points) };
 }
 
 /// What one lane batch runs on, as an operating point's, and the plan's integrator.

@@ -33,7 +33,6 @@ const nominal_jobs = @import("nominal.zig");
 const Nominal = nominal_jobs.Nominal;
 const Notes = @import("notes.zig").Notes;
 const Pass = @import("passes.zig").Pass;
-const wholeAgain = @import("session.zig").wholeAgain;
 
 /// `arena` keeps the answers. It and the system behind `memory` are asked by several workers at once.
 pub const Setting = struct {
@@ -346,12 +345,7 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     defer passing.deinit();
     if (job.pass.step == 0) try saySilent(deck, notes, job, try run.omittedNoise(passing.allocator(), job.session));
     const session = if (setting.nominal) |nominal| nominal.placed(job, setting.leads) else job.session;
-    var report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, session);
-    // Of a point of a search nobody hears a note.
-    if (job.pass.trial == null) if (try wholeAgain(job.arena.allocator(), session, &report)) |again| {
-        job.session.parameters.tran = again.parameters.tran;
-        report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, again);
-    };
+    const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, session);
     try sayHeld(deck, notes, job, &report);
     try saySteps(deck, notes, job, &report);
     try sayDelay(deck, notes, job, &report);
@@ -537,7 +531,7 @@ fn sayRootless(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
 /// voltage among the answers still moved most in them: there is where to look. Not one that a source gives its node: it moves, and
 /// has its value.
 fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
-    for (report.statuses, report.refusals, report.results, report.steps, job.asks) |status, refusal, result, steps, asked| {
+    for (report.statuses, report.refusals, report.results, report.last, report.steps, job.asks) |status, refusal, result, ending, steps, asked| {
         const control = deck.outline.controls.items[asked.control];
         const columns = result.varnames.len;
         if (control.kind != .tran or status != .failed or refusal != null) continue;
@@ -550,8 +544,11 @@ fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const time = result.data[last * columns];
         var most: f64 = 0;
         var moved: ?[]const u8 = null;
-        for (result.varnames, 0..) |name, column| if (std.mem.startsWith(u8, name, "v(") and !isGiven(job.built.circuit, name)) for (last - @min(last, 16)..last) |point| {
-            const step = @abs(result.data[(point + 1) * columns + column] - result.data[point * columns + column]);
+        // Every node's, whichever the cards name.
+        const every = ending orelse result;
+        const stride = every.varnames.len;
+        for (every.varnames, 0..) |name, column| if (std.mem.startsWith(u8, name, "v(") and !isGiven(job.built.circuit, name)) for (every.npoints - @min(every.npoints, 17)..every.npoints - 1) |point| {
+            const step = @abs(every.data[(point + 1) * stride + column] - every.data[point * stride + column]);
             if (step > most) most, moved = .{ step, name };
         };
         // What the clock looks at (docs/DECISIONS.md SC19), read off the answer's own times.

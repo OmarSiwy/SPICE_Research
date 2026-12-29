@@ -10,6 +10,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const frontend = @import("frontend");
+const registry = @import("registry");
 const run = @import("run");
 const asked = @import("asked.zig");
 
@@ -105,18 +106,45 @@ test "a transient holds the nodes and sources that the deck's cards name, and al
 
 test "a transient that gives up names the node that moved most, whichever its cards name" {
     // Oracle: the same deck with `.save all`, whose run holds every node: the same words. The load draws the root of the voltage at `a`, which has no charge left
-    // at 1 us; `quiet` hangs on nothing that moves.
+    // at 1 us; `quiet` hangs on nothing that moves. And sixty such loads, each beside a transistor, which are run as one until that gives up.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const deck = "load\nv1 s 0 pwl(0 1 1u 0 3u 0)\nr1 s a 1k\nc1 a 0 1p\nb1 a 0 i=sqrt(v(a))*1m\nv2 rest 0 5\nr2 rest quiet 1k\nr3 quiet 0 1k\n.tran 10n 3u\n.save v(quiet)\n";
-    var said: [2][]const u8 = undefined;
-    for ([_][]const u8{ "", ".save all\n" }, &said) |more, *text| {
-        var notes: frontend.Notes = .init(testing.allocator);
-        defer notes.deinit();
-        const told = try asked.answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ deck, more }));
-        try testing.expectEqual(.failed, told.statuses[0]);
-        text.* = try arena.allocator().dupe(u8, notes.rows.items[notes.rows.items.len - 1].text);
+    const load = "r1# s a# 1k\nc1# a# 0 1p\nb1# a# 0 i=sqrt(v(a#))*1m\nr2# rest quiet# 1k\nr3# quiet# 0 1k\nm1# rest a# 0 0 n w=2u l=1u\n";
+    var many: std.ArrayList(u8) = .empty;
+    for (0..60) |number| try many.appendSlice(arena.allocator(), try std.mem.replaceOwned(u8, arena.allocator(), load, "#", try arena.allocator().print("{d}", .{number})));
+    for ([_][]const u8{ try std.mem.replaceOwned(u8, arena.allocator(), load, "#", "7"), many.items }) |loads| {
+        var said: [2][]const u8 = undefined;
+        for ([_][]const u8{ "", ".save all\n" }, &said) |more, *text| {
+            var notes: frontend.Notes = .init(testing.allocator);
+            defer notes.deinit();
+            const told = try asked.answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "load\n.model n nmos level=1 vto=0.4 kp=100u\nv1 s 0 pwl(0 1 1u 0 3u 0)\nv2 rest 0 5\n", loads, ".tran 10n 3u\n.save v(quiet7)\n", more }));
+            try testing.expectEqual(.failed, told.statuses[0]);
+            text.* = try arena.allocator().dupe(u8, notes.rows.items[notes.rows.items.len - 1].text);
+        }
+        try testing.expect(std.mem.find(u8, said[1], "e-6 s. v(a") != null);
+        try testing.expectEqualStrings(said[1], said[0]);
     }
-    try testing.expect(std.mem.find(u8, said[1], "v(a) still moved most") != null);
-    try testing.expectEqualStrings(said[1], said[0]);
+}
+
+test "a row that keeps some entries has its last seventeen points whole, the oldest first" {
+    // Oracle: by hand: point `p` is at `p` seconds, and entry `e` of its lane `l` is 100 p + 10 e + l.
+    const gpa = testing.allocator;
+    for ([_]usize{ 0, 1, 16, 17, 18, 40 }) |count| for (0..2) |lane| {
+        var wave: registry.analysis.Waveform = .{ .kept = &.{.from(2)} };
+        defer inline for (.{ "points", "events", "last" }) |field| @field(wave, field).deinit(gpa);
+        for (0..count) |point| {
+            var values: [6]f64 = undefined;
+            for (&values, 0..) |*value, at| value.* = @floatFromInt(100 * point + 10 * (at / 2) + at % 2);
+            try wave.append(gpa, @floatFromInt(point), &values, lane, 2);
+        }
+        const ending = wave.ending();
+        const held: usize = @min(count, 17);
+        try testing.expectEqual(4 * held, ending.len);
+        for (count - held..count, 0..) |point, row| {
+            const time: f64 = @floatFromInt(point);
+            const first: f64 = @floatFromInt(100 * point + lane);
+            try testing.expectEqualSlices(f64, &.{ time, first, first + 10, first + 20 }, ending[4 * row ..][0..4]);
+            try testing.expectEqualSlices(f64, &.{ time, first + 20 }, wave.points.items[2 * point ..][0..2]);
+        }
+    };
 }
