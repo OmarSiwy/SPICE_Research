@@ -31,6 +31,7 @@
 //! - `pub fn inverseReal(pool: *exec.Pool, roots: Roots, in: Split([]const f64), out: []f64) void`
 //! - `pub fn forward(pool: *exec.Pool, roots: Roots, x: Split([]const f64), out: Split([]f64)) void`
 //! - `pub fn inverse(pool: *exec.Pool, roots: Roots, in: Split([]const f64), out: Split([]f64)) void`
+//! - `pub fn stretches(pool: *exec.Pool, entries: usize, samples: usize, planes: anytype, comptime stretch: anytype) void`: a plane's entries over the workers.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -241,11 +242,9 @@ pub fn inverse(pool: *exec.Pool, roots: Roots, in: Split([]const f64), out: Spli
     transform(pool, roots, .{ .re = in.im, .im = in.re }, .{ .re = out.im, .im = out.re }, 1);
 }
 
-// ---- private ----
-
 /// Calls `stretch(planes, samples, first, end)` for all of a plane's `entries`, some 16 KB of samples a call: the entries do not
 /// read each other, so whoever takes a stretch, its bytes are the same. A small circuit is one stretch, and nobody is woken for it.
-fn stretches(pool: *exec.Pool, entries: usize, samples: usize, planes: anytype, comptime stretch: anytype) void {
+pub fn stretches(pool: *exec.Pool, entries: usize, samples: usize, planes: anytype, comptime stretch: anytype) void {
     const Shared = struct { planes: @TypeOf(planes), entries: usize, samples: usize, length: usize };
     const length = @max(1, stretch_bytes / (@sizeOf(f64) * samples));
     pool.run(@intCast(@divCeil(entries, length)), &Shared{ .planes = planes, .entries = entries, .samples = samples, .length = length }, struct {
@@ -255,6 +254,8 @@ fn stretches(pool: *exec.Pool, entries: usize, samples: usize, planes: anytype, 
         }
     }.chunk);
 }
+
+// ---- private ----
 
 /// `derive` of one entry's samples.
 fn deriveEntry(d: []const f64, from: []const f64, into: []f64, sign: f64) void {

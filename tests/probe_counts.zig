@@ -1,6 +1,7 @@
 //! Suite: the ledger under the thread pool, with the probe compiled in. A
 //! fixed list of batches in; calls and items per query and region out, the
 //! same for every worker count. A netlist as a user runs it: no clock read.
+//! Harmonic balance: the devices it evaluates, counted.
 //! Cites: build brief 4.11 ("Counts are deterministic and are tests").
 //!
 //! Contents: tests only.
@@ -13,6 +14,10 @@ const probe = @import("probe");
 const run = @import("run");
 const frontend = @import("frontend");
 const asked = @import("frontend/asked.zig");
+const periodic = @import("periodic");
+const technique = @import("technique");
+const circuits = @import("fixtures/periodic.zig");
+const Topology = @import("fixtures/topology.zig").Topology;
 
 const query_count = 3;
 const batch_count = 41;
@@ -101,4 +106,32 @@ test "a netlist's run reads no clock, and has the bytes of one that is timed" {
     const timed = try run.run(gpa, arena.allocator(), io, &pool, &ledger, job.session);
     try testing.expect(clock_reads > 2 * plain.results[0].npoints);
     try testing.expectEqualSlices(f64, timed.results[0].data, plain.results[0].data);
+}
+
+test "a balance evaluates its device once where all samples stand at one point, and at each of them from then on" {
+    // Oracle: by hand. One transistor and 2 * 8 + 1 samples: 17 evaluations a round, but one in the first, which starts at rest. From a
+    // guess that moves in its last sample alone the first round is as the others.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var circuit = try circuits.clipper(gpa);
+    defer circuit.deinit();
+    var topology: Topology = try .init(gpa, &circuit);
+    defer topology.deinit(gpa);
+    const samples = 17;
+    const guess = try gpa.alloc(f64, circuit.unknown_count * samples);
+    defer gpa.free(guess);
+    for ([_]f64{ 0, 1e-3 }, [_]u64{ 1, samples }) |last, first_round| {
+        var ledger: probe.Ledger = try .init(gpa, 1, 1);
+        defer ledger.deinit(gpa);
+        const context = topology.context(&circuit, &pool, &ledger);
+        var solve: periodic.Balance(technique) = try .init(gpa, context, (samples - 1) / 2, false);
+        defer solve.deinit(gpa);
+        const before = ledger.totals(.from(0), .evaluate).items;
+        @memset(guess, 0);
+        guess[guess.len - 1] = last;
+        const solved = try solve.solve(gpa, context, guess, 1e-8, null, .{});
+        try testing.expect(solved.converged);
+        try testing.expectEqual(first_round + @as(u64, solved.iterations - 1) * samples, ledger.totals(.from(0), .evaluate).items - before);
+    }
 }
