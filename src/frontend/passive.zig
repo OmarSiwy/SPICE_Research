@@ -6,6 +6,7 @@
 //! two spellings some parameters have).
 //!
 //! Contents:
+//! - `pub const ohms_min`: the least resistance.
 //! - `pub const Surroundings = struct`: what a value rests on beside its card.
 //! - `pub const Value = struct`
 //! - `pub const Flicker = struct`: the 1/f noise of a resistor's model.
@@ -29,6 +30,9 @@ const Place = @import("cursor.zig").Place;
 const Settings = @import("elaborate.zig").Settings;
 const idle_note = @import("starts.zig").idle_note;
 const Error = Notes.Error;
+
+/// The least resistance, as ngspice reads one.
+pub const ohms_min = 1e-12;
 
 /// What the deck's options say, and what a sweep or a step has in place of the card's value.
 pub const Surroundings = struct { settings: *const Settings, moved_to: ?f64 = null };
@@ -136,6 +140,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             }
             if (value != null) return evaluator.refuse(.form, item.place, "a second value", .{});
             value = try evaluator.formulaOf(&cursor, formula, false);
+            evaluator.becomes(.value, 0);
             continue;
         }
         const spelled = names.spelled(&item.key);
@@ -146,7 +151,10 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             else => try evaluator.value(&cursor), // else: a number beside the value
         };
         switch (key) {
-            .r, .resistance, .c, .cap, .capacitance, .inductance => value = worth,
+            .r, .resistance, .c, .cap, .capacitance, .inductance => {
+                value = worth;
+                evaluator.becomes(.value, 0);
+            },
             .q => {
                 if (letter != 'c') return evaluator.refuse(.unsupported, item.place, "a charge is a capacitor's", .{});
                 value = worth;
@@ -155,6 +163,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             // A coil has no length: its `l` is its value.
             .l => if (letter == 'l') {
                 value = worth;
+                evaluator.becomes(.value, 0);
             } else {
                 given.length = worth * around.settings.scale;
             },

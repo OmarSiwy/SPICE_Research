@@ -120,6 +120,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### r5-valuesonly Values-only last iteration: DISCARDED (for r3-P3)
 
+**2026-12-28: stays closed, for a stronger reason.** With replay the slopes of a step's last evaluation are what carries the transistor through the next steps. They cannot be left out; on FinFETs, where they are 59% of the statements, neither. [tran](../../../research/tran/README.md)
+
 - **What it is.** Keep the factor for the confirming iterate and evaluate currents and charges without derivatives.
 - **Reasoning.** It needs an accuracy number for how long a factor may be held, so it is off by default and the owner's to allow. Gain: 61 against 78 ns on the devices replay leaves awake, and one factor.
 - **Assumed; does it still hold?** Shrunk by the kernel, as [r3-P3](03-operating-point-and-newton.md#r3-p3-residual-confirmed-step-open-passed-with-ce-publish-the-owner-decides).
@@ -580,3 +582,27 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **On a card.** The same steps.
 - **Independent in it.** Nothing.
 - **Evidence.** measured in the core behind a patch, 45 circuits at five tolerances. [fewer-steps](../../../research/fewer-steps/README.md).
+
+### cmg-replay FinFETs may sleep too: TAKEN (build now)
+
+- **What it is.** Replay on a budget (`ce-budget`) takes BSIM4 alone, by the name of the model. The trial lets `bsimcmg` kernels in, with the same rule: two places, seven lines. BSIM-CMG has no limiter, so an awake one is evaluated at its iterate.
+- **Reasoning.** 94% of a FinFET run is evaluation, and none of it was ever skipped. On the paper's chains 10% are awake in an iteration, 21 to 43% on logic, rings, a memory and a sampler.
+- **Measured.** Instructions 0.42, 0.42, 0.54, 0.54, 0.60, 0.62, 0.84 of today's, the same iterations and points; its line, 0.60 on the mean, holds at 0.57. The 0.84 is logic of 10,000, whose operating point is most of the run. With `cmg-width` and `cmg-units` 0.352 of the time on one core, 0.27 to 0.28 on the chains.
+- **Error.** On the same grid against the steps solved to rounding, under 0.001 of the campaign's limit on chain, logic and ring; 0.67 on the sampler, where today's updated point has 0.44. The memory I made of these cards can hardly be written and judges nothing.
+- **What it assumes.** That the corners of BSIM-CMG lie where BSIM4's do, at Vds = 0: RB3 kept other models out for want of that knowledge. Seven circuits of one kit say it holds; the 102 of `research/kinds` have no FinFET.
+- **Independent in it.** Every transistor: lanes, cores, as BSIM4's.
+- **Evidence.** measured. [README](../../../research/tran/README.md), [lines](../../../research/tran/KILL.md), `logs/cmg-replay-*.txt`.
+
+### wake-floor Replay without a floor under the curvature: TAKEN (build after the ground row)
+
+- **What it is.** The rule takes a transistor's curvature as the change of its slopes over its last move, but never under the slopes over 0.3 V. That floor goes: a field of `budget.Rule` and a term of `learn`.
+- **Reasoning.** Held against what each evaluation then showed, 22 to 76% of them were for nothing on 19 circuits. Of the rule's three constants the floor is the one that wakes most for the least error.
+- **Measured,** instructions over today's rule, 51 circuits, without research-four's early end: logic 0.914, memory 0.908, rings 0.937, wires 0.959, layouts 0.919, amplifiers 0.970, FinFETs 0.973; mean over nine kinds **0.931**, with the row at ground freed too **0.884**. Time on one core 0.88 to 0.95 on eight circuits.
+- **Error.** At most 0.34 of the campaign's limit (a ring at 0.6 V, 0.09 today) but on two circuits that are over 0.5 today as well: `fin_sampler_1k`, 0.67 both, and `filter_bank_1k`, five times a limit of a microvolt, both. Where the grid moves, ten circuits by 40 pairs over no replay at all: 1.0001 rms on the mean and 1.0035 at most, with the ground row 1.0003 and 1.0037; today's rule 1.0003 and 1.0030.
+- **It ends no step.** The rule says whether a transistor is evaluated, as today, and nothing about whether Newton iterates again. So it does not need research-four's early end, which waits for the owner (US 9,002,692), and no number here has it.
+- **Its line** asked 0.93 over unseen kinds and 0.5 of the limit everywhere: 0.937, and those two circuits. Missed by the letter.
+- **Not taken with it:** the safety factor at 1 saves some 2% more and passes 0.5 on a resonator; a share of 0.1 comes to 1.5 of the limit on logic beside a safety of 1 and a floor at 1 V.
+- **What would close it.** The judge of `research/kinds`, 102 circuits in pairs: over 1.02 on the mean, or 1.10 on one.
+- **How, by research-four.** One new arm, floor and ground row together: `ARMS=C LIMIT=7200 python3 research/kinds/arms.py errors <out>`, `$DRIVER` a script that sets both. The arms without them are there, `trial` "none" in `research/four-output/logs/runs.jsonl.xz`, made on 0d8e62a7: see first that a few circuits of the new build, without the two, give the same errors. `research/four-output/ground_judge.py` judges. Look at `opamp_open` and `latch` first: `ce-trust` fell on an open amplifier and a latch.
+- **Independent in it.** Every transistor: lanes, cores.
+- **Evidence.** measured. [README](../../../research/tran/README.md), [lines](../../../research/tran/KILL.md), `logs/wake-*`.

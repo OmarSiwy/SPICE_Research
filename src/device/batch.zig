@@ -21,6 +21,7 @@
 //! - `pub fn withoutKernel(kind: Kind, words: []f64) void`: a card back to its model's evaluation.
 //! - `pub fn parameterOf(batch: Batch, name: []const u8) CardError!f64`: a parameter of its card.
 //! - `pub fn changeCard(batch: Batch, words: []f64, name: []const u8, value: f64) CardError!void`: its card with one moved.
+//! - `pub fn changeCardAll(batch: Batch, words: []f64, parameters: []const Parameter) CardError!void`: with several moved.
 //! - `pub fn setGmin(batch: Batch, words: []f64, siemens: f64) CardError!void`: its card under another `gmin`.
 //! - `pub fn sameCard(batch: Batch, words: []const f64) bool`: whether that card holds the batch's values.
 //! - `pub const ProductionCard = struct`: a batch of a production model being filled.
@@ -239,6 +240,11 @@ pub fn parameterOf(batch: Batch, name: []const u8) CardError!f64 {
 /// Asserts a batch of a production model and words of its card's size.
 pub fn changeCard(batch: Batch, words: []f64, name: []const u8, value: f64) CardError!void {
     return vera_map.change(models.productionOf(kindOf(batch)).?, words, name, value);
+}
+
+/// `changeCard` of several parameters together, which costs one set-up.
+pub fn changeCardAll(batch: Batch, words: []f64, parameters: []const Parameter) CardError!void {
+    return vera_map.changeAll(models.productionOf(kindOf(batch)).?, words, parameters);
 }
 
 /// Makes `words`, a copy of `batch`'s card, that card where the simulator's
