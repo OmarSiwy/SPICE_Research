@@ -1,0 +1,51 @@
+rc.tran                    passes   3606  whole    5858  pull   1200, a call's own   476   passes   2416  whole    4688  pull   1049, a call's own   424  
+rlc.tran                   passes   3842  whole    6820  pull   1357, a call's own   449   passes   2647  whole    5641  pull   1358, a call's own   466  
+ladder_20.tran             passes   5008  whole   10820  pull   2434, a call's own   542   passes   3512  whole    9558  pull   2521, a call's own   523  
+one_transistor.tran        passes   2683  whole   10968  pull   1172, a call's own   430   passes   1940  whole   10121  pull   1221, a call's own   476  
+schmitecl.tran             passes   3618  whole   14833  pull   2284, a call's own   741   passes   2649  whole   14017  pull   2326, a call's own   719  
+schmitt_sweep.down         passes   1649  whole   12242  pull   2153, a call's own   783   passes    713  whole   11479  pull   2245, a call's own   795  
+opamp_macromodel.tran      passes   3094  whole    8768  pull   2142, a call's own   570   passes   2142  whole    7900  pull   2219, a call's own   602  
+hussamp.tran               passes   6428  whole   93963  pull   7600, a call's own  1211   passes   4970  whole   92550  pull   7405, a call's own  1093  
+gm6.tran                   passes   3980  whole   34468  pull   4052, a call's own   813   passes   2803  whole   33421  pull   3987, a call's own   848  
+pump.tran                  passes   2812  whole   11719  pull   1538, a call's own   506   passes   1977  whole   10826  pull   1396, a call's own   453  
+pulse_train.tran           passes   2264  whole   14538  pull   1514, a call's own   521   passes   1608  whole   13846  pull   1413, a call's own   483  
+bandgap.tran               passes   4049  whole   21094  pull   3532, a call's own   646   passes   2936  whole   20019  pull   3619, a call's own   682  
+snap.tran                  passes   3894  whole   31217  pull   3113, a call's own   726   passes   3200  whole   30227  pull   2693, a call's own   622  
+active_filter.tran         passes   5874  whole   10656  pull   2692, a call's own   552   passes   3807  whole    9004  pull   2762, a call's own   572  
+jfet_preamp.tran           passes   3841  whole   14440  pull   3292, a call's own   775   passes   2599  whole   13505  pull   3251, a call's own   754  
+opamp_open.tran            passes   3908  whole   28955  pull   2563, a call's own   554   passes   3034  whole   28000  pull   2589, a call's own   583  
+opamp_loop.tran            passes   4228  whole   30099  pull   2879, a call's own   572   passes   3310  whole   29039  pull   2747, a call's own   556  
+linear_supply.tran         passes   3296  whole   18050  pull   3575, a call's own   794   passes   2420  whole   17321  pull   3514, a call's own   712  
+crossing.tran              passes   4607  whole   26254  pull   3533, a call's own   724   passes   3569  whole   25240  pull   3450, a call's own   701  
+mosrect.tran               passes   3702  whole   19780  pull   3107, a call's own   677   passes   2327  whole   18710  pull   2958, a call's own   661  
+strongarm_offset.tran      passes   4721  whole   45287  pull   3964, a call's own   767   passes   3555  whole   44187  pull   3582, a call's own   653  
+load_switch.tran           passes   3314  whole   13023  pull   2351, a call's own   607   passes   2485  whole   12127  pull   2291, a call's own   609  
+ldo_load_step.tran         passes   4092  whole   20978  pull   3695, a call's own   639   passes   3049  whole   19846  pull   3681, a call's own   640  
+colpitts.tran              passes   2501  whole    9378  pull   2265, a call's own   629   passes   1787  whole    8760  pull   2205, a call's own   628  
+latch.tran                 passes   4294  whole   27016  pull   3435, a call's own   649   passes   3395  whole   26013  pull   3322, a call's own   581  
+chain_analog.tran          passes   3700  whole   29933  pull   3403, a call's own   652   passes   3021  whole   29034  pull   3191, a call's own   654  
+cell_corners.tran          passes   5794  whole   68470  pull   6866, a call's own   953   passes   4733  whole   67324  pull   6531, a call's own   932  
+sleeper.tran               passes   4122  whole   31273  pull   4338, a call's own   775   passes   3457  whole   30314  pull   3530, a call's own   644  
+lc_vco.tran                passes   2948  whole   19467  pull   2574, a call's own   607   passes   2277  whole   18711  pull   2517, a call's own   625  
+opamp_two_stage.tran       passes   4241  whole   38457  pull   3299, a call's own   706   passes   3116  whole   37396  pull   3311, a call's own   697  
+charge_pump.tran           passes   4404  whole   21284  pull   4630, a call's own   804   passes   3080  whole   20112  pull   4805, a call's own   883  
+crystal_oscillator.tran    passes   3316  whole   20617  pull   2009, a call's own   576   passes   2445  whole   19627  pull   1955, a call's own   589  
+medians an iteration:
+models                        6436    6555
+gather, shares                 546     411
+pull                          2993    2754
+factor, solve                 2460    2522
+sources                        241     189
+devices' charges               319     382
+history and rates              343     106
+bounds of a step               568     496
+Newton's test                  348     281
+prediction, past               122     102
+clock                          447     227
+point kept                      69      63
+rest of attempt                660     600
+copies, clears                 287     276
+pool                           264       5
+set-up, writing               2162    2338
+a step's passes               3868    2869
+python3 -B passes.py $S/old/bin/vs-driver $B/steps-now/bin/vs-driver  139.57s user 36.74s system 99% cpu 2:57.35 total

@@ -107,7 +107,7 @@ OUT = [
     ("Devices' own nodes in one walk a worker", True, "src/solver/linear/reduction.zig", "std.math.clamp(giving.elements / Giving.piece_least, 1, pool.workerCount())", "@max(giving.elements, 1)"),
     ("Equal parts of a circuit run once", False, "src/run/folded.zig", "    if (!session.folds) return null;", "    if (true or !session.folds) return null;"),
     # What a step pays over a small circuit (SC25).
-    ("A run of one chunk called where it stands", False, "src/exec/pool.zig", "        if (chunk_count <= 1) return for (0..chunk_count) |_| function(context, @as(u32, 0), @as(u32, 0));\n", "        if (chunk_count == 0) return;\n"),
+    ("Pool of one runs in place", False, "src/exec/pool.zig", "        if (chunk_count <= 1) return for (0..chunk_count) |_| function(context, @as(u32, 0), @as(u32, 0));\n", "        if (chunk_count == 0) return;\n"),
     ("A pass reads a copy of its context", False, "src/solver/integrate/elements.zig", "                const own = of.context.*;\n                pass(Group(W, .entries), &own, 0, first, wide_end);\n                pass(Group(1, .entries), &own, 0, wide_end, end);\n", "                pass(Group(W, .entries), of.context, 0, first, wide_end);\n                pass(Group(1, .entries), of.context, 0, wide_end, end);\n"),
     ("A lane settled where its state stands", False, "src/solver/integrate/clock.zig", "            result.* = decide(lane, clock.breakpoints[clock.starts[index]..clock.starts[index + 1]], &state, outcome);\n", "            state, result.* = verdict(lane.*, clock.breakpoints[clock.starts[index]..clock.starts[index + 1]], state, outcome);\n"),
 ]
