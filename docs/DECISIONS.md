@@ -7862,7 +7862,14 @@ kit's SRAM macros, whose netlists do carry areas, have at most 173 lines of tran
 *First term, alike circuits keep every byte:* 351 of 374 decks do, and the 23 others all have unlike cards of a kernel with inner nodes: old MOS levels with ends, bipolars, SkyWater's. *Second term, no further from the truth:* twelve unlike decks, each at 41 moved tolerances (0.8 to 1.25 times `reltol`, `vntol`, `abstol` and `chgtol`) by both programs in pairs, against a run at a
 thousandth of the tolerances, a hundredth for three, with its steps bounded. On ten the two take the same steps and differ by at most 0.003% of the error: `todd3`, `gm17`, `slowlatch`, `ab_opamp`, `ab_integ`, `gilbert_mixer`, `dac`, `logic_1k` and a chain with SkyWater's cards, 1,000 npn. Two take other steps in most runs, so 201 pairs: new less old, in per cent of the rms error,
 `rich3` -1.7 +- 1.2 and `arom` +0.6 +- 0.7. `sram`, `sqrt`, `pchip`, `add20` and `ram2k` move too and were not run in pairs, for their length.
-*Not done:* the held matrix still takes the mean conductance card by card, as before. *Held by* the ledger's `typed.unlike.kit`, 10.4 G then and 2.0 now; `tests/unlike_cards.zig`; `src/core/circuit.zig`.
+*The scripts:* `research/unlike/careful.py` (the pairs) and `sky.py` (the decks).
+*For whoever comes next* (29 December 2026; instructions sampled on one worker, no clock).
+Together go: any cards that one kernel serves, each of fewer than eight transistors, in vectors of four; by `.model`, and what is left over of all models of the kernel.
+Apart stay: a card of eight transistors or more, which fills vectors of its own; two kernels; a card that no kernel serves, whose model evaluates it alone (SkyWater's without `ad`, `as`, `pd` and `ps`); in the old levels the limiter, which reads the card's words; and in the held matrix the mean conductance, taken card by card.
+What `logic_10k` with a width a transistor still pays above the alike one is 0.85 G of 3.5: some 0.25 to prepare 9,732 cards (`cards.Task`, VerA's set-up, `models.synonymOf`), 0.10 to fill the tables (`library.filled`), 0.08 in the held solve; the kernel itself 0.03.
+With SkyWater's cards it is 2.3 G of 8.7, and other things: 0.60 in the operating point's start in waves and its small dense solves (`startWaves`, `solveDense`), which cost the alike one nothing; why has not been looked at, and it is the first thing to look at. Then 0.45 to fill, for 112 to 156 constants of 306 to 339 differ, and 0.31 in the kernel, most of it static.
+Not tried: a prefetch of the next four cards' rows, on whose loads the samples pile up; eight lanes on 512 bits; the names of a `.model` looked up once for all its elements' own parameters.
+*Held by* the ledger's `typed.unlike.kit`, 10.4 G then and 2.0 now; `tests/unlike_cards.zig`; `src/core/circuit.zig`.
 
 ## Equal parts of a circuit (branch `build-reduced`, 28 December 2026)
 
