@@ -66,7 +66,7 @@ pub fn of(arena: Allocator, cards: []const Card, counts: []const u64) Allocator.
 
 /// Per batch of `circuit` the names of its devices, from `lists`: one a card, of which `counts` says how many devices it
 /// has, then one each of `last`, where there are any. The circuit's parts were opened in that order; `part_of` receives the part of every
-/// list that has one. A list is empty where nobody asked for names.
+/// list that has one, and for a card that no device has the number of the next one's: ask `counts` before it is used. A list is empty where nobody asked for names.
 pub fn named(kept: Allocator, circuit: *const core.circuit.Circuit, counts: []const u64, last: [3]bool, lists: []const std.ArrayList([]const u8), part_of: []usize) Allocator.Error![]const []const []const u8 {
     const devices = try kept.alloc([]const []const u8, circuit.batches.len);
     @memset(devices, &.{});
