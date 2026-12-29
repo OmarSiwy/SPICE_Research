@@ -10,7 +10,7 @@ const frontend = @import("frontend");
 const answerWith = @import("asked.zig").answerWith;
 
 test "a period that no circuit keeps is told with what a push of it grows by, and one that lasts is not" {
-    // Oracle: by hand. A conductance of -g beside C takes a push by exp(g T / C) in a period: 1 mS, 1 us and 1 nF make it e, 2.718; 100 nF 1.010; and 1 fF
+    // Oracle: by hand. A conductance of -g beside C takes a push by exp(g T / C) in a period: 1 mS, 1 us and 1 nF make it e, 2.718; 2 us 7.389; 100 nF 1.010; and 1 fF
     // exp(1e6), of which the trapezoid of 65 steps shows exp(4 * 65^2 / 1e6), 1.017. The same conductance above zero lasts.
     // One of -1 mS for half of the period and 3 mS for the other takes a push on 1 pF by exp(-1000) and lasts: but at 15 rates a step the trapezoid weighs the
     // half that grows three times the other. Turned about, 1 and -3 mS, on 500 pF, it is exp(2), 7.389.
@@ -31,6 +31,8 @@ test "a period that no circuit keeps is told with what a push of it grows by, an
     const cases = [_]struct { []const u8, usize, []const []const u8 }{
         .{ "e\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1n\n.hb 1meg 8\n", 1, &.{ kept, "a small push of v(x) grows 2.718 times in a period. Run a '.tran'" } },
         .{ "e in steps\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1n\n.pss 1meg 256\n", 1, &.{ kept, "v(x) grows 2.718 times in a period. Run a '.tran'" } },
+        // Two lanes of one batch, one of them two periods of the drive long.
+        .{ "e twice\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1n\n.pss 1meg 256\n.pss 500k 256\n", 2, &.{ "v(x) grows 2.718 times", "v(x) grows 7.389 times" } },
         .{ "slow\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 100n\n.hb 1meg 8\n", 1, &.{"v(x) grows 1.010 times"} },
         .{ "fast\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1f\n.hb 1meg 8\n", 1, &.{"v(x) grows over a million times"} },
         .{ "fast in steps\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1f\n.pss 1meg 256\n", 1, &.{"v(x) grows over a million times"} },

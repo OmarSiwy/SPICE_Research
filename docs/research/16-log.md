@@ -7,6 +7,11 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in, on `hb-lasting`: `.hb` and `.pss` tell a period that no circuit keeps, with the node and the factor a period | 136 of 139 silent wrong answers of `fooled.py`, 195 of 204 drawn that part; none that lasts on 236 decks; 0.010 of the analysis on the median | hb-lasting, P25, `research/hb-lasting/` |
+| out: one start of Arnoldi for a value over one | accuses 1,912 of 3,000 rows of one-way stages, which last; a scaled state and 1e-9 still 174; two starts that agree none | the same, `twice.py` |
+| out: backward Euler, or steps a quarter as long, for the push of a period | the first is silent on 8 of 136 that grow, the second says the same for four times the memory | hb-lasting |
+| out: the poles about a period's mean as the word on whether it lasts | the same on all but one of 900, one false; no safe search for the rightmost pole of a large circuit | hb-lasting |
+| fault, open: `.pss` fails on eight equal one-way stages with gains of 100 | aloud; `.hb` solves them | ISSUES.md |
 | in: behind a solve's own factor all but the sweeps goes to the crew, and two scalar loops into lanes | `layout_rw`'s longest chain on eight threads 524.0 to 334.3 G, one core 0.947 of the instructions, `digital_pll` 0.962; main's bytes at every count of threads; by counts, no clock | HF18, own-vectors, `research/layout-threads/KILL.md` |
 | measured: what is left without own-tree | the own factor's sweeps by levels 0.46 at eight with meetings of 1 us, its making on the last pattern: chain 334 to 187 G with both, 4.6 times one core | own-levels, own-kept |
 | measured: why a layout of 162,890 transistors gains so little from eight threads | 85% of the longest chain is the factor of a solve's own matrix, made by one worker 324 times, and the 2,842 solves behind it, one worker's too; the shared rest has 6 to 7.5 of 8 cores at work | `research/layout-threads`; own-tree |

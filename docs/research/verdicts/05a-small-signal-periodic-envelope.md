@@ -424,6 +424,21 @@ So a step begins at the point that the run's own last points foretell, as many o
 - **Improve or reopen.** The first form ran on a field nobody had set and crashed at random; `Flow.init` fills its fields one by one, so a new one must be set there.
 - **Evidence.** measured, `research/balance-next/logs/cd-once-known.txt`; `HB_KNOWN=1`.
 
+### hb-lasting A period that solves its equations and that no circuit keeps is told: TAKEN
+
+**2026-12-29, built** (DECISIONS P25).
+
+- **What it is.** The largest value of the period's map, over one for a period that is left: by Arnoldi on rounds of a push through the matrices that the balance, or shooting, ends with.
+- **Reasoning.** The matrices are there, so a round costs a real solve and a product with `C` a sample, and next to nothing of a push survives a period of a circuit that lasts: two rounds decide. A run in time with a push costs a check of its own and is blind twice, under `reltol` and on the branch that Newton begins at.
+- **Measured.** 136 of 139 silent wrong answers of `research/balance-next/fooled.py` told, 195 of 204 drawn; none that lasts accused on 236 decks and 258 of 259 drawn, the last a ring the judge's harmonics cannot see. 0.010 of the analysis on the median, 0.70 at most; 0.05 on amplifiers of 1,000 to 100,000 devices.
+- **Tried beside it.** Backward Euler from sample to sample: silent on 8 of the 136 (`samples.py`, `logs/samples.txt`). The same map with steps a quarter as long, in place of the rate's correction: the same verdicts for four times the memory. The ratio of the push from point to point in place of its rate: wrong on tanks, whose push turns. The poles about the period's mean: the same verdict on all but one of 900, a false alarm; the rightmost pole of a large circuit has no safe search, and a pumped state is not in the mean.
+- **Learnt.** 1,300 trial answers had not one row of one-way stages, where Arnoldi accuses what lasts; a test of three weeks before had one. So a value over one is asked twice, from two starts (`research/hb-lasting/twice.py`).
+- **Assumed.** That the samples resolve what P15 lets pass. A fast state that decays longer than it grows is missed (ISSUES.md).
+- **Independent.** The factors by eights of samples; a round is a chain, and so are the rounds. On a card not worth its launches.
+- **Improve or reopen.** The rate read along the largest value where that is under one too, if a real deck of the kind missed turns up: one round more for every answer. Factors of one sample each, or in single precision, if the clock of large circuits asks for it.
+- **Prior work.** Aprille and Trick, Proc. IEEE 60(1), 1972: the map and its values. Peletan and others, Nonlinear Dynamics 72, 2013: the rule of constant mean acceleration, which is the trapezoid, the best of those compared for the map (by the summary in others' papers). Patents: three searches on 29 December 2026 showed none on the stability of a period found; beside shooting's expired ones ([14](../14-references-and-patents.md)) US 7,332,974, a tuned oscillator's steady state, by its title. No clearance search was made.
+- **Evidence.** measured, `research/hb-lasting/logs/`; the lines, `research/hb-lasting/KILL.md`.
+
 ### hb-order A balance's factors in eights and its products by rows: TAKEN
 
 **2026-12-29, built** (DECISIONS P23). The transforms write the harmonics where the factors read them, so the copy the trial had is gone and no second plane is held. The same bytes on 187 answers, and at 100,000 devices on 1 and 8 threads.

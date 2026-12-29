@@ -192,7 +192,7 @@ def tell(rows):
             print(f"{'?' if off is None else 'MISSED' if off > PARTED else 'ACCUSED'} {name:44} off {off} {where} {said}")
     told, accused = sum(row[1] > 0 for row in parted), sum(row[1] > 0 for row in back)
     print(f"{len(rows)} asked, {sum(row[1] == 'none' for row in rows)} without an answer, {sum(row[1] == 'told' for row in rows)} told by P15, {len(asked) - len(parted) - len(back)} without a truth; {told} told of {len(parted)} that part; {accused} accused of {len(back)} that come back")
-    return told < 0.9 * len(parted) or accused > 0
+    return bool(told < 0.9 * len(parted) or accused > 0)
 
 
 def listed(program):

@@ -47,3 +47,28 @@ the map is far from normal, and Arnoldi gives values that are none long before i
 A node with a charge and nothing else on it had been left out of the state by the trial as well: the first test by hand found that.
 
 **The truth compares every harmonic that is published** (`judge.apart`; of a `.pss` the first 16), not the mean and the first alone. The list, judged first, shows why: six tanks driven at 1 MHz swing at 5 MHz, 6 to 7 times larger from one period to the next, and the log has them 4e-3 off. Written before the drawn circuits were judged. An answer of which nothing is told and that has parted after 600 periods is run for 6,000: a row of slow stages with gains of 1,000 is still on its way back (seed 78, on which the judge was tried).
+
+# The end, 29 December 2026
+
+Judged on the branch's last program (factors in eights); the program before it, with one factor of all samples, had given the same words.
+
+| Line | Asked | Came | |
+|---|---|---|---|
+| 1, the list | 0.9 of the silent wrong answers | 136 of 139; the other three are the rectifier with a slow output, which lasts and which the log's own head excepts | holds |
+| 1, drawn, seed 2912 | 0.9 | 195 of 204, of 1,000 drawn; the nine do not grow: eight rows of stages at kilovolts with a small swing, whose own error is over a hundredth of it, and `six 447`, a trigger that a push of 1 pA leaves and one of 1 nA tips | holds |
+| 2, decks | none accused | none of 187 answers | holds |
+| 2, drawn | none | one of 259 by the judge's letter, `ring 41`: it turns 32 times in the period, from -0.12 to 1.25 V where the period found stands at 0.546 V, and the judge compares the eight harmonics that are published. Seen by eye, not by the judge | **missed by the letter,** the accusation is right |
+| 3 | every byte | 236 decks at 1 and 4 threads, 0 other | holds |
+| 4 | 0.25 on the median, 1 at most | 0.010 and 0.70; 432 decks say the same at 1, 3 and 16 threads | holds |
+| 5, `.pss` | 0.9, none accused | 64 of 67 and 0 of 72; the three are set and reset, 2 to 9% off at an edge under 256 steps | holds |
+
+# For whoever comes after
+
+1. `src/periodic/lasting.zig` does it, `Balance.growing` and `Flow.growing` hand it the points, `tellPush` in `pss.zig` writes it down, `pushOf` in `src/frontend/runs.zig` says it.
+2. `judge.py list` takes a minute, `drawn <program> 2912 200` seven, `decks` five. Whoever touches the check runs the first two and `twice.py`.
+3. The state is `b`, not `x`: an unknown without a charge has none, and the current of a grounded source would come back turned over for ever.
+4. `.pss` is read with the period of its last run, not with the one its last step moves: a thousandth of it is a growth of its own, fivefold in 1,024 steps.
+5. A row of one-way stages accuses itself for as long as Arnoldi is not done. Two starts, not a tighter tolerance.
+6. Not seen: a state that grows much faster than a step and decays longer (ISSUES.md). The rate read along a value under one would show it, for one round more on every answer.
+7. The clock on large amplifiers was never taken alone: `clock.py` under `timed.sh`. The rounds are a chain of solves on lanes; a factor of its own for each sample would read an eighth of the lines.
+8. `samples.py` wants a program with `samples.patch`; it holds the four rules side by side against the exact exponents.
