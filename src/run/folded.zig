@@ -301,6 +301,8 @@ fn isAsked(session: Session) bool {
     };
     // The points of a run made for those that start at them are of the circuit as it is.
     if (session.keep) |kept| if (kept.wants_points) return false;
+    // Nobody has held a folded run on a card against the processor's (`copies` in `window/card/tables.zig`).
+    if ((session.overrides.evaluate orelse .cpu) != .cpu) return false;
     // One device's own field is another than its like's; so is its share of a noise; and a row that names its unknowns is no table of all.
     for (session.parameters.op) |row| if (row.field != null) return false;
     for (session.parameters.dc) |row| if (row.swept == .field) return false;

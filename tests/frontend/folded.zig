@@ -1,23 +1,14 @@
 //! Suite: a circuit with equal parts run with each of them once, from the deck to the answer: every node, current and value inside a device as the whole
 //! circuit gives them, at the same points in time; and what may not be one is not.
 //! Cites: docs/DECISIONS.md FO1; `research/repeats`.
-//!
-//! Contents:
-//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
 
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const exec = @import("exec");
 const frontend = @import("frontend");
-const plan = @import("plan");
 const run = @import("run");
-
-const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
-
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
-};
+const asked = @import("asked.zig");
 
 const models = ".model n nmos level=54 toxe=2.2n vth0=0.32 k1=0.35 k2=-0.0186 u0=0.028 vsat=1.1e5\n.model p pmos level=54 toxe=2.3n vth0=-0.33 k1=0.36 k2=-0.0186 u0=0.0095 vsat=0.9e5\nvdd v 0 1.2\n";
 
@@ -35,17 +26,7 @@ fn copies(arena: Allocator, comptime cell: []const u8, count: usize) ![]const u8
 }
 
 fn answersOf(arena: Allocator, parts: []const []const u8) !frontend.Simulated {
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var notes: frontend.Notes = .init(gpa);
-    defer notes.deinit();
-    errdefer for (notes.rows.items) |note| std.debug.print("{s}\n", .{note.text});
-    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", try std.mem.concat(arena, u8, parts));
-    defer deck.deinit();
-    var memory: run.Memory = .init(gpa, testing.io);
-    defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, &notes, &machine, Unpinned{});
+    return asked.answer(arena, try std.mem.concat(arena, u8, parts));
 }
 
 /// Runs `cards` whole and as they come, and holds every number of every plot of one against the other: volts within `volts`, and what is no node's within
@@ -190,4 +171,55 @@ test "the runs of a deck fold each by itself, beside others that do not" {
     }
     const drawn = try std.mem.replaceOwned(u8, arena.allocator(), deck, "{load}", "{agauss(1k,50,1)}");
     try testing.expectEqual(7, try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ drawn, ".op\n.tran 0.02n 1n\n.mc 5\n" }), 1e-6, 1e-4));
+}
+
+test "a Monte Carlo folds run by run where nothing tells its cells apart, and each run is the same alone and among others" {
+    // Oracle: the same deck with every element run; and the run asked for alone, on another number of workers, to the bit. One draw a run for the cells' width, the model's threshold and the load: sixty equal
+    // cells in each. They are made of the values that the draws reach (KR16) and could stand on the undrawn circuit, which is whole: a run that folds leaves that.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cell = "m# d# in 0 0 n w={wide} l=0.1u\nr# v d# 10k\nc# d# 0 5f\nrs# d# sum 100k\n";
+    const deck = try std.mem.concat(arena.allocator(), u8, &.{ "* drawn\n.model n nmos level=54 toxe=2.2n vth0={agauss(0.32,20m,1)} k1=0.35 u0=0.028\n.param wide=agauss(1u,50n,1)\nvdd v 0 1.2\nvin in 0 pulse(0.5 1.2 0.2n 0.05n 0.05n 0.4n 1n)\n", "rsum sum 0 {agauss(1k,50,1)}\n", try copies(arena.allocator(), cell, 60), ".save v(sum) v(d7)\n.tran 0.02n 1n\n" });
+    try testing.expectEqual(7, try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, ".mc 5\n" }), 1e-6, 1e-4));
+
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const many = try asked.answerBy(arena.allocator(), &notes, 4, try std.mem.concat(arena.allocator(), u8, &.{ deck, ".mc 5\n" }));
+    const alone = try asked.answerBy(arena.allocator(), &notes, 1, try std.mem.concat(arena.allocator(), u8, &.{ deck, ".mc 1 first=3\n" }));
+    try testing.expectEqual(7, alone.folded.?.small);
+    try testing.expectEqualSlices(f64, alone.results[0].data, many.results[3].data);
+    try testing.expect(!std.mem.eql(f64, many.results[3].data, many.results[2].data));
+}
+
+test "the circuit that the runs of a Monte Carlo spread about is never folded, for they start at its point" {
+    // Oracle: the same deck with every element run, to the bit. The draw is of a resistor in steps of 10 ohm: undrawn, sixty equal cells, which would fold; in a run hardly two are alike, so it runs whole, and
+    // its first point is Newton's from the undrawn circuit's (KR15). From nothing it ends in other bits.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    inline for (.{ "m# d# in 0 0 n w=1u l=0.1u\nr# v d# {10k+10*int(agauss(0,1,1)*100)}\n", "m# d# in 0 0 n w={agauss(1u,50n,1)} l=0.1u\nr# v d# 10k\n" }) |drawn| {
+        errdefer std.debug.print("{s}", .{drawn});
+        const cells = try copies(arena.allocator(), drawn ++ "c# d# 0 5f\nrs# d# sum 100k\n", 60);
+        try testing.expectEqual(null, try same(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ models, "vin in 0 dc 0.5\nrsum sum 0 1k\n", cells, ".op\n.dc vin 0.4 0.6 0.1\n.mc 4\n" }), 0, 0));
+    }
+}
+
+test "where a card is asked for the circuit runs whole" {
+    // Oracle: by hand, the unknowns that are planned for, without the nodes that sources hold: the output of each of sixty cells, or of one. A folded run has not been held against the processor's on a card.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    const text = try std.mem.concat(arena.allocator(), u8, &.{ "* card\n", models, "vin in 0 pulse(0 1.2 0.2n 0.05n 0.05n 0.4n 1n)\n", try copies(arena.allocator(), "m# d# in 0 0 n w=1u l=0.1u\nr# v d# 10k\nc# d# 0 5f\n", 60), ".save v(d3)\n.tran 0.02n 1n\n" });
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+    defer deck.deinit();
+    var job = try deck.build(gpa, &pool, &notes, &asked.machine, (try deck.passes(arena.allocator(), &notes))[0]);
+    defer job.deinit();
+    for ([_]exec.Backend{ .cpu, .cuda }, [_]u32{ 1, 60 }) |backend, nodes| {
+        job.session.overrides = .{ .linear = .held_factor, .evaluate = backend };
+        const seen = try run.preview(gpa, arena.allocator(), testing.io, job.session);
+        try testing.expectEqual(nodes, seen.rows[seen.rows.len - 1].features.unknowns);
+    }
 }
