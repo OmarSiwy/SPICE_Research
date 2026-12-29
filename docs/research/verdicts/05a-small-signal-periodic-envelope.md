@@ -400,7 +400,9 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Not looked at:** the inventors' other patents, for the list we found refuses automated reading; for Dautbegovic, Dong, Li and Pileggi a title search found none. No clearance search was made.
 - **Evidence.** measured, `research/balance-next/logs/`; the code is `trials.patch`, `HB_GROW=1`.
 
-### hb-once One evaluation for the first round of a balance: TAKEN (build now)
+### hb-once One evaluation for the first round of a balance: TAKEN
+
+**2026-12-29, built** (DECISIONS P22), as counted: the samples stand on a stage of one lane, which also does the look at zero for what never changes. The same bytes on 187 answers.
 
 **2026-12-28, evening.** It stands without hb-grow, and chooses no count of harmonics.
 

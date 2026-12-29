@@ -4113,6 +4113,12 @@ Each instant is one backward sweep that reads the transient and nothing of anoth
 *Its instants wake a worker each,* `wakes_all`, up to the cores there are, where the plan would wake four by the price of the devices' evaluation; a pinned number stays. In pairs on eight cores with main's program, a machine at work: 0.56 of the time on 666 transistors (4.65 to 2.65 s), 0.93 on two nodes (twice before 0.87), 1.00 at one and two instants. On four cores of one L3 nothing changes, 1.00 on all six. The same bytes at 1, 4, 8 and 16 threads.
 *Two or three instants of a large circuit take longer than before P21:* the longest is one worker's, 1.46 and 1.10 times. In a row, each with the whole pool, two take 0.54 of that on eight cores and 0.72 on four, but 1.14 to 1.22 on two nodes, and three gain nothing on four cores. Left out: a second number, for a count nobody asks for (the card's own is 20).
 
+**P22. The first round of a balance evaluates its devices once.** (29 December 2026; hb-once, on the plan's second round; the research's patch was the start.)
+A driven balance starts with every sample at the operating point, and evaluated that point once a sample, 65 times. `Balance` holds a stage of one lane beside the one of all samples: where a solve begins and no unknown moves over the period, the devices are evaluated there and what they staged is given to every sample. The look at zero for what no iterate changes goes the same way.
+Whoever begins with a wave, an oscillator above all, is evaluated at each sample as before; that question ends at the first unknown that moves.
+*The line* (`docs/NEXT.md`): the same bytes. *Held* on 236 decks, of which 187 have an answer: the 64 of `research/balance/decks.py`, the same by `.pss`, 14 small signals about a period, the corpus's periodic decks. *Counted,* one thread, whole runs: 0.964, 0.961 and 0.961 on unlike amplifiers of 100, 1,000 and 10,000 devices, 0.966, 0.963 and 0.962 on equal ones with `fold=0`; 1.01 at most, 5,000 to 40,000 instructions on circuits of a few elements for the second stage.
+*In parallel:* one lane of every device, cut as any evaluation; the copies by entry over the workers. *Memory:* a 65th of the stage more.
+
 ## The bottleneck research's remaining fixes (items 3, 4, 5 and 11)
 
 **K22. When no lane holds the planes, the next fallback re-keys them; the planes replay and solve only groups that hold one of their lanes.**
