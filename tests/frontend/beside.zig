@@ -310,15 +310,17 @@ const Crowd = struct {
     pub fn prepare(_: Crowd, _: *run.Session) void {}
 };
 
-/// Every run waits here for `count` of them, or ten seconds: whoever runs one after the other meets nobody.
+/// Every run waits here for `count` of them, or ten seconds: whoever runs one after the other meets nobody. With `only`, that one to come waits alone.
 const Meeting = struct {
     alone: u32 = 1,
     count: u32,
     came: *std.atomic.Value(u32),
     missed: *std.atomic.Value(bool),
+    only: ?u32 = null,
 
     pub fn prepare(meeting: Meeting, _: *run.Session) void {
-        _ = meeting.came.fetchAdd(1, .monotonic);
+        const before = meeting.came.fetchAdd(1, .monotonic);
+        if (meeting.only) |only| if (before != only) return;
         const began: std.Io.Timestamp = .now(testing.io, .awake);
         while (meeting.came.load(.monotonic) < meeting.count) {
             if (began.untilNow(testing.io, .awake).nanoseconds > 10 * std.time.ns_per_s) return meeting.missed.store(true, .monotonic);
@@ -362,6 +364,20 @@ test "corners begin at once where there is a worker for each, with the bytes tha
         const alone = try simulated(arena.allocator(), &notes, asks ++ degrees ++ "\n", 1, Crowd{});
         try testing.expectEqualSlices(u64, @ptrCast(alone.results[0].data), @ptrCast(met.results[at].data));
     }
+}
+
+test "a run that takes long keeps none waiting that another worker could take" {
+    // Oracle: of six corners on two workers the third to come waits until all six have. Dealt out before, in equal parts, one of them lay behind it.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    var came: std.atomic.Value(u32) = .init(0);
+    var missed: std.atomic.Value(bool) = .init(false);
+    const text = amplifier ++ ".param p=1 q=1\n.op\n.step temp list -40 0 27 50 85 125\n";
+    const told = try simulated(arena.allocator(), &notes, text, 2, Meeting{ .count = 6, .came = &came, .missed = &missed, .only = 2 });
+    try testing.expectEqual(6, told.results.len);
+    try testing.expect(!missed.load(.monotonic));
 }
 
 test "of runs that begin at once the first that is refused is told, and none behind it" {
