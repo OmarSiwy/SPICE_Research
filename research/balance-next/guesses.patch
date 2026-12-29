@@ -1,0 +1,243 @@
+diff --git a/src/analysis/pss.zig b/src/analysis/pss.zig
+index cb5c4f85..8969d8cb 100644
+--- a/src/analysis/pss.zig
++++ b/src/analysis/pss.zig
+@@ -244,8 +244,12 @@ fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: reg
+     assert(lanes.count() == 1 and found.len == start.len * samples);
+     // Not on the samples' own grid: what folds onto the first harmonic there would fold alike.
+     for ([_]usize{ samples + 1, @max(steps_checked, 2 * samples) }, [_]bool{ false, true }) |steps, decides| {
+-        var flow = try rerun(T, gpa, context, lanes, table, start, &.{length}, @intCast(steps));
++        var flow = try flowOf(T, gpa, context, lanes, table, @intCast(steps), false);
+         defer flow.deinit(gpa);
++        const asked = std.meta.stringToEnum(periodic.Guess, std.mem.span(std.c.getenv(if (decides) "HB_SECOND" else "HB_FIRST") orelse "last")).?;
++        if (asked == .wave) flow.follow(found, samples) else flow.guess = asked;
++        try flow.period(gpa, context, start, &.{length});
++        std.debug.print("LOOK {d} {t} iterations {d} failed {}\n", .{ steps, asked, flow.iterations[0], flow.failed[0] });
+         if (flow.failed[0]) continue;
+         var furthest: registry.analysis.Strayed = .{};
+         for (0..start.len) |unknown| {
+@@ -258,6 +262,7 @@ fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: reg
+             const share = ran.apart(had, floor);
+             if (share > furthest.share) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share };
+         }
++        std.debug.print("SHARE {e:.4} at {d}\n", .{ furthest.share, @backingInt(furthest.unknown) });
+         if (decides or furthest.share < looked_max and !sourcesStray(context.circuit, samples, length, looked_max)) return furthest;
+     }
+     return .{ .unsolved = true };
+diff --git a/src/periodic/flow.zig b/src/periodic/flow.zig
+index f694dd3e..b72244ea 100644
+--- a/src/periodic/flow.zig
++++ b/src/periodic/flow.zig
+@@ -66,6 +66,9 @@ const gamma: f64 = 2.0 - std.math.sqrt2;
+ /// formula, `q'_1 = w (q_1 - q_g) - share w (q_g - q_0)`.
+ const opening_share: f64 = (1 - gamma) / 2;
+ 
++/// Where a step's Newton begins (trial).
++pub const Guess = enum { last, line, parabola, cubic, wave, five, six, seven, best4, best5, best6, best7, best8 };
++
+ /// One lane batch's shooting flow on technique `T`. `context` names the
+ /// circuit, its layout, the technique's system, the linear solver's
+ /// symbolic part, the accuracy options, the pool, the width and the site,
+@@ -107,6 +110,8 @@ pub fn Flow(comptime T: type) type {
+         numeric: direct.Numeric,
+         state: newton.State,
+         map: ?Map = null,
++        /// Where each step's Newton begins.
++        guess: Guess = .last,
+ 
+         const Self = @This();
+ 
+@@ -148,6 +153,7 @@ pub fn Flow(comptime T: type) type {
+             var flow: Self = undefined;
+             flow.lane_count = lane_count;
+             flow.steps = steps;
++            flow.guess = .last;
+             const memory = try gpa.alloc(f64, 2 * (plane + lane_count) + (@as(usize, steps) + 1) * plane + 7 * plane + 3 * @as(usize, lane_count));
+             errdefer gpa.free(memory);
+             var rest = memory;
+@@ -266,15 +272,31 @@ pub fn Flow(comptime T: type) type {
+                 @memcpy(map.conductance, flow.planes.jacobian);
+                 @memcpy(map.capacitances[0..flow.planes.capacitance.len], flow.planes.capacitance);
+             }
+-            @memcpy(flow.orbit[0..plane], flow.x[0..plane]);
++            if (flow.guess != .wave) @memcpy(flow.orbit[0..plane], flow.x[0..plane]) else for (flow.x[0..plane], starts, flow.orbit[0..plane]) |*x, start, next| {
++                _ = start;
++                x.* = next;
++            }
+             probe.end(started, site.io, site.ledger, site.worker, site.query, .assemble, plane);
+ 
+             for (0..@as(usize, flow.steps) + 1) |at| {
+                 if (at == 2) flow.weigh(context, periods, 1);
++                if (@backingInt(flow.guess) < @backingInt(Guess.best4)) flow.foresee(at);
+                 try flow.advance(gpa, context, periods, at);
+-                if (at == 0) continue;
++                if (at == 0) {
++                    if (flow.guess == .wave) {
++                        for (flow.x[0..plane], flow.orbit[0..plane], flow.orbit[plane..][0..plane]) |*x, here, next| x.* = next + (x.* - here);
++                        @memcpy(flow.orbit[0..plane], starts);
++                    }
++                    continue;
++                }
+                 const kept = probe.begin(site.io, site.ledger);
+-                @memcpy(flow.orbit[at * plane ..][0..plane], flow.x[0..plane]);
++                if (flow.guess == .wave and at < flow.steps) {
++                    for (flow.x[0..plane], flow.orbit[at * plane ..][0..plane], flow.orbit[(at + 1) * plane ..][0..plane]) |*x, *here, next| {
++                        const reached = x.*;
++                        x.* = next + (reached - here.*);
++                        here.* = reached;
++                    }
++                } else @memcpy(flow.orbit[at * plane ..][0..plane], flow.x[0..plane]);
+                 probe.end(kept, site.io, site.ledger, site.worker, site.query, .commit_snapshot, plane * @sizeOf(f64));
+             }
+             if (flow.map) |*map| {
+@@ -334,8 +356,99 @@ pub fn Flow(comptime T: type) type {
+             return flow.orbit[step * plane ..][0..plane];
+         }
+ 
++        /// Trial: the wave through `found` at the times of the solves, put where the orbit will be.
++        pub fn follow(flow: *Self, found: []const f64, samples: usize) void {
++            const n = flow.x.len - 1;
++            const s: f64 = @floatFromInt(samples);
++            for (0..@as(usize, flow.steps) + 1) |at| {
++                const share = (if (at == 0) gamma else @as(f64, @floatFromInt(at))) / @as(f64, @floatFromInt(flow.steps));
++                var weights: [401]f64 = undefined;
++                for (weights[0..samples], 0..) |*w, m| {
++                    const angle = std.math.pi * (share - @as(f64, @floatFromInt(m)) / s);
++                    const below = @sin(angle);
++                    w.* = if (@abs(below) < 1e-9) 1 else @sin(s * angle) / (s * below);
++                }
++                for (0..n) |unknown| {
++                    const F = core.lanes.Lanes(f64, 8);
++                    var sum = F.splat(0);
++                    var m: usize = 0;
++                    while (m + 8 <= samples) : (m += 8) sum += F.load(&weights, m) * F.load(found, unknown * samples + m);
++                    var rest = @reduce(.Add, sum);
++                    while (m < samples) : (m += 1) rest += weights[m] * found[unknown * samples + m];
++                    flow.orbit[at * n + unknown] = rest;
++                }
++            }
++            flow.guess = .wave;
++        }
++
+         // ---- private ----
+ 
++        /// Trial: by as many points as would have foretold the last one best.
++        fn foretell(flow: *Self, context: anytype, at: usize) void {
++            const most: usize = @backingInt(flow.guess) - @backingInt(Guess.best4) + 4;
++            const n = flow.x.len - 1;
++            if (at < 2) return;
++            // `k` points foretell the last one but for its `k`-th difference, for which it takes `k` before it.
++            const points = @min(most, at - 1);
++            var furthest: [9]f64 = @splat(0);
++            for (0..n) |i| {
++                var d: [9]f64 = undefined;
++                for (d[0 .. points + 1], 0..) |*v, k| v.* = flow.orbit[(at - 1 - k) * n + i];
++                const size = context.accuracy.reltol * @abs(d[0]) + if (context.system.voltage[i]) context.accuracy.vntol else context.accuracy.abstol;
++                for (1..points + 1) |k| {
++                    for (0..points + 1 - k) |j| d[j] -= d[j + 1];
++                    furthest[k] = @max(furthest[k], @abs(d[0]) / size);
++                }
++            }
++            var best: usize = 1;
++            for (2..points + 1) |k| if (furthest[k] < furthest[best]) {
++                best = k;
++            };
++            var weights: [8]f64 = undefined;
++            var binomial: f64 = 1;
++            for (weights[0..best], 1..) |*w, k| {
++                binomial = binomial * @as(f64, @floatFromInt(best + 1 - k)) / @as(f64, @floatFromInt(k));
++                w.* = if (k % 2 == 1) binomial else -binomial;
++            }
++            for (flow.x[0..n], 0..) |*x, i| {
++                var sum: f64 = 0;
++                for (0..best) |k| sum += weights[k] * flow.orbit[(at - 1 - k) * n + i];
++                x.* = sum;
++            }
++        }
++
++        /// The guess of the solve `at` by the points behind it.
++        fn foresee(flow: *Self, at: usize) void {
++            const plane = flow.x.len - flow.lane_count;
++            const points: usize = switch (flow.guess) {
++                .last, .wave => return,
++                .line => 2,
++                .parabola => 3,
++                .cubic => 4,
++                .five => 5,
++                .six => 6,
++                .seven => 7,
++                else => unreachable,
++            };
++            if (at == 0) return;
++            if (at == 1) {
++                for (flow.x[0..plane], flow.orbit[0..plane]) |*x, start| x.* = start + (x.* - start) / gamma;
++                return;
++            }
++            const back = @min(points, at);
++            var weights: [7]f64 = undefined;
++            var binomial: f64 = 1;
++            for (weights[0..back], 1..) |*w, k| {
++                binomial = binomial * @as(f64, @floatFromInt(back + 1 - k)) / @as(f64, @floatFromInt(k));
++                w.* = if (k % 2 == 1) binomial else -binomial;
++            }
++            for (flow.x[0..plane], 0..) |*x, i| {
++                var sum: f64 = 0;
++                for (0..back) |k| sum += weights[k] * flow.orbit[(at - 1 - k) * plane + i];
++                x.* = sum;
++            }
++        }
++
+         /// Room for a period of `steps` steps. Caller frees `memory` and the factors.
+         fn mapOf(gpa: Allocator, context: anytype, lane_count: u32, steps: u32) Allocator.Error!Map {
+             const n: usize = context.system.unknown_count;
+@@ -411,7 +524,7 @@ pub fn Flow(comptime T: type) type {
+                 for (flow.history[first..][0..lanes], flow.charges[0][first..][0..lanes], flow.rate[first..][0..lanes], flow.weights) |*h, charge, rate, weight| h.* = -weight * charge - rate;
+             }
+             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, plane);
+-            try flow.solve(gpa, context);
++            try flow.solve(gpa, context, at);
+             const measured = probe.begin(site.io, site.ledger);
+             T.charges(system, &flow.stage, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
+             // The point after Newton's last step, its charges with it (DECISIONS SC10).
+@@ -445,7 +558,7 @@ pub fn Flow(comptime T: type) type {
+ 
+         /// One step's Newton solve on every lane, each limited to `itl4`,
+         /// from the last point; a lane that does not converge is marked failed.
+-        fn solve(flow: *Self, gpa: Allocator, context: anytype) Allocator.Error!void {
++        fn solve(flow: *Self, gpa: Allocator, context: anytype, at: usize) Allocator.Error!void {
+             const system = context.system;
+             const site = context.site;
+             const plane = flow.x.len - flow.lane_count;
+@@ -456,7 +569,10 @@ pub fn Flow(comptime T: type) type {
+                 flow.state.restart(lane, context.accuracy.itl4);
+             }
+             assembly.seedLimits(context.circuit, context.layout, &flow.stage, flow.x, context.pool);
++            if (@backingInt(flow.guess) >= @backingInt(Guess.best4)) flow.foretell(context, at);
+             probe.end(restarted, site.io, site.ledger, site.worker, site.query, .step_control, flow.lane_count);
++            var tested: newton.Options = .of(context.accuracy);
++            tested.first_counts = flow.guess != .last;
+             const step: T.Companion = .{ .weights = flow.weights, .jacobian_step = flow.jacobian_step, .history = flow.history };
+             for (0..context.accuracy.itl4) |iteration| {
+                 if (!flow.state.running()) break;
+@@ -472,7 +588,7 @@ pub fn Flow(comptime T: type) type {
+                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, flow.lane_count);
+                 const converged = probe.begin(site.io, site.ledger);
+                 assembly.limitedLanes(context.circuit, context.layout, &flow.stage, flow.state.limited);
+-                newton.accept(&flow.state, unknowns, flow.rhs, system.voltage, .of(context.accuracy), context.pool, context.width);
++                newton.accept(&flow.state, unknowns, flow.rhs, system.voltage, tested, context.pool, context.width);
+                 flow.refuseUnbalanced(context, @intCast(iteration + 1));
+                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, flow.lane_count);
+             }
+diff --git a/src/periodic/root.zig b/src/periodic/root.zig
+index 0361641d..cf894baf 100644
+--- a/src/periodic/root.zig
++++ b/src/periodic/root.zig
+@@ -20,6 +20,8 @@
+ 
+ /// One period of the shooting flow.
+ pub const Flow = @import("flow.zig").Flow;
++/// Where a step's Newton begins.
++pub const Guess = @import("flow.zig").Guess;
+ /// Harmonic balance of one query.
+ pub const Balance = @import("balance.zig").Balance;
+ /// What one harmonic-balance solve reached.

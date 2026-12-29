@@ -235,6 +235,7 @@ pub fn run(
             .rejected = batch.clock.column(.rejected)[lane],
             .unresolved = batch.clock.column(.unresolved)[lane],
             .restless = if (batch.clock.column(.status)[lane] == .failed) batch.watch.restless(lane) else null,
+            .moved = if (batch.clock.column(.status)[lane] == .failed) batch.mover(context.circuit, lane) else null,
             .iterations = batch.iterations[lane],
             .rounds = batch.iterations[lane],
             .factors = if (context.circuit.isLinear()) batch.cache.refreshes[lane] else batch.iterations[lane],
@@ -717,6 +718,24 @@ fn Batch(comptime T: type) type {
             for (self.results) |result| moved += result.planesMoved();
             probe.end(committed, site.io, site.ledger, site.worker, site.query, .commit_snapshot, moved * context.system.unknown_count * @sizeOf(f64));
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
+        }
+
+        /// The node that moved most from one to the next of the three points lane `lane`'s past still has; not one that a source ties to ground, which moves and has its value.
+        fn mover(self: *const Self, circuit: *const Circuit, lane: usize) ?core.UnknownId {
+            const at = self.unknowns.at;
+            const sources = circuit.voltage_sources;
+            var most: f64 = 0;
+            var found: ?core.UnknownId = null;
+            for (0..circuit.nodeCount()) |node| {
+                const own = laneIndex(node, lane, self.lane_count);
+                const step = @max(@abs(at[1][own] - at[2][own]), @abs(at[2][own] - at[3][own]));
+                if (step <= most) continue;
+                const is_given = for (sources.plus, sources.minus) |plus, minus| {
+                    if ((if (minus == core.circuit.ground) plus else if (plus == core.circuit.ground) minus else continue) == core.circuit.NodeId.from(node)) break true;
+                } else false;
+                if (!is_given) most, found = .{ step, .from(node) };
+            }
+            return found;
         }
 
         /// Appends each lane flagged accepted in `results` (every lane when

@@ -106,6 +106,9 @@ pub const Deck = struct {
     ahead: ?Job = null,
     /// The workers a build may wake for `crewed` cards or more where its pool has fewer. One, but where nothing runs beside the build.
     crew: u32 = 1,
+    /// From how many nodes on a transient of a deck that saves nothing by name has the columns alone that its `.four`, `.fft` and `.meas` name, where they name
+    /// any. For a caller who writes no file and shows nothing else of so large a circuit; whoever reads the plots leaves it, and has every column.
+    shown_from: u32 = std.math.maxInt(u32),
 
     /// Frees the deck. A job built from it lives on, but for the one built ahead.
     pub fn deinit(deck: *Deck) void {
@@ -273,7 +276,7 @@ pub const Deck = struct {
         }
         elaborator.evaluator.reached = null;
         elaborator.evaluator.arena = kept.allocator();
-        var asks, const cards, const initial = try session.session(&elaborator.evaluator, &asked, built, machine, pass);
+        var asks, const cards, const initial = try session.session(&elaborator.evaluator, &asked, built, machine, pass, deck.shown_from);
         asks.title = try kept.allocator().dupe(u8, asks.title);
         return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass, .drawn = if (within.evaluator.dice) |dice| dice.count else 0 };
     }
@@ -297,7 +300,7 @@ pub const Deck = struct {
             kept.deinit();
             return null;
         };
-        var asks, const cards, const initial = try session.session(&within.evaluator, &asked, built, machine, pass);
+        var asks, const cards, const initial = try session.session(&within.evaluator, &asked, built, machine, pass, deck.shown_from);
         asks.title = try arena.dupe(u8, asks.title);
         return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .initial = initial, .pass = pass, .drawn = if (within.evaluator.dice) |dice| dice.count else 0 };
     }

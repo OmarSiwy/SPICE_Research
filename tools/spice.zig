@@ -157,6 +157,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     defer memory.deinit();
     var deck = try frontend.read(gpa, io, &readers, notes, arguments.deck);
     defer deck.deinit();
+    // Without a file nobody sees more of a large circuit's transient than its cards name.
+    if (arguments.out == null) deck.shown_from = printed_max;
     const passes = try deck.passes(arena, notes);
     // Its faults are said before anything runs.
     _ = try deck.measures(arena, notes, passes[0]);
