@@ -10,7 +10,6 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const frontend = @import("frontend");
-const registry = @import("registry");
 const run = @import("run");
 const asked = @import("asked.zig");
 
@@ -126,25 +125,15 @@ test "a transient that gives up names the node that moved most, whichever its ca
     }
 }
 
-test "a row that keeps some entries has its last seventeen points whole, the oldest first" {
-    // Oracle: by hand: point `p` is at `p` seconds, and entry `e` of its lane `l` is 100 p + 10 e + l.
-    const gpa = testing.allocator;
-    for ([_]usize{ 0, 1, 16, 17, 18, 40 }) |count| for (0..2) |lane| {
-        var wave: registry.analysis.Waveform = .{ .kept = &.{.from(2)} };
-        defer inline for (.{ "points", "events", "last" }) |field| @field(wave, field).deinit(gpa);
-        for (0..count) |point| {
-            var values: [6]f64 = undefined;
-            for (&values, 0..) |*value, at| value.* = @floatFromInt(100 * point + 10 * (at / 2) + at % 2);
-            try wave.append(gpa, @floatFromInt(point), &values, lane, 2);
-        }
-        const ending = wave.ending();
-        const held: usize = @min(count, 17);
-        try testing.expectEqual(4 * held, ending.len);
-        for (count - held..count, 0..) |point, row| {
-            const time: f64 = @floatFromInt(point);
-            const first: f64 = @floatFromInt(100 * point + lane);
-            try testing.expectEqualSlices(f64, &.{ time, first, first + 10, first + 20 }, ending[4 * row ..][0..4]);
-            try testing.expectEqualSlices(f64, &.{ time, first + 20 }, wave.points.items[2 * point ..][0..2]);
-        }
-    };
+test "a transient that gives up names the node that has no answer and not one that stands still beside it" {
+    // Oracle: by hand: the root of the voltage at `a` has no value left at 52.8 ns, when its source is at zero. `clamped` rests on a diode at 4 V; its volts are solved
+    // for to a last bit that flips now and then, 9e-16 V, which is more than `a` has left to move: over the last sixteen steps it was the one named, up to KM10.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try asked.answerWith(arena.allocator(), &notes, "clamp\nvin in 0 pulse(0 6 0 1n 1n 20n 40n)\nr1 in clamped 200\nd1 clamped vdd clamp\nvdd vdd 0 3.3\nc1 clamped 0 5p\n.model clamp d(is=1e-14)\n" ++
+        "v2 s 0 pwl(0 1 52.8n 0 240n 0)\nr2 s a 1k\nc2 a 0 {80n*1e-7}\nb1 a 0 i=sqrt(v(a))*1m\n.tran 0.5n 80n\n.save v(s)\n");
+    try testing.expectEqual(.failed, told.statuses[0]);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "v(a) still moved most") != null);
 }

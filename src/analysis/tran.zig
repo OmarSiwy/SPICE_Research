@@ -43,7 +43,6 @@
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
-//! - `pub fn ending(arena: Allocator, row: registry.analysis.Waveform, names: []const []const u8) Allocator.Error!?core.Result`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -164,13 +163,6 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
     return .{ .plotname = "Transient Analysis", .varnames = varnames, .is_complex = false, .npoints = points.len / varnames.len, .data = try arena.dupe(f64, points) };
 }
 
-/// The last points of a row that keeps some unknowns with every one of them, for whoever asks why it gave up; null for a row that keeps all. Copies them into `arena`.
-pub fn ending(arena: Allocator, row: registry.analysis.Waveform, names: []const []const u8) Allocator.Error!?core.Result {
-    const points = row.ending();
-    assert(points.len % names.len == 0);
-    return if (points.len == 0) null else .{ .plotname = "Transient Analysis", .varnames = names, .is_complex = false, .npoints = points.len / names.len, .data = try arena.dupe(f64, points) };
-}
-
 /// What one lane batch runs on, as an operating point's, and the plan's integrator.
 pub fn Context(comptime T: type) type {
     return struct {
@@ -243,6 +235,7 @@ pub fn run(
             .rejected = batch.clock.column(.rejected)[lane],
             .unresolved = batch.clock.column(.unresolved)[lane],
             .restless = if (batch.clock.column(.status)[lane] == .failed) batch.watch.restless(lane) else null,
+            .moved = if (batch.clock.column(.status)[lane] == .failed) batch.mover(context.circuit, lane) else null,
             .iterations = batch.iterations[lane],
             .rounds = batch.iterations[lane],
             .factors = if (context.circuit.isLinear()) batch.cache.refreshes[lane] else batch.iterations[lane],
@@ -725,6 +718,24 @@ fn Batch(comptime T: type) type {
             for (self.results) |result| moved += result.planesMoved();
             probe.end(committed, site.io, site.ledger, site.worker, site.query, .commit_snapshot, moved * context.system.unknown_count * @sizeOf(f64));
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
+        }
+
+        /// The node that moved most from one to the next of the three points lane `lane`'s past still has; not one that a source ties to ground, which moves and has its value.
+        fn mover(self: *const Self, circuit: *const Circuit, lane: usize) ?core.UnknownId {
+            const at = self.unknowns.at;
+            const sources = circuit.voltage_sources;
+            var most: f64 = 0;
+            var found: ?core.UnknownId = null;
+            for (0..circuit.nodeCount()) |node| {
+                const own = laneIndex(node, lane, self.lane_count);
+                const step = @max(@abs(at[1][own] - at[2][own]), @abs(at[2][own] - at[3][own]));
+                if (step <= most) continue;
+                const is_given = for (sources.plus, sources.minus) |plus, minus| {
+                    if ((if (minus == core.circuit.ground) plus else if (plus == core.circuit.ground) minus else continue) == core.circuit.NodeId.from(node)) break true;
+                } else false;
+                if (!is_given) most, found = .{ step, .from(node) };
+            }
+            return found;
         }
 
         /// Appends each lane flagged accepted in `results` (every lane when

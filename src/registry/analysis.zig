@@ -11,7 +11,6 @@
 //!     - `pub fn prerequisite(lanes: Lanes, lane: usize, index: usize) core.QueryId`
 //! - `pub const Waveform = struct`: the points a row publishes over time.
 //!     - `pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void`
-//!     - `pub fn ending(waveform: Waveform) []const f64`
 //! - `pub const Steps = struct`: what a row's time loop did.
 //! - `pub const Strayed = struct`: how far a period that was found is from its own transient.
 //!     - `pub const told`: from how far on that is told.
@@ -102,13 +101,6 @@ pub const Waveform = struct {
     events: std.ArrayList(f64) = .empty,
     /// What a card had no room for, under a plan that names one; there is no point then.
     lacked: exec.Room = .{},
-    /// Of a row that keeps some entries its last points with every one, for whoever asks what still moved when it gave up: a ring of `last_points`, each its
-    /// time and then its values, of which `next` is written next. Freed the same way.
-    last: std.ArrayList(f64) = .empty,
-    next: u32 = 0,
-
-    /// The points `last` holds: sixteen steps.
-    const last_points = 17;
 
     /// Appends one point: `time`, then lane `lane`'s value of every entry
     /// `kept`, of all where it is empty,
@@ -119,27 +111,10 @@ pub const Waveform = struct {
         assert(values.len % lane_count == 0);
         const entries = if (waveform.kept.len > 0) waveform.kept.len else values.len / lane_count;
         try waveform.points.ensureUnusedCapacity(gpa, entries + 1);
-        if (waveform.kept.len > 0) {
-            if (waveform.last.items.len == 0) try waveform.last.resize(gpa, last_points * (values.len / lane_count + 1));
-            const every = waveform.last.items.len / last_points;
-            const whole = waveform.last.items[waveform.next * every ..][0..every];
-            waveform.next = (waveform.next + 1) % last_points;
-            whole[0] = time;
-            if (lane_count == 1) @memcpy(whole[1..], values) else for (whole[1..], 0..) |*into, index| into.* = values[core.lanes.laneIndex(index, lane, lane_count)];
-            waveform.points.appendAssumeCapacity(time);
-            return for (waveform.kept) |unknown| waveform.points.appendAssumeCapacity(values[core.lanes.laneIndex(unknown.index(), lane, lane_count)]);
-        }
         waveform.points.appendAssumeCapacity(time);
+        if (waveform.kept.len > 0) return for (waveform.kept) |unknown| waveform.points.appendAssumeCapacity(values[core.lanes.laneIndex(unknown.index(), lane, lane_count)]);
         if (lane_count == 1) return waveform.points.appendSliceAssumeCapacity(values);
         for (0..entries) |index| waveform.points.appendAssumeCapacity(values[core.lanes.laneIndex(index, lane, lane_count)]);
-    }
-
-    /// The points of `last`, the oldest first, once nothing more is appended; none for a row that keeps every entry.
-    pub fn ending(waveform: Waveform) []const f64 {
-        const every = waveform.last.items.len / last_points;
-        const count = waveform.points.items.len / (waveform.kept.len + 1);
-        if (count > last_points) std.mem.rotate(f64, waveform.last.items, waveform.next * every);
-        return waveform.last.items[0 .. @min(count, last_points) * every];
     }
 };
 
@@ -150,6 +125,8 @@ pub const Steps = struct {
     unresolved: solver.integrate.clock.Unresolved = .{},
     /// Of a run that failed, the row's crossing whose turns undid themselves then, by its place among them; null for none (DECISIONS SC22).
     restless: ?u32 = null,
+    /// Of a run that failed, the node that moved most over its last two steps and that no source gives its volts; null where none moved, and of a window of steps.
+    moved: ?core.UnknownId = null,
     /// Newton iterations over every attempt; each factors once unless its factor stands.
     iterations: u32 = 0,
     /// Newton iterations that had to follow one another: every one, or the

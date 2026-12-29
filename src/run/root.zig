@@ -145,8 +145,6 @@ pub const Report = struct {
     undecided: solver.nonlinear.undecided.Undecided,
     /// The times of the events each transient query settled.
     events: [][]const f64,
-    /// Of a transient that names the unknowns it keeps (`tran.Params.kept`) and gave up on its way the last points with every unknown, seventeen at most; null for any other.
-    last: []?core.Result,
     /// The point of its converged steps each transient published
     /// (`tran.Params.published`); null where none was planned.
     published: []?publishing.Published,
@@ -253,7 +251,8 @@ const Spine = struct {
     fn deinit(spine: *Spine, gpa: Allocator) void {
         spine.solo.deinit(gpa);
         for (spine.rows.items(.waveform)) |*row| {
-            inline for (.{ "points", "events", "last" }) |field| @field(row, field).deinit(gpa);
+            row.points.deinit(gpa);
+            row.events.deinit(gpa);
         }
     }
 
@@ -658,7 +657,6 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .adrift = try operating_point.adrift.told(arena, told.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }, spine.rows.items(.continuation), spine.structurally_singular),
         .undecided = for (spine.rows.items(.continuation)) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
         .events = try arena.alloc([]const f64, query_count),
-        .last = try arena.alloc(?core.Result, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
@@ -689,8 +687,6 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.refusals[query] = schedule.inherited(spine.rows.items(.refusal), row);
         report.waited[query] = if (outcomes[lane] == .cancelled) schedule.inherited(failed, row) else null;
         const points = left.waveform.points.items;
-        // A folded run that failed was run again whole.
-        report.last[query] = if (outcomes[lane] == .failed) try analyses.Module(.tran).ending(arena, left.waveform, varnames) else null;
         // An analysis that publishes its own shape (a sweep's scale, complex
         // values, a table of its own columns) names its columns; the
         // operating point publishes the unknowns. A row that
