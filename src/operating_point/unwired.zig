@@ -28,7 +28,7 @@ pub fn start(comptime T: type, gpa: Allocator, context: anytype, own: *const ass
     defer gpa.free(node_of);
     const count = try netsOf(gpa, whole, node_of);
     if (3 * @as(u64, count) > 2 * @as(u64, whole.nodeCount())) return false;
-    var quotient: core.quotient.Quotient = try .init(gpa, whole, node_of, count);
+    var quotient: core.quotient.Quotient = try .init(gpa, whole, .{ .node_of = node_of, .node_count = count });
     defer quotient.deinit();
     const circuit = &quotient.circuit;
     var layout: assembly.Layout = try .init(gpa, circuit);

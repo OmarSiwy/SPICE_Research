@@ -47,6 +47,7 @@ fn at(elaborator: *Elaborator, from: u32, place: Place, nodes: u32, parallel: f6
     const frame = try elaborator.arena.create(Frame);
     frame.* = try .init(elaborator.arena, elaborator.outline, scope, evaluator.frame, .absent);
     const called = names.of(files.wordAt(place));
+    if (evaluator.reached != null) try frame.note(elaborator.arena);
     frame.path = pathOf(evaluator.frame.path, called);
     const before = evaluator.drawFor(.element, called);
     defer evaluator.giveBack(before);
@@ -84,9 +85,12 @@ fn at(elaborator: *Elaborator, from: u32, place: Place, nodes: u32, parallel: f6
         const caller = evaluator.frame;
         defer evaluator.frame = caller;
         evaluator.frame = frame;
-        for (given, frame.values, frame.states) |here, *value, *state| if (state.* == .absent) {
+        for (given, frame.values, frame.states, 0..) |here, *value, *state, row| if (state.* == .absent) {
             var value_at = files.at(here orelse continue);
             value.* = try evaluator.value(&value_at);
+            if (evaluator.reached != null) frame.moved[row] = evaluator.moves;
+            // Another body takes this one's place, and its parameters are in other rows.
+            if (!body.has_choices) evaluator.becomes(.{ .argument = .{ .frame = frame, .row = @intCast(row) } }, 0);
             try evaluator.noneLeft(&value_at);
             state.* = .known;
         };

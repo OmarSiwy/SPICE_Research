@@ -107,6 +107,7 @@
         .{ .name = "card-slopes", .path = "research/partials/driver.zig" },
         .{ .name = "card-shorts", .path = "research/partials/shorts.zig" },
         .{ .name = "run-slopes", .path = "research/parallel/slopes.zig" },
+        .{ .name = "run-listed", .path = "research/parallel/listed.zig" },
     },
 
     // The suites, files under tests/. Each may import every module above, and runs with the probe as `-Dprobe` sets it
@@ -134,6 +135,7 @@
         .{ .path = "frontend/switches.zig" },
         // Nodes that capacitors alone hold: their level by charge, and that they move nothing else.
         .{ .path = "frontend/islands.zig" },
+        .{ .path = "frontend/folded.zig" },
         // A netlist's cards for radio circuits: ports of any number, each against what is worked out by hand.
         .{ .path = "frontend/radio.zig" },
         // A netlist's cards for circuits that repeat, against closed forms, a long transient and a tone put in by hand.
@@ -148,6 +150,8 @@
         .{ .path = "frontend/scatter.zig" },
         // A session beside another of the same circuit with other values: the bytes it has alone, and what it builds.
         .{ .path = "frontend/beside.zig", .probe = .in },
+        // A run of a Monte Carlo made of the values that its numbers reach, against its deck read whole.
+        .{ .path = "frontend/reached.zig" },
         // Each run of a deck with several values against the deck of its own.
         .{ .path = "frontend/steps.zig" },
         // A search for parameters: values worked out by hand by every form of its cards, points without an answer, workers.

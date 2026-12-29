@@ -477,7 +477,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
     inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| {
         @field(parameters, field) = if (@hasField(Asker, field)) @field(asker, field).items else &.{};
     }
-    return .{ .{ .circuit = &built.circuit, .queries = asker.queries.items, .parameters = parameters, .accuracy = asked.accuracy, .machine = machine, .overrides = .{ .steady = asker.steady }, .title = evaluator.outline.title }, asker.asks.items, asker.initial.items };
+    return .{ .{ .circuit = &built.circuit, .queries = asker.queries.items, .parameters = parameters, .accuracy = asked.accuracy, .machine = machine, .overrides = .{ .steady = asker.steady }, .title = evaluator.outline.title, .folds = asked.folds, .shows_currents = !asked.saves or asked.currents }, asker.asks.items, asker.initial.items };
 }
 
 /// Whether any card asks for an analysis; refused where none does.

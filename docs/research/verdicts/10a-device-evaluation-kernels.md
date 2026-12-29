@@ -372,7 +372,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Why it was closed.** The table by lane, made anew for each vector, eats what the fuller vector saves. `r5-eval-K2`'s free table was one that stood. Named as what would reopen it: tables kept between iterations, or cards that differ in few entries.
 - **Reopened, 28 December 2026,** by circuits with a card a transistor, and by both of those. Sizes of one `.model` differ in 12 to 40 of BSIM4's 234 constants, so only those are written, four rows turned to columns: 5% of the instructions of `logic_10k` with 9,732 cards. A batch of up to 32 transistors keeps its tables. And the cards share a batch, which the first build had left: with a batch a card
   every walk of the engine is as long as there are cards, 3.3 of the 11.9 G that the unlike circuit cost above the alike one in one function alone.
-- **Counted.** Unlike clock trees 0.12 of the instructions, `logic_10k` 0.27, 61 of 156 circuits of the coverage table less, 44 of the 88 under three times ngspice among them. User cycles in turns, a machine at work: `jge` 0.67, `ab_integ` 0.61, `opamp_two_stage` 0.54. The clock has not judged it.
+- **Counted.** Unlike clock trees 0.12 of the instructions, `logic_10k` 0.27, 61 of 156 circuits of the coverage table less, 44 of the 88 under three times ngspice among them. By the clock: `jge` 0.672, `ab_integ` 0.625, `opamp_two_stage` 0.559, `logic_10k` 0.226; `hussamp` and `latch`, which join nothing or little, 1.013 and 1.009.
 - **Lesson.** The first count of what an unlike card costs looked at the kernel alone. The loops over batches were half of it.
 - **Same bits:** each lane computes with its own card's numbers, and whatever has an order still goes card by card (DECISIONS UC2).
 - **On a card.** A launch a card is dear; one over many cards would help there first.
@@ -386,3 +386,28 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Taken otherwise, 2026-12-24.** Once a transistor's inner nodes are solved for inside it ([inner-closed](06c-linear-solver-reuse-solve-sweeps.md#inner-closed-a-transistors-inner-nodes-taken-out-of-the-matrix-inside-it-taken)) its terminals show three directions and four rows, and the rule reads those as it was judged. What the inner nodes do beside following, one number a step, counts as a move (DECISIONS DN3).
 - **The other way was built first.** Six directions and seven rows: 1,398 iterations for 1,398, but 384 bytes learnt a transistor for 96 and 397 ns beside an evaluation for 204. Dropped.
 - **Measured.** The error of evaluating every transistor to six digits on two decks with SkyWater's cards; 17% and 41% of the transistors evaluated.
+
+### cmg-width BSIM-CMG at eight lanes: TAKEN (build now)
+
+- **What it is.** The width a kernel runs at comes from its row in the machine file; BSIM-CMG has none and gets the build's default, four. BSIM4's row says eight, on the same 256-bit vectors: two halves of a pack wait for each other's long operations less.
+- **Measured.** 0.895 and 0.878 of a run, the same bytes; the kernel alone 1,334 cycles a transistor for 1,542. BSIM4's own gains 0.93.
+- **Beside it.** SkyWater's and the bipolar's kernels have no row either. Not measured.
+- **Independent in it.** The transistors of a pack: lanes.
+- **Evidence.** measured. [README](../../../research/tran/README.md), [lines](../../../research/tran/KILL.md), `logs/cmg-width.txt`.
+
+### cmg-units FinFET kernels with the card's zeros and ones folded: TAKEN (build after cmg-replay)
+
+- **What it is.** VerA folds a card's zeros and ones where a shape asks for it. BSIM4's shapes do, ASAP7's do not.
+- **Measured.** The n kernel goes from 3,310 statements to 2,645, 44 exponentials to 27, 31 logarithms to 24; the kernels alone take 0.78 and 0.86 of the cycles at eight lanes. Charges within 5e-15 of today's, currents within 1.05e-11, where 1e-12 was asked and the project's own limit for a kernel is 1e-9.
+- **Price.** A card whose zeros differ is refused by the folded shape, so today's five stay behind the new five: some 146 s of one processor and at most 1.7 MB of code each (VK16's price for today's), in builds that have the model.
+- **Closed with it:** one exponential in place of three (`x^2/3`, `x^-1/3`, `x^-4/3` differ by whole powers of x). True, and pointless here: folding takes the branch away.
+- **Independent in it.** The transistors: lanes.
+- **Evidence.** measured. [README](../../../research/tran/README.md), [lines](../../../research/tran/KILL.md), `fold/`, `logs/kernels-alone.txt`.
+
+### kernel-phases A kernel cut to fit the instruction cache: DISCARDED
+
+- **What it is.** At eight lanes on AVX2 the bench card's kernel is 52 KB of code, more than the first instruction cache, and its instructions come from the decoder. Cut into pieces that fit, each run over a pack, they come from the store of decoded ones.
+- **Why closed.** 60 cuts, all the same bits; of the five best, timed alone, the best takes 1.06 of today's cycles. The front end is relieved as planned, 20 to 87% from that store, and the instructions a cycle stay at 1.2 to 1.8. Values that live across a cut cost 4 to 29% more instructions.
+- **Lesson.** A counter that says where instructions come from does not say what they wait for. The first record's "it fits, 23 KB" was of other vectors, and it did not matter.
+- **What would improve or reopen it.** What holds the kernel at three times the floor of its multipliers is not known: not the longest chain (100 cycles a transistor), not the divider (141), not the code's size.
+- **Evidence.** measured. [README](../../../research/tran/README.md), [lines](../../../research/tran/KILL.md), `phases/`.

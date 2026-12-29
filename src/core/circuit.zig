@@ -26,7 +26,7 @@
 //! - `pub const BatchSpec = struct`: the shape of one batch.
 //! - `pub const held_words_max`, `pub const Moved = struct`: a card held as another's words and those it has otherwise.
 //! - `pub const Part = struct`: the instances of one card within their batch.
-//!     - `pub fn words(part: Part, room: *[held_words_max]f64) []const f64`
+//!     - `pub fn words(part: Part, room: *[held_words_max]f64) []const f64`, `pub fn copy(part: Part, into: []f64) void`
 //! - `pub const Batch = struct`: the columns of the instances of one card, or of several.
 //!     - `pub fn terminal(batch: Batch, index: u8) []const NodeId`
 //!     - `pub fn field(batch: Batch, index: u8) []const f64`
@@ -37,6 +37,7 @@
 //! - `pub const waveform`: source shapes, their values and their breakpoints.
 //! - `pub const VoltageSources`, `pub const Resistors`, `pub const GroundedCapacitors`,
 //!   `pub const CouplingCapacitors`: the linear tables, one array per field.
+//! - `pub const Copies`: how many equal elements each one stands for.
 //! - `pub const Circuit = struct`
 //!     - `pub fn deinit(circuit: *Circuit) void`
 //!     - `pub fn nodeCount(circuit: Circuit) u32`, `pub fn nodeName(circuit: Circuit, node: NodeId) []const u8`
@@ -153,10 +154,14 @@ pub const Part = struct {
     /// Its words: `card`, or put together in `room`.
     pub fn words(part: Part, room: *[held_words_max]f64) []const f64 {
         if (part.moved.which.len == 0) return part.card;
-        const own = room[0..part.card.len];
-        @memcpy(own, part.card);
-        for (part.moved.which, part.moved.words) |at, word| own[at] = word;
-        return own;
+        part.copy(room[0..part.card.len]);
+        return room[0..part.card.len];
+    }
+
+    /// Writes its words into `into`, one for each of `card`.
+    pub fn copy(part: Part, into: []f64) void {
+        @memcpy(into, part.card);
+        for (part.moved.which, part.moved.words) |at, word| into[at] = word;
     }
 };
 
@@ -290,6 +295,9 @@ pub const GroundedCapacitors = struct { node: []const NodeId, farads: []const f6
 /// and a reduction cuts.
 pub const CouplingCapacitors = struct { a: []const NodeId, b: []const NodeId, farads: []const f64 };
 
+/// How many equal elements of a larger circuit each one stands for: per batch its instances, and both classes of capacitors.
+pub const Copies = struct { instances: []const []const u32, grounded: []const u32, coupling: []const u32 };
+
 /// The immutable circuit. Every slice lives in `arena` and is valid until
 /// `deinit`. Unknowns: node `n` is unknown `n`; then one branch per voltage
 /// source; then the internal unknowns of each batch, batch by batch.
@@ -308,6 +316,8 @@ pub const Circuit = struct {
     resistors: Resistors,
     grounded_capacitors: GroundedCapacitors,
     coupling_capacitors: CouplingCapacitors,
+    /// Where it stands for a larger one, whose equal elements it has once (`quotient.zig`): how many each is.
+    copies: ?Copies = null,
     /// The temperature its resistors make their thermal noise at; who builds it for another than 27 degrees sets it. A device has its own on its card.
     kelvin: f64 = 300.15,
 
@@ -544,8 +554,11 @@ pub const Builder = struct {
         const opened: PartId = .from(builder.part_count);
         const made: Part = .{ .card = kept, .moved = moved, .batch = id.index(), .first = columns.given, .count = count };
         if (columns.part_count == 0) {
-            var room: [held_words_max]f64 = undefined;
-            own.card = if (moved.which.len == 0) kept else try builder.arena.allocator().dupe(f64, made.words(&room));
+            if (moved.which.len == 0) own.card = kept else {
+                const whole = try builder.arena.allocator().alloc(f64, card.len);
+                made.copy(whole);
+                own.card = whole;
+            }
             columns.first_part = opened;
         }
         builder.parts[opened.index()] = made;

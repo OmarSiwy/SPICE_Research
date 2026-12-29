@@ -165,7 +165,7 @@ C13-islands	taken, built: only climbs that have failed pay	the host's: a card's 
 op-metastable	taken: at most one iteration of the climb or a twentieth of it, once an operating point	open: a cell is a small dense determinant, a lane each; the search for the cells is the host's
 rep-factor	closed, counted: its verdict	closed, counted: the same rows; a card would also have to find them again at each iterate
 rep-fingers	closed, measured: 0 to 3% of a transient of a layout	closed, counted: 4 to 17% fewer transistors a launch that the matrix outweighs
-rep-fold	taken, measured: 2.5 to 200 times fewer instructions where a circuit repeats, at most 0.7% more where it does not	taken, counted: the same factor on every table before the first launch
+rep-fold	taken, built and measured: 2 to 53 times fewer instructions of the whole command where a circuit repeats, at most 1% more where it does not	taken, counted: the same factor on every table before the first launch
 rep-guess	closed, counted: 46 to 49% of a transient spent to save at most a third	closed, counted: the same, and one step more waits for another
 rep-held	closed, measured: making the factor is 0.4 to 2.5% of a layout's run	closed, counted: four inverses a run already, and tens of alike cells in a layout, each on wires of its own
 rep-monte	closed, measured: up to 98% of sigma off on logic; right on an amplifier and a converter	closed, counted: more right-hand sides cost no rounds there, and the answer is the same wrong one on logic
@@ -616,3 +616,9 @@ four-stop	measured: 0.4 of a run of 5 periods, where the owner allows it	as on a
 ground-row	taken, measured: 0.72 of an amplifier's instructions, 0.969 over 47 circuits	taken with ce-certify alone: evaluations are cheap there, an iteration less is a round of launches less
 guess-period	measured on one amplifier: wins from 50 steps a period down	one more array read a step; it wins what an iteration less wins
 kept-cards	taken, measured: the peak falls 6.7 and 11.6 times	taken: only what is kept goes home each step
+cmg-replay	taken, measured: 0.57 of the instructions on seven circuits	as BSIM4's: every transistor of a window is evaluated there, choosing costs more than it saves
+cmg-width	taken, measured: 0.89 of the time	does not apply: a card's lanes are its threads
+cmg-units	taken, measured: 0.78 and 0.86 of the kernels' cycles	would help as much there, by fewer operations a point; no FinFET kernel runs on a card yet
+wake-floor	taken, measured: 0.931 of the instructions, 0.88 to 0.95 of the time	nothing: a card evaluates every transistor of a window
+kernel-phases	closed, measured: 1.06 of the cycles, 0.80 asked	does not apply: no such front end; what lives across a cut would go to the group's memory, which costs a card more than a register
+replay-tiles	closed, measured: 0.94 at 100,000 transistors, 0.90 asked	does not apply: no replay there, and a card has no cache of that kind to keep warm

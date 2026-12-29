@@ -1,0 +1,5 @@
+asap7_500              A    420.25 ms  B    374.22 ms  B/A 0.895 (0.841 to 0.994)  same bytes
+                       A's copy over A 0.997
+asap7_2000             A   1676.25 ms  B   1487.70 ms  B/A 0.878 (0.845 to 0.944)  same bytes
+                       A's copy over A 0.994: NOT WITHIN 0.005 OF ONE, so a line of a hundredth is not decided
+geometric mean         B/A 0.886, 1 worker(s) on 4-7

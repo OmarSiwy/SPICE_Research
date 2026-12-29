@@ -200,15 +200,15 @@
    "expected": "by the cleanup's first merge (c8a36f95); a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
   },
   "read.called": {
-   "instructions": 112312477,
-   "memory": 17.1328125,
-   "faults": 4499,
+   "instructions": 114553284,
+   "memory": 16.40625,
+   "faults": 4283,
    "counts": {
     "prints": "58e1cc355f90",
     "exit": 0
    },
    "answers": "da39a3ee5e6b",
-   "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the reader notes what a draw may reach (KR16), the same answers, by batch-120"
   },
   "typed.names": {
    "instructions": 23071400,
@@ -562,8 +562,9 @@
    "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114"
   },
   "ecl_chain_1k.tran": {
-   "instructions": 6081735173,
-   "memory": 17.5234375,
+   "instructions": 6146770187,
+   "memory": 16.984375,
+   "faults": 3679,
    "counts": {
     "unknowns": "4348,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -573,7 +574,8 @@
     "evaluation": "gummel_poon kernel 1002 gummel_poon_npn_plain",
     "exit": 0
    },
-   "answers": "d0e83b53d2be"
+   "answers": "d0e83b53d2be",
+   "expected": "the closing over inner nodes is cut over all batches together, no search a batch (UC1's rule): 1% on bipolars in one batch, a quarter to a fifth of SkyWater's unlike transistors; the same answers, by batch-120"
   },
   "logic_10k_mos1.tran": {
    "instructions": 17477147524,
@@ -1038,8 +1040,8 @@
    "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "mcnc_rca.tran": {
-   "instructions": 17414298,
-   "memory": 16.82421875,
+   "instructions": 17508141,
+   "memory": 17.11328125,
    "faults": 1929,
    "counts": {
     "unknowns": "32,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
@@ -1051,7 +1053,7 @@
     "exit": 0
    },
    "answers": "d46ebb81be99",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the closing over inner nodes is cut over all batches together, no search a batch (UC1's rule): 1% on bipolars in one batch, a quarter to a fifth of SkyWater's unlike transistors; the same answers, by batch-120"
   },
   "gm17.tran": {
    "instructions": 33822808,
@@ -1658,15 +1660,15 @@
    "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "typed.unlike.sp": {
-   "instructions": 357231371,
-   "memory": 34.98828125,
-   "faults": 8701,
+   "instructions": 359353372,
+   "memory": 35.1953125,
+   "faults": 8696,
    "counts": {
     "prints": "fc1614b18fff",
     "exit": 0
    },
    "answers": "b21bf2fac4b7",
-   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
+   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the look for equal parts before a run (FO1), the same answers, by batch-121"
   },
   "typed.digital_pll.tran": {
    "instructions": 9844731380,
@@ -1678,6 +1680,39 @@
    },
    "answers": "17a1e5dc1d1d",
    "expected": "a layout's operating point begun without its wires (C21): the line is new with it, its answers the right ones, by batch-114"
+  },
+  "typed.monte_carlo_kit": {
+   "instructions": 147966727,
+   "memory": 28.59375,
+   "faults": 6348,
+   "counts": {
+    "prints": "b1684bb73cd2",
+    "exit": 0
+   },
+   "answers": "8e389489cbb4",
+   "expected": "new with batch-120: a Monte Carlo at rest on SkyWater's kit, a run made of what its draws reach (KR16)"
+  },
+  "typed.unlike.kit": {
+   "instructions": 10435255674,
+   "memory": 77.1484375,
+   "faults": 19448,
+   "counts": {
+    "prints": "f29ecc5d4551",
+    "exit": 0
+   },
+   "answers": "dd6a4c620cdb",
+   "expected": "new with batch-120: transistors of SkyWater's kit with a size each, no loop grows with the pairs of cards (UC1)"
+  },
+  "typed.logic_10k_awake.tran, folded": {
+   "instructions": 359156172,
+   "memory": 27.44140625,
+   "faults": 6752,
+   "counts": {
+    "prints": "a518f84953ba",
+    "exit": 0
+   },
+   "answers": "973e57a88749",
+   "expected": "new with batch-121: equal parts run once (FO1)"
   }
  }
 }

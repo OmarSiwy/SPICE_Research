@@ -23,6 +23,7 @@
 //!     - `pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void`
 //!     - `pub fn countsItself(cards: *Cards, gpa: Allocator, model: *const Model) Allocator.Error!bool`
 //!     - `pub fn release(cards: *Cards, gpa: Allocator) void`
+//! - `pub fn differing(one: []const f64, other: []const f64, room: *[held_words_max]u16) []const u16`: where two cards differ.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -55,6 +56,9 @@ pub const Model = struct {
     parameters: []device.Parameter,
     place: Place,
     hash: u128,
+    /// Whether some of its values are noted (`reached.zig`), and the model they are noted of where this one has fewer.
+    is_moved: bool = false,
+    read: ?*const Model = null,
 
     /// The last value given to `name`, in small letters; null for none.
     pub fn worth(model: *const Model, name: []const u8) ?f64 {
@@ -124,6 +128,8 @@ pub const Card = struct {
     geometry: []const device.Parameter,
     /// The first element that asks for it.
     place: Place,
+    /// How many elements, or texts of them, ask for it.
+    asked: u32 = 1,
     /// Its words where nothing is `moved`, else those of the first card of its model.
     words: []f64 = &.{},
     moved: Moved = .{},
@@ -211,6 +217,7 @@ pub const Cards = struct {
         // ngspice's own where a card names none.
         var version: f64 = 4.8;
         var released = false;
+        const from = evaluator.notedCount();
         while (true) {
             const item = cursor.item() orelse break;
             if (item.key == 0) {
@@ -239,6 +246,7 @@ pub const Cards = struct {
             const spelled = outline.files.at(item.place);
             const end = std.mem.findAnyPos(u8, spelled.text[0..spelled.end], spelled.at, " \t\r\n=").?;
             try list.append(cards.arena, .{ .name = spelled.text[spelled.at..end], .value = value });
+            evaluator.becomes(.{ .parameter = spelled.text[spelled.at..end] }, 0);
         }
         const made = try cards.arena.create(Model);
         made.* = .{ .letter = kind.letter, .kind = null, .parameters = list.items, .place = card, .hash = 0 };
@@ -292,7 +300,10 @@ pub const Cards = struct {
             if (std.mem.eql(u8, name, "bsim4va")) if (made.unlikeVersion(version)) |what| try evaluator.notes.once(&outline.files, .ignored, card, what);
             if (released and std.mem.eql(u8, name, "bsim3")) made.parameters = try ofRelease(cards, evaluator, &outline.files, card, made.parameters, version);
         } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card);
+        if (evaluator.reached) |reached| if (made.kind != null) try reached.toModel(from, made, version);
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
+        // A model that moves is no other of the same values: its first entry is its own.
+        if (made.is_moved) made.hash ^= from + 1;
         try cards.evaluated.put(cards.arena, found, made);
         return made;
     }
@@ -311,7 +322,7 @@ pub const Cards = struct {
         if (!entry.found_existing) {
             entry.value_ptr.* = @intCast(cards.rows.items.len);
             try cards.rows.append(cards.arena, .{ .model = model, .geometry = geometry, .place = place });
-        }
+        } else cards.rows.items[entry.value_ptr.*].asked += 1;
         return entry.value_ptr.*;
     }
 
@@ -452,6 +463,7 @@ pub const Cards = struct {
         if (entry.found_existing) return entry.value_ptr.*;
         const made = try cards.arena.create(Model);
         made.* = model.*;
+        made.read = model;
         entry.value_ptr.* = made;
         var kept: std.ArrayList(device.Parameter) = .empty;
         var unknown: std.ArrayList(u8) = .empty;
@@ -540,19 +552,18 @@ const Task = struct {
         // The first of the model stands since `prepareFirst`, unless it was refused.
         const first: []f64 = if (task.holds) task.rows[begun.first].words else &.{};
         const may_hold = row != begun.first and first.len == made.len and made.len <= held_words_max;
-        if (may_hold) if (card.joins) |kernel| if (!device.layoutOf(kernel).limits_by_card) {
-            // With their places a quarter more: worth it up to half of the card.
-            var room_of_places: [held_words_max]u16 = undefined;
-            const which = differing(first, made, &room_of_places);
-            if (which.len < made.len / 2) return task.hold(card, first, made, which);
-        };
+        if (may_hold) if (card.joins) |kernel| if (!device.layoutOf(kernel).limits_by_card and task.hold(card, first, made)) return;
         const kept = task.words[task.taken.fetchAdd(made.len, .monotonic)..][0..made.len];
         @memcpy(kept, made);
         card.words = kept;
     }
 
-    /// Keeps of `made` the words at `which`, where `first` has others, and behind them their places, four to a word.
-    fn hold(task: *Task, card: *Card, first: []f64, made: []const f64, which: []const u16) void {
+    /// Keeps of `made` the words where `first` has others, and behind them their places, four to a word: a quarter more, so worth it up to half of
+    /// the card. False, and nothing kept, past that. Apart, for its room of places on the stack is for decks of many cards.
+    noinline fn hold(task: *Task, card: *Card, first: []f64, made: []const f64) bool {
+        var room: [held_words_max]u16 = undefined;
+        const which = differing(first, made, &room);
+        if (which.len >= made.len / 2) return false;
         const taken = which.len + @divCeil(which.len, 4);
         const kept = task.words[task.taken.fetchAdd(taken, .monotonic)..][0..taken];
         for (kept[0..which.len], which) |*word, at| word.* = made[at];
@@ -560,6 +571,7 @@ const Task = struct {
         @memcpy(places, which);
         card.words = first;
         card.moved = .{ .which = places, .words = kept[0..which.len] };
+        return true;
     }
 };
 
@@ -567,10 +579,8 @@ const Task = struct {
 /// reading 300 sizes.
 const whole_max = 1000;
 
-// ---- private ----
-
 /// Where the bits of two cards differ, ascending, in `room`. Eight words at a time: a card has some hundred such of 1,500.
-fn differing(one: []const f64, other: []const f64, room: *[held_words_max]u16) []const u16 {
+pub fn differing(one: []const f64, other: []const f64, room: *[held_words_max]u16) []const u16 {
     assert(one.len == other.len and one.len <= held_words_max);
     const Words = @Vector(8, u64);
     var count: usize = 0;
@@ -588,6 +598,8 @@ fn differing(one: []const f64, other: []const f64, room: *[held_words_max]u16) [
     };
     return room[0..count];
 }
+
+// ---- private ----
 
 /// ngspice's `in_range`, its nanometre of play at both ends.
 fn within(value: f64, limits: [2]f64) bool {

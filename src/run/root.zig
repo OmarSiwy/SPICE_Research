@@ -23,6 +23,7 @@
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
 //! - `pub const Unmet = struct`: what a cancelled query waited for.
 //! - `pub const Report = struct`: what one run returns, per query.
+//! - `pub const Sizes`: how many elements a circuit had, and how many were run.
 //! - `pub const Evaluations`: what evaluated the devices.
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
 //! - `pub const Memory`: the allocator to give runs that follow each other: it keeps its blocks between them.
@@ -54,9 +55,11 @@ const small_signal = @import("small_signal");
 const plan = @import("plan");
 const features = @import("features.zig");
 const admission = @import("admission.zig");
+const folding = @import("folded.zig");
 const Topology = @import("topology.zig").Topology;
 const names = @import("names.zig").names;
 const Planning = @import("planning.zig").Planning;
+const publish = @import("publish.zig").publish;
 const request = @import("request.zig").request;
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
@@ -65,6 +68,7 @@ const publishing = solver.integrate.published;
 const torn_krylov = solver.linear.torn_krylov;
 const Circuit = core.circuit.Circuit;
 
+pub const Sizes = @import("folded.zig").Sizes;
 pub const Evaluations = @import("evaluations.zig").Evaluations;
 pub const writeCurrent = @import("names.zig").writeCurrent;
 pub const Memory = @import("memory.zig").Memory;
@@ -93,6 +97,11 @@ pub const Session = struct {
     destination: output.Selection = .{},
     /// The title of every plot written.
     title: []const u8 = "circuit-core",
+    /// Whether equal parts of the circuit are run once, where enough of it is (`Report.folded`).
+    folds: bool = false,
+    /// Whether anybody reads the currents of its sources. Where nobody does, two sources of one shape hold one node, whatever hangs on each, and what such
+    /// a one gives is no number.
+    shows_currents: bool = true,
     /// Where this run leaves what others of its circuit's shape can stand on (`Kept.holds`); empty before. Null for a run alone.
     keep: ?*Kept = null,
     /// The run this one stands on, which `holds` this session; null for none.
@@ -151,6 +160,8 @@ pub const Report = struct {
     omitted_noise: []const []const device.Omission,
     /// The instances of each device kind and so the path that evaluated them.
     evaluations: Evaluations,
+    /// How many elements the circuit has and how many of them were run, where equal ones were run once; null where all were.
+    folded: ?Sizes = null,
 };
 
 /// Why a run stopped before any result was written: memory, a dependency
@@ -553,8 +564,12 @@ pub fn preview(gpa: Allocator, arena: Allocator, io: std.Io, session: Session) E
 
 /// `run` and `preview`: the accuracy options validated, then every stage of the session, with the
 /// `output` region left open for `run` to close once the scratch is freed.
-fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: ?*probe.Ledger, session: Session, planning: ?Planning) Error!struct { report: Report, published: probe.Scope } {
-    if (core.accuracy.invalidOption(session.accuracy) != null) return error.InvalidAccuracy;
+fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: ?*probe.Ledger, told: Session, planning: ?Planning) Error!struct { report: Report, published: probe.Scope } {
+    if (core.accuracy.invalidOption(told.accuracy) != null) return error.InvalidAccuracy;
+    // Before anything else sees the circuit. `told` is what is reported of.
+    var folded = try folding.look(gpa, arena, io, ledger, told);
+    defer if (folded) |*one| one.deinit();
+    const session = if (folded) |one| one.session else told;
     const query_count = session.queries.len;
     const n: usize = session.circuit.unknown_count;
     assert(n >= 1);
@@ -620,8 +635,15 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     if (spine.out_of_memory) return error.OutOfMemory;
     if (session.keep) |kept| try kept.take(session, spine.solutions[0..if (kept.wants_points and remembered == 0) row_count * n else 0], spine.rows.items(.alone), spine.structurally_singular);
 
+    // A failure is told of the circuit as it is, and so is a point between two states, which equal parts leave together and one of many may leave alone.
+    if (folded != null and planning == null and !folding.isPlain(outcomes, spine.rows.items(.continuation))) {
+        var whole = told;
+        whole.folds = false;
+        return runSession(gpa, arena, io, pool, ledger, whole, null);
+    }
+
     const published = probe.begin(io, ledger);
-    const varnames = try names(arena, session.circuit);
+    const varnames = try names(arena, told.circuit);
     var report: Report = .{
         .results = try arena.alloc(core.Result, query_count),
         .statuses = try arena.alloc(sched.Status, query_count),
@@ -631,20 +653,21 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),
         .strayed = try arena.alloc(?registry.analysis.Strayed, query_count),
-        .held_refused = if (spine.topology.*) |*topology| topology.held_refused else null,
-        .adrift = try operating_point.adrift.told(arena, session.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }, spine.rows.items(.continuation), spine.structurally_singular),
+        .held_refused = folding.asTold(folded, if (spine.topology.*) |*topology| topology.held_refused else null),
+        .adrift = try operating_point.adrift.told(arena, told.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }, spine.rows.items(.continuation), spine.structurally_singular),
         .undecided = for (spine.rows.items(.continuation)) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
         .waited = try arena.alloc(?Unmet, query_count),
-        .omitted_noise = try omittedNoise(arena, session),
+        .omitted_noise = try omittedNoise(arena, told),
         .evaluations = .of(session.circuit),
+        .folded = if (folded) |one| one.sizes else null,
     };
     var sources_on: usize = 0;
-    for (session.circuit.voltage_sources.volts) |volts| sources_on += @intFromBool(volts != 0);
-    if (sources_on > 1) report.adrift_by_path = try operating_point.adrift.atDevice(gpa, session.circuit, report.adrift, .path);
+    for (told.circuit.voltage_sources.volts) |volts| sources_on += @intFromBool(volts != 0);
+    if (sources_on > 1) report.adrift_by_path = try operating_point.adrift.atDevice(gpa, told.circuit, report.adrift, .path);
     const failed = try held.alloc(?Unmet, row_count);
     for (failed, spine.row_queries, 0..) |*one, query, row| one.* = if (outcomes[schedule.laneOf(.from(@intCast(row)))] == .failed) .{ .query = query, .unbalanced = spine.rows.items(.continuation)[row].unbalanced } else null;
     for (rows, 0..) |row, query| {
@@ -655,7 +678,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.continuation[query] = left.continuation;
         report.steps[query] = left.steps;
         report.krylov[query] = left.krylov;
-        report.small_pivots[query] = schedule.inherited(spine.rows.items(.small_pivot), row);
+        report.small_pivots[query] = folding.asTold(folded, schedule.inherited(spine.rows.items(.small_pivot), row));
         report.strayed[query] = schedule.inherited(spine.rows.items(.strayed), row);
         report.events[query] = try arena.dupe(f64, left.waveform.events.items);
         report.published[query] = left.published;
@@ -669,7 +692,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         // did not run has no points; an operating point's are then NaN.
         report.results[query] = switch (@as(analyses.Tag, @fromBackingInt(session.queries[query].analysis))) {
             inline else => |tag| if (@hasDecl(analyses.Module(tag), "publish"))
-                try analyses.Module(tag).publish(arena, session.circuit, @field(session.parameters, @tagName(tag))[session.queries[query].params], points, varnames)
+                try analyses.Module(tag).publish(arena, told.circuit, @field(told.parameters, @tagName(tag))[told.queries[query].params], try folding.rowsAsTold(folded, arena, @tagName(tag), points), varnames)
             else
                 null,
         } orelse .{
@@ -677,7 +700,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
             .varnames = varnames[1..],
             .is_complex = false,
             .npoints = 1,
-            .data = spine.solutions[row.index() * n ..][0..n],
+            .data = try folding.rowsAsTold(folded, arena, "op", spine.solutions[row.index() * n ..][0..n]),
         };
     }
     if (planning == null) try publish(gpa, io, session, report.results);
@@ -691,20 +714,6 @@ fn unmet(comptime A: type, provides: core.requirements.Set) bool {
     return !required.subsetOf(technique.provides.unionWith(provides));
 }
 
-/// Writes every result through the output layer, in query order, when the
-/// session names a destination. The caller times it inside `output`.
-fn publish(gpa: Allocator, io: std.Io, session: Session, results: []const core.Result) output.Session.Error!void {
-    if (session.destination.path == null) return;
-    assert(results.len == session.queries.len);
-    var writer: output.Session = try .init(gpa, session.destination);
-    defer writer.deinit();
-    for (results) |result| {
-        assert(result.data.len == result.npoints * result.varnames.len);
-        try writer.publish(io, .{ .title = session.title, .result = result });
-    }
-    try writer.finish(io);
-}
-
 // ---- tests ----
 
 test {
@@ -713,4 +722,6 @@ test {
     _ = admission;
     _ = @import("evaluations.zig");
     _ = @import("topology.zig");
+    _ = @import("symmetry.zig");
+    _ = folding;
 }

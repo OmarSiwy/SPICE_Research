@@ -124,7 +124,7 @@
 
 **2026-12-22, campaign.** Closed for good on the host, and priced on a card. The exact key skips 0.06 to 4.7%; at vntol r5t-R1 skips 31 to 77% on the same busy circuits of 10,000 transistors. Finding equal states among devices takes a sort, which on a card is several dependent launches of 2.1 us each, to save at most 1.5 us of a 10,000-device launch. [report](../../../research/campaign/evaluations/REPORT.md).
 
-**2026-12-28, the reason holds.** Counted again among awake transistors with evaluations at 1,500 to 2,100 instructions: equal to the bit are 1.04 times fewer on `logic_10k`, 1.00 on `mesh_600`, 1.01 on `sram_10k` with random data; 1.13 and 1.36 on two layouts, which are fingers side by side. What repeats does so within a microvolt ([r3-dedup](04a-steps-and-skipping.md#r3-dedup-unique-state-evaluation-p2-discarded-ruled-out-by-the-owner-a-patent-lies-near)) or by the circuit's own symmetry, which is found before the run ([rep-fold](04a-steps-and-skipping.md#rep-fold-a-circuit-folded-by-its-symmetry-taken-build-now-off-for-the-analyses-that-see-one-of-many)).
+**2026-12-28, the reason holds.** Counted again among awake transistors with evaluations at 1,500 to 2,100 instructions: equal to the bit are 1.04 times fewer on `logic_10k`, 1.00 on `mesh_600`, 1.01 on `sram_10k` with random data; 1.13 and 1.36 on two layouts, which are fingers side by side. What repeats does so within a microvolt ([r3-dedup](04a-steps-and-skipping.md#r3-dedup-unique-state-evaluation-p2-discarded-ruled-out-by-the-owner-a-patent-lies-near)) or by the circuit's own symmetry, which is found before the run ([rep-fold](04a-steps-and-skipping.md#rep-fold-a-circuit-folded-by-its-symmetry-taken)).
 
 ### D-RM1 Bypass key without the instance fields: TAKEN
 
