@@ -27,7 +27,6 @@
 //! - `pub const Evaluations`: what evaluated the devices.
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
 //! - `pub const Memory`: the allocator to give runs that follow each other: it keeps its blocks between them.
-//! - `pub const Points = struct`: the operating points a run leaves.
 //! - `pub const Kept`, `pub const Beside`: what a run leaves for others of the same circuit with other values, and what one takes of it.
 //! - `pub const Error`: why a run stopped.
 //! - `pub const rows_per_query`: how many rows a ledger holds for each query.
@@ -74,7 +73,6 @@ pub const Evaluations = @import("evaluations.zig").Evaluations;
 pub const writeCurrent = @import("names.zig").writeCurrent;
 pub const Memory = @import("memory.zig").Memory;
 pub const Kept = @import("kept.zig").Kept;
-pub const Points = @import("kept.zig").Points;
 pub const Beside = @import("kept.zig").Beside;
 pub const Refusal = @import("refusal.zig").Refusal;
 pub const Unmet = @import("refusal.zig").Unmet;
@@ -104,9 +102,6 @@ pub const Session = struct {
     /// Whether anybody reads the currents of its sources. Where nobody does, two sources of one shape hold one node, whatever hangs on each, and what such
     /// a one gives is no number.
     shows_currents: bool = true,
-    /// Of a run that is compared with others a little beside it, a point of a search: where it leaves its operating points, for them to start at
-    /// (`Beside.starts`), as `Outcome.values`; nothing where its equal parts were run once.
-    points: ?*Points = null,
     /// Where this run leaves what others of its circuit's shape can stand on (`Kept.holds`); empty before. Null for a run alone.
     keep: ?*Kept = null,
     /// The run this one stands on, which `holds` this session; null for none.
@@ -471,7 +466,6 @@ const Spine = struct {
                 const outcome: registry.analysis.Outcome = .{
                     .values = spine.solutions,
                     .starts = spine.starts,
-                    .is_compared = spine.session.points != null,
                     .alone = if (spine.session.keep) |kept| (if (kept.wants_points) spine.rows.items(.alone) else &.{}) else &.{},
                     .converged = spine.rows.items(.converged),
                     .iterations = spine.rows.items(.iterations),
@@ -615,7 +609,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     var spine: Spine = .{
         .topology = if (builds) |kept| &kept.topology else &own,
         .keeps = if (builds) |kept| kept.gpa else gpa,
-        .starts = if (session.beside) |beside| (if (beside.starts.len == row_count * n) beside.starts else &.{}) else &.{},
+        .starts = if (session.beside) |beside| beside.starts else &.{},
         .planning = planning,
         .session = session,
         .row_queries = requests.rows.items,
@@ -639,7 +633,6 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     if (schedule.queryCount() > 0 and session.beside == null) spine.symbolic(pool);
     sched.run(&schedule, pool, outcomes, &spine, Spine.batch);
     if (spine.out_of_memory) return error.OutOfMemory;
-    if (session.points) |into| if (folded == null) try into.take(spine.solutions);
     if (session.keep) |kept| try kept.take(session, spine.solutions[0..if (kept.wants_points and remembered == 0) row_count * n else 0], spine.rows.items(.alone), spine.structurally_singular);
 
     // A failure is told of the circuit as it is, and so is a point between two states, which equal parts leave together and one of many may leave alone.

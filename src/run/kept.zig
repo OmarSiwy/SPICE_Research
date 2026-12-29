@@ -11,8 +11,6 @@
 //!     - `pub fn holds(kept: *const Kept, session: Session) bool`
 //!     - `pub fn take(kept: *Kept, session: Session, points: []const f64, alone: []const bool, is_singular: bool) Allocator.Error!void`
 //!     - `pub fn topologyOf(kept: *const Kept, memory: Allocator, circuit: *const Circuit) Allocator.Error!Topology`
-//! - `pub const Points = struct`: the operating points of a run, for others to start at.
-//!     - `pub fn take(points: *Points, solutions: []const f64) Allocator.Error!void`
 //! - `pub const Beside = struct`: what a run beside another takes from it.
 
 const std = @import("std");
@@ -107,18 +105,6 @@ pub const Kept = struct {
             if (one.kind != other.kind or one.grounded != other.grounded or one.card.len != other.card.len) break false;
             if (!std.mem.eql(u8, one.merges, other.merges) or !std.mem.eql(NodeId, one.terminals, other.terminals)) break false;
         } else true;
-    }
-};
-
-/// The operating points that a run leaves where they are asked for (`Session.points`), an equal share of `values` a row of its schedule; those of
-/// the first run that has any. The caller frees them with `gpa`.
-pub const Points = struct {
-    gpa: Allocator,
-    values: []f64 = &.{},
-
-    /// Takes a copy of `solutions`, where it has none yet.
-    pub fn take(points: *Points, solutions: []const f64) Allocator.Error!void {
-        if (points.values.len == 0) points.values = try points.gpa.dupe(f64, solutions);
     }
 };
 

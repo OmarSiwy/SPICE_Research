@@ -126,14 +126,9 @@ pub fn run(
     const first = table[lanes.parameterRow(0)];
     const is_plain = count == 1 and first.nodesets.len + first.held.len == 0;
     const start = if (is_plain and outcome.starts.len > 0) outcome.starts[lanes.rows[0].index() * n ..][0..n] else &.{};
-    const nearby = if (start.len > 0 and !std.math.isNan(start[0])) try operating_point.near.solve(T, gpa, context, first, start, outcome.is_compared) else null;
+    const nearby = if (start.len > 0 and !std.math.isNan(start[0])) try operating_point.near.solve(T, gpa, context, first, start) else null;
     var batch: Batch(T) = nearby orelse try fromNothing(T, gpa, context, lanes, table);
     errdefer batch.deinit(gpa);
-    // What is compared with it is as near its answer as it is: a slope divides what is left of the difference by a thousandth.
-    if (nearby == null and is_plain and outcome.is_compared and batch.state.verdicts[0] == .converged) if (try operating_point.near.solve(T, gpa, context, first, batch.x[0..n], true)) |closer| {
-        batch.deinit(gpa);
-        batch = closer;
-    };
 
     const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |row, lane| {
