@@ -21,7 +21,7 @@ The packages are cut by the files they touch, so all five are built at the same 
 | `build-small` | parts 1 to 3 and the passes of a step in fewer instructions (SC25), ended | part 4, `small-flat`: a second path, waits for the owner's word |
 | `build-runs` | the runs beside the nominal one, cards that keep the words that move, slopes at the frequencies they are read at | how far slopes are off; rows 2, 6, 7, 11, 15 below |
 
-One trial beside them: `trial-budget-guess`, whether two pieces that leave-one-out found to gain nothing on the mean may leave `main` (`research/leave-one-out/README.md`).
+The trial beside them, `trial-budget-guess`, ended 29 December: both pieces stay, the first guess for accuracy (`latch` 1.22 times the error without it), replay's budget for time (`pll_settled` 1.13).
 
 **The owner's rule in the code** ("whatever can run in parallel due to independency will run in parallel"): sixteen loops that break it, by gain over lines, `research/parallel/RULE.md`. Each goes to the package that has the file, behind its first parts:
 
