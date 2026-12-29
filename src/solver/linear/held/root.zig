@@ -191,7 +191,7 @@ const Lane = struct {
     fn run(lane: *Lane, solving: *const Solving, asked: gcr.Asked) Allocator.Error!gcr.Ending {
         const size = if (asked.system.lanes > 1) 1 else crewSize(solving.symbolic, solving.pool);
         const layout = try lane.shelf.sweeps().layoutFor(solving.gpa, solving.symbolic.structure, solving.pool, size);
-        lane.crew.begin(solving.pool, @min(size, layout.shares.units));
+        lane.crew.begin(solving.pool, size);
         return lane.space.solve(solving.gpa, solving.pool, &lane.crew, solving.symbolic.structure, layout, asked);
     }
 

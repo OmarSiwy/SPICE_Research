@@ -1,0 +1,29 @@
+# 29 December 2026, one core, model_width=w8 over w4 of one program (main 6b53facc), pairs with A's own copy beside them; how the run ended stands behind each block
+asap7_500.txt            1 thr  A    424.4 ms  B    374.5 ms  B/A 0.881 (0.871 to 0.885)  copy 1.002  same bytes
+asap7_2000.txt           1 thr  A   1779.6 ms  B   1555.1 ms  B/A 0.881 (0.781 to 0.898)  copy 0.996  same bytes
+sky_1k.txt               1 thr  A    430.8 ms  B    423.9 ms  B/A 0.979 (0.972 to 1.007)  copy 0.997  same bytes
+ecl_chain_1k.tran.txt    1 thr  A    603.4 ms  B    582.4 ms  B/A 0.962 (0.943 to 0.968)  copy 1.006  same bytes
+gilbert_mixer.tran.txt   1 thr  A     26.8 ms  B     28.8 ms  B/A 1.051 (1.033 to 1.095)  copy 1.008  same bytes
+soi_ring.tran.txt        1 thr  A    146.6 ms  B    144.3 ms  B/A 0.988 (0.979 to 1.002)  copy 0.995  same bytes
+geometric mean 0.955, 1 threads on 4-7
+ALONE on 4-7 (others: 10% of a core)
+logic_10k_mos1.tran.txt  1 thr  A   1549.1 ms  B   1565.0 ms  B/A 1.008 (0.999 to 1.013)  copy 1.003  same bytes
+jge.tran.txt             1 thr  A    881.3 ms  B    903.3 ms  B/A 1.030 (0.986 to 1.038)  copy 0.994  same bytes
+mcnc_opampal.tran.txt    1 thr  A     63.4 ms  B     62.7 ms  B/A 0.994 (0.984 to 0.998)  copy 0.998  same bytes
+schmitecl.tran.txt       1 thr  A      0.5 ms  B      0.5 ms  B/A 1.053 (0.845 to 1.118)  copy 0.984  same bytes
+geometric mean 1.021, 1 threads on 4-7
+ALONE on 4-7 (others: 17% of a core)
+sky_1k.txt               1 thr  A    524.3 ms  B    520.3 ms  B/A 1.003 (0.754 to 1.104)  copy 1.028  same bytes
+sky_10k.txt              1 thr  A   1087.0 ms  B   1076.6 ms  B/A 0.990 (0.971 to 1.013)  copy 1.020  same bytes
+sky_pll_use.txt          1 thr  A   6402.5 ms  B   6341.1 ms  B/A 0.985 (0.978 to 1.034)  copy 0.996  same bytes
+fin_logic_1k.txt         1 thr  A   1079.0 ms  B    985.9 ms  B/A 0.897 (0.886 to 0.905)  copy 1.001  same bytes
+fin_ring_1k.txt          1 thr  A    760.5 ms  B    672.5 ms  B/A 0.879 (0.850 to 1.055)  copy 0.995  same bytes
+fin_sampler_1k.txt       1 thr  A    546.4 ms  B    489.4 ms  B/A 0.891 (0.877 to 0.929)  copy 0.991  same bytes
+fin_logic_100.txt        1 thr  A     80.4 ms  B     72.7 ms  B/A 0.899 (0.875 to 0.914)  copy 1.000  same bytes
+geometric mean 0.934, 1 threads on 0-3
+ALONE on 0-3 (others: 30% of a core)
+cold_logic_1k.txt        1 thr  A   1114.1 ms  B    993.8 ms  B/A 0.890 (0.771 to 0.895)  copy 1.000  same bytes
+nominal_logic_1k.txt     1 thr  A   1076.1 ms  B    983.0 ms  B/A 0.910 (0.896 to 0.949)  copy 0.996  same bytes
+long_logic_1k.txt        1 thr  A   1100.2 ms  B    966.0 ms  B/A 0.901 (0.812 to 0.979)  copy 0.996  same bytes
+geometric mean 0.901, 1 threads on 4-7
+DISTURBED on 4-7 (others: 76% of a core): void; poles-driver in ects/Ongoing/spice-work/claude/work/cc-pz-all/research/poles: 20%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 2%; work of another project: 1%

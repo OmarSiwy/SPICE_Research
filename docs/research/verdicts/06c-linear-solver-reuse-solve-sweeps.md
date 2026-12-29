@@ -530,3 +530,55 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Why it is out.** By reading: for `E` and `F` the elimination is exact and leaves nothing to border, at no solve more.
 - **What would reopen it.** A current that reads a current, `H`, alone in a large circuit.
 - **Evidence.** [DECISIONS HF17](../../DECISIONS.md#the-held-factor-candidate-as-linear-part).
+
+### own-tree A solve's own factor made and swept by the tree's parts: TAKEN (planned)
+
+- **What it is.** Once a transient switches, a solve that has spent 25 directions gets a thinned L U of its own matrix (HF4). One worker makes it and one worker does every solve behind it, the product and the vectors too (HF6: "it may join parts"). Here it is made row by row inside each node of the held factor's tree, a node after its branches, and laid out for the crew as the held one is.
+- **Reasoning.** HF6 left it serial when such factors were a handful a run. On `layout_rw` 324 are made and 2,842 of 3,284 solves stand behind one: 445 of the 530 G instructions of the longest chain on eight threads.
+- **What it assumed.** That such a factor joins the parts. It hardly does: of a million entries of the matrix 442 lie across two branches. Without them 25,381 directions for 25,341, 3,284 iterations for 3,284.
+- **The bound, by counts.** The making by nodes gains 2.99, 4.17 and 5.20 times at 4, 8 and 16 workers; its solves are taken to share as the held ones do (3.7, 6.4, 10.2, counted). The run then 3.5, 6.0 and 9.5 times one core. Memory is not in it: rates fitted to quiet clocks of two machines say 5.9 and 6.2 at eight, some 5 if memory binds the sweeps.
+- **What it needs.** A node above the parts is solved by its triangle's thinned inverse (HF7); this factor has two triangles, so two inverses.
+- **What in it is independent.** The parts, then the nodes of one height: cores. The rows of a level: lanes, as today.
+- **What would close it.** Under 2.5 times one core on eight threads by the clock, or one core over 1.01.
+- **Evidence.** [layout-threads](../../../research/layout-threads/README.md), counted 29 December 2026 on a loaded machine; no clock yet.
+- **Why half the longest step keeps eight threads busy** (the lead's runs): not for fewer lengths, for nine held factors serve all of them at every step tried, but because the held factor lasts there: 22% of the solves stand behind one of their own for 87%.
+
+### own-branches The device-free factor made again in place of a solve's own: DISCARDED
+
+- **What it is.** The held factor made anew at the present iterate when a solve has spent its 25 directions; the matrix's own only when that fails too. Its making and its sweeps are shared by the workers already, so it is 40 lines.
+- **Reasoning.** On a card this very renewal cures the same circuit (card-renew), with each card's mean conductance.
+- **Why it is out.** 47,229 directions for 31,800 on `layout_rw` and 3,412 iterations for 3,284: 1,349 G instructions for 987, so one core would take 1.37 times as long. A processor's factor leaves out entries under 1e-3, a card's under 1e-5, and a card's direction is cheap.
+- **What it would have given.** The chain on eight threads 256 G for 530; own-tree gives 164 and costs one core nothing.
+- **What would reopen it.** A renewed factor that takes at most a tenth more directions than the matrix's own.
+- **Evidence.** [trials](../../../research/layout-threads/logs/trials.txt), counted.
+
+### own-kept A solve's own factor refilled on the last one's pattern: OPEN
+
+- **What it is.** The pattern of the last own factor of that length of step is kept; each row is worked out in a working row of its worker's own and only then stored; nothing is chosen, so no heap and no sort. The pattern is made again when directions rise.
+- **Reasoning.** A making is 2.4 M products and 317 M instructions. A cheaper one also pays for itself sooner, so that solves could stand behind fresher factors.
+- **Bound.** A fifth of the making saves 0.08 of one core's instructions on `layout_rw`, and nothing where no such factor is made.
+- **Near it.** US 9,170,836 (O-NV): the new matrix is never written into the old factor's places here.
+- **What in it is independent.** As own-tree.
+- **What would close it.** Under 3% on one core behind own-tree, or over 5% more directions.
+- **Evidence.** argued from counts, [layout-threads](../../../research/layout-threads/README.md).
+
+**2026-12-29, by itself, without own-tree.** The chain at eight threads 334 to 257 G if a making costs a fifth, and with own-levels 187: 4.6 times the one core of then. The rows of L's levels need nothing of each other when the numbers are made anew either, so the making could be shared as those sweeps are.
+
+### own-vectors All but the sweeps shared behind a solve's own factor: TAKEN
+
+- **What it is.** Behind a factor of a solve's own matrix worker 0 sweeps, and everything else of a direction goes to the crew by the rows each owns: the matrix and the right-hand side taken in, the product, the sums, the updates. One more meeting a direction.
+- **Reasoning.** HF6 kept such a solve on one worker, "it may join parts". That is true of the sweeps, which go by the tree, and of nothing else: 212.9 of the 342.6 G instructions behind such factors on `layout_rw`.
+- **Why the bytes stay.** One worker already added every sum part by part of the tree, in the parts' order. A crew adds the same parts in the same order.
+- **What came, counted.** The chain at eight threads 524.0 to 359.0 G, where 340 was foretold: 23 G were worker 0's besides, the division by the pivots, one row at a time. That loop and the one before the sweeps, in lanes, took 5% off one core's instructions as well (980.0 to 928.3 G) and brought the chain to 334.3. At 2, 4, 8 and 16 threads 1.58, 2.21, 2.78 and 3.21 times one core. How even the phases are: 7.6 of 8 cores at work.
+- **Lesson.** A bound that leaves out what one worker does between the shared parts is told by the first count after building. And a `for` over slices of `f32` was scalar here for a week in the hottest solver.
+- **What would improve or reopen it.** The clock, when the machine is quiet. Then the sweeps (own-levels or own-tree) and the making (own-kept).
+- **Evidence.** [the lines and what came](../../../research/layout-threads/KILL.md), [counts](../../../research/layout-threads/logs/built.txt).
+
+### own-levels A solve's own factor swept level by level by the crew: OPEN
+
+- **What it is.** Both sweeps are laid out by levels of rows already. A wide level is cut among the workers, narrow ones in a row stay worker 0's, and all meet around each shared stretch.
+- **Counted.** 324 factors of `layout_rw`: 499 levels each way, 307 rows on the mean. Down, 11 levels hold 75% of the entries and 94% of the rows, then a tail of 424 levels under 16 rows with 10%. Up, no level has over 1,275 rows.
+- **Bound.** 1,367 us of sweeps a direction on one core become 623 on eight at 1 us a meeting (some 260 of them), 551 on sixteen; at 0.3 us 379 and 304. The chain at eight 334 to 264 G. The prices are fitted, not measured.
+- **What in it is independent.** The rows of a level: cores, on top of the lanes. A row's sum does not depend on its slice, so the bytes stay.
+- **What would close it.** Under 1.15 times on `layout_rw` at eight by the clock.
+- **Evidence.** [levels](../../../research/layout-threads/logs/levels.txt).

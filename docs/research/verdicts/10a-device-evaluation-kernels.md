@@ -388,11 +388,12 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **The other way was built first.** Six directions and seven rows: 1,398 iterations for 1,398, but 384 bytes learnt a transistor for 96 and 397 ns beside an evaluation for 204. Dropped.
 - **Measured.** The error of evaluating every transistor to six digits on two decks with SkyWater's cards; 17% and 41% of the transistors evaluated.
 
-### cmg-width BSIM-CMG at eight lanes: TAKEN (build now)
+### cmg-width BSIM-CMG at eight lanes: TAKEN
 
 - **What it is.** The width a kernel runs at comes from its row in the machine file; BSIM-CMG has none and gets the build's default, four. BSIM4's row says eight, on the same 256-bit vectors: two halves of a pack wait for each other's long operations less.
 - **Measured.** 0.895 and 0.878 of a run, the same bytes; the kernel alone 1,334 cycles a transistor for 1,542. BSIM4's own gains 0.93.
-- **Beside it.** SkyWater's and the bipolar's kernels have no row either. Not measured.
+- **Built** (29 December 2026): five rows of the machine file. Without replay 0.881 of the time on the paper's chains, 0.88 to 0.90 on logic, a ring and a sampler of 1,000 and logic of 100, alone; small circuits cost the same at either width. Cold, nominal and long cards 0.89 to 0.91, in a disturbed run.
+- **Beside it, measured and left at four:** SkyWater's 0.979, 0.985, 0.990 and 1.003 in five pairs, too little for a row beside copies up to 2.8% off; the bipolars 0.962 on a chain of 1,002 and 1.051 on a mixer of six, and the smaller is the usual one; SOI 0.988, MOS1 1.008, MOS3 1.030. `logs/cmg-width-kinds.txt`.
 - **Independent in it.** The transistors of a pack: lanes.
 - **Evidence.** measured. [README](../../../research/tran/README.md), [lines](../../../research/tran/KILL.md), `logs/cmg-width.txt`.
 

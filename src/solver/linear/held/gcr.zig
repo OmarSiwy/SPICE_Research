@@ -18,14 +18,15 @@
 //! rounding left of the residual along those is taken out too. Its length
 //! follows from the sums, and is measured again only where most of it goes.
 //! Every worker of the crew does the rows it owns and all meet twice a
-//! direction, over its size and over the sums. A sum is made part by part of
+//! direction, over its size and over the sums; and once more, for worker 0 to
+//! sweep, behind a whole matrix's factor. A sum is made part by part of
 //! the structure's tree, in f32 over at most 1,024 rows and in f64 beyond,
 //! and the parts are added in their order: the bits are the same for any
 //! number of workers and any host.
 //! Cites: Eisenstat, Elman and Schultz, 1983; `research/campaign/matrix/
 //! REPORT.md` (the stop's line and its check on unseen circuits);
 //! `research/testbed/engine/held_linear.hpp` (one pass of sums);
-//! docs/DECISIONS.md HF3 and HF6.
+//! docs/DECISIONS.md HF3, HF6 and HF18.
 //!
 //! Contents:
 //! - `pub const directions_max`: the longest a solve may be.
@@ -286,8 +287,13 @@ pub fn Space(comptime T: type) type {
                 while (true) : (k += 1) {
                     // The rows of a node that others own are read once its branches are through: no meeting before the way up.
                     const making: Making = .{ .run = run, .k = k, .swept = if (T == f32) space.directions.items[k] else space.single };
-                    worker.walk(shares, .up, &making, Making.rise);
-                    worker.walk(shares, .down, &making, Making.fall);
+                    if (run.sweeps.alone) {
+                        for (spans) |own| making.enter(own);
+                        worker.meet(&making, Making.sweepAlone);
+                    } else {
+                        worker.walk(shares, .up, &making, Making.rise);
+                        worker.walk(shares, .down, &making, Making.fall);
+                    }
                     making.measure(spans, first);
                     worker.meet(run, Run.judge);
                     if (run.ending != null) break;
@@ -478,20 +484,25 @@ pub fn Space(comptime T: type) type {
             /// What the sweeps work on: the direction itself where they share a type.
             swept: []f32,
 
-            fn rise(making: *const Making, set: u32) void {
+            /// The residual at the rows `spans` as the sweeps take it: out of Newton's units.
+            fn enter(making: *const Making, spans: []const Span) void {
                 const space = making.run.space;
-                const w = making.swept;
-                for (making.run.sweeps.shares.sets[set].spans) |span| {
-                    for (w[span.from..span.to], space.residual[span.from..span.to], space.units[span.from..span.to]) |*value, residual, unit| value.* = @floatCast(residual * unit);
-                }
-                making.run.sweeps.sides[set].rise(w, space.aside);
+                for (spans) |span| slices.times(T, space.residual[span.from..span.to], space.units[span.from..span.to], making.swept[span.from..span.to]);
+            }
+
+            /// Both sweeps, by worker 0: a whole matrix's factor may join parts, so no row of them is another's to do.
+            fn sweepAlone(making: *const Making) void {
+                making.run.sweeps.apply(making.swept, making.run.space.aside);
+            }
+
+            fn rise(making: *const Making, set: u32) void {
+                making.enter(making.run.sweeps.shares.sets[set].spans);
+                making.run.sweeps.sides[set].rise(making.swept, making.run.space.aside);
             }
 
             fn fall(making: *const Making, set: u32) void {
                 const w = making.swept;
-                for (making.run.sweeps.shares.sets[set].spans) |span| {
-                    for (w[span.from..span.to], making.run.sweeps.inverse[span.from..span.to]) |*value, inverse| value.* *= inverse;
-                }
+                for (making.run.sweeps.shares.sets[set].spans) |span| slices.times(f32, w[span.from..span.to], making.run.sweeps.inverse[span.from..span.to], w[span.from..span.to]);
                 making.run.sweeps.sides[set].fall(w, making.run.space.aside);
             }
 

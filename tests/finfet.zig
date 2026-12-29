@@ -1,8 +1,8 @@
 //! Suite: FinFETs from a user's deck to the answer: ASAP7's cards as they are
 //! published, level 72 in HSPICE's spelling, four nodes a transistor; currents,
 //! small signals, self-heating, noise and a chain in time against ngspice 47
-//! with a build of the same `bsimcmg.va` that shares no code with VerA; and a
-//! card that the model itself stops on.
+//! with a build of the same `bsimcmg.va` that shares no code with VerA; a chain
+//! whose transistors replay; and a card that the model itself stops on.
 //! Skips where the build has no `bsimcmg` (`-Dmodels=all` has).
 //! Cites: `fixtures/ngspice_finfet.py`, which makes the numbers;
 //! `fixtures/frontend/asap7_rvt.pm`; docs/DECISIONS.md M15.
@@ -19,6 +19,8 @@ const exec = @import("exec");
 const frontend = @import("frontend");
 const plan = @import("plan");
 const run = @import("run");
+const tran = @import("analyses").Module(.tran);
+const certify = @import("fixtures/time_window.zig").certify;
 
 const cards = @embedFile("fixtures/frontend/asap7_rvt.pm");
 const Pair = [2]f64;
@@ -95,6 +97,20 @@ fn heated(arena: Allocator, warm: bool) ![]const u8 {
     if (!warm) return cards;
     try testing.expectEqual(2, std.mem.count(u8, cards, "shmod   = 0"));
     return std.mem.replaceOwned(u8, arena, cards, "shmod   = 0", "shmod   = 1");
+}
+
+/// The one query of `session`, a transient by `params`, run on `workers` with the transistors evaluated as `bypass` says.
+fn asked(arena: Allocator, session: run.Session, params: tran.Params, bypass: plan.Bypass, workers: u32) !run.Report {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
+    defer pool.deinit(gpa);
+    var own = session;
+    own.folds = false;
+    own.parameters.tran = &.{params};
+    own.overrides = .{ .window = 1, .bypass = bypass };
+    const report = try run.run(gpa, arena, testing.io, &pool, null, own);
+    try testing.expectEqual(.complete, report.statuses[0]);
+    return report;
 }
 
 // ---- tests ----
@@ -181,8 +197,9 @@ test "a sweep that switches self-heating on decides the nodes anew at each point
     };
 }
 
-test "a kernel serves every transistor of the published cards, from -40 to 125 degrees and from 20 to 100 nm" {
-    // Oracle: `build/shapes.zig`: which shape was made for which card. A resistance at the ends, or heat, has no shape.
+test "a kernel serves every transistor of the published cards at eight lanes, from -40 to 125 degrees and from 20 to 100 nm" {
+    // Oracle: `build/shapes.zig`: which shape was made for which card. A resistance at the ends, or heat, has no shape. And
+    // the machine file: a kernel without a row of its own runs at the build's default, four lanes, 1.12 times as long.
     if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
@@ -210,6 +227,11 @@ test "a kernel serves every transistor of the published cards, from -40 to 125 d
         var job = try deck.build(gpa, &pool, &notes, &machine, .{});
         defer job.deinit();
         try testing.expectEqualStrings(case[2], @tagName(device.kindOf(job.built.circuit.batches[0])));
+        if (std.mem.eql(u8, case[2], "bsimcmg")) continue;
+        const width = for (@import("bottleneck").machine.host.models) |row| {
+            if (std.mem.eql(u8, row.kernel, case[2])) break row.width;
+        } else null;
+        try testing.expectEqual(.w8, width.?.value);
     }
 }
 
@@ -311,6 +333,46 @@ test "a chain of four inverters switches when ngspice's does" {
             try testing.expectApproxEqAbs(volts, low + part * (high - low), 0.0014);
         }
     }
+}
+
+test "a chain's transistors sleep, its steps stay and its error is inside the accuracy rule, on any workers" {
+    // Oracle: the loop that evaluates every transistor and publishes the same point, for its steps; the grid solved again to
+    // convergence, against the larger of ngspice's own distance on it and 1 uV; one worker's bytes.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const stages = 12;
+    var text: std.ArrayList(u8) = .empty;
+    try text.print(arena.allocator(), "chain\n{s}vdd vdd 0 0.7\nvin s0 0 pulse(0 0.7 20p 10p 10p 120p 300p)\n", .{cards});
+    for (0..stages) |k| try text.print(arena.allocator(), "mp{d} s{d} s{d} vdd vdd pmos_rvt l=20n nfin=3\nmn{d} s{d} s{d} 0 0 nmos_rvt l=20n nfin=3\nc{d} s{d} 0 0.5f\n", .{ k, k + 1, k, k, k + 1, k, k, k + 1 });
+    try text.appendSlice(arena.allocator(), ".tran 5p 300p\n.end\n");
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text.items);
+    defer deck.deinit();
+    var job = try deck.build(gpa, &pool, &notes, &machine, .{});
+    defer job.deinit();
+    const params = job.session.parameters.tran[0];
+    var updated = params;
+    updated.published = .updated;
+    var linearised = params;
+    linearised.published = .linearised;
+    const loop = try asked(arena.allocator(), job.session, updated, .none, 1);
+    const ngspice = try asked(arena.allocator(), job.session, linearised, .none, 1);
+    const replay = try asked(arena.allocator(), job.session, params, .budget, 1);
+    try testing.expectEqual(plan.Bypass.budget, replay.plans[0].?.what.bypass);
+    try testing.expectEqual(loop.steps[0].accepted, replay.steps[0].accepted);
+    try testing.expectEqual(loop.steps[0].rejected, replay.steps[0].rejected);
+    try testing.expectEqual(@as(u64, loop.steps[0].iterations) * 2 * stages, loop.steps[0].evaluations);
+    try testing.expect(replay.steps[0].evaluations > 0 and 2 * replay.steps[0].evaluations < loop.steps[0].evaluations);
+    const own = try certify(gpa, testing.io, &job.built.circuit, params, ngspice.results[0].data, .distance_only);
+    const added = try certify(gpa, testing.io, &job.built.circuit, params, replay.results[0].data, .distance_only);
+    try testing.expect(added.added <= @max(own.added, 1e-6));
+    const many = try asked(arena.allocator(), job.session, params, .budget, 3);
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(replay.results[0].data), std.mem.sliceAsBytes(many.results[0].data));
 }
 
 test "a card that the model stops on is refused by the parameter that does it" {
