@@ -12,6 +12,16 @@ The owner, 29 December, on the FinFETs: "If it is within this simulator do it." 
 | **`pz-all`** | `src/analysis/pz.zig`, `src/solver/linear/{pencil,dense_eigen,sparse_eigen,deflation}.zig` | research, its lines, then the code: every pole and zero of a circuit past 200 unknowns, where 40 are given today | every root of circuits with closed forms to the tolerance of today's, none lost and none too many; the size up to which all are given stands by its cost |
 | **`layout-threads`** | none until its bounds are in | research: where the threads of a large layout's transient go; then what is worth building | a table of the run by region at 1, 2, 4, 8 and 16 threads, the bound of each cure, and the best one built |
 
+**Where it stands, 29 December 2026, 13:30, with batch-125.** Clocks: `vs-driver` or the command, main against the batch in turns, one of the owner's other projects beside it on one to two cores, so each is DISTURBED and tells the size of a gain, not its second digit.
+
+| Package | In batch-125 | By the clock | Left |
+|---|---|---|---|
+| `build-finfet` | `cmg-replay` (RB11), `cmg-width` | 4,000 FinFETs 1.71 to 0.54 s on one core, 0.35 to 0.19 on eight; 1,000 0.43 to 0.16 | `cmg-units` |
+| `build-balance` | all three (P22 to P24); the check's guess in another form than researched, for the first hid what it judges | `hb_amplifier_100000`, `fold=0`, without the third: 4.8 to 4.0 s on one core, 3.2 to 2.2 on eight | the quiet clock that decides the 3.2 s |
+| `build-replay` | `kept-cards` (KM10); `four-bend` is dropped: 30 circuits nobody had seen, three lines of four missed | memory: `.four` at 100,000 devices 1,087 to 57 MB, 1,611 to 137 with `fold=0` | `ground-row` with `wake-floor` |
+| `layout-threads` | `own-vectors` (HF18) | `layout_rw` on eight 126 to 110 s, where the counts foretold some 77 | where the time stays; `own-kept`; `own-tree` waits for the owner |
+| `pz-all` | nothing yet | | the windows in Zig |
+
 `hb-grow`, more of `hb-march`, `ce-certify` and `small-flat` are in none of them: they wait for the owner's word.
 
 ## The first round: ten improvements in five packages
