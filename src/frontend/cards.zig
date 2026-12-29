@@ -156,6 +156,8 @@ pub const Cards = struct {
     rows: std.ArrayList(Card) = .empty,
     /// The prepared words of every row, one card behind the other: `prepare` asks for them, and the circuit takes them.
     words: []f64 = &.{},
+    /// Whether some of them may be held by another (`Card.moved`).
+    holds: bool = false,
     ranked: std.AutoHashMapUnmanaged(u128, u32) = .empty,
     evaluated: std.AutoHashMapUnmanaged(Found, *const Model) = .empty,
     /// By the first bin of a name, the limits of all of them, where they are plain numbers.
@@ -344,7 +346,8 @@ pub const Cards = struct {
         cards.words = try gpa.alloc(f64, total);
         const rooms = try gpa.alignedAlloc(f64, .@"64", std.mem.alignForward(usize, room, 8) * pool.workerCount());
         defer gpa.free(rooms);
-        var task: Task = .{ .rows = cards.rows.items, .words = cards.words, .rooms = rooms, .workers = pool.workerCount(), .holds = cards.rows.items.len > whole_max };
+        cards.holds = cards.rows.items.len > whole_max;
+        var task: Task = .{ .rows = cards.rows.items, .words = cards.words, .rooms = rooms, .workers = pool.workerCount(), .holds = cards.holds };
         // Once as they are; what a model does not know is then taken out, and those cards prepared again.
         for (0..2) |attempt| {
             // The parameters of a model with several sizes are looked up once.
