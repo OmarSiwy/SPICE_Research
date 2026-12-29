@@ -197,8 +197,9 @@ test "a sweep that switches self-heating on decides the nodes anew at each point
     };
 }
 
-test "a kernel serves every transistor of the published cards, from -40 to 125 degrees and from 20 to 100 nm" {
-    // Oracle: `build/shapes.zig`: which shape was made for which card. A resistance at the ends, or heat, has no shape.
+test "a kernel serves every transistor of the published cards at eight lanes, from -40 to 125 degrees and from 20 to 100 nm" {
+    // Oracle: `build/shapes.zig`: which shape was made for which card. A resistance at the ends, or heat, has no shape. And
+    // the machine file: a kernel without a row of its own runs at the build's default, four lanes, 1.12 times as long.
     if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
@@ -226,6 +227,11 @@ test "a kernel serves every transistor of the published cards, from -40 to 125 d
         var job = try deck.build(gpa, &pool, &notes, &machine, .{});
         defer job.deinit();
         try testing.expectEqualStrings(case[2], @tagName(device.kindOf(job.built.circuit.batches[0])));
+        if (std.mem.eql(u8, case[2], "bsimcmg")) continue;
+        const width = for (@import("bottleneck").machine.host.models) |row| {
+            if (std.mem.eql(u8, row.kernel, case[2])) break row.width;
+        } else null;
+        try testing.expectEqual(.w8, width.?.value);
     }
 }
 
