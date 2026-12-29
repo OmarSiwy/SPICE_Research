@@ -73,6 +73,9 @@ Instructions a run (`logs/counts.txt`, one thread, tree 67e62320), and the floor
 | `corners12` | 9, 2,565, 167 | 725, **47** | 9, 770, **49** | 4, 5,120, 320 | 102, 8,200, 512 | 6 of 10, 510 |
 | `folded22`, under 1e-4 | 61, 5,697, 372 | 537, **72** | none | none | 2 starts of 10 | none |
 
+**Corrected, 29 December 2026.** The ten starts of `climb` here are nearly one search: its first round is a fixed spread of 1 + 8n points and the start is one point more, so that from round 2 on they take two different ways at 22 sizes and over the corners. Its columns, and what
+the lines below say of all its starts and of 9e-5 at 22 sizes, hold for that one spread. With a spread of its own for each start (`climb-s`) it arrives from 10, 5, 10 and 0 of ten: section 7.
+
 **By the lines:**
 1. *For 16 cores:* **missed.** `surface-16` and `joint-16` take 0.21, 0.20 to 0.41 and 0.29 of `climb`'s time on the first three, but from 7 and 8
    starts of ten on the second, and at 22 sizes they stop at 0.25 and 0.42 where `climb` goes on to 9e-5.
@@ -178,33 +181,57 @@ What there is comes from the crossing: a straight line between two of twenty fre
 | 12, 83 | 45.8 | 46.7: fewer in 27, more in 38 | 47.0: fewer in 29, more in 42 |
 | 22, 20 | 98.1 | 97.6: fewer in 2, more in 1 | 94.7: fewer in 4, more in 2 |
 
-With 22 sizes 18 of 20 searches are still going at their hundredth round whichever slopes they have. What stops them there is the way of searching, not the slopes. So the slopes stay as they are.
+**What "still going" means, and what it costs.** With 22 sizes 18 of 20 searches had not stopped by themselves at round 100, the most that these decks allow (`itropt=100`). They are not at their goal and going on for nothing: they come within 1% of the score they end on at round
+88 of 97 on the mean, and 7% of their runs lie behind that. The other sizes do go on: 25% of the runs with 12 sizes lie behind it, 50% with 5. These are the 143 drawn problems; the named one of section 7 is not among them.
+
+| | 5 sizes, 40 | 12 sizes, 83 | 22 sizes, 20 |
+|---|---|---|---|
+| round where it is within 1% of its end, of all | 7.7 of 19 | 27 of 45 | 88 of 97 |
+| `relout=1e-3`, the default, for the 1e-6 of these decks: runs, mean score | 0.84, the same | 0.84, 0.0786 for 0.0774; 11 end over 1% higher | 0.43, **1.12 for 0.42**; 18 end higher |
+| `relout=1e-2` | 0.79, the same | 0.58, 0.098; 36 higher | 0.24, 1.49; 20 higher |
+
+So the stop that the search has, a round that takes less than `relout` off the score, ends it sooner and in the wrong place: a round of little gain is followed by one of much. No line of code here. More rounds do help: with `itropt=200` the mean score is 0.316 for 0.416, with 400 0.296, and
+by round 1,000 all twenty have stopped. The slopes stay as they are.
 
 ## 7. The four ways to size, side by side (29 December 2026)
 
-`python3 rounds.py ways`: the rounds of section 3 at today's prices. Ten starts each, the deck's guess and nine drawn; medians of the starts that arrive, within 1% of the least score any
-way found or under 1e-4. A whole run costs 0.79, 0.75 and 1.31 ms with 5, 12 and 22 sizes, a slope 0.24, 0.24 and 0.82, on one core through `timed.sh`; so the first column of times is the program's.
-Sixteen cores are computed, a round's runs dealt out sixteen at a time: the program itself took 2.2, 2.0 and 3.0 times as long there on the three searches that were clocked (5, 12 and 22 sizes). What a way thinks between two
-rounds is in neither.
+`python3 rounds.py ways`: ten starts each, every one another search. **"Arrives" means a score within 1% of the least that any way found, or under 1e-4 where every goal can be met; it does not mean that the search stops there.** Medians of the starts that arrive, up to the round where they do.
+The problems are those of `problems.py`, where every transistor's room above saturation is a goal too; the program's own decks (`searches.py`) have the five measures alone. A whole run costs 0.79, 0.75 and 1.31 ms with 5, 12 and 22 sizes, a slope 0.24, 0.24 and 0.82, on one core through
+`timed.sh`. Sixteen cores are computed, a round's runs dealt out sixteen at a time; what they leave out is below.
 
-| Problem | Way | Arrives | Rounds | Runs | ms, one core | ms, sixteen | Fails from (0: the deck's guess) |
+| Problem | Way | Arrives | Rounds | Runs | ms, one core | ms, sixteen | Where the others end |
 |---|---|---|---|---|---|---|---|
-| 5 sizes | **climb** (built) | 10 of 10 | 9 | 233 | 96 | 12.5 | none |
-| | surface, 16 a round | 10 of 10 | 4 | 64 | **51** | **3.2** | none |
-| | CMA-ES, 16 | 10 of 10 | 63.5 | 1,016 | 803 | 50 | none |
-| | Bayesian, 16 | 1 of 10 | 54 | 864 | 683 | 43 | all but 7 |
-| 12 sizes | **climb** | 10 of 10 | 27 | 1,449 | **450** | 43.5 | none |
-| | surface | 7 of 10 | 41 | 666 | 500 | 31.5 | 4, 8, 9 |
-| | CMA-ES | 9 of 10 | 347 | 5,552 | 4,164 | 260 | 9 |
-| | Bayesian | none | | | | | all |
-| 12 sizes, five corners | **climb** | 10 of 10 | 9 | 2,565 | 945 | 64 | none |
-| | surface | 10 of 10 | 8 | 690 | **518** | **33** | none |
-| | CMA-ES | 10 of 10 | 97.5 | 7,800 | 5,850 | 366 | none |
-| | Bayesian | none | | | | | all |
-| 22 sizes | **climb** | 10 of 10 | 61 | 5,697 | **4,876** | **390** | none |
-| | surface | none | | | | | all: it ends between 0.034 and 0.79 |
-| | CMA-ES | none | | | | | all: between 0.0006 and 0.11 |
-| | Bayesian | none | | | | | all |
+| 5 sizes | climb (built) | 10 of 10 | 9 | 233 | 96 | 12.5 | |
+| | surface, 16 a round | 10 of 10 | 4 | 64 | **51** | **3.2** | |
+| | CMA-ES, 16 | 10 of 10 | 63.5 | 1,016 | 803 | 50 | |
+| | Bayesian, 16 | 1 of 10 | 54 | 864 | 683 | 43 | 2 to 34% over the least |
+| 12 sizes | climb | 5 of 10 | 33 | 1,761 | 537 | 52 | 1.6 to 14% over |
+| | surface | 7 of 10 | 41 | 666 | **500** | **31.5** | 1.4 to 4% over |
+| | CMA-ES | **9 of 10** | 347 | 5,552 | 4,164 | 260 | 1.4% over |
+| | Bayesian | none | | | | | 2.5 to 10 times the least |
+| 12 sizes, five corners | climb | 10 of 10 | 10.5 | 2,955 | 1,053 | 72 | |
+| | surface | 10 of 10 | 8 | 690 | **518** | **33** | |
+| | CMA-ES | 10 of 10 | 97.5 | 7,800 | 5,850 | 366 | |
+| | Bayesian | none | | | | | 1e-4 to 0.11 |
+| 22 sizes | climb | none | | 7,509 at round 100 | 6,401 | | 0.0007 to 0.31, the middle 0.014 |
+| | surface | none | | | | | 0.034 to 0.79 |
+| | CMA-ES | none | | 6,400 at round 400 | 8,384 | | 0.0006 to 0.11, the middle 0.011 |
+| | Bayesian | none | | | | | 0.065 to 0.85 |
 
-The climb is the only one that arrives from all forty starts, so it stays. The surface is twice as fast on one core where it is sure to arrive, and four times on sixteen with 5 sizes; with 12 it fails from three
-starts of ten, and with 22 from all. With slopes at a third of a run its lead over the climb on one core has gone at 12 sizes, where it had been two to one in runs.
+**No way arrives from every start, and none at all with 22 sizes.** There the climb and CMA-ES end alike, the climb in three quarters of the time; the surface is far behind. With 5 sizes and over the corners the surface is twice as fast on one core and as sure. With 12 it arrives more often than
+the climb and as fast on one core, and CMA-ES most often of all, for eight times the time. The program itself, on the named goals of the folded cascode without the rooms, ends under 1e-4 in none of twenty: from ten guesses at 0.25 eight times, and between 0.0013 and 0.53 with the ends of
+its ranges moved by up to 5%. An earlier table here had the climb arrive from all forty starts; they were four searches, one a problem.
+
+**Where the time goes on sixteen threads** (a search of the program from its first deck; clocks in a throwaway build, the least of seven, on a machine that others used too, load 5; milliseconds):
+
+| | 5 sizes | 12 sizes | 22 sizes | 22 sizes with KR20 |
+|---|---|---|---|---|
+| all runs, at one core's price, shared evenly | 8 | 37 | 285 | 285 |
+| a round's runs do not divide by sixteen | 13 | 28 | 125 | 125 |
+| runs slower beside others (1.34 times with 22 sizes), and parts of unequal length | 7 | 35 | **535** | 187 |
+| the ways work out their next points | 1 | 22 | **265** | 170 |
+| one core about the runs, waking, waiting | 4 | 6 | 18 | 11 |
+| reading, the last run, writing | 6 | 5 | 6 | 6 |
+| the whole | 38 | 133 | 1,234 | 785 |
+
+With 22 sizes some 140 of the 535 are runs that are slower, memory and clock together; the rest was waiting for the worker with the longest part. That is row 11 of `RULE.md`, now built (KR20), with the ways' own work beside it. What row 15 would mend is the second line: more searches fill the rounds.
