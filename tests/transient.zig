@@ -446,6 +446,36 @@ test "every breakpoint of a pulse train is an accepted time, bit for bit" {
     try testing.expectEqual(end, time(result, result.npoints - 1));
 }
 
+test "a step looks for its next breakpoint from the last one passed, and lands on every one" {
+    // Oracle: the definition, by a count over the whole list: `passed` is the place of the last breakpoint at or before the
+    // time, 0 for none. Two hundred breakpoints at drawn distances, steps that stand, that Newton refuses and that the error does.
+    const clock = solver.integrate.clock;
+    var prng: std.Random.DefaultPrng = .init(0xb4ea);
+    const random = prng.random();
+    var breakpoints: [200]f64 = undefined;
+    var last: f64 = 0;
+    for (&breakpoints) |*one| {
+        last += 1e-9 + 1e-6 * random.float(f64);
+        one.* = last;
+    }
+    const lane: clock.Lane = .{ .end = last, .print_step = last / 100, .grid = .of(last / 50), .kind = .ngspice, .method = .trapezoid };
+    var state: clock.State = .init(lane, breakpoints[0]);
+    var landed: usize = 0;
+    for (0..20_000) |_| {
+        if (state.status != .running) break;
+        state, _ = clock.propose(lane, &breakpoints, state);
+        const lands = state.lands;
+        const share: f64 = if (random.uintLessThan(u8, 8) == 0) 0.5 else 2;
+        state, const result = clock.verdict(lane, &breakpoints, state, .{ .converged = random.uintLessThan(u8, 32) != 0, .bound = share * state.step, .promoted = share * state.step });
+        if (result == .accepted) landed += @intFromBool(lands);
+        var reached: usize = 0;
+        for (breakpoints) |one| reached += @intFromBool(one <= state.time);
+        try testing.expectEqual(reached -| 1, state.passed);
+    }
+    try testing.expectEqual(clock.Status.done, state.status);
+    try testing.expectEqual(breakpoints.len, landed);
+}
+
 test "events located on the dense output match a tight run's crossings, each an accepted time" {
     // Oracle: the crossings of v(out) through the level midway between its operating
     // points at 0.9 V and 1.1 V in, found at reltol 1e-7 (round 2's event deck,

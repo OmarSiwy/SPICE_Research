@@ -88,10 +88,12 @@ pub fn gather(gpa: Allocator, circuit: *const Circuit, runs: []const Run, starts
     return list;
 }
 
-/// Where the first of the ascending `breakpoints` stands that is ahead of `now`, their count for none. One that agrees with `now` to
-/// fifteen digits is reached: a step between the two would be made of rounding.
+/// Where the first of the ascending `breakpoints` stands that is ahead of `now`, their count for none. One that agrees with `now` to fifteen digits is
+/// reached: a step between the two would be made of rounding. A run gives those from the last it passed on (`integrate.clock.State.passed`).
 pub fn ahead(breakpoints: []const f64, now: f64) usize {
-    return std.sort.partitionPoint(f64, breakpoints, now, isReached);
+    return for (breakpoints, 0..) |breakpoint, index| {
+        if (!isReached(now, breakpoint)) break index;
+    } else breakpoints.len;
 }
 
 /// Clips `proposed` to the partition's `step_max`, then to end on the first

@@ -1,0 +1,18 @@
+ring_100 | loop ms 1: 11.2, 4: 7.0, 8: 6.3, 16: 6.4 | window ms 16: 4.7
+  window 16: gain 1.36 on its team, 1.35 over the loop at its best; 4.2 to 7.1 ms; iterations 508, rounds 42, evaluations 650, steps 213, 0 against 0 rejected; 2.46 mV from the loop
+logic_100 | loop ms 1: 26.7, 4: 17.0, 8: 14.2, 16: 14.2 | window ms 16: 9.9
+  window 16: gain 1.43 on its team, 1.43 over the loop at its best; 7.2 to 10.6 ms; iterations 1122, rounds 109, evaluations 1707, steps 422, 0 against 0 rejected; 0.30 mV from the loop
+sram_100 | loop ms 1: 7.8, 4: 4.8, 8: 4.7, 16: 4.7 | window ms 16: 3.1
+  window 16: gain 1.54 on its team, 1.53 over the loop at its best; 2.7 to 6.4 ms; iterations 346, rounds 45, evaluations 631, steps 140, 2 against 2 rejected; 0.13 mV from the loop
+sampler_100 | loop ms 1: 15.5, 4: 10.1, 8: 8.8, 16: 9.9 | window ms 16: 6.6
+  window 16: gain 1.48 on its team, 1.33 over the loop at its best; 5.3 to 7.3 ms; iterations 622, rounds 62, evaluations 974, steps 258, 0 against 0 rejected; 0.20 mV from the loop
+ring_1k | loop ms 1: 57.6, 4: 33.3, 8: 36.1, 16: 34.4 | window ms 16: 40.5
+  window 16: gain 0.85 on its team, 0.82 over the loop at its best; 31.9 to 44.9 ms; iterations 508, rounds 42, evaluations 650, steps 213, 0 against 0 rejected; 0.00 mV from the loop
+logic_1k | loop ms 1: 170.8, 4: 91.5, 8: 112.9, 16: 117.7 | window ms 16: 174.8
+  window 16: gain 0.67 on its team, 0.52 over the loop at its best; 168.5 to 196.6 ms; iterations 1180, rounds 124, evaluations 1964, steps 422, 0 against 0 rejected; 0.00 mV from the loop
+sram_1k | loop ms 1: 52.7, 4: 32.3, 8: 28.9, 16: 27.9 | window ms 16: 32.3
+  window 16: gain 0.86 on its team, 0.86 over the loop at its best; 22.1 to 40.8 ms; iterations 343, rounds 40, evaluations 544, steps 140, 2 against 2 rejected; 0.00 mV from the loop
+sampler_1k | loop ms 1: 103.1, 4: 53.1, 8: 58.3, 16: 61.9 | window ms 16: 73.7
+  window 16: gain 0.84 on its team, 0.72 over the loop at its best; 62.8 to 88.4 ms; iterations 653, rounds 67, evaluations 1072, steps 258, 0 against 0 rejected; 0.00 mV from the loop
+kill line at 16 (1.5x over the loop on the same team on 4 of the 8): not met, 1: sram_100
+ALONE on 0-15 (others: 16% of a core)

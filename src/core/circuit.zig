@@ -148,8 +148,6 @@ pub const Part = struct {
     /// Its instances, counted in the batch.
     first: u32,
     count: u32,
-    /// The unknown of the first unmerged internal unknown of its first instance; `none` without one.
-    first_internal: UnknownId = .none,
 
     /// Its words: `card`, or put together in `room`.
     pub fn words(part: Part, room: *[held_words_max]f64) []const f64 {
@@ -213,16 +211,15 @@ pub const Batch = struct {
     }
 
     /// The unknown of internal unknown `index` of `instance`: one array
-    /// per unmerged internal unknown and part, instances adjacent.
+    /// per unmerged internal unknown, instances adjacent.
     /// Asserts that `index < internal_count`, that the internal unknown
     /// merges into nothing, and that `instance < instance_count`.
     pub fn internal(batch: Batch, index: u8, instance: u32) UnknownId {
         assert(batch.ownsInternal(index));
         assert(instance < batch.instance_count);
-        const own = batch.partOf(instance);
         var rank: usize = 0;
         for (0..index) |earlier| rank += @intFromBool(batch.ownsInternal(@intCast(earlier)));
-        return .from(@as(usize, own.first_internal.index()) + rank * own.count + (instance - own.first));
+        return .from(@as(usize, batch.first_internal.index()) + rank * batch.instance_count + instance);
     }
 
     /// The part `instance` is of. Asserts that `instance < instance_count`.
@@ -613,11 +610,11 @@ pub const Builder = struct {
         const parts = builder.parts[0..builder.part_count];
 
         var unknown_count: u64 = builder.node_count + builder.sources.len();
-        for (parts, builder.filled[0..parts.len]) |*own, filled| {
-            assert(filled == own.count);
-            const owned = batches[own.batch].ownedCount();
+        if (std.debug.runtime_safety) for (parts, builder.filled[0..parts.len]) |own, filled| assert(filled == own.count);
+        for (batches) |*own| {
+            const owned = own.ownedCount();
             own.first_internal = if (owned == 0) .none else .from(unknown_count);
-            unknown_count += @as(u64, owned) * own.count;
+            unknown_count += @as(u64, owned) * own.instance_count;
         }
         assert(unknown_count <= handles.index_max);
 
@@ -630,7 +627,6 @@ pub const Builder = struct {
         for (batches, classes) |*shape, result| {
             shape.class_of = result.class_of;
             shape.class_count = result.count;
-            shape.first_internal = shape.parts[0].first_internal;
         }
 
         const circuit: Circuit = .{

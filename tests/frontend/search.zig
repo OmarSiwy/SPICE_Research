@@ -129,6 +129,22 @@ test "a noise is searched for beside a small signal" {
     for (fits[0].at) |ohms| try testing.expectApproxEqRel(12065.5847, ohms, 1e-6);
 }
 
+test "a slope whose crossing leaves the frequencies that its point was read at is run whole" {
+    // Oracle: by hand. |v(out)| of an RC of 1 nF is a half at f = sqrt(3) / (2 pi R C), so f = 1 MHz has R = 275.6644 ohms, and at 100 kHz it is
+    // 1 / sqrt(1 + 3 / 100) there. The point beside is a thousandth away, 50 ohms, by which the crossing moves one to several of the 20 points a decade, and
+    // 5 k, by which it moves a decade and more. A straight line between two of the points is 0.1% off, and a slope
+    // over 5 k ends 0.3% off; one read across the gap, or none, 3.5% (docs/DECISIONS.md KR18).
+    const deck = "corner\nv1 in 0 ac 1\nr1 in out {{rx}}\nc1 out 0 1n\n.param rx=opt1(1k, 100, 10k{s})\n.model how opt relin=1e-7 relout=1e-12\n" ++
+        ".ac dec 20 1k 100meg sweep optimize=opt1 results=corner,low model=how\n.meas ac corner when vm(out)=0.5 fall=1 goal=1meg\n.meas ac low find vm(out) at=100k goal={d}\n";
+    for ([_][]const u8{ "", ", 50", ", 5k" }) |step| {
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        errdefer std.debug.print("step '{s}'\n", .{step});
+        const fits = try fitsOf(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), deck, .{ step, @as(f64, 1.0 / @sqrt(1.03)) }));
+        try testing.expectApproxEqRel(@as(f64, @sqrt(3.0) / (2 * std.math.pi * 1e6 * 1e-9)), fits[0].at[0], 5e-3);
+    }
+}
+
 test "every analysis of the deck runs at the values found, a step's at its own, a Monte Carlo's runs about them" {
     // Oracle: by hand: 2 V at rx = 2 rt / 3, so -5 V / (rt + rx) through the source.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

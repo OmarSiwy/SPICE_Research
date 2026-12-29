@@ -233,7 +233,7 @@ fn timePasses(init: std.process.Init, name: []const u8, circuit: *const Circuit,
                 .read => charges.read(circuit, &stage, x, past.at[0], &pool, width),
                 .history => solver.integrate.companion.history(&pool, width, read, past.reads(), charges.history),
                 .rate => past.rate(&weights, charges.history, &pool, width),
-                .bounds => solver.integrate.policy.bounds(.trapezoid, &.{2}, .{ .charges = .{ past.at[0], past.at[1], past.at[2], past.at[3] }, .rates = .{ past.rates[0], past.rates[1] }, .steps = .{ &step, &step, &step }, .lane_count = 1 }, .{}, &bound, &pool, width),
+                .bounds => solver.integrate.policy.bounds(.trapezoid, &.{2}, .{ .charges = &past.at, .rates = &past.rates, .steps = .{ &step, &step, &step }, .lane_count = 1 }, .{}, &bound, &pool, width),
             }
             std.mem.doNotOptimizeAway(&bound);
             repeats += 1;

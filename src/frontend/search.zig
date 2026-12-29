@@ -26,6 +26,7 @@ const runs = @import("runs.zig");
 const Answers = @import("answers.zig").Answers;
 const Called = @import("cursor.zig").Called;
 const Climb = climbs.Climb;
+const Crew = @import("crew.zig").Crew;
 const Deck = @import("root.zig").Deck;
 const Evaluator = @import("expression.zig").Evaluator;
 const Goal = measure.Goal;
@@ -208,8 +209,10 @@ pub fn fitted(deck: *Deck, setting: runs.Setting, notes: *Notes, setup: anytype,
     // Every point of every step stands on the first one tried.
     var nominal: Nominal = .{ .pass = steps[0], .kept = .{ .gpa = setting.memory.system } };
     defer nominal.deinit();
+    var crew: Crew = .{ .system = setting.memory.system };
+    defer crew.deinit();
     var standing = setting;
-    standing.nominal = &nominal;
+    standing.nominal, standing.crew = .{ &nominal, &crew };
     // ponytail: one step's search after the other; all their generations in one, once a deck of many steps leaves cores idle.
     for (steps, fits) |*step, *fit| {
         var within = try deck.under(arena, notes, step.*);
@@ -248,21 +251,57 @@ fn Search(comptime Setup: type) type {
         const Self = @This();
 
         /// Runs the deck at each of `points`, a value a parameter; what the results measure, point by point, until the next
-        /// call. What a point has to say goes unheard: the deck runs once more where the search ends, and says it there.
-        fn tried(search: *Self, points: []const f64) (Error || run.Error)![]const f64 {
+        /// call. Behind each stand `beside` points a little beside it, which are run once it is and at the frequencies that its measures were
+        /// read at: 73% of a search of an op-amp was the others. Where a crossing leaves them a point is run whole (docs/DECISIONS.md KR18).
+        fn tried(search: *Self, points: []const f64, beside: usize) (Error || run.Error)![]const f64 {
             _ = search.way.reset(.retain_capacity);
             const arena = search.way.allocator();
             const card = search.card;
             const n, const m = .{ card.ranges.len, card.results.len };
             const count = points.len / n;
-            assert(count > 0);
+            assert(count > 0 and count % (beside + 1) == 0);
             const measured = try arena.alloc(f64, count * card.measures);
             const steps = try arena.alloc(Pass, count);
+            const stands = try arena.alloc(bool, count);
+            @memset(stands, true);
+            const reads = try arena.alloc([][]const u32, count / (beside + 1));
+            for (reads) |*rows| {
+                rows.* = try arena.alloc([]const u32, search.deck.outline.controls.items.len);
+                @memset(rows.*, &.{});
+            }
             for (steps, 0..) |*step, k| {
                 step.* = search.base;
                 step.overrides = try overridesAt(arena, search.base, card.parameters, points[k * n ..][0..n]);
                 step.trial = .{ .kinds = card.kinds, .into = measured[k * card.measures ..][0..card.measures] };
+                if (beside == 0) continue;
+                const trial = &step.trial.?;
+                if (k % (beside + 1) == 0) trial.reads = reads[k / (beside + 1)] else trial.rows, trial.stands = .{ reads[k / (beside + 1)], &stands[k] };
             }
+            search.setting.at_a_time = @intCast(count);
+            var group: std.ArrayList(Pass) = .empty;
+            for (steps, 0..) |step, k| if (k % (beside + 1) == 0) try group.append(arena, step);
+            try search.runAll(group.items);
+            group.clearRetainingCapacity();
+            for (steps, 0..) |step, k| if (k % (beside + 1) != 0) try group.append(arena, step);
+            try search.runAll(group.items);
+            group.clearRetainingCapacity();
+            for (steps, stands) |*step, is| if (!is) {
+                step.trial.?.rows = &.{};
+                try group.append(arena, step.*);
+            };
+            try search.runAll(group.items);
+            search.runs += @intCast(count);
+            search.generations += 1;
+            const values = try arena.alloc(f64, count * m);
+            for (values, 0..) |*value, k| value.* = measured[k / m * card.measures + card.results[k % m].row];
+            return values;
+        }
+
+        /// Runs the deck at each of `steps`, side by side. What a point has to say goes unheard: the deck runs once more where the search ends,
+        /// and says it there.
+        fn runAll(search: *Self, steps: []const Pass) (Error || run.Error)!void {
+            if (steps.len == 0) return;
+            const arena = search.way.allocator();
             var evaluator = search.evaluator.*;
             evaluator.arena = arena;
             var unheard: Notes = .init(search.setting.memory.system);
@@ -271,11 +310,6 @@ fn Search(comptime Setup: type) type {
             setting.arena, setting.seen = .{ arena, search.seen };
             var answers = try search.answers.fresh(arena);
             search.seen = try runs.all(search.deck, setting, &unheard, search.setup, try passes.whole(&evaluator, search.deck, steps), &answers);
-            search.runs += @intCast(count);
-            search.generations += 1;
-            const values = try arena.alloc(f64, count * m);
-            for (values, 0..) |*value, k| value.* = measured[k / m * card.measures + card.results[k % m].row];
-            return values;
         }
 
         fn hasEnded(search: *const Self) bool {
@@ -289,7 +323,7 @@ fn Search(comptime Setup: type) type {
             const n, const m = .{ card.ranges.len, card.results.len };
             const aim: climbs.Aim = .{ .ranges = card.ranges, .goals = card.goals, .relin = card.how.relin, .relout = card.how.relout };
             const spread = try climbs.spreadOver(arena, card.ranges);
-            const first = try search.tried(spread);
+            const first = try search.tried(spread, 0);
             const all = try arena.alloc(Climb, spread.len / n);
             for (all, 0..) |*climb, k| climb.* = try .init(arena, &aim, spread[k * n ..][0..n], first[k * m ..][0..m]);
             // The deck's own values go first, whatever they are worth.
@@ -305,7 +339,7 @@ fn Search(comptime Setup: type) type {
                 points.clearRetainingCapacity();
                 for (going) |*climb| if (climb.stop == null) try climb.ask(arena, &points);
                 if (points.items.len == 0 or search.hasEnded()) break;
-                var values = try search.tried(points.items);
+                var values = try search.tried(points.items, n);
                 for (going) |*climb| if (climb.stop == null) {
                     climb.told(values[0 .. (n + 1) * m]);
                     values = values[(n + 1) * m ..];
@@ -338,7 +372,7 @@ fn Search(comptime Setup: type) type {
                 for (&points, 0..) |*point, k| point.* = range.within(ends[0] + (ends[1] - ends[0]) * @as(f64, @floatFromInt(k)) / (section_points + 1));
                 // Both ends are known from the second on.
                 const known: usize = @intFromBool(search.generations > 0);
-                const values = try search.tried(points[known .. points.len - known]);
+                const values = try search.tried(points[known .. points.len - known], 0);
                 var pass: [points.len]bool = undefined;
                 pass[0], pass[points.len - 1] = .{ false, true };
                 for (values, pass[known..][0..values.len]) |value, *passed| passed.* = switch (how.kind) {

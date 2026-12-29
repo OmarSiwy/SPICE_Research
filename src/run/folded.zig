@@ -9,13 +9,13 @@
 //! - `pub const Folded = struct`
 //!     - `pub fn init(gpa: Allocator, arena: Allocator, session: Session) Allocator.Error!?Folded`
 //!     - `pub fn deinit(folded: *Folded) void`
-//!     - `pub fn spreadRows(folded: *const Folded, arena: Allocator, comptime analysis: []const u8, rows: []const f64) Allocator.Error![]const f64`
+//!     - `pub fn spreadRows(folded: *const Folded, arena: Allocator, comptime analysis: []const u8, asked: anytype, rows: []const f64) Allocator.Error![]const f64`
 //!     - `pub fn unknownOf(folded: *const Folded, small: core.UnknownId) core.UnknownId`
 //! - `pub const Sizes = struct`: how many elements a circuit had, and how many were run.
 //! - `pub fn look(gpa: Allocator, arena: Allocator, io: std.Io, ledger: ?*probe.Ledger, session: Session) Allocator.Error!?Folded`
 //! - `pub fn isPlain(outcomes: []const sched.Status, records: []const Record) bool`
 //! - `pub fn asTold(folded: ?Folded, unknown: ?UnknownId) ?UnknownId`
-//! - `pub fn rowsAsTold(folded: ?Folded, arena: Allocator, comptime analysis: []const u8, rows: []const f64) Allocator.Error![]const f64`
+//! - `pub fn rowsAsTold(folded: ?Folded, arena: Allocator, comptime analysis: []const u8, asked: anytype, rows: []const f64) Allocator.Error![]const f64`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -29,6 +29,7 @@ const exec = @import("exec");
 const probe = @import("probe");
 const sched = @import("sched");
 const Record = @import("solver").nonlinear.continuation.Record;
+const noise_sources = @import("small_signal").noise_sources;
 const plan = @import("plan");
 const features = @import("features.zig");
 const symmetry = @import("symmetry.zig");
@@ -47,6 +48,7 @@ pub const Sizes = struct { whole: u32, small: u32 };
 
 /// The smaller session and the way back. Borrows the whole one, which must outlive it.
 pub const Folded = struct {
+    whole: *const Circuit,
     quotient: *Quotient,
     session: Session,
     sizes: Sizes,
@@ -98,12 +100,12 @@ pub const Folded = struct {
         // Another run of the deck may fold otherwise, or not at all, and what is kept would borrow a circuit that ends with this run.
         small.keep = null;
         small.beside = null;
-        inline for (.{ "op", "dc", "tran", "ac", "tf", "sp", "noise" }) |name| @field(small.parameters, name) = try mapped(arena, whole, quotient, @field(session.parameters, name));
+        inline for (.{ "op", "dc", "tran", "ac", "tf", "sp", "noise", "pss", "pac", "pnoise" }) |name| @field(small.parameters, name) = try mapped(arena, whole, quotient, @field(session.parameters, name));
         // A large circuit replays, and its points are then those after Newton's last update. The small one that stands for it gives those too: the ones before it are twice as far off.
         if (replays(session)) for (@constCast(small.parameters.tran)) |*row| {
             row.published = row.published orelse .updated;
         };
-        return .{ .quotient = quotient, .session = small, .sizes = .{ .whole = count, .small = left } };
+        return .{ .whole = whole, .quotient = quotient, .session = small, .sizes = .{ .whole = count, .small = left } };
     }
 
     /// Frees the small circuit.
@@ -112,12 +114,14 @@ pub const Folded = struct {
         folded.* = undefined;
     }
 
-    /// The `rows` that `analysis` left of the small circuit as the whole one's: an unknown has the value of what stands for it, and a source its own share of
+    /// The `rows` that `analysis` left of the small circuit for its row `asked`, as the whole one's: an unknown has the value of what stands for it, and a source its own share of
     /// their current. What is no table of the unknowns stays as it is.
-    pub fn spreadRows(folded: *const Folded, arena: Allocator, comptime analysis: []const u8, rows: []const f64) Allocator.Error![]const f64 {
+    pub fn spreadRows(folded: *const Folded, arena: Allocator, comptime analysis: []const u8, asked: anytype, rows: []const f64) Allocator.Error![]const f64 {
+        if (comptime std.mem.eql(u8, analysis, "noise")) return if (asked.contributions) folded.spreadShares(arena, analyses.Module(.noise), analyses.Module(.noise).leading_columns, rows) else rows;
+        if (comptime std.mem.eql(u8, analysis, "pnoise")) return folded.spreadShares(arena, analyses.Module(.pnoise), 2, rows);
         // A row begins with its time, voltage or frequency, but an operating point's; a phasor is two numbers.
-        const leading = if (comptime std.mem.eql(u8, analysis, "op")) 0 else if (comptime isOneOf(analysis, &.{ "tran", "dc", "ac" })) 1 else return rows;
-        const parts = if (comptime std.mem.eql(u8, analysis, "ac")) 2 else 1;
+        const leading = if (comptime std.mem.eql(u8, analysis, "op")) 0 else if (comptime isOneOf(analysis, &.{ "tran", "dc", "ac", "pss", "pac" })) 1 else return rows;
+        const parts = if (comptime isOneOf(analysis, &.{ "ac", "pac" })) 2 else 1;
         const quotient = folded.quotient;
         const small: usize = quotient.circuit.unknown_count;
         const stride = parts * (leading + small);
@@ -136,6 +140,43 @@ pub const Folded = struct {
             @memcpy(into[0 .. parts * leading], own[0 .. parts * leading]);
             const values = own[parts * leading ..];
             for (unknown_of, 0..) |of, unknown| into[parts * (leading + unknown) ..][0..parts].* = values[parts * of ..][0..parts].*;
+        }
+        return out;
+    }
+
+    /// The rows of the noise analysis `A`, `leading` columns and then a power for each source as `noise_sources` lists them, with a column for each of the whole
+    /// circuit's: what every one of a class adds is an equal part of what the class does, for the output hears them alike. A resistor between two nodes that are
+    /// one is heard at both ends alike, so not at all.
+    fn spreadShares(folded: *const Folded, arena: Allocator, comptime A: type, leading: usize, rows: []const f64) Allocator.Error![]const f64 {
+        const whole = folded.whole;
+        const small = &folded.quotient.circuit;
+        const column_of = try arena.alloc(u32, noise_sources.count(whole, A.carried_noise));
+        const many = try arena.alloc(f64, noise_sources.count(small, A.carried_noise));
+        @memset(many, 0);
+        var next: usize = 0;
+        var first: u32 = 0;
+        for (whole.parts, small.parts) |part, own| {
+            const record = device.layoutOf(device.kindOf(whole.batches[part.batch]));
+            for (record.generators[0..record.generator_count]) |generator| if (A.carried_noise.holds(generator.kind)) {
+                for (folded.quotient.instance_of[part.batch][part.first..][0..part.count]) |instance| {
+                    column_of[next] = first + instance - own.first;
+                    next += 1;
+                }
+                first += own.count;
+            };
+        }
+        for (folded.quotient.resistor_of, column_of[next..]) |resistor, *column| column.* = if (resistor == Quotient.none) Quotient.none else first + resistor;
+        for (column_of) |column| if (column != Quotient.none) {
+            many[column] += 1;
+        };
+        const stride = leading + many.len;
+        assert(rows.len % stride == 0);
+        const out = try arena.alloc(f64, rows.len / stride * (leading + column_of.len));
+        for (0..rows.len / stride) |row| {
+            const own = rows[row * stride ..][0..stride];
+            const into = out[row * (leading + column_of.len) ..][0 .. leading + column_of.len];
+            @memcpy(into[0..leading], own[0..leading]);
+            for (into[leading..], column_of) |*value, column| value.* = if (column == Quotient.none) 0 else own[leading + column] / many[column];
         }
         return out;
     }
@@ -194,9 +235,16 @@ const Marks = struct {
                 marks.valued(one.node, one.threshold, 3);
                 marks.valued(one.node, one.band, 4);
             }
-            if (row.start == .initial) for (row.start.initial, 0..) |value, at| if (value != 0) marks.unknown(@intCast(at), mix(@as(u64, @bitCast(value)) +% 5));
+            if (row.start == .initial) marks.begun(row.start.initial);
+        }
+        for (parameters.pss) |row| {
+            marks.source(row.source);
+            // The node that says when a period begins is no other's equal: it was pushed, and its like may stand still or swing at another time.
+            if (row.oscillator) |phase| marks.unknown(phase.entry.index(), unlike(phase.entry.index()));
+            if (row.start == .initial) marks.begun(row.start.initial);
         }
         for (parameters.ac) |row| marks.source(row.source);
+        for (parameters.pac) |row| marks.source(row.source);
         for (parameters.tf) |row| {
             marks.source(row.source);
             for ([_]UnknownId{ row.output, row.against }) |one| if (one != .none) marks.unknown(one.index(), unlike(one.index()));
@@ -207,10 +255,16 @@ const Marks = struct {
             marks.source(row.source);
             for ([_]UnknownId{ row.output, row.against }) |one| if (one != .none) marks.unknown(one.index(), unlike(one.index()));
         }
+        for (parameters.pnoise) |row| for ([_]UnknownId{ row.output, row.against }) |one| if (one != .none) marks.unknown(one.index(), unlike(one.index()));
     }
 
     fn source(marks: Marks, row: SourceId) void {
         if (row != .none) marks.elements[row.index()] = unlike(row.index());
+    }
+
+    /// What every unknown begins at.
+    fn begun(marks: Marks, values: []const f64) void {
+        for (values, 0..) |value, at| if (value != 0) marks.unknown(@intCast(at), mix(@as(u64, @bitCast(value)) +% 5));
     }
 
     fn valued(marks: Marks, node: NodeId, value: f64, what: u64) void {
@@ -261,8 +315,8 @@ pub fn asTold(folded: ?Folded, unknown: ?UnknownId) ?UnknownId {
 }
 
 /// The `rows` that `analysis` left, as the circuit that was told has them: `Folded.spreadRows`, or themselves.
-pub fn rowsAsTold(folded: ?Folded, arena: Allocator, comptime analysis: []const u8, rows: []const f64) Allocator.Error![]const f64 {
-    return if (folded) |*one| one.spreadRows(arena, analysis, rows) else rows;
+pub fn rowsAsTold(folded: ?Folded, arena: Allocator, comptime analysis: []const u8, asked: anytype, rows: []const f64) Allocator.Error![]const f64 {
+    return if (folded) |*one| one.spreadRows(arena, analysis, asked, rows) else rows;
 }
 
 // ---- private ----
@@ -296,18 +350,18 @@ fn isAsked(session: Session) bool {
     var moves = false;
     for (session.queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         .op => {},
-        .dc, .tran, .ac, .tf, .sp, .noise => moves = true,
+        .dc, .tran, .ac, .tf, .sp, .noise, .pss, .pac, .pnoise => moves = true,
         else => return false,
     };
     // The points of a run made for those that start at them are of the circuit as it is.
     if (session.keep) |kept| if (kept.wants_points) return false;
     // Nobody has held a folded run on a card against the processor's (`copies` in `window/card/tables.zig`).
     if ((session.overrides.evaluate orelse .cpu) != .cpu) return false;
-    // One device's own field is another than its like's; so is its share of a noise; and a row that names its unknowns is no table of all.
+    // One device's own field is another than its like's; so is a resistor that makes no noise; and a row that names its unknowns is no table of all.
     for (session.parameters.op) |row| if (row.field != null) return false;
     for (session.parameters.dc) |row| if (row.swept == .field) return false;
     for (session.parameters.tran) |row| if (row.kept.len != 0) return false;
-    for (session.parameters.noise) |row| if (row.contributions or row.silent.len != 0) return false;
+    for (session.parameters.noise) |row| if (row.silent.len != 0) return false;
     return moves;
 }
 
@@ -381,7 +435,7 @@ fn mapped(arena: Allocator, whole: *const Circuit, quotient: *const Quotient, va
 // ---- tests ----
 
 test "every model but those named is as many devices as its multiplier says" {
-    // Oracle: the definition of parallel devices: what goes into a node, its slopes and its charge are three times one device's. An equation of the model's own is too, which says the same as one of it.
+    // Oracle: the definition of parallel devices: what goes into a node, its slopes, its charge and the power of its noise are three times one device's. An equation of the model's own is too, which says the same as one of it.
     // Each model of the build on the card it has for tests, at two drawn points; those named fail it on some card, `diode` on this one.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
@@ -423,6 +477,17 @@ test "every model but those named is as many devices as its multiplier says" {
         for (0..layout.staged[0].outputs.len) |number| for (0..2) |lane| {
             const cell = 2 * @as(usize, layout.cell(.from(0), @intCast(number), 0)) + lane;
             const one, const three = .{ stage.cells[cell], stage.cells[cell + 2] };
+            if (@abs(three - 3 * one) > 1e-12 * @abs(3 * one)) holds = false;
+        };
+        // And its noise, whose powers add.
+        var sources: noise_sources.Sources = try .init(gpa, &circuit, layout, 2, .white_and_flicker);
+        defer sources.deinit(gpa);
+        const remembered = try gpa.alloc(f64, 2 * @as(usize, layout.state_count));
+        defer gpa.free(remembered);
+        @memset(remembered, 0);
+        sources.evaluate(&circuit, layout, x, remembered, &pool);
+        for (0..sources.count / 2) |source| for (0..2) |point| {
+            const one, const three = .{ sources.density[4 * source + point], sources.density[4 * source + 2 + point] };
             if (@abs(three - 3 * one) > 1e-12 * @abs(3 * one)) holds = false;
         };
         errdefer std.debug.print("{t}\n", .{kind});

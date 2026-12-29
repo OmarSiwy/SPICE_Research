@@ -26,13 +26,14 @@ const spectra = @import("spectra.zig");
 const settle = @import("settle.zig");
 const starts = @import("starts.zig");
 const Answers = @import("answers.zig").Answers;
+const Crew = @import("crew.zig").Crew;
+const Worker = @import("crew.zig").Worker;
 const Deck = @import("root.zig").Deck;
 const Job = @import("root.zig").Job;
 const nominal_jobs = @import("nominal.zig");
 const Nominal = nominal_jobs.Nominal;
 const Notes = @import("notes.zig").Notes;
 const Pass = @import("passes.zig").Pass;
-const Template = @import("template.zig").Template;
 
 /// `arena` keeps the answers. It and the system behind `memory` are asked by several workers at once.
 pub const Setting = struct {
@@ -49,6 +50,10 @@ pub const Setting = struct {
     leads: bool = false,
     /// Whether the deck is read whole also for a run that is made of what was noted: so that it says of each step what it has to say.
     is_whole: bool = true,
+    /// The workers that go from one call to the next, where the caller has several; and how many runs it has at a time in all of them, for
+    /// each gets an equal part of the threads and not more because some wait for others.
+    crew: ?*Crew = null,
+    at_a_time: u32 = 0,
 };
 
 /// What a group did that the next ones have to know: the random numbers drawn, whether a card ran any of it, and its bytes.
@@ -63,9 +68,6 @@ const Slot = struct {
     drawn: u64 = 0,
     failure: ?Error = null,
 };
-
-/// What a worker keeps from group to group. The deck is a view of the one all read, with a list of bodies of its own.
-const Worker = struct { deck: Deck, memory: run.Memory, pool: exec.Pool, scratch: std.heap.ArenaAllocator };
 
 /// How many steps and runs `passes` are: more than so many workers have nothing to do.
 pub fn count(passes: []const Pass) u32 {
@@ -129,26 +131,9 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
     defer system.free(slots);
     for (slots) |*slot| slot.* = .{ .notes = .init(system) };
     defer for (slots) |*slot| slot.notes.deinit();
-    const workers = try system.alloc(Worker, at_once);
-    defer system.free(workers);
-    var ready: usize = 0;
-    defer for (workers[0..ready]) |*worker| {
-        worker.scratch.deinit();
-        worker.memory.deinit();
-        worker.pool.deinit(system);
-        worker.deck.deinit();
-    };
-    for (workers) |*worker| {
-        var own: std.heap.ArenaAllocator = .init(system);
-        errdefer own.deinit();
-        const templates = try own.allocator().create(std.ArrayList(?*const Template));
-        templates.* = try deck.templates.clone(own.allocator());
-        // Bodies with conditions are read as calls want them, and each worker adds its own.
-        const outline = try deck.outline.copied(own.allocator());
-        const pool = exec.Pool.init(system, setting.io, @min(alone, @max(1, threads / at_once))) catch return error.OutOfMemory;
-        worker.* = .{ .deck = .{ .arena = own, .outline = outline, .templates = templates, .io = setting.io }, .memory = .init(system, setting.io), .pool = pool, .scratch = .init(system) };
-        ready += 1;
-    }
+    var passing: Crew = .{ .system = system };
+    defer passing.deinit();
+    const workers = try (setting.crew orelse &passing).first(deck, setting.io, at_once, @min(alone, @max(1, threads / @max(at_once, setting.at_a_time))));
     within.leads = false;
     var context: Side(@TypeOf(setup)) = .{ .setting = within, .setup = setup, .answers = answers, .groups = others, .slots = slots, .workers = workers, .nominals = nominals, .nominal_of = nominal_of };
     var side = setting.pool.first(at_once);
@@ -176,7 +161,7 @@ fn Side(comptime Setup: type) type {
         answers: *const Answers,
         groups: []const []const Pass,
         slots: []Slot,
-        workers: []Worker,
+        workers: []const *Worker,
         /// Of a Monte Carlo one a step, and which is whose, from the deck's first group on; else the one that the setting has.
         nominals: []Nominal,
         nominal_of: []const u32,
@@ -190,7 +175,7 @@ fn Side(comptime Setup: type) type {
             if (row > side.failed.load(.monotonic)) return;
             const slot = &side.slots[row];
             const at = row + (side.nominal_of.len - side.groups.len);
-            side.fill(slot, &side.workers[which], side.nominal_of[at], at == 0 or side.nominal_of[at] != side.nominal_of[at - 1], side.groups[row]) catch |failure| {
+            side.fill(slot, side.workers[which], side.nominal_of[at], at == 0 or side.nominal_of[at] != side.nominal_of[at - 1], side.groups[row]) catch |failure| {
                 slot.failure = failure;
                 _ = side.failed.fetchMin(row, .monotonic);
             };
@@ -198,7 +183,7 @@ fn Side(comptime Setup: type) type {
 
         /// The nominal job of a step behind the first. Nothing but memory ends the deck here: what else fails, fails in its runs and is told there.
         fn stand(side: *Self, row: u32, which: u32) void {
-            const worker = &side.workers[which];
+            const worker = side.workers[which];
             const own = side.of(worker, row + 1);
             own.nominal.?.stand(&worker.deck, &own, side.setup) catch |failure| {
                 if (failure == error.OutOfMemory) side.lacked.store(true, .monotonic);
@@ -307,7 +292,11 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
             part = .moving;
         }
     }
-    if (passes[0].trial) |trial| try answers.read(measured, trial.into);
+    if (passes[0].trial) |trial| {
+        try answers.read(measured, trial.into);
+        const stands = try answers.rowsRead(setting.arena, measured, trial.into, trial.rows, trial.reads);
+        if (trial.stands) |is| is.* = stands;
+    }
     if (passes[0].draw != null) try answers.gather(passes[passes.len - 1], measured);
     for (spectrums.items) |*card| try answers.addSpectra(&deck.outline.files, notes, card);
     for (answers.rows.items) |*row| row.measures = measured;
@@ -321,11 +310,11 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     const steady = job.session.overrides.steady;
     setup.prepare(&job.session);
     job.session.overrides.steady = steady;
-    if (try periodic.findStarts(gpa, job.arena.allocator(), setting.io, setting.pool, &job.session, job.initial)) |still| {
+    if (try periodic.findStarts(gpa, job.arena.allocator(), setting.io, setting.pool, &job.session, job.initial, &answers.folded)) |still| {
         const card = deck.outline.controls.items[job.asks[still].control].card;
         return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});
     }
-    const tried = if (job.session.parameters.pac.len + job.session.parameters.pnoise.len == 0) &.{} else try settle.settle(gpa, setting.io, setting.pool, deck, job);
+    const tried = if (job.session.parameters.pac.len + job.session.parameters.pnoise.len == 0) &.{} else try settle.settle(gpa, setting.io, setting.pool, deck, job, &answers.folded);
     // The report's own tables go with the pass: `add` copies what stays.
     var passing: std.heap.ArenaAllocator = .init(gpa);
     defer passing.deinit();

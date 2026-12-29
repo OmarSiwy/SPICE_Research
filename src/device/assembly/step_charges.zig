@@ -80,7 +80,7 @@ pub const StepCharges = struct {
     own_farads: []f64,
     layout: Layout,
     past: integrate.past.Past,
-    /// What the past gives of the rate at the new point.
+    /// Charges of a point that is not the new one of every lane (`start`, `cut`).
     history: []f64,
     /// Whether some come from the pending states, so that `assembly.accept` must have run at a point before
     /// its charges are read.
@@ -183,8 +183,7 @@ pub const StepCharges = struct {
     pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: *const Stage, x: []const f64, weights: [3][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void {
         assert(current.len == stage.lane_count);
         charges.read(circuit, stage, x, charges.past.at[0], pool, width);
-        integrate.companion.history(pool, width, weights, charges.past.reads(), charges.history);
-        charges.past.rate(current, charges.history, pool, width);
+        integrate.companion.history(pool, width, weights ++ .{current}, charges.past.reads() ++ .{charges.past.at[0]}, charges.past.rates[0]);
     }
 
     /// Moves the end of lane `lane`'s step to the point `stage` was last
@@ -208,13 +207,13 @@ pub const StepCharges = struct {
         const lanes: usize = stage.lane_count;
         assert(x.len == (@as(usize, circuit.unknown_count) + 1) * lanes);
         assert(out.len == charges.history.len);
-        const reading: Reading = .{ .charges = charges, .circuit = circuit, .cells = stage.cells, .states = stage.state.pending, .x = x, .out = out, .lanes = lanes };
+        const reading: Reading = .{ .charges = charges, .circuit = circuit, .cells = stage.cells, .states = stage.state.pending, .x = x, .out = out, .lanes = lanes, .stretch = @max(1, 1024 / lanes) };
         const count = out.len / lanes;
         switch (width.built()) {
-            inline else => |w| pool.run(@intCast(@divCeil(count, reading.stretch())), &reading, struct {
+            inline else => |w| pool.run(@intCast(@divCeil(count, reading.stretch)), &reading, struct {
                 fn chunk(of: *const Reading, index: u32, _: u32) void {
-                    const first = index * of.stretch();
-                    of.read(comptime w.lanes(), first, @min(of.out.len / of.lanes, first + of.stretch()));
+                    const first = index * of.stretch;
+                    of.read(comptime w.lanes(), first, @min(of.out.len / of.lanes, first + of.stretch));
                 }
             }.chunk),
         }
@@ -258,11 +257,8 @@ const Reading = struct {
     x: []const f64,
     out: []f64,
     lanes: usize,
-
     /// Charges in a stretch, whatever the worker count.
-    fn stretch(of: Reading) usize {
-        return @max(1, 1024 / of.lanes);
-    }
+    stretch: usize,
 
     /// Writes the charges `first .. end`: the devices' columns `W` at a time.
     fn read(of: *const Reading, comptime W: usize, first: usize, end: usize) void {
@@ -270,7 +266,8 @@ const Reading = struct {
         const charges = of.charges;
         assert(first < end);
         @memset(of.out[first * lanes .. end * lanes], 0);
-        for (within(Column, charges.columns, first, end)) |column| {
+        for (onward(Column, charges.columns, first)) |column| {
+            if (column.charge >= end) break;
             const from, const to = shared(first, end, column.charge, column.count);
             const into = of.out[(column.charge + from) * lanes .. (column.charge + to) * lanes];
             const plane = if (column.pending) of.states else of.cells;
@@ -279,7 +276,8 @@ const Reading = struct {
             exec.mapRange(AddScaled, W, inputs, .{into}, .{ .sign = column.sign }, 0, wide_end);
             exec.mapRange(AddScaled, 1, inputs, .{into}, .{ .sign = column.sign }, wide_end, into.len);
         }
-        for (within(Partial, charges.partials, first, end)) |partial| {
+        for (onward(Partial, charges.partials, first)) |partial| {
+            if (partial.charge >= end) break;
             const from, const to = shared(first, end, partial.charge, partial.count);
             for (from..to) |instance| for (0..lanes) |lane| {
                 const entry = charges.layout.entries[partial.first_entry + instance];
@@ -300,19 +298,14 @@ const Reading = struct {
         };
     }
 
-    /// Those of `listed` that add into the charges `first .. end`: they were listed by ascending charge, and a card a
+    /// Those of `listed` that add into the charges from `first` on: they were listed by ascending charge, and a card a
     /// transistor lists as many as there are transistors.
-    fn within(comptime T: type, listed: []const T, first: usize, end: usize) []const T {
-        const from = std.sort.partitionPoint(T, listed, first, struct {
+    fn onward(comptime T: type, listed: []const T, first: usize) []const T {
+        return listed[std.sort.partitionPoint(T, listed, first, struct {
             fn before(at: usize, one: T) bool {
                 return one.charge + one.count <= at;
             }
-        }.before);
-        return listed[from..][0..std.sort.partitionPoint(T, listed[from..], end, struct {
-            fn before(at: usize, one: T) bool {
-                return one.charge < at;
-            }
-        }.before)];
+        }.before)..];
     }
 
     /// The part of `first .. end` that lies in the `count` charges from

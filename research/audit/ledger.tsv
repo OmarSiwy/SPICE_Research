@@ -33,7 +33,7 @@ typed.logic_10k_awake.tran, folded	command	logic_10k_awake.tran.cir
 typed.logic_1k.tran	command	logic_1k.tran.cir	
 typed.grid_1m.op	command	grid_1m.op.cir	
 typed.opamp_two_stage.op	command	opamp_two_stage.op.cir	
-typed.filter_bank_1k.noise	command	filter_bank_1k.noise.cir	
+typed.filter_bank_1k.noise	command	filter_bank_1k.noise.cir	fold=0
 typed.sense_amp_column.tran	command	sense_amp_column.tran.cir	
 typed.digital_pll.tran	command	digital_pll.tran.cir	
 digital_pll, 4 workers	driver	digital_pll.txt	workers=4

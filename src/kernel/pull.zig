@@ -27,7 +27,7 @@
 //! Contents:
 //! - `pub const Dynamics = enum`: what a step's past has to do with the system.
 //! - `pub const Matrix = struct`, `pub const Residual = struct`, `pub const Charges = struct`: the planes read and written.
-//! - `pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Order, stage: []const f64, weights: []const f64, matrix: ?Matrix, residual: ?Residual, lane_count: u32) void`
+//! - `pub inline fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Order, stage: []const f64, weights: []const f64, matrix: ?Matrix, residual: ?Residual, lane_count: u32) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -92,7 +92,7 @@ const Context = struct {
 /// `offset + its terms`. At rest there is no weight term. All planes hold
 /// `lane_count` lanes an entry, adjacent. Allocates nothing. Asserts one
 /// weight a lane, unless at rest, and the planes `order` and `dynamics` need.
-pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Order, stage: []const f64, weights: []const f64, matrix: ?Matrix, residual: ?Residual, lane_count: u32) void {
+pub inline fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Order, stage: []const f64, weights: []const f64, matrix: ?Matrix, residual: ?Residual, lane_count: u32) void {
     assert(lane_count >= 1);
     assert(stage.len % lane_count == 0);
     assert(dynamics == .rest or weights.len == lane_count);
@@ -136,7 +136,7 @@ fn systemAt(comptime W: usize, comptime dynamics: Dynamics, pool: *exec.Pool, co
 /// past that part of the work. `work` is an order's, or a stretch of one.
 fn cutAt(work: []const u64, index: u32, active: u32) usize {
     assert(index <= active);
-    if (index == active) return work.len - 1;
+    if (index % active == 0) return if (index == 0) 0 else work.len - 1;
     var low: usize = 0;
     var high = work.len - 1;
     while (low < high) {

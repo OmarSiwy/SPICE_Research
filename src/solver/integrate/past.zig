@@ -101,7 +101,8 @@ pub const Past = struct {
         assert(lanes.len == past.lane_count);
         if (lanes.len == 1) {
             if (!lanes[0]) return;
-            std.mem.rotate([]f64, &past.at, 3);
+            const at = past.at;
+            past.at = .{ at[3], at[0], at[1], at[2] };
             std.mem.swap([]f64, &past.rates[0], &past.rates[1]);
             return;
         }
@@ -127,7 +128,7 @@ pub const Past = struct {
     pub fn predict(past: *const Past, factors: []const f64, lanes: []const bool, into: []f64, pool: *exec.Pool, width: exec.Width) void {
         assert(factors.len == past.lane_count);
         assert(lanes.len == past.lane_count and into.len >= past.at[1].len);
-        const context: Prediction = .{ .past = past, .factors = factors, .lanes = lanes, .into = into };
+        const context: Prediction = .{ .last = past.at[1], .before = past.at[2], .factors = factors, .lanes = lanes, .into = into };
         elements.run(pool, width, past.lane_count, past.at[1].len / past.lane_count, &context, predictEntries);
     }
 
@@ -156,26 +157,21 @@ pub const Past = struct {
 };
 
 /// What `Past.predict` passes to its entries.
-const Prediction = struct { past: *const Past, factors: []const f64, lanes: []const bool, into: []f64 };
+const Prediction = struct { last: []const f64, before: []const f64, factors: []const f64, lanes: []const bool, into: []f64 };
 
 // ---- private ----
 
 /// `Past.predict` on entries `first .. end` of the lanes a vector of `G` holds from `lane` on.
 fn predictEntries(comptime G: type, of: *const Prediction, lane: usize, first: usize, end: usize) void {
     const F = G.F;
-    var moves = F.none;
-    for (0..if (G.step == F.width) 1 else F.width) |k| {
-        // One lane fills the whole vector when it runs over entries.
-        const bit: F.Mask = if (G.step == F.width) F.every else @as(F.Mask, 1) << @intCast(k);
-        if (of.lanes[lane + k]) moves = F.either(moves, bit);
-    }
+    const moves = G.where(of.lanes, lane, true);
     if (!F.any(moves)) return;
     const factor = G.perLane(of.factors, lane);
     var entry = first;
     while (entry < end) : (entry += G.step) {
-        const at = laneIndex(entry, lane, of.lanes.len);
-        const from = F.load(of.past.at[1], at);
-        const behind = F.load(of.past.at[2], at);
+        const at = G.at(entry, lane, of.lanes.len);
+        const from = F.load(of.last, at);
+        const behind = F.load(of.before, at);
         F.store(of.into, at, F.select(moves, from + factor * (from - behind), F.load(of.into, at)));
     }
 }

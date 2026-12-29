@@ -15,21 +15,26 @@ const probe = @import("probe");
 const run = @import("run");
 const sched = @import("sched");
 const cards = @import("fixtures/models/circuits.zig").cards;
+const model_cards = @import("model_cards");
 const NodeId = core.circuit.NodeId;
 const Parameter = device.Parameter;
 
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
 /// What the two transistors of an inverter are made of.
-const Process = struct { kind: device.Kind, n: []const Parameter, p: []const Parameter, threshold: []const u8, volts: f64, length: f64 };
+const Process = struct { kind: device.Kind, n: []const Parameter, p: []const Parameter, threshold: []const u8, volts: f64, length: f64, has_nodes_inside: bool = false };
 
 /// The cards the level's kernel was made on (`build/shapes.zig`, `mos1_oxide`).
 const mos1_n = [_]Parameter{ .{ .name = "cgdo", .value = 3e-10 }, .{ .name = "cgso", .value = 3e-10 }, .{ .name = "cj", .value = 0.0009 }, .{ .name = "cjsw", .value = 3e-10 }, .{ .name = "gamma", .value = 0.5 }, .{ .name = "kp", .value = 0.00017 }, .{ .name = "lambda", .value = 0.06 }, .{ .name = "phi", .value = 0.8 }, .{ .name = "tnom", .value = 27 }, .{ .name = "tox", .value = 7.6e-09 }, .{ .name = "type", .value = 1 }, .{ .name = "vto", .value = 0.6 } };
 const mos1_p = [_]Parameter{ .{ .name = "cgdo", .value = 3e-10 }, .{ .name = "cgso", .value = 3e-10 }, .{ .name = "cj", .value = 0.0009 }, .{ .name = "cjsw", .value = 3e-10 }, .{ .name = "gamma", .value = 0.5 }, .{ .name = "kp", .value = 5.8e-05 }, .{ .name = "lambda", .value = 0.06 }, .{ .name = "phi", .value = 0.8 }, .{ .name = "tnom", .value = 27 }, .{ .name = "tox", .value = 7.6e-09 }, .{ .name = "type", .value = -1 }, .{ .name = "vto", .value = -0.7 } };
+/// What the kit's netlists say beside its cards, and its kernels are made for.
+const quiet = [_]Parameter{ .{ .name = "tnoimod", .value = 0 }, .{ .name = "nrd", .value = 0 }, .{ .name = "nrs", .value = 0 } };
 const processes = [_]Process{
     .{ .kind = .bsim4va, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters, .threshold = "vth0", .volts = 1, .length = 1e-7 },
     // Limits a point by its card's words and remembers Meyer's charges.
     .{ .kind = .mos1, .n = &mos1_n, .p = &mos1_p, .threshold = "vto", .volts = 5, .length = 1e-6 },
+    // Three nodes inside each, which leave the matrix batch by batch.
+    .{ .kind = .bsim4va, .n = &(model_cards.sky130_nfet_01v8.parameters[0..].* ++ quiet), .p = &(model_cards.sky130_pfet_01v8.parameters[0..].* ++ quiet), .threshold = "vth0", .volts = 1.8, .length = 1.5e-7, .has_nodes_inside = true },
 };
 
 /// An odd count of each, so that vectors have elements left over.
@@ -89,6 +94,15 @@ fn answer(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, worker
     return std.mem.sliceAsBytes(report.results[0].data);
 }
 
+/// Expects the time and the volts of the first `nodes` of `unknowns` numbers a point, time in front, within a nanovolt.
+fn expectClose(one: []const u8, other: []const u8, nodes: usize, unknowns: usize) !void {
+    const a: []align(1) const f64 = std.mem.bytesAsSlice(f64, one);
+    const b: []align(1) const f64 = std.mem.bytesAsSlice(f64, other);
+    try testing.expectEqual(a.len, b.len);
+    try testing.expectEqual(0, a.len % (unknowns + 1));
+    for (a, b, 0..) |x, y, at| if (at % (unknowns + 1) <= nodes) try testing.expectApproxEqAbs(x, y, 1e-9);
+}
+
 // ---- tests ----
 
 test "transistors of a card each give in one batch, side by side, the bytes that batches of one give" {
@@ -105,7 +119,11 @@ test "transistors of a card each give in one batch, side by side, the bytes that
         try testing.expectEqual(2 * stages, apart.batches.len);
         try testing.expectEqual(2, together.batches.len);
         // Without replay every transistor is evaluated at every iterate, and no plan reads the cells in another order.
-        const alone = try answer(arena.allocator(), &apart, 1, .{ .bypass = .none }, .{});
+        const by_itself = try answer(arena.allocator(), &apart, 1, .{ .bypass = .none }, .{});
+        // Nodes inside are numbered by batch, so there the sums run in another order: the volts of the chain are the same but for rounding, and the scalar width is
+        // the oracle of the others.
+        const alone = if (!process.has_nodes_inside) by_itself else try answer(arena.allocator(), &together, 1, .{ .bypass = .none, .model_width = .w1 }, .{});
+        if (process.has_nodes_inside) try expectClose(by_itself, alone, apart.nodeCount(), apart.unknown_count);
         for ([_]exec.Width{ .w1, .w2, .w4, .w8 }) |width| for ([_]u32{ 1, 3 }) |workers| {
             errdefer std.debug.print("width {t}, {d} workers\n", .{ width, workers });
             try testing.expect(std.mem.eql(u8, alone, try answer(arena.allocator(), &together, workers, .{ .bypass = .none, .model_width = width }, .{})));

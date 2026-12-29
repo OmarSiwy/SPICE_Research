@@ -239,6 +239,8 @@ A slow filter or a rectifier takes a transient hundreds of periods to settle. Th
 - `.pss 1k 256` gives one period as a wave, in 256 steps. It is off by about `(2π/256)²/12` of itself.
 - `.hb 1k 16` gives the mean and 16 harmonics, complex, each the cosine that makes it: `v(out)` at 1 kHz is `-1j` for `sin(0 1 1k)`. It is exact for smooth waves. It is solved with 32 or more however few you ask for, and 100 at most. Where they do not settle, a note says how many to ask for.
 
+**A period that is found need not be one the circuit stays on.** Both solve for a state that repeats, and a pencil on its tip repeats too: twenty dividers by two, started from rest, gave a period in which none of them divides, and no word about it but the one that their latches stand between two states. Where parts of a circuit could go either way, let a `.tran` show which way they go.
+
 **A square wave wants steps, not harmonics.** Both see a source at the points they solve at and nowhere between: `.pss` at its steps, `.hb` at two for each harmonic it is solved with, and one. A sine loses nothing by that. The edge of a pulse falls between two points, so its time is off by up to one of them, and a slow filter carries the whole of that. A pulse from 0 to 1 V at 1 MHz with edges of 1 ns, behind 10 kohm and 1 nF, leaves a mean equal to its duty cycle and 23 to 25 mV of ripple; the mean that comes out is off by
 
 | high for | `.hb` 8 or 16 | `.hb` 32 | `.hb` 64 | `.pss` 256 | `.pss` 1024 |
@@ -350,7 +352,7 @@ The file still has every node, every current and every value inside a device, as
 
 - Parts are equal only if everything about them is: the elements, their values, what they hang on and what they start from. One load that differs keeps its own part apart and leaves the others together; a wire's resistance between the cells of a row, or a width of its own for each transistor, leaves nothing to fold.
 - The two halves of a latch are alike too, and are kept two. Equal diodes are run each, at nodes that are one: a diode with `m=60` leaks its `gmin` once, as in ngspice, and sixty leak it sixty times.
-- Folded are `.tran`, `.dc`, `.ac`, `.noise` (but where it is asked for each device's share), `.tf` and `.sp`, with an `.op` beside them or without. A deck with any other analysis runs whole, and so does one with fewer than 50 transistors, diodes and the like, or in which under a third of the elements would go.
+- Folded are `.tran`, `.dc`, `.ac`, `.noise`, `.tf`, `.sp`, `.pss`, `.hb` and the small signals and the noise about a period, with an `.op` beside them or without. A deck with a `.pz` or a `.sens` runs whole, and so does one with fewer than 50 transistors, diodes and the like, or in which under a third of the elements would go.
 - Where a run does not come to its end, or starts between two states, the whole circuit is run after it, and what is told is of that.
 - A circuit that can rest in several states, or whose edges fall where a rounding puts them, may begin in another state or part from the unfolded run by as much as that run does from itself with another `reltol`; `.ic`, `.nodeset` or `.option fold=0` decide it.
 - With a `.save` that names no current, sources of the same voltage count as one whatever hangs on them, so more folds.

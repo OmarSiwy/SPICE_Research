@@ -162,13 +162,14 @@ def rows(passes, every):
     of, night = passes["layout_rw"][-1], json.load(open(HERE + "/night/n1.json"))["wall"]
     ours = final.measured(of)[0]["t1"]
     yield ["layout_rw", "tran", "ngspice 47 KLU", "1", "1", f"{ours:.4g}", f"{night:.4g}", f"{night / ours:.3g}", ENGINE, "yes", "research/final/look.py", "beside other work", "docs/paper/results.md", SWITCH["layout_rw"],
-           "ngspice's side is one whole run, research/final/night, not in turns with ours: likely too high, by how much is not known; no careful run", "ALONE", spread(of["t1"]), "1 run"]
+           "ngspice's side is one whole run, research/final/night, not in turns with ours: ours took 279.8 s just before it and 204.0 just after: likely too high, by how much is not known; no careful run", "ALONE", spread(of["t1"]), "1 run"]
 
 
 def page(passes, every):
     """docs/paper/results.md. What is said of the waveforms is looks.txt's."""
     old, looks = final.records(), open(HERE + "/looks.txt").read()
-    night, night_b = (json.load(open(f"{HERE}/night/{n}.json")) for n in ("n1", "n1b"))
+    night, by_day, night_b = (json.load(open(f"{HERE}/night/{n}.json")) for n in ("n1", "n1-by-day", "n1b"))
+    before, after = (json.loads(line)["seconds"] for line in open(HERE + "/night/ours.jsonl"))
     planned = list(final.circuits())
     third = [n for k, n in enumerate(planned) if k % 8 == 3]
     out = {"ours": [], "ngspice": [], "neither": [], "elsewhere": []}
@@ -198,8 +199,6 @@ def page(passes, every):
     undecided = [row for row, runs in passes.items() if word(runs[-1], *last[row])]
     slower = [row for row, (m, _) in last.items() if m["typed"] > 1.02 * m["t4"]]
     rw, gain = last["layout_rw"][0], lambda row, w, k=-1: (lambda of, m: m[final.rival(of, m, dict(AGAINST)[w])[0]] / m[w])(passes[row][k], final.measured(passes[row][k])[0])
-    trial = [r for r in map(json.loads, open(final.KEPT)) if r.get("way") == "n1" and r["row"] == "asap7_1000" and not r["commit"].startswith(ENGINE)]
-    day, by_night = statistics.median(seconds(trial)), last["asap7_1000"][0]["n1"]
     look = {row: re.search(rf"(?m)^{row}: .*\n  of all nodes (\d+) are over 10 mV apart somewhere", looks) for row in final.ROWS}
     most = {row: float(re.search(rf"(?ms)^{row}: ours.*?apart +([\d.]+) mV", looks)[1]) for row in final.ROWS if re.search(rf"(?m)^{row}: ours", looks)}
     turns, thrown_ = (sum(f(l) for of in every.values() for l in of.values()) for f in (len, loud))
@@ -224,7 +223,7 @@ Seconds: the median, in brackets the least and the most of the turns that count;
 
 **What the command chooses by itself is not always its best.** On {tick(slower)} the command as typed is slower than with `threads=4`. The three of 10,000 transistors were given eight cores, `pll_settled` and `pll` four; why was not looked into.
 
-**`layout_rw`, 162,890 extracted transistors over 19.4 ns, was not timed in turns with ngspice.** ngspice's side is a run of its own, once, on one core beside other work, on the afternoon of 27 December: {night['wall']:,.0f} s as it comes, {night_b['wall']:,.0f} s with `bypass=1`. Ours takes {sec(rw['t1'])} s on one core, {sec(rw['t4'])} on four and {sec(rw['typed'])} as typed. On one core that is {night['wall'] / rw['t1']:.1f} times; on more there is no ratio, for ngspice never ran it on four threads. The ratio is of a run beside other work and likely too high, by how much is not known; the one example we have is `asap7_1000`, which took ngspice {day:.2f} s that afternoon and {by_night:.2f} in the night, {100 * (day / by_night - 1):.0f}% more.
+**`layout_rw`, 162,890 extracted transistors over 19.4 ns, was not timed in turns with ngspice.** ngspice's side is a run of its own, once, on one core, in the night of 29 December, with other work on {night['others']:.1f} of the sixteen: {night['wall']:,.0f} s as it comes. Ours takes {sec(rw['t1'])} s on one core, {sec(rw['t4'])} on four and {sec(rw['typed'])} as typed. On one core that is {night['wall'] / rw['t1']:.1f} times; on more there is no ratio, for ngspice never ran it on four threads. That is likely still too high, by how much is not known: our own run took {before:.1f} s just before ngspice's and {after:.1f} just after it, {sec(rw['t1'])} on the quiet machine. A first run, on the afternoon of 27 December beside far more work, took {by_day['wall']:,.0f} s, and {night_b['wall']:,.0f} with `bypass=1`; what we quoted from it until 29 December, {by_day['wall'] / rw['t1']:.1f} times, was half too high.
 
 ## 2. All circuits
 

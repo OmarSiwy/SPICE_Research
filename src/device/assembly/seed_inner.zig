@@ -48,7 +48,7 @@ pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f
     for (circuit.parts) |part| {
         const batch = circuit.batches[part.batch];
         const offsets = layout.offsets[part.batch];
-        if (batch.plane != .iteration or part.first_internal == .none or part.count == 0) continue;
+        if (batch.plane != .iteration or batch.first_internal == .none or part.count == 0) continue;
         const own = terminalsOf(circuit, layout, stage, part);
         for (@as(usize, part.first) * lanes..@as(usize, part.first + part.count) * lanes) |element| {
             var at: [unknowns_max]usize = undefined;

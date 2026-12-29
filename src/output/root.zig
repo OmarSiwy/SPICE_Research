@@ -7,7 +7,7 @@
 //! Contents:
 //! - `pub const Session`, `pub const Selection`, `pub const Format`, `pub const Plot`
 //! - `pub const write`
-//! - `pub const printMeasures`, `pub const measureValues`
+//! - `pub const printMeasures`, `pub const measureValues`, `pub const measureRows`
 //! - `pub fn parseFormat(s: []const u8) ?Format`
 
 const std = @import("std");
@@ -24,6 +24,8 @@ pub const Plot = plots.Plot;
 pub const printMeasures = measure.print;
 /// Every `.meas` card's value over one result; see `measure.evaluateAll`.
 pub const measureValues = measure.evaluateAll;
+/// Marks the rows of a result its measures were read at.
+pub const measureRows = measure.rowsRead;
 
 const format_names: std.StaticStringMap(Format) = .initComptime(.{
     .{ "binary", .binary },         .{ "raw", .binary },

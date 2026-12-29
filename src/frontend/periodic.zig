@@ -23,7 +23,7 @@
 //! - `pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64`
 //! - `pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void`
 //! - `pub fn oscillation(arena: Allocator, orbit: core.Result) Allocator.Error!core.Result`
-//! - `pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset) (Allocator.Error || run.Error)!?u32`
+//! - `pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset, folded: *?run.Sizes) (Allocator.Error || run.Error)!?u32`
 //! - `pub fn shaped(arena: Allocator, shape: Shape, result: core.Result) Allocator.Error!core.Result`
 //! - `pub const harmonics_max: u16`: the most a period can give out.
 //! - `pub fn solvedWith(given: u16) u16`: the harmonics behind those given out.
@@ -202,8 +202,8 @@ pub fn oscillation(arena: Allocator, orbit: Result) Allocator.Error!Result {
 /// and runs for `run_up` of its guessed periods. The last rising pass through
 /// the middle of its swing is time zero, and what lies between the last two
 /// is the period to begin with. The row of `asked`'s queries whose node does
-/// not swing, or null. The rows live in `arena`.
-pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset) (Allocator.Error || run.Error)!?u32 {
+/// not swing, or null. The rows live in `arena`. `folded` receives what became of the circuit's elements where it is null and equal ones were run once.
+pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, initial: []const Nodeset, folded: *?run.Sizes) (Allocator.Error || run.Error)!?u32 {
     const rows = try arena.dupe(Row("pss"), asked.parameters.pss);
     asked.parameters.pss = rows;
     // No period is found for a circuit with a delay: the run refuses it, and says so at once.
@@ -223,13 +223,13 @@ pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool
             @memset(values, 0);
             for (initial) |one| values[one.node.index()] = one.volts;
         } else {
-            const rest = try runAlone(gpa, scratch, io, pool, &alone, "op") orelse return @intCast(at);
+            const rest = try runAlone(gpa, scratch, io, pool, &alone, "op", folded) orelse return @intCast(at);
             @memcpy(values, rest.data[rest.varnames.len - count_of ..][0..count_of]);
             values[phase.entry.index()] += @max(push_min, @abs(values[phase.entry.index()]) / 10);
         }
         const step = row.period / run_up_points;
         alone.parameters.tran = &.{.{ .end = run_up * row.period, .print_step = step, .step_max = step, .start = .{ .initial = values } }};
-        const wave = try runAlone(gpa, scratch, io, pool, &alone, "tran") orelse return @intCast(at);
+        const wave = try runAlone(gpa, scratch, io, pool, &alone, "tran", folded) orelse return @intCast(at);
         const column = 1 + phase.entry.index();
         const stride = wave.varnames.len;
         // The second half has done with the start.
@@ -409,9 +409,10 @@ fn sayUnseen(asker: *Asker, control: Control, tone: f64, points: u32, name: []co
 }
 
 /// The first row of `name` alone, of the session `asked`; null where it did not get to its end. In `arena`.
-fn runAlone(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, comptime name: []const u8) (Allocator.Error || run.Error)!?Result {
+fn runAlone(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked: *run.Session, comptime name: []const u8, folded: *?run.Sizes) (Allocator.Error || run.Error)!?Result {
     asked.queries = &.{.{ .analysis = run.tagOf(name), .params = 0 }};
     const report = try run.run(gpa, arena, io, pool, null, asked.*);
+    folded.* = folded.* orelse report.folded;
     return if (report.refusals[0] == null and report.statuses[0] == .complete) report.results[0] else null;
 }
 
@@ -428,18 +429,28 @@ fn harmonicsOf(arena: Allocator, result: Result, given: u16) Allocator.Error!Res
     const varnames = try arena.dupe([]const u8, result.varnames);
     varnames[0] = "frequency";
     const data = try arena.alloc(f64, 2 * rows * stride);
-    @memset(data, 0);
+    const F = core.lanes.Lanes(f64, 4);
+    const sums = try arena.alloc(f64, 2 * stride);
+    const re, const im = .{ sums[0..stride], sums[stride..] };
     for (0..rows) |harmonic| {
         const into = data[2 * harmonic * stride ..][0 .. 2 * stride];
+        @memset(sums, 0);
         for (0..samples) |sample| {
             const turn = 2 * std.math.pi * @as(f64, @floatFromInt(harmonic * sample % samples)) / @as(f64, @floatFromInt(samples));
-            for (result.data[sample * stride ..][1..stride], 1..) |value, column| {
-                into[2 * column] += value * @cos(turn);
-                into[2 * column + 1] -= value * @sin(turn);
+            const cosine, const sine = .{ @cos(turn), @sin(turn) };
+            const wave = result.data[sample * stride ..][0..stride];
+            var column: usize = 0;
+            while (column + F.width <= stride) : (column += F.width) {
+                F.store(re, column, F.load(re, column) + F.load(wave, column) * F.splat(cosine));
+                F.store(im, column, F.load(im, column) - F.load(wave, column) * F.splat(sine));
+            }
+            for (wave[column..], re[column..], im[column..]) |value, *x, *y| {
+                x.* += value * cosine;
+                y.* -= value * sine;
             }
         }
         const share = @as(f64, if (harmonic == 0) 1 else 2) / @as(f64, @floatFromInt(samples));
-        for (into) |*value| value.* *= share;
+        for (re, im, 0..) |x, y, column| into[2 * column ..][0..2].* = .{ x * share, y * share };
         into[0..2].* = .{ @as(f64, @floatFromInt(harmonic)) / period, 0 };
     }
     return .{ .plotname = "Harmonic Balance", .varnames = varnames, .is_complex = true, .npoints = rows, .data = data };

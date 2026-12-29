@@ -7,7 +7,7 @@
     python3 -B results.py page > ../../docs/paper/results.md;  python3 -B check.py     # after any change of the record: exit 0, or it names the number
 
 **Two things to know.** Piece 3 of `all` ended with exit 1 at 04:37: `final.py` wrote the program's copy over the file of the turn before, which the kernel still held as running. That is mended (`fresh`), and the piece ran whole at 07:14 (`$W/final/piece3.sh`).
-`layout_rw` waits for one run of ngspice alone, at night. Its number stands on one line of `results.md` and one of `numbers.tsv`. Both come from `wall` in `night/n1.json`; "beside other work" stands in `results.py`, once in `page` and once in `rows`, and goes with it.
+`layout_rw` had its run of ngspice at night on 29 December (`night/n1.json`, 5,171 s; the afternoon's is `night/n1-by-day.json`, 7,795 s). Other projects still held 1.9 cores on average, and our own runs before and after it (`night/ours.jsonl`) took 279.8 and 204.0 s for 195.5: "beside other work" stays in `results.py`.
 
 ## Running it again
 
@@ -35,7 +35,7 @@
 
 **3. What is read off.** `bash final.sh table` prints it; a row counts by its last run. NOT DECIDED is quoted as a range, both passes with their spread. Not to be quoted: NOT COMPARED, FAILED, OURS IS WRONG, OTHER BYTES, VOID. Four cores are never held against ngspice on one: a setting on four threads must have a turn that counts, and none without such a turn may have run faster.
 The FinFETs: the `_right` row is the headline, the plain one stands beside it with "both 3.7% late" (delay at 5 ps a step).
-`layout_rw` has no ngspice of its own: that is `night/n1.json` and `n1b.json`, whole runs on one core each beside other work, 27 December: the first is the one to quote, and never as a ratio of more cores than one. **`n703` is a race**: ngspice itself decides it two ways.
+`layout_rw` has no ngspice of its own: that is `night/n1.json`, one whole run on one core in the night of 29 December, beside 1.9 cores of other work; `n1b.json` and `n1-by-day.json` are of 27 December, beside more: the first is the one to quote, and never as a ratio of more cores than one. **`n703` is a race**: ngspice itself decides it two ways.
 
 **4. Before a row counts.**
 - `pll` is judged by the coverage table's two careful runs, one from each program's start: `before.py careful pll` made one by both, and they lie 1.2% apart, for the starts differ.
