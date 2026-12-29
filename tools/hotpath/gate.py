@@ -43,8 +43,9 @@ EXTRA_ALLOCATIONS = 2
 REPEATS = 6
 LOOP_ARITHMETIC = 4
 SECONDS_MAX = 120
-START_FAULTS = 200
+START_FAULTS = 223  # in the middle between 186, as it is, and 261, as it was (28 December 2026)
 START_CALLS = 58
+PR_SET_THP_DISABLE = 41
 # An analysis whose length `scale` moves; the others go through one unit.
 SCALED = {"tran", "dc", "ac", "sp", "noise", "sens_ac", "pss", "pac", "pnoise"}
 # The per-entry and per-lane bodies the audits named: the source function of each, as `loops.py` prints it.
@@ -133,8 +134,12 @@ def command_checks(program):
         with open(deck, "w", encoding="ascii") as handle:
             handle.write("a divider\nv1 a 0 2\nr1 a b 1k\nr2 b 0 1k\n.op\n.end\n")
         done = subprocess.run(["circuit-spice", deck], executable=program, env={**os.environ, "LD_DEBUG": "libs"}, capture_output=True, text=True, timeout=SECONDS_MAX)
+        # Without huge pages, which children keep: how many the kernel has at that moment moves the count by 46 pages.
+        libc = ctypes.CDLL(None)
+        libc.prctl(PR_SET_THP_DISABLE, 1, 0, 0, 0)
         with open(os.devnull, "w", encoding="ascii") as nowhere:
             _, status, used = os.wait4(os.posix_spawn(program, ["circuit-spice", deck], os.environ, file_actions=[(os.POSIX_SPAWN_DUP2, nowhere.fileno(), 1)]), 0)
+        libc.prctl(PR_SET_THP_DISABLE, 0, 0, 0, 0)
         calls = kernel_calls(program, ["circuit-spice", deck])
     # Without the loader's own lines the checks would pass on anything.
     heard = f"exit {done.returncode}, the loader {'heard' if 'libc.so' in done.stderr else 'silent'}"

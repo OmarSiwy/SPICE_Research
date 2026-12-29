@@ -1,0 +1,353 @@
+diff --git a/src/analysis/tran.zig b/src/analysis/tran.zig
+index 9c5289c9..ed48c5cd 100644
+--- a/src/analysis/tran.zig
++++ b/src/analysis/tran.zig
+@@ -208,6 +208,13 @@ pub fn run(
+     if (try runWindow(T, gpa, context, lanes, table, outcome) or context.backend != .cpu) return;
+ 
+     const gathered = probe.begin(site.io, site.ledger);
++    core.trial.is_told = std.c.getenv("FOUR_WHY") != null;
++    core.trial.theta = core.trial.number("FOUR_THETA") orelse 0;
++    core.trial.spares_ground = std.c.getenv("FOUR_GROUND") != null;
++    core.trial.curve = core.trial.number("FOUR_CURVE") orelse 0;
++    core.trial.period = core.trial.number("FOUR_PERIOD") orelse 0;
++    core.trial.certifies = std.c.getenv("FOUR_CERTIFY") != null;
++    core.trial.watched = if (core.trial.number("FOUR_WATCH")) |at| @trunc(at) else null;
+     var batch: Batch(T) = try .init(gpa, context, lanes, table);
+     defer batch.deinit(gpa);
+     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
+@@ -230,6 +237,8 @@ pub fn run(
+         for (outcome.values[row.index() * n ..][0..n], 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
+         outcome.converged[row.index()] = batch.clock.column(.status)[lane] == .done;
+         outcome.tellSolves(row, batch.iterations[lane], batch.numeric.totals(), batch.numeric.smallPivot(context.linear, lane));
++        if (core.trial.is_told) for (core.trial.why, 1..) |why, nth| std.debug.print("WHY iteration={d} awake={d} crossed={d} far={d} unmeasured={d} budget={d} of={d}\n", .{ nth, why[0], why[1], why[2], why[3], why[4], why[5] });
++        if (std.c.getenv("FOUR_COUNTS") != null) std.debug.print("COUNTS guessed={d} certified={d} unknowns={d} accepted={d} rejected={d} iterations={d} evaluations={d} kept={d}\n", .{ core.trial.guessed, core.trial.certified, n, batch.clock.column(.accepted)[lane], batch.clock.column(.rejected)[lane], batch.iterations[lane], assembly.evaluations(context.circuit, batch.stage.kept, lane, batch.iterations[lane]), table[lanes.parameterRow(lane)].kept.len });
+         outcome.steps[row.index()] = .{
+             .accepted = batch.clock.column(.accepted)[lane],
+             .rejected = batch.clock.column(.rejected)[lane],
+@@ -484,6 +493,7 @@ fn Batch(comptime T: type) type {
+             for (self.clock.column(.anew), self.clock.column(.accepted), 0..) |anew, accepted, lane| if (anew and accepted == 0) assembly.zeroLimits(&self.stage, lane);
+             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
+             self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
++            if (count == 1 and self.weights[4][0] > 0 and core.trial.behind >= 2) self.guessTrial();
+             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
+ 
+             const stamping = probe.begin(site.io, site.ledger);
+@@ -509,12 +519,64 @@ fn Batch(comptime T: type) type {
+             self.locate(context);
+             const settled = probe.begin(site.io, site.ledger);
+             self.clock.settle(self.outcomes, self.results);
++            if (count == 1 and self.results[0] == .accepted) core.trial.behind = if (self.clock.column(.lands)[0]) 0 else core.trial.behind + 1;
+             for (self.results, self.clock.column(.status), 0..) |result, *status, lane| status.* = if (result == .accepted and self.watch.settle(lane, self.x, self.clock.column(.time)[lane], self.lanes[lane].grid.step_max) and status.* == .running) .failed else status.*;
+             probe.end(settled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
+             try self.lines.accept(self.arena.allocator(), self.x, &self.clock, self.results);
+             self.commit(context);
+         }
+ 
++        /// Trial of research/four-output: a better first iterate than the line, by the bend or by the period before.
++        fn guessTrial(self: *Self) void {
++            const n = self.unknowns.at[1].len;
++            const now = self.clock.column(.time)[0];
++            const h, const h1, const h2 = .{ self.clock.column(.step)[0], self.clock.column(.taken)[0], self.clock.column(.taken_before)[0] };
++            const trial = &core.trial;
++            if (trial.period > 0 and now + h - trial.period > 0 and trial.behind >= 1) {
++                // The points a period before the end of this step, of the last point and of the one before it, each by a cubic.
++                var at: [3][4]usize = undefined;
++                var by: [3][4]f64 = undefined;
++                const ok = for ([3]f64{ now + h, now, now - h1 }, &at, &by) |time, *rows, *shares| {
++                    if (!weigh(trial.times.items, time - trial.period, rows, shares)) break false;
++                } else true;
++                if (ok) {
++                    trial.guessed += 1;
++                    const go = h / h1;
++                    for (self.x[0..n], self.unknowns.at[1], self.unknowns.at[2], 0..) |*x, last, before, unknown| {
++                        var old: [3]f64 = @splat(0);
++                        for (&old, at, by) |*value, rows, shares| for (rows, shares) |row, share| {
++                            value.* += share * trial.points.items[row * n + unknown];
++                        };
++                        const parted, const parted_before = .{ last - old[1], before - old[2] };
++                        x.* = old[0] + parted + go * (parted - parted_before);
++                    }
++                    return;
++                }
++            }
++            if (trial.curve <= 0) return;
++            const bend = trial.curve * h * (h + h1) / (h1 + h2);
++            const newer, const older = .{ bend / h1, bend / h2 };
++            for (self.x[0..n], self.unknowns.at[1], self.unknowns.at[2], self.unknowns.at[3]) |*x, a, b, c| x.* += newer * (a - b) - older * (b - c);
++        }
++
++        /// The cubic through the four points about `time`: their rows and shares; false where there are none on both sides.
++        fn weigh(times: []const f64, time: f64, rows: *[4]usize, shares: *[4]f64) bool {
++            const after = std.sort.upperBound(f64, times, time, struct {
++                fn order(a: f64, b: f64) std.math.Order {
++                    return std.math.order(a, b);
++                }
++            }.order);
++            if (after < 2 or after + 1 >= times.len) return false;
++            for (rows, after - 2..) |*row, own| row.* = own;
++            for (shares, rows, 0..) |*share, row, k| {
++                share.* = 1;
++                for (rows, 0..) |other, l| if (l != k) {
++                    share.* *= (time - times[other]) / (times[row] - times[other]);
++                };
++            }
++            return true;
++        }
++
+         /// Every source's value per lane at `times[lane]` (the held source
+         /// at its own value), stamped over the base offset.
+         fn stampSources(self: *Self, context: Context(T), times: []const f64) void {
+@@ -545,7 +607,15 @@ fn Batch(comptime T: type) type {
+             for (0..if (self.room.len > 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4) |iteration| {
+                 if (!self.state.running()) break;
+                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
++                core.trial.iteration = @min(iteration, 2);
+                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
++                // Every model is what it was, and so is the system that this iterate solves: nothing is left to compute.
++                if (core.trial.certifies and iteration > 0 and self.lane_count == 1 and self.stage.kept != null and self.stage.kept.?.sleeps and !self.stage.moved_lanes[0]) {
++                    self.state.verdicts[0] = .converged;
++                    @memset(self.dx, 0);
++                    core.trial.certified += 1;
++                    break;
++                }
+                 T.assembleTransient(context.system, &self.stage, &self.planes, unknowns, step, context.pool, context.width, site);
+ 
+                 // The matrix of a linear circuit is `G + w C`: its factor stands while
+@@ -737,6 +807,14 @@ fn Batch(comptime T: type) type {
+                 if (results.len > 0 and results[lane] != .accepted) continue;
+                 const waveform_of = &outcome.waveforms[row.index()];
+                 try waveform_of.append(gpa, self.clock.column(.time)[lane], self.x[0..self.dx.len], lane, self.lane_count);
++                if (core.trial.period > 0 and lane == 0) {
++                    if (results.len == 0) {
++                        core.trial.times = .empty;
++                        core.trial.points = .empty;
++                    }
++                    try core.trial.times.append(std.heap.c_allocator, self.clock.column(.time)[lane]);
++                    try core.trial.points.appendSlice(std.heap.c_allocator, self.x[0..self.dx.len]);
++                }
+                 if (!std.math.isNan(self.clock.column(.event_time)[lane])) try waveform_of.events.append(gpa, self.clock.column(.event_time)[lane]);
+                 bytes += (if (waveform_of.kept.len > 0) waveform_of.kept.len + 1 else self.dx.len / self.lane_count + 1) * @sizeOf(f64);
+             }
+diff --git a/src/core/root.zig b/src/core/root.zig
+index ede8e91d..327a8b69 100644
+--- a/src/core/root.zig
++++ b/src/core/root.zig
+@@ -41,6 +41,34 @@ pub const classes = @import("classes.zig");
+ /// A smaller circuit with one node for each class of nodes.
+ pub const quotient = @import("quotient.zig");
+ 
++/// Trial of research/four-output, never merged.
++pub const trial = struct {
++    /// Which iteration of a step runs, and per iteration (first, second, later) why transistors woke: all awake, crossed, far on their own, a direction not measured lately, over their budget; and all looked at.
++    pub var iteration: usize = 0;
++    pub var is_told: bool = false;
++    /// The share of ngspice's tolerance a node may be off by; 0: the rule's own.
++    pub var theta: f64 = 0;
++    /// Whether an iteration in which no transistor woke ends the step without a system (`ce-certify`).
++    pub var certifies: bool = false;
++    pub var certified: u64 = 0;
++    /// Whether a transistor's row at ground, whose voltage no current moves, has no budget.
++    pub var spares_ground: bool = false;
++    /// How much of the bend through the last three points the guess of a step takes (research/fewer-steps), and how many steps have ended since the last corner.
++    pub var curve: f64 = 0;
++    pub var behind: u32 = 0;
++    /// A period in seconds: a step's guess is the point a period before, moved by how the two periods part. Per kept point its time and unknowns, the last `memory_max`.
++    pub var period: f64 = 0;
++    pub var times: std.ArrayList(f64) = .empty;
++    pub var points: std.ArrayList(f64) = .empty;
++    pub var guessed: u64 = 0;
++    /// The step and the transistor whose budget is told in full; none.
++    pub var watched: ?usize = null;
++    pub var calls: usize = 0;
++    pub fn number(name: [*:0]const u8) ?f64 {
++        return std.fmt.parseFloat(f64, std.mem.span(std.c.getenv(name) orelse return null)) catch null;
++    }
++    pub var why: [3][6]u64 = @splat(@splat(0));
++};
+ pub const Handle = handles.Handle;
+ pub const index_max = handles.index_max;
+ pub const UnknownId = handles.UnknownId;
+diff --git a/src/device/assembly/replay.zig b/src/device/assembly/replay.zig
+index fde93635..a9c2dd4b 100644
+--- a/src/device/assembly/replay.zig
++++ b/src/device/assembly/replay.zig
+@@ -106,6 +106,7 @@ const Pass = struct {
+         if (task.closed()) |own| if (pass.told and (pass.reforms or !pass.stage.history_stands)) own.form(at.from, at.end);
+         const awake = &pass.kept.standing[index];
+         awake.* = task.awakeOf(at.from, at.end, pass.told);
++        if (core.trial.is_told) task.why(at.from, at.end, awake);
+         const lanes = pass.stage.lane_count;
+         const found = pass.kept.found[index * lanes ..][0..lanes];
+         @memset(found, 0);
+@@ -220,6 +221,53 @@ const Task = struct {
+         return awake;
+     }
+ 
++    fn why(task: *const Task, from: usize, end: usize, awake: *const Awake) void {
++        const told = &core.trial.why[core.trial.iteration];
++        const base = task.unknown(task.stage.unknowns, task.shape.unknown[directions]);
++        for (from..end) |element| {
++            told[5] += 1;
++            if (core.trial.watched != null and core.trial.watched.? == element and core.trial.calls > 1000 and core.trial.calls < 1012) {
++                std.debug.print("SEEN call={d} iteration={d}", .{ core.trial.calls, core.trial.iteration + 1 });
++                for (0..directions) |k| {
++                    const now = task.unknown(task.stage.unknowns, task.shape.unknown[k])[element] - base[element];
++                    const at = task.own(.of("at", k))[element];
++                    std.debug.print(" | v {e:.4} moved {e:.2} weight {e:.2} travelled {e:.1}", .{ now, now - at, task.own(.of("weight", k))[element], task.own(.of("travelled", k))[element] });
++                    const held: [2 * rows]f32 = task.kept.shown[task.first + element][k];
++                    std.debug.print(" h {any}", .{held});
++                }
++                std.debug.print("\n  g", .{});
++                for (0..directions) |r| for (0..directions) |k| std.debug.print(" {e:.2}", .{if (task.cells(task.shape.conductance[r][k])) |cell| cell[element] else 0});
++                std.debug.print("  c", .{});
++                for (0..directions) |r| for (0..directions) |k| std.debug.print(" {e:.2}", .{if (task.cells(task.shape.capacitance[r][k])) |cell| cell[element] else 0});
++                std.debug.print("\n", .{});
++            }
++            if (awake[(element - from) / pack] >> @intCast((element - from) % pack) & 1 == 0) continue;
++            told[0] += 1;
++            var most: f64 = 0;
++            var used: f64 = 0;
++            var move: [directions]f64 = undefined;
++            for (&move, 0..) |*m, k| {
++                const now = task.unknown(task.stage.unknowns, task.shape.unknown[k])[element] - base[element];
++                const at = task.own(.of("at", k))[element];
++                if (k == 0 and (now >= 0) != (at >= 0)) told[1] += 1;
++                m.* = @abs(now - at);
++                most = @max(most, m.*);
++            }
++            var is_far = false;
++            var is_unmeasured = false;
++            for (move, 0..) |m, k| {
++                if (m > task.rule.cap) is_far = true;
++                if (m > task.rule.volt) {
++                    used += m * task.own(.of("weight", k))[element];
++                    if (task.own(.of("travelled", k))[element] + most > task.rule.cap) is_unmeasured = true;
++                }
++            }
++            told[2] += @intFromBool(is_far);
++            told[3] += @intFromBool(is_unmeasured);
++            told[4] += @intFromBool(used * most > 1);
++        }
++    }
++
+     /// Elements `from .. end` along their own partials to the iterate, their point but for the `awake`, which keep the last one: a limiter reads it.
+     fn carryAsleep(task: *const Task, reads: Reads, from: usize, end: usize, awake: *const Awake) void {
+         // Where all are awake, their evaluation writes all of it.
+@@ -456,6 +504,11 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
+         kept.evaluations[at % kept.evaluations.len] += found;
+         count += found;
+     }
++    // A batch that replay does not take is evaluated whole at every iterate, and its model there is a new one.
++    kept.sleeps = count == 0 and for (circuit.batches, 0..) |batch, index| {
++        if (batch.plane == .iteration and !kept.replays(index)) break false;
++    } else true;
++    core.trial.calls += 1;
+     return count;
+ }
+ 
+diff --git a/src/device/assembly/replayed.zig b/src/device/assembly/replayed.zig
+index 80552adb..f6bb49fe 100644
+--- a/src/device/assembly/replayed.zig
++++ b/src/device/assembly/replayed.zig
+@@ -37,6 +37,8 @@ const rows = budget.rows;
+ pub const Kept = struct {
+     /// The run's tolerances; set before the first `linearize`.
+     rule: ?budget.Rule = null,
++    /// Whether no element of any replaying batch was evaluated in the last `linearize`.
++    sleeps: bool = false,
+     /// Per batch: where its elements start, or `none` for one evaluated whole.
+     first: []u32,
+     shapes: []Shape,
+@@ -74,6 +76,7 @@ pub const Kept = struct {
+         assert(worker_count >= 1);
+         var kept: Kept = undefined;
+         kept.rule = null;
++        kept.sleeps = false;
+         kept.first = try gpa.alloc(u32, circuit.batches.len);
+         errdefer gpa.free(kept.first);
+         kept.shapes = try gpa.alloc(Shape, circuit.batches.len);
+diff --git a/src/frontend/session.zig b/src/frontend/session.zig
+index 35b53672..f6869fa0 100644
+--- a/src/frontend/session.zig
++++ b/src/frontend/session.zig
+@@ -281,6 +281,7 @@ pub const Asker = struct {
+         const crossings = try asker.arena.alloc(@typeInfo(@FieldType(Row("tran"), "crossings")).pointer.child, asker.built.turns.len);
+         for (crossings, asker.built.turns) |*crossing, turn| crossing.* = .{ .node = turn.node, .threshold = turn.volts, .band = turn.band };
+         row.crossings = crossings;
++        if (std.c.getenv("FOUR_KEPT")) |how| row.kept = try asker.keptOf(std.mem.span(how));
+         try asker.tran.append(asker.arena, row);
+         try asker.query("tran", asker.tran.items.len - 1);
+         asker.last().from = from;
+@@ -288,6 +289,47 @@ pub const Asker = struct {
+         if (given) asker.last().held = if (asker.built.charges.len == 0) asker.initial.items else &.{};
+     }
+ 
++    /// Trial of research/four-output: the unknowns that the deck's cards name, none where every column is asked for or a card needs what no list says.
++    /// `cards`: no file is written, so that a deck without a .save asks for what its .four, .fft and .meas name alone, as ngspice without a raw file.
++    fn keptOf(asker: *Asker, how: []const u8) Error![]const core.UnknownId {
++        const evaluator = asker.evaluator;
++        const saved, const all = try @import("saved.zig").read(evaluator, asker.arena);
++        const is_named = std.mem.eql(u8, how, "cards");
++        if (all and !is_named) return &.{};
++        var wanted: std.ArrayList([]const u8) = .empty;
++        for (saved) |one| {
++            if (one.column[0] == '@') return &.{};
++            try wanted.append(asker.arena, one.column);
++        }
++        for (evaluator.outline.controls.items, 0..) |control, at| switch (control.kind) {
++            .trannoise => return &.{},
++            .print => if (all) return &.{},
++            .four, .fft => for ((try spectra.read(evaluator, asker.arena, @intCast(at))).outputs) |output| for (output.columns) |column| {
++                if (column.len > 0) try wanted.append(asker.arena, column);
++            },
++            else => {},
++        };
++        for (try @import("measure.zig").list(evaluator, asker.arena)) |card| if (card.analysis == .tran) for ([_]core.MeasureClause{ card.first, card.second }) |clause| {
++            for ([_][]const u8{ clause.vec, clause.vec2 }) |vector| if (vector.len > 0) try wanted.append(asker.arena, vector);
++            for ([_][]const core.MeasureOp{ clause.ops, clause.ops2 }) |operations| for (operations) |operation| if (operation == .vector) {
++                for ([_][]const u8{ operation.vector.name, operation.vector.minus }) |vector| if (vector.len > 0) try wanted.append(asker.arena, vector);
++            };
++        };
++        if (wanted.items.len == 0) return &.{};
++        var found: std.AutoArrayHashMapUnmanaged(core.UnknownId, void) = .empty;
++        for (wanted.items) |column| {
++            if (column.len < 4 or column[1] != '(') return &.{};
++            const name = column[2 .. column.len - 1];
++            if (column[0] == 'v') {
++                const id = asker.nodeCalled(name, undefined) catch |err| if (err == error.OutOfMemory) return error.OutOfMemory else return &.{};
++                try found.put(asker.arena, core.circuit.Circuit.unknownOf(id), {});
++            } else for (asker.built.names.sources, 0..) |named, source_row| {
++                if (std.ascii.eqlIgnoreCase(named.name, name)) break try found.put(asker.arena, .from(asker.built.circuit.voltage_sources.first_branch.index() + source_row), {});
++            } else return &.{};
++        }
++        return found.keys();
++    }
++
+     fn scaleOf(asker: *Asker, sweep: passes.Sweep) Allocator.Error![]const u8 {
+         const name = try asker.arena.dupe(u8, sweep.scale());
+         return std.ascii.lowerString(name, name);
+diff --git a/src/solver/nonlinear/budget.zig b/src/solver/nonlinear/budget.zig
+index ba971f53..36112222 100644
+--- a/src/solver/nonlinear/budget.zig
++++ b/src/solver/nonlinear/budget.zig
+@@ -77,7 +77,7 @@ pub const Rule = struct {
+     /// The rule of a run `length` seconds long. Asserts a positive length.
+     pub fn of(accuracy: core.Accuracy, length: f64) Rule {
+         assert(length > 0);
+-        return .{ .relative = accuracy.reltol, .volt = accuracy.vntol, .per_second = 1 / length };
++        return .{ .relative = accuracy.reltol, .volt = accuracy.vntol, .per_second = 1 / length, .theta = if (core.trial.theta > 0) core.trial.theta else 0.03 };
+     }
+ };
+ 
+@@ -140,7 +140,9 @@ pub inline fn learn(comptime F: type, rule: Rule, known: *Known(F.V), move: [dir
+     const own = [2][rows]F.V{ diagonal(F, now.g), diagonal(F, now.c) };
+     const floor = F.splat(1e-300);
+     inline for (0..rows) |r| {
+-        const volt = F.splat(rule.theta) * (F.splat(rule.relative) * @abs(volts[r]) + F.splat(rule.volt));
++        const real = F.splat(rule.theta) * (F.splat(rule.relative) * @abs(volts[r]) + F.splat(rule.volt));
++        // The trial takes exactly zero volts for ground.
++        const volt = if (core.trial.spares_ground) F.select(F.cmp(.eq, volts[r], F.splat(0)), F.splat(1e30), real) else real;
+         const for_current = F.splat(rule.safety) / (volt * (own[0][r] + own[1][r] * F.splat(rule.per_second)) + floor);
+         const for_charge = F.splat(rule.safety) / (volt * own[1][r] + floor);
+         inline for (&weight, known.current, known.charge) |*worst, current, charge| {

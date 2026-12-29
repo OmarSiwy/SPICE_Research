@@ -316,7 +316,7 @@ pub const Asker = struct {
         }
         if (instants.len == 0) instants = try asker.arena.alloc(f64, 20);
         if (instants.len > 1) for (instants, 1..) |*instant, at| {
-            instant.* = end * @as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(instants.len));
+            instant.* = @min(end, end * @as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(instants.len)));
         };
         try asker.tnoise.append(asker.arena, .{ .transient = @intCast(asker.tran.items.len - 1), .output = output, .against = against, .instants = instants });
         try asker.query("tnoise", asker.tnoise.items.len - 1);

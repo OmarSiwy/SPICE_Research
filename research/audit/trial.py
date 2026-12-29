@@ -95,6 +95,15 @@ OUT = [
     ("A layout's start without its wires", False, "src/operating_point/late.zig", "if (!rests and !raised and afloat.always and", "if (false and !rests and !raised and afloat.always and"),
     ("Shooting by products with the period's map", True, "src/analysis/pss.zig", "        update.start(mismatch, context.pool, context.width);\n", "        for (0..n) |_| _ = flow.carry(context, periods, mismatch, last_stretch, false);\n        update.start(mismatch, context.pool, context.width);\n"),
     ("One space of answers for a sweep about a period", True, "src/periodic/sweep.zig", "const first_round = 8;", "const first_round = 1 << 20;"),
+    # What a card a transistor costs beside alike ones (UC2).
+    ("Small cards of one kernel in one batch", True, "src/frontend/joining.zig", "const whole = 8;", "const whole = 0;"),
+    ("Unlike cards in one vector", True, "src/", ("device/assembly/run.zig|    const is_shared = mixture.has_held or width.lanes() >= kernel.mixture.width and lanes % kernel.mixture.width != 0;", "frontend/cards.zig|const whole_max = 1000;"),
+     ("    const is_shared = width.lanes() > 64 and lanes > 64;", "const whole_max = 1 << 30;")),
+    ("Tables of a small batch kept", True, "src/kernel/mixture.zig", "const ready_max = 64 * 1024;", "const ready_max = 0;"),
+    ("A card held as another's words", True, "src/frontend/cards.zig", "const whole_max = 1000;", "const whole_max = 1 << 30;"),
+    ("One piece without the pool", False, "src/kernel/library.zig", "    if (pieces == 1) return Cut.piece(&.{ .batches = batches, .total = total, .pieces = 1 }, 0, 0);\n", ""),
+    ("A card's names by a table and its set-up once", True, "src/", ("vera/card.zig|            var slot = hashOf(name);\n            while (names.slots[slot] != none) : (slot = (slot + 1) & (size - 1)) {\n                if (std.ascii.eqlIgnoreCase(spelled[names.slots[slot]], name)) return names.slots[slot];\n            }\n",
+     "vera/card.zig|!derivesRetained(V)"), ("            _ = names;\n            for (spelled, 0..) |own, at| if (std.ascii.eqlIgnoreCase(own, name)) return @intCast(at);\n", "(!derivesRetained(V) or true)")),
     ("Equal parts of a circuit run once", False, "src/run/folded.zig", "    if (!session.folds) return null;", "    if (true or !session.folds) return null;"),
 ]
 

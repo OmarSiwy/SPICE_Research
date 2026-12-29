@@ -84,7 +84,7 @@ pub fn Linearised(comptime System: type, comptime Planes: type) type {
         const Filling = struct {
             of: *const Self,
             lane: usize,
-            /// Per cell of a conductance output: the output's mean over its batch's instances.
+            /// Per cell of a conductance output: the output's mean over the instances of its card.
             means: []f64,
             conductance: []f64,
             capacitance: []f64,
@@ -112,9 +112,11 @@ pub fn Linearised(comptime System: type, comptime Planes: type) type {
                     };
                     return;
                 }
-                var sum: f64 = 0;
-                for (0..instances) |instance| sum += from.plane[from.first + laneIndex(instance, filling.lane, lanes) * from.step];
-                @memset(filling.means[first..][0..instances], sum / @as(f64, @floatFromInt(instances)));
+                for (self.circuit.batches[batch.index].parts) |part| {
+                    var sum: f64 = 0;
+                    for (part.first..part.first + part.count) |instance| sum += from.plane[from.first + laneIndex(instance, filling.lane, lanes) * from.step];
+                    @memset(filling.means[first + part.first ..][0..part.count], sum / @as(f64, @floatFromInt(part.count)));
+                }
             }
 
             /// The devices' part of the slots of one chunk of segments, each slot a segment's own.

@@ -16,7 +16,7 @@
 //! round 1 `RESEARCH-challengers.md`, A6; docs/DECISIONS.md SS11, TN1.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const carried_noise`, `pub const drops_positions`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const carried_noise`, `pub const drops_positions`, `pub const family`, `pub const wakes_all`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: the noise of one transient.
@@ -54,6 +54,9 @@ pub const drops_positions = true;
 
 /// The lane family the planner prices a batch as.
 pub const family = .frequency;
+
+/// Its instants go to the workers whole, one each, whatever a pass over the devices repays (docs/DECISIONS.md P21).
+pub const wakes_all = true;
 
 /// No Newton iteration: factors and transposed solves.
 pub const iterations_estimate = 0;

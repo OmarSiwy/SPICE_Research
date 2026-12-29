@@ -19,6 +19,7 @@ const circuits = @import("circuit.zig");
 const Batch = circuits.Batch;
 const Circuit = circuits.Circuit;
 const NodeId = circuits.NodeId;
+const Part = circuits.Part;
 const ground = circuits.ground;
 
 /// Which nodes of a circuit are one, and which elements. The caller owns the slices.
@@ -97,25 +98,45 @@ pub const Quotient = struct {
 
         const batches = try memory.alloc(Batch, whole.batches.len);
         const instances = try memory.alloc([]const u32, whole.batches.len);
-        for (batches, instances, whole.batches, 0..) |*batch, *copies, given, index| {
+        const places = try memory.alloc([]const u32, whole.batches.len);
+        const parts = try memory.alloc(Part, whole.parts.len);
+        for (batches, instances, places, whole.batches, 0..) |*batch, *copies, *place, given, index| {
             const rows = try cut.next(given.instance_count);
             batch.* = given;
             batch.instance_count = @intCast(rows.rows.len);
-            copies.* = rows.copies;
+            copies.*, place.* = .{ rows.copies, rows.places };
             const terminals = try memory.alloc(NodeId, @as(usize, given.terminal_count) * rows.rows.len);
             for (0..given.terminal_count) |terminal| for (terminals[terminal * rows.rows.len ..][0..rows.rows.len], rows.rows) |*node, row| {
                 node.* = at(classes.node_of, given.terminal(@intCast(terminal))[row]);
             };
             batch.terminals = terminals;
             if (rows.rows.len < given.instance_count) try rows.gather(memory, given, classes.multipliers[index], batch);
-            if (given.first_internal == .none) continue;
-            batch.first_internal = .from(next);
-            for (0..given.internal_count) |internal| if (given.ownsInternal(@intCast(internal))) {
-                for (unknown_of[given.internal(@intCast(internal), 0).index()..][0..given.instance_count], rows.places) |*of, place| of.* = next + place;
-                next += batch.instance_count;
-            };
+            if (given.part_of.len > 0) batch.part_of = try rows.column(memory, u32, given.part_of);
+            batch.parts.len = 0;
+        }
+        // The inner unknowns stand card by card, in the circuit's order of the cards.
+        for (parts, whole.parts) |*part, given| {
+            const batch = &batches[given.batch];
+            part.* = given;
+            // No instance stands for one of another card, so the first of a card stays.
+            const of_card = places[given.batch][given.first..][0..given.count];
+            part.first = of_card[0];
+            part.count = std.mem.max(u32, of_card) + 1 - part.first;
+            if (given.first_internal != .none) {
+                part.first_internal = .from(next);
+                const old = whole.batches[given.batch];
+                for (0..old.internal_count) |internal| if (old.ownsInternal(@intCast(internal))) {
+                    for (unknown_of[old.internal(@intCast(internal), given.first).index()..][0..given.count], of_card) |*of, place| of.* = next + place - part.first;
+                    next += part.count;
+                };
+            }
+            const seen = batch.parts.len;
+            if (seen == 0) batch.parts = if (batch.part_of.len == 0) part[0..1] else (try memory.alloc(Part, whole.batches[given.batch].parts.len))[0..1] else batch.parts.len += 1;
+            @constCast(batch.parts)[seen] = part.*;
+            if (seen == 0) batch.first_internal = part.first_internal;
         }
         small.batches = batches;
+        small.parts = parts;
         small.unknown_count = next;
         // Made of one that stands for a larger one itself it does not say so: nothing that asks a small circuit for a start reads it.
         small.copies = if (classes.stands == null) null else .{ .instances = instances, .grounded = grounded.copies.items, .coupling = between.copies[0..kept] };
@@ -342,4 +363,39 @@ test "an element that stands for its class has all their siemens, farads and dev
     var values: [10]f64 = undefined;
     quotient.spread(&.{ 10, 11, 12, 13, 14, 15, 0 }, &values);
     try testing.expectEqualSlices(f64, &.{ 10, 11, 11, 12, 13, 13, 14, 14, 15, 0 }, &values);
+}
+
+test "the inner unknowns of a batch of two cards stand card by card, another batch's between them" {
+    // Oracle: by hand. Nodes in, a, b, c, of which the last three are one. Three instances of card 7 and two of card 8 in one batch with two inner unknowns each, and between the two cards two of
+    // another batch with one. So whole: 4 nodes, 2 x 3, 2, 2 x 2 unknowns; folded: 2 nodes, 2, 2 and 2.
+    const gpa = testing.allocator;
+    var builder: circuits.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .batches = 2, .parts = 1 });
+    errdefer builder.deinit();
+    var nodes: [4]NodeId = undefined;
+    for (&nodes, "iabc") |*node, *name| node.* = builder.node(name[0..1]);
+    const both = try builder.joint(.{ .kind = 3, .terminal_count = 1, .internal_count = 2, .field_count = 1, .plane = .iteration, .card = &.{} }, 5);
+    const seven = try builder.part(both, &.{7}, .{}, 3);
+    const other = try builder.batch(.{ .kind = 4, .terminal_count = 1, .internal_count = 1, .field_count = 1, .plane = .iteration, .card = &.{9} }, 2);
+    const eight = try builder.part(both, &.{8}, .{}, 2);
+    for (nodes[1..]) |node| builder.place(seven, &.{node}, &.{1});
+    for (nodes[0..2]) |node| builder.instance(other, &.{node}, &.{1});
+    for (nodes[1..3]) |node| builder.place(eight, &.{node}, &.{1});
+    var whole = try builder.finish();
+    defer whole.deinit();
+    try testing.expectEqual(16, whole.unknown_count);
+
+    const in: NodeId = .from(0);
+    const a: NodeId = .from(1);
+    var quotient: Quotient = try .init(gpa, &whole, .{ .node_of = &.{ in, a, a, a }, .node_count = 2, .stands = &.{ 0, 0, 0, 3, 3, 0, 1 }, .multipliers = &.{ 0, 0 } });
+    defer quotient.deinit();
+    const small = quotient.circuit;
+    try testing.expectEqualSlices(u32, &.{ 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 5, 6, 6, 7, 7, 8 }, quotient.unknown_of);
+    const joint = small.batches[0];
+    try testing.expectEqualSlices(f64, &.{ 3, 2 }, joint.values);
+    try testing.expectEqualSlices(u32, &.{ 0, 1 }, joint.part_of);
+    try testing.expectEqualSlices(f64, &.{7}, joint.partOf(0).card);
+    try testing.expectEqualSlices(f64, &.{8}, joint.partOf(1).card);
+    for ([_]u32{ 2, 6 }, 0..) |first, instance| for (0..2) |inner| try testing.expectEqual(first + inner, joint.internal(@intCast(inner), @intCast(instance)).index());
+    try testing.expectEqual(5, small.batches[1].internal(0, 1).index());
+    for (small.parts, [_]u32{ 2, 4, 6 }, [_]u32{ 1, 2, 1 }) |part, first, count| try testing.expectEqual([2]u32{ first, count }, [2]u32{ part.first_internal.index(), part.count });
 }

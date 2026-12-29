@@ -226,9 +226,9 @@ const Marks = struct {
             element = marks.elements.len;
             for (circuit.batches) |batch| element -= batch.instance_count;
             for (circuit.batches) |batch| {
-                for (0..batch.internal_count) |internal| if (batch.ownsInternal(@intCast(internal)) and batch.instance_count > 0) {
-                    const first = batch.internal(@intCast(internal), 0).index();
-                    if (row >= first and row - first < batch.instance_count) break :of &marks.elements[element + row - first];
+                for (batch.parts) |part| for (0..batch.internal_count) |internal| if (batch.ownsInternal(@intCast(internal)) and part.count > 0) {
+                    const first = batch.internal(@intCast(internal), part.first).index();
+                    if (row >= first and row - first < part.count) break :of &marks.elements[element + part.first + row - first];
                 };
                 element += batch.instance_count;
             } else unreachable;

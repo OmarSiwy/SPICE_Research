@@ -89,6 +89,8 @@ pub const Changed = struct {
     layout: assembly.Layout,
     named: []const Named,
     batches: []Batch,
+    /// The part of the batch whose card is moved.
+    part: core.circuit.Part = undefined,
     /// Room for the largest card.
     words: []f64,
     /// Room for what the largest batch stages.
@@ -129,9 +131,9 @@ pub const Changed = struct {
                 const card = changed.words[0..given.card.len];
                 @memcpy(card, given.card);
                 card[parameter.field] += by;
-                changed.batches[parameter.batch].card = card;
+                changed.give(parameter.batch, card);
             },
-            .named => changed.batches[parameter.batch].card = movedCard(given, changed.words, changed.named[parameter.row].name, by) catch unreachable,
+            .named => changed.give(parameter.batch, movedCard(given, changed.words, changed.named[parameter.row].name, by) catch unreachable),
             .source, .resistor, .grounded_capacitor, .coupling_capacitor => unreachable, // these are exact
         }
     }
@@ -194,6 +196,16 @@ pub const Changed = struct {
             };
         }
         return sum;
+    }
+
+    /// Has batch `batch`, which has one card, read `card` in its place. `changed` must not move before `restore`.
+    fn give(changed: *Changed, batch: u32, card: []const f64) void {
+        const own = &changed.batches[batch];
+        assert(own.parts.len == 1);
+        changed.part = own.parts[0];
+        changed.part.card = card;
+        own.card = card;
+        own.parts = (&changed.part)[0..1];
     }
 
     fn setField(changed: Changed, stage: *assembly.Stage, parameter: Parameter, value: f64) void {

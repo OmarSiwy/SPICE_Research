@@ -100,6 +100,8 @@ pub const Deck = struct {
     /// The first of `passes` built already, by a caller who had a question of its circuit: `simulate` runs it in place of
     /// one of its own. Built in what `aheadIn` says. Not of a deck that `searches`, whose first pass has other values once it has searched.
     ahead: ?Job = null,
+    /// The workers a build may wake for `crewed` cards or more where its pool has fewer. One, but where nothing runs beside the build.
+    crew: u32 = 1,
 
     /// Frees the deck. A job built from it lives on, but for the one built ahead.
     pub fn deinit(deck: *Deck) void {
@@ -234,7 +236,10 @@ pub const Deck = struct {
         elaborator.cards.gmin = asked.settings.gmin;
         try elaborator.run();
         defer elaborator.cards.release(gpa);
-        try elaborator.cards.prepare(gpa, pool, &elaborator.evaluator);
+        const waking = if (elaborator.cards.rows.items.len >= crewed and pool.workerCount() < deck.crew) deck.crew else 0;
+        var crew: ?exec.Pool = if (waking > 0) exec.Pool.init(gpa, deck.io, waking) catch null else null;
+        defer if (crew) |*woken| woken.deinit(gpa);
+        try elaborator.cards.prepare(gpa, if (crew) |*woken| woken else pool, &elaborator.evaluator);
 
         const built = try kept.allocator().create(place.Built);
         built.* = try place.build(gpa, &elaborator);
@@ -386,6 +391,10 @@ pub const Job = struct {
 
 /// A deck as the conditions of its `.if` cards leave it: its structure, and per body its elements, once it was called.
 const Branch = struct { outline: *outlines.Outline, templates: *std.ArrayList(?*const Template) };
+
+/// The cards from which a build wakes its `Deck.crew`. To wake four costs 1 ms and a card takes a worker 5 us: of the 87 ms that build
+/// `logic_10k` with 9,732 cards four save 36, and eight 40 (28 December 2026, the machine shared).
+const crewed = 1000;
 
 /// Reads the netlist at `path` and every file it includes, on `pool`. The
 /// caller owns the deck and must `deinit` it. Errors: `Refused`, the notes

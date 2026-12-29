@@ -60,6 +60,8 @@ pub const DeviceGmin = struct {
     circuit: Circuit,
     original: *const Circuit,
     batches: []Batch,
+    /// Their parts, batch by batch.
+    parts: []core.circuit.Part,
     /// Every production card, one after the other.
     words: []f64,
 
@@ -67,13 +69,22 @@ pub const DeviceGmin = struct {
     /// the circuit inside it.
     pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!DeviceGmin {
         var count: usize = 0;
-        for (circuit.batches) |batch| if (isProduction(batch)) {
-            count += batch.card.len;
+        for (circuit.batches) |batch| if (isProduction(batch)) for (batch.parts) |part| {
+            count += part.card.len;
         };
         const words = try gpa.alloc(f64, count);
         errdefer gpa.free(words);
+        const parts = try gpa.alloc(core.circuit.Part, circuit.parts.len);
+        errdefer gpa.free(parts);
         const batches = try gpa.dupe(Batch, circuit.batches);
-        var devices: DeviceGmin = .{ .circuit = circuit.*, .original = circuit, .batches = batches, .words = words };
+        var first: usize = 0;
+        for (batches) |*batch| {
+            const own = parts[first..][0..batch.parts.len];
+            @memcpy(own, batch.parts);
+            batch.parts = own;
+            first += own.len;
+        }
+        var devices: DeviceGmin = .{ .circuit = circuit.*, .original = circuit, .batches = batches, .parts = parts, .words = words };
         devices.circuit.batches = batches;
         return devices;
     }
@@ -81,6 +92,7 @@ pub const DeviceGmin = struct {
     /// Frees what `init` allocated, with the same `gpa`.
     pub fn deinit(devices: *DeviceGmin, gpa: Allocator) void {
         gpa.free(devices.batches);
+        gpa.free(devices.parts);
         gpa.free(devices.words);
         devices.* = undefined;
     }
@@ -88,13 +100,23 @@ pub const DeviceGmin = struct {
     /// Has every production device read `siemens`; a card that cannot, for
     /// its model then has another shape, stays as it was given.
     pub fn set(devices: *DeviceGmin, siemens: f64) void {
+        var room: [core.circuit.held_words_max]f64 = undefined;
         var first: usize = 0;
-        for (devices.original.batches, devices.batches) |given, *batch| if (isProduction(given)) {
-            const card = devices.words[first..][0..given.card.len];
-            first += card.len;
-            @memcpy(card, given.card);
-            batch.card = if (device.setGmin(given, card, siemens)) card else |_| given.card;
-        };
+        var next: usize = 0;
+        for (devices.original.batches, devices.batches) |given, *batch| {
+            const own = devices.parts[next..][0..given.parts.len];
+            next += own.len;
+            if (isProduction(given)) for (given.parts, own) |part, *into| {
+                const card = devices.words[first..][0..part.card.len];
+                first += card.len;
+                @memcpy(card, part.words(&room));
+                // Where the model refuses, the card is the given one, word for word.
+                device.setGmin(given, card, siemens) catch @memcpy(card, part.words(&room));
+                into.card = card;
+                into.moved = .{};
+            };
+            batch.card = own[0].card;
+        }
     }
 };
 

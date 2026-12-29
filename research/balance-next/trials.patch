@@ -1,0 +1,1115 @@
+diff --git a/src/analysis/pss.zig b/src/analysis/pss.zig
+index cb5c4f85..afc8d991 100644
+--- a/src/analysis/pss.zig
++++ b/src/analysis/pss.zig
+@@ -244,8 +244,22 @@ fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: reg
+     assert(lanes.count() == 1 and found.len == start.len * samples);
+     // Not on the samples' own grid: what folds onto the first harmonic there would fold alike.
+     for ([_]usize{ samples + 1, @max(steps_checked, 2 * samples) }, [_]bool{ false, true }) |steps, decides| {
+-        var flow = try rerun(T, gpa, context, lanes, table, start, &.{length}, @intCast(steps));
++        var flow = try flowOf(T, gpa, context, lanes, table, @intCast(steps), false);
+         defer flow.deinit(gpa);
++        const guide = try gpa.alloc(f64, 2 * start.len);
++        defer gpa.free(guide);
++        var angles: [2][401]f64 = undefined;
++        for (angles[0][0..samples], angles[1][0..samples], 0..) |*c, *d, m| {
++            c.* = @cos(std.math.pi * @as(f64, @floatFromInt(m)) / @as(f64, @floatFromInt(samples)));
++            d.* = @sin(std.math.pi * @as(f64, @floatFromInt(m)) / @as(f64, @floatFromInt(samples)));
++        }
++        // A wave that strayed on the first look is no guide for the second: there the last two points are.
++        if (probe.tick.on("HB_KNOWN") and !decides) flow.guide = .{ .wave = found, .samples = samples, .angles = &angles, .here = guide[0..start.len], .there = guide[start.len..] };
++        flow.ahead = probe.tick.on("HB_KNOWN") and decides;
++        try flow.period(gpa, context, start, &.{length});
++        probe.tick.evaluations += flow.iterations[0];
++        probe.tick.mark("c period in time");
++        std.debug.print("AGAIN steps={d} newton={d}\n", .{ steps, flow.iterations[0] });
+         if (flow.failed[0]) continue;
+         var furthest: registry.analysis.Strayed = .{};
+         for (0..start.len) |unknown| {
+@@ -256,6 +270,7 @@ fn strayedFrom(comptime T: type, gpa: Allocator, context: Context(T), lanes: reg
+             // What Newton may leave of a level is no matter of the samples.
+             const floor = context.accuracy.reltol * @max(@abs(ran.low), @abs(ran.high)) + if (context.system.voltage[unknown]) context.accuracy.vntol else context.accuracy.abstol;
+             const share = ran.apart(had, floor);
++            if (share > furthest.share) std.debug.print("  share {e:.2}\n", .{share});
+             if (share > furthest.share) furthest = .{ .unknown = .from(@intCast(unknown)), .share = share };
+         }
+         if (decides or furthest.share < looked_max and !sourcesStray(context.circuit, samples, length, looked_max)) return furthest;
+@@ -414,11 +429,55 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
+     const row = table[lanes.parameterRow(lane)];
+     const n: usize = context.system.unknown_count;
+     const one: registry.analysis.Lanes = .{ .rows = lanes.rows[lane..][0..1], .queries = lanes.queries, .prerequisite_starts = lanes.prerequisite_starts, .prerequisites = lanes.prerequisites };
+-    const samples: usize = 2 * @as(usize, row.harmonics) + 1;
+ 
+-    // The stage's step-size planes open their own regions.
+-    var solve: periodic.Balance(T) = try .init(gpa, context, row.harmonics, row.oscillator != null);
++    probe.tick.start();
++    const hold: periodic.Hold = if (row.source == .none) .{} else .{ .source = @intCast(row.source.index()), .volts = row.volts };
++    // Trial B: rounds of a quarter of the harmonics, then one residual on more samples, which is the check too.
++    var grown = false;
++    var result: periodic.BalanceResult = undefined;
++    var solve: periodic.Balance(T) = undefined;
++    var samples: usize = 2 * @as(usize, row.harmonics) + 1;
++    if (probe.tick.on("HB_GROW") and row.oscillator == null and row.harmonics >= 32 and !context.circuit.isLinear() and !sourcesStray(context.circuit, 2 * @as(usize, row.harmonics / 4) + 1, row.period, 0)) {
++        const point = try gpa.alloc(f64, n);
++        defer gpa.free(point);
++        for (point, 0..) |*value, unknown| value.* = startValue(row, outcome, lanes, lane, unknown, n);
++        const less: u16 = if (probe.tick.on("HB_EIGHTS")) 1 else 0;
++        var first: periodic.Balance(T) = try .init(gpa, context, row.harmonics / 4 - less, false);
++        probe.tick.mark("init");
++        var reached = try first.approach(gpa, context, point, null, row.period, hold);
++        const wider = reached == .wider;
++        var low = try first.intoWave(gpa);
++        defer low.free(gpa);
++        if (wider) {
++            var middle: periodic.Balance(T) = try .init(gpa, context, row.harmonics / 2 - less, false);
++            reached = try middle.approach(gpa, context, point, &low, row.period, hold);
++            low.free(gpa);
++            low = try middle.intoWave(gpa);
++        }
++        if (reached == .near) {
++            var level: u16 = if (wider or probe.tick.on("HB_WHOLE")) row.harmonics else row.harmonics / 2 - less;
++            while (true) : (level = row.harmonics) {
++                var high: periodic.Balance(T) = try .init(gpa, context, level, false);
++                probe.tick.mark("init");
++                if (try high.land(gpa, context, &low, row.period, hold)) |measured| {
++                    if (measured.step <= 1e-3 and measured.tail <= @as(f64, if (level == row.harmonics) 1e-5 else 1e-6) and !sourcesStray(context.circuit, 2 * @as(usize, level) + 1, row.period, 0)) {
++                        grown = true;
++                        solve = high;
++                        samples = 2 * @as(usize, level) + 1;
++                        result = .{ .converged = true, .iterations = 3, .krylov = 0, .period = row.period };
++                        break;
++                    }
++                }
++                high.deinit(gpa);
++                if (level == row.harmonics) break;
++            }
++        }
++    }
++    std.debug.print("GROWN {} samples {d}\n", .{ grown, samples });
++    if (!grown) solve = try .init(gpa, context, row.harmonics, row.oscillator != null);
+     defer solve.deinit(gpa);
++    probe.tick.mark("init");
++    std.debug.print("SIZES n={d} gslots={d} cslots={d} unknowns={d} fields={d} pulled={d} limited={d} state={d} admittances={d} planes={d} memory={d}\n", .{ n, solve.planes.jacobian.len / samples, solve.planes.capacitance.len / samples, solve.stage.unknowns.len / samples, solve.stage.fields.len / samples, solve.stage.pulled.len / samples, solve.stage.limited.len / samples, context.layout.state_count, solve.admittances.re.len / (samples / 2 + 1), solve.planes.memory.len / samples, solve.memory.len / samples });
+     const gathered = probe.begin(site.io, site.ledger);
+     const guess = try gpa.alloc(f64, n * samples + n);
+     defer gpa.free(guess);
+@@ -426,7 +485,6 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
+     for (start, 0..) |*value, unknown| value.* = startValue(row, outcome, lanes, lane, unknown, n);
+     if (row.oscillator) |phase| start[phase.entry.index()] = phase.level;
+     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, samples);
+-    const hold: periodic.Hold = if (row.source == .none) .{} else .{ .source = @intCast(row.source.index()), .volts = row.volts };
+     if (row.oscillator == null) {
+         for (0..n) |unknown| @memset(guess[unknown * samples ..][0..samples], start[unknown]);
+     } else {
+@@ -441,8 +499,9 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
+         };
+     }
+     const pinned: ?shooting.Phase = if (row.oscillator) |phase| .{ .entry = @intCast(phase.entry.index()), .level = phase.level } else null;
+-    const result = try solve.solve(gpa, context, guess[0 .. n * samples], row.period, pinned, hold);
++    if (!grown) result = try solve.solve(gpa, context, guess[0 .. n * samples], row.period, pinned, hold);
+ 
++    probe.tick.mark("other");
+     const published = probe.begin(site.io, site.ledger);
+     const row_index = lanes.rows[lane].index();
+     const values = solve.solution();
+@@ -451,13 +510,36 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
+     for (0..n) |unknown| outcome.values[row_index * n + unknown] = values[unknown * samples];
+     // A linear circuit has no harmonic but its sources': where the samples hold those, the balance is the answer.
+     const exact = context.circuit.isLinear() and !sourcesStray(context.circuit, samples, result.period, 0);
+-    if (result.converged and row.checked and outcome.strayed.len != 0 and !exact) outcome.strayed[row_index] = try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], result.period, values, samples);
++    if (result.converged and row.checked and outcome.strayed.len != 0 and !exact and !grown) outcome.strayed[row_index] = try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], result.period, values, samples);
++    probe.tick.mark("c judge");
+     outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
++    {
++        // Trial: the largest share of each harmonic over all unknowns, over the largest swing of the unknown, and its rms.
++        const bins = try gpa.alloc(f64, samples + 1);
++        defer gpa.free(bins);
++        const held = (samples + 1) / 2;
++        var most: [401]f64 = @splat(0);
++        var varying: usize = 0;
++        for (0..n) |unknown| {
++            const wave = values[unknown * samples ..][0..samples];
++            solver.steady.spectral.forwardReal(context.pool, solve.roots, wave, .{ .re = bins[0..held], .im = bins[held..][0..held] });
++            const low, const high = std.mem.minMax(f64, wave);
++            if (high - low > 1e-6) varying += 1;
++            if (high - low > 1e-9) for (1..held) |k| {
++                most[k] = @max(most[k], 2 * std.math.hypot(bins[k], bins[held + k]) / (high - low));
++            };
++        }
++        std.debug.print("SPECTRUM varying={d} of {d}:", .{ varying, n });
++        for (1..held) |k| std.debug.print(" {e:.1}", .{most[k]});
++        std.debug.print("\n", .{});
++    }
+     const waveform = &outcome.waveforms[row_index];
+     for (0..samples + 1) |sample| {
+         const time = result.period * @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples));
+         try waveform.append(gpa, time, values, sample % samples, samples);
+     }
++    probe.tick.mark("publish");
++    probe.tick.report();
+     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, (samples + 1) * (n + 1) * @sizeOf(f64));
+ }
+ 
+diff --git a/src/periodic/balance.zig b/src/periodic/balance.zig
+index 68ae3371..f151e677 100644
+--- a/src/periodic/balance.zig
++++ b/src/periodic/balance.zig
+@@ -52,6 +52,80 @@ const Islands = @import("islands.zig").Islands;
+ const marching = @import("march.zig");
+ const Phase = steady.shooting.Phase;
+ const waveform = core.circuit.waveform;
++const exec = @import("exec");
++
++/// Harmonics a factor holds: its planes are read from end to end by one group of lanes.
++const grouped = 8;
++/// `body(shared, from, end)` on stretches of `grain` of `count` items.
++fn shareOut(pool: *exec.Pool, count: usize, comptime grain: usize, shared: anytype, comptime body: anytype) void {
++    const Given = struct { shared: @TypeOf(shared), count: usize };
++    pool.run(@intCast(@divCeil(count, grain)), &Given{ .shared = shared, .count = count }, struct {
++        fn one(given: *const Given, index: u32, _: u32) void {
++            const from = @as(usize, index) * grain;
++            body(given.shared, from, @min(from + grain, given.count));
++        }
++    }.one);
++}
++fn negated(shared: [3][]f64, from: usize, end: usize) void {
++    for (shared[0][from..end], shared[1][from..end], shared[2][from..end]) |*r, static, dynamic| r.* = -(static + dynamic);
++}
++const Scaled = struct { in: []const f64, by: f64, out: []f64 };
++fn divided(shared: Scaled, from: usize, end: usize) void {
++    for (shared.out[from..end], shared.in[from..end]) |*to, value| to.* = value / shared.by;
++}
++fn added(shared: [2][]f64, from: usize, end: usize) void {
++    for (shared[0][from..end], shared[1][from..end]) |*value, change| value.* += change;
++}
++const Averaged = struct { values: []const f64, samples: u32, out: []f64 };
++fn averaged(shared: Averaged, from: usize, end: usize) void {
++    const count: usize = shared.samples;
++    spectral.mean(shared.values[from * count .. end * count], shared.samples, shared.out[from..end]);
++}
++
++/// Rows or unknowns a task takes.
++const stretch = 32;
++
++/// A pattern by rows, each row's columns ascending.
++const Rows = struct {
++    starts: []u32,
++    slots: []u32,
++    columns: []u32,
++    fn of(gpa: Allocator, pattern: core.pattern.Pattern) Allocator.Error!Rows {
++        const n: usize = pattern.unknownCount();
++        const count: usize = pattern.slotCount();
++        const rows: Rows = .{ .starts = try gpa.alloc(u32, n + 1), .slots = try gpa.alloc(u32, count), .columns = try gpa.alloc(u32, count) };
++        @memset(rows.starts, 0);
++        for (pattern.row_of[0..count]) |row| rows.starts[row.index() + 1] += 1;
++        for (1..n + 1) |row| rows.starts[row] += rows.starts[row - 1];
++        const next = try gpa.dupe(u32, rows.starts[0..n]);
++        defer gpa.free(next);
++        for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
++            const row = pattern.row_of[slot].index();
++            rows.slots[next[row]] = @intCast(slot);
++            rows.columns[next[row]] = @intCast(column);
++            next[row] += 1;
++        };
++        return rows;
++    }
++    fn free(rows: Rows, gpa: Allocator) void {
++        gpa.free(rows.starts);
++        gpa.free(rows.slots);
++        gpa.free(rows.columns);
++    }
++    /// `out = values x` of one row, every sample.
++    inline fn product(rows: Rows, row: usize, values: []const f64, x: []const f64, samples: usize, out: []f64) void {
++        @memset(out, 0);
++        for (rows.slots[rows.starts[row]..rows.starts[row + 1]], rows.columns[rows.starts[row]..rows.starts[row + 1]]) |slot, column| {
++            const a = values[@as(usize, slot) * samples ..][0..samples];
++            const b = x[@as(usize, column) * samples ..][0..samples];
++            var at: usize = 0;
++            inline for (.{ 8, 1 }) |width| {
++                const F = core.lanes.Lanes(f64, width);
++                while (at + width <= samples) : (at += width) F.store(out, at, F.load(out, at) + F.load(a, at) * F.load(b, at));
++            }
++        }
++    }
++};
+ 
+ /// What one harmonic-balance solve reached: whether Newton accepted, its
+ /// iterations, the GMRES iterations under them, and the period (the
+@@ -100,7 +174,15 @@ pub fn Balance(comptime T: type) type {
+         /// `G + jkwC` of the harmonic lanes, and a vector's harmonics.
+         admittances: sparse_lu.Split([]f64),
+         harmonics: sparse_lu.Split([]f64),
+-        factor: sparse_lu.ComplexNumeric,
++        factors: []sparse_lu.ComplexNumeric,
++        lanes: u32,
++        /// Whether every sample stands at one point.
++        flat: bool = false,
++        /// The largest step of the last round of an approach.
++        last_step: f64 = 0,
++        solos: []exec.Pool,
++        turned: sparse_lu.Split([]f64),
++        rows: [2]Rows,
+         /// The mean `G`'s pivot order, whose structure `factor` replays on:
+         /// it lives until the next Newton iteration's.
+         order: ?small_signal.Order = null,
+@@ -163,8 +245,13 @@ pub fn Balance(comptime T: type) type {
+             errdefer sparse_lu.freePlane(gpa, balance.admittances);
+             balance.harmonics = try sparse_lu.allocatePlane(gpa, .complex, n * lanes);
+             errdefer sparse_lu.freePlane(gpa, balance.harmonics);
+-            balance.factor = try .init(gpa, @intCast(lanes));
+-            errdefer balance.factor.deinit(gpa);
++            balance.lanes = @intCast(lanes);
++            balance.factors = try gpa.alloc(sparse_lu.ComplexNumeric, @divCeil(lanes, grouped));
++            for (balance.factors, 0..) |*one, at| one.* = try .init(gpa, @intCast(@min(grouped, lanes - at * grouped)));
++            balance.solos = try gpa.alloc(exec.Pool, context.pool.workerCount());
++            for (balance.solos) |*solo| solo.* = exec.Pool.init(gpa, context.pool.io, 1) catch return error.OutOfMemory;
++            balance.turned = try sparse_lu.allocatePlane(gpa, .complex, n * lanes);
++            balance.rows = .{ try .of(gpa, system.conductance.pattern), try .of(gpa, system.capacitance.pattern) };
+             balance.stage = try .init(gpa, context.circuit, context.layout, samples, .none);
+             errdefer balance.stage.deinit(gpa);
+             balance.planes = try .init(gpa, system, samples);
+@@ -176,6 +263,7 @@ pub fn Balance(comptime T: type) type {
+             balance.stepped = &.{};
+             balance.islands = null;
+             balance.asked = false;
++            balance.flat = false;
+             // The step-size planes at zero with every source at zero (DECISIONS T4).
+             @memset(balance.x, 0);
+             @memset(balance.volts, 0);
+@@ -194,7 +282,12 @@ pub fn Balance(comptime T: type) type {
+             balance.krylov.deinit(gpa);
+             balance.planes.deinit(gpa);
+             balance.stage.deinit(gpa);
+-            balance.factor.deinit(gpa);
++            for (balance.factors) |*one| one.deinit(gpa);
++            gpa.free(balance.factors);
++            for (balance.solos) |*solo| solo.deinit(gpa);
++            gpa.free(balance.solos);
++            sparse_lu.freePlane(gpa, balance.turned);
++            for (balance.rows) |rows| rows.free(gpa);
+             sparse_lu.freePlane(gpa, balance.harmonics);
+             sparse_lu.freePlane(gpa, balance.admittances);
+             gpa.free(balance.volts);
+@@ -231,19 +324,207 @@ pub fn Balance(comptime T: type) type {
+             return balance.x[0..balance.derived.len];
+         }
+ 
++        /// The samples of a level that is gone.
++        pub const Wave = struct {
++            sample_count: u32,
++            lanes: u32,
++            roots: spectral.Roots,
++            x: []f64,
++            last_step: f64,
++
++            pub fn free(wave: Wave, gpa: Allocator) void {
++                gpa.free(wave.roots.table);
++                gpa.free(wave.x);
++            }
++        };
++
++        /// Its samples kept, everything else given back.
++        pub fn intoWave(balance: *Self, gpa: Allocator) Allocator.Error!Wave {
++            const wave: Wave = .{ .sample_count = balance.sample_count, .lanes = balance.lanes, .roots = .{ .samples = balance.sample_count, .table = try gpa.dupe(f64, balance.roots.table) }, .x = try gpa.dupe(f64, balance.x[0..balance.derived.len]), .last_step = balance.last_step };
++            balance.deinit(gpa);
++            return wave;
++        }
++
++        /// How rounds of a few samples ended: near the answer, short of samples by a little, or with a wave that is not smooth.
++        pub const Reached = enum { near, wider, rough };
++
++        /// Rounds of a few samples from `point`, or from the wave of `low`, until what the next step would move is small.
++        pub fn approach(balance: *Self, gpa: Allocator, context: anytype, point: []const f64, low: ?*const Wave, period: f64, hold: Hold) Allocator.Error!Reached {
++            const samples = balance.sample_count;
++            const plane = balance.derived.len;
++            if (low) |wave| try balance.widen(gpa, context, wave) else for (point, 0..) |value, unknown| @memset(balance.x[unknown * samples ..][0..samples], value);
++            @memset(balance.x[plane..], 0);
++            @memset(balance.held, hold.source);
++            @memset(balance.held_volts, hold.volts);
++            assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
++            balance.flat = low == null;
++            const omega = 2 * std.math.pi / period;
++            var before: f64 = if (low) |wave| wave.last_step else 0;
++            for (0..8) |round| {
++                balance.residualAt(gpa, context, omega, null);
++                try balance.precondition(gpa, context, omega);
++                if (balance.factors[0].singular[0]) return .rough;
++                const steps = balance.stepOf(context, omega) orelse return .rough;
++                const is_limited = std.mem.findScalar(bool, balance.limited, true) != null;
++                shareOut(context.pool, plane, 4096, [2][]f64{ balance.x[0..plane], balance.step[0..plane] }, added);
++                const measured = balance.measure(context);
++                std.debug.print("LOW S={d} round={d} krylov={d} step={e:.2} tail={e:.2} limited={}\n", .{ samples, round + 1, steps, measured.step, measured.tail, is_limited });
++                probe.tick.mark("g measure");
++                balance.last_step = measured.step;
++                if (!std.math.isFinite(measured.step)) return .rough;
++                if (low != null) {
++                    // By the rate from the 8th harmonic to the 16th, what the 32nd would be.
++                    const fall = measured.tail / @max(measured.inner, 1e-300);
++                    if (measured.tail * fall * fall > 1e-5) return .rough;
++                } else if (round > 0 and measured.tail > 3e-3) return if (measured.tail > 1e-1) .rough else .wider;
++                if ((round > 0 or low != null) and !is_limited and measured.step * measured.step <= 1e-4 * before) return .near;
++                before = measured.step;
++            }
++            return .rough;
++        }
++
++        /// The samples become those of the wave of `low`, by its harmonics.
++        fn widen(balance: *Self, gpa: Allocator, context: anytype, low: *const Wave) Allocator.Error!void {
++            const plane = balance.derived.len;
++            @memset(balance.harmonics.re, 0);
++            @memset(balance.harmonics.im, 0);
++            const bins = try gpa.alloc(f64, 2 * @as(usize, low.lanes));
++            defer gpa.free(bins);
++            for (0..plane / balance.sample_count) |unknown| {
++                const held: usize = low.lanes;
++                spectral.forwardReal(&balance.solos[0], low.roots, low.x[unknown * low.sample_count ..][0..low.sample_count], .{ .re = bins[0..held], .im = bins[held..] });
++                @memcpy(balance.harmonics.re[unknown * balance.lanes ..][0..held], bins[0..held]);
++                @memcpy(balance.harmonics.im[unknown * balance.lanes ..][0..held], bins[held..]);
++            }
++            spectral.inverseReal(context.pool, balance.roots, .{ .re = balance.harmonics.re, .im = balance.harmonics.im }, balance.x[0..plane]);
++            probe.tick.mark("g widen");
++        }
++
++        /// One round at samples nothing was fitted to, from the wave `low` ended on: how far it moves is the error of what was found. Null where it cannot say.
++        pub fn land(balance: *Self, gpa: Allocator, context: anytype, low: *const Wave, period: f64, hold: Hold) Allocator.Error!?Measured {
++            const plane = balance.derived.len;
++            try balance.widen(gpa, context, low);
++            @memset(balance.x[plane..], 0);
++            @memset(balance.held, hold.source);
++            @memset(balance.held_volts, hold.volts);
++            assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
++            const omega = 2 * std.math.pi / period;
++            balance.residualAt(gpa, context, omega, null);
++            try balance.precondition(gpa, context, omega);
++            if (balance.factors[0].singular[0]) return null;
++            const steps = balance.stepOf(context, omega) orelse return null;
++            const is_limited = std.mem.findScalar(bool, balance.limited, true) != null;
++            const stands = !is_limited and try balance.balanced(gpa, context);
++            probe.tick.mark("a accept");
++            shareOut(context.pool, plane, 4096, [2][]f64{ balance.x[0..plane], balance.step[0..plane] }, added);
++            const measured = balance.measure(context);
++            std.debug.print("LAND S={d} krylov={d} step={e:.2} tail={e:.2} stands={}\n", .{ balance.sample_count, steps, measured.step, measured.tail, stands });
++            probe.tick.mark("g measure");
++            return if (stands) measured else null;
++        }
++
++        /// The largest step of an unknown and the largest of the last quarter of its harmonics, over its swing or a thousand times its tolerance.
++        pub const Measured = struct { step: f64, tail: f64, inner: f64 };
++
++        fn measure(balance: *Self, context: anytype) Measured {
++            const samples: usize = balance.sample_count;
++            const plane = balance.derived.len;
++            const lanes: usize = balance.lanes;
++            spectral.forwardReal(context.pool, balance.roots, balance.x[0..plane], balance.harmonics);
++            const Looked = struct {
++                balance: *Self,
++                context: @TypeOf(context),
++                found: []Measured,
++                fn some(shared: *const @This(), index: u32, _: u32) void {
++                    const own = shared.balance;
++                    const count: usize = own.sample_count;
++                    const wide: usize = own.lanes;
++                    var most: Measured = .{ .step = 0, .tail = 0, .inner = 0 };
++                    const first = @as(usize, index) * 256;
++                    for (first..@min(first + 256, own.derived.len / count)) |unknown| {
++                        var low = std.math.inf(f64);
++                        var high = -std.math.inf(f64);
++                        var moved: f64 = 0;
++                        for (own.x[unknown * count ..][0..count], own.step[unknown * count ..][0..count]) |value, change| {
++                            low = @min(low, value);
++                            high = @max(high, value);
++                            moved = @max(moved, @abs(change));
++                        }
++                        const swing = @max(high - low, 1000 * if (shared.context.system.voltage[unknown]) shared.context.accuracy.vntol else shared.context.accuracy.abstol);
++                        if (!(moved < std.math.inf(f64)) or !std.math.isFinite(swing)) moved = std.math.inf(f64);
++                        most.step = @max(most.step, moved / swing);
++                        for (wide / 2 - wide / 8 + 1..wide / 2 + 1) |k| most.inner = @max(most.inner, 2 * std.math.hypot(own.harmonics.re[unknown * wide + k], own.harmonics.im[unknown * wide + k]) / swing);
++                        for (wide - @max(1, wide / 4)..wide) |k| most.tail = @max(most.tail, 2 * std.math.hypot(own.harmonics.re[unknown * wide + k], own.harmonics.im[unknown * wide + k]) / swing);
++                    }
++                    shared.found[index] = most;
++                }
++            };
++            _ = lanes;
++            const parts: u32 = @intCast(@divCeil(plane / samples, 256));
++            var kept: [4096]Measured = undefined;
++            const found = kept[0..parts];
++            context.pool.run(parts, &Looked{ .balance = balance, .context = context, .found = found }, Looked.some);
++            var most: Measured = .{ .step = 0, .tail = 0, .inner = 0 };
++            for (found) |one| most = .{ .step = @max(most.step, one.step), .tail = @max(most.tail, one.tail), .inner = @max(most.inner, one.inner) };
++            return most;
++        }
++
++        /// `step` from the last residual by GMRES behind the mean alone, and its Krylov steps; null where they are many.
++        fn stepOf(balance: *Self, context: anytype, omega: f64) ?u16 {
++            const tolerance = context.accuracy.reltol * norm(balance.rhs);
++            if (!(tolerance > 0)) {
++                @memset(balance.step, 0);
++                return 0;
++            }
++            shareOut(context.pool, balance.rhs.len, 4096, Scaled{ .in = balance.rhs, .by = tolerance, .out = balance.scaled }, divided);
++            balance.krylov.crewed = probe.tick.on("HB_CREW");
++            balance.krylov.start(balance.scaled, context.pool, context.width);
++            var j: u16 = 0;
++            while (balance.krylov.running()) : (j += 1) {
++                if (j == smooth_steps) return null;
++                balance.preconditioned(context, balance.krylov.vector(j), balance.krylov.direction(j));
++                balance.apply(context, omega, null, balance.krylov.direction(j), balance.image);
++                shareOut(context.pool, balance.image.len, 4096, Scaled{ .in = balance.image, .by = tolerance, .out = balance.image }, divided);
++                probe.tick.mark("k other");
++                balance.krylov.arnoldi(j, balance.image, context.pool, context.width);
++                probe.tick.mark("k arnoldi");
++            }
++            balance.krylov.combine(balance.step, context.pool, context.width);
++            probe.tick.mark("k other");
++            return j;
++        }
++
+         // ---- private ----
+ 
++        /// The devices at one point, their cells given to every sample.
++        fn evaluateOnce(balance: *Self, gpa: Allocator, context: anytype) Allocator.Error!void {
++            const samples: usize = balance.sample_count;
++            var one: assembly.Stage = try .init(gpa, context.circuit, context.layout, 1, .none);
++            defer one.deinit(gpa);
++            const x = try gpa.alloc(f64, balance.x.len / samples);
++            defer gpa.free(x);
++            @memset(x, 0);
++            assembly.linearize(.step_size, context.circuit, context.layout, &one, x, context.pool, context.width, context.site);
++            for (x, 0..) |*value, unknown| value.* = balance.x[unknown * samples];
++            assembly.seedLimits(context.circuit, context.layout, &one, x, context.pool);
++            assembly.linearize(.iteration, context.circuit, context.layout, &one, x, context.pool, context.width, context.site);
++            inline for (.{ "unknowns", "limited", "pulled" }) |plane| for (@field(one, plane), 0..) |value, entry| @memset(@field(balance.stage, plane)[entry * samples ..][0..samples], value);
++            balance.stage.moved_known = one.moved_known;
++            @memset(balance.stage.moved_lanes, one.moved_lanes[0]);
++            probe.tick.evaluations += 1;
++        }
++
+         /// Finds the nodes that only capacitors hold, with the charge they have in `guess`, and makes room for the matrix with their charges.
+         fn lookForIslands(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase) Allocator.Error!bool {
+             const plane = balance.derived.len;
+             @memcpy(balance.x[0..plane], guess);
+             assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
+-            balance.residualAt(context, 2 * std.math.pi / period, phase);
++            balance.residualAt(gpa, context, 2 * std.math.pi / period, phase);
+             spectral.mean(balance.planes.jacobian, balance.sample_count, balance.mean[0]);
+             var islands: Islands = undefined;
+             if (!try islands.init(gpa, context, balance.mean[0], balance.product, balance.sample_count)) return false;
+             balance.islands = islands;
+-            const larger = try sparse_lu.allocatePlane(gpa, .complex, islands.conductance.len * balance.factor.lane_count);
++            const larger = try sparse_lu.allocatePlane(gpa, .complex, islands.conductance.len * balance.lanes);
+             sparse_lu.freePlane(gpa, balance.admittances);
+             balance.admittances = larger;
+             return true;
+@@ -264,12 +545,13 @@ pub fn Balance(comptime T: type) type {
+             var omega = 2 * std.math.pi / period;
+             var krylov_iterations: u32 = 0;
+             assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
++            balance.flat = phase == null and isFlat(guess, samples);
+             const site = context.site;
+             for (0..context.accuracy.itl1) |iteration| {
+-                balance.residualAt(context, omega, phase);
++                balance.residualAt(gpa, context, omega, phase);
+                 try balance.precondition(gpa, context, omega);
+                 if (balance.islands) |*islands| islands.close(balance.product, balance.rhs[0..plane]);
+-                if (balance.factor.singular[0] and !balance.asked and iteration + 1 < context.accuracy.itl1)
++                if (balance.factors[0].singular[0] and !balance.asked and iteration + 1 < context.accuracy.itl1)
+                     return .{ .converged = false, .iterations = @intCast(iteration + 1), .krylov = krylov_iterations, .period = period };
+                 const solved = probe.begin(site.io, site.ledger);
+                 // GMRES on the system scaled by its tolerance, `reltol` of the
+@@ -288,12 +570,20 @@ pub fn Balance(comptime T: type) type {
+                         if (marches and balance.march != null) balance.marchBehind(context, omega, phase, balance.krylov.vector(j), balance.krylov.direction(j));
+                         balance.apply(context, omega, phase, balance.krylov.direction(j), balance.image);
+                         for (balance.image) |*value| value.* /= tolerance;
++                        probe.tick.mark("k other");
+                         balance.krylov.arnoldi(j, balance.image, context.pool, context.width);
++                        probe.tick.mark("k arnoldi");
+                     }
+                     balance.krylov.combine(balance.step, context.pool, context.width);
+                 } else @memset(balance.step, 0);
+                 krylov_iterations += balance.krylov.steps[0];
++                {
++                    var most: f64 = 0;
++                    for (balance.step[0..plane]) |v| most = @max(most, @abs(v));
++                    std.debug.print("HB n={d} S={d} round={d} rhs={e:.3} krylov={d} step={e:.3}\n", .{ plane / samples, samples, iteration + 1, norm(balance.rhs), balance.krylov.steps[0], most });
++                }
+                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, balance.krylov.steps[0]);
++                probe.tick.mark("k other");
+                 const converging = probe.begin(site.io, site.ledger);
+                 const step = balance.step;
+                 const frequency_step = if (balance.autonomous) step[plane] else 0;
+@@ -304,6 +594,7 @@ pub fn Balance(comptime T: type) type {
+                     try balance.balanced(gpa, context);
+                 for (balance.x[0..plane], step[0..plane]) |*value, change| value.* += change;
+                 omega += frequency_step;
++                probe.tick.mark("a accept");
+                 probe.end(converging, site.io, site.ledger, site.worker, site.query, .converge, samples);
+                 if (settled) return .{ .converged = true, .iterations = @intCast(iteration + 1), .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
+                 if (!std.math.isFinite(omega) or omega <= 0) break;
+@@ -315,24 +606,36 @@ pub fn Balance(comptime T: type) type {
+         /// (`G_n`, `C_n`, the charges), `D q`, and `rhs = -R`, the phase
+         /// row's too: GMRES leaves a share of the residual in that row, and
+         /// each step would add its own (DECISIONS SC11).
+-        fn residualAt(balance: *Self, context: anytype, omega: f64, phase: ?Phase) void {
++        fn residualAt(balance: *Self, gpa: Allocator, context: anytype, omega: f64, phase: ?Phase) void {
+             const system = context.system;
+             const samples_count = balance.sample_count;
+             const plane = balance.derived.len;
++            probe.tick.mark("other");
+             spectral.differentiation(samples_count, omega, balance.d);
+             for (balance.times, 0..) |*time, sample| time.* = 2 * std.math.pi / omega * @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples_count));
+             const sources = context.circuit.voltage_sources;
+             waveform.steadyValuesAt(sources.shapes, sources.parameter_starts, sources.parameters, balance.times, balance.held, balance.held_volts, balance.volts);
+             T.stampSources(system, &balance.planes, balance.base, balance.volts);
+-            assembly.linearize(.iteration, context.circuit, context.layout, &balance.stage, balance.x, context.pool, context.width, context.site);
++            probe.tick.mark("r sources");
++            if (balance.flat and probe.tick.on("HB_ONCE")) balance.evaluateOnce(gpa, context) catch @panic("out of memory") else {
++                assembly.linearize(.iteration, context.circuit, context.layout, &balance.stage, balance.x, context.pool, context.width, context.site);
++                probe.tick.evaluations += samples_count;
++            }
++            balance.flat = false;
++            probe.tick.mark("r evaluate");
+             assembly.limitedLanes(context.circuit, context.layout, &balance.stage, balance.limited);
++            probe.tick.mark("r limited");
+             T.assemble(system, balance.stage, &balance.planes, balance.x[0..plane], context.pool, context.width, context.site);
++            probe.tick.mark("r assemble");
+             const assembled = probe.begin(context.site.io, context.site.ledger);
+             T.capacitance(system, &balance.stage, &balance.planes, context.pool, context.width);
+             T.charges(system, &balance.stage, &balance.planes, balance.x[0..plane], balance.product, context.pool, context.width);
++            probe.tick.mark("r C and q");
+             @memset(balance.derived, 0);
+             spectral.derive(context.pool, balance.d, samples_count, balance.product, balance.derived, 1);
+-            for (balance.rhs[0..plane], balance.planes.residual, balance.derived) |*r, static, dynamic| r.* = -(static + dynamic);
++            probe.tick.mark("r derive");
++            shareOut(context.pool, plane, 4096, [3][]f64{ balance.rhs[0..plane], balance.planes.residual, balance.derived }, negated);
++            probe.tick.mark("r rhs");
+             if (phase) |pinned| balance.rhs[plane] = pinned.level - balance.x[pinned.entry * samples_count];
+             probe.end(assembled, context.site.io, context.site.ledger, context.site.worker, context.site.query, .assemble, plane);
+         }
+@@ -344,9 +647,10 @@ pub fn Balance(comptime T: type) type {
+             const site = context.site;
+             const factored = probe.begin(site.io, site.ledger);
+             const samples_count = balance.sample_count;
+-            spectral.mean(balance.planes.jacobian, samples_count, balance.mean[0]);
+-            spectral.mean(balance.planes.capacitance, samples_count, balance.mean[1]);
+-            const lanes = balance.factor.lane_count;
++            shareOut(context.pool, balance.mean[0].len, 512, Averaged{ .values = balance.planes.jacobian, .samples = samples_count, .out = balance.mean[0] }, averaged);
++            shareOut(context.pool, balance.mean[1].len, 512, Averaged{ .values = balance.planes.capacitance, .samples = samples_count, .out = balance.mean[1] }, averaged);
++            probe.tick.mark("p mean");
++            const lanes = balance.lanes;
+             var omegas: [spectral.samples_max]f64 = undefined;
+             var point_of_lane: [spectral.samples_max]u32 = @splat(0);
+             for (omegas[0..lanes], 0..) |*w, k| w.* = @as(f64, @floatFromInt(k)) * omega;
+@@ -363,15 +667,49 @@ pub fn Balance(comptime T: type) type {
+                 ordered = &islands.symbolic;
+                 points = .{ .point_count = 1, .conductance_slots = @intCast(islands.conductance.len), .conductance = islands.conductance, .capacitance = islands.capacitance, .capacitance_slots = islands.slots };
+             }
+-            small_signal.admittance.fill(points, point_of_lane[0..lanes], omegas[0..lanes], balance.admittances);
+-            if (balance.order) |*order| order.deinit(gpa);
+-            balance.order = null;
+-            balance.order = try .init(gpa, ordered, points.conductance, 0, 1, context.accuracy, context.pool);
+-            // The planes of the last factor are laid out for the last order.
+-            const seated: sparse_lu.ComplexNumeric = try .init(gpa, lanes);
+-            balance.factor.deinit(gpa);
+-            balance.factor = seated;
+-            const pairs = try sparse_lu.factor(balance.order.?.symbolic(), &balance.factor, .{ .re = balance.admittances.re, .im = balance.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
++            probe.tick.mark("p fill");
++            {
++                var order: small_signal.Order = try .init(gpa, ordered, points.conductance, 0, 1, context.accuracy, context.pool);
++                const same = if (balance.order) |*had| !had.numeric.singular[0] and !order.numeric.singular[0] and had.ordered == ordered and std.mem.eql(u32, had.symbolic().step_of_row, order.symbolic().step_of_row) else false;
++                if (same) order.deinit(gpa) else {
++                    for (balance.factors) |*one| {
++                        const seated: sparse_lu.ComplexNumeric = try .init(gpa, one.lane_count);
++                        one.deinit(gpa);
++                        one.* = seated;
++                    }
++                    if (balance.order) |*had| had.deinit(gpa);
++                    balance.order = order;
++                }
++            }
++            probe.tick.mark("p order");
++            const Shared = struct {
++                balance: *Self,
++                gpa: Allocator,
++                context: @TypeOf(context),
++                points: small_signal.admittance.Points,
++                omegas: []const f64,
++                point_of_lane: []const u32,
++                failed: std.atomic.Value(bool) = .init(false),
++                pairs: std.atomic.Value(u64) = .init(0),
++                fn one(shared: *@This(), at: u32, worker: u32) void {
++                    const own = shared.balance;
++                    const first = @as(usize, at) * grouped;
++                    const count: usize = own.factors[at].lane_count;
++                    const slots: usize = shared.points.conductance_slots;
++                    const plane: sparse_lu.Split([]f64) = .{ .re = own.admittances.re[slots * first ..][0 .. slots * count], .im = own.admittances.im[slots * first ..][0 .. slots * count] };
++                    small_signal.admittance.fill(shared.points, shared.point_of_lane[first..][0..count], shared.omegas[first..][0..count], plane);
++                    const pairs = sparse_lu.factor(own.order.?.symbolic(), &own.factors[at], .{ .re = plane.re, .im = plane.im }, .of(shared.context.accuracy), shared.gpa, &own.solos[worker], shared.context.width) catch {
++                        shared.failed.store(true, .monotonic);
++                        return;
++                    };
++                    _ = shared.pairs.fetchAdd(pairs, .monotonic);
++                }
++            };
++            var shared: Shared = .{ .balance = balance, .gpa = gpa, .context = context, .points = points, .omegas = omegas[0..lanes], .point_of_lane = point_of_lane[0..lanes] };
++            context.pool.run(@intCast(balance.factors.len), &shared, Shared.one);
++            if (shared.failed.load(.monotonic)) return error.OutOfMemory;
++            const pairs = shared.pairs.load(.monotonic);
++            probe.tick.mark("p factor");
+             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
+         }
+ 
+@@ -381,9 +719,28 @@ pub fn Balance(comptime T: type) type {
+             const system = context.system;
+             const samples_count = balance.sample_count;
+             const plane = balance.derived.len;
+-            solver.linear.apply(system.conductance.pattern, balance.planes.jacobian, in[0..plane], out[0..plane], samples_count, context.pool, context.width);
+-            solver.linear.apply(system.capacitance.pattern, balance.planes.capacitance, in[0..plane], balance.product, samples_count, context.pool, context.width);
+-            spectral.derive(context.pool, balance.d, samples_count, balance.product, out[0..plane], 1);
++            probe.tick.mark("k other");
++            _ = system;
++            const Product = struct {
++                balance: *Self,
++                in: []const f64,
++                out: []f64,
++                samples: usize,
++                fn some(shared: *const @This(), at: u32, worker: u32) void {
++                    const own = shared.balance;
++                    const count = shared.samples;
++                    const from = @as(usize, at) * stretch;
++                    const end = @min(from + stretch, shared.in.len / count);
++                    for (from..end) |row| {
++                        own.rows[0].product(row, own.planes.jacobian, shared.in, count, shared.out[row * count ..][0..count]);
++                        own.rows[1].product(row, own.planes.capacitance, shared.in, count, own.product[row * count ..][0..count]);
++                    }
++                    spectral.derive(&own.solos[worker], own.d, @intCast(count), own.product[from * count .. end * count], shared.out[from * count .. end * count], 1);
++                }
++            };
++            const shared: Product = .{ .balance = balance, .in = in[0..plane], .out = out[0..plane], .samples = samples_count };
++            context.pool.run(@intCast(@divCeil(plane / samples_count, stretch)), &shared, Product.some);
++            probe.tick.mark("k derive");
+             if (phase) |pinned| {
+                 for (out[0..plane], balance.derived) |*value, dynamic| value.* += in[plane] * dynamic / omega;
+                 out[plane] = in[pinned.entry * samples_count];
+@@ -395,9 +752,58 @@ pub fn Balance(comptime T: type) type {
+         /// `G + jkwC`, and back; the frequency's entry unchanged.
+         fn preconditioned(balance: *Self, context: anytype, in: []const f64, out: []f64) void {
+             const plane = balance.derived.len;
+-            spectral.forwardReal(context.pool, balance.roots, in[0..plane], balance.harmonics);
+-            sparse_lu.solve(&balance.factor, balance.harmonics, context.pool, context.width);
+-            spectral.inverseReal(context.pool, balance.roots, .{ .re = balance.harmonics.re, .im = balance.harmonics.im }, out[0..plane]);
++            probe.tick.mark("k other");
++            const Turn = struct {
++                balance: *Self,
++                in: []const f64,
++                out: []f64,
++                width: exec.Width,
++                fn there(shared: *const @This(), at: u32, worker: u32) void {
++                    const own = shared.balance;
++                    const count: usize = own.sample_count;
++                    const lanes: usize = own.lanes;
++                    const n = shared.in.len / count;
++                    const from = @as(usize, at) * stretch;
++                    const end = @min(from + stretch, n);
++                    const bins: sparse_lu.Split([]f64) = .{ .re = own.harmonics.re[from * lanes .. end * lanes], .im = own.harmonics.im[from * lanes .. end * lanes] };
++                    spectral.forwardReal(&own.solos[worker], own.roots, shared.in[from * count .. end * count], bins);
++                    inline for (.{ "re", "im" }) |part| for (from..end) |row| for (own.factors, 0..) |one, group| {
++                        const wide: usize = one.lane_count;
++                        const first = group * grouped;
++                        @memcpy(@field(own.turned, part)[n * first + row * wide ..][0..wide], @field(bins, part)[(row - from) * lanes + first ..][0..wide]);
++                    };
++                }
++                fn solve(shared: *const @This(), group: u32, worker: u32) void {
++                    const own = shared.balance;
++                    const n = shared.in.len / own.sample_count;
++                    const one = &own.factors[group];
++                    const first = @as(usize, group) * grouped;
++                    sparse_lu.solve(one, .{ .re = own.turned.re[n * first ..][0 .. n * one.lane_count], .im = own.turned.im[n * first ..][0 .. n * one.lane_count] }, &own.solos[worker], shared.width);
++                }
++                fn back(shared: *const @This(), at: u32, worker: u32) void {
++                    const own = shared.balance;
++                    const count: usize = own.sample_count;
++                    const lanes: usize = own.lanes;
++                    const n = shared.in.len / count;
++                    const from = @as(usize, at) * stretch;
++                    const end = @min(from + stretch, n);
++                    const bins: sparse_lu.Split([]f64) = .{ .re = own.harmonics.re[from * lanes .. end * lanes], .im = own.harmonics.im[from * lanes .. end * lanes] };
++                    inline for (.{ "re", "im" }) |part| for (from..end) |row| for (own.factors, 0..) |one, group| {
++                        const wide: usize = one.lane_count;
++                        const first = group * grouped;
++                        @memcpy(@field(bins, part)[(row - from) * lanes + first ..][0..wide], @field(own.turned, part)[n * first + row * wide ..][0..wide]);
++                    };
++                    spectral.inverseReal(&own.solos[worker], own.roots, .{ .re = bins.re, .im = bins.im }, shared.out[from * count .. end * count]);
++                }
++            };
++            const shared: Turn = .{ .balance = balance, .in = in[0..plane], .out = out[0..plane], .width = context.width };
++            const tasks: u32 = @intCast(@divCeil(plane / balance.sample_count, stretch));
++            context.pool.run(tasks, &shared, Turn.there);
++            probe.tick.mark("k forward");
++            context.pool.run(@intCast(balance.factors.len), &shared, Turn.solve);
++            probe.tick.mark("k solve");
++            context.pool.run(tasks, &shared, Turn.back);
++            probe.tick.mark("k inverse");
+             if (balance.autonomous) out[plane] = in[plane];
+         }
+ 
+@@ -428,14 +834,25 @@ pub fn Balance(comptime T: type) type {
+ 
+         /// Whether every row balances at every sample, the charges' rates counted (DECISIONS C12), by the last residual.
+         fn balanced(balance: *Self, gpa: Allocator, context: anytype) Allocator.Error!bool {
+-            const room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
+-            defer gpa.free(room);
+-            // The solve is over, and its scaled right-hand side with it.
+             const plane = balance.derived.len;
+             for (balance.scaled[0..plane], if (balance.islands) |islands| islands.kept else balance.rhs[0..plane]) |*residual, side| residual.* = -side;
+-            for (0..balance.sample_count) |sample| {
+-                if (solver.nonlinear.balance.missing(room, context, .{ .lanes = balance.sample_count, .x = balance.x, .planes = &balance.planes, .cells = balance.stage.cells, .residual = balance.scaled }, sample) != null) return false;
+-            }
++            const Judged = struct {
++                balance: *Self,
++                gpa: Allocator,
++                context: @TypeOf(context),
++                refused: std.atomic.Value(bool) = .init(false),
++                fn some(shared: *@This(), sample: u32, _: u32) void {
++                    const own = shared.balance;
++                    const point = .{ .lanes = own.sample_count, .x = own.x, .planes = &own.planes, .cells = own.stage.cells, .residual = own.scaled };
++                    if (shared.refused.load(.monotonic) or solver.nonlinear.balance.holds(shared.context, point, sample)) return;
++                    const room = shared.gpa.alloc(f64, solver.nonlinear.balance.roomOf(shared.context)) catch @panic("out of memory");
++                    defer shared.gpa.free(room);
++                    if (solver.nonlinear.balance.missing(room, shared.context, point, sample) != null) shared.refused.store(true, .monotonic);
++                }
++            };
++            var shared: Judged = .{ .balance = balance, .gpa = gpa, .context = context };
++            context.pool.run(balance.sample_count, &shared, Judged.some);
++            if (shared.refused.load(.monotonic)) return false;
+             return true;
+         }
+ 
+@@ -455,6 +872,13 @@ pub fn Balance(comptime T: type) type {
+ // ---- private ----
+ 
+ 
++/// Whether every unknown stands still over the period.
++fn isFlat(guess: []const f64, samples: usize) bool {
++    var at: usize = 0;
++    while (at < guess.len) : (at += samples) for (guess[at + 1 ..][0 .. samples - 1]) |value| if (value != guess[at]) return false;
++    return true;
++}
++
+ fn norm(values: []const f64) f64 {
+     var sum: f64 = 0;
+     for (values) |value| sum += value * value;
+diff --git a/src/periodic/flow.zig b/src/periodic/flow.zig
+index f694dd3e..c511b422 100644
+--- a/src/periodic/flow.zig
++++ b/src/periodic/flow.zig
+@@ -107,9 +107,55 @@ pub fn Flow(comptime T: type) type {
+         numeric: direct.Numeric,
+         state: newton.State,
+         map: ?Map = null,
++        /// Trial C: the wave each step's Newton begins at, moved by how far the last point stood off it.
++        guide: ?Guide = null,
++        /// Whether a step's Newton begins on the line through the last two points.
++        ahead: bool = false,
+ 
+         const Self = @This();
+ 
++        pub const Guide = struct {
++            wave: []const f64,
++            samples: usize,
++            /// The cosine and the sine of half of each sample's angle.
++            angles: *const [2][401]f64,
++            here: []f64,
++            there: []f64,
++
++            /// The wave at `share` of the period, by its harmonics.
++            fn at(guide: Guide, share: f64, out: []f64) void {
++                const count = guide.samples;
++                var weights: [401]f64 = undefined;
++                const s: f64 = @floatFromInt(count);
++                const angle = std.math.pi * share;
++                const over = @sin(s * angle) / s;
++                const sin = @sin(angle);
++                const cos = @cos(angle);
++                var sign = over;
++                var on: ?usize = null;
++                for (weights[0..count], guide.angles[0][0..count], guide.angles[1][0..count], 0..) |*weight, c, d, m| {
++                    const below = sin * c - cos * d;
++                    if (@abs(below) < 1e-9) on = m;
++                    weight.* = sign / below;
++                    sign = -sign;
++                }
++                if (on) |m| {
++                    @memset(weights[0..count], 0);
++                    weights[m] = 1;
++                }
++                for (out, 0..) |*value, unknown| {
++                    const V = @Vector(8, f64);
++                    var sum: V = @splat(0);
++                    const wave = guide.wave[unknown * count ..][0..count];
++                    var m: usize = 0;
++                    while (m + 8 <= count) : (m += 8) sum += @as(V, weights[m..][0..8].*) * @as(V, wave[m..][0..8].*);
++                    var rest = @reduce(.Add, sum);
++                    while (m < count) : (m += 1) rest += weights[m] * wave[m];
++                    value.* = rest;
++                }
++            }
++        };
++
+         /// What `carry` reads of the last period.
+         const Map = struct {
+             /// Whether the matrix hangs on the step's weight alone: two for the period, else one a solve.
+@@ -148,6 +194,8 @@ pub fn Flow(comptime T: type) type {
+             var flow: Self = undefined;
+             flow.lane_count = lane_count;
+             flow.steps = steps;
++            flow.guide = null;
++            flow.ahead = false;
+             const memory = try gpa.alloc(f64, 2 * (plane + lane_count) + (@as(usize, steps) + 1) * plane + 7 * plane + 3 * @as(usize, lane_count));
+             errdefer gpa.free(memory);
+             var rest = memory;
+@@ -404,6 +452,15 @@ pub fn Flow(comptime T: type) type {
+             const position = if (at == 0) gamma else @as(f64, @floatFromInt(at));
+             for (flow.times, periods) |*time, length| time.* = position * length / @as(f64, @floatFromInt(flow.steps));
+             flow.stampSources(context, site);
++            if (flow.guide) |*guide| {
++                if (at == 0) guide.at(0, guide.here);
++                guide.at(position / @as(f64, @floatFromInt(flow.steps)), guide.there);
++                for (flow.x[0..plane], guide.there, guide.here) |*value, there, here| value.* += there - here;
++                std.mem.swap([]f64, &guide.here, &guide.there);
++            }
++            if (flow.ahead and at >= 2) for (flow.x[0..plane], flow.orbit[(at - 2) * plane ..][0..plane]) |*value, before| {
++                value.* += value.* - before;
++            };
+             // History `-w q_k - q'_k`: the trapezoid's previous and slope weights.
+             const assembled = probe.begin(site.io, site.ledger);
+             for (0..plane / lanes) |row| {
+@@ -457,6 +514,8 @@ pub fn Flow(comptime T: type) type {
+             }
+             assembly.seedLimits(context.circuit, context.layout, &flow.stage, flow.x, context.pool);
+             probe.end(restarted, site.io, site.ledger, site.worker, site.query, .step_control, flow.lane_count);
++            var tested: newton.Options = .of(context.accuracy);
++            tested.first_counts = flow.guide != null or flow.ahead;
+             const step: T.Companion = .{ .weights = flow.weights, .jacobian_step = flow.jacobian_step, .history = flow.history };
+             for (0..context.accuracy.itl4) |iteration| {
+                 if (!flow.state.running()) break;
+@@ -472,7 +531,7 @@ pub fn Flow(comptime T: type) type {
+                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, flow.lane_count);
+                 const converged = probe.begin(site.io, site.ledger);
+                 assembly.limitedLanes(context.circuit, context.layout, &flow.stage, flow.state.limited);
+-                newton.accept(&flow.state, unknowns, flow.rhs, system.voltage, .of(context.accuracy), context.pool, context.width);
++                newton.accept(&flow.state, unknowns, flow.rhs, system.voltage, tested, context.pool, context.width);
+                 flow.refuseUnbalanced(context, @intCast(iteration + 1));
+                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, flow.lane_count);
+             }
+diff --git a/src/probe/root.zig b/src/probe/root.zig
+index 3f1da1ab..f81757c5 100644
+--- a/src/probe/root.zig
++++ b/src/probe/root.zig
+@@ -10,6 +10,7 @@
+ //! - `pub const Scope`, `pub const begin`, `pub const end`
+ //! - namespace `ledgers`: both ledger types, for tests of either.
+ 
++pub const tick = @import("tick.zig");
+ const region = @import("region.zig");
+ const scope = @import("scope.zig");
+ 
+diff --git a/src/probe/tick.zig b/src/probe/tick.zig
+new file mode 100644
+index 00000000..42431586
+--- /dev/null
++++ b/src/probe/tick.zig
+@@ -0,0 +1,56 @@
++//! Trial only: instructions of the calling thread and nanoseconds between marks, by name.
++const std = @import("std");
++const linux = std.os.linux;
++var fd: i32 = -1;
++var last: [2]u64 = .{ 0, 0 };
++var names: [64][]const u8 = undefined;
++var sums: [64][2]u64 = @splat(.{ 0, 0 });
++var calls: [64]u32 = @splat(0);
++var used: usize = 0;
++fn now() [2]u64 {
++    if (fd == -1) {
++        var attr: linux.perf_event_attr = std.mem.zeroes(linux.perf_event_attr);
++        attr.type = .HARDWARE;
++        attr.size = @sizeOf(linux.perf_event_attr);
++        attr.config = 1;
++        attr.flags.exclude_kernel = true;
++        attr.flags.exclude_hv = true;
++        fd = @intCast(@as(isize, @bitCast(linux.perf_event_open(&attr, 0, -1, -1, 0))));
++    }
++    var value: u64 = 0;
++    _ = linux.read(fd, std.mem.asBytes(&value), 8);
++    var ts: linux.timespec = undefined;
++    _ = linux.clock_gettime(.MONOTONIC, &ts);
++    return .{ value, @as(u64, @intCast(ts.sec)) * 1_000_000_000 + @as(u64, @intCast(ts.nsec)) };
++}
++/// Whether the environment sets `name` to 1.
++pub fn on(name: [*:0]const u8) bool {
++    const value = std.c.getenv(name) orelse return false;
++    return value[0] == '1';
++}
++pub fn number(name: [*:0]const u8, otherwise: f64) f64 {
++    const value = std.c.getenv(name) orelse return otherwise;
++    return std.fmt.parseFloat(f64, std.mem.span(value)) catch otherwise;
++}
++pub var evaluations: u64 = 0;
++pub fn start() void {
++    last = now();
++}
++pub fn mark(name: []const u8) void {
++    const at = now();
++    const slot = for (names[0..used], 0..) |have, i| {
++        if (std.mem.eql(u8, have, name)) break i;
++    } else blk: {
++        names[used] = name;
++        used += 1;
++        break :blk used - 1;
++    };
++    sums[slot][0] += at[0] - last[0];
++    sums[slot][1] += at[1] - last[1];
++    calls[slot] += 1;
++    last = now();
++}
++pub fn report() void {
++    std.debug.print("EVALS {d}\n", .{evaluations});
++    for (names[0..used], sums[0..used], calls[0..used]) |name, sum, count| std.debug.print("TICK {s:24} {d:5} calls {d:9.2} Minstr {d:8.2} ms\n", .{ name, count, @as(f64, @floatFromInt(sum[0])) / 1e6, @as(f64, @floatFromInt(sum[1])) / 1e6 });
++}
+diff --git a/src/run/root.zig b/src/run/root.zig
+index b8a5efc5..20b5f9fa 100644
+--- a/src/run/root.zig
++++ b/src/run/root.zig
+@@ -418,7 +418,7 @@ const Spine = struct {
+                 };
+                 assert(placed.what.technique == .charge_flux_mna);
+                 // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
+-                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount(), if (A.family == .transient) whole.near() else null, problem.models)) else spine.solo;
++                var team = if (whole_pool) |whole| whole.first(if (A.family == .periodic and @import("probe").tick.on("HB_CREW")) whole.workerCount() else placed.workers(whole.workerCount(), if (A.family == .transient) whole.near() else null, problem.models)) else spine.solo;
+                 var context: Context = .{
+                     .circuit = spine.session.circuit,
+                     .layout = layout,
+diff --git a/src/solver/linear/gmres.zig b/src/solver/linear/gmres.zig
+index 80ae1e99..abeae6ce 100644
+--- a/src/solver/linear/gmres.zig
++++ b/src/solver/linear/gmres.zig
+@@ -40,6 +40,50 @@ const exec = @import("exec");
+ const groups = @import("../groups.zig");
+ const laneIndex = core.lanes.laneIndex;
+ 
++/// Entries of a vector a worker takes at once: 32 KB.
++const block = 4096;
++
++/// `w -= h v`, then the sum of `w u` over each block, the blocks added in order; one lane.
++fn sweep(pool: *exec.Pool, w: []f64, h: f64, v: []const f64, u: []const f64, parts: []f64) f64 {
++    const Shared = struct { w: []f64, h: f64, v: []const f64, u: []const f64, parts: []f64 };
++    const shared: Shared = .{ .w = w, .h = h, .v = v, .u = u, .parts = parts };
++    const blocks = @divCeil(w.len, block);
++    pool.run(@intCast(blocks), &shared, struct {
++        fn one(given: *const Shared, index: u32, _: u32) void {
++            const from = @as(usize, index) * block;
++            const end = @min(from + block, given.w.len);
++            const F = core.lanes.Lanes(f64, 8);
++            var sum = F.splat(0);
++            var at = from;
++            while (at + 8 <= end) : (at += 8) {
++                const value = if (given.h == 0) F.load(given.w, at) else F.load(given.w, at) - F.splat(given.h) * F.load(given.v, at);
++                if (given.h != 0) F.store(given.w, at, value);
++                sum += value * (if (given.u.ptr == given.w.ptr) value else F.load(given.u, at));
++            }
++            var rest = @reduce(.Add, sum);
++            while (at < end) : (at += 1) {
++                given.w[at] -= given.h * given.v[at];
++                rest += given.w[at] * given.u[at];
++            }
++            given.parts[index] = rest;
++        }
++    }.one);
++    var sum: f64 = 0;
++    for (parts[0..blocks]) |part| sum += part;
++    return sum;
++}
++
++/// `out = in share` in blocks.
++fn scale(pool: *exec.Pool, in: []const f64, share: f64, out: []f64) void {
++    const Shared = struct { in: []const f64, share: f64, out: []f64 };
++    pool.run(@intCast(@divCeil(in.len, block)), &Shared{ .in = in, .share = share, .out = out }, struct {
++        fn one(given: *const Shared, index: u32, _: u32) void {
++            const from = @as(usize, index) * block;
++            for (given.in[from..@min(from + block, given.in.len)], given.out[from..@min(from + block, given.in.len)]) |value, *to| to.* = value * given.share;
++        }
++    }.one);
++}
++
+ /// The Krylov workspace of one lane batch: per lane `depth + 1` basis
+ /// vectors and `depth` directions of `n` entries (lanes adjacent, vector
+ /// `k` at entries `k n .. (k + 1) n`), the rotated Hessenberg matrix
+@@ -65,6 +109,9 @@ pub const Space = struct {
+     steps: []u16,
+     active: []bool,
+     converged: []bool,
++    /// Trial: one lane in blocks over the pool, and the blocks' sums.
++    crewed: bool = false,
++    parts: [4096]f64 = undefined,
+ 
+     /// Allocates the workspace of `lane_count` lanes of `n` unknowns for
+     /// `depth` steps. Caller owns the result and must `deinit` it with `gpa`.
+@@ -139,6 +186,15 @@ pub const Space = struct {
+     pub fn start(space: *Space, scaled: []const f64, pool: *exec.Pool, width: exec.Width) void {
+         assert(scaled.len == @as(usize, space.n) * space.lane_count);
+         @memset(space.steps, 0);
++        if (space.crewed) {
++            const beta = @sqrt(sweep(pool, @constCast(scaled), 0, scaled, scaled, &space.parts));
++            scale(pool, scaled, 1 / beta, space.vector(0));
++            space.rotated[0] = beta;
++            space.estimate[0] = beta;
++            space.converged[0] = beta <= 1;
++            space.active[0] = std.math.isFinite(beta) and beta > 1;
++            return;
++        }
+         const Context = struct { space: *Space, scaled: []const f64 };
+         groups.run(pool, width, space.lane_count, &Context{ .space = space, .scaled = scaled }, struct {
+             fn group(comptime F: type, context: *const Context, first: usize) void {
+@@ -175,6 +231,22 @@ pub const Space = struct {
+     pub fn arnoldi(space: *Space, j: u16, image: []f64, pool: *exec.Pool, width: exec.Width) void {
+         assert(j < space.depth);
+         assert(image.len == @as(usize, space.n) * space.lane_count);
++        if (space.crewed) {
++            const m: usize = space.depth;
++            // The last subtraction goes with the next sum: a meeting a vector.
++            var h: f64 = 0;
++            var behind: []const f64 = image;
++            for (0..@as(usize, j) + 1) |i| {
++                h = sweep(pool, image, h, behind, space.vector(i), &space.parts);
++                space.hessenberg[i * m + j] = h;
++                behind = space.vector(i);
++            }
++            const norm = @sqrt(sweep(pool, image, h, behind, image, &space.parts));
++            space.hessenberg[(@as(usize, j) + 1) * m + j] = norm;
++            scale(pool, image, 1 / norm, space.vector(@as(usize, j) + 1));
++            if (space.active[0]) rotate(space, j, 0);
++            return;
++        }
+         const Context = struct { space: *Space, image: []f64, j: u16 };
+         groups.run(pool, width, space.lane_count, &Context{ .space = space, .image = image, .j = j }, struct {
+             fn group(comptime F: type, context: *const Context, first: usize) void {
+@@ -223,6 +295,20 @@ pub const Space = struct {
+         assert(x.len == @as(usize, space.n) * space.lane_count);
+         assert(!space.running());
+         for (0..space.lane_count) |lane| solveTriangle(space, lane);
++        if (space.crewed) {
++            const Shared = struct { space: *Space, x: []f64 };
++            pool.run(@intCast(@divCeil(x.len, block)), &Shared{ .space = space, .x = x }, struct {
++                fn one(given: *const Shared, index: u32, _: u32) void {
++                    const from = @as(usize, index) * block;
++                    const end = @min(from + block, given.x.len);
++                    @memset(given.x[from..end], 0);
++                    for (0..given.space.steps[0]) |k| for (given.x[from..end], given.space.direction(k)[from..end]) |*sum, value| {
++                        sum.* += given.space.coefficients[k] * value;
++                    };
++                }
++            }.one);
++            return;
++        }
+         const Context = struct { space: *Space, x: []f64 };
+         groups.run(pool, width, space.lane_count, &Context{ .space = space, .x = x }, struct {
+             fn group(comptime F: type, context: *const Context, first: usize) void {

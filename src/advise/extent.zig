@@ -64,7 +64,11 @@ pub fn fingerprint(circuit: *const Circuit, extent: forecast.Extent) u64 {
     for (circuit.batches) |batch| {
         add(&state, batch.kind);
         add(&state, batch.terminals);
-        add(&state, batch.card);
+        for (batch.parts) |part| {
+            add(&state, part.card);
+            add(&state, part.moved.which);
+            add(&state, part.moved.words);
+        }
         add(&state, batch.values);
     }
     add(&state, @as(u8, @backingInt(@as(forecast.Kind, extent))));
