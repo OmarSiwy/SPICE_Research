@@ -14,7 +14,9 @@
 //! Shooting's start is the row's operating point or given unknowns;
 //! harmonic balance starts a driven circuit at that point in every sample
 //! and an oscillator at one period of the flow from it. Each lane is
-//! decided on its own, so its bytes are its run alone.
+//! decided on its own, so its bytes are its run alone. A period found is
+//! told where its own run in time does not keep it (harmonic balance, P15)
+//! and where a small push of it grows (both, `periodic.lasting`, P25).
 //! Cites: circuit-sim-by-hand `analyses/07-harmonic-balance.md` and
 //! `08-shooting-pss-and-oscillators.md`; build brief 3 (the incumbent's
 //! "shooting or harmonic balance for periodic steady state") and decision
