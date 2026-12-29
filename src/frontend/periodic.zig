@@ -429,18 +429,28 @@ fn harmonicsOf(arena: Allocator, result: Result, given: u16) Allocator.Error!Res
     const varnames = try arena.dupe([]const u8, result.varnames);
     varnames[0] = "frequency";
     const data = try arena.alloc(f64, 2 * rows * stride);
-    @memset(data, 0);
+    const F = core.lanes.Lanes(f64, 4);
+    const sums = try arena.alloc(f64, 2 * stride);
+    const re, const im = .{ sums[0..stride], sums[stride..] };
     for (0..rows) |harmonic| {
         const into = data[2 * harmonic * stride ..][0 .. 2 * stride];
+        @memset(sums, 0);
         for (0..samples) |sample| {
             const turn = 2 * std.math.pi * @as(f64, @floatFromInt(harmonic * sample % samples)) / @as(f64, @floatFromInt(samples));
-            for (result.data[sample * stride ..][1..stride], 1..) |value, column| {
-                into[2 * column] += value * @cos(turn);
-                into[2 * column + 1] -= value * @sin(turn);
+            const cosine, const sine = .{ @cos(turn), @sin(turn) };
+            const wave = result.data[sample * stride ..][0..stride];
+            var column: usize = 0;
+            while (column + F.width <= stride) : (column += F.width) {
+                F.store(re, column, F.load(re, column) + F.load(wave, column) * F.splat(cosine));
+                F.store(im, column, F.load(im, column) - F.load(wave, column) * F.splat(sine));
+            }
+            for (wave[column..], re[column..], im[column..]) |value, *x, *y| {
+                x.* += value * cosine;
+                y.* -= value * sine;
             }
         }
         const share = @as(f64, if (harmonic == 0) 1 else 2) / @as(f64, @floatFromInt(samples));
-        for (into) |*value| value.* *= share;
+        for (re, im, 0..) |x, y, column| into[2 * column ..][0..2].* = .{ x * share, y * share };
         into[0..2].* = .{ @as(f64, @floatFromInt(harmonic)) / period, 0 };
     }
     return .{ .plotname = "Harmonic Balance", .varnames = varnames, .is_complex = true, .npoints = rows, .data = data };

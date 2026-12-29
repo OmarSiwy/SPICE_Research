@@ -83,9 +83,12 @@ pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocato
     const names = try arena.alloc([]const u8, columns.len);
     const data = try arena.alloc(f64, result.npoints * names.len * each);
     for (names, columns) |*name, at| name.* = result.varnames[at];
-    for (0..result.npoints) |point| for (columns, 0..) |at, into| {
-        @memcpy(data[(point * names.len + into) * each ..][0..each], result.data[point * stride + at * each ..][0..each]);
-    };
+    switch (each) {
+        inline 1, 2 => |numbers| for (0..result.npoints) |point| for (columns, 0..) |at, into| {
+            data[(point * names.len + into) * numbers ..][0..numbers].* = result.data[point * stride + at * numbers ..][0..numbers].*;
+        },
+        else => unreachable,
+    }
     var copy = result;
     copy.varnames = names;
     copy.data = data;
