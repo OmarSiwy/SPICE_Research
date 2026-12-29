@@ -38,7 +38,7 @@ Seconds: the median, in brackets the least and the most of the turns that count;
 
 **What the command chooses by itself is not always its best.** On `logic_10k`, `drawn_10k`, `drawn_10k_2ns`, `pll_settled`, `pll` the command as typed is slower than with `threads=4`. The three of 10,000 transistors were given eight cores, `pll_settled` and `pll` four; why was not looked into.
 
-**`layout_rw`, 162,890 extracted transistors over 19.4 ns, was not timed in turns with ngspice.** ngspice's side is a run of its own, once, on one core beside other work, on the afternoon of 27 December: 7,795 s as it comes, 8,208 s with `bypass=1`. Ours takes 195.5 s on one core, 140.9 on four and 131.9 as typed. On one core that is 39.9 times; on more there is no ratio, for ngspice never ran it on four threads. The ratio is of a run beside other work and likely too high, by how much is not known; the one example we have is `asap7_1000`, which took ngspice 5.30 s that afternoon and 4.54 in the night, 17% more.
+**`layout_rw`, 162,890 extracted transistors over 19.4 ns, was not timed in turns with ngspice.** ngspice's side is a run of its own, once, on one core, in the night of 29 December, with other work on 1.9 of the sixteen: 5,171 s as it comes. Ours takes 195.5 s on one core, 140.9 on four and 131.9 as typed. On one core that is 26.4 times; on more there is no ratio, for ngspice never ran it on four threads. That is likely still too high, by how much is not known: our own run took 279.8 s just before ngspice's and 204.0 just after it, 195.5 on the quiet machine. A first run, on the afternoon of 27 December beside far more work, took 7,795 s, and 8,208 with `bypass=1`; what we quoted from it until 29 December, 39.9 times, was half too high.
 
 ## 2. All circuits
 

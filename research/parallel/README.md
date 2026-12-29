@@ -97,8 +97,8 @@ Instructions a run (`logs/counts.txt`, one thread, tree 67e62320), and the floor
 
 - **The window on 16 cores: dead at today's prices.** Its work on one core is 1.7 (`ring_100`), 2.0, 2.3, 2.6 to 3.4 (M), 2.9 (L), 4.8 (`logic_10k`) times the loop's
   (`logs/window-work.txt`), for replay went into the loop. `kill_line.py` on this loaded machine: at W 16 it takes the loop's place on none of eight
-  circuits, 0.60 to 1.02 of the loop at its best; at W 8 0.80 to 1.12 (`logs/window-loaded.txt`; load 19 to 22, so an indication). A quiet run,
-  `timed.sh all`, 30 seconds, no rented machine, would make it final; `real_cores.sh` need not be run for it.
+  circuits, 0.60 to 1.02 of the loop at its best; at W 8 0.80 to 1.12 (`logs/window-loaded.txt`; load 19 to 22, so an indication). Alone
+  (29 December, `logs/window-alone.txt`): 1.33 to 1.53 at 100 transistors, 0.52 to 0.86 at 1,000, one circuit of eight at the line of 1.5 for four. Final.
 - **Stages in parallel** (Radau by its diagonal form, peer methods, PIRK; [van der Houwen and Sommeijer 1990](https://doi.org/10.1016/0377-0427(90)90200-J),
   [Schmitt and Weiner 2004](https://doi.org/10.1137/S0036142902411057)): closed by arithmetic. Such a method keeps the deck's longest step, 200 of them
   on `logic_1k` and 1,000 on L, and needs two rounds a step at least: 400 and 2,000, where the window has 124 and 326. The corners alone, 66 on
