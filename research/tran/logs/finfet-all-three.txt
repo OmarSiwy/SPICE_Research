@@ -1,0 +1,13 @@
+asap7_500              A    427.81 ms  B    118.49 ms  B/A 0.278 (0.272 to 0.284)  BYTES DIFFER
+                       A's copy over A 0.996
+asap7_2000             A   1699.78 ms  B    459.27 ms  B/A 0.269 (0.256 to 0.276)  BYTES DIFFER
+                       A's copy over A 1.008: NOT WITHIN 0.005 OF ONE, so a line of a hundredth is not decided
+fin_logic_1k           A   1060.89 ms  B    407.67 ms  B/A 0.382 (0.363 to 0.391)  BYTES DIFFER
+                       A's copy over A 1.007: NOT WITHIN 0.005 OF ONE, so a line of a hundredth is not decided
+fin_ring_1k            A    729.13 ms  B    270.97 ms  B/A 0.370 (0.366 to 0.433)  BYTES DIFFER
+                       A's copy over A 1.003
+fin_sram_1k            A    307.65 ms  B    120.24 ms  B/A 0.396 (0.388 to 0.427)  BYTES DIFFER
+                       A's copy over A 0.973: NOT WITHIN 0.005 OF ONE, so a line of a hundredth is not decided
+fin_sampler_1k         A    524.78 ms  B    235.66 ms  B/A 0.451 (0.411 to 0.467)  BYTES DIFFER
+                       A's copy over A 0.997
+geometric mean         B/A 0.352, 1 worker(s) on 4-7

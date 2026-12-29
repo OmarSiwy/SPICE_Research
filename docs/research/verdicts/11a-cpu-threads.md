@@ -20,6 +20,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### adm-awake Admit threads by awake devices, not by circuit size: OPEN
 
+**2026-12-28, in the core, ALONE: prototype first.** Circuits of 10,000 transistors all get eight workers here. Over four that is 0.70 of the loop with 80% awake, 0.91 on rings (30%), 1.03 on a memory (40%), 1.14 on a chain (1%), 1.24 on logic (12%). The better count of the two would take 0.93 of today's time on the mean of the five. Only the evaluation gains past one third-level cache. Dead over 0.96 with a rule that reads the awake of the steps before. [threads](../../../research/tran/logs/threads-2.txt)
+
 **2026-12-22, campaign, both paths.** Waits for run 5 of PRIORITY.md. Skipping is taken now (ce-budget), so the pending list is what candidate A shares out, and the threshold in awake devices is that run's first question. Kill as written: under 1.5x at 8 workers on 100 awake devices.
 
 - **What it is.** Start workers when the pending list's work exceeds the barriers' cost. Work an iteration = pending count x 80 ns + rows x their cost. Use p workers only while work / p is several times the barrier.

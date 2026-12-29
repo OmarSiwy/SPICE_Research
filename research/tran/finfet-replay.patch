@@ -1,0 +1,29 @@
+diff --color -ruN /tmp/claude-1000/-home-omare-Documents-Projects-Ongoing-SPICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad/research-tran/clean/src/device/assembly/kept_shape.zig src/device/assembly/kept_shape.zig
+--- /tmp/claude-1000/-home-omare-Documents-Projects-Ongoing-SPICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad/research-tran/clean/src/device/assembly/kept_shape.zig	2026-12-28 17:23:32.000000000 -0500
++++ src/device/assembly/kept_shape.zig	2026-12-28 18:17:24.989429580 -0500
+@@ -88,7 +88,8 @@
+         if (shape.node_count > 0) for ([2]*const [sides_max][sides_max]u8{ &shape.conductance, &shape.capacitance }, [2]*const [sides_max]u8{ &shape.current, &shape.charge }) |plane, outputs| {
+             for (plane, outputs) |partials, output| if (output == absent and !std.mem.allEqual(u8, &partials, absent)) return false;
+         };
+-        return record.limits and std.mem.startsWith(u8, std.mem.span(record.name), "bsim4va");
++        const model = std.mem.span(record.name);
++        return (record.limits and std.mem.startsWith(u8, model, "bsim4va")) or (shape.node_count == 0 and std.mem.startsWith(u8, model, "bsimcmg_"));
+     }
+ 
+     /// Its directions: the terminals' and its inner nodes'.
+diff --color -ruN /tmp/claude-1000/-home-omare-Documents-Projects-Ongoing-SPICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad/research-tran/clean/src/device/assembly/replay.zig src/device/assembly/replay.zig
+--- /tmp/claude-1000/-home-omare-Documents-Projects-Ongoing-SPICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad/research-tran/clean/src/device/assembly/replay.zig	2026-12-28 17:23:32.000000000 -0500
++++ src/device/assembly/replay.zig	2026-12-28 18:17:24.990258603 -0500
+@@ -368,7 +368,11 @@
+         }
+         for (0..record.field_count) |field| elements.take(pointers[2 * n + field], stage.field(task.offsets, @intCast(field)));
+         const width: u32 = task.width.lanes();
+-        entries.limit(&.{ .inputs = @ptrCast(pointers.ptr), .outputs = pointers[n..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.at.len, .width = width });
++        if (record.limits) {
++            entries.limit(&.{ .inputs = @ptrCast(pointers.ptr), .outputs = pointers[n..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.at.len, .width = width });
++        } else {
++            for (0..n) |at| @memcpy(pointers[n + at][0..elements.at.len], pointers[at][0..elements.at.len]);
++        }
+         entries.linearize(&.{ .inputs = @ptrCast(pointers[n..].ptr), .outputs = pointers[outputs..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.at.len, .width = width });
+         if (task.closed()) |transistors| transistors.keep(reads == .blocks, elements.at, pointers[0..n], pointers[n..][0..n], pointers[outputs..]) else task.keep(reads, elements, made);
+         for (0..n) |at| elements.give(task.unknown(stage.limited, at), pointers[n + at]);

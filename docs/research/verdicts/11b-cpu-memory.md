@@ -42,6 +42,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### pf-read Prefetch in the gather and the pull: DISCARDED
 
+**2026-12-28, at 100,000 transistors, which this page had not covered: stays out.** The pull fetching the cells of 2 to 16 groups ahead, the same bytes: at best 1.03 of the cycles on logic, 0.94 on memory, 1.00 on rings, 0.93 asked on the mean. It waits for the length of its tables, not for scattered cells. [tran](../../../research/tran/KILL.md)
+
 **2026-12-22, campaign, both paths.** On a card: cannot exist there: a card has no software prefetch; its answer to a slow read is another thread.
 
 - **What it is.** Fetch solution entries or staged cells ahead through the index list. 16 to 128 entries ahead.
@@ -361,3 +363,11 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Lesson.** The run of a test caught a real fault in it: the first piece of a new block lay at another place than the same piece in the next run, so an equal run asked the system for memory again. A memory that promises the same addresses needs one rule for a piece's place.
 - **What would improve or reopen it.** Conflict misses seen by name.
 - **Evidence.** 1.012 and 0.988 (15 pairs each) beside huge pages alone. [log](../../../research/memory/logs/zen2.txt)
+
+### replay-tiles Looking and evaluating a tile at a time: DISCARDED (its line missed)
+
+- **What it is.** Replay looks at every transistor and then evaluates the awake ones. At 100,000 the second walk was thought to find its columns gone; so both walks go tile by tile.
+- **Why closed.** 0.993, 0.976 and 0.850 on logic, memory and rings of 100,000, mean 0.94 where 0.90 was asked; nothing at 10,000. On logic not one fetch from memory is saved: there the pull fetches 43% of all, on rings the packs' columns 42%.
+- **Lesson.** The bound gave every pass its speed at 10,000 and called the difference the second walk's. Fetches by function, counted first, would have said which pass on which circuit.
+- **What would improve or reopen it.** The whole step by tiles, pull and step control too, if 100,000 transistors in one circuit are a target; or fewer bytes in the pull's tables.
+- **Evidence.** measured. [README](../../../research/tran/README.md), [lines](../../../research/tran/KILL.md), `logs/tiles-2.txt`, `logs/memory-by-function.txt`.

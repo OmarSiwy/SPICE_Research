@@ -1,0 +1,7 @@
+asap7_500: 2670 1122 2079 944 bsimcmg_asap7_n bsimcmg_asap7_p 
+asap7_2000: 10658 4457 8294 3745 bsimcmg_asap7_n bsimcmg_asap7_p 
+fin_logic_1k: 7303 3953 5999 3541 bsimcmg_asap7_n bsimcmg_asap7_p 
+fin_ring_1k: 4613 2515 3610 2133 bsimcmg_asap7_n bsimcmg_asap7_p 
+fin_sram_1k: 1998 1191 1584 1019 bsimcmg_asap7_n bsimcmg_asap7_p 
+fin_sampler_1k: 3487 2149 2786 1828 bsimcmg_asap7_n bsimcmg_asap7_p 
+fin_logic_10k: 50738 42761 47014 41109 bsimcmg_asap7_n bsimcmg_asap7_p 
