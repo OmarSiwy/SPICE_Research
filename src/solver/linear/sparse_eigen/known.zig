@@ -27,8 +27,9 @@ const Allocator = std.mem.Allocator;
 const exec = @import("exec");
 const window = @import("window.zig");
 
-/// Nearer than this share of their size, two roots are of one group; and as far as that groups are joined that cannot be counted alone.
+/// Nearer than this share of their size, two roots are of one group.
 pub const same = 1e-10;
+/// As far as this share groups are joined that cannot be counted alone; as far as `doubt` where no look has helped.
 pub const blur_max = 1e-6;
 /// A root whose bound is more than this share of it is in doubt.
 pub const doubt = 1e-3;
@@ -99,10 +100,11 @@ pub const Known = struct {
             own.* = @intCast(k);
             widest = @max(widest, 10 * value.off);
         }
+        for (known.blurs.items) |blur| widest = @max(widest, 2 * blur.radius);
         for (values, 0..) |value, k| for (values[k + 1 ..], k + 1..) |other, l| {
             const apart = along(other.s) - along(value.s);
             const link = @max(same * value.s.magnitude(), @min(10 * @max(value.off, other.off), 3 * doubt * value.s.magnitude()));
-            if (apart > @max(blur_max * value.s.magnitude(), widest)) break;
+            if (apart > @max(same * value.s.magnitude(), widest)) break;
             if (other.s.sub(value.s).magnitude() > link and !known.isBlurred(value.s, other.s)) continue;
             const p, const q = .{ leaderOf(leader, @intCast(k)), leaderOf(leader, @intCast(l)) };
             leader[@max(p, q)] = @min(p, q);

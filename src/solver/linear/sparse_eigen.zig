@@ -273,9 +273,10 @@ const Search = struct {
             } else {
                 group.count = @floatFromInt(group.mass);
                 looks.value_ptr.* += 1;
-                // The nearest one whole, or nothing is joined.
+                // The nearest one whole, or nothing is joined: a hair away at first, and as far as makes no doubt where no look has helped.
                 const wider = 1.01 * own.behind + same * group.center.magnitude();
-                if (!is_whole and looks.value_ptr.* > looks_max and wider <= finding.blur_max * group.center.magnitude()) {
+                const blur: f64 = if (looks.value_ptr.* > 2 * looks_max) finding.doubt else finding.blur_max;
+                if (!is_whole and looks.value_ptr.* > looks_max and wider <= blur * group.center.magnitude()) {
                     try search.known.blurs.append(search.arena, .{ .center = group.center, .radius = wider });
                     joined = true;
                 } else if (search.picks.items.len < abreast) search.picks.appendAssumeCapacity(.{ .at = if (group.center.im < reach) .init(group.center.re, 0) else group.center, .reach = reach });
