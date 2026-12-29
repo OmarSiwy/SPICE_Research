@@ -19,6 +19,7 @@
 //! - `pub const Pencil = struct`: the matrices, by column.
 //! - `pub const Settings = struct`: how many, nearest what.
 //! - `pub const Error`: why no eigenvalues came out.
+//! - `pub const Found`: the eigenvalues, and how many are missing.
 //! - `pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.Pool, width: exec.Width) Error![]dense_eigen.Root`
 
 const std = @import("std");

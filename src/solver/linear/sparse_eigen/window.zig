@@ -29,10 +29,9 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
-const sparse_lu = @import("sparse_lu/root.zig");
-const dense_eigen = @import("dense_eigen.zig");
+const sparse_lu = @import("../sparse_lu/root.zig");
+const dense_eigen = @import("../dense_eigen.zig");
 const laneIndex = core.lanes.laneIndex;
-const Complex = std.math.Complex(f64);
 
 /// `A + s B` on one pattern, its rows and columns scaled so that a unit of every unknown holds about as much charge.
 pub const Pencil = struct {
@@ -70,6 +69,7 @@ pub const Error = Allocator.Error || error{
     NoConvergence,
 };
 
+const Complex = std.math.Complex(f64);
 const Eight = @Vector(8, f64);
 
 /// A value this many times farther than the nearest may be infinity's: a chain of two comes out of rounding at 1.5e-8.
