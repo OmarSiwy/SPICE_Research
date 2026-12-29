@@ -78,12 +78,12 @@ def period_of(plots):
     return None
 
 
-def parts(program, deck, found, growth=0.0):
+def parts(program, deck, found, growth=0.0, cycles=600):
     """How far a transient begun at the point found and pushed ends from the period found, and where."""
     values, volts, period = found
     node = next(n for n in ("x", "a", "q", "n0", "o", "c1", "p", "m") if re.search(rf"(?m)^[rcmb]\w* .*\b{n}\b", deck))
     bare = re.sub(r"(?mi)^\.ic.*\n", "", deck)
-    cycles = int(min(max(600, 12 / growth if growth > 0 else 0), 6000))
+    cycles = int(min(max(cycles, 12 / growth if growth > 0 else 0), 6000))
     for window in (1e-6 * period, 1e-3 * period, None):
         span, step = (window, window / 1e4) if window else (cycles * period, period / 1000)
         first = 0 if window else (cycles - 2) * period
@@ -174,6 +174,9 @@ def judged(program, deck, card):
     growth = 0.0 if not push else np.log(1e6) if push[2].startswith("over") else np.log(float(push[2]))
     try:
         off, where = parts(program, deck, found, growth)
+        if off is not None and off > PARTED and growth == 0:
+            # What comes back slowly, behind stages that make much of it, is still away after 600 periods.
+            off, where = parts(program, deck, found, growth, 6000)
     except (subprocess.TimeoutExpired, StopIteration) as error:
         off, where = None, repr(error)[:60]
     return growth, off, where, push[0] if push else ""
