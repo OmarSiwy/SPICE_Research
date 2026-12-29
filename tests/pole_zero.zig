@@ -140,24 +140,27 @@ test "every pole and every zero of a line of 500 sections is given, resistors or
     }
 }
 
-test "a pencil made of its roots gives them back: 16 decades of them, pairs, and some many times" {
+test "a pencil made of its roots gives them back: 16 decades of them, pairs, and some many times; and where nobody can count them it says so" {
     // Oracle: the roots are chosen first. `A = L D U`, `B = L E U` with `D + s E` a diagonal of `a + s` and of two by two blocks
     // `[p + s, q; -q, p + s]`, whose roots are `-a` and `-p +- iq`; `L` and `U` have a unit diagonal and one more, so that no block falls out.
-    // The roots ascend in size, so each entry's largest term is its own root's and the smallest keep their digits.
+    // The roots ascend in size, so each entry's largest term is its own root's and the smallest keep their digits. In the last case
+    // twenty blocks `[1, s; 0, 1]` stand behind the roots, which have none: rounding in the products gives them some, too fast to be anybody's.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0x90175);
     const random = prng.random();
-    for ([_]struct { decades: f64, copies: u32 }{ .{ .decades = 4, .copies = 1 }, .{ .decades = 16, .copies = 1 }, .{ .decades = 8, .copies = 9 } }) |case| {
+    for ([_]struct { decades: f64, copies: u32, chains: u32 = 0 }{ .{ .decades = 4, .copies = 1 }, .{ .decades = 16, .copies = 1 }, .{ .decades = 8, .copies = 9 }, .{ .decades = 8, .copies = 1, .chains = 20 } }) |case| {
         const n = 270;
         var want: [n]Complex = undefined;
         var d: [3][n]f64 = @splat(@splat(0)); // the diagonal of `D`, above it and below
+        const rooted = n - 2 * case.chains;
+        for (rooted..n) |row| d[0][row] = 1;
         var k: usize = 0;
-        while (k < n) {
+        while (k < rooted) {
             const size = std.math.pow(f64, 10, case.decades * @as(f64, @floatFromInt(k)) / n);
-            const pair = random.float(f64) < 0.3 and k + 2 * case.copies <= n;
+            const pair = random.float(f64) < 0.3 and k + 2 * case.copies <= rooted;
             const angle = std.math.pi * random.float(f64) * 0.9;
             for (0..case.copies) |_| {
-                if (k == n) break;
+                if (k == rooted) break;
                 if (!pair) {
                     want[k] = .init(-size, 0);
                     d[0][k] = size;
@@ -190,9 +193,10 @@ test "a pencil made of its roots gives them back: 16 decades of them, pairs, and
                     if (i >= n or j >= n) continue;
                     if (i == j) {
                         sums[0] += l * u * d[0][i];
-                        sums[1] += l * u;
+                        if (i < rooted) sums[1] += l * u;
                     }
                     if (i + 1 == j) sums[0] += l * u * d[1][i];
+                    if (i + 1 == j and i >= rooted and (i - rooted) % 2 == 0) sums[1] += l * u;
                     if (j + 1 == i) sums[0] += l * u * d[2][j];
                 };
                 if (sums[0] == 0 and sums[1] == 0) continue;
@@ -205,6 +209,16 @@ test "a pencil made of its roots gives them back: 16 decades of them, pairs, and
         defer pool.deinit(gpa);
         const found = try pencil.nearest(gpa, .{ .column_starts = columns.items, .rows = rows.items, .a = values[0].items, .b = values[1].items }, .{ .wanted = n, .pivoting = .of(.{}) }, &pool, exec.width_suggested);
         defer gpa.free(found.roots);
+        if (case.chains > 0) {
+            try testing.expectEqual(null, found.counted);
+            try testing.expectEqual(std.math.inf(f64), found.apart.?[1]);
+            for (found.roots) |root| if (!root.doubtful) {
+                var nearest = std.math.inf(f64);
+                for (want[0..rooted]) |s| nearest = @min(nearest, s.sub(root.s).magnitude());
+                try testing.expect(nearest <= 1e-3 * root.s.magnitude());
+            };
+            continue;
+        }
         try testing.expectEqual(n, found.counted);
         try testing.expectEqual(null, found.apart);
         const got = try gpa.alloc(Complex, found.roots.len);
