@@ -20,7 +20,7 @@
 //!     - `pub fn count(shelf: *const Shelf) Made`
 //!     - `pub fn sweeps(shelf: *const Shelf) *Sweeps`
 //!     - `pub fn choose(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, price: ?Price, values: Values, lane: usize, weight: f64, hands: Hands) Allocator.Error!u64`
-//!     - `pub fn own(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, values: Values, lane: usize) Allocator.Error!bool`
+//!     - `pub fn own(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, values: Values, lane: usize, why: enum { tired, failed }) Allocator.Error!bool`
 //!     - `pub fn learn(shelf: *Shelf, used: u32) void`, `pub fn settle(shelf: *Shelf, solved: bool) void`
 
 const std = @import("std");
@@ -49,6 +49,9 @@ pub const Options = struct {
     lean: f64 = 40,
     /// What a factor of a solve's own matrix costs, in directions; 0 makes none.
     renew: u32 = 25,
+    /// The same of one made again on its pattern by its numbers alone, and how often one pattern is used so.
+    refill: u32 = 12,
+    refills_max: u32 = 8,
     /// The most held factors kept.
     most: u32 = 40,
     /// The workers of a lone lane's solves; null for as many as they repay. It moves no bit.
@@ -155,11 +158,11 @@ pub const Shelf = struct {
             // Tired: another of its kind, unless the factor without devices has done as well at this length.
             const kept = shelf.nearest(Held, shelf.held.items, options.same);
             const cheaper = if (kept) |at| shelf.held.items[at].solves > 0 and shelf.held.items[at].mean * @as(f64, @floatFromInt(old.solves)) <= old.spent else false;
-            if (!cheaper and try shelf.own(gpa, structure, options, values, lane)) {
+            if (!cheaper and try shelf.own(gpa, structure, options, values, lane, .tired)) {
                 products = shelf.sweeps().products;
                 return shelf.priced(products);
             }
-            shelf.drop(gpa, index);
+            if (shelf.using == .own) shelf.drop(gpa, index);
         }
         const best = shelf.nearest(Held, shelf.held.items, @max(options.same, options.near));
         if (best) |index| {
@@ -202,14 +205,24 @@ pub const Shelf = struct {
     }
 
     /// Makes a factor of lane `lane`'s own matrix and puts it in use, in the
-    /// place of an earlier solve's where that is what stood there;
-    /// false where a pivot leaves the diagonal, and nothing changes.
+    /// place of an earlier solve's where that is what stood there. One that is only `tired` is made by its numbers alone,
+    /// `refills_max` times between two whole ones. False where a pivot leaves the diagonal: none is then in use.
     /// Errors: `OutOfMemory`.
-    pub fn own(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, values: Values, lane: usize) Allocator.Error!bool {
+    pub fn own(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, values: Values, lane: usize, why: enum { tired, failed }) Allocator.Error!bool {
         const lanes = values.weights.?.len;
+        if (shelf.using == .own) {
+            const old = &shelf.owned.items[shelf.using.own];
+            if (why == .tired and old.refills < options.refills_max and try thinned.refill(gpa, structure, values.jacobian, lane, lanes, &old.sweeps)) {
+                old.* = .{ .weight = shelf.weight, .sweeps = old.sweeps, .spent = @floatFromInt(options.refill), .refills = old.refills + 1 };
+                shelf.made.own += 1;
+                _ = shelf.priced(0);
+                return true;
+            }
+            shelf.drop(gpa, shelf.using.own);
+            shelf.using = .none;
+        }
         var made = try thinned.whole(gpa, structure, values.jacobian, lane, lanes, options.cut) orelse return false;
         errdefer made.deinit(gpa);
-        if (shelf.using == .own) shelf.drop(gpa, shelf.using.own);
         try shelf.owned.append(gpa, .{ .weight = shelf.weight, .sweeps = made, .spent = @floatFromInt(options.renew) });
         shelf.made.own += 1;
         shelf.using = .{ .own = shelf.owned.items.len - 1 };
@@ -303,7 +316,7 @@ const Held = struct { weight: f64, sweeps: Sweeps, mean: f64 = 0, solves: u32 = 
 
 /// A factor of one solve's whole matrix, for steps within a factor of two:
 /// the directions spent since, its own making included.
-const Own = struct { weight: f64, sweeps: Sweeps, spent: f64, solves: u32 = 0, tired: bool = false };
+const Own = struct { weight: f64, sweeps: Sweeps, spent: f64, solves: u32 = 0, tired: bool = false, refills: u32 = 0 };
 
 /// A length of step that leans on another's factor, and the directions that has cost it.
 const Leaning = struct { weight: f64, spent: f64 = 0 };

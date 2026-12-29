@@ -1,0 +1,50 @@
+# KILL.md 9, sides.py with the ground build as the arm replay, sixteen starts a circuit: nine circuits, pushes of 1 uV
+circuit                     cells undecided       a hundredth   ngspice's point           updated            replay   wrong cells of all starts (starts with one)
+lvt_sampler_1k                 37        37             0 (0)             0 (0)             0 (0)             0 (0)
+slvt_sampler_1k                37        37             0 (0)             0 (0)             0 (0)             0 (0)
+hot_v_sram_0v8                 77        77             0 (0)             0 (0)             0 (0)             0 (0)
+slvt_v_sram_0v8                77        77             0 (0)             0 (0)             0 (0)             0 (0)
+lvt_w_sram_1v1                221       221             0 (0)             0 (0)             0 (0)             0 (0)
+hot_w_sram_1v1                221       221             0 (0)             0 (0)             0 (0)             0 (0)
+hot_u_sram_500                 81        81             0 (0)             0 (0)             0 (0)             0 (0)
+hot_sram_1k                   160       160             0 (0)             0 (0)             0 (0)             0 (0)
+fin_u_sram_500                 81        81             0 (0)             0 (0)             0 (0)             0 (0)
+all cells together: shares a hundredth 0.00000, ngspice's point 0.00000, updated 0.00000, replay 0.00000; replay less ngspice's point +0.00000 +- 0.00000: held
+every circuit alike: shares a hundredth 0.00000, ngspice's point 0.00000, updated 0.00000, replay 0.00000; replay less ngspice's point +0.00000 +- 0.00000: held
+
+# the four sense amplifiers, 1 uV
+circuit                     cells undecided       a hundredth   ngspice's point           updated            replay   wrong cells of all starts (starts with one)
+slvt_sense_amp_column        2056      2055             0 (0)             0 (0)             0 (0)             0 (0)
+cold_sense_amp_column        2056      2048             0 (0)             0 (0)             0 (0)             0 (0)
+example_sense_amp_column     2056      2055             0 (0)             0 (0)             0 (0)             0 (0)
+long_sense_amp_column        2056      2055             0 (0)             0 (0)             0 (0)             0 (0)
+all cells together: shares a hundredth 0.00000, ngspice's point 0.00000, updated 0.00000, replay 0.00000; replay less ngspice's point +0.00000 +- 0.00000: held
+every circuit alike: shares a hundredth 0.00000, ngspice's point 0.00000, updated 0.00000, replay 0.00000; replay less ngspice's point +0.00000 +- 0.00000: held
+
+# nine circuits, 1 nV
+circuit                     cells undecided       a hundredth   ngspice's point           updated            replay   wrong cells of all starts (starts with one)
+lvt_sampler_1k                 37        37             0 (0)             0 (0)             0 (0)             0 (0)
+slvt_sampler_1k                37        37             0 (0)             0 (0)             0 (0)             0 (0)
+hot_v_sram_0v8                 77        77             0 (0)             0 (0)             0 (0)             0 (0)
+slvt_v_sram_0v8                77        77             0 (0)             0 (0)             0 (0)             0 (0)
+lvt_w_sram_1v1                221       221             0 (0)             0 (0)             0 (0)             0 (0)
+hot_w_sram_1v1                221       221             0 (0)             0 (0)             0 (0)             0 (0)
+hot_u_sram_500                 81        81             0 (0)             0 (0)             0 (0)             0 (0)
+hot_sram_1k                   160       160             0 (0)             0 (0)             0 (0)             0 (0)
+fin_u_sram_500                 81        81             0 (0)             0 (0)             0 (0)             0 (0)
+all cells together: shares a hundredth 0.00000, ngspice's point 0.00000, updated 0.00000, replay 0.00000; replay less ngspice's point +0.00000 +- 0.00000: held
+every circuit alike: shares a hundredth 0.00000, ngspice's point 0.00000, updated 0.00000, replay 0.00000; replay less ngspice's point +0.00000 +- 0.00000: held
+
+# doubt.py, the ground build as replay: rms and worst in uV
+fin_tran_post_200          | a hundredth: 1.15e-08 1.33e-07 | ngspice's point: 0.245 3.11 | updated: 3.65e-09 3.99e-08 | replay: 0.101 1.24
+cold_tran_post_200         | a hundredth: 3.7e-09 2.66e-08 | ngspice's point: 0.307 3.57 | updated: 5.03e-09 5.77e-08 | replay: 0.185 2.07
+cold_u_sram_500            | a hundredth: 36.1 531 | ngspice's point: 196 2.87e+03 | updated: 31.3 520 | replay: 139 2.18e+03
+hot_v_sram_0v8             | a hundredth: 17.9 169 | ngspice's point: 1.28 21.1 | updated: 5.98 56.5 | replay: 49.3 466
+lvt_tran_post_200          | a hundredth: 2.62e-09 1.91e-08 | ngspice's point: 0.307 4.89 | updated: 1.1e-08 1.41e-07 | replay: 0.112 1.93
+hot_sampler_1k             | a hundredth: 4.55 253 | ngspice's point: 9.38 377 | updated: 2.53 121 | replay: 6.25 329
+nominal_tran_post_200      | a hundredth: 9.26e-09 1.06e-07 | ngspice's point: 0.248 3.14 | updated: 3.54e-09 2.53e-08 | replay: 0.103 1.26
+nominal_t_tank             | a hundredth: 1.35e-09 5.66e-09 | ngspice's point: 0.0114 0.0616 | updated: 1.4e-09 5.33e-09 | replay: 0.0395 0.158
+slvt_t_tank                | a hundredth: 8.7e-10 3.44e-09 | ngspice's point: 0.00246 0.0859 | updated: 7.58e-10 3.33e-09 | replay: 0.0301 0.209
+nominal_sampler_1k         | a hundredth: 10.7 488 | ngspice's point: 7.85 298 | updated: 9.99 489 | replay: 11.5 655
+v_ring_0v6                 | a hundredth: 2.31e-09 4e-08 | ngspice's point: 0.612 3.5 | updated: 0.113 0.731 | replay: 0.109 0.675
+hot_sense_amp_column       | a hundredth: 2.41e+05 7e+05 | ngspice's point: 2.54e+05 4.34e+05 | updated: 2.33e+05 3.75e+05 | replay: 2.44e+05 3.96e+05

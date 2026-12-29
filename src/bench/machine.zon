@@ -141,6 +141,11 @@
             .{ .kernel = "bsimcmg_asap7_n_nominal", .width = .{ .value = .w8, .evidence = .measured } },
             .{ .kernel = "bsimcmg_asap7_p", .width = .{ .value = .w8, .evidence = .measured } },
             .{ .kernel = "bsimcmg_asap7_p_long", .width = .{ .value = .w8, .evidence = .measured } },
+            .{ .kernel = "bsimcmg_asap7_n_flags", .width = .{ .value = .w8, .evidence = .measured } },
+            .{ .kernel = "bsimcmg_asap7_n_cold_flags", .width = .{ .value = .w8, .evidence = .measured } },
+            .{ .kernel = "bsimcmg_asap7_n_nominal_flags", .width = .{ .value = .w8, .evidence = .measured } },
+            .{ .kernel = "bsimcmg_asap7_p_flags", .width = .{ .value = .w8, .evidence = .measured } },
+            .{ .kernel = "bsimcmg_asap7_p_long_flags", .width = .{ .value = .w8, .evidence = .measured } },
         },
     },
 }

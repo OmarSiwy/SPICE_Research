@@ -339,7 +339,7 @@ test "the sliced sweeps and product are the plain loops', bit for bit" {
 }
 
 test "a factor with nothing left out solves its matrix, one with small entries left out nearly" {
-    // Oracle: the residual, recomputed from the matrix by plain loops. Cut at zero both
+    // Oracle: the residual, recomputed from the matrix by plain loops, also of one made again for another matrix on the pattern it has. Cut at zero both
     // factors are exact but for f32; cut at 1e-3 the symmetric one leaves under a tenth and
     // holds fewer entries. A matrix with a negative pivot has no symmetric factor, one with a zero on its diagonal no whole one.
     const gpa = testing.allocator;
@@ -379,6 +379,15 @@ test "a factor with nothing left out solves its matrix, one with small entries l
         (try sweeps.layoutFor(gpa, &structure, &pool, 1)).apply(w, aside);
         for (structure.unknown_of, w[0..n]) |unknown, value| x[unknown] = value;
         try testing.expect(try residual(gpa, pattern, plane, x, b) < bound);
+        if (is_symmetric) continue;
+        grid.stamp(1.3, 0.2, 0, 1, plane);
+        try testing.expect(try thinned.refill(gpa, &structure, plane, 0, 1, &sweeps));
+        for (structure.unknown_of, w[0..n]) |unknown, *value| value.* = @floatCast(b[unknown]);
+        (try sweeps.layoutFor(gpa, &structure, &pool, 1)).apply(w, aside);
+        for (structure.unknown_of, w[0..n]) |unknown, value| x[unknown] = value;
+        try testing.expect(try residual(gpa, pattern, plane, x, b) < bound);
+        plane[structure.diagonal[0]] = 0;
+        try testing.expect(!try thinned.refill(gpa, &structure, plane, 0, 1, &sweeps));
     }
     try testing.expect(entries[1] < entries[0]);
     plane[structure.diagonal[3]] = -1;
@@ -660,7 +669,7 @@ test "a tree holds every row once, each part's own until it meets another's, in 
 test "solves on a cut structure have the same bits for every crew, and are the exact factor's solutions" {
     // Oracle: one worker's bits; the exact factor within the stop. Crews of two, three and
     // four, one that does not divide the parts among them, through a length of its own, one
-    // that leans, a factor of a solve's own matrix, whose sweeps one worker has and whose rows all share.
+    // that leans, a factor of a solve's own matrix, whose sweeps one worker has and whose rows all share, and that one made again on its pattern.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xc3e3);
     var grid: Grid = try .init(gpa, 24, prng.random());
@@ -681,6 +690,9 @@ test "solves on a cut structure have the same bits for every crew, and are the e
         .{ .weights = &.{10}, .drives = &.{0.5} },
         .{ .weights = &.{12}, .drives = &.{1} },
         .{ .weights = &.{12}, .drives = &.{12} },
+        .{ .weights = &.{12}, .drives = &.{16} },
+        .{ .weights = &.{12}, .drives = &.{24} },
+        .{ .weights = &.{12}, .drives = &.{30} },
         .{ .weights = &.{3}, .drives = &.{6} },
         .{ .weights = &.{10}, .drives = &.{2} },
     };
@@ -711,7 +723,8 @@ test "solves on a cut structure have the same bits for every crew, and are the e
         const rhs = try gpa.alloc(f64, n);
         defer gpa.free(rhs);
         var shared_own = false;
-        for (steps, [_][2]u32{ .{ 1, 4 }, .{ 3, 3 }, .{ 2, 1 }, .{ 4, 2 }, .{ 1, 1 } }, 0..) |step, crews, index| {
+        var refilled = false;
+        for (steps, [_][2]u32{ .{ 1, 4 }, .{ 3, 3 }, .{ 2, 1 }, .{ 3, 2 }, .{ 1, 4 }, .{ 2, 3 }, .{ 4, 2 }, .{ 1, 1 } }, 0..) |step, crews, index| {
             grid.stamp(step.weights[0], step.drives[0], 0, 1, plane);
             var random: std.Random.DefaultPrng = .init(77 + index);
             for (rhs) |*value| value.* = step.weights[0] * (random.random().float(f64) - 0.5);
@@ -724,9 +737,10 @@ test "solves on a cut structure have the same bits for every crew, and are the e
             // Every solve had its own number of workers, also behind a factor of its own matrix, where all but the sweeps is shared.
             try testing.expectEqual(crews[1], numeric.lanes[0].crew.size);
             shared_own = shared_own or (numeric.lanes[0].shelf.using == .own and crews[1] > 1);
+            for (numeric.lanes[0].shelf.owned.items) |made| refilled = refilled or made.refills > 0;
             try testing.expectEqualSlices(u64, @ptrCast(one[index * n ..][0..n]), @ptrCast(rhs));
         }
-        try testing.expect(shared_own);
+        try testing.expect(shared_own and refilled);
     }
     // One source in one part after another: what a worker sees of the solve is then nearly nothing for the others.
     var crewed: exec.Pool = try .init(gpa, testing.io, 3);

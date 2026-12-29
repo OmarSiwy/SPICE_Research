@@ -1,4 +1,5 @@
 """The ledger's decks that are one thought repeated: `made(name)` gives the text. What stands in `ledger/` was written by hand."""
+import math
 import os
 import random
 import re
@@ -158,5 +159,18 @@ def unlike_kit(count=1200):
     return "".join(rows) + ".tran 2p 0.15n\n.save v(o5)\n.end\n"
 
 
-MADE = {f"{one.__name__}.cir": one for one in (poles, measured, columns, cards, coils, names, found, vias, switches, lines, network, coupled, plain, called, saved, unlike, unlike_kit)}
+def finfets(unlike=False):
+    """1,000 of ASAP7's in chains of 125 stages; `unlike`: each with its own fins and threshold, as a run with mismatch has them."""
+    kit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tests", "fixtures", "frontend", "asap7_rvt.pm")).read()
+    own = lambda k, kind: f"nfin={3 + 0.7 * math.sin(k * kind):.4f} delvtrand={0.01 * math.cos(3 * k * kind):.5f}" if unlike else "nfin=3"
+    return ("* FinFETs\n.option fold=0\n" + kit + "vdd vdd 0 0.7\nvin n0 0 pulse(0 0.7 50p 20p 20p 400p 1n)\n"
+            + each(500, lambda k: "".join(f"m{sign}{k} n{k} n{0 if k % 125 == 1 else k - 1} {rail} {rail} {sign}mos_rvt l=20n {own(k, kind)}\n" for sign, rail, kind in (("n", "0", 1), ("p", "vdd", 2))) + f"c{k} n{k} 0 0.5f\n")
+            + ".tran 5p 1n\n.save v(n1) v(n63) v(n125) v(n500)\n.end\n")
+
+
+def finfets_unlike():
+    return finfets(True)
+
+
+MADE = {f"{one.__name__}.cir": one for one in (poles, measured, columns, cards, coils, names, found, vias, switches, lines, network, coupled, plain, called, saved, unlike, unlike_kit, finfets, finfets_unlike)}
 MADE |= {"mesh_sweep_cube.txt": lambda: supply_mesh("cube", 8, "bsim4", "dc21"), "mesh_sweep_flat.txt": lambda: supply_mesh("flat", 48, "bsim4", "dc21")}

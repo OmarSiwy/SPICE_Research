@@ -1,0 +1,132 @@
+circuit                            steps | own: today    corners  none      held  | whole: today   corners  none      held  (over today's) | harmonics further, own and whole
+1 fF through 1 mS                     50 | 6.34e-03     0.897     0.897     0.897 | 6.53e-02     0.934     0.934     0.934 |  5 5 5 1 1 1
+1 fF through 1 mS                    100 | 8.30e-03     0.219     0.219     0.220 | 1.83e+00     1.001     1.001     1.001 |  0 0 0 5 5 6
+1 fF through 1 mS                    200 | 2.54e-03     0.642     0.642     0.642 | 1.03e+00     1.001     1.001     1.001 |  0 0 0 6 6 6
+1 pF through 1 mS                     50 | 9.95e-03     0.980     0.980     1.194 | 9.94e-03     0.921     0.921     0.919 |  7 7 9 5 5 5
+1 pF through 1 mS                    100 | 1.66e-03     0.271     0.271     0.350 | 2.81e-03     0.601     0.601     0.586 |  0 0 0 0 0 0
+1 pF through 1 mS                    200 | 5.58e-04     0.225     0.225     0.205 | 7.96e-04     0.544     0.544     0.526 |  1 1 1 2 2 2
+BSIM4 switch on 100f                  50 | 3.95e-03     0.248     0.097     0.643 | 1.10e-03     1.841     1.055     3.023 |  0 0 0 9 9 10
+BSIM4 switch on 100f                 100 | 3.95e-03     0.248     0.097     0.643 | 1.10e-03     1.847     1.058     1.177 |  0 0 0 9 9 10
+BSIM4 switch on 100f                 200 | 4.11e-03     0.289     0.012     0.491 | 5.51e-03     0.920     0.901     0.900 |  0 0 0 8 5 5
+BSIM4 switch on 1p                    50 | 1.91e-03     0.385     0.374     0.551 | 2.14e-03     0.980     1.115     1.893 |  0 0 0 10 10 10
+BSIM4 switch on 1p                   100 | 1.19e-03     0.462     0.548     0.522 | 2.26e-03     1.133     1.264     1.344 |  4 5 5 10 10 10
+BSIM4 switch on 1p                   200 | 1.07e-03     0.399     0.503     0.359 | 1.80e-03     0.971     1.087     1.087 |  4 5 1 10 10 10
+BSIM4 switch on 20f                   50 | 1.07e-03     0.434     0.370     4.158 | 2.82e-03     0.805     0.803     1.645 |  5 5 10 1 1 10
+BSIM4 switch on 20f                  100 | 1.07e-03     0.434     0.369     0.673 | 2.94e-03     0.819     0.817     0.832 |  5 5 5 1 1 5
+BSIM4 switch on 20f                  200 | 9.81e-04     0.511     0.449     0.676 | 7.64e-03     0.941     0.940     0.939 |  9 0 10 10 10 10
+Gilbert cell                          50 | 7.30e-03     0.134     0.134     0.185 | 8.31e-03     0.340     0.340     0.374 |  5 5 18 9 9 24
+Gilbert cell                         100 | 2.12e-03     0.028     0.028     0.026 | 2.37e-03     0.229     0.229     0.226 |  0 0 0 7 7 7
+Gilbert cell                         200 | 5.72e-04     0.006     0.006     0.006 | 6.32e-04     0.205     0.205     0.205 |  0 0 0 4 4 4
+Gilbert cells, 50                     50 | 7.57e-03     0.131     0.131     0.180 | 8.93e-03     0.381     0.381     0.416 |  250 250 900 450 450 1200
+Gilbert cells, 50                    100 | 2.19e-03     0.027     0.027     0.027 | 2.54e-03     0.277     0.277     0.278 |  0 0 0 350 350 350
+Gilbert cells, 50                    200 | 5.93e-04     0.007     0.007     0.006 | 6.73e-04     0.254     0.254     0.254 |  0 0 0 200 200 200
+amplifier 1000, 0.01 V                50 | 1.30e-03     0.006     0.006     0.005 | 1.30e-03     0.034     0.034     0.031 |  0 0 0 0 0 0
+amplifier 1000, 0.01 V               100 | 3.72e-04     0.002     0.002     0.001 | 3.72e-04     0.026     0.026     0.025 |  0 0 0 0 0 0
+amplifier 1000, 0.01 V               200 | 1.00e-04     0.000     0.000     0.000 | 1.01e-04     0.023     0.023     0.023 |  0 0 0 0 0 0
+amplifier 1000, 0.1 V                 50 | 1.85e-03     0.015     0.015     0.011 | 1.90e-03     0.058     0.058     0.058 |  0 0 0 0 0 0
+amplifier 1000, 0.1 V                100 | 5.32e-04     0.004     0.004     0.003 | 5.36e-04     0.040     0.040     0.040 |  0 0 0 0 0 0
+amplifier 1000, 0.1 V                200 | 1.44e-04     0.001     0.001     0.001 | 1.44e-04     0.037     0.037     0.037 |  0 0 0 0 0 0
+amplifier 1000, 0.3 V                 50 | 2.37e-03     0.057     0.057     0.039 | 2.31e-03     0.105     0.105     0.103 |  446 446 0 1066 1066 843
+amplifier 1000, 0.3 V                100 | 6.81e-04     0.010     0.010     0.009 | 6.77e-04     0.069     0.069     0.071 |  0 0 0 0 0 0
+amplifier 1000, 0.3 V                200 | 1.84e-04     0.002     0.002     0.002 | 1.84e-04     0.060     0.060     0.061 |  0 0 0 0 0 0
+amplifier 1000, 0.5 V                 50 | 3.56e-03     0.116     0.116     0.101 | 3.60e-03     0.182     0.182     0.182 |  223 223 223 1503 1503 1503
+amplifier 1000, 0.5 V                100 | 1.03e-03     0.028     0.028     0.021 | 1.00e-03     0.122     0.122     0.119 |  0 0 0 0 0 0
+amplifier 1000, 0.5 V                200 | 2.78e-04     0.006     0.006     0.005 | 2.75e-04     0.097     0.097     0.098 |  0 0 0 0 0 0
+amplifier 10, 0.1 V                   50 | 1.85e-03     0.013     0.013     0.011 | 1.86e-03     0.044     0.044     0.041 |  0 0 0 0 0 0
+amplifier 10, 0.1 V                  100 | 5.32e-04     0.004     0.004     0.003 | 5.36e-04     0.029     0.029     0.029 |  0 0 0 0 0 0
+amplifier 10, 0.1 V                  200 | 1.44e-04     0.001     0.001     0.001 | 1.44e-04     0.026     0.026     0.026 |  0 0 0 0 0 0
+amplifier of 200, unlike              50 | 2.86e-03     0.040     0.040     0.022 | 2.86e-03     0.109     0.109     0.101 |  804 804 0 603 603 402
+amplifier of 200, unlike             100 | 8.23e-04     0.007     0.007     0.005 | 8.45e-04     0.083     0.083     0.082 |  0 0 0 0 0 0
+amplifier of 200, unlike             200 | 2.22e-04     0.001     0.001     0.001 | 2.25e-04     0.071     0.071     0.071 |  0 0 0 0 0 0
+amplifier of 20, 40 wires each        50 | 1.28e-03     0.012     0.012     0.005 | 1.29e-03     0.030     0.030     0.025 |  63 63 0 84 84 42
+amplifier of 20, 40 wires each       100 | 3.68e-04     0.002     0.002     0.001 | 3.68e-04     0.021     0.021     0.021 |  0 0 0 0 0 0
+amplifier of 20, 40 wires each       200 | 9.95e-05     0.000     0.000     0.000 | 9.95e-05     0.019     0.019     0.019 |  0 0 0 0 0 0
+buck                                  50 | 1.67e-02     0.002     0.002     0.004 | 2.44e-02     0.815     0.814     1.108 |  2 2 6 3 2 7
+buck                                 100 | 9.20e-03     0.000     0.000     0.000 | 1.08e-02     0.391     0.391     0.391 |  0 0 2 4 4 6
+buck                                 200 | 1.02e-02     0.000     0.000     0.000 | 1.17e-02     0.655     0.655     0.655 |  1 1 1 3 3 2
+clocked pair                          50 | 4.41e-03     0.319     0.319     0.716 | 5.38e-03     0.582     0.582     0.600 |  7 7 23 12 12 12
+clocked pair                         100 | 1.18e-03     0.082     0.082     0.140 | 1.53e-03     0.461     0.461     0.441 |  5 5 5 4 4 11
+clocked pair                         200 | 3.44e-04     0.028     0.028     0.027 | 4.18e-04     0.369     0.369     0.364 |  5 5 4 6 6 2
+corpus current_driven_rc              50 | 1.31e-03     0.003     0.003     0.003 | 2.59e-03     0.503     0.503     0.503 |  0 0 0 1 1 1
+corpus current_driven_rc             100 | 4.49e-04     0.001     0.001     0.001 | 7.59e-04     0.428     0.428     0.428 |  0 0 0 0 0 0
+corpus current_driven_rc             200 | 2.24e-04     0.000     0.000     0.000 | 2.85e-04     0.285     0.285     0.285 |  0 0 0 0 0 0
+corpus dc_offset                      50 | 1.31e-03     0.008     0.008     0.004 | 1.95e-03     0.339     0.339     0.336 |  0 0 0 1 1 1
+corpus dc_offset                     100 | 4.10e-04     0.001     0.001     0.001 | 5.64e-04     0.289     0.289     0.288 |  0 0 0 0 0 0
+corpus dc_offset                     200 | 1.62e-04     0.000     0.000     0.000 | 1.93e-04     0.210     0.210     0.210 |  0 0 0 0 0 0
+corpus diode_clipper                  50 | 1.50e-03     0.127     0.127     0.039 | 1.54e-03     0.134     0.134     0.115 |  2 2 0 0 0 0
+corpus diode_clipper                 100 | 3.83e-04     0.012     0.012     0.011 | 3.88e-04     0.092     0.092     0.092 |  0 0 0 0 0 0
+corpus diode_clipper                 200 | 1.17e-04     0.002     0.002     0.002 | 1.17e-04     0.076     0.076     0.076 |  0 0 0 0 0 0
+corpus diode_rectifier_rc             50 | 1.44e-03     0.231     0.231     0.179 | 1.38e-03     0.108     0.108     0.275 |  2 2 0 1 1 8
+corpus diode_rectifier_rc            100 | 3.85e-04     0.131     0.131     0.023 | 3.78e-04     0.121     0.121     0.144 |  1 1 0 0 0 1
+corpus diode_rectifier_rc            200 | 1.04e-04     0.055     0.055     0.003 | 1.02e-04     0.121     0.121     0.148 |  0 0 0 0 0 0
+corpus fast_rc                        50 | 1.36e-03     0.012     0.012     0.006 | 1.36e-03     0.015     0.015     0.008 |  0 0 0 0 0 0
+corpus fast_rc                       100 | 3.07e-04     0.002     0.002     0.001 | 3.07e-04     0.005     0.005     0.004 |  0 0 0 0 0 0
+corpus fast_rc                       200 | 3.03e-05     0.001     0.001     0.001 | 3.03e-05     0.009     0.009     0.009 |  0 0 0 0 0 0
+corpus negative_dc                    50 | 1.31e-03     0.008     0.008     0.004 | 1.95e-03     0.339     0.339     0.336 |  0 0 0 1 1 1
+corpus negative_dc                   100 | 4.10e-04     0.001     0.001     0.001 | 5.64e-04     0.289     0.289     0.288 |  0 0 0 0 0 0
+corpus negative_dc                   200 | 1.62e-04     0.000     0.000     0.000 | 1.93e-04     0.210     0.210     0.210 |  0 0 0 0 0 0
+corpus one_harmonic                   50 | 1.29e-03     0.005     0.005     0.003 | 1.93e-03     0.340     0.340     0.339 |  0 0 0 1 1 1
+corpus one_harmonic                  100 | 4.09e-04     0.001     0.001     0.001 | 5.64e-04     0.289     0.289     0.288 |  0 0 0 0 0 0
+corpus one_harmonic                  200 | 1.61e-04     0.000     0.000     0.000 | 1.91e-04     0.212     0.212     0.212 |  0 0 0 0 0 0
+corpus polynomial_2                   50 | 3.18e-03     0.018     0.018     0.011 | 3.30e-03     0.065     0.065     0.062 |  0 0 0 0 0 0
+corpus polynomial_2                  100 | 9.16e-04     0.004     0.004     0.002 | 9.24e-04     0.015     0.015     0.014 |  0 0 0 0 0 0
+corpus polynomial_2                  200 | 2.48e-04     0.001     0.001     0.001 | 2.48e-04     0.003     0.003     0.003 |  0 0 0 0 0 0
+corpus polynomial_3                   50 | 2.66e-03     0.033     0.033     0.023 | 2.93e-03     0.154     0.154     0.144 |  4 4 0 6 6 0
+corpus polynomial_3                  100 | 7.66e-04     0.007     0.007     0.005 | 7.81e-04     0.035     0.035     0.034 |  0 0 0 0 0 0
+corpus polynomial_3                  200 | 2.07e-04     0.002     0.002     0.001 | 2.08e-04     0.008     0.008     0.008 |  0 0 0 0 0 0
+corpus rc                             50 | 1.29e-03     0.005     0.005     0.003 | 1.93e-03     0.340     0.340     0.339 |  0 0 0 1 1 1
+corpus rc                            100 | 4.09e-04     0.001     0.001     0.001 | 5.64e-04     0.289     0.289     0.288 |  0 0 0 0 0 0
+corpus rc                            200 | 1.61e-04     0.000     0.000     0.000 | 1.91e-04     0.212     0.212     0.212 |  0 0 0 0 0 0
+corpus rc_amplitude                   50 | 1.29e-03     0.005     0.005     0.003 | 1.93e-03     0.340     0.340     0.339 |  0 0 0 1 1 1
+corpus rc_amplitude                  100 | 4.09e-04     0.001     0.001     0.001 | 5.64e-04     0.289     0.289     0.288 |  0 0 0 0 0 0
+corpus rc_amplitude                  200 | 1.37e-04     0.000     0.000     0.000 | 1.65e-04     0.245     0.245     0.245 |  0 0 0 0 0 0
+inverters, 40, at 1 GHz               50 | 3.31e-03     0.119     0.119     0.080 | 1.68e-02     0.969     0.969     0.964 |  9 9 9 29 29 30
+inverters, 40, at 1 GHz              100 | 9.67e-04     0.024     0.024     0.018 | 3.78e-03     0.939     0.939     0.937 |  0 0 0 24 24 24
+inverters, 40, at 1 GHz              200 | 2.77e-04     0.005     0.005     0.004 | 1.01e-03     0.925     0.925     0.925 |  0 0 0 19 19 19
+inverters, 6, at 1 GHz                50 | 3.35e-03     0.104     0.104     0.082 | 6.16e-03     0.668     0.668     0.652 |  1 1 1 3 3 2
+inverters, 6, at 1 GHz               100 | 9.64e-04     0.021     0.021     0.018 | 1.60e-03     0.573     0.573     0.569 |  0 0 0 1 1 1
+inverters, 6, at 1 GHz               200 | 2.61e-04     0.005     0.005     0.004 | 4.20e-04     0.539     0.539     0.539 |  0 0 0 0 0 0
+limiter driven at twice the tone      50 | 5.13e+00     0.310     0.310     0.400 | 5.61e-02     1.018     1.018     1.228 |  1 1 0 11 11 10
+limiter driven at twice the tone     100 | 8.00e-01     0.023     0.023     0.482 | 2.90e-02     0.964     0.964     1.047 |  0 0 0 1 1 3
+limiter driven at twice the tone     200 | 1.14e-01     0.236     0.236     0.504 | 1.43e-02     0.939     0.939     1.040 |  0 0 0 2 2 4
+linear                                50 | 1.28e-03     0.009     0.009     0.005 | 1.54e-03     0.326     0.326     0.324 |  0 0 0 0 0 0
+linear                               100 | 3.68e-04     0.001     0.001     0.001 | 4.31e-04     0.289     0.289     0.289 |  0 0 0 0 0 0
+linear                               200 | 9.94e-05     0.000     0.000     0.000 | 1.15e-04     0.270     0.270     0.270 |  0 0 0 0 0 0
+linear, 5 ns of 1 us                  50 | 1.52e+00     0.000     0.000     0.004 | 1.52e+00     0.001     0.001     0.009 |  0 0 10 2 2 10
+linear, 5 ns of 1 us                 100 | 1.52e+00     0.000     0.000     0.001 | 1.52e+00     0.000     0.000     0.002 |  0 0 4 2 2 10
+linear, 5 ns of 1 us                 200 | 1.52e+00     0.000     0.000     0.000 | 1.52e+00     0.001     0.001     0.001 |  0 0 0 5 5 5
+linear, half of 1 us, RC of 10 us     50 | 2.43e-02     0.000     0.000     0.001 | 2.43e-02     0.000     0.000     0.001 |  0 0 0 0 0 0
+linear, half of 1 us, RC of 10 us    100 | 2.43e-02     0.000     0.000     0.000 | 2.43e-02     0.000     0.000     0.001 |  0 0 0 0 0 0
+linear, half of 1 us, RC of 10 us    200 | 2.43e-02     0.000     0.000     0.000 | 2.43e-02     0.000     0.000     0.000 |  0 0 0 0 0 0
+linear, ringing at Q 10               50 | 1.19e-03     0.004     0.004     0.002 | 1.93e-03     0.953     0.953     0.953 |  0 0 0 9 9 9
+linear, ringing at Q 10              100 | 1.05e-03     0.000     0.000     0.000 | 1.19e-03     0.406     0.406     0.406 |  0 0 0 6 6 6
+linear, ringing at Q 10              200 | 1.05e-03     0.000     0.000     0.000 | 1.05e-03     0.111     0.111     0.111 |  0 0 0 6 6 6
+rectifier, slow output                50 | 1.77e-02     0.155     0.155     0.059 | 2.00e-02     0.476     0.476     0.398 |  0 0 0 4 4 3
+rectifier, slow output               100 | 1.64e-02     0.013     0.013     0.004 | 1.63e-02     0.149     0.149     0.141 |  0 0 0 1 1 1
+rectifier, slow output               200 | 1.62e-02     0.000     0.000     0.000 | 1.62e-02     0.030     0.030     0.029 |  0 0 0 0 0 0
+ring mixer                            50 | 2.46e-03     0.186     0.186     0.105 | 2.44e-03     0.191     0.191     0.110 |  10 10 0 12 12 4
+ring mixer                           100 | 6.79e-04     0.022     0.022     0.023 | 6.73e-04     0.039     0.039     0.040 |  3 3 0 2 2 0
+ring mixer                           200 | 1.84e-04     0.005     0.005     0.005 | 1.80e-04     0.030     0.030     0.030 |  0 0 0 0 0 0
+switched capacitor                    50 | 5.54e-03     0.134     0.134     0.091 | 8.05e-03     0.492     0.492     0.480 |  0 0 0 0 0 0
+switched capacitor                   100 | 2.10e-03     0.020     0.020     0.017 | 2.62e-03     0.341     0.341     0.343 |  0 0 0 0 0 0
+switched capacitor                   200 | 1.23e-03     0.002     0.002     0.002 | 1.30e-03     0.166     0.166     0.167 |  0 0 0 0 0 0
+
+geometric mean over kinds, over today's; the worst circuit
+own    corners    50  0.0432  worst 0.980 1 pF through 1 mS       ; worst node's table 1.046 1 pF through 1 mS       ; harmonics further 1846 of 33950
+own    none       50  0.0455  worst 0.980 1 pF through 1 mS       ; worst node's table 1.046 1 pF through 1 mS       ; harmonics further 1846 of 33950
+own    held       50  0.0525  worst 4.158 BSIM4 switch on 20f     ; worst node's table 8.098 BSIM4 switch on 20f     ; harmonics further 1214 of 33507
+whole  corners    50  0.2414  worst 1.841 BSIM4 switch on 100f    ; worst node's table 3.479 BSIM4 switch on 100f    ; harmonics further 3839 of 33951
+whole  none       50  0.2397  worst 1.115 BSIM4 switch on 1p      ; worst node's table 1.994 BSIM4 switch on 100f    ; harmonics further 3838 of 33951
+whole  held       50  0.2624  worst 3.023 BSIM4 switch on 100f    ; worst node's table 5.929 linear, 5 ns of 1 us    ; harmonics further 4151 of 32325
+own    corners   100  0.0078  worst 0.462 BSIM4 switch on 1p      ; worst node's table 1.026 clocked pair            ; harmonics further 18 of 19109
+own    none      100  0.0085  worst 0.548 BSIM4 switch on 1p      ; worst node's table 1.026 clocked pair            ; harmonics further 19 of 19109
+own    held      100  0.0119  worst 0.673 BSIM4 switch on 20f     ; worst node's table 1.312 BSIM4 switch on 20f     ; harmonics further 21 of 19094
+whole  corners   100  0.1589  worst 1.847 BSIM4 switch on 100f    ; worst node's table 3.499 BSIM4 switch on 100f    ; harmonics further 427 of 18941
+whole  none      100  0.1577  worst 1.264 BSIM4 switch on 1p      ; worst node's table 2.005 BSIM4 switch on 100f    ; harmonics further 427 of 18941
+whole  held      100  0.1654  worst 1.344 BSIM4 switch on 1p      ; worst node's table 2.230 BSIM4 switch on 100f    ; harmonics further 451 of 19130
+own    corners   200  0.0026  worst 0.642 1 fF through 1 mS       ; worst node's table 1.085 BSIM4 switch on 20f     ; harmonics further 20 of 14995
+own    none      200  0.0029  worst 0.642 1 fF through 1 mS       ; worst node's table 0.979 BSIM4 switch on 1p      ; harmonics further 12 of 14995
+own    held      200  0.0033  worst 0.676 BSIM4 switch on 20f     ; worst node's table 1.435 BSIM4 switch on 20f     ; harmonics further 17 of 14993
+whole  corners   200  0.1190  worst 1.001 1 fF through 1 mS       ; worst node's table 1.363 BSIM4 switch on 1p      ; harmonics further 281 of 14459
+whole  none      200  0.1192  worst 1.087 BSIM4 switch on 1p      ; worst node's table 1.526 BSIM4 switch on 1p      ; harmonics further 278 of 14459
+whole  held      200  0.1204  worst 1.087 BSIM4 switch on 1p      ; worst node's table 1.526 BSIM4 switch on 1p      ; harmonics further 275 of 14458

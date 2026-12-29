@@ -124,7 +124,8 @@ pub fn windowWidth(cores: u32) u32 {
 /// The spine: the combination, then the placement.
 /// `at` names the field being decided when an error returns.
 fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Features, overrides: Overrides) Error!void {
-    assert(machine_file.flaw(machine) == null);
+    // It compares every two rows: whoever reads a machine file has asked it (`machine.parse`).
+    if (std.debug.runtime_safety) assert(machine_file.flaw(machine) == null);
     assert(features.lanes >= 1);
     assert(features.samples >= 1);
     assert(features.unknowns >= 1);

@@ -22,6 +22,7 @@
 //!     - `pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]core.Result`
 //!     - `pub fn networks(answers: *const Answers, arena: Allocator, results: []const Result) Allocator.Error![]const ports.Network`
 //!     - `pub fn measures(answers: *const Answers, arena: Allocator) Allocator.Error![]const []const core.Measure`
+//!     - `pub fn wholes(answers: *const Answers, arena: Allocator) Allocator.Error![]const Result`
 //!     - `pub fn statuses(answers: *const Answers, arena: Allocator) Allocator.Error![]const Status`
 
 const std = @import("std");
@@ -325,6 +326,13 @@ pub const Answers = struct {
     pub fn measures(answers: *const Answers, arena: Allocator) Allocator.Error![]const []const core.Measure {
         const list = try arena.alloc([]const core.Measure, answers.rows.items.len);
         for (list, answers.rows.items) |*into, row| into.* = row.measures;
+        return list;
+    }
+
+    /// The plots `finish` returns, in their order, with every column that was run: what is measured need not be saved.
+    pub fn wholes(answers: *const Answers, arena: Allocator) Allocator.Error![]const Result {
+        const list = try arena.alloc(Result, answers.rows.items.len);
+        for (list, answers.rows.items) |*into, *row| into.* = row.whole();
         return list;
     }
 
