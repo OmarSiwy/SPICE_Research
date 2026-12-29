@@ -1,5 +1,5 @@
---- build/shapes.zig	2026-12-28 17:16:37.679509475 -0500
-+++ /tmp/claude-1000/-home-omare-Documents-Projects-Ongoing-SPICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad/research-tran/tree-units/build/shapes.zig	2026-12-28 18:17:25.522424988 -0500
+--- a/build/shapes.zig
++++ b/build/shapes.zig
 @@ -52,11 +52,11 @@
      .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
      .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n },

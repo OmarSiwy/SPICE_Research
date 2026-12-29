@@ -1,6 +1,5 @@
-diff --color -ruN /tmp/claude-1000/-home-omare-Documents-Projects-Ongoing-SPICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad/research-tran/clean/src/device/assembly/kept_shape.zig src/device/assembly/kept_shape.zig
---- /tmp/claude-1000/-home-omare-Documents-Projects-Ongoing-SPICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad/research-tran/clean/src/device/assembly/kept_shape.zig	2026-12-28 17:23:32.000000000 -0500
-+++ src/device/assembly/kept_shape.zig	2026-12-28 18:17:24.989429580 -0500
+--- a/src/device/assembly/kept_shape.zig
++++ b/src/device/assembly/kept_shape.zig
 @@ -88,7 +88,8 @@
          if (shape.node_count > 0) for ([2]*const [sides_max][sides_max]u8{ &shape.conductance, &shape.capacitance }, [2]*const [sides_max]u8{ &shape.current, &shape.charge }) |plane, outputs| {
              for (plane, outputs) |partials, output| if (output == absent and !std.mem.allEqual(u8, &partials, absent)) return false;
@@ -11,9 +10,8 @@ diff --color -ruN /tmp/claude-1000/-home-omare-Documents-Projects-Ongoing-SPICE-
      }
  
      /// Its directions: the terminals' and its inner nodes'.
-diff --color -ruN /tmp/claude-1000/-home-omare-Documents-Projects-Ongoing-SPICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad/research-tran/clean/src/device/assembly/replay.zig src/device/assembly/replay.zig
---- /tmp/claude-1000/-home-omare-Documents-Projects-Ongoing-SPICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad/research-tran/clean/src/device/assembly/replay.zig	2026-12-28 17:23:32.000000000 -0500
-+++ src/device/assembly/replay.zig	2026-12-28 18:17:24.990258603 -0500
+--- a/src/device/assembly/replay.zig
++++ b/src/device/assembly/replay.zig
 @@ -368,7 +368,11 @@
          }
          for (0..record.field_count) |field| elements.take(pointers[2 * n + field], stage.field(task.offsets, @intCast(field)));
