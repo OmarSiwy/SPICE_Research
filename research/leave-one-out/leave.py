@@ -32,6 +32,7 @@ ASIDE = {"grid_ac_1k.ac": ("torn",)}  # no piece of the list, and in no pair: th
 # Seconds of the full design on one core and on four, `docs/paper/results.md`: with the instructions of a variant they foretell its time, which the untimed pass, on a crowded machine, does not.
 TOOK = dict(zip(CIRCUITS, ((0.333, 0.155), (5.6, 2.44), (0.52, 0.162), (0.432, 0.139), (0.526, 0.231), (11.3, 7.95), (0.211, 0.111), (0.302, 0.11), (0.606, 0.311), (0.0224, 0.0182), (0.493, 0.178), (0.224, 0.104))))
 CONTROL, CONTROL_TURNS = ("logic_10k", "sram_10k.tran"), 15
+QUICK = 0.9  # seconds
 SAME = 5e-4  # of the instructions: a piece that the circuit does not meet
 TURNS = (5, 25)  # the fewest and the most
 SHARE = 600  # seconds for the singles of one circuit on one count of cores, where the fewest turns leave the choice
@@ -187,6 +188,35 @@ def ratios(lines):
         if variant and None not in ends:
             out.setdefault(variant, []).append((seconds / statistics.mean(ends), ends[1] / ends[0], seconds))
     return out
+
+
+def level(lines):
+    """`ratios` once more without the runs that began on a processor still quick from the one before, found after the run (README, "What the night taught"): on one core a run straight behind one
+    of 0.9 s and more is 5 to 8% quicker. Such a run counts for nothing here, and a variant is held to the full run on its other side where one of the two is such. Circuits that take longer
+    than that themselves run on such a processor throughout, and four cores do not show it."""
+    good, before, out = {}, None, {}
+    for line in lines:
+        if line["seconds"] is not None and final.quiet(line) and line["same"] and not (before and before["turn"] == line["turn"] and before["phase"] == line["phase"] and before["seconds"] >= QUICK):
+            good[line["phase"], line["turn"], line["bracket"], line["variant"]] = line["seconds"]
+        before = line
+    for (phase, turn, at, variant), seconds in good.items():
+        ends = [good[key] for key in ((phase, turn, at + k, "") for k in (0, 1)) if key in good]
+        if variant and ends:
+            out.setdefault(variant, []).append(seconds / statistics.mean(ends))
+    return out
+
+
+def spread(lines):
+    """What the control shows of one circuit on one count of cores: every full run between two others is a variant that leaves nothing out. The furthest from 1 of its medians, a place in the turn each;
+    where a turn has no such place the median of its last full run over its first."""
+    good = {(r["phase"], r["turn"], r["bracket"]): r["seconds"] for r in lines if not r["variant"] and r["seconds"] is not None and final.quiet(r)}
+    out = {}
+    for (phase, turn, at), seconds in good.items():
+        ends = [good.get((phase, turn, at + k)) for k in (-1, 1)]
+        if None not in ends:
+            out.setdefault((phase, at), []).append(seconds / statistics.mean(ends))
+    out = out or {"ends": [good[phase, turn, 1] / good[phase, turn, 0] for phase, turn, at in good if at == 0 and (phase, turn, 1) in good]}
+    return max(abs(statistics.median(of) - 1) for of in out.values())
 
 
 def said(of):
