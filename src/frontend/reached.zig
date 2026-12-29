@@ -324,7 +324,13 @@ pub const Reached = struct {
         other.circuit.arena, other.circuit.adopted, other.circuit.batches, other.circuit.parts = .{ .init(arena), &.{}, batches, exchange.parts };
         if (reached.spots.items.len == 0) return other;
         const coils: []f64 = if (built.coil_batch) |batch| try arena.dupe(f64, circuit.batches[batch].values) else &.{};
-        if (built.coil_batch) |batch| batches[batch].values = coils;
+        if (built.coil_batch) |row| {
+            // Each is a class of its own: those that were equal in the noted circuit may not be so here.
+            const batch = &batches[row];
+            const classes = try arena.alloc(u32, batch.instance_count);
+            for (classes, 0..) |*class, coil| class.* = @intCast(coil);
+            batch.values, batch.class_of, batch.class_count = .{ coils, classes, batch.instance_count };
+        }
         const siemens = try arena.dupe(f64, circuit.resistors.siemens);
         const grounded = try arena.dupe(f64, circuit.grounded_capacitors.farads);
         const coupling = try arena.dupe(f64, circuit.coupling_capacitors.farads);
