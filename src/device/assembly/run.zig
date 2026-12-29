@@ -236,9 +236,9 @@ pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void {
         },
     } else {
         const columns: Pointers = .fill(stage.columns, record, stage.*, offsets, 0, stage.limited, stage.state.committed, 0);
-        var room: [core.circuit.held_words_max]f64 = undefined;
         for (0..count) |element| if (stage.junction_lanes[element % lanes]) {
-            device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = batch.cardOf(@intCast(element / lanes), &room).ptr, .first = element, .end = element + 1 });
+            const part = batch.partOf(@intCast(element / lanes));
+            if (part.moved.which.len > 0) seedHeld(kind, part, &columns, element) else device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = part.card.ptr, .first = element, .end = element + 1 });
         };
     }
 }
@@ -394,6 +394,12 @@ fn flagsOf(stage: *Stage, range: Range, unknown_count: u8) kernel.moved.Flags {
 /// The entry a `linearize` runs: without charges while `stage` asks for a static system.
 fn linearization(entries: *const device.abi.Evaluations, stage: Stage) kernel.library.Entry {
     return if (stage.static) entries.linearize_static else entries.linearize;
+}
+
+/// The library's `seed` of `element`, whose card is held as another's. Apart, so that no other frame has its room.
+noinline fn seedHeld(kind: device.Kind, part: *const Part, columns: *const Pointers, element: usize) void {
+    var room: [core.circuit.held_words_max]f64 = undefined;
+    device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = part.words(&room).ptr, .first = element, .end = element + 1 });
 }
 
 /// Runs one stateful production batch's library `accept` into the pending state plane.

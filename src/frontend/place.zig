@@ -558,11 +558,12 @@ pub fn build(gpa: Allocator, elaborator: *Elaborator) Error!Built {
     const cards = try gpa.alloc(engine.ProductionCard, counts.len);
     defer gpa.free(cards);
     const joining = try joins.of(arena, elaborator.cards.rows.items, counts);
-    var room: [core.circuit.held_words_max]f64 = undefined;
+    const room = try gpa.create([core.circuit.held_words_max]f64);
+    defer gpa.destroy(room);
     for (elaborator.cards.rows.items, counts, joining.of, cards) |*card, count, group, *made| {
         if (count == 0) continue;
         const joint = if (group == outlines.none) null else &joining.groups[group];
-        made.* = try engine.productionCardAmong(&builder, card.model.kind.?, card.whole(&room), try fit(count), if (joint) |own| .{ .joint = &own.joint, .instance_count = own.instances, .held = .{ .card = card.words, .moved = card.moved } } else null);
+        made.* = try engine.productionCardAmong(&builder, card.model.kind.?, card.whole(room), try fit(count), if (joint) |own| .{ .joint = &own.joint, .instance_count = own.instances, .held = .{ .card = card.words, .moved = card.moved } } else null);
     }
     var placer: Placer = .{
         .arena = arena,
@@ -588,7 +589,7 @@ pub fn build(gpa: Allocator, elaborator: *Elaborator) Error!Built {
     const shunt = if (elaborator.shunt == outlines.none) null else opened: {
         const row = &elaborator.cards.rows.items[elaborator.shunt];
         try placer.lists[counts.len + 2].appendNTimes(kept, &.{hidden}, written);
-        break :opened try engine.productionCard(&builder, row.model.kind.?, row.whole(&room), written);
+        break :opened try engine.productionCard(&builder, row.model.kind.?, row.whole(room), written);
     };
     for (0..builder.node_count) |node| {
         if (builder.name_bytes[builder.name_starts[node]] == hidden) continue;

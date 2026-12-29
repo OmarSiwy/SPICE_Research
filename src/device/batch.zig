@@ -331,10 +331,12 @@ pub fn sumsCharge(kind: Kind) bool {
 /// it apart: MOS1 has none until `tox` is given; a MESFET or a JFET of level 2 has none without its two capacitances. In doubt it has.
 pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool {
     if (!sumsCharge(kindOf(batch))) return false;
-    var room: [circuit.held_words_max]f64 = undefined;
+    // Not on the stack: nearly no card is held as another's, and every deck comes by with a stack that is not yet touched so deep.
+    const room = try gpa.create([circuit.held_words_max]f64);
+    defer gpa.destroy(room);
     return for (batch.parts) |part| {
         var alone = batch;
-        alone.card = part.words(&room);
+        alone.card = part.words(room);
         const whole: circuit.Part = .{ .card = alone.card, .batch = part.batch, .first = part.first, .count = part.count };
         alone.parts = (&whole)[0..1];
         if (try chargeOf(gpa, alone)) break true;
@@ -431,8 +433,9 @@ pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: 
     for (outputs, 0..) |*output, at| output.* = out[at * count ..].ptr;
 
     var buffer: [64]u8 = undefined;
-    var room: [circuit.held_words_max]f64 = undefined;
-    const card_of = batch.cardOf(instance, &room);
+    const room = try gpa.create([circuit.held_words_max]f64);
+    defer gpa.destroy(room);
+    const card_of = batch.cardOf(instance, room);
     const merges = vera_map.merges(model, card_of, buffer[0..unknowns]);
     const roots = merges.roots;
     for (roots, 0..) |root, unknown| {

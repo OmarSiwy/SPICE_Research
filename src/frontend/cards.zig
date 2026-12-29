@@ -540,19 +540,18 @@ const Task = struct {
         // The first of the model stands since `prepareFirst`, unless it was refused.
         const first: []f64 = if (task.holds) task.rows[begun.first].words else &.{};
         const may_hold = row != begun.first and first.len == made.len and made.len <= held_words_max;
-        if (may_hold) if (card.joins) |kernel| if (!device.layoutOf(kernel).limits_by_card) {
-            // With their places a quarter more: worth it up to half of the card.
-            var room_of_places: [held_words_max]u16 = undefined;
-            const which = differing(first, made, &room_of_places);
-            if (which.len < made.len / 2) return task.hold(card, first, made, which);
-        };
+        if (may_hold) if (card.joins) |kernel| if (!device.layoutOf(kernel).limits_by_card and task.hold(card, first, made)) return;
         const kept = task.words[task.taken.fetchAdd(made.len, .monotonic)..][0..made.len];
         @memcpy(kept, made);
         card.words = kept;
     }
 
-    /// Keeps of `made` the words at `which`, where `first` has others, and behind them their places, four to a word.
-    fn hold(task: *Task, card: *Card, first: []f64, made: []const f64, which: []const u16) void {
+    /// Keeps of `made` the words where `first` has others, and behind them their places, four to a word: a quarter more, so worth it up to half of
+    /// the card. False, and nothing kept, past that. Apart, for its room of places on the stack is for decks of many cards.
+    noinline fn hold(task: *Task, card: *Card, first: []f64, made: []const f64) bool {
+        var room: [held_words_max]u16 = undefined;
+        const which = differing(first, made, &room);
+        if (which.len >= made.len / 2) return false;
         const taken = which.len + @divCeil(which.len, 4);
         const kept = task.words[task.taken.fetchAdd(taken, .monotonic)..][0..taken];
         for (kept[0..which.len], which) |*word, at| word.* = made[at];
@@ -560,6 +559,7 @@ const Task = struct {
         @memcpy(places, which);
         card.words = first;
         card.moved = .{ .which = places, .words = kept[0..which.len] };
+        return true;
     }
 };
 
