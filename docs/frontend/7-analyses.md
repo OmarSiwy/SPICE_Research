@@ -352,6 +352,7 @@ The file still has every node, every current and every value inside a device, as
 - The two halves of a latch are alike too, and are kept two. Equal diodes are run each, at nodes that are one: a diode with `m=60` leaks its `gmin` once, as in ngspice, and sixty leak it sixty times.
 - Folded are `.tran`, `.dc`, `.ac`, `.noise` (but where it is asked for each device's share), `.tf` and `.sp`, with an `.op` beside them or without. A deck with any other analysis runs whole, and so does one with fewer than 50 transistors, diodes and the like, or in which under a third of the elements would go.
 - Where a run does not come to its end, or starts between two states, the whole circuit is run after it, and what is told is of that.
+- A circuit that can rest in several states, or whose edges fall where a rounding puts them, may begin in another state or part from the unfolded run by as much as that run does from itself with another `reltol`; `.ic`, `.nodeset` or `.option fold=0` decide it.
 - With a `.save` that names no current, sources of the same voltage count as one whatever hangs on them, so more folds.
 
 Next: [test benches](8-test-benches.md).
