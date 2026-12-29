@@ -123,13 +123,13 @@ def timed(leave, here, variant, on):
     copy = leave.final.fresh(leave.program(variant), here + "/circuit-spice")
     env = {"HOME": here, "XDG_DATA_HOME": here, "PATH": "/usr/bin"} | ({"LEAVE": variant} if variant not in ("", "copy") else {})
     before, work, began = os.times(), leave.final.busy(on), time.perf_counter()
-    subprocess.run(["taskset", "-c", on, copy, "deck.cir", "out=o.raw", "format=raw", f"threads={leave_count(on)}"], cwd=here, env=env, check=True, capture_output=True)
+    subprocess.run(["taskset", "-c", on, copy, "deck.cir", "out=o.raw", "format=raw", f"threads={cores_in(on)}"], cwd=here, env=env, check=True, capture_output=True)
     took, after = time.perf_counter() - began, os.times()
     spent = after.children_user + after.children_system - before.children_user - before.children_system
     return {"seconds": took, "others": max(0.0, leave.final.busy(on) - work - spent) / took}
 
 
-def leave_count(on):
+def cores_in(on):
     first, _, last = on.partition("-")
     return int(last or first) - int(first) + 1
 
