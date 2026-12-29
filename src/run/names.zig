@@ -55,12 +55,13 @@ pub fn writeCurrent(writer: *std.Io.Writer, circuit: *const Circuit, current: co
         for ([_]NodeId{ sources.plus[k], sources.minus[k] }) |node| try writer.print(" {s}", .{nameOf(circuit, node)});
         return;
     }
-    for (circuit.batches, 0..) |batch, index| for (0..batch.internal_count) |internal| {
-        if (!batch.ownsInternal(@intCast(internal)) or batch.instance_count == 0) continue;
-        const first = batch.internal(@intCast(internal), 0).index();
-        if (current.index() < first or current.index() - first >= batch.instance_count) continue;
-        const instance = current.index() - first;
-        try writer.print("i(batch{d}.{d}.{d}) {s}", .{ index, instance, internal, device.layoutOf(device.kindOf(batch)).name });
+    for (circuit.parts) |part| for (0..circuit.batches[part.batch].internal_count) |internal| {
+        const batch = circuit.batches[part.batch];
+        if (!batch.ownsInternal(@intCast(internal)) or part.count == 0) continue;
+        const first = batch.internal(@intCast(internal), part.first).index();
+        if (current.index() < first or current.index() - first >= part.count) continue;
+        const instance = current.index() - first + part.first;
+        try writer.print("i(batch{d}.{d}.{d}) {s}", .{ part.batch, instance, internal, device.layoutOf(device.kindOf(batch)).name });
         for (0..batch.terminal_count) |terminal| try writer.print(" {s}", .{nameOf(circuit, batch.terminal(@intCast(terminal))[instance])});
         return;
     };

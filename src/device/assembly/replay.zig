@@ -41,6 +41,7 @@ const device = @import("device");
 const kernel = @import("kernel");
 const solver = @import("solver");
 const planes = @import("stage.zig");
+const run = @import("run.zig");
 const Shape = @import("kept_shape.zig").Shape;
 const state = @import("replayed.zig");
 const budget = solver.nonlinear.budget;
@@ -124,7 +125,9 @@ const Pass = struct {
         // Whole vectors: the last one filled with copies of the last element, which is computed alone all the same.
         var elements: [pack]u32 = undefined;
         const count = at.end - at.from;
-        const padded = std.mem.alignForward(usize, count, @max(4, task.width.lanes()));
+        // Unlike cards go by fours at any width (`kernel.mixture`).
+        const is_mixed = run.partsOf(task.batch, &pass.stage.staged[at.batch], task.width, pass.stage.lane_count).len < task.batch.parts.len;
+        const padded = std.mem.alignForward(usize, count, if (is_mixed) kernel.mixture.width else @max(4, task.width.lanes()));
         if (at.whole) {
             for (&elements, at.from..) |*element, own| element.* = @intCast(own);
         } else {
@@ -367,9 +370,27 @@ const Task = struct {
             elements.take(pointers[n + at], task.unknown(stage.limited, at));
         }
         for (0..record.field_count) |field| elements.take(pointers[2 * n + field], stage.field(task.offsets, @intCast(field)));
-        const width: u32 = task.width.lanes();
-        entries.limit(&.{ .inputs = @ptrCast(pointers.ptr), .outputs = pointers[n..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.at.len, .width = width });
-        entries.linearize(&.{ .inputs = @ptrCast(pointers[n..].ptr), .outputs = pointers[outputs..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.at.len, .width = width });
+        const staged = &stage.staged[task.offsets.batch];
+        const parts = run.partsOf(task.batch, staged, task.width, stage.lane_count);
+        var first: usize = 0;
+        while (first < elements.at.len) {
+            const part = if (parts.len == 1) &parts[0] else task.batch.partOf(@intCast(elements.at[first] / stage.lane_count));
+            const past = (part.first + part.count) * stage.lane_count;
+            // The elements ascend, so those of one card lie together.
+            const end = if (elements.at[elements.at.len - 1] < past) elements.at.len else for (elements.at[first..], first..) |element, at| {
+                if (element >= past) break at;
+            } else unreachable;
+            kernel.library.chunk(&.{
+                .limit = .{ .call = entries.limit, .inputs = @ptrCast(pointers.ptr), .outputs = pointers[n..].ptr },
+                .evaluate = .{ .call = entries.linearize, .inputs = @ptrCast(pointers[n..].ptr), .outputs = pointers[outputs..].ptr },
+                .card = part.card.ptr,
+                .mixed = run.mixedOf(staged, part, elements.at[0], if (elements.whole) null else elements.at.ptr, stage.lane_count),
+                .count = end,
+                .width = task.width,
+                .outputs = record.linearize_count,
+            }, first, end);
+            first = end;
+        }
         if (task.closed()) |transistors| transistors.keep(reads == .blocks, elements.at, pointers[0..n], pointers[n..][0..n], pointers[outputs..]) else task.keep(reads, elements, made);
         for (0..n) |at| elements.give(task.unknown(stage.limited, at), pointers[n + at]);
         kernel.moved.mark(.{ .lanes = stage.moved_lanes, .elements = elements.at, .unknown_count = n }, @ptrCast(pointers.ptr), @ptrCast(pointers[n..].ptr), 0, elements.at.len);

@@ -40,7 +40,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 12;
+pub const version: u32 = 13;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -117,6 +117,8 @@ pub const Layout = extern struct {
     omitted_count: u8 = 0,
     /// Whether `limit` moves a point; when false the core never calls it.
     limits: bool,
+    /// Whether a kernel's `limit` is its model's, which reads the card and no table: it then takes elements of one card alone.
+    limits_by_card: bool = false,
     /// Whether no partial depends on the unknowns and nothing is remembered: every
     /// output is then its value at zero plus the partials times the unknowns, and is
     /// staged once a step size.
@@ -182,6 +184,10 @@ pub const Chunk = extern struct {
     /// first output of a column stores it, so columns number their outputs'
     /// first ones in order. Null when each output is a column of its own.
     places: ?[*]const u16 = null,
+    /// For a kernel, at a `width` of 4 and for at most so many elements: its constants once a lane, those of element
+    /// `first + k`'s card at lane `k`, which `linearize`, `linearize_static`, `accept` and a kernel's own `limit` read in
+    /// place of the table behind `card`. Null when all elements have `card`.
+    mixed: ?[*]const @Vector(4, f64) = null,
 };
 
 /// Every transistor of one kernel at the steps of a window, `lanes` of them

@@ -191,7 +191,8 @@ the bytes do not depend on the worker count, the width or the backend
 
 ## 5. Batches, instance classes and the circuit
 
-A circuit (`core.circuit`) stores one batch per card: a tag, counts, the
+A circuit (`core.circuit`) stores one batch per card, or one for several small
+cards of a kernel, each a part of it (DECISIONS UC2): a tag, counts, the
 card as `f64`s, one column per terminal and one per instance field, and,
 from `finish`, each instance's class. It knows no device
 model; `device.card` and `Card(kind).instance` are the typed doors, so a

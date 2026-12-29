@@ -5,7 +5,10 @@
 //! with the step size. A batch may merge some of its device's unknowns
 //! into others (a series resistance of zero, VerA's collapse): a merged
 //! unknown shares its root's unknown, and only the unmerged internal
-//! unknowns are unknowns of the circuit. A capacitor between two nodes
+//! unknowns are unknowns of the circuit. A batch may hold several cards that
+//! one kernel serves: then its instances lie card by card, and whatever
+//! goes by an order, the unknowns' numbers and every sum over devices, goes
+//! by the cards' own (`Circuit.parts`), as if each had its batch. A capacitor between two nodes
 //! is a coupling capacitor and sits apart from the ones to ground, and each
 //! batch says which of the two value planes it stamps. Instances of a batch
 //! with bit-equal declared inputs share a class. A
@@ -17,16 +20,20 @@
 //! (docs/PROVENANCE.md); the `spice-engine` skill, step 1.
 //!
 //! Contents:
-//! - `pub const NodeId`, `pub const BatchId`, `pub const ground: NodeId`
+//! - `pub const NodeId`, `pub const BatchId`, `pub const PartId`, `pub const ground: NodeId`
 //! - `pub const ValuePlane = enum(u8)`: which value plane a batch stamps.
 //! - `pub const Capacity = struct`: what a `Builder` is sized for.
 //! - `pub const BatchSpec = struct`: the shape of one batch.
-//! - `pub const Batch = struct`: one card and the columns of its instances.
+//! - `pub const held_words_max`, `pub const Moved = struct`: a card held as another's words and those it has otherwise.
+//! - `pub const Part = struct`: the instances of one card within their batch.
+//!     - `pub fn words(part: Part, room: *[held_words_max]f64) []const f64`
+//! - `pub const Batch = struct`: the columns of the instances of one card, or of several.
 //!     - `pub fn terminal(batch: Batch, index: u8) []const NodeId`
 //!     - `pub fn field(batch: Batch, index: u8) []const f64`
 //!     - `pub fn internal(batch: Batch, index: u8, instance: u32) UnknownId`
 //!     - `pub fn ownsInternal(batch: Batch, index: u8) bool`
 //!     - `pub fn unknownOf(batch: Batch, unknown: u8, instance: u32) UnknownId`
+//!     - `pub fn partOf(batch: Batch, instance: u32) *const Part`, `pub fn cardOf(batch: Batch, instance: u32, room: *[held_words_max]f64) []const f64`
 //! - `pub const waveform`: source shapes, their values and their breakpoints.
 //! - `pub const VoltageSources`, `pub const Resistors`, `pub const GroundedCapacitors`,
 //!   `pub const CouplingCapacitors`: the linear tables, one array per field.
@@ -45,7 +52,11 @@
 //!     - `pub fn resistor(builder: *Builder, a: NodeId, b: NodeId, ohms: f64) void`
 //!     - `pub fn capacitor(builder: *Builder, a: NodeId, b: NodeId, farads: f64) void`
 //!     - `pub fn batch(builder: *Builder, spec: BatchSpec, instance_capacity: u32) Allocator.Error!BatchId`
+//!     - `pub fn joint(builder: *Builder, spec: BatchSpec, instance_capacity: u32) Allocator.Error!BatchId`
+//!     - `pub fn part(builder: *Builder, id: BatchId, card: []const f64, moved: Moved, count: u32) Allocator.Error!PartId`
+//!     - `pub fn onlyPart(builder: *const Builder, id: BatchId) PartId`
 //!     - `pub fn instance(builder: *Builder, id: BatchId, terminals: []const NodeId, values: []const f64) void`
+//!     - `pub fn place(builder: *Builder, id: PartId, terminals: []const NodeId, values: []const f64) void`
 //!     - `pub fn finish(builder: *Builder) Allocator.Error!Circuit`
 
 const std = @import("std");
@@ -62,6 +73,8 @@ pub const waveform = @import("waveform.zig");
 pub const NodeId = handles.Handle("node");
 /// One batch: a row of `Circuit.batches`.
 pub const BatchId = handles.Handle("batch");
+/// The instances of one card: a row of `Circuit.parts`.
+pub const PartId = handles.Handle("part");
 
 /// The reference node. A terminal on it reads zero volts and its stamps
 /// land nowhere.
@@ -90,7 +103,9 @@ pub const Capacity = struct {
     resistors: u32 = 0,
     /// Capacitors of both classes together.
     capacitors: u32 = 0,
-    batches: u16 = 0,
+    batches: u32 = 0,
+    /// Cards beyond one a batch: those a joint batch has more than one of.
+    parts: u32 = 0,
 };
 
 /// The shape of one batch: what the device model behind `kind` declares.
@@ -116,7 +131,36 @@ pub const BatchSpec = struct {
     grounded: u64 = 0,
 };
 
-/// One card and its instances, as columns. A view into the circuit's
+/// The most words of a card that is held as another's (`Moved`): what a reader of one keeps on its stack.
+pub const held_words_max = 8192;
+
+/// The words in which a card differs from the one it is held by: at `which`, ascending, it has `words`. Sizes by the thousand of one
+/// `.model` are kept so, some hundred numbers each in place of BSIM4's 1,500.
+pub const Moved = struct { which: []const u16 = &.{}, words: []const f64 = &.{} };
+
+/// The instances of one card, side by side in their batch.
+pub const Part = struct {
+    /// Its words where nothing is `moved`; else those of a card like it.
+    card: []const f64,
+    moved: Moved = .{},
+    batch: u32,
+    /// Its instances, counted in the batch.
+    first: u32,
+    count: u32,
+    /// The unknown of the first unmerged internal unknown of its first instance; `none` without one.
+    first_internal: UnknownId = .none,
+
+    /// Its words: `card`, or put together in `room`.
+    pub fn words(part: Part, room: *[held_words_max]f64) []const f64 {
+        if (part.moved.which.len == 0) return part.card;
+        const own = room[0..part.card.len];
+        @memcpy(own, part.card);
+        for (part.moved.which, part.moved.words) |at, word| own[at] = word;
+        return own;
+    }
+};
+
+/// The instances of one card, or of several that one kernel serves, as columns. A view into the circuit's
 /// memory: valid until `Circuit.deinit`.
 pub const Batch = struct {
     kind: u16,
@@ -130,7 +174,12 @@ pub const Batch = struct {
     /// The unknown of the first unmerged internal unknown of instance 0;
     /// `none` without one.
     first_internal: UnknownId,
+    /// Its first part's card, for what all of them share: the model, its unknowns, its kernel.
     card: []const f64,
+    /// Its cards, in the order of their instances: one but for a joint batch.
+    parts: []const Part,
+    /// Of a joint batch the part of each instance; else empty.
+    part_of: []const u32,
     /// As `BatchSpec.merges`: each device unknown's root, or empty for none merged.
     merges: []const u8,
     /// As `BatchSpec.grounded`.
@@ -159,15 +208,27 @@ pub const Batch = struct {
     }
 
     /// The unknown of internal unknown `index` of `instance`: one array
-    /// per unmerged internal unknown, instances adjacent.
+    /// per unmerged internal unknown and part, instances adjacent.
     /// Asserts that `index < internal_count`, that the internal unknown
     /// merges into nothing, and that `instance < instance_count`.
     pub fn internal(batch: Batch, index: u8, instance: u32) UnknownId {
         assert(batch.ownsInternal(index));
         assert(instance < batch.instance_count);
+        const own = batch.partOf(instance);
         var rank: usize = 0;
         for (0..index) |earlier| rank += @intFromBool(batch.ownsInternal(@intCast(earlier)));
-        return .from(@as(usize, batch.first_internal.index()) + rank * batch.instance_count + instance);
+        return .from(@as(usize, own.first_internal.index()) + rank * own.count + (instance - own.first));
+    }
+
+    /// The part `instance` is of. Asserts that `instance < instance_count`.
+    pub fn partOf(batch: Batch, instance: u32) *const Part {
+        assert(instance < batch.instance_count);
+        return &batch.parts[if (batch.part_of.len == 0) 0 else batch.part_of[instance]];
+    }
+
+    /// The words of `instance`'s card, in `room` where they are held as another's. Asserts that `instance < instance_count`.
+    pub fn cardOf(batch: Batch, instance: u32, room: *[held_words_max]f64) []const f64 {
+        return batch.partOf(instance).words(room);
     }
 
     /// Whether internal unknown `index` is an unknown of the circuit, neither merged into another nor held at ground.
@@ -241,6 +302,8 @@ pub const Circuit = struct {
     name_bytes: []const u8,
     unknown_count: u32,
     batches: []const Batch,
+    /// The instances card by card, in the order the cards were given: what every sum over devices goes by.
+    parts: []const Part,
     voltage_sources: VoltageSources,
     resistors: Resistors,
     grounded_capacitors: GroundedCapacitors,
@@ -302,7 +365,11 @@ pub const Builder = struct {
     coupling: Table(CouplingRow, RowId),
     batches: []Batch,
     filling: []Filling,
-    batch_count: u16,
+    batch_count: u32,
+    parts: []Part,
+    /// How many instances each part holds so far.
+    filled: []u32,
+    part_count: u32,
 
     /// Allocates the node and linear tables for `capacity`.
     /// Caller owns the builder and must `finish` or `deinit` it.
@@ -328,6 +395,9 @@ pub const Builder = struct {
             .batches = try memory.alloc(Batch, capacity.batches),
             .filling = try memory.alloc(Filling, capacity.batches),
             .batch_count = 0,
+            .parts = try memory.alloc(Part, capacity.batches + capacity.parts),
+            .filled = try memory.alloc(u32, capacity.batches + capacity.parts),
+            .part_count = 0,
         };
         builder.arena = arena;
         assert(builder.name_starts.len == @as(usize, capacity.nodes) + 1);
@@ -415,6 +485,14 @@ pub const Builder = struct {
     /// instances and returns it. Allocates the batch's columns.
     /// Asserts that the batch capacity is not exceeded.
     pub fn batch(builder: *Builder, spec: BatchSpec, instance_capacity: u32) Allocator.Error!BatchId {
+        const id = try builder.joint(spec, instance_capacity);
+        _ = try builder.part(id, spec.card, .{}, instance_capacity);
+        return id;
+    }
+
+    /// Opens a batch for several cards that agree in all of `spec` but the card: one `part` for each has to follow.
+    /// Asserts what `batch` does.
+    pub fn joint(builder: *Builder, spec: BatchSpec, instance_capacity: u32) Allocator.Error!BatchId {
         assert(builder.batch_count < builder.capacity.batches);
         assert(instance_capacity <= handles.index_max);
         assert(spec.merges.len == 0 or spec.merges.len == spec.terminal_count + spec.internal_count);
@@ -432,7 +510,9 @@ pub const Builder = struct {
             .instance_count = instance_capacity,
             .class_count = 0,
             .first_internal = .none,
-            .card = if (builder.holds(spec.card)) spec.card else try memory.dupe(f64, spec.card),
+            .card = &.{},
+            .parts = &.{},
+            .part_of = &.{},
             .merges = try memory.dupe(u8, spec.merges),
             .grounded = spec.grounded,
             .terminals = terminals,
@@ -442,29 +522,71 @@ pub const Builder = struct {
         builder.filling[id.index()] = .{
             .terminals = terminals,
             .values = values,
-            .filled = 0,
+            .given = 0,
+            .part_count = 0,
+            .first_part = undefined,
         };
         builder.batch_count += 1;
         return id;
     }
 
-    /// Appends one instance to batch `id`: its terminal nodes and its field values.
-    /// Asserts that the batch is not full and that both slices have the
-    /// batch's terminal and field counts.
-    pub fn instance(builder: *Builder, id: BatchId, terminals: []const NodeId, values: []const f64) void {
-        assert(id.index() < builder.batch_count);
-        const shape = builder.batches[id.index()];
+    /// Gives batch `id` room for `count` instances of `card`, but for its words that are `moved`, behind those of its parts
+    /// before. The order in which the parts of all batches are opened is the circuit's (`Circuit.parts`).
+    /// Asserts that the batch has that room, that the part capacity is not exceeded, and that `moved` lies in what was adopted.
+    pub fn part(builder: *Builder, id: BatchId, card: []const f64, moved: Moved, count: u32) Allocator.Error!PartId {
+        assert(builder.part_count < builder.parts.len);
+        const own = &builder.batches[id.index()];
         const columns = &builder.filling[id.index()];
-        assert(columns.filled < shape.instance_count);
+        assert(count <= own.instance_count - columns.given);
+        const kept = if (builder.holds(card)) card else try builder.arena.allocator().dupe(f64, card);
+        assert(moved.which.len == moved.words.len);
+        assert(moved.which.len == 0 or card.len <= held_words_max and builder.holds(moved.words));
+        const opened: PartId = .from(builder.part_count);
+        const made: Part = .{ .card = kept, .moved = moved, .batch = id.index(), .first = columns.given, .count = count };
+        if (columns.part_count == 0) {
+            var room: [held_words_max]f64 = undefined;
+            own.card = if (moved.which.len == 0) kept else try builder.arena.allocator().dupe(f64, made.words(&room));
+            columns.first_part = opened;
+        }
+        builder.parts[opened.index()] = made;
+        builder.filled[opened.index()] = 0;
+        columns.given += count;
+        columns.part_count += 1;
+        builder.part_count += 1;
+        return opened;
+    }
+
+    /// The part of batch `id`. Asserts that it has one.
+    pub fn onlyPart(builder: *const Builder, id: BatchId) PartId {
+        assert(builder.filling[id.index()].part_count == 1);
+        return builder.filling[id.index()].first_part;
+    }
+
+    /// Appends one instance to batch `id`, which has one card: its terminal nodes and its field values.
+    /// Asserts what `place` does.
+    pub fn instance(builder: *Builder, id: BatchId, terminals: []const NodeId, values: []const f64) void {
+        builder.place(builder.onlyPart(id), terminals, values);
+    }
+
+    /// Appends one instance to part `id`: its terminal nodes and its field values.
+    /// Asserts that the part is not full and that both slices have the
+    /// batch's terminal and field counts.
+    pub fn place(builder: *Builder, id: PartId, terminals: []const NodeId, values: []const f64) void {
+        assert(id.index() < builder.part_count);
+        const own = builder.parts[id.index()];
+        const shape = builder.batches[own.batch];
+        const columns = &builder.filling[own.batch];
+        assert(builder.filled[id.index()] < own.count);
         assert(terminals.len == shape.terminal_count);
         assert(values.len == shape.field_count);
         if (std.debug.runtime_safety) for (terminals, 0..) |at, index| assert(at == ground or !shape.isGrounded(@intCast(index)));
+        const into = own.first + builder.filled[id.index()];
         for (terminals, 0..) |terminal, index| {
             builder.assertNode(terminal);
-            columns.terminals[index * shape.instance_count + columns.filled] = terminal;
+            columns.terminals[index * shape.instance_count + into] = terminal;
         }
-        for (values, 0..) |value, index| columns.values[index * shape.instance_count + columns.filled] = value;
-        columns.filled += 1;
+        for (values, 0..) |value, index| columns.values[index * shape.instance_count + into] = value;
+        builder.filled[id.index()] += 1;
     }
 
     /// Lays out the unknowns, computes the classes and returns the circuit,
@@ -475,26 +597,27 @@ pub const Builder = struct {
         const memory = builder.arena.allocator();
         const scratch = builder.arena.child_allocator;
         const batches = builder.batches[0..builder.batch_count];
+        const parts = builder.parts[0..builder.part_count];
 
         var unknown_count: u64 = builder.node_count + builder.sources.len();
-        const first_internal = try scratch.alloc(u32, batches.len);
-        defer scratch.free(first_internal);
-        for (batches, builder.filling[0..batches.len], first_internal) |shape, columns, *first| {
-            assert(columns.filled == shape.instance_count);
-            first.* = @intCast(unknown_count);
-            unknown_count += @as(u64, shape.ownedCount()) * shape.instance_count;
+        for (parts, builder.filled[0..parts.len]) |*own, filled| {
+            assert(filled == own.count);
+            const owned = batches[own.batch].ownedCount();
+            own.first_internal = if (owned == 0) .none else .from(unknown_count);
+            unknown_count += @as(u64, owned) * own.count;
         }
         assert(unknown_count <= handles.index_max);
 
-        // Fallible work is done before the first batch row changes.
+        // Fallible work is done before the first batch row changes, but for the parts of joint batches, which another call makes again.
+        try gatherParts(memory, batches, builder.filling[0..batches.len], parts);
         const classes = try memory.alloc(Classes, batches.len);
         for (batches, classes) |shape, *result| {
             result.* = try classify(memory, scratch, shape);
         }
-        for (batches, classes, first_internal) |*shape, result, first| {
+        for (batches, classes) |*shape, result| {
             shape.class_of = result.class_of;
             shape.class_count = result.count;
-            shape.first_internal = if (shape.ownedCount() == 0) .none else .from(first);
+            shape.first_internal = shape.parts[0].first_internal;
         }
 
         const circuit: Circuit = .{
@@ -504,6 +627,7 @@ pub const Builder = struct {
             .name_bytes = builder.name_bytes[0..builder.name_starts[builder.node_count]],
             .unknown_count = @intCast(unknown_count),
             .batches = batches,
+            .parts = parts,
             .voltage_sources = .{
                 .plus = builder.sources.column(.plus),
                 .minus = builder.sources.column(.minus),
@@ -550,9 +674,9 @@ const GroundedRow = struct { node: NodeId, farads: f64 };
 const CouplingRow = struct { a: NodeId, b: NodeId, farads: f64 };
 const RowId = handles.Handle("linear_row");
 
-/// A batch while it fills: its writable columns and how many instances it
-/// holds so far.
-const Filling = struct { terminals: []NodeId, values: []f64, filled: u32 };
+/// A batch while it fills: its writable columns, how many instances its
+/// parts were given, and how many and which first those are.
+const Filling = struct { terminals: []NodeId, values: []f64, given: u32, part_count: u32, first_part: PartId };
 
 /// The classes of one batch.
 const Classes = struct { class_of: []const u32, count: u32 };
@@ -564,7 +688,24 @@ comptime {
 
 // ---- private ----
 
-/// Groups the instances of `shape` by the bits of their fields. Classes are numbered in order of first appearance, so
+/// Gives every batch its parts: a view of `parts`, or for a joint one a list of its own, in its instances' order, and
+/// each instance's place in it.
+fn gatherParts(memory: Allocator, batches: []Batch, filling: []const Filling, parts: []const Part) Allocator.Error!void {
+    for (batches, filling) |*shape, columns| {
+        assert(columns.part_count >= 1 and columns.given == shape.instance_count);
+        shape.parts = if (columns.part_count == 1) parts[columns.first_part.index()..][0..1] else (try memory.alloc(Part, columns.part_count))[0..0];
+        if (columns.part_count > 1) shape.part_of = try memory.alloc(u32, shape.instance_count);
+    }
+    for (parts) |own| {
+        const shape = &batches[own.batch];
+        if (shape.part_of.len == 0) continue;
+        @memset(@constCast(shape.part_of)[own.first..][0..own.count], @intCast(shape.parts.len));
+        shape.parts.len += 1;
+        @constCast(shape.parts)[shape.parts.len - 1] = own;
+    }
+}
+
+/// Groups the instances of `shape` by their part and the bits of their fields. Classes are numbered in order of first appearance, so
 /// instance 0 is always class 0. O(n log n) in the instance count; the
 /// result lives in `memory`, the sort's arrays in `scratch`.
 fn classify(memory: Allocator, scratch: Allocator, shape: Batch) Allocator.Error!Classes {
@@ -579,8 +720,9 @@ fn classify(memory: Allocator, scratch: Allocator, shape: Batch) Allocator.Error
     const Key = struct {
         shape: Batch,
 
-        /// Compares two instances by the bits of their fields.
+        /// Compares two instances by their parts and the bits of their fields.
         fn compare(key: @This(), a: u32, b: u32) std.math.Order {
+            if (key.shape.part_of.len > 0 and key.shape.part_of[a] != key.shape.part_of[b]) return std.math.order(key.shape.part_of[a], key.shape.part_of[b]);
             for (0..key.shape.field_count) |index| {
                 const column = key.shape.field(@intCast(index));
                 const left: u64 = @bitCast(column[a]);

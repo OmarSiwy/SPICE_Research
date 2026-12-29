@@ -11,6 +11,7 @@
 //! - `pub const limit`: junction limiting, `Limit(D)` and `Shift(D)`.
 //! - `pub const accept`: a stateful device's state update at an accepted point, `Accept(D)`.
 //! - `pub const library`: a production model's batch through its library, chunk by chunk.
+//! - `pub const mixture`: the constants of several cards of one kernel, once a lane.
 //! - `pub const moved`: which lanes a limiter moved.
 //! - `pub const sum`: element sums of two or three planes.
 
@@ -33,6 +34,8 @@ pub const sum = @import("sum.zig");
 pub const accept = @import("accept.zig");
 /// A production model's batch: its library's entries over the batch's columns, chunk by chunk.
 pub const library = @import("library.zig");
+/// Several cards of one kernel in, the table its lanes read each its own card's constants from out.
+pub const mixture = @import("mixture.zig");
 /// Which lanes a limiter moved, over the columns of a batch.
 pub const moved = @import("moved.zig");
 
@@ -48,4 +51,5 @@ test {
     _ = sum;
     _ = accept;
     _ = library;
+    _ = mixture;
 }

@@ -7752,11 +7752,57 @@ With huge pages, as a user has them, the largest took 0.09 to 0.18 s of the kern
 | `.tran` with `.four` | not counted | 67,529 | 32,723 | 50,812 | 196 MB | 31 MB |
 | `.hb` | not counted | 7,206 | has none | 44,575 | 175 MB | |
 
-The first five have main's bytes. The transient is the one that still loses: its transistors are evaluated alone.
+The first five have main's bytes. The transient is the one that still lost: its transistors were evaluated alone, until UC2.
 
 *What is left* of the memory is 11 KB a card, and 10.4 of them are the 1,306 words of VerA's `Model`, which a kernel's evaluation never reads: noise, the ladder's `gmin` and a sensitivity do. They differ between two sizes in few places, but the library finds the table behind them, so
-holding them once a `.model` needs a field in `abi.Chunk`, and with it every model compiled again: it goes with the next change that does.
+holding them once a `.model` needs a field in `abi.Chunk`, and with it every model compiled again: it goes with the next change that does (UC2).
 
-Thirteen kinds of element, at rest, in time, in `.ac` and in `.noise`, 2,000 cards against 1,000: at most 2.02 times; seven of them in time, 12,000 against 6,000: at most 2.00. *Bytes:* the same on the ledger's 30 typed and read lines; its driver's lines have not run. *What is left* is 9.4 times the alike clock tree: a transistor of its own card is evaluated alone, and every loop over batches has a batch a transistor.
-*Not mended:* 65,535 cards are the most a circuit has (`Capacity.batches`), so 100,000 unlike transistors are refused by name; a sensitivity is a solve a parameter, by its nature.
+Thirteen kinds of element, at rest, in time, in `.ac` and in `.noise`, 2,000 cards against 1,000: at most 2.02 times; seven of them in time, 12,000 against 6,000: at most 2.00. *Bytes:* the same on the ledger's 30 typed and read lines; its driver's lines have not run. *What was left,* 9.4 times the alike clock tree, a transistor of its own card evaluated alone and a batch a transistor in every loop over batches, is UC2's; so are more than 65,535 cards, which were refused by name.
+*Not mended:* a sensitivity is a solve a parameter, by its nature.
 *Held by* `tests/frontend/unlike.zig`, eight times the cards in at most sixteen times the thread's own time (52 before), and the ledger's `typed.unlike`, 4,500 cards of seven kinds, 0.06 of the instructions and 0.57 of the memory of before, `typed.unlike.dc` and `typed.unlike.sp`. The ledger counts the faults of a run since then, and goes red at 5% more of them or of memory; the test asks for at most sixteen times the faults as well, and asks for no huge page.
+
+**UC2. Transistors of one kernel and unlike cards share a vector, and a batch.** (28 December 2026; the lead's yes to the interface.) After UC1 an unlike circuit still cost 9.4 times the alike one: a kernel read its constants from one card's table, so
+each transistor filled a vector alone, and every walk over the batches was a walk over the transistors. *The rule:* a card is what tells constants apart, not what tells batches apart. Three parts.
+
+*The vector.* VerA writes each kernel once more over a table with one value a lane (`Mixed(4)`, VerA f2fa8260), and a chunk may bring such a table (`abi.Chunk.mixed`, ABI 13, which compiled every model again once). Sizes of one `.model` differ in few constants, of BSIM4's 234 in 40 by width, 30 by area,
+12 by `delvto` and in none by a stress of which the card makes nothing; n beside p in 149. So `kernel.mixture` spreads the first card's table over the lanes once a range and writes over it, for every four transistors, what theirs have otherwise, four rows turned to columns. Of a batch
+whose tables take 64 KB or less, 32 transistors of BSIM4, every vector's table is made once and stands. Four lanes and not eight: with registers of 256 bits eight are two of four, and cost as many instructions a transistor. Where no constant differs the cards go as one, by eight. The old levels limit a point by their card's words
+(`Layout.limits_by_card`), so there the limiter takes each transistor with its own card and the rest goes by fours.
+
+*The batch.* The reader puts cards of fewer than eight transistors of one kernel into one batch (`joining.zig`): by `.model` where those fill a vector, else what is left of all models together. A batch then has parts, one a card (`core.circuit.Part`), and whatever has an order, the numbers of the inner nodes, the sums of a row, the names,
+the sources of a noise, goes by the parts in the order in which the cards were opened, which is what it went by before. So no answer moves. Kernels with inner nodes of their own stay apart (SkyWater's cards, bipolars): their nodes leave the matrix batch by batch.
+
+*The cards.* In a deck of more than 1,000 the first card of a `.model` is kept whole and each other as the words it has otherwise and their places; who reads all of one, a noise, a cold start, the ladder's `gmin`, puts it together on its stack. They are prepared by four workers where the command builds its first circuit (`Deck.crew`): of the 87 ms that
+`logic_10k` with 9,732 cards took to build, 51 are left on four and 47 on eight, and the whole run takes 0.42 s for 0.48 (read before the names had a table). One thread still walks over all cards to find in what a batch differs: with all the rest of `Layout.init` 0.6% of such a run (sampled).
+
+*Counted,* `threads=1`, instructions in M, peaks in MB without huge pages; before is `main` at 7cb4ef76, now with a card's names found by a table as well (`src/vera/card.zig`):
+
+| deck | before | now | of the alike one | ngspice 47 | peak before | now |
+|---|---|---|---|---|---|---|
+| clock tree, 666 transistors, alike | 606 | 607 | 1 | 2,816 | 18 | 18 |
+| every width its own | 5,663 | 669 | 1.10 | 2,854 | 21 | 22 |
+| every area | 5,861 | 686 | 1.13 | about 2,850 | 20 | 21 |
+| every stress | 5,752 | 645 | 1.06 | about 2,850 | 20 | 21 |
+| every `delvto` | 5,754 | 655 | 1.08 | about 2,850 | 20 | 21 |
+| `logic_10k`, alike | 2,938 | 2,939 | 1 | | 61 | 62 |
+| every width its own | 14,802 | 3,817 | 1.30 | 167,000 | 193 | 77 |
+| clock tree of 6,660, every width and load its own | 47,486 | 6,508 | 1.11 | 28,752 | 125 | 62 (ngspice 54) |
+| `.dc`, 6,666 | 1,407 | 716 | | 2,897 | 87 | 23 |
+| `.ac`, 2,000 | 286 | 197 | | 672 | 49 | 30 |
+| `.noise`, 2,000 | 327 | 242 | | 1,183 | 46 | 27 |
+| `.sp`, 2,000 | 324 | 234 | | 704 | 55 | 35 |
+| `.tf`, 2,000 | 253 | 164 | | 582 | 37 | 18 |
+| `.tran` with `.four` | 67,529 | 9,463 | | 32,723 | 197 | 177 |
+| `.hb` | 4,185 | 2,982 | | has none | 173 | 154 |
+
+*Circuits of a few cards* gain as well, for most small analogue ones have a card a pair. Of 156 circuits of the coverage table 61 count at least half a per cent less, one 0.8% more (`opamp_macromodel` at rest, 6,000 instructions) and no other over 0.2%; of the 88 under three times ngspice's speed on one core 44 gain, 29 of them 5% or more: `opamp_two_stage` 0.54, `line_driver` 0.59, `ab_integ` 0.61,
+`ab_opamp` 0.62, `jge` 0.68, `opamp_open` 0.69. An earlier build of the same thought had the same time on `jge` (`kernel-many-cards`): it made every table anew. User cycles, in turns with the old program on a machine at work, now follow the counts: `jge` 0.67, `opamp_two_stage` 0.54, `ab_integ` 0.61, `rich3` 0.69, `arom` 0.78. **The clock has not judged it yet.**
+
+*Bytes.* The same as `main`'s on 167 circuits: 155 of the coverage table, without its three largest grids and layouts, and twelve of the decks above; and on 18 decks of an `.mc`, a `.step` or a swept temperature over unlike transistors, 28 and 1,400 of them, on one worker and on eight. The same at 1, 4 and 16 workers on ten. Large unlike circuits may move by the last bit, 1.4e-14 at most on nine decks of our own. Joined cards lie side by side, so `Tables.scattered`, by which an assembly reads blocks or partials, may
+answer otherwise, and the two add up in another order; with that choice pinned the nine are equal byte for byte.
+
+*It costs* 2.7 MB of machine code with all models, 51.6 for 48.9, for each kernel stands there twice. *Not built:* eight lanes for registers of 512 bits. *Not judged:* a prefetch of the next four cards' rows. In `logic_10k` they are 3 MB read out of order, and the samples of a profile
+pile up on those four loads. *Not mended:* the cards of a circuit whose kernel has inner nodes still have a batch each.
+*A run beside another* (KR14) stands on the other's layout, in which the table of what the cards differ in is the other's. Both branches were right alone; the merge would have read the other run's cards. `Layout.withCards` makes that table anew, and a kernel never reads a held card behind its `card` (an assertion of `partsOf`).
+*Held by* `tests/frontend/beside.zig`, a run of 1,100 unlike transistors on another's layout; `tests/model_kernels.zig`, every entry of every kernel over unlike cards against each transistor alone at width 1, bit for bit; `tests/unlike_cards.zig`, a chain of inverters with every card a batch of its own against the same in two batches, at every width, on one worker and on three, by BSIM4 and by a level that limits by its card;
+`tests/frontend/unlike.zig`, 1,300 cards held by the first of their models against the same kept whole; `src/kernel/mixture.zig`; and the ledger's three lines of UC1, 0.78, 0.56 and 0.85 of what they counted.

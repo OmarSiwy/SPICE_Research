@@ -132,6 +132,34 @@ test "a run beside another has the bytes it has alone, and builds no pattern" {
     }
 }
 
+test "a run beside another of a thousand unlike transistors reads its own cards" {
+    // Oracle: the same session with nothing to stand on. So many cards are held by the first of their model (DECISIONS UC2), and the layout stood on has a table of
+    // what they differ in, which is another run's.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    var text: std.Io.Writer.Allocating = .init(arena.allocator());
+    try text.writer.writeAll("sizes\n.model n nmos level=54 version=4.8 toxe=4n vth0=0.45\nvdd d 0 1.8\nvin g 0 0.9\n.op\n");
+    for (0..1100) |k| try text.writer.print("r{0d} d a{0d} 5k\nm{0d} a{0d} g 0 0 n w={{{1d}n*p}} l=0.2u\n", .{ k, 1000 + k });
+    var nominal: At = undefined;
+    try nominal.init(&notes, text.written(), 1, 1);
+    defer nominal.deinit();
+    var kept: run.Kept = .{ .gpa = testing.allocator };
+    defer kept.deinit();
+    nominal.job.session.keep = &kept;
+    const first, _ = try ran(arena.allocator(), nominal.job.session);
+    var other: At = undefined;
+    try other.init(&notes, text.written(), 1.2, 1);
+    defer other.deinit();
+    const alone, _ = try ran(arena.allocator(), other.job.session);
+    try testing.expect(!std.mem.eql(u8, std.mem.sliceAsBytes(first.results[0].data), std.mem.sliceAsBytes(alone.results[0].data)));
+    try testing.expect(kept.holds(other.job.session));
+    other.job.session.beside = .{ .kept = &kept };
+    const beside, _ = try ran(arena.allocator(), other.job.session);
+    try expectSame(alone, beside);
+}
+
 test "from the points of another run Newton finds the point of the circuit itself, with fewer evaluations" {
     // Oracle: the circuit's own run at tolerances a million times tighter; the rest is what either run may be off by.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
