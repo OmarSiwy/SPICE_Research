@@ -152,3 +152,10 @@ What it does say: with one start for all arms, even the unmoved one, no arm puts
 4. The same bytes at 1, 3, 4 and 8 workers on all 44; and every one of the 237 circuits of FinFETs has the bytes of main.
 A circuit that moves the grid, so that 2 cannot be asked, is judged by 3 and named.
 Held in all four: it goes in, with its test, its row and its guard. Missed in one: out.
+
+**What came of 10, 29 December 2026: missed, in 1 and in 2, each by little. It is out, for good.** All 44 circuits ran; `logs/ground-bsim4.tsv`, `ground-bsim4-pairs.txt`.
+1. ***Missed.*** 0.930 on the mean of the nine kinds (0.97 asked) and none over 1.000, but 0.824 on the eight amplifiers, where 0.80 was asked: 0.67, 0.77 and 0.79 on three of them, 0.83 to 0.91 on four, 0.98 on SkyWater's alike five-transistor followers with a large swing (`sky_ota_a`).
+2. ***Missed on one circuit of 35.*** The current mirrors: 0.69 of the limit for today's 0.57, 0.12 more where 0.10 was allowed, 0.69 uV for 0.57. Every other is at most at 0.20 where today's rule is under 0.34. `latches_u` has 1.00 with both builds. The nine others move the grid with one build or both and are judged by 3.
+3. *Held:* no circuit over 1.02 of today's total error in 40 pairs, the most 1.012; nine circuits, eight of them amplifiers, are under the floor of 10 uV, so of amplifiers this line says nothing.
+4. *Held:* the same bytes at 1, 3, 4 and 8 workers on all 44; every FinFET circuit has the bytes of main (four of the 237 have no answer from either).
+The change stands as `ground-row-bsim4.patch`.
