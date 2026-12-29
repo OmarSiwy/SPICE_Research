@@ -6,11 +6,10 @@
 //! by the source's branch and the output, `[G + sC, -e_b; e_out^T, 0]`,
 //! where the input is free and the output held at zero. Both are solved
 //! block by block of the pencil, a small block dense and a large one by a
-//! sparse factor (`solver.linear.pencil`). A circuit of up to
-//! `dense_eigen.unknowns_max` unknowns is given every root. A larger one's
-//! are too many to want: it, and a row that asks, is given the
-//! `Params.nearest` poles and zeros nearest `Params.around`, and its result's
-//! name says so. The infinite eigenvalues a singular `C` leaves (the algebraic
+//! sparse factor (`solver.linear.pencil`). Every root is given, of any
+//! circuit; a row that asks is given the `Params.nearest` poles and zeros
+//! nearest `Params.around`, and its result's name says so, as it does where
+//! the determinant counts a root that was not found. The infinite eigenvalues a singular `C` leaves (the algebraic
 //! rows) are eliminated, and a root that may be rounding's is named (docs/DECISIONS.md SS15). The batch's spine: its lanes gathered (`schedule`); `G` and `C`
 //! at the operating points (`evaluate`, `stamp_linear`, `assemble`); both
 //! pencils solved (`factor`); the rows (`output`).
@@ -25,7 +24,6 @@
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Context`: what one lane batch runs on (`small_signal`).
 //! - `pub const Params = struct`: one pole-zero analysis.
-//! - `pub const nearest_default`: the roots a large circuit is given.
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void`
 //! - `pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result`
@@ -76,18 +74,17 @@ pub const Params = struct {
     /// The node its volts are measured against; `.none` for ground.
     against: core.UnknownId = .none,
     /// How many poles and how many zeros are given, a conjugate pair never
-    /// cut; null for all of them or, past `dense_eigen.unknowns_max`
-    /// unknowns, `nearest_default`. Fewer are given where there are no more.
-    nearest: ?u16 = null,
+    /// cut; null for all of them. Fewer are given where there are no more.
+    nearest: ?u32 = null,
     /// The real point they are the nearest to, in radians a second.
     around: f64 = 0,
 };
 
-/// The poles, and the zeros, a circuit too large for all of them is given.
-pub const nearest_default = 40;
-
 /// In the place of a count of poles or zeros whose search does not converge.
 const unsettled = -1;
+
+/// What stands before the roots in a waveform: two counts, and how many of each are missing.
+const head = 4;
 
 /// A complex number.
 const Complex = std.math.Complex(f64);
@@ -99,8 +96,8 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 
 /// Runs one lane batch of pole-zero analyses on `technique`: lane `l` is
 /// session row `lanes.rows[l]` at its row of `table`. Writes into that
-/// row's waveform the count of poles, the count of zeros, then each pole
-/// and each zero as a real and an imaginary part. The poles stand whatever
+/// row's waveform the count of poles, the count of zeros, how many of each are
+/// counted and not found, then each pole and each zero as a real and an imaginary part and whether it is in doubt. The poles stand whatever
 /// the zeros do: a zeros' pencil that is singular is a transfer function
 /// that vanishes for every `s`, which has no zeros, and one whose iteration
 /// does not converge fails the lane with its poles written. A lane whose poles'
@@ -143,42 +140,40 @@ pub fn run(
 /// Asserts the counts `run` wrote.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     _ = names;
-    const counts: [2]f64 = if (points.len == 0) .{ 0, 0 } else points[0..2].*;
+    const counts: [4]f64 = if (points.len == 0) @splat(0) else points[0..4].*;
     const poles: usize = @intFromFloat(@max(0, counts[0]));
     const zeros: usize = @intFromFloat(@max(0, counts[1]));
-    const missed = for (counts, [_][]const u8{ "poles", "zeros" }) |count, what| {
+    const kinds = [_][]const u8{ "poles", "zeros" };
+    const missed = for (counts[0..2], kinds) |count, what| {
         if (count < 0) break try std.fmt.allocPrint(arena, " (the {s} are not found: their search does not converge)", .{what});
     } else "";
     if (poles + zeros == 0) return .{ .plotname = try std.mem.concat(arena, u8, &.{ "Pole-Zero Analysis", missed }), .varnames = &.{"pole(1)"}, .is_complex = true, .npoints = 0, .data = &.{} };
     assert(poles <= circuit.unknown_count);
-    assert(points.len == 2 + 3 * (poles + zeros));
+    assert(points.len == head + 3 * (poles + zeros));
     const varnames = try arena.alloc([]const u8, poles + zeros);
     for (varnames[0..poles], 1..) |*varname, k| varname.* = try std.fmt.allocPrint(arena, "pole({d})", .{k});
     for (varnames[poles..], 1..) |*varname, k| varname.* = try std.fmt.allocPrint(arena, "zero({d})", .{k});
     const data = try arena.alloc(f64, 2 * (poles + zeros));
     var doubts: std.ArrayList(u8) = .empty;
     for (varnames, 0..) |varname, k| {
-        const root = points[2 + 3 * k ..][0..3];
+        const root = points[head + 3 * k ..][0..3];
         data[2 * k ..][0..2].* = root[0..2].*;
         if (root[2] != 0) try doubts.print(arena, "{s}{s}", .{ if (doubts.items.len == 0) " (in doubt, for rounding may have made them: " else ", ", varname });
     }
     if (doubts.items.len > 0) try doubts.append(arena, ')');
     try doubts.appendSlice(arena, missed);
-    const whole = params.nearest == null and wantsAll(circuit.unknown_count);
-    const plotname = if (whole) try std.fmt.allocPrint(arena, "Pole-Zero Analysis{s}", .{doubts.items}) else try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} poles and {d} zeros nearest {d} rad/s){s}", .{ poles, zeros, params.around, doubts.items });
+    for (counts[2..], kinds, [_]usize{ poles, zeros }) |lost, what, given| {
+        if (lost > 0) try doubts.print(arena, " ({d} of {d} {s} are not found)", .{ lost, @as(f64, @floatFromInt(given)) + lost, what });
+    }
+    const plotname = if (params.nearest == null) try std.fmt.allocPrint(arena, "Pole-Zero Analysis{s}", .{doubts.items}) else try std.fmt.allocPrint(arena, "Pole-Zero Analysis (the {d} poles and {d} zeros nearest {d} rad/s){s}", .{ poles, zeros, params.around, doubts.items });
     return .{ .plotname = plotname, .varnames = varnames, .is_complex = true, .npoints = 1, .data = data };
 }
 
 // ---- private ----
 
-/// Whether a circuit of `unknowns` is given every root unless it asks for fewer.
-fn wantsAll(unknowns: usize) bool {
-    return unknowns + 1 <= dense_eigen.unknowns_max;
-}
-
 /// The poles and the zeros of lane `lane`, all or those nearest
 /// `row.around`, appended to `points` as `run` writes them; whether both were found.
-/// Neither needs anything of the other: a core each (docs/DECISIONS.md SS16).
+/// Neither needs anything of the other: a core each (docs/DECISIONS.md SS16), but in a large circuit, where each search has work for all of them.
 fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *const small_signal.Linearized(T), lane: usize, count: usize, row: Params, points: *std.ArrayList(f64)) Allocator.Error!bool {
     const Searches = struct {
         gpa: Allocator,
@@ -187,19 +182,23 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
         lane: usize,
         count: usize,
         row: Params,
-        found: [2]pencil.Error![]dense_eigen.Root = undefined,
+        pool: *exec.Pool,
+        found: [2]pencil.Error!pencil.Found = undefined,
 
         fn half(searches: *@This(), index: u32, _: u32) void {
-            searches.found[index] = nearest(T, searches.gpa, searches.context, searches.linearized, searches.lane, searches.count, searches.row, index == 1);
+            searches.found[index] = nearest(T, searches.gpa, searches.context, searches.linearized, searches.lane, searches.count, searches.row, index == 1, searches.pool);
         }
     };
-    var searches: Searches = .{ .gpa = gpa, .context = context, .linearized = linearized, .lane = lane, .count = count, .row = row };
-    context.pool.run(2, &searches, Searches.half);
-    defer for (searches.found) |found| if (found) |roots| gpa.free(roots) else |_| {};
+    var solo = exec.Pool.init(gpa, context.site.io, 1) catch return error.OutOfMemory;
+    defer solo.deinit(gpa);
+    const large = context.system.unknown_count > dense_eigen.unknowns_max;
+    var searches: Searches = .{ .gpa = gpa, .context = context, .linearized = linearized, .lane = lane, .count = count, .row = row, .pool = if (large) context.pool else &solo };
+    if (large) for (0..2) |half| searches.half(@intCast(half), 0) else context.pool.run(2, &searches, Searches.half);
+    defer for (searches.found) |found| if (found) |seen| gpa.free(seen.roots) else |_| {};
     const first = points.items.len;
-    try points.appendSlice(gpa, &.{ 0, 0 });
+    try points.appendSlice(gpa, &@as([head]f64, @splat(0)));
     for (searches.found, 0..) |found, which| {
-        const roots = found catch |err| switch (err) {
+        const seen = found catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.SingularPencil, error.NoConvergence => {
                 // A transfer function that vanishes for every `s` has no zeros.
@@ -210,14 +209,15 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
                 return false;
             },
         };
-        points.items[first + which] = @floatFromInt(roots.len);
-        for (roots) |root| try points.appendSlice(gpa, &.{ root.s.re, root.s.im, @floatFromInt(@intFromBool(root.doubtful)) });
+        points.items[first + which] = @floatFromInt(seen.roots.len);
+        points.items[first + 2 + which] = @floatFromInt(seen.missing);
+        for (seen.roots) |root| try points.appendSlice(gpa, &.{ root.s.re, root.s.im, @floatFromInt(@intFromBool(root.doubtful)) });
     }
     return true;
 }
 
 /// The poles of lane `lane`, or `bordered` its zeros, ascending, in `gpa`'s memory.
-fn nearest(comptime T: type, gpa: Allocator, context: Context(T), linearized: *const small_signal.Linearized(T), lane: usize, count: usize, row: Params, bordered: bool) pencil.Error![]dense_eigen.Root {
+fn nearest(comptime T: type, gpa: Allocator, context: Context(T), linearized: *const small_signal.Linearized(T), lane: usize, count: usize, row: Params, bordered: bool, pool: *exec.Pool) pencil.Error!pencil.Found {
     const system = context.system;
     const conductance = system.conductance.pattern;
     const n = conductance.unknownCount();
@@ -229,9 +229,8 @@ fn nearest(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
     defer gpa.free(rows);
     const values = try gpa.alloc(f64, 2 * (@as(usize, slots) + 3));
     defer gpa.free(values);
-    const all: u16 = if (wantsAll(n)) std.math.maxInt(u16) else nearest_default;
     assert(row.against != row.output);
-    const wanted = @max(row.nearest orelse all, 1);
+    const wanted = @max(row.nearest orelse std.math.maxInt(u32), 1);
     const a = values[0 .. slots + 3];
     const b = values[slots + 3 ..];
     @memset(b, 0);
@@ -266,9 +265,7 @@ fn nearest(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
         starts[n + 1] = entry;
     }
     const size: usize = @as(usize, n) + @intFromBool(bordered);
-    var solo = exec.Pool.init(gpa, context.site.io, 1) catch return error.OutOfMemory;
-    defer solo.deinit(gpa);
-    const roots = try pencil.nearest(gpa, .{ .column_starts = starts[0 .. size + 1], .rows = rows[0..entry], .a = a[0..entry], .b = b[0..entry] }, .{ .wanted = wanted, .around = row.around, .pivoting = .of(context.accuracy) }, &solo, context.width);
-    std.mem.sort(dense_eigen.Root, roots, {}, dense_eigen.ascending);
-    return roots;
+    const found = try pencil.nearest(gpa, .{ .column_starts = starts[0 .. size + 1], .rows = rows[0..entry], .a = a[0..entry], .b = b[0..entry] }, .{ .wanted = wanted, .around = row.around, .pivoting = .of(context.accuracy) }, pool, context.width);
+    std.mem.sort(dense_eigen.Root, found.roots, {}, dense_eigen.ascending);
+    return found;
 }
