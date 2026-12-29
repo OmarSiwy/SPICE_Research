@@ -55,24 +55,68 @@ There is no operating point to speak of: the deck starts from given voltages. Re
 | **`own-tree`**: a solve's own factor made and swept by the parts of the tree that is there | 279, 164, 104 | **3.5, 6.0, 9.5** | An entry that would join two branches is left out: 442 of a million. Directions behind it 25,381 for 25,341, iterations 3,284 for 3,284. Making it by nodes: 2.99, 4.17, 5.20 (`logs/making.txt`); its solves taken to share as the held ones do, 3.7, 6.4, 10.2 |
 | `own-branches`: the device-free factor made again, whose code is parallel already | 256 at 8 | 3.9 at 8 | 47,229 directions for 31,800, all work 1,349 G for 987: **one core 1.37 times slower.** Out |
 | the own part shared perfectly | 263, 141, 78 | 3.8, 7.0, 12.6 | the most that any cure of it can give |
+| *by counts all of this table; in seconds, with memory, see below* | | | |
 | **`own-vectors`, built** (HF18, [KILL.md](KILL.md)): all but the sweeps shared | 420, 334, 289 | 2.3, 2.9, 3.4 over one core of before | the same bytes; 2.21, 2.78, 3.21 over its own one core (928 G) |
 | **`own-kept`, built** behind `own-vectors` (HF19, [KILL.md](KILL.md)): a tired own factor's numbers made anew on its pattern | 376, 291, 247 | 2.6, 3.4, 4.0 over one core of before | 2.34, 3.02, 3.56 over its own one core (879 G); a making 80 M instructions for 297; error 1.0000 of before |
 | a wider tree by another order | | | HF7's trial stands: 5 to 25% more entries on one core, no gain at 2 to 16 parts. The sixteen parts here hold 79% of the making's work, the fullest 1.19 times their mean; the rest is the nodes above them |
 | the held matrix filled by workers (row 16 of `parallel/RULE.md`) | 1.05 of 530 | 1.002 | not worth it here |
 
-## In seconds
+## In seconds: it waits for memory
 
-Counts leave out memory and meetings, but quiet clocks can be read by them. Two rates, seconds a G instruction of what the first thread does alone and of the shared runs' chain, fitted by least squares (`seconds.py`):
+*This part was wrong twice on 29 December.* First one rate for all instructions said 3.3 times at eight, then two rates, for serial and shared work, 5.9. Both had memory hidden in them. The clock of `own-vectors` showed it: 0.87 of main's time at eight workers where the rates had said 0.58.
 
-| Machine | Alone | Shared | Told and read |
+**The bytes.** The processor counts the lines that it takes from memory (`clocks.py`, `bytes.py`; the counters give 93% of a known read). `layout_rw` takes 1.77 TB on eight workers and 1.94 on one, whatever its instructions do. MB a direction behind an own factor, and what the arrays add up to:
+
+| | By the arrays | 1 worker | 4 | 8 | 16 |
+|---|---|---|---|---|---|
+| the two sweeps: L and U, 1.26 M places of 8 bytes, their rows | 11.7 | 12.3 | 11.8 | 12.0 | 12.0 |
+| the product: 1.37 M places of 8 bytes for 1.11 M entries, its rows | 11.6 | 11.7 | 10.8 | 10.0 | 8.1 |
+| sums, update, size, entering: some 11 vectors of 0.61 | 6.7 | 5.9 | 6.6 | 5.5 | 3.8 |
+| matrix and right-hand side taken in, the end: once a solve | 3.7 | 4.6 | 3.8 | 3.5 | 3.8 |
+| in all | 34 | 34.5 | 33.0 | 31.1 | 28.0 |
+
+A direction behind the held factor, whose sweeps are shared too: 37.2, 35.5, 26.6 and 20.2, for each group of cores keeps its own part in its own cache. The rest of the run, a Newton system: evaluation 86 MB, assembly 95; a step 129 for its control. That is 0.73 of the 1.77 TB.
+
+**The rate.** The best of 22 tries of a triad over 1 GB, other work on the machine in every one: 24 GB/s on one core, 28 on two, 28 on four of one group. So one core takes nearly all that four get. Eight cores were not tried, and no try was quiet.
+
+**The model** (`memory.py`, `logs/memory.txt`): a piece of the run takes its chain of instructions at one rate and its bytes at another, added, or with some overlap. Fitted to main's three quiet clocks: 0.09 to 0.15 s a G instruction, 18 to 21 GB/s on one core, 24 to 26 on several. Three numbers for three clocks, so those prove nothing. The others do:
+
+| Clock | Told | Read |
+|---|---|---|
+| the lead's other machine, four clocks, rates of its own | 315, 170, 153, 110 | 319, 163, 156, 105 |
+| today, `own-vectors`, 1 worker, main's clock giving the load | 310 | 299 |
+| today, 4 workers | 133 to 139 | 158 |
+| today, 8 workers | 99 to 102 | 110 |
+
+On that other machine the fit finds no limit by memory at all: there the counts hold, and `own-tree` is told some 50 s for 163.
+
+**What the model lacks at 4 and 8 workers is waiting, and it has a cause.** 0.3 to 0.4 ms a direction at eight, 0.8 to 1.0 at four. A worker that waits sleeps after 1 ms (`flag.Patience`), and worker 0's sweeps take 1.5 to 3. So the others go to sleep in nearly every direction, and one of them wakes late.
+Counted over 2.2 ns, 5,814 directions: 10,643 sleeps on four workers and 16,142 on eight; with 20 ms of patience 127 and 491. By the clock, in turns, four workers, 310% of a core of others' work, so void: worker 0 waited 0.46 and 1.45 ms a direction as it is, 0.07 and 0.12 with the patience (`logs/waits.txt`).
+
+**Foretold for the quiet machine** (s; the two forms of the model lie within 4 of each other):
+
+| | 1 | 4 | 8 | 16 workers |
+|---|---|---|---|---|
+| main before | 196 | 141 | 132 | 127 |
+| `own-vectors` with waits of 0.3 ms | 190 | 124 | 112 | 103 |
+| and longer patience | 190 | 116 | 105 | 95 |
+| and `own-kept` | 184 | 111 | 99 | 90 |
+| and `own-levels` | 184 | 102 | 89 | 79 |
+| `own-tree` with `own-kept` in place of levels | 184 | 94 | **74** | **60** |
+
+**Fewer bytes**, behind `own-kept`, at eight workers, 99 s:
+
+| | s | Lines, guessed | The bytes of the answer |
 |---|---|---|---|
-| Ryzen 9 3950X (`docs/paper/results.md`): 1, 4, 8 workers | 0.267 | 0.140 | 195, 141, 132 s for 195.5, 140.9, 131.9 |
-| the lead's, 29 December: 1 worker; 8 at the deck's longest step, at half of it, at 1/500 of the run | 0.304 | 0.345 | 321, 163, 152, 106 s for 319, 163, 156, 105 |
+| the matrix's rows sorted by length inside 1,024 and not 64: 1.15 M places for 1.37 | 97 | **one constant** | the same (run, fb2d8fa5ec1f) |
+| indices of two bytes and an upper half a step of sixteen, in matrix and factors | 93 | 50 | the same |
+| factors' values in half precision; they are cut at a thousandth anyway | 96 | 40 | move; directions not counted |
+| all three | 88; with `own-tree` 65, at sixteen 54 | | |
+| evaluation, assembly and step control at half their bytes | 86 | not known how, not my files | |
 
-So the shared parts lose hardly anything, and on the Ryzen the serial part is dearer than its count says: some 120 of the 132 s on eight. By these rates `own-tree` takes 33 s there, **5.9 times one core**, and 6.2 on the other machine.
-Memory may take some of it back: the solves behind own factors read some 735 GB (29 MB a direction, by arithmetic), 16 to 21 s at an assumed 35 to 45 GB/s where the rates say 14. That makes some 5 times. No clock of `own-tree` exists.
+Single precision is there already: matrix, factors and vectors are `f32` since HF3, and only the update is summed in `f64`. A direction in one pass over the rows would save some 2 of 31 MB, for its sums must be known before its update (`mx-one-meeting` is closed). A factor cut later is no cure: at 3e-4 7% fewer directions for a factor a quarter larger, at 1e-4 13% for one three quarters larger, the same bytes (`logs/cuts.txt`).
 
-*Corrected the same day.* This page first said 3.3 times: it took one rate for all instructions, and what then did not fit, some 25 s, for waiting in the shared parts. The three clocks deny that.
+**Sure:** the bytes; that memory alone is some 65 to 70 s of this run here at any number of workers, unless bytes go; that the workers sleep. **Not sure:** the quiet rates, above all on eight cores; what the waits cost on a quiet machine; that `own-tree`'s bytes a direction fall as the held factor's do, which gives it 6 of its 25 s at eight and 9 of 30 at sixteen.
 
 ## Why half the step keeps the threads busy
 
@@ -88,7 +132,7 @@ The longest step binds at the deck's own too, nine held factors serve every leng
 and a solve behind it seldom reaches the 25 directions at which it is given up. At 20 ps, once the memory switches, it does nearly always; from there on all is one worker's. So half the step trades serial work for twice as much shared work.
 
 The three cures that would have followed: fewer lengths, and held factors shared by near ones (done already, within 2.1 times): all making of held factors is 6.8 of 983 G, 2.7 of the chain's 524, so at most 0.5% on eight. Their making on more threads: the same 0.5%. The branch `fewer-widths` is of SIMD widths in the program (ML12), not of steps.
-With `own-tree` half the step would lose: a chain of some 297 G for 164.
+With `own-tree` half the step would lose: a chain of some 297 G for 164, and 3.4 TB from memory for 1.6.
 
 ## Others' work
 

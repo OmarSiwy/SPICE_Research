@@ -7,6 +7,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: `layout_rw` waits for memory | 1.8 TB a run by the processor's counters, 31 MB a direction, 95 MB an assembly; one core reads 24 GB/s, four 28; a model of instructions and bytes, its rates fitted for each machine, tells seven quiet clocks within 5% and today's of own-vectors but for waits of 0.3 to 1.0 ms a direction at 4 and 8 workers | `research/layout-threads/README.md`, `memory.py` |
+| open: workers sleep inside a held solve | after 1 ms, while worker 0 sweeps an own factor for 1.5 to 3: 16,142 sleeps over 5,814 directions on eight, 491 with 20 ms of patience | own-awake |
 | in: a solve's own factor that has tired made again on its pattern, by its numbers alone | a making 0.27 of a whole one, `layout_rw` 0.947 of the instructions on one core and its chain on eight threads 334.3 to 291.2 G; error 1.0000 of before on sixteen circuits; by counts, no clock | HF19, own-kept, `research/layout-threads/KILL.md` |
 | in: behind a solve's own factor all but the sweeps goes to the crew, and two scalar loops into lanes | `layout_rw`'s longest chain on eight threads 524.0 to 334.3 G, one core 0.947 of the instructions, `digital_pll` 0.962; main's bytes at every count of threads; by counts, no clock | HF18, own-vectors, `research/layout-threads/KILL.md` |
 | measured: what is left without own-tree | the own factor's sweeps by levels 0.46 at eight with meetings of 1 us, its making on the last pattern: chain 334 to 187 G with both, 4.6 times one core | own-levels, own-kept |
