@@ -234,8 +234,8 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
         bounding.measure(circuit, &system.stage, x, columns, &weight, pool, .w4);
         var bound: [2][1]f64 = undefined;
         for (&bound, [_]u8{ attempt.order, 2 }) |*out, order| solver.integrate.policy.bounds(lane.method, &.{order}, .{
-            .charges = .{ bounding.past.at[0], bounding.past.at[1], bounding.past.at[2], bounding.past.at[3] },
-            .rates = bounding.past.rates,
+            .charges = &bounding.past.at,
+            .rates = &bounding.past.rates,
             .steps = .{ &.{attempt.step}, &.{attempt.taken}, &.{attempt.taken_before} },
             .lane_count = 1,
         }, .{}, out, pool, .w4);

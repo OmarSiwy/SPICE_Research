@@ -395,8 +395,7 @@ pub fn Batch(comptime T: type) type {
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
             const solved = probe.begin(site.io, site.ledger);
-            for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
-            try direct.solve(context.linear, &batch.numeric, batch.step, gpa, context.pool, context.width);
+            try direct.step(context.linear, &batch.numeric, batch.planes.residual, batch.step, gpa, context.pool, context.width);
             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
 
             const converged = probe.begin(site.io, site.ledger);

@@ -88,7 +88,7 @@ OUT = [
     ("Terminals gathered by fours", False, "src/device/assembly/replay.zig", "const fours = if (lanes == 1) std.mem.alignBackward(usize, column.len, 4) else 0;", "const fours = 0;"),
     ("The larger of two in one instruction", False, "src/solver/nonlinear/budget.zig", "return F.select(F.cmp(.gt, a, b), a, b);", "return @max(a, b);"),
     # By name, with the branch that brought them (UC1, KR13).
-    ("A stretch of charges reads its own columns", False, "src/device/assembly/step_charges.zig", "        const from = std.sort.partitionPoint(T, listed, first, struct {", "        if (end > first) return listed;\n        const from = std.sort.partitionPoint(T, listed, first, struct {"),
+    ("A stretch of charges reads its own columns", False, "src/device/assembly/step_charges.zig", "        return listed[std.sort.partitionPoint(T, listed, first, struct {", "        if (listed.len > 0) return listed;\n        return listed[std.sort.partitionPoint(T, listed, first, struct {"),
     ("Whose cell it is, by halving", False, "src/device/assembly/stage.zig", "        while (high - low > 1) {\n            const middle = (low + high) / 2;\n            if (layout.offsets[middle].first_cell <= cell_) low = middle else high = middle;\n        }", "        while (low + 1 < high and layout.offsets[low + 1].first_cell <= cell_) low += 1;\n        high = low;"),
     ("The circuit of the question runs", False, "tools/spice.zig", "        defer if (deck.searches()) {", "        defer if (passes.len > 0) {"),
     ("Transforms of a period by packed tables, in lanes", True, "src/solver/steady/spectral.zig", "const width = 16;", "const width = 2;"),

@@ -71,7 +71,7 @@ pub fn rate(pool: *exec.Pool, width: exec.Width, weights: []const f64, charges: 
             const weight = G.perLane(shared.weights, lane);
             var entry = first;
             while (entry < end) : (entry += G.step) {
-                const at = laneIndex(entry, lane, shared.weights.len);
+                const at = G.at(entry, lane, shared.weights.len);
                 G.F.store(shared.out, at, weight * G.F.load(shared.charges, at) + G.F.load(shared.history, at));
             }
         }
@@ -82,22 +82,23 @@ pub fn rate(pool: *exec.Pool, width: exec.Width, weights: []const f64, charges: 
 /// entry and lane by lane: `sum_k weights[k][lane] planes[k]`, the past
 /// points and rate an attempt reads with each lane's own weights (on the
 /// last accepted point, the one before it and the rate there). Read once per attempt; the attempt's Newton iterations add
-/// `current q`. Allocates nothing. Asserts planes of one length and one
+/// `current q`. With the new point and `current` behind them it is the rate there, `rate`'s bits. Allocates nothing. Asserts planes of one length and one
 /// weight of each kind per lane.
-pub fn history(pool: *exec.Pool, width: exec.Width, weights: [3][]const f64, planes: [3][]const f64, out: []f64) void {
+pub fn history(pool: *exec.Pool, width: exec.Width, weights: anytype, planes: [weights.len][]const f64, out: []f64) void {
+    const terms = weights.len;
     const lane_count: u32 = @intCast(weights[0].len);
-    for (weights) |column| assert(column.len == lane_count);
+    inline for (weights) |column| assert(column.len == lane_count);
     for (planes) |plane| assert(plane.len == out.len);
     assert(out.len % lane_count == 0);
-    const Context = struct { weights: [3][]const f64, planes: [3][]const f64, out: []f64 };
+    const Context = struct { weights: [terms][]const f64, planes: [terms][]const f64, out: []f64 };
     const context: Context = .{ .weights = weights, .planes = planes, .out = out };
     elements.run(pool, width, lane_count, out.len / lane_count, &context, struct {
         fn pass(comptime G: type, shared: *const Context, lane: usize, first: usize, end: usize) void {
-            var weight: [3]G.F.V = undefined;
+            var weight: [terms]G.F.V = undefined;
             for (&weight, shared.weights) |*w, column| w.* = G.perLane(column, lane);
             var entry = first;
             while (entry < end) : (entry += G.step) {
-                const at = laneIndex(entry, lane, shared.weights[0].len);
+                const at = G.at(entry, lane, shared.weights[0].len);
                 var sum = weight[0] * G.F.load(shared.planes[0], at);
                 inline for (weight[1..], shared.planes[1..]) |w, plane| sum += w * G.F.load(plane, at);
                 G.F.store(shared.out, at, sum);

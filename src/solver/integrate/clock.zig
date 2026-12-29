@@ -37,9 +37,9 @@
 //!     - `pub fn column(clock: Clock, comptime field: Field) []@FieldType(State, @tagName(field))`, `pub const Field`
 //!     - `pub fn running(clock: Clock) bool`
 //!     - `pub fn attempt(clock: *Clock, weights: Weights) void`
-//!     - `pub fn bounds(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, orders: []u8, out: [2][]f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn bounds(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, out: [2][]f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn settle(clock: *Clock, outcomes: []const Outcome, results: []Result) void`
-//! - `pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { State, StepWeights }`
+//! - `pub inline fn propose(lane: Lane, all: []const f64, state: State) struct { State, StepWeights }`
 //! - `pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result }`
 
 const std = @import("std");
@@ -171,6 +171,8 @@ pub const State = struct {
     rejected: u32 = 0,
     /// Events completed.
     events: u32 = 0,
+    /// The place of the last breakpoint at or before `time`; 0 for none too. Every search for the next begins there.
+    passed: u32 = 0,
     /// The last accepted time, in seconds.
     time: f64 = 0,
     /// The step being attempted; 0 before the first `propose`.
@@ -215,7 +217,7 @@ pub const State = struct {
 /// The grids of a lane batch, one state a lane.
 pub const Clock = struct {
     lanes: []const Lane,
-    states: std.MultiArrayList(State),
+    states: std.MultiArrayList(State).Slice,
     /// Lane `l`'s breakpoints are `breakpoints[starts[l] .. starts[l + 1]]`, its end last.
     breakpoints: []const f64,
     starts: []const u32,
@@ -230,15 +232,15 @@ pub const Clock = struct {
     pub fn init(gpa: Allocator, lanes: []const Lane, breakpoints: []const f64, starts: []const u32) Allocator.Error!Clock {
         assert(lanes.len >= 1);
         assert(starts.len == lanes.len + 1);
-        var clock: Clock = .{ .lanes = lanes, .states = .empty, .breakpoints = breakpoints, .starts = starts };
-        try clock.states.setCapacity(gpa, lanes.len);
+        var states: std.MultiArrayList(State) = .empty;
+        try states.setCapacity(gpa, lanes.len);
         for (lanes, 0..) |lane, index| {
-            const own = clock.breakpointsOf(index);
+            const own = breakpoints[starts[index]..starts[index + 1]];
             assert(own.len >= 1);
             assert(own[own.len - 1] == lane.end);
-            clock.states.appendAssumeCapacity(.init(lane, own[0]));
+            states.appendAssumeCapacity(.init(lane, own[0]));
         }
-        return clock;
+        return .{ .lanes = lanes, .states = states.slice(), .breakpoints = breakpoints, .starts = starts };
     }
 
     /// Frees every column.
@@ -265,33 +267,29 @@ pub const Clock = struct {
         for (clock.lanes, 0..) |lane, index| {
             const state = clock.states.get(index);
             if (state.status != .running) continue;
-            const attempted, const own = propose(lane, clock.breakpointsOf(index), state);
-            clock.states.set(index, attempted);
+            const attempted, const own = propose(lane, clock.breakpoints[clock.starts[index]..clock.starts[index + 1]], state);
+            inline for (.{ .step, .target, .lands }) |field| clock.column(field)[index] = @field(attempted, @tagName(field));
             inline for (@typeInfo(StepWeights).@"struct".field_names) |name| @field(weights, name)[index] = @field(own, name);
         }
     }
 
     /// Each lane's bound on its attempt from the charges' past, into
     /// `out[0]`: ngspice's at the lane's order, with the bound at order 2 into
-    /// `out[1]` when some lane is at order 1 (`orders` is the scratch it is
-    /// asked at). A batch of backward Euler on a fixed grid reads none.
+    /// `out[1]` when some lane is at order 1. A batch of backward Euler on a fixed grid reads none.
     /// Allocates nothing. Asserts one entry per lane in every column.
-    pub fn bounds(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, orders: []u8, out: [2][]f64, pool: *exec.Pool, width: exec.Width) void {
+    pub fn bounds(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, out: [2][]f64, pool: *exec.Pool, width: exec.Width) void {
         const lanes: u32 = @intCast(clock.lanes.len);
-        assert(orders.len == lanes);
         for (out) |each| assert(each.len == lanes);
         const method = clock.lanes[0].method;
         if (method.order() == 1) return;
         const history: policy.History = .{
-            .charges = .{ charges.at[0], charges.at[1], charges.at[2], charges.at[3] },
-            .rates = .{ charges.rates[0], charges.rates[1] },
+            .charges = &charges.at,
+            .rates = &charges.rates,
             .steps = .{ clock.column(.step), clock.column(.taken), clock.column(.taken_before) },
             .lane_count = lanes,
         };
         policy.bounds(method, clock.column(.order), history, accuracy, out[0], pool, width);
-        if (std.mem.findScalar(u8, clock.column(.order), 1) == null) return;
-        @memset(orders, 2);
-        policy.bounds(method, orders, history, accuracy, out[1], pool, width);
+        if (std.mem.findScalar(u8, clock.column(.order), 1) != null) policy.bounds(method, null, history, accuracy, out[1], pool, width);
     }
 
     /// Takes each running lane's outcome (`verdict`) and writes what it did
@@ -299,17 +297,11 @@ pub const Clock = struct {
     pub fn settle(clock: *Clock, outcomes: []const Outcome, results: []Result) void {
         assert(outcomes.len == clock.lanes.len);
         assert(results.len == clock.lanes.len);
-        for (clock.lanes, outcomes, results, 0..) |lane, outcome, *result, index| {
-            const settled, result.* = verdict(lane, clock.breakpointsOf(index), clock.states.get(index), outcome);
-            clock.states.set(index, settled);
+        for (clock.lanes, outcomes, results, 0..) |*lane, outcome, *result, index| {
+            var state = clock.states.get(index);
+            result.* = decide(lane, clock.breakpoints[clock.starts[index]..clock.starts[index + 1]], &state, outcome);
+            clock.states.set(index, state);
         }
-    }
-
-    // ---- private ----
-
-    /// Lane `index`'s breakpoints, its end last.
-    fn breakpointsOf(clock: Clock, index: usize) []const f64 {
-        return clock.breakpoints[clock.starts[index]..clock.starts[index + 1]];
     }
 };
 
@@ -322,14 +314,15 @@ const room = 100.0;
 
 /// The attempt `state` takes from its proposed step, and its weights. The
 /// step is at most the lane's longest, clipped onto the next of
-/// `breakpoints` (the lane's, its end last) or onto the time it is aimed at. The weights are backward
+/// `all` breakpoints (the lane's, its end last) or onto the time it is aimed at. The weights are backward
 /// Euler's at order 1, else the lane's method's, from the attempt's step and
 /// the last step taken. The first iterate's factor is the attempt's step over
 /// the last step taken, 0 before the first accepted step (ESpice `host_ops.zig`).
 /// Asserts a running state short of its end.
-pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { State, StepWeights } {
+pub inline fn propose(lane: Lane, all: []const f64, state: State) struct { State, StepWeights } {
     assert(state.status == .running);
     assert(state.time < lane.end);
+    const breakpoints = all[state.passed..];
     var next = state;
     var clipped = events.breakpoints.clip(state.time, state.proposed, lane.grid.step_max, breakpoints, lane.grid.merge, if (lane.kind == .fixed) .proposed else .equal);
     // A step that was refused here (its target still ahead) is not stretched onto the breakpoint: it would be the refused one again.
@@ -360,13 +353,22 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
 /// reaches the end is done; one that does not run is left as it is.
 pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result } {
     var next = state;
+    const result = decide(&lane, breakpoints, &next, outcome);
+    return .{ next, result };
+}
+
+// ---- private ----
+
+/// `verdict` where the state stands.
+inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outcome: Outcome) Result {
+    const state = next.*;
     next.event_time = std.math.nan(f64);
-    if (state.status != .running) return .{ next, .idle };
+    if (state.status != .running) return .idle;
     // A guess carried past a corner may lie where a device has no value, the root of less than zero: once more without it.
     next.unguessed = outcome.lost;
     if (outcome.lost and !state.unguessed) {
         next.rejected += 1;
-        return .{ next, .rejected };
+        return .rejected;
     }
     const step = state.step;
     const first = state.accepted == 0;
@@ -377,7 +379,7 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     // What is there is shorter than the run resolves: Newton has its point, and only the error asks for a step that there is not. Not
     // where the shortest step is lost beside the time: two points would share one. The next is of order 2, but behind a corner: a row
     // of backward Euler's would damp away what rings.
-    const grid = if (judged.accept) lane.grid else gridAt(lane, breakpoints, state.time, !outcome.converged);
+    const grid = if (judged.accept) lane.grid else gridAt(lane.*, breakpoints[state.passed..], state.time, !outcome.converged);
     if (!judged.accept and outcome.converged and step <= grid.step_min and state.target > state.time and !std.math.isNan(outcome.bound)) {
         judged = .{ .accept = true, .next = step, .order = 2 };
         if (next.unresolved.places == 0) next.unresolved = .{ .first = state.time, .shortest = lane.grid.step_min };
@@ -405,16 +407,16 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     if (!judged.accept) {
         next.rejected += 1;
         // An event may have sent back a step that stood.
-        const refused = gridAt(lane, breakpoints, state.time, !outcome.converged);
+        const refused = gridAt(lane.*, breakpoints[state.passed..], state.time, !outcome.converged);
         if (first and lane.given and !state.anew and judged.next < room * refused.step_min) {
             const rejected = next.rejected;
-            next = .init(lane, breakpoints[0]);
+            next.* = .init(lane.*, breakpoints[0]);
             next.anew = true;
             next.rejected = rejected;
         } else if (policy.floor(judged.next, step, refused)) |shorter| {
             next.proposed = shorter;
         } else next.status = .failed;
-        return .{ next, .rejected };
+        return .rejected;
     }
     next.time = next.target;
     next.accepted += 1;
@@ -426,25 +428,25 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
         next.event_time = next.time;
     }
     if (!std.math.isNan(next.event_time)) next.events += 1;
+    const ahead = events.breakpoints.ahead(breakpoints[state.passed..], next.time);
+    next.passed = @intCast(state.passed + ahead -| 1);
     if (next.lands) switch (lane.kind) {
         .ngspice => {
             next.order = 1;
-            const gap = if (next.time < lane.end) breakpoints[events.breakpoints.ahead(breakpoints, next.time)] - next.time else next.proposed;
+            const gap = if (next.time < lane.end) breakpoints[state.passed + ahead] - next.time else next.proposed;
             next.proposed = policy.afterLanding(next.proposed, unclipped, gap, lane.grid);
         },
         .fixed => {},
     };
     if (next.accepted % policy.look_every == 0) {
         // Not while it passes corners of its sources: those end, and it is they that make its steps short.
-        const passed = events.breakpoints.ahead(breakpoints, next.time) - events.breakpoints.ahead(breakpoints, state.seen_time);
-        if (passed == 0 and policy.creeps(next.time - state.seen_time, lane.grid)) next.status = .failed;
+        const last = breakpoints[next.passed..][0..1];
+        if (events.breakpoints.ahead(last, next.time) == events.breakpoints.ahead(last, state.seen_time) and policy.creeps(next.time - state.seen_time, lane.grid)) next.status = .failed;
         next.seen_time = next.time;
     }
     if (next.time >= lane.end - lane.grid.merge) next.status = .done;
-    return .{ next, .accepted };
+    return .accepted;
 }
-
-// ---- private ----
 
 /// The grid by which `lane` shortens a step it refuses at `time`. A run from given voltages that has not come `room` of its shortest steps yet may take
 /// shorter ones, down to that part of its first: where the longest step is over 10 ms the grid's own shortest is longer than that, and a hundred of them

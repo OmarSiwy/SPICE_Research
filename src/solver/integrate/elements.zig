@@ -10,6 +10,8 @@
 //! Contents:
 //! - `pub fn Group(comptime W: usize, comptime axis: Axis) type`: how a body reads its planes and its per-lane columns.
 //!     - `pub inline fn perLane(column: []const f64, lane: usize) F.V`
+//!     - `pub inline fn at(entry: usize, lane: usize, lanes: usize) usize`
+//!     - `pub fn where(column: anytype, lane: usize, wanted: std.meta.Child(@TypeOf(column))) F.Mask`
 //! - `pub const Axis = enum`: what the elements of a vector are.
 //! - `pub fn run(pool: *exec.Pool, width: exec.Width, lane_count: u32, entry_count: usize, context: anytype, comptime pass: anytype) void`
 //! - `pub fn runIn(comptime chunk_len: u32, pool: *exec.Pool, width: exec.Width, lane_count: u32, entry_count: usize, context: anytype, comptime pass: anytype) void`: `run` in longer chunks.
@@ -36,13 +38,28 @@ pub fn Group(comptime W: usize, comptime axis: Axis) type {
         pub inline fn perLane(column: []const f64, lane: usize) F.V {
             return if (axis == .entries) F.splat(column[lane]) else F.load(column, lane);
         }
+
+        /// Where entry `entry` of lane `lane` of `lanes` lies in a plane.
+        pub inline fn at(entry: usize, lane: usize, lanes: usize) usize {
+            return if (axis == .entries) entry else core.lanes.laneIndex(entry, lane, lanes);
+        }
+
+        /// The elements of the vector whose first lane is `lane` where `column`, one value per lane, holds `wanted`: all where it runs over entries.
+        pub fn where(column: anytype, lane: usize, wanted: std.meta.Child(@TypeOf(column))) F.Mask {
+            var mask = F.none;
+            for (0..if (step == W) 1 else W) |k| {
+                const bit: F.Mask = if (step == W) F.every else @as(F.Mask, 1) << @intCast(k);
+                if (column[lane + k] == wanted) mask = F.either(mask, bit);
+            }
+            return mask;
+        }
     };
 }
 
 /// Calls `pass(G, context, lane, first, end)` until every entry of every
 /// lane is covered: `G` is a `Group`, `lane` the first lane of its vectors,
 /// and the pass walks entries `first .. end` by `G.step`. It may write only
-/// those. Allocates nothing. Asserts at least one lane.
+/// those, and is given a copy of `context`. Allocates nothing. Asserts at least one lane.
 pub fn run(pool: *exec.Pool, width: exec.Width, lane_count: u32, entry_count: usize, context: anytype, comptime pass: anytype) void {
     runIn(exec.chunk_len, pool, width, lane_count, entry_count, context, pass);
 }
@@ -58,7 +75,8 @@ pub fn runIn(comptime chunk_len: u32, pool: *exec.Pool, width: exec.Width, lane_
     const shared: Shared = .{ .context = context, .entry_count = entry_count };
     if (lane_count > 1) return groups.run(pool, width, lane_count, &shared, struct {
         fn group(comptime F: type, of: *const Shared, lane: usize) void {
-            pass(Group(F.width, .lanes), of.context, lane, 0, of.entry_count);
+            const own = of.context.*;
+            pass(Group(F.width, .lanes), &own, lane, 0, of.entry_count);
         }
     }.group);
     switch (width.built()) {
@@ -68,8 +86,10 @@ pub fn runIn(comptime chunk_len: u32, pool: *exec.Pool, width: exec.Width, lane_
                 const first = @as(usize, index) * chunk_len;
                 const end = @min(of.entry_count, first + chunk_len);
                 const wide_end = first + (end - first) / W * W;
-                pass(Group(W, .entries), of.context, 0, first, wide_end);
-                pass(Group(1, .entries), of.context, 0, wide_end, end);
+                // A copy nothing else names: read through the pointer, each slice would be loaded again after every value written.
+                const own = of.context.*;
+                pass(Group(W, .entries), &own, 0, first, wide_end);
+                pass(Group(1, .entries), &own, 0, wide_end, end);
             }
         }.chunk),
     }
