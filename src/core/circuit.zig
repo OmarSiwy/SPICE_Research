@@ -37,6 +37,7 @@
 //! - `pub const waveform`: source shapes, their values and their breakpoints.
 //! - `pub const VoltageSources`, `pub const Resistors`, `pub const GroundedCapacitors`,
 //!   `pub const CouplingCapacitors`: the linear tables, one array per field.
+//! - `pub const Copies`: how many equal elements each one stands for.
 //! - `pub const Circuit = struct`
 //!     - `pub fn deinit(circuit: *Circuit) void`
 //!     - `pub fn nodeCount(circuit: Circuit) u32`, `pub fn nodeName(circuit: Circuit, node: NodeId) []const u8`
@@ -294,6 +295,9 @@ pub const GroundedCapacitors = struct { node: []const NodeId, farads: []const f6
 /// and a reduction cuts.
 pub const CouplingCapacitors = struct { a: []const NodeId, b: []const NodeId, farads: []const f64 };
 
+/// How many equal elements of a larger circuit each one stands for: per batch its instances, and both classes of capacitors.
+pub const Copies = struct { instances: []const []const u32, grounded: []const u32, coupling: []const u32 };
+
 /// The immutable circuit. Every slice lives in `arena` and is valid until
 /// `deinit`. Unknowns: node `n` is unknown `n`; then one branch per voltage
 /// source; then the internal unknowns of each batch, batch by batch.
@@ -312,6 +316,8 @@ pub const Circuit = struct {
     resistors: Resistors,
     grounded_capacitors: GroundedCapacitors,
     coupling_capacitors: CouplingCapacitors,
+    /// Where it stands for a larger one, whose equal elements it has once (`quotient.zig`): how many each is.
+    copies: ?Copies = null,
     /// The temperature its resistors make their thermal noise at; who builds it for another than 27 degrees sets it. A device has its own on its card.
     kelvin: f64 = 300.15,
 

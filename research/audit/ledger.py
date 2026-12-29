@@ -79,9 +79,14 @@ def lines(asked=()):
                        "several": any(word.startswith("workers=") and word != "workers=1" for word in words.split())}
 
 
-def typed(deck, folder):
-    """A deck as a user types it: `KIT` is SkyWater's kit, and the analysis and the nodes of a `.control` block, which the command does not run, are cards."""
+def typed(deck, folder, whole):
+    """A deck as a user types it: `KIT` is SkyWater's kit, and the analysis and the nodes of a `.control` block, which the command does not run, are cards. `whole`: with every element run,
+    for a line that guards what a circuit of equal parts would else never reach."""
     text = open(deck).read()
+    if whole:
+        title, rest = text.split("\n", 1)
+        text, deck = f"{title}\n.option fold=0\n{rest}", os.path.join(folder, "whole.cir")
+        open(deck, "w").write(text)
     if "\n.control" not in text and "KIT" not in text:
         return deck
     body, _, block = text.replace("KIT", KIT).partition("\n.control")
@@ -104,7 +109,7 @@ def command(line, build, folder):
         return [os.path.join(build, "bin", "vs-driver"), deck, out, *words.values()], out
     if line["program"] == "check":
         return [os.path.join(build, "bin", "circuit-spice"), "check", deck], out
-    return [os.path.join(build, "bin", "circuit-spice"), typed(deck, folder), *line["words"], f"out={out}"], out
+    return [os.path.join(build, "bin", "circuit-spice"), typed(deck, folder, "fold=0" in line["words"]), *(word for word in line["words"] if word != "fold=0"), f"out={out}"], out
 
 
 def seen(line):

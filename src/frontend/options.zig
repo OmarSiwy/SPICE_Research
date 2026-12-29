@@ -32,10 +32,15 @@ pub const Asked = struct {
     longest: f64 = 0,
     /// Of `gshunt`, which stands beside an `rshunt`.
     siemens: f64 = 0,
+    /// Whether equal parts of the circuit are run once.
+    folds: bool = true,
+    /// Whether a `.save` names what is kept, and whether any card may name a source's current, or everything.
+    saves: bool = false,
+    currents: bool = false,
 };
 
 /// The options this reader looks at itself; the core's own are the fields of `core.Accuracy`.
-const Option = enum { scale, temp, tnom, wnflag, rshunt, gshunt, cshunt, delmax, maxord, xmu };
+const Option = enum { scale, temp, tnom, wnflag, rshunt, gshunt, cshunt, delmax, maxord, xmu, fold };
 
 /// Reads the option and temperature cards, and the step and end of the first
 /// transient. An option nothing here reads is named once and set aside.
@@ -125,6 +130,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                         .gshunt => asked.siemens = value,
                         .cshunt => settings.shunt_farads = value,
                         .delmax => asked.longest = value,
+                        .fold => asked.folds = value != 0,
                         .maxord => if (value != 2) return evaluator.refuse(.unsupported, item.place, "an order of {d} is not built: a transient runs at order two", .{value}),
                         .xmu => if (value != 0.5) return evaluator.refuse(.unsupported, item.place, "a damped trapezoid is not built", .{}),
                     }
@@ -136,10 +142,23 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             if (!isSettled(name)) try evaluator.notes.warn(&evaluator.outline.files, .ignored, item.place, "option '{s}' is not read", .{evaluator.outline.files.wordAt(item.place)});
         },
         // A value inside a device is asked for by the device's name.
-        .save, .probe, .print, .measure => while (cursor.peek() != 0) : (cursor.at += 1) {
-            asked.settings.names = asked.settings.names or cursor.text[cursor.at] == '@';
+        .save, .probe, .print, .measure, .four, .fft => {
+            asked.saves = asked.saves or control.kind == .save;
+            while (cursor.peek() != 0) : (cursor.at += 1) {
+                const rest = cursor.text[cursor.at..cursor.end];
+                switch (rest[0]) {
+                    '@' => {
+                        asked.settings.names = true;
+                        asked.currents = true;
+                    },
+                    '#' => asked.currents = true,
+                    'i', 'I' => asked.currents = asked.currents or std.mem.startsWith(u8, std.mem.trimStart(u8, rest[1..], " \t"), "("),
+                    'a', 'A' => asked.currents = asked.currents or std.ascii.startsWithIgnoreCase(rest, "all"),
+                    else => {},
+                }
+            }
         },
-        .initial, .nodeset, .step, .four, .fft, .optimize => {},
+        .initial, .nodeset, .step, .optimize => {},
         .scatter => rests.* = true,
     }
 }
