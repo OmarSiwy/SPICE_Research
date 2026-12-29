@@ -7,6 +7,7 @@
 //! Contents:
 //! - `pub const Nominal = struct`: the job and what it left.
 //!     - `pub fn deinit(nominal: *Nominal) void`
+//!     - `pub fn given(nominal: *const Nominal, deck: *Deck, gpa: Allocator, setting: *const Setting, pass: Pass) Notes.Error!?Job`
 //!     - `pub fn stand(nominal: *Nominal, deck: *Deck, setting: *const Setting, setup: anytype) (Notes.Error || run.Error)!void`
 //!     - `pub fn placed(nominal: *Nominal, job: *const Job, leads: bool) run.Session`
 //!     - `pub fn bytes(nominal: *const Nominal) u64`
@@ -19,6 +20,7 @@ const Deck = @import("root.zig").Deck;
 const Job = @import("root.zig").Job;
 const Notes = @import("notes.zig").Notes;
 const Pass = @import("passes.zig").Pass;
+const Reached = @import("reached.zig").Reached;
 const Setting = @import("runs.zig").Setting;
 
 /// A job that others stand on, and what it left (`run.Kept`): the first that runs, or for a Monte Carlo the undrawn circuit,
@@ -30,11 +32,25 @@ pub const Nominal = struct {
     base: ?*const Nominal = null,
     job: ?Job = null,
     kept: run.Kept,
+    /// Of a Monte Carlo's first: which of its values another run changes.
+    reached: ?Reached = null,
 
     /// Frees both. No job that stands on them may be running.
     pub fn deinit(nominal: *Nominal) void {
         nominal.kept.deinit();
         if (nominal.job) |*job| job.deinit();
+        if (nominal.reached) |*reached| reached.arena.deinit();
+    }
+
+    /// The job of `pass`, made of the one here and the values that its numbers change; null where the deck has to be read whole for
+    /// it. What the values have to say was said by a run that was read whole, one a step.
+    pub fn given(nominal: *const Nominal, deck: *Deck, gpa: Allocator, setting: *const Setting, pass: Pass) Notes.Error!?Job {
+        const own = nominal.base orelse nominal;
+        const reached = if (own.reached) |*known| known else return null;
+        const job = if (own.job) |*made| made else return null;
+        var unheard: Notes = .init(gpa);
+        defer unheard.deinit();
+        return deck.buildFrom(reached, job, gpa, &unheard, setting.machine, pass) catch |err| if (err == error.Refused) null else err;
     }
 
     /// Solves the circuit that the runs of the Monte Carlo of `pass` spread about, at rest. What it has to say each of them says,
@@ -46,11 +62,11 @@ pub const Nominal = struct {
         var still = nominal.pass;
         // One circuit for all runs of the seed, whichever this deck begins with.
         still.draw.?.run, still.draw.?.is_still = .{ 0, true };
-        var job = deck.build(system, setting.pool, &unheard, setting.machine, still) catch |err| return if (err == error.Refused) {} else err;
+        var job = try nominal.given(deck, system, setting, still) orelse nominal.readWhole(deck, setting, &unheard, still) catch |err| return if (err == error.Refused) {} else err;
         if (job.built.parted) {
             job.deinit();
             still.part = .resting;
-            job = deck.build(system, setting.pool, &unheard, setting.machine, still) catch |err| return if (err == error.Refused) {} else err;
+            job = nominal.readWhole(deck, setting, &unheard, still) catch |err| return if (err == error.Refused) {} else err;
         }
         // Only a topology of its own borrows the job.
         defer if (nominal.kept.serves()) {
@@ -89,6 +105,15 @@ pub const Nominal = struct {
     }
 
     // ---- private ----
+
+    /// The job of `pass`, read whole; the first nominal one notes what moves in it.
+    fn readWhole(nominal: *Nominal, deck: *Deck, setting: *const Setting, notes: *Notes, pass: Pass) Notes.Error!Job {
+        const system = setting.memory.system;
+        if (nominal.base != null) return deck.build(system, setting.pool, notes, setting.machine, pass);
+        if (nominal.reached) |*reached| reached.arena.deinit();
+        nominal.reached = .{ .arena = .init(system) };
+        return deck.buildNoting(&nominal.reached.?, system, setting.pool, notes, setting.machine, pass);
+    }
 
     /// Whether `pass` is a run of the same Monte Carlo at the same steps, whose operating points start at this one's. A step may
     /// lie in reach of another state of its circuit, and starts from nothing.

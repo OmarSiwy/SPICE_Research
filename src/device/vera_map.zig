@@ -44,6 +44,7 @@
 //! - `pub fn value(index: u16, card: []const f64, name: []const u8) CardError!f64`: a prepared card's parameter.
 //! - `pub fn same(index: u16, a: []const f64, b: []const f64) bool`: whether two prepared cards hold the same values.
 //! - `pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void`: a prepared card with one parameter moved.
+//! - `pub fn changeAll(index: u16, card: []f64, parameters: []const Parameter) CardError!void`: a prepared card with several moved.
 //! - `pub fn setGmin(index: u16, card: []f64, siemens: f64) CardError!void`: a prepared card under another `gmin`.
 //! - `pub fn example(index: u16, card: []f64) CardError!void`: a card a model or kernel evaluates.
 //! - `pub fn withoutKernel(index: u16, card: []f64) void`: hands a card back to its model.
@@ -306,8 +307,13 @@ pub fn same(index: u16, a: []const f64, b: []const f64) bool {
 /// merges or another kernel's; `Overridden`.
 /// Asserts that the card is one of that model's or kernel's.
 pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void {
+    return changeAll(index, card, &.{.{ .name = name, .value = to }});
+}
+
+/// `change` of several parameters together, finished once: a later value of a name wins.
+pub fn changeAll(index: u16, card: []f64, parameters: []const Parameter) CardError!void {
     assert(served(baseOf(index), card) == index);
-    return move(index, card, name, to);
+    return move(index, card, parameters, null);
 }
 
 /// Has the prepared `card` of model or kernel `index` read `siemens` as the
@@ -316,7 +322,7 @@ pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void
 /// which the card is not to be used: `change`'s of its shape.
 /// Asserts that the card is one of that model's or kernel's.
 pub fn setGmin(index: u16, card: []f64, siemens: f64) CardError!void {
-    return move(index, card, null, siemens);
+    return move(index, card, &.{}, siemens);
 }
 
 /// Makes the model itself evaluate the prepared `card`, whatever kernel
@@ -391,19 +397,27 @@ fn set(index: u16, card: []f64, parameters: []const Parameter) CardError!void {
     for (parameters) |parameter| try refused(cards[index].set(card.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
 }
 
-/// Sets parameter `name` of the prepared `card` to `to`, or without a name the simulator's `gmin`: `change` and `setGmin`.
-fn move(index: u16, card: []f64, name: ?[]const u8, to: f64) CardError!void {
+/// Writes `parameters`, and `gmin` where it is given, into the prepared `card` and prepares it again for the same evaluation.
+/// A kernel admits a card only with every decision it was generated on, its merges among them; of a model's own card they are compared.
+fn move(index: u16, card: []f64, parameters: []const Parameter, gmin: ?f64) CardError!void {
     const model = baseOf(index);
     assert(card.len > layout(model).word_count);
     var before: [64]u8 = undefined;
     var after: [64]u8 = undefined;
     const unknowns = layout(model).unknown_count;
-    const was = merges(model, card, before[0..unknowns]);
-    if (name) |of| try refused(cards[model].set(card.ptr, of.ptr, of.len, to)) else cards[model].set_gmin(card.ptr, to);
+    const was: ?Merges = if (index == model) merges(model, card, before[0..unknowns]) else null;
+    try set(model, card, parameters);
+    if (gmin) |siemens| cards[model].set_gmin(card.ptr, siemens);
     try refused(cards[model].finish(card.ptr));
-    if (name) |of| if (try value(index, card, of) != to) return error.Overridden;
-    if (!was.eql(merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
-    if (index != model and !try admits(index, card)) return error.ShapeParameter;
+    for (parameters, 1..) |parameter, behind| {
+        const is_last = for (parameters[behind..]) |later| {
+            if (std.ascii.eqlIgnoreCase(later.name, parameter.name)) break false;
+        } else true;
+        if (is_last and try value(index, card, parameter.name) != parameter.value) return error.Overridden;
+    }
+    if (was) |given| {
+        if (!given.eql(merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
+    } else if (!try admits(index, card)) return error.ShapeParameter;
 }
 
 /// Whether kernel `index` serves the prepared `card`, which then says so

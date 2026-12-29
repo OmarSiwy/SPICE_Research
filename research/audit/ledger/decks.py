@@ -1,5 +1,7 @@
 """The ledger's decks that are one thought repeated: `made(name)` gives the text. What stands in `ledger/` was written by hand."""
+import os
 import random
+import re
 
 
 def each(count, line, first=1):
@@ -139,5 +141,22 @@ def supply_mesh(shape, a, cell, analysis, every=1, seed=0):
     return "\n".join([f"node {n}" for n in N] + [c.format(n=len(cells)) for c in CARDS[cell]] + E + X + [asked, "watch " + " ".join(seen), ""])
 
 
-MADE = {f"{one.__name__}.cir": one for one in (poles, measured, columns, cards, coils, names, found, vias, switches, lines, network, coupled, plain, called, saved, unlike)}
+
+def unlike_kit(count=1200):
+    """Inverters of SkyWater's transistors, which have nodes inside them, each of its own width, in chains of six behind one edge."""
+    def card(name, kind):
+        text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "models", "cards", f"sky130_{kind}_01v8.zon"), encoding="utf-8").read()
+        words = re.search(r'\.line = "([^"]*)"', text)[1].split()[2:]
+        return f".model {name} " + " ".join("tnoimod=0" if w.startswith("tnoimod=") else w for w in words if not re.match("[lw](min|max)=", w)) + "\n"
+
+    def transistor(name, gate, rail, k, width):  # with its ends: without them no kernel serves the card
+        return f"m{name}{k} o{k} {gate} {rail} {rail} {name} w={width:.5f}u l=0.15u ad={0.265 * width:.5f}p as={0.265 * width:.5f}p pd={2 * width + 0.53:.5f}u ps={2 * width + 0.53:.5f}u nrd=0 nrs=0\n"
+    rows = [f"{2 * count} of SkyWater's transistors, a size each\n", card("n", "nfet"), card("p", "pfet"), "vdd v 0 1.8\nvin in 0 pulse(0 1.8 10p 10p 10p 1n)\n"]
+    for k in range(count):
+        gate = "in" if k % 6 == 0 else f"o{k - 1}"
+        rows += [transistor("n", gate, "0", k, 0.8 + k * 1e-5), transistor("p", gate, "v", k, 1.6 + k * 1e-5), f"c{k} o{k} 0 2f\n"]
+    return "".join(rows) + ".tran 2p 0.15n\n.save v(o5)\n.end\n"
+
+
+MADE = {f"{one.__name__}.cir": one for one in (poles, measured, columns, cards, coils, names, found, vias, switches, lines, network, coupled, plain, called, saved, unlike, unlike_kit)}
 MADE |= {"mesh_sweep_cube.txt": lambda: supply_mesh("cube", 8, "bsim4", "dc21"), "mesh_sweep_flat.txt": lambda: supply_mesh("flat", 48, "bsim4", "dc21")}

@@ -1,0 +1,19 @@
+--- a/build/shapes.zig
++++ b/build/shapes.zig
+@@ -52,11 +52,11 @@
+     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
+     .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n },
+     .{ .name = "psp103_p", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p },
+-    .{ .name = "bsimcmg_asap7_n", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n },
+-    .{ .name = "bsimcmg_asap7_n_cold", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_cold },
+-    .{ .name = "bsimcmg_asap7_n_nominal", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_nominal },
+-    .{ .name = "bsimcmg_asap7_p", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p },
+-    .{ .name = "bsimcmg_asap7_p_long", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p_long },
++    .{ .name = "bsimcmg_asap7_n", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n },
++    .{ .name = "bsimcmg_asap7_n_cold", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_cold },
++    .{ .name = "bsimcmg_asap7_n_nominal", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_nominal },
++    .{ .name = "bsimcmg_asap7_p", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p },
++    .{ .name = "bsimcmg_asap7_p_long", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p_long },
+     .{ .name = "diode_plain", .model = "diode", .reference = "c", .units = false, .cards = &diode_plain },
+     .{ .name = "diode_stored", .model = "diode", .reference = "c", .units = false, .cards = &diode_stored },
+     .{ .name = "diode_bare", .model = "diode", .reference = "c", .units = false, .cards = &diode_bare },

@@ -113,6 +113,7 @@ pub fn give(frame: *Frame, outline: *const outlines.Outline, overrides: []const 
         const row = outline.scopes.items[0].parameters.getIndex(override.name) orelse continue;
         frame.values[row] = override.value;
         frame.states[row] = .known;
+        if (frame.moved.len > 0) frame.moved[row] = true;
     };
 }
 

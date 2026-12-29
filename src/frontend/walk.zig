@@ -463,6 +463,7 @@ pub fn walkWithin(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.P
 /// The frame of a call of body `scope` from where `evaluator` stands: `given` is known, the rest the body's to work out.
 pub fn frameOf(evaluator: *const expression.Evaluator, outline: *const Outline, scope: u32, given: []const expression.Argument) Error!expression.Frame {
     var frame: expression.Frame = try .init(evaluator.arena, outline, scope, evaluator.frame, .unread);
+    if (evaluator.reached != null) try frame.note(evaluator.arena);
     const parameters = &outline.scopes.items[scope].parameters;
     for (given) |one| if (parameters.getIndex(one.name)) |row| {
         frame.values[row], frame.states[row] = .{ one.value, .known };

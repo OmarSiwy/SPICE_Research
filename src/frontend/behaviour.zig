@@ -8,11 +8,10 @@
 //! coefficients, its `m`); docs/DECISIONS.md NL19.
 //!
 //! Contents:
-//! - `pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed`: a B.
-//! - `pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed`: an E, F, G or H.
+//! - `pub fn elementAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, parallel: f64) Error!Placed`: a B, E, F, G or H, and an R or a C.
 //! - `pub fn followed(elaborator: *Elaborator, template: *const Template, called: Key, place: Place) Error!u32`
 //! - `pub fn followersOf(arena: Allocator, variant: *const Variant) Allocator.Error![]const Follower`
-//! - `pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed`: an R or a C.
+//! - `pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64, from: usize) Error!Placed`: an R or a C that is read.
 //! - `pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []const f64, quiet: []const u32, carried: *[]Placed) Error!void`
 //! - `pub fn places(arena: Allocator, count: usize) Allocator.Error![]Placed`
 //! - `pub const Warm = struct`: a resistor of its own temperature.
@@ -34,6 +33,7 @@ const number = @import("number.zig");
 const outlines = @import("outline.zig");
 const passive = @import("passive.zig");
 const polynomials = @import("polynomial.zig");
+const reached = @import("reached.zig");
 const templates = @import("template.zig");
 const Notes = @import("notes.zig").Notes;
 const Cursor = cursors.Cursor;
@@ -87,46 +87,17 @@ const inputs_max = 64;
 const corner_wide = 0.1;
 const corner_narrow = 0.001;
 
-/// `v=formula` or `i=formula`, then `key=value ...`, after the two nodes of the B at `place`.
-pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed {
-    var cursor = elaborator.outline.files.behind(place, 3);
-    const item = cursor.item() orelse return elaborator.refuse(.form, place, "a B source without its v= or i=", .{});
-    const gives: Quantity = if (item.key == comptime names.of("v")) .volts else if (item.key == comptime names.of("i")) .amperes else return elaborator.refuse(.form, item.place, "a B source gives v= or i= first", .{});
-    return sourced(elaborator, template, gives, &cursor, place, parallel);
-}
-
-/// `gain [m=value]` after the four nodes of a linear controlled source, or after two nodes and the name of the source
-/// whose current it follows; or one of its other forms: by value, a POLY, a TABLE.
-pub fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed {
-    const evaluator = &elaborator.evaluator;
-    var cursor = elaborator.outline.files.behind(place, 3);
-    while (cursor.take(')')) {}
-    var third = cursor.nodeName();
-    if (templates.isLinear(letter, third)) third = cursor.nodeName();
-    var placed: Placed = .{ .card = 0, .parallel = 1 };
-    if (templates.isForm(third)) return formed(elaborator, template, letter, third, &cursor, place, together);
-    if (letter == 'e' or letter == 'g') {
-        const fourth = cursor.nodeName();
-        while (cursor.take(')')) {}
-        var beyond = cursor;
-        if (beyond.name() == comptime names.of("table")) {
-            var formula: Formula = .{};
-            return tabled(elaborator, template, letter, &formula, try formula.voltage(elaborator.arena, third, fourth), corner_narrow, &beyond, place, together);
-        }
-    } else {
-        placed.sensed = try followed(elaborator, template, third, place);
+/// The card of the element of `letter` at `place`: a source that follows the circuit, or an R or a C whose value does.
+pub fn elementAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, parallel: f64) Error!Placed {
+    const from = elaborator.evaluator.notedCount();
+    if (letter == 'r' or letter == 'c') {
+        var formula: Formula = .{};
+        const read = try passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{ .settings = &elaborator.settings }, &formula);
+        if (!read.is_charge and !formulas.isFollowing(read.amount)) return elaborator.refuse(.value, place, "its value follows the circuit no more", .{});
+        return passiveAt(elaborator, template, letter, place, read, &formula, parallel, from);
     }
-    const at = cursor.nextPlace();
-    var ahead = cursor;
-    if (ahead.item()) |item| cursor = if (item.key == comptime names.of("gain")) ahead else cursor;
-    const gain = try evaluator.value(&cursor);
-    var parallel = together;
-    while (cursor.item()) |item| {
-        if (item.key != comptime names.of("m")) return elaborator.refuse(.unsupported, item.place, "a linear controlled source is its gain and 'm'", .{});
-        parallel = together * try evaluator.value(&cursor);
-    }
-    // Side by side, voltages are one and currents add.
-    placed.card = try elaborator.linear(letter, gain, if (givenBy(letter) == .amperes) parallel else 1, at, place);
+    const placed = try if (letter == 'b') sourceAt(elaborator, template, place, parallel) else controlledAt(elaborator, template, letter, place, parallel);
+    try reached.toFormula(elaborator, from, .{ .letter = letter, .place = place, .template = template, .parallel = parallel, .placed = placed });
     return placed;
 }
 
@@ -150,28 +121,11 @@ pub fn followersOf(arena: Allocator, variant: *const Variant) Allocator.Error![]
 }
 
 /// The source that stands for a resistor (`letter` r) of ohms, or a capacitor (c) of farads or of coulombs, that follow
-/// the circuit: `read.amount` is a row of `formula`.
-pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed {
-    const arena = elaborator.arena;
-    var cursor = elaborator.outline.files.behind(place, 1);
-    const plus, const minus = .{ cursor.nodeName(), cursor.nodeName() };
-    if (read.is_tempered) try nominalTold(elaborator, place);
-    if (read.loses_model) try told(elaborator, place, "the temperature coefficients of its .model do not reach an element by formula, as in ngspice: write them on its own line", .{});
-    if (read.is_elsewhere) try told(elaborator, place, "'temp' and 'dtemp' of an element by formula are left out, as ngspice does", .{});
-    if (letter == 'r') {
-        if (elaborator.settings.noise) {
-            if (read.is_noisy) return elaborator.refuse(.unsupported, place, "the noise of a resistor that follows the circuit is not built", .{});
-            try told(elaborator, place, "a resistor that follows the circuit makes no noise, as in ngspice", .{});
-        }
-        const ohms = try scaled(elaborator, formula, read.amount, read.factor / parallel);
-        const current = try formula.record(arena, .over, &.{ try formula.voltage(arena, plus, minus), ohms });
-        return cardOf(elaborator, template, .amperes, formula, current, place);
-    }
-    if (letter != 'c') return elaborator.refuse(.unsupported, place, "an inductance that follows the circuit is not built", .{});
-    if (read.is_tempered) try told(elaborator, place, "the temperature coefficients of a capacitor by formula multiply it, as those of a plain one do and as ngspice's manual has it; ngspice 47 divides by them", .{});
-    // ngspice makes `c dv/dt` of farads by formula, which loses charge on every swing.
-    const charge = if (read.is_charge) read.amount else try formula.charge(arena, read.amount, plus, minus) orelse return elaborator.refuse(.unsupported, place, "the charge of this capacitance is not known here: it is of whole powers of the capacitor's own voltage and tanh of lines in it; write the charge itself, as q=", .{});
-    return cardOf(elaborator, template, .coulombs, formula, try scaled(elaborator, formula, charge, read.factor * parallel), place);
+/// the circuit: `read.amount` is a row of `formula`, `from` how many values were noted before its own.
+pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64, from: usize) Error!Placed {
+    const placed = try passiveBy(elaborator, template, letter, place, read, formula, parallel);
+    try reached.toFormula(elaborator, from, .{ .letter = letter, .place = place, .template = template, .parallel = parallel, .placed = placed });
+    return placed;
 }
 
 /// Puts a source that follows its own two nodes in the place of each resistor of `quiet`: a conductance of the engine's
@@ -245,6 +199,73 @@ pub fn portsOf(elaborator: *Elaborator, rows: *const templates.Rows, sources: []
 }
 
 // ---- private ----
+
+/// `v=formula` or `i=formula`, then `key=value ...`, after the two nodes of the B at `place`.
+fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed {
+    var cursor = elaborator.outline.files.behind(place, 3);
+    const item = cursor.item() orelse return elaborator.refuse(.form, place, "a B source without its v= or i=", .{});
+    const gives: Quantity = if (item.key == comptime names.of("v")) .volts else if (item.key == comptime names.of("i")) .amperes else return elaborator.refuse(.form, item.place, "a B source gives v= or i= first", .{});
+    return sourced(elaborator, template, gives, &cursor, place, parallel);
+}
+
+/// `gain [m=value]` after the four nodes of a linear controlled source, or after two nodes and the name of the source
+/// whose current it follows; or one of its other forms: by value, a POLY, a TABLE.
+fn controlledAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, together: f64) Error!Placed {
+    const evaluator = &elaborator.evaluator;
+    var cursor = elaborator.outline.files.behind(place, 3);
+    while (cursor.take(')')) {}
+    var third = cursor.nodeName();
+    if (templates.isLinear(letter, third)) third = cursor.nodeName();
+    var placed: Placed = .{ .card = 0, .parallel = 1 };
+    if (templates.isForm(third)) return formed(elaborator, template, letter, third, &cursor, place, together);
+    if (letter == 'e' or letter == 'g') {
+        const fourth = cursor.nodeName();
+        while (cursor.take(')')) {}
+        var beyond = cursor;
+        if (beyond.name() == comptime names.of("table")) {
+            var formula: Formula = .{};
+            return tabled(elaborator, template, letter, &formula, try formula.voltage(elaborator.arena, third, fourth), corner_narrow, &beyond, place, together);
+        }
+    } else {
+        placed.sensed = try followed(elaborator, template, third, place);
+    }
+    const at = cursor.nextPlace();
+    var ahead = cursor;
+    if (ahead.item()) |item| cursor = if (item.key == comptime names.of("gain")) ahead else cursor;
+    const gain = try evaluator.value(&cursor);
+    var parallel = together;
+    while (cursor.item()) |item| {
+        if (item.key != comptime names.of("m")) return elaborator.refuse(.unsupported, item.place, "a linear controlled source is its gain and 'm'", .{});
+        parallel = together * try evaluator.value(&cursor);
+    }
+    // Side by side, voltages are one and currents add.
+    placed.card = try elaborator.linear(letter, gain, if (givenBy(letter) == .amperes) parallel else 1, at, place);
+    return placed;
+}
+
+/// `passiveAt`, noted nowhere.
+fn passiveBy(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, read: passive.Value, formula: *Formula, parallel: f64) Error!Placed {
+    const arena = elaborator.arena;
+    var cursor = elaborator.outline.files.behind(place, 1);
+    const plus, const minus = .{ cursor.nodeName(), cursor.nodeName() };
+    if (read.is_tempered) try nominalTold(elaborator, place);
+    if (read.loses_model) try told(elaborator, place, "the temperature coefficients of its .model do not reach an element by formula, as in ngspice: write them on its own line", .{});
+    if (read.is_elsewhere) try told(elaborator, place, "'temp' and 'dtemp' of an element by formula are left out, as ngspice does", .{});
+    if (letter == 'r') {
+        if (elaborator.settings.noise) {
+            if (read.is_noisy) return elaborator.refuse(.unsupported, place, "the noise of a resistor that follows the circuit is not built", .{});
+            try told(elaborator, place, "a resistor that follows the circuit makes no noise, as in ngspice", .{});
+        }
+        const ohms = try scaled(elaborator, formula, read.amount, read.factor / parallel);
+        const current = try formula.record(arena, .over, &.{ try formula.voltage(arena, plus, minus), ohms });
+        return cardOf(elaborator, template, .amperes, formula, current, place);
+    }
+    if (letter != 'c') return elaborator.refuse(.unsupported, place, "an inductance that follows the circuit is not built", .{});
+    if (read.is_tempered) try told(elaborator, place, "the temperature coefficients of a capacitor by formula multiply it, as those of a plain one do and as ngspice's manual has it; ngspice 47 divides by them", .{});
+    // ngspice makes `c dv/dt` of farads by formula, which loses charge on every swing.
+    const charge = if (read.is_charge) read.amount else try formula.charge(arena, read.amount, plus, minus) orelse return elaborator.refuse(.unsupported, place, "the charge of this capacitance is not known here: it is of whole powers of the capacitor's own voltage and tanh of lines in it; write the charge itself, as q=", .{});
+    return cardOf(elaborator, template, .coulombs, formula, try scaled(elaborator, formula, charge, read.factor * parallel), place);
+}
 
 /// Says once that a sensitivity, which has a row for each resistor of the engine's own, has none for one that a model stands for.
 fn withoutRow(elaborator: *Elaborator, place: Place) Allocator.Error!void {

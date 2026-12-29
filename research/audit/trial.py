@@ -104,6 +104,7 @@ OUT = [
     ("One piece without the pool", False, "src/kernel/library.zig", "    if (pieces == 1) return Cut.piece(&.{ .batches = batches, .total = total, .pieces = 1 }, 0, 0);\n", ""),
     ("A card's names by a table and its set-up once", True, "src/", ("vera/card.zig|            var slot = hashOf(name);\n            while (names.slots[slot] != none) : (slot = (slot + 1) & (size - 1)) {\n                if (std.ascii.eqlIgnoreCase(spelled[names.slots[slot]], name)) return names.slots[slot];\n            }\n",
      "vera/card.zig|!derivesRetained(V)"), ("            _ = names;\n            for (spelled, 0..) |own, at| if (std.ascii.eqlIgnoreCase(own, name)) return @intCast(at);\n", "(!derivesRetained(V) or true)")),
+    ("Devices' own nodes in one walk a worker", True, "src/solver/linear/reduction.zig", "std.math.clamp(giving.elements / Giving.piece_least, 1, pool.workerCount())", "@max(giving.elements, 1)"),
 ]
 
 

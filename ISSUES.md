@@ -23,6 +23,8 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 ## Ours: slow, and by much
 
+- **The operating point of 10,000 FinFETs of logic is most of their transient** (28 December, engine 0d8e62a7): 227 factors of some 33 M products each, 41 G instructions where the same circuit in BSIM4 takes 3 with its transient. The gates leak (`igcmod=1`), so at rest nothing parts the logic. Deck: `research/tran/finfets.py` on `logic_10k`.
+
 - **Transistors that are all unlike lose most of our speed** (28 December, engine 7040abab and 230f9ee8). A geometry is part of a card, and the kernels take eight transistors of one card at a time, so a transistor with a width, an area, a stress or a `delvto`
   of its own is evaluated alone. The suite's clock tree of 666 transistors with every width off by up to 2%: 10 times the instructions (607 M, then 6,191 M; ngspice's stay at 2.5 to 2.9 G by the build), and slower than ngspice. `logic_10k` so: 35 times (2.9 G, then
   104 G, ngspice 139 to 167), because every card was priced once for each other: gone since UC1, 15.4 G are left. Ten widths shared by all cost a quarter more. Extracted layouts with an area for each transistor and Monte Carlo runs are such circuits.

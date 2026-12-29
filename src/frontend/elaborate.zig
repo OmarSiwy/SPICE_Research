@@ -237,7 +237,10 @@ pub const Elaborator = struct {
         const first = elaborator.known.get(key) orelse outlines.none;
         var candidate = first;
         while (candidate != outlines.none) : (candidate = elaborator.variants.items[candidate].next) {
-            if (try elaborator.serves(&elaborator.variants.items[candidate], caller, place)) return candidate;
+            const variant = &elaborator.variants.items[candidate];
+            if (!try elaborator.serves(variant, caller, place)) continue;
+            if (evaluator.reached) |reached| try reached.toCall(evaluator, variant, frame, place);
+            return candidate;
         }
         if (elaborator.depth == depth_max) return evaluator.refuse(.structure, place, "calls are inside each other more than {d} deep", .{depth_max});
         elaborator.depth += 1;
@@ -356,15 +359,17 @@ pub const Elaborator = struct {
             const name = if (moved.len > 0 or are_astray or std.math.isNan(value.*)) names.of(elaborator.outline.files.wordAt(place)) else 0;
             const before = elaborator.evaluator.drawFor(.element, name);
             defer elaborator.evaluator.giveBack(before);
+            const from = elaborator.evaluator.notedCount();
             var moved_to: ?f64 = null;
             for (moved) |override| if (override.target == .element and override.name == name) {
                 moved_to = override.value;
             };
-            if (moved_to != null or std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{ .settings = &elaborator.settings, .moved_to = moved_to }, &formula)) |read| {
+            // Inlined here, where every element passes, though a run by the list calls it too: 0.5% of reading a deck of calls.
+            if (moved_to != null or std.math.isNan(value.*)) if (@call(.always_inline, passive.read, .{ &elaborator.evaluator, &elaborator.cards, letter, place, passive.Surroundings{ .settings = &elaborator.settings, .moved_to = moved_to }, &formula })) |read| {
                 if (read.start) |start| try beside.starts.append(elaborator.arena, .{ .letter = letter, .row = @intCast(row), .value = start });
                 if (read.is_charge or isFollowing(read.amount)) {
                     if (beside.carried.len == 0) beside.carried.* = try behaviour.places(elaborator.arena, values.len);
-                    beside.carried.*[row] = try unlessRefused(behaviour.passiveAt(elaborator, template, letter, place, read, &formula, parallel), beside.carried.*[row]);
+                    beside.carried.*[row] = try unlessRefused(behaviour.passiveAt(elaborator, template, letter, place, read, &formula, parallel, from), beside.carried.*[row]);
                     value.* = 1;
                     continue;
                 }
@@ -379,7 +384,9 @@ pub const Elaborator = struct {
                 error.OutOfMemory => return err,
             };
             const alone = value.*;
-            if (are_astray) value.* = elaborator.astray(value.*);
+            if (are_astray) value.* = try elaborator.astray(value.*, from);
+            // One that a sweep moves has its value from there.
+            if (elaborator.evaluator.reached) |reached| if (moved_to == null) try reached.toElement(from, @intFromPtr(value), if (letter == 'c') alone * parallel else alone / parallel);
             value.* = if (letter == 'c') value.* * parallel else value.* / parallel;
             if (of_cards.len > 0 and alone != 0) of_cards[row] *= value.* / alone;
         }
@@ -392,25 +399,29 @@ pub const Elaborator = struct {
         return dice.draw.sigma != 0;
     }
 
-    /// `value`, of the element that is drawn for, by as much as it strays.
-    fn astray(elaborator: *Elaborator, value: f64) f64 {
+    /// `value`, of the element that is drawn for and read since `from` were noted, by as much as it strays.
+    fn astray(elaborator: *Elaborator, value: f64, from: usize) Error!f64 {
         const dice = elaborator.evaluator.dice.?;
+        if (elaborator.evaluator.reached) |reached| try reached.toStrayed(from, elaborator.evaluator.frame, value, dice.owner);
         return value * (1 + dice.draw.sigma * dice.normal());
     }
+
 
     fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]const source.Source {
         const made = try elaborator.arena.alloc(source.Source, rows.place.len);
         for (made, rows.value, rows.place) |*into, value, place| {
             const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
             defer elaborator.evaluator.giveBack(before);
+            const from = elaborator.evaluator.notedCount();
             into.* = .{ .constant = value };
             if (std.math.isNan(value)) {
                 var cursor = elaborator.outline.files.behind(place, 3);
                 into.* = try unlessRefused(source.read(&elaborator.evaluator, &cursor, elaborator.settings.clock), .{ .constant = 0 });
             }
-            if (elaborator.strays()) if (into.constant) |rest| {
-                into.constant = elaborator.astray(rest);
-            };
+            const rest = into.constant orelse continue;
+            if (elaborator.strays()) into.constant = try elaborator.astray(rest, from);
+            // One with a shape stands at rest where that says.
+            if (elaborator.evaluator.reached) |reached| if (into.shape == null) try reached.toElement(from, @intFromPtr(into), rest);
         }
         return made;
     }
@@ -423,7 +434,7 @@ pub const Elaborator = struct {
             const place = rows.place[row];
             const before = elaborator.evaluator.drawFor(.element, names.of(elaborator.outline.files.wordAt(place)));
             defer elaborator.evaluator.giveBack(before);
-            const read = if (letter == 'b') behaviour.sourceAt(elaborator, template, place, parallel) else if (std.mem.findScalar(u8, "egfh", letter) != null) behaviour.controlledAt(elaborator, template, letter, place, parallel) else elaborator.deviceAt(template, letter, place, parallel, bound);
+            const read = if (std.mem.findScalar(u8, "begfh", letter) != null) behaviour.elementAt(elaborator, template, letter, place, parallel) else elaborator.deviceAt(template, letter, place, parallel, bound);
             into.* = try unlessRefused(read, .{ .card = 0, .parallel = 1 });
         }
         return made;
@@ -468,6 +479,9 @@ pub const Elaborator = struct {
         while (cursor.take(')')) {}
         const named = cursor.nextPlace();
         const name = cursor.name();
+        const from = elaborator.evaluator.notedCount();
+        // Of the two sizes that choose a bin.
+        var size_moves = false;
         var geometry: std.ArrayList(device.Parameter) = .empty;
         var size: [2]?f64 = @splat(null);
         var fingers: f64 = 1;
@@ -528,12 +542,14 @@ pub const Elaborator = struct {
                 },
                 else => {},
             }
-            const sized = switch (key) {
-                .l, .w, .pd, .ps, .sa, .sb, .sd => value * scale,
-                .ad, .as => value * scale * scale,
-                else => value,
+            const scales: u8 = switch (key) {
+                .l, .w, .pd, .ps, .sa, .sb, .sd => 1,
+                .ad, .as => 2,
+                else => 0,
             };
-            try geometry.append(elaborator.arena, .{ .name = written, .value = sized });
+            evaluator.becomes(.{ .geometry = @intCast(geometry.items.len) }, scales);
+            try geometry.append(elaborator.arena, .{ .name = written, .value = if (scales == 0) value else if (scales == 1) value * scale else value * scale * scale });
+            size_moves = size_moves or evaluator.moves and (key == .l or key == .w or key == .nf);
         }
         const wanted: ?[2]f64 = if (size[0] != null and size[1] != null) .{ size[0].?, size[1].? / if (by_finger orelse false) fingers else 1 } else null;
         // Kits set ngspice's other rule in a start-up file this reader never sees.
@@ -582,6 +598,10 @@ pub const Elaborator = struct {
         placed.parallel = if (counts) 1 else together;
         if (letter == 'n') placed.nodes = @intCast(nodes);
         placed.card = try elaborator.cards.add(model, geometry.items, place);
+        const reached = evaluator.reached orelse return placed;
+        // Another size may be another bin's.
+        if (size_moves and elaborator.outline.scopes.items[found.frame.scope].models.get(name).?.exact != found.row) reached.is_whole = false;
+        reached.toCard(from, placed.card, geometry.items);
         return placed;
     }
 

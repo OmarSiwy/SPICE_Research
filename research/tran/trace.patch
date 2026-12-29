@@ -1,0 +1,265 @@
+--- a/src/analysis/tran.zig
++++ b/src/analysis/tran.zig
+@@ -225,6 +225,7 @@
+         try batch.record(gpa, lanes, outcome, batch.results, site);
+     }
+ 
++    assembly.trace.report();
+     const published = probe.begin(site.io, site.ledger);
+     for (lanes.rows, 0..) |row, lane| {
+         for (outcome.values[row.index() * n ..][0..n], 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
+@@ -531,6 +532,7 @@
+         fn solve(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
+             const unknowns = self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count];
+             const site = context.site;
++            assembly.trace.begin();
+             for (self.state.verdicts, self.clock.column(.status), 0..) |*verdict, status, lane| {
+                 verdict.* = .converged;
+                 if (status == .running) self.state.restart(lane, if (self.clock.column(.anew)[lane] and self.clock.column(.accepted)[lane] == 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4);
+--- a/src/device/assembly/replay.zig
++++ b/src/device/assembly/replay.zig
+@@ -43,6 +43,7 @@
+ const planes = @import("stage.zig");
+ const Shape = @import("kept_shape.zig").Shape;
+ const state = @import("replayed.zig");
++const trace = @import("trace.zig");
+ const budget = solver.nonlinear.budget;
+ const blocks = @import("blocks.zig");
+ const inner = @import("inner.zig");
+@@ -114,6 +115,11 @@
+         } else for (0..pack) |next| {
+             found[(at.from + pack * k + next) % lanes] += @intCast(which >> @intCast(next) & 1);
+         };
++        var most: f64 = 0;
++        for (0..rows) |unknown_| for (task.unknown(task.stage.limited, unknown_)[at.from..at.end], task.unknown(task.stage.unknowns, unknown_)[at.from..at.end]) |was, is| {
++            most = @max(most, @abs(is - was));
++        };
++        trace.block(at.end - at.from, most, std.mem.allEqual(u64, awake, 0));
+         task.carryAsleep(if (pass.told) .blocks else .partials, at.from, at.end, awake);
+         pass.kept.list(index);
+     }
+@@ -410,6 +416,34 @@
+                 elements.give(staged, slope);
+             };
+         }
++        for (elements.at, 0..) |element, i| if (i == 0 or elements.at[i - 1] != element) {
++            var zero: [2][directions]f64 = undefined;
++            var value: [2][directions]f64 = undefined;
++            var before: [2][directions][directions]f64 = undefined;
++            var slope: [2][directions][directions]f64 = undefined;
++            var volts: [rows]f64 = undefined;
++            var iterate: [rows]f64 = undefined;
++            var at: [directions]f64 = undefined;
++            var travelled: [directions]f64 = undefined;
++            for (0..directions) |r| {
++                zero[0][r] = task.own(.of("current", r))[element];
++                zero[1][r] = task.own(.of("charge", r))[element];
++                at[r] = made.at[r][i];
++                travelled[r] = made.travelled[r][i];
++                for (0..2) |plane| {
++                    value[plane][r] = made.value[plane][r][i];
++                    for (0..directions) |k| {
++                        before[plane][r][k] = made.before[plane][r][k][i];
++                        slope[plane][r][k] = made.slope[plane][r][k][i];
++                    }
++                }
++            }
++            for (0..rows) |r| {
++                volts[r] = made.point[r][i];
++                iterate[r] = made.iterate[r][i];
++            }
++            trace.evaluated(task.kept.count, task.first + element, task.rule, zero, before, value, slope, volts, at, iterate, travelled);
++        };
+         made.learn(reads, task.rule, task.stage.expected_weights, task.kept.shown[task.first..][0..task.elements], elements.at);
+         inline for (.{ "at", "weight", "travelled" }) |name| for (&@field(made, name), 0..) |*column, k| elements.give(task.own(.of(name, k)), column);
+         inline for (.{ "current", "charge" }, 0..) |name, plane| for (0..directions) |r| {
+@@ -444,6 +478,7 @@
+     // A NaN is no weight, and equals none.
+     const told = std.mem.eql(f64, stage.expected_weights, stage.expected_weights);
+     const reforms = told and !std.mem.eql(f64, stage.expected_weights, stage.block_weights);
++    _ = trace.iteration();
+     const pass: Pass = .{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width, .told = told, .reforms = reforms };
+     pool.run(@intCast(kept.blocks.len), &pass, Pass.look);
+     pool.run(kept.collect(), &pass, Pass.evaluate);
+--- a/src/device/assembly/root.zig
++++ b/src/device/assembly/root.zig
+@@ -62,6 +62,7 @@
+ const staged = @import("staged.zig");
+ const run = @import("run.zig");
+ const replay = @import("replay.zig");
++pub const trace = @import("trace.zig");
+ const step_charges = @import("step_charges.zig");
+ const blocks = @import("blocks.zig");
+ /// The inner nodes of transistors, taken out of the matrix inside each.
+--- a/src/device/assembly/trace.zig
++++ b/src/device/assembly/trace.zig
+@@ -0,0 +1,169 @@
++//! Counts of what replay does in each iteration of a step and what each evaluation was worth. One worker, one lane, one transient a process. Research alone.
++const std = @import("std");
++const solver = @import("solver");
++const budget = solver.nonlinear.budget;
++const rows = budget.rows;
++const directions = budget.directions;
++
++/// By place in the step: the first iteration, those between, the last.
++const Place = struct {
++    looks: u64 = 0,
++    tested: u64 = 0,
++    awake: u64 = 0,
++    /// Evaluated though the line of the evaluation before would have stood within the budget; the same by a curve through the last two.
++    line_stood: u64 = 0,
++    curve_stood: u64 = 0,
++    /// Within ngspice's own tolerance of the node, 33 budgets.
++    line_in_tolerance: u64 = 0,
++    /// Why it woke: over the cap or a sign, a direction not measured lately, the curvature.
++    far: u64 = 0,
++    unmeasured: u64 = 0,
++    curved: u64 = 0,
++    /// Blocks of 256 with nobody awake, and of these how far the farthest terminal went since the last iteration.
++    blocks: u64 = 0,
++    asleep: u64 = 0,
++    still: [6]u64 = @splat(0),
++
++    fn add(place: *Place, other: Place) void {
++        inline for (@typeInfo(Place).@"struct".field_names) |name| if (comptime std.mem.eql(u8, name, "still")) {
++            for (&place.still, other.still) |*to, by| to.* += by;
++        } else {
++            @field(place, name) += @field(other, name);
++        };
++    }
++};
++
++const longest = 128;
++var step: [longest]Place = undefined;
++var taken: usize = 0;
++var first: Place = .{};
++var between: Place = .{};
++var last: Place = .{};
++var alone: Place = .{};
++var steps: u64 = 0;
++var lengths: [8]u64 = @splat(0);
++/// Per element the slopes' change over its last evaluation's move, and that move.
++var bends: []Bend = &.{};
++const Bend = struct { change: [2][directions][directions]f32, move: [directions]f32, known: bool };
++
++pub fn begin() void {
++    flush();
++    taken = 0;
++}
++
++pub fn iteration() *Place {
++    step[taken] = .{ .looks = 1 };
++    taken = @min(taken + 1, longest - 1);
++    return &step[taken - 1];
++}
++
++pub fn now() *Place {
++    return &step[if (taken == 0) 0 else taken - 1];
++}
++
++fn flush() void {
++    if (taken == 0) return;
++    steps += 1;
++    lengths[@min(taken, 7)] += 1;
++    if (taken == 1) return alone.add(step[0]);
++    first.add(step[0]);
++    last.add(step[taken - 1]);
++    for (step[1 .. taken - 1]) |place| between.add(place);
++}
++
++pub fn report() void {
++    flush();
++    taken = 0;
++    std.debug.print("TRACE steps {d} by iterations {any}\n", .{ steps, lengths });
++    inline for (.{ "first", "between", "last", "alone" }, .{ first, between, last, alone }) |name, p| if (p.looks > 0) {
++        std.debug.print("TRACE {s} looks {d} tested {d} awake {d} line_stood {d} curve_stood {d} line_in_tolerance {d} far {d} unmeasured {d} curved {d} blocks {d} asleep {d} still {any}\n", .{ name, p.looks, p.tested, p.awake, p.line_stood, p.curve_stood, p.line_in_tolerance, p.far, p.unmeasured, p.curved, p.blocks, p.asleep, p.still });
++    };
++}
++
++/// What element `element` of `count` shows: `line` its last line at zero, `before` its slopes, `value` and `slope` this evaluation's, `volts` its terminals', the reference last, `at` where it was evaluated before.
++pub fn evaluated(count: usize, element: usize, rule: budget.Rule, zero: [2][directions]f64, before: [2][directions][directions]f64, value: [2][directions]f64, slope: [2][directions][directions]f64, volts: [rows]f64, at: [directions]f64, iterate: [rows]f64, travelled: [directions]f64) void {
++    if (bends.len == 0) {
++        bends = std.heap.page_allocator.alloc(Bend, count) catch return;
++        for (bends) |*bend| bend.known = false;
++    }
++    const place = now();
++    place.awake += 1;
++    var move: [directions]f64 = undefined;
++    var here: [directions]f64 = undefined;
++    var most: f64 = 0;
++    var gone: f64 = 0;
++    var unmeasured = false;
++    var crossed = false;
++    for (0..directions) |k| {
++        here[k] = volts[k] - volts[directions];
++        move[k] = here[k] - at[k];
++        const by = iterate[k] - iterate[directions] - at[k];
++        gone = @max(gone, @abs(by));
++        most = @max(most, @abs(move[k]));
++        if (k == 0) crossed = (iterate[0] - iterate[directions] >= 0) != (at[0] >= 0);
++    }
++    for (0..directions) |k| if (@abs(iterate[k] - iterate[directions] - at[k]) > rule.volt and travelled[k] + gone > rule.cap) {
++        unmeasured = true;
++    };
++    if (gone > rule.cap or crossed) place.far += 1 else if (unmeasured) place.unmeasured += 1 else place.curved += 1;
++    if (at[0] > 1e20) return; // never evaluated before
++    const bend = &bends[element];
++    var share: f64 = 0;
++    if (bend.known) {
++        var dot: f64 = 0;
++        var square: f64 = 0;
++        for (move, bend.move) |by, was| {
++            dot += by * was;
++            square += @as(f64, was) * was;
++        }
++        share = if (square > 0) dot / square else 0;
++    }
++    var line_off: f64 = 0;
++    var curve_off: f64 = 0;
++    var line_error: [2][rows]f64 = @splat(@splat(0));
++    var curve_error: [2][rows]f64 = @splat(@splat(0));
++    var own: [2][rows]f64 = @splat(@splat(0));
++    for (0..2) |plane| for (0..directions) |r| {
++        var line = zero[plane][r];
++        var bent: f64 = 0;
++        for (0..directions) |k| {
++            line += before[plane][r][k] * here[k];
++            bent += bend.change[plane][r][k] * move[k];
++            own[plane][directions] += before[plane][r][k];
++        }
++        own[plane][r] = @abs(before[plane][r][r]);
++        line_error[plane][r] = value[plane][r] - line;
++        curve_error[plane][r] = line_error[plane][r] - if (bend.known) 0.5 * share * bent else 0;
++        line_error[plane][directions] += line_error[plane][r];
++        curve_error[plane][directions] += curve_error[plane][r];
++    };
++    for (0..2) |plane| own[plane][directions] = @abs(own[plane][directions]);
++    for (0..rows) |r| {
++        const volt = rule.theta * (rule.relative * @abs(volts[r]) + rule.volt);
++        const current = volt * (own[0][r] + own[1][r] * rule.per_second) + 1e-18;
++        const charge = volt * own[1][r] + 1e-30;
++        line_off = @max(line_off, @max(@abs(line_error[0][r]) / current, @abs(line_error[1][r]) / charge));
++        curve_off = @max(curve_off, @max(@abs(curve_error[0][r]) / current, @abs(curve_error[1][r]) / charge));
++    }
++    if (line_off <= 1) place.line_stood += 1;
++    if (curve_off <= 1) place.curve_stood += 1;
++    if (line_off * rule.theta <= 1) place.line_in_tolerance += 1;
++    bend.known = most > 0;
++    for (0..2) |plane| for (0..directions) |r| for (0..directions) |k| {
++        bend.change[plane][r][k] = @floatCast(slope[plane][r][k] - before[plane][r][k]);
++    };
++    for (&bend.move, move) |*to, by| to.* = @floatCast(by);
++}
++
++/// A block whose farthest terminal went `most` volts since the last iteration, and whether nobody in it is awake.
++pub fn block(elements: usize, most: f64, sleeps: bool) void {
++    const place = now();
++    place.tested += elements;
++    place.blocks += 1;
++    if (!sleeps) return;
++    place.asleep += 1;
++    const limits = [_]f64{ 0, 1e-12, 1e-9, 1e-7, 1e-6 };
++    place.still[for (limits, 0..) |limit, i| {
++        if (most <= limit) break i;
++    } else limits.len] += 1;
++}
