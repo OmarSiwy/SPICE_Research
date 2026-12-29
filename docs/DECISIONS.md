@@ -3347,6 +3347,14 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 3. *Neither is nearer.* The capacitances jump at vds of 0, by up to 15%, for the model swaps its ends there, so the limit is the forward side's. At 96 places (n and p, eight gate voltages, three of the source, by gate and drain) model and kernel are both 4.6e-5 of the largest capacitance from it, at most 1.4e-7 from each other, and of 25 places where they
    differ at all the kernel is nearer in 13. The digits are lost in the formulas, in either's hands.
 
+**VK19. The FinFET shapes fold their cards' zeros and ones; each has a second card, one of many unlike.** (29 December 2026; the owner's yes; `cmg-units`.)
+VK16's five shapes were built with `units = false`: four corrections of the surface potential were worked out for branches that a zero of the card switches off. Now they fold, as BSIM4's do, and the five of VK16 stand behind them, by their old names and `_flags`, for a card whose zeros differ.
+*Gives:* 0.79 to 0.81 of the time without replay (a run that others disturbed), 0.82 to 0.88 with it (alone), after `cmg-width`; with that and RB11 the paper's chains take 0.276 and 0.270 of the time of 6b53facc on one core, alone. Unlike transistors 0.34 to 0.56, in a disturbed run.
+*What a first try showed.* Folded on one card alone the shapes took seven of the kit's eight cards at 27 degrees, and a p card at a sixth of the temperatures not at all: a factor that is 1 rounds to something else there. And they took no card with `delvtrand`, `u0mult` or `ids0mult`, by which mismatch is written, so every circuit of unlike transistors fell behind. A second card in each shape, with those three moved, another temperature and the mobility of the kit's fastest n card, keeps these few from being folded, for 0.05% of the instructions.
+Now they take all eight cards at 38 temperatures from -40 to 125 degrees, 20 to 100 nm and 1 to 10 fins, 7,296 of 7,296.
+*Held* by VerA's own evaluation of 200 random cards a polarity, 1e-9 for currents, at least 20 of them by the folded shapes and 20 by those behind (`tests/model_kernels.zig`). Bytes move; the added error is where part RB11 left it, and the circuits that begin undecided fall anew: over both batches 49 have an arm over 50 mV off, ngspice's point in 44, the updated one in 36, replay in 44.
+*What the five behind cost* a first build that has BSIM-CMG, which a default build has not: 2.8 T instructions, 390 to 860 s of processor by how busy the machine is, 7.2 MB of code, 45 MB of file with its debug data. Every run, FinFETs or not, starts 7,000 to 9,000 instructions later for their names and rows: 0.6 to 0.9% of the smallest decks.
+
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
 **KR1. Each model has its own SIMD width, and the factor has its own.**

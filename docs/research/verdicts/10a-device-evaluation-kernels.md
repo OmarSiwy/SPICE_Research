@@ -397,11 +397,12 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Independent in it.** The transistors of a pack: lanes.
 - **Evidence.** measured. [README](../../../research/tran/README.md), [lines](../../../research/tran/KILL.md), `logs/cmg-width.txt`.
 
-### cmg-units FinFET kernels with the card's zeros and ones folded: TAKEN (build after cmg-replay)
+### cmg-units FinFET kernels with the card's zeros and ones folded: TAKEN
 
 - **What it is.** VerA folds a card's zeros and ones where a shape asks for it. BSIM4's shapes do, ASAP7's do not.
 - **Measured.** The n kernel goes from 3,310 statements to 2,645, 44 exponentials to 27, 31 logarithms to 24; the kernels alone take 0.78 and 0.86 of the cycles at eight lanes. Charges within 5e-15 of today's, currents within 1.05e-11, where 1e-12 was asked and the project's own limit for a kernel is 1e-9.
 - **Price.** A card whose zeros differ is refused by the folded shape, so today's five stay behind the new five: some 146 s of one processor and at most 1.7 MB of code each (VK16's price for today's), in builds that have the model.
+- **Built** (29 December 2026, DECISIONS VK19): 0.82 to 0.88 of a run with replay, alone. A second card in each shape keeps from folding a factor that only mostly rounds to 1 and the numbers of mismatch; without it a sixth of the temperatures and every circuit of unlike transistors fell to the shapes behind. All eight cards of the kit are taken, from -40 to 125 degrees.
 - **Closed with it:** one exponential in place of three (`x^2/3`, `x^-1/3`, `x^-4/3` differ by whole powers of x). True, and pointless here: folding takes the branch away.
 - **Independent in it.** The transistors: lanes.
 - **Evidence.** measured. [README](../../../research/tran/README.md), [lines](../../../research/tran/KILL.md), `fold/`, `logs/kernels-alone.txt`.
