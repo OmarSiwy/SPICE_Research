@@ -20,7 +20,7 @@
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `cardWords`, `begin`, `finish`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `setGmin`, `sameCard`, `ProductionCard`,
-//!   `productionCard`, `kindOf`, `sumsCharge`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
+//!   `productionCard`, `productionCardAmong`, `Among`, `joins`, `kindOf`, `sumsCharge`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
 //!   `insideOf`, `Points`, `inside`, `plane`
 //! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
 
@@ -97,6 +97,10 @@ pub const withoutKernel = batch.withoutKernel;
 pub const ProductionCard = batch.ProductionCard;
 /// Opens a batch of a production model in a circuit builder.
 pub const productionCard = batch.productionCard;
+/// The same for a card that shares its batch with others of its kernel, and which do.
+pub const productionCardAmong = batch.productionCardAmong;
+pub const Among = batch.Among;
+pub const joins = batch.joins;
 /// The model of a circuit batch.
 pub const kindOf = batch.kindOf;
 /// Whether a batch's gate charge is a sum along a path.

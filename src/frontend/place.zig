@@ -38,6 +38,7 @@ const Circuit = core.circuit.Circuit;
 const Elaborator = elaborate.Elaborator;
 const NodeId = core.circuit.NodeId;
 const Code = @import("notes.zig").Code;
+const joins = @import("joining.zig");
 const ladders_module = @import("ladder.zig");
 const Named = @import("naming.zig").Named;
 const Names = @import("naming.zig").Names;
@@ -542,7 +543,6 @@ pub fn build(gpa: Allocator, elaborator: *Elaborator) Error!Built {
     if (node_count == 0) return notes.refuse(files, .form, elaborator.outline.scopes.items[0].place, "the circuit has no node but ground; an element on the first line is read as the title", .{});
     var batches: u64 = @as(u64, @intFromBool(sizes.coils > 0)) + @intFromBool(sizes.lines > 0) + @intFromBool(elaborator.shunt != outlines.none);
     for (counts) |count| batches += @intFromBool(count > 0);
-    if (batches > std.math.maxInt(u16)) return notes.refuse(files, .card, elaborator.cards.rows.items[0].place, "{d} different device cards: the engine takes {d}", .{ batches, std.math.maxInt(u16) });
 
     var builder: Builder = try .init(gpa, .{
         .nodes = try fit(node_count),
@@ -551,14 +551,18 @@ pub fn build(gpa: Allocator, elaborator: *Elaborator) Error!Built {
         .waveform_values = try fit(sizes.waveforms),
         .resistors = try fit(sizes.resistors + if (settings.shunt > 0) node_count else 0),
         .capacitors = try fit(sizes.capacitors + if (settings.shunt_farads > 0) node_count else 0),
-        .batches = @intCast(batches),
+        .batches = try fit(batches),
     });
     errdefer builder.deinit();
     builder.adopt(&elaborator.cards.words);
     const cards = try gpa.alloc(engine.ProductionCard, counts.len);
     defer gpa.free(cards);
-    for (elaborator.cards.rows.items, counts, cards) |*card, count, *made| {
-        if (count > 0) made.* = try engine.productionCard(&builder, card.model.kind.?, card.words, try fit(count));
+    const joining = try joins.of(arena, elaborator.cards.rows.items, counts);
+    var room: [core.circuit.held_words_max]f64 = undefined;
+    for (elaborator.cards.rows.items, counts, joining.of, cards) |*card, count, group, *made| {
+        if (count == 0) continue;
+        const joint = if (group == outlines.none) null else &joining.groups[group];
+        made.* = try engine.productionCardAmong(&builder, card.model.kind.?, card.whole(&room), try fit(count), if (joint) |own| .{ .joint = &own.joint, .instance_count = own.instances, .held = .{ .card = card.words, .moved = card.moved } } else null);
     }
     var placer: Placer = .{
         .arena = arena,
@@ -584,7 +588,7 @@ pub fn build(gpa: Allocator, elaborator: *Elaborator) Error!Built {
     const shunt = if (elaborator.shunt == outlines.none) null else opened: {
         const row = &elaborator.cards.rows.items[elaborator.shunt];
         try placer.lists[counts.len + 2].appendNTimes(kept, &.{hidden}, written);
-        break :opened try engine.productionCard(&builder, row.model.kind.?, row.words, written);
+        break :opened try engine.productionCard(&builder, row.model.kind.?, row.whole(&room), written);
     };
     for (0..builder.node_count) |node| {
         if (builder.name_bytes[builder.name_starts[node]] == hidden) continue;
@@ -598,21 +602,13 @@ pub fn build(gpa: Allocator, elaborator: *Elaborator) Error!Built {
     var circuit = try builder.finish();
     errdefer circuit.deinit();
     circuit.kelvin = settings.temperature - elaborate.absolute_zero;
-    // The batches as they were opened: every card an element uses, then the coils, the lines and the shunts.
-    const devices = try kept.alloc([]const []const u8, circuit.batches.len);
-    const batch_of = try arena.alloc(usize, placer.lists.len);
-    var opened: usize = 0;
-    for (placer.lists, batch_of, 0..) |list, *batch, card| {
-        batch.* = opened;
-        const is = if (card < counts.len) counts[card] > 0 else ([_]bool{ sizes.coils > 0, sizes.lines > 0, shunt != null })[card - counts.len];
-        if (is) devices[opened] = list.items;
-        opened += @intFromBool(is);
-    }
-    assert(opened == devices.len);
+    const part_of = try arena.alloc(usize, placer.lists.len);
+    const devices = try joins.named(kept, &circuit, counts, .{ sizes.coils > 0, sizes.lines > 0, shunt != null }, placer.lists, part_of);
     for (placer.begun.items) |begun| {
-        const batch = circuit.batches[batch_of[begun.list]];
+        const part = circuit.parts[part_of[begun.list]];
+        const batch = circuit.batches[part.batch];
         // A coil and an ammeter have one unknown beside their nodes: the current.
-        try placer.flows.append(kept, .{ .unknown = batch.unknownOf(batch.terminal_count, begun.instance), .value = begun.amperes });
+        try placer.flows.append(kept, .{ .unknown = batch.unknownOf(batch.terminal_count, part.first + begun.instance), .value = begun.amperes });
     }
     return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .charges = placer.charges.items, .flows = placer.flows.items, .stands = placer.stands.items, .ports = placer.impedances.items, .shunts = written * (@as(usize, @intFromBool(settings.shunt > 0)) + @intFromBool(settings.shunt_farads > 0)), .names = .{
         .sources = placer.sources.items,

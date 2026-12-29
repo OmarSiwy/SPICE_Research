@@ -78,6 +78,7 @@ pub const Kept = struct {
     /// The topology with the values of `circuit`, one of its shape: what is its own lives in `memory`, and nobody frees it by `Topology.deinit`.
     pub fn topologyOf(kept: *const Kept, memory: Allocator, circuit: *const Circuit) Allocator.Error!Topology {
         var topology = kept.topology.?;
+        topology.layout = try topology.layout.withCards(memory, circuit);
         topology.system = try technique.withValues(&kept.topology.?.system, memory, circuit, topology.layout);
         return topology;
     }
@@ -90,7 +91,9 @@ pub const Kept = struct {
     }
 
     fn isShape(own: *const Circuit, circuit: *const Circuit) bool {
-        if (own.unknown_count != circuit.unknown_count or own.batches.len != circuit.batches.len) return false;
+        if (own.unknown_count != circuit.unknown_count or own.batches.len != circuit.batches.len or own.parts.len != circuit.parts.len) return false;
+        // Whatever has an order goes by the parts.
+        for (own.parts, circuit.parts) |one, other| if (one.batch != other.batch or one.first != other.first or one.count != other.count) return false;
         const ends = .{
             .{ own.voltage_sources.plus, circuit.voltage_sources.plus },         .{ own.voltage_sources.minus, circuit.voltage_sources.minus },
             .{ own.resistors.a, circuit.resistors.a },                           .{ own.resistors.b, circuit.resistors.b },

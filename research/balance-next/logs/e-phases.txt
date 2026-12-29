@@ -1,0 +1,105 @@
+The short way with everything handed out (HB_GROW, HB_ONCE, HB_CREW), a machine at work; the first worker's instructions
+hb_amplifier_100000.sp threads 1, the least of 5
+init                      165.6 Mi     62.81 ms
+other                      19.9 Mi      9.91 ms
+r sources                   0.0 Mi      0.02 ms
+r evaluate               1475.3 Mi    259.60 ms
+r limited                   0.0 Mi      0.01 ms
+r assemble                134.7 Mi     85.87 ms
+r C and q                  69.8 Mi     40.76 ms
+r derive                  145.0 Mi     12.90 ms
+r rhs                      26.1 Mi      5.77 ms
+p mean                    110.0 Mi     22.75 ms
+p fill                      0.0 Mi      0.01 ms
+p order                    48.7 Mi      5.25 ms
+p factor                  342.1 Mi    107.07 ms
+k other                   203.2 Mi     40.07 ms
+k forward                 447.6 Mi     40.46 ms
+k solve                   210.4 Mi     70.19 ms
+k inverse                 445.0 Mi     42.92 ms
+k derive                  563.5 Mi    113.88 ms
+k arnoldi                 138.1 Mi     41.05 ms
+g measure                 262.2 Mi     26.44 ms
+g widen                   100.0 Mi      8.60 ms
+a accept                  101.8 Mi     72.88 ms
+c judge                     0.3 Mi      0.35 ms
+publish                   154.0 Mi     19.31 ms
+whole                    5163.4 Mi   1141.34 ms
+hb_amplifier_100000.sp threads 8, the least of 5
+init                      110.1 Mi     62.74 ms
+other                      12.4 Mi      8.35 ms
+r sources                   0.0 Mi      0.02 ms
+r evaluate                224.9 Mi     86.25 ms
+r limited                   0.0 Mi      0.01 ms
+r assemble                  9.7 Mi     50.90 ms
+r C and q                  11.9 Mi     24.50 ms
+r derive                   31.4 Mi      7.80 ms
+r rhs                       5.2 Mi      4.75 ms
+p mean                     19.5 Mi     13.74 ms
+p fill                      0.0 Mi      0.01 ms
+p order                    48.7 Mi      6.49 ms
+p factor                  204.9 Mi    105.84 ms
+k other                    66.8 Mi     23.36 ms
+k forward                  87.3 Mi     20.30 ms
+k solve                   114.4 Mi     79.49 ms
+k inverse                  92.6 Mi     21.66 ms
+k derive                   79.3 Mi     56.64 ms
+k arnoldi                  34.7 Mi     21.38 ms
+g measure                  66.9 Mi     11.64 ms
+g widen                    42.8 Mi      8.18 ms
+a accept                   19.0 Mi     28.94 ms
+c judge                     0.3 Mi      0.33 ms
+publish                   154.0 Mi     19.32 ms
+whole                    1448.7 Mi    673.12 ms
+hb_amplifier_10000.sp threads 1, the least of 7
+init                       16.6 Mi      9.79 ms
+other                       2.0 Mi      0.93 ms
+r sources                   0.0 Mi      0.02 ms
+r evaluate                147.5 Mi     21.34 ms
+r limited                   0.0 Mi      0.00 ms
+r assemble                 13.5 Mi      5.94 ms
+r C and q                   7.0 Mi      2.29 ms
+r derive                   14.5 Mi      1.13 ms
+r rhs                       2.6 Mi      0.29 ms
+p mean                     11.0 Mi      1.55 ms
+p fill                      0.0 Mi      0.00 ms
+p order                     4.9 Mi      0.41 ms
+p factor                   34.2 Mi      7.05 ms
+k other                    20.4 Mi      3.74 ms
+k forward                  44.8 Mi      3.46 ms
+k solve                    21.1 Mi      4.18 ms
+k inverse                  44.5 Mi      3.96 ms
+k derive                   56.4 Mi      7.82 ms
+k arnoldi                  13.8 Mi      2.48 ms
+g measure                  26.3 Mi      2.22 ms
+g widen                    10.0 Mi      1.01 ms
+a accept                   10.3 Mi      2.77 ms
+c judge                     0.0 Mi      0.01 ms
+publish                    15.5 Mi      1.39 ms
+whole                     517.0 Mi     85.89 ms
+hb_amplifier_10000.sp threads 8, the least of 7
+init                       12.7 Mi      9.62 ms
+other                       1.6 Mi      0.96 ms
+r sources                   0.0 Mi      0.02 ms
+r evaluate                 22.8 Mi      6.84 ms
+r limited                   0.0 Mi      0.00 ms
+r assemble                  1.5 Mi      2.80 ms
+r C and q                   3.5 Mi      2.02 ms
+r derive                    2.0 Mi      0.57 ms
+r rhs                       0.3 Mi      0.46 ms
+p mean                      1.4 Mi      0.55 ms
+p fill                      0.0 Mi      0.00 ms
+p order                     4.9 Mi      0.45 ms
+p factor                   20.5 Mi      4.92 ms
+k other                     4.4 Mi      1.79 ms
+k forward                   5.5 Mi      1.13 ms
+k solve                    11.4 Mi      2.25 ms
+k inverse                   5.5 Mi      3.27 ms
+k derive                    7.8 Mi      2.49 ms
+k arnoldi                   1.7 Mi      1.39 ms
+g measure                   3.1 Mi      0.87 ms
+g widen                     4.3 Mi      0.56 ms
+a accept                    1.9 Mi      1.10 ms
+c judge                     0.0 Mi      0.01 ms
+publish                    15.5 Mi      1.54 ms
+whole                     132.5 Mi     48.31 ms

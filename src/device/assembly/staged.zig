@@ -13,6 +13,7 @@
 //! - `pub const Staged = struct`: what one batch stages.
 //! - `pub const Place = struct`, `pub const places_max`: where an output enters a plane.
 //! - `pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged`
+//! - `pub fn mixtureOf(arena: Allocator, batch: Batch) Allocator.Error!?*const Mixture`
 //! - `pub fn placesOf(record: *const abi.Layout, output: abi.Output, buffer: *[places_max]Place) []const Place`
 
 const std = @import("std");
@@ -22,6 +23,7 @@ const Batch = @import("core").circuit.Batch;
 const device = @import("device");
 const abi = device.abi;
 const contract = device.contract;
+const Mixture = @import("kernel").mixture.Mixture;
 
 /// What one batch stages per instance.
 pub const Staged = struct {
@@ -33,6 +35,8 @@ pub const Staged = struct {
     places: []const u16,
     /// Per staged output how many places it enters (`placesOf`).
     place_counts: []const u16,
+    /// What the cards of a batch of several differ in; null for a batch of one card, or whose model has no kernel.
+    mixture: ?*const Mixture = null,
 };
 
 /// One place an output enters a plane: a row, a column for a partial, and
@@ -50,7 +54,7 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
     const merges_none = for (batch.merges, 0..) |root, unknown| {
         if (root != unknown) break false;
     } else true;
-    if (merges_none) return .{ .outputs = all, .places = &.{}, .place_counts = try countsOf(arena, record, all) };
+    if (merges_none) return .{ .outputs = all, .places = &.{}, .place_counts = try countsOf(arena, record, all), .mixture = try mixtureOf(arena, batch) };
     assert(batch.merges.len == record.unknown_count);
     assert(record.reference == abi.no_row); // a kernel's unknowns are merged already, and `Coupling` names them
     const outputs = try arena.alloc(abi.Output, all.len);
@@ -67,6 +71,18 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
         }
     }
     return .{ .outputs = outputs[0..staged], .places = places, .place_counts = try countsOf(arena, record, outputs[0..staged]) };
+}
+
+/// What the cards of `batch` differ in, where it has several of a kernel, whose constants lie behind its model's words; else null. Slices live in `arena`.
+pub fn mixtureOf(arena: Allocator, batch: Batch) Allocator.Error!?*const Mixture {
+    const kind = device.kindOf(batch);
+    if (batch.parts.len < 2 or batch.instance_count == 0 or device.handWrittenOf(kind) != null) return null;
+    const model = device.modelOfKernel(kind);
+    if (model == kind) return null;
+    const record = device.layoutOf(kind);
+    const mixture = try arena.create(Mixture);
+    mixture.* = try .init(arena, batch, device.layoutOf(model).word_count + 1, record.word_count, record.limits_by_card);
+    return mixture;
 }
 
 /// Every place `output` of `record` enters: a current its own row, a charge

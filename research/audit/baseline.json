@@ -24,26 +24,26 @@
    "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the runs of a deck stand on the first one's tables (KR14), a period's transforms from packed tables (P16), the same answers, by batch-114; the runs of a Monte Carlo begin at the undrawn circuit's operating point (KR15): the answers move within 3e-11 V, by batch-116"
   },
   "typed.step": {
-   "instructions": 2590805478,
-   "memory": 17.70703125,
-   "faults": 3018,
+   "instructions": 2544428081,
+   "memory": 17.06640625,
+   "faults": 2797,
    "counts": {
     "prints": "f032805014b5",
     "exit": 0
    },
    "answers": "5f2620981fb5",
-   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "typed.kit": {
-   "instructions": 159712879,
-   "memory": 25.59375,
-   "faults": 6197,
+   "instructions": 156668642,
+   "memory": 26.484375,
+   "faults": 6117,
    "counts": {
     "prints": "27035d22f21e",
     "exit": 0
    },
    "answers": "445fd602d9e3",
-   "expected": "a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "typed.rare": {
    "instructions": 2177298,
@@ -90,15 +90,15 @@
    "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
   },
   "typed.instants": {
-   "instructions": 3542115791,
-   "memory": 17.90234375,
-   "faults": 2081,
+   "instructions": 3503910993,
+   "memory": 17.15234375,
+   "faults": 1989,
    "counts": {
     "prints": "92bf88a28fd8",
     "exit": 0
    },
    "answers": "35b7df3150b9",
-   "expected": "a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "typed.measured": {
    "instructions": 7253524156,
@@ -211,15 +211,15 @@
    "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
   },
   "typed.names": {
-   "instructions": 23208997,
-   "memory": 17.65234375,
-   "faults": 2334,
+   "instructions": 23071400,
+   "memory": 17.21484375,
+   "faults": 2278,
    "counts": {
     "prints": "b679c1f57ba8",
     "exit": 0
    },
    "answers": "fa83b8bd6741",
-   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "typed.found": {
    "instructions": 6967243208,
@@ -277,15 +277,15 @@
    "expected": "no forecast is told before an operating point (KR12); the answers are the same, the counts are of one line less printed, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
   },
   "typed.opamp_two_stage.op": {
-   "instructions": 1492163,
-   "memory": 16.85546875,
-   "faults": 1913,
+   "instructions": 1116354,
+   "memory": 17.20703125,
+   "faults": 1939,
    "counts": {
     "prints": "55cc9dda8df9",
     "exit": 0
    },
    "answers": "3975f6faa652",
-   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a small deck's start pays for nothing it does not use (KM9), the same answers, by batch-115"
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a small deck's start pays for nothing it does not use (KM9), the same answers, by batch-115; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "typed.filter_bank_1k.noise": {
    "instructions": 296535783,
@@ -591,8 +591,9 @@
    "answers": "7e5ed9c52069"
   },
   "jge.tran": {
-   "instructions": 8467117272,
-   "memory": 17.875,
+   "instructions": 8420547014,
+   "memory": 17.19921875,
+   "faults": 3240,
    "counts": {
     "unknowns": "243,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -603,7 +604,7 @@
     "exit": 0
    },
    "answers": "7192048e8e8f",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "charge_pump.tran": {
    "instructions": 1452231203,
@@ -728,9 +729,9 @@
    "answers": "36abf47ab4fb"
   },
   "schmitfast.dc": {
-   "instructions": 102919973,
-   "memory": 17.5390625,
-   "faults": 2153,
+   "instructions": 101900201,
+   "memory": 17.1171875,
+   "faults": 2155,
    "counts": {
     "unknowns": "19,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -741,7 +742,7 @@
     "exit": 0
    },
    "answers": "1185723d2026",
-   "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114"
+   "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "ladder_20.tran": {
    "instructions": 2288523,
@@ -820,8 +821,9 @@
    "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114"
   },
   "opamp_two_stage.op": {
-   "instructions": 1537277,
-   "memory": 17.59375,
+   "instructions": 1292312,
+   "memory": 16.921875,
+   "faults": 1961,
    "counts": {
     "unknowns": "10,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -832,12 +834,12 @@
     "exit": 0
    },
    "answers": "ccc275c48024",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "ac_cs_1001.ac": {
-   "instructions": 3683916,
-   "memory": 17.09765625,
-   "faults": 1977,
+   "instructions": 3633439,
+   "memory": 16.3984375,
+   "faults": 1991,
    "counts": {
     "unknowns": "5,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -848,11 +850,12 @@
     "exit": 0
    },
    "answers": "c9196f054e75",
-   "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117"
+   "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "op_chain_100.op": {
-   "instructions": 1901605,
-   "memory": 17.95703125,
+   "instructions": 1830616,
+   "memory": 16.8203125,
+   "faults": 1953,
    "counts": {
     "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -863,7 +866,7 @@
     "exit": 0
    },
    "answers": "e7922f9109f0",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "jfet_preamp.op": {
    "instructions": 709230,
@@ -881,8 +884,9 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "ldo_load_step.op": {
-   "instructions": 1006167,
-   "memory": 17.65625,
+   "instructions": 992441,
+   "memory": 16.82421875,
+   "faults": 1897,
    "counts": {
     "unknowns": "13,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -893,7 +897,7 @@
     "exit": 0
    },
    "answers": "ffc6ab884440",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "mesh_100.tran": {
    "instructions": 173688376,
@@ -925,8 +929,9 @@
    "answers": "9747b7dcda5b"
   },
   "gilbert_mixer.noise": {
-   "instructions": 1754636,
-   "memory": 17.35546875,
+   "instructions": 1723089,
+   "memory": 16.64453125,
+   "faults": 1988,
    "counts": {
     "unknowns": "37,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -937,11 +942,12 @@
     "exit": 0
    },
    "answers": "4c188257a868",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "opamp_two_stage.noise": {
-   "instructions": 2017396,
-   "memory": 17.75,
+   "instructions": 1764752,
+   "memory": 16.734375,
+   "faults": 2000,
    "counts": {
     "unknowns": "10,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -952,7 +958,7 @@
     "exit": 0
    },
    "answers": "e15799e38824",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "mesh_16.tran": {
    "instructions": 39267677,
@@ -1016,8 +1022,8 @@
    "expected": "by the cleanup's first merge (c8a36f95); a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
   },
   "ldo_load_step.ac": {
-   "instructions": 2807168,
-   "memory": 17.11328125,
+   "instructions": 2791054,
+   "memory": 16.55859375,
    "faults": 1990,
    "counts": {
     "unknowns": "13,       whole                        exact      an analysis of the session reads the whole matrix",
@@ -1029,11 +1035,12 @@
     "exit": 0
    },
    "answers": "0ad65b27c91d",
-   "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117"
+   "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "mcnc_rca.tran": {
-   "instructions": 17518275,
-   "memory": 17.953125,
+   "instructions": 17414298,
+   "memory": 16.82421875,
+   "faults": 1929,
    "counts": {
     "unknowns": "32,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1044,7 +1051,7 @@
     "exit": 0
    },
    "answers": "d46ebb81be99",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "gm17.tran": {
    "instructions": 33822808,
@@ -1122,8 +1129,9 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "ldo_load_step.noise": {
-   "instructions": 1507388,
-   "memory": 17.96875,
+   "instructions": 1483554,
+   "memory": 17.23828125,
+   "faults": 1939,
    "counts": {
     "unknowns": "13,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -1134,7 +1142,7 @@
     "exit": 0
    },
    "answers": "ca2e406013af",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "jfet_preamp.ac": {
    "instructions": 1905153,
@@ -1153,8 +1161,9 @@
    "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117"
   },
   "one_transistor.tran": {
-   "instructions": 3357713,
-   "memory": 17.83203125,
+   "instructions": 3310668,
+   "memory": 16.6875,
+   "faults": 1925,
    "counts": {
     "unknowns": "6,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1165,11 +1174,12 @@
     "exit": 0
    },
    "answers": "1c72d389ebdd",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "adder_monte_carlo.op": {
-   "instructions": 4755644,
-   "memory": 17.8515625,
+   "instructions": 4523471,
+   "memory": 16.61328125,
+   "faults": 2027,
    "counts": {
     "unknowns": "116,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1180,7 +1190,7 @@
     "exit": 0
    },
    "answers": "6aedd78867c5",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "bandgap.dc": {
    "instructions": 10661622,
@@ -1198,8 +1208,9 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "snap.tran": {
-   "instructions": 15071669,
-   "memory": 17.5625,
+   "instructions": 14219257,
+   "memory": 17.23828125,
+   "faults": 1955,
    "counts": {
     "unknowns": "10,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1210,7 +1221,7 @@
     "exit": 0
    },
    "answers": "6ef08574c971",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "mesh_16_stiff.tran": {
    "instructions": 38977979,
@@ -1228,8 +1239,9 @@
    "answers": "667a46a1fdec"
   },
   "logic_100_t50.tran": {
-   "instructions": 173058920,
-   "memory": 17.578125,
+   "instructions": 171362361,
+   "memory": 16.984375,
+   "faults": 2169,
    "counts": {
     "unknowns": "67,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1239,7 +1251,8 @@
     "evaluation": "bsim4va kernel 98 bsim4va_bench",
     "exit": 0
    },
-   "answers": "276dbe19f564"
+   "answers": "276dbe19f564",
+   "expected": "transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "tran_post_200.tran": {
    "instructions": 272667519,
@@ -1623,37 +1636,37 @@
    "expected": "sweeps of a supply on drawn meshes: new, they guard the torn solver (N2, rule 9); the flat one of 48 a side is refused by its trial today and falls to about half when that is mended; off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114"
   },
   "typed.unlike": {
-   "instructions": 2685221230,
-   "memory": 73.08203125,
-   "faults": 18660,
+   "instructions": 1988731879,
+   "memory": 53.546875,
+   "faults": 13299,
    "counts": {
     "prints": "c60927e47211",
     "exit": 0
    },
    "answers": "2236906e05f7",
-   "expected": "a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117"
+   "expected": "a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "typed.unlike.dc": {
-   "instructions": 1406889172,
-   "memory": 88.1953125,
-   "faults": 22493,
+   "instructions": 715588435,
+   "memory": 23.17578125,
+   "faults": 5881,
    "counts": {
     "prints": "ef7cef3da2ed",
     "exit": 0
    },
    "answers": "93e1429be61a",
-   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "typed.unlike.sp": {
-   "instructions": 448265797,
-   "memory": 58.9765625,
-   "faults": 15019,
+   "instructions": 357231371,
+   "memory": 34.98828125,
+   "faults": 8701,
    "counts": {
     "prints": "fc1614b18fff",
     "exit": 0
    },
    "answers": "b21bf2fac4b7",
-   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
   },
   "typed.digital_pll.tran": {
    "instructions": 9844731380,

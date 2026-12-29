@@ -1,0 +1,86 @@
+today (build-periodic b1cfc62a, the same balance as main 7cb4ef76) and trial A (order.py), Minstr of the first thread and ms, the least of several runs in turns, timed.sh
+hb_amplifier_100000.sp threads 1, the least of 5
+init                      155.1 Mi     92.18 ms      160.6 Mi     70.47 ms
+other                      25.0 Mi     20.34 ms       25.0 Mi     18.47 ms
+r sources                   0.1 Mi      0.03 ms        0.1 Mi      0.03 ms
+r evaluate               5459.4 Mi    898.58 ms     5459.4 Mi    892.30 ms
+r limited                   0.0 Mi      0.01 ms        0.0 Mi      0.01 ms
+r assemble                360.8 Mi    387.04 ms      360.8 Mi    276.82 ms
+r C and q                 178.2 Mi    166.94 ms      178.2 Mi    117.36 ms
+r derive                  797.8 Mi     76.58 ms      797.8 Mi     71.92 ms
+r rhs                      80.9 Mi     27.34 ms       80.9 Mi     20.79 ms
+p mean                    318.0 Mi     83.44 ms      318.0 Mi     69.09 ms
+p fill                    284.7 Mi    108.91 ms        0.0 Mi      0.01 ms
+p order                    48.7 Mi      5.47 ms       48.7 Mi      4.97 ms
+p factor                  591.5 Mi    609.83 ms      905.5 Mi    328.38 ms
+k other                   781.5 Mi    193.29 ms      781.5 Mi    170.35 ms
+k forward                1795.2 Mi    202.08 ms     1987.3 Mi    227.14 ms
+k solve                   531.3 Mi    897.32 ms      515.4 Mi    234.29 ms
+k inverse                1810.7 Mi    190.11 ms     2008.4 Mi    221.35 ms
+k G v                     276.4 Mi    538.19 ms                          
+k C v                     150.9 Mi    305.00 ms                          
+k derive                 1769.0 Mi    145.17 ms     2203.4 Mi    392.89 ms
+k arnoldi                 552.9 Mi    199.08 ms      552.9 Mi    169.95 ms
+a accept                  818.5 Mi    264.25 ms      812.7 Mi    247.87 ms
+c period in time         9211.9 Mi   1411.84 ms     9211.9 Mi   1580.69 ms
+c judge                   839.1 Mi     90.71 ms      839.1 Mi     99.29 ms
+publish                   351.4 Mi     56.53 ms      351.4 Mi     62.28 ms
+whole                   27189.1 Mi   6970.26 ms    27599.0 Mi   5304.33 ms
+DISTURBED on 4-7 (others: 373% of a core): void
+hb_amplifier_100000.sp threads 4, the least of 5
+init                      117.2 Mi     60.24 ms      122.7 Mi     69.43 ms
+other                      18.6 Mi     16.29 ms       18.6 Mi     14.99 ms
+r sources                   0.1 Mi      0.03 ms        0.1 Mi      0.04 ms
+r evaluate               1365.5 Mi    309.75 ms     1365.5 Mi    344.91 ms
+r limited                   0.0 Mi      0.01 ms        0.0 Mi      0.01 ms
+r assemble                 70.0 Mi    182.59 ms       69.9 Mi    188.13 ms
+r C and q                  44.6 Mi     92.74 ms       44.6 Mi    101.68 ms
+r derive                  208.0 Mi     37.27 ms      207.9 Mi     43.53 ms
+r rhs                      80.9 Mi     24.20 ms       80.9 Mi     24.47 ms
+p mean                    318.0 Mi     78.28 ms      318.0 Mi     80.74 ms
+p fill                    284.7 Mi     97.58 ms        0.0 Mi      0.01 ms
+p order                    48.7 Mi      4.94 ms       48.7 Mi      5.85 ms
+p factor                  591.5 Mi    548.17 ms      205.1 Mi    230.89 ms
+k other                   781.5 Mi    182.28 ms      781.5 Mi    183.79 ms
+k forward                 448.5 Mi     74.13 ms      496.7 Mi     85.38 ms
+k solve                   531.3 Mi    823.79 ms      114.7 Mi    190.38 ms
+k inverse                 452.3 Mi     70.52 ms      501.9 Mi     78.45 ms
+k G v                     251.5 Mi    462.19 ms                          
+k C v                     136.8 Mi    256.74 ms                          
+k derive                  441.9 Mi     64.53 ms      567.5 Mi    190.00 ms
+k arnoldi                 552.9 Mi    179.96 ms      552.9 Mi    178.03 ms
+a accept                  818.5 Mi    221.62 ms      812.7 Mi    258.85 ms
+c period in time         5314.9 Mi    881.34 ms     5419.7 Mi    934.94 ms
+c judge                   839.1 Mi     88.08 ms      839.1 Mi     95.40 ms
+publish                   351.4 Mi     55.68 ms      351.4 Mi     58.81 ms
+whole                   14069.2 Mi   5019.92 ms    12921.3 Mi   3459.79 ms
+DISTURBED on 4-7 (others: 331% of a core): void
+Terminated                 taskset -c $cpus "$@" 6>&- 7>&- 8>&-
+hb_amplifier_10000.sp threads 4, the least of 9
+init                       12.8 Mi      7.83 ms       13.3 Mi      8.21 ms
+other                       2.2 Mi      1.35 ms        2.2 Mi      1.40 ms
+r sources                   0.1 Mi      0.02 ms        0.1 Mi      0.02 ms
+r evaluate                137.6 Mi     32.02 ms      137.6 Mi     31.42 ms
+r limited                   0.0 Mi      0.00 ms        0.0 Mi      0.01 ms
+r assemble                 10.8 Mi     12.65 ms       10.8 Mi     12.91 ms
+r C and q                   9.5 Mi      5.60 ms        9.6 Mi      5.34 ms
+r derive                   26.1 Mi      3.20 ms       26.1 Mi      3.08 ms
+r rhs                       8.1 Mi      1.22 ms        8.1 Mi      1.25 ms
+p mean                     31.8 Mi      6.05 ms       31.8 Mi      5.82 ms
+p fill                     28.5 Mi      4.67 ms        0.0 Mi      0.00 ms
+p order                     4.9 Mi      0.42 ms        4.9 Mi      0.59 ms
+p factor                   59.2 Mi     34.39 ms       20.6 Mi     11.88 ms
+k other                    78.2 Mi     11.82 ms       78.2 Mi     11.77 ms
+k forward                  45.2 Mi      7.07 ms       55.5 Mi      7.70 ms
+k solve                    53.1 Mi     36.13 ms       16.6 Mi      9.29 ms
+k inverse                  60.5 Mi      7.65 ms       67.0 Mi      6.93 ms
+k G v                      25.2 Mi     16.86 ms                          
+k C v                      13.7 Mi      8.35 ms                          
+k derive                   44.5 Mi      5.43 ms       63.2 Mi     14.54 ms
+k arnoldi                  55.4 Mi      6.14 ms       55.4 Mi      6.08 ms
+a accept                   81.9 Mi     13.20 ms       81.3 Mi     13.22 ms
+c period in time          545.6 Mi     56.43 ms      545.5 Mi     54.75 ms
+c judge                    84.0 Mi      8.67 ms       84.0 Mi      8.74 ms
+publish                    35.3 Mi      3.57 ms       35.3 Mi      3.73 ms
+whole                    1454.0 Mi    310.68 ms     1349.4 Mi    224.55 ms
+DISTURBED on 0-3 (others: 223% of a core): void

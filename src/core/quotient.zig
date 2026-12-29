@@ -76,8 +76,10 @@ pub const Quotient = struct {
         for (batches) |*batch| {
             batch.terminals = try mapped(memory, node_of, batch.terminals);
             if (batch.first_internal != .none) batch.first_internal = .from(batch.first_internal.index() - gone);
+            batch.parts = try moved(memory, batch.parts, gone);
         }
         small.batches = batches;
+        small.parts = try moved(memory, whole.parts, gone);
 
         // Every branch and inner unknown stays, in its order behind the nodes.
         const unknown_of = try memory.alloc(u32, @as(usize, whole.unknown_count) + 1);
@@ -108,6 +110,15 @@ const Pairs = struct { a: []NodeId, b: []NodeId, value: []f64 };
 fn mapped(memory: Allocator, node_of: []const NodeId, nodes: []const NodeId) Allocator.Error![]NodeId {
     const out = try memory.alloc(NodeId, nodes.len);
     for (out, nodes) |*to, node| to.* = if (node == ground) ground else node_of[node.index()];
+    return out;
+}
+
+/// `parts` with their inner unknowns `gone` places further on.
+fn moved(memory: Allocator, parts: []const circuits.Part, gone: u32) Allocator.Error![]const circuits.Part {
+    const out = try memory.dupe(circuits.Part, parts);
+    for (out) |*part| if (part.first_internal != .none) {
+        part.first_internal = .from(part.first_internal.index() - gone);
+    };
     return out;
 }
 

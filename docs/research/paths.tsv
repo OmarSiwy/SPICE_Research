@@ -279,7 +279,7 @@ r5t-C1	closed, measured: its verdict	closed, counted and priced: the first wrong
 r5t-C12	closed, measured: its verdict	closed: the same option as ng-bypass, judged there: 1.6 to 3.3 mV of error on any machine, for 4 to 6% of the loop at most (priced)
 r5t-C3	closed, measured: its verdict	closed, counted: it is r3-MGRIT with two levels. On transistors the finest level alone takes about the 60 rounds the whole window takes on logic_100 at W = 64, and the coarse pass adds 110 to 390 in a row. A cheaper coarse model does not help: at one step at a time a round there is launches and waits, not evaluation
 r5t-C4	closed, argued: its verdict	taken there: ParaExp with r3-X6 makes a linear run one round of independent complex solves (counted, 24 for 462 in a row); PFASST is closed with r3-MGRIT
-r5t-C5	closed, measured in core with a guard at corners: 0.967 of the work, 0.95 asked, three circuits over 1.01	closed, counted: worse in a window: 374 waits against 252 on tran_chain_10k, 359 against 253 on ring_1k, 224 against 198 on logic_10k, level on sram_10k; a parabola carried up to 32 steps ahead leaves the waveform sooner than a line does
+r5t-C5	open again, measured with ground-row: 0.939 over 47 circuits that replay, for 0.969 without it	closed, counted: worse in a window: 374 waits against 252 on tran_chain_10k, 359 against 253 on ring_1k, 224 against 198 on logic_10k, level on sram_10k; a parabola carried up to 32 steps ahead leaves the waveform sooner than a line does
 r5t-C7	closed, measured: 1.32x fewer systems at `no worse` for 1.3x the solves; ce-early gives 1.40x without them	closed, counted: each question is one more dependent solve; ce-early leaves fewer rounds and asks none
 r5t-C8	closed, measured: over the limit on 14 to 15 of 20 cases; Y5c has the same saving and is exact	closed, counted: 1.5 to 1.7x more dependent rounds, and the same error
 r5t-C9	closed, argued: its verdict; bound, linear part, by counts of what is left once the wires are out: 4.6x on `tran_post_2k` (about 3x with one pass over the wires a step), 1.4x on `logic_1k_rc`; both are wiring we generated. No real layout looks like it: ladder interiors are 3.4, 3.1 and 7.4% of the nodes of `digital_pll`, `caravel_clocking`, `mgmt_protect`, most others have a coupling capacitor to another net. The 1.4x once given here for `mgmt_protect` and `mesh_600` is withdrawn: it moved those capacitors approximately	closed, argued: it saves memory traffic on ladders, no wait
@@ -508,7 +508,7 @@ kernel-diode	taken	taken: the card's kernels are made from the same shapes; not 
 kernel-one	taken	does not apply: a card pads no vector
 kernel-old-mos	taken	taken: the card's kernels are made from the same shapes; not timed there
 kernel-soi	taken	taken: the card's kernels are made from the same shapes; not timed there
-kernel-many-cards	closed: 1.000 of the time, the table by lane costs what the fuller vector saves	open: a card has no vector to fill, but a launch a card is dearer still
+kernel-many-cards	built: only the constants that differ are written, small batches keep their tables; counted, 0.12 to 0.27 on unlike circuits, 0.54 to 0.7 on small analogue ones	open: a card has no vector to fill, but a launch a card is dearer still; a kernel's image already takes a card's row a transistor (`window/card/tables.zig`)
 replay-inner	built: the judged rule on a closed transistor, a record of 384 bytes and one of 320	the same rule; the record suits a host's cache lines, a card wants its columns
 inner-closed	built: dense elimination of up to five rows a transistor, four side by side	a good fit: no transistor waits for another, and the matrix loses three rows of four
 held-own-g	closed: more directions on three decks of four	the same counts
@@ -604,5 +604,15 @@ hb-ladder	closed, measured: 1.02 on the median; right only for smooth waves, by 
 hb-start	closed, measured: 1.09 for 0.6	closed: a period in time is a chain of steps, the thing a card has balance to avoid
 hb-nodes	closed, argued: no evaluation saved; what is left comes with hb-fast	closed, argued: harmonics a node of different number are lanes of different length
 hb-four	closed, argued: it answers another question	closed, argued: it answers another question
+hb-look	closed, argued: hb-grow's last round where waves are smooth; elsewhere the mean is no judge	closed, argued: as on a processor, and taken with hb-grow, whose last round is one launch where the check is a chain
+hb-eights	closed, measured: 127 evaluations for 68	closed, argued: a card has no lane that stands empty for one harmonic
+hb-chord	closed, argued: a fortieth of the run	closed, argued: a factor is a chain of levels, but a balance has four of them in all
+hb-moved	closed, argued: nearly every wave swings, and by more than a budget to the last step but one	closed, argued: as on a processor
 lin-shooting-lanes	closed, measured: 1 to 6 products replace the columns	closed, counted: 1 to 6 sweeps in a row against one of as many columns, which a card could take side by side but need not
 serial-loops	taken: bounds of 1.03 to 8.4 on 4 to 16 cores	open: frequencies about a period, 41 to thousands, each a few hundred kilobytes of samples, are the one row with a card's shape; no path
+four-bend	taken, measured: some microseconds a table	does not exist there: a table is made at home from one column
+four-online	closed, counted: one column is 16 KB for 1,008 points	closed, counted: the column that leaves each step is as small there
+four-stop	measured: 0.4 of a run of 5 periods, where the owner allows it	as on a processor: the chain of steps is shorter, and the check is one pass over the state
+ground-row	taken, measured: 0.72 of an amplifier's instructions, 0.969 over 47 circuits	taken with ce-certify alone: evaluations are cheap there, an iteration less is a round of launches less
+guess-period	measured on one amplifier: wins from 50 steps a period down	one more array read a step; it wins what an iteration less wins
+kept-cards	taken, measured: the peak falls 6.7 and 11.6 times	taken: only what is kept goes home each step

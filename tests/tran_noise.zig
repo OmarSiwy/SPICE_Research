@@ -217,16 +217,51 @@ test "a circuit with digital primitives is refused: noise at a clock moves the j
 }
 
 test "the noise of a chain of BSIM4 inverters as its input falls has one worker's bytes on three" {
-    // Oracle: the run on one worker. 32 transistors are two parts of a pass over the densities.
+    // Oracle: the run on one worker. 32 transistors are two parts of a pass over the densities. One instant has the whole
+    // pool; of five each worker takes the next (docs/DECISIONS.md P21).
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 16, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
     defer circuit.deinit();
-    var reports: [2]run.Report = undefined;
-    for (&reports, [_]u32{ 1, 3 }) |*report, workers| {
-        report.* = try session(gpa, arena.allocator(), &circuit, &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }}, .{ .op = &.{.{}}, .tran = &.{.{ .end = 2e-10, .print_step = 1e-11 }}, .tnoise = &.{.{ .output = .from(4), .instants = &.{ 1e-10, 2e-10 } }} }, workers);
-        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    for ([_][]const f64{ &.{2e-10}, &.{ 4e-11, 8e-11, 1.2e-10, 1.6e-10, 2e-10 } }) |instants| {
+        var reports: [2]run.Report = undefined;
+        for (&reports, [_]u32{ 1, 3 }) |*report, workers| {
+            report.* = try session(gpa, arena.allocator(), &circuit, &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }}, .{ .op = &.{.{}}, .tran = &.{.{ .end = 2e-10, .print_step = 1e-11 }}, .tnoise = &.{.{ .output = .from(4), .instants = instants }} }, workers);
+            try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        }
+        try testing.expectEqualSlices(f64, reports[0].results[0].data, reports[1].results[0].data);
     }
-    try testing.expectEqualSlices(f64, reports[0].results[0].data, reports[1].results[0].data);
+}
+
+test "the instants of a noise in time wake a worker where a pass over the devices repays none, unless the caller pins their number" {
+    // Oracle: the pool's own count of who entered a round, by hand from docs/DECISIONS.md P21. The machine's row says that eight
+    // threads are slower than one, so the operating point and the transient wake nobody. The structure is worked out in two
+    // halves whatever anybody says, so the third worker is the one to ask.
+    const gpa = testing.allocator;
+    if (exec.coresAllowed(testing.io) < 3) return; // no more workers than cores
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 2, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    const slower: plan.machine.Machine = .{ .host = .{ .name = "slower on eight", .models = &.{.{ .kernel = @tagName(device.kindOf(circuit.batches[0])), .scaling = &.{.{ .threads = 8, .gain = 0.5, .evidence = .measured }} }} } };
+    for ([_]struct { noise: bool, pin: ?u32, woken: bool }{
+        .{ .noise = false, .pin = null, .woken = false },
+        .{ .noise = true, .pin = null, .woken = true },
+        .{ .noise = true, .pin = 2, .woken = false },
+    }) |case| {
+        var pool: exec.Pool = try .init(gpa, testing.io, 3);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 3, 4);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = if (case.noise) run.tagOf("tnoise") else run.tagOf("tran"), .params = 0 }},
+            .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 2e-10, .print_step = 1e-11 }}, .tnoise = &.{.{ .output = .from(1), .instants = &.{ 5e-11, 1e-10, 1.5e-10, 2e-10 } }} },
+            .machine = &slower,
+            .overrides = .{ .threads = case.pin },
+        });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        try testing.expectEqual(case.woken, pool.shared.members[2].entered.load(.seq_cst) != 0);
+    }
 }

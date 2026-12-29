@@ -162,7 +162,7 @@ Every table is SoA, sized once from a named capacity, and asserts against it.
 | dependencies | `core/queries.zig` | `prerequisite`, `dependent` | `QueryId` (`u32`) each | one row per edge |
 | ledger | `probe/ledger.zig` | `calls`, `items`, `nanoseconds` at `[worker][query][region]` | `u64` each | one block per worker, cache-line aligned |
 | `Circuit` | `core/circuit.zig` | node names, `unknown_count`, linear tables (`voltage_sources`, `resistors`, `grounded_capacitors`, `coupling_capacitors`) | `NodeId`, `UnknownId` (`u32`), `f64` | immutable after `Builder.finish`; one arena. Unknowns: nodes, then source branches, then internal unknowns batch by batch |
-| `Batch` | `core/circuit.zig` | `terminals[t * count + i]`, `values[f * count + i]`, `card`, `class_of` | `NodeId`, `f64`, `u32` | one per card; the cold description (DECISIONS D18) |
+| `Batch` | `core/circuit.zig` | `terminals[t * count + i]`, `values[f * count + i]`, `card`, `class_of`, `parts`, `part_of` | `NodeId`, `f64`, `u32` | one per card, or one for several small cards of one kernel, each a `Part` (DECISIONS UC2); the cold description (DECISIONS D18) |
 | `Layout` | `device/assembly/stage.zig` | `offsets` per batch, `entries` (the gather tape) | `u32` | per topology; a ground terminal names the plane's last entry, kept at zero |
 | stage planes | `device/assembly/stage.zig` | `unknowns`, `fields`, `cells`, each `[entry * lane_count + lane]` | `f64` | per lane batch; what the kernels walk |
 | `grouping.Table` | `kernel/grouping.zig` | `to`, `from`, `words`, `rows`, `runs`, `bare`, `chunks` | `u32`; `Row` (`u8`); `Run` (32 B), `Chunk` (20 B) | per topology: what an assembly pulls by (DECISIONS GA1) |
