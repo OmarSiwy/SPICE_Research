@@ -1677,15 +1677,15 @@
    "expected": "a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; cards whose transistors have nodes inside share a batch (UC3): the last digits of the answers differ, by batch-123"
   },
   "typed.unlike.dc": {
-   "instructions": 691828355,
-   "memory": 22.83984375,
-   "faults": 5924,
+   "instructions": 688374583,
+   "memory": 24.3203125,
+   "faults": 5912,
    "counts": {
     "prints": "ef7cef3da2ed",
     "exit": 0
    },
    "answers": "93e1429be61a",
-   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122"
+   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "typed.unlike.sp": {
    "instructions": 347413259,
