@@ -13,6 +13,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE / "rounds.tsv"
 METHODS = {
     "climb": lambda p, g, s: methods.climb(p, g, s),
+    # A start is one point of 1 + 8n, so that ten of them are nearly one search; with a spread of its own each is another. The first is the program's.
+    "climb-s": lambda p, g, s: methods.climb(p, g, s, shift=np.random.default_rng(2000 + s).uniform() if s else 0.5),
     "climb-t4": lambda p, g, s: methods.climb(p, g, s, tries=4),
     "surface-16": lambda p, g, s: methods.surface(p, g, s, 16),
     "surface-64": lambda p, g, s: methods.surface(p, g, s, 64),
@@ -25,7 +27,7 @@ METHODS = {
     "bo-16": lambda p, g, s: methods.bo(p, g, s, 16),
     "bo-64": lambda p, g, s: methods.bo(p, g, s, 64),
 }
-LONGEST = {"climb": 100, "climb-t4": 100, "surface-16": 60, "surface-64": 40, "surface-256": 20, "joint-16": 100, "joint-64": 100, "cma-16": 400, "cma-64": 200, "cma-256": 100, "bo-16": 60, "bo-64": 30}
+LONGEST = {"climb": 100, "climb-s": 100, "climb-t4": 100, "surface-16": 60, "surface-64": 40, "surface-256": 20, "joint-16": 100, "joint-64": 100, "cma-16": 400, "cma-64": 200, "cma-256": 100, "bo-16": 60, "bo-64": 30}
 
 
 def start_of(problem, number):
@@ -104,25 +106,25 @@ PRICES = {"miller5": (0.79, 0.24), "miller12": (0.75, 0.24), "corners12": (0.75,
 
 
 def side_by_side(within=0.01):
-    """The time of a round on 16 cores is that of its runs dealt out sixteen at a time, a climb's points before their slopes; what a way thinks is not in it."""
+    """Every start is another search: the climb's have a spread of their own (`climb-s`). The time of a round on 16 cores is that of its runs dealt out sixteen at a time, a climb's points before their slopes; what a way thinks is not in it."""
     ways = {}
     for line in lzma.open(f"{OUT}.xz", "rt").read().splitlines():
         name, method, start, _, runs, best = line.split("\t")
         ways.setdefault((name, method), {}).setdefault(int(start), []).append((int(runs), float(best)))
-    print(f"{'problem':10} {'way':11} {'arrives':>7} {'rounds':>6} {'runs':>6} {'ms, 1 core':>10} {'16 cores':>8}  fails from (0: the deck's guess), and where it ends there")
+    print(f"{'problem':10} {'way':11} {'arrives':>7} {'rounds':>6} {'runs':>6} {'ms, 1 core':>10} {'16 cores':>8}  the scores where it ends short of that")
     for name, problem in problems.ALL.items():
         least = min(rows[-1][1] for (p, _), starts in ways.items() if p == name for rows in starts.values())
         enough = max(least * (1 + within), 1e-4)
         n, corners, (whole, slope) = len(problem.sizes), len(problem.corners), PRICES[name]
-        for method in ("climb", "surface-16", "cma-16", "bo-16"):
+        for method in ("climb-s", "surface-16", "cma-16", "bo-16"):
             rows, fails = [], []
             for start, way in sorted(ways[name, method].items()):
                 at = next((i for i, (_, best) in enumerate(way) if best <= enough), None)
                 if at is None:
-                    fails.append(f"{start} ({way[-1][1]:.3g})")
+                    fails.append(f"{way[-1][1]:.3g}")
                     continue
                 each = np.diff([0] + [r for r, _ in way[:at + 1]])
-                points = np.concatenate([each[:1], each[1:] / (n + 1)]) if method == "climb" else each
+                points = np.concatenate([each[:1], each[1:] / (n + 1)]) if method == "climb-s" else each
                 slopes = each - points
                 rows.append((at + 1, each.sum(), (points * whole + slopes * slope).sum(), (np.ceil(points / 16) * whole + np.ceil(slopes / 16) * slope).sum()))
             told = "%6.1f %6.0f %10.0f %8.1f" % tuple(np.median(np.array(rows, float), 0)) if rows else f"{'none':>6} {'':6} {'':10} {'':8}"

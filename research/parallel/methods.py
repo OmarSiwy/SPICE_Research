@@ -16,12 +16,12 @@ def shares(problem, at):
     return np.log(at / problem.least) / np.log(problem.most / problem.least)
 
 
-def spread(n, count):
-    """`spreadOver` of climb.zig without its first point."""
+def spread(n, count, shift=0.5):
+    """`spreadOver` of climb.zig without its first point; another `shift` than its half is another spread, as even."""
     root = 2.0
     for _ in range(50):
         root = (1 + root) ** (1 / (n + 1))
-    return np.array([[(0.5 + at * root ** -(j + 1)) % 1 for j in range(n)] for at in range(1, count + 1)])
+    return np.array([[(shift + at * root ** -(j + 1)) % 1 for j in range(n)] for at in range(1, count + 1)])
 
 
 # ---- climb: src/frontend/climb.zig ----
@@ -149,9 +149,9 @@ class Way:
         return by
 
 
-def climb(problem, guess, seed, tries=1, starts=4, relin=1e-5, relout=1e-6):
+def climb(problem, guess, seed, tries=1, starts=4, relin=1e-5, relout=1e-6, shift=0.5):
     n = len(problem.least)
-    first = np.concatenate([[shares(problem, guess)], spread(n, 8 * n)])
+    first = np.concatenate([[shares(problem, guess)], spread(n, 8 * n, shift)])
     values = yield first
     order = [0] + [1 + i for i in np.argsort(problem.score(values[1:]), kind="stable")]
     ways = [Way(problem, sizes(problem, first[i]), values[i], relin, relout, tries) for i in order[:starts]]

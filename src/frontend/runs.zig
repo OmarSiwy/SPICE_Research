@@ -148,9 +148,7 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
     var side = setting.pool.first(at_once);
     if (nominals.len > 1) side.run(@intCast(nominals.len - 1), &context, Side(@TypeOf(setup)).stand);
     if (context.lacked.load(.monotonic)) return error.OutOfMemory;
-    // In equal parts, dealt out before. The next one to whoever is free was 1.31 times as fast on four cores where a stepped frequency makes the last
-    // runs the longest, 1.0 with equal runs and 0.8 with the 166 points of a small sweep (29 December 2026): too little for a second way.
-    if (others.len > 0) side.run(@intCast(others.len), &context, Side(@TypeOf(setup)).one);
+    if (others.len > 0) side.run(at_once, &context, Side(@TypeOf(setup)).share);
     for (context.slots) |*slot| try slot.give(notes, answers, &told);
     if (asked) |*own| try own.tell(deck, notes, answers);
     return told;
@@ -172,6 +170,8 @@ fn Side(comptime Setup: type) type {
         nominals: []Nominal,
         nominal_of: []const u32,
         lacked: std.atomic.Value(bool) = .init(false),
+        /// The first of the groups that nobody has taken.
+        next: std.atomic.Value(u32) = .init(0),
         /// The first group that failed so far: nobody asks for one behind it.
         failed: std.atomic.Value(u32) = .init(std.math.maxInt(u32)),
         /// Of the groups that begin: the deck itself, whose first job may be built, for the first of them, and what that one tells.
@@ -199,6 +199,16 @@ fn Side(comptime Setup: type) type {
             for (memory.blocks[0..memory.block_count]) |block| side.told.taken += block.len;
             // Where this group was the nominal one its job lies elsewhere, and every other has one of its size.
             if (side.setting.leads) side.told.taken += side.setting.nominal.?.bytes();
+        }
+
+        /// One worker's: the next group that nobody has, until there is none. In equal parts, dealt out before, all waited for the part with the
+        /// longest runs (KR20).
+        fn share(side: *Self, _: u32, which: u32) void {
+            for (0..side.groups.len + 1) |_| {
+                const row = side.next.fetchAdd(1, .monotonic);
+                if (row >= side.groups.len) return;
+                side.one(row, which);
+            }
         }
 
         fn one(side: *Self, row: u32, which: u32) void {
