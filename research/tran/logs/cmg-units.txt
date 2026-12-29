@@ -32,3 +32,19 @@ DISTURBED on 0-3 (others: 66% of a core): void; work of another project: 30%; po
 
 # Instructions of a run without replay, logic of 100, by card set: VK16's shapes, folded on one card, with the second card
 # rvt 517,125,776 419,852,091 420,068,013; cold 530,679,186 429,951,778 430,174,390; hot 509,689,938 413,893,937 414,106,121
+
+# Parts apart and unlike transistors once more, another project on six cores: replay alone over main, then all three over main
+asap7_500.txt            1 thr  A    499.9 ms  B    178.0 ms  B/A 0.360 (0.310 to 0.389)  copy 0.976  moved
+asap7_2000.txt           1 thr  A   1988.5 ms  B    665.5 ms  B/A 0.346 (0.331 to 0.397)  copy 0.981  moved
+asap7_500.cir            1 thr  A    569.6 ms  B    244.3 ms  B/A 0.430 (0.392 to 0.478)  copy 1.015  moved
+fin_logic_1k.cir         1 thr  A   1369.9 ms  B    654.9 ms  B/A 0.492 (0.432 to 0.519)  copy 1.005  moved
+geometric mean 0.403, 1 threads on 4-7
+DISTURBED on 4-7 (others: 537% of a core): void; work of another project: 422%; circuit-spice in cuments/Projects/Ongoing/spice-work/claude/work/decks-unseen: 16%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 2%
+asap7_500.cir            1 thr  A    600.6 ms  B    214.4 ms  B/A 0.367 (0.324 to 0.412)  copy 1.003  moved
+fin_logic_1k.cir         1 thr  A   1328.3 ms  B    588.4 ms  B/A 0.444 (0.418 to 0.491)  copy 0.984  moved
+geometric mean 0.404, 1 threads on 4-7
+DISTURBED on 4-7 (others: 507% of a core): void; work of another project: 426%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 3%
+
+# The added error with these kernels (added.py, 207 circuits, 203 with a verdict): over the limit are
+# by at most 2.1 uV: fin_filter_bank_1k fin_opamp_two_stage fin_tran_post_2k hot_chain_analog sram_chain_analog
+# undecided at the start: cold_u_sram_500 cold_w_sram_1v1 fin_sram_1k fin_u_sram_500 fin_w_sram_1v1 hot_sense_amp_column hot_sram_1k hot_u_sram_500 hot_v_sram_0v8 lvt_sram_1k nominal_sense_amp_column slvt_sampler_1k slvt_sense_amp_column slvt_sram_1k slvt_u_sram_500
