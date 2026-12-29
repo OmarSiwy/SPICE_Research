@@ -26,7 +26,7 @@
 //! - `pub const BatchSpec = struct`: the shape of one batch.
 //! - `pub const held_words_max`, `pub const Moved = struct`: a card held as another's words and those it has otherwise.
 //! - `pub const Part = struct`: the instances of one card within their batch.
-//!     - `pub fn words(part: Part, room: *[held_words_max]f64) []const f64`
+//!     - `pub fn words(part: Part, room: *[held_words_max]f64) []const f64`, `pub fn copy(part: Part, into: []f64) void`
 //! - `pub const Batch = struct`: the columns of the instances of one card, or of several.
 //!     - `pub fn terminal(batch: Batch, index: u8) []const NodeId`
 //!     - `pub fn field(batch: Batch, index: u8) []const f64`
@@ -153,10 +153,14 @@ pub const Part = struct {
     /// Its words: `card`, or put together in `room`.
     pub fn words(part: Part, room: *[held_words_max]f64) []const f64 {
         if (part.moved.which.len == 0) return part.card;
-        const own = room[0..part.card.len];
-        @memcpy(own, part.card);
-        for (part.moved.which, part.moved.words) |at, word| own[at] = word;
-        return own;
+        part.copy(room[0..part.card.len]);
+        return room[0..part.card.len];
+    }
+
+    /// Writes its words into `into`, one for each of `card`.
+    pub fn copy(part: Part, into: []f64) void {
+        @memcpy(into, part.card);
+        for (part.moved.which, part.moved.words) |at, word| into[at] = word;
     }
 };
 
@@ -544,8 +548,11 @@ pub const Builder = struct {
         const opened: PartId = .from(builder.part_count);
         const made: Part = .{ .card = kept, .moved = moved, .batch = id.index(), .first = columns.given, .count = count };
         if (columns.part_count == 0) {
-            var room: [held_words_max]f64 = undefined;
-            own.card = if (moved.which.len == 0) kept else try builder.arena.allocator().dupe(f64, made.words(&room));
+            if (moved.which.len == 0) own.card = kept else {
+                const whole = try builder.arena.allocator().alloc(f64, card.len);
+                made.copy(whole);
+                own.card = whole;
+            }
             columns.first_part = opened;
         }
         builder.parts[opened.index()] = made;

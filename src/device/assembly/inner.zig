@@ -79,28 +79,9 @@ pub const Closing = struct {
     weights: []const f64,
     history: []const f64,
 
-    fn part(closing: *const Closing, index: u32, _: u32) void {
-        var left: usize = index;
-        const own = for (closing.blocked) |*own| {
-            const parts = closing.partsOf(own);
-            if (left < parts) break own;
-            left -= parts;
-        } else unreachable;
-        const count: u32 = @intCast(own.instance_count * closing.lane_count);
-        var from: u32 = @intCast(left * part_len);
-        const end = @min(from + part_len, count);
-        while (from < end) : (from += 4) {
-            // The last four are filled with the last.
-            const elements = [4]u32{ from, @min(from + 1, count - 1), @min(from + 2, count - 1), @min(from + 3, count - 1) };
-            switch (own.shape.node_count) {
-                inline 1...nodes_max => |nodes| closing.four(nodes, own, count, &elements),
-                else => unreachable,
-            }
-        }
-    }
-
-    fn partsOf(closing: *const Closing, blocked: *const Blocked) usize {
-        return if (blocked.shape.node_count == 0) 0 else @divCeil(@as(usize, blocked.instance_count) * closing.lane_count, part_len);
+    /// The fours of `blocked`, the last perhaps in part; none without inner nodes.
+    fn foursOf(closing: *const Closing, blocked: *const Blocked) usize {
+        return if (blocked.shape.node_count == 0) 0 else @divCeil(@as(usize, blocked.instance_count) * closing.lane_count, 4);
     }
 
     fn four(closing: *const Closing, comptime nodes: usize, own: *const Blocked, count: usize, elements: *const [4]u32) void {
@@ -169,8 +150,39 @@ pub const Records = struct {
     }
 };
 
-/// Elements a worker takes at a time.
-const part_len = 256;
+/// The least fours of elements that a worker is woken for.
+const piece_least = 64;
+
+/// A closing cut into pieces, each a stretch of the fours of all batches together.
+const Cut = struct {
+    closing: *const Closing,
+    fours: usize,
+    pieces: u32,
+
+    /// One walk over the batches a piece: with a batch a transistor, a search for each batch grew with their pairs (DECISIONS UC1).
+    fn piece(cut: *const Cut, index: u32, _: u32) void {
+        const from = cut.fours * index / cut.pieces;
+        const until = cut.fours * (index + 1) / cut.pieces;
+        var before: usize = 0;
+        for (cut.closing.blocked) |*own| {
+            const first = from -| before;
+            const fours = cut.closing.foursOf(own);
+            const end = @min(fours, until - before);
+            before += fours;
+            const last: u32 = @intCast(own.instance_count * cut.closing.lane_count - 1);
+            for (first..@max(first, end)) |four| {
+                const at: u32 = @intCast(4 * four);
+                // The last four are filled with the last.
+                const elements = [4]u32{ at, @min(at + 1, last), @min(at + 2, last), @min(at + 3, last) };
+                switch (own.shape.node_count) {
+                    inline 1...nodes_max => |nodes| cut.closing.four(nodes, own, last + 1, &elements),
+                    else => unreachable,
+                }
+            }
+            if (before >= until) return;
+        }
+    }
+};
 
 /// The length of a vector of inner nodes in a record.
 pub fn nodesLen(nodes: usize) usize {
@@ -342,9 +354,11 @@ pub inline fn slopes(comptime nodes: usize, device: *const Device(nodes)) [2][di
 /// The bytes do not depend on the workers.
 pub fn close(closing: *const Closing, pool: *exec.Pool) void {
     assert(closing.weights.len == 0 or closing.weights.len == closing.lane_count);
-    var parts: usize = 0;
-    for (closing.blocked) |*own| parts += closing.partsOf(own);
-    if (parts > 0) pool.run(@intCast(parts), closing, Closing.part);
+    var fours: usize = 0;
+    for (closing.blocked) |*own| fours += closing.foursOf(own);
+    if (fours == 0) return;
+    const pieces: u32 = @intCast(std.math.clamp(fours / piece_least, 1, pool.workerCount()));
+    pool.run(pieces, &Cut{ .closing = closing, .fours = fours, .pieces = pieces }, Cut.piece);
 }
 
 /// The values of `column` at `elements`.

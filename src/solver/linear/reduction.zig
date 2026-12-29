@@ -290,10 +290,10 @@ pub const Reduction = struct {
     pub fn giveOwn(reduction: *const Reduction, devices: []const f64, iterate: []const f64, x: []f64, pool: *exec.Pool) void {
         if (reduction.own.len == 0) return;
         assert(iterate.len == x.len);
-        const giving: Giving = .{ .reduction = reduction, .devices = devices, .iterate = iterate, .x = x, .lanes = @divExact(x.len, reduction.whole_count) };
-        var parts: usize = 0;
-        for (reduction.own) |own| parts += @divCeil(own.instance_count * giving.lanes, Giving.part_len);
-        pool.run(@intCast(parts), &giving, Giving.part);
+        var giving: Giving = .{ .reduction = reduction, .devices = devices, .iterate = iterate, .x = x, .lanes = @divExact(x.len, reduction.whole_count) };
+        for (reduction.own) |own| giving.elements += own.instance_count * giving.lanes;
+        giving.pieces = @intCast(std.math.clamp(giving.elements / Giving.piece_least, 1, pool.workerCount()));
+        pool.run(giving.pieces, &giving, Giving.piece);
     }
 
     /// `-residual` into `x` at the unknowns a solve under this split reads: the remaining ones and each source's two. The
@@ -349,29 +349,36 @@ pub const Reduction = struct {
 /// No entry of the reduction's plane, or no unknown of the remaining system.
 const none = std.math.maxInt(u32);
 
-/// The way back of the devices' own nodes, 256 elements a part.
+/// The way back of the devices' own nodes, a stretch of all their elements a worker.
 const Giving = struct {
     reduction: *const Reduction,
     devices: []const f64,
     iterate: []const f64,
     x: []f64,
     lanes: usize,
+    /// Those of all batches together, and the pieces they are cut into.
+    elements: usize = 0,
+    pieces: u32 = 1,
 
-    const part_len = 256;
+    /// The least that a piece holds.
+    const piece_least = 256;
 
-    fn part(giving: *const Giving, index: u32, _: u32) void {
-        var left: usize = index;
-        const own = for (giving.reduction.own) |*own| {
-            const parts = @divCeil(own.instance_count * giving.lanes, part_len);
-            if (left < parts) break own;
-            left -= parts;
-        } else unreachable;
-        const end = @min((left + 1) * part_len, own.instance_count * giving.lanes);
-        switch (own.node_count) {
-            0 => {},
-            1...4 => giving.range(4, own, left * part_len, end),
-            5...8 => giving.range(8, own, left * part_len, end),
-            else => unreachable,
+    /// One walk over the batches a piece: with a batch a transistor, a search for each batch grew with their pairs (DECISIONS UC1).
+    fn piece(giving: *const Giving, index: u32, _: u32) void {
+        const from = giving.elements * index / giving.pieces;
+        const until = giving.elements * (index + 1) / giving.pieces;
+        var before: usize = 0;
+        for (giving.reduction.own) |*own| {
+            const first = from -| before;
+            const end = @min(own.instance_count * giving.lanes, until - before);
+            before += own.instance_count * giving.lanes;
+            if (first < end) switch (own.node_count) {
+                0 => {},
+                1...4 => giving.range(4, own, first, end),
+                5...8 => giving.range(8, own, first, end),
+                else => unreachable,
+            };
+            if (before >= until) return;
         }
     }
 
