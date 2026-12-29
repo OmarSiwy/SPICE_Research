@@ -298,3 +298,9 @@ One number does not mend it, and the condition is worth less than the number: a 
 | two with the runs of the one | 2,180, 0.066, 0.119, 0.643 | 9,792, 0.325, 0.427, 1.28 |
 
 The one stops by itself long before its 400 rounds, so that four of 100 cost 3.6 and 2.7 times its runs. At equal runs they are worse with both sizes. Only who has time left after the one has stopped gains from more spreads, and only with 22 sizes.
+
+**Recommended, for the owner to decide; nothing of it is built:**
+1. *The default end:* `itropt=400 relin=1e-4 relout=1e-4` in place of 20, 1e-3, 1e-3. Three numbers in `src/frontend/search.zig`, two lines of the guide, and any test that leans on the old ones. It leaves HSPICE's habit on purpose; decks that name their words keep them.
+2. *Several starts:* no. At equal runs they are worse with 12 and with 22 sizes.
+3. *The surface up to 12 sizes:* no. On one core it saves 45 ms of 96 with 5 sizes and 37 of 537 with 12 (section 7), little for some 200 lines and a second method.
+4. *CMA-ES for some twenty sizes:* only as a method that the deck names (`method=`), with a limit of its own, and only after two more circuits with 15 to 25 sizes: section 8 has one circuit a size, and with more goals on it the two ways end alike. Some 150 lines, a guess.
