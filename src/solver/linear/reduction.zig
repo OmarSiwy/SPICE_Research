@@ -681,3 +681,52 @@ test "the negated residual stands wherever a solve reads it, and the devices' ow
     reduction.negated(&residual, &x);
     for ([_]f64{ -1, -2, -3, -4, -5, -6, 99, 99, 99, 99, 11, -0.0 }, x) |want, got| try testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(got)));
 }
+
+test "a batch a device gives the inner nodes back as one batch does, in eight times the time for eight times the batches" {
+    // Oracle: one batch of all of them, whose nodes and cells lie where theirs do; and arithmetic: work that grows with the batches takes eight times as long,
+    // with their pairs 64 times, and the bound is twice the first, in the thread's own time (DECISIONS UC1).
+    const gpa = testing.allocator;
+    const least = 1000;
+    const n = 8 * least;
+    // Node 0 is held by branch 1, node 2 remains, then a node inside each device.
+    const rows = [_]core.UnknownId{ .from(0), .from(2), .from(0), .from(1) };
+    const columns = [_]core.UnknownId{ .from(0), .from(2), .from(1), .from(0) };
+    var whole = try core.pattern.build(gpa, n + 3, &rows, &columns);
+    defer whole.deinit(gpa);
+    const drain: [n]u32 = @splat(2);
+    const ground: [n]u32 = @splat(n + 3);
+    const devices = try gpa.alloc(f64, 16 * n);
+    defer gpa.free(devices);
+    for (devices, 0..) |*cell, at| cell.* = @floatFromInt(at % 101);
+    var one = [_]Own{.{ .first_node = 3, .node_count = 1, .instance_count = n, .terminals = .{ &drain, &ground, &ground, &ground }, .first_cell = 0, .cell_step = 16 }};
+    const apart = try gpa.alloc(Own, n);
+    defer gpa.free(apart);
+    for (apart, 0..) |*own, device| own.* = .{ .first_node = @intCast(3 + device), .node_count = 1, .instance_count = 1, .terminals = .{ drain[device..], ground[device..], ground[device..], ground[device..] }, .first_cell = @intCast(16 * device), .cell_step = 16 };
+    const planes = try gpa.alloc(f64, 3 * (n + 3));
+    defer gpa.free(planes);
+    const iterate, const together, const given = .{ planes[0 .. n + 3], planes[n + 3 ..][0 .. n + 3], planes[2 * (n + 3) ..] };
+    for (iterate, 0..) |*volt, unknown| volt.* = @floatFromInt(unknown % 7);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var crew: exec.Pool = try .init(gpa, testing.io, 3);
+    defer crew.deinit(gpa);
+    var spent: [2]i96 = undefined;
+    for (&spent, [2]usize{ least, n }) |*time, count| {
+        one[0].instance_count = @intCast(count);
+        var expected: Reduction = try .init(gpa, whole.pattern, &.{.{ .node = 0, .branch = 1, .negative = false }}, &one);
+        defer expected.deinit();
+        @memset(together, 5);
+        expected.giveOwn(devices, iterate, together, &pool);
+        var reduction: Reduction = try .init(gpa, whole.pattern, &.{.{ .node = 0, .branch = 1, .negative = false }}, apart[0..count]);
+        defer reduction.deinit();
+        for ([_]*exec.Pool{ &crew, &pool }) |workers| {
+            @memset(given, 5);
+            const start = std.Io.Clock.cpu_thread.now(testing.io);
+            for (0..4) |_| reduction.giveOwn(devices, iterate, given, workers);
+            time.* = start.durationTo(std.Io.Clock.cpu_thread.now(testing.io)).nanoseconds;
+            try testing.expectEqualSlices(u64, @ptrCast(together), @ptrCast(given));
+        }
+    }
+    errdefer std.debug.print("{d} and {d} us\n", .{ @divTrunc(spent[0], 1000), @divTrunc(spent[1], 1000) });
+    try testing.expect(spent[1] < 16 * spent[0]);
+}
