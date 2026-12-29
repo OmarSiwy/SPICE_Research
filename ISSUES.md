@@ -66,8 +66,3 @@ In every release: its small signal is not the slope of its own `.dc` curve for a
 
 The BSIM4 switch on 20 fF at 10 MHz (`research/balance/decks.py`) ends in 11 rounds or goes round for 100, by the number of harmonics, the tolerance of its linear solves or how they are helped: no answer at 30 and 31 harmonics before P18, and with the march alone
 none at ten other counts. Since P18 a balance that did not end is begun again on the mean alone, so nothing is lost, at up to 2.4 times the instructions. Not looked into: which quantity goes round, and whether a step that is damped or judged by the residual ends it.
-
-## `.trannoise ... points=3` fails on a run of 20 ns
-
-The reader lays the instants out as `end * at / n` (`src/frontend/session.zig`, `noiseInTime`), and for some lengths of run the last comes one rounding past the end, where the transient has no point: "NOT COMPLETE (failed), 2 points". On 20 ns at 3, 6, 12, 24, 48 and 96 points; the card's own 20 is right there.
-The mend is `@min(end, ...)` around it, as `time=` has it already.
