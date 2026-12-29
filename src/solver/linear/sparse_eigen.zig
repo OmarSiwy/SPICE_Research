@@ -63,17 +63,16 @@ const abreast = 16;
 const angles = 4;
 /// Between two circles.
 const step = 10.0;
-/// Nearer than this share of their size, two roots are of one group; and where the determinant cannot count such a group alone, nor
-/// after a look from right beside it, nearer than that.
+/// Nearer than this share of their size, two roots are of one group; and as far as that groups are joined that cannot be counted alone.
 const same = 1e-10;
-const blurred = 1e-7;
+const blur_max = 1e-6;
 /// How far about a value known others are looked for that it may have hidden, over its size.
 const neighbourhood = 1e-4;
 /// A root whose bound is more than this share of it is in doubt.
 const doubt = 1e-3;
 /// Rounds, and looks in a row after which no more of the determinant is explained.
 const rounds_max = 100;
-const idle_max = 12;
+const idle_max = 20;
 
 /// Where to look, and how large a disc may come of it.
 const Pick = struct { at: Complex, reach: f64 };
@@ -101,6 +100,9 @@ const Search = struct {
     vectors: u32,
     /// The smallest circle's radius; circle `j` is `step^j` times as large.
     smallest: f64,
+    /// The pivots' order that each circle's own first factor chose, the pencil's where that held: `A` leads near the origin and `B` far
+    /// out, and a factor that finds its pivots anew costs ten that find them where they were.
+    orders: []?sparse_lu.Symbolic = &.{},
     /// `log |det|` at `angles` points of each circle, no number where rounding made it.
     points: []Complex = &.{},
     logs: []f64 = &.{},
@@ -116,10 +118,52 @@ const Search = struct {
     sure: std.AutoHashMapUnmanaged([2]u64, f64) = .empty,
     /// Those it could not, looked at once.
     split: std.AutoHashMapUnmanaged([2]u64, void) = .empty,
-    /// Where such groups are joined to what stands `blurred` beside them.
+    /// Within each of these what is known is one group.
     blurs: std.ArrayList(Disc) = .empty,
     windows: u32 = 0,
     random: std.Random.DefaultPrng = .init(0x5eed),
+
+    /// The pencil with the order of its pivots that suits `z`.
+    fn pencilAt(search: *const Search, z: Complex) window.Pencil {
+        var pencil = search.pencil;
+        const circle = @round(@log(z.magnitude() / search.smallest) / @log(step));
+        const last: f64 = @floatFromInt(search.orders.len - 1);
+        // The origin's logarithm is no number that a circle has.
+        const own = &search.orders[@intFromFloat(if (circle > 0) @min(circle, last) else 0)];
+        if (own.*) |*suited| pencil.symbolic = suited;
+        return pencil;
+    }
+
+    /// Finds the order of each circle.
+    fn putInOrder(search: *Search) Allocator.Error!void {
+        const Work = struct {
+            search: *Search,
+            short: std.atomic.Value(bool) = .init(false),
+
+            fn one(work: *@This(), index: u32, _: u32) void {
+                work.search.orderOf(index) catch work.short.store(true, .monotonic);
+            }
+        };
+        var work: Work = .{ .search = search };
+        search.pool.run(@intCast(search.orders.len), &work, Work.one);
+        if (work.short.load(.monotonic)) return error.OutOfMemory;
+    }
+
+    fn orderOf(search: *Search, circle: usize) Allocator.Error!void {
+        const gpa = search.gpa;
+        const pencil = search.pencil;
+        var numeric: sparse_lu.ComplexNumeric = try .init(gpa, 1);
+        defer numeric.deinit(gpa);
+        const matrix = try sparse_lu.allocatePlane(gpa, .complex, pencil.a.len);
+        defer sparse_lu.freePlane(gpa, matrix);
+        window.shifted(pencil, search.points[circle * angles], matrix, 0, 1);
+        _ = try sparse_lu.factor(pencil.symbolic, &numeric, .{ .re = matrix.re, .im = matrix.im }, pencil.pivoting, gpa, search.solo, pencil.width);
+        // The planes go without the structure they lie on, which stays here.
+        if (numeric.seat == .owned) {
+            search.orders[circle] = numeric.seat.owned;
+            numeric.seat = .{ .borrowed = pencil.symbolic };
+        }
+    }
 
     /// `log |det(A + z B)|` at every one of `points`, a batch of them the lanes of one factor, no number where it is
     /// zero; and into `rounded`, if it is asked for, where rounding alone can have made a pivot.
@@ -149,14 +193,16 @@ const Search = struct {
     /// One batch, on the worker that calls it.
     fn determinantsOf(search: *Search, points: []const Complex, out: []f64, rounded: ?[]bool) Allocator.Error!void {
         const gpa = search.gpa;
-        const pencil = search.pencil;
+        const pencil = search.pencilAt(points[0]);
         const lanes = points.len;
         var numeric: sparse_lu.ComplexNumeric = try .init(gpa, @intCast(lanes));
         defer numeric.deinit(gpa);
         const matrix = try sparse_lu.allocatePlane(gpa, .complex, pencil.a.len * lanes);
         defer sparse_lu.freePlane(gpa, matrix);
         for (points, 0..) |at, lane| window.shifted(pencil, at, matrix, lane, lanes);
-        _ = try sparse_lu.factor(pencil.symbolic, &numeric, .{ .re = matrix.re, .im = matrix.im }, pencil.pivoting, gpa, search.solo, pencil.width);
+        // A count is a hundredth of a logarithm: beside a root, where a pivot is small wherever it stands, the order kept will do.
+        const pivoting: sparse_lu.Pivoting = if (rounded == null) .{ .relative = 1e-10, .absolute = pencil.pivoting.absolute } else pencil.pivoting;
+        _ = try sparse_lu.factor(pencil.symbolic, &numeric, .{ .re = matrix.re, .im = matrix.im }, pivoting, gpa, search.solo, pencil.width);
         for (out, 0..) |*log, lane| {
             if (rounded) |told| told[lane] = numeric.singular[lane] or numeric.isRounded(lane);
             if (numeric.singular[lane]) {
@@ -184,6 +230,9 @@ const Search = struct {
             const radius = search.smallest * std.math.pow(f64, step, @floatFromInt(k / angles));
             point.* = .init(radius * @cos(angle), radius * @sin(angle));
         }
+        search.orders = try search.arena.alloc(?sparse_lu.Symbolic, circles);
+        @memset(search.orders, null);
+        try search.putInOrder();
         const rounded = try search.arena.alloc(bool, circles * angles);
         try search.determinants(search.points, search.logs, rounded);
         // The farthest three steps in a row that agree on a whole number: rounding may count one too many out there, and that is told,
@@ -235,7 +284,7 @@ const Search = struct {
 
             fn one(work: *@This(), index: u32, _: u32) void {
                 const pick = work.picks[index];
-                work.seen[index] = window.look(work.search.gpa, work.search.pencil, pick.at, work.search.vectors, pick.reach, work.search.solo);
+                work.seen[index] = window.look(work.search.gpa, work.search.pencilAt(pick.at), pick.at, work.search.vectors, pick.reach, work.search.solo);
             }
         };
         const picks = search.picks.items;
@@ -335,18 +384,18 @@ const Search = struct {
         }
         for (known, 0..) |value, k| for (known[k + 1 ..], k + 1..) |other, l| {
             const apart = other.s.re - value.s.re;
-            if (apart > @max(blurred * value.s.magnitude(), widest)) break;
-            const link = @max(@as(f64, if (search.isBlurred(value.s)) blurred else same) * value.s.magnitude(), 10 * @max(value.off, other.off));
-            if (other.s.sub(value.s).magnitude() > link) continue;
+            const link = @max(same * value.s.magnitude(), 10 * @max(value.off, other.off));
+            if (apart > @max(blur_max * value.s.magnitude(), widest)) break;
+            if (other.s.sub(value.s).magnitude() > link and !search.isBlurred(value.s, other.s)) continue;
             const p, const q = .{ leaderOf(leader, @intCast(k)), leaderOf(leader, @intCast(l)) };
             leader[@max(p, q)] = @min(p, q);
         };
         while (try search.regroup(leader)) {}
     }
 
-    fn isBlurred(search: *const Search, s: Complex) bool {
+    fn isBlurred(search: *const Search, x: Complex, y: Complex) bool {
         return for (search.blurs.items) |blur| {
-            if (s.sub(blur.center).magnitude() <= blur.radius) break true;
+            if (x.sub(blur.center).magnitude() <= blur.radius and y.sub(blur.center).magnitude() <= blur.radius) break true;
         } else false;
     }
 
@@ -481,7 +530,7 @@ const Search = struct {
         const arena = memory.allocator();
         // What a unit of a value's count adds to the rise from one point to the other.
         const Part = struct { group: u32, rise: f64 };
-        const Asked = struct { group: u32, rise: f64 = 0, own: f64 = 0, parts: []const Part = &.{} };
+        const Asked = struct { group: u32, neighbour: f64 = std.math.inf(f64), rise: f64 = 0, own: f64 = 0, parts: []const Part = &.{} };
         var asked: std.ArrayList(Asked) = .empty;
         for (search.groups.items, 0..) |group, index| {
             const decade = search.decadeOf(group.center) orelse continue;
@@ -495,11 +544,10 @@ const Search = struct {
             const group = search.groups.items[own.group];
             // As near as its own bounds let: one unknown weighs four squares of this over its distance. At most a sixth of the way to a
             // neighbour that is known, for what stands farther then weighs less than the group's own.
-            var gap = std.math.inf(f64);
             for (search.groups.items, 0..) |other, index| if (index != own.group) {
-                gap = @min(gap, other.center.sub(group.center).magnitude() - other.extent);
+                own.neighbour = @min(own.neighbour, other.center.sub(group.center).magnitude() - other.extent);
             };
-            const radius = @max(@min(gap / 6, @max(10 * same * group.center.magnitude(), 10 * group.extent)), group.extent, 3 * group.off);
+            const radius = @max(@min(own.neighbour / 6, @max(10 * same * group.center.magnitude(), 10 * group.extent)), group.extent, 3 * group.off);
             for (points[2 * k ..][0..2], [2]f64{ 1, 3 }) |*point, times| point.* = group.center.add(.init(0, times * radius));
             var parts: std.ArrayList(Part) = .empty;
             for (search.groups.items, 0..) |other, index| {
@@ -529,16 +577,20 @@ const Search = struct {
         var joined = false;
         for (asked.items, 0..) |own, k| {
             const group = &search.groups.items[own.group];
-            if (@abs(group.count - @round(group.count)) <= 0.1) {
+            const reach = points[2 * k].sub(group.center).magnitude();
+            // How many stand at which of its values is not known, which weighs by the square of their distance from the middle.
+            const spread = group.extent / reach;
+            const open_share: f64 = if (spread < 0.2) 0.5 * group.count * spread * spread else 0;
+            if (@abs(group.count - @round(group.count)) <= @min(0.1 + open_share, 0.4)) {
                 group.count = @round(group.count);
                 try search.sure.put(search.arena, keyOf(group.center), group.count);
                 whole = true;
             } else {
                 group.count = @floatFromInt(group.size);
-                const reach = points[2 * k].sub(group.center).magnitude();
                 const again = try search.split.getOrPut(search.arena, keyOf(group.center));
-                if (again.found_existing and !search.isBlurred(group.center)) {
-                    try search.blurs.append(search.arena, .{ .center = group.center, .radius = @max(2 * group.extent, blurred * group.center.magnitude()) });
+                const wider = 1.01 * own.neighbour + same * group.center.magnitude();
+                if (again.found_existing and wider <= blur_max * group.center.magnitude()) {
+                    try search.blurs.append(search.arena, .{ .center = group.center, .radius = wider });
                     joined = true;
                 } else if (search.picks.items.len < abreast) search.picks.appendAssumeCapacity(.{ .at = if (group.center.im < reach) .init(group.center.re, 0) else group.center, .reach = reach });
             }
@@ -653,6 +705,7 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
         .vectors = @intCast(std.math.clamp(n / 60, 48, 100)),
         .smallest = smallest,
     };
+    defer for (search.orders) |*suited| if (suited.*) |*own| own.deinit(gpa);
     try search.picks.ensureTotalCapacity(arena, abreast);
     const total = try search.count(wanted, circles);
     if (total == 0) return .{ .roots = try gpa.alloc(Root, 0), .missing = 0 };

@@ -180,7 +180,8 @@ fn settled(comptime kind: sparse_lu.Element, gpa: Allocator, arena: Allocator, p
     try eigenvaluesOf(kind, arena, h, size, ritz);
     std.mem.sort(Complex, ritz, {}, larger);
     const work = try arena.alloc(Complex, size * (size + 3));
-    const x = try arena.alloc(f64, 4 * n);
+    const x = try arena.alloc(f64, 6 * n);
+    const shares = try arena.alloc(f64, 2 * size);
     const standing = try arena.alloc(struct { value: Value, away: f64 }, size);
     var stand: usize = 0;
     const nearest = 1 / ritz[0].magnitude();
@@ -198,7 +199,7 @@ fn settled(comptime kind: sparse_lu.Element, gpa: Allocator, arena: Allocator, p
         const y = work[size * size ..][0..size];
         const bend = vectorsOf(h, size, mu, work, y);
         // A value may be off by its residual, by rounding as often as it is sensitive, and by the last bit of every conductance.
-        const floor = unit * bend * weighed(kind, pencil, basis, y, x);
+        const floor = unit * bend * weighed(kind, pencil, basis, y, x, shares);
         const off = (residual * y[size - 1].magnitude() * @min(bend, 1e3) + 20 * unit * bend / nearest) * away * away + floor;
         // The last bits excuse a value, but not where it is they that make it: a chain of a thousand stages has no eigenvalues to rounding.
         if (!(off <= share * s.magnitude()) and !(off <= 3 * floor and (floor <= share_beside * s.magnitude() or bend <= 1e3))) break index;
@@ -341,22 +342,24 @@ fn norm(x: []const f64) f64 {
 }
 
 /// How much charge moves in the eigenvector `y` of the subspace, against all currents that cancel in it: `| |A| |x| | / |B x|`.
-fn weighed(comptime kind: sparse_lu.Element, pencil: Pencil, basis: []const f64, y: []const Complex, x: []f64) f64 {
+/// `x` and `shares` are scratch, of six vectors and of two times the subspace.
+fn weighed(comptime kind: sparse_lu.Element, pencil: Pencil, basis: []const f64, y: []const Complex, x: []f64, shares: []f64) f64 {
     const n: usize = pencil.pattern.unknownCount();
     const length = if (kind == .real) n else 2 * n;
-    const re, const im, const sizes, const rows = .{ x[0..n], x[n..][0..n], x[2 * n ..][0..n], x[3 * n ..][0..n] };
-    @memset(x[0 .. 2 * n], 0);
-    for (y, 0..) |weight, k| {
-        const v = basis[k * length ..][0..length];
-        for (re, im, v[0..n]) |*p, *q, part| {
-            p.* += weight.re * part;
-            q.* += weight.im * part;
-        }
-        if (kind == .complex) for (re, im, v[n..]) |*p, *q, part| {
-            p.* -= weight.im * part;
-            q.* += weight.re * part;
-        };
+    const re, const im, const sizes, const rows = .{ x[0..n], x[length..][0..n], x[4 * n ..][0..n], x[5 * n ..][0..n] };
+    const held = basis[0 .. y.len * length];
+    @memset(x[0 .. 2 * length], 0);
+    for (y, shares[0..y.len], shares[y.len..]) |weight, *p, *q| {
+        p.* = weight.re;
+        q.* = weight.im;
     }
+    combine(held, shares[0..y.len], x[0..length], 1);
+    combine(held, shares[y.len..], x[length..][0..length], 1);
+    // Of vectors in halves `V = P + iQ`: `V (a + ib) = (Pa - Qb) + i (Qa + Pb)`.
+    if (kind == .complex) for (re, im, x[n..][0..n], x[length + n ..][0..n]) |*p, *q, own, other| {
+        p.* -= other;
+        q.* += own;
+    };
     for (sizes, re, im) |*size, p, q| size.* = @sqrt(p * p + q * q);
     var charge: f64 = 0;
     for ([_][]const f64{ re, im }) |part| {
