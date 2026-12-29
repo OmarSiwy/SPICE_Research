@@ -54,7 +54,6 @@ const Islands = @import("islands.zig").Islands;
 const Rows = @import("rows.zig").Rows;
 const marching = @import("march.zig");
 const lasting = @import("lasting.zig");
-const sparse_lu = solver.linear.sparse_lu;
 const Phase = steady.shooting.Phase;
 const waveform = core.circuit.waveform;
 
@@ -237,64 +236,16 @@ pub fn Balance(comptime T: type) type {
         }
 
         /// The push that grows about the period of `period` seconds that `solve` found, or null where it lasts, as far as its samples tell
-        /// (`lasting.zig`). A factor for each eight samples, which the push then goes through in their order, one of one lane in a linear circuit.
-        /// Errors: `OutOfMemory`.
-        pub fn growing(balance: *Self, gpa: Allocator, context: anytype, period: f64) Allocator.Error!?lasting.Growing {
-            const samples: usize = balance.sample_count;
-            const cut: spectral.Cut = .{ .harmonics = if (context.circuit.isLinear()) 1 else samples };
-            const count: u32 = @intCast(cut.count());
+        /// (`lasting.zig`); a linear circuit's are all one. Errors: `OutOfMemory`.
+        pub fn growing(balance: *const Self, gpa: Allocator, context: anytype, period: f64) Allocator.Error!?lasting.Growing {
+            const samples = balance.sample_count;
             const weight = 2 * @as(f64, @floatFromInt(samples)) / period;
-            const site = context.site;
-            const factored = probe.begin(site.io, site.ledger);
-            const slots = balance.planes.jacobian.len / samples;
-            const room = slots * cut.lanes(0);
-            const matrices = try gpa.alloc(f64, @min(count, context.pool.workerCount()) * room);
-            defer gpa.free(matrices);
-            const numerics = try gpa.alloc(sparse_lu.Numeric, count);
-            defer gpa.free(numerics);
-            var made: usize = 0;
-            defer for (numerics[0..made]) |*numeric| numeric.deinit(gpa);
-            for (numerics, 0..) |*numeric, eight| {
-                numeric.* = try .init(gpa, @intCast(cut.lanes(eight)));
-                made += 1;
-            }
-            const Shared = struct {
-                balance: *Self,
-                gpa: Allocator,
-                context: @TypeOf(context),
-                weight: f64,
-                numerics: []sparse_lu.Numeric,
-                matrices: []f64,
-                room: usize,
-                pairs: std.atomic.Value(u64) = .init(0),
-                failed: std.atomic.Value(bool) = .init(false),
-
-                fn one(shared: *@This(), eight: u32, worker: u32) void {
-                    const planes = &shared.balance.planes;
-                    const all: usize = shared.balance.sample_count;
-                    const numeric = &shared.numerics[eight];
-                    const lanes: usize = numeric.lane_count;
-                    const own = shared.matrices[worker * shared.room ..][0 .. planes.jacobian.len / all * lanes];
-                    for (0..own.len / lanes) |slot| @memcpy(own[slot * lanes ..][0..lanes], planes.jacobian[slot * all + eight * spectral.eight ..][0..lanes]);
-                    for (shared.context.system.capacitance_slots, 0..) |slot, from| {
-                        for (own[slot * lanes ..][0..lanes], planes.capacitance[from * all + eight * spectral.eight ..][0..lanes]) |*into, farads| into.* += shared.weight * farads;
-                    }
-                    const pairs = sparse_lu.factor(shared.context.linear.member.sparse_lu.symbolic, numeric, own, .of(shared.context.accuracy), shared.gpa, &shared.balance.eights.solo, shared.context.width);
-                    _ = shared.pairs.fetchAdd(pairs catch return shared.failed.store(true, .monotonic), .monotonic);
-                }
-            };
-            var shared: Shared = .{ .balance = balance, .gpa = gpa, .context = context, .weight = weight, .numerics = numerics, .matrices = matrices, .room = room };
-            context.pool.run(count, &shared, Shared.one);
-            probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, shared.pairs.load(.monotonic));
-            if (shared.failed.load(.monotonic)) return error.OutOfMemory;
             return lasting.growing(gpa, context, .{
-                .count = @intCast(samples),
-                .last = @intCast(cut.harmonics - 1),
-                .numerics = numerics,
-                .block = @intCast(cut.lanes(0)),
-                .capacitance = balance.planes.capacitance,
-                .entry_stride = samples,
-                .place_stride = 1,
+                .count = samples,
+                .last = if (context.circuit.isLinear()) 0 else samples - 1,
+                .matrices = .{ .values = balance.planes.jacobian, .entry_stride = samples, .place_stride = 1 },
+                .is_weighed = false,
+                .capacitance = .{ .values = balance.planes.capacitance, .entry_stride = samples, .place_stride = 1 },
                 .weight = weight,
                 .opening = weight,
             }, balance.autonomous);

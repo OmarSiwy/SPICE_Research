@@ -13,13 +13,16 @@
 //! read at every point, and what the trapezoid made of it there,
 //! `ln |(w' + s) / (w - s)|`, gives way to what it is, `s h`.
 //! The points are a chain and the products are too, so one worker does them;
-//! the factors that they read are made by all.
+//! the factors that they read are made by all, eight points a task.
+//! A folded circuit moves its equal parts alike. How they part from each
+//! other is asked beside it, with what they share at rest (`run/parting.zig`).
 //! Cites: Aprille and Trick, Proc. IEEE 60(1), 1972 (the period's map and its
 //! values); Saad, Numerical Methods for Large Eigenvalue Problems, 2nd ed.,
 //! 6.2 (Arnoldi and what a value lacks); docs/DECISIONS.md P25.
 //!
 //! Contents:
 //! - `pub const Growing = struct`: a push that grows.
+//! - `pub const Plane = struct`: a value an entry and place of a period.
 //! - `pub const Points = struct`: the period, point by point.
 //! - `pub fn growing(gpa: Allocator, context: anytype, points: Points, autonomous: bool) Allocator.Error!?Growing`
 
@@ -28,6 +31,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
+const exec = @import("exec");
 const solver = @import("solver");
 const laneIndex = core.lanes.laneIndex;
 const take = core.take;
@@ -44,22 +48,27 @@ pub const Growing = struct {
     moved: [2]core.UnknownId,
     /// Whether it comes back turned over: what repeats is then two periods long.
     doubles: bool,
+    /// Whether it moves equal parts of a folded circuit against each other.
+    apart: bool = false,
 };
+
+/// Values of a matrix's entries along a period: entry `e` at place `p` is `values[e * entry_stride + p * place_stride]`.
+pub const Plane = struct { values: []const f64, entry_stride: usize, place_stride: usize };
 
 /// The points of a period of equal steps, the first of which may be another. Point `k`'s place is `k`, or
 /// `last` where that is less: the matrices of a linear circuit are all one.
 pub const Points = struct {
     count: u32,
     last: u32,
-    /// The factors of `G + w C`: place `p`'s is lane `lane + p * lane_stride` of all, `block` of them in each but the last.
-    numerics: []const sparse_lu.Numeric,
-    block: u32,
+    /// The factors of `G + w C`: place `p`'s is lane `lane + p * lane_stride` of all, `block` of them in each but the last. None where they are still to be made.
+    numerics: []const sparse_lu.Numeric = &.{},
+    block: u32 = eight,
     lane: u32 = 0,
     lane_stride: u32 = 1,
-    /// `C`: entry `e` at place `p` is `capacitance[e * entry_stride + p * place_stride]`.
-    capacitance: []const f64,
-    entry_stride: usize,
-    place_stride: usize,
+    /// `G`, or where `is_weighed` all of `G + w C`, for the factors that are not brought; and `C`.
+    matrices: Plane,
+    is_weighed: bool,
+    capacitance: Plane,
     /// `w`, two over the step into a point, and that of the first.
     weight: f64,
     opening: f64,
@@ -75,6 +84,12 @@ pub const Points = struct {
     }
 };
 
+/// The places whose matrices lie side by side in one factor: a line of the cache for each entry, and what a vector holds.
+const eight = 8;
+
+/// What holds a node at rest, over the largest entry of its matrix.
+const stiff = 1e6;
+
 /// A growth over this a period is told: under it a slow state's own value is no surer than the samples are.
 const told = 1e-3;
 
@@ -86,7 +101,9 @@ const looked = told / 4.0;
 const products_max = 16;
 
 /// The share of a value's distance from one that may be open of it: of one that lasts, for which `looked` serves where it is nearer, and of one that grows.
-const open = 0.1;
+/// At a tenth a smaller value looks settled while a larger one is still hidden behind it: 134 of 4,000 maps with one value over one passed as lasting, at a
+/// hundredth 16, here none, for a product more (`research/hb-lasting/early.py`).
+const open = 1e-4;
 const open_growing = 1e-5;
 
 /// Two starts that find one value agree to this share of its distance from one. In a row of stages that hear nothing of the next, what
@@ -179,7 +196,7 @@ const Walk = struct {
             const numeric, const lane = points.factorOf(place);
             const lanes: usize = numeric.lane_count;
             const weight, const following = .{ points.weightOf(point), points.weightOf(point + 1) };
-            const capacitance = points.capacitance[place * points.place_stride ..];
+            const capacitance = points.capacitance.values[place * points.capacitance.place_stride ..];
             for (pushes, walk.sides[0..parts], walk.charges[0..parts]) |push, side, charge| {
                 for (push, 0..) |value, row| side[laneIndex(row, lane, lanes)] = value;
                 sparse_lu.solveLane(.direct, numeric, lane, side[0 .. push.len * lanes]);
@@ -187,7 +204,7 @@ const Walk = struct {
                 for (0..pattern.unknownCount()) |column| {
                     const x = side[laneIndex(column, lane, lanes)];
                     for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |entry| {
-                        charge[pattern.row_of[entry].index()] += capacitance[entry * points.entry_stride] * x;
+                        charge[pattern.row_of[entry].index()] += capacitance[entry * points.capacitance.entry_stride] * x;
                     }
                 }
             }
@@ -253,10 +270,126 @@ const Rates = struct {
     }
 };
 
+/// The factors of a period's places, made by the workers.
+const Factors = struct {
+    numerics: []sparse_lu.Numeric,
+    made: usize = 0,
+
+    /// Factors `G + w C` of every place of `points`, with every unknown at rest that `free` does not name.
+    /// Caller must `deinit` it with `gpa`. Errors: `OutOfMemory`.
+    fn init(gpa: Allocator, context: anytype, points: Points, free: ?[]const bool) Allocator.Error!Factors {
+        const site = context.site;
+        const places = @as(usize, points.last) + 1;
+        const factored = probe.begin(site.io, site.ledger);
+        const count: u32 = @intCast(@divCeil(places, eight));
+        const pattern = context.system.conductance.pattern;
+        const room = pattern.slotCount() * @min(eight, places);
+        const own = try gpa.alloc(f64, @min(count, context.pool.workerCount()) * room);
+        defer gpa.free(own);
+        // An eight runs on a pool of one worker, which holds nothing between calls.
+        var solo = exec.Pool.init(gpa, site.io, 1) catch return error.OutOfMemory;
+        defer solo.deinit(gpa);
+        var factors: Factors = .{ .numerics = try gpa.alloc(sparse_lu.Numeric, count) };
+        errdefer factors.deinit(gpa);
+        for (factors.numerics, 0..) |*numeric, block| {
+            numeric.* = try .init(gpa, @intCast(@min(eight, places - block * eight)));
+            factors.made += 1;
+        }
+        const Shared = struct {
+            gpa: Allocator,
+            context: @TypeOf(context),
+            numerics: []sparse_lu.Numeric,
+            points: Points,
+            free: ?[]const bool,
+            own: []f64,
+            room: usize,
+            solo: *exec.Pool,
+            pairs: std.atomic.Value(u64) = .init(0),
+            failed: std.atomic.Value(bool) = .init(false),
+
+            fn one(shared: *@This(), block: u32, worker: u32) void {
+                const numeric = &shared.numerics[block];
+                const lanes: usize = numeric.lane_count;
+                const entries = shared.context.system.conductance.pattern;
+                const values = shared.own[worker * shared.room ..][0 .. entries.slotCount() * lanes];
+                fill(shared.context.system, shared.points, block * eight, lanes, values);
+                if (shared.free) |moves| holdStill(entries, moves, lanes, values);
+                const pairs = sparse_lu.factor(shared.context.linear.member.sparse_lu.symbolic, numeric, values, .of(shared.context.accuracy), shared.gpa, shared.solo, shared.context.width);
+                _ = shared.pairs.fetchAdd(pairs catch return shared.failed.store(true, .monotonic), .monotonic);
+            }
+        };
+        var shared: Shared = .{ .gpa = gpa, .context = context, .numerics = factors.numerics, .points = points, .free = free, .own = own, .room = room, .solo = &solo };
+        context.pool.run(count, &shared, Shared.one);
+        probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, shared.pairs.load(.monotonic));
+        if (shared.failed.load(.monotonic)) return error.OutOfMemory;
+        return factors;
+    }
+
+    fn deinit(factors: *Factors, gpa: Allocator) void {
+        for (factors.numerics[0..factors.made]) |*numeric| numeric.deinit(gpa);
+        gpa.free(factors.numerics);
+    }
+};
+
 /// The push that grows most in a period of `points`, or null where none is seen to grow: also where the matrices have no factor,
 /// or `products_max` products do not decide. An `autonomous` circuit's own phase, the value nearest one, is not looked at.
-/// `context` names the system and the site. Allocates scratch from `gpa` and frees it. Errors: `OutOfMemory`. Asserts a point.
+/// `context` names the circuit, the system, the linear solver's symbolic part, the accuracy options, the pool, the width and the site.
+/// Allocates scratch from `gpa` and frees it. Errors: `OutOfMemory`. Asserts a point.
 pub fn growing(gpa: Allocator, context: anytype, points: Points, autonomous: bool) Allocator.Error!?Growing {
+    var found: ?Growing = if (points.numerics.len > 0) try grown(gpa, context, points, autonomous, null) else null;
+    if (points.numerics.len == 0) {
+        var factors: Factors = try .init(gpa, context, points, null);
+        defer factors.deinit(gpa);
+        found = try grown(gpa, context, on(points, factors.numerics), autonomous, null);
+    }
+    const copies = context.circuit.copies orelse return found;
+    for (copies.parting.looks) |free| {
+        var factors: Factors = try .init(gpa, context, points, free);
+        defer factors.deinit(gpa);
+        var push = try grown(gpa, context, on(points, factors.numerics), false, free) orelse continue;
+        push.apart = true;
+        if (found == null or push.growth > found.?.growth) found = push;
+    }
+    return found;
+}
+
+// ---- private ----
+
+/// `points` with factors of its own, a place a lane.
+fn on(points: Points, numerics: []const sparse_lu.Numeric) Points {
+    var other = points;
+    other.numerics, other.block, other.lane, other.lane_stride = .{ numerics, eight, 0, 1 };
+    return other;
+}
+
+/// Writes `G + w C` of the `lanes` places of `points` from `first` on into `own`, the lanes of an entry side by side.
+fn fill(system: anytype, points: Points, first: usize, lanes: usize, own: []f64) void {
+    const matrices, const capacitance = .{ points.matrices, points.capacitance };
+    for (0..own.len / lanes) |entry| for (own[entry * lanes ..][0..lanes], first..) |*value, place| {
+        value.* = matrices.values[entry * matrices.entry_stride + place * matrices.place_stride];
+    };
+    if (points.is_weighed) return;
+    for (system.capacitance_slots, 0..) |slot, entry| for (own[slot * lanes ..][0..lanes], first..) |*value, place| {
+        value.* += points.weight * capacitance.values[entry * capacitance.entry_stride + place * capacitance.place_stride];
+    };
+}
+
+/// Holds every unknown that `free` does not name at nothing, by an entry on its diagonal beside which the others are none. One without a diagonal is the current
+/// of a source, or a node that one holds: its own equation says the same.
+fn holdStill(pattern: core.pattern.Pattern, free: []const bool, lanes: usize, values: []f64) void {
+    var largest: [eight]f64 = @splat(0);
+    for (0..values.len / lanes) |entry| for (largest[0..lanes], values[entry * lanes ..][0..lanes]) |*most, value| {
+        most.* = @max(most.*, @abs(value));
+    };
+    for (free, 0..) |moves, unknown| if (!moves) {
+        for (pattern.column_starts[unknown]..pattern.column_starts[unknown + 1]) |entry| if (pattern.row_of[entry].index() == unknown) {
+            for (values[entry * lanes ..][0..lanes], largest[0..lanes]) |*value, most| value.* += stiff * most;
+        };
+    };
+}
+
+/// `growing` on the factors of `points`, of a push that moves what `free` names, or all.
+fn grown(gpa: Allocator, context: anytype, points: Points, autonomous: bool, free: ?[]const bool) Allocator.Error!?Growing {
     assert(points.count >= 1 and points.last < points.count);
     assert(points.weight > 0 and points.opening > 0);
     const site = context.site;
@@ -277,7 +410,7 @@ pub fn growing(gpa: Allocator, context: anytype, points: Points, autonomous: boo
     var rest = memory;
     const kept = try gpa.alloc(bool, n);
     defer gpa.free(kept);
-    search.room = keep(context.system, kept);
+    search.room = keep(context.system, free, kept);
     if (search.room == 0) return null;
     search.basis = take(&rest, (m + 1) * n);
     search.walk = .{ .points = points, .pattern = context.system.capacitance.pattern, .kept = kept, .sides = .{ take(&rest, n * lanes), take(&rest, n * lanes) }, .charges = .{ take(&rest, n), take(&rest, n) } };
@@ -298,11 +431,9 @@ pub fn growing(gpa: Allocator, context: anytype, points: Points, autonomous: boo
     return .{ .growth = growth, .moved = rates.moved, .doubles = turned != rates.flipped };
 }
 
-// ---- private ----
-
 /// Marks the rows whose state goes from point to point, and counts them: those with a charge, but for one that says a single unknown which has no
-/// charge and stands in no other row, as the current of a grounded source: what is pushed there comes back turned over for ever and moves nothing else.
-fn keep(system: anytype, kept: []bool) usize {
+/// charge and stands in no other row, as the current of a grounded source: what is pushed there comes back turned over for ever and moves nothing else. And but for what `free` does not name.
+fn keep(system: anytype, free: ?[]const bool, kept: []bool) usize {
     @memset(kept, false);
     for (system.capacitance.pattern.row_of) |row| kept[row.index()] = true;
     const pattern, const charges = .{ system.conductance.pattern, system.capacitance.pattern };
@@ -311,6 +442,9 @@ fn keep(system: anytype, kept: []bool) usize {
         const stands = pattern.column_starts[column + 1] - first;
         if (stands == 1 and charges.column_starts[column + 1] == charges.column_starts[column]) kept[pattern.row_of[first].index()] = false;
     }
+    if (free) |names| for (kept, names) |*holds, moves| {
+        holds.* = holds.* and moves;
+    };
     return std.mem.countScalar(bool, kept, true);
 }
 

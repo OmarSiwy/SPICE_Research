@@ -374,7 +374,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     if (outcome.strayed.len != 0) for (lanes.rows, settled, 0..) |session_row, runs, lane| {
         const row = table[lanes.parameterRow(lane)];
         if (runs == 0 or runs == std.math.maxInt(u16) or !row.checked) continue;
-        if (try flow.growing(gpa, context, lane, periods[lane], row.oscillator != null)) |push| tellPush(&outcome.strayed[session_row.index()], push);
+        tellPush(context.circuit, &outcome.strayed[session_row.index()], try flow.growing(gpa, context, lane, periods[lane], row.oscillator != null));
     };
     // The orbit after the last step of its start and period (DECISIONS SC10).
     _ = flow.carry(context, periods, last, last_stretch, true);
@@ -399,12 +399,16 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * (steps + 1) * (n + 1) * @sizeOf(f64));
 }
 
-/// Writes that a push of the period found grows beside what else is told of it (DECISIONS P25).
-fn tellPush(strayed: *?registry.analysis.Strayed, push: periodic.lasting.Growing) void {
+/// Writes that a push of the period found grows, or that one of a folded circuit was not looked for in every way its equal parts can part, beside what else is
+/// told of the period (DECISIONS P25).
+fn tellPush(circuit: *const Circuit, strayed: *?registry.analysis.Strayed, found: ?periodic.lasting.Growing) void {
+    const partly = if (circuit.copies) |copies| !copies.parting.covers else false;
+    if (found == null and !partly) return;
     if (strayed.* == null) strayed.* = .{};
-    strayed.*.?.growth = push.growth;
-    strayed.*.?.moved = push.moved;
-    strayed.*.?.doubles = push.doubles;
+    const told = &strayed.*.?;
+    if (found) |push| {
+        told.growth, told.moved, told.doubles, told.apart = .{ push.growth, push.moved, push.doubles, push.apart };
+    } else told.partly = true;
 }
 
 /// The flow of `lanes`, `steps` a period, each row's source held at its volts; `mapped` where its map is asked for. Caller owns it.
@@ -475,7 +479,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
         if (!exact) strayed.* = try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], result.period, values, samples);
         // Of a period that is told already, or that nothing was compared with, the samples say no more.
         const stands = if (strayed.*) |found| !found.unsolved and found.share < registry.analysis.Strayed.told else true;
-        if (stands) if (try solve.growing(gpa, context, result.period)) |push| tellPush(strayed, push);
+        if (stands) tellPush(context.circuit, strayed, try solve.growing(gpa, context, result.period));
     }
     outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
     const waveform = &outcome.waveforms[row_index];

@@ -497,6 +497,7 @@ fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         if (strayed.unsolved) try notes.once(&deck.outline.files, .unsettled, control.card, "this period could not be compared with one run in time from its own start: a step of that run is not solved");
         const arena = notes.arena.allocator();
         if (strayed.growth > 0) try notes.once(&deck.outline.files, .unsettled, control.card, try pushOf(arena, job, strayed, control.kind == .hb or control.kind == .pss));
+        if (strayed.partly) try notes.once(&deck.outline.files, .unsettled, control.card, "equal parts of this circuit were run as one, and whether a small push would part them was not looked at in every way: '.option fold=0' runs them all, and looks");
         if (strayed.share < @TypeOf(strayed).told) continue;
         const place = try placeOf(arena, job, strayed.unknown);
         const percent = 100 * strayed.share;
@@ -522,12 +523,13 @@ fn placeOf(arena: Allocator, job: *const Job, unknown: core.UnknownId) Allocator
 /// period itself was `asked` for and not a small signal about it, what to do (DECISIONS P25).
 fn pushOf(arena: Allocator, job: *const Job, strayed: anytype, asked: bool) Allocator.Error![]const u8 {
     const who = if (strayed.moved[0] == .none) "it" else if (strayed.moved[1] == .none) try placeOf(arena, job, strayed.moved[0]) else try arena.print("{s} against {s}", .{ try placeOf(arena, job, strayed.moved[0]), try placeOf(arena, job, strayed.moved[1]) });
+    const parts = if (strayed.apart) ", in one of equal parts against the others," else "";
     // Past a million nobody asks how many.
     const factor = if (strayed.growth > @log(1e6)) "over a million" else if (strayed.growth > @log(10.0)) try arena.print("{d:.0}", .{@exp(strayed.growth)}) else try arena.print("{d:.3}", .{@exp(strayed.growth)});
     const turned = if (strayed.doubles) ", turned over each time" else "";
-    if (!asked) return arena.print("this is about a period that solves the equations and that no circuit keeps: a small push of {s} grows {s} times in a period{s}", .{ who, factor, turned });
+    if (!asked) return arena.print("this is about a period that solves the equations and that no circuit keeps: a small push of {s}{s} grows {s} times in a period{s}", .{ who, parts, factor, turned });
     const instead = if (strayed.doubles) "What lasts may be two periods long: ask for half the tone, or run a '.tran' that starts beside it" else "Run a '.tran' that starts beside it, by an '.ic' or a pulse of current, to see where it goes";
-    return arena.print("this period solves the equations, and no circuit keeps it: a small push of {s} grows {s} times in a period{s}. {s}", .{ who, factor, turned, instead });
+    return arena.print("this period solves the equations, and no circuit keeps it: a small push of {s}{s} grows {s} times in a period{s}. {s}", .{ who, parts, factor, turned, instead });
 }
 
 /// Says of a pole-zero that has none of what it was asked that this is its answer.

@@ -159,6 +159,9 @@ pub const Strayed = struct {
     moved: [2]core.UnknownId = .{ .none, .none },
     /// Whether it comes back turned over: what repeats is then two periods long.
     doubles: bool = false,
+    /// Whether it moves equal parts of a folded circuit against each other; and, of one with nothing that grows, whether some way for them to part was not looked at.
+    apart: bool = false,
+    partly: bool = false,
 
     /// From here on the period does not stand: its samples are too few.
     pub const told = 3e-3;

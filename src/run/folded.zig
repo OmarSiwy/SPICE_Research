@@ -32,6 +32,7 @@ const Record = @import("solver").nonlinear.continuation.Record;
 const noise_sources = @import("small_signal").noise_sources;
 const plan = @import("plan");
 const features = @import("features.zig");
+const parting = @import("parting.zig");
 const symmetry = @import("symmetry.zig");
 const Session = @import("root.zig").Session;
 const Parameters = @import("parameters.zig").Parameters;
@@ -70,6 +71,8 @@ pub const Folded = struct {
         const most = count - count / 3;
         const stands = try symmetry.of(memory, whole, .{ .nodes = colours.nodes, .elements = colours.elements, .sums = session.shows_currents }, most) orelse return null;
 
+        // A period is asked whether its equal parts stay together (DECISIONS P25).
+        const alike = if (session.parameters.pss.len > 0) try memory.dupe(u32, stands) else &.{};
         // What is no multiple of itself stays as often as it was, side by side between the nodes that are now one.
         var first: u32 = count;
         for (whole.batches) |batch| first -= batch.instance_count;
@@ -95,6 +98,7 @@ pub const Folded = struct {
             quotient.deinit();
             return null;
         }
+        if (alike.len > 0) quotient.circuit.copies.?.parting = try parting.of(gpa, quotient.circuit.arena.allocator(), whole, alike, quotient.unknown_of);
         var small = session;
         small.circuit = &quotient.circuit;
         // Another run of the deck may fold otherwise, or not at all, and what is kept would borrow a circuit that ends with this run.

@@ -9,6 +9,19 @@ const testing = std.testing;
 const frontend = @import("frontend");
 const answerWith = @import("asked.zig").answerWith;
 
+// ---- private ----
+
+/// `count` cells of `C x' = -own x - x^3 - feed v(s)` on 1 nF, each of which tells the line s its share of their sum, as `name`.
+fn cells(comptime name: []const u8, comptime count: usize, comptime own: []const u8, comptime feed: []const u8) []const u8 {
+    @setEvalBranchQuota(100_000);
+    comptime var text: []const u8 = "";
+    inline for (0..count) |k| {
+        const x = std.fmt.comptimePrint("{s}{d}", .{ name, k });
+        text = text ++ "c" ++ x ++ " x" ++ x ++ " 0 1n\nb" ++ x ++ " x" ++ x ++ " 0 i='" ++ own ++ "m*v(x" ++ x ++ ")+1m*v(x" ++ x ++ ")*v(x" ++ x ++ ")*v(x" ++ x ++ ")+" ++ feed ++ "m*v(s)'\nbs" ++ x ++ " 0 s i='" ++ std.fmt.comptimePrint("{d}", .{1.0 / @as(f64, count)}) ++ "m*v(x" ++ x ++ ")'\n";
+    }
+    return text;
+}
+
 test "a period that no circuit keeps is told with what a push of it grows by, and one that lasts is not" {
     // Oracle: by hand. A conductance of -g beside C takes a push by exp(g T / C) in a period: 1 mS, 1 us and 1 nF make it e, 2.718; 2 us 7.389; 100 nF 1.010; and 1 fF
     // exp(1e6), of which the trapezoid of 65 steps shows exp(4 * 65^2 / 1e6), 1.017. The same conductance above zero lasts.
@@ -33,6 +46,8 @@ test "a period that no circuit keeps is told with what a push of it grows by, an
         .{ "e in steps\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1n\n.pss 1meg 256\n", 1, &.{ kept, "v(x) grows 2.718 times in a period. Run a '.tran'" } },
         // Two lanes of one batch, one of them two periods of the drive long.
         .{ "e twice\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1n\n.pss 1meg 256\n.pss 500k 256\n", 2, &.{ "v(x) grows 2.718 times", "v(x) grows 7.389 times" } },
+        // Four nodes that settle hide the one that does not, of which the start holds little: exp(0.368).
+        .{ "hidden\n" ++ push ++ "g1 x 0 x 0 0.446m\nc1 x 0 1n\ng2 y 0 y 0 0.439m\nc2 y 0 1n\ng3 z 0 z 0 10m\nc3 z 0 1n\ng4 w 0 w 0 -0.368m\nc4 w 0 1n\ng5 u 0 u 0 0.337m\nc5 u 0 1n\n.hb 1meg 8\n", 1, &.{"v(w) grows 1.445 times"} },
         .{ "slow\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 100n\n.hb 1meg 8\n", 1, &.{"v(x) grows 1.010 times"} },
         .{ "fast\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1f\n.hb 1meg 8\n", 1, &.{"v(x) grows over a million times"} },
         .{ "fast in steps\n" ++ push ++ "g1 x 0 x 0 -1m\nc1 x 0 1f\n.pss 1meg 256\n", 1, &.{"v(x) grows over a million times"} },
@@ -64,4 +79,45 @@ test "a period that no circuit keeps is told with what a push of it grows by, an
             if (std.mem.find(u8, note.text, due) != null) break;
         } else return error.NotTold;
     }
+}
+
+test "equal parts that a circuit is folded into are told to part from each other, and where that was not looked at the word says so" {
+    // Oracle: by hand, and the circuit run whole. A line of 1 kohm carries the mean of the cells, so with s = m each cell has C x' = -own x - feed m: alike they go by
+    // own + feed, against each other, where m is nothing, by own alone. At -0.5 mS and 2 mS on 1 nF and 1 us that is exp(-1.5) and exp(0.5), 1.649; at 0.5 mS both fall. Two kinds on one
+    // line rest against each other in the same way, each by its own: exp(-0.4) and exp(0.25), 1.284.
+    // Cells that a resistor of 2 kohm joins to their neighbours, in a ring of 32, are one piece whatever rests: they go by own + (1 - cos(2 pi / 32)) mS and more, 1.617 whole,
+    // which nobody has looked at in the folded one.
+    const line = "ik 0 s sin(0 1u 1meg)\nrs s 0 1k\n";
+    const ring = comptime ring: {
+        @setEvalBranchQuota(100_000);
+        var text: []const u8 = cells("", 32, "-0.5", "2");
+        for (0..32) |k| text = text ++ std.fmt.comptimePrint("rn{d} x{d} x{d} 2k\n", .{ k, k, (k + 1) % 32 });
+        break :ring text;
+    };
+    const apart = "in one of equal parts against the others, grows ";
+    const partly = "was not looked at in every way: '.option fold=0'";
+    // A deck, what is said of it folded, and what of it whole; nothing for no word.
+    const cases = [_]struct { []const u8, []const u8, []const u8 }{
+        .{ "held\n" ++ line ++ comptime cells("", 30, "-0.5", "2"), apart ++ "1.649", "grows 1.649" },
+        .{ "lasts\n" ++ line ++ comptime cells("", 30, "0.5", "2"), "", "" },
+        .{ "two kinds\n" ++ line ++ comptime cells("a", 20, "0.4", "0.3") ++ cells("b", 18, "-0.25", "2"), apart ++ "1.284", "grows 1.284" },
+        .{ "neighbours\n" ++ line ++ ring, partly, "grows 1.617" },
+    };
+    for (cases) |case| for ([_][]const u8{ ".hb 1meg 8\n", ".pss 1meg 128\n" }) |card| for ([_][]const u8{ "", ".option fold=0\n" }, [_][]const u8{ case[1], case[2] }) |option, due| {
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        errdefer std.debug.print("{s}{s}{s}\n", .{ case[0][0..std.mem.findScalar(u8, case[0], '\n').?], card, option });
+        errdefer for (notes.rows.items) |note| std.debug.print("  {s}\n", .{note.text});
+        const told = try answerWith(arena.allocator(), &notes, try arena.allocator().print("{s}{s}{s}", .{ case[0], option, card }));
+        for (told.statuses) |status| try testing.expect(status == .complete);
+        try testing.expectEqual(option.len == 0, told.folded != null);
+        var said: usize = 0;
+        for (notes.rows.items) |note| if (std.mem.find(u8, note.text, "a small push") != null) {
+            said += 1;
+            try testing.expect(due.len > 0 and std.mem.find(u8, note.text, due) != null);
+        };
+        try testing.expectEqual(@as(usize, @intFromBool(due.len > 0)), said);
+    };
 }

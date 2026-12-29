@@ -357,9 +357,9 @@ pub fn Flow(comptime T: type) type {
                 .block = map.numeric.lane_count,
                 .lane = @intCast(first * flow.lane_count + lane),
                 .lane_stride = flow.lane_count,
-                .capacitance = map.capacitances[(first + 1) * c_plane + lane ..],
-                .entry_stride = flow.lane_count,
-                .place_stride = c_plane,
+                .matrices = .{ .values = map.matrices[first * flow.lane_count + lane ..], .entry_stride = map.numeric.lane_count, .place_stride = flow.lane_count },
+                .is_weighed = true,
+                .capacitance = .{ .values = map.capacitances[(first + 1) * c_plane + lane ..], .entry_stride = flow.lane_count, .place_stride = c_plane },
                 .weight = flow.weightOf(length, 1),
                 .opening = flow.weightOf(length, gamma),
             }, autonomous);

@@ -5,6 +5,8 @@ Usage: python3 judge.py list <program>                 the answers of ../balance
        python3 judge.py drawn <program> <seed> <many>  circuits drawn until <many> that the check of P15 lets pass have parted; those that come back are counted beside
        python3 judge.py pss <program>                  the list's circuits by `.pss` of 256 steps
        python3 judge.py decks <main> <program>         the periodic decks of ../balance-next/bytes.py: who is warned, and what the check costs
+       python3 judge.py arrays <main> <program> [<seed> <many>]   circuits of equal parts, folded and whole: the named ones, or <many> drawn that fold
+       python3 judge.py hidden <program> <seed> <many> nodes that settle or grow each by itself, by a rate that is typed: who is told?
 The truth of `drawn`, `pss` and of a warned deck is a transient begun at the point found and pushed by 100 nA. Ends with 1 where a line is missed. Needs numpy, `decks` perf."""
 import concurrent.futures
 import glob
@@ -28,7 +30,7 @@ from fooled import MOS, hertz, inverter  # noqa: E402
 from waves import plots_of  # noqa: E402
 
 PARTED = 1e-2
-SAYS = re.compile(r"no circuit keeps it: a small push of (.*?) grows (over a million|[0-9.]+) times in a period(, turned over)?")
+SAYS = re.compile(r"no circuit keeps it: a small push of (.*?),? grows (over a million|[0-9.]+) times in a period(, turned over)?")
 
 
 def ran(program, text, threads=1, limit=900):
@@ -162,6 +164,143 @@ def draw(number, seed):
     return f"{kind} {number}", deck, tone, str(r.choice((4, 8, 16, 32, 32, 64)))
 
 
+def cells(name, count, line, r, gains, feeds):
+    """`count` cells on `line`: C x' = own x - x^3, less `feeds[0]` of the line, that each cell tells its share of the sum. One of two nodes hears itself through the second, a hundred times faster."""
+    own, second = gains
+    text = ""
+    for k in range(count):
+        x = f"x{name}k{k}"
+        through = f"y{name}k{k}" if second else x
+        if second:
+            text += f"r{x} {x} {through} 1k\nc{through} {through} 0 10p\n"
+        text += f"c{x} {x} 0 1n\nb{x} {x} 0 i='{-own:.5g}m*v({through})+1m*v({x})*v({x})*v({x})+{feeds[0]:.5g}m*v({line})'\nbs{x} 0 {line} i='{feeds[1] / count:.6g}m*v({x})'\n"
+    return text
+
+
+def array(shape, r, tone="1meg"):
+    """An array of `shape`, whose cells part by themselves or not and are held or driven apart by the lines they share, each at 1 kohm."""
+    gains = r.choice((-1, 1)) * r.uniform(0.05, 0.8), r.random() < 0.3
+    feeds = r.choice((-0.4, 0.3, 1, 2, 4)) * r.uniform(0.8, 1.2), 1
+    text = f"ik 0 s sin(0 1u {tone})\nrs s 0 1k\n"
+    line = lambda name: f"r{name} {name} 0 1k\n"
+    if shape == "flat":
+        return text + cells("", r.randint(17, 60), "s", r, gains, feeds)
+    if shape == "two kinds":
+        return text + cells("a", r.randint(17, 40), "s", r, gains, feeds) + cells("b", r.randint(17, 40), "s", r, (r.uniform(-0.8, 0.8), False), (r.uniform(0.5, 3), 1))
+    if shape == "blocks":
+        blocks = r.randint(3, 10)
+        return text + "".join(line(f"l{b}") + f"bl{b} 0 l{b} i='{r2:.4g}m*v(s)'\nbt{b} 0 s i='{1 / blocks:.4g}m*v(l{b})'\n" + cells(f"{b}b", each, f"l{b}", r, gains, feeds) for r2, each in ((r.uniform(-0.5, 0.2), r.randint(4, 9)),) for b in range(blocks))
+    if shape == "blocks of blocks":
+        back = r.uniform(-0.5, 0.2)
+        text += "".join(line(f"m{a}") + f"bm{a} 0 m{a} i='{back:.4g}m*v(s)'\nbu{a} 0 s i='0.25m*v(m{a})'\n" for a in range(4))
+        return text + "".join(line(f"l{a}c{b}") + f"bl{a}c{b} 0 l{a}c{b} i='{back:.4g}m*v(m{a})'\nbt{a}c{b} 0 m{a} i='0.33333m*v(l{a}c{b})'\n" + cells(f"{a}c{b}b", 5, f"l{a}c{b}", r, gains, feeds) for a in range(4) for b in range(3))
+    if shape == "neighbours":
+        count = r.randint(17, 40)
+        return text + cells("", count, "s", r, gains, feeds) + "".join(f"rn{k} xk{k} xk{(k + 1) % count} {r3:.4g}k\n" for r3 in (r.uniform(1, 9),) for k in range(count))
+    rows, columns = r.choice(((8, 8), (4, 16), (5, 7), (3, 12)))
+    along, across = r.uniform(-0.6, 0.6), r.uniform(-0.6, 0.6)
+    text += "".join(line(f"w{i}") for i in range(rows)) + "".join(line(f"q{j}") for j in range(columns))
+    for i, j in itertools.product(range(rows), range(columns)):
+        x = f"x{i}y{j}"
+        text += (f"c{x} {x} 0 1n\nb{x} {x} 0 i='{-gains[0]:.5g}m*v({x})+1m*v({x})*v({x})*v({x})+{feeds[0]:.5g}m*v(s)-{along:.5g}m*v(w{i})-{across:.5g}m*v(q{j})'\n"
+                 f"bw{x} 0 w{i} i='{1 / columns:.6g}m*v({x})'\nbq{x} 0 q{j} i='{1 / rows:.6g}m*v({x})'\nbs{x} 0 s i='{1 / rows / columns:.6g}m*v({x})'\n")
+    return text
+
+
+def twice(case):
+    """An array folded and whole, by one program: shape, how many elements it ran as, the growth told each way (0 for none, `none` for no answer), whether it was noted, whether P15 told it, and the check's share of the folded run."""
+    name, deck, card = case
+    before, program = sys.argv[2:4]
+    folded, whole = (ran(program, f"t\n{deck}{option}{card}\n.end\n")[1] for option in ("", ".options fold=0\n"))
+    size = re.search(r"with equal parts run as (\d+)", folded)
+    if not size:
+        return name, None
+    pushes = [SAYS.search(said) for said in (folded, whole)]
+    growths = ["none" if "NOT COMPLETE" in said else 0.0 if not push else np.log(1e6) if push[2].startswith("over") else np.log(float(push[2])) for said, push in zip((folded, whole), pushes)]
+    old, new = (counted(one, f"t\n{deck}{card}\n.end\n", None)[0] for one in (before, program))
+    empty = counted(before, f"t\n{deck}.op\n.end\n", None)[0]
+    return name, int(size[1]), *growths, "not looked at in every way" in folded, any("is not kept" in said or "could not be compared" in said for said in (folded, whole)), (new - old) / max(old - empty, 1)
+
+
+def arrays():
+    """The lines of equal parts: whoever is told whole is told folded or noted, and nobody else."""
+    if len(sys.argv) > 4:
+        seed, many = int(sys.argv[4]), int(sys.argv[5])
+        shapes = ("flat", "two kinds", "blocks", "blocks of blocks", "neighbours", "grid")
+        cases = lambda: ((f"{shapes[k % 6]} {k}", array(shapes[k % 6], random.Random(seed * 1000003 + k)), random.Random(k).choice((".hb 1meg 8", ".pss 1meg 128"))) for k in itertools.count())
+    else:
+        many = None
+        cases = lambda: iter(named())
+    rows, offered, drawn = [], cases(), 0
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        while many is None or len(rows) < many:
+            batch = list(itertools.islice(offered, 30))
+            if not batch:
+                break
+            drawn += len(batch)
+            rows += [row for row in pool.map(twice, batch) if row[1] is not None and "none" not in row[2:4] or many is None]
+    broken, tally = 0, {}
+    for name, size, *rest in rows:
+        if size is None:
+            print(f"{name:44} not folded")
+            continue
+        folded, whole, noted, told, share = rest
+        verdict = ("P15 tells" if told else "ACCUSED" if folded and not whole else "SILENT" if whole and not folded and not noted else "OTHER GROWTH" if whole and folded and not noted and abs(folded - whole) > 1e-2 * whole + 1e-3
+                   else "both told" if whole and folded else "noted, whole is told" if whole else "noted, whole lasts" if noted else "both last")
+        broken += verdict in ("ACCUSED", "SILENT", "OTHER GROWTH")
+        kind = re.sub(r" \d+$", "", name)
+        tally.setdefault(kind, {}).setdefault(verdict, 0)
+        tally[kind][verdict] += 1
+        if many is None or verdict.isupper():
+            print(f"{name:44} ran as {size:4} folded {folded if isinstance(folded, str) else f'{folded:.4g}'} whole {whole if isinstance(whole, str) else f'{whole:.4g}'} {verdict} {share:.2f}")
+    for kind, verdicts in tally.items():
+        print(f"{kind:44} {verdicts}")
+    shares = [row[6] for row in rows if row[1] is not None]
+    print(f"{drawn} circuits, {len(shares)} folded with an answer, {broken} against the lines; the check {statistics.median(shares):.3f} of the analysis on the median, {max(shares):.2f} at most")
+    return broken > 0
+
+
+def named():
+    """The arrays the lead named, those that P25 was wrong about, and the grid on which every unknown of one size would be held or none."""
+    latches = lambda count, one: MOS + "vdd v 0 sin(1.5 0.02 1g)\n" + "".join(f"rl{k} v a{k} 4k\nrr{k} v b{k} 4k\nma{k} a{k} b{k} t{'' if one else k} 0 n w=2u l=0.1u\nmb{k} b{k} a{k} t{'' if one else k} 0 n w=2u l=0.1u\ncl{k} a{k} 0 5f\ncr{k} b{k} 0 5f\n" + ("" if one else f"it{k} t{k} 0 100u\n") for k in range(count)) + (f"it t 0 {100 * count}u\n" if one else "")
+    split = lambda count, rows, columns, along: "ik 0 s sin(0 1u 1meg)\nrs s 0 1k\n" + "".join(f"rw{i} w{i} 0 1k\n" for i in range(rows)) + "".join(f"rq{j} q{j} 0 1k\n" for j in range(columns)) + "".join(
+        f"cx{i}y{j} x{i}y{j} 0 1n\nbx{i}y{j} x{i}y{j} 0 i='0.5m*v(x{i}y{j})+2m*v(s)-{along}m*v(w{i})-{along}m*v(q{j})'\nbw{i}y{j} 0 w{i} i='{1 / columns}m*v(x{i}y{j})'\nbq{i}y{j} 0 q{j} i='{1 / rows}m*v(x{i}y{j})'\nbs{i}y{j} 0 s i='{1 / rows / columns}m*v(x{i}y{j})'\n" for i in range(rows) for j in range(columns))
+    fixed = lambda own, back: "ik 0 s sin(0 1u 1meg)\nrs s 0 1k\n" + cells("", 60, "s", None, (own, False), (back, 1))
+    rings = MOS + "vdd v 0 sin(1.1 0.02 100meg)\n" + "".join(inverter(f"{k}s{j}", f"n{k}s{j}", f"n{k}s{(j + 1) % 3}") + f"c{k}s{j} n{k}s{j} 0 2f\n" for k in range(16) for j in range(3))
+    for card, tone in ((".hb {} 8", ""), (".pss {} 256", "")):
+        yield f"60 steered latches, {card[:4]}", latches(60, False), card.format("1g")
+        yield f"60 latches on one tail, {card[:4]}", latches(60, True), card.format("1g")
+        yield f"16 rings, {card[:4]}", rings, card.format("100meg")
+        yield f"60 cells held by their sum, {card[:4]}", fixed(0.5, 2), card.format("1meg")
+        yield f"60 cells that last, {card[:4]}", fixed(-0.5, 2), card.format("1meg")
+        yield f"a grid of 8 by 8 that lasts, {card[:4]}", split(0, 8, 8, 0.3), card.format("1meg")
+        yield f"a grid of 8 by 8, a line of which grows, {card[:4]}", split(0, 8, 8, 0.7), card.format("1meg")
+        yield f"a grid of 4 by 16, a line of which grows, {card[:4]}", split(0, 4, 16, 0.7), card.format("1meg")
+
+
+def hidden(program, seed, many):
+    """Circuits of 3 to 12 nodes, each with a conductance and 1 nF of its own, in half of them one below zero: that one grows by g T / C, and nothing else does."""
+    def one(number):
+        r = random.Random(seed * 1000003 + number)
+        siemens = [r.uniform(0.02, 1) if r.random() < 0.6 else 10 ** r.uniform(0, 1.5) for _ in range(r.randint(3, 12))]
+        grows = r.random() < 0.5
+        if grows:
+            siemens[r.randrange(len(siemens))] = -(10 ** r.uniform(-2, 0.3))
+        deck = "ik 0 n0 sin(0 1n 1meg)\n" + "".join(f"g{k} n{k} 0 n{k} 0 {g:.6g}m\nc{k} n{k} 0 1n\n" for k, g in enumerate(siemens))
+        said = ran(program, f"t\n{deck}{r.choice(('.hb 1meg 8', '.pss 1meg 128'))}\n.end\n")[1]
+        push = SAYS.search(said)
+        # A push of over 1e3 a period may be told by P15 in its place; none of these goes so far.
+        right = "NOT COMPLETE" not in said and bool(push) == grows and (not grows or abs(np.log(float(push[2])) + min(siemens)) < 2e-3 * max(1, -min(siemens)))
+        return right, grows, siemens, push[0] if push else ""
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        rows = list(pool.map(one, range(many)))
+    for right, _, siemens, said in rows:
+        if not right:
+            print("WRONG", siemens, said)
+    print(f"{many} circuits, {sum(row[1] for row in rows)} of them with a node that grows; {sum(not row[0] for row in rows)} wrong")
+    return not all(row[0] for row in rows)
+
+
 def judged(program, deck, card):
     """What is said of the answer: `none`, `told` by P15, or the growth, zero for none; and how far its transient parts."""
     plots, said = ran(program, f"t\n{deck}{card}\n.end\n")
@@ -278,6 +417,10 @@ if __name__ == "__main__":
     what, program = sys.argv[1], sys.argv[2]
     if what == "list":
         sys.exit(listed(program))
+    if what == "hidden":
+        sys.exit(hidden(program, int(sys.argv[3]), int(sys.argv[4])))
+    if what == "arrays":
+        sys.exit(arrays())
     if what == "decks":
         sys.exit(decks())
     if what == "drawn":
