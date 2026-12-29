@@ -1,7 +1,7 @@
 //! Suite: a session beside another of the same circuit with other values (`run.Kept`): the bytes it has alone, by every
 //! analysis that reads the pattern another way, with nothing symbolic done; the answer it has from the other's points; many
-//! at once on one; and what may not stand on another.
-//! Cites: docs/DECISIONS.md KR14.
+//! at once on one; what may not stand on another; and what of a deck goes side by side, corners and the points of a sweep.
+//! Cites: docs/DECISIONS.md KR14 and KR19.
 //!
 //! Contents:
 //! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
@@ -12,6 +12,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const frontend = @import("frontend");
+const output = @import("output");
 const probe = @import("probe");
 const run = @import("run");
 const machine = @import("asked.zig").machine;
@@ -299,5 +300,113 @@ test "a circuit that can hold two states leaves no point to start at, and one th
         at.job.session.keep = &kept;
         _ = try ran(arena.allocator(), at.job.session);
         try testing.expectEqual(case[2], !std.math.isNan(kept.points[0]));
+    }
+}
+
+/// As the command has it: a thread is the most that a run gets, and the others are for runs beside it.
+const Crowd = struct {
+    alone: u32 = 1,
+
+    pub fn prepare(_: Crowd, _: *run.Session) void {}
+};
+
+/// Every run waits here for `count` of them, or ten seconds: whoever runs one after the other meets nobody.
+const Meeting = struct {
+    alone: u32 = 1,
+    count: u32,
+    came: *std.atomic.Value(u32),
+    missed: *std.atomic.Value(bool),
+
+    pub fn prepare(meeting: Meeting, _: *run.Session) void {
+        _ = meeting.came.fetchAdd(1, .monotonic);
+        const began: std.Io.Timestamp = .now(testing.io, .awake);
+        while (meeting.came.load(.monotonic) < meeting.count) {
+            if (began.untilNow(testing.io, .awake).nanoseconds > 10 * std.time.ns_per_s) return meeting.missed.store(true, .monotonic);
+            std.Thread.yield() catch {};
+        }
+    }
+};
+
+/// What the command does with a deck: the first circuit built ahead, then all of it with `threads` threads.
+fn simulated(arena: Allocator, notes: *frontend.Notes, text: []const u8, threads: u32, setup: anytype) !frontend.Simulated {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, threads);
+    defer pool.deinit(gpa);
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
+    defer deck.deinit();
+    const passes = try deck.passes(arena, notes);
+    deck.ahead = try deck.build(frontend.aheadIn(&memory, passes), &pool, notes, &machine, passes[0]);
+    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, setup);
+}
+
+test "corners begin at once where there is a worker for each, with the bytes that each has alone" {
+    // Oracle: the deck with one temperature typed, bit for bit; and a meeting that only runs beside each other can hold. Before KR19 the first
+    // ran alone and the other two waited for it.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const asks = amplifier ++ ".param p=1 q=1\n.tran 1n 200n\n.step temp list ";
+    var came: std.atomic.Value(u32) = .init(0);
+    var missed: std.atomic.Value(bool) = .init(false);
+    const met = try simulated(arena.allocator(), &notes, asks ++ "-40 27 125\n", 3, Meeting{ .count = 3, .came = &came, .missed = &missed });
+    try testing.expect(!missed.load(.monotonic));
+    for ([_]u32{ 1, 2, 8 }) |threads| {
+        const all = try simulated(arena.allocator(), &notes, asks ++ "-40 27 125\n", threads, Crowd{});
+        try testing.expectEqual(3, all.results.len);
+        for (all.results, met.results) |one, other| try testing.expectEqualSlices(u64, @ptrCast(one.data), @ptrCast(other.data));
+    }
+    inline for (.{ "-40", "27", "125" }, 0..) |degrees, at| {
+        const alone = try simulated(arena.allocator(), &notes, asks ++ degrees ++ "\n", 1, Crowd{});
+        try testing.expectEqualSlices(u64, @ptrCast(alone.results[0].data), @ptrCast(met.results[at].data));
+    }
+}
+
+test "of runs that begin at once the first that is refused is told, and none behind it" {
+    // Oracle: the order of the deck: two of its temperatures lie under absolute zero, and one worker comes to the first of them alone.
+    for ([_]u32{ 1, 4 }) |threads| {
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        try testing.expectError(error.Refused, simulated(arena.allocator(), &notes, amplifier ++ ".param p=1 q=1\n.op\n.step temp list 27 -300 -400 85\n", threads, Crowd{}));
+        try testing.expectEqual(1, notes.rows.items.len);
+        try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "-300 degrees") != null);
+    }
+}
+
+test "a sweep that takes a pass a point is whole and in order, and measured whole, whatever its points were beside" {
+    // Oracle: by hand. A divider of r1 = 1k (1 + 5m (T - 27)) over r2 = 1k gives 1 / (2 + 5m (T - 27)): 0.4 at 127 degrees, where T passes none of
+    // the points, 0.75 apart from -40 up. A second sweep, of r2, follows in the same deck, and an operating point goes before both.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const text = "divider\nv1 a 0 1\nr1 a b 1k tc1=5m\nr2 b 0 1k\n.op\n.dc temp -40 150 0.75\n.dc r2 1k 3k 100\n.meas dc warm when v(b)=0.4\n";
+    var first: ?frontend.Simulated = null;
+    for ([_]u32{ 1, 2, 8 }) |threads| {
+        const told = try simulated(arena.allocator(), &notes, text, threads, Crowd{});
+        try testing.expectEqual(3, told.results.len);
+        const warm, const wide = .{ told.results[1], told.results[2] };
+        try testing.expectEqual(254, warm.npoints);
+        try testing.expectEqual(21, wide.npoints);
+        for ([_]core.Result{ warm, wide }, 0..) |table, which| {
+            const width = table.varnames.len;
+            const b = for (table.varnames, 0..) |name, at| {
+                if (std.mem.eql(u8, name, "v(b)")) break at;
+            } else return error.NoSuchColumn;
+            for (0..table.npoints) |point| {
+                const at: f64 = if (which == 0) -40 + 0.75 * @as(f64, @floatFromInt(point)) else 1e3 + 100 * @as(f64, @floatFromInt(point));
+                try testing.expectApproxEqAbs(at, table.data[width * point], 1e-9 * @abs(at));
+                try testing.expectApproxEqRel(if (which == 0) 1 / (2 + 5e-3 * (at - 27)) else at / (at + 1e3), table.data[width * point + b], 1e-9);
+            }
+        }
+        var measured: [1]f64 = undefined;
+        output.measureValues(told.measures[1], .dc, warm, &measured);
+        try testing.expectApproxEqAbs(127, measured[0], 1e-2);
+        if (first) |one| for (one.results, told.results) |a, c| try testing.expectEqualSlices(u64, @ptrCast(a.data), @ptrCast(c.data));
+        first = first orelse told;
     }
 }

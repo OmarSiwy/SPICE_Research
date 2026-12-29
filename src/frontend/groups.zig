@@ -4,13 +4,13 @@
 //! Cites: docs/DECISIONS.md NL27 and KR19.
 //!
 //! Contents:
-//! - `pub fn count(passes: []const Pass) u32`: how many groups may go side by side.
-//! - `pub fn isCut(passes: []const Pass) bool`: whether they are parts of one step.
-//! - `pub fn of(arena: Allocator, passes: []const Pass) Allocator.Error![]const []const Pass`
 //! - `pub const Asked = struct`: what is asked of a step's waves.
 //!     - `pub fn read(deck: *Deck, gpa: Allocator, arena: Allocator, notes: *Notes, pass: Pass) Notes.Error!Asked`
 //!     - `pub fn deinit(asked: *Asked) void`
 //!     - `pub fn tell(asked: *const Asked, deck: *const Deck, notes: *Notes, answers: *Answers) Allocator.Error!void`
+//! - `pub fn count(passes: []const Pass) u32`: how many groups may go side by side.
+//! - `pub fn isCut(passes: []const Pass) bool`: whether they are parts of one step.
+//! - `pub fn of(arena: Allocator, passes: []const Pass) Allocator.Error![]const []const Pass`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -21,34 +21,6 @@ const Answers = @import("answers.zig").Answers;
 const Deck = @import("root.zig").Deck;
 const Notes = @import("notes.zig").Notes;
 const Pass = @import("passes.zig").Pass;
-
-/// How many steps and runs `passes` are, or parts of the only one: more than so many workers have nothing to do.
-pub fn count(passes: []const Pass) u32 {
-    var groups: u32 = 1;
-    for (1..passes.len) |at| groups += @intFromBool(begins(passes, at));
-    return groups;
-}
-
-/// Whether the groups of `passes` are parts of one step, whose waves are whole once all have run. Not of a run of a Monte Carlo or a point of a
-/// search, which have others beside them.
-pub fn isCut(passes: []const Pass) bool {
-    return passes.len > 2 and passes[0].step == passes[passes.len - 1].step and passes[0].draw == null and passes[0].trial == null;
-}
-
-/// The groups of `passes`, in `arena`.
-pub fn of(arena: Allocator, passes: []const Pass) Allocator.Error![]const []const Pass {
-    const groups = try arena.alloc([]const Pass, count(passes));
-    var from: usize = 0;
-    var made: usize = 0;
-    for (1..passes.len + 1) |at| {
-        if (at < passes.len and !begins(passes, at)) continue;
-        groups[made] = passes[from..at];
-        made += 1;
-        from = at;
-    }
-    std.debug.assert(made == groups.len);
-    return groups;
-}
 
 /// What the cards ask of the waves of one step or run, by the values of its first pass, for the others are the points of its sweeps.
 pub const Asked = struct {
@@ -88,10 +60,38 @@ pub const Asked = struct {
     }
 };
 
-// ---- private ----
-
 /// The most parts a step is cut into behind its first: some for every core there is, and a part's own cost, 20 us, stays small beside its points.
 const parts_max = 64;
+
+/// How many steps and runs `passes` are, or parts of the only one: more than so many workers have nothing to do.
+pub fn count(passes: []const Pass) u32 {
+    var groups: u32 = 1;
+    for (1..passes.len) |at| groups += @intFromBool(begins(passes, at));
+    return groups;
+}
+
+/// Whether the groups of `passes` are parts of one step, whose waves are whole once all have run. Not of a run of a Monte Carlo or a point of a
+/// search, which have others beside them.
+pub fn isCut(passes: []const Pass) bool {
+    return passes.len > 2 and passes[0].step == passes[passes.len - 1].step and passes[0].draw == null and passes[0].trial == null;
+}
+
+/// The groups of `passes`, in `arena`.
+pub fn of(arena: Allocator, passes: []const Pass) Allocator.Error![]const []const Pass {
+    const groups = try arena.alloc([]const Pass, count(passes));
+    var from: usize = 0;
+    var made: usize = 0;
+    for (1..passes.len + 1) |at| {
+        if (at < passes.len and !begins(passes, at)) continue;
+        groups[made] = passes[from..at];
+        made += 1;
+        from = at;
+    }
+    std.debug.assert(made == groups.len);
+    return groups;
+}
+
+// ---- private ----
 
 /// Whether a group begins at pass `at`, which is not the first. The first part of a step has a point too, on which the others stand.
 fn begins(passes: []const Pass, at: usize) bool {
@@ -99,6 +99,8 @@ fn begins(passes: []const Pass, at: usize) bool {
     if (at < 2 or !isCut(passes)) return false;
     return (at - 2) % (std.math.divCeil(usize, passes.len - 2, parts_max) catch unreachable) == 0;
 }
+
+// ---- tests ----
 
 test count {
     // Oracle: counted by hand. A step of 2 + 5 passes is a first part of two and five of one; 2 + 130 are 1 + 44 of three at the most; two steps are two.

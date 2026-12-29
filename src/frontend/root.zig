@@ -57,6 +57,7 @@ const run = @import("run");
 const Dice = @import("dice.zig").Dice;
 const elaborate = @import("elaborate.zig");
 const expression = @import("expression.zig");
+const groups = @import("groups.zig");
 const measure = @import("measure.zig");
 const options = @import("options.zig");
 const outlines = @import("outline.zig");
@@ -76,7 +77,7 @@ pub const Code = @import("notes.zig").Code;
 pub const Answers = @import("answers.zig").Answers;
 pub const hidden = place.hidden;
 /// How many steps and runs a deck's passes are.
-pub const groupsIn = @import("groups.zig").count;
+pub const groupsIn = groups.count;
 /// What the first of a deck's passes is built in ahead of the others.
 pub const aheadIn = runs.aheadIn;
 
@@ -495,4 +496,6 @@ test {
     _ = @import("source.zig");
     _ = @import("models.zig");
     _ = @import("line.zig");
+    _ = @import("groups.zig");
+    _ = @import("runs.zig");
 }

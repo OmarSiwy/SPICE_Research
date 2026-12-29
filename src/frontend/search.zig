@@ -213,7 +213,8 @@ pub fn fitted(deck: *Deck, setting: runs.Setting, notes: *Notes, setup: anytype,
     defer crew.deinit();
     var standing = setting;
     standing.nominal, standing.crew = .{ &nominal, &crew };
-    // ponytail: one step's search after the other; all their generations in one, once a deck of many steps leaves cores idle.
+    // One step's search after the other: each has its own cores busy, four searches of an op-amp take 0.31 of one core's time on four, so that all
+    // their generations in one could gain 1.22 at the most there (29 December 2026).
     for (steps, fits) |*step, *fit| {
         var within = try deck.under(arena, notes, step.*);
         const card = try read(&within.evaluator, arena, row);

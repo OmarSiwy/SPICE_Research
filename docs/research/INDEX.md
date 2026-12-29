@@ -200,7 +200,7 @@ What each path promised, what came of it, and what fell on the way. A row is wri
 
 **The bottleneck depends on the circuit.** Small and pre-layout: evaluation today, then the serial chain. Extracted layouts: the matrix, 10 to 100 times the evaluation once kernels land (counted, not timed; topic 07).
 
-**Where the code breaks the rule that what is independent runs in parallel** ([serial-loops](verdicts/11a-cpu-threads.md#serial-loops-loops-over-independent-items-that-run-in-a-row-taken-planned)): [sixteen loops by gain over lines](../../research/parallel/RULE.md), and those too small to hand out with their number. First the periodic analyses and the sweeps by passes: on eight threads they take as long as on one, and 2.9 to 5.2 times less is there at 8 cores.
+**Where the code breaks the rule that what is independent runs in parallel** ([serial-loops](verdicts/11a-cpu-threads.md#serial-loops-loops-over-independent-items-that-run-in-a-row-taken-planned)): [sixteen loops by gain over lines](../../research/parallel/RULE.md), and those too small to hand out with their number. First the periodic analyses: on eight threads they take as long as on one, and 2.9 to 5.2 times less is there at 8 cores. The sweeps by passes and the first of a few corners are built (KR19): promised 2.9 and 2.0 on four cores, came 2.16 and 1.92; analyses side by side, runs handed out as they finish and searches side by side gave 1.00, 1.31 and at most 1.22, and are closed.
 
 ## What was never settled
 

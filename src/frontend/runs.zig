@@ -148,6 +148,8 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
     var side = setting.pool.first(at_once);
     if (nominals.len > 1) side.run(@intCast(nominals.len - 1), &context, Side(@TypeOf(setup)).stand);
     if (context.lacked.load(.monotonic)) return error.OutOfMemory;
+    // In equal parts, dealt out before. The next one to whoever is free was 1.31 times as fast on four cores where a stepped frequency makes the last
+    // runs the longest, 1.0 with equal runs and 0.8 with the 166 points of a small sweep (29 December 2026): too little for a second way.
     if (others.len > 0) side.run(@intCast(others.len), &context, Side(@TypeOf(setup)).one);
     for (context.slots) |*slot| try slot.give(notes, answers, &told);
     if (asked) |*own| try own.tell(deck, notes, answers);
@@ -602,4 +604,24 @@ fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const c
 fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, cells: u32, node: u32) Allocator.Error!void {
     const name = if (node < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(node)) else "inside a device";
     try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "cells of this operating point balanced between two states: {d} (first: {s}); a transient from here may fall either way; give a .nodeset or .ic to choose", .{ cells, name });
+}
+
+// ---- tests ----
+
+test mayTake {
+    // Oracle: by hand. A transient of 1 ms in steps of 1 ns writes a million rows of the three unknowns of a divider, 24 MB, and four times
+    // that is asked for; its own few kilobytes are under a megabyte. One of 1 us takes less than that.
+    const gpa = std.testing.allocator;
+    var notes: Notes = .init(gpa);
+    defer notes.deinit();
+    var pool: exec.Pool = try .init(gpa, std.testing.io, 1);
+    defer pool.deinit(gpa);
+    inline for (.{ "1m", "1u" }, .{ 96_000_000, 0 }) |end, written| {
+        var deck = try @import("root.zig").readText(gpa, std.testing.io, &pool, &notes, "deck", "divider\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n.tran 1n " ++ end ++ "\n");
+        defer deck.deinit();
+        var job = try deck.build(gpa, &pool, &notes, &.{ .host = .{ .name = "fixture" } }, .{});
+        defer job.deinit();
+        const taken = mayTake(&job);
+        try std.testing.expect(taken >= written and taken < written + 1_000_000);
+    }
 }
