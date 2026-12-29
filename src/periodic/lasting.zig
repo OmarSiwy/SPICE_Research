@@ -15,16 +15,17 @@
 //! The points are a chain and the products are too, so one worker does them;
 //! the factors that they read are made by all, eight points a task.
 //! A folded circuit moves its equal parts alike. How they part from each
-//! other is asked beside it, with what they share at rest (`run/parting.zig`).
+//! other is asked beside it, with what they share at rest (`core.quotient.nest`).
 //! Cites: Aprille and Trick, Proc. IEEE 60(1), 1972 (the period's map and its
 //! values); Saad, Numerical Methods for Large Eigenvalue Problems, 2nd ed.,
 //! 6.2 (Arnoldi and what a value lacks); docs/DECISIONS.md P25.
 //!
 //! Contents:
 //! - `pub const Growing = struct`: a push that grows.
+//! - `pub const Found = struct`: what was found.
 //! - `pub const Plane = struct`: a value an entry and place of a period.
 //! - `pub const Points = struct`: the period, point by point.
-//! - `pub fn growing(gpa: Allocator, context: anytype, points: Points, autonomous: bool) Allocator.Error!?Growing`
+//! - `pub fn growing(gpa: Allocator, context: anytype, points: Points, autonomous: bool) Allocator.Error!Found`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -51,6 +52,9 @@ pub const Growing = struct {
     /// Whether it moves equal parts of a folded circuit against each other.
     apart: bool = false,
 };
+
+/// What a look found: the push that grows most, and, where there is none, whether some way for the equal parts of a folded circuit to part was not looked at.
+pub const Found = struct { push: ?Growing = null, partly: bool = false };
 
 /// Values of a matrix's entries along a period: entry `e` at place `p` is `values[e * entry_stride + p * place_stride]`.
 pub const Plane = struct { values: []const f64, entry_stride: usize, place_stride: usize };
@@ -349,22 +353,39 @@ const Factors = struct {
 /// or `products_max` products do not decide. An `autonomous` circuit's own phase, the value nearest one, is not looked at.
 /// `context` names the circuit, the system, the linear solver's symbolic part, the accuracy options, the pool, the width and the site.
 /// Allocates scratch from `gpa` and frees it. Errors: `OutOfMemory`. Asserts a point.
-pub fn growing(gpa: Allocator, context: anytype, points: Points, autonomous: bool) Allocator.Error!?Growing {
-    var found: ?Growing = if (points.numerics.len > 0) try grown(gpa, context, points, autonomous, null) else null;
-    if (points.numerics.len == 0) {
+pub fn growing(gpa: Allocator, context: anytype, points: Points, autonomous: bool) Allocator.Error!Found {
+    var found: Found = .{};
+    if (points.numerics.len > 0) {
+        found.push = try grown(gpa, context, points, autonomous, null);
+    } else {
         var factors: Factors = try .init(gpa, context, points, null);
         defer factors.deinit(gpa);
-        found = try grown(gpa, context, on(points, factors.numerics), autonomous, null);
+        found.push = try grown(gpa, context, on(points, factors.numerics), autonomous, null);
     }
     const copies = context.circuit.copies orelse return found;
-    for (copies.parting.looks) |free| {
+    const scratch = try gpa.alloc(u32, context.system.unknown_count);
+    defer gpa.free(scratch);
+    if (!try core.quotient.nest(gpa, copies, scratch)) return .{ .push = found.push, .partly = found.push == null };
+    const free = try gpa.alloc(bool, scratch.len);
+    defer gpa.free(free);
+    // What the copies share rests: the nodes of a class of one, then those of the next size too, and so on.
+    var resting: u32 = 0;
+    while (true) {
+        var next: u32 = std.math.maxInt(u32);
+        for (scratch) |size| next = if (size > resting) @min(next, size) else next;
+        var any = false;
+        for (free, scratch) |*moves, size| {
+            moves.* = size > next;
+            any = any or moves.*;
+        }
+        if (!any) return found;
+        resting = next;
         var factors: Factors = try .init(gpa, context, points, free);
         defer factors.deinit(gpa);
         var push = try grown(gpa, context, on(points, factors.numerics), false, free) orelse continue;
         push.apart = true;
-        if (found == null or push.growth > found.?.growth) found = push;
+        if (found.push == null or push.growth > found.push.?.growth) found.push = push;
     }
-    return found;
 }
 
 // ---- private ----

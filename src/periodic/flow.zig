@@ -41,7 +41,7 @@
 //!     - `pub fn period(flow: *Self, gpa: Allocator, context: anytype, starts: []const f64, periods: []const f64) Allocator.Error!void`
 //!     - `pub fn carry(flow: *Self, context: anytype, periods: []const f64, by: []const f64, stretch: []const f64, moves: bool) []const f64`
 //!     - `pub fn point(flow: *const Self, step: usize) []const f64`
-//!     - `pub fn growing(flow: *const Self, gpa: Allocator, context: anytype, lane: usize, length: f64, autonomous: bool) Allocator.Error!?lasting.Growing`
+//!     - `pub fn growing(flow: *const Self, gpa: Allocator, context: anytype, lane: usize, length: f64, autonomous: bool) Allocator.Error!lasting.Found`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -344,7 +344,7 @@ pub fn Flow(comptime T: type) type {
 
         /// The push that grows about lane `lane`'s last `period`, `length` seconds long, or null where it lasts, as far as its steps tell (`lasting.zig`): by the
         /// factors that `carry` reads, the opening one, of a step shorter by its share, among them. Errors: `OutOfMemory`. Asserts a mapped flow.
-        pub fn growing(flow: *const Self, gpa: Allocator, context: anytype, lane: usize, length: f64, autonomous: bool) Allocator.Error!?lasting.Growing {
+        pub fn growing(flow: *const Self, gpa: Allocator, context: anytype, lane: usize, length: f64, autonomous: bool) Allocator.Error!lasting.Found {
             const map = &flow.map.?;
             assert(lane < flow.lane_count);
             const c_plane = flow.planes.capacitance.len;

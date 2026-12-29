@@ -38,7 +38,6 @@
 //! - `pub const VoltageSources`, `pub const Resistors`, `pub const GroundedCapacitors`,
 //!   `pub const CouplingCapacitors`: the linear tables, one array per field.
 //! - `pub const Copies`: how many equal elements each one stands for.
-//! - `pub const Parting = struct`: in what ways equal parts may part.
 //! - `pub const Circuit = struct`
 //!     - `pub fn deinit(circuit: *Circuit) void`
 //!     - `pub fn nodeCount(circuit: Circuit) u32`, `pub fn nodeName(circuit: Circuit, node: NodeId) []const u8`
@@ -294,11 +293,8 @@ pub const GroundedCapacitors = struct { node: []const NodeId, farads: []const f6
 pub const CouplingCapacitors = struct { a: []const NodeId, b: []const NodeId, farads: []const f64 };
 
 /// How many equal elements of a larger circuit each one stands for: per batch its instances, and both classes of capacitors.
-pub const Copies = struct { instances: []const []const u32, grounded: []const u32, coupling: []const u32, parting: Parting = .{} };
-
-/// How a circuit that stands for a larger one answers what its own equations do not say: whether the equal parts of the larger one stay together (`run/parting.zig`).
-/// Per look and unknown whether it moves; the others rest. And whether these and the circuit's own ways to move are all that the larger one has.
-pub const Parting = struct { looks: []const []const bool = &.{}, covers: bool = false };
+/// And the larger one, with the unknown here that each of its own has the value of, ground's behind them (`quotient.zig`).
+pub const Copies = struct { instances: []const []const u32, grounded: []const u32, coupling: []const u32, whole: *const Circuit, unknown_of: []const u32 };
 
 /// The immutable circuit. Every slice lives in `arena` and is valid until
 /// `deinit`. Unknowns: node `n` is unknown `n`; then one branch per voltage

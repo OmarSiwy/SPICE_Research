@@ -8,13 +8,7 @@
 //!
 //! Contents:
 //! - `pub const Colours = struct`: what tells nodes and elements apart beside the wiring.
-//! - `pub const Column = struct`: one terminal of a table.
-//! - `pub const Graph = struct`: nodes and elements, and who is at whom.
-//!     - `pub fn init(memory: Allocator, columns: []const Column, nodes: u32, elements: usize) Allocator.Error!Graph`
-//!     - `pub fn vertices(graph: Graph) u32`, `pub fn isElement(graph: Graph, vertex: u32) bool`
-//!     - `pub fn at(graph: Graph, vertex: usize) []const u32`, `pub fn labels(graph: Graph, vertex: usize) []const u8`
 //! - `pub fn of(gpa: Allocator, circuit: *const Circuit, colours: Colours, most: u32) Allocator.Error!?[]u32`
-//! - `pub fn columnsOf(memory: Allocator, circuit: *const Circuit) Allocator.Error![]const Column`: a circuit's elements as `Graph` reads them.
 //! - `pub fn mix(bits: u64) u64`: a colour from bits.
 
 const std = @import("std");
@@ -29,20 +23,22 @@ const Circuit = core.circuit.Circuit;
 /// (`sums` false), a node that one holds against ground is known: its own equation says that current alone, so what hangs on it tells it from no other.
 pub const Colours = struct { nodes: []u64, elements: []const u64, sums: bool };
 
+/// Loops are marked in so many turns at the most. A turn refines anew; what needs more is no array of equal parts.
+const turns_max = 16;
+
 /// One terminal of every element of a table: the node it is on.
-pub const Column = struct { first_element: u32, label: u8, nodes: []const NodeId };
+const Column = struct { first_element: u32, label: u8, nodes: []const NodeId };
 
 /// The nodes, ground behind them, and then the elements as one table of vertices; an edge is a terminal, listed at both its ends. The edges of an element
 /// stand in the order of its terminals.
-pub const Graph = struct {
+const Graph = struct {
     nodes: u32,
     first: []u32,
     to: []u32,
     /// The terminal: none of a resistor or a capacitor is another than its other one.
     label: []u8,
 
-    /// The graph of `columns`, in `memory`. Errors: `OutOfMemory`.
-    pub fn init(memory: Allocator, columns: []const Column, nodes: u32, elements: usize) Allocator.Error!Graph {
+    fn init(memory: Allocator, columns: []const Column, nodes: u32, elements: usize) Allocator.Error!Graph {
         const first = try memory.alloc(u32, @as(usize, nodes) + elements + 3);
         @memset(first, 0);
         for (columns) |column| for (column.nodes, nodes + 1 + column.first_element..) |node, element| {
@@ -62,29 +58,24 @@ pub const Graph = struct {
         return .{ .nodes = nodes, .first = first[0 .. first.len - 1], .to = to, .label = label };
     }
 
-    /// Nodes, ground and elements.
-    pub fn vertices(graph: Graph) u32 {
+    fn vertices(graph: Graph) u32 {
         return @intCast(graph.first.len - 1);
     }
 
     /// The vertices at the terminals of `vertex`, an element, or the elements on it.
-    pub fn at(graph: Graph, vertex: usize) []const u32 {
+    fn at(graph: Graph, vertex: usize) []const u32 {
         return graph.to[graph.first[vertex]..graph.first[vertex + 1]];
     }
 
     /// Beside each of `at` the terminal it is by.
-    pub fn labels(graph: Graph, vertex: usize) []const u8 {
+    fn labels(graph: Graph, vertex: usize) []const u8 {
         return graph.label[graph.first[vertex]..graph.first[vertex + 1]];
     }
 
-    /// Whether `vertex` stands behind ground.
-    pub fn isElement(graph: Graph, vertex: u32) bool {
+    fn isElement(graph: Graph, vertex: u32) bool {
         return vertex > graph.nodes;
     }
 };
-
-/// Loops are marked in so many turns at the most. A turn refines anew; what needs more is no array of equal parts.
-const turns_max = 16;
 
 /// What a vertex has seen, or is before it has seen anything.
 const Seen = struct {
@@ -293,31 +284,6 @@ pub fn of(gpa: Allocator, circuit: *const Circuit, colours: Colours, most: u32) 
     return out;
 }
 
-/// Every terminal of every table, an element's in their order. In `memory`. Errors: `OutOfMemory`.
-pub fn columnsOf(memory: Allocator, circuit: *const Circuit) Allocator.Error![]const Column {
-    var count: usize = 7;
-    for (circuit.batches) |batch| count += batch.terminal_count;
-    var columns: std.ArrayList(Column) = try .initCapacity(memory, count);
-    const sources = circuit.voltage_sources;
-    const resistors = circuit.resistors;
-    const coupling = circuit.coupling_capacitors;
-    var next: u32 = 0;
-    for ([_][]const NodeId{ sources.plus, sources.minus }, 0..) |ends, label| columns.appendAssumeCapacity(.{ .first_element = next, .label = @intCast(label), .nodes = ends });
-    next += @intCast(sources.plus.len);
-    for ([_][]const NodeId{ resistors.a, resistors.b }) |ends| columns.appendAssumeCapacity(.{ .first_element = next, .label = 0, .nodes = ends });
-    next += @intCast(resistors.a.len);
-    columns.appendAssumeCapacity(.{ .first_element = next, .label = 0, .nodes = circuit.grounded_capacitors.node });
-    next += @intCast(circuit.grounded_capacitors.node.len);
-    for ([_][]const NodeId{ coupling.a, coupling.b }) |ends| columns.appendAssumeCapacity(.{ .first_element = next, .label = 0, .nodes = ends });
-    next += @intCast(coupling.a.len);
-    for (circuit.batches) |batch| {
-        for (0..batch.terminal_count) |terminal| columns.appendAssumeCapacity(.{ .first_element = next, .label = @intCast(terminal), .nodes = batch.terminal(@intCast(terminal)) });
-        next += batch.instance_count;
-    }
-    assert(columns.items.len == count);
-    return columns.items;
-}
-
 /// The finaliser of splitmix64: a colour from bits.
 pub fn mix(bits: u64) u64 {
     var mixed = (bits ^ bits >> 30) *% 0xbf58_476d_1ce4_e5b9;
@@ -356,6 +322,31 @@ fn kindsOf(circuit: *const Circuit, colours: []const u64, kinds: []u64) void {
     for (kinds, colours) |*kind, colour| if (colour != 0) {
         kind.* = mix(kind.* +% colour);
     };
+}
+
+/// Every terminal of every table, an element's in their order.
+fn columnsOf(memory: Allocator, circuit: *const Circuit) Allocator.Error![]const Column {
+    var count: usize = 7;
+    for (circuit.batches) |batch| count += batch.terminal_count;
+    var columns: std.ArrayList(Column) = try .initCapacity(memory, count);
+    const sources = circuit.voltage_sources;
+    const resistors = circuit.resistors;
+    const coupling = circuit.coupling_capacitors;
+    var next: u32 = 0;
+    for ([_][]const NodeId{ sources.plus, sources.minus }, 0..) |ends, label| columns.appendAssumeCapacity(.{ .first_element = next, .label = @intCast(label), .nodes = ends });
+    next += @intCast(sources.plus.len);
+    for ([_][]const NodeId{ resistors.a, resistors.b }) |ends| columns.appendAssumeCapacity(.{ .first_element = next, .label = 0, .nodes = ends });
+    next += @intCast(resistors.a.len);
+    columns.appendAssumeCapacity(.{ .first_element = next, .label = 0, .nodes = circuit.grounded_capacitors.node });
+    next += @intCast(circuit.grounded_capacitors.node.len);
+    for ([_][]const NodeId{ coupling.a, coupling.b }) |ends| columns.appendAssumeCapacity(.{ .first_element = next, .label = 0, .nodes = ends });
+    next += @intCast(coupling.a.len);
+    for (circuit.batches) |batch| {
+        for (0..batch.terminal_count) |terminal| columns.appendAssumeCapacity(.{ .first_element = next, .label = @intCast(terminal), .nodes = batch.terminal(@intCast(terminal)) });
+        next += batch.instance_count;
+    }
+    assert(columns.items.len == count);
+    return columns.items;
 }
 
 /// Whether over `most` classes of elements are sure to be left, by a few rounds in which every node and element is told by all it sees at once: far cheaper than

@@ -7,6 +7,7 @@ Usage: python3 judge.py list <program>                 the answers of ../balance
        python3 judge.py decks <main> <program>         the periodic decks of ../balance-next/bytes.py: who is warned, and what the check costs
        python3 judge.py arrays <main> <program> [<seed> <many>]   circuits of equal parts, folded and whole: the named ones, or <many> drawn that fold
        python3 judge.py hidden <program> <seed> <many> nodes that settle or grow each by itself, by a rate that is typed: who is told?
+       python3 judge.py oneway <before> <program> <seed> <many>  transistors between meshes of wires: what the program before finds by looking, this one has to find
 The truth of `drawn`, `pss` and of a warned deck is a transient begun at the point found and pushed by 100 nA. Ends with 1 where a line is missed. Needs numpy, `decks` perf."""
 import concurrent.futures
 import glob
@@ -304,6 +305,56 @@ def hidden(program, seed, many):
     return not all(row[0] for row in rows)
 
 
+def meshes(r):
+    """Transistors with their sources on a rail, one way from mesh to later mesh of resistors and capacitors, no two alike; in half of the circuits something leads back."""
+    tone = f"{10 ** r.uniform(6, 9.5):.4g}"
+    text = MOS + f"vdd v 0 1.1\nvin i 0 sin({r.uniform(0.3, 0.7):.3g} {r.uniform(0.02, 0.4):.3g} {tone})\n"
+    ohms = lambda: f"{10 ** r.uniform(2, 5):.4g}"
+    farads = lambda: f"{10 ** r.uniform(-16, -12.5):.4g}"
+    layers = [[f"n{k}m{j}" for j in range(r.randint(1, 5))] for k in range(r.randint(2, 5))]
+    for k, nodes in enumerate(layers):
+        text += f"ri{k} {nodes[0]} {'i' if k == 0 else 'v'} {ohms()}\n"
+        for j, node in enumerate(nodes):
+            text += f"c{node} {node} 0 {farads()}\n"
+            if j: text += f"r{node} {node} {r.choice(nodes[:j])} {ohms()}\n" + (f"cc{node} {node} {r.choice(nodes[:j])} {farads()}\n" if r.random() < 0.3 else "")
+        if k:
+            for m in range(r.randint(1, 4)):
+                pull = r.random() < 0.3
+                text += f"m{k}t{m} {r.choice(nodes)} {r.choice(layers[r.randrange(k)])} {'v v p' if pull else '0 0 n'} w={r.uniform(0.5, 20):.4g}u l=0.1u\n"
+    back = r.random() < 0.6
+    if back:
+        early, late = sorted(r.sample(range(len(layers)), 2))
+        one, other = r.choice(layers[early]), r.choice(layers[late])
+        size = lambda: f"w={r.uniform(4, 40):.4g}u l=0.1u"
+        load, coil = r.uniform(3e3, 2e4), 10 ** r.uniform(-9, -6)
+        text += r.choice((
+            f"rback {one} {other} {ohms()}\n", f"cback {one} {other} {farads()}\n", f"mback {one} {other} 0 0 n {size()}\n", f"mback v {other} {one} 0 n {size()}\n",
+            # Two transistors that hear each other, by a wire or by capacitors alone, hung on the mesh.
+            f"rp v p {load:.4g}\nrq v q {load:.4g}\nmp p q 0 0 n {size()}\nmq q p 0 0 n {size()}\nrpm p {one} {ohms()}\ncp p 0 {farads()}\ncq q 0 {farads()}\n",
+            f"rp v p {load:.4g}\nrq v q {load:.4g}\nmp p gp 0 0 n {size()}\nmq q gq 0 0 n {size()}\ncpq p gq 1p\ncqp q gp 1p\nvb vb 0 {r.uniform(0.4, 0.6):.3g}\nrgp vb gp 100k\nrgq vb gq 100k\nrpm p {one} {ohms()}\n",
+            # One whose own capacitance is the way back, between two tuned nodes, and one that rings on its source.
+            f"mt d g 0 0 n {size()}\nvb vb 0 {r.uniform(0.4, 0.7):.3g}\nlg vb g {coil:.4g}\nld v d {coil * r.uniform(0.7, 1.5):.4g}\ncg g 0 {10 ** r.uniform(-14, -12):.4g}\ncd d 0 {10 ** r.uniform(-14, -12):.4g}\nrgm g {one} {10 ** r.uniform(4, 5):.4g}\n",
+            f"mt v g s 0 n {size()}\nvb vb 0 {r.uniform(0.7, 1):.3g}\nlg vb g {coil:.4g}\ncs s 0 {10 ** r.uniform(-14, -12):.4g}\nrs s 0 {r.uniform(1e3, 1e4):.4g}\nrgm g {one} {10 ** r.uniform(4, 5):.4g}\n",
+            f"gn {one} 0 {one} 0 {-10 ** r.uniform(-5, -3):.4g}\n"))
+    return text, f".hb {tone} 8", back
+
+
+def oneway(before, program, seed, many):
+    """Whether what `before` finds by looking `program` finds too, which looks at nothing where nothing leads back."""
+    drawn = [meshes(random.Random(seed * 1000003 + k)) for k in range(many)]
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        said = list(pool.map(lambda one: [ran(own, f"t\n{one[0]}{one[1]}\n.end\n")[1] for own in (before, program)], drawn))
+    found = [[SAYS.search(text) for text in pair] for pair in said]
+    answered = [("NOT COMPLETE" not in pair[0]) and "Harmonic" in pair[0] for pair in said]
+    differ = [k for k, (old, new) in enumerate(found) if (old and old[0]) != (new and new[0])]
+    for k in differ:
+        print("DIFFERS", drawn[k], found[k][0] and found[k][0][0], "|", found[k][1] and found[k][1][0])
+    grows = [bool(pair[0]) for pair in found]
+    print(f"{many} circuits, {sum(answered)} with an answer; one way {sum(a and not d[2] for a, d in zip(answered, drawn))}, of which {sum(g and not d[2] for g, d in zip(grows, drawn))} grow by looking; "
+          f"with a way back {sum(a and d[2] for a, d in zip(answered, drawn))}, of which {sum(g and d[2] for g, d in zip(grows, drawn))} grow; {len(differ)} differ")
+    return bool(differ) or any(g and not d[2] for g, d in zip(grows, drawn))
+
+
 def judged(program, deck, card):
     """What is said of the answer: `none`, `told` by P15, or the growth, zero for none; and how far its transient parts."""
     plots, said = ran(program, f"t\n{deck}{card}\n.end\n")
@@ -420,6 +471,8 @@ if __name__ == "__main__":
     what, program = sys.argv[1], sys.argv[2]
     if what == "list":
         sys.exit(listed(program))
+    if what == "oneway":
+        sys.exit(oneway(*sys.argv[2:4], int(sys.argv[4]), int(sys.argv[5])))
     if what == "hidden":
         sys.exit(hidden(program, int(sys.argv[3]), int(sys.argv[4])))
     if what == "arrays":

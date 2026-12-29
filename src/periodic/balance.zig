@@ -34,7 +34,7 @@
 //!     - `pub fn deinit(balance: *Self, gpa: Allocator) void`
 //!     - `pub fn solve(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold) Allocator.Error!Result`
 //!     - `pub fn solution(balance: *const Self) []const f64`
-//!     - `pub fn growing(balance: *Self, gpa: Allocator, context: anytype, period: f64) Allocator.Error!?lasting.Growing`
+//!     - `pub fn growing(balance: *Self, gpa: Allocator, context: anytype, period: f64) Allocator.Error!lasting.Found`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -54,6 +54,7 @@ const Islands = @import("islands.zig").Islands;
 const Rows = @import("rows.zig").Rows;
 const marching = @import("march.zig");
 const lasting = @import("lasting.zig");
+const oneway = @import("oneway.zig");
 const Phase = steady.shooting.Phase;
 const waveform = core.circuit.waveform;
 
@@ -236,8 +237,9 @@ pub fn Balance(comptime T: type) type {
         }
 
         /// The push that grows about the period of `period` seconds that `solve` found, or null where it lasts, as far as its samples tell
-        /// (`lasting.zig`); a linear circuit's are all one. Errors: `OutOfMemory`.
-        pub fn growing(balance: *const Self, gpa: Allocator, context: anytype, period: f64) Allocator.Error!?lasting.Growing {
+        /// (`lasting.zig`); a linear circuit's are all one. Nothing is sent through a circuit whose mean leaves no way back. Errors: `OutOfMemory`.
+        pub fn growing(balance: *const Self, gpa: Allocator, context: anytype, period: f64) Allocator.Error!lasting.Found {
+            if (balance.islands == null and !try oneway.returns(gpa, context.system, balance.mean[0], balance.mean[1])) return .{};
             const samples = balance.sample_count;
             const weight = 2 * @as(f64, @floatFromInt(samples)) / period;
             return lasting.growing(gpa, context, .{
