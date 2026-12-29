@@ -235,3 +235,11 @@ its ranges moved by up to 5%. An earlier table here had the climb arrive from al
 | the whole | 38 | 133 | 1,234 | 785 |
 
 With 22 sizes some 140 of the 535 are runs that are slower, memory and clock together; the rest was waiting for the worker with the longest part. That is row 11 of `RULE.md`, now built (KR20), with the ways' own work beside it. What row 15 would mend is the second line: more searches fill the rounds.
+
+## 8. The climb against CMA-ES, and several climbs against one (29 December 2026)
+
+**The line, written before any run of `equal.py`.** Two problems of the program's own decks, 12 and 22 sizes, their named goals, the same ranges for all; twenty starts, each with a guess of its own, a spread of its own for the climb and draws of its own for CMA-ES. The same number of runs for each way: 2,000 with
+12 sizes and 8,000 with 22, about what a climb takes there today; twice that is told beside it and decides nothing. The score that counts is within 1% of the least that anyone finds with 12 sizes, and 0.01 with 22, where every goal can be met; under 1e-4 is told too.
+- *A way is better* on a problem where at least five more of its twenty starts come under that score **and** its middle end is at most 0.8 of the other's. All else is no difference.
+- *Another way is recommended* with 22 sizes if it is better there, and for all sizes only if it is also not the worse one with 12.
+- *Several climbs* (two or four that share the runs, or a new one whenever one has stopped) are held to the same line against one climb; where they and CMA-ES both pass, the one with fewer lines of code goes first.
