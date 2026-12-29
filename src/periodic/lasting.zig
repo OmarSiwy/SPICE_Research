@@ -51,8 +51,9 @@ pub const Growing = struct {
 pub const Points = struct {
     count: u32,
     last: u32,
-    /// The factors of `G + w C`: place `p`'s is lane `lane + p * lane_stride`.
-    numeric: *const sparse_lu.Numeric,
+    /// The factors of `G + w C`: place `p`'s is lane `lane + p * lane_stride` of all, `block` of them in each but the last.
+    numerics: []const sparse_lu.Numeric,
+    block: u32,
     lane: u32 = 0,
     lane_stride: u32 = 1,
     /// `C`: entry `e` at place `p` is `capacitance[e * entry_stride + p * place_stride]`.
@@ -65,6 +66,12 @@ pub const Points = struct {
 
     fn weightOf(points: Points, point: usize) f64 {
         return if (point % points.count == 0) points.opening else points.weight;
+    }
+
+    /// The factor that holds `place`, and its lane there.
+    fn factorOf(points: Points, place: usize) struct { *const sparse_lu.Numeric, u32 } {
+        const lane = points.lane + place * points.lane_stride;
+        return .{ &points.numerics[lane / points.block], @intCast(lane % points.block) };
     }
 };
 
@@ -166,16 +173,16 @@ const Walk = struct {
     /// `rates` reads every point, or is `{}`.
     fn round(walk: Walk, comptime parts: usize, pushes: [parts][]f64, rates: anytype) void {
         const points = walk.points;
-        const lanes: usize = points.numeric.lane_count;
         const pattern = walk.pattern;
         for (0..points.count) |point| {
             const place = @min(point, points.last);
-            const lane: u32 = @intCast(points.lane + place * points.lane_stride);
+            const numeric, const lane = points.factorOf(place);
+            const lanes: usize = numeric.lane_count;
             const weight, const following = .{ points.weightOf(point), points.weightOf(point + 1) };
             const capacitance = points.capacitance[place * points.place_stride ..];
             for (pushes, walk.sides[0..parts], walk.charges[0..parts]) |push, side, charge| {
                 for (push, 0..) |value, row| side[laneIndex(row, lane, lanes)] = value;
-                sparse_lu.solveLane(.direct, points.numeric, lane, side);
+                sparse_lu.solveLane(.direct, numeric, lane, side[0 .. push.len * lanes]);
                 @memset(charge, 0);
                 for (0..pattern.unknownCount()) |column| {
                     const x = side[laneIndex(column, lane, lanes)];
@@ -184,7 +191,7 @@ const Walk = struct {
                     }
                 }
             }
-            if (@TypeOf(rates) != void) rates.read(parts, walk, pushes, lane, weight, following);
+            if (@TypeOf(rates) != void) rates.read(parts, walk, pushes, lane, lanes, weight, following);
             for (pushes, walk.charges[0..parts]) |push, charge| for (push, charge, walk.kept) |*value, q, holds| {
                 const after = (weight + following) * q - value.*;
                 value.* = if (holds) after else 0;
@@ -203,8 +210,7 @@ const Rates = struct {
 
     /// The rate of the push at a point, `q' / q` over all rows, each by the volts or amperes of its unknown, so that all are energies: of one state
     /// it is the state's own, whatever the weights. And whether it has gone further here than at any point before.
-    fn read(rates: *Rates, comptime parts: usize, walk: Walk, pushes: [parts][]f64, lane: u32, weight: f64, following: f64) void {
-        const lanes: usize = walk.points.numeric.lane_count;
+    fn read(rates: *Rates, comptime parts: usize, walk: Walk, pushes: [parts][]f64, lane: u32, lanes: usize, weight: f64, following: f64) void {
         var moving: f64 = 0;
         var held: f64 = 0;
         for (walk.kept, 0..) |holds, row| if (holds) {
@@ -258,10 +264,13 @@ pub fn growing(gpa: Allocator, context: anytype, points: Points, autonomous: boo
     var search: Search = undefined;
     defer probe.end(looking, site.io, site.ledger, site.worker, site.query, .solve, @as(u64, search.products) * points.count);
     search.products = 0;
-    for (0..points.last + 1) |place| if (points.numeric.singular[points.lane + place * points.lane_stride]) return null;
+    for (0..points.last + 1) |place| {
+        const numeric, const lane = points.factorOf(place);
+        if (numeric.singular[lane]) return null;
+    }
 
     const n: usize = context.system.unknown_count;
-    const lanes: usize = points.numeric.lane_count;
+    const lanes: usize = points.block;
     const m = products_max;
     const memory = try gpa.alloc(f64, (m + 1) * n + 2 * n * lanes + 4 * n);
     defer gpa.free(memory);

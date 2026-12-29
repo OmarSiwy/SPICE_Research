@@ -353,7 +353,8 @@ pub fn Flow(comptime T: type) type {
             return lasting.growing(gpa, context, .{
                 .count = flow.steps,
                 .last = @intCast(map.placeOf(flow.steps) - first),
-                .numeric = &map.numeric,
+                .numerics = (&map.numeric)[0..1],
+                .block = map.numeric.lane_count,
                 .lane = @intCast(first * flow.lane_count + lane),
                 .lane_stride = flow.lane_count,
                 .capacitance = map.capacitances[(first + 1) * c_plane + lane ..],
