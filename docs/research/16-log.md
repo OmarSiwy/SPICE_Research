@@ -137,8 +137,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | open: samples that grow with Newton's rounds, the last residual the check | 100,000 devices 4.50 to 0.89 s with all trials, 3.09 to 0.48 on eight threads; 395 of 664 circuits take it, none lost | hb-grow, `research/balance-next` |
 | decided: hb-grow waits for the owner, and never takes a count of harmonics from a run in time | US 9,507,894 and 8,131,521 laid beside it claim by claim; oscillators, counts by node and several tones left out as well | hb-grow, [14](14-references-and-patents.md) |
 | seen: a patent near the march that is built | US 8,209,154, active to 2030: phase noise, a choice between solutions preconditioned in time and by frequency | hb-march, [14](14-references-and-patents.md) |
-| open: SS14's cut for a balance | the same bytes; 0.84 of the run at 100,000 devices on one thread, 0.70 on eight; at 10,000 0.94, over its line | hb-order, `logs/alone.txt` |
-| open: the first round of a balance evaluated once, its check begun at the found wave | the same bytes on 64 decks; 0.71 of the evaluations on the median; the check 0.66 for a line of 0.6 | hb-once, hb-known |
+| in: SS14's cut for a balance, a factor for each eight harmonics, products by rows | the same bytes on 187 answers; the trial had 0.84 of the run at 100,000 devices on one thread, 0.70 on eight; at 10,000 0.94, over its line | hb-order, DECISIONS P23, `logs/alone.txt` |
+| in: the first round of a balance evaluated once | 0.961 of the instructions of `.hb` on unlike amplifiers of 100 to 10,000 devices; the same bytes on 187 answers | hb-once, DECISIONS P22 |
+| open: the check of a balance begun at the found wave; with the first round evaluated once | the same bytes on 64 decks; 0.71 of the evaluations on the median; the check 0.66 for a line of 0.6 | hb-once, hb-known |
 | measured: every loop of a balance on eight workers | a quarter of the instructions with the first, and 1.8 times in time for a line of 4: memory | hb-owner, `logs/alone.txt` |
 | out: 15 and 31 samples to fill the lanes | 127 evaluations for 68: the tail is over its limit by one harmonic | hb-eights |
 | out: `.hb` started from a period in time | 1.09 of the evaluations for a line of 0.6 | hb-start |

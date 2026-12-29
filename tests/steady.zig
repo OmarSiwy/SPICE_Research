@@ -3,7 +3,7 @@
 //! the core's long transient on the same grid; the Van der Pol oscillator's
 //! period and amplitude against the collection; harmonic balance on the
 //! diode bench and the shared circuit against the collection, and against
-//! shooting; lanes against their runs alone and one worker against several.
+//! shooting; its factors by eights against one of all harmonics; lanes against their runs alone and one worker against several.
 //! Cites: circuit-sim-by-hand `analyses/07-harmonic-balance.md` and
 //! `08-shooting-pss-and-oscillators.md`, through `tests/fixtures/steady.zon`
 //! (`tests/fixtures/steady.py`); build brief 4.10.
@@ -18,6 +18,12 @@ const exec = @import("exec");
 const probe = @import("probe");
 const device = @import("device");
 const plan = @import("plan");
+const periodic = @import("periodic");
+const small_signal = @import("small_signal");
+const solver = @import("solver");
+const sparse_lu = solver.linear.sparse_lu;
+const spectral = solver.steady.spectral;
+const Topology = @import("fixtures/topology.zig").Topology;
 const run = @import("run");
 const analyses = @import("analyses");
 const shared_example = @import("shared_example.zig");
@@ -70,6 +76,19 @@ fn runSession(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *cons
         .machine = &machine,
         .overrides = .{ .steady = steady },
     });
+}
+
+/// Nine nodes with a resistor and a capacitor to ground each, a ring of resistors from node to node and one of capacitors to the next but one.
+fn rings(gpa: Allocator) !Circuit {
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 9, .name_bytes = 9, .resistors = 18, .capacitors = 18 });
+    errdefer b.deinit();
+    var node: [9]core.circuit.NodeId = undefined;
+    for (&node, "abcdefghi") |*id, name| id.* = b.node(&.{name});
+    for (node, 0..) |id, k| for ([2]core.circuit.NodeId{ ground, node[(k + 1) % 9] }, [2]core.circuit.NodeId{ ground, node[(k + 2) % 9] }) |one, two| {
+        b.resistor(id, one, 1);
+        b.capacitor(id, two, 1);
+    };
+    return b.finish();
 }
 
 /// Unknown `unknown` at point `point` of a result over time.
@@ -355,6 +374,97 @@ test "harmonic balance on the shared circuit is the collection's, and the settle
     for (fixture.settled.vo[0..3], got[0..3]) |want, value| try testing.expectApproxEqAbs(want, value, 1e-6);
 }
 
+test "harmonics in eights have the bytes of one factor of them all, keep their planes while the pivots stay, and go to the workers" {
+    // Oracle: `sparse_lu` on all 21 harmonics as the lanes of one factor, made anew for each matrix, and `solver.linear.apply` for the
+    // product by rows. Four matrices are drawn: the second and the fourth are the ones before but for up to 0.3 of an entry, and in the last two the entries
+    // lie ten decades apart, so that harmonics leave the order for pivots of their own. A round of the pool is counted where the three factors are made and where they solve.
+    const gpa = testing.allocator;
+    var circuit = try rings(gpa);
+    defer circuit.deinit();
+    var topology: Topology = try .init(gpa, &circuit);
+    defer topology.deinit(gpa);
+    const patterns = .{ topology.system.conductance.pattern, topology.system.capacitance.pattern };
+    const n: usize = circuit.unknown_count;
+    const samples = 41;
+    const lanes = samples / 2 + 1;
+    const cut: spectral.Cut = .{ .harmonics = lanes };
+    const g_slots: usize = patterns[0].slotCount();
+    const c_slots: usize = patterns[1].slotCount();
+    const memory = try gpa.alloc(f64, spectral.Roots.size(samples) + (4 * n + g_slots) * samples + g_slots + c_slots + 2 * (2 * n + g_slots) * lanes);
+    defer gpa.free(memory);
+    var rest = memory;
+    const roots: spectral.Roots = .{ .samples = samples, .table = core.take(&rest, spectral.Roots.size(samples)) };
+    roots.fill();
+    const in, const out, const want, const got = .{ core.take(&rest, n * samples), core.take(&rest, n * samples), core.take(&rest, n * samples), core.take(&rest, n * samples) };
+    const values = core.take(&rest, g_slots * samples);
+    const siemens, const farads = .{ core.take(&rest, g_slots), core.take(&rest, c_slots) };
+    const bins: sparse_lu.Split([]f64) = .{ .re = core.take(&rest, n * lanes), .im = core.take(&rest, n * lanes) };
+    const whole: sparse_lu.Split([]f64) = .{ .re = core.take(&rest, n * lanes), .im = core.take(&rest, n * lanes) };
+    const matrices: sparse_lu.Split([]f64) = .{ .re = core.take(&rest, g_slots * lanes), .im = core.take(&rest, g_slots * lanes) };
+    for ([_]u32{ 1, 3 }) |workers| {
+        var prng: std.Random.DefaultPrng = .init(0xe1);
+        const random = prng.random();
+        var pool: exec.Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, workers, 1);
+        defer ledger.deinit(gpa);
+        const context = topology.context(&circuit, &pool, &ledger);
+        var eights: periodic.Eights = try .init(gpa, testing.io, n, lanes);
+        defer eights.deinit(gpa);
+        var planes: [*]const f64 = undefined;
+        var left: u32 = 0;
+        for (0..4) |matrix| {
+            for ([2][]f64{ siemens, farads }) |plane| for (plane) |*value| {
+                const size = std.math.pow(f64, 10, if (matrix < 2) 0 else 10 * random.float(f64) - 5);
+                value.* = if (matrix % 2 == 1) value.* * (1 + 0.3 * random.float(f64)) else random.floatNorm(f64) * size;
+            };
+            const points: small_signal.admittance.Points = .{ .point_count = 1, .conductance_slots = @intCast(g_slots), .conductance = siemens, .capacitance = farads, .capacitance_slots = topology.system.capacitance_slots };
+            const before = pool.shared.word.run;
+            _ = try eights.factor(gpa, context, &topology.symbolic, points, 0.7);
+            for (in) |*value| value.* = random.floatNorm(f64);
+            eights.answer(context, roots, in, out);
+            try testing.expectEqual(before + @as(u64, if (workers > 1) 2 else 0), pool.shared.word.run);
+
+            var order: small_signal.Order = try .init(gpa, &topology.symbolic, siemens, 0, 1, context.accuracy, &pool);
+            defer order.deinit(gpa);
+            var all: sparse_lu.ComplexNumeric = try .init(gpa, lanes);
+            defer all.deinit(gpa);
+            var omega: [lanes]f64 = undefined;
+            for (&omega, 0..) |*w, k| w.* = @as(f64, @floatFromInt(k)) * 0.7;
+            small_signal.admittance.fill(points, &@as([lanes]u32, @splat(0)), &omega, matrices);
+            _ = try sparse_lu.factor(order.symbolic(), &all, .{ .re = matrices.re, .im = matrices.im }, .of(context.accuracy), gpa, &pool, .w1);
+            left += @intCast(all.own.items.len + @intFromBool(all.seat == .owned));
+            spectral.forwardReal(&pool, roots, in, bins);
+            for (0..n) |entry| for (0..lanes) |k| {
+                const from = cut.at(n, entry, k / spectral.eight) + k % spectral.eight;
+                whole.re[entry * lanes + k], whole.im[entry * lanes + k] = .{ bins.re[from], bins.im[from] };
+            };
+            sparse_lu.solve(&all, whole, &pool, .w1);
+            for (0..n) |entry| for (0..lanes) |k| {
+                const to = cut.at(n, entry, k / spectral.eight) + k % spectral.eight;
+                bins.re[to], bins.im[to] = .{ whole.re[entry * lanes + k], whole.im[entry * lanes + k] };
+            };
+            spectral.inverseReal(&pool, roots, .{ .re = bins.re, .im = bins.im }, want);
+            try testing.expectEqualSlices(u64, @ptrCast(want), @ptrCast(out));
+            if (matrix == 1) try testing.expectEqual(planes, eights.factors[2].lower.re.ptr);
+            planes = eights.factors[2].lower.re.ptr;
+        }
+        try testing.expect(left > 0);
+    }
+    var prng: std.Random.DefaultPrng = .init(0xe2);
+    for (memory) |*value| value.* = prng.random().floatNorm(f64);
+    var alone: exec.Pool = try .init(gpa, testing.io, 1);
+    defer alone.deinit(gpa);
+    inline for (patterns) |pattern| {
+        var rows: periodic.Rows = try .init(gpa, pattern);
+        defer rows.deinit(gpa);
+        const slots = values[0 .. pattern.slotCount() * samples];
+        solver.linear.apply(pattern, slots, in, want, samples, &alone, .w1);
+        for (0..n) |row| rows.times(row, slots, in, got[row * samples ..][0..samples]);
+        try testing.expectEqualSlices(u64, @ptrCast(want), @ptrCast(got));
+    }
+}
+
 test "harmonic balance of a rectifier takes the march in, and half the steps; a smooth circuit takes none" {
     // Oracle: the Krylov steps of the mean alone, on record in `tests/periodic_truth.zig` since before the march (P18): 215
     // on the rectifier, whose diode turns off within the period, and 39 on the driven stage, whose rounds end within twelve.
@@ -433,7 +543,7 @@ test "harmonic balance agrees with shooting on the same circuit, driven and auto
 test "lanes of a periodic batch equal their runs alone, and one worker equals three" {
     // Oracle: each lane run as the only row of its session, bitwise; and the same
     // session on a pool of one worker against three, bitwise. The two lanes hold the
-    // supply at 5 V and 4.9 V, so they differ; each solver is checked.
+    // supply at 5 V and 4.9 V, so they differ; each solver is checked. 21 harmonics are three factors of a balance.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -444,7 +554,7 @@ test "lanes of a periodic batch equal their runs alone, and one worker equals th
     var circuit = try bench.driven(gpa);
     defer circuit.deinit();
     const period = 1.0 / fixture.driven.hertz;
-    const rows = [_]pss.Params{ .{ .period = period, .steps = 50, .harmonics = 4 }, .{ .period = period, .steps = 50, .harmonics = 4, .source = .from(0), .volts = 4.9 } };
+    const rows = [_]pss.Params{ .{ .period = period, .steps = 50, .harmonics = 20 }, .{ .period = period, .steps = 50, .harmonics = 20, .source = .from(0), .volts = 4.9 } };
     for ([_]plan.Steady{ .shooting, .harmonic_balance }) |steady| {
         const together = try runSteady(gpa, arena.allocator(), &one, &circuit, &rows, steady, .{});
         const workers = try runSteady(gpa, arena.allocator(), &three, &circuit, &rows, steady, .{});

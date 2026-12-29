@@ -8,8 +8,8 @@
 //! `J = diag(G_n) + (D x I) diag(C_m)` is never formed: each Newton step
 //! solves `J dx = -R` by flexible GMRES (`solver.linear.gmres`), applying `J` from the stage's
 //! `G_n` and `C_n`, preconditioned block-diagonally in harmonics by the
-//! period's mean `G + jkwC` for `k = 0 .. K`, the `K + 1` harmonics the
-//! lanes of one complex factor. A round that takes more than `smooth_steps` steps
+//! period's mean `G + jkwC` for `k = 0 .. K`, a complex factor for each
+//! eight of them (`eights.zig`). A round that takes more than `smooth_steps` steps
 //! is of a circuit that switches, which the mean does not see: from there on one march of backward Euler
 //! through the period answers what the mean leaves (`march.zig`, P18). An autonomous circuit adds the angular
 //! frequency as an unknown, `dR/dw = (D q) / w`, and the phase row
@@ -39,6 +39,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const exec = @import("exec");
 const take = core.take;
 const solver = @import("solver");
 const rowWithin = solver.nonlinear.newton.rowWithin;
@@ -46,9 +47,10 @@ const probe = @import("probe");
 const assembly = @import("assembly");
 const small_signal = @import("small_signal");
 const steady = solver.steady;
-const sparse_lu = solver.linear.sparse_lu;
 const spectral = steady.spectral;
+const Eights = @import("eights.zig").Eights;
 const Islands = @import("islands.zig").Islands;
+const Rows = @import("rows.zig").Rows;
 const marching = @import("march.zig");
 const Phase = steady.shooting.Phase;
 const waveform = core.circuit.waveform;
@@ -97,13 +99,10 @@ pub fn Balance(comptime T: type) type {
         held: []u32,
         limited: []bool,
         volts: []f64,
-        /// `G + jkwC` of the harmonic lanes, and a vector's harmonics.
-        admittances: sparse_lu.Split([]f64),
-        harmonics: sparse_lu.Split([]f64),
-        factor: sparse_lu.ComplexNumeric,
-        /// The mean `G`'s pivot order, whose structure `factor` replays on:
-        /// it lives until the next Newton iteration's.
-        order: ?small_signal.Order = null,
+        /// The factors of the mean `G + jkwC`, and the pivot order they and the march stand on.
+        eights: Eights,
+        /// `G` and `C` by rows.
+        rows: [2]Rows,
         /// The march behind the mean, from the first round on that wants it, and its matrices.
         march: ?marching.March(.real) = null,
         marches: bool = true,
@@ -112,6 +111,9 @@ pub fn Balance(comptime T: type) type {
         islands: ?Islands = null,
         asked: bool = false,
         stage: assembly.Stage,
+        /// A stage of one lane, for a round whose samples all stand at one point, and that point with ground.
+        one: assembly.Stage,
+        point: []f64,
         planes: T.Planes,
         /// The Krylov workspace of one system, and its scaled right-hand
         /// side, the operator's scaled image and the solution.
@@ -136,11 +138,10 @@ pub fn Balance(comptime T: type) type {
             const length = plane + @intFromBool(autonomous);
             const g_slots: usize = system.conductance.pattern.slotCount();
             const c_slots: usize = system.capacitance.pattern.slotCount();
-            const lanes: usize = @as(usize, harmonics) + 1;
             var balance: Self = undefined;
             balance.sample_count = samples;
             balance.autonomous = autonomous;
-            balance.memory = try gpa.alignedAlloc(f64, .@"64", spectral.Roots.size(samples) + (plane + samples) + 3 * plane + 4 * length + spectral.lagsOf(samples) + 2 * samples + g_slots + c_slots);
+            balance.memory = try gpa.alignedAlloc(f64, .@"64", spectral.Roots.size(samples) + (plane + samples) + 3 * plane + 4 * length + spectral.lagsOf(samples) + 2 * samples + n + 1 + g_slots + c_slots);
             errdefer gpa.free(balance.memory);
             var rest: []f64 = balance.memory;
             balance.roots = .{ .samples = samples, .table = take(&rest, spectral.Roots.size(samples)) };
@@ -150,6 +151,7 @@ pub fn Balance(comptime T: type) type {
             balance.d = take(&rest, spectral.lagsOf(samples));
             balance.times = take(&rest, samples);
             balance.held_volts = take(&rest, samples);
+            balance.point = take(&rest, n + 1);
             balance.mean = .{ take(&rest, g_slots), take(&rest, c_slots) };
             assert(rest.len == 0);
             balance.roots.fill();
@@ -159,27 +161,28 @@ pub fn Balance(comptime T: type) type {
             errdefer gpa.free(balance.limited);
             balance.volts = try gpa.alloc(f64, context.circuit.voltage_sources.volts.len * samples);
             errdefer gpa.free(balance.volts);
-            balance.admittances = try sparse_lu.allocatePlane(gpa, .complex, g_slots * lanes);
-            errdefer sparse_lu.freePlane(gpa, balance.admittances);
-            balance.harmonics = try sparse_lu.allocatePlane(gpa, .complex, n * lanes);
-            errdefer sparse_lu.freePlane(gpa, balance.harmonics);
-            balance.factor = try .init(gpa, @intCast(lanes));
-            errdefer balance.factor.deinit(gpa);
+            balance.eights = try .init(gpa, context.site.io, n, @as(usize, harmonics) + 1);
+            errdefer balance.eights.deinit(gpa);
+            balance.rows[0] = try .init(gpa, system.conductance.pattern);
+            errdefer balance.rows[0].deinit(gpa);
+            balance.rows[1] = try .init(gpa, system.capacitance.pattern);
+            errdefer balance.rows[1].deinit(gpa);
             balance.stage = try .init(gpa, context.circuit, context.layout, samples, .none);
             errdefer balance.stage.deinit(gpa);
+            balance.one = try .init(gpa, context.circuit, context.layout, 1, .none);
+            errdefer balance.one.deinit(gpa);
             balance.planes = try .init(gpa, system, samples);
             errdefer balance.planes.deinit(gpa);
             balance.krylov = try .init(gpa, @intCast(length), @intCast(@min(length, depth)), 1);
-            balance.order = null;
             balance.march = null;
             balance.marches = true;
             balance.stepped = &.{};
             balance.islands = null;
             balance.asked = false;
             // The step-size planes at zero with every source at zero (DECISIONS T4).
-            @memset(balance.x, 0);
+            @memset(balance.point, 0);
             @memset(balance.volts, 0);
-            assembly.linearize(.step_size, context.circuit, context.layout, &balance.stage, balance.x, context.pool, context.width, context.site);
+            balance.evaluateOnce(.step_size, context);
             T.stampLinear(system, context.circuit, balance.stage, &balance.planes, balance.volts, context.pool, context.width, context.site);
             @memcpy(balance.base, balance.planes.offset);
             return balance;
@@ -187,16 +190,15 @@ pub fn Balance(comptime T: type) type {
 
         /// Frees everything with the `gpa` that `init` used.
         pub fn deinit(balance: *Self, gpa: Allocator) void {
-            if (balance.order) |*order| order.deinit(gpa);
             if (balance.march) |*march| march.deinit(gpa);
             gpa.free(balance.stepped);
             if (balance.islands) |*islands| islands.deinit(gpa);
             balance.krylov.deinit(gpa);
             balance.planes.deinit(gpa);
+            balance.one.deinit(gpa);
             balance.stage.deinit(gpa);
-            balance.factor.deinit(gpa);
-            sparse_lu.freePlane(gpa, balance.harmonics);
-            sparse_lu.freePlane(gpa, balance.admittances);
+            for (&balance.rows) |*rows| rows.deinit(gpa);
+            balance.eights.deinit(gpa);
             gpa.free(balance.volts);
             gpa.free(balance.limited);
             gpa.free(balance.held);
@@ -233,19 +235,15 @@ pub fn Balance(comptime T: type) type {
 
         // ---- private ----
 
-        /// Finds the nodes that only capacitors hold, with the charge they have in `guess`, and makes room for the matrix with their charges.
+        /// Finds the nodes that only capacitors hold, with the charge they have in `guess`. Whether there are any.
         fn lookForIslands(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase) Allocator.Error!bool {
             const plane = balance.derived.len;
             @memcpy(balance.x[0..plane], guess);
-            assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
-            balance.residualAt(context, 2 * std.math.pi / period, phase);
+            balance.residualAt(context, 2 * std.math.pi / period, phase, true);
             spectral.mean(balance.planes.jacobian, balance.sample_count, balance.mean[0]);
             var islands: Islands = undefined;
             if (!try islands.init(gpa, context, balance.mean[0], balance.product, balance.sample_count)) return false;
             balance.islands = islands;
-            const larger = try sparse_lu.allocatePlane(gpa, .complex, islands.conductance.len * balance.factor.lane_count);
-            sparse_lu.freePlane(gpa, balance.admittances);
-            balance.admittances = larger;
             return true;
         }
 
@@ -263,13 +261,12 @@ pub fn Balance(comptime T: type) type {
             if (phase) |pinned| balance.x[pinned.entry * samples] = pinned.level;
             var omega = 2 * std.math.pi / period;
             var krylov_iterations: u32 = 0;
-            assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
             const site = context.site;
             for (0..context.accuracy.itl1) |iteration| {
-                balance.residualAt(context, omega, phase);
+                balance.residualAt(context, omega, phase, iteration == 0);
                 try balance.precondition(gpa, context, omega);
                 if (balance.islands) |*islands| islands.close(balance.product, balance.rhs[0..plane]);
-                if (balance.factor.singular[0] and !balance.asked and iteration + 1 < context.accuracy.itl1)
+                if (balance.eights.factors[0].singular[0] and !balance.asked and iteration + 1 < context.accuracy.itl1)
                     return .{ .converged = false, .iterations = @intCast(iteration + 1), .krylov = krylov_iterations, .period = period };
                 const solved = probe.begin(site.io, site.ledger);
                 // GMRES on the system scaled by its tolerance, `reltol` of the
@@ -314,8 +311,10 @@ pub fn Balance(comptime T: type) type {
         /// The sources at the sample times, the devices at every sample
         /// (`G_n`, `C_n`, the charges), `D q`, and `rhs = -R`, the phase
         /// row's too: GMRES leaves a share of the residual in that row, and
-        /// each step would add its own (DECISIONS SC11).
-        fn residualAt(balance: *Self, context: anytype, omega: f64, phase: ?Phase) void {
+        /// each step would add its own (DECISIONS SC11). Where a solve `begins`
+        /// nothing is limited, and samples that all stand at one point, as those of a
+        /// driven circuit do, are evaluated once.
+        fn residualAt(balance: *Self, context: anytype, omega: f64, phase: ?Phase, begins: bool) void {
             const system = context.system;
             const samples_count = balance.sample_count;
             const plane = balance.derived.len;
@@ -324,7 +323,14 @@ pub fn Balance(comptime T: type) type {
             const sources = context.circuit.voltage_sources;
             waveform.steadyValuesAt(sources.shapes, sources.parameter_starts, sources.parameters, balance.times, balance.held, balance.held_volts, balance.volts);
             T.stampSources(system, &balance.planes, balance.base, balance.volts);
-            assembly.linearize(.iteration, context.circuit, context.layout, &balance.stage, balance.x, context.pool, context.width, context.site);
+            if (begins and balance.standsStill()) {
+                for (balance.point, 0..) |*value, unknown| value.* = balance.x[unknown * samples_count];
+                assembly.seedLimits(context.circuit, context.layout, &balance.one, balance.point, context.pool);
+                balance.evaluateOnce(.iteration, context);
+            } else {
+                if (begins) assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
+                assembly.linearize(.iteration, context.circuit, context.layout, &balance.stage, balance.x, context.pool, context.width, context.site);
+            }
             assembly.limitedLanes(context.circuit, context.layout, &balance.stage, balance.limited);
             T.assemble(system, balance.stage, &balance.planes, balance.x[0..plane], context.pool, context.width, context.site);
             const assembled = probe.begin(context.site.io, context.site.ledger);
@@ -337,8 +343,26 @@ pub fn Balance(comptime T: type) type {
             probe.end(assembled, context.site.io, context.site.ledger, context.site.worker, context.site.query, .assemble, plane);
         }
 
-        /// The period's mean `G` and `C`, and the complex factor of
-        /// `G + jkwC`, `k = 0 .. K`, on the order of the mean `G`.
+        /// The devices of `plane` at `point`, evaluated once, and what that staged given to every sample.
+        fn evaluateOnce(balance: *Self, plane: core.circuit.ValuePlane, context: anytype) void {
+            assembly.linearize(plane, context.circuit, context.layout, &balance.one, balance.point, context.pool, context.width, context.site);
+            inline for (.{ "cells", "unknowns", "limited" }) |name| spread(context.pool, @field(balance.one, name), balance.sample_count, @field(balance.stage, name));
+            balance.stage.moved_known = balance.one.moved_known;
+            @memset(balance.stage.moved_lanes, balance.one.moved_lanes[0]);
+        }
+
+        /// Whether no unknown moves over the period.
+        fn standsStill(balance: *const Self) bool {
+            const samples: usize = balance.sample_count;
+            for (0..balance.point.len) |unknown| {
+                const wave = balance.x[unknown * samples ..][0..samples];
+                if (!std.mem.allEqual(f64, wave, wave[0])) return false;
+            }
+            return true;
+        }
+
+        /// The period's mean `G` and `C`, and the factors of `G + jkwC`,
+        /// `k = 0 .. K`, on the order of the mean `G`.
         fn precondition(balance: *Self, gpa: Allocator, context: anytype, omega: f64) Allocator.Error!void {
             const system = context.system;
             const site = context.site;
@@ -346,10 +370,6 @@ pub fn Balance(comptime T: type) type {
             const samples_count = balance.sample_count;
             spectral.mean(balance.planes.jacobian, samples_count, balance.mean[0]);
             spectral.mean(balance.planes.capacitance, samples_count, balance.mean[1]);
-            const lanes = balance.factor.lane_count;
-            var omegas: [spectral.samples_max]f64 = undefined;
-            var point_of_lane: [spectral.samples_max]u32 = @splat(0);
-            for (omegas[0..lanes], 0..) |*w, k| w.* = @as(f64, @floatFromInt(k)) * omega;
             var ordered = context.linear.member.sparse_lu.symbolic;
             var points: small_signal.admittance.Points = .{
                 .point_count = 1,
@@ -363,27 +383,27 @@ pub fn Balance(comptime T: type) type {
                 ordered = &islands.symbolic;
                 points = .{ .point_count = 1, .conductance_slots = @intCast(islands.conductance.len), .conductance = islands.conductance, .capacitance = islands.capacitance, .capacitance_slots = islands.slots };
             }
-            small_signal.admittance.fill(points, point_of_lane[0..lanes], omegas[0..lanes], balance.admittances);
-            if (balance.order) |*order| order.deinit(gpa);
-            balance.order = null;
-            balance.order = try .init(gpa, ordered, points.conductance, 0, 1, context.accuracy, context.pool);
-            // The planes of the last factor are laid out for the last order.
-            const seated: sparse_lu.ComplexNumeric = try .init(gpa, lanes);
-            balance.factor.deinit(gpa);
-            balance.factor = seated;
-            const pairs = try sparse_lu.factor(balance.order.?.symbolic(), &balance.factor, .{ .re = balance.admittances.re, .im = balance.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
+            const pairs = try balance.eights.factor(gpa, context, ordered, points, omega);
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
         }
 
-        /// `out = J in`: `G_n` and `D C_m` on the samples, the frequency's
+        /// `out = J in`: `G_n` and `D C_m` on the samples, a row's at once, the frequency's
         /// column `(D q) / w` and the phase row when autonomous.
         fn apply(balance: *Self, context: anytype, omega: f64, phase: ?Phase, in: []const f64, out: []f64) void {
-            const system = context.system;
             const samples_count = balance.sample_count;
             const plane = balance.derived.len;
-            solver.linear.apply(system.conductance.pattern, balance.planes.jacobian, in[0..plane], out[0..plane], samples_count, context.pool, context.width);
-            solver.linear.apply(system.capacitance.pattern, balance.planes.capacitance, in[0..plane], balance.product, samples_count, context.pool, context.width);
-            spectral.derive(context.pool, balance.d, samples_count, balance.product, out[0..plane], 1);
+            const Product = struct { balance: *const Self, in: []const f64, out: []f64 };
+            spectral.stretches(context.pool, plane / samples_count, samples_count, Product{ .balance = balance, .in = in[0..plane], .out = out[0..plane] }, struct {
+                fn stretch(planes: Product, count: usize, first: usize, end: usize) void {
+                    const own = planes.balance;
+                    for (first..end) |row| {
+                        const into, const charge = .{ planes.out[row * count ..][0..count], own.product[row * count ..][0..count] };
+                        own.rows[0].times(row, own.planes.jacobian, planes.in, into);
+                        own.rows[1].times(row, own.planes.capacitance, planes.in, charge);
+                        spectral.deriveEntry(own.d, charge, into, 1);
+                    }
+                }
+            }.stretch);
             if (phase) |pinned| {
                 for (out[0..plane], balance.derived) |*value, dynamic| value.* += in[plane] * dynamic / omega;
                 out[plane] = in[pinned.entry * samples_count];
@@ -391,13 +411,10 @@ pub fn Balance(comptime T: type) type {
             if (balance.islands) |*islands| islands.sums(balance.product, out[0..plane]);
         }
 
-        /// `out = M^-1 in`: the samples' harmonics, each solved on its own
-        /// `G + jkwC`, and back; the frequency's entry unchanged.
+        /// `out = M^-1 in`, `M` the mean; the frequency's entry unchanged.
         fn preconditioned(balance: *Self, context: anytype, in: []const f64, out: []f64) void {
             const plane = balance.derived.len;
-            spectral.forwardReal(context.pool, balance.roots, in[0..plane], balance.harmonics);
-            sparse_lu.solve(&balance.factor, balance.harmonics, context.pool, context.width);
-            spectral.inverseReal(context.pool, balance.roots, .{ .re = balance.harmonics.re, .im = balance.harmonics.im }, out[0..plane]);
+            balance.eights.answer(context, balance.roots, in[0..plane], out[0..plane]);
             if (balance.autonomous) out[plane] = in[plane];
         }
 
@@ -412,7 +429,7 @@ pub fn Balance(comptime T: type) type {
             const seated: marching.March(.real) = try .init(gpa, balance.sample_count);
             if (balance.march) |*march| march.deinit(gpa);
             balance.march = seated;
-            _ = try balance.march.?.factor(gpa, context, balance.order.?.symbolic(), balance.along(omega), balance.stepped);
+            _ = try balance.march.?.factor(gpa, context, balance.eights.order.?.symbolic(), balance.along(omega), balance.stepped);
         }
 
         /// `out`, the mean's answer to `in`, and the march's to what that leaves.
@@ -454,6 +471,16 @@ pub fn Balance(comptime T: type) type {
 
 // ---- private ----
 
+/// Every value of `from` into all `samples` of its entry of `to`.
+fn spread(pool: *exec.Pool, from: []const f64, samples: usize, to: []f64) void {
+    assert(to.len == from.len * samples);
+    const Planes = struct { from: []const f64, to: []f64 };
+    spectral.stretches(pool, from.len, samples, Planes{ .from = from, .to = to }, struct {
+        fn stretch(planes: Planes, count: usize, first: usize, end: usize) void {
+            for (planes.from[first..end], first..) |value, entry| @memset(planes.to[entry * count ..][0..count], value);
+        }
+    }.stretch);
+}
 
 fn norm(values: []const f64) f64 {
     var sum: f64 = 0;
