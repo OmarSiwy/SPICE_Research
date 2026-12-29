@@ -280,6 +280,7 @@ fn Names(comptime parameters: []const [2][]const u8) type {
         };
 
         const spelled: [parameters.len][]const u8 = spelled: {
+            @setEvalBranchQuota(10_000_000); // BSIM-CMG has over 1,000
             var all: [parameters.len][]const u8 = undefined;
             for (&all, parameters) |*into, pair| into.* = pair[0];
             break :spelled all;

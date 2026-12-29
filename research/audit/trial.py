@@ -102,6 +102,8 @@ OUT = [
     ("Tables of a small batch kept", True, "src/kernel/mixture.zig", "const ready_max = 64 * 1024;", "const ready_max = 0;"),
     ("A card held as another's words", True, "src/frontend/cards.zig", "const whole_max = 1000;", "const whole_max = 1 << 30;"),
     ("One piece without the pool", False, "src/kernel/library.zig", "    if (pieces == 1) return Cut.piece(&.{ .batches = batches, .total = total, .pieces = 1 }, 0, 0);\n", ""),
+    ("A card's names by a table and its set-up once", True, "src/", ("vera/card.zig|            var slot = hashOf(name);\n            while (names.slots[slot] != none) : (slot = (slot + 1) & (size - 1)) {\n                if (std.ascii.eqlIgnoreCase(spelled[names.slots[slot]], name)) return names.slots[slot];\n            }\n",
+     "vera/card.zig|!derivesRetained(V)"), ("            _ = names;\n            for (spelled, 0..) |own, at| if (std.ascii.eqlIgnoreCase(own, name)) return @intCast(at);\n", "(!derivesRetained(V) or true)")),
 ]
 
 
