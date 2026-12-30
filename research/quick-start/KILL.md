@@ -131,3 +131,19 @@ Held: offered in this form. Missed: withdrawn, and the branch goes in for its re
 3. *Price:* no circuit over **1.05** of main's operating point; as a run in time of 1 ns, its clock switching, no kind and family over **1.005**; and a sweep of a FinFET chain's input, a circuit without a cell, at most **1.005** with what C15's count costs in it.
 4. ngspice 47 stands beside every circuit where the two builds differ.
 Held: the offer stands. Missed: the narrow form takes its place if it holds 1 to 3 in this same run, and what it loses of section 6's gains is told; else nothing is offered.
+
+**What came of 7, 29 December 2026: *missed in line 3, so the offered form is out*** (`logs/hung-1-named-form.tsv`; the form is `named.patch`). *Held:* 1, the same bits on all 60 bare circuits; 2, one named circuit moved, to the sides that are named. ***Missed:*** `s21_hunglatch_finfet` takes 1.058 of main's operating point bare and 1.112 named, where 1.05 was allowed, and FinFETs 1.008 and 1.019 on the mean: latches closed through transmission gates, which that form sees only at the point, after an attempt in vain.
+So the rest of line 3 was not asked of it.
+
+## 8. The narrow form, as it is built (29 December 2026, committed before its runs on seeds that nobody has seen; it decides)
+
+**The form** (`src/operating_point/ties.zig`): the gates' own ties go only where, without them, no transistor's gate stands in one component with another of its terminals, unless the two are one node; of a device of three terminals or more that has no gate, no two of its terminals. No nodeset is asked and no point looked at, for such a circuit has no cell.
+*A first draft of it* read the question off the matrix, where the slope by the source's volt holds the gate's as a part, and took every NAND for a loop: on section 6's circuits it kept chains and lost logic.
+**The circuits:** `unseen.py` with `seed=13`, `14` and `15`, 240; `cells=named` and `cells=bare` with `seed=24`, `25` and `26`, 120; and the known ones for what they show of gains.
+**The line,** over main d2595eaf:
+1. The same bits on every circuit of the 120, and on every one of the 240 whose kind has a cell or a loop (latches, memory, Schmitt triggers, rings, starved rings, amplifiers, references, shifters, comparators).
+2. No circuit loses its point; one that moves lies as section 1.4 asks, and stands still for 1 ns where main has none.
+3. By kind and by family at most **1.005** of the operating point's instructions, no circuit over 1.05.
+4. A sweep of a FinFET chain's input at most **1.005**, and at each of its points main's volts within Newton's bound.
+5. The paper's chains at most **0.75**.
+Held: it is offered in place of the other. Missed: nothing is offered.

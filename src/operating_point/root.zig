@@ -181,8 +181,6 @@ pub fn Context(comptime T: type) type {
         /// Whether the lanes first iterate on one nominal factor (B4's
         /// shared factor, registered item 4) or each on its own.
         estimator: Estimator = .independent,
-        /// Whether P4's graph may leave out the ties that gates' own currents make (`ties.zig`).
-        unties: bool = true,
         /// How a sweep's points start; read by `dc`.
         sweep: Sweep = .cold,
     };
@@ -211,8 +209,6 @@ pub fn Batch(comptime T: type) type {
         targets: homotopy.Targets,
         /// Every lane's held nodesets.
         holds: homotopy.Holds,
-        /// The lanes' points as `prepare` had them, borrowed for the solve behind it; none from a sweep's second point on.
-        points: []const Point = &.{},
         /// What P4's pass did, when the context names it.
         census: Census = .{},
         /// Per lane, whether its point sets an instance field.
@@ -310,7 +306,6 @@ pub fn Batch(comptime T: type) type {
             const sources = context.circuit.voltage_sources.volts;
             const pattern = context.system.conductance.pattern;
             @memset(batch.x, 0);
-            batch.points = points;
             for (points, 0..) |row, lane| {
                 if (row.source != .none) assert(row.source.index() < sources.len);
                 if (row.field) |field| {
@@ -330,7 +325,8 @@ pub fn Batch(comptime T: type) type {
                     // A source outweighs the hold there: its volts stand in the first iterate, as in ngspice's `cktic.c`.
                     if (homotopy.carriesCurrent(pattern, context.system.voltage, unknown)) batch.x[laneIndex(unknown, lane, count)] = nodeset.volts;
                     const slot = homotopy.diagonalSlot(pattern, unknown) orelse continue;
-                    batch.holds.append(unknown, if (context.linear.split) |split| split.entry_of[slot] else slot, @intCast(lane), nodeset.volts);
+                    const entry = if (context.linear.split) |split| split.entry_of[slot] else slot;
+                    batch.holds.append(unknown, entry, @intCast(lane), nodeset.volts);
                 }
                 if (batch.holds.len > holds_before) batch.ladder.hold(lane);
                 const held_on = (try held.of(gpa, context, row)).free;
@@ -372,8 +368,9 @@ pub fn Batch(comptime T: type) type {
             batch.planes.form = if (context.system.reduced == null) .whole else if (batch.ladder.loading()) .reduced_with_columns else .reduced;
             T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
             for (batch.anchors.items) |anchor| if (homotopy.diagonalSlot(context.system.conductance.pattern, anchor.node.index())) |slot| {
+                const entry = if (context.linear.split) |split| split.entry_of[slot] else slot;
                 const row = laneIndex(anchor.node.index(), anchor.lane, lanes);
-                batch.planes.jacobian[laneIndex(if (context.linear.split) |split| split.entry_of[slot] else slot, anchor.lane, lanes)] += anchor.siemens;
+                batch.planes.jacobian[laneIndex(entry, anchor.lane, lanes)] += anchor.siemens;
                 batch.planes.residual[row] += anchor.siemens * (unknowns[row] - batch.ladder.scale[anchor.lane] * anchor.volts);
             };
             if (batch.ladder.loading()) {
@@ -566,12 +563,12 @@ pub fn Batch(comptime T: type) type {
 
         /// `waveGraph` where the context's system is of the whole matrix and `planes` are its.
         fn graphOn(batch: *Self, gpa: Allocator, context: Context(T), planes: *T.Planes) Allocator.Error!?Graph {
-            if (batch.isPlain()) return Graph.init(T, gpa, batch.passOf(context, planes, batch));
+            if (batch.isPlain()) return Graph.init(T, gpa, batch.passOf(context, planes));
             var built: Self = try .init(gpa, context, 1);
             defer built.deinit(gpa);
             try built.prepare(gpa, context, &.{.{}});
             built.stampStepSize(context);
-            return Graph.init(T, gpa, built.passOf(context, &built.planes, batch));
+            return Graph.init(T, gpa, built.passOf(context, &built.planes));
         }
 
         /// Takes back the acceptance of every lane whose climb would end at a
@@ -644,8 +641,8 @@ pub fn Batch(comptime T: type) type {
             return batch.lane_count == 1 and !batch.own_fields[0];
         }
 
-        /// The batch as P4's pass reads and writes it, `planes` of the context's system, for the lanes of `asked`: itself, or the one whose graph it makes.
-        fn passOf(batch: *Self, context: Context(T), planes: *T.Planes, asked: *const Self) waves.Pass(T) {
+        /// The batch as P4's pass reads and writes it, `planes` of the context's system.
+        fn passOf(batch: *Self, context: Context(T), planes: *T.Planes) waves.Pass(T) {
             return .{
                 .circuit = context.circuit,
                 .layout = context.layout,
@@ -659,8 +656,6 @@ pub fn Batch(comptime T: type) type {
                 .volts = batch.volts,
                 .x = batch.x,
                 .own_fields = batch.own_fields,
-                .unties = context.unties,
-                .names = .{ .holds = &asked.holds, .anchors = asked.anchors.items, .lanes = asked.lane_count },
             };
         }
 
@@ -694,7 +689,7 @@ pub fn Batch(comptime T: type) type {
             var own: ?Graph = if (context.graph == null) try batch.graphOn(gpa, whole, given) else null;
             defer if (own) |*built| built.deinit(gpa);
             if (context.graph orelse if (own) |*built| built else null) |graph| {
-                batch.census = try waves.start(T, gpa, graph, batch.passOf(whole, given, batch));
+                batch.census = try waves.start(T, gpa, graph, batch.passOf(whole, given));
                 for (batch.state.limits, 0..) |*limit, lane| limit.* = batch.ladder.nearStart(lane) orelse limit.*;
                 assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
             } else assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);

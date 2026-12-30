@@ -61,8 +61,6 @@ pub const Graph = struct {
     /// Nodes a supply net holds, and blocks left to ordinary Newton.
     torn: u32,
     left: u32,
-    /// What became of the ties that gates' own currents make (`ties.zig`).
-    order: ties.Order,
     /// Row `r` of a solved block is touched by instances `touching[row_starts[r] .. row_starts[r + 1]]`
     /// (those with a current term there live at a probe), each `batch << 32 | instance`,
     /// and reads slots `row_slots[slot_starts[r] .. slot_starts[r + 1]]`, each at column
@@ -88,7 +86,7 @@ pub const Graph = struct {
     /// instance field of its own, and its source values are not read. Evaluates every
     /// iteration instance twice and leaves the devices' previous points at
     /// the last probe; the iterate `pass.x` is not touched. Where a component is past
-    /// `block_max`, what the gates let through ties no more, if that halves it. Null when P4 has
+    /// `block_max`, what the gates let through may tie no more (`ties.zig`). Null when P4 has
     /// nothing to offer: no zero-free diagonal (a node with no DC path), or
     /// one component past `block_max` that holds over half the unknowns
     /// (its registered kill line). Caller owns the result and must `deinit`
@@ -136,7 +134,7 @@ pub const Graph = struct {
             },
         };
         errdefer waves.deinit(gpa);
-        const order: ties.Order = if (pass.unties and waves.largest > block_max) try ties.untie(gpa, pass, &waves, dc, live) else .tied;
+        if (waves.largest > block_max) try ties.untie(gpa, pass, &waves, dc, live);
         if (waves.largest > block_max and 2 * @as(usize, waves.largest) > n) {
             waves.deinit(gpa);
             supplies.deinit(gpa);
@@ -146,7 +144,6 @@ pub const Graph = struct {
         graph.waves = waves;
         graph.supplies = supplies;
         graph.torn = 0;
-        graph.order = order;
         graph.left = 0;
         graph.solved = try gpa.alloc(bool, waves.read.len);
         errdefer gpa.free(graph.solved);
@@ -339,10 +336,6 @@ pub fn Pass(comptime T: type) type {
         /// Per lane, whether it holds an instance field apart from the
         /// circuit's, so that the graph's classes do not speak for it.
         own_fields: []const bool,
-        /// Whether a component too large may be cut at the ties that gates' own currents make.
-        unties: bool,
-        /// The nodes that the batch the graph is for names volts for.
-        names: ties.Names,
     };
 }
 

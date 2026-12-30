@@ -73,8 +73,6 @@ pub const Census = struct {
     /// Components left to ordinary Newton: larger than `block_max`, sinks
     /// of currents alone, or still moving in some lane after `iterations_max`.
     left: u32 = 0,
-    /// What became of the ties that gates' own currents make (`ties.zig`).
-    order: @import("ties.zig").Order = .tied,
 };
 
 /// Newton iterations one wave takes at most (round 3's `wave_init`).
@@ -203,7 +201,7 @@ pub fn start(comptime T: type, gpa: Allocator, graph: *const Graph, pass: Pass(T
     var scratch: Scratch = try .init(gpa, graph, lanes);
     defer scratch.deinit(gpa);
     const site = pass.site;
-    var census: Census = .{ .waves = waves.waveCount(), .largest = waves.largest, .torn = graph.torn, .left = graph.left, .order = graph.order };
+    var census: Census = .{ .waves = waves.waveCount(), .largest = waves.largest, .torn = graph.torn, .left = graph.left };
     for (0..waves.waveCount()) |wave| {
         const blocks = waves.blocksOf(@intCast(wave));
         const recalled = probe.begin(site.io, site.ledger);

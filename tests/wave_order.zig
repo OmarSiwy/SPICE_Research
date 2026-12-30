@@ -192,50 +192,6 @@ fn leakingChain(gpa: Allocator, stages: u32, beside: Beside) !Circuit {
     return builder.finish();
 }
 
-/// The operating points of `points` on `circuit` as the lanes of one batch, its start with or without `unties`: the unknowns lane by lane, how
-/// many cells of each stand between two states, and what became of the ties. Caller frees `x` and `cells`.
-fn untied(gpa: Allocator, circuit: *const Circuit, points: []const op.Params, unties: bool) !struct { x: []f64, cells: []u32, iterations: u64 } {
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var ledger: probe.Ledger = try .init(gpa, 1, 1);
-    defer ledger.deinit(gpa);
-    var layout: assembly.Layout = try .init(gpa, circuit);
-    defer layout.deinit(gpa);
-    var system = try technique.unknowns(gpa, circuit, layout);
-    defer system.deinit();
-    var symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
-    defer symbolic.deinit(gpa);
-    const context: op.Context(technique) = .{
-        .circuit = circuit,
-        .layout = layout,
-        .system = &system,
-        .linear = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic } } },
-        .accuracy = .{},
-        .pool = &pool,
-        .width = .w1,
-        .site = .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) },
-        .initialiser = .wave_order,
-        .unties = unties,
-    };
-    var batch: op.Batch(technique) = try .init(gpa, context, @intCast(points.len));
-    defer batch.deinit(gpa);
-    try batch.prepare(gpa, context, points);
-    batch.stampStepSize(context);
-    try batch.solve(gpa, context);
-    const x = try gpa.alloc(f64, circuit.unknown_count * points.len);
-    errdefer gpa.free(x);
-    for (0..points.len) |lane| for (x[lane * circuit.unknown_count ..][0..circuit.unknown_count], 0..) |*value, unknown| {
-        value.* = batch.x[core.lanes.laneIndex(unknown, lane, @intCast(points.len))];
-    };
-    const cells = try gpa.alloc(u32, points.len);
-    var iterations: u64 = 0;
-    for (cells, batch.ladder.records) |*count, record| {
-        count.* = record.undecided.cells;
-        iterations += record.total();
-    }
-    return .{ .x = x, .cells = cells, .iterations = iterations };
-}
-
 /// One nMOS, its gate at 0.8 V, 10 kohm from the 1.2 V supply to its drain. Nodes: `vdd`, `g`, `out`.
 fn commonSource(gpa: Allocator) !Circuit {
     var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 7, .voltage_sources = 2, .resistors = 1, .batches = 1 });
@@ -336,42 +292,22 @@ test "gates that leak tie no stage to the next where they would make one compone
     }
 }
 
-test "a cell that no nodeset names has the point it has with every tie in the order, and one that is named stands where the deck says" {
-    // Oracle: the same solve told to keep the ties, bit for bit, which is what the circuit had before gates' leaks were left out of the order
-    // (DECISIONS ST15); and the nodesets themselves. A cell of two nodes is seen before the start, one closed through a transistor at the point.
-    // Two lanes of which one names a side have each its own run's bits.
+test "a circuit in which something is fed back through a gate keeps the ties of its leaks, and so its point" {
+    // Oracle: by hand. A cell hung into the chain by a shut transistor: with the ties all is one component of over 64
+    // unknowns, half the circuit and more, which has no start (0 waves), as before gates' leaks were left out of the
+    // order (DECISIONS ST15); then its point is the ladder's from zero, bit for bit. Two inverters that drive each other
+    // are such a cell, and three nodes closed through a transistor that is always on, which no pair of gates shows.
     const gpa = testing.allocator;
-    const stages = 70;
-    const q: core.circuit.NodeId = .from(2 + stages);
-    const b: core.circuit.NodeId = .from(3 + stages);
     for ([_]Beside{ .crossed, .through }) |beside| {
-        var circuit = try leakingChain(gpa, stages, beside);
+        var circuit = try leakingChain(gpa, 70, beside);
         defer circuit.deinit();
-        const asked = [_]op.Params{ .{}, .{ .nodesets = &.{ .{ .node = q, .volts = 1.2 }, .{ .node = b, .volts = 0 } } }, .{ .nodesets = &.{ .{ .node = q, .volts = 0 }, .{ .node = b, .volts = 1.2 } } } };
-        var alone: [asked.len][]f64 = undefined;
-        for (&alone, 0..) |*x, index| {
-            const freed = try untied(gpa, &circuit, asked[index..][0..1], true);
-            defer gpa.free(freed.cells);
-            x.* = freed.x;
-            const kept = try untied(gpa, &circuit, asked[index..][0..1], false);
-            defer gpa.free(kept.cells);
-            defer gpa.free(kept.x);
-            if (index == 0) {
-                try testing.expectEqualSlices(u64, @ptrCast(kept.x), @ptrCast(freed.x));
-                try testing.expectEqualSlices(u32, kept.cells, freed.cells);
-                // Two nodes are seen beforehand; of three the start comes to the middle, and is given up there.
-                try testing.expectEqual(beside == .through, freed.iterations > kept.iterations);
-                continue;
-            }
-            try testing.expect(freed.iterations < 10 and kept.iterations > 100);
-            try testing.expectEqual(@as(u32, 0), freed.cells[0]);
-            for (asked[index].nodesets) |set| try testing.expectEqual(set.volts > 0.6, freed.x[set.node.index()] > 0.6);
-        }
-        defer for (alone) |x| gpa.free(x);
-        const together = try untied(gpa, &circuit, &asked, true);
-        defer gpa.free(together.cells);
-        defer gpa.free(together.x);
-        for (alone, 0..) |x, lane| try testing.expectEqualSlices(u64, @ptrCast(x), @ptrCast(together.x[lane * x.len ..][0..x.len]));
+        try testing.expectEqual(@as(u32, 0), (try censusOf(gpa, &circuit)).waves);
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const zero = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .continuation });
+        const waved = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .wave_order });
+        try testing.expectEqual(.complete, zero.statuses[0]);
+        try testing.expectEqualSlices(u64, @ptrCast(zero.results[0].data), @ptrCast(waved.results[0].data));
     }
 }
 
