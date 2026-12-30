@@ -19,8 +19,8 @@ const NodeId = core.circuit.NodeId;
 /// A resistor of 1 kilohm or less is a wire.
 const wire_siemens = 1e-3;
 
-/// Writes into `x` (the unknowns, then ground) where the circuit without its wires comes to rest from the volts there, its sources at `volts` and its instance
-/// fields those of `own`. False, with `x` as it was, where it comes to none or less than a third of the nodes would go. Errors: `OutOfMemory`. Asserts one lane.
+/// Writes into `x` (the unknowns, then ground) where the circuit without its wires comes to rest from zero volts, its sources at `volts` and its instance fields
+/// those of `own`. False, with `x` as it was, where it comes to none or less than a third of the nodes would go. Errors: `OutOfMemory`. Asserts one lane.
 pub fn start(comptime T: type, gpa: Allocator, context: anytype, own: *const assembly.Stage, volts: []const f64, x: []f64) Allocator.Error!bool {
     assert(own.lane_count == 1);
     const whole = context.circuit;
@@ -46,9 +46,6 @@ pub fn start(comptime T: type, gpa: Allocator, context: anytype, own: *const ass
     const near = try gpa.alloc(f64, circuit.unknown_count + 1);
     defer gpa.free(near);
     @memset(near, 0);
-    for (x[0..whole.nodeCount()], node_of) |begins, net| if (begins != 0 and net != .none) {
-        near[net.index()] = begins;
-    };
     const alone = .{ .circuit = circuit, .layout = layout, .accuracy = context.accuracy, .pool = context.pool, .width = context.width, .site = context.site };
     if (!try late.settle(T, gpa, alone, &stage, volts, near, .{ .nodes = nodes, .of = island_of, .always = true }, .as_a_start)) return false;
     quotient.spread(near, x);

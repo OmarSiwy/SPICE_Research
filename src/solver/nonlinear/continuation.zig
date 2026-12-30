@@ -16,8 +16,6 @@
 //! ladder), each solve at most `itl2`; and last a solve from where the
 //! caller let the circuit settle in time (ngspice's `OPtran`), by itself
 //! too. A step count of 0 skips its rung.
-//! Every rung holds the nodesets as plain Newton does, and the solve that ends the climb is run once more from there without them (ngspice holds them in the
-//! first rung alone, where a diagonal of 1 mS drowns every cell, and forgets them); where no rung ends so, the lane climbs again as if it had none.
 //! A lane that starts near its answer (P4's start) has `itl4` iterations to
 //! reach it before it climbs from zero as above.
 //! A lane that converged may climb again for a sweep's next point: warm,
@@ -34,7 +32,7 @@
 //! nodesets force one more iteration), read at ngspice 45.2; ESpice `main`
 //! `src/analysis/dc/op_ladder.zig` and `src/solver/converger.zig` at
 //! 9578555 (a held solve, the restart point of both stepping rungs)
-//! (docs/PROVENANCE.md); docs/DECISIONS.md C1 to C11, C22.
+//! (docs/PROVENANCE.md); docs/DECISIONS.md C1 to C11.
 //!
 //! Contents:
 //! - `pub const Rung`, from `rungs.zig` with the next two: plain Newton, gmin stepping, the devices' own, source stepping, a transient.
@@ -92,8 +90,6 @@ pub const Ladder = struct {
     scale: []f64,
     /// Whether each lane's solve holds its nodesets.
     held: []bool,
-    /// Whether each lane has nodesets that its climb heeds, held at the moment or let go.
-    given: []bool,
     /// The `gmin` each lane's solve has its devices read, in siemens; 0 for
     /// their cards' own. The caller sets the cards.
     device_gmin: []f64,
@@ -126,7 +122,7 @@ pub const Ladder = struct {
         errdefer gpa.free(phases);
         const floats = try gpa.alloc(f64, (5 + @as(usize, unknown_count)) * lane_count);
         errdefer gpa.free(floats);
-        const flags = try gpa.alloc(bool, 3 * @as(usize, lane_count));
+        const flags = try gpa.alloc(bool, 2 * @as(usize, lane_count));
         errdefer gpa.free(flags);
         const taken = try gpa.alloc(u32, lane_count);
         errdefer gpa.free(taken);
@@ -149,8 +145,7 @@ pub const Ladder = struct {
             .device_gmin = floats[4 * lanes ..][0..lanes],
             .saved = floats[5 * lanes ..],
             .held = flags[0..lanes],
-            .moved = flags[lanes..][0..lanes],
-            .given = flags[2 * lanes ..],
+            .moved = flags[lanes..],
             .rungs = taken,
             .records = records,
             .loading_lanes = 0,
@@ -171,14 +166,13 @@ pub const Ladder = struct {
         ladder.* = undefined;
     }
 
-    /// Makes `lane`'s plain Newton hold its nodesets until it first passes, and every rung behind it to the end of the climb.
+    /// Makes `lane`'s plain Newton hold its nodesets until it first passes.
     /// Call it before the first iteration, once per lane that has nodesets.
     /// Asserts that the lane has not started.
     pub fn hold(ladder: *Ladder, lane: usize) void {
-        assert(ladder.phases[lane] == .plain or ladder.phases[lane] == .cold);
+        assert(ladder.phases[lane] == .plain);
         assert(!ladder.held[lane]);
         ladder.phases[lane] = .held;
-        ladder.given[lane] = true;
         ladder.held[lane] = true;
         ladder.loading_lanes += 1;
     }
@@ -256,7 +250,6 @@ pub const Ladder = struct {
         assert(ladder.unknown_count == other.unknown_count);
         assert(!other.loads(other_lane) and !ladder.loads(lane));
         ladder.phases[lane] = other.phases[other_lane];
-        ladder.given[lane] = other.given[other_lane];
         ladder.records[lane] = other.records[other_lane];
         for (0..ladder.unknown_count) |unknown| {
             ladder.saved[laneIndex(unknown, lane, ladder.lane_count)] = other.saved[laneIndex(unknown, other_lane, other.lane_count)];
@@ -279,8 +272,6 @@ pub const Ladder = struct {
         ladder.step[lane] = ladder.options.gminfactor;
         ladder.good[lane] = rungs.dynamic_gmin_start;
         ladder.device_gmin[lane] = rungs.dynamic_gmin_start / ladder.options.gminfactor;
-        ladder.held[lane] = ladder.given[lane];
-        ladder.loading_lanes += @intFromBool(ladder.held[lane]);
         return ladder.options.itl2;
     }
 
@@ -402,19 +393,15 @@ pub const Ladder = struct {
         assert(ladder.scale[lane] >= 0 and ladder.scale[lane] <= 1);
         switch (ladder.phases[lane]) {
             .held => {
+                // INITFIX passed: release the nodesets; ngspice's `ipass` forces one more iteration.
+                ladder.held[lane] = false;
                 if (converged and iterations < options.itl1) {
-                    // INITFIX passed: release the nodesets; ngspice's `ipass` forces one more iteration.
-                    ladder.held[lane] = false;
                     ladder.phases[lane] = .plain;
                     return .keep;
                 }
-                return if (ladder.records[lane].adrift) ladder.finish(lane, null) else ladder.startGmin(lane);
+                return ladder.startGmin(lane);
             },
             .plain, .cold => return if (converged) ladder.finish(lane, .plain) else if (ladder.records[lane].adrift) ladder.finish(lane, null) else ladder.startGmin(lane),
-            // The solve behind a climb that held its nodesets, without them.
-            else => if (!converged and ladder.given[lane] and !ladder.held[lane]) return ladder.finish(lane, null),
-        }
-        switch (ladder.phases[lane]) {
             .warm => {
                 if (converged) return ladder.finish(lane, .plain);
                 ladder.phases[lane] = .cold;
@@ -437,7 +424,6 @@ pub const Ladder = struct {
                 if (converged) return ladder.finish(lane, .gmin);
                 if (options.gminsteps != 1 or !options.device_gmin) return ladder.startSource(lane);
                 ladder.phases[lane] = .waiting;
-                ladder.held[lane] = false;
                 return .finish;
             },
             .source_zero => {
@@ -465,7 +451,7 @@ pub const Ladder = struct {
                 ladder.scale[lane] = taken / @as(f64, @floatFromInt(options.srcsteps));
                 return .keep;
             },
-            .held, .plain, .cold, .waiting, .converged, .failed => unreachable,
+            .waiting, .converged, .failed => unreachable,
         }
     }
 
@@ -528,12 +514,11 @@ pub const Ladder = struct {
         return start;
     }
 
-    /// Gmin stepping as `gminsteps` chooses, or source stepping when it is 0; the nodesets held, if the climb heeds any.
+    /// Gmin stepping as `gminsteps` chooses, or source stepping when it is 0.
     fn startGmin(ladder: *Ladder, lane: usize) Start {
         const options = ladder.options;
-        ladder.diagonal[lane] = 0;
-        ladder.scale[lane] = 1;
-        ladder.held[lane] = ladder.given[lane];
+        assert(ladder.phases[lane] == .plain or ladder.phases[lane] == .held or ladder.phases[lane] == .cold);
+        assert(ladder.diagonal[lane] == 0);
         switch (options.gminsteps) {
             0 => return ladder.startSource(lane),
             1 => {
@@ -601,21 +586,15 @@ pub const Ladder = struct {
         return .keep;
     }
 
-    /// Ends `lane`'s climb: converged on `rung`, or failed when it is null. One that still holds its nodesets has them let go and solves once more; one that
-    /// failed with them climbs without.
+    /// Ends `lane`'s climb: converged on `rung`, or failed when it is null.
     fn finish(ladder: *Ladder, lane: usize, rung: ?Rung) Start {
         assert(ladder.phases[lane] != .converged);
         assert(ladder.records[lane].converged_on == null);
-        const holds = ladder.held[lane];
-        ladder.held[lane] = false;
-        if (rung != null and holds) return .keep;
-        const heeds = ladder.given[lane];
-        ladder.given[lane] = false;
-        if (rung == null and heeds and !ladder.records[lane].adrift) return ladder.startGmin(lane);
         ladder.phases[lane] = if (rung == null) .failed else .converged;
         ladder.records[lane].converged_on = rung;
         ladder.diagonal[lane] = 0;
         ladder.scale[lane] = 1;
+        ladder.held[lane] = false;
         return .finish;
     }
 
@@ -929,58 +908,6 @@ test "a lane holds its nodesets until it first passes, then plain Newton goes on
     // Lane 0, still active, is untouched.
     try testing.expectEqual(newton.Verdict.active, state.verdicts[0]);
     try testing.expectEqual(@as(?Rung, null), ladder.records[0].converged_on);
-}
-
-test "a climb holds its nodesets to its end, solves once more without them, and where that is in vain climbs as if it had none" {
-    // Oracle: the rule by hand (DECISIONS C22) on two lanes that end alike, of which lane 0 has nodesets. Plain Newton fails; the target of dynamic gmin is its
-    // first rung, so its second solve is the last. The device rung is climbed alone, held again from its beginning.
-    const gpa = testing.allocator;
-    var options: Options = .of(.{ .gmin = 1e-3, .srcsteps = 0 });
-    options.device_gmin = true;
-    var ladder: Ladder = try .init(gpa, 2, 1, options);
-    defer ladder.deinit(gpa);
-    var state: newton.State = try .init(gpa, 2, options.itl1);
-    defer state.deinit(gpa);
-    ladder.hold(0);
-    const Ends = struct { verdicts: [2]newton.Verdict, held: bool, diagonal: f64, active: [2]bool };
-    const ends = [_]Ends{
-        .{ .verdicts = .{ .failed, .failed }, .held = true, .diagonal = 1e-3, .active = .{ true, true } },
-        .{ .verdicts = .{ .converged, .converged }, .held = true, .diagonal = 0, .active = .{ true, true } },
-        // Lane 1 has its point; lane 0 lets go, from where it stands.
-        .{ .verdicts = .{ .converged, .converged }, .held = false, .diagonal = 0, .active = .{ true, false } },
-        // In vain: once more, without.
-        .{ .verdicts = .{ .failed, .converged }, .held = false, .diagonal = 1e-3, .active = .{ true, false } },
-        .{ .verdicts = .{ .converged, .converged }, .held = false, .diagonal = 0, .active = .{ true, false } },
-        .{ .verdicts = .{ .converged, .converged }, .held = false, .diagonal = 0, .active = .{ false, false } },
-    };
-    var x = [_]f64{ 0, 0 };
-    for (ends) |due| {
-        for (&x) |*value| value.* = 7;
-        for (state.verdicts, due.verdicts) |*verdict, ended| verdict.* = ended;
-        _ = ladder.advance(&state, &x);
-        try testing.expectEqualSlices(bool, &.{ due.held, false }, ladder.held);
-        try testing.expectEqual(due.diagonal, ladder.diagonal[0]);
-        for (state.verdicts, due.active) |verdict, active| try testing.expectEqual(active, verdict == .active);
-        try testing.expectEqual(due.held or due.diagonal != 0, ladder.loading());
-        try testing.expectEqual(@as(f64, if (due.diagonal != 0) 0 else 7), x[0]);
-    }
-    for (ladder.records) |record| try testing.expectEqual(@as(?Rung, .gmin), record.converged_on);
-
-    var alone: Ladder = try .init(gpa, 1, 1, options);
-    defer alone.deinit(gpa);
-    var one: newton.State = try .init(gpa, 1, options.itl1);
-    defer one.deinit(gpa);
-    alone.hold(0);
-    var y = [_]f64{0};
-    while (!alone.waits(0)) _ = end(&alone, &one, &y, .failed, 9, 1);
-    try testing.expect(!alone.loading());
-    one.restart(0, alone.startDeviceGmin(0));
-    for ([_]bool{ true, true, false }) |held| {
-        try testing.expectEqual(held, alone.held[0]);
-        try testing.expectEqual(held, alone.loading());
-        _ = end(&alone, &one, &y, .converged, 3, 1);
-    }
-    try testing.expectEqual(@as(?Rung, .device_gmin), alone.records[0].converged_on);
 }
 
 test "the most iterations a lane can take is finite under every step count" {

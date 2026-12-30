@@ -166,16 +166,11 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             try alone.anchors.append(gpa, .{ .node = anchor.node, .volts = anchor.volts, .siemens = anchor.siemens });
         };
         const holds = alone.anchors.items.len > 0;
-        const named = try batch.holds.alone(gpa, lane);
-        alone.holds.deinit(gpa);
-        alone.holds = named;
         alone.ladder.copyLane(0, &batch.ladder, lane);
         alone.state.verdicts[0] = .failed;
         @memset(alone.x, 0);
         alone.stampStepSize(context);
-        // Twice where it had nodesets and found nothing with them.
-        while (alone.ladder.waits(0)) {
-            @memset(alone.x, 0);
+        if (alone.ladder.waits(0)) {
             var devices: DeviceGmin = try .init(gpa, context.circuit);
             defer devices.deinit(gpa);
             var stepped = context;
@@ -205,8 +200,8 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             // What the devices remember before any time has passed.
             const unknowing = try gpa.dupe(f64, alone.stage.state.committed);
             defer gpa.free(unknowing);
-            // From the last share of the sources that was solved, or from zero, as where the deck names a cell's side: that share was solved without it.
-            if (alone.holds.len > 0) begin(&alone) else @memcpy(alone.x[0..alone.ladder.saved.len], alone.ladder.saved);
+            // From the last share of the sources that was solved, or from zero.
+            @memcpy(alone.x[0..alone.ladder.saved.len], alone.ladder.saved);
             if (try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, .{}, .as_it_is)) {
                 const settled = try gpa.dupe(f64, alone.x);
                 defer gpa.free(settled);
@@ -250,7 +245,6 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, afloat, .at_rest);
             climbed = rests;
             // The settling of a layout is its wires': where it is mostly those, the circuit without them settles, and this one ends where that one stands (DECISIONS C21).
-            if (!rests) begin(&alone);
             if (!rests and !raised and afloat.always and !context.circuit.isLinear() and try unwired.start(T, gpa, context, &alone.stage, alone.volts, alone.x)) {
                 alone.ladder.refuseSettled(0);
                 alone.anchors.clearRetainingCapacity();
@@ -259,7 +253,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             if (!rests) {
                 alone.ladder.refuseSettled(0);
                 alone.anchors.clearRetainingCapacity();
-                begin(&alone);
+                @memset(alone.x, 0);
                 rests = try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, afloat, if (raised) .raised else .as_it_is);
             }
             if (!rests and !context.circuit.isLinear()) {
@@ -485,13 +479,6 @@ fn isRounded(batch: anytype, lane: usize) bool {
     return batch.anchors.items.len == 0 and batch.numeric.isRounded(lane);
 }
 
-/// Puts the one lane of `alone` at zero, but the nodes that have a nodeset at its volts: a cell falls to the side it begins on.
-fn begin(alone: anytype) void {
-    @memset(alone.x, 0);
-    const given = alone.holds;
-    for (given.rows[0..given.len], given.volts[0..given.len]) |row, volts| alone.x[row] = volts;
-}
-
 /// The matrix of the one lane of `alone` where it stands.
 fn assembleAt(comptime T: type, context: anytype, alone: anytype) void {
     assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
@@ -516,7 +503,6 @@ fn climbHolding(gpa: Allocator, context: anytype, alone: anytype, nodes: []const
     alone.stands = false;
     @memset(alone.x, 0);
     alone.state.restart(0, alone.ladder.coldStart(0));
-    if (alone.holds.len > 0) alone.ladder.hold(0);
     assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
     try alone.solve(gpa, context);
     return alone.state.verdicts[0] == .converged or (!alone.ladder.waits(0) and try startLast(gpa, context, alone));
@@ -525,7 +511,7 @@ fn climbHolding(gpa: Allocator, context: anytype, alone: anytype, nodes: []const
 /// Plain Newton once more from zero with the one lane of `alone`, which failed on every rung; it may now stop where rounding alone is left (DECISIONS SC18): last,
 /// so that no lane that has a point gets another. Returns whether it converged.
 fn startLast(gpa: Allocator, context: anytype, alone: anytype) Allocator.Error!bool {
-    begin(alone);
+    @memset(alone.x, 0);
     alone.state.restart(0, alone.ladder.lastStart(0));
     assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
     while (alone.state.running()) try alone.iterate(gpa, context);

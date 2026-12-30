@@ -1,0 +1,618 @@
+diff --git a/src/analysis/dc.zig b/src/analysis/dc.zig
+index d9c79382..631af957 100644
+--- a/src/analysis/dc.zig
++++ b/src/analysis/dc.zig
+@@ -213,6 +213,7 @@ pub fn run(
+             iterations += batch.ladder.records[point].total();
+             small_pivot = batch.ladder.records[point].small_pivot orelse small_pivot;
+             if (index == 0) outcome.continuation[row.index()].undecided = batch.ladder.records[point].undecided;
++            if (index == 0) outcome.continuation[row.index()].forsaken = batch.ladder.records[point].forsaken;
+             if (batch.ladder.records[point].adrift) outcome.continuation[row.index()].adrift = true;
+             if (batch.ladder.records[point].stray) |node| outcome.continuation[row.index()].stray = node;
+             if (batch.state.verdicts[point] != .converged) outcome.continuation[row.index()].unbalanced = batch.ladder.records[point].unbalanced;
+@@ -382,6 +383,7 @@ fn runWarm(
+             sum += iterations[segment_at];
+             const last = records[segment_at];
+             if (segments[segment_at].first == 0) outcome.continuation[row.index()].undecided = last.undecided;
++            if (segments[segment_at].first == 0) outcome.continuation[row.index()].forsaken = last.forsaken;
+             small_pivot = last.small_pivot orelse small_pivot;
+             if (last.adrift) outcome.continuation[row.index()].adrift = true;
+             if (last.stray) |node| outcome.continuation[row.index()].stray = node;
+@@ -465,7 +467,7 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
+     } else try batch.solve(gpa, context);
+     var total = record(&batch, segment.offset, shared.solutions, shared.settled, n);
+     var kept = if (start == null) batch.ladder.records[0] else shared.records[index];
+-    const undecided = kept.undecided;
++    const undecided, const forsaken = .{ kept.undecided, kept.forsaken };
+     for (1..segment.length) |step| {
+         @memcpy(last, batch.x);
+         try batch.solveNext(gpa, context, pointOf(sweep, segment.first + @as(u32, @intCast(step))), last);
+@@ -482,6 +484,7 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
+     }
+     shared.iterations[index] += total;
+     kept.undecided = undecided; // its first point's
++    kept.forsaken = forsaken;
+     shared.records[index] = kept;
+ }
+ 
+diff --git a/src/frontend/runs.zig b/src/frontend/runs.zig
+index 32614c83..880e7adf 100644
+--- a/src/frontend/runs.zig
++++ b/src/frontend/runs.zig
+@@ -359,7 +359,8 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
+     try sayStopped(deck, notes, job, &report);
+     try sayShort(deck, notes, job, &report);
+     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift, report.adrift_by_path);
+-    if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
++    if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node, report.forsaken != null);
++    if (report.forsaken) |node| try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "a .nodeset gave way, at {s} first: it says where to look, and this circuit was found in no such state; an .ic holds a node until a transient begins", .{job.built.circuit.nodeName(.from(node.index()))});
+     return for (report.plans) |planned| {
+         if (planned) |known| if (known.where.evaluate != .cpu) break true;
+     } else false;
+@@ -603,10 +604,10 @@ fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const c
+     try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge{s}, and an operating point fails where it has none", .{ named.items, order });
+ }
+ 
+-/// Says that an operating point has cells between two states, and how a user chooses.
+-fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, cells: u32, node: u32) Allocator.Error!void {
++/// Says that an operating point has cells between two states, and how a user chooses: not by what the deck has, where a nodeset `gave_way`.
++fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, cells: u32, node: u32, gave_way: bool) Allocator.Error!void {
+     const name = if (node < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(node)) else "inside a device";
+-    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "cells of this operating point balanced between two states: {d} (first: {s}); a transient from here may fall either way; give a .nodeset or .ic to choose", .{ cells, name });
++    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "cells of this operating point balanced between two states: {d} (first: {s}); a transient from here may fall either way; give {s} to choose", .{ cells, name, if (gave_way) "an .ic" else "a .nodeset or .ic" });
+ }
+ 
+ // ---- tests ----
+diff --git a/src/operating_point/late.zig b/src/operating_point/late.zig
+index 351182db..1e9bf4a7 100644
+--- a/src/operating_point/late.zig
++++ b/src/operating_point/late.zig
+@@ -166,11 +166,16 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
+             try alone.anchors.append(gpa, .{ .node = anchor.node, .volts = anchor.volts, .siemens = anchor.siemens });
+         };
+         const holds = alone.anchors.items.len > 0;
++        const named = try batch.holds.alone(gpa, lane);
++        alone.holds.deinit(gpa);
++        alone.holds = named;
+         alone.ladder.copyLane(0, &batch.ladder, lane);
+         alone.state.verdicts[0] = .failed;
+         @memset(alone.x, 0);
+         alone.stampStepSize(context);
+-        if (alone.ladder.waits(0)) {
++        // Twice where it had nodesets and found nothing with them.
++        while (alone.ladder.waits(0)) {
++            @memset(alone.x, 0);
+             var devices: DeviceGmin = try .init(gpa, context.circuit);
+             defer devices.deinit(gpa);
+             var stepped = context;
+@@ -200,8 +205,8 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
+             // What the devices remember before any time has passed.
+             const unknowing = try gpa.dupe(f64, alone.stage.state.committed);
+             defer gpa.free(unknowing);
+-            // From the last share of the sources that was solved, or from zero.
+-            @memcpy(alone.x[0..alone.ladder.saved.len], alone.ladder.saved);
++            // From the last share of the sources that was solved, or from zero, as where the deck names a cell's side: that share was solved without it.
++            if (alone.holds.len > 0) begin(&alone) else @memcpy(alone.x[0..alone.ladder.saved.len], alone.ladder.saved);
+             if (try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, .{}, .as_it_is)) {
+                 const settled = try gpa.dupe(f64, alone.x);
+                 defer gpa.free(settled);
+@@ -245,6 +250,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
+                 try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, afloat, .at_rest);
+             climbed = rests;
+             // The settling of a layout is its wires': where it is mostly those, the circuit without them settles, and this one ends where that one stands (DECISIONS C21).
++            if (!rests) begin(&alone);
+             if (!rests and !raised and afloat.always and !context.circuit.isLinear() and try unwired.start(T, gpa, context, &alone.stage, alone.volts, alone.x)) {
+                 alone.ladder.refuseSettled(0);
+                 alone.anchors.clearRetainingCapacity();
+@@ -253,7 +259,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
+             if (!rests) {
+                 alone.ladder.refuseSettled(0);
+                 alone.anchors.clearRetainingCapacity();
+-                @memset(alone.x, 0);
++                begin(&alone);
+                 rests = try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, afloat, if (raised) .raised else .as_it_is);
+             }
+             if (!rests and !context.circuit.isLinear()) {
+@@ -479,6 +485,13 @@ fn isRounded(batch: anytype, lane: usize) bool {
+     return batch.anchors.items.len == 0 and batch.numeric.isRounded(lane);
+ }
+ 
++/// Puts the one lane of `alone` at zero, but the nodes that have a nodeset at its volts: a cell falls to the side it begins on.
++fn begin(alone: anytype) void {
++    @memset(alone.x, 0);
++    const given = alone.holds;
++    for (given.rows[0..given.len], given.volts[0..given.len]) |row, volts| alone.x[row] = volts;
++}
++
+ /// The matrix of the one lane of `alone` where it stands.
+ fn assembleAt(comptime T: type, context: anytype, alone: anytype) void {
+     assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+@@ -503,6 +516,7 @@ fn climbHolding(gpa: Allocator, context: anytype, alone: anytype, nodes: []const
+     alone.stands = false;
+     @memset(alone.x, 0);
+     alone.state.restart(0, alone.ladder.coldStart(0));
++    if (alone.holds.len > 0) alone.ladder.hold(0);
+     assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+     try alone.solve(gpa, context);
+     return alone.state.verdicts[0] == .converged or (!alone.ladder.waits(0) and try startLast(gpa, context, alone));
+@@ -511,7 +525,7 @@ fn climbHolding(gpa: Allocator, context: anytype, alone: anytype, nodes: []const
+ /// Plain Newton once more from zero with the one lane of `alone`, which failed on every rung; it may now stop where rounding alone is left (DECISIONS SC18): last,
+ /// so that no lane that has a point gets another. Returns whether it converged.
+ fn startLast(gpa: Allocator, context: anytype, alone: anytype) Allocator.Error!bool {
+-    @memset(alone.x, 0);
++    begin(alone);
+     alone.state.restart(0, alone.ladder.lastStart(0));
+     assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+     while (alone.state.running()) try alone.iterate(gpa, context);
+diff --git a/src/operating_point/root.zig b/src/operating_point/root.zig
+index b2df1aef..39d28b49 100644
+--- a/src/operating_point/root.zig
++++ b/src/operating_point/root.zig
+@@ -139,6 +139,9 @@ pub const Initialiser = enum { none, continuation, wave_order };
+ /// How a lane's point was reached, or what kept it from one (`solver.nonlinear.continuation`).
+ pub const Record = continuation.Record;
+ 
++/// The share of a point's volts, from the lowest to the highest, that a node may stand from its nodeset without a word.
++const forsaken_share = 0.25;
++
+ /// What P4's pass did on a batch (`waves.zig`).
+ pub const Census = waves.Census;
+ 
+@@ -387,7 +390,7 @@ pub fn Batch(comptime T: type) type {
+             batch.stands = constant;
+             batch.state.fail(batch.numeric.singular());
+             // Without a DC path no rung has an equation for a node either: the lane goes where time finds one (DECISIONS C17).
+-            for (batch.numeric.singular(), batch.ladder.phases, batch.ladder.records) |fails, phase, *kept| if (fails and (phase == .plain or phase == .cold) and batch.anchors.items.len == 0) {
++            for (batch.numeric.singular(), batch.ladder.phases, batch.ladder.records) |fails, phase, *kept| if (fails and (phase == .held or phase == .plain or phase == .cold) and batch.anchors.items.len == 0) {
+                 const nodes = try adrift.of(gpa, context.circuit, context.pool, site, null);
+                 defer gpa.free(nodes);
+                 kept.adrift = nodes.len > 0;
+@@ -419,7 +422,8 @@ pub fn Batch(comptime T: type) type {
+             } else if (context.initialiser == .wave_order) {
+                 try batch.startWaves(gpa, context);
+             }
+-            const iterations_max = batch.ladder.options.iterationsMax() + batch.ladder.options.itl4;
++            // A climb with its nodesets may have one without behind it.
++            const iterations_max = (1 + @as(u64, @intFromBool(batch.holds.len > 0))) * batch.ladder.options.iterationsMax() + batch.ladder.options.itl4;
+             var iteration: u64 = 0;
+             while (batch.state.running()) : (iteration += 1) {
+                 assert(iteration < iterations_max);
+@@ -431,6 +435,7 @@ pub fn Batch(comptime T: type) type {
+             };
+             try late.climb(T, gpa, context, batch);
+             batch.nameSmallPivots(context);
++            batch.nameForsaken(context);
+             assert(!batch.state.running());
+         }
+ 
+@@ -503,6 +508,23 @@ pub fn Batch(comptime T: type) type {
+             }
+         }
+ 
++        /// Notes in every lane's record the first node whose nodeset its point does not keep: it stands over a quarter of all the point's volts from there,
++        /// so that a guess that was only near is not told. Costs nothing where nobody gave a nodeset.
++        fn nameForsaken(batch: *Self, context: Context(T)) void {
++            const lanes = batch.lane_count;
++            const holds = batch.holds;
++            for (batch.ladder.records, batch.state.verdicts, 0..) |*record, verdict, lane| if (verdict == .converged and std.mem.findScalar(u32, holds.lanes[0..holds.len], @intCast(lane)) != null) {
++                var ends = [2]f64{ 0, 0 };
++                for (0..context.circuit.nodeCount()) |node| {
++                    const volts = batch.x[laneIndex(node, lane, lanes)];
++                    ends = .{ @min(ends[0], volts), @max(ends[1], volts) };
++                }
++                for (holds.rows[0..holds.len], holds.lanes[0..holds.len], holds.volts[0..holds.len]) |row, of, volts| {
++                    if (of == lane and @abs(batch.x[laneIndex(row, lane, lanes)] - volts) > forsaken_share * (ends[1] - ends[0])) record.forsaken = @min(record.forsaken, row);
++                }
++            };
++        }
++
+         /// Iterates every lane from the converged point of the single-lane
+         /// batch `nominal` on its last factor, one factor value feeding
+         /// every lane (`sparse_lu.solveShared`): the chord iteration B4's
+diff --git a/src/operating_point/unwired.zig b/src/operating_point/unwired.zig
+index e98d949c..83b14ba8 100644
+--- a/src/operating_point/unwired.zig
++++ b/src/operating_point/unwired.zig
+@@ -19,8 +19,8 @@ const NodeId = core.circuit.NodeId;
+ /// A resistor of 1 kilohm or less is a wire.
+ const wire_siemens = 1e-3;
+ 
+-/// Writes into `x` (the unknowns, then ground) where the circuit without its wires comes to rest from zero volts, its sources at `volts` and its instance fields
+-/// those of `own`. False, with `x` as it was, where it comes to none or less than a third of the nodes would go. Errors: `OutOfMemory`. Asserts one lane.
++/// Writes into `x` (the unknowns, then ground) where the circuit without its wires comes to rest from the volts there, its sources at `volts` and its instance
++/// fields those of `own`. False, with `x` as it was, where it comes to none or less than a third of the nodes would go. Errors: `OutOfMemory`. Asserts one lane.
+ pub fn start(comptime T: type, gpa: Allocator, context: anytype, own: *const assembly.Stage, volts: []const f64, x: []f64) Allocator.Error!bool {
+     assert(own.lane_count == 1);
+     const whole = context.circuit;
+@@ -46,6 +46,9 @@ pub fn start(comptime T: type, gpa: Allocator, context: anytype, own: *const ass
+     const near = try gpa.alloc(f64, circuit.unknown_count + 1);
+     defer gpa.free(near);
+     @memset(near, 0);
++    for (x[0..whole.nodeCount()], node_of) |begins, net| if (begins != 0 and net != .none) {
++        near[net.index()] = begins;
++    };
+     const alone = .{ .circuit = circuit, .layout = layout, .accuracy = context.accuracy, .pool = context.pool, .width = context.width, .site = context.site };
+     if (!try late.settle(T, gpa, alone, &stage, volts, near, .{ .nodes = nodes, .of = island_of, .always = true }, .as_a_start)) return false;
+     quotient.spread(near, x);
+diff --git a/src/run/root.zig b/src/run/root.zig
+index 0c3ed7b3..a7df78db 100644
+--- a/src/run/root.zig
++++ b/src/run/root.zig
+@@ -143,6 +143,8 @@ pub const Report = struct {
+     /// The cells of the first operating point that has some between two states: Newton's point is
+     /// right and time would not hold it, so a transient falls either way (DECISIONS C15).
+     undecided: solver.nonlinear.undecided.Undecided,
++    /// The first node of a nodeset that the operating point does not keep, or null: the circuit has no such state, or none was found (DECISIONS C22).
++    forsaken: ?core.UnknownId = null,
+     /// The times of the events each transient query settled.
+     events: [][]const f64,
+     /// The point of its converged steps each transient published
+@@ -656,6 +658,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
+         .held_refused = folding.asTold(folded, if (spine.topology.*) |*topology| topology.held_refused else null),
+         .adrift = try operating_point.adrift.told(arena, told.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }, spine.rows.items(.continuation), spine.structurally_singular),
+         .undecided = for (spine.rows.items(.continuation)) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
++        .forsaken = for (spine.rows.items(.continuation)) |record| (if (record.forsaken != std.math.maxInt(u32)) break folding.asTold(folded, .from(record.forsaken))) else null,
+         .events = try arena.alloc([]const f64, query_count),
+         .published = try arena.alloc(?publishing.Published, query_count),
+         .plans = try arena.alloc(?plan.Plan, query_count),
+diff --git a/src/solver/nonlinear/continuation.zig b/src/solver/nonlinear/continuation.zig
+index a9d8bff7..7463a8e2 100644
+--- a/src/solver/nonlinear/continuation.zig
++++ b/src/solver/nonlinear/continuation.zig
+@@ -16,6 +16,10 @@
+ //! ladder), each solve at most `itl2`; and last a solve from where the
+ //! caller let the circuit settle in time (ngspice's `OPtran`), by itself
+ //! too. A step count of 0 skips its rung.
++//! Gmin stepping draws a node that has a nodeset to its volts and not to ground, by the same diagonal: a cell comes down on its side, and a nodeset against
++//! the circuit gives way where the diagonal falls under what drives its node (ngspice holds them in the first rung alone, whose 1 mS drowns every cell, and
++//! forgets them). The rungs behind it hold them as plain Newton does, and the solve that ends such a climb is run once more without them. Where no rung ends
++//! with them, the lane climbs again as if it had none.
+ //! A lane that starts near its answer (P4's start) has `itl4` iterations to
+ //! reach it before it climbs from zero as above.
+ //! A lane that converged may climb again for a sweep's next point: warm,
+@@ -32,7 +36,7 @@
+ //! nodesets force one more iteration), read at ngspice 45.2; ESpice `main`
+ //! `src/analysis/dc/op_ladder.zig` and `src/solver/converger.zig` at
+ //! 9578555 (a held solve, the restart point of both stepping rungs)
+-//! (docs/PROVENANCE.md); docs/DECISIONS.md C1 to C11.
++//! (docs/PROVENANCE.md); docs/DECISIONS.md C1 to C11, C22.
+ //!
+ //! Contents:
+ //! - `pub const Rung`, from `rungs.zig` with the next two: plain Newton, gmin stepping, the devices' own, source stepping, a transient.
+@@ -90,6 +94,8 @@ pub const Ladder = struct {
+     scale: []f64,
+     /// Whether each lane's solve holds its nodesets.
+     held: []bool,
++    /// Whether each lane has nodesets that its climb heeds: held, let go, or what its diagonal draws to.
++    given: []bool,
+     /// The `gmin` each lane's solve has its devices read, in siemens; 0 for
+     /// their cards' own. The caller sets the cards.
+     device_gmin: []f64,
+@@ -122,7 +128,7 @@ pub const Ladder = struct {
+         errdefer gpa.free(phases);
+         const floats = try gpa.alloc(f64, (5 + @as(usize, unknown_count)) * lane_count);
+         errdefer gpa.free(floats);
+-        const flags = try gpa.alloc(bool, 2 * @as(usize, lane_count));
++        const flags = try gpa.alloc(bool, 3 * @as(usize, lane_count));
+         errdefer gpa.free(flags);
+         const taken = try gpa.alloc(u32, lane_count);
+         errdefer gpa.free(taken);
+@@ -145,7 +151,8 @@ pub const Ladder = struct {
+             .device_gmin = floats[4 * lanes ..][0..lanes],
+             .saved = floats[5 * lanes ..],
+             .held = flags[0..lanes],
+-            .moved = flags[lanes..],
++            .moved = flags[lanes..][0..lanes],
++            .given = flags[2 * lanes ..],
+             .rungs = taken,
+             .records = records,
+             .loading_lanes = 0,
+@@ -166,13 +173,14 @@ pub const Ladder = struct {
+         ladder.* = undefined;
+     }
+ 
+-    /// Makes `lane`'s plain Newton hold its nodesets until it first passes.
++    /// Makes `lane`'s plain Newton hold its nodesets until it first passes, and every rung behind it to the end of the climb.
+     /// Call it before the first iteration, once per lane that has nodesets.
+     /// Asserts that the lane has not started.
+     pub fn hold(ladder: *Ladder, lane: usize) void {
+-        assert(ladder.phases[lane] == .plain);
++        assert(ladder.phases[lane] == .plain or ladder.phases[lane] == .cold);
+         assert(!ladder.held[lane]);
+         ladder.phases[lane] = .held;
++        ladder.given[lane] = true;
+         ladder.held[lane] = true;
+         ladder.loading_lanes += 1;
+     }
+@@ -250,6 +258,7 @@ pub const Ladder = struct {
+         assert(ladder.unknown_count == other.unknown_count);
+         assert(!other.loads(other_lane) and !ladder.loads(lane));
+         ladder.phases[lane] = other.phases[other_lane];
++        ladder.given[lane] = other.given[other_lane];
+         ladder.records[lane] = other.records[other_lane];
+         for (0..ladder.unknown_count) |unknown| {
+             ladder.saved[laneIndex(unknown, lane, ladder.lane_count)] = other.saved[laneIndex(unknown, other_lane, other.lane_count)];
+@@ -272,6 +281,8 @@ pub const Ladder = struct {
+         ladder.step[lane] = ladder.options.gminfactor;
+         ladder.good[lane] = rungs.dynamic_gmin_start;
+         ladder.device_gmin[lane] = rungs.dynamic_gmin_start / ladder.options.gminfactor;
++        ladder.held[lane] = ladder.given[lane];
++        ladder.loading_lanes += @intFromBool(ladder.held[lane]);
+         return ladder.options.itl2;
+     }
+ 
+@@ -393,15 +404,20 @@ pub const Ladder = struct {
+         assert(ladder.scale[lane] >= 0 and ladder.scale[lane] <= 1);
+         switch (ladder.phases[lane]) {
+             .held => {
+-                // INITFIX passed: release the nodesets; ngspice's `ipass` forces one more iteration.
+-                ladder.held[lane] = false;
+                 if (converged and iterations < options.itl1) {
++                    // INITFIX passed: release the nodesets; ngspice's `ipass` forces one more iteration.
++                    ladder.held[lane] = false;
+                     ladder.phases[lane] = .plain;
+                     return .keep;
+                 }
+-                return ladder.startGmin(lane);
++                return if (ladder.records[lane].adrift) ladder.finish(lane, null) else ladder.startGmin(lane);
+             },
+             .plain, .cold => return if (converged) ladder.finish(lane, .plain) else if (ladder.records[lane].adrift) ladder.finish(lane, null) else ladder.startGmin(lane),
++            // The solve behind a climb that held its nodesets, without them.
++            .device_gmin_final, .source_fixed, .source_dynamic => if (!converged and ladder.given[lane] and !ladder.held[lane]) return ladder.finish(lane, null),
++            else => {},
++        }
++        switch (ladder.phases[lane]) {
+             .warm => {
+                 if (converged) return ladder.finish(lane, .plain);
+                 ladder.phases[lane] = .cold;
+@@ -451,7 +467,7 @@ pub const Ladder = struct {
+                 ladder.scale[lane] = taken / @as(f64, @floatFromInt(options.srcsteps));
+                 return .keep;
+             },
+-            .waiting, .converged, .failed => unreachable,
++            .held, .plain, .cold, .waiting, .converged, .failed => unreachable,
+         }
+     }
+ 
+@@ -517,8 +533,9 @@ pub const Ladder = struct {
+     /// Gmin stepping as `gminsteps` chooses, or source stepping when it is 0.
+     fn startGmin(ladder: *Ladder, lane: usize) Start {
+         const options = ladder.options;
+-        assert(ladder.phases[lane] == .plain or ladder.phases[lane] == .held or ladder.phases[lane] == .cold);
+-        assert(ladder.diagonal[lane] == 0);
++        ladder.diagonal[lane] = 0;
++        ladder.scale[lane] = 1;
++        ladder.held[lane] = false;
+         switch (options.gminsteps) {
+             0 => return ladder.startSource(lane),
+             1 => {
+@@ -557,6 +574,7 @@ pub const Ladder = struct {
+         assert(ladder.phases[lane] != .failed);
+         ladder.diagonal[lane] = 0;
+         ladder.scale[lane] = 0;
++        ladder.held[lane] = ladder.given[lane];
+         ladder.good[lane] = 0;
+         ladder.rungs[lane] = 0;
+         switch (ladder.options.srcsteps) {
+@@ -586,15 +604,21 @@ pub const Ladder = struct {
+         return .keep;
+     }
+ 
+-    /// Ends `lane`'s climb: converged on `rung`, or failed when it is null.
++    /// Ends `lane`'s climb: converged on `rung`, or failed when it is null. One that still holds its nodesets has them let go and solves once more; one that
++    /// failed with them climbs without.
+     fn finish(ladder: *Ladder, lane: usize, rung: ?Rung) Start {
+         assert(ladder.phases[lane] != .converged);
+         assert(ladder.records[lane].converged_on == null);
++        const holds = ladder.held[lane];
++        ladder.held[lane] = false;
++        if (rung != null and holds) return .keep;
++        const heeds = ladder.given[lane];
++        ladder.given[lane] = false;
++        if (rung == null and heeds and !ladder.records[lane].adrift) return ladder.startGmin(lane);
+         ladder.phases[lane] = if (rung == null) .failed else .converged;
+         ladder.records[lane].converged_on = rung;
+         ladder.diagonal[lane] = 0;
+         ladder.scale[lane] = 1;
+-        ladder.held[lane] = false;
+         return .finish;
+     }
+ 
+@@ -910,6 +934,62 @@ test "a lane holds its nodesets until it first passes, then plain Newton goes on
+     try testing.expectEqual(@as(?Rung, null), ladder.records[0].converged_on);
+ }
+ 
++test "a rung behind gmin stepping holds the nodesets to its end, solves once more without them, and where that is in vain the lane climbs as if it had none" {
++    // Oracle: the rule by hand (DECISIONS C22) : lane 0 has nodesets, lane 1 none. Plain Newton fails, and gmin stepping, whose target is its first
++    // rung, on its last solve; one share is all of source stepping. The device rung is climbed alone, held from its beginning.
++    const gpa = testing.allocator;
++    var options: Options = .of(.{ .gmin = 1e-3, .srcsteps = 2 });
++    var ladder: Ladder = try .init(gpa, 2, 1, options);
++    defer ladder.deinit(gpa);
++    var state: newton.State = try .init(gpa, 2, options.itl1);
++    defer state.deinit(gpa);
++    ladder.hold(0);
++    const Ends = struct { verdicts: [2]newton.Verdict, held: bool, diagonal: f64 = 0, scale: f64 = 1, active: [2]bool = .{ true, false } };
++    const ends = [_]Ends{
++        .{ .verdicts = .{ .failed, .failed }, .held = false, .diagonal = 1e-3, .active = .{ true, true } },
++        .{ .verdicts = .{ .converged, .converged }, .held = false, .active = .{ true, true } },
++        // Lane 1 has its point; lane 0 goes on to its sources, held.
++        .{ .verdicts = .{ .failed, .converged }, .held = true, .scale = 0 },
++        .{ .verdicts = .{ .converged, .converged }, .held = true, .scale = 0.5 },
++        .{ .verdicts = .{ .converged, .converged }, .held = true },
++        // All of them: it lets go, in vain, and climbs once more without.
++        .{ .verdicts = .{ .converged, .converged }, .held = false },
++        .{ .verdicts = .{ .failed, .converged }, .held = false, .diagonal = 1e-3 },
++        .{ .verdicts = .{ .converged, .converged }, .held = false },
++        .{ .verdicts = .{ .converged, .converged }, .held = false, .active = .{ false, false } },
++    };
++    var x = [_]f64{ 0, 0 };
++    for (ends, 1..) |due, solve| {
++        errdefer std.debug.print("solve {d}\n", .{solve});
++        for (state.verdicts, due.verdicts) |*verdict, ended| verdict.* = ended;
++        _ = ladder.advance(&state, &x);
++        try testing.expectEqualSlices(bool, &.{ due.held, false }, ladder.held);
++        try testing.expectEqual(due.diagonal, ladder.diagonal[0]);
++        try testing.expectEqual(due.scale, ladder.scale[0]);
++        try testing.expectEqual(solve < 7, ladder.given[0]);
++        for (state.verdicts, due.active) |verdict, active| try testing.expectEqual(active, verdict == .active);
++        try testing.expectEqual(due.held or due.diagonal != 0 or due.scale != 1, ladder.loading());
++    }
++    for (ladder.records) |record| try testing.expectEqual(@as(?Rung, .gmin), record.converged_on);
++
++    options.device_gmin = true;
++    var alone: Ladder = try .init(gpa, 1, 1, options);
++    defer alone.deinit(gpa);
++    var one: newton.State = try .init(gpa, 1, options.itl1);
++    defer one.deinit(gpa);
++    alone.hold(0);
++    var y = [_]f64{0};
++    while (!alone.waits(0)) _ = end(&alone, &one, &y, .failed, 9, 1);
++    try testing.expect(!alone.loading());
++    one.restart(0, alone.startDeviceGmin(0));
++    for ([_]bool{ true, true, false }) |held| {
++        try testing.expectEqual(held, alone.held[0]);
++        try testing.expectEqual(held, alone.loading());
++        _ = end(&alone, &one, &y, .converged, 3, 1);
++    }
++    try testing.expectEqual(@as(?Rung, .device_gmin), alone.records[0].converged_on);
++}
++
+ test "the most iterations a lane can take is finite under every step count" {
+     // Oracle: the rules' own bounds (`Options.iterationsMax`'s comment); plain Newton
+     // alone is `itl1`, and every ladder adds to it.
+diff --git a/src/solver/nonlinear/homotopy.zig b/src/solver/nonlinear/homotopy.zig
+index a90105f3..c21bdd7c 100644
+--- a/src/solver/nonlinear/homotopy.zig
++++ b/src/solver/nonlinear/homotopy.zig
+@@ -4,10 +4,10 @@
+ //! `r` of the circuit as that lane's solve sees it out. A lane on a gmin rung
+ //! sees a conductance `g` from every node to ground (`J` gains `g` on the
+ //! node's diagonal, `r` gains `g x`: ngspice's `LoadGmin`, written on the
+-//! residual); a lane stepping its sources sees each at its share `s` (`r`
++//! residual), and one that has a nodeset from it to those volts; a lane stepping its sources sees each at its share `s` (`r`
+ //! gains `(1 - s) V` on the source's branch row, whose offset holds `-V`);
+ //! a lane holding its nodesets sees a `1e10` siemens conductance from each
+-//! held node to a source at its nodeset value (ngspice's `cktload.c`). A
++//! held node to a source at its nodeset value, at the share `s` too (ngspice's `cktload.c`). A
+ //! lane that loads nothing keeps its bytes. The work is per lane and per
+ //! node or source for the ladder's terms, and per nodeset for the holds,
+ //! whatever the circuit's size: no row is searched or cleared.
+@@ -26,6 +26,7 @@
+ //!     - `pub fn init(gpa: Allocator, capacity: u32) Allocator.Error!Holds`
+ //!     - `pub fn deinit(holds: *Holds, gpa: Allocator) void`
+ //!     - `pub fn append(holds: *Holds, row: u32, slot: u32, lane: u32, volts: f64) void`
++//!     - `pub fn alone(holds: Holds, gpa: Allocator, lane: usize) Allocator.Error!Holds`
+ //! - `pub const Planes = struct`: the planes one load writes and reads.
+ //! - `pub fn diagonalSlot(pattern: core.pattern.Pattern, row: u32) ?u32`
+ //! - `pub fn carriesCurrent(pattern: core.pattern.Pattern, voltage: []const bool, node: u32) bool`
+@@ -129,6 +130,15 @@ pub const Holds = struct {
+         holds.volts[holds.len] = volts;
+         holds.len += 1;
+     }
++
++    /// Those of `lane`, as a batch of that lane alone has them. Caller owns the result and must `deinit` it with `gpa`.
++    pub fn alone(holds: Holds, gpa: Allocator, lane: usize) Allocator.Error!Holds {
++        var own: Holds = try .init(gpa, holds.len);
++        for (holds.rows[0..holds.len], holds.slots[0..holds.len], holds.lanes[0..holds.len], holds.volts[0..holds.len]) |row, slot, of, volts| {
++            if (of == lane) own.append(row, slot, 0, volts);
++        }
++        return own;
++    }
+ };
+ 
+ /// The planes of one load, each with the lanes of an entry adjacent:
+@@ -213,10 +223,12 @@ pub fn load(targets: Targets, holds: Holds, ladder: *const Ladder, planes: Plane
+     }.group);
+     var held: u64 = 0;
+     for (holds.rows[0..holds.len], holds.slots[0..holds.len], holds.lanes[0..holds.len], holds.volts[0..holds.len]) |row, slot, lane, volts| {
+-        if (!ladder.held[lane]) continue;
+         const at_row = laneIndex(row, lane, lanes);
++        // The diagonal of gmin stepping draws such a node to its volts.
++        if (ladder.given[lane]) planes.residual[at_row] -= ladder.diagonal[lane] * ladder.scale[lane] * volts;
++        if (!ladder.held[lane]) continue;
+         planes.jacobian[laneIndex(slot, lane, lanes)] += hold_siemens;
+-        planes.residual[at_row] += hold_siemens * (planes.x[at_row] - volts);
++        planes.residual[at_row] += hold_siemens * (planes.x[at_row] - ladder.scale[lane] * volts);
+         held += 1;
+     }
+     var stepping: u64 = 0;
+diff --git a/src/solver/nonlinear/rungs.zig b/src/solver/nonlinear/rungs.zig
+index 98b9ecf7..6a78a4a1 100644
+--- a/src/solver/nonlinear/rungs.zig
++++ b/src/solver/nonlinear/rungs.zig
+@@ -52,6 +52,8 @@ pub const Record = struct {
+     /// The cells of the point that stand between two states (DECISIONS C15);
+     /// of a sweep its first point's.
+     undecided: Undecided = .{},
++    /// The first node of a nodeset that the point does not keep, or `maxInt` (DECISIONS C22); of a sweep its first point's.
++    forsaken: u32 = std.math.maxInt(u32),
+     /// The rung the lane converged on; null while it has not.
+     converged_on: ?Rung = null,
+     /// Newton iterations each rung took; a nodeset hold's are plain Newton's.
+diff --git a/tests/late_rungs.zig b/tests/late_rungs.zig
+index b9c05796..13f119c1 100644
+--- a/tests/late_rungs.zig
++++ b/tests/late_rungs.zig
+@@ -76,6 +76,61 @@ test "a BSIM4 circuit that only a late rung carries stands where ngspice has it,
+     }
+ }
+ 
++test "a latch stands on the side its nodesets name whatever rung finds its point, and a nodeset the circuit cannot keep gives way" {
++    // Oracle: by symmetry the two sides are one another's mirror, and each is the point that plain Newton gives from the same nodesets (ngspice's too,
++    // `tests/continuation.zig`); with none both halves are equal. The third node is an inverter's behind the latch, asked for against what drives it.
++    const gpa = testing.allocator;
++    const inverter = examples.exampleNamed("bsim4_inverter_000", "builtin");
++    var devices = [_]@TypeOf(inverter.devices[0]){ inverter.devices[0], inverter.devices[1], inverter.devices[0], inverter.devices[1], inverter.devices[0], inverter.devices[1] };
++    for (&devices, 0..) |*one, k| {
++        const is_n = std.mem.eql(u8, one.card, "bsim4_nch");
++        const ends = [_][2][]const u8{ .{ "q", "r" }, .{ "r", "q" }, .{ "z", "q" } };
++        one.terminals = switch (k / 2) {
++            inline 0...2 => |pair| if (is_n) &.{ ends[pair][0], ends[pair][1], "0", "0" } else &.{ ends[pair][0], ends[pair][1], "vdd", "vdd" },
++            else => unreachable,
++        };
++    }
++    var cell = inverter;
++    cell.supplies = &.{.{ .plus = "vdd", .minus = "0", .volts = 1.2 }};
++    cell.devices = &devices;
++    var circuit = try examples.build(gpa, cell);
++    defer circuit.deinit();
++    const nodeOf = struct {
++        fn of(of_circuit: *const Circuit, name: []const u8) core.circuit.NodeId {
++            for (0..of_circuit.nodeCount()) |node| if (std.mem.eql(u8, of_circuit.nodeName(.from(node)), name)) return .from(node);
++            unreachable;
++        }
++    }.of;
++    const q, const r, const z = .{ nodeOf(&circuit, "q"), nodeOf(&circuit, "r"), nodeOf(&circuit, "z") };
++    const points = [_]op.Params{
++        .{ .nodesets = &.{ .{ .node = q, .volts = 1.2 }, .{ .node = r, .volts = 0 } } },
++        .{ .nodesets = &.{ .{ .node = q, .volts = 0 }, .{ .node = r, .volts = 1.2 }, .{ .node = z, .volts = 0 } } },
++        .{},
++    };
++    var fixed = short(5, 50, 6);
++    fixed.srcsteps = 0;
++    var raised = short(5, 50, 0);
++    raised.srcsteps = 1;
++    var shares = raised;
++    shares.srcsteps = 10;
++    for ([_]core.Accuracy{ .{}, short(5, 50, 1), fixed, raised, shares, short(3, 2, 0) }, [_]continuation.Rung{ .plain, .gmin, .gmin, .source, .source, .transient }) |accuracy, rung| {
++        var arena: std.heap.ArenaAllocator = .init(gpa);
++        defer arena.deinit();
++        const report = try solve(gpa, arena.allocator(), 1, &circuit, accuracy, &points, .w1);
++        errdefer for (report.results, report.continuation) |result, record| std.debug.print("{t}: {any} by {any}\n", .{ rung, result.data, record.converged_on });
++        for (report.continuation) |record| try testing.expectEqual(rung, record.converged_on);
++        const high, const low = .{ report.results[0].data[q.index()], report.results[0].data[r.index()] };
++        try testing.expectApproxEqAbs(1.2, high, 0.01);
++        try testing.expectApproxEqAbs(0, low, 0.01);
++        try testing.expectApproxEqAbs(high, report.results[1].data[r.index()], 1.2e-3);
++        try testing.expectApproxEqAbs(low, report.results[1].data[q.index()], 1.2e-3);
++        try testing.expectApproxEqAbs(report.results[2].data[q.index()], report.results[2].data[r.index()], 1.2e-3);
++        try testing.expectApproxEqAbs(1.2, report.results[1].data[z.index()], 0.01);
++        try testing.expectEqual(z.index(), report.forsaken.?.index());
++        try testing.expectEqual(1, report.undecided.cells);
++    }
++}
++
+ test "lanes that take the late rungs beside lanes that do not each equal their run alone, bitwise" {
+     // Oracle: each point of a sweep of an inverter's input by itself at width 1. The sweep
+     // must hold a lane of plain Newton, one of each late rung.

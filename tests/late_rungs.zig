@@ -113,7 +113,7 @@ test "a latch stands on the side its nodesets name whatever rung finds its point
     raised.srcsteps = 1;
     var shares = raised;
     shares.srcsteps = 10;
-    for ([_]core.Accuracy{ .{}, short(5, 50, 1), fixed, raised, shares, short(3, 2, 0) }, [_]continuation.Rung{ .plain, .gmin, .gmin, .source, .source, .transient }) |accuracy, rung| {
+    for ([_]core.Accuracy{ .{}, short(5, 50, 1), fixed, raised, shares, short(3, 50, 0) }, [_]continuation.Rung{ .plain, .gmin, .gmin, .source, .source, .transient }) |accuracy, rung| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         const report = try solve(gpa, arena.allocator(), 1, &circuit, accuracy, &points, .w1);

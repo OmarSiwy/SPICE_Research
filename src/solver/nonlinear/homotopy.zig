@@ -7,7 +7,7 @@
 //! residual); a lane stepping its sources sees each at its share `s` (`r`
 //! gains `(1 - s) V` on the source's branch row, whose offset holds `-V`);
 //! a lane holding its nodesets sees a `1e10` siemens conductance from each
-//! held node to a source at its nodeset value, at the share `s` too (ngspice's `cktload.c`). A
+//! held node to a source at its nodeset value (ngspice's `cktload.c`). A
 //! lane that loads nothing keeps its bytes. The work is per lane and per
 //! node or source for the ladder's terms, and per nodeset for the holds,
 //! whatever the circuit's size: no row is searched or cleared.
@@ -26,7 +26,6 @@
 //!     - `pub fn init(gpa: Allocator, capacity: u32) Allocator.Error!Holds`
 //!     - `pub fn deinit(holds: *Holds, gpa: Allocator) void`
 //!     - `pub fn append(holds: *Holds, row: u32, slot: u32, lane: u32, volts: f64) void`
-//!     - `pub fn alone(holds: Holds, gpa: Allocator, lane: usize) Allocator.Error!Holds`
 //! - `pub const Planes = struct`: the planes one load writes and reads.
 //! - `pub fn diagonalSlot(pattern: core.pattern.Pattern, row: u32) ?u32`
 //! - `pub fn carriesCurrent(pattern: core.pattern.Pattern, voltage: []const bool, node: u32) bool`
@@ -130,15 +129,6 @@ pub const Holds = struct {
         holds.volts[holds.len] = volts;
         holds.len += 1;
     }
-
-    /// Those of `lane`, as a batch of that lane alone has them. Caller owns the result and must `deinit` it with `gpa`.
-    pub fn alone(holds: Holds, gpa: Allocator, lane: usize) Allocator.Error!Holds {
-        var own: Holds = try .init(gpa, holds.len);
-        for (holds.rows[0..holds.len], holds.slots[0..holds.len], holds.lanes[0..holds.len], holds.volts[0..holds.len]) |row, slot, of, volts| {
-            if (of == lane) own.append(row, slot, 0, volts);
-        }
-        return own;
-    }
 };
 
 /// The planes of one load, each with the lanes of an entry adjacent:
@@ -226,7 +216,7 @@ pub fn load(targets: Targets, holds: Holds, ladder: *const Ladder, planes: Plane
         if (!ladder.held[lane]) continue;
         const at_row = laneIndex(row, lane, lanes);
         planes.jacobian[laneIndex(slot, lane, lanes)] += hold_siemens;
-        planes.residual[at_row] += hold_siemens * (planes.x[at_row] - ladder.scale[lane] * volts);
+        planes.residual[at_row] += hold_siemens * (planes.x[at_row] - volts);
         held += 1;
     }
     var stepping: u64 = 0;

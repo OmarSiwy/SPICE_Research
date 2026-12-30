@@ -7,7 +7,7 @@
 //! device's limiting and ngspice's acceptance, nodesets held until it first
 //! passes and then released; a lane plain Newton does not settle within
 //! `itl1` climbs the ladder (gmin stepping, then source stepping) on its
-//! own, and the last rungs alone (`late.zig`). Each lane is solved on its own, so its bytes equal its run alone.
+//! own, and the last rungs alone (`late.zig`), and is then turned to the sides its nodesets name (`heeded.zig`). Each lane is solved on its own, so its bytes equal its run alone.
 //! With the wave-order start (P4, registered item 7) Newton starts from
 //! the point its pass gives (`waves.zig`), under the same acceptance; a
 //! lane that start does not bring home within `itl4` climbs from zero.
@@ -139,9 +139,6 @@ pub const Initialiser = enum { none, continuation, wave_order };
 /// How a lane's point was reached, or what kept it from one (`solver.nonlinear.continuation`).
 pub const Record = continuation.Record;
 
-/// The share of a point's volts, from the lowest to the highest, that a node may stand from its nodeset without a word.
-const forsaken_share = 0.25;
-
 /// What P4's pass did on a batch (`waves.zig`).
 pub const Census = waves.Census;
 
@@ -208,6 +205,8 @@ pub fn Batch(comptime T: type) type {
         stands: bool = false,
         /// Whether every voltage stood still in the iteration before (`acceptRounding`).
         stood: bool = false,
+        /// The most that a voltage moves in one iteration, in volts: bounded only where nodesets are heeded (`heeded.zig`), for BSIM-CMG and PSP103 limit nothing.
+        volts_most: f64 = std.math.inf(f64),
         /// Where a rung's terms land on the pattern.
         targets: homotopy.Targets,
         /// Every lane's held nodesets.
@@ -390,7 +389,7 @@ pub fn Batch(comptime T: type) type {
             batch.stands = constant;
             batch.state.fail(batch.numeric.singular());
             // Without a DC path no rung has an equation for a node either: the lane goes where time finds one (DECISIONS C17).
-            for (batch.numeric.singular(), batch.ladder.phases, batch.ladder.records) |fails, phase, *kept| if (fails and (phase == .held or phase == .plain or phase == .cold) and batch.anchors.items.len == 0) {
+            for (batch.numeric.singular(), batch.ladder.phases, batch.ladder.records) |fails, phase, *kept| if (fails and (phase == .plain or phase == .cold) and batch.anchors.items.len == 0) {
                 const nodes = try adrift.of(gpa, context.circuit, context.pool, site, null);
                 defer gpa.free(nodes);
                 kept.adrift = nodes.len > 0;
@@ -405,6 +404,7 @@ pub fn Batch(comptime T: type) type {
             const iterating: u64 = std.mem.countScalar(newton.Verdict, batch.state.verdicts, .active);
             assembly.limitedLanes(context.circuit, context.layout, &batch.stage, batch.state.limited);
             if (batch.ladder.isLast(0)) try batch.acceptRounding(gpa, context);
+            if (batch.volts_most != std.math.inf(f64)) newton.bound(batch.step, context.system.voltage, batch.volts_most);
             newton.accept(&batch.state, unknowns, batch.step, context.system.voltage, optionsOf(context), context.pool, context.width);
             try batch.refuseUnbalanced(gpa, context);
             if (batch.ladder.advance(&batch.state, unknowns)) batch.reseed(context);
@@ -422,8 +422,7 @@ pub fn Batch(comptime T: type) type {
             } else if (context.initialiser == .wave_order) {
                 try batch.startWaves(gpa, context);
             }
-            // A climb with its nodesets may have one without behind it.
-            const iterations_max = (1 + @as(u64, @intFromBool(batch.holds.len > 0))) * batch.ladder.options.iterationsMax() + batch.ladder.options.itl4;
+            const iterations_max = batch.ladder.options.iterationsMax() + batch.ladder.options.itl4;
             var iteration: u64 = 0;
             while (batch.state.running()) : (iteration += 1) {
                 assert(iteration < iterations_max);
@@ -434,8 +433,8 @@ pub fn Batch(comptime T: type) type {
                 if (verdict == .converged) try batch.judge(gpa, context, lane);
             };
             try late.climb(T, gpa, context, batch);
+            try @import("heeded.zig").turn(T, gpa, context, batch);
             batch.nameSmallPivots(context);
-            batch.nameForsaken(context);
             assert(!batch.state.running());
         }
 
@@ -506,23 +505,6 @@ pub fn Batch(comptime T: type) type {
             for (batch.ladder.records, 0..) |*record, lane| {
                 record.small_pivot = batch.numeric.smallPivot(context.linear, lane) orelse record.small_pivot;
             }
-        }
-
-        /// Notes in every lane's record the first node whose nodeset its point does not keep: it stands over a quarter of all the point's volts from there,
-        /// so that a guess that was only near is not told. Costs nothing where nobody gave a nodeset.
-        fn nameForsaken(batch: *Self, context: Context(T)) void {
-            const lanes = batch.lane_count;
-            const holds = batch.holds;
-            for (batch.ladder.records, batch.state.verdicts, 0..) |*record, verdict, lane| if (verdict == .converged and std.mem.findScalar(u32, holds.lanes[0..holds.len], @intCast(lane)) != null) {
-                var ends = [2]f64{ 0, 0 };
-                for (0..context.circuit.nodeCount()) |node| {
-                    const volts = batch.x[laneIndex(node, lane, lanes)];
-                    ends = .{ @min(ends[0], volts), @max(ends[1], volts) };
-                }
-                for (holds.rows[0..holds.len], holds.lanes[0..holds.len], holds.volts[0..holds.len]) |row, of, volts| {
-                    if (of == lane and @abs(batch.x[laneIndex(row, lane, lanes)] - volts) > forsaken_share * (ends[1] - ends[0])) record.forsaken = @min(record.forsaken, row);
-                }
-            };
         }
 
         /// Iterates every lane from the converged point of the single-lane
