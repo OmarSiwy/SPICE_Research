@@ -40,7 +40,7 @@
 //! - `pub const Error`: why a DC graph has no waves.
 //! - `pub const Waves = struct`: the components and their waves.
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern, dc: []const bool) (Allocator.Error || Error)!Waves`
-//!     - `pub fn largestOf(waves: Waves, gpa: Allocator, pattern: Pattern, dc: []const bool) Allocator.Error!u32`
+//!     - `pub fn holdsTogether(waves: Waves, gpa: Allocator, pattern: Pattern, kept: anytype) Allocator.Error!bool`
 //!     - `pub fn deinit(waves: *Waves, gpa: Allocator) void`
 //!     - `pub fn waveCount(waves: Waves) u32`, `pub fn blocksOf(waves: Waves, wave: u32) [2]u32`
 //!     - `pub fn unknownsOf(waves: Waves, block: u32) []const u32`, `pub fn rowsOf(waves: Waves, block: u32) []const u32`
@@ -120,33 +120,74 @@ pub const Waves = struct {
         return levelled(gpa, blocks, column_starts, matched_rows, row_of_unknown[0..n]);
     }
 
-    /// The unknowns of the largest block that would be left were the slots of `dc` alone kept, by the matching of
-    /// `waves`: a third of the work of `init`, which finds its own matching and is the one to ask.
-    /// Asserts the pattern of `waves` and one flag per slot.
-    pub fn largestOf(waves: Waves, gpa: Allocator, pattern: Pattern, dc: []const bool) Allocator.Error!u32 {
+    /// Whether over half of the largest block's unknowns would still hang on one another were the slots that `kept.has` refuses left out, by the
+    /// matching of `waves`: asked before a new order is made, for it reads that block alone and each of its slots once. Tarjan's search, which ends
+    /// where it finds such a component. Asserts the pattern of `waves`.
+    pub fn holdsTogether(waves: Waves, gpa: Allocator, pattern: Pattern, kept: anytype) Allocator.Error!bool {
         const n: usize = pattern.unknownCount();
         assert(waves.unknowns.len == n);
-        assert(dc.len == pattern.slotCount());
-        const memory = try gpa.alloc(u32, 2 * n + 1 + dc.len);
+        const block: u32 = for (0..waves.read.len) |index| {
+            if (waves.block_starts[index + 1] - waves.block_starts[index] == waves.largest) break @intCast(index);
+        } else unreachable;
+        const members = waves.unknownsOf(block);
+        const none = std.math.maxInt(u32);
+        const memory = try gpa.alloc(u32, n + 5 * members.len);
         defer gpa.free(memory);
-        const unknown_of_row = memory[0..n];
-        for (waves.rows, waves.unknowns) |row, unknown| unknown_of_row[row] = unknown;
-        const starts = memory[n..][0 .. n + 1];
-        const readers = memory[2 * n + 1 ..];
-        var at: u32 = 0;
-        for (0..n) |column| {
-            starts[column] = at;
-            for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-                readers[at] = unknown_of_row[pattern.row_of[slot].index()];
-                at += @intFromBool(dc[slot]);
+        // Per row the member it is matched to; per member its number and the lowest it reaches, the open path, the search and its next slots.
+        const member_of = memory[0..n];
+        @memset(member_of, none);
+        for (waves.rowsOf(block), 0..) |row, member| member_of[row] = @intCast(member);
+        const number = memory[n..][0..members.len];
+        const low = memory[n + members.len ..][0..members.len];
+        const path = memory[n + 2 * members.len ..][0..members.len];
+        const search = memory[n + 3 * members.len ..][0..members.len];
+        const next = memory[n + 4 * members.len ..][0..members.len];
+        @memset(number, none);
+        var found: u32 = 0;
+        var open: u32 = 0;
+        for (0..members.len) |first| {
+            if (number[first] != none) continue;
+            var depth: u32 = 1;
+            search[0] = @intCast(first);
+            next[first] = none;
+            while (depth > 0) {
+                const at = search[depth - 1];
+                if (next[at] == none) {
+                    number[at] = found;
+                    low[at] = found;
+                    found += 1;
+                    path[open] = at;
+                    open += 1;
+                    next[at] = pattern.column_starts[members[at]];
+                }
+                const deeper: u32 = while (next[at] < pattern.column_starts[members[at] + 1]) {
+                    const slot = next[at];
+                    next[at] += 1;
+                    const to = member_of[pattern.row_of[slot].index()];
+                    if (to == none or to == at or !kept.has(slot)) continue;
+                    if (number[to] == none) break to;
+                    // One in a component that is closed has the highest number of all.
+                    low[at] = @min(low[at], low[to]);
+                } else none;
+                if (deeper != none) {
+                    next[deeper] = none;
+                    search[depth] = deeper;
+                    depth += 1;
+                    continue;
+                }
+                depth -= 1;
+                if (depth > 0) low[search[depth - 1]] = @min(low[search[depth - 1]], low[at]);
+                if (low[at] != number[at]) continue;
+                const top = open;
+                while (true) {
+                    open -= 1;
+                    low[path[open]] = none;
+                    if (path[open] == at) break;
+                }
+                if (2 * @as(u64, top - open) > members.len) return true;
             }
         }
-        starts[n] = at;
-        var blocks = try core.classes.stronglyConnected(gpa, .{ .column_starts = starts, .row_of = @ptrCast(readers[0..at]) });
-        defer blocks.deinit(gpa);
-        var largest: u32 = 0;
-        for (blocks.starts[0..blocks.count()], blocks.starts[1..]) |first, end| largest = @max(largest, end - first);
-        return largest;
+        return false;
     }
 
     /// Frees the arrays with the `gpa` that made them.

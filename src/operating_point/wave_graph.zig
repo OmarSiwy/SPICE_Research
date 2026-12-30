@@ -40,6 +40,7 @@ const solver = @import("solver");
 const device = @import("device");
 const assembly = @import("assembly");
 const Supplies = @import("supplies.zig").Supplies;
+const ties = @import("ties.zig");
 const Waves = solver.nonlinear.wave_order.Waves;
 const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
@@ -60,6 +61,8 @@ pub const Graph = struct {
     /// Nodes a supply net holds, and blocks left to ordinary Newton.
     torn: u32,
     left: u32,
+    /// What became of the ties that gates' own currents make (`ties.zig`).
+    order: ties.Order,
     /// Row `r` of a solved block is touched by instances `touching[row_starts[r] .. row_starts[r + 1]]`
     /// (those with a current term there live at a probe), each `batch << 32 | instance`,
     /// and reads slots `row_slots[slot_starts[r] .. slot_starts[r + 1]]`, each at column
@@ -133,7 +136,7 @@ pub const Graph = struct {
             },
         };
         errdefer waves.deinit(gpa);
-        if (waves.largest > block_max) try untie(T, gpa, pass, &waves, dc, live);
+        const order: ties.Order = if (pass.unties and waves.largest > block_max) try ties.untie(gpa, pass, &waves, dc, live) else .tied;
         if (waves.largest > block_max and 2 * @as(usize, waves.largest) > n) {
             waves.deinit(gpa);
             supplies.deinit(gpa);
@@ -143,6 +146,7 @@ pub const Graph = struct {
         graph.waves = waves;
         graph.supplies = supplies;
         graph.torn = 0;
+        graph.order = order;
         graph.left = 0;
         graph.solved = try gpa.alloc(bool, waves.read.len);
         errdefer gpa.free(graph.solved);
@@ -315,9 +319,6 @@ pub const Graph = struct {
 /// What `classify` hashes before each row: no batch index looks like it.
 const row_mark: u64 = std.math.maxInt(u64);
 
-/// A gate draws at most this share of its transistor's current: 1e-7 for ASAP7's FinFETs, 4e-4 for a planar transistor under 1.8 nm of oxide.
-const leak_max = 2e-3;
-
 /// What the pass reads and writes of one lane batch on technique `T`: the
 /// stage and planes are the batch's own, `volts` every source's value per
 /// lane, `x` its iterate (one entry per unknown, then ground), and the
@@ -338,6 +339,10 @@ pub fn Pass(comptime T: type) type {
         /// Per lane, whether it holds an instance field apart from the
         /// circuit's, so that the graph's classes do not speak for it.
         own_fields: []const bool,
+        /// Whether a component too large may be cut at the ties that gates' own currents make.
+        unties: bool,
+        /// The nodes that the batch the graph is for names volts for.
+        names: ties.Names,
     };
 }
 
@@ -377,82 +382,6 @@ fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, 
         for (pass.system.currents.iteration.terms, live) |term, *flag| flag.* = flag.* or pass.stage.cells[term.cell] != 0;
         supplies.release(pass.system.conductance.pattern, pass.planes.jacobian);
     }
-}
-
-/// The waves without the ties that a gate's own current makes, in place of `waves` where the largest component is then at most half: a gate that
-/// tunnels reads its drain, by a millionth of what the drain reads it, and a chain of such stages is one component. `dc` and `live` lose those
-/// entries, and the stage's cells the currents of the last probe, so that a start is off by the leak alone. Nothing where no gate leaks.
-/// Allocates its scratch and frees it.
-fn untie(comptime T: type, gpa: Allocator, pass: Pass(T), waves: *Waves, dc: []bool, live: []bool) Allocator.Error!void {
-    const system = pass.system;
-    const leaks = try gpa.alloc(bool, pass.stage.cells.len);
-    defer gpa.free(leaks);
-    @memset(leaks, false);
-    var any = false;
-    for (pass.circuit.batches, pass.layout.offsets, pass.layout.staged) |batch, offsets, staged| {
-        const gate = leakingGate(batch, offsets, staged.outputs, pass.stage) orelse continue;
-        for (staged.outputs, 0..) |output, at| if ((output.plane == .f or output.plane == .g) and output.row == gate) {
-            @memset(device.staging.column(bool, leaks, offsets.first_cell, offsets.instance_count, @intCast(at), 1), true);
-            any = true;
-        };
-    }
-    if (!any) return;
-    const free = try gpa.dupe(bool, dc);
-    defer gpa.free(free);
-    for (system.jacobian.slots, 0..) |slot, segment| {
-        if (!dc[slot] or pass.planes.conductance_step[slot] != 0) continue;
-        const map = system.jacobian.conductance;
-        free[slot] = for (map.terms[map.segment_starts[segment]..map.segment_starts[segment + 1]]) |term| {
-            if (!leaks[term.cell]) break true;
-        } else false;
-    }
-    // Its own volt always: a gate that nothing drives has no other entry, and is left to Newton.
-    const pattern = system.conductance.pattern;
-    for (0..pattern.unknownCount()) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-        if (pattern.row_of[slot].index() == column) free[slot] = dc[slot];
-    };
-    if (2 * @as(u64, try waves.largestOf(gpa, pattern, free)) > waves.largest) return;
-    var freed = Waves.init(gpa, pattern, free) catch |failure| switch (failure) {
-        error.OutOfMemory => return error.OutOfMemory,
-        error.StructurallySingular => return,
-    };
-    std.mem.swap(Waves, waves, &freed);
-    freed.deinit(gpa);
-    @memcpy(dc, free);
-    for (system.currents.iteration.terms, live) |term, *flag| flag.* = flag.* and !leaks[term.cell];
-    for (pass.stage.cells, leaks) |*cell, leaking| cell.* = if (leaking) 0 else cell.*;
-}
-
-/// The terminal of `batch`'s transistors that is a gate and draws a current: of those whose current is in no transistor over `leak_max` of the
-/// batch's greatest, the one whose volt moves the others' currents most (a bulk's moves them less). By the cells of the last probe, one lane.
-fn leakingGate(batch: core.circuit.Batch, offsets: assembly.Offsets, outputs: []const device.abi.Output, stage: *const assembly.Stage) ?u8 {
-    if (!device.gated(batch)) return null;
-    const count = batch.terminal_count;
-    var currents: [device.contract.unknowns_max]f64 = @splat(0);
-    for (outputs, 0..) |output, at| {
-        if (output.plane == .f and output.row < count) currents[output.row] = greatestOf(stage, offsets, at);
-    }
-    const leak = leak_max * std.mem.max(f64, currents[0..count]);
-    var steers: [device.contract.unknowns_max]f64 = @splat(0);
-    for (outputs, 0..) |output, at| {
-        if (output.plane != .g or output.row >= count or output.column >= count or output.row == output.column or currents[output.column] > leak) continue;
-        steers[output.column] = @max(steers[output.column], greatestOf(stage, offsets, at));
-    }
-    const gate = std.mem.findMax(f64, steers[0..count]);
-    return if (steers[gate] > 0 and currents[gate] > 0) @intCast(gate) else null;
-}
-
-/// The greatest magnitude of output `at` in any instance of a batch.
-fn greatestOf(stage: *const assembly.Stage, offsets: assembly.Offsets, at: usize) f64 {
-    const values = device.staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(at), 1);
-    const Wide = @Vector(8, f64);
-    var wide: Wide = @splat(0);
-    const whole = values.len / 8 * 8;
-    var first: usize = 0;
-    while (first < whole) : (first += 8) wide = @max(wide, @abs(@as(Wide, values[first..][0..8].*)));
-    var greatest = @reduce(.Max, wide);
-    for (values[whole..]) |value| greatest = @max(greatest, @abs(value));
-    return greatest;
 }
 
 /// `entry`'s name in the block whose boundary starts at `first`; an unknown

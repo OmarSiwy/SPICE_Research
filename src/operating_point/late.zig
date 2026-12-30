@@ -37,6 +37,7 @@ const device = @import("device");
 const exec = @import("exec");
 const adrift = @import("adrift.zig");
 const charged = @import("charged.zig");
+const ties = @import("ties.zig");
 const unwired = @import("unwired.zig");
 const assembly = @import("assembly");
 const direct = solver.linear.direct;
@@ -145,6 +146,7 @@ const start_steps_max = 256;
 /// Errors: `OutOfMemory`. Asserts that no lane runs.
 pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void {
     assert(!batch.state.running());
+    try ties.restore(gpa, context, batch);
     const lanes = batch.lane_count;
     if (for (batch.state.verdicts, 0..) |verdict, lane| {
         if (verdict != .converged or isRounded(batch, lane)) break false;

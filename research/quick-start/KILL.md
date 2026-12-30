@@ -88,3 +88,24 @@ By the clock, a disturbed run and so void: the paper's chains 0.51 and 0.53 of t
 5. The count of cells told by C15, before and after, is written down for every one of these circuits, and beside it where ngspice 47 has its cells: the middle, or a side, and which.
 6. *The look where it is not needed:* at most **1.005** of the instructions of an operating point alone, on every circuit whose order it does not change. (Section 4 had up to 1.014.)
 7. *The scale:* with gates drawn by a seed (FinFETs of 14 to 60 nm, 1 to 20 fins, another oxide; BSIM4 with `igcmod` 1 and 2 under 1.2 to 2.4 nm; PSP103 with `swigate`) no chain or logic takes more iterations than main, and the share by which a gate is told from a channel, 2e-3, may be moved by ten either way without a change.
+
+## What came of 5, and the form it led to (29 December 2026)
+
+**The form of section 4 is withdrawn: line 1 in the sense it was meant.** With no nodeset, no cell that main leaves in the middle was decided by it (line 2). But cells that main *decides* came to stand in the middle: 60 latches of `latches_finfet`, seed 8, where main tells of none and the new build of 33; 160 and 18 cells of `sram_1k` and `sampler_1k` with tunnelling (`logs/cells-*-before.tsv`).
+Section 4 could not see it: its memories and comparators have a nodeset on every cell, its latches on every second.
+**The new form** (`src/operating_point/ties.zig`). (a) Where two nodes of one component steer each other's current by their gates, and the deck names volts for neither, the order stays as it is. (b) What that does not see, a latch closed through a transmission gate, is seen at the point: where the start without the ties ends with a cell between two states (C15), the lane is solved again with them. Either way the circuit has main's bits.
+(c) The look asks the one component alone and stops where it is found to hold together.
+
+*What of section 5 holds with it, counted before the line below was written, so that it decides nothing:* lines 1, 2, 3 and 5 on the 102 circuits. ***Line 4 does not:*** `sram_1k` with tunnelling and no nodeset, its halves equal, has all 160 cells on one side in main, in ngspice 47 and so here, and nobody is told; that is today's fault and no work of the start.
+***Line 6 is missed on one circuit:*** `soi_ring.op`, a ring of 1,000 SOI transistors, 1.0068; every other is at most 1.0034.
+***Line 7 is missed in both halves, by little*** (`logs/gates.tsv`, 120 circuits). FinFETs 47,651 iterations to 1,215, BSIM4 21,257 to 229, PSP103 with `swigate` 23,535 to 80; but three circuits of FinFET logic take ten more, 421 to 431 and the like, for a start that does not settle. And the share of 2e-3 matters under planar oxides of less than 1.4 nm, where a gate draws more than that: at 2e-2 two circuits more get their start, at 2e-4 eight lose it. FinFETs and PSP103 are the same at all three, so it is not ASAP7's number.
+
+## 6. The new form on circuits nobody has seen (29 December 2026, committed before its first run; it decides)
+
+**The circuits:** `unseen.py` with `seed=10`, `11` and `12`: 240, and the same with every nodeset taken out, 96 that have any. **The line,** against main d2595eaf:
+1. Lines 1, 2 and 3 of section 5, and C15's count the same or lower by cells that stand where a nodeset says.
+2. With the nodesets out: the same bits as main wherever the circuit has a cell that main or the new build stands in the middle.
+3. No circuit loses its point; the point as in section 1.4.
+4. The mean of the instructions by kind and by family at most **1.005**, with the nodesets and without; no circuit over 1.10.
+5. The paper's chains at most **0.75**.
+Held: offered in this form. Missed: withdrawn, and the branch goes in for its records alone.
