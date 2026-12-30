@@ -1,0 +1,180 @@
+diff --git a/src/device/assembly/closed_replay.zig b/src/device/assembly/closed_replay.zig
+index 1c463aef..9bdfb447 100644
+--- a/src/device/assembly/closed_replay.zig
++++ b/src/device/assembly/closed_replay.zig
+@@ -283,7 +283,7 @@ pub const Transistors = struct {
+             scattered(own.column(.of("at", k)), elements, stood[k]);
+             travelled[k] = inner.gathered(own.column(.of("travelled", k)), elements);
+         }
+-        const weight = learned(own.kept.rule.?, own.kept.shown[own.first..][0..own.elements], elements, move, volts, &travelled, shows(nodes, now), shows(nodes, before));
++        const weight = learned(own.kept.rule.?, own.kept.shown[own.first..][0..own.elements], own.kept.grounded[own.first..][0..own.elements], elements, move, volts, &travelled, shows(nodes, now), shows(nodes, before));
+         inline for (0..directions) |k| {
+             scattered(own.column(.of("weight", k)), elements, weight[k]);
+             scattered(own.column(.of("travelled", k)), elements, travelled[k]);
+diff --git a/src/device/assembly/made.zig b/src/device/assembly/made.zig
+index cf2b6065..985ac2ae 100644
+--- a/src/device/assembly/made.zig
++++ b/src/device/assembly/made.zig
+@@ -11,8 +11,8 @@
+ //!     - `pub fn give(elements: Elements, column: []f64, values: [*]const f64) void`
+ //! - `pub const Reads = enum`: what the next assembly reads of a transistor.
+ //! - `pub const Made = struct`: the columns of one pack.
+-//!     - `pub fn learn(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []Shown, elements: []const u32) void`
+-//! - `pub inline fn learned(rule: budget.Rule, shown: []state.Shown, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V`
++//!     - `pub fn learn(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []Shown, grounded: []const u8, elements: []const u32) void`
++//! - `pub inline fn learned(rule: budget.Rule, shown: []state.Shown, grounded: []const u8, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V`
+ 
+ const std = @import("std");
+ const assert = std.debug.assert;
+@@ -78,17 +78,17 @@ pub const Made = struct {
+     line: [directions]Column,
+     row: [rows]Column,
+ 
+-    /// Learns what the pack's `elements`, whole fours of them, show, into `shown` of their batch and the columns here; with
++    /// Learns what the pack's `elements`, whole fours of them, show, into `shown` of their batch, `grounded` as `Kept` has it, and the columns here; with
+     /// `.blocks` at the `weights` of `dq/dt`, one a lane.
+-    pub fn learn(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []state.Shown, elements: []const u32) void {
++    pub fn learn(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []state.Shown, grounded: []const u8, elements: []const u32) void {
+         assert(elements.len % 4 == 0 and elements.len <= state.pack);
+         var first: usize = 0;
+-        while (first < elements.len) : (first += 4) made.learnFour(reads, rule, weights, shown, first, elements[first..][0..4]);
++        while (first < elements.len) : (first += 4) made.learnFour(reads, rule, weights, shown, grounded, first, elements[first..][0..4]);
+     }
+ 
+     // ---- private ----
+ 
+-    inline fn learnFour(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []state.Shown, first: usize, elements: *const [4]u32) void {
++    inline fn learnFour(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []state.Shown, grounded: []const u8, first: usize, elements: *const [4]u32) void {
+         @setEvalBranchQuota(20_000);
+         const F = Four;
+         var volts: [rows]F.V = undefined;
+@@ -135,7 +135,7 @@ pub const Made = struct {
+ 
+         var travelled: [directions]F.V = undefined;
+         inline for (&travelled, &made.travelled) |*of, *column| of.* = F.load(column, first);
+-        const weight = learned(rule, shown, elements, move, volts, &travelled, .{ .g = now[0], .c = now[1] }, .{ .g = before[0], .c = before[1] });
++        const weight = learned(rule, shown, grounded, elements, move, volts, &travelled, .{ .g = now[0], .c = now[1] }, .{ .g = before[0], .c = before[1] });
+         inline for (0..directions) |k| {
+             F.store(&made.weight[k], first, weight[k]);
+             F.store(&made.travelled[k], first, travelled[k]);
+@@ -147,8 +147,8 @@ pub const Made = struct {
+ const Column = [state.pack]f64;
+ 
+ /// `budget.learn` on four `elements`, whose curvature is in `shown` of their batch, in single precision, and is kept there; updates
+-/// how far they `travelled` and returns their weights.
+-pub inline fn learned(rule: budget.Rule, shown: []state.Shown, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V {
++/// how far they `travelled` and returns their weights. A row whose terminal is `grounded` has no budget, by the wiring and not by its volts: another node may stand at zero too.
++pub inline fn learned(rule: budget.Rule, shown: []state.Shown, grounded: []const u8, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V {
+     var known: budget.Known(Four.V) = undefined;
+     known.travelled = travelled.*;
+     inline for (0..directions) |k| {
+@@ -160,7 +160,10 @@ pub inline fn learned(rule: budget.Rule, shown: []state.Shown, elements: *const
+             known.charge[k][r] = @floatCast(lanes[rows + r]);
+         }
+     }
+-    const weight = budget.learn(Four, rule, &known, move, volts, now, before);
++    var potentials = volts;
++    const bits: @Vector(4, u8) = .{ grounded[elements[0]], grounded[elements[1]], grounded[elements[2]], grounded[elements[3]] };
++    inline for (&potentials, 0..) |*volt, r| volt.* = @select(f64, bits & @as(@Vector(4, u8), @splat(1 << r)) != @as(@Vector(4, u8), @splat(0)), Four.splat(std.math.inf(f64)), volt.*);
++    const weight = budget.learn(Four, rule, &known, move, potentials, now, before);
+     travelled.* = known.travelled;
+     inline for (0..directions) |k| {
+         var lanes: [2 * rows]@Vector(4, f32) = undefined;
+diff --git a/src/device/assembly/replay.zig b/src/device/assembly/replay.zig
+index 7ff80c94..5d8c02f9 100644
+--- a/src/device/assembly/replay.zig
++++ b/src/device/assembly/replay.zig
+@@ -432,7 +432,7 @@ const Task = struct {
+                 elements.give(staged, slope);
+             };
+         }
+-        made.learn(reads, task.rule, task.stage.expected_weights, task.kept.shown[task.first..][0..task.elements], elements.at);
++        made.learn(reads, task.rule, task.stage.expected_weights, task.kept.shown[task.first..][0..task.elements], task.kept.grounded[task.first..][0..task.elements], elements.at);
+         inline for (.{ "at", "weight", "travelled" }) |name| for (&@field(made, name), 0..) |*column, k| elements.give(task.own(.of(name, k)), column);
+         inline for (.{ "current", "charge" }, 0..) |name, plane| for (0..directions) |r| {
+             elements.give(task.own(.of(name, r)), &made.value[plane][r]);
+diff --git a/src/device/assembly/replayed.zig b/src/device/assembly/replayed.zig
+index 80552adb..f4e83077 100644
+--- a/src/device/assembly/replayed.zig
++++ b/src/device/assembly/replayed.zig
+@@ -47,6 +47,8 @@ pub const Kept = struct {
+     /// Per element what it has shown of its curvature, read and written only
+     /// with its evaluation.
+     shown: []Shown,
++    /// Per element which of its terminals are ground, a bit each in the order of `Shape.unknown`.
++    grounded: []u8,
+     /// Of the batches closed over their inner nodes, a record an element (`closed_replay.zig`): where each batch's begin, and their length.
+     records: []align(64) f64,
+     first_record: []usize,
+@@ -99,6 +101,17 @@ pub const Kept = struct {
+         errdefer gpa.free(kept.hot);
+         kept.shown = try gpa.alloc(Shown, count);
+         errdefer gpa.free(kept.shown);
++        kept.grounded = try gpa.alloc(u8, count);
++        errdefer gpa.free(kept.grounded);
++        for (kept.first, kept.shapes, layout.offsets) |first, shape, offsets| if (first != none) {
++            for (kept.grounded[first..][0 .. offsets.instance_count * lane_count], 0..) |*bits, element| {
++                bits.* = 0;
++                for (shape.unknown[0..rows], 0..) |unknown, r| {
++                    const entry = layout.entries[offsets.first_unknown + unknown * offsets.instance_count + element / lane_count];
++                    bits.* |= @as(u8, @intFromBool(entry == layout.entry_count - 1)) << @intCast(r);
++                }
++            }
++        };
+         kept.first_record = try gpa.alloc(usize, circuit.batches.len);
+         errdefer gpa.free(kept.first_record);
+         kept.record_len = try gpa.alloc(u32, circuit.batches.len);
+@@ -151,7 +164,7 @@ pub const Kept = struct {
+ 
+     /// Frees the planes with the `gpa` they were allocated from.
+     pub fn deinit(kept: *Kept, gpa: Allocator) void {
+-        inline for (.{ "first", "shapes", "hot", "shown", "records", "first_record", "record_len", "awake", "standing", "found", "evaluations", "blocks", "packs", "scratch", "pointers", "made" }) |name| gpa.free(@field(kept, name));
++        inline for (.{ "first", "shapes", "hot", "shown", "grounded", "records", "first_record", "record_len", "awake", "standing", "found", "evaluations", "blocks", "packs", "scratch", "pointers", "made" }) |name| gpa.free(@field(kept, name));
+         kept.* = undefined;
+     }
+ 
+diff --git a/src/solver/nonlinear/budget.zig b/src/solver/nonlinear/budget.zig
+index ba971f53..b90d83d4 100644
+--- a/src/solver/nonlinear/budget.zig
++++ b/src/solver/nonlinear/budget.zig
+@@ -118,7 +118,7 @@ pub inline fn awake(comptime F: type, rule: Rule, move: [directions]F.V, crossed
+ 
+ /// What an evaluation shows: the terminals moved by `move` since the one
+ /// before, whose partials were `before` and are `now`; `volts` are the rows'
+-/// potentials. Updates `known` and returns the weights `awake` reads: per
++/// potentials, infinite for one at ground: no current moves ground, so its row has no budget to keep. Updates `known` and returns the weights `awake` reads: per
+ /// direction the worst row's remainder over its budget. A move under a
+ /// microvolt or over ten caps teaches nothing.
+ pub inline fn learn(comptime F: type, rule: Rule, known: *Known(F.V), move: [directions]F.V, volts: [rows]F.V, now: Partials(F.V), before: Partials(F.V)) [directions]F.V {
+diff --git a/tests/replay.zig b/tests/replay.zig
+index b48691da..897536b2 100644
+--- a/tests/replay.zig
++++ b/tests/replay.zig
+@@ -380,7 +380,7 @@ test "transistors carried whole to their evaluation, all their neighbours awake,
+ 
+ test "what an evaluation teaches comes from it and the one before" {
+     // Oracle: the rule's own body at width one, along three evaluations whose points and partials are those of a stage that
+-    // evaluates everything.
++    // evaluates everything; a terminal that the circuit's own table ties to ground has no bound on its volts there, and a node that stands at zero volts has its own.
+     const gpa = testing.allocator;
+     var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
+     defer circuit.deinit();
+@@ -406,6 +406,8 @@ test "what an evaluation teaches comes from it and the one before" {
+         if (round > 0) for (x[0 .. x.len - 1]) |*value| {
+             value.* += 0.03 + 0.02 * random.float(f64) * @as(f64, if (random.boolean()) 1 else -1);
+         };
++        // The output of the third stage, a drain and the next one's gate.
++        if (round == 2) x[bench.layout.entries[bench.layout.offsets[0].first_unknown + 2]] = 0;
+         for ([_]*assembly.Stage{ &plain, &stage }) |each| linearize(&bench, &circuit, each, x, .w4);
+         for (circuit.batches, bench.layout.offsets, kept.shapes, kept.first) |batch, offsets, places, first| for (0..batch.instance_count) |instance| {
+             const of = &past[first + instance];
+@@ -416,6 +418,9 @@ test "what an evaluation teaches comes from it and the one before" {
+                 by.* = volt - volts[budget.directions] - at.*;
+                 at.* = volt - volts[budget.directions];
+             }
++            for (volts[0..], places.unknown[0..budget.rows]) |*volt, unknown| {
++                if (batch.terminal(unknown)[instance] == core.circuit.ground) volt.* = std.math.inf(f64);
++            }
+             var now: budget.Partials(f64) = undefined;
+             for ([2]*[budget.directions][budget.directions]f64{ &now.g, &now.c }, [2]*const @TypeOf(places.conductance){ &places.conductance, &places.capacitance }) |plane, outputs| {
+                 for (plane, outputs[0..budget.directions]) |*row, which| for (row, which[0..budget.directions]) |*value, output| {

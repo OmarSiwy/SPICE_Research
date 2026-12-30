@@ -1,0 +1,40 @@
+eight workers, the machine as full as it was, layout_rw whole, in turns; sleepy: without the patience; ns
+sleepy 127886050708 load 21.92 eed2147b59ee
+kept-awake 166657821722 load 23.68 eed2147b59ee
+kept-awake 113681857700 load 16.47 eed2147b59ee
+sleepy 121822913098 load 12.69 eed2147b59ee
+kept-awake 109154779280 cores busy in all 1149% eed2147b59ee
+sleepy 90636598552 cores busy in all 1125% eed2147b59ee
+sleepy 107506892543 cores busy in all 1776% eed2147b59ee
+kept-awake 100058891847 cores busy in all 1377% eed2147b59ee
+kept-awake 89728581182 cores busy in all 1119% eed2147b59ee
+sleepy 97506308280 cores busy in all 1493% eed2147b59ee
+sleepy 88405665393 cores busy in all 1065% eed2147b59ee
+kept-awake 87898004418 cores busy in all 1163% eed2147b59ee
+the same, 1.6 ns of it
+sleepy 11701190282 load 19.12
+kept-awake 9386062269 load 18.49
+kept-awake 9379822082 load 17.97
+sleepy 10494839633 load 16.72
+sleepy 11214041484 load 17.15
+kept-awake 11607837573 load 17.74
+kept-awake 10779225060 load 17.78
+sleepy 11179872705 load 17.72
+sleepy 12169973393 load 17.76
+kept-awake 9285998104 load 17.33
+kept-awake 9667005658 load 16.82
+sleepy 10227841554 load 16.85
+four workers on four cores, a spinning program on each, 1.6 ns
+sleepy 78805078857
+kept-awake 72299927503
+kept-awake 66262277545
+sleepy 67090144587
+sleepy 70039161272
+kept-awake 69077658802
+kept-awake 68789057838
+sleepy 68093222819
+how often they slept, layout_rw whole, eight workers
+sleepy w8: 93.0 s, slept 173907, put off 320810, processor 414 s
+awake w8: 91.7 s, slept 16117, put off 203376, processor 408 s
+sleepy w8: 92.2 s, slept 159413, put off 373570, processor 408 s
+awake w8: 91.4 s, slept 14168, put off 128651, processor 408 s

@@ -1,0 +1,50 @@
+# 29 December 2026, one core. First two blocks: folded shapes over VK16's, both at eight lanes, without replay and with it. Third: all three parts over main 6b53facc. Fourth: the same with circuits of unlike transistors (.cir, the whole command). How each ended stands behind it.
+asap7_500.txt            1 thr  A    361.6 ms  B    286.1 ms  B/A 0.791 (0.769 to 0.805)  copy 0.995  moved
+fin_logic_1k.txt         1 thr  A    922.7 ms  B    750.7 ms  B/A 0.813 (0.789 to 0.844)  copy 0.986  moved
+fin_logic_100.txt        1 thr  A     67.6 ms  B     53.7 ms  B/A 0.792 (0.781 to 0.826)  copy 1.002  moved
+geometric mean 0.799, 1 threads on 4-7
+DISTURBED on 4-7 (others: 63% of a core): void; work of another project: 16%; poles-driver in /Documents/Projects/Ongoing/spice-work/claude/work/cc-pz-all: 7%
+asap7_500.txt            1 thr  A    132.4 ms  B    110.6 ms  B/A 0.832 (0.798 to 0.844)  copy 1.003  moved
+asap7_2000.txt           1 thr  A    527.0 ms  B    435.5 ms  B/A 0.819 (0.805 to 0.837)  copy 1.008  moved
+fin_logic_1k.txt         1 thr  A    440.4 ms  B    384.0 ms  B/A 0.878 (0.864 to 0.943)  copy 0.992  moved
+fin_ring_1k.txt          1 thr  A    304.3 ms  B    256.6 ms  B/A 0.843 (0.812 to 0.885)  copy 1.001  moved
+fin_sampler_1k.txt       1 thr  A    266.7 ms  B    223.4 ms  B/A 0.840 (0.800 to 0.891)  copy 1.000  moved
+geometric mean 0.842, 1 threads on 4-7
+ALONE on 4-7 (others: 17% of a core)
+
+asap7_500.txt            1 thr  A    405.0 ms  B    111.2 ms  B/A 0.276 (0.267 to 0.287)  copy 0.999  moved
+asap7_2000.txt           1 thr  A   1662.2 ms  B    445.4 ms  B/A 0.270 (0.253 to 0.275)  copy 0.996  moved
+geometric mean 0.273, 1 threads on 4-7
+ALONE on 4-7 (others: 35% of a core)
+
+asap7_500.txt            1 thr  A    418.4 ms  B    115.3 ms  B/A 0.275 (0.269 to 0.288)  copy 1.001  moved
+asap7_2000.txt           1 thr  A   1664.6 ms  B    448.1 ms  B/A 0.268 (0.256 to 0.273)  copy 1.005  moved
+asap7_500.cir            1 thr  A    493.7 ms  B    166.8 ms  B/A 0.343 (0.337 to 0.352)  copy 0.987  moved
+asap7_2000.cir           1 thr  A   2272.9 ms  B    847.9 ms  B/A 0.375 (0.362 to 0.393)  copy 0.994  moved
+fin_logic_1k.cir         1 thr  A   1149.6 ms  B    473.8 ms  B/A 0.418 (0.385 to 0.439)  copy 0.970  moved
+fin_ring_1k.cir          1 thr  A    805.4 ms  B    334.5 ms  B/A 0.414 (0.386 to 0.441)  copy 0.997  moved
+fin_sampler_1k.cir       1 thr  A    696.6 ms  B    387.2 ms  B/A 0.557 (0.543 to 0.568)  copy 0.999  moved
+fin_logic_1k.txt         1 thr  A   1046.1 ms  B    403.6 ms  B/A 0.382 (0.378 to 0.386)  copy 0.997  moved
+fin_ring_1k.txt          1 thr  A    724.0 ms  B    269.6 ms  B/A 0.372 (0.366 to 0.387)  copy 0.999  moved
+fin_sampler_1k.txt       1 thr  A    524.5 ms  B    234.6 ms  B/A 0.448 (0.424 to 0.455)  copy 1.001  moved
+geometric mean 0.377, 1 threads on 0-3
+DISTURBED on 0-3 (others: 66% of a core): void; work of another project: 30%; poles-driver in ects/Ongoing/spice-work/claude/work/cc-pz-all/research/poles: 3%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 1%
+
+# Instructions of a run without replay, logic of 100, by card set: VK16's shapes, folded on one card, with the second card
+# rvt 517,125,776 419,852,091 420,068,013; cold 530,679,186 429,951,778 430,174,390; hot 509,689,938 413,893,937 414,106,121
+
+# Parts apart and unlike transistors once more, another project on six cores: replay alone over main, then all three over main
+asap7_500.txt            1 thr  A    499.9 ms  B    178.0 ms  B/A 0.360 (0.310 to 0.389)  copy 0.976  moved
+asap7_2000.txt           1 thr  A   1988.5 ms  B    665.5 ms  B/A 0.346 (0.331 to 0.397)  copy 0.981  moved
+asap7_500.cir            1 thr  A    569.6 ms  B    244.3 ms  B/A 0.430 (0.392 to 0.478)  copy 1.015  moved
+fin_logic_1k.cir         1 thr  A   1369.9 ms  B    654.9 ms  B/A 0.492 (0.432 to 0.519)  copy 1.005  moved
+geometric mean 0.403, 1 threads on 4-7
+DISTURBED on 4-7 (others: 537% of a core): void; work of another project: 422%; circuit-spice in cuments/Projects/Ongoing/spice-work/claude/work/decks-unseen: 16%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 2%
+asap7_500.cir            1 thr  A    600.6 ms  B    214.4 ms  B/A 0.367 (0.324 to 0.412)  copy 1.003  moved
+fin_logic_1k.cir         1 thr  A   1328.3 ms  B    588.4 ms  B/A 0.444 (0.418 to 0.491)  copy 0.984  moved
+geometric mean 0.404, 1 threads on 4-7
+DISTURBED on 4-7 (others: 507% of a core): void; work of another project: 426%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 3%
+
+# The added error with these kernels (added.py, 207 circuits, 203 with a verdict): over the limit are
+# by at most 2.1 uV: fin_filter_bank_1k fin_opamp_two_stage fin_tran_post_2k hot_chain_analog sram_chain_analog
+# undecided at the start, by the driver's own `undecided` (C15; 39 of 223 circuits have such cells, 16 of these never over): cold_u_sram_500 cold_w_sram_1v1 fin_sram_1k fin_u_sram_500 fin_w_sram_1v1 hot_sense_amp_column hot_sram_1k hot_u_sram_500 hot_v_sram_0v8 lvt_sram_1k nominal_sense_amp_column slvt_sampler_1k slvt_sense_amp_column slvt_sram_1k slvt_u_sram_500

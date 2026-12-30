@@ -137,3 +137,22 @@ test "a transient that gives up names the node that has no answer and not one th
     try testing.expectEqual(.failed, told.statuses[0]);
     try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "v(a) still moved most") != null);
 }
+
+test "what is measured need not be saved" {
+    // Oracle: the same deck without its `.save`, which says the same to the letter, as ngspice 47 measures both; in `.tran`, `.ac` and `.dc`, and in two steps.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "measured\nv1 in 0 dc 1 ac 1 pulse(0 1 0 1n 1n 1u 2u)\nr1 in out {r}\nc1 out 0 100p\nr2 in b 1k\nc2 b 0 200p\nr3 b 0 1k\n.param r=1k\n.step param r list 1k 2k\n.tran 10n 1u\n.ac dec 5 1k 10meg\n.dc v1 0 1 0.25\n" ++
+        ".meas tran tb when v(b)=0.25 rise=1\n.meas tran least min i(v1)\n.meas ac low find v(b) at=1k\n.meas dc half when v(b)=0.25\n.meas tran top max v(out)\n";
+    var texts: [2]std.Io.Writer.Allocating = .{ .init(testing.allocator), .init(testing.allocator) };
+    defer for (&texts) |*text| text.deinit();
+    for ([_][]const u8{ "", ".save v(out)\n" }, &texts) |save, *text| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try asked.answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ deck, save, ".end\n" }));
+        try told.printMeasures(&text.writer);
+        if (save.len > 0) for (told.results) |result| try testing.expectEqual(2, result.varnames.len);
+    }
+    try testing.expect(std.mem.find(u8, texts[0].written(), "no such vector") == null and std.mem.find(u8, texts[0].written(), "half") != null);
+    try testing.expectEqualStrings(texts[0].written(), texts[1].written());
+}

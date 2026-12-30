@@ -67,3 +67,16 @@ The bytes with `HB_CREW` are its own: sums in blocks.
 
 The lead asked before the build whether a run begun at the found wave can agree with it for that reason alone. `fooled.py` holds circuits with several answers a step, or whose period does not last, and draws bistable ones at random. Its line, the lead's: no circuit that main warns of passes in silence.
 **The wave misses it:** 7 of 1,850 on 8,000 drawn circuits, seed 3, and one of 311 on another 1,500; none of the 64 decks and none of the list of 391 showed it. **The run's own points hold it:** 0 of 3,655 on two samples of 8,000. By form, on the amplifiers' check: 194 iterations from the last point, 71 from the wave, 80 from up to six points. `logs/g-fooled.txt`; every form tried is in `guesses.patch`, on 829ff774, chosen by `HB_FIRST` and `HB_SECOND`.
+
+# For whoever comes after (29 December 2026, build-balance)
+
+1. On main since 1e002c26: P22 (`Balance.evaluateOnce`), P23 (`eights.zig`, `rows.zig`, `spectral.Cut`), P24 (`ahead.zig`, `Flow.foretells`). 100,000 devices 4.46 to 3.10 s on one thread, 3.10 to 1.83 on eight: `logs/h-clock.txt`.
+2. The same bytes are the test: `bytes.py <before> <now> [threads]` runs 236 periodic decks through two programs, 49 of which neither answers. It takes some minutes; run it on one and on four threads.
+3. Whoever touches the check behind `.hb` runs `fooled.py`, `list` and `drawn` with 8,000 and two seeds. The 64 decks agree with anything, and a check that knows the wave agrees with the wave.
+4. An eight with a harmonic that has left the order begins anew each round. Keep its planes and the last digits move; `tests/steady.zig` draws matrices that show it.
+5. A new field of `Flow` or `Balance` is set in `init` by hand, for both begin as `undefined`.
+6. Four threads and eight take the same time, for the plan wakes four. What the first worker does alone is hb-owner, and its sums in blocks move bytes once.
+7. Where the time of a run goes was last measured in the trial (`logs/alone.txt`), not on what is built. Measure it again before the next idea.
+8. The factors of `.pac` over 129 samples and shooting's map still read their lanes as `.hb` did. `Eights` takes any count of harmonics, but its solve is forward and its transforms are for real waves.
+9. `Flow.foretells` serves the check alone, with one lane. The periods of `.pss` and an oscillator's way in begin their steps at the last point; not tried there, and every byte would move.
+10. `.hb` says nothing of a period that does not last (ISSUES.md, with what a check would need). hb-grow waits for the owner.

@@ -1,0 +1,16 @@
+n 1: 0.126 s a G instruction; main before told 201, 140, 129 at 1, 4, 8 for 195.5, 140.9, 131.9
+   at eight, told and read: own-vectors 97 for 112.3, 109.8; own-kept 92 for 102.9; the constant 90 for 100.5
+   own-levels: 0.90, 0.87, 0.84 of the time without it at 4, 8, 16
+   own-tree: 0.81, 0.71, 0.63 of the time without it at 4, 8, 16
+   own-tree and the constant: 0.81, 0.71, 0.63 of the time without it at 4, 8, 16
+   evaluation, assembly and steps at half: 0.89, 0.88, 0.86 of the time without it at 4, 8, 16
+n 1.5: 0.174 s a G instruction; main before told 205, 137, 127 at 1, 4, 8 for 195.5, 140.9, 131.9
+   at eight, told and read: own-vectors 95 for 112.3, 109.8; own-kept 88 for 102.9; the constant 87 for 100.5
+   own-levels: 0.89, 0.85, 0.82 of the time without it at 4, 8, 16
+   own-tree: 0.78, 0.67, 0.59 of the time without it at 4, 8, 16
+   own-tree and the constant: 0.78, 0.67, 0.59 of the time without it at 4, 8, 16
+   evaluation, assembly and steps at half: 0.91, 0.89, 0.87 of the time without it at 4, 8, 16
+GB from memory and the least seconds they take at 1, 4, 8, 16
+   main before                  [1939, 1881, 1807, 1765] [79, 57, 54, 53]
+   own-kept and the constant    [1878, 1797, 1700, 1559] [76, 54, 51, 47]
+   own-tree and the constant    [1878, 1791, 1553, 1337] [76, 54, 46, 40]

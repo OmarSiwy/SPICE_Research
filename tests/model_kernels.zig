@@ -385,7 +385,8 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
 test "BSIM-CMG's kernels agree with VerA's evaluation of 200 random cards of each polarity around ASAP7's" {
     // Oracle and bounds: as above. Every number of the card but its flags and its `type` moves by up to a tenth, the
     // length, the fins and the temperature over what the kit is used at; the points have the drain on either side of the
-    // source. A value the kernel took for another card's, or for one read before the set-up changed it, shows here.
+    // source. A value the kernel took for another card's, or for one read before the set-up changed it, shows here. A one
+    // stays in every other card, so that the shapes which fold it serve as well as those behind them (`units`).
     if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xf1f);
@@ -394,12 +395,14 @@ test "BSIM-CMG's kernels agree with VerA's evaluation of 200 random cards of eac
         const moved = try gpa.dupe(device.Parameter, given.parameters);
         defer gpa.free(moved);
         var served: u32 = 0;
+        var folded: u32 = 0;
         var tried: u32 = 0;
         while (served < 200) : (tried += 1) {
             try testing.expect(tried < 600);
             for (moved, given.parameters) |*parameter, own| {
                 const is_flag = std.mem.endsWith(u8, own.name, "mod") or std.mem.eql(u8, own.name, "type");
-                parameter.value = if (is_flag) own.value else own.value * (0.9 + 0.2 * random.float(f64));
+                const stays = is_flag or (tried % 2 == 0 and @abs(own.value) == 1);
+                parameter.value = if (stays) own.value else own.value * (0.9 + 0.2 * random.float(f64));
             }
             const card = device.prepare(gpa, .bsimcmg, moved, &.{
                 .{ .name = "l", .value = 20e-9 + 80e-9 * random.float(f64) },
@@ -415,9 +418,11 @@ test "BSIM-CMG's kernels agree with VerA's evaluation of 200 random cards of eac
             const kind = (try device.productionCard(&builder, .bsimcmg, card, 1)).kind;
             if (kind == .bsimcmg) continue;
             served += 1;
+            folded += @intFromBool(!std.mem.endsWith(u8, @tagName(kind), "_flags"));
             errdefer std.debug.print("card {d}\n", .{tried});
             try expectModel(gpa, kind, card, 32, random);
         }
+        try testing.expect(folded >= 20 and served - folded >= 20);
     }
 }
 

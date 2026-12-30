@@ -1,0 +1,59 @@
+set aside, Meyer's gate charge (README.md): gm6 ldo_load_step hussamp ab_opamp ab_integ
+says nothing, for eight times the care does not lower its error: not asked (arms.py care)
+
+== ground over today's replay: ground over C
+rms   mean over 46 families 1.0002 +- 0.0000  stands; over 1.1 on 0 of 82 circuits
+      logic 1.000 wires 1.000 memory 1.000 amplifier 1.001 sampler 1.000 ring 1.000 resonator 1.000 power 1.000 layout 1.000
+worst mean over 46 families 1.0001 +- 0.0000  stands; over 1.1 on 0 of 82 circuits
+      logic 1.000 wires 1.000 memory 1.000 amplifier 1.001 sampler 1.000 ring 1.000 resonator 1.000 power 1.000 layout 1.000
+   under the floor: logic_10k_asleep u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6 
+   not judged: soi_ring
+
+== ground over no replay: ground over B
+rms   mean over 46 families 1.0000 +- 0.0001  stands; over 1.1 on 0 of 82 circuits
+      logic 1.000 wires 1.000 memory 1.000 amplifier 1.001 sampler 1.000 ring 1.000 resonator 1.000 power 0.997 layout 1.000
+worst mean over 46 families 1.0002 +- 0.0001  stands; over 1.1 on 0 of 82 circuits
+      logic 1.000 wires 1.000 memory 1.000 amplifier 1.001 sampler 1.000 ring 1.000 resonator 1.000 power 1.002 layout 1.000
+   under the floor: logic_10k_asleep u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6 
+   not judged: soi_ring
+
+== floor over today's replay: floor over C
+rms   mean over 46 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 82 circuits
+      logic 1.000 wires 1.000 memory 1.000 amplifier 1.001 sampler 1.000 ring 1.000 resonator 1.000 power 1.000 layout 0.999
+worst mean over 46 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 82 circuits
+      logic 1.000 wires 1.000 memory 1.000 amplifier 1.001 sampler 1.000 ring 1.000 resonator 1.000 power 1.000 layout 1.000
+   under the floor: logic_10k_asleep u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6 
+   not judged: soi_ring
+
+== floor over no replay: floor over B
+rms   mean over 46 families 0.9999 +- 0.0001  stands; over 1.1 on 0 of 82 circuits
+      logic 1.000 wires 1.000 memory 1.000 amplifier 1.001 sampler 1.000 ring 1.000 resonator 1.000 power 0.997 layout 0.999
+worst mean over 46 families 1.0001 +- 0.0001  stands; over 1.1 on 0 of 82 circuits
+      logic 1.000 wires 1.000 memory 1.000 amplifier 1.000 sampler 1.000 ring 1.000 resonator 1.000 power 1.002 layout 1.000
+   under the floor: logic_10k_asleep u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6 
+   not judged: soi_ring
+
+== both over today's replay: both over C
+rms   mean over 46 families 1.0003 +- 0.0000  stands; over 1.1 on 0 of 82 circuits
+      logic 1.000 wires 1.000 memory 1.001 amplifier 1.001 sampler 1.000 ring 1.000 resonator 1.000 power 1.000 layout 0.999
+worst mean over 46 families 1.0004 +- 0.0000  stands; over 1.1 on 0 of 82 circuits
+      logic 1.000 wires 1.000 memory 1.003 amplifier 1.001 sampler 1.000 ring 1.000 resonator 1.000 power 1.000 layout 1.000
+   under the floor: logic_10k_asleep u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6 
+   not judged: soi_ring
+
+== both over no replay: both over B
+rms   mean over 46 families 1.0001 +- 0.0001  stands; over 1.1 on 0 of 82 circuits
+      logic 1.000 wires 1.000 memory 1.001 amplifier 1.001 sampler 1.000 ring 1.000 resonator 1.000 power 0.997 layout 0.999
+worst mean over 46 families 1.0005 +- 0.0001  stands; over 1.1 on 0 of 82 circuits
+      logic 1.000 wires 1.000 memory 1.003 amplifier 1.001 sampler 1.000 ring 1.000 resonator 1.000 power 1.002 layout 1.000
+   under the floor: logic_10k_asleep u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6 
+   not judged: soi_ring
+
+refused:
+   soi_ring C: {'failed': 60}
+   soi_ring ground: {'failed': 60}
+   soi_ring floor: {'failed': 60}
+   soi_ring both: {'failed': 60}
+iterations, ground over C: least (0.998533724340176, 'strongarm_offset'), most (1.0036036036036036, 'cell_corners'), middle 1.0000, 101 circuits
+iterations, floor over C: least (0.9936305732484076, 'v_sram_0v8'), most (1.0141548709408825, 'w_ring_0v9'), middle 1.0000, 101 circuits
+iterations, both over C: least (0.9936305732484076, 'v_sram_0v8'), most (1.0141548709408825, 'w_ring_0v9'), middle 1.0000, 101 circuits

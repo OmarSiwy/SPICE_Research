@@ -113,3 +113,49 @@ The starts do decide: between two of them 26 to 76 cells of a memory fall to oth
 **What came of 8b, 29 December 2026.** *At 1 nV: held, again 0 against 0.* The push decides there: between two starts 26 to 76 of a memory's cells fall to other sides; 9,153 of 15,872 cells are decided at the end of the run, none on the wrong side in any arm.
 *At 1 pV: void as a test.* Nobody is wrong either, but the sides are the same for every seed and with no push at all: a run told to `start` from given numbers gets a push of its own that is larger. So no push here was as small as the arms' errors, and which arm errs more often there stays unknown.
 What it does say: with one start for all arms, even the unmoved one, no arm puts any cell on another side. The thirteen differed only where the run solved its operating point itself and began in balance to the last digits, which rounding then breaks. What pushes a real cell, 1 nV and more, replay follows as the careful run does.
+
+## 9. `ground-row` and `wake-floor`, as they are built (29 December 2026, `build-replay`; this line stands before its runs)
+
+**The builds,** `vs-driver` with every model, on main 1e002c26, where FinFETs replay: *today's*; *ground*: a row whose terminal is ground has no budget, told by the wiring and not by 0 V as in the trial; *floor*: the floor under a curvature is gone; *both*. No early end in any.
+**What is asked,** `both` over today's, replay pinned, one worker, nothing folded:
+1. *Instructions* of the 51 circuits of `logs/wake-no-early-end.tsv` by `wake.py`: at most **0.884** on the geometric mean over the nine kinds (`clock_tree` counts as logic, `u_sram_10k` as memory), none over 1.005. The package's own line, 0.90, stands beside it and is told apart.
+2. *Added error* on the same grid, the larger of rms and worst over the campaign's limit, on those 51, on every circuit of `research/kinds` that keeps the grid, and on FinFETs, all that `build-finfet` left decks of: at most **0.34**.
+   Circuits where today's rule is itself over 0.34 are not judged by that number, for none could pass; there `both` may be at most 1.05 times today's or 2.1 uV further off, whichever is more, and each is named. (0.67 on `fin_sampler_1k` and 5.0 on `filter_bank_1k` were known when this was written.)
+3. *Total error,* the 102 circuits of `research/kinds`, 60 pairs each, by its judge, over today's replay (arm C) and over none (arm B): at most **1.02** on the mean over families and **1.10** on any circuit, each by two standard errors, as verdict 2 of that study.
+4. *Circuits that begin undecided* are not judged by 2 or by single runs but by `sides.py`: the thirteen of section 8, sixteen starts each, pushes of 1 uV and of 1 nV (the sense amplifiers at 1 uV alone), `both` as the arm "replay": lines (a) and (b) of section 8 at each push. A circuit over its number in 2 counts as undecided only if `doubt.py` says so: a run of every transistor at a hundredth of the tolerances is as far off as the arm.
+5. The same bytes at 1, 3, 4 and 8 workers.
+
+**How it is read.** `both` holds all five: both go in. Else `ground` alone is asked 2 to 5, and in 1 to save anything on the mean with none over 1.005: held, it goes in by itself, and the package's 0.90 is told as missed if it is. `floor` alone goes in on no result: it missed its own line of 0.93 in section 6. `ground` and `floor` are run through 1, 2 and 3 all the same, so that the record has each part.
+
+**What came of 9, 29 December 2026: 2 is missed, by both and by the ground row alone. Neither goes in.** 341 circuits by four builds, 336 of them with an answer from each; `logs/ground-floor-kinds.tsv`, `ground-floor-finfets.tsv`, `ground-floor-pairs.txt`, `ground-sides.txt`.
+1. *Held:* `both` 0.879 on the nine kinds (0.884 asked), none over 0.987; the floor 0.925; the ground row 0.961, most 1.002. On the 233 FinFET circuits that ran 0.913, 0.969 and 0.967.
+2. ***Missed.*** On BSIM4 the ground row is at most at 0.19 of the limit on the 79 circuits that keep their grid and where today's rule is under 0.34, and `both` at 0.41 on one, the ring at 0.6 V (1.4 uV, today's 0.21), as is the floor. On FinFETs `both` is over on resonators, 2.05, 1.07 and 0.96 of the limit where today's rule has 0.20, 0.03 and 0.06.
+   The ground row is over on FinFETs too: the chain of 200 with its wires, 0.58, 0.40, 0.40, 0.40 and 0.40 with five sets of cards or nodes where today's rule has 0.05 to 0.10, 1.2 to 2.1 uV at worst; every transistor evaluated is exact there (`doubt.py`), so it is the rule.
+   And on three memories and samplers that multiply errors but not as much as the arm's, so that they count as missed: `cold_u_sram_500` 0.76 for 0.31, `nominal_sampler_1k` 0.66 for 0.60, `hot_sampler_1k` 0.36 for 0.32.
+3. *Held:* over today's replay 1.0003 rms and 1.0004 worst on the mean of 46 families for `both`, 1.0002 and 1.0001 for the ground row, 1.0000 and 1.0000 for the floor; over no replay at most 1.0005; no circuit of 82 over 1.02. `soi_ring` fails under these pins with every build, today's too.
+4. *Held for the ground row,* the only arm asked: no cell on another side than the careful run's, thirteen circuits at 1 uV and nine at 1 nV, sixteen starts each; nor with ngspice's point.
+5. *Held:* the same bytes at 1, 3, 4 and 8 workers, eleven circuits, `ground` and `both`.
+*The research had seen neither miss:* it had 0.09 for today's rule on that ring and 0.336 for the floor, on the engine of 28 December, and FinFETs only as logic, a ring, a sampler and the paper's chain. The changes stand as `ground-row.patch`, with its test seen red, and `wake-floor.patch`.
+*What nobody has asked:* the ground row for BSIM4 alone, which passes every one of these lines on these circuits. It was seen after the runs and is no result.
+
+## 10. `ground-row` for BSIM4 alone (29 December 2026, the lead's line; it stands here before the runs, it decides, and there is no third)
+
+**The change:** `ground-row.patch` with one condition more: a terminal counts as ground for a transistor of BSIM4 alone; BSIM-CMG keeps today's rule. Over today's, `vs-driver` with every model, main 1e002c26, replay pinned, one worker, nothing folded.
+**The circuits:** the 44 of `fresh.py`, none among the 341: the bench's cards and SkyWater's, whose transistors have three nodes inside; 26 with a width of its own for every transistor; 42 of 500 to 1,206 transistors, and two wired chains of 200, for there FinFETs failed. Nine kinds: 8 amplifiers and biased circuits, 7 supplies of 0.5 to 0.7 V, 5 resonators and circuits with coils,
+5 rings, 6 wired chains, 2 samplers, 4 memories, 2 charge pumps, 5 of logic.
+*Done before this line:* they were run with every transistor evaluated, by today's build alone, to see that they end and move; eleven were given more time or other values for it, for they stood still. No run of replay, of either build, on any of them.
+**The line:**
+1. Instructions at most **0.97** on the geometric mean of the kinds, at most **0.80** on that of the 8 amplifiers, none over **1.005**.
+2. Added error (`builds.py`) at most **0.34** of its limit wherever today's rule is under 0.34, and nowhere above today's by more than a tenth of the limit where it is over.
+3. Total error over today's replay in 40 pairs (`judge.py`, a careful run of our own as reference) at most **1.02** on every circuit, rms and worst, by two standard errors. As in `research/kinds`, a circuit whose error is under 10 uV rms in both says nothing and is named.
+   A circuit that begins undecided, which `doubt.py` says (a run of every transistor at a hundredth of the tolerances as far off as the arm), is judged by `sides.py` in place of 2 and 3: pushes of 1 uV and 1 nV, sixteen starts, lines (a) and (b) of section 8.
+4. The same bytes at 1, 3, 4 and 8 workers on all 44; and every one of the 237 circuits of FinFETs has the bytes of main.
+A circuit that moves the grid, so that 2 cannot be asked, is judged by 3 and named.
+Held in all four: it goes in, with its test, its row and its guard. Missed in one: out.
+
+**What came of 10, 29 December 2026: missed, in 1 and in 2, each by little. It is out, for good.** All 44 circuits ran; `logs/ground-bsim4.tsv`, `ground-bsim4-pairs.txt`.
+1. ***Missed.*** 0.930 on the mean of the nine kinds (0.97 asked) and none over 1.000, but 0.824 on the eight amplifiers, where 0.80 was asked: 0.67, 0.77 and 0.79 on three of them, 0.83 to 0.91 on four, 0.98 on SkyWater's alike five-transistor followers with a large swing (`sky_ota_a`).
+2. ***Missed on one circuit of 35.*** The current mirrors: 0.69 of the limit for today's 0.57, 0.12 more where 0.10 was allowed, 0.69 uV for 0.57. Every other is at most at 0.20 where today's rule is under 0.34. `latches_u` has 1.00 with both builds. The nine others move the grid with one build or both and are judged by 3.
+3. *Held:* no circuit over 1.02 of today's total error in 40 pairs, the most 1.012; nine circuits, eight of them amplifiers, are under the floor of 10 uV, so of amplifiers this line says nothing.
+4. *Held:* the same bytes at 1, 3, 4 and 8 workers on all 44; every FinFET circuit has the bytes of main (four of the 237 have no answer from either).
+The change stands as `ground-row-bsim4.patch`.

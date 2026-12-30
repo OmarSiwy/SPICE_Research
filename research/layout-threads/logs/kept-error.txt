@@ -1,0 +1,23 @@
+circuit          own doubt     today rms, worst mV   iter      kept rms, worst mV   iter   over the first: rms, worst, each +- its standard error
+mesh_100@30         0.0082       21.8658    300.58    379       21.8658    300.58    379   kept 1.0000 +-0.0000 1.0000 +-0.0000
+logic_1k@30         0.0111        7.5569    456.03   2489        7.5569    456.03   2489   kept 1.0000 +-0.0000 1.0000 +-0.0000
+logic_10k_mos1      0.1131        6.9570    197.26    558        6.9570    197.26    558   kept 1.0000 +-0.0000 1.0000 +-0.0000
+logic_10k_asleep@10    0.0376        0.5893     14.09    258        0.5893     14.09    258   kept 1.0000 +-0.0000 1.0000 +-0.0000
+logic_10k_asleep@30    0.0164        2.0418     64.43    333        2.0418     64.43    333   kept 1.0000 +-0.0000 1.0000 +-0.0000
+logic_10k_rail@10    0.0235        3.3609     83.08    396        3.3609     83.08    396   kept 1.0000 +-0.0000 1.0000 +-0.0000
+logic_10k_rail@30    0.0007       14.8784    502.65    722       14.8784    502.65    722   kept 1.0000 +-0.0000 1.0000 +-0.0000
+sram_10k@10         0.0260        1.5921    120.82    400        1.5921    120.82    400   kept 1.0000 +-0.0000 1.0000 +-0.0000
+sram_10k@30         0.0195        1.0572     82.69    449        1.0572     82.69    449   kept 1.0000 +-0.0000 1.0000 +-0.0000
+digital_pll@10      0.0190        9.5891    326.01    662        9.5891    326.01    662   kept 1.0000 +-0.0000 1.0000 +-0.0000
+digital_pll@30      0.0083       21.2184    948.82   1166       21.2184    948.82   1166   kept 1.0000 +-0.0000 1.0000 +-0.0000
+caravel_clocking@10    0.0140        5.2713    158.25    640        5.2713    158.25    640   kept 1.0000 +-0.0000 1.0000 +-0.0000
+caravel_clocking@30    0.0059       14.9564    604.69   1043       14.9564    604.69   1043   kept 1.0000 +-0.0000 1.0000 +-0.0000
+logic_10k@10        0.0225        3.4072     85.70    392        3.4072     85.70    392   kept 1.0000 +-0.0000 1.0000 +-0.0000
+logic_10k@30        0.0005       14.5477    460.39    737       14.5477    460.39    737   kept 1.0000 +-0.0000 1.0000 +-0.0000
+digital_pll_use     0.0121        0.1226      3.52   3079        0.1226      3.52   3080   kept 1.0000 +-0.0000 1.0000 +-0.0000
+kept over today, mean of 16 circuits: rms 1.0000, worst 1.0000; most on one: 1.0000, 1.0000
+exit 0
+rows-layout_rw-MAX=8+PRICE=12-w8.txt           points 1016 1016 rms under 0.001 uV  worst      0.00 uV at node 34; nodes over 0.1 mV: 0
+rows-layout_rw-MAX=4+PRICE=12-w8.txt           points 1016 1016 rms under 0.001 uV  worst      0.00 uV at node 10; nodes over 0.1 mV: 0
+rows-layout_rw-MAX=16+PRICE=12-w8.txt          points 1016 1016 rms under 0.001 uV  worst      0.00 uV at node 34; nodes over 0.1 mV: 0
+rows-layout_rw-MAX=1000+PRICE=25-w8.txt        points 1016 1016 rms    0.001 uV  worst      0.02 uV at node 31; nodes over 0.1 mV: 0
