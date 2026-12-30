@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided: a sizing search ends later by itself (KR21) | itropt=400 relin=1e-4 relout=1e-4; the owner, 30 December: yes; a mean score of 0.418 for 1.594 with 22 sizes, 3.5 times the runs | [parallel, 9](../../research/parallel/README.md) |
 | decided: ST15 beside two active patents | the owner, 29 December: yes; it chooses an order alone and the whole is solved as one | [chapter 14](14-references-and-patents.md) |
 | in, on `cell-starts`: the start in the order of the stages where every loop goes through a named node | FinFET logic with named flip-flops 0.05 of the operating point at 1,000 transistors and 0.02 at 10,000, 0.39 to 0.97 of a run; the same bits in 228 unseen runs without names; 1.083 at most where nodesets fight their drive | named-loops, ST16; `research/cell-starts/logs/unseen-names.tsv` |
 | in, on `cell-starts`: nodesets that `gmin` stepping forgot are heeded at the point it found | 20 to 6,384 of the 6,384 cells that ten FinFET decks name, 1.05 to 1.11 of the operating point; without nodesets the same bits on 300 unseen runs; a nodeset that gives way is told by name | C22, kept-nodesets; `research/cell-starts/logs/nine.tsv`, `unseen-nodesets.tsv` |
