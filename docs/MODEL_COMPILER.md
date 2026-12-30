@@ -1,6 +1,6 @@
 # What this core asks of a Verilog-A compiler
 
-The core compiles nothing for a model. It links a library that exports, for each model and for each kernel of it, the C symbols of `src/vera/abi.zig`; `docs/model_abi.h` is the same in C. A compiler that writes those symbols itself replaces VerA and the 1,900 lines of `src/vera/` that map VerA's output onto them. Nothing else of the core changes.
+The core compiles nothing for a model. It links a library that exports, for each model and for each kernel of it, the C symbols of `src/vera/abi.zig`; `docs/model_abi.h` is the same in C. A compiler that writes those symbols itself replaces VerA and the 1,560 lines of `src/vera/` beside `abi.zig` that map VerA's output onto them. Nothing else of the core changes.
 
 ## 1. What is delivered
 
@@ -10,7 +10,7 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 2. **The object of a model's own values apart** (`names`, `values`), so that no entry of a run carries them.
 3. **Who builds it:** a user of this project has `pip install ziglang` and nothing else. So either C11 that `zig cc` compiles for any target (GNU vector extensions are fine), or prebuilt archives a target, pinned by hash. The first is wanted: it serves every processor, glibc 2.17 to today, and a graphics card from one text. An LLVM of a certain version on the user's machine is not possible.
 4. **The same input gives the same bytes,** on any machine, in any folder: no path, no date. A file of dependencies (`-MD` or the like) names every include. Exit code 0 or not; what is not supported is refused by its name and line, never left out in silence.
-5. **Time:** all 59 files of `models/` are built in every fresh checkout. BSIM4 by today's compiler: 1.7 s to write, some 20 s to compile.
+5. **Time:** all 59 files of `models/` are built in every fresh checkout. Writing BSIM4 takes today's compiler 1.7 s; that is the measure.
 
 ## 2. The entries
 
@@ -49,7 +49,7 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 - **`table`** holds what depends on the card alone. `mixed` gives it by lane, so that four transistors of four cards share a vector.
 - **The reference** (`reference`, `floating`): the source terminal has no column and no row where the others' sum gives it.
 - **With `units`,** zeros and ones of the cards are folded as well.
-- **To beat, by our own bench on one core of a Ryzen 9 3950X:** BSIM4's kernel at width 8, BSIM-CMG's on ASAP7's cards at 2,645 operations, 27 exponentials and 24 logarithms a point. At most 1.00 of today's time to be taken in; it is what a FinFET run spends half its time on, so 0.8 would be felt.
+- **To beat, by our own bench on one core of a Ryzen 9 3950X:** BSIM4's kernel at width 8, BSIM-CMG's on ASAP7's cards at 2,645 operations, 27 exponentials and 24 logarithms a point. At most 1.00 of today's time to be taken in; a FinFET run spends a half to two thirds of its time there, so 0.8 would be felt.
 - **For a card:** `window`, one transistor at one step: limit, evaluate, carry back, for `nvptx64` and `amdgcn`, from the same text as the host's kernel and with its bits; partials in single precision.
 
 ## 5. Two wishes, not in version 13
