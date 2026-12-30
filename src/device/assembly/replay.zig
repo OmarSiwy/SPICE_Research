@@ -30,7 +30,7 @@
 //! - `pub const Kept`: what replay keeps for one lane batch (`replayed.zig`).
 //! - `pub const Volts`: the potentials of a block's elements.
 //! - `pub fn canReplay(batch: Batch) bool`
-//! - `pub fn seedLimits(layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
+//! - `pub fn seedLimits(layout: *const Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) u64`
 
@@ -508,7 +508,7 @@ pub fn canReplay(batch: Batch) bool {
 }
 
 /// Makes `x` the previous point of every element that replays, and of every other batch.
-pub fn seedLimits(layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
+pub fn seedLimits(layout: *const Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
     const kept = &stage.kept.?;
     exec.copy(pool, x, kept.last);
     @memset(kept.moved[0], 0);

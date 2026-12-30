@@ -57,3 +57,12 @@ No device's number is touched by this: every transistor's own entries are read i
 The solver, which this does not touch, brings 46 to 67 GB there with what other jobs leave of the L3, more than the part is worth. By function in three turns: 70.2, 70.4, 73.7 for 74.9, 74.9, 74.7. On four cores with an L3 of their own the sums tell it too, in five turns 220.5 for 224.9 in the median, 13.4 MB a system where 12.8 were counted. For the lead to judge.
 Line 2: see the offer. Line 3 holds: 0.9915 on the layout, 0.979 to 1.004 on the ten. Line 4 holds: 73 lines net.
 A first form sorted a chunk's slots by whether they have a linear element: it broke up neighbours that one word names, and circuits that repeat themselves took up to 1.012 of the instructions.
+
+## Both parts as offered, 30 December 2026, 19:20
+
+The ledger, run after both, had three kinds over 1.005 that the ten circuits did not show, and the code was mended for them: unlike transistors 1.024 and logic that is mostly awake 1.013 (a bit asked and two columns compared for every transistor; now one flag, and the comparison that `kernel.moved.mark` makes anyway), circuits of a few nodes up to 1.009 (the laid values are one pointer that only a replaying step sets).
+One worker's instructions over main's: `layout_rw` 0.984 in the whole; `digital_pll` 0.981, `digital_pll_use` 0.968, `caravel_clocking` 0.979, `logic_10k` 0.975, `sram_10k` 0.993, `tran_chain_10k` 0.952, `ring_1k` 0.976, `logic_100` 1.000, `mesh_600` 0.999, `sampler_1k` 0.979.
+Main's bytes of every answer: those ten and the whole of `layout_rw` at 1, 4, 8 and 16 workers, logic with a line with loss and one without at 1 and 8, every line of the ledger, the corpus.
+Bytes from memory of the whole `layout_rw` on one worker 1,709 GB for 1,824. On four cores with an L3 of their own, 1.6 ns in five turns, the median 220.9 for 231.5 GB (one turn of the five beside another program, both arms the same).
+Lines in `src/` without tests: 42 for no-copies, two over its 40 after the mending; 88 for laid, eight over its 80.
+Not run: the clock in a quiet slot.

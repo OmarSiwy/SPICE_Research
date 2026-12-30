@@ -127,7 +127,8 @@ pub const stateCount = planes.stateCount;
 /// Asserts the size of `x`.
 pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
     assert(x.len == @as(usize, layout.entry_count) * stage.lane_count and layout.offsets.len == circuit.batches.len);
-    if (stage.kept != null) replay.seedLimits(layout, stage, x, pool) else kernel.gather.run(pool, x, stage.lane_count, layout.entries, stage.limited);
+    // Out of line: a circuit of a few nodes comes by at every step.
+    if (stage.kept != null) @call(.never_inline, replay.seedLimits, .{ &layout, stage, x, pool }) else kernel.gather.run(pool, x, stage.lane_count, layout.entries, stage.limited);
     stage.moved_known = false;
     @memset(stage.junction_lanes, false);
 }

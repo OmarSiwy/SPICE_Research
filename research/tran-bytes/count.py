@@ -1,3 +1,5 @@
+"""count.py <worktree>: patches a tree of c08d824b, to be built and thrown away: at a transient's start a simulated cache of 512 KB and of 4 MB a worker over all that an assembly reads, for five orders
+of the blocks' cells; at its end how many sleepers one number would settle. What it prints is in logs/count.txt."""
 import sys
 root=sys.argv[1]
 def sub(path,pairs):
