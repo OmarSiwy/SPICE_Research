@@ -51,13 +51,14 @@ pub const Entries = group.Elements("window_entries", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
         const at = Cell.of(view, element, view.entries) orelse return;
-        const g = @as(f32, @floatCast(view.entry_g[at.row])) + pull(view, 2, at);
+        const conducted = pull(view, 2, at);
+        const g = @as(f32, @floatCast(view.entry_g[at.row])) + conducted;
         const c = @as(f32, @floatCast(view.entry_c[at.row])) + pull(view, 3, at);
         view.g[at.into] = g;
         view.c[at.into] = c;
         const sum = @mulAdd(f32, @floatCast(view.round[0].current[at.lane]), c, g);
         view.a[at.into] = sum;
-        if (!(@abs(sum) < std.math.inf(f32))) group.raise(&view.round[0].worst[at.lane], std.math.inf(f64));
+        if (!(@abs(sum) < std.math.inf(f32) and @abs(conducted) < siemens_max)) group.raise(&view.round[0].worst[at.lane], std.math.inf(f64));
     }
 }.body);
 
@@ -118,7 +119,7 @@ pub const Dots = group.Kernel("window_dots", Call, void, [group.size]f64, group.
 }.store});
 
 /// Vector `index` of the basis: `w` less its parts along the ones before, at
-/// length one. One pass: on an f64 basis what is left of them is the square of the reduction, times its rounding.
+/// length one. One pass: on an f64 basis what is left of them is the square of the reduction, times its rounding. At `stage` 1 what is left goes back into `w` as it is, for a second.
 pub const Update = group.Kernel("window_update", Call, void, [layout.basis_max + 1]f64, group.size, .{ struct {
     fn gather(args: *const Call, at: At, _: *void, along: Pointer([layout.basis_max + 1]f64)) void {
         if (at.thread > args.index) return;
@@ -140,7 +141,7 @@ pub const Update = group.Kernel("window_update", Call, void, [layout.basis_max +
         if (element >= @as(usize, view.unknowns) * view.lanes) return;
         var value = view.w[element];
         for (0..args.index) |k| value = @mulAdd(f64, -along[k], directionOf(view, view.v, k)[element], value);
-        directionOf(view, view.v, args.index)[element] = value * along[args.index];
+        if (args.stage == 1) view.w[element] = value else directionOf(view, view.v, args.index)[element] = value * along[args.index];
     }
 }.store });
 
@@ -346,9 +347,11 @@ pub const Publish = group.Elements("window_publish", Call, group.size, struct {
 /// Every kernel of this file.
 pub const all = [_]type{ Rows, Entries, System, Weigh, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Sites, Place, Show, Publish };
 
-/// The largest residual, in tolerances, of a step that Newton can go on from: 100 V at a node at rest. Past it a transistor without a limiter, far
-/// from its answer, has run away, and three iterations on its currents leave an f32: it is lost, and taken again from the steps before it.
-const number_max = 1e8;
+/// The largest residual, in tolerances, that is a number: far over any iterate's, and under what an f32 holds.
+const number_max = 1e30;
+/// The most the devices at an entry conduct, in siemens, in a step that is a number: a millionth of an ohm, far under any transistor's. A far step whose diode was guessed volts too high had 1e23, which times a
+/// direction leaves an f32 and takes the steps before it along. From 1e5 to 1e10 the steps are the same; at 1e3 a step that truly passes it on its way is lost.
+const siemens_max = 1e6;
 
 /// What a thread of `Held` keeps: its step, and the row it sums the pieces of, if it does.
 const Pieced = struct { lane: usize, row: u32, count: u32 };

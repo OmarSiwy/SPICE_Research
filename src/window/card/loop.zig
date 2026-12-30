@@ -54,6 +54,8 @@ const stop = 1e-3;
 /// What making the inverses counts for, in applications: by the held solver's rule (`held/shelf.zig`) they are worn when a
 /// solve costs more than the mean, their making in it. From 200 to 400 the count is flat (`research/campaign/card/core/README.md`, section 10).
 const price = 200;
+/// The share of a vector's square under which what is left of it beside the basis is mostly rounding: read as zero it ended a solve that had solved nothing.
+const digits_lost = 1e-12;
 /// The most rounds before a bug is assumed.
 const rounds_max = 1 << 24;
 /// The kernels of a queue.
@@ -409,10 +411,11 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
                 try loop.record();
                 try loop.wait();
                 const column = &h[j];
-                var left = sumOf(loop.sums[(j + 1) * parts ..][0..parts]);
-                for (column[0 .. j + 1], 0..) |*value, k| {
-                    value.* = sumOf(loop.sums[k * parts ..][0..parts]);
-                    left -= value.* * value.*;
+                column.* = @splat(0);
+                var left = loop.along(j, column);
+                if (left <= digits_lost * sumOf(loop.sums[(j + 1) * parts ..][0..parts])) {
+                    try loop.again(j);
+                    left = loop.along(j, column);
                 }
                 column[j + 1] = @sqrt(@max(left, 0));
                 for (turns[0..j], 0..) |turn, k| {
@@ -436,6 +439,28 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             }
             probe.end(solving, site.io, site.ledger, site.worker, site.query, .solve, used);
             return used;
+        }
+
+        /// Adds to `column` what the vector in the making has along the first `j + 1` of the basis, as summed; the square of the rest of it.
+        fn along(loop: *const Self, j: usize, column: []f64) f64 {
+            var left = sumOf(loop.sums[(j + 1) * parts ..][0..parts]);
+            for (column[0 .. j + 1], 0..) |*value, k| {
+                const share = sumOf(loop.sums[k * parts ..][0..parts]);
+                value.* += share;
+                left -= share * share;
+            }
+            return left;
+        }
+
+        /// The vector in the making taken out of the first `j + 1` of the basis once more: so little was left that its length had no digits.
+        fn again(loop: *Self, j: u32) Error!void {
+            const view = &loop.view;
+            const update_groups = groupsOf(view.unknowns * view.lanes, 1);
+            try loop.launch(kernels.Update, update_groups, .{ .view = view.*, .index = j + 1, .stage = 1 });
+            try loop.launch(kernels.Dots, parts * (j + 2), .{ .view = view.*, .index = j + 1 });
+            try loop.launch(kernels.Update, update_groups, .{ .view = view.*, .index = j + 1 });
+            try loop.queue.download(f64, loop.sums[0 .. parts * (j + 2)], view.sums);
+            try loop.wait();
         }
 
         /// Takes the first step that is no number, and those behind it, out of the round, so that they do not take the steps before

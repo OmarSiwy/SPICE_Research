@@ -412,6 +412,7 @@ fn Window(comptime T: type) type {
                 .first = 0,
                 .published = true,
                 .rejected = false,
+                .over = false,
                 .heard = known,
                 .after = state,
                 .near = true,

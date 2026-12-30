@@ -95,7 +95,7 @@ fn reported(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, para
 
 /// Four inverters of the chain's cards, each loaded by what a card has no kernel for: a junction with a node behind its resistance, a PSP103 transistor with
 /// a node inside, one of BSIM4 that VerA's own code evaluates, and a current that follows the input, whose partials are constants.
-fn mixed(gpa: std.mem.Allocator) !core.circuit.Circuit {
+fn mixed(gpa: std.mem.Allocator, conducts: bool) !core.circuit.Circuit {
     const sizes = [2]f64{ 0.4e-6, 0.8e-6 };
     var words: [6][]f64 = undefined;
     for (words[0..2], sizes, [_][]const device.Parameter{ shape.n, shape.p }) |*own, width, parameters| own.* = try device.prepare(gpa, .bsim4va, parameters, &.{ .{ .name = "w", .value = width }, .{ .name = "l", .value = 0.1e-6 } });
@@ -123,7 +123,7 @@ fn mixed(gpa: std.mem.Allocator) !core.circuit.Circuit {
         b.capacitor(node.*, ground, 1e-15);
         gate = node.*;
     }
-    try (try device.productionCard(&b, .diode, words[2], 1)).instance(&b, &.{ out[0], ground }, &.{});
+    try (try device.productionCard(&b, .diode, words[2], 1)).instance(&b, &if (conducts) [2]core.circuit.NodeId{ out[0], ground } else [2]core.circuit.NodeId{ ground, out[0] }, &.{});
     try (try device.productionCard(&b, .psp103, words[3], 1)).instance(&b, &.{ out[1], out[0], ground, ground }, &.{});
     try (try device.productionCard(&b, .bsim4va, words[4], 1)).instance(&b, &.{ out[2], out[1], ground, ground }, &.{});
     try (try device.productionCard(&b, .vccs, words[5], 1)).instance(&b, &.{ out[3], ground, in, ground }, &.{});
@@ -268,34 +268,51 @@ test "a card's rounds take the steps of the host's window, and every unknown sta
     try testing.expect(moves > 0);
 }
 
-test "beside a card the host evaluates what has no image, and the steps stay the host window's" {
-    // Oracle: the host's own window of the same width, as above: from an operating point, and from given voltages.
-    var circuit = try mixed(testing.allocator);
-    defer circuit.deinit();
-    var without: usize = 0;
-    for (circuit.batches) |batch| without += @intFromBool(!windowed.card.hasImage(device.kindOf(batch)));
-    try testing.expectEqual(4, without);
+test "beside a card the host evaluates what has no image, and the steps stay the loop's" {
+    // Oracle: the host's loop, one step at a time, for its own window of twelve and for the card's: the same steps, and every unknown within a hundredth of reltol; and that window for the card's, which
+    // stands no node further from it than Newton's own tolerance, `reltol |x| + vntol`, and no source's current further than twice its own, for each of two runs may end one from the answer; from an operating point, and from given voltages, whose first steps are as long as the charges' third differences let them be: their times to a millionth. There the diode blocks, for time; here it conducts: a step that
+    // began on guesses of its volts and fails at the front was cut where the loop had ten iterations from the published points for it (90 steps for 83 on the host), and on a card its conductance
+    // far ahead, 1e23 siemens, ended solves that had solved nothing.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const memory = arena.allocator();
-    const start = try memory.alloc(f64, circuit.unknown_count);
-    @memset(start, 0);
-    for ([_]?[]const f64{ null, start }) |given| {
-        const want = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
+    const accuracy: core.Accuracy = .{};
+    for ([_]bool{ true, false }) |conducts| {
+        var circuit = try mixed(testing.allocator, conducts);
+        defer circuit.deinit();
+        var without: usize = 0;
+        for (circuit.batches) |batch| without += @intFromBool(!windowed.card.hasImage(device.kindOf(batch)));
+        try testing.expectEqual(4, without);
+        const start = try memory.alloc(f64, circuit.unknown_count);
+        @memset(start, 0);
+        var params = paramsOf(if (conducts) null else start);
+        if (conducts) params.end = 0.8e-9;
+        const branches = circuit.nodeCount() + 1;
+        params.published = .updated;
+        const want = try ranWith(memory, &circuit, params, .{ .window = 1, .bypass = .none }, 1);
+        try testing.expect(want.steps.accepted > 30);
+        const on_host = try ranWith(memory, &circuit, params, as_a_card, 1);
         windowed.card_on_host = std.math.maxInt(u32);
         defer windowed.card_on_host = null;
-        const got = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
-        try testing.expect(want.steps.accepted > 30);
-        try testing.expectEqual(want.steps.accepted, got.steps.accepted);
-        try testing.expectEqual(want.steps.rejected, got.steps.rejected);
-        const row = circuit.unknown_count + 1;
-        for (want.data, got.data, 0..) |a, b, at| {
-            if (at % row == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, 1e-5 * @max(@abs(a), 1));
+        const got = try ranWith(memory, &circuit, params, as_a_card, 1);
+        for ([_]Ran{ on_host, got }) |wide| {
+            try testing.expectEqual(want.steps.accepted, wide.steps.accepted);
+            try testing.expectEqual(want.steps.rejected, wide.steps.rejected);
         }
-        const wide = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 3);
-        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(wide.data));
+        const row = circuit.unknown_count + 1;
+        for (want.data, on_host.data, got.data, 0..) |alone, a, b, at| {
+            const unknown = at % row;
+            for ([_]f64{ a, b }) |wide| if (unknown == 0) try testing.expectApproxEqRel(alone, wide, 1e-6) else try testing.expectApproxEqAbs(alone, wide, 1e-5 * @max(@abs(alone), 1));
+            const tolerance = accuracy.reltol * @max(@abs(a), @abs(b));
+            const is_current = unknown >= branches and unknown < branches + circuit.voltage_sources.volts.len;
+            if (unknown > 0) try testing.expectApproxEqAbs(a, b, if (is_current) 2 * (tolerance + accuracy.abstol) else tolerance + accuracy.vntol);
+        }
+        if (!conducts) {
+            const many = try ranWith(memory, &circuit, params, as_a_card, 3);
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(many.data));
+        }
         if (!exec.capability(.cuda).available()) continue;
-        const there = try ranWith(memory, &circuit, paramsOf(given), .{ .linear = .held_factor, .evaluate = .cuda }, 1);
+        const there = try ranWith(memory, &circuit, params, .{ .linear = .held_factor, .evaluate = .cuda }, 1);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(there.data));
     }
 }
