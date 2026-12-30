@@ -38,7 +38,7 @@ pub fn grade(window: anytype, context: anytype, lane: anytype, round: u32) void 
         turn.changed = false;
         regrid(window.track, turn, pred);
         // Newton cannot go on from a point that gives no number.
-        if (turn.move == .keep and turn.lost and !turn.front) turn.move = .enter;
+        if (turn.move == .keep and (turn.over or turn.lost and !turn.front)) turn.move = .enter;
         turn.onward = if (turn.move == .idle) turn.next else grid.forecast(track, turn.next, if (turn.move == .keep) bounds else null, turn.heard.last_promoted);
     }
     lane.graded.raise(site.io, round);

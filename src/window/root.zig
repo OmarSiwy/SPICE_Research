@@ -40,7 +40,7 @@
 //! - `pub const Outcome = union(enum)`: the one or the other.
 //! - `pub var late_ready`: in a test build, the latest order of the lanes the waits allow.
 //! - `pub var card_on_host`: in a test build, a card's rounds on the host.
-//! - `pub const card`: a card's `kernels`, the transistors' (`images`), their `view`, the held `inverse`, and `admits`: whether they know a circuit.
+//! - `pub const card`: a card's `kernels`, the transistors' (`images`), their `view`, the held `inverse`, `barOf`, a `Bar`: what keeps a circuit off a card, and `hasImage`: whether a card has a kernel.
 //! - `pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome`
 //!
 //! `Window` is what the phases (`enter.zig`, `pass.zig` with `crossing.zig`,
@@ -141,7 +141,9 @@ pub const card = struct {
     pub const images = @import("card/tables.zig").production_kernels;
     pub const inverse = @import("card/inverse.zig");
     pub const view = @import("card/view.zig");
-    pub const admits = loop.admits;
+    pub const barOf = loop.barOf;
+    pub const hasImage = @import("card/tables.zig").hasImage;
+    pub const Bar = @import("card/tables.zig").Bar;
     const loop = @import("card/loop.zig");
 };
 
@@ -410,6 +412,7 @@ fn Window(comptime T: type) type {
                 .first = 0,
                 .published = true,
                 .rejected = false,
+                .over = false,
                 .heard = known,
                 .after = state,
                 .near = true,

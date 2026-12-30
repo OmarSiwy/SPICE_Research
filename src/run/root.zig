@@ -349,11 +349,11 @@ const Spine = struct {
                 const rows = @field(spine.session.parameters, A.name);
                 // Of every row the session has, so that no row's point depends on how its rows are cut into batches.
                 const replay_bar: plan.ReplayBar = if (@hasField(A.Params, "published")) for (rows) |row| {
-                    const bar = features.replayBarOf(row);
-                    if (bar != .none) break bar;
+                    if (features.replayBarOf(row) != .none) break features.replayBarOf(row);
                 } else .none else .none;
                 // What N2 measured is told only where it has the codes the analysis needs: the planner then takes the direct path.
                 const trial = if (comptime unmet(A, torn_krylov.provides)) null else topology.trial;
+                const card_bar = topology.cardBar(spine.session.circuit, A.family == .transient and view.population == 1 and replay_bar == .none);
                 const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, trial, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .lanes = view.population,
@@ -362,7 +362,7 @@ const Spine = struct {
                     .rows_in_lanes = topology.lanes != null,
                     .lane_operations = if (topology.lanes) |*laid| laid.counts.operations else 0,
                     .held_entries = if (topology.held) |*held| held.entries else null,
-                    .on_card = A.family == .transient and view.population == 1 and replay_bar == .none and topology.fitsCard(spine.session.circuit),
+                    .on_card = card_bar == null,
                     .fixed_nodes = topology.fixed_nodes,
                     .chooses_start = chooses_start,
                     .replay_bar = replay_bar,
@@ -375,8 +375,8 @@ const Spine = struct {
                 const placing = plan.place(spine.session.machine, &problem, overrides);
                 probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
                 const placed = placing catch |cause| {
-                    const field = plan.refusal(spine.session.machine, &problem, overrides).?.field;
-                    return .{ .pin = .{ .field = field, .cause = cause } };
+                    const pin: plan.Refusal = .{ .field = plan.refusal(spine.session.machine, &problem, overrides).?.field, .cause = cause };
+                    return if (pin.field == .evaluate and cause == error.PinNotApplicable) .{ .off_card = card_bar orelse .matrix } else .{ .pin = pin };
                 };
                 for (view.lanes) |lane| spine.rows.items(.plan)[lane.index()] = placed;
                 if (spine.planning) |planning| planning.record(view.lanes, spine.row_queries, placed, problem, overrides) catch return .out_of_memory;
@@ -661,7 +661,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .refusals = try arena.alloc(?Refusal, query_count),
         .waited = try arena.alloc(?Unmet, query_count),
         .omitted_noise = try omittedNoise(arena, told),
-        .evaluations = .of(session.circuit),
+        .evaluations = .of(session.circuit, (session.overrides.evaluate orelse .cpu) != .cpu),
         .folded = if (folded) |one| one.sizes else null,
     };
     var sources_on: usize = 0;
