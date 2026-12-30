@@ -1,0 +1,21 @@
+deck	variant	instructions_a	instructions_b	ratio	iterations_a	iterations_b	bits	cells	asked	as_asked_a	as_asked_b	lost	astray	decided	told_a	told_b	off	still	holdable	note
+kinds/finfet_sampler_100.tran	named	9565666	9567242	1.0002	16	16	same	4	4	4	4	0	0	0	0	0				
+kinds/finfet_sampler_100.tran	bare	6506364	6506388	1.0000	2	2	same	4	0	0	0	0	0	0	4	4				
+kinds/finfet_sampler_100_t50.tran	named	9565664	9567253	1.0002	16	16	same	4	4	4	4	0	0	0	0	0				
+kinds/finfet_sampler_100_t50.tran	bare	6506364	6506376	1.0000	2	2	same	4	0	0	0	0	0	0	4	4				
+kinds/finfet_sampler_1k.tran	named	148901818	162784637	1.0932	65	71	moved	37	37	0	37	0	0	0	37	0	4.0e-10	9.1e-15		
+kinds/finfet_sampler_1k.tran	bare	162454248	162455194	1.0000	63	63	same	37	0	0	0	0	0	0	37	37				
+kinds/finfet_sampler_1k_t50.tran	named	148901804	162784639	1.0932	65	71	moved	37	37	0	37	0	0	0	37	0	4.0e-10	9.1e-15		
+kinds/finfet_sampler_1k_t50.tran	bare	162454249	162455190	1.0000	63	63	same	37	0	0	0	0	0	0	37	37				
+kinds/finfet_sampler_10k.tran	named	1355681071	1494495957	1.1024	60	66	moved	370	370	0	370	0	0	0	370	0	8.6e-10	1.0e-14		
+kinds/finfet_sampler_10k.tran	bare	1512189818	1512195402	1.0000	59	59	same	370	0	0	0	0	0	0	370	370				
+kinds/finfet_sram_100.tran	named	6077151	6078423	1.0002	5	5	same	12	12	12	12	0	0	0	0	0				
+kinds/finfet_sram_100.tran	bare	5465996	5466015	1.0000	2	2	same	12	0	0	0	0	0	0	12	12				
+kinds/finfet_sram_1k.tran	named	296669832	311834711	1.0511	133	139	moved	160	160	0	160	0	0	0	160	0	7.2e-11	1.4e-16		
+kinds/finfet_sram_1k.tran	bare	283662861	283664057	1.0000	133	133	same	160	0	0	0	0	0	0	160	160				
+kinds/finfet_sram_10k.tran	named	3016881718	3170992001	1.0511	133	139	moved	1664	1664	0	1664	0	0	0	1664	0	2.7e-11	1.8e-16		
+kinds/finfet_sram_10k.tran	bare	2895014805	2895019078	1.0000	133	133	same	1664	0	0	0	0	0	0	1664	1664				
+kinds/finfet_sense_amp_column.tran	named	1415555756	1577610244	1.1145	53	59	moved	2056	2048	0	2048	0	0	0	2048	0	0.0e+00	3.3e-16		
+kinds/finfet_sense_amp_column.tran	bare	3536753853	3536764488	1.0000	155	155	same	2056	0	0	0	0	0	0	2048	2048				
+kinds/finfet_sense_amp_column.op	named	1415555708	1577610260	1.1145	53	59	moved	2056	2048	0	2048	0	0	0	2048	0	0.0e+00	3.3e-16		
+kinds/finfet_sense_amp_column.op	bare	3536753856	3536764382	1.0000	155	155	same	2056	0	0	0	0	0	0	2048	2048				

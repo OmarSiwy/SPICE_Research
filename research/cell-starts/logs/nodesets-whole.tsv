@@ -1,0 +1,15 @@
+deck	status_a	steps_a	instructions_a	status_b	steps_b	instructions_b	ratio	apart
+clocked/hungbit_bsim4_n32.txt	complete	431 0 862	701194614	complete	431 0 862	719522312	1.0261	0.00e+00
+clocked/hungbit_finfet_n31.txt	complete	440 5 1201	3041521947	complete	440 5 1201	3074972699	1.0110	0.00e+00
+clocked/hungbit_psp103_n31.txt	complete	611 63 2290	66072377860	complete	611 63 2290	66332478580	1.0039	0.00e+00
+clocked/hungbit_psp103_n32.txt	complete	549 41 1822	60779754665	complete	549 41 1822	61093801080	1.0052	0.00e+00
+clocked/hungbit_sky_n32.txt	complete	431 0 996	5222511574	complete	431 0 996	5289960966	1.0129	0.00e+00
+clocked/hungbit_tunnel_n33.txt	complete	431 0 965	25260122755	complete	431 0 965	25549761820	1.0115	0.00e+00
+clocked/hunglatch_finfet_n31.txt	complete	431 0 978	4964986160	complete	431 0 978	5073635621	1.0219	0.00e+00
+clocked/hunglatch_psp103_n31.txt	complete	569 48 2062	37427050061	complete	569 48 2062	37583180424	1.0042	0.00e+00
+clocked/hunglatch_sky_n33.txt	complete	431 0 1078	4430743833	complete	431 0 1078	4430777797	1.0000	0.00e+00
+clocked/hungtrigger_psp103_n31.txt	complete	431 0 919	63094484307	complete	431 0 919	64860957422	1.0280	0.00e+00
+kinds/finfet_sampler_100.tran.txt	complete	282 9 925	235860030	complete	282 9 925	235861613	1.0000	0.00e+00
+kinds/finfet_sampler_1k.tran.txt	complete	299 17 1186	2127167001	complete	297 16 1154	2059804536	0.9683	another grid
+kinds/finfet_sram_100.tran.txt	complete	144 1 418	99041173	complete	144 1 418	99042449	1.0000	0.00e+00
+kinds/finfet_sram_1k.tran.txt	complete	144 1 381	893708216	complete	144 1 391	893800955	1.0001	another grid
