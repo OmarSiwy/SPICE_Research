@@ -109,3 +109,12 @@ Section 4 could not see it: its memories and comparators have a nodeset on every
 4. The mean of the instructions by kind and by family at most **1.005**, with the nodesets and without; no circuit over 1.10.
 5. The paper's chains at most **0.75**.
 Held: offered in this form. Missed: withdrawn, and the branch goes in for its records alone.
+
+**What came of 6, 29 December 2026: held, in all five lines. It is offered.** Logs: `logs/unseen-3-*.tsv`, `cells-last.tsv`, `cells-known.tsv`, `cells-seen.tsv`, `states-unseen-3.txt`, `whole-finfet.tsv`.
+*A number above is wrong:* 45 of the 240 have nodesets, not 96.
+1. *Held.* On the 24 circuits with cells of these seeds, as FinFETs and with tunnelling: C15 counts 86 before and after, 1,052 with the nodesets out; no cell on another side, none from the middle to a side, none from a side to the middle. On the 102 of before: 6,864 told before and 6,704 after among the known, the 160 of `sram_1k` as FinFETs, each where its nodeset says; 727 and 727 among the seeds; with the nodesets out 12,889 and 3,846 both times.
+   ngspice 47 beside it: of the cells of these seeds without nodesets 964 in the middle where we have 1,010, and 102 on the side opposite to ours, main's and the new one's alike.
+2. *Held:* the same bits on all 45.
+3. *Held:* none lost; three chains from mid rail have a point that had none. The 26 that moved lie within 0.0003 of Newton's bound of a careful point and stand still within 3e-8 V.
+4. *Held:* by kind 0.10 to 1.0000 with the nodesets, 0.998 to 1.0013 without; by family 0.37 to 1.0000 and 0.998 to 1.0032. Over 1.005: `s10_mesh_tunnel` 1.036, a start that does not settle, and `s12_latches_tunnel` without nodesets 1.030, solved twice.
+5. *Held:* 0.545 and 0.539. 65 whole runs as FinFETs 0.779 on the mean, 1.0004 at most.

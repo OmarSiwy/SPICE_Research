@@ -7,13 +7,14 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in, on `quick-start`: where a component is too large for the start, a gate's own current orders nothing | the paper's 4,000 FinFETs 251 iterations at rest to 2, the run 0.539; 65 circuits as FinFETs 0.777 on the mean; 240 unseen circuits, no kind over 1.0004 | gate-leak, ST15; `research/quick-start/logs/unseen-2.tsv` |
+| in, on `quick-start`: where a component is too large for the start, a gate's own current orders nothing | the paper's 4,000 FinFETs 251 iterations at rest to 2, the run 0.539; 65 circuits as FinFETs 0.779 on the mean; 240 unseen circuits, no kind over 1.0000; a circuit with a cell that nobody names a side for keeps its bits | gate-leak, ST15; `research/quick-start/logs/unseen-3-last.tsv` |
+| out: the same without asking for cells | 60 latches of an unseen FinFET circuit that main and ngspice 47 decide stood in the middle once its nodesets were taken out | gate-leak; `logs/cells-unseen-before.tsv` |
 | out: the same for every terminal that leaks and in every circuit | 2 iterations to 227 on SkyWater amplifiers, five circuits of 240 unseen ones worse | gate-leak; `logs/unseen-1-first.tsv` |
 | out: weak entries of a row left out of the start's order, under 1e-8 to 1e-6 | as good on FinFETs, nothing on planar gates that leak 4e-4 of the current, and at 1e-6 it cuts stacks that matter | gate-leak; `ties.patch` |
 | out: plain Newton once more with bounded steps where a model has no limiter | 2,681 iterations to 1,114, but latches and Schmitt triggers of PSP103 in the other state, and 1.09 to 1.58 times where it fails | step-bound; `step-bound.patch` |
 | out: steps halved in components of the start that do not settle | a FinFET ring 231 to 2 in a trial, BSIM4's rings 9 to 48, cells on other sides | block-halving; `settle.patch` |
 | out: FinFETs asleep in the operating point | 2 iterations are left to sleep in on the chains | rest-replay |
-| found: `gmin` stepping forgets the nodesets of a circuit | all 604 cells of four memories and samplers of FinFETs began between their states, though the deck named a side; mended where the start takes them | ST15; `states.py` |
+| found: `gmin` stepping forgets the nodesets of a circuit | of 4,336 named cells of nine FinFET memories, samplers and columns main leaves 4,316 between their states and ngspice 47 all; mended on one memory of 1,000, whose start takes them | ST15; `cells.py`; ISSUES.md |
 | measured: the operating point of the paper's 4,000 FinFETs in ngspice 47 | 472 iterations, dynamic `gmin`, 7.7 s | `research/quick-start/KILL.md` |
 | found: a BSIM4 card with `igcmod=1` and no `pigcd` draws amperes at its gate | 0.7 to 180 A at 1.2 V for 800 nm, in ngspice 47: the model's own formula for the parameter; published cards give 1 | `research/quick-start/kinds.py` |
 | measured: `layout_rw` waits for memory | 1.8 TB a run by the processor's counters, 31 MB a direction, 95 MB an assembly; one core reads 24 GB/s, four 28; a model of instructions and bytes, its rates fitted for each machine, tells seven quiet clocks within 5% and today's of own-vectors but for waits of 0.3 to 1.0 ms a direction at 4 and 8 workers | `research/layout-threads/README.md`, `memory.py` |
