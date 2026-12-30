@@ -5766,6 +5766,16 @@ within 0.17 mV. Of 144 open operating points, 89 with resistors, none takes more
 over 630 kohm no longer outweighs the transistors; 3 iterations either way. *What it costs:* two resistors of 20 kohm in series at the same gate take 3 iterations for 2, for the
 middle one's node is held at 0 V by the series rule where the old rule freed it; accepted.
 
+**ST15. Where a component is too large for the start, a gate's own current orders nothing.** (The lines were written before their runs: `research/quick-start/KILL.md`, 29 December 2026.)
+A gate that tunnels (`igcmod=1`, as ASAP7's FinFETs and thin planar oxides have it) reads its drain, by a millionth and less of what the drain reads it. The DC graph took any entry that is not zero for a tie, so a chain of such stages was one component,
+the start was refused or left it to Newton, and the ladder was climbed: 251 iterations on the paper's 4,000 FinFETs. *The rule:* where the largest component is over `block_max`, the entries that come of gates' currents alone are left out of the order,
+and of what the pass sums, if the largest is then at most half. The gate is found by the last probe: of a batch's terminals whose current is nowhere over 2e-3 of the greatest, the one whose volt moves the others most, so that a bulk's leak stays. The start is off by the leak; Newton's test is unchanged.
+A gate that nothing drives keeps its own entry and is left to Newton.
+*Found:* 251 iterations to 2, the paper's chains 0.545 and 0.539 of the whole run's instructions, 65 circuits as FinFETs 0.777 on the mean and 1.001 at most. On 240 circuits that nobody had looked at no kind over 1.0004 and none over 1.007, every point within 0.004 of Newton's own bound of a careful one, two circuits with a point that had none;
+BSIM4 without tunnelling, PSP103's defaults and SkyWater's cards the same bits. 604 cells of four memories and samplers that `gmin` stepping left between their states, their nodesets forgotten, are decided, as the nodesets say.
+*Not every start settles:* on two of 240 other circuits, planar with 1e-7 A a gate, a pair of nodes inside a stack swings for the start's ten iterations, 1.02 and 1.07 of the operating point.
+*The first form is out:* it left out a bulk's leak too and acted on small components, and took SkyWater amplifiers from 2 iterations to 227. *A bound on Newton's step where a model has no limiter is out as well:* it settles rings and supplies (2,681 iterations to 1,114), but puts circuits of two states into the other one.
+
 **SC20. A step at the shortest length that only the error test refuses stands, and the run says so.** (The line, the lead's, written before any code, 25 December 2026.)
 A pulse of 0.1 ns into 50 ohm and 1 pF, 1 ns after the start: in a run of 50 s the shortest step is 1e-11 s and the edge ten of them, which the run counts as one corner. Newton converges there,
 the error test refuses every step down to the shortest, and the run gives up with 8 points. ngspice ends it in 59 because its first step of 5 ms goes over the pulse, whose source stands at 0 V all

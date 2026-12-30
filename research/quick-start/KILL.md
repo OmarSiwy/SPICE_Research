@@ -43,7 +43,7 @@ Where today's build has no point, what the new one finds is told and must stand 
 
 **The unseen set said no to both, as they stood** (`logs/unseen-1-both.tsv`, `unseen-1-first.tsv`). Over the 240 circuits the iterations fell from 62,456 to 36,381, no circuit lost its point, and five chains from mid rail that have none today got one. But:
 - **2, `step-bound`: missed, out** (`step-bound.patch`). *States:* decided latches of PSP103 (`s1_latches`, 66 nodes) and Schmitt triggers inside their hysteresis (`s1_schmitt`, `s2_schmitt`, 9 and 18 nodes) stand in the other state than today's, for the bounded solve is another way to a circuit of two states than `gmin` stepping.
-  *Price:* where it does not settle either, 100 iterations are added: 1.10 to 1.58 times on latches, references, Schmitt triggers, shifters and circuits behind one resistor, in all three models without a limiter.
+  *Price:* where it does not settle either, 100 iterations are added: 1.09 to 1.58 times on latches, references, Schmitt triggers, shifters and circuits behind one resistor, in all three models without a limiter.
   Its own second line had held: 2,681 iterations to 1,114 (0.42) on the circuits that climb. Behind plain Newton it did right by every nodeset where `gmin` stepping forgets them all.
 - **1, `gate-leak`, first form: missed in line 5.** It left out a bulk's leak too, and acted where today's order is fine: `s2_amplifiers_sky` 2 iterations to 227, `s3_shifters_tunnel` 8 to 29, `s1_references_tunnel` 9 to 22; and `s3_comparators_tunnel`, 18 cells undecided today, 30 with it.
 
@@ -62,3 +62,15 @@ Where today's build has no point, what the new one finds is told and must stand 
    (Section 1 asked it of every deck. Two of the 240 seen by now miss that, by 1.019 and 1.069: starts that do not settle, for ten iterations each before a climb that they have today as well.)
 6. BSIM4 without tunnelling, PSP103's defaults and SkyWater's cards: the same bits at every node of every circuit.
 Held in all six: it is offered. Missed in one: it is out, and the paper's chains stay as they are.
+
+**What came of 4, 29 December 2026: held, in all six lines. It is offered.** Logs: `logs/unseen-2.tsv`, `states-unseen-2.txt`, `known.tsv`, `states-cells.txt`, `whole-finfet.tsv`.
+1. *Held:* 0.545 and 0.539 (0.75 asked).
+2. *Held:* no circuit of the 240, nor of the 353 known ones that have a point, loses it. Two chains from mid rail have one that had none, and stand within 4e-7 V for 1 ns.
+3. *Held:* no decided node of any circuit is elsewhere. Four known circuits differ in the 604 cells that today's point leaves undecided; under pushes of 1 uV and 1 nV one cell of the 604 falls to one side in 15 starts of 16, and the new point has it there. All 1,208 nodesets of the four are at the rail the deck names, none is today.
+4. *Held:* at most 0.004 of Newton's bound from the careful point on the 28 circuits that moved.
+5. *Held:* by kind 0.12 to 1.0004, by family 0.37 (FinFETs), 0.37 (tunnelling), 0.999 to 1.000 (the others); the 65 whole runs as FinFETs 0.777 on the mean, 55 with tunnelling 0.792 (`logs/whole-tunnel.tsv`; those of a thousand transistors that differ in their supply or edges alone were left out, and rings that take minutes).
+   Of PSP103 and of BSIM4 without tunnelling no whole runs were taken: their points are the same bits and their operating points take at most 1.005, but for `soi_ring.op`. Over 1.005 of the unseen: `memory_finfet` twice, 1.006, and `starved_finfet` twice, 1.007, a look for another order that is then not taken.
+   Of the known: `soi_ring.op` 1.014, the same look, and the two samplers of 1,000 with tunnelling, 1.007 and 1.012, whose operating points alone take 1.17: 23 iterations for 25 behind a dearer start.
+   A deck beside the line: `mesh_16_stiff` as FinFETs swings between 53 and 67 M instructions in main's build too when `reltol` moves in its fifth digit.
+6. *Held:* the same bits at every node of the 144 circuits.
+By the clock, a disturbed run and so void: the paper's chains 0.51 and 0.53 of the time on one core, 0.56 and 0.68 on four.
