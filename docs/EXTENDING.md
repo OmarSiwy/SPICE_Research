@@ -8,6 +8,7 @@ Where a new thing goes, what it must define, and what must not change. One page;
 - **Solver**: how those equations are solved: linear, nonlinear, time integration, steady state. Swappable only within one purpose.
 - **Analysis**: what the user asks for (op, dc, tran, ac, noise, pss).
 - **Lane**: one independent point of a batch: a sweep value, a frequency, a sample, and, with the window, a time step.
+- **Window**: the time loop of a card, some 12 steps iterated together (`src/window/`). A processor has the loop of `src/analysis/tran.zig`; the pin `window` runs the card's there only to hold its answers against (DECISIONS OW1).
 
 ## Where to add what
 
