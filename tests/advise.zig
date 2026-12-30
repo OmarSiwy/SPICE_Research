@@ -12,6 +12,7 @@ const advise = @import("advise");
 const bench_cards = @import("bench_cards");
 const circuits = @import("circuits");
 const core = @import("core");
+const device = @import("device");
 const exec = @import("exec");
 const forecast = @import("forecast");
 const plan = @import("plan");
@@ -265,7 +266,9 @@ test "a card is taken where it is told to be a fifth quicker, and the host runs 
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 40, .pulse = true, .n = bench_cards.bsim4_nch.parameters, .p = bench_cards.bsim4_pch.parameters });
+    // Drain and source areas: with them the bench's BSIM4 has the kernel that has an image.
+    const areas = [_]device.Parameter{ .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 } };
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 40, .pulse = true, .n = bench_cards.bsim4_nch.parameters ++ areas, .p = bench_cards.bsim4_pch.parameters ++ areas });
     defer circuit.deinit();
     var calibration = try calibrationOf(arena.allocator(), &circuit);
     var session = transient(&circuit, &calibration.machine);
@@ -275,7 +278,9 @@ test "a card is taken where it is told to be a fifth quicker, and the host runs 
     for ([_]f64{ 0, 3e16 }) |price| {
         calibration.card = .{ .name = "fixture", .backend = .hip, .start = 0, .run = 0, .made = 0, .round_least = price, .entry = 0, .evaluation = 0 };
         const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
-        try testing.expect(answer.best(true) != null and answer.best(false) != null);
+        try testing.expectEqual(null, answer.off_card);
+        try testing.expect(answer.best(true) != null);
+        try testing.expect(answer.best(false) != null);
         try testing.expectEqual(price == 0, answer.pick().?.onCard());
         if (price != 0) continue;
         session.otherwise = session.overrides;

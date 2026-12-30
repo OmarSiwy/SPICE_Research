@@ -21,6 +21,8 @@ const Circuit = @import("core").circuit.Circuit;
 /// What one chain took, and what it has of that which is paid for.
 pub const Row = struct { took: f64, transistors: f64, entries: f64 };
 
+/// Drain and source areas: with them the bench's BSIM4 has the kernel that has an image.
+const areas = [_]device.Parameter{ .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 } };
 /// Inverters and segments of wire between them: hardly anything, transistors, and wires.
 const chains = [3][2]u32{ .{ 60, 0 }, .{ 4000, 0 }, .{ 600, 20 } };
 /// The two ends of a chain's transients, in seconds.
@@ -47,7 +49,7 @@ pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, machine: *const pla
     var rounds: [3]Row = undefined;
     var starts: [3]Row = undefined;
     for (chains, &rounds, &starts) |shape, *round, *start| {
-        var circuit = try circuits.cmosChain(gpa, kind, .{ .stages = shape[0], .segments = shape[1], .pulse = true, .n = bench_cards.bsim4_nch.parameters, .p = bench_cards.bsim4_pch.parameters });
+        var circuit = try circuits.cmosChain(gpa, kind, .{ .stages = shape[0], .segments = shape[1], .pulse = true, .n = bench_cards.bsim4_nch.parameters ++ areas, .p = bench_cards.bsim4_pch.parameters ++ areas });
         defer circuit.deinit();
         const low = try circuits.cmosLow(gpa, .{ .stages = shape[0], .segments = shape[1], .pulse = true, .n = &.{}, .p = &.{} });
         defer gpa.free(low);
