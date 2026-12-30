@@ -176,6 +176,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.round = &(try loop.queue.staging(Round, 1))[0];
             loop.round.* = std.mem.zeroes(Round);
             loop.round.band = window.band;
+            loop.round.stride = window.band[1] - window.band[0];
             loop.sums = try loop.queue.staging(f64, parts * (basis_max + 2));
             loop.fed = try loop.queue.staging(f64, loop.made.source_of_part.len * lanes);
             loop.source_x = try loop.queue.staging(f64, sources * lanes);

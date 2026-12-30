@@ -210,7 +210,7 @@ pub const Apply = Chain("window_apply", f32, struct {
     }
 });
 
-/// The update, from the `index` directions, and how far it is in Newton's tolerances.
+/// The update, from the `index` directions, how far it is in Newton's tolerances, and as much of it as a node moves at once.
 pub const Solution = group.Elements("window_solution", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
@@ -219,7 +219,9 @@ pub const Solution = group.Elements("window_solution", Call, group.size, struct 
         for (0..args.index) |k| sum = @mulAdd(f64, view.round[0].solution[k], directionOf(view, view.z, k)[at.into], sum);
         const step: f32 = @floatCast(sum);
         const x = view.x[at.row * view.slots + view.round[0].slot[at.lane]];
-        view.dx[at.into] = step;
+        // Held after the test, which a step so long has failed. Without a limiter Newton runs volts, then kilovolts, past a FinFET's answer.
+        const stride: f32 = @floatCast(view.round[0].stride);
+        view.dx[at.into] = @min(@max(step, -stride), stride);
         group.raise(&view.round[0].worst[at.lane], @abs(step) / (view.reltol * @max(@abs(x), @abs(x + step)) + view.vntol));
     }
 }.body);

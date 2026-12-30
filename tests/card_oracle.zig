@@ -129,6 +129,7 @@ fn Side(comptime backend: exec.Backend) type {
             for (&round[0].solution) |*value| value.* = random.float(f64) - 0.5;
             for (&round[0].size) |*size| size.* = 1 + random.float(f32);
             round[0].band = .{ -0.1, 0.4 };
+            round[0].stride = 0.5;
             view.round = try side.up(Round, round);
         }
 
