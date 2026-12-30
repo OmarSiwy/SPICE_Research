@@ -144,6 +144,14 @@ pub fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) 
         .position => |kind| try writer.print("{t} keeps a position from one point of time to the next, which this analysis does not carry; a transient does", .{kind}),
         .steps => |steps| try writer.print("steps of {e} s at the longest{s} cannot be taken to {e} s: they are no numbers beside it", .{ steps.longest, if (steps.line != null) ", half the shortest delay of a line," else "", steps.end }),
         .structurally_singular => try writer.writeAll("its matrix is singular whatever its values"),
+        .off_card => |bar| switch (bar) {
+            .transient => try writer.writeAll("a card runs one transient, on ngspice's grid by the trapezoid, that watches no crossing"),
+            .matrix => try writer.writeAll("a card solves behind a held factor, which this matrix has none of, or is too large for"),
+            .current => try writer.writeAll("a card solves for node voltages alone, and a current is an unknown here: a coil's, a controlled voltage's, or that of a source between two nodes"),
+            .transistor => try writer.writeAll("no transistor of it has a kernel made for a card"),
+            .state => |kind| try writer.print("{t} keeps something from one step to the next, and a card takes many steps at once", .{kind}),
+            .charge => |kind| try writer.print("{t} holds a charge by constants, which the host beside a card does not evaluate", .{kind}),
+        },
         .card => |room| if (room.asked == 0) try writer.writeAll("the card did not run it") else try writer.print("it asked the card for {d:.2} GB or more, and {d:.2} GB were free", .{ @as(f64, @floatFromInt(room.asked)) * 1e-9, @as(f64, @floatFromInt(room.free)) * 1e-9 }),
         .out_of_memory => try writer.writeAll("memory ran out while planning it"),
     }

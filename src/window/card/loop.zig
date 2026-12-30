@@ -13,7 +13,7 @@
 //!
 //! Contents:
 //! - `pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64) Error!Totals`
-//! - `pub fn admits(circuit: *const Circuit, structure: *const Structure, split: *const Reduction) bool`: whether a card can run it.
+//! - `pub fn barOf(circuit: *const Circuit, structure: *const Structure, split: *const Reduction) ?Bar`: what keeps it off a card.
 //! - `pub const Error`: a card's, the allocator's, or its own.
 //! - `pub const Totals = struct`: what the rounds did.
 //!
@@ -32,6 +32,7 @@ const tables = @import("tables.zig");
 const kernels = @import("kernels.zig");
 const layout = @import("view.zig");
 const inverse = @import("inverse.zig");
+const Host = @import("host.zig").Host;
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Round = layout.Round;
@@ -58,9 +59,9 @@ const rounds_max = 1 << 24;
 /// The kernels of a queue.
 const every = kernels.all ++ tables.production_kernels;
 
-/// Whether the kernels know all of `circuit` (`tables.admits`), and a held inverse can number its unknowns.
-pub fn admits(circuit: *const core.circuit.Circuit, structure: *const held.Structure, split: *const solver.linear.reduction.Reduction) bool {
-    return structure.n < inverse.unknowns_max and tables.admits(circuit, split);
+/// What keeps `circuit` off a card (`tables.barOf`), a matrix of more unknowns than a held inverse can number among it; null for nothing.
+pub fn barOf(circuit: *const core.circuit.Circuit, structure: *const held.Structure, split: *const solver.linear.reduction.Reduction) ?tables.Bar {
+    return if (structure.n >= inverse.unknowns_max) .matrix else tables.barOf(circuit, split);
 }
 
 /// Runs the transient of `window`, started and of one lane, `lanes` steps at a time on `backend`, from `start`.
@@ -113,6 +114,8 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         queue: Queue,
         view: View,
         made: tables.Tables,
+        /// Evaluates the devices without an image; null where every one has its own.
+        host: ?Host,
         inverses: inverse.Shelf(Queue),
         /// The host's side of what goes down and comes up.
         round: *Round,
@@ -123,6 +126,8 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         /// The applications and the start of a round, as recorded for the inverses in use and the steps there are.
         records: [basis_max]Queue.Record,
         opening: Queue.Record,
+        /// Beside devices of the host: the iterates placed, and theirs on their way up.
+        placing: Queue.Record,
         in_use: u32,
         recorded_live: u32,
         /// Solves behind the inverses there are, and their applications, the making among them.
@@ -156,6 +161,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.totals = .{ .end = undefined };
             loop.records = @splat(.{});
             loop.opening = .{};
+            loop.placing = .{};
             loop.in_use = 0;
             loop.recorded_live = 0;
             loop.solves, loop.spent = .{ 0, price };
@@ -172,7 +178,12 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             errdefer loop.queue.deinit();
             errdefer window.waveform.lacked = loop.queue.lacked;
             const view = &loop.view;
-            loop.made = try .init(memory, loop.gpa, &loop.queue, view, .{ .circuit = context.circuit, .split = loop.split(), .structure = context.linear.member.held_factor.structure, .layout = context.layout, .charges = &window.charges, .accuracy = context.accuracy, .lanes = lanes });
+            loop.made = try .init(memory, loop.gpa, &loop.queue, view, .{ .circuit = context.circuit, .split = loop.split(), .structure = context.linear.member.held_factor.structure, .layout = context.layout, .charges = &window.charges, .stage = &window.lanes[0].stage, .accuracy = context.accuracy, .lanes = lanes });
+            loop.host = null;
+            if (loop.made.beside.len > 0) {
+                loop.host = @as(Host, undefined);
+                try loop.host.?.init(memory, &loop.queue, view, context.circuit, &loop.made);
+            }
             loop.round = &(try loop.queue.staging(Round, 1))[0];
             loop.round.* = std.mem.zeroes(Round);
             loop.round.band = window.band;
@@ -201,6 +212,10 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.round.live = 1;
             loop.clear();
             try loop.queue.upload(Round, view.round, loop.round[0..1]);
+            if (loop.host != null) {
+                try loop.show();
+                try loop.evaluate();
+            }
             try loop.assemble();
             try loop.launch(kernels.Close, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
             try loop.launch(kernels.Sites, groupsOf(view.sites, lanes_max), .{ .view = view.* });
@@ -276,13 +291,40 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             if (in_use != loop.in_use or round.live != loop.recorded_live) loop.forgetAll();
             loop.in_use = in_use;
             loop.recorded_live = round.live;
+            if (loop.host != null) {
+                try loop.queue.replay(&loop.placing, loop, place);
+                try loop.evaluate();
+            }
             try loop.queue.replay(&loop.opening, loop, open);
+        }
+
+        /// Every iterate placed, and what the host's devices read of them on its way up.
+        fn place(loop: *Self) exec.Error!void {
+            try loop.launch(kernels.Place, groupsOf(loop.view.rows, lanes_max), .{ .view = loop.view });
+            if (loop.host != null) try loop.show();
+        }
+
+        fn show(loop: *Self) exec.Error!void {
+            const view = &loop.view;
+            try loop.launch(kernels.Show, groupsOf(view.shown_rows, view.slots), .{ .view = view.* });
+            try loop.queue.download(f64, loop.host.?.shown, view.shown);
+        }
+
+        /// The host's devices at the iterates shown, and what they stage on its way down. The card waits meanwhile.
+        fn evaluate(loop: *Self) exec.Error!void {
+            const view = &loop.view;
+            const host = &loop.host.?;
+            const context = &loop.window.context;
+            try loop.wait();
+            host.evaluate(loop.round, view.lanes, loop.team, context.width, context.site);
+            try loop.queue.upload(f64, view.cells + @as(usize, loop.made.filled[0][0]) * view.lanes, host.cells);
+            try loop.queue.upload(f32, view.partials + @as(usize, loop.made.filled[1][0]) * view.lanes, host.partials);
         }
 
         /// Every iterate placed, its system, and the first direction.
         fn open(loop: *Self) exec.Error!void {
             const view = &loop.view;
-            try loop.launch(kernels.Place, groupsOf(view.rows, lanes_max), .{ .view = view.* });
+            if (loop.host == null) try loop.place();
             try loop.assemble();
             try loop.launch(kernels.System, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
             try loop.launch(kernels.Weigh, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
@@ -294,6 +336,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         fn forgetAll(loop: *Self) void {
             for (&loop.records) |*recorded| loop.queue.forget(recorded);
             loop.queue.forget(&loop.opening);
+            loop.queue.forget(&loop.placing);
         }
 
         /// Sends the round, and asks for the unknowns of the published steps, if any.
@@ -452,6 +495,9 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             try queue.download(f64, loop.fed, view.fed);
             try loop.wait();
             @memset(loop.round.worst[loop.round.live..loop.count], std.math.inf(f64));
+            if (loop.host) |*host| for (loop.round.limited[0..loop.round.live], loop.round.slot[0..loop.round.live]) |*limited, slot| {
+                limited.* |= @intFromBool(host.limited[slot]);
+            };
         }
 
         /// The current of each source at the iterate of step `k`; how far the last update moved one, in its tolerances.

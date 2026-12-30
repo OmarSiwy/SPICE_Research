@@ -29,6 +29,8 @@ const sites = 50;
 /// Of these the ones of one charge and three partials; eight listed ones follow, and capacitors.
 const own_sites = 30;
 const cells = 60;
+/// Rows shown to the host.
+const shown_rows = 9;
 const lanes = 7;
 const slots = lanes + 3;
 const inverses = 2;
@@ -46,7 +48,7 @@ const lengths = .{
     .{ "z", view_file.basis_max * plane },  .{ "w", plane },                    .{ "scale", plane },
     .{ "pivot", plane },                    .{ "right", plane },                .{ "middle", plane },
     .{ "guess", plane },                    .{ "dx", plane },                   .{ "sums", view_file.parts * (view_file.basis_max + 2) },
-    .{ "held_pivot", inverses * unknowns },
+    .{ "held_pivot", inverses * unknowns }, .{ "shown", shown_rows * slots },
 };
 
 const every = kernels.all ++ card.images;
@@ -77,7 +79,7 @@ fn Side(comptime backend: exec.Backend) type {
             var prng: std.Random.DefaultPrng = .init(0x3070);
             const random = prng.random();
             const view = &side.view;
-            const numbers = .{ .unknowns = unknowns, .held_rows = unknowns, .matrix_rows = matrix_rows, .rows = rows, .entries = entries, .transistor_sites = own_sites, .listed_sites = own_sites + 8, .sites = sites, .lanes = lanes, .slots = slots, .reltol = 1e-3, .vntol = 1e-6, .abstol = 1e-12, .chgtol = 1e-14, .trtol = 7 };
+            const numbers = .{ .unknowns = unknowns, .held_rows = unknowns, .matrix_rows = matrix_rows, .rows = rows, .entries = entries, .transistor_sites = own_sites, .listed_sites = own_sites + 8, .sites = sites, .shown_rows = shown_rows, .lanes = lanes, .slots = slots, .reltol = 1e-3, .vntol = 1e-6, .abstol = 1e-12, .chgtol = 1e-14, .trtol = 7 };
             inline for (@typeInfo(@TypeOf(numbers)).@"struct".field_names) |name| @field(view, name) = @field(numbers, name);
             inline for (lengths) |of| @field(view, of[0]) = try side.drawn(Child(of[0]), random, of[1]);
 
@@ -86,6 +88,7 @@ fn Side(comptime backend: exec.Backend) type {
             // Five entries a row, the diagonal first; three terms a destination; the held rows in up to three pieces.
             view.entry_starts = try side.table(u32, random, matrix_rows + 1, 5, null);
             view.entry_columns = try side.table(u32, random, entries, 0, rows);
+            view.shown_of = try side.table(u32, random, shown_rows, 0, rows);
             view.diagonal = try side.table(u32, random, unknowns, 5, null);
             for (0..4) |which| {
                 const count: usize = if (which < 2) matrix_rows else entries;
@@ -408,6 +411,9 @@ test "window_sites" {
 }
 test "window_place" {
     try expectSame(kernels.Place, 3, .{});
+}
+test "window_show" {
+    try expectSame(kernels.Show, 1, .{});
 }
 test "window_publish" {
     try expectSame(kernels.Publish, 1, .{ .index = 4 });

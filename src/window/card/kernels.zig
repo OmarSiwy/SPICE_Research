@@ -9,7 +9,7 @@
 //! `research/campaign/card/kernel/loop.cu`; ngspice `cktterr.c`, `niconv.c`.
 //!
 //! Contents:
-//! - `pub const Rows`, `Entries`, `System`, `Weigh`, `Dots`, `Update`, `Right`, `Held`, `Correct`, `Apply`, `Solution`, `Close`, `Sites`, `Place`, `Publish`: the kernels, in the order of a round.
+//! - `pub const Rows`, `Entries`, `System`, `Weigh`, `Dots`, `Update`, `Right`, `Held`, `Correct`, `Apply`, `Solution`, `Close`, `Sites`, `Place`, `Show`, `Publish`: the kernels, in the order of a round.
 //! - `pub const all`: every one of them.
 //!
 //! `count` names the rows of a chain that is not over the unknowns (`Chain`).
@@ -325,6 +325,15 @@ pub const Place = group.Kernel("window_place", Call, void, Pools, group.size, .{
     }
 }.store });
 
+/// The planes of the unknowns that devices of the host read.
+pub const Show = group.Elements("window_show", Call, group.size, struct {
+    fn body(args: *const Call, element: usize) void {
+        const view = &args.view;
+        const row = element / view.slots;
+        if (row < view.shown_rows) view.shown[element] = view.x[@as(usize, view.shown_of[row]) * view.slots + element % view.slots];
+    }
+}.body);
+
 /// The unknowns of the `index` steps just published, step after step.
 pub const Publish = group.Elements("window_publish", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
@@ -335,7 +344,7 @@ pub const Publish = group.Elements("window_publish", Call, group.size, struct {
 }.body);
 
 /// Every kernel of this file.
-pub const all = [_]type{ Rows, Entries, System, Weigh, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Sites, Place, Publish };
+pub const all = [_]type{ Rows, Entries, System, Weigh, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Sites, Place, Show, Publish };
 
 /// The largest residual, in tolerances, of a step that Newton can go on from: 100 V at a node at rest. Past it a transistor without a limiter, far
 /// from its answer, has run away, and three iterations on its currents leave an f32: it is lost, and taken again from the steps before it.

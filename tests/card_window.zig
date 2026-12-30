@@ -93,6 +93,43 @@ fn reported(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, para
     });
 }
 
+/// Four inverters of the chain's cards, each loaded by what a card has no kernel for: a junction with a node behind its resistance, a PSP103 transistor with
+/// a node inside, one of BSIM4 that VerA's own code evaluates, and a current that follows the input, whose partials are constants.
+fn mixed(gpa: std.mem.Allocator) !core.circuit.Circuit {
+    const sizes = [2]f64{ 0.4e-6, 0.8e-6 };
+    var words: [6][]f64 = undefined;
+    for (words[0..2], sizes, [_][]const device.Parameter{ shape.n, shape.p }) |*own, width, parameters| own.* = try device.prepare(gpa, .bsim4va, parameters, &.{ .{ .name = "w", .value = width }, .{ .name = "l", .value = 0.1e-6 } });
+    words[2] = try device.example(gpa, .diode_plain);
+    words[3] = try device.example(gpa, .psp103_n);
+    words[4] = try device.example(gpa, .bsim4va_bench);
+    device.withoutKernel(.bsim4va, words[4]);
+    words[5] = try device.prepare(gpa, .vccs, &.{.{ .name = "gain", .value = 2e-5 }}, &.{});
+    defer for (words) |own| gpa.free(own);
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 6, .name_bytes = 12, .voltage_sources = 2, .waveform_values = 7, .capacitors = 4, .batches = 6 });
+    errdefer b.deinit();
+    const ground = core.circuit.ground;
+    const vdd = b.node("vd");
+    const in = b.node("in");
+    b.voltageSource(vdd, ground, circuits.supply_volts);
+    b.voltageWaveform(in, ground, .{ .pulse = .{ .low = 0, .high = circuits.supply_volts, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
+    const down = try device.productionCard(&b, .bsim4va, words[0], 4);
+    const up = try device.productionCard(&b, .bsim4va, words[1], 4);
+    var out: [4]core.circuit.NodeId = undefined;
+    var gate = in;
+    for (&out, [_][]const u8{ "o0", "o1", "o2", "o3" }) |*node, name| {
+        node.* = b.node(name);
+        try down.instance(&b, &.{ node.*, gate, ground, ground }, &.{});
+        try up.instance(&b, &.{ node.*, gate, vdd, vdd }, &.{});
+        b.capacitor(node.*, ground, 1e-15);
+        gate = node.*;
+    }
+    try (try device.productionCard(&b, .diode, words[2], 1)).instance(&b, &.{ out[0], ground }, &.{});
+    try (try device.productionCard(&b, .psp103, words[3], 1)).instance(&b, &.{ out[1], out[0], ground, ground }, &.{});
+    try (try device.productionCard(&b, .bsim4va, words[4], 1)).instance(&b, &.{ out[2], out[1], ground, ground }, &.{});
+    try (try device.productionCard(&b, .vccs, words[5], 1)).instance(&b, &.{ out[3], ground, in, ground }, &.{});
+    return b.finish();
+}
+
 /// The chain from its operating point, or from voltages given: every node at rest at zero but the supply.
 fn paramsOf(given: ?[]const f64) tran.Params {
     var params: tran.Params = .{ .end = 1.2e-9, .print_step = 20e-12 };
@@ -229,6 +266,59 @@ test "a card's rounds take the steps of the host's window, and every unknown sta
     }
     // Some step was moved in time while under iteration.
     try testing.expect(moves > 0);
+}
+
+test "beside a card the host evaluates what has no image, and the steps stay the host window's" {
+    // Oracle: the host's own window of the same width, as above: from an operating point, and from given voltages.
+    var circuit = try mixed(testing.allocator);
+    defer circuit.deinit();
+    var without: usize = 0;
+    for (circuit.batches) |batch| without += @intFromBool(!windowed.card.hasImage(device.kindOf(batch)));
+    try testing.expectEqual(4, without);
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    const start = try memory.alloc(f64, circuit.unknown_count);
+    @memset(start, 0);
+    for ([_]?[]const f64{ null, start }) |given| {
+        const want = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
+        windowed.card_on_host = std.math.maxInt(u32);
+        defer windowed.card_on_host = null;
+        const got = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
+        try testing.expect(want.steps.accepted > 30);
+        try testing.expectEqual(want.steps.accepted, got.steps.accepted);
+        try testing.expectEqual(want.steps.rejected, got.steps.rejected);
+        const row = circuit.unknown_count + 1;
+        for (want.data, got.data, 0..) |a, b, at| {
+            if (at % row == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, 1e-5 * @max(@abs(a), 1));
+        }
+        const wide = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 3);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(wide.data));
+        if (!exec.capability(.cuda).available()) continue;
+        const there = try ranWith(memory, &circuit, paramsOf(given), .{ .linear = .held_factor, .evaluate = .cuda }, 1);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(there.data));
+    }
+}
+
+test "what keeps a circuit off a card is named" {
+    // Oracle: by hand: a flip-flop remembers its last edge; a chain of transistors that no card has a kernel for; a run that watches a node.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const pins: plan.Overrides = .{ .linear = .held_factor, .evaluate = .cuda };
+    const behind = shape.n ++ [_]device.Parameter{ .{ .name = "rdsmod", .value = 1 }, .{ .name = "rsh", .value = 5 }, .{ .name = "nrd", .value = 1 }, .{ .name = "nrs", .value = 1 } };
+    const cases = [_]struct { shape: circuits.CmosChain, crossing: bool = false, bar: windowed.card.Bar }{
+        .{ .shape = .{ .stages = 12, .row = 12, .dividers = 1, .n = shape.n, .p = shape.p }, .bar = .{ .state = .toggle } },
+        .{ .shape = .{ .stages = 12, .n = behind, .p = shape.p ++ behind[shape.n.len..] }, .bar = .transistor },
+        .{ .shape = shape, .crossing = true, .bar = .transient },
+    };
+    for (cases) |case| {
+        var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, case.shape);
+        defer circuit.deinit();
+        var params = paramsOf(null);
+        if (case.crossing) params.crossings = &.{.{ .node = .from(2), .threshold = 0.6 }};
+        const report = try reported(arena.allocator(), &circuit, params, pins, 1, false);
+        try testing.expectEqual(run.Refusal{ .off_card = case.bar }, report.refusals[0].?);
+    }
 }
 
 test "a card runs a circuit with equal parts once, and tells it whole" {
