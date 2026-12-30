@@ -52,12 +52,13 @@ const group = grouping.group;
 /// left out of the residual.
 pub const Dynamics = enum { rest, step, ahead };
 
-/// The matrix: `base` holds the step-size value of every slot, `out` every entry of `table`.
-pub const Matrix = struct { table: *const Table, base: []const f64, out: []f64 };
+/// The matrix: `base` holds the step-size value of every slot, `out` every entry of `table`. `laid` has those of `table.laid`, and with `stands`
+/// the entries that no device touches are in `out` already.
+pub const Matrix = struct { table: *const Table, base: []const f64, out: []f64, laid: []const f64 = &.{}, stands: bool = false };
 
 /// The residual: its product is the step-size plane `values` times `x`,
-/// `offset` its constant part, one entry a row. `charges` is read unless at rest.
-pub const Residual = struct { table: *const Table, values: []const f64, x: []const f64, offset: []const f64, charges: ?Charges, out: []f64 };
+/// `offset` its constant part, one entry a row. `laid` has those of `table.laid`. `charges` is read unless at rest.
+pub const Residual = struct { table: *const Table, values: []const f64, laid: []const f64 = &.{}, x: []const f64, offset: []const f64, charges: ?Charges, out: []f64 };
 
 /// The devices' charges: the step-size devices' at zero in, all devices'
 /// out, and the past's part of `dq/dt`, read in a step alone.
@@ -97,7 +98,10 @@ pub inline fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, or
     assert(stage.len % lane_count == 0);
     assert(dynamics == .rest or weights.len == lane_count);
     assert(order.work.len == order.refs.len + 1);
+    if (matrix) |slots| assert(slots.laid.len == slots.table.laid.len * lane_count);
+    assert(dynamics == .step or (matrix == null or matrix.?.laid.len == 0) and (residual == null or residual.?.laid.len == 0));
     if (residual) |rows| {
+        assert(rows.laid.len == rows.table.laid.len * lane_count);
         assert(rows.out.len == rows.x.len and rows.out.len == rows.offset.len);
         assert(dynamics == .rest or rows.charges.?.out.len == rows.out.len);
         assert(dynamics != .step or rows.charges.?.history.len == rows.out.len);
@@ -126,7 +130,14 @@ fn systemAt(comptime W: usize, comptime dynamics: Dynamics, pool: *exec.Pool, co
             // One lane, as nearly every run has, is compiled for itself: no loop over lanes, no product in an index.
             inline for ([_]bool{ true, false }) |one_lane| if (one_lane == (given.lane_count == 1)) {
                 if (one_lane) shared.lane_count = 1;
-                for (refs) |ref| if (ref.rows) chunk(W, dynamics, .residual, &shared, ref.chunk) else chunk(W, dynamics, .matrix, &shared, ref.chunk);
+                for (refs) |ref| switch (ref.rows) {
+                    inline else => |of_rows| {
+                        const plane: Plane = if (of_rows) .residual else .matrix;
+                        const is_laid = if (of_rows) shared.residual.?.laid.len > 0 else shared.matrix.?.laid.len > 0;
+                        // Compiled apart: only a step's tables are ever laid.
+                        if (dynamics == .step and is_laid) chunk(W, dynamics, plane, true, &shared, ref.chunk) else chunk(W, dynamics, plane, false, &shared, ref.chunk);
+                    },
+                };
             };
         }
     }.share);
@@ -149,16 +160,18 @@ fn cutAt(work: []const u64, index: u32, active: u32) usize {
 
 /// Chunk `index` of `plane`'s table: its stretches, then its runs, the
 /// destinations of each in groups or one at a time.
-inline fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, index: usize) void {
+inline fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, comptime is_laid: bool, shared: *const Context, index: usize) void {
     // The lanes' types of eight inlined destinations.
-    @setEvalBranchQuota(20_000);
+    @setEvalBranchQuota(80_000);
     const lists = &@as(Table, (if (plane == .matrix) shared.matrix.?.table else shared.residual.?.table).*);
     const lanes = shared.lane_count;
     const wide_end = lanes / W * W;
     const part = lists.chunks[index];
-    if (plane == .matrix) for (lists.bare[part.bare[0]..part.bare[1]]) |stretch| {
+    if (plane == .matrix and !shared.matrix.?.stands) for (lists.bare[part.bare[0]..part.bare[1]]) |stretch| {
         plusZero(W, shared.matrix.?.base, @as(usize, stretch.from) * lanes, shared.matrix.?.out, @as(usize, stretch.to) * lanes, @as(usize, stretch.count) * lanes);
     };
+    // From here on what the next group reads of it.
+    var laid = if (is_laid) (if (plane == .matrix) shared.matrix.?.laid else shared.residual.?.laid)[@as(usize, part.laid) * lanes ..] else &.{};
     for (lists.runs[part.runs[0]..part.runs[1]]) |run| {
         var at: usize = run.first;
         var word: usize = run.word;
@@ -175,13 +188,14 @@ inline fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: 
             }
         } else while (at < end) : (at += group) {
             if (lanes == 1) {
-                sideBySide(W, .members, dynamics, plane, shared, lists, run, word, at, 0);
+                sideBySide(W, .members, dynamics, plane, is_laid, shared, lists, run, word, laid, at, 0);
             } else {
                 var lane: usize = 0;
-                while (lane < wide_end) : (lane += W) sideBySide(W, .lanes, dynamics, plane, shared, lists, run, word, at, lane);
-                while (lane < lanes) : (lane += 1) sideBySide(1, .lanes, dynamics, plane, shared, lists, run, word, at, lane);
+                while (lane < wide_end) : (lane += W) sideBySide(W, .lanes, dynamics, plane, is_laid, shared, lists, run, word, laid, at, lane);
+                while (lane < lanes) : (lane += 1) sideBySide(1, .lanes, dynamics, plane, is_laid, shared, lists, run, word, laid, at, lane);
             }
             word += run.size;
+            if (is_laid) laid = laid[run.counts[0] * group * lanes ..];
         }
     }
 }
@@ -192,8 +206,8 @@ fn partsOf(comptime W: usize, comptime across: Across) usize {
 }
 
 /// A group of `lists`, destinations `at ..`, at one lane or at lanes `lane
-/// .. lane + W`, its words from `first_word` on: every row once, for all members.
-inline fn sideBySide(comptime W: usize, comptime across: Across, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, lists: *const Table, run: Run, first_word: usize, at: usize, lane: usize) void {
+/// .. lane + W`, its words from `first_word` on, and its laid values the first of `laid`: every row once, for all members.
+inline fn sideBySide(comptime W: usize, comptime across: Across, comptime dynamics: Dynamics, comptime plane: Plane, comptime is_laid: bool, shared: *const Context, lists: *const Table, run: Run, first_word: usize, laid: []const f64, at: usize, lane: usize) void {
     const F = Lanes(f64, W);
     const parts = comptime partsOf(W, across);
     const lanes = shared.lane_count;
@@ -201,8 +215,18 @@ inline fn sideBySide(comptime W: usize, comptime across: Across, comptime dynami
     var word = first_word;
     var sums: [3][parts]F.V = @splat(@splat(F.splat(0)));
     var next: usize = 0;
+    const members = if (across == .members) W else 1;
+    // A slot without a base has its devices' alone: their sum is no negative zero, so nothing added changes no bit.
+    if (plane == .matrix and (!is_laid or run.counts[0] > 0)) inline for (&sums[0], 0..) |*sum, part| {
+        sum.* = if (is_laid) F.load(laid, laneIndex(part * members, lane, lanes)) else take(W, across, shared.matrix.?.base, lists.from[at + part * members ..][0..members], lane, lanes);
+    };
+    if (plane == .matrix) next = 2 * run.counts[0];
     if (plane == .residual) while (next < 2 * run.counts[0]) : (next += 2) {
-        const slots = eight(W, across, shared.residual.?.values, lists.words, rows[next], &word, lane, lanes);
+        const slots = if (is_laid) neighbours: {
+            var values: [parts]F.V = undefined;
+            inline for (&values, 0..) |*value, part| value.* = F.load(laid, laneIndex(next / 2 * group + part * members, lane, lanes));
+            break :neighbours values;
+        } else eight(W, across, shared.residual.?.values, lists.words, rows[next], &word, lane, lanes);
         const factors = eight(W, across, shared.residual.?.x, lists.words, rows[next + 1], &word, lane, lanes);
         inline for (&sums[0], slots, factors) |*sum, slot, factor| sum.* += slot * factor;
     };
@@ -217,7 +241,6 @@ inline fn sideBySide(comptime W: usize, comptime across: Across, comptime dynami
         next += count;
     }
     inline for (0..parts) |part| {
-        const members = if (across == .members) W else 1;
         settle(W, across, dynamics, plane, shared, lists, at + part * members, lane, sums[0][part], .{ sums[1][part], sums[2][part] });
     }
 }
@@ -262,7 +285,7 @@ inline fn listedAt(comptime plane: Plane, lists: *const Table, segment: usize) A
 inline fn alone(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, lists: *const Table, own: Alone, at: usize, lane: usize) void {
     const F = Lanes(f64, W);
     const lanes = shared.lane_count;
-    var product = F.splat(0);
+    var product = if (plane == .matrix) take(W, .lanes, shared.matrix.?.base, lists.from[at..][0..1], lane, lanes) else F.splat(0);
     if (plane == .residual) for (own.slots, own.columns) |slot, column| {
         product += F.load(shared.residual.?.values, laneIndex(slot, lane, lanes)) * F.load(shared.residual.?.x, laneIndex(column, lane, lanes));
     };
@@ -279,7 +302,7 @@ inline fn alone(comptime W: usize, comptime dynamics: Dynamics, comptime plane: 
 }
 
 /// Writes what `W` lanes hold, from `lane` on of destination `at` of
-/// `lists` or at one lane of the destinations from `at` on, given the products and the sums of the two lists.
+/// `lists` or at one lane of the destinations from `at` on, given the products, of a slot its base, and the sums of the two lists.
 inline fn settle(
     comptime W: usize,
     comptime across: Across,
@@ -298,7 +321,7 @@ inline fn settle(
     const to = lists.to[at..][0..count];
     const weight = if (dynamics == .rest) {} else if (across == .members) F.splat(shared.weights[0]) else F.load(shared.weights, lane);
     if (plane == .matrix) {
-        var value = take(W, across, shared.matrix.?.base, lists.from[at..][0..count], lane, lanes) + sums[0];
+        var value = product + sums[0];
         if (dynamics != .rest) value = value + weight * sums[1];
         return put(W, across, shared.matrix.?.out, to, lane, lanes, value);
     }
@@ -431,22 +454,30 @@ test "eight lists side by side give the bits of each list summed alone, whatever
     for (own, 0..) |*row, k| row.* = @intCast(k);
 
     const cut = 8200;
+    // The step-size plane is zero at most of the slots.
+    const stepped = try memory.alloc(bool, slots);
+    for (stepped) |*is_stepped| is_stepped.* = random.uintLessThan(u32, 3) == 0;
     for (std.enums.values(grouping.Laying)) |laying| {
-        const matrix_table = try grouping.build(memory, std.testing.allocator, .{ .from = from, .segment_of = segment_of, .first = maps[0], .second = maps[1], .zero = cells }, laying, &.{ cut, slots });
+        const matrix_table = try grouping.build(memory, std.testing.allocator, .{ .from = from, .segment_of = segment_of, .first = maps[0], .second = maps[1], .stepped = if (laying == .laid) stepped else &.{}, .zero = cells }, laying, &.{ cut, slots });
         const row_table = try grouping.build(memory, std.testing.allocator, .{ .from = own, .segment_of = own, .first = maps[2], .second = maps[3], .products = .{ .starts = starts, .slots = product_slots, .columns = product_columns }, .zero = cells }, laying, &.{rows});
         const order = try grouping.inOrder(memory, matrix_table, row_table);
         const always = matrix_table.chunk_ends[0] + row_table.chunks.len;
+        for ([2]grouping.Table{ matrix_table, row_table }) |table| try std.testing.expectEqual(laying == .laid, table.laid.len > 0);
         try std.testing.expect(matrix_table.chunk_ends[0] >= 3 and row_table.chunks.len >= 3);
 
         for ([_]u32{ 1, 3, 8 }) |lanes| {
             const stage = try drawn(memory, random, (cells + 1) * lanes);
             @memset(stage[cells * lanes ..], 0);
             const base = try drawn(memory, random, slots * lanes);
+            for (stepped, 0..) |is_stepped, slot| if (!is_stepped) @memset(base[slot * lanes ..][0..lanes], 0);
+            const laid = [2][]f64{ try memory.alloc(f64, matrix_table.laid.len * lanes), try memory.alloc(f64, row_table.laid.len * lanes) };
+            for (laid, [2][]const u32{ matrix_table.laid, row_table.laid }) |values, named| for (named, 0..) |slot, k| @memcpy(values[k * lanes ..][0..lanes], base[slot * lanes ..][0..lanes]);
             const weights = try drawn(memory, random, lanes);
             var planes: [4][]f64 = undefined;
             for (&planes) |*plane| plane.* = try drawn(memory, random, rows * lanes);
             const x, const offset, const charge_offset, const history = planes;
             for (std.enums.values(Dynamics)) |dynamics| for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+                if (laying == .laid and dynamics != .step) continue;
                 var pool: exec.Pool = try .init(std.testing.allocator, std.testing.io, workers);
                 defer pool.deinit(std.testing.allocator);
                 var out: [3][]f64 = undefined;
@@ -454,8 +485,8 @@ test "eight lists side by side give the bits of each list summed alone, whatever
                     plane.* = try memory.alloc(f64, count * lanes);
                     @memset(plane.*, std.math.nan(f64));
                 }
-                const matrix: Matrix = .{ .table = &matrix_table, .base = base, .out = out[0] };
-                const residual: Residual = .{ .table = &row_table, .values = base, .x = x, .offset = offset, .charges = if (dynamics == .rest) null else .{ .offset = charge_offset, .history = history, .out = out[2] }, .out = out[1] };
+                const matrix: Matrix = .{ .table = &matrix_table, .base = base, .out = out[0], .laid = laid[0] };
+                const residual: Residual = .{ .table = &row_table, .values = base, .laid = laid[1], .x = x, .offset = offset, .charges = if (dynamics == .rest) null else .{ .offset = charge_offset, .history = history, .out = out[2] }, .out = out[1] };
                 const given = if (dynamics == .rest) &.{} else weights;
                 for ([_]bool{ false, true }) |past| {
                     if (past) {

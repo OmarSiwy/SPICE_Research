@@ -389,6 +389,70 @@ test "transistors carried whole to their evaluation, all their neighbours awake,
     try testing.expect(carried_whole >= 32);
 }
 
+test "a linear element's share of the matrix, laid out as it is read, is that of the plane it comes from, however the plane or the matrix changed in between" {
+    // Oracle: the same system with its tables listed, which names every slot of the plane and writes every slot at every assembly. The step's
+    // weight kept and moved, an assembly at rest between two steps, a source that moves; the matrix whole and without the nodes that sources fix.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 72, .segments = 2, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    var bench: fixture.Bench = try .init(gpa, testing.io, &circuit);
+    defer bench.deinit(gpa);
+    const site: assembly.Site = .{ .io = testing.io, .ledger = &bench.ledger, .worker = 0, .query = .from(0) };
+    const n: usize = circuit.unknown_count;
+    for ([_]u32{ 1, 3 }) |lanes| for ([_]bool{ false, true }) |reduced| for ([_]u32{ 1, 3 }) |workers| {
+        var pool: exec.Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const memory = arena.allocator();
+        var stage: assembly.Stage = try .init(gpa, &circuit, bench.layout, lanes, .budget);
+        defer stage.deinit(gpa);
+        try stage.replay(gpa, &circuit, bench.layout, .of(.{}, params.end), workers);
+        var systems: [2]technique.System = undefined;
+        var planes: [2]technique.Planes = undefined;
+        for (&systems, &planes, [2]technique.Laying{ .grouped, .listed }) |*system, *own, laying| {
+            system.* = try technique.systemOf(memory, &circuit, bench.layout, .{ .blocks = .always, .reduced = reduced, .laying = laying });
+            own.* = try .init(memory, system, lanes);
+            @memset(own.memory, 0);
+            var random_state: std.Random.DefaultPrng = .init(31);
+            const random = random_state.random();
+            for (system.stepped.outer_slots) |slot| for (0..lanes) |lane| {
+                own.conductance_step[laneIndex(slot, lane, lanes)] = 1e-3 * random.float(f64);
+            };
+            for (system.capacitance.linear_slots) |slot| for (0..lanes) |lane| {
+                own.capacitance_step[laneIndex(slot, lane, lanes)] = 1e-14 * random.float(f64);
+            };
+        }
+        for (planes[0].laid, planes[1].laid) |laid, none| try testing.expect(laid.len > 0 and none.len == 0);
+        const steps = [2][]f64{ try memory.alloc(f64, planes[0].jacobian.len), try memory.alloc(f64, planes[0].jacobian.len) };
+        const x = try memory.alloc(f64, (n + 1) * lanes);
+        var random_state: std.Random.DefaultPrng = .init(37);
+        const random = random_state.random();
+        for (x) |*value| value.* = 1.1 * random.float(f64);
+        @memset(x[n * lanes ..], 0);
+        const history = try memory.alloc(f64, n * lanes);
+        for (history) |*value| value.* = 1e-6 * random.float(f64);
+        assembly.seedLimits(&circuit, bench.layout, &stage, x, &pool);
+        var weights: [3]f64 = .{ 1e10, 3e10, 2e11 };
+        for ([_]enum { step, longer, rest }{ .longer, .step, .step, .longer, .step, .rest, .step, .step }) |now| {
+            for (x[0 .. n * lanes]) |*value| value.* += 1e-3 * random.float(f64);
+            if (now == .longer) {
+                for (&weights) |*weight| weight.* *= 0.7;
+                for (&systems, &planes, steps) |*system, *own, step| technique.stampCompanion(system, own, weights[0..lanes], step, &pool, .w4);
+            }
+            stage.expect(if (now == .rest) &.{} else weights[0..lanes], if (now == .rest) &.{} else history);
+            assembly.linearize(.iteration, &circuit, bench.layout, &stage, x, &pool, .w4, site);
+            // The oracle takes nothing for written.
+            planes[1].laid_stands = false;
+            for (&systems, &planes, steps) |*system, *own, step| if (now == .rest)
+                technique.assemble(system, stage, own, x[0 .. n * lanes], &pool, .w4, site)
+            else
+                technique.assembleTransient(system, &stage, own, x[0 .. n * lanes], .{ .weights = weights[0..lanes], .jacobian_step = step, .history = history }, &pool, .w4, site);
+            inline for (.{ "jacobian", "residual", "charge" }) |name| try testing.expectEqualSlices(u64, @ptrCast(@field(planes[1], name)), @ptrCast(@field(planes[0], name)));
+        }
+    };
+}
+
 test "what an evaluation teaches comes from it and the one before" {
     // Oracle: the rule's own body at width one, along three evaluations whose points and partials are those of a stage that
     // evaluates everything; a terminal that the circuit's own table ties to ground has no bound on its volts there, and a node that stands at zero volts has its own.

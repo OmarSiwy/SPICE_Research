@@ -78,3 +78,11 @@ logic_100 1.00005
 mesh_600 1.00018
 sampler_1k 0.99184
 rw16 1.00154
+
+laid, 30 December 2026. Whole deck, eight workers, by function, one run:
+laid: evaluation, assembly, steps 576.8 GB, the rest 539.7
+1.6 ns, eight workers, by function, three turns (GB: evaluation, assembly and steps; the solver):
+main 79.1 45.8, 79.2 47.7, 82.5 65.6; no-copies 74.9 46.2, 74.9 49.2, 74.7 51.8; laid 70.2 48.4, 70.4 48.2, 73.7 67.2
+the same, sums of six turns, sorted: main 120.51 121.28 122.44 124.43 125.05 132.89; no-copies 115.67 116.18 116.84 117.46 118.45 119.69; laid 117.79 118.20 119.99 123.16 124.65 125.29
+the same on four workers in a group of cores of their own (timed.sh; its clocks void), five turns:
+main 233.81 229.00 231.91 229.64 227.97; no-copies 226.10 224.94 226.17 223.43 224.56; laid 220.46 224.11 219.55 223.04 218.27

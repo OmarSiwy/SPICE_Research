@@ -52,3 +52,8 @@ No device's number is touched by this: every transistor's own entries are read i
 2. The same bytes of every answer as main's, at 1, 4, 8 and 16 workers.
 3. One worker's instructions at most 1.000 of no-copies' on `layout_rw` and at most 1.005 on each of the others.
 4. At most 80 lines net in `src/`, tests not counted.
+
+**What came** (30 December 2026, 18:05). **Line 1 holds by function and not by the sums.** On the whole deck evaluation, assembly and step control bring 577 GB for 625, 48 fewer. In six turns of the first 1.6 ns the median of the sums is 121.6 for 117.2, 4.4 GB more, where at least 3 fewer were asked.
+The solver, which this does not touch, brings 46 to 67 GB there with what other jobs leave of the L3, more than the part is worth. By function in three turns: 70.2, 70.4, 73.7 for 74.9, 74.9, 74.7. On four cores with an L3 of their own the sums tell it too, in five turns 220.5 for 224.9 in the median, 13.4 MB a system where 12.8 were counted. For the lead to judge.
+Line 2: see the offer. Line 3 holds: 0.9915 on the layout, 0.979 to 1.004 on the ten. Line 4 holds: 73 lines net.
+A first form sorted a chunk's slots by whether they have a linear element: it broke up neighbours that one word names, and circuits that repeat themselves took up to 1.012 of the instructions.
