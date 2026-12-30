@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Circuits nobody has looked at (KILL.md, 3): unseen.py <asap7 chain> <coverage ring_1k.tran.txt> <sky_1k.txt> <into> [seed=<n>]
+"""Circuits nobody has looked at (KILL.md, 3 and 7): unseen.py <asap7 chain> <coverage ring_1k.tran.txt> <sky_1k.txt> <into> [seed=<n>] [cells=named|bare]
+With `cells` the four kinds of cells alone, hung into random logic that drives them and that they drive, so that by their gates' leaks all is one component:
+every cell has a nodeset on both of its nodes (`named`), or none has one (`bare`). Without it:
 Sixteen kinds, each drawn once for every family of transistors by `random.Random("<seed> <kind> <family>")`: sizes, supply, wiring and levels are the dice's.
 Families: ASAP7's FinFETs (regular threshold, 20 to 40 nm, -40 to 125 degrees), PSP103's defaults, BSIM4 with and without tunnelling, SkyWater's 1.8 V pair.
 Every deck asks for its operating point alone."""
@@ -11,6 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 chain, ring, sky, into = sys.argv[1:5]
 SEED = next((w[5:] for w in sys.argv[5:] if w.startswith("seed=")), "1")
+CELLS = next((w[6:] for w in sys.argv[5:] if w.startswith("cells=")), None)
 
 
 def words(path, model, sign):
@@ -86,7 +89,7 @@ class Deck:
                 cards.append(f"card {sign} psp103 {count} geometry l=1e-07 w=4e-07 parameters type={'-' if sign == 'p' else ''}1.0")
             else:
                 cards.append(f"card {sign} bsim4va {count} " + words(sky if self.family == "sky" else ring, "bsim4va", sign) + (TUNNEL[sign] if self.family == "tunnel" else ""))
-        name = f"{self.kind}_{self.family}"
+        name = f"{self.kind}_{self.family}" + (f"_{CELLS}" if CELLS else "")
         open(os.path.join(into, name + ".txt"), "w").write("\n".join([*(f"node {n}" for n in self.nodes), *cards, *self.lines, "op"]) + "\n")
         print(name, sum(self.count.values()), "transistors", len(self.nodes), "nodes", self.top, "V")
 
@@ -321,7 +324,79 @@ def comparators(d):
         d.hold(f"lb{k}", 0.0 if high else d.top)
 
 
-KINDS = (logic, wires, mesh, shared, chain_mid, passes, latches, memory, schmitt, rings, starved, amplifiers, references, mirrors, shifters, comparators)
+def hung(cell):
+    """Logic, then cells whose inputs are its gates, then logic behind the cells and it."""
+    def kind(d):
+        logic(d)
+        gates = [n for n in d.nodes if re.fullmatch(r"g\d+", n)]
+        d.vdc("ck", d.rail())
+        d.inv("ck", "ckb")
+        behind = []
+        for k in range(d.pick(4, 60)):
+            q, b = cell(d, k, d.dice.sample(gates, 2))
+            behind += [q, b]
+            high = d.dice.random() < 0.5
+            if CELLS == "named":
+                d.hold(q, d.top if high else 0.0)
+                d.hold(b, 0.0 if high else d.top)
+        for k in range(d.pick(20, 150)):
+            d.gate(d.dice.choice(("nand", "nor")), d.dice.sample(behind + gates, 2), f"h{k}")
+    kind.__name__ = "hung" + cell.__name__
+    return kind
+
+
+def latch(d, k, inputs):
+    on, off = d.dice.choice((("ck", "ckb"), ("ckb", "ck")))
+    d.mos("n", f"q{k}", on, inputs[0])
+    d.mos("p", f"q{k}", off, inputs[0], 2)
+    d.inv(f"q{k}", f"qb{k}")
+    d.inv(f"qb{k}", f"f{k}", 1, d.pick(1, 3))
+    d.mos("n", f"q{k}", off, f"f{k}")
+    d.mos("p", f"q{k}", on, f"f{k}")
+    return f"q{k}", f"qb{k}"
+
+
+def bit(d, k, inputs):
+    """Six transistors, its lines two gates of the logic, its word line the clock."""
+    d.inv(f"qb{k}", f"q{k}", 3, 1)
+    d.inv(f"q{k}", f"qb{k}", 3, 1)
+    d.mos("n", inputs[0], "ck", f"q{k}")
+    d.mos("n", inputs[1], "ck", f"qb{k}")
+    return f"q{k}", f"qb{k}"
+
+
+def comparator(d, k, inputs):
+    t, u, v, p, q = (f"{c}{k}" for c in "tuvpq")
+    d.mos("n", t, "ck", "0", 4)
+    d.mos("n", u, inputs[0], t, 4)
+    d.mos("n", v, inputs[1], t, 4)
+    d.mos("n", p, q, u, 2)
+    d.mos("n", q, p, v, 2)
+    for a, b in ((p, q), (q, p)):
+        d.mos("p", a, b, "vdd", 2)
+        d.mos("p", a, "ck", "vdd", 2)
+    d.gate("nand", [p, f"lb{k}"], f"l{k}")
+    d.gate("nand", [q, f"l{k}"], f"lb{k}")
+    return f"l{k}", f"lb{k}"
+
+
+def trigger(d, k, inputs):
+    """A Schmitt trigger whose input a divider holds inside its hysteresis, between a gate and the middle."""
+    d.r(inputs[0], f"x{k}", d.dice.uniform(1e4, 1e5))
+    d.r("vdd", f"x{k}", d.dice.uniform(2e4, 2e5))
+    d.r(f"x{k}", "0", d.dice.uniform(2e4, 2e5))
+    a, y = f"x{k}", f"y{k}"
+    d.mos("n", y, a, f"{y}n", 2)
+    d.mos("n", f"{y}n", a, "0", 2)
+    d.mos("p", y, a, f"{y}p", 4)
+    d.mos("p", f"{y}p", a, "vdd", 4)
+    d.mos("n", "vdd", y, f"{y}n", d.pick(1, 4))
+    d.mos("p", "0", y, f"{y}p", d.pick(1, 8))
+    d.inv(y, f"z{k}")
+    return y, f"z{k}"
+
+
+KINDS = tuple(hung(cell) for cell in (latch, bit, comparator, trigger)) if CELLS else (logic, wires, mesh, shared, chain_mid, passes, latches, memory, schmitt, rings, starved, amplifiers, references, mirrors, shifters, comparators)
 os.makedirs(into, exist_ok=True)
 for kind in KINDS:
     for family in FAMILIES:

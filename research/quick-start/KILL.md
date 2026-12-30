@@ -118,3 +118,16 @@ Held: offered in this form. Missed: withdrawn, and the branch goes in for its re
 3. *Held:* none lost; three chains from mid rail have a point that had none. The 26 that moved lie within 0.0003 of Newton's bound of a careful point and stand still within 3e-8 V.
 4. *Held:* by kind 0.10 to 1.0000 with the nodesets, 0.998 to 1.0013 without; by family 0.37 to 1.0000 and 0.998 to 1.0032. Over 1.005: `s10_mesh_tunnel` 1.036, a start that does not settle, and `s12_latches_tunnel` without nodesets 1.030, solved twice.
 5. *Held:* 0.545 and 0.539. 65 whole runs as FinFETs 0.779 on the mean, 1.0004 at most.
+
+## 7. Cells inside logic, and the price of the attempt (29 December 2026, the lead's line; it stands here before its runs)
+
+**Why.** The cells judged in sections 5 and 6 mostly stood by themselves, in components under 64 unknowns, which the change never touches. In a real FinFET circuit the leaks tie cells and logic into one component.
+**The circuits:** `unseen.py cells=named` and `cells=bare`, `seed=21`, `22` and `23`: latches, memory bits, comparators and Schmitt triggers held inside their hysteresis, 4 to 60 of one kind hung into random logic that drives them and that they drive, for all five families: 60 circuits with a nodeset on both nodes of every cell, 60 with none.
+*Done before:* `seed=0` was written, to count its transistors; nothing was run.
+**The builds:** main d2595eaf; the form that is offered (60d5d4fa); and beside it the lead's narrow form, which leaves the ties out only where no component of the freed order has a gate that is steered from inside it (chains, trees, logic without feedback).
+**The line,** the offered form over main:
+1. *Bare:* no cell stands otherwise than main's; C15 tells the same count; where that is not zero the point has main's bits.
+2. *Named:* no cell that main decides moves; one that main leaves in the middle stands there or on the side that is named.
+3. *Price:* no circuit over **1.05** of main's operating point; as a run in time of 1 ns, its clock switching, no kind and family over **1.005**; and a sweep of a FinFET chain's input, a circuit without a cell, at most **1.005** with what C15's count costs in it.
+4. ngspice 47 stands beside every circuit where the two builds differ.
+Held: the offer stands. Missed: the narrow form takes its place if it holds 1 to 3 in this same run, and what it loses of section 6's gains is told; else nothing is offered.

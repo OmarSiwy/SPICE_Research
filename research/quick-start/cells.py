@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-PAIRS = ((r"q(\d+_\d+|\d+)", "qb{}"), (r"q(\d+_\d+)", "n{}"), (r"s(\d+)", "t{}"), (r"l(\d+)", "lb{}"), (r"x(\d+)", "y{}"), (r"q", "qb"), (r"sh", "rh"))
+PAIRS = ((r"q(\d+_\d+|\d+)", "qb{}"), (r"q(\d+_\d+)", "n{}"), (r"s(\d+)", "t{}"), (r"l(\d+)", "lb{}"), (r"x(\d+)", "y{}"), (r"y(\d+)", "z{}"), (r"q", "qb"), (r"sh", "rh"))
 
 
 def ours(driver, text):
