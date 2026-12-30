@@ -1,0 +1,27 @@
+diff --git a/src/analysis/pss.zig b/src/analysis/pss.zig
+index a75ad7eb..cc1663f2 100644
+--- a/src/analysis/pss.zig
++++ b/src/analysis/pss.zig
+@@ -468,6 +468,22 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
+     outcome.converged[row_index] = result.converged;
+     outcome.iterations[row_index] = result.iterations;
+     for (0..n) |unknown| outcome.values[row_index * n + unknown] = values[unknown * samples];
++    if (result.converged) { // For research/hb-lasting/samples.py: the matrices the balance ends with.
++        const system = context.system;
++        std.debug.print("DUMP {d} {d} {e}\n", .{ n, samples, result.period });
++        for (system.voltage) |v| std.debug.print("{d} ", .{@intFromBool(v)});
++        std.debug.print("\nP ", .{});
++        for (0..system.conductance.pattern.slotCount()) |s| std.debug.print("{d} ", .{system.conductance.pattern.row_of[s].index()});
++        std.debug.print("\nP ", .{});
++        for (system.conductance.pattern.column_starts[0 .. n + 1]) |s| std.debug.print("{d} ", .{s});
++        std.debug.print("\nP ", .{});
++        for (system.capacitance_slots) |s| std.debug.print("{d} ", .{s});
++        inline for (.{ solve.planes.jacobian, solve.planes.capacitance, values }) |plane| {
++            std.debug.print("\nV ", .{});
++            for (plane) |v| std.debug.print("{e} ", .{v});
++        }
++        std.debug.print("\nEND\n", .{});
++    }
+     // A linear circuit has no harmonic but its sources': where the samples hold those, the balance is the answer.
+     const exact = context.circuit.isLinear() and !sourcesStray(context.circuit, samples, result.period, 0);
+     if (result.converged and row.checked and outcome.strayed.len != 0) {

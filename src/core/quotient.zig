@@ -12,6 +12,7 @@
 //!     - `pub fn deinit(quotient: *Quotient) void`
 //!     - `pub fn spread(quotient: *const Quotient, small: []const f64, whole: []f64) void`
 //! - `pub fn elementCount(circuit: *const Circuit) u32`: the elements `Classes.stands` lists, in its order.
+//! - `pub fn nest(gpa: Allocator, copies: circuits.Copies, sizes: []u32) Allocator.Error!bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -152,7 +153,7 @@ pub const Quotient = struct {
         small.parts = parts;
         small.unknown_count = next;
         // Made of one that stands for a larger one itself it does not say so: nothing that asks a small circuit for a start reads it.
-        small.copies = if (classes.stands == null) null else .{ .instances = instances, .grounded = grounded.copies.items, .coupling = between.copies[0..kept] };
+        small.copies = if (classes.stands == null) null else .{ .instances = instances, .grounded = grounded.copies.items, .coupling = between.copies[0..kept], .whole = whole, .unknown_of = unknown_of };
         for (classes.node_of, unknown_of[0..classes.node_of.len]) |node, *of| of.* = if (node == ground) next else node.index();
         unknown_of[whole.unknown_count] = next;
         small.arena = arena;
@@ -287,7 +288,53 @@ pub fn elementCount(circuit: *const Circuit) u32 {
     return @intCast(count);
 }
 
+/// Writes into `sizes` how many unknowns of the larger circuit each one of the small stands for; an inner one of a device counts as the most of its terminals, a source's current as none.
+/// Returns whether the copies lie in each other in the order they are told: the nodes of every element belong to one copy of the class there are most of, so
+/// that with every class up to a size at rest the larger circuit falls into whole copies, two at least on the same resting nodes (DECISIONS P25).
+/// A walk over every terminal; where it says no the sizes are not to be read. Allocates scratch from `gpa` and frees it. Errors: `OutOfMemory`. Asserts a size an unknown.
+pub fn nest(gpa: Allocator, copies: circuits.Copies, sizes: []u32) Allocator.Error!bool {
+    const whole, const unknown_of = .{ copies.whole, copies.unknown_of };
+    assert(sizes.len == unknown_of[whole.unknown_count]);
+    @memset(sizes, 0);
+    const rank = try gpa.alloc(u32, whole.nodeCount());
+    defer gpa.free(rank);
+    for (rank, unknown_of[0..rank.len]) |*own, unknown| {
+        own.* = sizes[unknown];
+        sizes[unknown] += 1;
+    }
+    const pairs = [_][2][]const NodeId{ .{ whole.voltage_sources.plus, whole.voltage_sources.minus }, .{ whole.resistors.a, whole.resistors.b }, .{ whole.coupling_capacitors.a, whole.coupling_capacitors.b } };
+    for (pairs) |ends| for (ends[0], ends[1]) |one, other| {
+        if (mostOf(copies, sizes, rank, &.{ one, other }) == null) return false;
+    };
+    var nodes: [64]NodeId = undefined;
+    for (whole.batches) |batch| for (0..batch.instance_count) |row| {
+        for (nodes[0..batch.terminal_count], 0..) |*node, terminal| node.* = batch.terminal(@intCast(terminal))[row];
+        const most = mostOf(copies, sizes, rank, nodes[0..batch.terminal_count]) orelse return false;
+        for (0..batch.internal_count) |internal| if (batch.ownsInternal(@intCast(internal))) {
+            sizes[unknown_of[batch.internal(@intCast(internal), @intCast(row)).index()]] = most;
+        };
+    };
+    return true;
+}
+
 // ---- private ----
+
+/// How many nodes the class has that there are most of among `nodes`, or null where the others are not those its member's copy lies in.
+fn mostOf(copies: circuits.Copies, sizes: []const u32, rank: []const u32, nodes: []const NodeId) ?u32 {
+    var most: u64 = 1;
+    var place: u64 = 0;
+    for (nodes) |node| if (node != ground) {
+        const size = sizes[copies.unknown_of[node.index()]];
+        if (size > most) {
+            most, place = .{ size, rank[node.index()] };
+        }
+    };
+    for (nodes) |node| if (node != ground) {
+        const size: u64 = sizes[copies.unknown_of[node.index()]];
+        if (place * size -% rank[node.index()] * most >= most) return null;
+    };
+    return @intCast(most);
+}
 
 fn at(node_of: []const NodeId, node: NodeId) NodeId {
     return if (node == ground) ground else node_of[node.index()];

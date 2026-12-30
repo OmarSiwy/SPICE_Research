@@ -16,6 +16,7 @@
 //! - `pub const Balance`, `pub const BalanceResult`, `pub const Hold`: harmonic balance of one query (`balance.zig`).
 //! - `pub const Eights`, `pub const Rows`: its harmonics' factors, eight in each, and a matrix by rows (`eights.zig`, `rows.zig`).
 //! - `pub const Conversion`, `pub const Direction`, `pub const samplesOf`: the conversion matrix of an orbit, for PAC and PNOISE (`conversion.zig`, `march.zig`).
+//! - `pub const oneway`: whether a push of a circuit has a way back (`oneway.zig`).
 //! - `pub const alone`: items that do not read each other, handed to the workers one by one (`alone.zig`).
 //! - `pub const sweep`, `pub const eachLane`: a right-hand side's answers at all frequencies about an orbit, and a batch of such sweeps (`sweep.zig`).
 
@@ -43,5 +44,7 @@ pub const Direction = @import("march.zig").Direction;
 pub const sweep = @import("sweep.zig").sweep;
 /// A batch's sweeps, side by side or one after the other.
 pub const eachLane = @import("sweep.zig").eachLane;
+/// Whether a push of a circuit has a way back.
+pub const oneway = @import("oneway.zig");
 /// Items that do not read each other, each on a worker's own.
 pub const alone = @import("alone.zig");

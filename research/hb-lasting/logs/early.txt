@@ -1,0 +1,7 @@
+open 0.1: 217 of 6000 that grow pass; 3.20 products where all last
+open 0.01: 30 of 6000 that grow pass; 3.71 products where all last
+open 0.001: 5 of 6000 that grow pass; 4.07 products where all last
+open 0.0001: 0 of 6000 that grow pass; 4.35 products where all last
+held 0.01: 61 of 6000 that grow pass; 3.61 products where all last
+held 0.001: 8 of 6000 that grow pass; 3.95 products where all last
+held 0.0001: 2 of 6000 that grow pass; 4.25 products where all last

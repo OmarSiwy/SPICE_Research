@@ -41,6 +41,7 @@
 //!     - `pub fn period(flow: *Self, gpa: Allocator, context: anytype, starts: []const f64, periods: []const f64) Allocator.Error!void`
 //!     - `pub fn carry(flow: *Self, context: anytype, periods: []const f64, by: []const f64, stretch: []const f64, moves: bool) []const f64`
 //!     - `pub fn point(flow: *const Self, step: usize) []const f64`
+//!     - `pub fn growing(flow: *Self, gpa: Allocator, context: anytype, lane: usize, length: f64, runs: usize, autonomous: bool) Allocator.Error!registry.analysis.Push`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -58,6 +59,8 @@ const companion = solver.integrate.companion;
 const published = solver.integrate.published;
 const waveform = core.circuit.waveform;
 const ahead = @import("ahead.zig");
+const lasting = @import("lasting.zig");
+const registry = @import("registry");
 
 /// TR-BDF2's stage point, as a share of the step: with it both stages weigh `C` alike.
 const gamma: f64 = 2.0 - std.math.sqrt2;
@@ -338,6 +341,26 @@ pub fn Flow(comptime T: type) type {
             assert(step <= flow.steps);
             const plane = flow.x.len - flow.lane_count;
             return flow.orbit[step * plane ..][0..plane];
+        }
+
+        /// The push that grows about lane `lane`'s last `period`, `length` seconds long and found by so many `runs`, if one is seen to grow (`lasting.zig`): by the
+        /// matrices that `carry` goes by, all but those of the opening step, and in the place of their factors: no `carry` may follow. Errors: `OutOfMemory`. Asserts a mapped flow.
+        pub fn growing(flow: *Self, gpa: Allocator, context: anytype, lane: usize, length: f64, runs: usize, autonomous: bool) Allocator.Error!registry.analysis.Push {
+            const map = &flow.map.?;
+            const lanes: usize = flow.lane_count;
+            assert(lane < lanes);
+            const place = map.placeOf(2);
+            const next: usize = if (map.linear) 0 else 1;
+            return lasting.growing(gpa, context, .{
+                .samples = flow.steps - 1,
+                .points = flow.steps * runs / 10,
+                .steps = flow.steps,
+                .per_second = @as(f64, @floatFromInt(flow.steps)) / length,
+                .conductance = .{ .values = map.matrices[place * lanes + lane ..], .entry_stride = map.numeric.lane_count, .sample_stride = next * lanes },
+                .held = flow.weightOf(length, 1),
+                .capacitance = .{ .values = map.capacitances[(place + 1) * flow.planes.capacitance.len + lane ..], .entry_stride = lanes, .sample_stride = next * flow.planes.capacitance.len },
+                .free = &.{ map.numeric.work, map.numeric.diagonal, map.changes, map.numeric.upper, map.numeric.lower },
+            }, autonomous);
         }
 
         // ---- private ----

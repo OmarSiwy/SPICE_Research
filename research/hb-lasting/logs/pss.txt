@@ -1,0 +1,4 @@
+MISSED set and reset, 0.5f, 10meg                   off 0.022710332687369057 v(m2) harmonic 1 
+MISSED set and reset, 5f, 10meg                     off 0.04300326161497943 v(m2) harmonic 1 
+MISSED set and reset, 50f, 10meg                    off 0.08875061096600594 v(m1) harmonic 1 
+187 asked, 48 without an answer, 0 told by P15, 0 without a truth; 64 told of 67 that part; 0 accused of 72 that come back

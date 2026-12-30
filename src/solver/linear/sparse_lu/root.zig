@@ -197,6 +197,8 @@ pub fn NumericOf(comptime kind: element.Kind) type {
         /// The seat's tiles, for a batch of one real lane on a thick
         /// structure (`tile.zig`, K24): its replays go tile by tile, on several workers where the pool has them.
         tiles: ?Tiles = null,
+        /// Whether they are planned at all: to be cleared before the first `factor` where there will be no other.
+        is_tiled: bool = true,
         /// Per lane: the unknown whose pivot was at or under `pivtol` in the
         /// last factor, which then has digits all the same (`strained.zig`,
         /// K26); `digits.none` for every other lane.
@@ -681,7 +683,7 @@ fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic) 
     errdefer element.free(gpa, diagonal);
     const work = try element.allocate(gpa, kind, n * lanes);
     errdefer element.free(gpa, work);
-    if (kind == .real and lanes == 1) numeric.tiles = try .init(gpa, structure);
+    if (kind == .real and lanes == 1 and numeric.is_tiled) numeric.tiles = try .init(gpa, structure);
     numeric.lower = lower;
     numeric.upper = upper;
     numeric.diagonal = diagonal;
