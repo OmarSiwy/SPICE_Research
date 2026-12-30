@@ -62,6 +62,30 @@ fn ladder(gpa: Allocator, sections: u32, section: Section) !Circuit {
     return b.finish();
 }
 
+/// What stage `k` of a closed loop drives: a picofarad in the first `equal`, then each a tenth less than the last.
+fn loadOf(k: usize, equal: usize) f64 {
+    return 1e-12 * if (k < equal) 1 else std.math.pow(f64, 1.1, -@as(f64, @floatFromInt(k - equal + 1)));
+}
+
+/// `stages` square-law stages with 100 ohm each in a ring; the first is `closing` strong, the others 2 mA/V^2.
+fn closedLoop(gpa: Allocator, stages: u32, equal: u32, closing: f64) !Circuit {
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = stages + 1, .name_bytes = 8 * stages, .voltage_sources = 1, .resistors = stages, .capacitors = stages, .batches = 1 });
+    errdefer b.deinit();
+    const supply = b.node("vdd");
+    b.voltageSource(supply, ground, 1);
+    var label: [8]u8 = undefined;
+    const nodes = try gpa.alloc(NodeId, stages);
+    defer gpa.free(nodes);
+    for (nodes, 0..) |*node, k| node.* = b.node(try std.fmt.bufPrint(&label, "s{d}", .{k}));
+    const card = try device.card(&b, .sql, .{ .vth = 0.5 }, stages);
+    for (nodes, 0..) |drain, k| {
+        card.instance(&b, .{ drain, nodes[(k + stages - 1) % stages], ground }, .{ .k = if (k == 0) closing else 2e-3 });
+        b.resistor(supply, drain, 100);
+        b.capacitor(drain, ground, loadOf(k, equal));
+    }
+    return b.finish();
+}
+
 fn rootsOf(gpa: Allocator, arena: Allocator, circuit: *const Circuit, row: pz.Params) !Roots {
     return rootsBy(gpa, arena, circuit, row, 1);
 }
@@ -416,6 +440,7 @@ test "poles or zeros that are not found are named in the plot" {
         .{ &(.{ 0, 250, 0, 1e9 } ++ none), "Pole-Zero Analysis (0 poles are given and 250 are counted: they differ between 0e0 and 1e9 rad/s)", 0 },
         .{ &(none ++ .{ 1, 0, 0, 1e3 } ++ .{ -5, 0, 0 }), "Pole-Zero Analysis (1 zeros are given and 0 are counted: they differ between 0e0 and 1e3 rad/s)", 1 },
         .{ &(.{ 1, -1, 1e8, std.math.inf(f64) } ++ none ++ .{ -5, 0, 0 }), "Pole-Zero Analysis (the poles may not be all between 1e8 and inf rad/s)", 1 },
+        .{ &(.{ 1, 1, 1e8, 1e9 } ++ none ++ .{ -5, 0, 0 }), "Pole-Zero Analysis (1 poles are given and counted, but the determinant has some elsewhere between 1e8 and 1e9 rad/s)", 1 },
         .{ &(none ++ none), "Pole-Zero Analysis", 0 },
         .{ &.{}, "Pole-Zero Analysis", 0 },
     }) |case| {
@@ -475,25 +500,8 @@ test "in a closed loop of 250 stages every pole is given, four equal ones and a 
     const Loop = struct { equal: u32, closing: f64, line: ?f64 };
     for ([_]Loop{ .{ .equal = 4, .closing = 2e-63, .line = 1e-4 }, .{ .equal = stages, .closing = 2e-3, .line = 1e-8 }, .{ .equal = stages, .closing = 2e-63, .line = null } }) |loop| {
         var want: [stages]Complex = undefined;
-        var circuit = built: {
-            const farads = 1e-12;
-            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = stages + 1, .name_bytes = 8 * stages, .voltage_sources = 1, .resistors = stages, .capacitors = stages, .batches = 1 });
-            errdefer b.deinit();
-            const supply = b.node("vdd");
-            b.voltageSource(supply, ground, 1);
-            var label: [8]u8 = undefined;
-            var nodes: [stages]NodeId = undefined;
-            for (&nodes, 0..) |*node, k| node.* = b.node(try std.fmt.bufPrint(&label, "s{d}", .{k}));
-            const card = try device.card(&b, .sql, .{ .vth = 0.5 }, stages);
-            for (nodes, &want, 0..) |drain, *root, k| {
-                const load = farads * if (k < loop.equal) 1 else std.math.pow(f64, 1.1, -@as(f64, @floatFromInt(k - loop.equal + 1)));
-                card.instance(&b, .{ drain, nodes[(k + stages - 1) % stages], ground }, .{ .k = if (k == 0) loop.closing else 2e-3 });
-                b.resistor(supply, drain, 100);
-                b.capacitor(drain, ground, load);
-                root.* = .init(-1 / (100 * load), 0);
-            }
-            break :built try b.finish();
-        };
+        for (&want, 0..) |*root, k| root.* = .init(-1 / (100 * loadOf(k, loop.equal)), 0);
+        var circuit = try closedLoop(gpa, stages, loop.equal, loop.closing);
         defer circuit.deinit();
         const got = rootsOf(gpa, arena.allocator(), &circuit, .{ .source = .from(0), .output = .from(1) }) catch |err| {
             try testing.expect(loop.line == null and err == error.Failed);
@@ -509,5 +517,22 @@ test "in a closed loop of 250 stages every pole is given, four equal ones and a 
             root.* = .init(-1e10 * (1 - share * @cos(angle)), 1e10 * share * @sin(angle));
         };
         try expectSame(&want, got.poles, line);
+    }
+}
+
+test "a small loop of 149 equal stages that hardly closes says that its ring of poles is rounding's, and one that closes says nothing" {
+    // Oracle: by hand, as above: one pole 149 times, of which the dense path makes a ring; and a circulant's, a ring that is one. Both are
+    // 149 poles, so the count alone holds for both.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    for ([_]f64{ 2e-63, 2e-3 }) |closing| {
+        var circuit = try closedLoop(gpa, 149, 149, closing);
+        defer circuit.deinit();
+        const got = try rootsOf(gpa, arena.allocator(), &circuit, .{ .source = .from(0), .output = .from(1) });
+        try testing.expectEqual(149, got.poles.len);
+        const told = std.mem.find(u8, got.plotname, "(149 poles are given and counted, but the determinant has some elsewhere between ") != null;
+        try testing.expectEqual(closing < 1e-3, told);
+        if (!told) try testing.expectEqualStrings("Pole-Zero Analysis", got.plotname);
     }
 }

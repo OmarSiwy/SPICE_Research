@@ -22,7 +22,7 @@
 //!     - `pub fn decadeOf(determinant: *const Determinant, z: Complex) ?usize`
 //!     - `pub fn decades(determinant: *const Determinant) usize`
 //!     - `pub fn deinit(determinant: *Determinant) void`
-//! - `pub fn growth(logs: []const f64, j: usize) f64`
+//! - `pub fn growth(logs: []const f64, j: usize) f64`, `pub fn mean(logs: []const f64, j: usize) f64`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -57,6 +57,8 @@ pub const Determinant = struct {
     /// The pivots' order that each circle's own first factor chose, the pencil's where that held: `A` leads near the origin and `B` far
     /// out, and a factor that finds its pivots anew costs ten that find them where they were.
     orders: []?sparse_lu.Symbolic = &.{},
+    /// Whether windows look from the circles too, which want units that suit; a count wants none.
+    looked_from: bool = true,
     /// The unknowns' units that suit each circle, one after the other.
     units: []f64 = &.{},
     /// `log |det|` at `angles` points of each circle, no number where rounding made it.
@@ -107,7 +109,7 @@ pub const Determinant = struct {
         defer sparse_lu.freePlane(gpa, matrix);
         window.shifted(pencil, determinant.points[circle * angles], matrix, 0, 1);
         _ = try sparse_lu.factor(pencil.symbolic, &numeric, .{ .re = matrix.re, .im = matrix.im }, pencil.pivoting, gpa, determinant.solo, pencil.width);
-        if (!numeric.singular[0]) try determinant.balance(&numeric, determinant.units[circle * pencil.units.len ..][0..pencil.units.len]);
+        if (determinant.looked_from and !numeric.singular[0]) try determinant.balance(&numeric, determinant.units[circle * pencil.units.len ..][0..pencil.units.len]);
         // The planes go without the structure they lie on, which stays here.
         if (numeric.seat == .owned) {
             determinant.orders[circle] = numeric.seat.owned;
@@ -315,10 +317,8 @@ pub fn growth(logs: []const f64, j: usize) f64 {
     return (mean(logs, j + 1) - mean(logs, j)) / @log(step);
 }
 
-// ---- private ----
-
-/// The mean of circle `j`'s logarithms.
-fn mean(logs: []const f64, j: usize) f64 {
+/// The mean of `logs` over circle `j`.
+pub fn mean(logs: []const f64, j: usize) f64 {
     var sum: f64 = 0;
     for (logs[j * angles ..][0..angles]) |log| sum += log;
     return sum / angles;

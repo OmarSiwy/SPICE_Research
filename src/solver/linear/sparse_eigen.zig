@@ -19,8 +19,10 @@
 //! Contents:
 //! - `pub const Block = struct`: the matrices, and how a pivot is tested.
 //! - `pub const Found = struct`: the roots, how many are counted, and where the two differ.
+//! - `pub const Scaled = struct`: a block in units that suit it.
 //! - `pub const Error`: why no eigenvalues came out.
 //! - `pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Error!Found`
+//! - `pub fn scaled(arena: Allocator, block: Block) Allocator.Error!Scaled`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -55,6 +57,9 @@ pub const Found = struct {
     /// The sizes between which the roots and the count differ; null where every root is there.
     apart: ?[2]f64 = null,
 };
+
+/// A block in units that suit it, and the rates of its slowest and its fastest unknown, both 0 where it has no charge.
+pub const Scaled = struct { a: []f64, b: []f64, units: []const f64, least: f64, most: f64 };
 
 /// Why no eigenvalues came out.
 pub const Error = counting.Error;
@@ -523,17 +528,9 @@ pub fn every(gpa: Allocator, block: Block, wanted: usize, pool: *exec.Pool) Erro
     return search.finish(all, total, missing, open);
 }
 
-// ---- private ----
-
-/// `hint` once there is `disc`: the scale about a disc is its own, and larger the farther one is.
-fn narrowed(hint: Hint, disc: Disc) Hint {
-    const away = hint.at.sub(disc.center).magnitude();
-    return .{ .at = hint.at, .rank = hint.rank, .gap = @min(hint.gap, away - disc.radius), .reach = @min(hint.reach, @max(disc.radius, 0.5 * away)) };
-}
-
 /// `block`'s matrices with a unit of every unknown worth about as much charge, which makes a circuit without gain symmetric but
 /// for its sources and its vectors at right angles; and the rates of the slowest and of the fastest unknown.
-fn scaled(arena: Allocator, block: Block) Allocator.Error!struct { a: []f64, b: []f64, units: []const f64, least: f64, most: f64 } {
+pub fn scaled(arena: Allocator, block: Block) Allocator.Error!Scaled {
     const n: usize = block.pattern.unknownCount();
     const starts = block.pattern.column_starts;
     const a = try arena.dupe(f64, block.a);
@@ -575,6 +572,14 @@ fn scaled(arena: Allocator, block: Block) Allocator.Error!struct { a: []f64, b: 
     }
     // Charge without a current anywhere: every root stands at the origin, and any rate tells that.
     return if (most == 0) .{ .a = a, .b = b, .units = units, .least = 1, .most = 1 } else .{ .a = a, .b = b, .units = units, .least = least, .most = most };
+}
+
+// ---- private ----
+
+/// `hint` once there is `disc`: the scale about a disc is its own, and larger the farther one is.
+fn narrowed(hint: Hint, disc: Disc) Hint {
+    const away = hint.at.sub(disc.center).magnitude();
+    return .{ .at = hint.at, .rank = hint.rank, .gap = @min(hint.gap, away - disc.radius), .reach = @min(hint.reach, @max(disc.radius, 0.5 * away)) };
 }
 
 // ---- tests ----

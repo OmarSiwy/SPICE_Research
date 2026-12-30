@@ -8,7 +8,8 @@
 //! are none. Such chains run from block to block, and a block alone has not
 //! got them. A block of one is `-a / b`; one of up to
 //! `dense_eigen.unknowns_max` is solved dense, or of up to `dense_max` where
-//! not all of it is wanted; a larger one by windows of its sparse factor
+//! not all of it is wanted, and from `held_min` on held against its determinant
+//! (`sparse_eigen/held.zig`); a larger one by windows of its sparse factor
 //! (`sparse_eigen.zig`), which counts its roots and tells how many are missing.
 //! Cites: Duff and Reid 1978 (the block triangular form); Golub and Van Loan,
 //! 4th ed., 7.2 (a chain's sensitivity); docs/DECISIONS.md SS13, SS15, PZ1.
@@ -27,6 +28,7 @@ const core = @import("core");
 const exec = @import("exec");
 const dense_eigen = @import("dense_eigen.zig");
 const sparse_eigen = @import("sparse_eigen.zig");
+const held = @import("sparse_eigen/held.zig");
 const sparse_lu = @import("sparse_lu/root.zig");
 const Pattern = core.pattern.Pattern;
 const Root = dense_eigen.Root;
@@ -107,6 +109,8 @@ const Cut = struct {
 
 /// The largest block solved dense where not all of it is wanted: some 25 cubes of it, milliseconds' work.
 const dense_max = 100;
+/// The smallest block whose dense roots are held against the determinant: rounding moves five equal roots by `eps^(1/5)`, 7e-4, six by 2e-3.
+const held_min = 6;
 
 /// The eigenvalues nearest `settings.around`, nearest first: `settings.wanted`,
 /// one more where a conjugate pair would be cut, or all there are. A value
@@ -125,21 +129,25 @@ pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.P
     var apart: ?[2]f64 = null;
     const place = try gpa.alloc(u32, cut.pattern.unknownCount());
     defer gpa.free(place);
+    var blocks_memory: std.heap.ArenaAllocator = .init(gpa);
+    defer blocks_memory.deinit();
     for (0..cut.blocks.count()) |block| {
         const unknowns = cut.blocks.unknownsOf(@intCast(block));
         for (unknowns, 0..) |unknown, at| place[unknown] = @intCast(at);
         const before = found.items.len;
-        const whole = if (unknowns.len == 1) alone: {
+        if (unknowns.len == 1) {
             for (cut.pattern.column_starts[unknowns[0]]..cut.pattern.column_starts[unknowns[0] + 1]) |entry| {
                 if (cut.pattern.row_of[entry].index() == unknowns[0] and cut.b[entry] != 0) try found.append(gpa, .{ .s = .init(-cut.a[entry] / cut.b[entry], 0) });
             }
-            break :alone true;
-        } else if (unknowns.len <= @as(usize, if (settings.wanted < unknowns.len) dense_max else dense_eigen.unknowns_max))
-            // Where its QR gives up the windows give what they find.
-            if (denseBlock(gpa, cut, unknowns, @intCast(block), place, &found)) true else |err| if (err == error.NoConvergence) false else return err
-        else
-            false;
-        const seen: Found = if (whole) .{ .roots = &.{}, .counted = found.items.len - before } else try sparseBlock(gpa, cut, unknowns, @intCast(block), place, settings, &found, pool, width);
+            if (counted) |*whole| whole.* += found.items.len - before;
+            continue;
+        }
+        _ = blocks_memory.reset(.retain_capacity);
+        const is_small = unknowns.len <= @as(usize, if (settings.wanted < unknowns.len) dense_max else dense_eigen.unknowns_max);
+        // Where the dense QR gives up the windows give what they find.
+        const is_dense = is_small and if (denseBlock(gpa, cut, unknowns, @intCast(block), place, &found)) true else |err| if (err == error.NoConvergence) false else return err;
+        const own_block = try blockOf(blocks_memory.allocator(), cut, unknowns, @intCast(block), place, if (is_dense) 0 else settings.around, settings.pivoting, width);
+        const seen: Found = if (is_dense) try heldBlock(gpa, own_block, found.items[before..], pool) else try sparseBlock(gpa, own_block, settings, &found, pool);
         counted = if (counted) |all| if (seen.counted) |own| all + own else null else null;
         if (seen.apart) |own| {
             const least, const most = apart orelse own;
@@ -197,11 +205,20 @@ fn denseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place
     found.items.len += count;
 }
 
-/// Appends the eigenvalues of `block`, all or as many as are wanted nearest the point, and tells what was counted; its own list is freed.
-fn sparseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place: []const u32, settings: Settings, found: *std.ArrayList(Root), pool: *exec.Pool, width: exec.Width) Error!Found {
-    var memory: std.heap.ArenaAllocator = .init(gpa);
-    defer memory.deinit();
-    const arena = memory.allocator();
+/// What the determinant says of `roots`, all that the dense path gives of `block`.
+fn heldBlock(gpa: Allocator, block: sparse_eigen.Block, roots: []const Root, pool: *exec.Pool) Allocator.Error!Found {
+    const sure: Found = .{ .roots = &.{}, .counted = roots.len };
+    if (block.pattern.unknownCount() < held_min) return sure;
+    // Where no circle counts, elimination alone stands for the list, which takes infinity out as no determinant does.
+    const seen = held.against(gpa, block, roots, pool) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.SingularPencil => return sure,
+    };
+    return .{ .roots = &.{}, .counted = seen.counted orelse roots.len, .apart = seen.apart };
+}
+
+/// `block` alone, about the point `around`: `A + (around + t) B`, whose origin it is.
+fn blockOf(arena: Allocator, cut: Cut, unknowns: []const u32, block: u32, place: []const u32, around: f64, pivoting: sparse_lu.Pivoting, width: exec.Width) Allocator.Error!sparse_eigen.Block {
     const n = unknowns.len;
     var most: usize = 0;
     for (unknowns) |unknown| most += cut.pattern.column_starts[unknown + 1] - cut.pattern.column_starts[unknown];
@@ -216,16 +233,19 @@ fn sparseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, plac
             const row = cut.pattern.row_of[entry].index();
             if (cut.blocks.block_of[row] != block) continue;
             rows[count] = place[row];
-            // About the point: `A + (point + t) B`, whose origin it is.
-            a[count] = cut.a[entry] + settings.around * cut.b[entry];
+            a[count] = cut.a[entry] + around * cut.b[entry];
             b[count] = cut.b[entry];
             count += 1;
         }
         sortColumn(rows[starts[column]..count], a[starts[column]..count], b[starts[column]..count]);
     }
     starts[n] = count;
-    const pattern: Pattern = .{ .column_starts = starts, .row_of = @ptrCast(rows[0..count]) };
-    const seen = try sparse_eigen.every(gpa, .{ .pattern = pattern, .a = a[0..count], .b = b[0..count], .pivoting = settings.pivoting, .width = width }, settings.wanted, pool);
+    return .{ .pattern = .{ .column_starts = starts, .row_of = @ptrCast(rows[0..count]) }, .a = a[0..count], .b = b[0..count], .pivoting = pivoting, .width = width };
+}
+
+/// Appends the eigenvalues of `block`, all or as many as are wanted nearest the point, and tells what was counted; its own list is freed.
+fn sparseBlock(gpa: Allocator, block: sparse_eigen.Block, settings: Settings, found: *std.ArrayList(Root), pool: *exec.Pool) Error!Found {
+    const seen = try sparse_eigen.every(gpa, block, settings.wanted, pool);
     defer gpa.free(seen.roots);
     for (seen.roots) |root| try found.append(gpa, .{ .s = root.s.add(.init(settings.around, 0)), .doubtful = root.doubtful });
     return .{ .roots = &.{}, .counted = seen.counted, .apart = seen.apart };
