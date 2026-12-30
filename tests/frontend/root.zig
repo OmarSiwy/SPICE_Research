@@ -630,6 +630,9 @@ test "of a wrong output the refusal says what is wrong with it, as it is written
         .{ ".tf v((b)) v1", "'v((b))' is no output: one is" },
         .{ ".tf v(b a) v1", "'v(b a)' is no output: one is" },
         .{ ".op\n.save v()", "a name to save is missing" },
+        .{ ".pz nearest=0", "'nearest' is a whole number from one on" },
+        .{ ".pz a 0 b 0 vol pz nearest=1.5", "'nearest' is a whole number from one on" },
+        .{ ".pz v(b) v1 40", "behind what a '.pz' asks for stands 'nearest=' and a number" },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -3024,9 +3027,42 @@ test "poles fifteen decades apart are all given, and the plot names one that rou
     try testing.expectEqualStrings("Pole-Zero Analysis", told.results[0].plotname);
     try testing.expectEqual(2, told.results[0].varnames.len);
     for ([_]f64{ -1.00000002e11, -1e3 }, 0..) |pole, k| try testing.expectApproxEqRel(pole, told.results[0].data[2 * k], 1e-7);
+    // The one of them nearest to zero, asked for in each of the three ways a `.pz` is written.
+    for ([_][]const u8{ "a 0 c 0 vol pol", "v(c) v1", "" }) |asked| {
+        const near = try answer(arena.allocator(), try arena.allocator().print("t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1u\nr2 b c 1k\nc2 c 0 10f\n.pz {s} nearest=1\n", .{asked}));
+        try testing.expectStringStartsWith(near.results[0].plotname, "Pole-Zero Analysis (the 1 poles and ");
+        try testing.expectEqual(1, near.results[0].varnames.len);
+        try testing.expectApproxEqRel(-1e3, near.results[0].data[0], 1e-7);
+    }
     const doubt = try answer(arena.allocator(), "t\nv1 a 0 1\nr1 a b 1\nr2 c 0 1\nc1 b c 1\nc2 c 0 1f\n.pz a 0 c 0 vol pol\n");
     try testing.expectEqualStrings("Pole-Zero Analysis (in doubt, for rounding may have made them: pole(1))", doubt.results[0].plotname);
     for ([_]f64{ -2e15, -0.5 }, 0..) |pole, k| try testing.expectApproxEqRel(pole, doubt.results[0].data[2 * k], 0.2);
+}
+
+test "what a pole-zero says against its own answer is a warning at its card, and of the zeros only where they are asked for" {
+    // Oracle: by hand. Stages of 100 ohm and 1 pF that pass a tenth each, in a ring that is as good as open, have one pole as often as there
+    // are stages, at -1e10. Of 149 the dense path gives a ring that rounding made, of 250 the search finds hardly any, and both are counted.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    // Seen from the source the zeros are the poles once more, and only the third card asks for them.
+    for ([_]struct { u32, []const u8, []const u8, usize }{
+        .{ 149, ".pz\n", "149 poles are given and counted, but the determinant has some elsewhere between ", 1 },
+        .{ 250, ".pz\n", " are given and 250 are counted: they differ between ", 1 },
+        .{ 149, ".pz v(in) v1\n", "149 poles are given and counted, but the determinant has some elsewhere between ", 2 },
+    }) |case| {
+        const stages, const card, const expected, const count = case;
+        var text: std.ArrayList(u8) = .empty;
+        try text.appendSlice(arena.allocator(), "ring\nv1 in 0 1\nr0 in n0 100\nr1 n0 0 1e30\nc1 n0 0 1p\ng1 n0 0 n1 0 1e-63\n");
+        for (1..stages) |k| try text.print(arena.allocator(), "r{d} n{d} 0 100\nc{d} n{d} 0 1p\ng{d} n{d} 0 n{d} 0 1m\n", .{ k + 1, k, k + 1, k, k + 1, k, (k + 1) % stages });
+        try text.appendSlice(arena.allocator(), card);
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        _ = try answerWith(arena.allocator(), &notes, text.items);
+        errdefer for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
+        try testing.expect(std.mem.find(u8, notes.rows.items[0].text, expected) != null);
+        try testing.expectEqual(6 + 3 * (stages - 1) + 1, notes.rows.items[0].line);
+        try testing.expectEqual(count, notes.rows.items.len);
+    }
 }
 
 test "several temperatures are several runs" {

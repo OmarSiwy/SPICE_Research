@@ -3918,3 +3918,18 @@ mesh_600.tran	0.0052	When tiles are worth planning
 mesh_600.tran	0.0052	Residual and pivots multiplied in lanes
 mesh_600.tran	0.0052	Lone lane's test in vectors
 mesh_600.tran	0.0052	Planes kept between factors
+typed.poles	0.2009	Four vectors of a basis at a time, in eights
+typed.poles	0.1444	Lanes of one sequence replayed side by side
+typed.poles	0.1194	Replay bodies in single precision
+typed.poles	0.0852	Every root by windows of the sparse factor
+typed.poles	0.0739	At right angles a second time only where it is needed
+typed.poles	0.0452	Lane family with scalars at width one
+typed.poles	0.0241	Frozen structure replayed
+typed.poles	0.0235	Estimates without branches
+typed.poles	0.0235	Steps walked in order, not by level
+typed.poles	0.0226	A count beside a root by the order at hand
+typed.poles	0.0140	Complex planes split, no square root
+typed.poles	0.0137	Roots counted, not found, where they stand many times
+typed.poles	0.0101	Pool of one runs in place
+typed.poles	0.0101	Caller takes the block of a helper that is late
+typed.poles	0.0052	Scratch tables cut from one allocation
