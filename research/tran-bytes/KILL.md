@@ -16,3 +16,8 @@ Only for a circuit whose planes do not fit the caches: any other keeps the two p
 2. The same bytes of every answer as main's, at 1, 4, 8 and 16 workers.
 3. One worker's instructions at most 1.005 of main's on `layout_rw` and on each of the others.
 4. At most 80 lines net in `src/`, tests not counted.
+
+**What came** (30 December 2026, 16:15). **Line 1 fails: 1,224 GB for 1,220.** Lines 2 and 3 were not finished for that; the answer's bytes at eight workers are main's, the patch is 75 lines net. Taken back.
+The functions of the second pass bring 77 GB for 108, 31 fewer, and the others as much more. On one group of four cores, with 16 MB of L3, it saves the 22 MB a system that were counted (1.6 ns of the run: 223.5 GB for 230.9); eight workers lie over all four groups here, 64 MB, and what a system reads a second time they have still in L3.
+So the bound was wrong: it counted what is read twice, and only what is touched for the first time in a system comes from memory. The next parts are counted by first touches.
+The run takes 1,220 GB by these counters today, not the 1,700 of 29 December; 635 of them are evaluation, assembly and step control (`logs/functions.txt`).

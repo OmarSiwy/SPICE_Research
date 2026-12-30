@@ -1,0 +1,60 @@
+GB from memory by function, layout_rw whole, eight workers on free cores (four groups of cores, 64 MB of L3), main c08d824b
+   270567 MB  22.0%  pull.systemAt__func_1609__struct_1625.share
+   262231 MB  21.3%  linear.held.slices.Side.run
+   231357 MB  18.8%  linear.held.gcr.Space(f32).Run.work
+   145233 MB  11.8%  replay.Pass.look
+    43207 MB   3.5%  made.Elements.give
+    35257 MB   2.9%  made.Elements.take
+    30008 MB   2.4%  replay.Pass.evaluate
+    22410 MB   1.8%  linear.held.shelf.Shelf.own
+    21646 MB   1.8%  linear.held.gcr.Space(f32).Making.dots
+    19022 MB   1.5%  pool.Pool.run__func_2168__struct_2172.call
+    18890 MB   1.5%  replay.Task.carryRow
+    18885 MB   1.5%  pull.systemAt__func_1583__struct_1601.share
+    12912 MB   1.0%  linear.held.gcr.Space(f32).Making.sweepAlone
+    12299 MB   1.0%  compiler_rt.memcpy.memcpyFast
+     9641 MB   0.8%  replay.Pass.moveCharges
+     9349 MB   0.8%  compiler_rt.fastMemset
+     8529 MB   0.7%  step_charges.StepCharges.read__struct_1566.chunk
+     8081 MB   0.7%  integrate.policy.boundsAlone__struct_2196.chunk
+     7483 MB   0.6%  pool.Pool.run__func_1350__struct_1351.call
+     7259 MB   0.6%  linear.direct.step
+     3961 MB   0.3%  pool.Pool.run__func_2248__struct_2258.call
+     3544 MB   0.3%  bsim4va.Bodies(8,f64).limit
+     3136 MB   0.3%  tran.Batch(charge_flux_mna).attempt
+     2894 MB   0.2%  pool.Pool.run__func_2288__struct_2292.call
+     2688 MB   0.2%  pool.Pool.run__func_1703__struct_1710.call
+     2198 MB   0.2%  pool.Pool.run__func_2220__struct_2224.call
+     2091 MB   0.2%  [unknown]
+     2022 MB   0.2%  bsim4va.Bodies(8,f64).transient
+     1857 MB   0.2%  linear.held.slices.Side.init
+     1340 MB   0.1%  mna.passive.Linearised(charge_flux_mna.System,charge_flux_mna.Planes).fill
+
+the same, with at-once
+   275464 MB  22.6%  pull.systemAt__func_1611__struct_1627.share
+   262707 MB  21.6%  linear.held.slices.Side.run
+   244626 MB  20.1%  linear.held.gcr.Space(f32).Run.work
+   141757 MB  11.6%  replay.Pass.look
+    28017 MB   2.3%  replay.Pass.evaluatePack
+    25678 MB   2.1%  made.Elements.give
+    23612 MB   1.9%  linear.held.gcr.Space(f32).Making.dots
+    23591 MB   1.9%  made.Elements.take
+    21839 MB   1.8%  linear.held.shelf.Shelf.own
+    19177 MB   1.6%  pull.systemAt__func_1585__struct_1603.share
+    18992 MB   1.6%  pool.Pool.run__func_2170__struct_2174.call
+    18574 MB   1.5%  replay.Task.carryRow
+    12241 MB   1.0%  linear.held.gcr.Space(f32).Making.sweepAlone
+    11786 MB   1.0%  compiler_rt.memcpy.memcpyFast
+     9974 MB   0.8%  replay.Pass.moveCharges
+     9455 MB   0.8%  integrate.policy.boundsAlone__struct_2198.chunk
+     9265 MB   0.8%  compiler_rt.fastMemset
+     8392 MB   0.7%  step_charges.StepCharges.read__struct_1568.chunk
+     7642 MB   0.6%  pool.Pool.run__func_1350__struct_1351.call
+     7000 MB   0.6%  linear.direct.step
+     4087 MB   0.3%  pool.Pool.run__func_2250__struct_2260.call
+     3140 MB   0.3%  tran.Batch(charge_flux_mna).attempt
+     2961 MB   0.2%  pool.Pool.run__func_2290__struct_2294.call
+     2575 MB   0.2%  pool.Pool.run__func_1705__struct_1712.call
+
+the sums, by perf stat: base 1219.8 GB, at-once 1224.4
+1.6 ns of it (331 systems), GB: four workers on spread cores 167.1 and 176.8, eight 127.8 and 131.6, four on one group of cores (16 MB of L3) 230.9 and 223.5
