@@ -1,0 +1,75 @@
+/* The C face of src/vera/abi.zig, version 13: what a model library exports and the core links. abi.zig is the source; docs/MODEL_COMPILER.md says what every
+ * entry promises. The numbers at its end are those of abi.zig on a 64-bit machine. */
+#ifndef MODEL_ABI_H
+#define MODEL_ABI_H
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define MODEL_ABI_VERSION 13u
+#define MODEL_NO_ROW 255u            /* no reference, no return row, no bounding state */
+/* vera_v13_<model>__<entry>, for instance vera_v13_diode__linearize */
+#define MODEL_SYMBOL(model, entry) vera_v13_##model##__##entry
+
+typedef uint8_t model_status;        /* 0 ok, 1 unknown parameter, 2 not an integer, 3 shape, 4 out of range, 5 not real */
+typedef uint8_t model_plane;         /* 0 f: current leaving a row, 1 g: its partial, 2 q: a site's charge, 3 c: its partial */
+typedef uint8_t model_noise_kind;    /* 0 white, 1 flicker */
+
+typedef struct { model_plane plane; uint8_t row, column; } model_output;
+typedef struct { uint8_t site, row; bool minus; } model_q_stamp;
+typedef struct { const char *name; uint8_t row, return_row; model_noise_kind kind; uint8_t first; } model_generator;
+typedef struct { const char *name; } model_omitted;
+typedef struct { uint64_t columns, rows; } model_coupling;
+typedef struct { uint32_t count; const char *const *list; } model_names;
+
+typedef struct {
+    uint32_t version, layout_bytes, chunk_bytes;
+    const char *name;
+    uint8_t unknown_count, terminal_count, row_count, site_count, field_count, generator_count, omitted_count;
+    bool limits, limits_by_card, constant;
+    uint8_t reference;
+    uint64_t floating;
+    model_coupling conductive, capacitive;
+    uint64_t flows, seeds;
+    uint32_t word_count, state_count;
+    uint8_t bounding_states[3];
+    uint32_t linearize_count, q_stamp_count;
+    const model_output *outputs;
+    const model_q_stamp *q_stamps;
+    const model_generator *generators;
+    const model_omitted *omitted;
+    const double *field_defaults;
+    const char *const *field_names;
+    const double *state_defaults;
+} model_layout;
+
+typedef struct {
+    const double *const *inputs;
+    double *const *outputs;
+    const double *card;
+    size_t first, end;
+    uint32_t width;                  /* 1, 2, 4 or 8 */
+    const double *const *iterate;    /* or null */
+    const uint16_t *places;          /* or null */
+    const double *mixed;             /* 4 doubles a constant, 32-byte aligned; or null */
+} model_chunk;
+
+/* A model exports these, each under MODEL_SYMBOL(model, <name>); `layout` and `names` are data. */
+typedef void model_initialize(double *card);
+typedef model_status model_set(double *card, const char *name, size_t name_len, double value);
+typedef model_status model_finish(double *card);
+typedef model_status model_value(const double *card, const char *name, size_t name_len, double *into);
+typedef bool model_same(const double *a, const double *b);
+typedef void model_set_gmin(double *card, double siemens);
+typedef model_status model_instance(double *fields, const char *name, size_t name_len, double value);
+typedef uint64_t model_collapse(const double *card, uint8_t *roots);
+typedef void model_dc_pattern(const double *card, uint64_t *rows);
+typedef void model_evaluate(const model_chunk *chunk);  /* linearize, linearize_static, seed, limit, accept, noise; and `values` of the object apart */
+/* A kernel beside those that evaluate: */
+typedef model_status model_example(double *card);
+typedef bool model_admit(const double *card, double *table);
+
+_Static_assert(sizeof(model_layout) == 176 && offsetof(model_layout, floating) == 40 && offsetof(model_layout, bounding_states) == 104 && offsetof(model_layout, state_defaults) == 168, "abi.zig's Layout");
+_Static_assert(sizeof(model_chunk) == 72 && offsetof(model_chunk, width) == 40 && offsetof(model_chunk, mixed) == 64, "abi.zig's Chunk");
+_Static_assert(sizeof(model_output) == 3 && sizeof(model_q_stamp) == 3 && sizeof(model_generator) == 16, "abi.zig's lists");
+#endif
