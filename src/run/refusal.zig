@@ -72,7 +72,7 @@ pub const Refusal = union(enum) {
         for (circuit.batches, 0..) |batch, index| {
             if (path.delays and device.kindOf(batch) == .line) return .{ .delay = .from(index) };
             if (path.drops_positions and device.holdsPosition(batch)) return .{ .position = device.kindOf(batch) };
-            if (path.sweeps and device.hasHysteresis(batch)) return .{ .hysteresis = device.kindOf(batch) };
+            if (path.sweeps and try device.hasHysteresis(gpa, batch)) return .{ .hysteresis = device.kindOf(batch) };
             if (path.strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.modelOfKernel(device.kindOf(batch)) };
         }
         return null;

@@ -104,10 +104,6 @@ pub const ProductionCard = struct {
 /// `held`: the card's words are kept as those of another and what it has otherwise.
 pub const Among = struct { joint: *?circuit.BatchId, instance_count: u32, held: ?struct { card: []const f64, moved: circuit.Moved } = null };
 
-/// Production models that remember, from accepted point to accepted point, something else than a charge of theirs: a number of the
-/// card, a value for the noise, a switch's position; HICUM and MEXTRAM a charge at nodes that noise alone moves, or one whose factor is the card's.
-const remember_no_charge = [_][]const u8{ "bsim4va", "hicumL2_va", "ideal_switch", "isource", "mextram", "psp104", "psp104t", "vbic13_4t", "vsource" };
-
 /// A batch of hand-written model `kind` in a builder: the handle instances are added through.
 pub fn Card(comptime kind: HandWritten) type {
     const D = Device(kind);
@@ -130,11 +126,9 @@ pub fn Card(comptime kind: HandWritten) type {
 
 /// Whether a terminal of `batch`'s devices is read by another unknown's row
 /// at DC and has none of its own: a gate, where the card gives it no leakage.
-/// The MOS models with kernels have one and are not asked, which takes 20 us a card.
+/// A model that promises one is not asked, which takes 20 us a card.
 pub fn gated(batch: Batch) bool {
-    const name = std.mem.span(models.layoutOf(kindOf(batch)).name);
-    if (models.productionOf(kindOf(batch))) |index| if (vera_map.hasKernels(index) and
-        (std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103") or std.mem.startsWith(u8, name, "bsimcmg"))) return true;
+    if (models.propertiesOf(kindOf(batch)).gate) return true;
     var memory: [64]u64 = undefined;
     const rows = memory[0..models.layoutOf(kindOf(batch)).unknown_count];
     dcPatternOf(batch, rows);
@@ -317,21 +311,17 @@ pub fn kindOf(batch: Batch) Kind {
 }
 
 /// Whether `kind` sums a charge along the path: a production model, or a kernel of one, to which VerA gives a state
-/// (`abi.Layout.state_count`) and that is not known to remember something else. So a new model is refused until somebody has looked.
+/// (`abi.Layout.state_count`) and that does not promise to remember something else. So a new model is refused until somebody has looked.
 pub fn sumsCharge(kind: Kind) bool {
     if (models.handWrittenOf(kind) != null) return false;
-    const model = models.modelOfKernel(kind);
-    if (models.layoutOf(model).state_count == 0) return false;
-    for (remember_no_charge) |other| if (std.mem.eql(u8, @tagName(model), other)) return false;
-    return true;
+    return models.layoutOf(models.modelOfKernel(kind)).state_count > 0 and models.propertiesOf(kind).remembers == .charge;
 }
 
 /// Whether `batch` stages a charge that only a path gives: Meyer's of the gate, and
 /// that of the MESFETs and HEMTs, capacitances that are no derivative of a charge, added up from accepted
 /// point to accepted point (DECISIONS M6, M20). A periodic analysis walks none, and
 /// an alternating sensitivity leaves the point the device remembers. A card
-/// without an oxide has no such charge, and one oxide more than it had tells
-/// it apart: MOS1 has none until `tox` is given; a MESFET or a JFET of level 2 has none without its two capacitances. In doubt it has.
+/// without what gives its model the charge (`Properties.remembers_by`: an oxide, two capacitances) has none. In doubt it has.
 pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool {
     if (!sumsCharge(kindOf(batch))) return false;
     return for (batch.parts) |part| {
@@ -342,15 +332,15 @@ pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool {
 
 /// Whether `batch` is of switches with hysteresis: inside the band they stay
 /// where the points before left them (`ideal_switch.va`).
-pub fn hasHysteresis(batch: Batch) bool {
-    return isSwitch(batch) and (parameterOf(batch, "vh") catch return true) != 0;
+pub fn hasHysteresis(gpa: Allocator, batch: Batch) Allocator.Error!bool {
+    return models.propertiesOf(kindOf(batch)).remembers == .position and try remembers(gpa, batch);
 }
 
 /// Whether `batch` is of a model whose position moves along a run: the
 /// digital primitives, hand-written with a `State`, and switches.
 pub fn holdsPosition(batch: Batch) bool {
     const kind = kindOf(batch);
-    return isSwitch(batch) or models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0;
+    return models.propertiesOf(kind).remembers == .position or models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0;
 }
 
 /// The card of `batch` as the hand-written model's own struct.
@@ -478,28 +468,21 @@ fn chargeOfWords(gpa: Allocator, batch: Batch, part: circuit.Part, words: []cons
     alone.card = words;
     const whole: circuit.Part = .{ .card = words, .batch = part.batch, .first = part.first, .count = part.count };
     alone.parts = (&whole)[0..1];
-    return chargeOf(gpa, alone);
+    return remembers(gpa, alone);
 }
 
-/// `chargeOfPath` of a batch of one card.
-fn chargeOf(gpa: Allocator, batch: Batch) Allocator.Error!bool {
-    const name = @tagName(models.modelOfKernel(kindOf(batch)));
-    for ([_][]const u8{ "mes", "jfet2" }) |gate| if (std.mem.eql(u8, name, gate)) {
-        for ([_][]const u8{ "cgs", "cgd" }) |capacitance| if ((parameterOf(batch, capacitance) catch return true) != 0) return true;
-        return false;
-    };
-    for ([_][]const u8{ "mos1", "mos2", "mos3", "mos6", "mos9" }) |meyer| {
-        if (std.mem.eql(u8, name, meyer)) break;
-    } else return true;
-    const thickness = parameterOf(batch, "tox") catch return true;
-    if (thickness == 0) return false;
-    const given = try gpa.dupe(f64, batch.card);
-    defer gpa.free(given);
-    changeCard(batch, given, "tox", thickness) catch return true;
-    return sameCard(batch, given);
-}
-
-/// Whether `batch` is of switches (`models/ideal_switch.va`).
-fn isSwitch(batch: Batch) bool {
-    return std.mem.eql(u8, @tagName(kindOf(batch)), "ideal_switch");
+/// Whether the model of `batch`, a batch of one card, remembers something under it: whether one of the parameters that give it that
+/// (`Properties.remembers_by`) is given and not zero. One that has a value and is not given is told apart by giving it, which then makes another
+/// card: MOS1 has a `tox` and no oxide until it is given. In doubt it remembers.
+fn remembers(gpa: Allocator, batch: Batch) Allocator.Error!bool {
+    const parameters = models.propertiesOf(kindOf(batch)).remembers_by;
+    for (parameters) |name| {
+        const value = parameterOf(batch, name) catch return true;
+        if (value == 0) continue;
+        const given = try gpa.dupe(f64, batch.card);
+        defer gpa.free(given);
+        changeCard(batch, given, name, value) catch return true;
+        if (sameCard(batch, given)) return true;
+    }
+    return parameters.len == 0;
 }

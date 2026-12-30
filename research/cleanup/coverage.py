@@ -40,7 +40,7 @@ def main():
 
     def both(name):
         with tempfile.TemporaryDirectory(dir="/dev/shm") as made:
-            deck = ledger.typed(os.path.join(folder, name), made)
+            deck = ledger.typed(os.path.join(folder, name), made, False)
             first = run(before, deck, SECONDS)
             # Three times as long: a deck that BEFORE ends just in time is no fault of OURS (logic_1k_psp, the same instructions, 26 December).
             return name, first, run(ours, deck, 3 * SECONDS) if first[0] != "late" else None

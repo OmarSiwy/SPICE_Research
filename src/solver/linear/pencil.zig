@@ -1,5 +1,5 @@
-//! The finite eigenvalues of a sparse pencil, all or those nearest a point:
-//! two matrices on one pattern in; the `s` with `det(A + s B) = 0` out. The pencil
+//! The finite eigenvalues of sparse pencils, all or those nearest a point:
+//! two matrices on one pattern each in; the `s` with `det(A + s B) = 0` out. A pencil
 //! is first cut into the blocks its pattern allows: rows matched to columns,
 //! then the strongly connected components, whose eigenvalues are the whole's.
 //! This is not for speed alone. A transfer function that falls as `s^-k` has a
@@ -11,6 +11,9 @@
 //! not all of it is wanted, and from `held_min` on held against its determinant
 //! (`sparse_eigen/held.zig`); a larger one by windows of its sparse factor
 //! (`sparse_eigen.zig`), which counts its roots and tells how many are missing.
+//! The dense blocks of all pencils go to the cores side by side; then the larger,
+//! one after another, for each has work for every core. So a circuit of any size
+//! is solved in one way.
 //! Cites: Duff and Reid 1978 (the block triangular form); Golub and Van Loan,
 //! 4th ed., 7.2 (a chain's sensitivity); docs/DECISIONS.md SS13, SS15, PZ1.
 //!
@@ -19,7 +22,7 @@
 //! - `pub const Settings = struct`: how many, nearest what.
 //! - `pub const Error`: why no eigenvalues came out.
 //! - `pub const Found`: the eigenvalues, how many are counted, and where the two differ.
-//! - `pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.Pool, width: exec.Width) Error!Found`
+//! - `pub fn nearest(gpa: Allocator, pencils: []const Pencil, settings: Settings, pool: *exec.Pool, width: exec.Width, found: []Error!Found) Allocator.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -64,17 +67,20 @@ pub const Found = sparse_eigen.Found;
 /// The pencil's structure without its empty entries, its rows renamed to
 /// the column each is matched to, and its blocks.
 const Cut = struct {
-    memory: std.heap.ArenaAllocator,
     pattern: Pattern,
     a: []f64,
     b: []f64,
     blocks: core.classes.Blocks,
+    /// Per unknown, its number within its block.
+    place: []u32,
+    /// A dense block's roots, in the stretch of its unknowns in `blocks.members`.
+    roots: []Root,
 
-    fn init(gpa: Allocator, pencil: Pencil) Error!Cut {
-        var memory: std.heap.ArenaAllocator = .init(gpa);
-        errdefer memory.deinit();
-        const arena = memory.allocator();
+    /// All of it in `arena`; `gpa` holds scratch.
+    fn init(arena: Allocator, gpa: Allocator, pencil: Pencil) Error!Cut {
         const n = pencil.column_starts.len - 1;
+        assert(pencil.rows.len == pencil.a.len and pencil.a.len == pencil.b.len);
+        assert(pencil.rows.len == pencil.column_starts[n]);
         const starts = try arena.alloc(u32, n + 1);
         const rows = try arena.alloc(u32, pencil.rows.len);
         const a = try arena.alloc(f64, pencil.rows.len);
@@ -99,11 +105,30 @@ const Cut = struct {
         for (0..n) |column| sortColumn(rows[starts[column]..starts[column + 1]], a[starts[column]..starts[column + 1]], b[starts[column]..starts[column + 1]]);
         const pattern: Pattern = .{ .column_starts = starts, .row_of = @ptrCast(rows[0..count]) };
         const blocks = try core.classes.stronglyConnected(arena, pattern);
-        return .{ .memory = memory, .pattern = pattern, .a = a[0..count], .b = b[0..count], .blocks = blocks };
+        const place = try arena.alloc(u32, n);
+        for (0..blocks.count()) |block| for (blocks.unknownsOf(@intCast(block)), 0..) |unknown, at| {
+            place[unknown] = @intCast(at);
+        };
+        return .{ .pattern = pattern, .a = a[0..count], .b = b[0..count], .blocks = blocks, .place = place, .roots = try arena.alloc(Root, n) };
     }
+};
 
-    fn deinit(cut: *Cut) void {
-        cut.memory.deinit();
+/// A block that is solved dense, by its pencil and its number, and what came of it: null where the QR gave up, for the windows to look.
+const Small = struct { cut: u32, block: u32, answer: Error!?Found = null };
+
+/// What the workers share while they solve the small blocks.
+const Work = struct {
+    gpa: Allocator,
+    cuts: []const Error!Cut,
+    small: []Small,
+    pivoting: sparse_lu.Pivoting,
+    width: exec.Width,
+    solo: *exec.Pool,
+
+    fn one(work: *const Work, index: u32, _: u32) void {
+        const small = &work.small[index];
+        const cut = if (work.cuts[small.cut]) |*whole| whole else |_| unreachable; // one that failed has no blocks
+        small.answer = if (denseBlock(work, cut, small.block)) |found| found else |err| if (err == error.NoConvergence) null else err;
     }
 };
 
@@ -112,53 +137,39 @@ const dense_max = 100;
 /// The smallest block whose dense roots are held against the determinant: rounding moves five equal roots by `eps^(1/5)`, 7e-4, six by 2e-3.
 const held_min = 6;
 
-/// The eigenvalues nearest `settings.around`, nearest first: `settings.wanted`,
-/// one more where a conjugate pair would be cut, or all there are. A value
-/// repeated counts as often as it is one. The caller owns them. Allocates
-/// scratch from `gpa` and frees it. Errors: `SingularPencil`,
-/// `NoConvergence`, `OutOfMemory`. Asserts the sizes and that something is wanted.
-pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.Pool, width: exec.Width) Error!Found {
+/// Writes into `found`, per pencil, the eigenvalues nearest `settings.around`, nearest first: `settings.wanted`,
+/// one more where a conjugate pair would be cut, or all there are; or why there are none: `SingularPencil`,
+/// `NoConvergence`, `OutOfMemory`. A value repeated counts as often as it is one. The caller owns them. Allocates
+/// scratch from `gpa` and frees it; after an error of its own nothing is owned. Asserts the sizes and that something is wanted.
+pub fn nearest(gpa: Allocator, pencils: []const Pencil, settings: Settings, pool: *exec.Pool, width: exec.Width, found: []Error!Found) Allocator.Error!void {
     assert(settings.wanted >= 1);
-    assert(pencil.rows.len == pencil.a.len and pencil.a.len == pencil.b.len);
-    assert(pencil.rows.len == pencil.column_starts[pencil.column_starts.len - 1]);
-    var cut: Cut = try .init(gpa, pencil);
-    defer cut.deinit();
-    var found: std.ArrayList(Root) = .empty;
-    defer found.deinit(gpa);
-    var counted: ?usize = 0;
-    var apart: ?[2]f64 = null;
-    const place = try gpa.alloc(u32, cut.pattern.unknownCount());
-    defer gpa.free(place);
-    var blocks_memory: std.heap.ArenaAllocator = .init(gpa);
-    defer blocks_memory.deinit();
-    for (0..cut.blocks.count()) |block| {
-        const unknowns = cut.blocks.unknownsOf(@intCast(block));
-        for (unknowns, 0..) |unknown, at| place[unknown] = @intCast(at);
-        const before = found.items.len;
-        if (unknowns.len == 1) {
-            for (cut.pattern.column_starts[unknowns[0]]..cut.pattern.column_starts[unknowns[0] + 1]) |entry| {
-                if (cut.pattern.row_of[entry].index() == unknowns[0] and cut.b[entry] != 0) try found.append(gpa, .{ .s = .init(-cut.a[entry] / cut.b[entry], 0) });
-            }
-            if (counted) |*whole| whole.* += found.items.len - before;
-            continue;
-        }
-        _ = blocks_memory.reset(.retain_capacity);
-        const is_small = unknowns.len <= @as(usize, if (settings.wanted < unknowns.len) dense_max else dense_eigen.unknowns_max);
-        // Where the dense QR gives up the windows give what they find.
-        const is_dense = is_small and if (denseBlock(gpa, cut, unknowns, @intCast(block), place, &found)) true else |err| if (err == error.NoConvergence) false else return err;
-        const own_block = try blockOf(blocks_memory.allocator(), cut, unknowns, @intCast(block), place, if (is_dense) 0 else settings.around, settings.pivoting, width);
-        const seen: Found = if (is_dense) try heldBlock(gpa, own_block, found.items[before..], pool) else try sparseBlock(gpa, own_block, settings, &found, pool);
-        counted = if (counted) |all| if (seen.counted) |own| all + own else null else null;
-        if (seen.apart) |own| {
-            const least, const most = apart orelse own;
-            apart = .{ @min(least, own[0]), @max(most, own[1]) };
+    assert(pencils.len == found.len);
+    var memory: std.heap.ArenaAllocator = .init(gpa);
+    defer memory.deinit();
+    const arena = memory.allocator();
+    const cuts = try arena.alloc(Error!Cut, pencils.len);
+    var small: std.ArrayList(Small) = .empty;
+    for (cuts, pencils, 0..) |*into, pencil, which| {
+        into.* = Cut.init(arena, gpa, pencil);
+        const blocks = if (into.*) |whole| whole.blocks else |_| continue;
+        for (0..blocks.count()) |block| {
+            const n = blocks.unknownsOf(@intCast(block)).len;
+            const most: usize = if (settings.wanted < n) dense_max else dense_eigen.unknowns_max;
+            if (n > 1 and n <= most) try small.append(arena, .{ .cut = @intCast(which), .block = @intCast(block) });
         }
     }
-    std.mem.sort(Root, found.items, settings.around, nearer);
-    var count: usize = @min(found.items.len, settings.wanted);
-    // A pair stands together, its lower half first.
-    if (count < found.items.len and found.items[count - 1].s.im < 0 and found.items[count].s.im == -found.items[count - 1].s.im) count += 1;
-    return .{ .roots = try gpa.dupe(Root, found.items[0..count]), .counted = counted, .apart = apart };
+    var solo = exec.Pool.init(gpa, pool.io, 1) catch return error.OutOfMemory;
+    defer solo.deinit(gpa);
+    const work: Work = .{ .gpa = gpa, .cuts = cuts, .small = small.items, .pivoting = settings.pivoting, .width = width, .solo = &solo };
+    pool.run(@intCast(small.items.len), &work, Work.one);
+    var rest: []const Small = small.items;
+    for (cuts, found, 0..) |*cut, *into, which| {
+        const own = for (rest, 0..) |one, at| {
+            if (one.cut != which) break at;
+        } else rest.len;
+        into.* = if (cut.*) |*whole| gathered(gpa, whole, rest[0..own], settings, pool, width) else |err| err;
+        rest = rest[own..];
+    }
 }
 
 // ---- private ----
@@ -183,8 +194,51 @@ fn sortColumn(rows: []u32, a: []f64, b: []f64) void {
     }
 }
 
-/// Appends every finite eigenvalue of `block`, solved dense.
-fn denseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place: []const u32, found: *std.ArrayList(Root)) Error!void {
+/// The roots of `cut` nearest the point, of its blocks in their order: one unknown's at sight, a small block's from `small`, a larger one's by windows.
+fn gathered(gpa: Allocator, cut: *const Cut, small: []const Small, settings: Settings, pool: *exec.Pool, width: exec.Width) Error!Found {
+    var roots: std.ArrayList(Root) = .empty;
+    defer roots.deinit(gpa);
+    var counted: ?usize = 0;
+    var apart: ?[2]f64 = null;
+    var memory: std.heap.ArenaAllocator = .init(gpa);
+    defer memory.deinit();
+    var next: usize = 0;
+    for (0..cut.blocks.count()) |block| {
+        const unknowns = cut.blocks.unknownsOf(@intCast(block));
+        if (unknowns.len == 1) {
+            const before = roots.items.len;
+            for (cut.pattern.column_starts[unknowns[0]]..cut.pattern.column_starts[unknowns[0] + 1]) |entry| {
+                if (cut.pattern.row_of[entry].index() == unknowns[0] and cut.b[entry] != 0) try roots.append(gpa, .{ .s = .init(-cut.a[entry] / cut.b[entry], 0) });
+            }
+            if (counted) |*whole| whole.* += roots.items.len - before;
+            continue;
+        }
+        const is_small = next < small.len and small[next].block == block;
+        const dense: ?Found = if (is_small) try small[next].answer else null;
+        next += @intFromBool(is_small);
+        const seen = dense orelse windows: {
+            _ = memory.reset(.retain_capacity);
+            break :windows try sparseBlock(gpa, try blockOf(memory.allocator(), cut, @intCast(block), settings.around, settings.pivoting, width), settings, &roots, pool);
+        };
+        if (dense != null) try roots.appendSlice(gpa, seen.roots);
+        counted = if (counted) |all| if (seen.counted) |own| all + own else null else null;
+        if (seen.apart) |own| {
+            const least, const most = apart orelse own;
+            apart = .{ @min(least, own[0]), @max(most, own[1]) };
+        }
+    }
+    assert(next == small.len);
+    std.mem.sort(Root, roots.items, settings.around, nearer);
+    var count: usize = @min(roots.items.len, settings.wanted);
+    // A pair stands together, its lower half first.
+    if (count < roots.items.len and roots.items[count - 1].s.im < 0 and roots.items[count].s.im == -roots.items[count - 1].s.im) count += 1;
+    return .{ .roots = try gpa.dupe(Root, roots.items[0..count]), .counted = counted, .apart = apart };
+}
+
+/// Every finite eigenvalue of `block`, solved dense, in the block's stretch of `cut.roots`, and what the determinant says of them.
+fn denseBlock(work: *const Work, cut: *const Cut, block: u32) Error!Found {
+    const gpa = work.gpa;
+    const unknowns = cut.blocks.unknownsOf(block);
     const n = unknowns.len;
     const planes = try gpa.alloc(f64, 2 * n * n);
     defer gpa.free(planes);
@@ -192,33 +246,31 @@ fn denseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place
     for (unknowns, 0..) |unknown, column| for (cut.pattern.column_starts[unknown]..cut.pattern.column_starts[unknown + 1]) |entry| {
         const row = cut.pattern.row_of[entry].index();
         if (cut.blocks.block_of[row] != block) continue;
-        planes[place[row] * n + column] = cut.a[entry];
-        planes[(n + place[row]) * n + column] = cut.b[entry];
+        planes[cut.place[row] * n + column] = cut.a[entry];
+        planes[(n + cut.place[row]) * n + column] = cut.b[entry];
     };
-    try found.ensureUnusedCapacity(gpa, n);
-    const count = dense_eigen.finite(gpa, planes[0 .. n * n], planes[n * n ..], n, found.unusedCapacitySlice()[0..n]) catch |err| switch (err) {
+    const roots = cut.roots[cut.blocks.starts[block]..][0..n];
+    const count = dense_eigen.finite(gpa, planes[0 .. n * n], planes[n * n ..], n, roots) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.TooLarge => unreachable, // `nearest` sends none over its limit
         error.SingularPencil => return error.SingularPencil,
         error.NoConvergence => return error.NoConvergence,
     };
-    found.items.len += count;
-}
-
-/// What the determinant says of `roots`, all that the dense path gives of `block`.
-fn heldBlock(gpa: Allocator, block: sparse_eigen.Block, roots: []const Root, pool: *exec.Pool) Allocator.Error!Found {
-    const sure: Found = .{ .roots = &.{}, .counted = roots.len };
-    if (block.pattern.unknownCount() < held_min) return sure;
+    if (n < held_min) return .{ .roots = roots[0..count], .counted = count };
+    var memory: std.heap.ArenaAllocator = .init(gpa);
+    defer memory.deinit();
+    const own = try blockOf(memory.allocator(), cut, block, 0, work.pivoting, work.width);
     // Where no circle counts, elimination alone stands for the list, which takes infinity out as no determinant does.
-    const seen = held.against(gpa, block, roots, pool) catch |err| switch (err) {
+    const seen = held.against(gpa, own, roots[0..count], work.solo) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
-        error.SingularPencil => return sure,
+        error.SingularPencil => return .{ .roots = roots[0..count], .counted = count },
     };
-    return .{ .roots = &.{}, .counted = seen.counted orelse roots.len, .apart = seen.apart };
+    return .{ .roots = roots[0..count], .counted = seen.counted orelse count, .apart = seen.apart };
 }
 
 /// `block` alone, about the point `around`: `A + (around + t) B`, whose origin it is.
-fn blockOf(arena: Allocator, cut: Cut, unknowns: []const u32, block: u32, place: []const u32, around: f64, pivoting: sparse_lu.Pivoting, width: exec.Width) Allocator.Error!sparse_eigen.Block {
+fn blockOf(arena: Allocator, cut: *const Cut, block: u32, around: f64, pivoting: sparse_lu.Pivoting, width: exec.Width) Allocator.Error!sparse_eigen.Block {
+    const unknowns = cut.blocks.unknownsOf(block);
     const n = unknowns.len;
     var most: usize = 0;
     for (unknowns) |unknown| most += cut.pattern.column_starts[unknown + 1] - cut.pattern.column_starts[unknown];
@@ -232,7 +284,7 @@ fn blockOf(arena: Allocator, cut: Cut, unknowns: []const u32, block: u32, place:
         for (cut.pattern.column_starts[unknown]..cut.pattern.column_starts[unknown + 1]) |entry| {
             const row = cut.pattern.row_of[entry].index();
             if (cut.blocks.block_of[row] != block) continue;
-            rows[count] = place[row];
+            rows[count] = cut.place[row];
             a[count] = cut.a[entry] + around * cut.b[entry];
             b[count] = cut.b[entry];
             count += 1;

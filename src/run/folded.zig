@@ -343,11 +343,10 @@ pub fn rowsAsTold(folded: ?Folded, arena: Allocator, comptime analysis: []const 
 
 // ---- private ----
 
-/// The instance field of `kind` by which one instance is as many devices side by side, or null: a hand-written model has none, and three read it in their own
-/// equations. ngspice's diode leaks its `gmin` once, however many it is, and heats one resistance; two resistors draw their mismatch by it.
+/// The instance field of `kind` by which one instance is as many devices side by side, or null where its model does not promise it (`Properties.copies`).
 fn multiplierOf(kind: device.Kind) ?u8 {
+    if (!device.propertiesOf(kind).copies) return null;
     const record = device.layoutOf(kind);
-    for ([_][]const u8{ "diode", "r2_cmc", "r3_cmc" }) |own| if (std.mem.eql(u8, @tagName(device.modelOfKernel(kind)), own)) return null;
     return for (record.field_names[0..record.field_count], 0..) |name, index| {
         if (std.mem.eql(u8, std.mem.span(name), "mfactor")) break @intCast(index);
     } else null;
@@ -455,9 +454,9 @@ fn mapped(arena: Allocator, whole: *const Circuit, quotient: *const Quotient, va
 
 // ---- tests ----
 
-test "every model but those named is as many devices as its multiplier says" {
+test "every model that promises copies is as many devices as its multiplier says" {
     // Oracle: the definition of parallel devices: what goes into a node, its slopes, its charge and the power of its noise are three times one device's. An equation of the model's own is too, which says the same as one of it.
-    // Each model of the build on the card it has for tests, at two drawn points; those named fail it on some card, `diode` on this one.
+    // Each model of the build on the card it has for tests, at two drawn points; those without the promise fail it on some card, `diode` on this one.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);

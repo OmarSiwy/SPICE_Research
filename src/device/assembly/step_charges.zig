@@ -57,8 +57,8 @@ pub const Rule = union(enum) {
     /// stamps by `m` and keeps the charge of one (`b4ld.c`), where MOS1,
     /// the diode and OSDI's models hold the charge of all.
     nodes_but_return,
-    /// Charge sites `first .. first + count` alone.
-    sites: struct { first: u8, count: u8 },
+    /// These charge sites alone.
+    sites: device.Sites,
     /// The charges that a kernel's model keeps from point to point in these state fields
     /// (`abi.Layout.bounding_states`), read from what `accept` writes at the point: see `reads_states`.
     states: [3]u8,
@@ -336,8 +336,8 @@ const AddScaled = struct {
     }
 };
 
-/// The rule of `kind`: ngspice's for the models it holds itself, OSDI's for
-/// every other production model, each site for a hand-written one. A
+/// The rule of `kind`: what its model promises (`Properties.bounded_by`), ngspice's for the models it holds itself and OSDI's for
+/// every other production model; each site for a hand-written one. A
 /// kernel's is its model's: its charges are its nodes' sums already, which
 /// both node rules read. Of a model tested site by site they are the same
 /// charges only where it has one, the diode; the old MOS levels' kernels
@@ -345,23 +345,14 @@ const AddScaled = struct {
 pub fn ruleOf(kind: device.Kind) Rule {
     const model = device.modelOfKernel(kind);
     const record = device.layoutOf(model);
-    const each: Rule = .{ .sites = .{ .first = 0, .count = record.site_count } };
-    if (device.handWrittenOf(kind) != null) return each;
-    const gates: Rule = .{ .sites = .{ .first = 2, .count = 3 } };
-    const named = std.StaticStringMap(Rule).initComptime(.{
-        .{ "bsim3", Rule.nodes_but_return },
-        .{ "bsim4va", Rule.nodes_but_return },
-        // The five with Meyer's gate charge declare their junction charges first, `vera_lte = 0`
-        // on them; `mos1trun.c`, `mos2trun.c` and their like test qgs, qgd, qgb.
-        .{ "mos1", gates },
-        .{ "mos2", gates },
-        .{ "mos3", gates },
-        .{ "mos6", gates },
-        .{ "mos9", gates },
-        .{ "diode", Rule{ .sites = .{ .first = 0, .count = 1 } } },
-    });
-    const rule = named.get(std.mem.span(record.name)) orelse .nodes;
-    if (model == kind or rule != .sites) return rule;
+    if (device.handWrittenOf(kind) != null) return .{ .sites = .{ .first = 0, .count = record.site_count } };
+    const sites = switch (device.propertiesOf(kind).bounded_by) {
+        .nodes => return .nodes,
+        .nodes_but_return => return .nodes_but_return,
+        .sites => |sites| sites,
+    };
+    assert(sites.first + sites.count <= record.site_count);
+    if (model == kind) return .{ .sites = sites };
     const kept = device.layoutOf(kind).bounding_states;
     if (kept[0] != device.abi.no_row) return .{ .states = kept };
     assert(record.site_count == 1);
