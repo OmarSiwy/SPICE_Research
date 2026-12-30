@@ -293,7 +293,8 @@ pub const GroundedCapacitors = struct { node: []const NodeId, farads: []const f6
 pub const CouplingCapacitors = struct { a: []const NodeId, b: []const NodeId, farads: []const f64 };
 
 /// How many equal elements of a larger circuit each one stands for: per batch its instances, and both classes of capacitors.
-pub const Copies = struct { instances: []const []const u32, grounded: []const u32, coupling: []const u32 };
+/// And the larger one, with the unknown here that each of its own has the value of, ground's behind them (`quotient.zig`).
+pub const Copies = struct { instances: []const []const u32, grounded: []const u32, coupling: []const u32, whole: *const Circuit, unknown_of: []const u32 };
 
 /// The immutable circuit. Every slice lives in `arena` and is valid until
 /// `deinit`. Unknowns: node `n` is unknown `n`; then one branch per voltage

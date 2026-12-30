@@ -2857,6 +2857,8 @@ test "an operating point whose latches stand between their states says how many 
         .{ .loops = three, .more = ".nodeset v(q0)=1.8 v(r0)=0 v(q2)=0 v(r2)=1.8\n", .says = "cells of this operating point balanced between two states: 1 (first: r1)" },
         .{ .loops = three, .more = ".nodeset v(q0)=1.8 v(r0)=0 v(q1)=1.8 v(r1)=0 v(q2)=0 v(r2)=1.8\n", .says = null },
         .{ .loops = &.{&.{ "a", "b", "c" }}, .says = null },
+        // The ring has no such state.
+        .{ .loops = &.{&.{ "a", "b", "c" }}, .more = ".nodeset v(b)=1.8\n", .says = "a .nodeset gave way, at b first" },
     }) |case| for ([_][]const u8{ ".op\n", ".dc vdd 1.8 1.7 -0.05\n", ".tran 10p 1n\n" }) |analysis| {
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
         defer arena.deinit();

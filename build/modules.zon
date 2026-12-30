@@ -33,7 +33,7 @@
         // What the small-signal analyses share: G and C at operating points, G + jwC of frequency lanes, sweeps, noise sources, parameter derivatives.
         .{ .name = "small_signal", .path = "src/small_signal/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry" } },
         // What the periodic analyses share: the shooting flow, harmonic balance, the conversion matrix of PAC and PNOISE.
-        .{ .name = "periodic", .path = "src/periodic/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "operating_point", "small_signal" }, .tested = false },
+        .{ .name = "periodic", .path = "src/periodic/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "operating_point", "small_signal" }, .tested = false },
         // Many consecutive time steps of one transient iterated together, one a worker.
         .{ .name = "window", .path = "src/window/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "assembly", "registry", "vera_abi", "production" } },
         // The output layer, once ESpice's (docs/OUTPUT.md). One `measure`
@@ -145,6 +145,8 @@
         .{ .path = "frontend/unlike.zig" },
         // What a transient holds for its deck's cards.
         .{ .path = "frontend/kept.zig" },
+        // A period that no circuit keeps is told.
+        .{ .path = "frontend/lasting.zig" },
         // Coupled coils of a netlist.
         .{ .path = "frontend/coils.zig" },
         // Lines without loss of a netlist.

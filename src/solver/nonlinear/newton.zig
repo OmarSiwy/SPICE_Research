@@ -33,6 +33,7 @@
 //!     - `pub fn fail(state: *State, lanes: []const bool) void`
 //!     - `pub fn refuse(state: *State, lane: usize) void`
 //! - `pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn bound(step: []f64, voltage: []const bool, most: f64) void`
 //! - `pub fn voltsStand(x: []const f64, step: []const f64, voltage: []const bool, options: Options, lane: usize, lanes: u32) bool`
 //! - `pub inline fn rowWithin(comptime F: type, old: F.V, new: F.V, floor: F.V, reltol: f64) F.Mask`: the row test of one unknown.
 
@@ -227,6 +228,15 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
     }.group);
 }
 
+/// Cuts the voltages' steps of every lane to `most` volts either way. A step that is cut is far over its test, so nobody accepts its iteration; one that is no
+/// number stays none. Asserts the sizes of the planes.
+pub fn bound(step: []f64, voltage: []const bool, most: f64) void {
+    const lanes = @divExact(step.len, voltage.len);
+    for (voltage, 0..) |is_voltage, unknown| for (step[unknown * lanes ..][0..lanes]) |*by| {
+        by.* = if (is_voltage and @abs(by.*) > most) std.math.copysign(most, by.*) else by.*;
+    };
+}
+
 /// Whether every voltage of `lane` passes its test for the step `step` from `x`: what still refuses is then a current.
 /// Asserts the sizes of the planes.
 pub fn voltsStand(x: []const f64, step: []const f64, voltage: []const bool, options: Options, lane: usize, lanes: u32) bool {
@@ -396,6 +406,15 @@ test "a lane alone gets ngspice's verdict and moves as one unknown after another
         try std.testing.expectEqual(before + 1, state.iterations[0]);
         try std.testing.expectEqualSlices(u64, @ptrCast(want), @ptrCast(got));
     };
+}
+
+test bound {
+    // Oracle: by hand. Two lanes of a voltage, a current and a voltage: over half a volt a voltage is cut, a current and what is no number stay.
+    const inf = std.math.inf(f64);
+    var step = [_]f64{ 9, -0.6, 9, -9, -inf, std.math.nan(f64) };
+    bound(&step, &.{ true, false, true }, 0.5);
+    try std.testing.expectEqualSlices(f64, &.{ 0.5, -0.5, 9, -9, -0.5 }, step[0..5]);
+    try std.testing.expect(std.math.isNan(step[5]));
 }
 
 test "a lane takes the step it converges on where the caller asks, and is then off by its square" {

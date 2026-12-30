@@ -34,6 +34,7 @@
 //!     - `pub fn deinit(balance: *Self, gpa: Allocator) void`
 //!     - `pub fn solve(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold) Allocator.Error!Result`
 //!     - `pub fn solution(balance: *const Self) []const f64`
+//!     - `pub fn growing(balance: *Self, gpa: Allocator, context: anytype, found: Result) Allocator.Error!registry.analysis.Push`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -52,6 +53,8 @@ const Eights = @import("eights.zig").Eights;
 const Islands = @import("islands.zig").Islands;
 const Rows = @import("rows.zig").Rows;
 const marching = @import("march.zig");
+const lasting = @import("lasting.zig");
+const registry = @import("registry");
 const Phase = steady.shooting.Phase;
 const waveform = core.circuit.waveform;
 
@@ -231,6 +234,21 @@ pub fn Balance(comptime T: type) type {
         /// The samples after Newton's last step.
         pub fn solution(balance: *const Self) []const f64 {
             return balance.x[0..balance.derived.len];
+        }
+
+        /// The push that grows about the period that `solve` `found`, if one is seen to grow at its samples
+        /// (`lasting.zig`). It is worked out in the place of what the devices staged: nothing but `solution` may follow. Errors: `OutOfMemory`.
+        pub fn growing(balance: *Self, gpa: Allocator, context: anytype, found: Result) Allocator.Error!registry.analysis.Push {
+            const samples: usize = balance.sample_count;
+            return lasting.growing(gpa, context, .{
+                .samples = samples,
+                .points = samples * found.krylov / 56,
+                .steps = samples,
+                .per_second = @as(f64, @floatFromInt(samples)) / found.period,
+                .conductance = .{ .values = balance.planes.jacobian, .entry_stride = samples, .sample_stride = 1 },
+                .capacitance = .{ .values = balance.planes.capacitance, .entry_stride = samples, .sample_stride = 1 },
+                .free = &.{ balance.stage.limited, balance.stage.cells },
+            }, balance.autonomous);
         }
 
         // ---- private ----

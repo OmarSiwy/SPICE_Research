@@ -847,3 +847,60 @@ test "PNOISE on the pumped circuit is the collection's 20.9988 nV/rtHz, and the 
         if (amplitude < 1e-3) try testing.expectApproxEqRel(report.results[1].data[1], density, 1e-6);
     }
 }
+
+test "a push has a way back where a transistor hears what it drives, and none where transistors lead one way from mesh to mesh" {
+    // Oracle: by hand. Three nodes, each with a conductance and a capacitance to ground; a conductance `g` from node a to node b stands as -g at both places and on
+    // both diagonals, a transistor of `gm` that hears a and drives b as gm at (b, a) alone, and its own capacitance as -c at both, not the same. A coil's current is
+    // no node's, and nothing is known of it.
+    const gpa = testing.allocator;
+    const Way = struct { kind: enum { wire, transistor, plate }, from: usize, into: usize, value: f64 };
+    const cases = [_]struct { ways: []const Way, own: f64 = 1, coil: bool = false, returns: bool }{
+        .{ .ways = &.{}, .returns = false },
+        .{ .ways = &.{ .{ .kind = .transistor, .from = 0, .into = 1, .value = 9 }, .{ .kind = .transistor, .from = 1, .into = 2, .value = -9 } }, .returns = false },
+        .{ .ways = &.{ .{ .kind = .transistor, .from = 0, .into = 1, .value = 9 }, .{ .kind = .wire, .from = 1, .into = 2, .value = 3 } }, .returns = false },
+        // By a wire to what it hears, by a plate, by another transistor and by two.
+        .{ .ways = &.{ .{ .kind = .transistor, .from = 0, .into = 1, .value = 9 }, .{ .kind = .wire, .from = 1, .into = 2, .value = 3 }, .{ .kind = .wire, .from = 2, .into = 0, .value = 3 } }, .returns = true },
+        .{ .ways = &.{ .{ .kind = .transistor, .from = 0, .into = 1, .value = 9 }, .{ .kind = .plate, .from = 1, .into = 2, .value = 3 }, .{ .kind = .plate, .from = 2, .into = 0, .value = 3 } }, .returns = true },
+        .{ .ways = &.{ .{ .kind = .transistor, .from = 0, .into = 1, .value = 9 }, .{ .kind = .transistor, .from = 1, .into = 0, .value = 9 } }, .returns = true },
+        .{ .ways = &.{ .{ .kind = .transistor, .from = 0, .into = 1, .value = 9 }, .{ .kind = .transistor, .from = 1, .into = 2, .value = 9 }, .{ .kind = .transistor, .from = 2, .into = 0, .value = 9 } }, .returns = true },
+        // A resistor across the transistor itself; a conductance below zero, by itself and as a wire; a coil.
+        .{ .ways = &.{ .{ .kind = .transistor, .from = 0, .into = 1, .value = 9 }, .{ .kind = .wire, .from = 0, .into = 1, .value = 3 } }, .returns = true },
+        .{ .ways = &.{}, .own = -1, .returns = true },
+        .{ .ways = &.{.{ .kind = .wire, .from = 0, .into = 1, .value = -0.5 }}, .returns = true },
+        .{ .ways = &.{}, .coil = true, .returns = true },
+    };
+    for (cases, 0..) |case, number| {
+        errdefer std.debug.print("case {d}\n", .{number});
+        var g: [9]f64 = @splat(0);
+        var c: [9]f64 = @splat(0);
+        for (0..3) |node| g[4 * node], c[4 * node] = .{ if (node == 2) case.own else 1, 1 };
+        for (case.ways) |way| {
+            // By column: what `into` hears of `from`, and the other way.
+            const there, const back = .{ 3 * way.from + way.into, 3 * way.into + way.from };
+            switch (way.kind) {
+                .transistor => {
+                    g[there] += way.value;
+                    c[there] -= 0.2;
+                    c[back] -= 0.1;
+                    c[4 * way.from] += 0.2;
+                    c[4 * way.into] += 0.2;
+                },
+                .wire, .plate => {
+                    const values = if (way.kind == .wire) &g else &c;
+                    for ([_]usize{ there, back }) |place| values[place] -= way.value;
+                    for ([_]usize{ way.from, way.into }) |node| values[4 * node] += way.value;
+                },
+            }
+        }
+        const rows = [_]core.UnknownId{ .from(0), .from(1), .from(2), .from(0), .from(1), .from(2), .from(0), .from(1), .from(2) };
+        const system: struct {
+            unknown_count: u32 = 3,
+            voltage: []const bool,
+            conductance: struct { pattern: core.pattern.Pattern },
+            capacitance_slots: []const u32 = &.{ 0, 1, 2, 3, 4, 5, 6, 7, 8 },
+            source_rows: []const u32 = &.{},
+            delays: []const u8 = &.{},
+        } = .{ .voltage = &.{ true, true, !case.coil }, .conductance = .{ .pattern = .{ .column_starts = &.{ 0, 3, 6, 9 }, .row_of = &rows } } };
+        try testing.expectEqual(case.returns, try periodic.oneway.returns(gpa, system, .{ &g, &c }));
+    }
+}

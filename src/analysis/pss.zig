@@ -14,7 +14,8 @@
 //! Shooting's start is the row's operating point or given unknowns;
 //! harmonic balance starts a driven circuit at that point in every sample
 //! and an oscillator at one period of the flow from it. Each lane is
-//! decided on its own, so its bytes are its run alone.
+//! decided on its own, so its bytes are its run alone. A period is told where
+//! its run in time (P15) or a small push (P25) leaves it.
 //! Cites: circuit-sim-by-hand `analyses/07-harmonic-balance.md` and
 //! `08-shooting-pss-and-oscillators.md`; build brief 3 (the incumbent's
 //! "shooting or harmonic balance for periodic steady state") and decision
@@ -370,6 +371,12 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
 
     // The orbit after the last step of its start and period (DECISIONS SC10).
     _ = flow.carry(context, periods, last, last_stretch, true);
+    // By the matrices of the last run, so with its periods, which the last step still moves.
+    if (outcome.strayed.len != 0) for (lanes.rows, settled, 0..) |session_row, runs, lane| {
+        const row = table[lanes.parameterRow(lane)];
+        if (runs == 0 or runs == std.math.maxInt(u16) or !row.checked) continue;
+        outcome.strayed[session_row.index()] = .{ .push = try flow.growing(gpa, context, lane, periods[lane], runs, row.oscillator != null) };
+    };
     const moving = probe.begin(site.io, site.ledger);
     for (starts, last) |*value, change| value.* += change;
     for (periods, last_stretch) |*length, share| length.* += share * length.*;
@@ -454,7 +461,12 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     for (0..n) |unknown| outcome.values[row_index * n + unknown] = values[unknown * samples];
     // A linear circuit has no harmonic but its sources': where the samples hold those, the balance is the answer.
     const exact = context.circuit.isLinear() and !sourcesStray(context.circuit, samples, result.period, 0);
-    if (result.converged and row.checked and outcome.strayed.len != 0 and !exact) outcome.strayed[row_index] = try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], result.period, values, samples);
+    if (result.converged and row.checked and outcome.strayed.len != 0) {
+        var strayed: registry.analysis.Strayed = if (exact) .{} else try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], result.period, values, samples);
+        // Of a period that is told already, or that nothing was compared with, the samples say no more.
+        if (!strayed.unsolved and strayed.share < @TypeOf(strayed).told) strayed.push = try solve.growing(gpa, context, result);
+        outcome.strayed[row_index] = strayed;
+    }
     outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
     const waveform = &outcome.waveforms[row_index];
     for (0..samples + 1) |sample| {

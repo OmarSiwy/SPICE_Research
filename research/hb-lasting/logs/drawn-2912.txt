@@ -1,0 +1,11 @@
+MISSED row 0                                        off 1.1357890079327768 v(n6) harmonic 0 
+ACCUSED ring 41                                      off 0.007091845394961104 v(n4) harmonic 7 no circuit keeps it: a small push of v(n3) against v(n4) grows 228892 times in a period
+MISSED row 331                                      off 1.4123236669028802 v(n7) harmonic 0 
+MISSED six 447, 50                                  off 118.83865413940957 v(o) harmonic 0 
+MISSED row 459                                      off 0.016462200279558213 v(n6) harmonic 0 
+MISSED row 504                                      off 0.011075960111965226 v(n8) harmonic 0 
+MISSED row 528                                      off 0.11277044258852392 v(n9) harmonic 0 
+MISSED row 570                                      off 0.02310909320626192 v(n9) harmonic 0 
+MISSED row 604                                      off 0.01274848435055902 v(n9) harmonic 0 
+MISSED row 803                                      off 0.013842385984161118 v(n6) harmonic 0 
+1000 asked, 301 without an answer, 236 told by P15, 0 without a truth; 195 told of 204 that part; 1 accused of 259 that come back

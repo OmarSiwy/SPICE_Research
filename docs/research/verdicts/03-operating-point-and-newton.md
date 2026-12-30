@@ -485,6 +485,12 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Independent in it.** Every transistor: lanes, cores.
 - **Evidence.** counted, not tried. [README](../../../research/tran/README.md), "After the three were built".
 
+### kept-nodesets Nodesets heeded at the point that a climb found: TAKEN
+
+*30 December 2026, C22, `research/cell-starts`.* `gmin` stepping forgets the nodesets, here and in ngspice 47: 6,364 of 6,384 cells that ten FinFET memories, samplers and columns name stood between their states. Now the nodes left elsewhere are held from the point that was found, by steps of at most half its volts, and let go: all 6,384 stand as asked, for 1.05 to 1.11 of the operating point.
+Two forms inside the ladder turned more cells of drawn circuits (1,263 and 1,355 of 2,082 for 980) but changed the way to the point: named cells lost, unnamed ones on other sides, and two climbs where the deck contradicts the circuit. From the point that is there nothing can be lost.
+What would reopen it: a cheap sign, before the first iteration, of which nodesets the circuit contradicts; it would spare the turn's cost where it is in vain and let the others have more iterations.
+
 ### gate-leak A gate's own current orders nothing in the start: TAKEN
 
 - **What it is.** The wave-order start ([r3-P4](#r3-p4-wave-order-start-taken)) reads from the matrix who depends on whom. A gate that tunnels reads its drain, by 1e-8 of what the drain reads it by on ASAP7's cards, and that was a tie like any other: 125 stages one component, where 64 unknowns are the most it solves. Where a component is too large, the entries that come of gates' currents alone are left out of the order.

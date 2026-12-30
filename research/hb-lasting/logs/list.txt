@@ -1,0 +1,10 @@
+TOLD BESIDE  tank, 1uA, 1meg, 8 off 4.7e-03 no circuit keeps it: a small push of v(x) grows 6.610 times in a period
+TOLD BESIDE  tank, 1uA, 1meg, 32 off 4.7e-03 no circuit keeps it: a small push of v(x) grows 7.174 times in a period
+TOLD BESIDE  tank, 100uA, 1meg, 8 off 4.3e-03 no circuit keeps it: a small push of v(x) grows 6.610 times in a period
+TOLD BESIDE  tank, 100uA, 1meg, 32 off 4.3e-03 no circuit keeps it: a small push of v(x) grows 7.174 times in a period
+TOLD BESIDE  tank, 10mA, 1meg, 8 off 3.4e-03 no circuit keeps it: a small push of v(x) grows 6.590 times in a period
+TOLD BESIDE  tank, 10mA, 1meg, 32 off 3.4e-03 no circuit keeps it: a small push of v(x) grows 7.152 times in a period
+MISSED  rectifier, slow output, 8 off 1.5e-02 
+MISSED  rectifier, slow output, 32 off 1.4e-02 
+MISSED  rectifier, slow output, 64 off 1.4e-02 
+230 silent in the log, 139 of them wrong; 136 of these are told, 6 beside them

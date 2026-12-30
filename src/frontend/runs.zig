@@ -359,7 +359,8 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try sayStopped(deck, notes, job, &report);
     try sayShort(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift, report.adrift_by_path);
-    if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
+    if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node, report.forsaken != null);
+    if (report.forsaken) |node| try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "a .nodeset gave way, at {s} first: it says where to look, and this circuit was found in no such state; an .ic holds a node until a transient begins", .{job.built.circuit.nodeName(.from(node.index()))});
     return for (report.plans) |planned| {
         if (planned) |known| if (known.where.evaluate != .cpu) break true;
     } else false;
@@ -495,15 +496,11 @@ fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const control = deck.outline.controls.items[asked.control];
         if (status != .complete) continue;
         if (strayed.unsolved) try notes.once(&deck.outline.files, .unsettled, control.card, "this period could not be compared with one run in time from its own start: a step of that run is not solved");
-        if (strayed.share < @TypeOf(strayed).told) continue;
         const arena = notes.arena.allocator();
-        const at = strayed.unknown.index();
-        const nodes = job.built.circuit.nodeCount();
-        const sources = job.built.names.sources;
-        const place = if (at < nodes and job.built.circuit.nodeName(.from(at))[0] != hidden)
-            try arena.print("v({s})", .{job.built.circuit.nodeName(.from(at))})
-        else if (at >= nodes and at - nodes < sources.len) try arena.print("i({s})", .{sources[at - nodes].name}) else "a node inside a device";
-        const percent = 100 * strayed.share;
+        if (strayed.push.growth > 0) try notes.once(&deck.outline.files, .unsettled, control.card, try pushOf(arena, job, strayed.push, control.kind == .hb or control.kind == .pss));
+        if (strayed.push.partly) try notes.once(&deck.outline.files, .unsettled, control.card, "equal parts of this circuit were run as one, and whether a small push would part them was not looked at in every way: '.option fold=0' runs them all, and looks");
+        if (strayed.share < @TypeOf(strayed).told) continue;
+        const place, const percent = .{ try placeOf(arena, job, strayed.unknown), 100 * strayed.share };
         // Not more harmonics: a period told at 32 was further off at 64, and silent.
         const text = if (asked.shape == .harmonics)
             try arena.print("run once more in time from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. {d} harmonics are too few here: ask for a '.pss' of 1024 steps", .{ place, percent, asked.shape.harmonics })
@@ -511,6 +508,25 @@ fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
             try arena.print("this is about a period that is not kept when it is run once more in time: {s} is off by {d:.1}% of its swing", .{ place, percent });
         try notes.once(&deck.outline.files, .unsettled, control.card, text);
     }
+}
+
+/// What an unknown is called to the user.
+fn placeOf(arena: Allocator, job: *const Job, unknown: core.UnknownId) Allocator.Error![]const u8 {
+    const at, const nodes, const sources = .{ unknown.index(), job.built.circuit.nodeCount(), job.built.names.sources };
+    if (at < nodes and job.built.circuit.nodeName(.from(at))[0] != hidden) return arena.print("v({s})", .{job.built.circuit.nodeName(.from(at))});
+    return if (at >= nodes and at - nodes < sources.len) arena.print("i({s})", .{sources[at - nodes].name}) else "a node inside a device";
+}
+
+/// What is said of a period that solves its equations and does not last: which nodes a push moves, by what factor in a period, and, where the
+/// period itself was `asked` for and not a small signal about it, what to do (DECISIONS P25).
+fn pushOf(arena: Allocator, job: *const Job, push: anytype, asked: bool) Allocator.Error![]const u8 {
+    const who = if (push.moved[0] == .none) "it" else if (push.moved[1] == .none) try placeOf(arena, job, push.moved[0]) else try arena.print("{s} against {s}", .{ try placeOf(arena, job, push.moved[0]), try placeOf(arena, job, push.moved[1]) });
+    // Past a million nobody asks how many.
+    const factor = if (push.growth > @log(1e6)) "over a million" else if (push.growth > @log(10.0)) try arena.print("{d:.0}", .{@exp(push.growth)}) else try arena.print("{d:.3}", .{@exp(push.growth)});
+    const parts, const turned = .{ if (push.apart) ", in one of equal parts against the others," else "", if (push.doubles) ", turned over each time" else "" };
+    if (!asked) return arena.print("this is about a period that solves the equations and that no circuit keeps: a small push of {s}{s} grows {s} times in a period{s}", .{ who, parts, factor, turned });
+    const instead = if (push.doubles) "What lasts may be two periods long: ask for half the tone, or run a '.tran' that starts beside it" else "Run a '.tran' that starts beside it, by an '.ic' or a pulse of current, to see where it goes";
+    return arena.print("this period solves the equations, and no circuit keeps it: a small push of {s}{s} grows {s} times in a period{s}. {s}", .{ who, parts, factor, turned, instead });
 }
 
 /// Says of a pole-zero what its search says against its own answer, and of one that has none of what it was asked that this is its answer.
@@ -603,10 +619,10 @@ fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const c
     try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge{s}, and an operating point fails where it has none", .{ named.items, order });
 }
 
-/// Says that an operating point has cells between two states, and how a user chooses.
-fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, cells: u32, node: u32) Allocator.Error!void {
+/// Says that an operating point has cells between two states, and how a user chooses: not by what the deck has, where a nodeset `gave_way`.
+fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, cells: u32, node: u32, gave_way: bool) Allocator.Error!void {
     const name = if (node < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(node)) else "inside a device";
-    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "cells of this operating point balanced between two states: {d} (first: {s}); a transient from here may fall either way; give a .nodeset or .ic to choose", .{ cells, name });
+    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "cells of this operating point balanced between two states: {d} (first: {s}); a transient from here may fall either way; give {s} to choose", .{ cells, name, if (gave_way) "an .ic" else "a .nodeset or .ic" });
 }
 
 // ---- tests ----

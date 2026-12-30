@@ -330,10 +330,10 @@ pub fn isPlain(outcomes: []const sched.Status, records: []const Record) bool {
     } else true;
 }
 
-/// An unknown of the circuit that was run as the one it was told as has it.
+/// An unknown of the circuit that was run, or `.none`, as the one it was told as has it.
 pub fn asTold(folded: ?Folded, unknown: ?UnknownId) ?UnknownId {
     const found = unknown orelse return null;
-    return if (folded) |*one| one.unknownOf(found) else found;
+    return if (folded) |*one| (if (found == .none) found else one.unknownOf(found)) else found;
 }
 
 /// The `rows` that `analysis` left, as the circuit that was told has them: `Folded.spreadRows`, or themselves.

@@ -32,6 +32,7 @@
 //!     - `pub fn deinit(blocks: *Blocks, gpa: Allocator) void`
 //! - `pub fn meshBlocks(gpa: Allocator, circuit: *const Circuit, unknowns_min: u32) Allocator.Error!Blocks`
 //! - `pub fn stronglyConnected(gpa: Allocator, pattern: Pattern) Allocator.Error!Blocks`
+//! - `pub fn find(parent: []u32, unknown: u32) u32`, `pub fn join(parent: []u32, size: []u32, a: u32, b: u32) void`: sets of unknowns.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -225,10 +226,8 @@ pub fn stronglyConnected(gpa: Allocator, pattern: Pattern) Allocator.Error!Block
     return gather(gpa, block_of, emitted, n);
 }
 
-// ---- private ----
-
-/// The root of `unknown`'s set, halving the path on the way.
-fn find(parent: []u32, unknown: u32) u32 {
+/// The root of `unknown`'s set among sets joined by `join`, halving the path on the way. Every unknown begins as its own parent.
+pub fn find(parent: []u32, unknown: u32) u32 {
     var at = unknown;
     var steps: usize = 0;
     while (parent[at] != at) : (steps += 1) {
@@ -239,8 +238,8 @@ fn find(parent: []u32, unknown: u32) u32 {
     return at;
 }
 
-/// Joins the sets of `a` and `b`, the smaller under the larger.
-fn join(parent: []u32, size: []u32, a: u32, b: u32) void {
+/// Joins the sets of `a` and `b`, the smaller under the larger. `size` begins as one an unknown.
+pub fn join(parent: []u32, size: []u32, a: u32, b: u32) void {
     var root_a = find(parent, a);
     var root_b = find(parent, b);
     if (root_a == root_b) return;
@@ -249,6 +248,8 @@ fn join(parent: []u32, size: []u32, a: u32, b: u32) void {
     size[root_a] += size[root_b];
     assert(find(parent, b) == root_a);
 }
+
+// ---- private ----
 
 /// Pushes `unknown` on both stacks with a fresh discovery index.
 fn open(unknown: u32, pattern: Pattern, discovered: []u32, low: []u32, path: []u32, path_top: *u32, on_path: []bool, search: []u32, next_slot: []u32, search_top: *u32, discoveries: *u32) void {

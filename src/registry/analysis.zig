@@ -12,6 +12,7 @@
 //! - `pub const Waveform = struct`: the points a row publishes over time.
 //!     - `pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void`
 //! - `pub const Steps = struct`: what a row's time loop did.
+//! - `pub const Push = struct`: what a small push of a period that was found does.
 //! - `pub const Strayed = struct`: how far a period that was found is from its own transient.
 //!     - `pub const told`: from how far on that is told.
 //! - `pub const Excess = struct`: a number past what the core holds.
@@ -147,12 +148,26 @@ pub const Steps = struct {
     events: u32 = 0,
 };
 
+/// What a small push of a period that was found does (`periodic.lasting`, docs/DECISIONS.md P25).
+pub const Push = struct {
+    /// What it grows by in a period, as a natural logarithm; zero where none is seen to grow.
+    growth: f64 = 0,
+    /// The unknown that it moves most of all volts, and the one that goes the other way by at least half of that, or `.none`.
+    moved: [2]core.UnknownId = .{ .none, .none },
+    /// Whether it comes back turned over: what repeats is then two periods long.
+    doubles: bool = false,
+    /// Whether it moves equal parts of a folded circuit against each other; and, where nothing grows, whether some way for them to part was not looked at.
+    apart: bool = false,
+    partly: bool = false,
+};
+
 /// The unknown whose mean or first harmonic over a period is furthest from the one found, and how far, over its swing.
 pub const Strayed = struct {
     unknown: core.UnknownId = .from(0),
     share: f64 = 0,
     /// A step of its own transient did not converge: nothing was compared.
     unsolved: bool = false,
+    push: Push = .{},
 
     /// From here on the period does not stand: its samples are too few.
     pub const told = 3e-3;

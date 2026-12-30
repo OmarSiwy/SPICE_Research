@@ -143,6 +143,8 @@ pub const Report = struct {
     /// The cells of the first operating point that has some between two states: Newton's point is
     /// right and time would not hold it, so a transient falls either way (DECISIONS C15).
     undecided: solver.nonlinear.undecided.Undecided,
+    /// The first node of a nodeset that the operating point does not keep, or null: the circuit has no such state, or none was found (DECISIONS C22).
+    forsaken: ?core.UnknownId = null,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The point of its converged steps each transient published
@@ -656,6 +658,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .held_refused = folding.asTold(folded, if (spine.topology.*) |*topology| topology.held_refused else null),
         .adrift = try operating_point.adrift.told(arena, told.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }, spine.rows.items(.continuation), spine.structurally_singular),
         .undecided = for (spine.rows.items(.continuation)) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
+        .forsaken = for (spine.rows.items(.continuation)) |record| (if (record.forsaken != std.math.maxInt(u32)) break folding.asTold(folded, .from(record.forsaken))) else null,
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
@@ -674,16 +677,17 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         const lane = schedule.laneOf(row);
         report.statuses[query] = outcomes[lane];
         const left = spine.rows.get(row.index());
-        report.iterations[query] = left.iterations;
-        report.continuation[query] = left.continuation;
+        report.iterations[query], report.continuation[query] = .{ left.iterations, left.continuation };
         report.steps[query] = left.steps;
         report.krylov[query] = left.krylov;
         report.small_pivots[query] = folding.asTold(folded, schedule.inherited(spine.rows.items(.small_pivot), row));
         report.strayed[query] = schedule.inherited(spine.rows.items(.strayed), row);
         if (report.strayed[query]) |*strayed| strayed.unknown = folding.asTold(folded, strayed.unknown).?;
+        if (report.strayed[query]) |*strayed| for (&strayed.push.moved) |*unknown| {
+            unknown.* = folding.asTold(folded, unknown.*).?;
+        };
         report.events[query] = try arena.dupe(f64, left.waveform.events.items);
-        report.published[query] = left.published;
-        report.plans[query] = left.plan;
+        report.published[query], report.plans[query] = .{ left.published, left.plan };
         report.refusals[query] = schedule.inherited(spine.rows.items(.refusal), row);
         report.waited[query] = if (outcomes[lane] == .cancelled) schedule.inherited(failed, row) else null;
         const points = left.waveform.points.items;
