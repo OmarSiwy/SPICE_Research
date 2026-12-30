@@ -353,17 +353,16 @@ pub fn Flow(comptime T: type) type {
             const c_plane = flow.planes.capacitance.len;
             const place = map.placeOf(2);
             const next: usize = if (map.linear) 0 else 1;
-            var upper: std.heap.BufferFirstAllocator = .init(std.mem.sliceAsBytes(map.numeric.upper), gpa);
-            var lower: std.heap.BufferFirstAllocator = .init(std.mem.sliceAsBytes(map.numeric.lower), upper.allocator());
-            return lasting.growing(lower.allocator(), context, .{
+            return lasting.growing(gpa, context, .{
                 .samples = flow.steps - 1,
-                .points = iterations / 20,
+                .points = iterations / 24,
                 .steps = flow.steps,
                 .per_second = @as(f64, @floatFromInt(flow.steps)) / length,
                 .conductance = .{ .values = map.matrices[place * lanes + lane ..], .entry_stride = map.numeric.lane_count, .sample_stride = next * lanes },
                 .held = flow.weightOf(length, 1),
                 .capacitance = .{ .values = map.capacitances[(place + 1) * c_plane + lane ..], .entry_stride = lanes, .sample_stride = next * c_plane },
-            }, null, autonomous);
+                .free = &.{ map.numeric.work, map.numeric.diagonal, map.changes, map.numeric.upper, map.numeric.lower },
+            }, autonomous);
         }
 
         // ---- private ----

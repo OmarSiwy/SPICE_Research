@@ -237,19 +237,19 @@ pub fn Balance(comptime T: type) type {
         }
 
         /// The push that grows about the period that `solve` `found`, if one is seen to grow at its samples
-        /// (`lasting.zig`). It is worked out in the place of the conductances and of what the devices staged: nothing but `solution` may follow. Errors: `OutOfMemory`.
+        /// (`lasting.zig`). It is worked out in the place of what the devices staged: nothing but `solution` may follow. Errors: `OutOfMemory`.
         pub fn growing(balance: *Self, gpa: Allocator, context: anytype, found: Result) Allocator.Error!registry.analysis.Push {
             const samples: usize = balance.sample_count;
             const planes = &balance.planes;
-            var room: std.heap.BufferFirstAllocator = .init(std.mem.sliceAsBytes(balance.stage.cells), gpa);
-            return lasting.growing(room.allocator(), context, .{
+            return lasting.growing(gpa, context, .{
                 .samples = samples,
-                .points = samples * found.krylov / 28,
+                .points = samples * found.krylov / 56,
                 .steps = samples,
                 .per_second = @as(f64, @floatFromInt(samples)) / found.period,
                 .conductance = .{ .values = planes.jacobian, .entry_stride = samples, .sample_stride = 1 },
                 .capacitance = .{ .values = planes.capacitance, .entry_stride = samples, .sample_stride = 1 },
-            }, planes.jacobian, balance.autonomous);
+                .free = &.{ balance.stage.limited, balance.stage.cells },
+            }, balance.autonomous);
         }
 
         // ---- private ----

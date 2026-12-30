@@ -10,7 +10,7 @@
 //! Contents:
 //! - `pub const Plane = struct`: a value an entry and sample.
 //! - `pub const Period = struct`: the circuit along a period.
-//! - `pub fn growing(gpa: Allocator, context: anytype, period: Period, place: ?[]f64, autonomous: bool) Allocator.Error!registry.analysis.Push`
+//! - `pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: bool) Allocator.Error!registry.analysis.Push`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -20,15 +20,23 @@ const probe = @import("probe");
 const linear = @import("solver").linear;
 const registry = @import("registry");
 const oneway = @import("oneway.zig");
-const laneIndex = core.lanes.laneIndex;
 const take = core.take;
 
 /// Entry `e` of a matrix at sample `s` is `values[e * entry_stride + s * sample_stride]`.
-pub const Plane = struct { values: []const f64, entry_stride: usize, sample_stride: usize };
+pub const Plane = struct {
+    values: []const f64,
+    entry_stride: usize,
+    sample_stride: usize,
+
+    fn at(plane: Plane, entry: usize, sample: usize) f64 {
+        return plane.values[entry * plane.entry_stride + sample * plane.sample_stride];
+    }
+};
 
 /// A period of `steps` equal steps, `per_second` of them a second, and the circuit at `samples` of its points in a row: `G + held C` and `C`. A push goes through
 /// `points` of them at the most, or `points_min`: as many as cost a twenty-fifth of what the period cost to find, which is all where it was hard to find.
-pub const Period = struct { samples: usize, points: usize, steps: usize, per_second: f64, conductance: Plane, held: f64 = 0, capacitance: Plane };
+/// `free` is memory that nobody reads any more, the last of it taken first.
+pub const Period = struct { samples: usize, points: usize, steps: usize, per_second: f64, conductance: Plane, held: f64 = 0, capacitance: Plane, free: []const []f64 };
 
 const Complex = std.math.Complex(f64);
 
@@ -39,8 +47,11 @@ const looked = 2e-6;
 /// The fewest points that a push goes through where there are as many samples.
 const points_min = 17;
 
+/// The most pieces of free memory.
+const free_max = 5;
+
 /// The most products from one start: circuits of 2 to 450 unknowns took 1 to 8.
-const products_max = 16;
+const products_max = 14;
 
 /// A period lasts once a value over one would have been seen, of which the start held this share of what it holds of a state on the average.
 /// To end where the largest value was settled to a tenth let 217 of 6,000 maps pass whose growing state it hid; this lets 2 (`research/hb-lasting/early.py`).
@@ -59,10 +70,12 @@ const Walk = struct {
     period: Period,
     stride: usize,
     pattern: core.pattern.Pattern,
-    numeric: *const linear.sparse_lu.Numeric,
+    /// The points' factors, a batch of one each, and `C`, all of one point in a row.
+    points: []linear.sparse_lu.Numeric,
+    farads: []f64,
     /// The rows whose `b` the next point hangs on.
     kept: []bool,
-    /// Per point the solutions, as `solveLane` reads its right-hand sides, and a point's charges; a real part and an imaginary one.
+    /// The solutions, point by point, and a point's charges; a real part and an imaginary one.
     sides: [2][]f64,
     charges: [2][]f64,
     /// What the rates add to the logarithm of a round, and whether the trapezoid turned the push over an odd number of times.
@@ -71,26 +84,24 @@ const Walk = struct {
 
     /// `w` into point `point`; the first step takes up what the stride leaves of the period.
     fn weightOf(walk: Walk, point: usize) f64 {
-        const count: usize = walk.numeric.lane_count;
-        const steps = if (point % count == 0) walk.period.steps - (count - 1) * walk.stride else walk.stride;
+        const steps = if (point % walk.points.len == 0) walk.period.steps - (walk.points.len - 1) * walk.stride else walk.stride;
         return 2 * walk.period.per_second / @as(f64, @floatFromInt(steps));
     }
 
     /// One period: the state `b` into the first point, by its `parts`, becomes that into the first of the next. With `reads` the rates are read.
     fn round(walk: *Walk, pushes: []const []f64, reads: bool) void {
-        const count: usize = walk.numeric.lane_count;
-        const plane = walk.period.capacitance;
-        for (0..count) |point| {
+        const n = walk.kept.len;
+        const slots = walk.pattern.row_of.len;
+        for (walk.points, 0..) |*factors, point| {
             const weight, const following = .{ walk.weightOf(point), walk.weightOf(point + 1) };
-            const farads = plane.values[point * walk.stride * plane.sample_stride ..];
             for (pushes, walk.sides[0..pushes.len], walk.charges[0..pushes.len]) |push, side, charge| {
-                for (push, 0..) |value, row| side[laneIndex(row, point, count)] = value;
-                linear.sparse_lu.solveLane(.direct, walk.numeric, @intCast(point), side);
+                const x = side[point * n ..][0..n];
+                @memcpy(x, push);
+                linear.sparse_lu.solveLane(.direct, factors, 0, x);
                 @memset(charge, 0);
-                for (0..push.len) |column| {
-                    const x = side[laneIndex(column, point, count)];
-                    for (walk.pattern.column_starts[column]..walk.pattern.column_starts[column + 1]) |entry| charge[walk.pattern.row_of[entry].index()] += farads[entry * plane.entry_stride] * x;
-                }
+                for (x, 0..) |volts, column| for (walk.pattern.column_starts[column]..walk.pattern.column_starts[column + 1]) |slot| {
+                    charge[walk.pattern.row_of[slot].index()] += walk.farads[point * slots + slot] * volts;
+                };
             }
             if (reads) walk.read(pushes, point, weight, following);
             for (pushes, walk.charges[0..pushes.len]) |push, charge| for (push, charge, walk.kept) |*value, q, holds| {
@@ -106,7 +117,7 @@ const Walk = struct {
         for (walk.kept, 0..) |holds, row| if (holds) {
             var x: f64, var q: f64, var product: f64 = .{ 0, 0, 0 };
             for (pushes, walk.sides[0..pushes.len], walk.charges[0..pushes.len]) |push, side, charge| {
-                const own = side[laneIndex(row, point, walk.numeric.lane_count)];
+                const own = side[point * walk.kept.len + row];
                 x += own * own;
                 q += charge[row] * charge[row];
                 product += charge[row] * (weight * charge[row] - push[row]);
@@ -189,7 +200,6 @@ const Walk = struct {
 
     /// The push that grows most, by the factors as they are: asked of two starts, the same for every circuit, and uneven, for the sides of a latch part.
     fn fastest(walk: *Walk, basis: []f64, pushes: [2][]f64, voltage: []const bool, autonomous: bool) registry.analysis.Push {
-        if (std.mem.findScalar(bool, walk.numeric.singular, true) != null) return .{};
         const once = walk.largest(basis, 0x1a57, autonomous, pushes) orelse return .{};
         const value = walk.largest(basis, 0x1a58, autonomous, pushes) orelse return .{};
         if (once.sub(value).magnitude() > agreed * (value.magnitude() - 1)) return .{};
@@ -198,15 +208,15 @@ const Walk = struct {
         const growth = @log(value.magnitude()) + walk.correction;
         if (!(growth > told)) return .{};
         // Where the push goes furthest, and what goes the other way there.
-        const count: usize = walk.numeric.lane_count;
-        var peak: struct { size: f64 = 0, unknown: usize = 0, point: usize = 0 } = .{};
-        for (walk.sides[0], 0..) |x, at| if (voltage[at / count] and @abs(x) > @abs(peak.size)) {
-            peak = .{ .size = x, .unknown = at / count, .point = at % count };
+        const n = voltage.len;
+        var peak: usize = 0;
+        for (walk.sides[0], 0..) |x, at| if (voltage[at % n] and @abs(x) > @abs(walk.sides[0][peak])) {
+            peak = at;
         };
-        var moved: [2]core.UnknownId = .{ .from(@intCast(peak.unknown)), .none };
-        var against = @abs(peak.size) / 2;
+        var moved: [2]core.UnknownId = .{ .from(@intCast(peak % n)), .none };
+        var against = @abs(walk.sides[0][peak]) / 2;
         for (voltage, 0..) |volts, unknown| {
-            const other = -walk.sides[0][laneIndex(unknown, peak.point, count)] * std.math.sign(peak.size);
+            const other = -walk.sides[0][peak / n * n + unknown] * std.math.sign(walk.sides[0][peak]);
             if (volts and other >= against) {
                 against = other;
                 moved[1] = .from(@intCast(unknown));
@@ -218,83 +228,94 @@ const Walk = struct {
 };
 
 /// The push that grows most in `period`, if one is seen to grow: none is where a matrix has no factor, or `products_max` products do not decide.
-/// The matrices are made in `place`, which may be the conductances' own plane and is then their end, or in room of their own. `context` names the circuit, the
-/// system, the linear solver's symbolic part, the accuracy options, the pool, the width and the site. Allocates scratch from `gpa` and frees it. Errors: `OutOfMemory`.
-pub fn growing(gpa: Allocator, context: anytype, period: Period, place: ?[]f64, autonomous: bool) Allocator.Error!registry.analysis.Push {
+/// It is worked out in `period.free`, and where that is full in scratch from `gpa`, which it frees. `context` names the circuit, the
+/// system, the linear solver's symbolic part, the accuracy options, the pool, the width and the site. Errors: `OutOfMemory`.
+pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: bool) Allocator.Error!registry.analysis.Push {
     const system = context.system;
     const site = context.site;
     const looking = probe.begin(site.io, site.ledger);
     defer probe.end(looking, site.io, site.ledger, site.worker, site.query, .solve, period.samples);
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    const memory = arena.allocator();
+    var rooms: [free_max]std.heap.BufferFirstAllocator = undefined;
+    var room = gpa;
+    for (rooms[0..period.free.len], period.free) |*own, plane| {
+        own.* = .init(std.mem.sliceAsBytes(plane), room);
+        room = own.allocator();
+    }
     const n: usize = system.unknown_count;
+    const slots = system.capacitance_slots.len;
     const pattern = system.conductance.pattern;
-    const entries: usize = pattern.slotCount();
     const stride = @divCeil(period.samples, @max(period.points, points_min));
     const count = @divCeil(period.samples, stride);
     assert(period.samples > 0);
-    const made: []f64 = if (place == null) try gpa.alloc(f64, entries * count) else &.{};
-    defer gpa.free(made);
-    const own = (place orelse made)[0 .. entries * count];
-    var numeric: linear.sparse_lu.Numeric = try .init(gpa, @intCast(count));
-    defer numeric.deinit(gpa);
-    var walk: Walk = .{ .period = period, .stride = stride, .pattern = system.capacitance.pattern, .numeric = &numeric, .kept = try memory.alloc(bool, n), .sides = undefined, .charges = undefined };
+    const kept = try room.alloc(bool, n);
+    defer room.free(kept);
+    const sizes = try room.alloc(u32, n);
+    defer room.free(sizes);
+    const farads = try room.alloc(f64, slots * count);
+    defer room.free(farads);
+    const all = try room.alloc(f64, pattern.slotCount() + slots + n * (2 * count + products_max + 5));
+    defer room.free(all);
+    var rest = all;
+    // The mean of the points first, then the matrix of one after the other.
+    const matrix, const mean = .{ take(&rest, pattern.slotCount()), take(&rest, slots) };
+    const pushes = [2][]f64{ take(&rest, n), take(&rest, n) };
+    const points = try room.alloc(linear.sparse_lu.Numeric, count);
+    defer room.free(points);
+    var walk: Walk = .{ .period = period, .stride = stride, .pattern = system.capacitance.pattern, .points = points, .farads = farads, .kept = kept, .sides = .{ take(&rest, n * count), take(&rest, n * count) }, .charges = .{ take(&rest, n), take(&rest, n) } };
 
-    // Entry by entry and point by point, never ahead of what is still to be read.
-    const mean = [2][]f64{ try memory.alloc(f64, entries), try memory.alloc(f64, system.capacitance_slots.len) };
-    const conductance, const capacitance = .{ period.conductance, period.capacitance };
     const share = 1 / @as(f64, @floatFromInt(count));
     var largest: f64 = 0;
-    for (mean[0], 0..) |*siemens, entry| {
+    for (matrix, 0..) |*siemens, entry| {
         siemens.* = 0;
-        for (own[entry * count ..][0..count], 0..) |*value, point| {
-            value.* = conductance.values[entry * conductance.entry_stride + point * stride * conductance.sample_stride];
-            siemens.* += share * value.*;
-            largest = @max(largest, @abs(value.*));
+        for (0..count) |point| {
+            const value = period.conductance.at(entry, point * stride);
+            siemens.* += share * value;
+            largest = @max(largest, @abs(value));
         }
     }
-    for (system.capacitance_slots, mean[1], 0..) |slot, *farads, entry| {
-        farads.* = 0;
-        for (own[slot * count ..][0..count], 0..) |*value, point| {
-            const held = capacitance.values[entry * capacitance.entry_stride + point * stride * capacitance.sample_stride];
-            farads.* += share * held;
-            value.* += (walk.weightOf(point) - period.held) * held;
-            largest = @max(largest, @abs(value.*));
+    for (system.capacitance_slots, mean, 0..) |slot, *across, entry| {
+        across.* = 0;
+        for (0..count) |point| {
+            farads[point * slots + entry] = period.capacitance.at(entry, point * stride);
+            across.* += share * farads[point * slots + entry];
         }
         // Of an entry that is `C` alone only the last digits are left.
-        const left = mean[0][slot] - period.held * farads.*;
-        mean[0][slot] = if (@abs(left) <= 1e-12 * @abs(period.held * farads.*)) 0 else left;
+        const left = matrix[slot] - period.held * across.*;
+        matrix[slot] = if (@abs(left) <= 1e-12 * @abs(period.held * across.*)) 0 else left;
+        largest = @max(largest, walk.weightOf(1) * @abs(across.*));
     }
-    if (!try oneway.returns(gpa, system, mean)) return .{};
+    if (!try oneway.returns(room, system, .{ matrix, mean })) return .{};
 
-    var rest = try memory.alloc(f64, (products_max + 1) * n + 2 * n * count + 4 * n);
-    walk.sides = .{ take(&rest, n * count), take(&rest, n * count) };
-    walk.charges = .{ take(&rest, n), take(&rest, n) };
-    const pushes: [2][]f64 = .{ take(&rest, n), take(&rest, n) };
-    const sizes = try memory.alloc(u32, n);
-    const nests = if (context.circuit.copies) |copies| try core.quotient.nest(gpa, copies, sizes) else false;
+    var made: usize = 0;
+    defer for (points[0..made]) |*factors| factors.deinit(room);
+    for (points) |*factors| {
+        factors.* = try .init(room, 1);
+        made += 1;
+    }
+    const nests = if (context.circuit.copies) |copies| try core.quotient.nest(room, copies, sizes) else false;
     if (!nests) @memset(sizes, 1);
     // First everything moves. Then what the copies share rests: the nodes of a class of one, then those of the next size too, and so on.
     const most = std.mem.max(u32, sizes);
     var resting: u32 = 0;
     var push: registry.analysis.Push = .{};
-    while (true) {
-        _ = try linear.sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &numeric, own, .of(context.accuracy), gpa, context.pool, context.width);
-        keep(system, walk.kept);
-        for (walk.kept, sizes) |*holds, size| holds.* = holds.* and size > resting;
+    while (push.growth == 0 and resting < most) {
+        for (points, 0..) |*factors, point| {
+            for (matrix, 0..) |*value, entry| value.* = period.conductance.at(entry, point * stride);
+            for (system.capacitance_slots, farads[point * slots ..][0..slots]) |slot, held| matrix[slot] += (walk.weightOf(point) - period.held) * held;
+            // Held by an entry on the diagonal beside which the others are none. One without a diagonal is a source's current, or its node.
+            for (sizes, 0..) |size, unknown| if (size <= resting) for (pattern.column_starts[unknown]..pattern.column_starts[unknown + 1]) |entry| {
+                if (pattern.row_of[entry].index() == unknown) matrix[entry] += stiff * largest;
+            };
+            _ = try linear.sparse_lu.factor(context.linear.member.sparse_lu.symbolic, factors, matrix, .of(context.accuracy), room, context.pool, context.width);
+            if (factors.singular[0]) return .{};
+        }
+        keep(system, kept);
+        for (kept, sizes) |*holds, size| holds.* = holds.* and size > resting;
         push = walk.fastest(rest, pushes, system.voltage, autonomous and resting == 0);
         push.apart = resting > 0;
         var next = most;
         for (sizes) |size| next = if (size > resting) @min(next, size) else next;
-        if (push.growth > 0 or next == most) break;
-        // Held by an entry on the diagonal beside which the others are none. One without a diagonal is a source's current, or its node.
-        for (sizes, 0..) |size, unknown| if (size > resting and size <= next) {
-            const first = pattern.column_starts[unknown];
-            for (pattern.row_of[first..pattern.column_starts[unknown + 1]], first..) |row, entry| if (row.index() == unknown) for (own[entry * count ..][0..count]) |*value| {
-                value.* += stiff * largest;
-            };
-        };
+        // With the largest class at rest too nothing is left to move.
         resting = next;
     }
     push.partly = push.growth == 0 and context.circuit.copies != null and !nests;
