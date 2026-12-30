@@ -33,7 +33,6 @@
 //!     - `pub fn fail(state: *State, lanes: []const bool) void`
 //!     - `pub fn refuse(state: *State, lane: usize) void`
 //! - `pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn bound(bounded: []const bool, volts: []const f64, step: []f64, voltage: []const bool) void`
 //! - `pub fn voltsStand(x: []const f64, step: []const f64, voltage: []const bool, options: Options, lane: usize, lanes: u32) bool`
 //! - `pub inline fn rowWithin(comptime F: type, old: F.V, new: F.V, floor: F.V, reltol: f64) F.Mask`: the row test of one unknown.
 
@@ -188,9 +187,6 @@ pub const State = struct {
     }
 };
 
-/// The least a voltage may move in a bounded iteration, in volts, where the sources are small or none and currents make the levels.
-const bound_least = 0.3;
-
 /// Unknowns of a lone lane in a chunk of its test: at a cycle or two each,
 /// fewer are tested in the time that waking a second worker takes.
 const alone_chunk = 4 * exec.chunk_len;
@@ -229,28 +225,6 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
             for (0..F.width) |lane| shared.state.count(first + lane, bitOf(F, converged, lane));
         }
     }.group);
-}
-
-/// Cuts the voltages' steps of every lane of `bounded`, node by node, to half its largest source (`volts`, a source's lanes
-/// adjacent) either way: from one rail a node comes to the middle, where a stage turns, and no farther. It is what a
-/// limiter does for a transistor that has one. A step that is cut is far over its test, so nobody accepts its
-/// iteration; one that is no number stays one.
-/// Asserts the sizes of the planes.
-pub fn bound(bounded: []const bool, volts: []const f64, step: []f64, voltage: []const bool) void {
-    const lanes: u32 = @intCast(bounded.len);
-    assert(step.len == voltage.len * lanes);
-    assert(volts.len % lanes == 0);
-    for (bounded, 0..) |is_bounded, lane| {
-        if (!is_bounded) continue;
-        var greatest: f64 = 0;
-        for (0..volts.len / lanes) |source| greatest = @max(greatest, @abs(volts[laneIndex(source, lane, lanes)]));
-        const most = @max(greatest / 2, bound_least);
-        // Scalar over the lanes, of which few come here; a lone one's loop is over neighbours.
-        for (voltage, 0..) |is_voltage, unknown| {
-            const by = &step[laneIndex(unknown, lane, lanes)];
-            by.* = if (is_voltage and @abs(by.*) > most) std.math.copysign(most, by.*) else by.*;
-        }
-    }
 }
 
 /// Whether every voltage of `lane` passes its test for the step `step` from `x`: what still refuses is then a current.
@@ -422,18 +396,6 @@ test "a lane alone gets ngspice's verdict and moves as one unknown after another
         try std.testing.expectEqual(before + 1, state.iterations[0]);
         try std.testing.expectEqualSlices(u64, @ptrCast(want), @ptrCast(got));
     };
-}
-
-test "a bound cuts one lane's voltages to half its largest source and nothing else" {
-    // Oracle: by hand. Lane 1 of two, its sources 1 V and -0.2: a voltage over 0.5 either way stands at it, one under
-    // it, a current and lane 0 stay, an infinite step is cut and one that is no number stays none. Of 0.2 V at the most 0.3 is left.
-    const inf = std.math.inf(f64);
-    for ([_]f64{ 1, 0.2 }, [_]f64{ 0.5, 0.3 }) |source, most| {
-        var step = [_]f64{ 9, 9, 9, -9, 9, 0.1, 9, 9, 9, -inf, 9, std.math.nan(f64) };
-        bound(&.{ false, true }, &.{ 5, source, 5, -0.2 }, &step, &.{ true, true, true, false, true, true });
-        try std.testing.expectEqualSlices(f64, &.{ 9, most, 9, -most, 9, 0.1, 9, 9, 9, -most, 9 }, step[0..11]);
-        try std.testing.expect(std.math.isNan(step[11]));
-    }
 }
 
 test "a lane takes the step it converges on where the caller asks, and is then off by its square" {
