@@ -40,6 +40,7 @@
 //! - `pub const Error`: why a DC graph has no waves.
 //! - `pub const Waves = struct`: the components and their waves.
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern, dc: []const bool) (Allocator.Error || Error)!Waves`
+//!     - `pub fn largestOf(waves: Waves, gpa: Allocator, pattern: Pattern, dc: []const bool) Allocator.Error!u32`
 //!     - `pub fn deinit(waves: *Waves, gpa: Allocator) void`
 //!     - `pub fn waveCount(waves: Waves) u32`, `pub fn blocksOf(waves: Waves, wave: u32) [2]u32`
 //!     - `pub fn unknownsOf(waves: Waves, block: u32) []const u32`, `pub fn rowsOf(waves: Waves, block: u32) []const u32`
@@ -89,7 +90,7 @@ pub const Waves = struct {
         // The DC pattern, and the row each unknown's equation is matched to.
         var kept: u32 = 0;
         for (dc) |flag| kept += @intFromBool(flag);
-        const starts = try gpa.alloc(u32, 2 * (@as(usize, n) + 1));
+        const starts = try gpa.alloc(u32, @as(usize, n) + 1);
         defer gpa.free(starts);
         const rows = try gpa.alloc(u32, 2 * @as(usize, kept));
         defer gpa.free(rows);
@@ -112,16 +113,40 @@ pub const Waves = struct {
         const unknown_of_row = row_of_unknown[n..];
         for (row_of_unknown[0..n], 0..) |row, unknown| unknown_of_row[row] = @intCast(unknown);
 
-        // The matched graph: an edge from each unknown to every unknown whose
-        // equation reads it, as a pattern whose rows are those unknowns.
-        const matched_starts = starts[n + 1 ..];
         const matched_rows = rows[kept..];
-        @memcpy(matched_starts, column_starts);
-        for (dc_rows, matched_rows) |row, *unknown| unknown.* = unknown_of_row[row];
-        for (0..n) |column| std.mem.sort(u32, matched_rows[matched_starts[column]..matched_starts[column + 1]], {}, std.sort.asc(u32));
-        var blocks = try core.classes.stronglyConnected(gpa, .{ .column_starts = matched_starts, .row_of = @ptrCast(matched_rows) });
+        try readersOf(gpa, column_starts, dc_rows, unknown_of_row, matched_rows);
+        var blocks = try core.classes.stronglyConnected(gpa, .{ .column_starts = column_starts, .row_of = @ptrCast(matched_rows) });
         defer blocks.deinit(gpa);
-        return levelled(gpa, blocks, matched_starts, matched_rows, row_of_unknown[0..n]);
+        return levelled(gpa, blocks, column_starts, matched_rows, row_of_unknown[0..n]);
+    }
+
+    /// The unknowns of the largest block that would be left were the slots of `dc` alone kept, by the matching of
+    /// `waves`: a third of the work of `init`, which finds its own matching and is the one to ask.
+    /// Asserts the pattern of `waves` and one flag per slot.
+    pub fn largestOf(waves: Waves, gpa: Allocator, pattern: Pattern, dc: []const bool) Allocator.Error!u32 {
+        const n: usize = pattern.unknownCount();
+        assert(waves.unknowns.len == n);
+        assert(dc.len == pattern.slotCount());
+        const memory = try gpa.alloc(u32, 2 * n + 1 + dc.len);
+        defer gpa.free(memory);
+        const unknown_of_row = memory[0..n];
+        for (waves.rows, waves.unknowns) |row, unknown| unknown_of_row[row] = unknown;
+        const starts = memory[n..][0 .. n + 1];
+        const readers = memory[2 * n + 1 ..];
+        var at: u32 = 0;
+        for (0..n) |column| {
+            starts[column] = at;
+            for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+                readers[at] = unknown_of_row[pattern.row_of[slot].index()];
+                at += @intFromBool(dc[slot]);
+            }
+        }
+        starts[n] = at;
+        var blocks = try core.classes.stronglyConnected(gpa, .{ .column_starts = starts, .row_of = @ptrCast(readers[0..at]) });
+        defer blocks.deinit(gpa);
+        var largest: u32 = 0;
+        for (blocks.starts[0..blocks.count()], blocks.starts[1..]) |first, end| largest = @max(largest, end - first);
+        return largest;
     }
 
     /// Frees the arrays with the `gpa` that made them.
@@ -164,6 +189,33 @@ pub const Waves = struct {
 };
 
 // ---- private ----
+
+/// The matched graph: `readers` gets, column by column of `column_starts` as `rows` has them, the unknowns whose equations read the column's,
+/// ascending: an edge from each unknown to every unknown that reads it. Sorted by turning the matrix twice.
+fn readersOf(gpa: Allocator, column_starts: []const u32, rows: []const u32, unknown_of_row: []const u32, readers: []u32) Allocator.Error!void {
+    const n = unknown_of_row.len;
+    assert(column_starts.len == n + 1);
+    assert(readers.len == rows.len);
+    const memory = try gpa.alloc(u32, 2 * n + 1 + rows.len);
+    defer gpa.free(memory);
+    const next = memory[0..n];
+    const read_starts = memory[n..][0 .. n + 1];
+    const read = memory[2 * n + 1 ..];
+    @memset(read_starts, 0);
+    for (rows) |row| read_starts[unknown_of_row[row] + 1] += 1;
+    for (1..n + 1) |unknown| read_starts[unknown] += read_starts[unknown - 1];
+    @memcpy(next, read_starts[0..n]);
+    for (0..n) |column| for (rows[column_starts[column]..column_starts[column + 1]]) |row| {
+        const at = &next[unknown_of_row[row]];
+        read[at.*] = @intCast(column);
+        at.* += 1;
+    };
+    @memcpy(next, column_starts[0..n]);
+    for (0..n) |unknown| for (read[read_starts[unknown]..read_starts[unknown + 1]]) |column| {
+        readers[next[column]] = @intCast(unknown);
+        next[column] += 1;
+    };
+}
 
 /// The blocks of `blocks` (in topological order) sorted into waves: a
 /// block's wave is one past the latest wave of a block it reads, 0 for one

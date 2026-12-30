@@ -45,8 +45,7 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
 /// The bench's two cards with the tunnelling of their gates switched on; `pigcd` as published cards give it.
 const leaking = [_]device.Parameter{ .{ .name = "igcmod", .value = 1 }, .{ .name = "pigcd", .value = 1 } };
-const leaking_nch: []const device.Parameter = cards.bsim4_nch.parameters ++ leaking;
-const leaking_pch: []const device.Parameter = cards.bsim4_pch.parameters ++ leaking;
+const leaking_cards = [_][]const device.Parameter{ cards.bsim4_nch.parameters ++ leaking, cards.bsim4_pch.parameters ++ leaking };
 
 /// An allocator that hands out memory whose every `f64` is NaN, so that a value read
 /// before it is written shows in the answer.
@@ -135,18 +134,38 @@ fn censusOf(gpa: Allocator, circuit: *const Circuit) !op.Census {
     return batch.census;
 }
 
-/// One nMOS, its gate at 0.8 V or at nothing, 10 kohm from the 1.2 V supply to its drain. Nodes: `vdd`, `g`, `out`.
-fn commonSource(gpa: Allocator, parameters: []const device.Parameter, is_driven: bool) !Circuit {
+/// A chain of `stages` inverters of `leaking_cards`, its input at ground, and `idle` more transistors of each card
+/// whose drains hang on the last stage and whose gates on nothing. Nodes: `vdd`, `in`, the stages', the idle gates'.
+fn leakingChain(gpa: Allocator, stages: u32, idle: u32) !Circuit {
+    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + stages + idle, .name_bytes = 5 + 4 * (stages + idle), .voltage_sources = 2, .batches = 2 });
+    errdefer builder.deinit();
+    const supply = builder.node("vdd");
+    builder.voltageSource(supply, core.circuit.ground, 1.2);
+    builder.voltageSource(builder.node("in"), core.circuit.ground, 0);
+    var name: [4]u8 = undefined;
+    for (0..stages + idle) |index| _ = builder.node(try std.fmt.bufPrint(&name, "{s}{d}", .{ if (index < stages) "o" else "g", index }));
+    for (leaking_cards, [_]f64{ 0.4e-6, 0.8e-6 }, [_]core.circuit.NodeId{ core.circuit.ground, supply }) |parameters, width, rail| {
+        const prepared = try device.prepare(gpa, .bsim4va, parameters, &.{ .{ .name = "w", .value = width }, .{ .name = "l", .value = 0.1e-6 } });
+        defer gpa.free(prepared);
+        const transistors = try device.productionCard(&builder, .bsim4va, prepared, stages + idle);
+        for (0..stages) |stage| try transistors.instance(&builder, &.{ .from(2 + stage), .from(1 + stage), rail, rail }, &.{});
+        for (0..idle) |gate| try transistors.instance(&builder, &.{ .from(1 + stages), .from(2 + stages + gate), rail, rail }, &.{});
+    }
+    return builder.finish();
+}
+
+/// One nMOS, its gate at 0.8 V, 10 kohm from the 1.2 V supply to its drain. Nodes: `vdd`, `g`, `out`.
+fn commonSource(gpa: Allocator) !Circuit {
     var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 7, .voltage_sources = 2, .resistors = 1, .batches = 1 });
     errdefer builder.deinit();
-    const prepared = try device.prepare(gpa, .bsim4va, parameters, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } });
+    const prepared = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } });
     defer gpa.free(prepared);
     const transistors = try device.productionCard(&builder, .bsim4va, prepared, 1);
     const supply = builder.node("vdd");
     const gate = builder.node("g");
     const drain = builder.node("out");
     builder.voltageSource(supply, core.circuit.ground, 1.2);
-    if (is_driven) builder.voltageSource(gate, core.circuit.ground, 0.8);
+    builder.voltageSource(gate, core.circuit.ground, 0.8);
     builder.resistor(supply, drain, 10e3);
     try transistors.instance(&builder, &.{ drain, gate, core.circuit.ground, core.circuit.ground }, &.{});
     return builder.finish();
@@ -212,28 +231,27 @@ test "a chain cuts into one wave per stage with the rails torn" {
     try testing.expectEqual(@as(u32, 2), census.left);
 }
 
-test "gates that leak tie no stage to the next, and one that its leak alone holds still has its place in the order" {
+test "gates that leak tie no stage to the next where they would make one component of a chain, whatever hangs on nothing beside it" {
     // Oracle: by hand, as above. With `igcmod` a gate draws some 1e-10 A, which its drain's voltage moves: every
-    // stage's node reads the next one's, and a chain past 64 stages would be one component, which has no start. The
+    // stage's node reads the next one's, and a chain past 64 stages is one component, which has no start. The
     // leak is under 1e-5 of the stage's current, so the order is that of a chain without it; the point is the one
-    // the ladder reaches from zero. A gate that nothing drives has no other current: its row orders nothing without it.
+    // the ladder reaches from zero. A chain under 64 stages is solved whole, as ever. A gate that nothing drives
+    // has its own leak alone: it is one more component, left to Newton, and takes the start from nobody.
     const gpa = testing.allocator;
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    var chain = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 70, .n = leaking_nch, .p = leaking_pch });
-    defer chain.deinit();
-    const census = try censusOf(gpa, &chain);
-    try testing.expectEqual(@as(u32, 1), census.largest);
-    try testing.expectEqual(@as(u32, 2), census.left);
-    const zero = try operatingPoint(gpa, arena.allocator(), &chain, .{ .initialiser = .continuation });
-    const waved = try operatingPoint(gpa, arena.allocator(), &chain, .{ .initialiser = .wave_order });
-    try testing.expectEqual(.complete, waved.statuses[0]);
-    try testing.expect(waved.iterations[0] <= 3 and waved.iterations[0] < zero.iterations[0]);
-    try expectWithinAcceptance(&chain, zero.results[0].data, waved.results[0].data);
-
-    var idle = try commonSource(gpa, leaking_nch, false);
-    defer idle.deinit();
-    try testing.expect((try censusOf(gpa, &idle)).waves > 0);
+    for ([_]u32{ 70, 70, 20 }, [_]u32{ 0, 1, 0 }, [_]u32{ 1, 1, 20 }) |stages, idle, largest| {
+        var chain = try leakingChain(gpa, stages, idle);
+        defer chain.deinit();
+        const census = try censusOf(gpa, &chain);
+        try testing.expectEqual(largest, census.largest);
+        try testing.expectEqual(@as(u32, 2), census.left);
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const zero = try operatingPoint(gpa, arena.allocator(), &chain, .{ .initialiser = .continuation });
+        const waved = try operatingPoint(gpa, arena.allocator(), &chain, .{ .initialiser = .wave_order });
+        try testing.expectEqual(.complete, waved.statuses[0]);
+        try testing.expect(waved.iterations[0] <= @as(u32, if (idle == 0) 3 else 10) and waved.iterations[0] < zero.iterations[0]);
+        try expectWithinAcceptance(&chain, zero.results[0].data, waved.results[0].data);
+    }
 }
 
 test "on supply meshes that drop, the torn start reaches Newton's point from zero in at most five iterations" {
@@ -266,7 +284,7 @@ test "a node a transistor drives through its load resistor is not torn from the 
     // the load is over 1, so the supply does not hold the drain; its point is the ladder's,
     // some 33 uA through the load, over 0.2 V under the supply.
     const gpa = testing.allocator;
-    var circuit = try commonSource(gpa, cards.bsim4_nch.parameters, true);
+    var circuit = try commonSource(gpa);
     defer circuit.deinit();
     const census = try censusOf(gpa, &circuit);
     try testing.expectEqual(@as(u32, 0), census.torn);

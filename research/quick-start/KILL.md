@@ -38,3 +38,27 @@ each drawn for five families: ASAP7's FinFETs at -40 to 125 degrees, PSP103, BSI
 
 **The line:** main's build against both parts together, lines 2, 3, 4 and 5 of section 1. For line 3 a cell is any pair of nodes of a latch, a memory, a comparator or a shifter that the deck names so; a reference that today's point has at work must be at work, and one that today's has asleep, asleep.
 Where today's build has no point, what the new one finds is told and must stand still for 1 ns. One circuit that loses its point, or one decided cell or reference on another side: the part that does it goes out.
+
+## What came of 1, 2 and 3 (29 December 2026)
+
+**The unseen set said no to both, as they stood** (`logs/unseen-1-both.tsv`, `unseen-1-first.tsv`). Over the 240 circuits the iterations fell from 62,456 to 36,381, no circuit lost its point, and five chains from mid rail that have none today got one. But:
+- **2, `step-bound`: missed, out** (`step-bound.patch`). *States:* decided latches of PSP103 (`s1_latches`, 66 nodes) and Schmitt triggers inside their hysteresis (`s1_schmitt`, `s2_schmitt`, 9 and 18 nodes) stand in the other state than today's, for the bounded solve is another way to a circuit of two states than `gmin` stepping.
+  *Price:* where it does not settle either, 100 iterations are added: 1.10 to 1.58 times on latches, references, Schmitt triggers, shifters and circuits behind one resistor, in all three models without a limiter.
+  Its own second line had held: 2,681 iterations to 1,114 (0.42) on the circuits that climb. Behind plain Newton it did right by every nodeset where `gmin` stepping forgets them all.
+- **1, `gate-leak`, first form: missed in line 5.** It left out a bulk's leak too, and acted where today's order is fine: `s2_amplifiers_sky` 2 iterations to 227, `s3_shifters_tunnel` 8 to 29, `s1_references_tunnel` 9 to 22; and `s3_comparators_tunnel`, 18 cells undecided today, 30 with it.
+
+**One correction, of 1 alone.** A gate's leak, and no other terminal's, is left out only where today's order has a component past the 64 unknowns that the start can solve, and only if the largest is halved. Everything else keeps today's order to the bit.
+*Tried beside it and dropped:* components that do not settle in 30 iterations given 30 more with their steps halved at every turn (`settle.patch`). It took one FinFET ring from 231 iterations to 2 in a first form, and BSIM4's rings from 9 to 48, moved decided latches and shifters, and cost 1.02 to 1.5 times on references and Schmitt triggers.
+
+## 4. `gate-leak`, corrected, and the last unseen set (29 December 2026, committed before its first run; it decides, and there is no third)
+
+**The circuits:** `unseen.py` with `seed=4`, `5` and `6`, 240 more; and, for the lines that are not about being unseen, the sets of section 1.
+**The line:**
+1. The paper's chains at most **0.75** of the whole run's instructions.
+2. No circuit loses its point; where main has none and the new build one, every node of it stands within 1 mV for 1 ns with the sources still.
+3. The same state, as in section 1.3.
+4. The point, as in section 1.4.
+5. *By kind, as the lead's order has it:* the geometric mean of the instructions over today's at most **1.005** for each of the 16 kinds and each of the five families of the unseen set, and for each family of the campaign's circuits, whole runs. No deck over **1.10**; those over 1.005 are named with the cause.
+   (Section 1 asked it of every deck. Two of the 240 seen by now miss that, by 1.019 and 1.069: starts that do not settle, for ten iterations each before a climb that they have today as well.)
+6. BSIM4 without tunnelling, PSP103's defaults and SkyWater's cards: the same bits at every node of every circuit.
+Held in all six: it is offered. Missed in one: it is out, and the paper's chains stay as they are.
