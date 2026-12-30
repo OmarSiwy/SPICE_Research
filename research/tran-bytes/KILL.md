@@ -61,8 +61,8 @@ A first form sorted a chunk's slots by whether they have a linear element: it br
 ## Both parts as offered, 30 December 2026, 19:20
 
 The ledger, run after both, had three kinds over 1.005 that the ten circuits did not show, and the code was mended for them: unlike transistors 1.024 and logic that is mostly awake 1.013 (a bit asked and two columns compared for every transistor; now one flag, and the comparison that `kernel.moved.mark` makes anyway), circuits of a few nodes up to 1.009 (the laid values are one pointer that only a replaying step sets).
-One worker's instructions over main's: `layout_rw` 0.984 in the whole; `digital_pll` 0.981, `digital_pll_use` 0.968, `caravel_clocking` 0.979, `logic_10k` 0.975, `sram_10k` 0.993, `tran_chain_10k` 0.952, `ring_1k` 0.976, `logic_100` 1.000, `mesh_600` 0.999, `sampler_1k` 0.979.
+One worker's instructions over main's: `layout_rw` 0.973, the whole of it; `digital_pll` 0.981, `digital_pll_use` 0.968, `caravel_clocking` 0.979, `logic_10k` 0.975, `sram_10k` 0.993, `tran_chain_10k` 0.952, `ring_1k` 0.976, `logic_100` 1.000, `mesh_600` 0.999, `sampler_1k` 0.979.
 Main's bytes of every answer: those ten and the whole of `layout_rw` at 1, 4, 8 and 16 workers, logic with a line with loss and one without at 1 and 8, every line of the ledger, the corpus.
 Bytes from memory of the whole `layout_rw` on one worker 1,709 GB for 1,824. On four cores with an L3 of their own, 1.6 ns in five turns, the median 220.9 for 231.5 GB (one turn of the five beside another program, both arms the same).
-Lines in `src/` without tests: 42 for no-copies, two over its 40 after the mending; 88 for laid, eight over its 80.
+Lines in `src/` without tests: 134 together, where the two lines above allow 40 and 80. 44 are no-copies as first mended, the other 90 laid and what the tiny circuits asked for.
 Not run: the clock in a quiet slot.
