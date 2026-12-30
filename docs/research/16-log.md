@@ -3,6 +3,14 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit; a decision made in a message is one too, and whoever makes it writes the line that day.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 30 December 2026
+
+| What | Result | Where |
+|---|---|---|
+| in, on `card-more`: a circuit with equal parts is folded where a card is asked for too | the refusal was for want of a test: nine rows of inverters behind wires, folded and by the card's rounds, take the whole circuit's steps on the host's window; no clock yet | FO1, rep-fold; `tests/card_window.zig` |
+| decided: what of the card's limits is lifted, and in which order (the lead, 30 December) | folding; FinFETs, with only the circuit's images loaded; the host's part for models without an image, named in the output; inner nodes as unknowns. Three more BSIM4 images in a default build. `.mc` and `.step` on a card go before the owner | branch `card-more` |
+| out, by arithmetic: `.op`, `.dc`, `.ac`, `.noise`, `.hb` and `.pss` on a card | a round is shorter than a launch; 10,000 points of 1,000 transistors 0.65 s on eight cores for some 0.2 and 0.4 to start a card; one chain a frequency; evaluation 5 to 20% of a balance; steps that follow one another (estimates from recorded numbers) | [cards](08-gpu.md) |
+
 ## 29 December 2026
 
 | What | Result | Where |

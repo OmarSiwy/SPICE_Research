@@ -66,14 +66,18 @@ const RunningSum = struct {
 
 /// `params` on `circuit` under `pins`, its waveform in `arena`; from the operating point where `params` says so.
 fn ranWith(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, params: tran.Params, pins: plan.Overrides, workers: u32) !Ran {
-    const report = try reported(arena, circuit, params, pins, workers);
+    return ranOf(try reported(arena, circuit, params, pins, workers, false));
+}
+
+/// The one transient of `report`, which completed.
+fn ranOf(report: run.Report) !Ran {
     try testing.expectEqual(null, report.refusals[0]);
     try testing.expectEqual(.complete, report.statuses[0]);
     return .{ .data = report.results[0].data, .steps = report.steps[0] };
 }
 
-/// The report of that run, whatever became of it.
-fn reported(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, params: tran.Params, pins: plan.Overrides, workers: u32) !run.Report {
+/// The report of that run, whatever became of it; its equal parts once where `folds`.
+fn reported(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, params: tran.Params, pins: plan.Overrides, workers: u32, folds: bool) !run.Report {
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, workers);
     defer pool.deinit(gpa);
@@ -85,6 +89,7 @@ fn reported(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, para
         .parameters = .{ .op = &.{.{}}, .tran = &.{params} },
         .machine = &machine,
         .overrides = pins,
+        .folds = folds,
     });
 }
 
@@ -226,6 +231,29 @@ test "a card's rounds take the steps of the host's window, and every unknown sta
     try testing.expect(moves > 0);
 }
 
+test "a card runs a circuit with equal parts once, and tells it whole" {
+    // Oracle: the host's window on every element of it: the same steps, whose bounds weigh a charge as one device's, and every unknown within a hundredth of reltol. Nine rows of
+    // three inverters behind wires; the first has no wire before its first gate, so two kinds of row are left: how many elements, by hand.
+    var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 27, .row = 3, .segments = 2, .pulse = true, .n = shape.n, .p = shape.p });
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    const want = try ranWith(memory, &circuit, paramsOf(null), as_a_card, 1);
+    windowed.card_on_host = std.math.maxInt(u32);
+    defer windowed.card_on_host = null;
+    const report = try reported(memory, &circuit, paramsOf(null), as_a_card, 1, true);
+    // The sources; six transistors a kind of row; two resistors and two capacitors a wire, two wires in the first row and three in the others.
+    try testing.expectEqual(run.Sizes{ .whole = 2 + 54 + 4 * 26, .small = 2 + 12 + 4 * 5 }, report.folded.?);
+    const got = try ranOf(report);
+    try testing.expectEqual(want.steps.accepted, got.steps.accepted);
+    try testing.expectEqual(want.steps.rejected, got.steps.rejected);
+    const row = circuit.unknown_count + 1;
+    for (want.data, got.data, 0..) |a, b, at| {
+        if (at % row == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, 1e-5 * @max(@abs(a), 1));
+    }
+}
+
 test "a card has the bytes of its kernels on the host" {
     // Oracle: the host's run of the same rounds, bitwise. Where no CUDA device opens the pin is refused by its cause.
     var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
@@ -255,7 +283,7 @@ test "a card that cannot run it, or stops, refuses by its cause and publishes no
     for ([_]u64{ 100_000, std.math.maxInt(u64) }) |room| {
         exec.host_room.* = room;
         defer exec.host_room.* = std.math.maxInt(u64);
-        const report = try reported(arena.allocator(), &circuit, paramsOf(null), as_a_card, 1);
+        const report = try reported(arena.allocator(), &circuit, paramsOf(null), as_a_card, 1, false);
         const lacked = report.refusals[0].?.card;
         if (room == 100_000) {
             try testing.expectEqual(room, lacked.free);

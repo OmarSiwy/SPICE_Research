@@ -45,7 +45,6 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **`pc_frame.op` is no line of the ledger,** though it alone shows whether the rise of C14 arrives: once it did not, at twice the instructions, and no test was red.
 - **HiSIM2:** the charge of the overlap, and the drain's behind a series resistance, are up to 1.4 and 6% from ngspice's older release.
 - **An array of LC oscillators, or of any cells with a coil, does not fold:** a coil has no multiplier, so each stays apart and its nodes with it (FO1). It would take a coil of its value over the number of equal ones, and each one's share of the current told back. Nobody builds it now.
-- **A folded run on a card is unproven:** the card's tables divide a capacitor's charge by the number of equal ones (`src/window/card/tables.zig`), and no such run was held against the processor's. Until somebody has, a circuit runs whole where a card is asked for (`isAsked` in `src/run/folded.zig`).
 - **`inoise_spectrum` is `inf` and `inoise_total` `inf` or `-nan` where the output does not feel the source;** ngspice takes a gain of 1e-20 at the least and gives a large number.
 - **`astar=0` on a MESA card** is refused; ngspice runs it (`tests/mesa/mesa.cir`).
 - **A deck that asks many cells against what drives them keeps others from being heeded** (C22): the turn may take a twentieth of the climb's iterations, and 474 of 2,082 cells whose sides were drawn by dice would need more. `climb_part` in `src/operating_point/heeded.zig`; `research/cell-starts/KILL.md`, section 2.
