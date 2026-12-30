@@ -55,6 +55,11 @@ const short = 10_000;
 const handful = 30;
 /// The most columns printed of a plot of one point.
 const printed_max = 400;
+/// What every pole and zero costs, roughly: the seconds of one thread over the square of the unknowns, and the seconds from which it is
+/// told. By the table of research/poles lines and transistor circuits of 2,000 to 17,788 unknowns take 0.3 to 3 times as much, and four
+/// threads a third (29 December 2026). Equal cells take a hundredth, and nothing sees that beforehand.
+const pole_price = 5e-7;
+const poles_told_from = 10;
 
 /// What the command line asks.
 const Arguments = struct {
@@ -221,6 +226,12 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                 };
             }
         }
+        for (job.session.parameters.pz) |asked| if (asked.nearest == null) {
+            const seconds = pole_price * std.math.pow(f64, @floatFromInt(circuit.unknown_count), 2) / std.math.pow(f64, @floatFromInt(alone), 0.8);
+            if (seconds > poles_told_from) try writer.print("every pole of {d} unknowns: roughly {f}{s}; 'nearest=40' on the .pz card gives the 40 nearest to zero at once\n", .{ circuit.unknown_count, advise.Duration{ .seconds = seconds }, if (passes.len > 1) " a run" else "" });
+            try writer.flush();
+            break;
+        };
     }
     var pool: exec.Pool = try .init(gpa, io, threads);
     defer pool.deinit(gpa);

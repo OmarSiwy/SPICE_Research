@@ -28,30 +28,30 @@ One core. LAPACK's times are measured on one thread of a quiet machine (`dgeev` 
 
 The whole command, poles and zeros, `out=` a file, 6b53facc (the 40 nearest past 200 unknowns) and now; milliseconds, least of three, on four cores with an L3 of their own, some of the machine's others at work. The unknowns are the largest block's.
 
-| Circuit | unknowns | roots, both kinds | 40 nearest, 1 thread | all, 1 thread | 40 nearest, 4 | all, 4 | all, M instructions |
+| Circuit | unknowns | poles | 40 nearest, 1 thread | all, 1 thread | 40 nearest, 4 | all, 4 | all, M instructions |
 |---|---|---|---|---|---|---|---|
-| RC line | 200 | 400 | 8 | 32 | 9 | 32 | |
-| | 201 | 402 | 8 | 30 | 8 | 12 | |
-| | 500 | 1,000 | 14 | 78 | 12 | 31 | 606 |
-| | 1,000 | 2,000 | 21 | 236 | 19 | 92 | 1,791 |
-| | 2,000 | 4,000 | 26 | 693 | 25 | 278 | 5,414 |
-| | 10,000 | 20,000 | 112 | 14,612 | 115 | 4,543 | 108,357 |
-| coils | 200 | 400 | 7 | 36 | 8 | 15 | |
-| | 202 | 404 | 8 | 41 | 7 | 16 | |
-| | 500 | 1,000 | 13 | 167 | 12 | 60 | |
-| | 1,000 | 2,000 | 19 | 494 | 23 | 166 | 3,754 |
-| | 2,000 | 4,000 | 37 | 3,391 | 36 | 1,018 | 25,080 |
-| equal cells | 201 | 402 | 4 | 20 | 5 | 8 | |
-| | 501 | 1,002 | 10 | 36 | 10 | 14 | |
-| | 1,001 | 2,002 | 16 | 66 | 17 | 26 | |
-| | 2,001 | 4,002 | 32 | 131 | 31 | 50 | 1,223 |
-| | 10,001 | 20,002 | 150 | 614 | 145 | 254 | |
-| `mcnc_opampal` | 518 | 896 | 82 | 341 | 79 | 169 | 3,577 |
-| `logic_1k` | 541 | 1,046 | 122 | 469 | 77 | 192 | 4,835 |
-| `tran_post_200_shuffled` | 1,094 | 2,180 | 62 | 486 | 41 | 170 | 3,941 |
-| `pchip` | 2,298 | 4,440 | 128 | 3,449 | 86 | 1,193 | 33,338 |
-| `add20` | 2,479 | 4,790 | 141, none found | 4,148 | 91 | 1,452 | 38,928 |
-| `sqrt` | 2,900 | 5,648 | 61, none found | 4,306 | 41 | 1,372 | 41,586 |
+| RC line | 200 | 200 | 8 | 32 | 9 | 32 | |
+| | 201 | 201 | 8 | 30 | 8 | 12 | |
+| | 500 | 500 | 14 | 78 | 12 | 31 | 606 |
+| | 1,000 | 1,000 | 21 | 236 | 19 | 92 | 1,791 |
+| | 2,000 | 2,000 | 26 | 693 | 25 | 278 | 5,414 |
+| | 10,000 | 10,000 | 112 | 14,612 | 115 | 4,543 | 108,357 |
+| coils | 200 | 200 | 7 | 36 | 8 | 15 | |
+| | 202 | 202 | 8 | 41 | 7 | 16 | |
+| | 500 | 500 | 13 | 167 | 12 | 60 | |
+| | 1,000 | 1,000 | 19 | 494 | 23 | 166 | 3,754 |
+| | 2,000 | 2,000 | 37 | 3,391 | 36 | 1,018 | 25,080 |
+| equal cells | 201 | 201 | 4 | 20 | 5 | 8 | |
+| | 501 | 501 | 10 | 36 | 10 | 14 | |
+| | 1,001 | 1,001 | 16 | 66 | 17 | 26 | |
+| | 2,001 | 2,001 | 32 | 131 | 31 | 50 | 1,223 |
+| | 10,001 | 10,001 | 150 | 614 | 145 | 254 | |
+| `mcnc_opampal` | 518 | 448 | 82 | 341 | 79 | 169 | 3,577 |
+| `logic_1k` | 541 | 523 | 122 | 469 | 77 | 192 | 4,835 |
+| `tran_post_200_shuffled` | 1,094 | 1,090 | 62 | 486 | 41 | 170 | 3,941 |
+| `pchip` | 2,298 | 2,220 | 128 | 3,449 | 86 | 1,193 | 33,338 |
+| `add20` | 2,479 | 2,395 | 141, none found | 4,148 | 91 | 1,452 | 38,928 |
+| `sqrt` | 2,900 | 2,824 | 61, none found | 4,306 | 41 | 1,372 | 41,586 |
 
 Eight cores were not taken: more than four want the whole machine. Under 200 unknowns the bytes are the ones they were.
 
@@ -109,7 +109,7 @@ It stays: the line is missed. By instructions the windows cost 26 times the dens
 
 ## The forecast (KILL.md, D)
 
-The line is missed, by the equal cells alone. Seconds between `2e-8` and `2e-7` times unknowns times entries, over the threads to the power 0.7, hold the clock of every line of resistors or coils and of every real circuit over a second, from 2,000 to 17,788 unknowns, on one thread and on four. 8,000 equal cells take 1.4 s where that says 20 to 205: what is alike nobody sees in the size of a matrix. As an upper bound alone `2e-6 n^2 / sqrt(threads)` holds for all of them, and that is what is proposed for the command; `pc_frame`, beside other work, took 845 s where it says 711.
+The line is missed, by the equal cells alone. Seconds between `2e-8` and `2e-7` times unknowns times entries, over the threads to the power 0.7, hold the clock of every line of resistors or coils and of every real circuit over a second, from 2,000 to 17,788 unknowns, on one thread and on four. 8,000 equal cells take 1.4 s where that says 20 to 205: what is alike nobody sees in the size of a matrix. The command says a rough one all the same, over ten seconds: `5e-7 n^2` for poles and zeros on one thread, over the threads to the power 0.8. The clocks above are 0.3 to 3 times that, equal cells a hundredth. How thick the factor is would tell more, and is known only once the search has begun.
 
 ## Units
 
