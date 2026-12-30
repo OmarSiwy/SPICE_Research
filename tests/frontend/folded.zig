@@ -235,8 +235,8 @@ test "the circuit that the runs of a Monte Carlo spread about is never folded, f
     }
 }
 
-test "where a card is asked for the circuit runs whole" {
-    // Oracle: by hand, the unknowns that are planned for, without the nodes that sources hold: the output of each of sixty cells, or of one. A folded run has not been held against the processor's on a card.
+test "a circuit folds for a card as for the host" {
+    // Oracle: by hand, the unknowns that are planned for, without the nodes that sources hold: the output of one of sixty equal cells.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -249,10 +249,10 @@ test "where a card is asked for the circuit runs whole" {
     defer deck.deinit();
     var job = try deck.build(gpa, &pool, &notes, &asked.machine, (try deck.passes(arena.allocator(), &notes))[0]);
     defer job.deinit();
-    for ([_]exec.Backend{ .cpu, .cuda }, [_]u32{ 1, 60 }) |backend, nodes| {
+    for ([_]exec.Backend{ .cpu, .cuda }) |backend| {
         job.session.overrides = .{ .linear = .held_factor, .evaluate = backend };
         const seen = try run.preview(gpa, arena.allocator(), testing.io, job.session);
-        try testing.expectEqual(nodes, seen.rows[seen.rows.len - 1].features.unknowns);
+        try testing.expectEqual(1, seen.rows[seen.rows.len - 1].features.unknowns);
     }
 }
 

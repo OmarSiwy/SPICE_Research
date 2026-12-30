@@ -58,6 +58,8 @@ pub const Round = extern struct {
     worst: [lanes_max]f64,
     bound: [2][lanes_max]f64,
     limited: [lanes_max]u32,
+    /// The largest residual of a step or of one before it, in tolerances, at least 1: what the solve weighs the step's rows by.
+    size: [lanes_max]f32,
 };
 
 /// Entries `from .. to` of a row of a held product, and the upper half of all their columns; the first piece of a row knows how many it has, the others 0.

@@ -124,6 +124,7 @@ fn Side(comptime backend: exec.Backend) type {
                 round[0].published[lane] = @intCast(lane);
             }
             for (&round[0].solution) |*value| value.* = random.float(f64) - 0.5;
+            for (&round[0].size) |*size| size.* = 1 + random.float(f32);
             round[0].band = .{ -0.1, 0.4 };
             view.round = try side.up(Round, round);
         }
@@ -221,6 +222,7 @@ fn expectSame(comptime K: type, groups: u32, given: struct { index: u32 = 0, sta
     const got = &(try there.down(Round, there.view.round, 1))[0];
     try expectBits(f64, &want.worst, &got.worst, "worst");
     for (&want.bound, &got.bound) |*a, *b| try expectBits(f64, a, b, "bound");
+    try expectBits(f32, &want.size, &got.size, "size");
 }
 
 /// A hash of every plane of the host's view, and of its round.
@@ -361,6 +363,9 @@ test "window_entries" {
 }
 test "window_system" {
     try expectSame(kernels.System, 3, .{});
+}
+test "window_weigh" {
+    try expectSame(kernels.Weigh, 3, .{});
 }
 test "window_dots" {
     try expectSame(kernels.Dots, 4 * view_file.parts, .{ .index = 3 });

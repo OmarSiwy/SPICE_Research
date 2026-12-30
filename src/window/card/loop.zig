@@ -227,6 +227,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.round.worst = @splat(0);
             loop.round.bound = @splat(@splat(std.math.inf(f64)));
             loop.round.limited = @splat(0);
+            loop.round.size = @splat(1);
         }
 
         /// The round as the host has it, down; the published points on their way up; every iterate where it stands now.
@@ -283,6 +284,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             try loop.launch(kernels.Place, groupsOf(view.rows, lanes_max), .{ .view = view.* });
             try loop.assemble();
             try loop.launch(kernels.System, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Weigh, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
             try loop.launch(kernels.Dots, parts, .{ .view = view.* });
             try loop.launch(kernels.Update, groupsOf(view.unknowns * view.lanes, 1), .{ .view = view.* });
             try loop.queue.download(f64, loop.sums[0..parts], view.sums);
@@ -405,7 +407,9 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.round.worst = @splat(0);
             try loop.queue.upload(u32, (&far.live)[0..1], (&loop.round.live)[0..1]);
             try loop.queue.upload(f64, &far.worst, &loop.round.worst);
+            try loop.queue.upload(f32, &far.size, &loop.round.size);
             try loop.launch(kernels.System, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Weigh, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
             try loop.launch(kernels.Dots, parts, .{ .view = view.* });
             try loop.launch(kernels.Update, groupsOf(view.unknowns * view.lanes, 1), .{ .view = view.* });
             try loop.queue.download(f64, loop.sums[0..parts], view.sums);
