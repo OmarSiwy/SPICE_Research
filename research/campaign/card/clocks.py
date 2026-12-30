@@ -46,7 +46,7 @@ def ran(driver, folder, name, cores, repeats, pins):
     answers = os.path.join(folder, "answers.txt")
     if os.path.exists(answers):
         os.remove(answers)
-    done = subprocess.run(["taskset", "-c", f"0-{cores - 1}", driver, made(folder, name), answers, f"workers={cores}", f"repeats={repeats}", *pins], capture_output=True, text=True)
+    done = subprocess.run(["taskset", "-c", os.environ.get("CPUS") if cores <= 4 and "CPUS" in os.environ else f"0-{cores - 1}", driver, made(folder, name), answers, f"workers={cores}", f"repeats={repeats}", *pins], capture_output=True, text=True)
     text = open(answers).read() if os.path.exists(answers) else ""
     status = re.search(r"^status (\S+)", text, re.M)
     if done.returncode or not status or status[1] != "complete":
