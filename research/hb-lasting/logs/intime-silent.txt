@@ -1,8 +1,16 @@
   22 before        nothing, now        nothing | in time,   59 periods: swings by itself by 7.0e-09 V, a kick grows 0.853 times a period LASTS
   23 before        nothing, now        nothing | in time,   60 periods: swings by itself by 3.6e-04 V, a kick grows 0.845 times a period LASTS
-  58 before        nothing, now        nothing | in time,    4 periods: swings by itself by 3.6e+00 V, a kick grows 6.552 times a period 
  136 before        nothing, now        nothing | in time,   60 periods: swings by itself by 9.0e-07 V, a kick grows 0.909 times a period LASTS
  138 before        nothing, now        nothing | in time,   60 periods: swings by itself by 3.4e-06 V, a kick grows 0.961 times a period LASTS
  143 before        nothing, now        nothing | in time,    4 periods: swings by itself by 3.2e-06 V, a kick grows 0.060 times a period LASTS
  235 before        nothing, now        nothing | in time,   60 periods: swings by itself by 4.1e-06 V, a kick grows 0.971 times a period LASTS
-7 are looked at, 1 of them do not last in time
+ 310 before        nothing, now        nothing | in time,    4 periods: swings by itself by 7.4e-12 V, a kick grows 0.979 times a period LASTS
+ 370 before        nothing, now        nothing | in time,    6 periods: swings by itself by 5.8e-08 V, a kick grows 0.007 times a period LASTS
+ 384 before        nothing, now        nothing | in time,   60 periods: swings by itself by 6.1e-07 V, a kick grows 0.679 times a period LASTS
+ 408 before        nothing, now        nothing | in time,   60 periods: swings by itself by 2.4e-06 V, a kick grows 0.996 times a period LASTS
+ 452 before        nothing, now        nothing | in time,   57 periods: swings by itself by 9.5e-10 V, a kick grows 0.726 times a period LASTS
+ 547 before        nothing, now        nothing | in time,   60 periods: swings by itself by 3.6e-02 V, a kick grows 0.980 times a period 
+ 554 before        nothing, now        nothing | in time,   60 periods: swings by itself by 6.3e-07 V, a kick grows 0.983 times a period LASTS
+ 578 before        nothing, now        nothing | in time,   60 periods: swings by itself by 8.0e-03 V, a kick grows 0.755 times a period LASTS
+ 580 before        nothing, now        nothing | in time,   60 periods: swings by itself by 4.1e-05 V, a kick grows 0.684 times a period LASTS
+15 are looked at, 1 of them do not last in time

@@ -14,6 +14,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **`.option pivtol=1e-20 reltol=1e-9`** puts a floating gate at 0.428 V for 0.273 V.
 - **A floating gate of level 1, 2, 3, 6 or 9 with an oxide, where the slow rise of the sources comes nowhere:** its charge is then summed in one leap, 4.24 V for 4.38 beside a stage without any time (`b9 o 0 v=1.65-1.65*tanh(100*(v(x)-1.2))`). The general "no DC current reaches" is said (C14).
 - **A `.hb` or `.pss` on a period that does not last, where what grows is much faster than a step and decays longer than it grows** (P25): 3 mS below zero for half a period and 1 mS above for the other, on 1 pF at 1 MHz: `vl lo 0 sin(0 1 1meg)`, `ik 0 x sin(0 1n 1meg)`, `c1 x 0 1p`, `b1 x 0 i='v(x)*1m*(-1+2*tanh(20*v(lo)))'`. A push grows by exp(1000) a period and nothing is said; on 500 pF it is told. None met among the 463 drawn answers that the check of P15 passes.
+- **A `.hb` or `.pss` on a period that does not last, where many parts leave it and no two are alike** (P25): four rings at rest with sizes of their own, twelve tanks, 120 cells. Their factors lie so close that no one of them is settled, and nothing is said; three rings are told, and any number that are alike. `python3 research/hb-lasting/price.py <program> <program> unlike=0.01 name=rings` makes 120 such rings, each of which grows 1.24 times a period.
 
 ## Ours: no answer, and said so
 

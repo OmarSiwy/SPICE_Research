@@ -1,21 +1,21 @@
 80 dividers that divide    .hb 1g 8       folded        63.7 M to      64.9, 1.019  small push of v(qbx0) against v(qx0) grows 12120 times in a period,
-80 dividers that divide    .hb 1g 8       whole       3799.4 M to    3903.6, 1.027  small push of v(qbx71) against v(qx71) grows 12733 times in a perio
+80 dividers that divide    .hb 1g 8       whole       3799.4 M to    3903.7, 1.027  small push of v(qbx71) against v(qx71) grows 12733 times in a perio
 80 dividers that divide    .pss 1g 64     folded        35.5 M to      36.3, 1.022  small push of v(qbx0) against v(qx0) grows 10562 times in a period,
 80 dividers that divide    .pss 1g 64     whole       1457.1 M to    1488.3, 1.021  small push of v(qx71) against v(qbx71) grows 10562 times in a perio
-300 stages fed back        .hb 100meg 8   folded        12.7 M to      12.9, 1.020  silent
-300 stages fed back        .hb 100meg 8   whole        432.2 M to     440.2, 1.019  silent
-300 stages fed back        .pss 100meg 64 folded        11.1 M to      11.4, 1.022  silent
-300 stages fed back        .pss 100meg 64 whole        307.5 M to     314.4, 1.023  silent
+300 stages fed back        .hb 100meg 8   folded        12.7 M to      12.9, 1.019  silent
+300 stages fed back        .hb 100meg 8   whole        432.2 M to     439.1, 1.016  silent
+300 stages fed back        .pss 100meg 64 folded        11.1 M to      11.4, 1.021  silent
+300 stages fed back        .pss 100meg 64 whole        307.5 M to     313.3, 1.019  silent
 300 steered pairs          .hb 100meg 8   folded        25.1 M to      25.6, 1.021  silent
 300 steered pairs          .hb 100meg 8   whole       1638.8 M to    1662.3, 1.014  silent
 300 steered pairs          .pss 100meg 64 folded        20.0 M to      20.5, 1.025  silent
 300 steered pairs          .pss 100meg 64 whole       1142.2 M to    1161.9, 1.017  silent
-120 rings at rest          .hb 1g 8       folded        18.8 M to      19.4, 1.027  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
-120 rings at rest          .hb 1g 8       whole        766.0 M to     787.5, 1.028  small push of v(n0x100) against v(n1x100) grows 1.243 times in a pe
-120 rings at rest          .pss 1g 64     folded        18.8 M to      19.3, 1.027  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
-120 rings at rest          .pss 1g 64     whole        707.4 M to     728.2, 1.029  small push of v(n0x100) against v(n1x100) grows 1.243 times in a pe
-1000 cells on a line       .hb 1meg 8     folded        43.5 M to      44.3, 1.018  silent
-1000 cells on a line       .hb 1meg 8     whole        548.8 M to     554.7, 1.011  silent
-1000 cells on a line       .pss 1meg 64   folded        42.5 M to      43.5, 1.023  silent
-1000 cells on a line       .pss 1meg 64   whole        796.1 M to     801.2, 1.006  silent
-1.029 at most
+120 rings at rest          .hb 1g 8       folded        18.8 M to      19.3, 1.025  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
+120 rings at rest          .hb 1g 8       whole        766.0 M to     784.4, 1.024  small push of v(n0x100) against v(n1x100) grows 1.243 times in a pe
+120 rings at rest          .pss 1g 64     folded        18.8 M to      19.2, 1.024  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
+120 rings at rest          .pss 1g 64     whole        707.4 M to     725.1, 1.025  small push of v(n0x100) against v(n1x100) grows 1.243 times in a pe
+1000 cells on a line       .hb 1meg 8     folded        43.5 M to      44.1, 1.013  silent
+1000 cells on a line       .hb 1meg 8     whole        548.8 M to     553.8, 1.009  silent
+1000 cells on a line       .pss 1meg 64   folded        42.5 M to      43.1, 1.014  silent
+1000 cells on a line       .pss 1meg 64   whole        796.1 M to     800.3, 1.005  silent
+1.027 at most

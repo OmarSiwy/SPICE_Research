@@ -1,9 +1,8 @@
 //! Whether a period that solves its equations is one that a circuit keeps: `G` and `C` along it in; what a small push grows by in a period and the nodes
-//! that it moves, or nothing, out. A push goes by the trapezoid from point to point, `x = (G + w C)^-1 b` and `b' = (w + w') C x - b`, where `b` is
-//! `w q + q'` of the point before. A round is a product with the period's map, and Arnoldi finds the map's largest value from a few. The trapezoid
-//! shrinks what shrinks and grows what grows at any step, so a few points of the period serve; but it makes little of a rate far over a step's. So
-//! the push found goes round once more, its rate `s` is read at every point, and `ln |(w' + s) / (w - s)|` gives way to `s h`. Nothing is sent through a
-//! circuit that leaves a push no way back (`oneway.zig`), and the equal parts of a folded one are pushed apart too (`core.quotient.nest`).
+//! that it moves out. A push goes by the trapezoid from point to point, `x = (G + w C)^-1 b` and `b' = (w + w') C x - b`, where `b` is `w q + q'` of the point
+//! before. A round is a product with the period's map, whose largest value Arnoldi finds from a few. The trapezoid shrinks what shrinks and grows what grows at
+//! any step, so a few points serve; but it makes little of a rate far over a step's. So the push found goes round once more, its rate `s` is read at every
+//! point, and `ln |(w' + s) / (w - s)|` gives way to `s h`. The equal parts of a folded circuit are pushed apart too (`core.quotient.nest`).
 //! Cites: Aprille and Trick, Proc. IEEE 60(1), 1972 (the period's map); Saad, Numerical Methods for Large Eigenvalue Problems, 2nd ed., 6.2; docs/DECISIONS.md P25.
 //!
 //! Contents:
@@ -36,7 +35,7 @@ const told = 1e-3;
 const looked = 2e-6;
 
 /// The fewest points that a push goes through where there are as many samples.
-const points_min = 13;
+const points_min = 11;
 
 /// The most products from one start: circuits of 2 to 450 unknowns took 1 to 8.
 const products_max = 16;
@@ -63,7 +62,7 @@ const Walk = struct {
     farads: []f64,
     /// The rows whose `b` the next point hangs on.
     kept: []bool,
-    /// The solutions, point by point, and a point's charges; a real part and an imaginary one.
+    /// The solutions, point by point, of an imaginary part the last point's alone, and a point's charges.
     sides: [2][]f64,
     charges: [2][]f64,
     /// What the rates add to the logarithm of a round, and whether the trapezoid turned the push over an odd number of times.
@@ -83,7 +82,7 @@ const Walk = struct {
         for (walk.points, 0..) |*factors, point| {
             const weight, const following = .{ walk.weightOf(point), walk.weightOf(point + 1) };
             for (pushes, walk.sides[0..pushes.len], walk.charges[0..pushes.len]) |push, side, charge| {
-                const x = side[point * n ..][0..n];
+                const x = side[if (side.len > n) point * n else 0..][0..n];
                 @memcpy(x, push);
                 linear.sparse_lu.solveLane(.direct, factors, 0, x);
                 @memset(charge, 0);
@@ -105,7 +104,7 @@ const Walk = struct {
         for (walk.kept, 0..) |holds, row| if (holds) {
             var x: f64, var q: f64, var product: f64 = .{ 0, 0, 0 };
             for (pushes, walk.sides[0..pushes.len], walk.charges[0..pushes.len]) |push, side, charge| {
-                const own = side[point * walk.kept.len + row];
+                const own = side[if (side.len > walk.kept.len) point * walk.kept.len + row else row];
                 x += own * own;
                 q += charge[row] * charge[row];
                 product += charge[row] * (weight * charge[row] - push[row]);
@@ -221,9 +220,8 @@ const Walk = struct {
 /// system, the linear solver's symbolic part, the accuracy options, the pool, the width and the site. Errors: `OutOfMemory`.
 pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: bool) Allocator.Error!registry.analysis.Push {
     const system = context.system;
-    const site = context.site;
-    const looking = probe.begin(site.io, site.ledger);
-    defer probe.end(looking, site.io, site.ledger, site.worker, site.query, .solve, period.samples);
+    const looking = probe.begin(context.site.io, context.site.ledger);
+    defer probe.end(looking, context.site.io, context.site.ledger, context.site.worker, context.site.query, .solve, period.samples);
     var rooms: [5]std.heap.BufferFirstAllocator = undefined;
     var room = gpa;
     for (rooms[0..period.free.len], period.free) |*own, plane| {
@@ -231,16 +229,17 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
         room = own.allocator();
     }
     const n: usize, const slots, const pattern = .{ system.unknown_count, system.capacitance_slots.len, system.conductance.pattern };
+    if (period.samples == 0) return .{};
     const stride = @divCeil(period.samples, @max(period.points, points_min));
     const count = @divCeil(period.samples, stride);
-    assert(period.samples > 0);
+    assert(count <= period.samples and count * stride >= period.samples);
     const kept = try room.alloc(bool, n);
     defer room.free(kept);
     const sizes = try room.alloc(u32, n);
     defer room.free(sizes);
     const farads = try room.alloc(f64, slots * count);
     defer room.free(farads);
-    const all = try room.alloc(f64, pattern.slotCount() + slots + n * (2 * count + products_max + 5));
+    const all = try room.alloc(f64, pattern.slotCount() + slots + n * (count + products_max + 6));
     defer room.free(all);
     var rest = all;
     // The mean of the points first, then the matrix of one after the other.
@@ -248,7 +247,11 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
     const pushes = [2][]f64{ take(&rest, n), take(&rest, n) };
     const points = try room.alloc(linear.sparse_lu.Numeric, count);
     defer room.free(points);
-    var walk: Walk = .{ .period = period, .stride = stride, .pattern = system.capacitance.pattern, .points = points, .farads = farads, .kept = kept, .sides = .{ take(&rest, n * count), take(&rest, n * count) }, .charges = .{ take(&rest, n), take(&rest, n) } };
+    // One piece for the factors, however many points there are.
+    const symbolic = context.linear.member.sparse_lu.symbolic;
+    const shelf = try room.alloc(f64, count * (symbolic.lower_steps.len + symbolic.upper_steps.len + 2 * n + 16));
+    defer room.free(shelf);
+    var walk: Walk = .{ .period = period, .stride = stride, .pattern = system.capacitance.pattern, .points = points, .farads = farads, .kept = kept, .sides = .{ take(&rest, n * count), take(&rest, n) }, .charges = .{ take(&rest, n), take(&rest, n) } };
 
     const share = 1 / @as(f64, @floatFromInt(count));
     var largest: f64 = 0;
@@ -281,19 +284,21 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
     var push: registry.analysis.Push = .{};
     while (push.growth == 0 and resting < most) {
         var made: usize = 0;
-        defer for (points[0..made]) |*factors| factors.deinit(room);
+        var pieces: std.heap.BufferFirstAllocator = .init(std.mem.sliceAsBytes(shelf), room);
+        defer for (points[0..made]) |*factors| factors.deinit(pieces.allocator());
         for (points, 0..) |*factors, point| {
-            factors.* = try .init(room, 1);
+            factors.* = try .init(pieces.allocator(), 1);
+            factors.is_tiled = false;
             made += 1;
             for (matrix, 0..) |*value, entry| value.* = at(period.conductance, entry, point * stride);
             for (system.capacitance_slots, farads[point * slots ..][0..slots]) |slot, held| matrix[slot] += (walk.weightOf(point) - period.held) * held;
-            // Held by an entry on the diagonal beside which the others are none. One without a diagonal is a source's current, or its node.
+            // Held by an entry on the diagonal beside which the others are none; a source's current has none.
             for (sizes, 0..) |size, unknown| if (size <= resting) for (pattern.column_starts[unknown]..pattern.column_starts[unknown + 1]) |entry| {
                 if (pattern.row_of[entry].index() == unknown) matrix[entry] += stiff * largest;
             };
             // On the pivots that the first point chose, where they hold.
-            const ordered = if (point == 0) context.linear.member.sparse_lu.symbolic else points[0].structure().?;
-            _ = try linear.sparse_lu.factor(ordered, factors, matrix, .of(context.accuracy), room, context.pool, context.width);
+            const ordered = if (point == 0) symbolic else points[0].structure().?;
+            _ = try linear.sparse_lu.factor(ordered, factors, matrix, .of(context.accuracy), pieces.allocator(), context.pool, context.width);
             if (factors.singular[0]) return .{};
         }
         keep(system, kept);
@@ -302,7 +307,6 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
         push.apart = resting > 0;
         var next = most;
         for (sizes) |size| next = if (size > resting) @min(next, size) else next;
-        // With the largest class at rest too nothing is left to move.
         resting = next;
     }
     push.partly = push.growth == 0 and context.circuit.copies != null and !nests;

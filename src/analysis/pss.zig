@@ -14,9 +14,8 @@
 //! Shooting's start is the row's operating point or given unknowns;
 //! harmonic balance starts a driven circuit at that point in every sample
 //! and an oscillator at one period of the flow from it. Each lane is
-//! decided on its own, so its bytes are its run alone. A period found is
-//! told where its own run in time does not keep it (harmonic balance, P15)
-//! and where a small push of it grows (both, `periodic.lasting`, P25).
+//! decided on its own, so its bytes are its run alone. A period is told where
+//! its run in time (P15) or a small push (P25) leaves it.
 //! Cites: circuit-sim-by-hand `analyses/07-harmonic-balance.md` and
 //! `08-shooting-pss-and-oscillators.md`; build brief 3 (the incumbent's
 //! "shooting or harmonic balance for periodic steady state") and decision
@@ -376,7 +375,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     if (outcome.strayed.len != 0) for (lanes.rows, settled, 0..) |session_row, runs, lane| {
         const row = table[lanes.parameterRow(lane)];
         if (runs == 0 or runs == std.math.maxInt(u16) or !row.checked) continue;
-        outcome.strayed[session_row.index()] = .{ .push = try flow.growing(gpa, context, lane, periods[lane], @intFromFloat(totals[lane]), row.oscillator != null) };
+        outcome.strayed[session_row.index()] = .{ .push = try flow.growing(gpa, context, lane, periods[lane], runs, row.oscillator != null) };
     };
     const moving = probe.begin(site.io, site.ledger);
     for (starts, last) |*value, change| value.* += change;

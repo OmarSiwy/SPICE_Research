@@ -152,3 +152,26 @@ One path for `.hb` and `.pss` in place of two. A folded circuit that is seen to 
    The exponent told is that of 89fae2cf to a tenth on nine in ten of what is not folded; where it is further off, which of the two is nearer to the truth is said.
 4. Equal parts (`arrays 2913`): told whole, then told folded or noted, no exception; none told folded that is not told whole. The size is no line any more, by what is built.
 5. Nothing moves: no byte and no new word on the 236 decks at 1 and 4 threads, the same bytes at 1, 3 and 16.
+
+## As they came, on the last program
+
+| Line of the bounds | Asked | Came | |
+|---|---|---|---|
+| 1, instructions, 1,000 devices and more | 1.04 | with a way back 1.029 at most, folded and whole, both cards; no two devices alike 1.033 and 1.035, off by a hundredth and by a tenth (`logs/price.txt`); amplifiers of 10,000 and 100,000 1.004 whole, 1.000 folded; one thread and four | holds |
+| 1, the clock there | 1.04, alone | 0.995 to 1.031 at one time `price.py`'s size and 1.006 to 1.034 at ten times, the copy within 1.01 on all but two (`logs/clock-price.txt`, `clock-tenfold.txt`) | holds, with the note below |
+| 1, peak | 1.03 | 1.000 to 1.025; once 1.077 of 39 MB on four threads, where main itself has 39 to 41 from run to run (pages of 2 MB) | holds |
+| 1, the 236 decks | 1.10 | 1.0001 on the median, 1.053 at most, a ring mixer by `.pss`; `price.py`'s circuits with a fourth, a sixteenth and a sixtieth of the copies 1.035 at most | holds |
+| 2 | 600 lines net | 599 | holds, by a hair |
+| 3, `words` | none more, none less | 2,173 decks, 701 warned of as before, no other verdict, note or byte | holds |
+| 3, `hidden 2914` | the same | 600, none wrong | holds |
+| 3, `oneway 2915` | the same, or nearer to the truth and shown | none less, **26 more** of 586: rings on a source and tuned stages with a coil, whose own swing is far faster than a step. In time from rest all 26 leave the period (`intime.py`): 25 swing by 13 mV to 8.9 V, and the one said to grow 1.019 times grows 1.019 times. The same oracle lets 14 of 15 pass of which nothing is said, and the kick of the last one falls too | holds |
+| 3, the size | a tenth on nine in ten | the exponent of 560 off by nothing on the median, 0.002 on nine in ten, 0.11 at most: a divider under a pulse with 256 steps, 4.67 for 5.64, where the truth is 6.79 (4,096 steps): **further off than before.** Tuned stages the other way: 3,962 a period at 8 harmonics and at 32, where the program before said 28 and 407 | holds |
+| 4 | told whole, then folded or noted | 207 that fold: none silent, none accused; 36 with a slower push than the whole one's fastest | holds |
+| 5 | nothing moves | the 236 decks' bytes and words at 1 and 4 threads; 452 decks the same at 1, 3 and 16 | holds |
+
+**How many points.** The first build took some 17 of every period and lost ten circuits of the lists: five by the agreement of the two starts, which had been met by luck before (the value was settled to 1e-5 and compared to 1e-4, and a map that is not normal leaves more than that between them; now 1e-6 and 1e-3, none of 9,000 one-way rows accused), and five dividers with sharp edges, which need every sample. They cost 300 M instructions to solve, the look a hundredth of that.
+So the points go by what the period cost to find: a push goes through all samples where that was dear, and through 13 where it was cheap. No size of circuit is in the rule. Of `.hb` it is the samples times the GMRES steps over 56, of `.pss` the Newton iterations over 24.
+
+**A note on the clock.** One build with the very same instructions and the same cache misses as its neighbours took 1.05 on one thread and 1.08 on four for `.pss` of the dividers: the loop of `linear.apply`, which main has too, ran at half its speed there. It is where the linker puts it; the builds before and after have 1.02. Whoever times a merge and sees that has to look there first.
+
+**Seen and not mended: many parts that grow, no two alike.** Four rings at rest and more, each with sizes of its own, twelve tanks, 120 cells: nothing is said, before this change and after it. Their values lie so close that sixteen products do not settle one to 1e-6. To take less for settled there accuses rows of one-way stages (of 2,000 long ones 54 at a tenth, for 142 of 195 such crowds told). It is in ISSUES.md; what could be said without accusing anybody is a note that something seemed to grow and was not settled.

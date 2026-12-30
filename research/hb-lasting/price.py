@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""The price of the check of P25 on the whole command: python3 price.py <the program before> <the program now> [part of a name]; timed.sh python3 price.py <before> <now> clock
+"""The price of the check of P25 on the whole command: python3 price.py <the program before> <the program now> [clock] [copies=<times>] [unlike=<spread>] [name=<part of a name>]
 Circuits of a thousand devices and more that leave a push a way back, folded and whole, by both cards: instructions on one thread, before and now, and what is said. `clock.py` has
-those that leave none. With `clock` the least time of nine turns and the peak, on one thread and on four, beside a second copy of the program before. Needs perf."""
+those that leave none. With `clock`, under timed.sh, the least time of nine turns (four of the large) and the peak, on one thread and on four, beside a second copy of the program before.
+`copies=10` has ten times as many of each part, `copies=0.1` a tenth; with `unlike=0.1` each device has a size of its own, off by a tenth on the average. Needs perf."""
 import os
+import random
 import re
 import subprocess
 import sys
@@ -14,13 +16,17 @@ sys.path.insert(0, HERE)
 import judge  # noqa: E402
 from judge import MOS, inverter  # noqa: E402
 
+OPTIONS = dict(word.split("=", 1) for word in sys.argv[3:] if "=" in word)
+
 
 def copies(text, count, shared):
     """`count` copies of the elements of `text`, whose nodes but those of `shared` are each copy's own."""
-    out = []
-    for k in range(count):
+    out, dice, spread = [], random.Random(1), float(OPTIONS.get("unlike", 0))
+    # The value of a resistor, a capacitor and a transistor's width.
+    sized = lambda line: re.sub(r"(?<=w=)[\d.]+(?=u)|(?<= )[\d.]+(?=[a-z]*$)", lambda found: f"{float(found[0]) * dice.gauss(1, spread):.6g}", line, count=1) if spread and line[0] in "mrc" else line
+    for k in range(max(int(count * float(OPTIONS.get("copies", 1))), 1)):
         for line in filter(None, text.split("\n")):
-            words = line.split()
+            words = sized(line).split()
             nodes = {"m": 4, "q": 3, "b": 2, "g": 4}.get(words[0][0], 2)
             out.append(" ".join([f"{words[0]}x{k}"] + [node if node in shared else f"{node}x{k}" for node in words[1:1 + nodes]] + [re.sub(r"v\((\w+)\)", lambda m: m[0] if m[1] in shared else f"v({m[1]}x{k})", word) for word in words[1 + nodes:]]))
     return "\n".join(out) + "\n"
@@ -52,7 +58,7 @@ def clock(before, now):
                     file.write(f"t\n{deck}{option}{card}\n.end\n")
                 for threads in (1, 4):
                     least, peak = dict.fromkeys(programs, 1e99), {}
-                    for turn in range(9):
+                    for turn in range(9 if float(OPTIONS.get("copies", 1)) < 5 else 4):
                         for own in list(programs)[:: 1 if turn % 2 else -1]:
                             began = time.perf_counter()
                             run = subprocess.Popen([programs[own], f"{folder}/d.cir", f"out={folder}/o.raw", "format=raw", f"threads={threads}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -62,12 +68,12 @@ def clock(before, now):
 
 
 if __name__ == "__main__":
-    if sys.argv[3:] == ["clock"]:
-        sys.exit(clock(*sys.argv[1:3]))
-    before, now, part = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else ""
+    before, now = sys.argv[1:3]
+    if "clock" in sys.argv:
+        sys.exit(clock(before, now))
     worst = 0
     for name, deck, tone in every():
-        if part not in name:
+        if OPTIONS.get("name", "") not in name:
             continue
         for card in (f".hb {tone} 8", f".pss {tone} 64"):
             for option in ("", ".options fold=0\n"):

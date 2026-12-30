@@ -240,14 +240,13 @@ pub fn Balance(comptime T: type) type {
         /// (`lasting.zig`). It is worked out in the place of what the devices staged: nothing but `solution` may follow. Errors: `OutOfMemory`.
         pub fn growing(balance: *Self, gpa: Allocator, context: anytype, found: Result) Allocator.Error!registry.analysis.Push {
             const samples: usize = balance.sample_count;
-            const planes = &balance.planes;
             return lasting.growing(gpa, context, .{
                 .samples = samples,
                 .points = samples * found.krylov / 56,
                 .steps = samples,
                 .per_second = @as(f64, @floatFromInt(samples)) / found.period,
-                .conductance = .{ .values = planes.jacobian, .entry_stride = samples, .sample_stride = 1 },
-                .capacitance = .{ .values = planes.capacitance, .entry_stride = samples, .sample_stride = 1 },
+                .conductance = .{ .values = balance.planes.jacobian, .entry_stride = samples, .sample_stride = 1 },
+                .capacitance = .{ .values = balance.planes.capacitance, .entry_stride = samples, .sample_stride = 1 },
                 .free = &.{ balance.stage.limited, balance.stage.cells },
             }, balance.autonomous);
         }

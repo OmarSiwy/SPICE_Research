@@ -1,8 +1,7 @@
 //! Whether a push of a circuit has a way back to where it began: its mean `G` and `C` over a period in, yes or no out. Where it has none, a period lasts and
-//! nobody need send a push through it (`lasting.zig`). Two nodes that hear each other alike, by a conductance or a capacitance between them, are one mesh, and
-//! a mesh of such alone gives no energy. A node that hears another which does not hear it is a transistor's drain, its source on a rail: one way, from mesh to
-//! mesh. Where these ways go round nowhere, a push runs downhill; the transistor's own capacitance from drain to gate is no round, for to its gate it is
-//! what a conductance and a capacitance above zero are (Miller). All else may go round, so a yes is no verdict, only a reason to look.
+//! nobody need send a push through it (`lasting.zig`). Nodes that hear each other alike, by a conductance or a capacitance, are one mesh, and that gives no energy.
+//! One that hears another which does not hear it is a transistor's drain, its source on a rail: a way from mesh to mesh. Where the ways go round nowhere, a push
+//! runs downhill; the transistor's own capacitance is to its gate what a conductance and a capacitance above zero are (Miller). All else is a reason to look.
 //! Cites: Miller, Scientific Papers of the Bureau of Standards 15, 1920 (the input admittance of a stage); docs/DECISIONS.md P25.
 //!
 //! Contents:
@@ -49,7 +48,7 @@ pub fn returns(gpa: Allocator, system: anytype, mean: [2][]const f64) Allocator.
     // What is left of each node's own conductance and capacitance for ground.
     const to_ground = try memory.alloc([2]f64, n);
     for (to_ground, 0..) |*left, column| left.* = if (find(pattern, column, column)) |slot| .{ conductance[slot], charge[slot] } else .{ 0, 0 };
-    var ways: [2]std.ArrayList(UnknownId) = .{ .empty, .empty };
+    var ways: [2]std.ArrayList(UnknownId) = .{ try .initCapacity(memory, conductance.len), try .initCapacity(memory, conductance.len) };
     for (0..n) |column| {
         if (still[column]) continue;
         for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
@@ -69,8 +68,8 @@ pub fn returns(gpa: Allocator, system: anytype, mean: [2][]const f64) Allocator.
             } else if (heard[0] == 0 or heard[1] == 0) {
                 if (isAlike(heard)) return true; // a capacitance that is no transistor's, and not the same both ways
                 const from, const into = if (heard[0] != 0) .{ column, row } else .{ row, column };
-                try ways[0].append(memory, .from(@intCast(into)));
-                try ways[1].append(memory, .from(@intCast(from)));
+                ways[0].appendAssumeCapacity(.from(@intCast(into)));
+                ways[1].appendAssumeCapacity(.from(@intCast(from)));
             } else return true;
         }
     }
