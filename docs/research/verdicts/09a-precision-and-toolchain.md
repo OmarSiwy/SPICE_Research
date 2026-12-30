@@ -62,6 +62,8 @@ The better form today may be on the host: a confirming pass that evaluates value
 
 ### ES-DS Pairs of f32 for f64 values: OPEN: re-judge (FP64-poor cards only)
 
+**2026-12-30, bounded again, no code.** On an RTX 3070 the transistors in f64 are 17.5 of the 47.7 s of `layout_rw`, at 17 ns each (measured, 25 December); FinFETs should take some 40 (estimated from their operations). At 2.6 to 10 times on that work a run would lose at most 11 to 16 s, a third; an H100 nothing. Before a kernel: ES-H1 at 45 and 47 bits on today's nine kinds and on FinFETs, by pairs against a careful run; and what takes the oracle's place, for the card's bits would no longer be the host's. After the rest of `card-more`, if at all (the lead).
+
 **Settled 2026-12-22 (check): `closed: argued`.** Lanes disagreed (solve: closed: measured). Closed by counting operations and bits, never by running a kernel.
 
 **What it is.** Carry each f64 value as a pair of f32: the value and what rounding lost. With a fused multiply-add a product takes 9 operations, a sum 20, a divide 18 to 31.

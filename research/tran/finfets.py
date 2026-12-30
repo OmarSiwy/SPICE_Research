@@ -21,11 +21,13 @@ for deck in sys.argv[3:]:
             line = f"card {w[1]} bsimcmg {w[3]} geometry  parameters " + re.sub(r"\bnfin=\S+", f"nfin={float(fins)}", words[sign])
         elif w[0] == "m":
             line = " ".join(["x", w[1], *(w[6:7] or ["1"]), *w[2:6], "0"])
+        elif w[0] == "x":
+            line = " ".join([*w[:7], "0"])
         elif w[0] == "vdc":
             line = f"vdc {w[1]} {w[2]} {float(w[3]) * scale!r}"
         elif w[0] == "vpulse":
             line = " ".join([*w[:3], *(repr(float(v) * scale) for v in w[3:5]), *w[5:]])
-        elif w[0] == "nodeset":
+        elif w[0] in ("nodeset", "start"):
             line = f"{w[0]} {w[1]} {float(w[2]) * scale!r}"
         elif w[0] == "tran":
             line = f"tran {float(w[1]) / 2!r} {w[2]}"

@@ -20,6 +20,7 @@ const frontend = @import("frontend");
 const plan = @import("plan");
 const run = @import("run");
 const tran = @import("analyses").Module(.tran);
+const windowed = @import("window");
 const certify = @import("fixtures/time_window.zig").certify;
 
 const cards = @embedFile("fixtures/frontend/asap7_rvt.pm");
@@ -99,15 +100,67 @@ fn heated(arena: Allocator, warm: bool) ![]const u8 {
     return std.mem.replaceOwned(u8, arena, cards, "shmod   = 0", "shmod   = 1");
 }
 
-/// The one query of `session`, a transient by `params`, run on `workers` with the transistors evaluated as `bypass` says.
-fn asked(arena: Allocator, session: run.Session, params: tran.Params, bypass: plan.Bypass, workers: u32) !run.Report {
+/// `stages` inverters in a row behind a pulse, `side` transistors side by side for each of theirs, over 300 ps.
+fn chainOf(arena: Allocator, stages: usize, side: u32) ![]const u8 {
+    var text: std.ArrayList(u8) = .empty;
+    try text.print(arena, "chain\n{s}vdd vdd 0 0.7\nvin s0 0 pulse(0 0.7 20p 10p 10p 120p 300p)\n", .{cards});
+    for (0..stages) |k| try text.print(arena, "mp{d} s{d} s{d} vdd vdd pmos_rvt l=20n nfin=3 m={d}\nmn{d} s{d} s{d} 0 0 nmos_rvt l=20n nfin=3 m={d}\nc{d} s{d} 0 0.5f\n", .{ k, k + 1, k, side, k, k + 1, k, side, k, k + 1 });
+    try text.appendSlice(arena, ".tran 5p 300p\n.end\n");
+    return text.items;
+}
+
+/// A word of four cells of six transistors, written as 0101 and then as 1010 through its bit lines, over 300 ps; its cells hold the other word at first.
+fn memoryOf(arena: Allocator) ![]const u8 {
+    var text: std.ArrayList(u8) = .empty;
+    try text.print(arena, "memory\n{s}vdd vdd 0 0.7\nvw w 0 pulse(0 0.7 20p 10p 10p 60p 140p)\n", .{cards});
+    for (0..4) |k| {
+        // A bit line and its other half change sides between the two words.
+        const first: f64 = if (k % 2 == 0) 0 else 0.7;
+        const second = 0.7 - first;
+        try text.print(arena, "vb{d} b{d} 0 pulse({d} {d} 110p 10p 10p 1n 2n)\nvn{d} n{d} 0 pulse({d} {d} 110p 10p 10p 1n 2n)\n", .{ k, k, first, second, k, k, second, first });
+        for ([_][2]u8{ .{ 'q', 'z' }, .{ 'z', 'q' } }, [_]u8{ 'b', 'n' }) |sides, line| try text.print(arena,
+            \\mp{0c}{2d} {0c}{2d} {1c}{2d} vdd vdd pmos_rvt l=20n nfin=1
+            \\mn{0c}{2d} {0c}{2d} {1c}{2d} 0 0 nmos_rvt l=20n nfin=2
+            \\ma{0c}{2d} {0c}{2d} w {3c}{2d} 0 nmos_rvt l=20n nfin=3
+            \\c{0c}{2d} {0c}{2d} 0 0.2f
+            \\
+        , .{ sides[0], sides[1], k, line });
+        try text.print(arena, ".ic v(q{d})={d} v(z{d})={d}\n", .{ k, second, k, first });
+    }
+    try text.appendSlice(arena, ".tran 5p 300p\n.end\n");
+    return text.items;
+}
+
+/// Two inverters that hold each other, thrown over by a gate on either side, one after the other, over 300 ps.
+fn latchOf(arena: Allocator) ![]const u8 {
+    return try std.fmt.allocPrint(arena, "latch\n{s}{s}", .{ cards,
+        \\vdd vdd 0 0.7
+        \\vs s 0 pulse(0 0.7 30p 10p 10p 30p 1n)
+        \\vr r 0 pulse(0 0.7 160p 10p 10p 30p 1n)
+        \\mp1 q z vdd vdd pmos_rvt l=20n nfin=2
+        \\mn1 q z 0 0 nmos_rvt l=20n nfin=2
+        \\mp2 z q vdd vdd pmos_rvt l=20n nfin=2
+        \\mn2 z q 0 0 nmos_rvt l=20n nfin=2
+        \\ms z s 0 0 nmos_rvt l=20n nfin=6
+        \\mr q r 0 0 nmos_rvt l=20n nfin=6
+        \\c1 q 0 0.5f
+        \\c2 z 0 0.5f
+        \\.ic v(q)=0 v(z)=0.7
+        \\.tran 5p 300p
+        \\.end
+        \\
+    });
+}
+
+/// The one query of `session`, a transient by `params`, run on `workers` with the choices of `overrides` made.
+fn asked(arena: Allocator, session: run.Session, params: tran.Params, overrides: plan.Overrides, workers: u32) !run.Report {
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, workers);
     defer pool.deinit(gpa);
     var own = session;
     own.folds = false;
     own.parameters.tran = &.{params};
-    own.overrides = .{ .window = 1, .bypass = bypass };
+    own.overrides = overrides;
     const report = try run.run(gpa, arena, testing.io, &pool, null, own);
     try testing.expectEqual(.complete, report.statuses[0]);
     return report;
@@ -339,6 +392,56 @@ test "a chain of four inverters switches when ngspice's does" {
     }
 }
 
+test "many steps of FinFETs at once are the steps of one at a time, on a card too, where a latch and a memory switch" {
+    // Oracle: the host's loop, which publishes the point after Newton's last update as a window does: the same points in time, and every column within a hundredth of reltol. BSIM-CMG bounds a
+    // step by the charge at each of its four nodes, of all devices side by side (`osditrunc.c`): by BSIM4's rule, three nodes and one device of the four, steps would come out longer. It has no
+    // limiter: without the bound on an iteration's move the host's window rejected 6 steps of 100 and the card's 28 of 183. A latch that is thrown over twice and a word written over twice have two
+    // states, by hand, to be found again. On a card that opens, the bytes of its kernels here.
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    const decks = [_][]const u8{ try chainOf(memory, 8, 1), try chainOf(memory, 8, 4), try latchOf(memory), try memoryOf(memory) };
+    // Where each has a node high and where low at the end, and one that was high in between.
+    const ends = [_]?[3][]const u8{ null, null, .{ "v(z)", "v(q)", "v(q)" }, .{ "v(q0)", "v(q1)", "v(z0)" } };
+    for (decks, ends) |text, states| {
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var notes: frontend.Notes = .init(gpa);
+        defer notes.deinit();
+        var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+        defer deck.deinit();
+        var job = try deck.build(gpa, &pool, &notes, &machine, .{});
+        defer job.deinit();
+        var params = job.session.parameters.tran[0];
+        params.published = .updated;
+        const want = try asked(memory, job.session, params, .{ .window = 1, .bypass = .none }, 1);
+        const wave = want.results[0];
+        try testing.expect(wave.npoints > 50);
+        if (states) |names| {
+            try testing.expect((try at(wave, wave.npoints - 1, names[0]))[0] > 0.65);
+            try testing.expect((try at(wave, wave.npoints - 1, names[1]))[0] < 0.05);
+            try testing.expect(for (0..wave.npoints) |point| {
+                if ((try at(wave, point, names[2]))[0] > 0.65) break true;
+            } else false);
+        }
+        for ([_]bool{ false, true }) |on_card| {
+            windowed.card_on_host = if (on_card) std.math.maxInt(u32) else null;
+            defer windowed.card_on_host = null;
+            const got = try asked(memory, job.session, params, .{ .linear = .held_factor, .window = 12, .bypass = .none }, 1);
+            try testing.expectEqual(want.steps[0].accepted, got.steps[0].accepted);
+            try testing.expectEqual(want.steps[0].rejected, got.steps[0].rejected);
+            for (wave.data, got.results[0].data, 0..) |a, b, index| {
+                if (index % wave.varnames.len == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, 1e-5);
+            }
+            if (!on_card or !exec.capability(.cuda).available()) continue;
+            const there = try asked(memory, job.session, params, .{ .linear = .held_factor, .evaluate = .cuda }, 1);
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.results[0].data), std.mem.sliceAsBytes(there.results[0].data));
+        }
+    }
+}
+
 test "a chain's transistors sleep, its steps stay and its error is inside the accuracy rule, on any workers" {
     // Oracle: the loop that evaluates every transistor and publishes the same point, for its steps; the grid solved again to
     // convergence, against the larger of ngspice's own distance on it and 1 uV; one worker's bytes.
@@ -347,15 +450,11 @@ test "a chain's transistors sleep, its steps stay and its error is inside the ac
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const stages = 12;
-    var text: std.ArrayList(u8) = .empty;
-    try text.print(arena.allocator(), "chain\n{s}vdd vdd 0 0.7\nvin s0 0 pulse(0 0.7 20p 10p 10p 120p 300p)\n", .{cards});
-    for (0..stages) |k| try text.print(arena.allocator(), "mp{d} s{d} s{d} vdd vdd pmos_rvt l=20n nfin=3\nmn{d} s{d} s{d} 0 0 nmos_rvt l=20n nfin=3\nc{d} s{d} 0 0.5f\n", .{ k, k + 1, k, k, k + 1, k, k, k + 1 });
-    try text.appendSlice(arena.allocator(), ".tran 5p 300p\n.end\n");
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
     var notes: frontend.Notes = .init(gpa);
     defer notes.deinit();
-    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text.items);
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", try chainOf(arena.allocator(), stages, 1));
     defer deck.deinit();
     var job = try deck.build(gpa, &pool, &notes, &machine, .{});
     defer job.deinit();
@@ -364,9 +463,9 @@ test "a chain's transistors sleep, its steps stay and its error is inside the ac
     updated.published = .updated;
     var linearised = params;
     linearised.published = .linearised;
-    const loop = try asked(arena.allocator(), job.session, updated, .none, 1);
-    const ngspice = try asked(arena.allocator(), job.session, linearised, .none, 1);
-    const replay = try asked(arena.allocator(), job.session, params, .budget, 1);
+    const loop = try asked(arena.allocator(), job.session, updated, .{ .window = 1, .bypass = .none }, 1);
+    const ngspice = try asked(arena.allocator(), job.session, linearised, .{ .window = 1, .bypass = .none }, 1);
+    const replay = try asked(arena.allocator(), job.session, params, .{ .window = 1, .bypass = .budget }, 1);
     try testing.expectEqual(plan.Bypass.budget, replay.plans[0].?.what.bypass);
     try testing.expectEqual(loop.steps[0].accepted, replay.steps[0].accepted);
     try testing.expectEqual(loop.steps[0].rejected, replay.steps[0].rejected);
@@ -375,7 +474,7 @@ test "a chain's transistors sleep, its steps stay and its error is inside the ac
     const own = try certify(gpa, testing.io, &job.built.circuit, params, ngspice.results[0].data, .distance_only);
     const added = try certify(gpa, testing.io, &job.built.circuit, params, replay.results[0].data, .distance_only);
     try testing.expect(added.added <= @max(own.added, 1e-6));
-    const many = try asked(arena.allocator(), job.session, params, .budget, 3);
+    const many = try asked(arena.allocator(), job.session, params, .{ .window = 1, .bypass = .budget }, 3);
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(replay.results[0].data), std.mem.sliceAsBytes(many.results[0].data));
 }
 
