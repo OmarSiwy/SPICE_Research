@@ -22,7 +22,6 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| fault, mended: one step that is no number made a card publish every step of its window unsolved | a source that strikes with 1e200 V after 0.8 ns: 1.9 V off before the strike, and `complete`; now lost alone, on the RTX 3070 too. Four real circuits: the same bytes, the same time | TW12 |
 | in: a sleeping transistor's iterate and previous point are read from the unknowns (RB13) | `layout_rw`, eight workers: 39 GB fewer from memory by function, 664 to 625; instructions 0.95 to 1.002; the same bytes; missed its line of 30 GB by the sums of two runs with 29.2 | [tran-bytes](../../research/tran-bytes/KILL.md) |
 | in: the linear elements' values laid in the order the assembly reads them (GA5) | 48 GB fewer by function, 625 to 577; the sums of six short turns say 4.4 GB more of 117, the solver's bytes move by more than that | [tran-bytes](../../research/tran-bytes/KILL.md) |
 | out: the awake evaluated in the block that tested them | 1,224 GB for 1,220 on `layout_rw` at eight workers; 22 MB a system fewer where four cores share one L3 | [tran-bytes](../../research/tran-bytes/KILL.md) |
