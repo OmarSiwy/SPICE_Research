@@ -32,6 +32,12 @@ The day in one table, this machine, `fold=0`: 4,000 FinFETs 1.71 to 0.22 s on on
 2. `tran-bytes`: a large layout waits for memory (33.5 GB/s on eight cores, 24.7 on one); evaluation, assembly and step control read 0.73 of its 1.7 TB.
 3. A balance wakes four workers at most, and eight bring it nothing (`hb-owner`). Growth in many parts of which no two are alike is not told (ISSUES.md).
 **Decided by the owner, 30 December:** `ground-row` for BSIM4 alone goes in (RB12), and the longer sizing search (KR21); `small-flat` is held off; `own-tree` is not built. The final measurement and then `tran-bytes` are next; the measurement's graphs go into README.md.
+**Asked by the owner on 30 December, in this order, once the measurement (main d73698ca, begun 08:41) has ended:**
+1. The measurement's numbers into `research/final` and the paper, and graphs of them into README.md: ngspice, Xyce and VACASK; a row that folds stands beside itself with `fold=0`.
+2. The estimates that the command prints against the times that runs took (`research/forecast/told.py`); prices mended where they miss, and judged on circuits that did not mend them.
+3. No model named in the core. What it asks by name today becomes a property where a model is registered: who may sleep and who has no budget at ground (`kept_shape.zig`), the gate's shortcut, what is remembered beside a charge and who has no charge (`batch.zig`), the charges that the step is tested by (`step_charges.zig`), whose multiplier is no copies (`folded.zig`). The same bytes; `check_style.py` then refuses a model's name in the core.
+4. `tran-bytes`.
+5. A card against the processor with one program, large layouts first: the RTX 3070 here; an H100 once the owner has opened Modal and named the most it may cost.
 **Still with the owner:** `hb-march` and `hb-grow` beside their patents; the old folder names in the history.
 
 **Added on the way:** `hb-lasting` (a period that solves the equations and does not last is told, for `.hb` and `.pss`; found by `build-balance`), and `quick-start` (the owner, 29 December, on the operating point of FinFET chains: "Yes, lets try it"): why plain Newton gives up there, a shorter ladder, and only then sleeping at rest; the same state on every circuit, the paper's chain at most 0.75 of its instructions.
