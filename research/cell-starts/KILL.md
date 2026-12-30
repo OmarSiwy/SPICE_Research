@@ -40,3 +40,21 @@ Clause 3 missed: it is out. Another: one correction, judged on circuits nobody h
 3. Every named cell that `gmin` stepping left elsewhere stands as asked in every circuit whose nodesets all agree with it (memories with their word lines down, comparators' latches before their edge); of the others the count is told.
 4. A circuit that gains nothing: at most 1.05 of the operating point on the mean, 1.12 at most, and 1.005 of a whole run.
 Missed in 1 or 2: out. In 3 or 4: the lead decides by the numbers.
+
+**What came of 2, 30 December 2026: *held in 1 and 2, missed in 4 by the most; offered.*** Logs: `logs/unseen-nodesets.tsv`, `nine.tsv`, `nodesets-whole.tsv`.
+1. *Held:* the same bits in 300 runs, 1.0001 at most.
+2. *Held:* none lost. The four `astray` are Schmitt triggers' own outputs, which the deck names: the judge had paired each with its input. All else that turned is inside a cell that turned or behind it. Points that move in 1 ns are those with cells still balanced, fewer than before.
+3. The ten FinFET decks: 20 to 6,384 of 6,384. Of the unseen 5,341 named cells 3,977 before and 4,037 after; 631 more would hold one by one, all in decks that ask others against their drive.
+4. ***Missed:*** 98 circuits that gain nothing: 1.025 on the mean, 1.106 at most, 12 over 1.05; whole runs of 4 ns 1.000 to 1.028.
+
+## 3. `named-loops`: the start's order freed where every loop goes through a node that the deck names (30 December 2026, before any code)
+
+**The form,** one, by the lead's word: ST15 leaves the gates' own ties out where no transistor's gate stands in one component with another of its terminals. Now the question is asked with the named nodes taken out of the graph: what is left has a loop, or it has none and the deck decides every cell. That sees a latch behind a transmission gate beforehand, and no point is looked at.
+*What it cannot give:* a design with a flip-flop that nobody names keeps main's way and main's bits.
+**The line,** over the build of part 1:
+1. A deck without nodesets, or with a loop that it does not name: the same bits, at most 1.005 of the operating point on the mean and by kind, 1.05 at most.
+2. No named cell that stood as asked is lost; no cell that nobody names on another side or in the middle but behind a named one that turned. Each lane its run alone, to the bit.
+3. No point lost; within Newton's own bound of a careful one; still for 1 ns.
+4. FinFET logic of 1,000 and 10,000 transistors with flip-flops that the deck names: at most 0.8 of the operating point.
+5. No kind slower on the mean.
+**The unseen set:** `cells=named` seeds 34 to 36 with their nodesets and without, `seed` 19 and 20, and the logic of clause 4 drawn by seeds 41 and 42 (`flops.py`). One correction. Missed in 1, 2 or 3: out, and recorded.
