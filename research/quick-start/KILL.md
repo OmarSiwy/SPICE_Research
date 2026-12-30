@@ -147,3 +147,11 @@ So the rest of line 3 was not asked of it.
 4. A sweep of a FinFET chain's input at most **1.005**, and at each of its points main's volts within Newton's bound.
 5. The paper's chains at most **0.75**.
 Held: it is offered in place of the other. Missed: nothing is offered.
+
+**What came of 8, 29 December 2026: held, in all five lines. It is offered.** Logs: `logs/hung-2.tsv`, `unseen-4.tsv`, `states-unseen-4.txt`, `sweep.tsv`, `look.tsv`, `whole-finfet.tsv`.
+1. *Held:* the same bits on all 120, and on all 180 of the kinds with cells or loops, mirrors, transmission gates and circuits behind one resistor beside them.
+2. *Held:* none loses its point, two chains have one that had none. The 24 that moved lie within 0.0002 of Newton's bound of a careful point and stand still within 5e-8 V.
+3. *Held:* by kind 0.12 to 1.0000, by family 0.37 to 1.0003; no circuit over 1.005. Of known circuits whose order stays, 1.003 at most but for `soi_ring.op`, 1.0073.
+4. *Held:* 41 points of the paper's chains of 1,000 and 4,000: 0.053 and 0.052, within 3e-14 V.
+5. *Held:* 0.545 and 0.539.
+*What the narrow form gives up of section 6's:* of 65 whole runs `sram_1k` alone (0.72); of drawn circuits the amplifiers (0.52 of the operating point). Chains, meshes, adders, trees and logic are all kept.

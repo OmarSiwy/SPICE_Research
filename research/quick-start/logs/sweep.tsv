@@ -1,0 +1,3 @@
+deck	status_a	steps_a	instructions_a	status_b	steps_b	instructions_b	ratio	apart
+one/sweep_asap7_500.txt	complete	0 0 0	4581860115	complete	0 0 0	241119679	0.0526	2.47e-14
+one/sweep_asap7_2000.txt	complete	0 0 0	18338053820	complete	0 0 0	961377014	0.0524	2.47e-14
