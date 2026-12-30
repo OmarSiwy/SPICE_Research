@@ -13,3 +13,14 @@
 5. **Folding by itself:** the whole circuit's steps, no unknown further off than Newton's tolerance, on the card and on the host. No clock is promised: what is left of a folded circuit is mostly too small for a card.
 
 **Kills it:** line 1 or 2. Line 3 goes to the lead with its number.
+
+## What came (the same day, RTX 3070 and a Ryzen 9 3950X; `answers.py`, `timed.sh`, four cores)
+
+| Circuit | From the host's window, share of Newton's tolerance: `main`, weighed | From a careful run, rms and worst in mV: both | Rounds | Applications | Time |
+|---|---|---|---|---|---|
+| `digital_pll_use` | 0.002, 0.001 | 0.1218, 3.4995 | 325, 317 | 2,136, 2,183 | 1.002 |
+| `caravel_clocking_use` | 0.028, 0.015 | 0.0832, 3.2794 | 407, 398 | 2,335, 2,340 | 0.993 |
+| `logic_10k` | 0.001, 0.000 | 0.0570, 1.0316 | 37, 37 | 504, 528 with the operating point's | 1.023 |
+| `sram_10k` | 0.011, 0.001 | 0.5538, 20.2963 | 43, 41 | 326, 318 with the operating point's | 0.975 |
+
+The host's own loop and window stand as far from the careful run as the card does, to the last digit written. All five lines hold; the median of the times is 0.998. The clock rests on ten turns of the two short circuits and five of the two long ones, a run of three each, both ALONE.

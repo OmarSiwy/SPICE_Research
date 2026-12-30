@@ -7,7 +7,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in, on `card-more`: a circuit with equal parts is folded where a card is asked for too | the refusal was for want of a test: nine rows of inverters behind wires, folded and by the card's rounds, take the whole circuit's steps on the host's window; no clock yet | FO1, rep-fold; `tests/card_window.zig` |
+| fault, mended: one step that is no number made a card publish every step of its window unsolved | a source that strikes with 1e200 V after 0.8 ns: 1.9 V off before the strike, and `complete`; now lost alone, on the RTX 3070 too. Four real circuits: the same bytes, the same time | TW12 |
+| in: a circuit with equal parts folds where a card is asked for too | the refusal was for want of a test. On the RTX 3070 nine rows of inverters behind wires, folded, take the whole circuit's steps and stand inside Newton's tolerance of it | FO1, rep-fold; `tests/card_window.zig` |
+| in: each step of a card's solve weighed by its own residual | found by that test: unweighed the folded run stood five Newton tolerances off at a node of 10 mV. Four real circuits: at most 0.015 of Newton's tolerance from the host's window for 0.028, as far from a careful run as before, 0.975 to 1.023 of the time | TW12; `research/campaign/card/fold/KILL.md` |
 | decided: what of the card's limits is lifted, and in which order (the lead, 30 December) | folding; FinFETs, with only the circuit's images loaded; the host's part for models without an image, named in the output; inner nodes as unknowns. Three more BSIM4 images in a default build. `.mc` and `.step` on a card go before the owner | branch `card-more` |
 | out, by arithmetic: `.op`, `.dc`, `.ac`, `.noise`, `.hb` and `.pss` on a card | a round is shorter than a launch; 10,000 points of 1,000 transistors 0.65 s on eight cores for some 0.2 and 0.4 to start a card; one chain a frequency; evaluation 5 to 20% of a balance; steps that follow one another (estimates from recorded numbers) | [cards](08-gpu.md) |
 
@@ -15,7 +17,6 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| fault, mended: one step that is no number made a card publish every step of its window unsolved | a source that strikes with 1e200 V after 0.8 ns: 1.9 V off before the strike, and `complete`; now lost alone, on the RTX 3070 too. Four real circuits: the same bytes, the same time | TW12 |
 | decided: the core names no model, it asks for a property (M21) | the owner, 30 December: "no device model is hardcoded in"; seven places, each a field of `build/properties.zig`; a model without a line runs, right and slower; `check_style.py` refuses a name in a string of the core; none of them derived, with the reason of each | [DECISIONS M21](../DECISIONS.md) |
 | decided: one way for each analysis at every size (OW1) | the owner, 30 December; 13 places read, one changed: the blocks of a pole-zero, small or large, go one way; the others are conditions inside one loop, but for `src/window` beside the loop of `.tran` | [DECISIONS OW1](../DECISIONS.md) |
 | decided: a sizing search ends later by itself (KR21) | itropt=400 relin=1e-4 relout=1e-4; the owner, 30 December: yes; a mean score of 0.418 for 1.594 with 22 sizes, 3.5 times the runs | [parallel, 9](../../research/parallel/README.md) |
