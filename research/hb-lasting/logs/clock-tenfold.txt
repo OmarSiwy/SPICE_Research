@@ -1,0 +1,21 @@
+80 dividers that divide  x10 .hb 1g 8        1 threads 5.924 s, now 1.014, copy 1.000; peak 1.001 of 802 MB
+80 dividers that divide  x10 .hb 1g 8        4 threads 4.239 s, now 1.019, copy 0.998; peak 1.001 of 824 MB
+80 dividers that divide  x10 .pss 1g 64      1 threads 1.801 s, now 1.015, copy 0.997; peak 1.005 of 202 MB
+80 dividers that divide  x10 .pss 1g 64      4 threads 1.159 s, now 1.029, copy 1.001; peak 0.993 of 201 MB
+300 stages fed back      x10 .hb 100meg 8    1 threads 0.525 s, now 1.014, copy 1.001; peak 1.002 of 287 MB
+300 stages fed back      x10 .hb 100meg 8    4 threads 0.321 s, now 1.023, copy 1.000; peak 1.003 of 299 MB
+300 stages fed back      x10 .pss 100meg 64  1 threads 0.361 s, now 1.013, copy 0.994; peak 1.006 of 119 MB
+300 stages fed back      x10 .pss 100meg 64  4 threads 0.261 s, now 1.020, copy 0.993; peak 1.009 of 121 MB
+300 steered pairs        x10 .hb 100meg 8    1 threads 2.147 s, now 1.013, copy 1.004; peak 1.001 of 656 MB
+300 steered pairs        x10 .hb 100meg 8    4 threads 1.221 s, now 1.025, copy 0.998; peak 1.002 of 685 MB
+300 steered pairs        x10 .pss 100meg 64  1 threads 1.365 s, now 1.010, copy 1.000; peak 1.005 of 234 MB
+300 steered pairs        x10 .pss 100meg 64  4 threads 0.838 s, now 1.018, copy 0.999; peak 1.003 of 234 MB
+120 rings at rest        x10 .hb 1g 8        1 threads 0.984 s, now 1.019, copy 1.003; peak 1.002 of 378 MB
+120 rings at rest        x10 .hb 1g 8        4 threads 0.538 s, now 1.034, copy 1.001; peak 1.001 of 391 MB
+120 rings at rest        x10 .pss 1g 64      1 threads 0.791 s, now 1.020, copy 1.000; peak 1.007 of 125 MB
+120 rings at rest        x10 .pss 1g 64      4 threads 0.450 s, now 1.036, copy 0.998; peak 1.004 of 126 MB
+1000 cells on a line     x10 .hb 1meg 8      1 threads 0.591 s, now 1.013, copy 0.999; peak 1.001 of 624 MB
+1000 cells on a line     x10 .hb 1meg 8      4 threads 0.377 s, now 1.019, copy 0.998; peak 1.001 of 637 MB
+1000 cells on a line     x10 .pss 1meg 64    1 threads 0.734 s, now 1.009, copy 0.998; peak 1.004 of 139 MB
+1000 cells on a line     x10 .pss 1meg 64    4 threads 0.398 s, now 1.008, copy 1.006; peak 1.004 of 139 MB
+ALONE on 4-7 (others: -1% of a core)

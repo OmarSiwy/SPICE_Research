@@ -1,12 +1,12 @@
-10000 devices, equal, fold=0, 1 threads: before 2.232 G, now 2.245, 1.006 of it, the copy 1.000
-10000 devices, equal, fold=0, 4 threads: before 2.246 G, now 2.260, 1.006 of it, the copy 1.000
-10000 devices, unlike, 1 threads: before 2.383 G, now 2.396, 1.005 of it, the copy 1.000
-10000 devices, unlike, 4 threads: before 2.398 G, now 2.411, 1.006 of it, the copy 1.000
-10000 devices, folded, 1 threads: before 0.038 G, now 0.038, 1.001 of it, the copy 1.000
-10000 devices, folded, 4 threads: before 0.038 G, now 0.038, 1.000 of it, the copy 1.000
-100000 devices, equal, fold=0, 1 threads: before 22.228 G, now 22.359, 1.006 of it, the copy 1.000
-100000 devices, equal, fold=0, 4 threads: before 22.314 G, now 22.442, 1.006 of it, the copy 1.000
-100000 devices, unlike, 1 threads: before 23.564 G, now 23.694, 1.006 of it, the copy 1.000
-100000 devices, unlike, 4 threads: before 23.649 G, now 23.783, 1.006 of it, the copy 1.000
+10000 devices, equal, fold=0, 1 threads: before 2.232 G, now 2.241, 1.004 of it, the copy 1.000
+10000 devices, equal, fold=0, 4 threads: before 2.246 G, now 2.254, 1.004 of it, the copy 1.000
+10000 devices, unlike, 1 threads: before 2.383 G, now 2.391, 1.003 of it, the copy 1.000
+10000 devices, unlike, 4 threads: before 2.397 G, now 2.406, 1.004 of it, the copy 1.000
+10000 devices, folded, 1 threads: before 0.038 G, now 0.038, 1.000 of it, the copy 1.000
+10000 devices, folded, 4 threads: before 0.038 G, now 0.038, 1.001 of it, the copy 1.001
+100000 devices, equal, fold=0, 1 threads: before 22.228 G, now 22.312, 1.004 of it, the copy 1.000
+100000 devices, equal, fold=0, 4 threads: before 22.314 G, now 22.398, 1.004 of it, the copy 1.000
+100000 devices, unlike, 1 threads: before 23.564 G, now 23.647, 1.004 of it, the copy 1.000
+100000 devices, unlike, 4 threads: before 23.650 G, now 23.732, 1.003 of it, the copy 1.000
 100000 devices, folded, 1 threads: before 0.325 G, now 0.325, 1.000 of it, the copy 1.000
 100000 devices, folded, 4 threads: before 0.325 G, now 0.325, 1.000 of it, the copy 1.000

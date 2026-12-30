@@ -1,0 +1,41 @@
+80 dividers that divide    .hb 1g 8       folded 1 threads:     9.0 ms, now 0.965 of it, the copy 0.992; peak 1.000 of 34 MB
+80 dividers that divide    .hb 1g 8       folded 4 threads:     8.6 ms, now 0.967 of it, the copy 0.995; peak 1.000 of 34 MB
+80 dividers that divide    .hb 1g 8       whole  1 threads:   457.9 ms, now 1.015 of it, the copy 0.998; peak 1.006 of 103 MB
+80 dividers that divide    .hb 1g 8       whole  4 threads:   303.4 ms, now 1.026 of it, the copy 1.000; peak 0.991 of 107 MB
+80 dividers that divide    .pss 1g 64     folded 1 threads:     6.5 ms, now 0.922 of it, the copy 0.982; peak 1.000 of 34 MB
+80 dividers that divide    .pss 1g 64     folded 4 threads:     6.5 ms, now 0.992 of it, the copy 1.026; peak 1.000 of 34 MB
+80 dividers that divide    .pss 1g 64     whole  1 threads:   147.3 ms, now 1.052 of it, the copy 1.000; peak 1.012 of 40 MB
+80 dividers that divide    .pss 1g 64     whole  4 threads:    93.8 ms, now 1.079 of it, the copy 0.993; peak 1.070 of 39 MB
+300 stages fed back        .hb 100meg 8   folded 1 threads:     3.6 ms, now 0.941 of it, the copy 1.054; peak 1.000 of 34 MB
+300 stages fed back        .hb 100meg 8   folded 4 threads:     3.9 ms, now 0.967 of it, the copy 1.130; peak 1.000 of 34 MB
+300 stages fed back        .hb 100meg 8   whole  1 threads:    49.0 ms, now 0.996 of it, the copy 0.997; peak 1.016 of 46 MB
+300 stages fed back        .hb 100meg 8   whole  4 threads:    32.8 ms, now 1.010 of it, the copy 0.993; peak 1.005 of 49 MB
+300 stages fed back        .pss 100meg 64 folded 1 threads:     4.2 ms, now 0.857 of it, the copy 0.928; peak 1.000 of 34 MB
+300 stages fed back        .pss 100meg 64 folded 4 threads:     4.1 ms, now 1.021 of it, the copy 0.974; peak 1.000 of 34 MB
+300 stages fed back        .pss 100meg 64 whole  1 threads:    33.4 ms, now 1.035 of it, the copy 1.001; peak 1.000 of 34 MB
+300 stages fed back        .pss 100meg 64 whole  4 threads:    26.0 ms, now 1.042 of it, the copy 1.006; peak 1.000 of 34 MB
+300 steered pairs          .hb 100meg 8   folded 1 threads:     5.8 ms, now 0.910 of it, the copy 0.970; peak 1.000 of 34 MB
+300 steered pairs          .hb 100meg 8   folded 4 threads:     5.8 ms, now 0.903 of it, the copy 1.001; peak 1.000 of 34 MB
+300 steered pairs          .hb 100meg 8   whole  1 threads:   201.2 ms, now 1.006 of it, the copy 0.998; peak 1.009 of 89 MB
+300 steered pairs          .hb 100meg 8   whole  4 threads:   105.9 ms, now 1.016 of it, the copy 1.004; peak 1.014 of 91 MB
+300 steered pairs          .pss 100meg 64 folded 1 threads:     5.0 ms, now 0.951 of it, the copy 0.974; peak 1.000 of 34 MB
+300 steered pairs          .pss 100meg 64 folded 4 threads:     5.2 ms, now 0.943 of it, the copy 0.990; peak 1.000 of 34 MB
+300 steered pairs          .pss 100meg 64 whole  1 threads:   120.5 ms, now 1.033 of it, the copy 0.998; peak 1.024 of 43 MB
+300 steered pairs          .pss 100meg 64 whole  4 threads:    72.9 ms, now 1.054 of it, the copy 0.997; peak 1.018 of 41 MB
+120 rings at rest          .hb 1g 8       folded 1 threads:     4.2 ms, now 0.898 of it, the copy 1.010; peak 1.000 of 34 MB
+120 rings at rest          .hb 1g 8       folded 4 threads:     3.9 ms, now 0.983 of it, the copy 1.023; peak 1.000 of 34 MB
+120 rings at rest          .hb 1g 8       whole  1 threads:    94.1 ms, now 1.012 of it, the copy 1.002; peak 1.015 of 58 MB
+120 rings at rest          .hb 1g 8       whole  4 threads:    54.6 ms, now 1.018 of it, the copy 0.991; peak 1.013 of 61 MB
+120 rings at rest          .pss 1g 64     folded 1 threads:     3.9 ms, now 0.984 of it, the copy 0.993; peak 1.000 of 34 MB
+120 rings at rest          .pss 1g 64     folded 4 threads:     4.8 ms, now 0.916 of it, the copy 0.913; peak 1.000 of 34 MB
+120 rings at rest          .pss 1g 64     whole  1 threads:    75.6 ms, now 1.035 of it, the copy 1.000; peak 1.000 of 34 MB
+120 rings at rest          .pss 1g 64     whole  4 threads:    45.4 ms, now 1.052 of it, the copy 0.992; peak 1.000 of 34 MB
+1000 cells on a line       .hb 1meg 8     folded 1 threads:     7.3 ms, now 0.943 of it, the copy 0.984; peak 1.000 of 34 MB
+1000 cells on a line       .hb 1meg 8     folded 4 threads:     7.4 ms, now 0.976 of it, the copy 1.074; peak 1.000 of 34 MB
+1000 cells on a line       .hb 1meg 8     whole  1 threads:    61.7 ms, now 1.002 of it, the copy 1.000; peak 1.006 of 80 MB
+1000 cells on a line       .hb 1meg 8     whole  4 threads:    42.5 ms, now 1.005 of it, the copy 0.990; peak 1.005 of 82 MB
+1000 cells on a line       .pss 1meg 64   folded 1 threads:     7.2 ms, now 0.984 of it, the copy 1.017; peak 1.000 of 34 MB
+1000 cells on a line       .pss 1meg 64   folded 4 threads:     7.9 ms, now 0.940 of it, the copy 0.993; peak 1.000 of 34 MB
+1000 cells on a line       .pss 1meg 64   whole  1 threads:    72.2 ms, now 1.003 of it, the copy 0.996; peak 1.000 of 34 MB
+1000 cells on a line       .pss 1meg 64   whole  4 threads:    44.3 ms, now 1.002 of it, the copy 0.998; peak 1.000 of 34 MB
+ALONE on 4-7 (others: -3% of a core)

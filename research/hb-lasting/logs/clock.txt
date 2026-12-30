@@ -1,9 +1,9 @@
-10000 devices, equal, fold=0, 1 threads: before 0.294 s, now 0.281, 0.956 of it, the copy 1.018; 171 and 171 MB, 1.004
-10000 devices, equal, fold=0, 4 threads: before 0.169 s, now 0.164, 0.974 of it, the copy 0.996; 181 and 182 MB, 1.005
-10000 devices, unlike, 1 threads: before 0.319 s, now 0.318, 0.997 of it, the copy 0.986; 180 and 181 MB, 1.002
-10000 devices, unlike, 4 threads: before 0.188 s, now 0.192, 1.024 of it, the copy 1.030; 187 and 187 MB, 1.001
-100000 devices, equal, fold=0, 1 threads: before 3.294 s, now 3.140, 0.953 of it, the copy 0.992; 1414 and 1414 MB, 1.000
-100000 devices, equal, fold=0, 4 threads: before 1.967 s, now 1.923, 0.978 of it, the copy 0.996; 1496 and 1496 MB, 1.000
-100000 devices, unlike, 1 threads: before 3.859 s, now 3.644, 0.944 of it, the copy 0.927; 1456 and 1457 MB, 1.000
-100000 devices, unlike, 4 threads: before 2.138 s, now 2.167, 1.014 of it, the copy 1.015; 1536 and 1536 MB, 1.000
-ALONE on 4-7 (others: 24% of a core)
+10000 devices, equal, fold=0, 1 threads: before 0.273 s, now 0.274, 1.002 of it, the copy 1.000; 171 and 172 MB, 1.004
+10000 devices, equal, fold=0, 4 threads: before 0.168 s, now 0.169, 1.009 of it, the copy 0.995; 182 and 182 MB, 1.002
+10000 devices, unlike, 1 threads: before 0.305 s, now 0.306, 1.006 of it, the copy 1.001; 180 and 181 MB, 1.004
+10000 devices, unlike, 4 threads: before 0.184 s, now 0.187, 1.016 of it, the copy 1.001; 187 and 188 MB, 1.004
+100000 devices, equal, fold=0, 1 threads: before 3.028 s, now 3.045, 1.006 of it, the copy 1.002; 1414 and 1415 MB, 1.001
+100000 devices, equal, fold=0, 4 threads: before 1.844 s, now 1.856, 1.007 of it, the copy 1.000; 1496 and 1497 MB, 1.000
+100000 devices, unlike, 1 threads: before 3.462 s, now 3.476, 1.004 of it, the copy 0.999; 1456 and 1457 MB, 1.000
+100000 devices, unlike, 4 threads: before 2.100 s, now 2.114, 1.007 of it, the copy 0.999; 1537 and 1537 MB, 1.001
+ALONE on 4-7 (others: -1% of a core)

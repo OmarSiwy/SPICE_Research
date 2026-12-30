@@ -273,12 +273,6 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
     }
     if (!try oneway.returns(room, system, .{ matrix, mean })) return .{};
 
-    var made: usize = 0;
-    defer for (points[0..made]) |*factors| factors.deinit(room);
-    for (points) |*factors| {
-        factors.* = try .init(room, 1);
-        made += 1;
-    }
     const nests = if (context.circuit.copies) |copies| try core.quotient.nest(room, copies, sizes) else false;
     if (!nests) @memset(sizes, 1);
     // First everything moves. Then what the copies share rests: the nodes of a class of one, then those of the next size too, and so on.
@@ -286,14 +280,20 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
     var resting: u32 = 0;
     var push: registry.analysis.Push = .{};
     while (push.growth == 0 and resting < most) {
+        var made: usize = 0;
+        defer for (points[0..made]) |*factors| factors.deinit(room);
         for (points, 0..) |*factors, point| {
+            factors.* = try .init(room, 1);
+            made += 1;
             for (matrix, 0..) |*value, entry| value.* = at(period.conductance, entry, point * stride);
             for (system.capacitance_slots, farads[point * slots ..][0..slots]) |slot, held| matrix[slot] += (walk.weightOf(point) - period.held) * held;
             // Held by an entry on the diagonal beside which the others are none. One without a diagonal is a source's current, or its node.
             for (sizes, 0..) |size, unknown| if (size <= resting) for (pattern.column_starts[unknown]..pattern.column_starts[unknown + 1]) |entry| {
                 if (pattern.row_of[entry].index() == unknown) matrix[entry] += stiff * largest;
             };
-            _ = try linear.sparse_lu.factor(context.linear.member.sparse_lu.symbolic, factors, matrix, .of(context.accuracy), room, context.pool, context.width);
+            // On the pivots that the first point chose, where they hold.
+            const ordered = if (point == 0) context.linear.member.sparse_lu.symbolic else points[0].structure().?;
+            _ = try linear.sparse_lu.factor(ordered, factors, matrix, .of(context.accuracy), room, context.pool, context.width);
             if (factors.singular[0]) return .{};
         }
         keep(system, kept);
