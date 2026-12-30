@@ -901,6 +901,6 @@ test "a push has a way back where a transistor hears what it drives, and none wh
             source_rows: []const u32 = &.{},
             delays: []const u8 = &.{},
         } = .{ .voltage = &.{ true, true, !case.coil }, .conductance = .{ .pattern = .{ .column_starts = &.{ 0, 3, 6, 9 }, .row_of = &rows } } };
-        try testing.expectEqual(case.returns, try periodic.oneway.returns(gpa, system, &g, &c));
+        try testing.expectEqual(case.returns, try periodic.oneway.returns(gpa, system, .{ &g, &c }));
     }
 }

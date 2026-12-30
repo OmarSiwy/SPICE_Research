@@ -247,9 +247,9 @@ def arrays():
             print(f"{name:44} not folded")
             continue
         folded, whole, noted, told, share = rest
-        verdict = ("P15 tells" if told else "ACCUSED" if folded and not whole else "SILENT" if whole and not folded and not noted else "OTHER GROWTH" if whole and folded and not noted and abs(folded - whole) > 1e-2 * whole + 1e-3
+        verdict = ("P15 tells" if told else "ACCUSED" if folded and not whole else "SILENT" if whole and not folded and not noted else "told, a slower push" if whole and folded and not noted and abs(folded - whole) > 1e-2 * whole + 1e-3
                    else "both told" if whole and folded else "noted, whole is told" if whole else "noted, whole lasts" if noted else "both last")
-        broken += verdict in ("ACCUSED", "SILENT", "OTHER GROWTH")
+        broken += verdict in ("ACCUSED", "SILENT")
         kind = re.sub(r" \d+$", "", name)
         tally.setdefault(kind, {}).setdefault(verdict, 0)
         tally[kind][verdict] += 1
@@ -347,7 +347,7 @@ def oneway(before, program, seed, many):
         said = list(pool.map(lambda one: [ran(own, f"t\n{one[0]}{one[1]}\n.end\n")[1] for own in (before, program)], drawn))
     found = [[SAYS.search(text) for text in pair] for pair in said]
     answered = [("NOT COMPLETE" not in pair[0]) and "Harmonic" in pair[0] for pair in said]
-    differ = [k for k, (old, new) in enumerate(found) if (old and old[0]) != (new and new[0])]
+    differ = [k for k, (old, new) in enumerate(found) if bool(old) != bool(new)]
     for k in differ:
         print("DIFFERS", drawn[k], found[k][0] and found[k][0][0], "|", found[k][1] and found[k][1][0])
     grows = [bool(pair[0]) for pair in found]
@@ -377,13 +377,22 @@ def words(before, program):
         return said
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         rows = list(pool.map(one, cases))
-    other = 0
+    other, apart, sizes = 0, 0, []
     for (name, _), (old, new) in zip(cases, rows):
-        if old != new:
+        push, noted = [SAYS.search(text) for text, _ in (old, new)], ["in every way" in text for text, _ in (old, new)]
+        # Another verdict, note or byte is against the lines; another size is told by how far its exponent is off.
+        if old[1] != new[1] or bool(push[0]) != bool(push[1]) or noted[0] != noted[1]:
             other += 1
-            push = [SAYS.search(text) for text, _ in (old, new)]
-            print(name, "OTHER BYTES" if old[1] != new[1] else "", "|".join(one[0] if one else "nothing" for one in push), "| noted", *("in every way" in text for text, _ in (old, new)))
-    print(f"{len(cases)} decks, {sum(bool(SAYS.search(new[0])) for _, new in rows)} warned of, {other} with other words or bytes")
+            print(name, "OTHER BYTES" if old[1] != new[1] else "OTHER VERDICT", "|".join(one[0] if one else "nothing" for one in push), "| noted", *noted)
+        elif push[0] and "in one of equal parts" in old[0] + new[0]:
+            apart += old[0] != new[0]
+        elif push[0] and "over a million" not in push[0][0] + push[1][0]:
+            exponents = [float(np.log(float(one[2]))) for one in push]
+            sizes.append(abs(exponents[1] / exponents[0] - 1))
+            if sizes[-1] > 0.1:
+                print(name, "OTHER SIZE", push[0][0], "|", push[1][0])
+    print(f"{len(cases)} decks, {sum(bool(SAYS.search(new[0])) for _, new in rows)} warned of, {other} with another verdict, note or byte; the exponent of {len(sizes)} off by {np.median(sizes):.2g} on the median, "
+          f"{np.quantile(sizes, 0.9):.2g} on nine in ten, {max(sizes):.2g} at most; {apart} warned of equal parts in other words")
     return other > 0
 
 

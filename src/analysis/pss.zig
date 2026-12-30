@@ -374,7 +374,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     if (outcome.strayed.len != 0) for (lanes.rows, settled, 0..) |session_row, runs, lane| {
         const row = table[lanes.parameterRow(lane)];
         if (runs == 0 or runs == std.math.maxInt(u16) or !row.checked) continue;
-        tellPush(&outcome.strayed[session_row.index()], try flow.growing(gpa, context, lane, periods[lane], row.oscillator != null));
+        outcome.strayed[session_row.index()] = .{ .push = try flow.growing(gpa, context, lane, periods[lane], @intFromFloat(totals[lane]), row.oscillator != null) };
     };
     // The orbit after the last step of its start and period (DECISIONS SC10).
     _ = flow.carry(context, periods, last, last_stretch, true);
@@ -397,16 +397,6 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
         }
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * (steps + 1) * (n + 1) * @sizeOf(f64));
-}
-
-/// Writes that a push of the period found grows, or that one of a folded circuit was not looked for in every way its equal parts can part, beside what else is
-/// told of the period (DECISIONS P25).
-fn tellPush(strayed: *?registry.analysis.Strayed, found: periodic.lasting.Found) void {
-    if (found.push == null and !found.partly) return;
-    if (strayed.* == null) strayed.* = .{};
-    const told = &strayed.*.?;
-    told.partly = found.partly;
-    if (found.push) |push| told.growth, told.moved, told.doubles, told.apart = .{ push.growth, push.moved, push.doubles, push.apart };
 }
 
 /// The flow of `lanes`, `steps` a period, each row's source held at its volts; `mapped` where its map is asked for. Caller owns it.
@@ -473,11 +463,10 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     // A linear circuit has no harmonic but its sources': where the samples hold those, the balance is the answer.
     const exact = context.circuit.isLinear() and !sourcesStray(context.circuit, samples, result.period, 0);
     if (result.converged and row.checked and outcome.strayed.len != 0) {
-        const strayed = &outcome.strayed[row_index];
-        if (!exact) strayed.* = try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], result.period, values, samples);
+        var strayed: registry.analysis.Strayed = if (exact) .{} else try strayedFrom(T, gpa, context, one, table, outcome.values[row_index * n ..][0..n], result.period, values, samples);
         // Of a period that is told already, or that nothing was compared with, the samples say no more.
-        const stands = if (strayed.*) |found| !found.unsolved and found.share < registry.analysis.Strayed.told else true;
-        if (stands) tellPush(strayed, try solve.growing(gpa, context, result.period));
+        if (!strayed.unsolved and strayed.share < @TypeOf(strayed).told) strayed.push = try solve.growing(gpa, context, result);
+        outcome.strayed[row_index] = strayed;
     }
     outcome.steps[row_index] = .{ .iterations = result.krylov, .factors = result.iterations };
     const waveform = &outcome.waveforms[row_index];

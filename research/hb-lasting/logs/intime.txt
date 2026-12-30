@@ -1,0 +1,27 @@
+  66 before        nothing, now          16508 | in time,   60 periods: swings by itself by 1.4e+00 V, a kick grows 1.000 times a period 
+ 115 before        nothing, now over a million | in time,   25 periods: swings by itself by 9.1e-01 V, a kick grows 0.992 times a period 
+ 117 before        nothing, now over a million | in time,    5 periods: swings by itself by 1.5e+00 V, a kick grows 1.091 times a period 
+ 118 before        nothing, now over a million | in time,   15 periods: swings by itself by 3.2e-01 V, a kick grows 1.002 times a period 
+ 119 before        nothing, now          1.542 | in time,   60 periods: swings by itself by 2.7e-01 V, a kick grows 1.100 times a period 
+ 121 before        nothing, now over a million | in time,   10 periods: swings by itself by 8.2e-01 V, a kick grows 0.999 times a period 
+ 139 before        nothing, now          1.019 | in time,   32 periods: swings by itself by 2.6e-06 V, a kick grows 1.019 times a period 
+ 156 before        nothing, now over a million | in time,    4 periods: swings by itself by 7.0e+00 V, a kick grows 7.593 times a period 
+ 163 before        nothing, now over a million | in time,    4 periods: swings by itself by 6.2e-01 V, a kick grows 0.885 times a period 
+ 169 before        nothing, now over a million | in time,   16 periods: swings by itself by 1.6e+00 V, a kick grows 1.000 times a period 
+ 194 before        nothing, now          1.122 | in time,   60 periods: swings by itself by 1.3e-02 V, a kick grows 1.105 times a period 
+ 242 before        nothing, now          1.189 | in time,   60 periods: swings by itself by 4.0e-02 V, a kick grows 1.054 times a period 
+ 268 before        nothing, now          2.388 | in time,   60 periods: swings by itself by 1.4e-01 V, a kick grows 0.968 times a period 
+ 284 before        nothing, now over a million | in time,    4 periods: swings by itself by 1.0e+00 V, a kick grows 1.707 times a period 
+ 317 before        nothing, now          1.085 | in time,   60 periods: swings by itself by 1.4e-02 V, a kick grows 1.010 times a period 
+ 324 before        nothing, now         243617 | in time,    5 periods: swings by itself by 1.4e-01 V, a kick grows 1.181 times a period 
+ 333 before        nothing, now over a million | in time,   35 periods: swings by itself by 2.0e+00 V, a kick grows 0.978 times a period 
+ 399 before        nothing, now over a million | in time,    6 periods: swings by itself by 1.1e+00 V, a kick grows 3.085 times a period 
+ 401 before        nothing, now          1.426 | in time,   60 periods: swings by itself by 3.2e-01 V, a kick grows 1.061 times a period 
+ 423 before        nothing, now over a million | in time,   35 periods: swings by itself by 5.3e-01 V, a kick grows 1.097 times a period 
+ 449 before        nothing, now over a million | in time,   60 periods: swings by itself by 2.2e+00 V, a kick grows 0.998 times a period 
+ 454 before        nothing, now over a million | in time,   20 periods: swings by itself by 1.2e+00 V, a kick grows 1.220 times a period 
+ 474 before        nothing, now over a million | in time,   60 periods: swings by itself by 1.2e+00 V, a kick grows 1.001 times a period 
+ 492 before        nothing, now over a million | in time,    6 periods: swings by itself by 1.5e+00 V, a kick grows 0.999 times a period 
+ 520 before        nothing, now over a million | in time,   11 periods: swings by itself by 5.8e-01 V, a kick grows 1.075 times a period 
+ 543 before        nothing, now over a million | in time,    7 periods: swings by itself by 8.9e+00 V, a kick grows 1.061 times a period 
+26 differ, 26 of them do not last in time

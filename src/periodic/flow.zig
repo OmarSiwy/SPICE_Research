@@ -41,7 +41,7 @@
 //!     - `pub fn period(flow: *Self, gpa: Allocator, context: anytype, starts: []const f64, periods: []const f64) Allocator.Error!void`
 //!     - `pub fn carry(flow: *Self, context: anytype, periods: []const f64, by: []const f64, stretch: []const f64, moves: bool) []const f64`
 //!     - `pub fn point(flow: *const Self, step: usize) []const f64`
-//!     - `pub fn growing(flow: *const Self, gpa: Allocator, context: anytype, lane: usize, length: f64, autonomous: bool) Allocator.Error!lasting.Found`
+//!     - `pub fn growing(flow: *const Self, gpa: Allocator, context: anytype, lane: usize, length: f64, iterations: usize, autonomous: bool) Allocator.Error!registry.analysis.Push`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -60,7 +60,7 @@ const published = solver.integrate.published;
 const waveform = core.circuit.waveform;
 const ahead = @import("ahead.zig");
 const lasting = @import("lasting.zig");
-const oneway = @import("oneway.zig");
+const registry = @import("registry");
 
 /// TR-BDF2's stage point, as a share of the step: with it both stages weigh `C` alike.
 const gamma: f64 = 2.0 - std.math.sqrt2;
@@ -343,47 +343,27 @@ pub fn Flow(comptime T: type) type {
             return flow.orbit[step * plane ..][0..plane];
         }
 
-        /// The push that grows about lane `lane`'s last `period`, `length` seconds long, or null where it lasts, as far as its steps tell (`lasting.zig`): by the
-        /// factors that `carry` reads, the opening one, of a step shorter by its share, among them. Nothing is sent through a circuit whose mean leaves no way back. Errors: `OutOfMemory`. Asserts a mapped flow.
-        pub fn growing(flow: *const Self, gpa: Allocator, context: anytype, lane: usize, length: f64, autonomous: bool) Allocator.Error!lasting.Found {
+        /// The push that grows about lane `lane`'s last `period`, `length` seconds long and found by so many `iterations`, if one is seen to grow (`lasting.zig`): by the
+        /// matrices that `carry` goes by, all but those of the opening step. Errors: `OutOfMemory`. Asserts a mapped flow.
+        pub fn growing(flow: *const Self, gpa: Allocator, context: anytype, lane: usize, length: f64, iterations: usize, autonomous: bool) Allocator.Error!registry.analysis.Push {
             const map = &flow.map.?;
-            assert(lane < flow.lane_count);
+            const lanes: usize = flow.lane_count;
+            assert(lane < lanes);
+            if (flow.steps < 2) return .{};
             const c_plane = flow.planes.capacitance.len;
-            // The stage before the first step has a matrix of its own, which a linear circuit's first step shares.
-            const first = map.placeOf(1);
-            const last = map.placeOf(flow.steps);
-            // The mean over the steps of one length, all but the first where there are others.
-            const slots = context.system.capacitance_slots;
-            const g = flow.planes.jacobian.len / flow.lane_count;
-            const mean = try gpa.alloc(f64, g + slots.len);
-            defer gpa.free(mean);
-            @memset(mean, 0);
-            const from = @min(first + 1, last);
-            const share = 1 / @as(f64, @floatFromInt(last + 1 - from));
-            const weight = flow.weightOf(length, if (last == first) gamma else 1);
-            for (mean[0..g], 0..) |*sum, slot| for (from..last + 1) |place| {
-                sum.* += share * map.matrices[laneIndex(slot, place * flow.lane_count + lane, map.numeric.lane_count)];
-            };
-            for (mean[g..], slots, 0..) |*sum, slot, entry| {
-                for (from..last + 1) |place| sum.* += share * map.capacitances[(place + 1) * c_plane + laneIndex(entry, lane, flow.lane_count)];
-                const weighed = weight * sum.*;
-                // What a matrix holds of `C` alone leaves its last digits.
-                mean[slot] = if (@abs(mean[slot] - weighed) <= 1e-12 * @abs(weighed)) 0 else mean[slot] - weighed;
-            }
-            if (!try oneway.returns(gpa, context.system, mean[0..g], mean[g..])) return .{};
+            const place = map.placeOf(2);
+            const next: usize = if (map.linear) 0 else 1;
+            const own = try gpa.alloc(f64, @min(flow.steps, @max(iterations / 16, lasting.points_min)) * flow.planes.jacobian.len / lanes);
+            defer gpa.free(own);
             return lasting.growing(gpa, context, .{
-                .count = flow.steps,
-                .last = @intCast(last - first),
-                .numerics = (&map.numeric)[0..1],
-                .block = map.numeric.lane_count,
-                .lane = @intCast(first * flow.lane_count + lane),
-                .lane_stride = flow.lane_count,
-                .matrices = .{ .values = map.matrices[first * flow.lane_count + lane ..], .entry_stride = map.numeric.lane_count, .place_stride = flow.lane_count },
-                .is_weighed = true,
-                .capacitance = .{ .values = map.capacitances[(first + 1) * c_plane + lane ..], .entry_stride = flow.lane_count, .place_stride = c_plane },
-                .weight = flow.weightOf(length, 1),
-                .opening = flow.weightOf(length, gamma),
-            }, autonomous);
+                .samples = flow.steps - 1,
+                .points = iterations / 16,
+                .steps = flow.steps,
+                .per_second = @as(f64, @floatFromInt(flow.steps)) / length,
+                .conductance = .{ .values = map.matrices[place * lanes + lane ..], .entry_stride = map.numeric.lane_count, .sample_stride = next * lanes },
+                .held = flow.weightOf(length, 1),
+                .capacitance = .{ .values = map.capacitances[(place + 1) * c_plane + lane ..], .entry_stride = lanes, .sample_stride = next * c_plane },
+            }, own, autonomous);
         }
 
         // ---- private ----

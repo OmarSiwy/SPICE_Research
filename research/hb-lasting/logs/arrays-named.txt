@@ -1,20 +1,20 @@
 60 steered latches, .hb                      not folded
 60 latches on one tail, .hb                  not folded
-16 rings, .hb                                ran as   10 folded 1.609 whole 1.609 both told 0.22
-60 cells held by their sum, .hb              ran as    6 folded 0.5002 whole 0.5002 both told 1.05
-60 cells that last, .hb                      ran as    6 folded 0 whole 0 both last 0.69
-cells on lines on lines, .hb                 ran as   22 folded 0.5002 whole 0.5002 both told 0.17
-the same, that last, .hb                     ran as   22 folded 0 whole 0 both last 0.08
+16 rings, .hb                                ran as   10 folded 1.61 whole 1.61 both told 0.04
+60 cells held by their sum, .hb              ran as    6 folded 0.5002 whole 0.5002 both told 0.39
+60 cells that last, .hb                      ran as    6 folded 0 whole 0 both last 0.27
+cells on lines on lines, .hb                 ran as   22 folded 0.5002 whole 0.5002 both told 0.02
+the same, that last, .hb                     ran as   22 folded 0 whole 0 both last 0.02
 a grid of 8 by 8 that lasts, .hb             not folded
 a grid of 8 by 8, a line of which grows, .hb  not folded
 a grid of 4 by 16, a line of which grows, .hb  not folded
 60 steered latches, .pss                     not folded
 60 latches on one tail, .pss                 not folded
-16 rings, .pss                               ran as   10 folded 1.61 whole 1.61 both told 0.15
-60 cells held by their sum, .pss             ran as    6 folded 0.5002 whole 0.5002 both told 0.09
-60 cells that last, .pss                     ran as    6 folded 0 whole 0 both last 0.06
-cells on lines on lines, .pss                ran as   22 folded 0.5002 whole 0.5002 both told 0.31
-the same, that last, .pss                    ran as   22 folded 0 whole 0 both last 0.14
+16 rings, .pss                               ran as   10 folded 1.61 whole 1.61 both told 0.02
+60 cells held by their sum, .pss             ran as    6 folded 0.5002 whole 0.5002 both told 0.03
+60 cells that last, .pss                     ran as    6 folded 0 whole 0 both last 0.02
+cells on lines on lines, .pss                ran as   22 folded 0.5002 whole 0.5002 both told 0.02
+the same, that last, .pss                    ran as   22 folded 0 whole 0 both last 0.02
 a grid of 8 by 8 that lasts, .pss            not folded
 a grid of 8 by 8, a line of which grows, .pss not folded
 a grid of 4 by 16, a line of which grows, .pss not folded
@@ -28,4 +28,4 @@ the same, that last, .hb                     {'both last': 1}
 60 cells that last, .pss                     {'both last': 1}
 cells on lines on lines, .pss                {'both told': 1}
 the same, that last, .pss                    {'both last': 1}
-20 circuits, 10 folded with an answer, 0 against the lines; the check 0.158 of the analysis on the median, 1.05 at most
+20 circuits, 10 folded with an answer, 0 against the lines; the check 0.023 of the analysis on the median, 0.39 at most

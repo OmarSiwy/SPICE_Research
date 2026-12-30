@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""The price of the check of P25 on the whole command: python3 price.py <the program before> <the program now> [part of a name]
+"""The price of the check of P25 on the whole command: python3 price.py <the program before> <the program now> [part of a name]; timed.sh python3 price.py <before> <now> clock
 Circuits of a thousand devices and more that leave a push a way back, folded and whole, by both cards: instructions on one thread, before and now, and what is said. `clock.py` has
-those that leave none, and the time. Needs perf."""
+those that leave none. With `clock` the least time of nine turns and the peak, on one thread and on four, beside a second copy of the program before. Needs perf."""
 import os
 import re
+import subprocess
 import sys
+import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -40,7 +43,27 @@ def every():
     yield "1000 cells on a line", "ik 0 s sin(0 1u 1meg)\nrs s 0 1k\n" + copies(cell, 1000, ("0", "s")), "1meg"
 
 
+def clock(before, now):
+    programs = {"before": before, "now": now, "copy": before}
+    with tempfile.TemporaryDirectory() as folder:
+        for name, deck, tone in every():
+            for card, option in ((card, option) for card in (f".hb {tone} 8", f".pss {tone} 64") for option in ("", ".options fold=0\n")):
+                with open(f"{folder}/d.cir", "w") as file:
+                    file.write(f"t\n{deck}{option}{card}\n.end\n")
+                for threads in (1, 4):
+                    least, peak = dict.fromkeys(programs, 1e99), {}
+                    for turn in range(9):
+                        for own in list(programs)[:: 1 if turn % 2 else -1]:
+                            began = time.perf_counter()
+                            run = subprocess.Popen([programs[own], f"{folder}/d.cir", f"out={folder}/o.raw", "format=raw", f"threads={threads}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            used = os.wait4(run.pid, 0)[2]
+                            least[own], peak[own] = min(least[own], time.perf_counter() - began), used.ru_maxrss / 1024
+                    print(f"{name:26} {card:14} {'whole' if option else 'folded':6} {threads} threads: {1e3 * least['before']:7.1f} ms, now {least['now'] / least['before']:.3f} of it, the copy {least['copy'] / least['before']:.3f}; peak {peak['now'] / peak['before']:.3f} of {peak['before']:.0f} MB", flush=True)
+
+
 if __name__ == "__main__":
+    if sys.argv[3:] == ["clock"]:
+        sys.exit(clock(*sys.argv[1:3]))
     before, now, part = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else ""
     worst = 0
     for name, deck, tone in every():
