@@ -68,6 +68,7 @@ pub fn ready(window: anytype, context: anytype, lane: anytype, round: u32) void 
     next.point = lane.points[next_round % rounds_kept];
     next.published = false;
     next.rejected = false;
+    next.over = false;
     next.changed = false;
     next.heard = next.known;
     if (!next.known.ended) {
