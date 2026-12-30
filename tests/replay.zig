@@ -380,7 +380,7 @@ test "transistors carried whole to their evaluation, all their neighbours awake,
 
 test "what an evaluation teaches comes from it and the one before" {
     // Oracle: the rule's own body at width one, along three evaluations whose points and partials are those of a stage that
-    // evaluates everything.
+    // evaluates everything; a terminal that the circuit's own table ties to ground has no bound on its volts there, and a node that stands at zero volts has its own.
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
     defer circuit.deinit();
@@ -406,6 +406,8 @@ test "what an evaluation teaches comes from it and the one before" {
         if (round > 0) for (x[0 .. x.len - 1]) |*value| {
             value.* += 0.03 + 0.02 * random.float(f64) * @as(f64, if (random.boolean()) 1 else -1);
         };
+        // The output of the third stage, a drain and the next one's gate.
+        if (round == 2) x[bench.layout.entries[bench.layout.offsets[0].first_unknown + 2]] = 0;
         for ([_]*assembly.Stage{ &plain, &stage }) |each| linearize(&bench, &circuit, each, x, .w4);
         for (circuit.batches, bench.layout.offsets, kept.shapes, kept.first) |batch, offsets, places, first| for (0..batch.instance_count) |instance| {
             const of = &past[first + instance];
@@ -415,6 +417,9 @@ test "what an evaluation teaches comes from it and the one before" {
             for (&move, &of.at, volts[0..budget.directions]) |*by, *at, volt| {
                 by.* = volt - volts[budget.directions] - at.*;
                 at.* = volt - volts[budget.directions];
+            }
+            for (volts[0..], places.unknown[0..budget.rows]) |*volt, unknown| {
+                if (batch.terminal(unknown)[instance] == core.circuit.ground) volt.* = std.math.inf(f64);
             }
             var now: budget.Partials(f64) = undefined;
             for ([2]*[budget.directions][budget.directions]f64{ &now.g, &now.c }, [2]*const @TypeOf(places.conductance){ &places.conductance, &places.capacitance }) |plane, outputs| {

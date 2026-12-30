@@ -283,7 +283,7 @@ pub const Transistors = struct {
             scattered(own.column(.of("at", k)), elements, stood[k]);
             travelled[k] = inner.gathered(own.column(.of("travelled", k)), elements);
         }
-        const weight = learned(own.kept.rule.?, own.kept.shown[own.first..][0..own.elements], elements, move, volts, &travelled, shows(nodes, now), shows(nodes, before));
+        const weight = learned(own.kept.rule.?, own.kept.shown[own.first..][0..own.elements], own.kept.grounded[own.first..][0..own.elements], elements, move, volts, &travelled, shows(nodes, now), shows(nodes, before));
         inline for (0..directions) |k| {
             scattered(own.column(.of("weight", k)), elements, weight[k]);
             scattered(own.column(.of("travelled", k)), elements, travelled[k]);

@@ -11,8 +11,8 @@
 //!     - `pub fn give(elements: Elements, column: []f64, values: [*]const f64) void`
 //! - `pub const Reads = enum`: what the next assembly reads of a transistor.
 //! - `pub const Made = struct`: the columns of one pack.
-//!     - `pub fn learn(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []Shown, elements: []const u32) void`
-//! - `pub inline fn learned(rule: budget.Rule, shown: []state.Shown, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V`
+//!     - `pub fn learn(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []Shown, grounded: []const u8, elements: []const u32) void`
+//! - `pub inline fn learned(rule: budget.Rule, shown: []state.Shown, grounded: []const u8, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -78,17 +78,17 @@ pub const Made = struct {
     line: [directions]Column,
     row: [rows]Column,
 
-    /// Learns what the pack's `elements`, whole fours of them, show, into `shown` of their batch and the columns here; with
+    /// Learns what the pack's `elements`, whole fours of them, show, into `shown` of their batch, `grounded` as `Kept` has it, and the columns here; with
     /// `.blocks` at the `weights` of `dq/dt`, one a lane.
-    pub fn learn(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []state.Shown, elements: []const u32) void {
+    pub fn learn(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []state.Shown, grounded: []const u8, elements: []const u32) void {
         assert(elements.len % 4 == 0 and elements.len <= state.pack);
         var first: usize = 0;
-        while (first < elements.len) : (first += 4) made.learnFour(reads, rule, weights, shown, first, elements[first..][0..4]);
+        while (first < elements.len) : (first += 4) made.learnFour(reads, rule, weights, shown, grounded, first, elements[first..][0..4]);
     }
 
     // ---- private ----
 
-    inline fn learnFour(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []state.Shown, first: usize, elements: *const [4]u32) void {
+    inline fn learnFour(made: *Made, comptime reads: Reads, rule: budget.Rule, weights: []const f64, shown: []state.Shown, grounded: []const u8, first: usize, elements: *const [4]u32) void {
         @setEvalBranchQuota(20_000);
         const F = Four;
         var volts: [rows]F.V = undefined;
@@ -135,7 +135,7 @@ pub const Made = struct {
 
         var travelled: [directions]F.V = undefined;
         inline for (&travelled, &made.travelled) |*of, *column| of.* = F.load(column, first);
-        const weight = learned(rule, shown, elements, move, volts, &travelled, .{ .g = now[0], .c = now[1] }, .{ .g = before[0], .c = before[1] });
+        const weight = learned(rule, shown, grounded, elements, move, volts, &travelled, .{ .g = now[0], .c = now[1] }, .{ .g = before[0], .c = before[1] });
         inline for (0..directions) |k| {
             F.store(&made.weight[k], first, weight[k]);
             F.store(&made.travelled[k], first, travelled[k]);
@@ -147,8 +147,8 @@ pub const Made = struct {
 const Column = [state.pack]f64;
 
 /// `budget.learn` on four `elements`, whose curvature is in `shown` of their batch, in single precision, and is kept there; updates
-/// how far they `travelled` and returns their weights.
-pub inline fn learned(rule: budget.Rule, shown: []state.Shown, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V {
+/// how far they `travelled` and returns their weights. A row whose terminal is `grounded` has no budget, by the wiring and not by its volts: another node may stand at zero too.
+pub inline fn learned(rule: budget.Rule, shown: []state.Shown, grounded: []const u8, elements: *const [4]u32, move: [directions]Four.V, volts: [rows]Four.V, travelled: *[directions]Four.V, now: budget.Partials(Four.V), before: budget.Partials(Four.V)) [directions]Four.V {
     var known: budget.Known(Four.V) = undefined;
     known.travelled = travelled.*;
     inline for (0..directions) |k| {
@@ -160,7 +160,10 @@ pub inline fn learned(rule: budget.Rule, shown: []state.Shown, elements: *const 
             known.charge[k][r] = @floatCast(lanes[rows + r]);
         }
     }
-    const weight = budget.learn(Four, rule, &known, move, volts, now, before);
+    var potentials = volts;
+    const bits: @Vector(4, u8) = .{ grounded[elements[0]], grounded[elements[1]], grounded[elements[2]], grounded[elements[3]] };
+    inline for (&potentials, 0..) |*volt, r| volt.* = @select(f64, bits & @as(@Vector(4, u8), @splat(1 << r)) != @as(@Vector(4, u8), @splat(0)), Four.splat(std.math.inf(f64)), volt.*);
+    const weight = budget.learn(Four, rule, &known, move, potentials, now, before);
     travelled.* = known.travelled;
     inline for (0..directions) |k| {
         var lanes: [2 * rows]@Vector(4, f32) = undefined;

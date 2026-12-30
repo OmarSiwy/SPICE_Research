@@ -432,7 +432,7 @@ const Task = struct {
                 elements.give(staged, slope);
             };
         }
-        made.learn(reads, task.rule, task.stage.expected_weights, task.kept.shown[task.first..][0..task.elements], elements.at);
+        made.learn(reads, task.rule, task.stage.expected_weights, task.kept.shown[task.first..][0..task.elements], task.kept.grounded[task.first..][0..task.elements], elements.at);
         inline for (.{ "at", "weight", "travelled" }) |name| for (&@field(made, name), 0..) |*column, k| elements.give(task.own(.of(name, k)), column);
         inline for (.{ "current", "charge" }, 0..) |name, plane| for (0..directions) |r| {
             elements.give(task.own(.of(name, r)), &made.value[plane][r]);

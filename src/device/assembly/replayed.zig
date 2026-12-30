@@ -47,6 +47,8 @@ pub const Kept = struct {
     /// Per element what it has shown of its curvature, read and written only
     /// with its evaluation.
     shown: []Shown,
+    /// Per element which of its terminals are ground, a bit each in the order of `Shape.unknown`; none of a model that keeps ngspice's tolerance there (`Shape.sparesGround`).
+    grounded: []u8,
     /// Of the batches closed over their inner nodes, a record an element (`closed_replay.zig`): where each batch's begin, and their length.
     records: []align(64) f64,
     first_record: []usize,
@@ -99,6 +101,18 @@ pub const Kept = struct {
         errdefer gpa.free(kept.hot);
         kept.shown = try gpa.alloc(Shown, count);
         errdefer gpa.free(kept.shown);
+        kept.grounded = try gpa.alloc(u8, count);
+        errdefer gpa.free(kept.grounded);
+        for (circuit.batches, kept.first, kept.shapes, layout.offsets) |batch, first, shape, offsets| if (first != none) {
+            const spares = Shape.sparesGround(batch);
+            for (kept.grounded[first..][0 .. offsets.instance_count * lane_count], 0..) |*bits, element| {
+                bits.* = 0;
+                for (shape.unknown[0..rows], 0..) |unknown, r| {
+                    const entry = layout.entries[offsets.first_unknown + unknown * offsets.instance_count + element / lane_count];
+                    bits.* |= @as(u8, @intFromBool(spares and entry == layout.entry_count - 1)) << @intCast(r);
+                }
+            }
+        };
         kept.first_record = try gpa.alloc(usize, circuit.batches.len);
         errdefer gpa.free(kept.first_record);
         kept.record_len = try gpa.alloc(u32, circuit.batches.len);
@@ -151,7 +165,7 @@ pub const Kept = struct {
 
     /// Frees the planes with the `gpa` they were allocated from.
     pub fn deinit(kept: *Kept, gpa: Allocator) void {
-        inline for (.{ "first", "shapes", "hot", "shown", "records", "first_record", "record_len", "awake", "standing", "found", "evaluations", "blocks", "packs", "scratch", "pointers", "made" }) |name| gpa.free(@field(kept, name));
+        inline for (.{ "first", "shapes", "hot", "shown", "grounded", "records", "first_record", "record_len", "awake", "standing", "found", "evaluations", "blocks", "packs", "scratch", "pointers", "made" }) |name| gpa.free(@field(kept, name));
         kept.* = undefined;
     }
 

@@ -118,7 +118,7 @@ pub inline fn awake(comptime F: type, rule: Rule, move: [directions]F.V, crossed
 
 /// What an evaluation shows: the terminals moved by `move` since the one
 /// before, whose partials were `before` and are `now`; `volts` are the rows'
-/// potentials. Updates `known` and returns the weights `awake` reads: per
+/// potentials, infinite for one at ground: no current moves ground, so its row has no budget to keep. Updates `known` and returns the weights `awake` reads: per
 /// direction the worst row's remainder over its budget. A move under a
 /// microvolt or over ten caps teaches nothing.
 pub inline fn learn(comptime F: type, rule: Rule, known: *Known(F.V), move: [directions]F.V, volts: [rows]F.V, now: Partials(F.V), before: Partials(F.V)) [directions]F.V {

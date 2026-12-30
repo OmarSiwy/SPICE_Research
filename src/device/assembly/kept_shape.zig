@@ -9,6 +9,7 @@
 //! - `pub const Shape = struct`: one batch's.
 //!     - `pub const absent`: the place of an output the card makes zero.
 //!     - `pub fn of(batch: Batch) ?Shape`
+//!     - `pub fn sparesGround(batch: Batch) bool`
 //!     - `pub fn judged(shape: Shape, batch: Batch) bool`
 //!     - `pub fn sides(shape: Shape) usize`
 //!     - `pub fn ownConductance(shape: Shape, node: usize) u8`
@@ -91,6 +92,11 @@ pub const Shape = struct {
         const model = std.mem.span(record.name);
         // BSIM-CMG by its kernels alone, which have no limiter: judged without inner nodes, as ASAP7's cards leave none.
         return (record.limits and std.mem.startsWith(u8, model, "bsim4va")) or (shape.node_count == 0 and std.mem.startsWith(u8, model, "bsimcmg_"));
+    }
+
+    /// Whether a row of `batch` at ground has no budget: BSIM4's. With it a wired chain of FinFETs passed the share of the error that it was given (docs/DECISIONS.md RB12).
+    pub fn sparesGround(batch: Batch) bool {
+        return std.mem.startsWith(u8, std.mem.span(device.layoutOf(device.kindOf(batch)).name), "bsim4va");
     }
 
     /// Its directions: the terminals' and its inner nodes'.
