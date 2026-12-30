@@ -533,9 +533,9 @@
    "answers": "0719d4ad5158"
   },
   "op_chain_1k.op, waves": {
-   "instructions": 12593722,
-   "memory": 16.83203125,
-   "faults": 2150,
+   "instructions": 12525695,
+   "memory": 17.2734375,
+   "faults": 2141,
    "counts": {
     "unknowns": "504,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -546,7 +546,7 @@
     "exit": 0
    },
    "answers": "27fe0d8ff871",
-   "expected": "by the cleanup's first merge (c8a36f95); a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122"
+   "expected": "by the cleanup's first merge (c8a36f95); a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the graph of the start asked without the named nodes (ST16), by batch-130"
   },
   "logic_1k, torn": {
    "instructions": 2047698654,
