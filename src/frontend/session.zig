@@ -160,6 +160,7 @@ pub const Asker = struct {
             },
             .pz => {
                 const without = try asker.poles(control, cursor);
+                asker.pz.items[asker.pz.items.len - 1].nearest = try asker.nearestOf(cursor);
                 try asker.query("pz", asker.pz.items.len - 1);
                 asker.last().without = without;
             },
@@ -210,14 +211,14 @@ pub const Asker = struct {
     fn poles(asker: *Asker, control: Control, cursor: *Cursor) Error![]const u8 {
         const sources = asker.built.circuit.voltage_sources;
         const unknownOf = core.circuit.Circuit.unknownOf;
-        if (cursor.peek() == 0) {
+        var ahead = cursor.*;
+        if (if (ahead.item()) |item| item.key != 0 else true) {
             if (sources.plus.len == 0) return asker.refuse(.unsupported, control.card, "the poles of a circuit without a source are not built", .{});
             // No input and no output has a say in them: what the first source drives stands for both.
             const driven = if (sources.plus[0] != core.circuit.ground) sources.plus[0] else sources.minus[0];
             try asker.pz.append(asker.arena, .{ .source = .from(0), .output = unknownOf(driven) });
             return "zero(";
         }
-        var ahead = cursor.*;
         _ = ahead.word();
         if (ahead.take('(')) {
             const output, const against = try asker.quantity(cursor);
@@ -239,6 +240,15 @@ pub const Asker = struct {
             names.of("pz") => "",
             else => asker.refuse(.form, control.card, "what is asked for is 'pol', 'zer' or 'pz'", .{}),
         };
+    }
+
+    /// `nearest=40` at a card's end: so many poles and so many zeros, the slowest; null for all of them.
+    fn nearestOf(asker: *Asker, cursor: *Cursor) Error!?u32 {
+        const item = cursor.item() orelse return null;
+        if (item.key != comptime names.of("nearest")) return asker.refuse(.form, item.place, "behind what a '.pz' asks for stands 'nearest=' and a number, or nothing", .{});
+        const count = try asker.evaluator.value(cursor);
+        if (!(count >= 1 and count <= 1e9 and count == @round(count))) return asker.refuse(.value, item.place, "'nearest' is a whole number from one on", .{});
+        return @intFromFloat(count);
     }
 
     /// `.tran step end [from [longest]] [uic]`.

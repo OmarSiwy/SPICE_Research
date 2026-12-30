@@ -76,6 +76,7 @@ test {
     _ = cache;
     _ = digits;
     _ = dense_eigen;
+    _ = sparse_eigen;
     _ = torn_krylov;
     _ = held;
     _ = exact;

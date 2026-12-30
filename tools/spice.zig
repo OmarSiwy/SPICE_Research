@@ -53,8 +53,14 @@ const long = 2_000_000;
 const short = 10_000;
 /// Up to so many devices others would wait for each other longer than they work, however long the run.
 const handful = 30;
-/// The most columns printed of a plot of one point.
+/// The most columns printed of a plot of one point; of more poles and zeros the nearest to the origin are.
 const printed_max = 400;
+const nearest_printed = 40;
+/// What every pole and zero costs, roughly: the seconds of one thread over the square of the unknowns, and the seconds from which it is
+/// told. By the table of research/poles lines and transistor circuits of 2,000 to 17,788 unknowns take 0.3 to 3 times as much, and four
+/// threads a third (29 December 2026). Equal cells take a hundredth, and nothing sees that beforehand.
+const pole_price = 5e-7;
+const poles_told_from = 10;
 
 /// What the command line asks.
 const Arguments = struct {
@@ -124,6 +130,11 @@ fn parse(words: []const [:0]const u8) ?Arguments {
         } else return null;
     }
     return if (arguments.deck.len == 0) null else arguments;
+}
+
+/// Whether the complex column `x` of `data` is smaller than `y`.
+fn nearerZero(data: []const f64, x: usize, y: usize) bool {
+    return std.math.hypot(data[2 * x], data[2 * x + 1]) < std.math.hypot(data[2 * y], data[2 * y + 1]);
 }
 
 fn plural(count: usize) []const u8 {
@@ -221,6 +232,12 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                 };
             }
         }
+        for (job.session.parameters.pz) |asked| if (asked.nearest == null) {
+            const seconds = pole_price * std.math.pow(f64, @floatFromInt(circuit.unknown_count), 2) / std.math.pow(f64, @floatFromInt(alone), 0.8);
+            if (seconds > poles_told_from) try writer.print("every pole of {d} unknowns: roughly {f}{s}; 'nearest=40' on the .pz card gives the 40 nearest to zero at once\n", .{ circuit.unknown_count, advise.Duration{ .seconds = seconds }, if (passes.len > 1) " a run" else "" });
+            try writer.flush();
+            break;
+        };
     }
     var pool: exec.Pool = try .init(gpa, io, threads);
     defer pool.deinit(gpa);
@@ -247,8 +264,22 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             }
             try writer.writeByte('\n');
         }
-        if (result.npoints != 1 or result.varnames.len > printed_max) continue;
-        for (result.varnames, 0..) |name, at| {
+        if (result.npoints != 1) continue;
+        const columns = try arena.alloc(usize, result.varnames.len);
+        for (columns, 0..) |*column, at| column.* = at;
+        var printed = columns;
+        if (columns.len > printed_max) {
+            printed = columns[0..0];
+            try writer.print("  {d} values, which out=<file> writes", .{columns.len});
+            if (std.mem.startsWith(u8, result.plotname, "Pole-Zero Analysis")) {
+                std.mem.sort(usize, columns, result.data, nearerZero);
+                printed = columns[0..nearest_printed];
+                try writer.print("; the {d} nearest to zero:", .{nearest_printed});
+            }
+            try writer.writeByte('\n');
+        }
+        for (printed) |at| {
+            const name = result.varnames[at];
             if (result.is_complex) {
                 try writer.print("  {s:<24} {e:.6} {e:.6}j\n", .{ name, result.data[2 * at], result.data[2 * at + 1] });
             } else try writer.print("  {s:<24} {e:.6}\n", .{ name, result.data[at] });

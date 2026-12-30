@@ -630,6 +630,9 @@ test "of a wrong output the refusal says what is wrong with it, as it is written
         .{ ".tf v((b)) v1", "'v((b))' is no output: one is" },
         .{ ".tf v(b a) v1", "'v(b a)' is no output: one is" },
         .{ ".op\n.save v()", "a name to save is missing" },
+        .{ ".pz nearest=0", "'nearest' is a whole number from one on" },
+        .{ ".pz a 0 b 0 vol pz nearest=1.5", "'nearest' is a whole number from one on" },
+        .{ ".pz v(b) v1 40", "behind what a '.pz' asks for stands 'nearest=' and a number" },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -3024,6 +3027,13 @@ test "poles fifteen decades apart are all given, and the plot names one that rou
     try testing.expectEqualStrings("Pole-Zero Analysis", told.results[0].plotname);
     try testing.expectEqual(2, told.results[0].varnames.len);
     for ([_]f64{ -1.00000002e11, -1e3 }, 0..) |pole, k| try testing.expectApproxEqRel(pole, told.results[0].data[2 * k], 1e-7);
+    // The one of them nearest to zero, asked for in each of the three ways a `.pz` is written.
+    for ([_][]const u8{ "a 0 c 0 vol pol", "v(c) v1", "" }) |asked| {
+        const near = try answer(arena.allocator(), try arena.allocator().print("t\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1u\nr2 b c 1k\nc2 c 0 10f\n.pz {s} nearest=1\n", .{asked}));
+        try testing.expectStringStartsWith(near.results[0].plotname, "Pole-Zero Analysis (the 1 poles and ");
+        try testing.expectEqual(1, near.results[0].varnames.len);
+        try testing.expectApproxEqRel(-1e3, near.results[0].data[0], 1e-7);
+    }
     const doubt = try answer(arena.allocator(), "t\nv1 a 0 1\nr1 a b 1\nr2 c 0 1\nc1 b c 1\nc2 c 0 1f\n.pz a 0 c 0 vol pol\n");
     try testing.expectEqualStrings("Pole-Zero Analysis (in doubt, for rounding may have made them: pole(1))", doubt.results[0].plotname);
     for ([_]f64{ -2e15, -0.5 }, 0..) |pole, k| try testing.expectApproxEqRel(pole, doubt.results[0].data[2 * k], 0.2);
