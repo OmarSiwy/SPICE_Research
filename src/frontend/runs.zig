@@ -513,11 +513,20 @@ fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
     }
 }
 
-/// Says of a pole-zero that has none of what it was asked that this is its answer.
+/// Says of a pole-zero what its search says against its own answer, and of one that has none of what it was asked that this is its answer.
 fn sayRootless(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
     for (report.statuses, report.results, job.asks) |status, result, asked| {
         const control = deck.outline.controls.items[asked.control];
-        if (control.kind != .pz or status != .complete) continue;
+        if (control.kind != .pz) continue;
+        // It stands in the plot's name, a bracket each, behind how many were asked for.
+        const plain = "Pole-Zero Analysis (";
+        var said = std.mem.splitSequence(u8, if (std.mem.startsWith(u8, result.plotname, plain)) result.plotname[plain.len .. result.plotname.len - 1] else "", ") (");
+        while (said.next()) |part| {
+            if (part.len == 0 or std.mem.find(u8, part, " nearest ") != null) continue;
+            if (asked.without.len > 0 and std.mem.find(u8, part, if (asked.without[0] == 'z') " zeros " else " poles ") != null) continue;
+            try notes.warn(&deck.outline.files, .unsettled, control.card, "{s}", .{part});
+        }
+        if (status != .complete) continue;
         const has_any = result.npoints > 0 and for (result.varnames) |name| {
             if (asked.without.len == 0 or !std.mem.startsWith(u8, name, asked.without)) break true;
         } else false;

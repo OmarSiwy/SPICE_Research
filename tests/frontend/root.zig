@@ -3039,6 +3039,32 @@ test "poles fifteen decades apart are all given, and the plot names one that rou
     for ([_]f64{ -2e15, -0.5 }, 0..) |pole, k| try testing.expectApproxEqRel(pole, doubt.results[0].data[2 * k], 0.2);
 }
 
+test "what a pole-zero says against its own answer is a warning at its card, and of the zeros only where they are asked for" {
+    // Oracle: by hand. Stages of 100 ohm and 1 pF that pass a tenth each, in a ring that is as good as open, have one pole as often as there
+    // are stages, at -1e10. Of 149 the dense path gives a ring that rounding made, of 250 the search finds hardly any, and both are counted.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    // Seen from the source the zeros are the poles once more, and only the third card asks for them.
+    for ([_]struct { u32, []const u8, []const u8, usize }{
+        .{ 149, ".pz\n", "149 poles are given and counted, but the determinant has some elsewhere between ", 1 },
+        .{ 250, ".pz\n", " are given and 250 are counted: they differ between ", 1 },
+        .{ 149, ".pz v(in) v1\n", "149 poles are given and counted, but the determinant has some elsewhere between ", 2 },
+    }) |case| {
+        const stages, const card, const expected, const count = case;
+        var text: std.ArrayList(u8) = .empty;
+        try text.appendSlice(arena.allocator(), "ring\nv1 in 0 1\nr0 in n0 100\nr1 n0 0 1e30\nc1 n0 0 1p\ng1 n0 0 n1 0 1e-63\n");
+        for (1..stages) |k| try text.print(arena.allocator(), "r{d} n{d} 0 100\nc{d} n{d} 0 1p\ng{d} n{d} 0 n{d} 0 1m\n", .{ k + 1, k, k + 1, k, k + 1, k, (k + 1) % stages });
+        try text.appendSlice(arena.allocator(), card);
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        _ = try answerWith(arena.allocator(), &notes, text.items);
+        errdefer for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
+        try testing.expect(std.mem.find(u8, notes.rows.items[0].text, expected) != null);
+        try testing.expectEqual(6 + 3 * (stages - 1) + 1, notes.rows.items[0].line);
+        try testing.expectEqual(count, notes.rows.items.len);
+    }
+}
+
 test "several temperatures are several runs" {
     // Oracle: by hand, r1 is 1k (1 + 1e-3 (T - 27)) over 1k.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

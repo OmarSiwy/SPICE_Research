@@ -53,7 +53,7 @@ The whole command, poles and zeros, `out=` a file, 6b53facc (the 40 nearest past
 | `add20` | 2,479 | 2,395 | 141, none found | 4,148 | 91 | 1,452 | 38,928 |
 | `sqrt` | 2,900 | 2,824 | 61, none found | 4,306 | 41 | 1,372 | 41,586 |
 
-Eight cores were not taken: more than four want the whole machine. Under 200 unknowns the bytes are the ones they were.
+Eight cores: not measured. Under 200 unknowns the bytes are the ones they were.
 
 **The largest,** poles alone: `mem_plus`, 17,788 unknowns, all its 17,707 poles, one of them in doubt, in 223 s on one thread and 151 s on twelve (100 vectors of 17,788 complex numbers a window are more than a cache holds: memory is the limit); coils of 5,000 sections, all 10,000, in 21 s and 16 s on four; `pc_frame`, 35,098 unknowns, 31,454 of 32,349 in 845 s on twelve, beside other work, 14,046 before the crowds were joined as they are now. Where a crowd's counts are not whole, two groups that stand alone become one, as far apart as makes no doubt; without "alone" 14,000 groups of `pc_frame` had become five.
 
@@ -109,7 +109,7 @@ It stays: the line is missed. By instructions the windows cost 26 times the dens
 
 ## The forecast (KILL.md, D)
 
-The line is missed, by the equal cells alone. Seconds between `2e-8` and `2e-7` times unknowns times entries, over the threads to the power 0.7, hold the clock of every line of resistors or coils and of every real circuit over a second, from 2,000 to 17,788 unknowns, on one thread and on four. 8,000 equal cells take 1.4 s where that says 20 to 205: what is alike nobody sees in the size of a matrix. The command says a rough one all the same, over ten seconds: `5e-7 n^2` for poles and zeros on one thread, over the threads to the power 0.8. The clocks above are 0.3 to 3 times that, equal cells a hundredth. How thick the factor is would tell more, and is known only once the search has begun.
+The line is missed, by the equal cells alone. Seconds between `2e-8` and `2e-7` times unknowns times entries, over the threads to the power 0.7, hold the clock of every line of resistors or coils and of every real circuit over a second, from 2,000 to 17,788 unknowns, on one thread and on four. 8,000 equal cells take 1.4 s where that says 20 to 205: what is alike nobody sees in the size of a matrix. The command says the most it may take, from ten seconds on: `2e-6 n^2` seconds for poles and zeros, over the root of up to four threads. Nothing above took more: `mem_plus` 272 s on four threads beside other work where it says 316, `dac` 37 where it says 41, a line of 10,000 4.5 where it says 100, equal cells 0.3. Past 17,788 unknowns nothing whole is measured, and it says "some 21 min or more" of `pc_frame`.
 
 ## Units
 
