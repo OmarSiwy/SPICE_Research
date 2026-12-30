@@ -8,7 +8,7 @@
 //!     - `pub fn flawed(card: Card) bool`
 //!     - `pub fn once(card: Card, features: *const plan.Features) f64`
 //!     - `pub fn round(card: Card, features: *const plan.Features, window: u32) f64`
-//!     - `pub fn transistors(card: Card, host: *const plan.machine.Host, features: *const plan.Features, window: u32) f64`
+//!     - `pub fn transistors(card: Card, host: *const plan.machine.Host, features: *const plan.Features, window: u32, threads: u32) f64`
 //!     - `pub fn rounds(iterations: Range, window: u32) Range`
 //!     - `pub fn solveOf(features: *const plan.Features) f64`: what one iteration's solve costs the host.
 
@@ -52,9 +52,15 @@ pub const Card = struct {
         return card.round_least + card.solve * solveOf(features) * @as(f64, @floatFromInt(window));
     }
 
-    /// The transistors of `window` steps.
-    pub fn transistors(card: Card, host: *const plan.machine.Host, features: *const plan.Features, window: u32) f64 {
-        return 1e3 * card.evaluation * plan.cost.hostEvaluate(host, features, 1) * @as(f64, @floatFromInt(window));
+    /// The devices of `window` steps: on the card where it has their kernel, else on `threads` threads of `host`, for which the card waits.
+    pub fn transistors(card: Card, host: *const plan.machine.Host, features: *const plan.Features, window: u32, threads: u32) f64 {
+        var microseconds: f64 = 0;
+        for (features.models, 0..) |model, index| {
+            var alone = features.*;
+            alone.models = features.models[index..][0..1];
+            microseconds += if (model.on_card) card.evaluation * plan.cost.hostEvaluate(host, &alone, 1) else plan.cost.hostEvaluate(host, &alone, threads);
+        }
+        return 1e3 * microseconds * @as(f64, @floatFromInt(window));
     }
 
     /// The rounds that a loop of `iterations` becomes with `window` steps at once: 8.6 to 11.4 iterations a round at 12 steps, 10 on the median of
@@ -75,12 +81,14 @@ pub const Card = struct {
 test Card {
     // Oracle: hand arithmetic. 10 unknowns at 2 ns once: 100 + 10 + 20. A solve of six directions over 20 held entries, 10 of the matrix and 20 vectors of
     // 10 takes the host 6 (9 + 3.3 + 50) = 373.8 ns, half of it the card: 40 + 12 x 186.9. 100 transistors take the host 10 us a pass, a fifth of it the
-    // card: 24 us for 12 steps. 996 iterations are 100 rounds of 12 steps.
+    // card: 24 us for 12 steps; without a kernel for them the host's own 120 us. 996 iterations are 100 rounds of 12 steps.
     const card: Card = .{ .name = "", .backend = .cuda, .start = 100, .run = 10, .made = 2, .round_least = 40, .solve = 0.5, .evaluation = 0.2 };
     const host: plan.machine.Host = .{ .name = "", .models = &.{.{ .kernel = "device", .evaluate = &.{.{ .size = 100, .microseconds = 10, .evidence = .measured }} }} };
-    var features: plan.Features = .{ .family = .transient, .unknowns = 10, .jacobian_nonzeros = 10, .factor_nonzeros = 100, .factor_pairs = 1, .held_entries = 20, .models = &.{.{ .kernel = "device", .instances = 100 }} };
+    var features: plan.Features = .{ .family = .transient, .unknowns = 10, .jacobian_nonzeros = 10, .factor_nonzeros = 100, .factor_pairs = 1, .held_entries = 20, .models = &.{.{ .kernel = "device", .instances = 100, .on_card = true }} };
     try std.testing.expectApproxEqRel(@as(f64, 130), card.once(&features), 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 2282.8), card.round(&features, 12), 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 100), Card.rounds(.exactly(996), 12).middle, 1e-12);
-    try std.testing.expectApproxEqRel(@as(f64, 24_000), card.transistors(&host, &features, 12), 1e-12);
+    try std.testing.expectApproxEqRel(@as(f64, 24_000), card.transistors(&host, &features, 12, 1), 1e-12);
+    features.models = &.{.{ .kernel = "device", .instances = 100 }};
+    try std.testing.expectApproxEqRel(@as(f64, 120_000), card.transistors(&host, &features, 12, 1), 1e-12);
 }
