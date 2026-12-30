@@ -22,6 +22,8 @@ The owner, 29 December, on the FinFETs: "If it is within this simulator do it." 
 | `layout-threads` | `own-vectors` (HF18) | `layout_rw` on eight 126 to 110 s, where the counts foretold some 77 | where the time stays; `own-kept`; `own-tree` waits for the owner |
 | `pz-all` | nothing yet | | the windows in Zig |
 
+**Batch-126 is on `main` (d2595eaf, 29 December, 19:05):** `cmg-units`; `own-kept` and the rows sorted inside 1,024: `layout_rw` on eight threads 112 to 100 s, one foreign core beside both; `layout-threads` has ended. The run waits for memory (33.5 GB/s on eight cores, 24.7 on one), so what comes next on layouts is `tran-bytes`, or `own-tree` by the owner's word. For batch-127: `pz-all`, `quick-start`, `hb-lasting`.
+
 **Added on the way:** `hb-lasting` (a period that solves the equations and does not last is told, for `.hb` and `.pss`; found by `build-balance`), and `quick-start` (the owner, 29 December, on the operating point of FinFET chains: "Yes, lets try it"): why plain Newton gives up there, a shorter ladder, and only then sleeping at rest; the same state on every circuit, the paper's chain at most 0.75 of its instructions.
 **Ended:** `build-finfet`, all three parts, 0.27 of the time on the paper's chains where 0.35 was asked; `build-replay`, `kept-cards` alone: `four-bend`, `wake-floor` and `ground-row` each missed a line on circuits nobody had seen; `build-balance`.
 
