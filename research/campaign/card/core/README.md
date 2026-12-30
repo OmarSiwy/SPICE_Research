@@ -568,3 +568,16 @@ What is new: thirteen more images (three of BSIM4, ten of BSIM-CMG), a circuit f
 
 An RTX 3070 evaluates a BSIM4 transistor in 17 ns (measured) and should take some 40 for BSIM-CMG, by its operations; a core of this desk some 285. **No clause asks that a FinFET circuit win on the RTX 3070:** where it loses the guide says so, and nothing picks a card unasked.
 
+
+**What came of the FinFETs** (the same day; RTX 3070, four cores of a Ryzen 9 3950X, `clocks.py`, ALONE).
+
+| Circuit | Steps, card and host's window | Farthest apart | Rounds | Card, s | Host's plan, s | Card over host |
+|---|---|---|---|---|---|---|
+| `asap7_2000`, 4,000 in chains | 219, 219 | 5.2e-8 V | 148, 155 | 0.363 | 0.102 | 3.54 |
+| `asap7_20000`, 40,000 | 219, 219 | 5.2e-8 V | 148, 155 | 2.720 | 1.456 | 1.87 |
+| `fin_digital_pll_use`, a layout as FinFETs | 2,017, 2,017 | 1.3e-6 V | 803, 796 | 2.818 | 3.604 | **0.78** |
+
+1. **Answers: hold** on what was run: these three, `logic_10k`, `sram_10k` and `digital_pll_use`, every step of the host's window and the same bytes from two processes each; `caravel_clocking_use` has the bytes that `../fold` judged; all 14 images have the library's bits on this card. Not run: `fin_logic_10k`, both `layout_100k` and `layout_rw`.
+2. **Nobody pays: the bytes had moved before, with the weighed solve** (`../fold/KILL.md`); against that build they stay on all four decks, and the time is 1.003, 1.012, 0.997 and 1.005 of it (`digital_pll_use`, `logic_10k`, `sram_10k`, `caravel_clocking_use`; six turns in pairs), a process's first run 0.997 to 1.006. `logic_10k` is over the 1.01.
+3. **The build: 8 s of one core, once, and 0.85 MB** in a default build, the new code in it, for the 0.8 allowed: over by a twentieth. The ten of BSIM-CMG take some 35 s of one core where that model is built, nine tenths of it for AMD's cards.
+4. **The estimates were too kind to the chains** (over 2, about 2) **and too hard on the layout** (1.0 to 1.2). Where nine transistors in ten sleep the host skips them and the card does not.

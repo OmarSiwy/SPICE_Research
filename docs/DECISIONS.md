@@ -7049,6 +7049,15 @@ a piece, and a row is cut where it changes (`card-upper`). `layout_100k`, 152,97
 one thread walked up to 3,300 entries in a chain. Shorter rows keep their bytes; `caravel_clocking_use` has a longer one and moved by at most 7.3e-11 V on its 64 watched nodes.
 `src/` is 809 lines shorter than before G9 and this together, against `main` at 1bd95cf9.
 
+**TW13. A card takes FinFETs, each model bounded and held by its own rules.** (30 December 2026; the owner on the card's limits: "We need to fix this".)
+*Images.* Every kernel of BSIM4 and BSIM-CMG without a node inside has one, 14 for the one there was; BSIM-CMG's ten are built only where that model is. A queue loads a kernel where it is first launched, so a circuit pays for its own models' images and not for the program's. The three more of BSIM4 cost a default build 8 s of one core, once, and 0.85 MB.
+*A step is bounded by the host window's own list of charges* (`assembly.StepCharges`, its scales with it). The card had its own copy of ngspice's rule for BSIM4: three nodes, the charge of one device of `m`. BSIM-CMG's rule is every node and all devices side by side, so with an image alone FinFETs would have taken other steps, without a word. A site of another form than one charge and three partials is a list of terms.
+*Where a device has no limiter the window holds Newton near its guesses,* on the host and on a card by one rule (`strideOf` in `src/window/root.zig`). A step of the window is a guess, and nothing in BSIM-CMG keeps Newton near one: nodes went to -1,500 V. No node moves by more than half of the sources' range in an iteration (ES-DV; a step so held has failed the test, so nothing is accepted by it), and one behind the first goes on within that range widened by its own width.
+Eight inverters of ASAP7 then take the loop's 80 steps in 29 rounds on the host's window and 30 on the card's, for 94 steps in 175 and 155 in 190, 28 of them rejected; a latch thrown over twice and a word written twice take the loop's steps and end in its states. It is no start of an operating point, where such a bound put circuits of two states into the other one: a transient's steps begin at a known one. Where every device limits itself there is no bound, and BSIM4 keeps its bytes.
+*A residual past 1e8 tolerances is no number* for a card's solve (it was 1e30): such a step has run away, and is lost by itself (TW12).
+*On an RTX 3070* a layout of 4,343 FinFETs takes 0.78 of four cores' time, 4,000 in chains 3.5 times and 40,000 1.9 times: there nine in ten sleep, which the host skips (`research/campaign/card/core/README.md`, section 13).
+*Alternatives:* a list of the rules on the card's side, which is how the fault came about; the bound for every model, which moves BSIM4 for nothing.
+
 **RB8. The awake are collected and dealt, and a sleeper's rows come off one line.**
 Transistors that wake lie together, so blocks of 256 gave one of four workers 1.5 times an equal share of the evaluations. Now one pass
 tests every block and carries every element along its own line; the awake are collected batch by batch and dealt in packs of 64, a first cache of
