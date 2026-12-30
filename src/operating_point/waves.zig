@@ -20,6 +20,8 @@
 //! end by its own steps, its memo holds its own components, and the
 //! devices' limiting starts afresh each wave, so that an evaluation another
 //! lane still needs leaves no trace in one that has settled (DECISIONS ST11).
+//! Where the order hangs on nodes that the deck names (DECISIONS ST16), of a batch of one lane, the pass holds each at its volts while it solves the node's
+//! component, and lets one go where what drives it would move it far: what stands behind then follows the drive and not the name.
 //! The pass decides nothing Newton accepts; its
 //! evaluations count in the `evaluate` region like Newton's own, each wave
 //! iteration's residuals, Jacobians and dense solves in `solve` (items:
@@ -35,6 +37,7 @@
 //!
 //! Contents:
 //! - `pub const Pass`, `pub const Graph`: what the pass reads and writes, and what it knows of the circuit.
+//! - `pub const Name = struct`: a node that the deck gives volts for.
 //! - `pub const Census = struct`: what the pass did.
 //! - `pub fn start(comptime T: type, gpa: Allocator, graph: *const Graph, pass: Pass(T)) Allocator.Error!Census`
 
@@ -59,6 +62,9 @@ pub const Pass = describing.Pass;
 
 /// What the pass knows of the circuit, built once and shared by every start on it.
 pub const Graph = describing.Graph;
+
+/// A node that the deck gives volts for.
+pub const Name = describing.Name;
 
 /// What the pass did, for its report.
 pub const Census = struct {
@@ -113,6 +119,10 @@ const Scratch = struct {
     /// One wave's instances, then its ranges.
     keys: []u64,
     ranges: []Range,
+    /// Per unknown, whether the start still holds it at its nodeset; empty where it holds none.
+    held: []bool,
+    /// What drives a held node gets it from there where it would move it farther: a quarter of the greatest source.
+    driven_volts: f64,
     /// One block's Jacobian, then its residual.
     dense: [block_max * block_max + block_max]f64,
 
@@ -200,6 +210,15 @@ pub fn start(comptime T: type, gpa: Allocator, graph: *const Graph, pass: Pass(T
     graph.supplies.write(pass.circuit, pass.volts, lanes, pass.x);
     var scratch: Scratch = try .init(gpa, graph, lanes);
     defer scratch.deinit(gpa);
+    const held = try gpa.dupe(bool, graph.named);
+    defer gpa.free(held);
+    scratch.held = held;
+    scratch.driven_volts = 0;
+    for (pass.volts) |volts| scratch.driven_volts = @max(scratch.driven_volts, 0.25 * @abs(volts));
+    if (held.len > 0) for (pass.names) |name| {
+        assert(lanes == 1);
+        pass.x[name.row] = name.volts;
+    };
     const site = pass.site;
     var census: Census = .{ .waves = waves.waveCount(), .largest = waves.largest, .torn = graph.torn, .left = graph.left };
     for (0..waves.waveCount()) |wave| {
@@ -343,6 +362,17 @@ fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Sc
             }
             step[i] = sum + pulledSum(system.currents.iteration, row, cells, lane, lanes);
         }
+        // A node that the start holds stands at its volts already: its own row says that it stays.
+        var driven: u32 = none;
+        if (scratch.held.len > 0) for (rows, 0..) |row, i| if (scratch.held[row]) {
+            const own = scratch.local[row];
+            if (own == none) continue;
+            // What drives it would take it far from there.
+            if (@abs(step[i]) > scratch.driven_volts * @abs(jacobian[i * s + own])) driven = row;
+            @memset(jacobian[i * s ..][0..s], 0);
+            jacobian[i * s + own] = 1;
+            step[i] = 0;
+        };
         _ = solver.linear.dense_lu.solveDense(s, jacobian, step) catch continue;
         var settled = true;
         for (unknowns, step) |unknown, change| {
@@ -355,6 +385,11 @@ fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Sc
             settled = settled and bounded == -change and rowWithin(core.lanes.Lanes(f64, 1), old, new, floor, pass.accuracy.reltol);
             pass.x[at] = new;
         }
+        // Once all around it stands, a nodeset against what drives its node gives way: one at a time, for the next may hang on it.
+        if (settled and driven != none) for (pass.names) |name| if (name.row == driven and name.gives_way) {
+            scratch.held[driven] = false;
+            settled = false;
+        };
         scratch.moved[lane] = scratch.moved[lane] or !settled;
         moved = moved or !settled;
     }

@@ -1,0 +1,7 @@
+deck	status_a	steps_a	instructions_a	status_b	steps_b	instructions_b	ratio	apart
+w/flops_10000_41.txt	complete	288 32 1223	40752731266	complete	320 55 1630	39365511289	0.9660	another grid
+w/flops_1000_41.txt	complete	251 12 840	2676024262	complete	232 3 583	1032685204	0.3859	another grid
+w/flops_1000_42.txt	complete	241 7 690	2383130692	complete	250 12 818	1661432417	0.6972	another grid
+kinds/finfet_sram_1k.tran.txt	complete	144 1 391	893800938	complete	144 1 391	646789509	0.7236	1.71e-14
+kinds/finfet_sram_10k.tran.txt	complete	140 0 376	8340298469	complete	140 0 376	8340439322	1.0000	0.00e+00
+kinds/finfet_sampler_1k.tran.txt	complete	297 16 1154	2059804542	complete	297 16 1154	2060183595	1.0002	0.00e+00

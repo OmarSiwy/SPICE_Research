@@ -491,6 +491,11 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 Two forms inside the ladder turned more cells of drawn circuits (1,263 and 1,355 of 2,082 for 980) but changed the way to the point: named cells lost, unnamed ones on other sides, and two climbs where the deck contradicts the circuit. From the point that is there nothing can be lost.
 What would reopen it: a cheap sign, before the first iteration, of which nodesets the circuit contradicts; it would spare the turn's cost where it is in vain and let the others have more iterations.
 
+### named-loops The start's order freed where every loop goes through a named node: TAKEN
+
+*30 December 2026, ST16, `research/cell-starts`.* gate-leak gave up at the first loop. Where the deck names a node of each, by `.nodeset` or `.ic`, the state is chosen, and the freed order takes FinFET logic of 10,000 transistors with 312 latches from 475 iterations to 2. The start must hold the names itself, and let one go that fights its drive; without that it was no help.
+What nobody names stays as it is, to the bit: a freed order could choose another side than the ladder does. What would reopen that: a start that solves all in front of a loop and leaves the loop and what follows to Newton, judged by the state and not by bits; two forms of quick-start fell there.
+
 ### gate-leak A gate's own current orders nothing in the start: TAKEN
 
 - **What it is.** The wave-order start ([r3-P4](#r3-p4-wave-order-start-taken)) reads from the matrix who depends on whom. A gate that tunnels reads its drain, by 1e-8 of what the drain reads it by on ASAP7's cards, and that was a tie like any other: 125 stages one component, where 64 unknowns are the most it solves. Where a component is too large, the entries that come of gates' currents alone are left out of the order.

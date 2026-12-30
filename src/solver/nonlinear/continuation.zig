@@ -42,6 +42,7 @@
 //!     - `pub fn init(gpa: Allocator, lane_count: u32, unknown_count: u32, options: Options) Allocator.Error!Ladder`
 //!     - `pub fn deinit(ladder: *Ladder, gpa: Allocator) void`
 //!     - `pub fn hold(ladder: *Ladder, lane: usize) void`
+//!     - `pub fn letGo(ladder: *Ladder, lane: usize) void`
 //!     - `pub fn nearStart(ladder: *Ladder, lane: usize) ?u16`
 //!     - `pub fn settle(ladder: *Ladder, lane: usize, iterations: u32) void`
 //!     - `pub fn warmStart(ladder: *Ladder, lane: usize) u16`
@@ -168,13 +169,21 @@ pub const Ladder = struct {
 
     /// Makes `lane`'s plain Newton hold its nodesets until it first passes.
     /// Call it before the first iteration, once per lane that has nodesets.
-    /// Asserts that the lane has not started.
+    /// Asserts that the lane has not started, or that `letGo`'s start has just failed.
     pub fn hold(ladder: *Ladder, lane: usize) void {
-        assert(ladder.phases[lane] == .plain);
+        assert(ladder.phases[lane] == .plain or ladder.phases[lane] == .cold);
         assert(!ladder.held[lane]);
         ladder.phases[lane] = .held;
         ladder.held[lane] = true;
         ladder.loading_lanes += 1;
+    }
+
+    /// Takes `hold` back, before the first iteration: the lane starts where its nodesets are heeded already. Asserts that it holds them.
+    pub fn letGo(ladder: *Ladder, lane: usize) void {
+        assert(ladder.phases[lane] == .held and ladder.held[lane]);
+        ladder.phases[lane] = .plain;
+        ladder.held[lane] = false;
+        ladder.loading_lanes -= 1;
     }
 
     /// Records that `lane` converged on plain Newton in `iterations`
