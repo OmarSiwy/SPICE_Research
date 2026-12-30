@@ -81,11 +81,11 @@ def main():
         told = run(spice, folder, "divider\nv1 a0 0 1\n" + "".join(f"r{k} a{k} a{k + 1} 1k\n" for k in range(500)) + "rl a500 0 1k\n.op\n")[0]
         if not re.search(r"^  50\d values, which out=<file> writes$", told, re.M):
             faults.append(f"of an operating point of 500 nodes it says {told[-200:]}")
-        # Its bound is told from ten seconds on, on four threads; not where a few are asked for, nor for a small circuit.
+        # Its bound is told from ten seconds on, and that it wakes the threads a large transient does; not where a few are asked for, nor for a small circuit.
         waits = r"^every pole and zero of 10003 unknowns may take up to \S+ min on (\d+) threads?; 'nearest=40'"
         found = re.search(waits, run(spice, folder, cells(5000, ".pz"))[0], re.M)
-        if found is None or int(found[1]) != min(4, cores):
-            faults.append(f"10,003 unknowns: {found and found[0]}")
+        if found is None or not min(2, cores) <= int(found[1]) <= 8:
+            faults.append(f"10,003 unknowns on {cores} cores: {found and found[0]}")
         for deck in (cells(5000, ".pz nearest=4"), cells(250, ".pz")):
             if "every pole" in run(spice, folder, deck)[0]:
                 faults.append("a bound is told where there is nothing to wait for")

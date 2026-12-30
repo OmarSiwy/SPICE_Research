@@ -56,7 +56,7 @@ const handful = 30;
 /// The most columns printed of a plot of one point; of more poles and zeros the nearest to the origin are.
 const printed_max = 400;
 const nearest_printed = 40;
-/// The unknowns from which every root of a `.pz` is looked for by windows, which other threads take from each other's hands.
+/// Up to so many unknowns a `.pz` is solved dense, over it by windows, each of which a thread takes.
 const large_pencil = 200;
 /// What every pole and zero costs at most: seconds times the threads' root over the square of the unknowns, and the seconds from which it
 /// is told. By research/poles nothing measured took more, up to `pencil_measured` unknowns and with four threads, which is as far as
@@ -214,10 +214,10 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             var transistors: u64 = 0;
             for (circuit.batches) |batch| transistors += batch.instance_count;
             // As many as the engine wakes, whose own rule it is; where nobody follows the caller four of a small circuit, for free ones beat eight (DECISIONS KR8).
-            // Noise followed through a transient has work for them in the smallest: a solve a source at every point.
-            if (job.session.parameters.tnoise.len > 0 or work >= short and transistors > handful) alone = @min(exec.coresAllowed(io), plan.transientWorkers(if (exec.nearHere(io)) |near| near.cores else 4, transistors));
-            // Every root of a large circuit is sixteen windows a round, whatever else the deck asks: four take a third of the time.
-            if (job.session.parameters.pz.len > 0 and circuit.unknown_count > large_pencil) alone = @max(alone, @min(4, exec.coresAllowed(io)));
+            // Noise followed through a transient has work for them in the smallest: a solve a source at every point. So has a large `.pz`: sixteen windows
+            // a round, 30 ms on one and 12 on four at 201 unknowns, 14.6 and 4.5 s at 10,000.
+            const has_windows = job.session.parameters.pz.len > 0 and circuit.unknown_count > large_pencil;
+            if (has_windows or job.session.parameters.tnoise.len > 0 or work >= short and transistors > handful) alone = @min(exec.coresAllowed(io), plan.transientWorkers(if (exec.nearHere(io)) |near| near.cores else 4, transistors));
             // Steps and runs go side by side: a core each, and never fewer than one run is given.
             threads = if (groups > 1) @max(alone, @min(exec.coresAllowed(io), groups)) else alone;
             if (groups > 1 and threads > 1) try writer.print("up to {d} runs at a time\n", .{@min(threads, groups)});
