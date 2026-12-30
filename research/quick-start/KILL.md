@@ -155,3 +155,17 @@ Held: it is offered in place of the other. Missed: nothing is offered.
 4. *Held:* 41 points of the paper's chains of 1,000 and 4,000: 0.053 and 0.052, within 3e-14 V.
 5. *Held:* 0.545 and 0.539.
 *What the narrow form gives up of section 6's:* of 65 whole runs `sram_1k` alone (0.72); of drawn circuits the amplifiers (0.52 of the operating point). Chains, meshes, adders, trees and logic are all kept.
+
+## For whoever takes the loops (29 December 2026; none of this is tried unless it says so)
+
+The task: one flip-flop of transistors anywhere, and a FinFET design is back on the ladder. Cells decided by their nodesets, the freed order for all that no loop holds, the loops as today.
+1. **Where it stood.** `named.patch`, against main d2595eaf, is commit 60d5d4fa whole. It asked before the start whether the deck names each pair of nodes that steer each other, and looked at the point for the rest (C15). Every state was right on 126 circuits with cells and on the 120 of section 7; `sram_1k` 0.72, amplifiers 0.52.
+2. **Where it broke.** On price alone: `s21_hunglatch_finfet`, 1.058 of an operating point bare and 1.112 named. A latch closed through a transmission gate has three nodes, q, qb and f, no two of which steer each other; so it was seen at the point only, after a start in vain.
+3. **Try first:** see that latch beforehand. Join the nodes that a channel connects (q and f), then ask for two groups that steer each other. That takes the attempt away and leaves the rest of the patch as judged.
+4. **Read who steers whom off the terminals,** as `isFedBack` does, not off the matrix: the slope by a source's volt holds the gate's as a part, and every NAND then looks like a loop.
+5. **Second, the first rung of `gmin` stepping with the nodesets held.** `startGmin` begins at zero with nothing held. `step-bound.patch` has the piece that holds them again (`given`, `again`). It helps every circuit that climbs, with a loop or without, and moves the answers of decks that ngspice 47 leaves in the middle.
+6. **Third, the parts.** Solve in order what no loop holds and what stands before one, and leave the loops and all behind them to Newton. That start is not today's, so bits cannot be the judge there: a loop that begins among solved neighbours may fall to another side than from zero.
+7. **The judge that found most:** `unseen.py cells=bare` and `cells=named`, cells hung into logic. Cells by themselves stay under 64 unknowns and never meet the change. Take every nodeset out once: that is what two forms fell on.
+8. **Seeds that are used up:** 0 to 15 without `cells=`, 0 and 21 to 26 with it. `cells.py` sets ngspice 47 beside both builds, `whole.py` the bits and the price, `states.py` a careful point and a nanosecond of rest.
+9. **What has no cell can still cost:** on 1 leaky circuit in 40 two nodes inside a shut stack swing for the start's ten iterations. More iterations do not settle them, up to 80 tried; halving their steps loses BSIM4's rings (`settle.patch`).
+10. **The table over sizes of gates** (`gates.py`) was run with 60d5d4fa. Its circuits are chains and logic without a loop, but it was not run again with the narrow form.
