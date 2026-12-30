@@ -25,7 +25,7 @@ pub const Shape = struct {
     /// Whether card values that are 0, 1 or -1 on every card are folded.
     units: bool,
     cards: []const Card,
-    /// Whether it is also compiled for a card (`src/vera/window.zig`).
+    /// Whether it is also compiled for a card (`src/vera/window.zig`): a transistor without a node inside.
     on_card: bool = false,
 
     /// A card: its ZON file (`bench/cards`, `models/cards`; none for the
@@ -36,7 +36,7 @@ pub const Shape = struct {
 /// Every shape, in the order a card is offered to them.
 pub const all = [_]Shape{
     .{ .name = "bsim4va_bench", .model = "bsim4va", .reference = "s", .units = true, .cards = &bench, .on_card = true },
-    .{ .name = "bsim4va_bare", .model = "bsim4va", .reference = "s", .units = true, .cards = &bare },
+    .{ .name = "bsim4va_bare", .model = "bsim4va", .reference = "s", .units = true, .cards = &bare, .on_card = true },
     .{ .name = "bsim4va_ptm45", .model = "bsim4va", .reference = "s", .units = true, .cards = &ptm45 },
     .{ .name = "bsim4va_sky130_n", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_n },
     .{ .name = "bsim4va_sky130_p", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_p },
@@ -47,21 +47,21 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_sky130_p_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_p },
     .{ .name = "bsim4va_sky130_n_ends_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_n_ends },
     .{ .name = "bsim4va_sky130_p_ends_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_p_ends },
-    .{ .name = "bsim4va_bench_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bench },
-    .{ .name = "bsim4va_bare_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bare },
+    .{ .name = "bsim4va_bench_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bench, .on_card = true },
+    .{ .name = "bsim4va_bare_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bare, .on_card = true },
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
     .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n },
     .{ .name = "psp103_p", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p },
-    .{ .name = "bsimcmg_asap7_n", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n },
-    .{ .name = "bsimcmg_asap7_n_cold", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_cold },
-    .{ .name = "bsimcmg_asap7_n_nominal", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_nominal },
-    .{ .name = "bsimcmg_asap7_p", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p },
-    .{ .name = "bsimcmg_asap7_p_long", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p_long },
-    .{ .name = "bsimcmg_asap7_n_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n },
-    .{ .name = "bsimcmg_asap7_n_cold_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_cold },
-    .{ .name = "bsimcmg_asap7_n_nominal_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_nominal },
-    .{ .name = "bsimcmg_asap7_p_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p },
-    .{ .name = "bsimcmg_asap7_p_long_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p_long },
+    .{ .name = "bsimcmg_asap7_n", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n, .on_card = true },
+    .{ .name = "bsimcmg_asap7_n_cold", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_cold, .on_card = true },
+    .{ .name = "bsimcmg_asap7_n_nominal", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_nominal, .on_card = true },
+    .{ .name = "bsimcmg_asap7_p", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p, .on_card = true },
+    .{ .name = "bsimcmg_asap7_p_long", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p_long, .on_card = true },
+    .{ .name = "bsimcmg_asap7_n_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n, .on_card = true },
+    .{ .name = "bsimcmg_asap7_n_cold_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_cold, .on_card = true },
+    .{ .name = "bsimcmg_asap7_n_nominal_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_nominal, .on_card = true },
+    .{ .name = "bsimcmg_asap7_p_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p, .on_card = true },
+    .{ .name = "bsimcmg_asap7_p_long_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p_long, .on_card = true },
     .{ .name = "diode_plain", .model = "diode", .reference = "c", .units = false, .cards = &diode_plain },
     .{ .name = "diode_stored", .model = "diode", .reference = "c", .units = false, .cards = &diode_stored },
     .{ .name = "diode_bare", .model = "diode", .reference = "c", .units = false, .cards = &diode_bare },

@@ -34,7 +34,7 @@ const Circuit = core.circuit.Circuit;
 const Reduction = solver.linear.reduction.Reduction;
 
 /// No row.
-pub const none = std.math.maxInt(u32);
+pub const none = layout.none;
 /// The launch of every transistor of a kernel: which of `production_kernels`, and its arguments.
 pub const Transistors = struct { kernel: usize, args: abi.Window };
 
@@ -79,7 +79,10 @@ pub const Tables = struct {
         var site_cells: std.ArrayList([4]u32) = .empty;
         var site_rows: std.ArrayList([4]u32) = .empty;
         var site_scale: std.ArrayList(f64) = .empty;
-        defer inline for (.{ &point_rows, &site_cells, &site_rows, &site_scale }) |list| list.deinit(gpa);
+        // The nodes that return the charges of others: whose, and the scale.
+        var sums: std.ArrayList([4]u32) = .empty;
+        var sum_scale: std.ArrayList(f64) = .empty;
+        defer inline for (.{ &point_rows, &site_cells, &site_rows, &site_scale, &sums, &sum_scale }) |list| list.deinit(gpa);
         const kinds = try arena.alloc(Transistors, production.on_card.len);
         try making.kinds.resize(gpa, kinds.len);
         for (kinds, production.on_card, 0..) |*into, name, kernel| {
@@ -87,9 +90,9 @@ pub const Tables = struct {
             const record = device.layoutOf(kind);
             var all: Gathered = .{};
             defer all.deinit(gpa);
-            for (circuit.batches) |batch| if (device.kindOf(batch) == kind) {
+            for (circuit.batches, 0..) |batch, index| if (device.kindOf(batch) == kind) {
                 assert(record.state_count == 0 and batch.internal_count == 0);
-                try all.add(gpa, batch, record);
+                try all.add(gpa, batch, record, if (circuit.copies) |copies| copies.instances[index] else null);
             };
             const instances = all.multipliers.items.len;
             const rows = try gpa.alloc(u32, terminals * instances);
@@ -112,7 +115,7 @@ pub const Tables = struct {
                 into_first.* = plane.*;
                 plane.* += @intCast(instances);
             }
-            try listSites(gpa, record, instances, &kernels.first_of, rows, all.multipliers.items, .{ &site_cells, &site_rows, &site_scale });
+            try listSites(gpa, record, assembly.ruleOf(kind) == .nodes, &kernels.first_of, rows, all.shares.items, .{ &site_cells, &site_rows, &site_scale }, .{ &sums, &sum_scale });
             try point_rows.appendSlice(gpa, rows);
             into.* = .{ .kernel = kernel, .args = .{
                 .x = undefined,
@@ -138,6 +141,9 @@ pub const Tables = struct {
             cells, partials = next;
         }
         const transistor_sites: u32 = @intCast(site_cells.items.len);
+        try site_cells.appendSlice(gpa, sums.items);
+        try site_rows.appendNTimes(gpa, @splat(0), sums.items.len);
+        try site_scale.appendSlice(gpa, sum_scale.items);
 
         // The linear elements, a capacitor a site too.
         for (circuit.resistors.a, circuit.resistors.b, circuit.resistors.siemens) |a, b, siemens| try making.element(0, making.rowOf(a), making.rowOf(b), siemens);
@@ -161,6 +167,7 @@ pub const Tables = struct {
         view.rows = rows;
         view.entries = entries;
         view.transistor_sites = transistor_sites;
+        view.summed_sites = @intCast(site_cells.items.len);
         view.sites = @intCast(site_rows.items.len);
         view.lanes = asked.lanes;
         view.slots = asked.lanes + 3;
@@ -218,18 +225,20 @@ pub const production_kernels = list: {
 /// Terminals and linear elements in one part of a source's row.
 const part_terminals = 16;
 
-/// The batches of one kernel as one: an instance's terminals, its multiplier, its card's table.
+/// The batches of one kernel as one: an instance's terminals, its multiplier, one over how many devices a charge that bounds the step is of, its card's table.
 const Gathered = struct {
     terminals: std.ArrayList([4]core.circuit.NodeId) = .empty,
     multipliers: std.ArrayList(f64) = .empty,
+    shares: std.ArrayList(f64) = .empty,
     cards: std.ArrayList(u32) = .empty,
     tables: std.ArrayList(f64) = .empty,
 
     fn deinit(all: *Gathered, gpa: Allocator) void {
-        inline for (.{ &all.terminals, &all.multipliers, &all.cards, &all.tables }) |list| list.deinit(gpa);
+        inline for (.{ &all.terminals, &all.multipliers, &all.shares, &all.cards, &all.tables }) |list| list.deinit(gpa);
     }
 
-    fn add(all: *Gathered, gpa: Allocator, batch: core.circuit.Batch, record: *const abi.Layout) !void {
+    /// `copies`: how many equal instances each one stands for, in a folded circuit. As `StepCharges` weighs them: ngspice's BSIM4 tests the charge of one device, OSDI's models that of all side by side.
+    fn add(all: *Gathered, gpa: Allocator, batch: core.circuit.Batch, record: *const abi.Layout, copies: ?[]const u32) !void {
         assert(record.terminal_count == terminals);
         const field: u8 = for (record.field_names[0..record.field_count], 0..) |named, at| {
             if (std.mem.eql(u8, std.mem.span(named), "mfactor")) break @intCast(at);
@@ -241,7 +250,15 @@ const Gathered = struct {
             try all.tables.appendSlice(gpa, part.words(&room)[words + 1 ..][0..record.word_count]);
             try all.cards.appendNTimes(gpa, card_index, part.count);
         }
-        try all.multipliers.appendSlice(gpa, batch.field(field));
+        const of_one = switch (assembly.ruleOf(device.kindOf(batch))) {
+            .nodes_but_return => true,
+            .nodes => false,
+            .sites, .states => unreachable, // no kernel of such a model has an image
+        };
+        for (batch.field(field), 0..) |multiplier, i| {
+            try all.multipliers.append(gpa, multiplier);
+            try all.shares.append(gpa, 1 / if (of_one) multiplier else if (copies) |many| @as(f64, @floatFromInt(many[i])) else 1);
+        }
         for (0..batch.instance_count) |i| {
             var own: [4]core.circuit.NodeId = undefined;
             for (&own, 0..) |*node, terminal| node.* = batch.terminal(@intCast(terminal))[i];
@@ -455,11 +472,13 @@ pub fn put(queue: anytype, comptime T: type, values: []const T) (exec.Error || A
 
 // ---- private ----
 
-/// The sites of a batch that bound a step: the charge at each node its sites
-/// are, three partials each, against the reference.
-fn listSites(gpa: Allocator, record: *const abi.Layout, instances: usize, first_of: []const u32, rows: []const u32, multipliers: []const f64, lists: anytype) !void {
+/// The sites of a kernel's transistors that bound a step: the charge at each node its sites are, three partials each,
+/// against the reference; where `every` node counts, the reference's too, which is what the others return by it, into `sums`.
+fn listSites(gpa: Allocator, record: *const abi.Layout, every: bool, first_of: []const u32, rows: []const u32, shares: []const f64, lists: anytype, sums: anytype) !void {
+    const instances = shares.len;
     const outputs = record.outputs[0..record.linearize_count];
     assert(record.reference != abi.no_row);
+    const first: u32 = @intCast(lists[0].items.len);
     for (outputs, 0..) |charge, at| {
         if (charge.plane != .q) continue;
         var partials: [3]struct { output: usize, column: u8 } = undefined;
@@ -475,7 +494,15 @@ fn listSites(gpa: Allocator, record: *const abi.Layout, instances: usize, first_
             const own: u32 = @intCast(i);
             try lists[0].append(gpa, .{ first_of[at] + own, first_of[partials[0].output] + own, first_of[partials[1].output] + own, first_of[partials[2].output] + own });
             try lists[1].append(gpa, .{ rows[partials[0].column * instances + i], rows[partials[1].column * instances + i], rows[partials[2].column * instances + i], rows[@as(usize, record.reference) * instances + i] });
-            try lists[2].append(gpa, 1 / multipliers[i]);
+            try lists[2].append(gpa, shares[i]);
         }
+    }
+    if (!every) return;
+    assert(record.site_count <= 4 and record.q_stamp_count == 2 * record.site_count);
+    for (shares, 0..) |share, i| {
+        var others: [4]u32 = @splat(none);
+        for (others[0..record.site_count], 0..) |*other, site| other.* = first + @as(u32, @intCast(site * instances + i));
+        try sums[0].append(gpa, others);
+        try sums[1].append(gpa, share);
     }
 }

@@ -8,7 +8,7 @@
 //! `fixtures/frontend/asap7_rvt.pm`; docs/DECISIONS.md M15.
 //!
 //! Contents:
-//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+//! - `Pinned.prepare(pinned: Pinned, session: *run.Session) void`: leaves every choice to the planner but those named.
 
 const std = @import("std");
 const testing = std.testing;
@@ -20,6 +20,7 @@ const frontend = @import("frontend");
 const plan = @import("plan");
 const run = @import("run");
 const tran = @import("analyses").Module(.tran);
+const windowed = @import("window");
 const certify = @import("fixtures/time_window.zig").certify;
 
 const cards = @embedFile("fixtures/frontend/asap7_rvt.pm");
@@ -38,14 +39,22 @@ const fixture: struct {
 const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
 const rest = ".options reltol=1e-9 abstol=1e-18 vntol=1e-12\n";
 
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+const Pinned = struct {
+    overrides: ?plan.Overrides,
+    pub fn prepare(pinned: Pinned, session: *run.Session) void {
+        if (pinned.overrides) |overrides| session.overrides = overrides;
+    }
 };
 
 // ---- private ----
 
 /// Everything the deck `text` asks for, run on one worker; in `arena`. A refusal's words go into `said`.
 fn answer(arena: Allocator, text: []const u8, said: *std.ArrayList(u8)) !frontend.Simulated {
+    return answerBy(arena, text, said, null);
+}
+
+/// The same with the choices of `overrides` made, if there are any.
+fn answerBy(arena: Allocator, text: []const u8, said: *std.ArrayList(u8), overrides: ?plan.Overrides) !frontend.Simulated {
     if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
@@ -57,7 +66,7 @@ fn answer(arena: Allocator, text: []const u8, said: *std.ArrayList(u8)) !fronten
     defer deck.deinit();
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, &notes, &machine, Unpinned{});
+    return deck.simulate(&memory, arena, testing.io, &pool, &notes, &machine, Pinned{ .overrides = overrides });
 }
 
 /// The one result of `text`, a run that completed.
@@ -97,6 +106,15 @@ fn heated(arena: Allocator, warm: bool) ![]const u8 {
     if (!warm) return cards;
     try testing.expectEqual(2, std.mem.count(u8, cards, "shmod   = 0"));
     return std.mem.replaceOwned(u8, arena, cards, "shmod   = 0", "shmod   = 1");
+}
+
+/// `stages` inverters in a row behind a pulse, `side` transistors side by side for each of theirs, over 300 ps.
+fn chainOf(arena: Allocator, stages: usize, side: u32) ![]const u8 {
+    var text: std.ArrayList(u8) = .empty;
+    try text.print(arena, "chain\n{s}vdd vdd 0 0.7\nvin s0 0 pulse(0 0.7 20p 10p 10p 120p 300p)\n", .{cards});
+    for (0..stages) |k| try text.print(arena, "mp{d} s{d} s{d} vdd vdd pmos_rvt l=20n nfin=3 m={d}\nmn{d} s{d} s{d} 0 0 nmos_rvt l=20n nfin=3 m={d}\nc{d} s{d} 0 0.5f\n", .{ k, k + 1, k, side, k, k + 1, k, side, k, k + 1 });
+    try text.appendSlice(arena, ".tran 5p 300p\n.end\n");
+    return text.items;
 }
 
 /// The one query of `session`, a transient by `params`, run on `workers` with the transistors evaluated as `bypass` says.
@@ -339,6 +357,30 @@ test "a chain of four inverters switches when ngspice's does" {
     }
 }
 
+test "a card steps a chain of FinFETs as the host's window does" {
+    // Oracle: the host's window of the same width: the same points in time, and every column within a hundredth of reltol. BSIM-CMG bounds a step by the charge at each of its
+    // four nodes, of all devices side by side (`osditrunc.c`); by BSIM4's rule, three nodes and one device of the four, steps would come out longer. On a card that opens, the bytes of its kernels here.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    const text = try chainOf(memory, 8, 4);
+    var said: std.ArrayList(u8) = .empty;
+    errdefer std.debug.print("{s}", .{said.items});
+    const window: plan.Overrides = .{ .linear = .held_factor, .bypass = .none, .window = 12 };
+    const want = (try answerBy(memory, text, &said, window)).results[0];
+    windowed.card_on_host = std.math.maxInt(u32);
+    defer windowed.card_on_host = null;
+    const got = (try answerBy(memory, text, &said, window)).results[0];
+    try testing.expect(want.npoints > 50);
+    try testing.expectEqual(want.npoints, got.npoints);
+    for (want.data, got.data, 0..) |a, b, index| {
+        if (index % want.varnames.len == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, 1e-5);
+    }
+    if (!exec.capability(.cuda).available()) return;
+    const there = (try answerBy(memory, text, &said, .{ .linear = .held_factor, .evaluate = .cuda })).results[0];
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(there.data));
+}
+
 test "a chain's transistors sleep, its steps stay and its error is inside the accuracy rule, on any workers" {
     // Oracle: the loop that evaluates every transistor and publishes the same point, for its steps; the grid solved again to
     // convergence, against the larger of ngspice's own distance on it and 1 uV; one worker's bytes.
@@ -347,15 +389,11 @@ test "a chain's transistors sleep, its steps stay and its error is inside the ac
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const stages = 12;
-    var text: std.ArrayList(u8) = .empty;
-    try text.print(arena.allocator(), "chain\n{s}vdd vdd 0 0.7\nvin s0 0 pulse(0 0.7 20p 10p 10p 120p 300p)\n", .{cards});
-    for (0..stages) |k| try text.print(arena.allocator(), "mp{d} s{d} s{d} vdd vdd pmos_rvt l=20n nfin=3\nmn{d} s{d} s{d} 0 0 nmos_rvt l=20n nfin=3\nc{d} s{d} 0 0.5f\n", .{ k, k + 1, k, k, k + 1, k, k, k + 1 });
-    try text.appendSlice(arena.allocator(), ".tran 5p 300p\n.end\n");
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
     var notes: frontend.Notes = .init(gpa);
     defer notes.deinit();
-    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text.items);
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", try chainOf(arena.allocator(), stages, 1));
     defer deck.deinit();
     var job = try deck.build(gpa, &pool, &notes, &machine, .{});
     defer job.deinit();

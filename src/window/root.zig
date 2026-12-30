@@ -40,7 +40,7 @@
 //! - `pub const Outcome = union(enum)`: the one or the other.
 //! - `pub var late_ready`: in a test build, the latest order of the lanes the waits allow.
 //! - `pub var card_on_host`: in a test build, a card's rounds on the host.
-//! - `pub const card`: a card's `kernels`, their `view`, the held `inverse`, and `admits`: whether they know a circuit.
+//! - `pub const card`: a card's `kernels`, the transistors' (`images`), their `view`, the held `inverse`, and `admits`: whether they know a circuit.
 //! - `pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome`
 //!
 //! `Window` is what the phases (`enter.zig`, `pass.zig` with `crossing.zig`,
@@ -138,6 +138,7 @@ pub const Outcome = union(enum) { ran: Totals, refused: Refusal };
 /// The window's side of a card (`run` with a `backend`).
 pub const card = struct {
     pub const kernels = @import("card/kernels.zig");
+    pub const images = @import("card/tables.zig").production_kernels;
     pub const inverse = @import("card/inverse.zig");
     pub const view = @import("card/view.zig");
     pub const admits = loop.admits;

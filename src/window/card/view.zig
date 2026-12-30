@@ -10,11 +10,15 @@
 //!
 //! Contents:
 //! - `pub const lanes_max`, `basis_max`, `parts`, `slots_max`, `piece_lanes`, `group_pieces`, `group_rows`: the sizes the kernels are written for.
+//! - `pub const none`: no row, entry or site.
 //! - `pub const Round`, `Piece`, `Product`, `View`, `Call`: `extern struct`s, what a launch reads.
 
+const std = @import("std");
 const exec = @import("exec");
 const Global = exec.device.Global;
 
+/// No row, entry or site.
+pub const none = std.math.maxInt(u32);
 /// Threads of a chain through time, so the widest window.
 pub const lanes_max = 16;
 /// Directions of a solve.
@@ -96,8 +100,8 @@ pub const View = extern struct {
     /// The cells a row's current and charge sum, the partials an entry of `g` and of `c` sums; the top bit is a sign.
     starts: [4]Global(u32),
     terms: [4]Global(u32),
-    /// A transistor's site: its charge's cell and its partials, the rows they are taken by and against, one over the multiplier.
-    /// A capacitor's: its two rows and its farads.
+    /// A transistor's site: its charge's cell and its partials, the rows they are taken by and against, one over how many devices the charge is of.
+    /// Behind those, a node that only returns the others' charges: their sites, `none` for none. A capacitor's: its two rows and its farads.
     site_cells: Global([4]u32),
     site_rows: Global([4]u32),
     site_scale: Global(f64),
@@ -127,7 +131,9 @@ pub const View = extern struct {
     matrix_rows: u32,
     rows: u32,
     entries: u32,
+    /// Where the transistors' own sites end, and the nodes' that sum them; the capacitors' follow.
     transistor_sites: u32,
+    summed_sites: u32,
     sites: u32,
     lanes: u32,
     slots: u32,
