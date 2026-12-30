@@ -250,17 +250,22 @@ pub const Sites = Chain("window_sites", f64, struct {
     pub const count = "sites";
     fn begin(args: *const Call, at: Cell) [2]f64 {
         const view = &args.view;
-        if (at.row < view.transistor_sites) return .{ chargeAt(view, at.row, at.lane) * view.site_scale[at.row], 0 };
-        if (at.row < view.summed_sites) {
-            var charge: f64 = 0;
-            for (view.site_cells[at.row]) |site| if (site != layout.none) {
-                charge -= chargeAt(view, site, at.lane);
-            };
-            return .{ charge * view.site_scale[at.row], 0 };
-        }
         const rows = view.site_rows[at.row];
         const slot = view.round[0].slot[at.lane];
-        return .{ view.site_scale[at.row] * (view.x[@as(usize, rows[0]) * view.slots + slot] - view.x[@as(usize, rows[1]) * view.slots + slot]), 0 };
+        if (at.row >= view.listed_sites) return .{ view.site_scale[at.row] * (view.x[@as(usize, rows[0]) * view.slots + slot] - view.x[@as(usize, rows[1]) * view.slots + slot]), 0 };
+        const cells = view.site_cells[at.row];
+        var charge: f64 = 0;
+        if (at.row < view.transistor_sites) {
+            const against = view.dx[@as(usize, rows[3]) * view.lanes + at.lane];
+            charge = view.cells[@as(usize, cells[0]) * view.lanes + at.lane];
+            inline for (0..3) |k| charge += view.partials[@as(usize, cells[k + 1]) * view.lanes + at.lane] * (view.dx[@as(usize, rows[k]) * view.lanes + at.lane] - against);
+        } else for (cells[0]..cells[2]) |p| {
+            const term = view.site_terms[p];
+            const from = @as(usize, term.at & std.math.maxInt(u31)) * view.lanes + at.lane;
+            const value = if (p < cells[1]) view.cells[from] else view.partials[from] * (view.dx[@as(usize, term.row) * view.lanes + at.lane] - view.dx[@as(usize, term.against) * view.lanes + at.lane]);
+            charge += if (term.at >> 31 == 1) -value else value;
+        }
+        return .{ charge * view.site_scale[at.row], 0 };
     }
     fn end(args: *const Call, at: Cell, own: [2]f64, rate: f64, beside: anytype) void {
         const charge = own[0];
@@ -475,16 +480,6 @@ inline fn productsOf(view: *const View, vector: Global(f32), at: Cell) [2]f32 {
         sums[1] = @mulAdd(f32, view.g[p * view.lanes + at.lane], value, sums[1]);
     }
     return sums;
-}
-
-/// The charge of transistor site `site` after the update of step `lane`.
-inline fn chargeAt(view: *const View, site: usize, lane: usize) f64 {
-    const rows = view.site_rows[site];
-    const cells = view.site_cells[site];
-    const against = view.dx[@as(usize, rows[3]) * view.lanes + lane];
-    var charge = view.cells[@as(usize, cells[0]) * view.lanes + lane];
-    inline for (0..3) |k| charge += view.partials[@as(usize, cells[k + 1]) * view.lanes + lane] * (view.dx[@as(usize, rows[k]) * view.lanes + lane] - against);
-    return charge;
 }
 
 /// Lowers `cell` to `over / under`. Most are far above it, which single

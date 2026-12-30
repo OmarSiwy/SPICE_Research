@@ -6,7 +6,7 @@
 //! A source's row of the matrix, thousands of terms on a supply, is cut into
 //! parts, which run through the kernels like any row.
 //! Cites: `src/technique/mna/contributions.zig` (which output enters where);
-//! `src/device/assembly/step_charges.zig` (what bounds a step).
+//! `src/device/assembly/step_charges.zig` (what bounds a step: the host's own list is read, so a model's rule stands there alone).
 //!
 //! Contents:
 //! - `pub fn admits(circuit: *const Circuit, split: *const Reduction) bool`: whether the kernels know all of it.
@@ -43,6 +43,9 @@ pub const Asked = struct {
     circuit: *const Circuit,
     split: *const Reduction,
     structure: *const solver.linear.held.Structure,
+    layout: assembly.Layout,
+    /// Of one lane, started.
+    charges: *const assembly.StepCharges,
     accuracy: core.Accuracy,
     lanes: u32,
 };
@@ -76,13 +79,11 @@ pub const Tables = struct {
         var partials: u32 = 0;
         var points: u32 = 0;
         var point_rows: std.ArrayList(u32) = .empty;
-        var site_cells: std.ArrayList([4]u32) = .empty;
-        var site_rows: std.ArrayList([4]u32) = .empty;
-        var site_scale: std.ArrayList(f64) = .empty;
-        // The nodes that return the charges of others: whose, and the scale.
-        var sums: std.ArrayList([4]u32) = .empty;
-        var sum_scale: std.ArrayList(f64) = .empty;
-        defer inline for (.{ &point_rows, &site_cells, &site_rows, &site_scale, &sums, &sum_scale }) |list| list.deinit(gpa);
+        defer point_rows.deinit(gpa);
+        var sites: Sites = .{};
+        defer sites.deinit(gpa);
+        const batches = try gpa.alloc(Placed, circuit.batches.len);
+        defer gpa.free(batches);
         const kinds = try arena.alloc(Transistors, production.on_card.len);
         try making.kinds.resize(gpa, kinds.len);
         for (kinds, production.on_card, 0..) |*into, name, kernel| {
@@ -90,15 +91,16 @@ pub const Tables = struct {
             const record = device.layoutOf(kind);
             var all: Gathered = .{};
             defer all.deinit(gpa);
-            for (circuit.batches, 0..) |batch, index| if (device.kindOf(batch) == kind) {
+            for (circuit.batches, batches) |batch, *placed| if (device.kindOf(batch) == kind) {
                 assert(record.state_count == 0 and batch.internal_count == 0);
-                try all.add(gpa, batch, record, if (circuit.copies) |copies| copies.instances[index] else null);
+                placed.* = .{ .kind = @intCast(kernel), .first = @intCast(all.multipliers.items.len) };
+                try all.add(gpa, batch, record);
             };
             const instances = all.multipliers.items.len;
             const rows = try gpa.alloc(u32, terminals * instances);
             defer gpa.free(rows);
             const kernels = &making.kinds.items[kernel];
-            kernels.* = .{ .record = record, .instances = instances, .rows = try arena.alloc(u32, rows.len), .first_of = undefined, .entries = try arena.alloc(u32, terminals * rows.len) };
+            kernels.* = .{ .record = record, .instances = instances, .rows = try arena.alloc(u32, rows.len), .first_of = undefined, .first_point = points, .entries = try arena.alloc(u32, terminals * rows.len) };
             for (0..terminals) |terminal| for (all.terminals.items, rows[terminal * instances ..][0..instances], kernels.rows[terminal * instances ..][0..instances]) |own, *row, *into_row| {
                 row.* = making.rowOf(own[terminal]);
                 into_row.* = try making.matrixRow(row.*);
@@ -115,7 +117,6 @@ pub const Tables = struct {
                 into_first.* = plane.*;
                 plane.* += @intCast(instances);
             }
-            try listSites(gpa, record, assembly.ruleOf(kind) == .nodes, &kernels.first_of, rows, all.shares.items, .{ &site_cells, &site_rows, &site_scale }, .{ &sums, &sum_scale });
             try point_rows.appendSlice(gpa, rows);
             into.* = .{ .kernel = kernel, .args = .{
                 .x = undefined,
@@ -140,22 +141,19 @@ pub const Tables = struct {
             points += @intCast(rows.len);
             cells, partials = next;
         }
-        const transistor_sites: u32 = @intCast(site_cells.items.len);
-        try site_cells.appendSlice(gpa, sums.items);
-        try site_rows.appendNTimes(gpa, @splat(0), sums.items.len);
-        try site_scale.appendSlice(gpa, sum_scale.items);
+        const transistor_sites = try sites.ofDevices(gpa, &making, asked, batches, point_rows.items);
 
         // The linear elements, a capacitor a site too.
         for (circuit.resistors.a, circuit.resistors.b, circuit.resistors.siemens) |a, b, siemens| try making.element(0, making.rowOf(a), making.rowOf(b), siemens);
-        for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads, 0..) |a, farads, row| {
+        for (circuit.grounded_capacitors.node, circuit.grounded_capacitors.farads, asked.charges.farads[0]) |a, farads, of_one| {
             try making.element(1, making.rowOf(a), making.ground, farads);
-            try site_rows.append(gpa, .{ making.rowOf(a), making.ground, 0, 0 });
-            try site_scale.append(gpa, if (circuit.copies) |copies| farads / @as(f64, @floatFromInt(copies.grounded[row])) else farads);
+            try sites.rows.append(gpa, .{ making.rowOf(a), making.ground, 0, 0 });
+            try sites.scale.append(gpa, of_one);
         }
-        for (circuit.coupling_capacitors.a, circuit.coupling_capacitors.b, circuit.coupling_capacitors.farads, 0..) |a, b, farads, row| {
+        for (circuit.coupling_capacitors.a, circuit.coupling_capacitors.b, circuit.coupling_capacitors.farads, asked.charges.farads[1]) |a, b, farads, of_one| {
             try making.element(1, making.rowOf(a), making.rowOf(b), farads);
-            try site_rows.append(gpa, .{ making.rowOf(a), making.rowOf(b), 0, 0 });
-            try site_scale.append(gpa, if (circuit.copies) |copies| farads / @as(f64, @floatFromInt(copies.coupling[row])) else farads);
+            try sites.rows.append(gpa, .{ making.rowOf(a), making.rowOf(b), 0, 0 });
+            try sites.scale.append(gpa, of_one);
         }
         const matrix_rows = n + @as(u32, @intCast(making.parts.items.len));
         const entries = try making.pattern(queue, view, matrix_rows);
@@ -167,14 +165,15 @@ pub const Tables = struct {
         view.rows = rows;
         view.entries = entries;
         view.transistor_sites = transistor_sites;
-        view.summed_sites = @intCast(site_cells.items.len);
-        view.sites = @intCast(site_rows.items.len);
+        view.listed_sites = @intCast(sites.cells.items.len);
+        view.sites = @intCast(sites.rows.items.len);
         view.lanes = asked.lanes;
         view.slots = asked.lanes + 3;
         inline for (.{ "reltol", "vntol", "abstol", "chgtol", "trtol" }) |name| @field(view, name) = @field(asked.accuracy, name);
-        view.site_cells = try put(queue, [4]u32, site_cells.items);
-        view.site_rows = try put(queue, [4]u32, site_rows.items);
-        view.site_scale = try put(queue, f64, site_scale.items);
+        view.site_cells = try put(queue, [4]u32, sites.cells.items);
+        view.site_rows = try put(queue, [4]u32, sites.rows.items);
+        view.site_scale = try put(queue, f64, sites.scale.items);
+        view.site_terms = try put(queue, layout.Term, sites.terms.items);
 
         // The planes.
         const slots: usize = view.slots;
@@ -225,20 +224,18 @@ pub const production_kernels = list: {
 /// Terminals and linear elements in one part of a source's row.
 const part_terminals = 16;
 
-/// The batches of one kernel as one: an instance's terminals, its multiplier, one over how many devices a charge that bounds the step is of, its card's table.
+/// The batches of one kernel as one: an instance's terminals, its multiplier, its card's table.
 const Gathered = struct {
     terminals: std.ArrayList([4]core.circuit.NodeId) = .empty,
     multipliers: std.ArrayList(f64) = .empty,
-    shares: std.ArrayList(f64) = .empty,
     cards: std.ArrayList(u32) = .empty,
     tables: std.ArrayList(f64) = .empty,
 
     fn deinit(all: *Gathered, gpa: Allocator) void {
-        inline for (.{ &all.terminals, &all.multipliers, &all.shares, &all.cards, &all.tables }) |list| list.deinit(gpa);
+        inline for (.{ &all.terminals, &all.multipliers, &all.cards, &all.tables }) |list| list.deinit(gpa);
     }
 
-    /// `copies`: how many equal instances each one stands for, in a folded circuit. As `StepCharges` weighs them: ngspice's BSIM4 tests the charge of one device, OSDI's models that of all side by side.
-    fn add(all: *Gathered, gpa: Allocator, batch: core.circuit.Batch, record: *const abi.Layout, copies: ?[]const u32) !void {
+    fn add(all: *Gathered, gpa: Allocator, batch: core.circuit.Batch, record: *const abi.Layout) !void {
         assert(record.terminal_count == terminals);
         const field: u8 = for (record.field_names[0..record.field_count], 0..) |named, at| {
             if (std.mem.eql(u8, std.mem.span(named), "mfactor")) break @intCast(at);
@@ -250,15 +247,7 @@ const Gathered = struct {
             try all.tables.appendSlice(gpa, part.words(&room)[words + 1 ..][0..record.word_count]);
             try all.cards.appendNTimes(gpa, card_index, part.count);
         }
-        const of_one = switch (assembly.ruleOf(device.kindOf(batch))) {
-            .nodes_but_return => true,
-            .nodes => false,
-            .sites, .states => unreachable, // no kernel of such a model has an image
-        };
-        for (batch.field(field), 0..) |multiplier, i| {
-            try all.multipliers.append(gpa, multiplier);
-            try all.shares.append(gpa, 1 / if (of_one) multiplier else if (copies) |many| @as(f64, @floatFromInt(many[i])) else 1);
-        }
+        try all.multipliers.appendSlice(gpa, batch.field(field));
         for (0..batch.instance_count) |i| {
             var own: [4]core.circuit.NodeId = undefined;
             for (&own, 0..) |*node, terminal| node.* = batch.terminal(@intCast(terminal))[i];
@@ -275,6 +264,8 @@ const terminals = 4;
 const Kind = struct {
     record: *const abi.Layout,
     instances: usize,
+    /// Where the rows of `x` its terminals read begin among all kernels'.
+    first_point: u32,
     rows: []u32,
     entries: []u32,
     first_of: [64]u32,
@@ -450,6 +441,81 @@ const Entry = struct {
     }
 };
 
+/// Where a batch of the circuit went: its kernel, and its first instance there.
+const Placed = struct { kind: u32, first: u32 };
+
+/// The sites that bound a step, as the view has them: the devices', then the capacitors'.
+const Sites = struct {
+    cells: std.ArrayList([4]u32) = .empty,
+    rows: std.ArrayList([4]u32) = .empty,
+    scale: std.ArrayList(f64) = .empty,
+    terms: std.ArrayList(layout.Term) = .empty,
+
+    fn deinit(sites: *Sites, gpa: Allocator) void {
+        inline for (.{ &sites.cells, &sites.rows, &sites.scale, &sites.terms }) |list| list.deinit(gpa);
+    }
+
+    /// The devices' charges that the host's window bounds a step by, by their cells and partials here. First those of one charge
+    /// with three partials against the reference, whose number it returns; then the others, such as BSIM-CMG's source, which
+    /// returns what the three nodes beside it hold. `rows` are the terminals' of `x`.
+    fn ofDevices(sites: *Sites, gpa: Allocator, making: *const Making, asked: Asked, batches: []const Placed, rows: []const u32) !u32 {
+        const columns = asked.charges.columns;
+        var plain: u32 = 0;
+        for ([_]bool{ true, false }) |wants_plain| {
+            var next: usize = 0;
+            while (next < columns.len) {
+                const first = columns[next];
+                const from = next;
+                while (next < columns.len and columns[next].charge == first.charge) next += 1;
+                const kind = &making.kinds.items[batches[first.batch].kind];
+                const record = kind.record;
+                const outputs = record.outputs[0..record.linearize_count];
+                // The charges summed, each with its sign, then their partials.
+                var found: [64]struct { output: usize, column: u8, minus: bool } = undefined;
+                var count: usize = 0;
+                for (columns[from..next]) |column| {
+                    assert(!column.pending and count < found.len);
+                    found[count] = .{ .output = (column.cell - asked.layout.offsets[column.batch].first_cell) / column.count, .column = 0, .minus = column.sign < 0 };
+                    count += 1;
+                }
+                const summed = count;
+                var floats = true;
+                for (0..summed) |charge| for (outputs, 0..) |output, at| {
+                    if (output.plane != .c or output.row != outputs[found[charge].output].row) continue;
+                    floats = floats and record.floating >> @intCast(output.column) & 1 == 1;
+                    found[count] = .{ .output = at, .column = output.column, .minus = found[charge].minus };
+                    count += 1;
+                };
+                if (wants_plain != (summed == 1 and count == 4 and floats and !found[0].minus)) continue;
+                for (asked.charges.scales[first.charge..][0..first.count], batches[first.batch].first..) |scale, instance| {
+                    const own = rows[kind.first_point + instance ..];
+                    if (wants_plain) {
+                        var cells: [4]u32 = undefined;
+                        for (&cells, found[0..4]) |*cell, one| cell.* = kind.first_of[one.output] + @as(u32, @intCast(instance));
+                        try sites.cells.append(gpa, cells);
+                        try sites.rows.append(gpa, .{ own[found[1].column * kind.instances], own[found[2].column * kind.instances], own[found[3].column * kind.instances], own[record.reference * kind.instances] });
+                    } else {
+                        const start: u32 = @intCast(sites.terms.items.len);
+                        for (found[0..count], 0..) |one, at| {
+                            var term: layout.Term = .{ .at = kind.first_of[one.output] + @as(u32, @intCast(instance)) | @as(u32, @intFromBool(one.minus)) << 31 };
+                            if (at >= summed) {
+                                term.row = own[one.column * kind.instances];
+                                term.against = if (record.floating >> @intCast(one.column) & 1 == 1) own[record.reference * kind.instances] else making.ground;
+                            }
+                            try sites.terms.append(gpa, term);
+                        }
+                        try sites.cells.append(gpa, .{ start, start + @as(u32, @intCast(summed)), start + @as(u32, @intCast(count)), 0 });
+                        try sites.rows.append(gpa, @splat(0));
+                    }
+                    try sites.scale.append(gpa, scale);
+                }
+            }
+            if (wants_plain) plain = @intCast(sites.cells.items.len);
+        }
+        return plain;
+    }
+};
+
 /// Whether the kernels know all of `circuit`: its transistors have an image for a card, and its sources stand against ground.
 pub fn admits(circuit: *const Circuit, split: *const Reduction) bool {
     if (split.sources.len != circuit.voltage_sources.volts.len) return false;
@@ -468,41 +534,4 @@ pub fn put(queue: anytype, comptime T: type, values: []const T) (exec.Error || A
     const far = try queue.column(T, values.len);
     try queue.upload(T, far, near);
     return far;
-}
-
-// ---- private ----
-
-/// The sites of a kernel's transistors that bound a step: the charge at each node its sites are, three partials each,
-/// against the reference; where `every` node counts, the reference's too, which is what the others return by it, into `sums`.
-fn listSites(gpa: Allocator, record: *const abi.Layout, every: bool, first_of: []const u32, rows: []const u32, shares: []const f64, lists: anytype, sums: anytype) !void {
-    const instances = shares.len;
-    const outputs = record.outputs[0..record.linearize_count];
-    assert(record.reference != abi.no_row);
-    const first: u32 = @intCast(lists[0].items.len);
-    for (outputs, 0..) |charge, at| {
-        if (charge.plane != .q) continue;
-        var partials: [3]struct { output: usize, column: u8 } = undefined;
-        var count: usize = 0;
-        for (outputs, 0..) |output, index| {
-            if (output.plane != .c or output.row != charge.row) continue;
-            assert(count < 3 and record.floating >> @intCast(output.column) & 1 == 1);
-            partials[count] = .{ .output = index, .column = output.column };
-            count += 1;
-        }
-        assert(count == 3);
-        for (0..instances) |i| {
-            const own: u32 = @intCast(i);
-            try lists[0].append(gpa, .{ first_of[at] + own, first_of[partials[0].output] + own, first_of[partials[1].output] + own, first_of[partials[2].output] + own });
-            try lists[1].append(gpa, .{ rows[partials[0].column * instances + i], rows[partials[1].column * instances + i], rows[partials[2].column * instances + i], rows[@as(usize, record.reference) * instances + i] });
-            try lists[2].append(gpa, shares[i]);
-        }
-    }
-    if (!every) return;
-    assert(record.site_count <= 4 and record.q_stamp_count == 2 * record.site_count);
-    for (shares, 0..) |share, i| {
-        var others: [4]u32 = @splat(none);
-        for (others[0..record.site_count], 0..) |*other, site| other.* = first + @as(u32, @intCast(site * instances + i));
-        try sums[0].append(gpa, others);
-        try sums[1].append(gpa, share);
-    }
 }

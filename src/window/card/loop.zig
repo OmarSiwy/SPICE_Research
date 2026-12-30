@@ -172,7 +172,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             errdefer loop.queue.deinit();
             errdefer window.waveform.lacked = loop.queue.lacked;
             const view = &loop.view;
-            loop.made = try .init(memory, loop.gpa, &loop.queue, view, .{ .circuit = context.circuit, .split = loop.split(), .structure = context.linear.member.held_factor.structure, .accuracy = context.accuracy, .lanes = lanes });
+            loop.made = try .init(memory, loop.gpa, &loop.queue, view, .{ .circuit = context.circuit, .split = loop.split(), .structure = context.linear.member.held_factor.structure, .layout = context.layout, .charges = &window.charges, .accuracy = context.accuracy, .lanes = lanes });
             loop.round = &(try loop.queue.staging(Round, 1))[0];
             loop.round.* = std.mem.zeroes(Round);
             loop.round.band = window.band;

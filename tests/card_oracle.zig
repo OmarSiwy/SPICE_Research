@@ -26,7 +26,7 @@ const matrix_rows = 43;
 const rows = 43;
 const entries = 5 * matrix_rows;
 const sites = 50;
-/// Of these the transistors' own; eight nodes that sum such follow, and capacitors.
+/// Of these the ones of one charge and three partials; eight listed ones follow, and capacitors.
 const own_sites = 30;
 const cells = 60;
 const lanes = 7;
@@ -77,7 +77,7 @@ fn Side(comptime backend: exec.Backend) type {
             var prng: std.Random.DefaultPrng = .init(0x3070);
             const random = prng.random();
             const view = &side.view;
-            const numbers = .{ .unknowns = unknowns, .held_rows = unknowns, .matrix_rows = matrix_rows, .rows = rows, .entries = entries, .transistor_sites = own_sites, .summed_sites = own_sites + 8, .sites = sites, .lanes = lanes, .slots = slots, .reltol = 1e-3, .vntol = 1e-6, .abstol = 1e-12, .chgtol = 1e-14, .trtol = 7 };
+            const numbers = .{ .unknowns = unknowns, .held_rows = unknowns, .matrix_rows = matrix_rows, .rows = rows, .entries = entries, .transistor_sites = own_sites, .listed_sites = own_sites + 8, .sites = sites, .lanes = lanes, .slots = slots, .reltol = 1e-3, .vntol = 1e-6, .abstol = 1e-12, .chgtol = 1e-14, .trtol = 7 };
             inline for (@typeInfo(@TypeOf(numbers)).@"struct".field_names) |name| @field(view, name) = @field(numbers, name);
             inline for (lengths) |of| @field(view, of[0]) = try side.drawn(Child(of[0]), random, of[1]);
 
@@ -99,13 +99,16 @@ fn Side(comptime backend: exec.Backend) type {
                 for (quads) |*quad| for (quad) |*value| {
                     value.* = random.uintLessThan(u32, of[1]);
                 };
-                // A node that sums the charges of three transistors' sites.
-                if (comptime std.mem.eql(u8, of[0], "site_cells")) for (quads[own_sites..]) |*quad| {
-                    for (quad[0..3]) |*site| site.* %= own_sites;
-                    quad[3] = view_file.none;
+                // Three charges and nine partials of the terms from here on.
+                if (comptime std.mem.eql(u8, of[0], "site_cells")) for (quads[own_sites..], 0..) |*quad, k| {
+                    const first: u32 = @intCast(k);
+                    quad.* = .{ first, first + 3, first + 12, 0 };
                 };
                 @field(view, of[0]) = try side.up([4]u32, quads);
             }
+            const listed = try side.queue.staging(view_file.Term, sites + 12);
+            for (listed) |*term| term.* = .{ .at = random.uintLessThan(u32, cells) | @as(u32, random.int(u1)) << 31, .row = random.uintLessThan(u32, rows), .against = random.uintLessThan(u32, rows) };
+            view.site_terms = try side.up(view_file.Term, listed);
             for (&view.products) |*product| product.* = try side.heldProduct(random);
 
             const round = try side.queue.staging(Round, 1);
