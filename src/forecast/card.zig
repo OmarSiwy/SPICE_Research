@@ -9,11 +9,13 @@
 //!     - `pub fn once(card: Card, features: *const plan.Features) f64`
 //!     - `pub fn round(card: Card, features: *const plan.Features, window: u32) f64`
 //!     - `pub fn transistors(card: Card, host: *const plan.machine.Host, features: *const plan.Features, window: u32) f64`
-//!     - `pub fn entriesOf(features: *const plan.Features) f64`: of the matrix and the held factor.
+//!     - `pub fn rounds(iterations: Range, window: u32) Range`
+//!     - `pub fn solveOf(features: *const plan.Features) f64`: what one iteration's solve costs the host.
 
 const std = @import("std");
 const exec = @import("exec");
 const plan = @import("plan");
+const Range = @import("rounds.zig").Range;
 
 /// One card's prices, in nanoseconds.
 pub const Card = struct {
@@ -22,18 +24,19 @@ pub const Card = struct {
     backend: exec.Backend,
     /// The driver's own start, once a process.
     start: f64,
-    /// A run's: the card opened, its images loaded; and what each entry adds, the inverses that the host makes the most of it.
+    /// A run's: the card opened, its images loaded; and what each unknown adds, the inverses that the host makes the most of it.
     run: f64,
     made: f64,
-    /// A round's launches and waits, whatever the circuit; and what each entry of each step in the window adds.
+    /// A round's launches and waits, whatever the circuit.
     round_least: f64,
-    entry: f64,
+    /// A step's solve over what one thread of the host is told to take for it (`solveOf`): 0.13 to 0.21 on fourteen of eighteen circuits.
+    solve: f64,
     /// A transistor's evaluation over the same on one thread of the host, whose rows know every model.
     evaluation: f64,
 
     /// Whether some price is no number or below nothing.
     pub fn flawed(card: Card) bool {
-        for ([_]f64{ card.start, card.run, card.made, card.round_least, card.entry, card.evaluation }) |price| {
+        for ([_]f64{ card.start, card.run, card.made, card.round_least, card.solve, card.evaluation }) |price| {
             if (!std.math.isFinite(price) or price < 0) return true;
         }
         return card.backend == .cpu;
@@ -41,12 +44,12 @@ pub const Card = struct {
 
     /// What a run pays before its first round.
     pub fn once(card: Card, features: *const plan.Features) f64 {
-        return card.start + card.run + card.made * entriesOf(features);
+        return card.start + card.run + card.made * @as(f64, @floatFromInt(features.unknowns));
     }
 
     /// A round of `window` steps without its transistors.
     pub fn round(card: Card, features: *const plan.Features, window: u32) f64 {
-        return card.round_least + card.entry * entriesOf(features) * @as(f64, @floatFromInt(window));
+        return card.round_least + card.solve * solveOf(features) * @as(f64, @floatFromInt(window));
     }
 
     /// The transistors of `window` steps.
@@ -54,21 +57,30 @@ pub const Card = struct {
         return 1e3 * card.evaluation * plan.cost.hostEvaluate(host, features, 1) * @as(f64, @floatFromInt(window));
     }
 
-    /// The entries of the matrix and of the held factor, which a solve walks over and over.
-    pub fn entriesOf(features: *const plan.Features) f64 {
-        return @floatFromInt(features.jacobian_nonzeros + (features.held_entries orelse features.factor_nonzeros));
+    /// The rounds that a loop of `iterations` becomes with `window` steps at once: 8.6 to 11.4 iterations a round at 12 steps, 10 on the median of
+    /// eighteen circuits. The host's window has more rounds (`inWindow`), for its steps are not each solved by their own measure.
+    pub fn rounds(iterations: Range, window: u32) Range {
+        const steps: f64 = @floatFromInt(window);
+        return .{ .low = iterations.low / (0.95 * steps), .middle = iterations.middle / (0.83 * steps), .high = iterations.high / (0.72 * steps) };
+    }
+
+    /// The nanoseconds that one iteration's solve behind a held factor takes the host, by the price it is chosen by.
+    pub fn solveOf(features: *const plan.Features) f64 {
+        return plan.holding.directionsNanoseconds(features, features.held_entries orelse features.factor_nonzeros);
     }
 };
 
 // ---- tests ----
 
 test Card {
-    // Oracle: hand arithmetic. 30 entries at 2 ns once and 0.5 a step, 12 steps: 100 + 10 + 60 and 40 + 180. 100 transistors take the host 10 us a pass,
-    // a fifth of it the card: 24 us for 12 steps.
-    const card: Card = .{ .name = "", .backend = .cuda, .start = 100, .run = 10, .made = 2, .round_least = 40, .entry = 0.5, .evaluation = 0.2 };
+    // Oracle: hand arithmetic. 10 unknowns at 2 ns once: 100 + 10 + 20. A solve of six directions over 20 held entries, 10 of the matrix and 20 vectors of
+    // 10 takes the host 6 (9 + 3.3 + 50) = 373.8 ns, half of it the card: 40 + 12 x 186.9. 100 transistors take the host 10 us a pass, a fifth of it the
+    // card: 24 us for 12 steps. 996 iterations are 100 rounds of 12 steps.
+    const card: Card = .{ .name = "", .backend = .cuda, .start = 100, .run = 10, .made = 2, .round_least = 40, .solve = 0.5, .evaluation = 0.2 };
     const host: plan.machine.Host = .{ .name = "", .models = &.{.{ .kernel = "device", .evaluate = &.{.{ .size = 100, .microseconds = 10, .evidence = .measured }} }} };
     var features: plan.Features = .{ .family = .transient, .unknowns = 10, .jacobian_nonzeros = 10, .factor_nonzeros = 100, .factor_pairs = 1, .held_entries = 20, .models = &.{.{ .kernel = "device", .instances = 100 }} };
-    try std.testing.expectApproxEqRel(@as(f64, 170), card.once(&features), 1e-12);
-    try std.testing.expectApproxEqRel(@as(f64, 220), card.round(&features, 12), 1e-12);
+    try std.testing.expectApproxEqRel(@as(f64, 130), card.once(&features), 1e-12);
+    try std.testing.expectApproxEqRel(@as(f64, 2282.8), card.round(&features, 12), 1e-12);
+    try std.testing.expectApproxEqRel(@as(f64, 100), Card.rounds(.exactly(996), 12).middle, 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 24_000), card.transistors(&host, &features, 12), 1e-12);
 }

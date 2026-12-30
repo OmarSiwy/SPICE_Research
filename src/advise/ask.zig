@@ -266,7 +266,8 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
     var options: std.ArrayList(Option) = .empty;
     // A borrowed calibration may be of a larger machine.
     const cores = @min(if (machine.host.cores) |count| count.value else 1, known.hardware.cores);
-    if (session.overrides.threads) |pin| {
+    // A card by name leaves its host every core: what they do beside it has no price of its own.
+    if (session.overrides.threads orelse if ((session.overrides.evaluate orelse .cpu) != .cpu) cores else null) |pin| {
         if (try situation.option(arena, asked.overrides, pin)) |made| try options.append(arena, made);
     } else for ([_]u32{ 1, cores }, 0..) |threads, index| {
         if (index > 0 and (cores == 1 or !situation.timedAt(threads))) continue;

@@ -26,11 +26,12 @@ def ran(folder, deck, arm):
         done = subprocess.run([*program, *words, "out=" + os.path.join(room, "o")], capture_output=True, text=True, errors="replace", cwd=os.path.dirname(deck))
         took = time.perf_counter() - began
     said = " ".join((done.stdout + " " + done.stderr).split())
-    refused = done.returncode != 0 or "refused:" in said or "did not run this" in said
+    refused = done.returncode != 0 or "refused:" in said or "did not run this" in said or "The processor ran it" in said
     span = SPAN.search(said)
     told = [float(span[1]) * UNITS[span[2]], float(span[3]) * UNITS[span[4]]] if span else [0, 0]
-    # The front end names the card by its own name, the other one by its backend.
-    side = "card" if re.search(r"\bon the (?!CPU|card \()[A-Z][^,;]*, [\d.]+ \w+ to |on the card \(", said) else "host"
+    # `circuit-core` has its pick on the line "Runs ..." and the runner-up on "Next: ...": the pick alone counts. `circuit-spice` begins with "on the <card>, ".
+    picked = [line for line in (done.stdout + "\n" + done.stderr).splitlines() if line.startswith("Runs ") or re.match(r"on the [^,;]+, [\d.]+ \w+ to ", line)]
+    side = "card" if picked and (picked[0].startswith("on the ") or "the card (" in picked[0]) else "host"
     return took, refused, side, told
 
 
@@ -52,7 +53,7 @@ def table(path):
     for line in open(path):
         name, _, arm, took, status, side, low, high = line.rstrip("\n").split("\t")
         rows.setdefault(name, {}).setdefault(arm, []).append((float(took), status, side, float(low), float(high)))
-    right = both = inside = told = 0
+    right = both = inside = told = hosts = 0
     ratios, worst = [], 0
     for name, arms in rows.items():
         if any(status != "ran" for arm in arms.values() for _, status, *_ in arm):
@@ -63,6 +64,7 @@ def table(path):
         mine, other = (card, host) if side == "card" else (host, card)
         both += 1
         right += mine <= other
+        hosts += host <= card
         worst = max(worst, mine / other)
         low, high = arms["chosen"][0][3:]
         words = ""
@@ -73,7 +75,7 @@ def table(path):
             ratios.append(max(chosen / middle, middle / chosen))
             words = f"told {low:.3g} to {high:.3g}, {chosen / middle:.2f} of its middle"
         print(f"{name:>24}  card {card:8.3f}  host {host:8.3f}  took the {side}, {chosen:8.3f} s {'' if mine <= other else f'WRONG by {mine / other:.2f}'}  {words}")
-    print(f"\n{right} of {both} right (9 in 10 asked), the dearest wrong one {worst:.2f} (1.2 allowed); of {told} told {inside} inside (8 in 10), "
+    print(f"\n{right} of {both} right (9 in 10 asked), the dearest wrong one {worst:.2f} (1.2 allowed); always the processor: {hosts} right; of {told} told {inside} inside (8 in 10), "
           f"{statistics.median(ratios) if ratios else float('nan'):.2f} off on the median (1.5)")
 
 

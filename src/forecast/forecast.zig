@@ -160,6 +160,9 @@ pub fn of(asked: Asked) Forecast {
 
 // ---- private ----
 
+/// What a held factor's solve takes several workers, of its price: 0.24 to 0.54 on nine circuits with four of them, 0.42 on the median.
+const held_shared = 0.42;
+
 /// The nanoseconds of `price`, told at the middle share of `habits`, with the share `awake` evaluated.
 fn at(price: Price, habits: rounds_file.Habits, awake: f64) f64 {
     return @max(0, price.nanoseconds + (awake - habits.awake.middle) * price.waking);
@@ -214,7 +217,7 @@ fn ofWindow(asked: Asked) Forecast {
 fn ofCard(asked: Asked, loop: Forecast) Forecast {
     var forecast = loop;
     forecast.seconds = .exactly(0);
-    const rounds = rounds_file.inWindow(loop.rounds.iterations, asked.window);
+    const rounds = Card.rounds(loop.rounds.iterations, asked.window);
     const basis: Basis = if (asked.rows_here) .stretched else .borrowed;
     for (&forecast.terms) |*term| {
         if (term.count == .iteration or term.count == .pass) term.rounds = rounds;
@@ -281,8 +284,8 @@ fn stageOf(asked: Asked, region: Region) ?Price {
     };
     if (each_wire) |nanoseconds| found.nanoseconds += nanoseconds * @as(f64, @floatFromInt(wires));
     if (asked.plan.what.linear == .held_factor) if (features.held_entries) |entries| {
-        // The linear part is the held factor's own, by the prices it was chosen by.
-        const solve = plan.holding.directionsNanoseconds(features, entries);
+        // The linear part is the held factor's own, by the prices it was chosen by, which are one thread's.
+        const solve = plan.holding.directionsNanoseconds(features, entries) * @as(f64, if (asked.threads > 1) held_shared else 1);
         switch (region) {
             .solve => return .{ .nanoseconds = solve, .basis = .borrowed },
             .factor => return .{ .nanoseconds = 0, .basis = .borrowed },
