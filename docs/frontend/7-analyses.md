@@ -341,6 +341,7 @@ Transient Noise Analysis: 1 point
 | `rshunt`, `gshunt`, `cshunt` | none | a resistance, conductance or capacitance from every node to ground. They load the circuit in every analysis, make no noise and stand in no list. ngspice reads `gshunt` and does nothing with it, and one built without XSPICE passes `rshunt` over |
 | `delmax` | none | the longest step of a transient that names none |
 | `fold=0` | 1 | runs every element, also where a circuit has equal parts ([below](#equal-parts)) |
+| `evaluate=cpu`, `cuda`, `hip` | the quicker | runs transients on the processor, or on a graphics card ([below](#graphics-cards)) |
 
 Options about printing are ignored. Any other is named in a warning.
 
@@ -362,5 +363,20 @@ The file still has every node, every current and every value inside a device, as
 - Where a run does not come to its end, or starts between two states, the whole circuit is run after it, and what is told is of that.
 - A circuit that can rest in several states, or whose edges fall where a rounding puts them, may begin in another state or part from the unfolded run by as much as that run does from itself with another `reltol`; `.ic`, `.nodeset` or `.option fold=0` decide it.
 - With a `.save` that names no current, sources of the same voltage count as one whatever hangs on them, so more folds.
+
+## Graphics cards
+
+A long transient of many transistors can run on an NVIDIA or AMD card. `circuit-spice` picks the card or the processor by itself, whichever it expects to end first, and says so before it starts:
+
+```text
+on the RTX 3070, 40 s to 70 s; 8 threads: about 100 s
+```
+
+It needs to know your card: run `circuit-core calibrate` once. Without that, on a computer without a card, and for a deck that takes a second or less, the processor runs everything, as before.
+
+- **The last digits are other ones.** The card solves twelve time steps at once and the processor one, so the two agree within `reltol` and not to the last bit. Each gives the same file every time. To compare files between computers, write `.option evaluate=cpu` in the deck, or `evaluate=cpu` after the command.
+- `.option evaluate=cuda` asks for the card whatever it costs. Where the card cannot run the deck, that is an error with its reason; where the program had picked the card itself, the processor takes over and a warning says why, for instance that the card's memory is full.
+- A card runs transients of BSIM4 and BSIM-CMG transistors with wires, capacitors and sources from a node to ground. Other devices beside them are evaluated by the processor each round, which costs time. It does not run a circuit with coils, controlled voltage sources, sources between two nodes, lines, switches or digital parts, nor `method=gear` or a deck that measures a crossing while it runs.
+- `threads=` asks for the processor too.
 
 Next: [test benches](8-test-benches.md).

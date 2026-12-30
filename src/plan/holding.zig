@@ -3,7 +3,8 @@
 //! nanoseconds an iteration out. The planner chooses the solver by them and
 //! the solver itself holds each length of step against them. The prices are
 //! constants and no machine's: which solver a circuit gets, and so the bits
-//! of its answer, must be the same on every host.
+//! of its answer, must be the same on every host. (One choice hangs on the
+//! machine, a card or the host, and no planner makes it: DECISIONS CH1.)
 //! Cites: `research/testbed/ideas/a-timed.cpp` (`Choice`, its line and its
 //! check on nine machines); docs/DECISIONS.md HF5, HF9.
 //!

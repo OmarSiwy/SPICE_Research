@@ -9,7 +9,7 @@
 //!     - `pub fn once(card: Card, features: *const plan.Features) f64`
 //!     - `pub fn round(card: Card, features: *const plan.Features, window: u32) f64`
 //!     - `pub fn transistors(card: Card, host: *const plan.machine.Host, features: *const plan.Features, window: u32, threads: u32) f64`
-//!     - `pub fn entriesOf(features: *const plan.Features) f64`: what `entry` and `made` are of.
+//!     - `pub fn entriesOf(features: *const plan.Features) f64`: of the matrix and the held factor.
 
 const std = @import("std");
 const exec = @import("exec");
