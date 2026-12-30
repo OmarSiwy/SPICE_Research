@@ -9,7 +9,7 @@
 //! `research/campaign/card/kernel/loop.cu`; ngspice `cktterr.c`, `niconv.c`.
 //!
 //! Contents:
-//! - `pub const Rows`, `Entries`, `System`, `Dots`, `Update`, `Right`, `Held`, `Correct`, `Apply`, `Solution`, `Close`, `Sites`, `Place`, `Publish`: the kernels, in the order of a round.
+//! - `pub const Rows`, `Entries`, `System`, `Weigh`, `Dots`, `Update`, `Right`, `Held`, `Correct`, `Apply`, `Solution`, `Close`, `Sites`, `Place`, `Publish`: the kernels, in the order of a round.
 //! - `pub const all`: every one of them.
 //!
 //! `count` names the rows of a chain that is not over the unknowns (`Chain`).
@@ -62,7 +62,7 @@ pub const Entries = group.Elements("window_entries", Call, group.size, struct {
 }.body);
 
 /// The rows' currents through time, and Newton's right side, each row over
-/// its diagonal and its tolerance: a residual of one is one tolerance of Newton's test.
+/// its diagonal and its tolerance: a residual of one is one tolerance of Newton's test. How large a step's is goes to it and those behind it (`Weigh`).
 pub const System = Chain("window_system", f64, struct {
     fn begin(args: *const Call, at: Cell) [2]f64 {
         return .{ args.view.charge[at.row * args.view.slots + args.view.round[0].slot[at.lane]], 0 };
@@ -76,11 +76,27 @@ pub const System = Chain("window_system", f64, struct {
         view.pivot[at.into] = @floatCast(1 / own);
         const right = -(view.static[at.into] + rate) * scale;
         // A step that is no number, here or in its matrix, says so, and makes the norm none.
-        if (@abs(right) < number_max and view.round[0].worst[at.lane] == 0) return right;
+        if (@abs(right) < number_max and view.round[0].worst[at.lane] == 0) {
+            for (at.lane..view.round[0].live) |lane| group.raise(&view.round[0].size[lane], @as(f32, @floatCast(@abs(right))));
+            return right;
+        }
         group.raise(&view.round[0].worst[at.lane], std.math.inf(f64));
         return std.math.nan(f64);
     }
 });
+
+/// Each step's rows weighed by one over the largest residual up to it. A solve has one end for all steps: unweighed, what it leaves of the steps
+/// far ahead, a thousandth of thousands of tolerances, may stand in the front's rows, where one is too much. By a step's own
+/// residual alone one that follows a larger would weigh what that hands on over its own.
+pub const Weigh = group.Elements("window_weigh", Call, group.size, struct {
+    fn body(args: *const Call, element: usize) void {
+        const view = &args.view;
+        const at = Cell.of(view, element, view.unknowns) orelse return;
+        const share = 1 / view.round[0].size[at.lane];
+        view.scale[at.into] *= share;
+        view.w[at.into] *= share;
+    }
+}.body);
 
 /// `w` with each of the basis' first `index` vectors and with itself: a group for a vector and a part, added up in a tree.
 pub const Dots = group.Kernel("window_dots", Call, void, [group.size]f64, group.size, .{struct {
@@ -307,10 +323,10 @@ pub const Publish = group.Elements("window_publish", Call, group.size, struct {
 }.body);
 
 /// Every kernel of this file.
-pub const all = [_]type{ Rows, Entries, System, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Sites, Place, Publish };
+pub const all = [_]type{ Rows, Entries, System, Weigh, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Sites, Place, Publish };
 
-/// The largest residual, in tolerances, whose square is still a number beside others.
-const number_max = 1e100;
+/// The largest residual, in tolerances, that is a number: far over any iterate's, and under what an f32 holds.
+const number_max = 1e30;
 
 /// What a thread of `Held` keeps: its step, and the row it sums the pieces of, if it does.
 const Pieced = struct { lane: usize, row: u32, count: u32 };
