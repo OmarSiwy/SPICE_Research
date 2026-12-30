@@ -10,8 +10,7 @@
 //! Contents:
 //! - `pub const Plane = struct`: a value an entry and sample.
 //! - `pub const Period = struct`: the circuit along a period.
-//! - `pub const points_min`: the fewest points that a push goes through.
-//! - `pub fn growing(gpa: Allocator, context: anytype, period: Period, own: []f64, autonomous: bool) Allocator.Error!registry.analysis.Push`
+//! - `pub fn growing(gpa: Allocator, context: anytype, period: Period, place: ?[]f64, autonomous: bool) Allocator.Error!registry.analysis.Push`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -31,14 +30,14 @@ pub const Plane = struct { values: []const f64, entry_stride: usize, sample_stri
 /// `points` of them at the most, or `points_min`: as many as cost a twenty-fifth of what the period cost to find, which is all where it was hard to find.
 pub const Period = struct { samples: usize, points: usize, steps: usize, per_second: f64, conductance: Plane, held: f64 = 0, capacitance: Plane };
 
-/// The fewest points that a push goes through where there are as many samples.
-pub const points_min = 17;
-
 const Complex = std.math.Complex(f64);
 
 /// A growth over this a period is told, and a value of the map over one by this is looked at: a state far faster than a step comes barely over one.
 const told = 1e-3;
 const looked = 2e-6;
+
+/// The fewest points that a push goes through where there are as many samples.
+const points_min = 17;
 
 /// The most products from one start: circuits of 2 to 450 unknowns took 1 to 8.
 const products_max = 16;
@@ -219,9 +218,9 @@ const Walk = struct {
 };
 
 /// The push that grows most in `period`, if one is seen to grow: none is where a matrix has no factor, or `products_max` products do not decide.
-/// `own` holds a value an entry for each point and may be the conductances' own plane, which it then ends. `context` names the circuit, the
+/// The matrices are made in `place`, which may be the conductances' own plane and is then their end, or in room of their own. `context` names the circuit, the
 /// system, the linear solver's symbolic part, the accuracy options, the pool, the width and the site. Allocates scratch from `gpa` and frees it. Errors: `OutOfMemory`.
-pub fn growing(gpa: Allocator, context: anytype, period: Period, own: []f64, autonomous: bool) Allocator.Error!registry.analysis.Push {
+pub fn growing(gpa: Allocator, context: anytype, period: Period, place: ?[]f64, autonomous: bool) Allocator.Error!registry.analysis.Push {
     const system = context.system;
     const site = context.site;
     const looking = probe.begin(site.io, site.ledger);
@@ -234,7 +233,10 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, own: []f64, aut
     const entries: usize = pattern.slotCount();
     const stride = @divCeil(period.samples, @max(period.points, points_min));
     const count = @divCeil(period.samples, stride);
-    assert(period.samples > 0 and own.len >= entries * count);
+    assert(period.samples > 0);
+    const made: []f64 = if (place == null) try gpa.alloc(f64, entries * count) else &.{};
+    defer gpa.free(made);
+    const own = (place orelse made)[0 .. entries * count];
     var numeric: linear.sparse_lu.Numeric = try .init(gpa, @intCast(count));
     defer numeric.deinit(gpa);
     var walk: Walk = .{ .period = period, .stride = stride, .pattern = system.capacitance.pattern, .numeric = &numeric, .kept = try memory.alloc(bool, n), .sides = undefined, .charges = undefined };
@@ -278,7 +280,7 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, own: []f64, aut
     var resting: u32 = 0;
     var push: registry.analysis.Push = .{};
     while (true) {
-        _ = try linear.sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &numeric, own[0 .. entries * count], .of(context.accuracy), gpa, context.pool, context.width);
+        _ = try linear.sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &numeric, own, .of(context.accuracy), gpa, context.pool, context.width);
         keep(system, walk.kept);
         for (walk.kept, sizes) |*holds, size| holds.* = holds.* and size > resting;
         push = walk.fastest(rest, pushes, system.voltage, autonomous and resting == 0);

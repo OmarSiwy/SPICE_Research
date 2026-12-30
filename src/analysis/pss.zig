@@ -370,14 +370,14 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
         probe.end(converging, site.io, site.ledger, site.worker, site.query, .converge, count);
     }
 
+    // The orbit after the last step of its start and period (DECISIONS SC10).
+    _ = flow.carry(context, periods, last, last_stretch, true);
     // By the matrices of the last run, so with its periods, which the last step still moves.
     if (outcome.strayed.len != 0) for (lanes.rows, settled, 0..) |session_row, runs, lane| {
         const row = table[lanes.parameterRow(lane)];
         if (runs == 0 or runs == std.math.maxInt(u16) or !row.checked) continue;
         outcome.strayed[session_row.index()] = .{ .push = try flow.growing(gpa, context, lane, periods[lane], @intFromFloat(totals[lane]), row.oscillator != null) };
     };
-    // The orbit after the last step of its start and period (DECISIONS SC10).
-    _ = flow.carry(context, periods, last, last_stretch, true);
     const moving = probe.begin(site.io, site.ledger);
     for (starts, last) |*value, change| value.* += change;
     for (periods, last_stretch) |*length, share| length.* += share * length.*;
