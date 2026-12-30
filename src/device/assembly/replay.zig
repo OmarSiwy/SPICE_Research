@@ -30,6 +30,7 @@
 //! - `pub const Kept`: what replay keeps for one lane batch (`replayed.zig`).
 //! - `pub const Volts`: the potentials of a block's elements.
 //! - `pub fn canReplay(batch: Batch) bool`
+//! - `pub noinline fn seedLimits(layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) u64`
 
@@ -504,6 +505,17 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
 pub fn canReplay(batch: Batch) bool {
     const shape = Shape.of(batch) orelse return false;
     return shape.judged(batch);
+}
+
+/// Makes `x` the previous point of every element that replays, and of every other batch.
+pub noinline fn seedLimits(layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
+    const kept = &stage.kept.?;
+    exec.copy(pool, x, kept.last);
+    @memset(kept.moved[0], 0);
+    for (layout.offsets, 0..) |offsets, index| if (!kept.replays(index)) {
+        const end = if (index + 1 < layout.offsets.len) layout.offsets[index + 1].first_unknown else layout.entries.len;
+        kernel.gather.run(pool, x, stage.lane_count, layout.entries[offsets.first_unknown..end], stage.limited[offsets.first_unknown * stage.lane_count .. end * stage.lane_count]);
+    };
 }
 
 /// Moves the staged charges of every batch that replays to the point `step`

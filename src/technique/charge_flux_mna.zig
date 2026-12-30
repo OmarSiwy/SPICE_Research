@@ -659,7 +659,7 @@ pub fn charges(system: *const System, stage: *const assembly.Stage, planes: *con
     assert(x.len == @as(usize, system.unknown_count) * lane_count);
     assert(out.len == x.len);
     const rows: kernel.pull.Residual = .{ .table = &system.row_charges.rows, .values = planes.capacitance_step, .x = x, .offset = planes.charge_offset, .charges = null, .out = out };
-    kernel.pull.system(pool, width, .rest, system.row_charges.main(), stage.padded(), &.{}, null, rows, lane_count);
+    kernel.pull.system(pool, width, .rest, system.row_charges.main(), stage.padded(), &.{}, null, rows, null, lane_count);
 }
 
 comptime {
@@ -765,25 +765,20 @@ fn pull(system: *const System, stage: *const assembly.Stage, planes: *Planes, x:
     }
     const tables: *const Tables = if (replayed) &system.replayed.? else if (reduced) |part| &part.tables else &system.whole;
     assert(tables.matrix.to.len + tables.matrix.bare.len > 0);
-    if (replayed and !planes.laid_stands) for (planes.laid, [2]*const kernel.grouping.Table{ &tables.matrix, &tables.rows }) |values, table| {
-        kernel.gather.run(pool, step.jacobian_step, lane_count, table.laid, values);
-    };
-    var matrix_part: kernel.pull.Matrix = .{ .table = &tables.matrix, .base = step.jacobian_step, .out = planes.jacobian, .laid = if (replayed) planes.laid[0] else &.{}, .stands = replayed and planes.laid_stands };
+    const laid: ?kernel.pull.Laid = if (replayed and tables.rows.laid.len > 0) layOut(tables, planes, step.jacobian_step, pool) else null;
     // Any other assembly writes another plane over the same slots.
     planes.laid_stands = replayed;
+    const matrix_part: kernel.pull.Matrix = .{ .table = &tables.matrix, .base = step.jacobian_step, .out = planes.jacobian };
     const residual: kernel.pull.Residual = .{
         .table = &tables.rows,
         .values = step.jacobian_step,
-        .laid = if (replayed) planes.laid[1] else &.{},
         .x = x,
         .offset = planes.offset,
         .charges = if (dynamics == .rest) null else .{ .offset = planes.charge_offset, .history = step.history, .out = planes.charge },
         .out = planes.residual,
     };
-    kernel.pull.system(pool, width, dynamics, tables.main(), stage.padded(), step.weights, matrix_part, residual, lane_count);
+    kernel.pull.system(pool, width, dynamics, tables.main(), stage.padded(), step.weights, matrix_part, residual, if (laid) |*values| values else null, lane_count);
     const part = reduced orelse return;
-    // The columns of sources are written when one moves, and then whole.
-    matrix_part.stands = false;
     for (part.split.sources, 0..) |source, k| {
         var moves = planes.form == .reduced_with_columns;
         for (0..lane_count) |lane| {
@@ -791,8 +786,16 @@ fn pull(system: *const System, stage: *const assembly.Stage, planes: *Planes, x:
             // The branch row's residual, as `kernel.pull` forms it.
             moves = moves or (if (source.negative) -volts else volts) + planes.offset[laneIndex(source.branch, lane, lane_count)] != 0;
         }
-        if (moves) kernel.pull.system(pool, width, dynamics, tables.columnOf(k), stage.padded(), step.weights, matrix_part, null, lane_count);
+        if (moves) kernel.pull.system(pool, width, dynamics, tables.columnOf(k), stage.padded(), step.weights, matrix_part, null, null, lane_count);
     }
+}
+
+/// The values of `jacobian_step` as the laid `tables` read them, laid out anew if they do not stand.
+fn layOut(tables: *const Tables, planes: *Planes, jacobian_step: []const f64, pool: *exec.Pool) kernel.pull.Laid {
+    if (!planes.laid_stands) for (planes.laid, [2][]const u32{ tables.matrix.laid, tables.rows.laid }) |values, slots| {
+        kernel.gather.run(pool, jacobian_step, planes.lane_count, slots, values);
+    };
+    return .{ .values = .{ planes.laid[0].ptr, planes.laid[1].ptr }, .stands = planes.laid_stands };
 }
 
 /// The slots of `pattern` that the step-size planes of `matrices` stamp,
