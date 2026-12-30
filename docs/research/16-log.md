@@ -7,9 +7,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in, on `hb-lasting`: `.hb` and `.pss` tell a period that no circuit keeps, with the node and the factor a period | 136 of 139 silent wrong answers of `fooled.py`, 195 of 204 drawn that part; none that lasts on 236 decks; 1.0001 of the command on the median | hb-lasting, P25, `research/hb-lasting/` |
-| in, on `hb-lasting`: no push is sent through a circuit whose transistors lead one way only, from mesh to mesh | the check of `hb_amplifier_*` 0.12 to 0.004 of the instructions, 190 MB less; 0 of 600 drawn circuits and of 2,173 decks say other words | hb-lasting, `src/periodic/oneway.zig` |
-| in, on `hb-lasting`: a push goes through as many points as the period was worth to find, 13 to all its samples | where it has a way back 1.126 to 1.029 of the whole command; 701 of 2,173 decks warned of as before, and 26 of 586 more, all of which leave their period in time | hb-lasting, `price.py`, `intime.py` |
+| in, on `hb-lasting`: `.hb` and `.pss` tell a period that no circuit keeps, with the node and the factor a period | 136 of 139 silent wrong answers of `fooled.py`, 195 of 204 drawn that part; none that lasts on 236 decks; 1.0000 of the command on the median | hb-lasting, P25, `research/hb-lasting/` |
+| in, on `hb-lasting`: no push is sent through a circuit whose transistors lead one way only, from mesh to mesh | the check of `hb_amplifier_*` 0.12 to 0.003 of the instructions, 190 MB less; 0 of 600 drawn circuits and of 2,173 decks say other words | hb-lasting, `src/periodic/oneway.zig` |
+| in, on `hb-lasting`: a push goes through as many points as the period was worth to find, 11 to all its samples | where it has a way back 1.126 to 1.028 of the whole command; 701 of 2,173 decks warned of as before, and 26 of 586 more, all of which leave their period in time | hb-lasting, `price.py`, `intime.py` |
 | out: the same few points for every circuit | five of 27 sharp dividers no longer told | the same |
 | fault, open: many growing parts of which no two are alike, four rings and more | silent, before and after | ISSUES.md |
 | out: large amplifiers cut into strong components for that | one component: drain to gate through each transistor's capacitance | the same |

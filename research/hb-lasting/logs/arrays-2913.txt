@@ -3,4 +3,4 @@ grid                                         {'both last': 4, 'both told': 15}
 two kinds                                    {'told, a slower push': 34, 'both told': 18, 'both last': 15}
 neighbours                                   {'noted, whole lasts': 38, 'noted, whole is told': 4, 'both told': 4}
 blocks                                       {'both last': 10, 'both told': 8}
-510 circuits, 207 folded with an answer, 0 against the lines; the check 0.029 of the analysis on the median, 0.44 at most
+510 circuits, 207 folded with an answer, 0 against the lines; the check 0.030 of the analysis on the median, 0.44 at most

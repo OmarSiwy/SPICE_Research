@@ -1,21 +1,160 @@
+== 
 80 dividers that divide    .hb 1g 8       folded        63.7 M to      64.9, 1.019  small push of v(qbx0) against v(qx0) grows 12120 times in a period,
-80 dividers that divide    .hb 1g 8       whole       3799.4 M to    3903.7, 1.027  small push of v(qbx71) against v(qx71) grows 12733 times in a perio
-80 dividers that divide    .pss 1g 64     folded        35.5 M to      36.3, 1.022  small push of v(qbx0) against v(qx0) grows 10562 times in a period,
-80 dividers that divide    .pss 1g 64     whole       1457.1 M to    1488.3, 1.021  small push of v(qx71) against v(qbx71) grows 10562 times in a perio
+80 dividers that divide    .hb 1g 8       whole       3799.4 M to    3903.9, 1.028  small push of v(qbx71) against v(qx71) grows 12733 times in a perio
+80 dividers that divide    .pss 1g 64     folded        35.5 M to      36.1, 1.018  small push of v(qbx0) against v(qx0) grows 9216 times in a period, 
+80 dividers that divide    .pss 1g 64     whole       1457.1 M to    1480.4, 1.016  small push of v(qx71) against v(qbx71) grows 9216 times in a period
 300 stages fed back        .hb 100meg 8   folded        12.7 M to      12.9, 1.019  silent
 300 stages fed back        .hb 100meg 8   whole        432.2 M to     439.1, 1.016  silent
 300 stages fed back        .pss 100meg 64 folded        11.1 M to      11.4, 1.021  silent
 300 stages fed back        .pss 100meg 64 whole        307.5 M to     313.3, 1.019  silent
 300 steered pairs          .hb 100meg 8   folded        25.1 M to      25.6, 1.021  silent
 300 steered pairs          .hb 100meg 8   whole       1638.8 M to    1662.3, 1.014  silent
-300 steered pairs          .pss 100meg 64 folded        20.0 M to      20.5, 1.025  silent
-300 steered pairs          .pss 100meg 64 whole       1142.2 M to    1161.9, 1.017  silent
+300 steered pairs          .pss 100meg 64 folded        20.0 M to      20.5, 1.023  silent
+300 steered pairs          .pss 100meg 64 whole       1142.2 M to    1158.2, 1.014  silent
 120 rings at rest          .hb 1g 8       folded        18.8 M to      19.3, 1.025  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
 120 rings at rest          .hb 1g 8       whole        766.0 M to     784.4, 1.024  small push of v(n0x100) against v(n1x100) grows 1.243 times in a pe
-120 rings at rest          .pss 1g 64     folded        18.8 M to      19.2, 1.024  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
+120 rings at rest          .pss 1g 64     folded        18.8 M to      19.2, 1.025  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
 120 rings at rest          .pss 1g 64     whole        707.4 M to     725.1, 1.025  small push of v(n0x100) against v(n1x100) grows 1.243 times in a pe
 1000 cells on a line       .hb 1meg 8     folded        43.5 M to      44.1, 1.013  silent
 1000 cells on a line       .hb 1meg 8     whole        548.8 M to     553.8, 1.009  silent
-1000 cells on a line       .pss 1meg 64   folded        42.5 M to      43.1, 1.014  silent
-1000 cells on a line       .pss 1meg 64   whole        796.1 M to     800.3, 1.005  silent
+1000 cells on a line       .pss 1meg 64   folded        42.5 M to      43.1, 1.013  silent
+1000 cells on a line       .pss 1meg 64   whole        796.0 M to     800.3, 1.005  silent
+1.028 at most
+== unlike=0.01
+80 dividers that divide    .hb 1g 8       as told    25666.7 M to   25913.6, 1.010  silent
+80 dividers that divide    .hb 1g 8       whole      25666.6 M to   25913.5, 1.010  silent
+80 dividers that divide    .pss 1g 64     as told     3578.7 M to    3551.9, 0.993  NO ANSWER
+80 dividers that divide    .pss 1g 64     whole       3578.6 M to    3551.7, 0.992  NO ANSWER
+300 stages fed back        .hb 100meg 8   as told      455.9 M to     466.8, 1.024  silent
+300 stages fed back        .hb 100meg 8   whole        455.8 M to     466.7, 1.024  silent
+300 stages fed back        .pss 100meg 64 as told      356.8 M to     365.9, 1.026  silent
+300 stages fed back        .pss 100meg 64 whole        356.7 M to     365.8, 1.026  silent
+300 steered pairs          .hb 100meg 8   as told     1752.7 M to    1781.4, 1.016  silent
+300 steered pairs          .hb 100meg 8   whole       1752.6 M to    1781.3, 1.016  silent
+300 steered pairs          .pss 100meg 64 as told     1251.8 M to    1273.1, 1.017  silent
+300 steered pairs          .pss 100meg 64 whole       1251.7 M to    1273.0, 1.017  silent
+120 rings at rest          .hb 1g 8       as told      868.2 M to     892.5, 1.028  silent
+120 rings at rest          .hb 1g 8       whole        868.1 M to     892.4, 1.028  silent
+120 rings at rest          .pss 1g 64     as told     1164.1 M to    1180.9, 1.014  silent
+120 rings at rest          .pss 1g 64     whole       1164.1 M to    1180.8, 1.014  silent
+1000 cells on a line       .hb 1meg 8     as told      549.9 M to     557.4, 1.014  silent
+1000 cells on a line       .hb 1meg 8     whole        548.9 M to     556.3, 1.014  silent
+1000 cells on a line       .pss 1meg 64   as told      870.6 M to     875.0, 1.005  silent
+1000 cells on a line       .pss 1meg 64   whole        869.6 M to     873.9, 1.005  silent
+1.028 at most
+== copies=0.25
+80 dividers that divide    .hb 1g 8       folded        54.9 M to      55.9, 1.019  small push of v(qbx0) against v(qx0) grows 12120 times in a period,
+80 dividers that divide    .hb 1g 8       whole        975.1 M to    1001.5, 1.027  small push of v(qx6) against v(qbx6) grows 12733 times in a period,
+80 dividers that divide    .pss 1g 64     folded        27.5 M to      28.0, 1.018  small push of v(qbx0) against v(qx0) grows 9216 times in a period, 
+80 dividers that divide    .pss 1g 64     whole        368.2 M to     374.1, 1.016  small push of v(qx11) against v(qbx11) grows 9216 times in a period
+300 stages fed back        .hb 100meg 8   folded         6.6 M to       6.7, 1.024  silent
+300 stages fed back        .hb 100meg 8   whole        110.6 M to     112.3, 1.016  silent
+300 stages fed back        .pss 100meg 64 folded         6.2 M to       6.4, 1.024  silent
+300 stages fed back        .pss 100meg 64 whole         79.8 M to      81.3, 1.019  silent
+300 steered pairs          .hb 100meg 8   folded        15.8 M to      16.2, 1.024  silent
+300 steered pairs          .hb 100meg 8   whole        415.0 M to     420.9, 1.014  silent
+300 steered pairs          .pss 100meg 64 folded        12.4 M to      12.7, 1.024  silent
+300 steered pairs          .pss 100meg 64 whole        288.7 M to     292.7, 1.014  silent
+120 rings at rest          .hb 1g 8       folded        12.3 M to      12.6, 1.027  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
+120 rings at rest          .hb 1g 8       whole        194.5 M to     199.2, 1.024  small push of v(n2x23) against v(n3x23) grows 1.243 times in a peri
+120 rings at rest          .pss 1g 64     folded        13.1 M to      13.4, 1.025  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
+120 rings at rest          .pss 1g 64     whole        181.2 M to     185.7, 1.025  small push of v(n2x23) against v(n3x23) grows 1.243 times in a peri
+1000 cells on a line       .hb 1meg 8     folded        12.5 M to      12.7, 1.014  silent
+1000 cells on a line       .hb 1meg 8     whole        138.4 M to     139.7, 1.009  silent
+1000 cells on a line       .pss 1meg 64   folded        12.9 M to      13.0, 1.014  silent
+1000 cells on a line       .pss 1meg 64   whole        202.8 M to     203.8, 1.005  silent
 1.027 at most
+== copies=0.06
+80 dividers that divide    .hb 1g 8       as told      188.7 M to     194.3, 1.030  small push of v(qx0) against v(qbx0) grows 12733 times in a period,
+80 dividers that divide    .hb 1g 8       whole        188.7 M to     194.3, 1.030  small push of v(qx0) against v(qbx0) grows 12733 times in a period,
+80 dividers that divide    .pss 1g 64     as told       78.7 M to      80.0, 1.016  small push of v(qbx0) against v(qx0) grows 9216 times in a period, 
+80 dividers that divide    .pss 1g 64     whole         78.7 M to      80.0, 1.016  small push of v(qbx0) against v(qx0) grows 9216 times in a period, 
+300 stages fed back        .hb 100meg 8   as told       28.8 M to      29.2, 1.016  silent
+300 stages fed back        .hb 100meg 8   whole         28.8 M to      29.2, 1.016  silent
+300 stages fed back        .pss 100meg 64 as told       21.7 M to      22.1, 1.018  silent
+300 stages fed back        .pss 100meg 64 whole         21.7 M to      22.1, 1.018  silent
+300 steered pairs          .hb 100meg 8   folded        13.5 M to      13.8, 1.025  silent
+300 steered pairs          .hb 100meg 8   whole        105.4 M to     106.9, 1.014  silent
+300 steered pairs          .pss 100meg 64 folded        10.5 M to      10.8, 1.025  silent
+300 steered pairs          .pss 100meg 64 whole         74.8 M to      75.8, 1.014  silent
+120 rings at rest          .hb 1g 8       folded        10.6 M to      10.9, 1.028  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
+120 rings at rest          .hb 1g 8       whole         47.6 M to      48.8, 1.025  small push of v(n4x5) against v(n2x2) grows 1.243 times in a period
+120 rings at rest          .pss 1g 64     folded        11.6 M to      11.9, 1.025  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
+120 rings at rest          .pss 1g 64     whole         45.2 M to      46.3, 1.026  small push of v(n4x5) against v(n2x2) grows 1.243 times in a period
+1000 cells on a line       .hb 1meg 8     folded         4.7 M to       4.8, 1.018  silent
+1000 cells on a line       .hb 1meg 8     whole         34.4 M to      34.8, 1.010  silent
+1000 cells on a line       .pss 1meg 64   folded         5.4 M to       5.5, 1.015  silent
+1000 cells on a line       .pss 1meg 64   whole         50.0 M to      50.3, 1.005  silent
+1.030 at most
+== copies=0.016
+80 dividers that divide    .hb 1g 8       as told       51.7 M to      52.7, 1.019  small push of v(qbx0) against v(qx0) grows 12120 times in a period,
+80 dividers that divide    .hb 1g 8       whole         51.7 M to      52.7, 1.019  small push of v(qbx0) against v(qx0) grows 12120 times in a period,
+80 dividers that divide    .pss 1g 64     as told       24.5 M to      24.9, 1.019  small push of v(qbx0) against v(qx0) grows 9216 times in a period, 
+80 dividers that divide    .pss 1g 64     whole         24.5 M to      24.9, 1.019  small push of v(qbx0) against v(qx0) grows 9216 times in a period, 
+300 stages fed back        .hb 100meg 8   as told        8.5 M to       8.7, 1.016  silent
+300 stages fed back        .hb 100meg 8   whole          8.5 M to       8.7, 1.016  silent
+300 stages fed back        .pss 100meg 64 as told        6.9 M to       7.0, 1.017  silent
+300 stages fed back        .pss 100meg 64 whole          6.9 M to       7.0, 1.017  silent
+300 steered pairs          .hb 100meg 8   as told       28.7 M to      29.1, 1.014  silent
+300 steered pairs          .hb 100meg 8   whole         28.7 M to      29.1, 1.014  silent
+300 steered pairs          .pss 100meg 64 as told       20.1 M to      20.4, 1.014  silent
+300 steered pairs          .pss 100meg 64 whole         20.1 M to      20.4, 1.014  silent
+120 rings at rest          .hb 1g 8       as told        9.2 M to       9.5, 1.031  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
+120 rings at rest          .hb 1g 8       whole          9.2 M to       9.5, 1.031  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
+120 rings at rest          .pss 1g 64     as told        9.1 M to       9.4, 1.030  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
+120 rings at rest          .pss 1g 64     whole          9.1 M to       9.4, 1.030  small push of v(n0x0) against v(n4x0) grows 1.243 times in a period
+1000 cells on a line       .hb 1meg 8     as told       10.4 M to      10.5, 1.011  silent
+1000 cells on a line       .hb 1meg 8     whole         10.4 M to      10.5, 1.011  silent
+1000 cells on a line       .pss 1meg 64   as told       14.8 M to      14.9, 1.006  silent
+1000 cells on a line       .pss 1meg 64   whole         14.8 M to      14.9, 1.006  silent
+1.031 at most
+== copies=0.25 unlike=0.1
+80 dividers that divide    .hb 1g 8       as told    64296.0 M to   64296.0, 1.000  P15
+80 dividers that divide    .hb 1g 8       whole      64296.0 M to   64296.0, 1.000  P15
+80 dividers that divide    .pss 1g 64     as told      371.8 M to     370.5, 0.996  NO ANSWER
+80 dividers that divide    .pss 1g 64     whole        371.8 M to     370.5, 0.996  NO ANSWER
+300 stages fed back        .hb 100meg 8   as told      116.6 M to     120.1, 1.030  silent
+300 stages fed back        .hb 100meg 8   whole        116.6 M to     120.1, 1.030  silent
+300 stages fed back        .pss 100meg 64 as told       99.2 M to     102.1, 1.029  silent
+300 stages fed back        .pss 100meg 64 whole         99.1 M to     102.1, 1.029  silent
+300 steered pairs          .hb 100meg 8   as told      442.4 M to     449.6, 1.016  silent
+300 steered pairs          .hb 100meg 8   whole        442.4 M to     449.6, 1.016  silent
+300 steered pairs          .pss 100meg 64 as told      314.6 M to     320.7, 1.020  silent
+300 steered pairs          .pss 100meg 64 whole        314.6 M to     320.7, 1.020  silent
+120 rings at rest          .hb 1g 8       as told      218.6 M to     225.4, 1.031  silent
+120 rings at rest          .hb 1g 8       whole        218.6 M to     225.4, 1.031  silent
+120 rings at rest          .pss 1g 64     as told      388.5 M to     391.6, 1.008  silent
+120 rings at rest          .pss 1g 64     whole        388.5 M to     391.6, 1.008  silent
+1000 cells on a line       .hb 1meg 8     as told      138.7 M to     141.3, 1.018  silent
+1000 cells on a line       .hb 1meg 8     whole        138.5 M to     141.0, 1.018  silent
+1000 cells on a line       .pss 1meg 64   as told      236.4 M to     237.7, 1.005  silent
+1000 cells on a line       .pss 1meg 64   whole        236.1 M to     237.4, 1.005  silent
+1.031 at most
+== copies=0.0251 unlike=0.01 name=rings
+120 rings at rest          .hb 1g 8       as told       24.1 M to      26.5, 1.099  small push of v(n2x2) against v(n3x2) grows 1.244 times in a period
+120 rings at rest          .hb 1g 8       whole         24.1 M to      26.5, 1.099  small push of v(n2x2) against v(n3x2) grows 1.244 times in a period
+120 rings at rest          .pss 1g 64     as told       29.5 M to      31.8, 1.076  small push of v(n2x2) against v(n3x2) grows 1.244 times in a period
+120 rings at rest          .pss 1g 64     whole         29.5 M to      31.8, 1.076  small push of v(n2x2) against v(n3x2) grows 1.244 times in a period
+1.099 at most
+== unlike=0.1 name='0 s'
+300 stages fed back        .hb 100meg 8   as told      455.8 M to     470.8, 1.033  silent
+300 stages fed back        .hb 100meg 8   whole        455.8 M to     470.7, 1.033  silent
+300 stages fed back        .pss 100meg 64 as told      382.0 M to     394.7, 1.033  silent
+300 stages fed back        .pss 100meg 64 whole        381.9 M to     394.6, 1.033  silent
+300 steered pairs          .hb 100meg 8   as told     1753.3 M to    1787.2, 1.019  silent
+300 steered pairs          .hb 100meg 8   whole       1753.1 M to    1787.0, 1.019  silent
+300 steered pairs          .pss 100meg 64 as told     1252.3 M to    1279.2, 1.021  silent
+300 steered pairs          .pss 100meg 64 whole       1252.2 M to    1279.1, 1.021  silent
+1.033 at most
+== unlike=0.1 name=rings
+120 rings at rest          .hb 1g 8       as told      861.2 M to     885.4, 1.028  silent
+120 rings at rest          .hb 1g 8       whole        861.1 M to     885.4, 1.028  silent
+120 rings at rest          .pss 1g 64     as told     1603.5 M to    1611.8, 1.005  silent
+120 rings at rest          .pss 1g 64     whole       1603.4 M to    1611.8, 1.005  silent
+1.028 at most
+== unlike=0.1 name=cells
+1000 cells on a line       .hb 1meg 8     as told      549.9 M to     561.2, 1.020  silent
+1000 cells on a line       .hb 1meg 8     whole        548.9 M to     560.1, 1.020  silent
+1000 cells on a line       .pss 1meg 64   as told      944.4 M to     950.2, 1.006  silent
+1000 cells on a line       .pss 1meg 64   whole        943.3 M to     949.1, 1.006  silent
+1.020 at most

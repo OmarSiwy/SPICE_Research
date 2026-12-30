@@ -245,7 +245,7 @@ Both cards say so where they see it: *this period solves the equations, and no c
 
 Of a circuit whose equal parts were run as one, the words *in one of equal parts against the others* say that the copies go different ways; and where some way for them to part was not looked at, a note says so and names `.option fold=0`, which runs them all.
 
-Silence is no proof. A trigger that a small push leaves where it is and a larger one tips has two periods that last, and you are given one. A push that grows by less than a thousandth in a period is not told. And of a period that is told as *not kept* nothing more is said.
+Silence is no proof. A trigger that a small push leaves where it is and a larger one tips has two periods that last, and you are given one. A push that grows by less than a thousandth in a period is not told. Nor may a push be where many parts leave the period and each is a little different, as a row of oscillators at rest with sizes of their own: try one of them alone. And of a period that is told as *not kept* nothing more is said.
 
 **A square wave wants steps, not harmonics.** Both see a source at the points they solve at and nowhere between: `.pss` at its steps, `.hb` at two for each harmonic it is solved with, and one. A sine loses nothing by that. The edge of a pulse falls between two points, so its time is off by up to one of them, and a slow filter carries the whole of that. A pulse from 0 to 1 V at 1 MHz with edges of 1 ns, behind 10 kohm and 1 nF, leaves a mean equal to its duty cycle and 23 to 25 mV of ripple; the mean that comes out is off by
 
