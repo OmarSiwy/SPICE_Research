@@ -3918,3 +3918,95 @@ mesh_600.tran	0.0052	When tiles are worth planning
 mesh_600.tran	0.0052	Residual and pivots multiplied in lanes
 mesh_600.tran	0.0052	Lone lane's test in vectors
 mesh_600.tran	0.0052	Planes kept between factors
+typed.finfet	0.1477	Matrix and residual in one run, cut by work
+typed.finfet	0.1269	One lane's own way in replay and closing
+typed.finfet	0.1269	One run over blocks of every card
+typed.finfet	0.1233	A sleeper closed once a step
+typed.finfet	0.0997	The awake collected and dealt in packs
+typed.finfet	0.0949	Lane family with scalars at width one
+typed.finfet	0.0871	Eight slots of one shape summed side by side
+typed.finfet	0.0864	Running sums held in a local
+typed.finfet	0.0864	Product with the step plane inside the row sums
+typed.finfet	0.0795	Sign turned by its bit
+typed.finfet	0.0707	Lane batches in vectors
+typed.finfet	0.0706	Replay on a budget
+typed.finfet	0.0692	Sleepers' points set by eights
+typed.finfet	0.0692	A block that is all awake not carried along its old lines
+typed.finfet	0.0689	Awake team with patience
+typed.finfet	0.0590	Only helpers with a chunk are woken
+typed.finfet	0.0580	Absent outputs read a column of zeros
+typed.finfet	0.0573	Neighbouring cells named by one word
+typed.finfet	0.0559	Tables only listed for short sessions
+typed.finfet	0.0554	Long sums walked two at once
+typed.finfet	0.0514	One circuit's slices by value
+typed.finfet	0.0502	A pack of neighbours that are all awake carried whole
+typed.finfet	0.0494	Replay compiled apart with and without blocks
+typed.finfet	0.0473	What an evaluation teaches worked out in columns at fixed places
+typed.finfet	0.0430	Alike rows eliminated side by side
+typed.finfet	0.0421	Three weights a sleeper's test
+typed.finfet	0.0403	A sleeper's rows off one line
+typed.finfet	0.0403	Curvature in f32, an element's own together
+typed.finfet	0.0403	Transistor's block before the slots
+typed.finfet	0.0359	Pivot's inverse stored
+typed.finfet	0.0299	Curvature table turned four by eight
+typed.finfet	0.0258	Terminals gathered by fours
+typed.finfet	0.0230	Bound without divisions
+typed.finfet	0.0205	Flags in place of pool barriers
+typed.finfet	0.0198	One worker touches no flag
+typed.finfet	0.0145	Inner nodes read as one stretch
+typed.finfet	0.0142	Caller takes the block of a helper that is late
+typed.finfet	0.0124	Pool of one runs in place
+typed.finfet	0.0088	Step solved where it lies
+typed.finfet	0.0073	Four transistors closed side by side
+typed.finfet	0.0061	Charges moved without an evaluation
+typed.finfet	0.0056	Lone lane's test in vectors
+typed.finfet	0.0056	16,384 unknowns before a second worker
+typed.finfet	0.0056	A pass reads a copy of its context
+typed.finfet	0.0055	Charges as sums of whole columns
+typed.finfet	0.0055	A stretch of charges reads its own columns
+typed.finfet.unlike	0.2096	Matrix and residual in one run, cut by work
+typed.finfet.unlike	0.1407	Eight slots of one shape summed side by side
+typed.finfet.unlike	0.1390	Running sums held in a local
+typed.finfet.unlike	0.1390	Product with the step plane inside the row sums
+typed.finfet.unlike	0.1292	Sign turned by its bit
+typed.finfet.unlike	0.1130	Neighbouring cells named by one word
+typed.finfet.unlike	0.0872	The awake collected and dealt in packs
+typed.finfet.unlike	0.0782	One lane's own way in replay and closing
+typed.finfet.unlike	0.0782	One run over blocks of every card
+typed.finfet.unlike	0.0757	A sleeper closed once a step
+typed.finfet.unlike	0.0696	Lane family with scalars at width one
+typed.finfet.unlike	0.0632	Tables only listed for short sessions
+typed.finfet.unlike	0.0625	Long sums walked two at once
+typed.finfet.unlike	0.0567	Awake team with patience
+typed.finfet.unlike	0.0535	Lane batches in vectors
+typed.finfet.unlike	0.0515	Only helpers with a chunk are woken
+typed.finfet.unlike	0.0458	One circuit's slices by value
+typed.finfet.unlike	0.0449	Replay on a budget
+typed.finfet.unlike	0.0440	A pack of neighbours that are all awake carried whole
+typed.finfet.unlike	0.0432	Replay compiled apart with and without blocks
+typed.finfet.unlike	0.0417	Sleepers' points set by eights
+typed.finfet.unlike	0.0417	A block that is all awake not carried along its old lines
+typed.finfet.unlike	0.0392	What an evaluation teaches worked out in columns at fixed places
+typed.finfet.unlike	0.0382	Absent outputs read a column of zeros
+typed.finfet.unlike	0.0366	Alike rows eliminated side by side
+typed.finfet.unlike	0.0346	A sleeper's rows off one line
+typed.finfet.unlike	0.0346	Curvature in f32, an element's own together
+typed.finfet.unlike	0.0346	Transistor's block before the slots
+typed.finfet.unlike	0.0311	Pivot's inverse stored
+typed.finfet.unlike	0.0299	Three weights a sleeper's test
+typed.finfet.unlike	0.0244	Curvature table turned four by eight
+typed.finfet.unlike	0.0179	Bound without divisions
+typed.finfet.unlike	0.0170	Flags in place of pool barriers
+typed.finfet.unlike	0.0167	One worker touches no flag
+typed.finfet.unlike	0.0153	Terminals gathered by fours
+typed.finfet.unlike	0.0135	Unlike cards in one vector
+typed.finfet.unlike	0.0129	Evaluation as one run cut by cost
+typed.finfet.unlike	0.0127	Pool of one runs in place
+typed.finfet.unlike	0.0127	Caller takes the block of a helper that is late
+typed.finfet.unlike	0.0098	Inner nodes read as one stretch
+typed.finfet.unlike	0.0071	Step solved where it lies
+typed.finfet.unlike	0.0061	Barrier in two levels of eight
+typed.finfet.unlike	0.0058	Lone lane's test in vectors
+typed.finfet.unlike	0.0057	16,384 unknowns before a second worker
+typed.finfet.unlike	0.0057	A pass reads a copy of its context
+typed.finfet.unlike	0.0052	Two value planes
