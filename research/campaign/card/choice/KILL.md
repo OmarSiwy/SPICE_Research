@@ -26,3 +26,6 @@ The owner: the program picks the card or the processor itself, by default, by th
 - **The prices may be corrected once, on the known circuits.** The unseen are drawn after that from `research/kinds/circuits.tsv` (BSIM4 with the image, 100 transistors or more, a transient, no known one), by `random.Random(20261230).sample`, both lengths each, and decide.
 
 **The unseen, drawn at b8e4eeeb, before their runs:** pll_1k, sampler_1k_t50, tran_post_200, u_logic_2k, u_ring_0v7, u_sram_500, v_wired_mesh, w_ring_0v9, w_sram_1v1, w_wired_mesh. Drawn from 37 that a card's kernels know and `circuit-core` can read.
+
+- *After the freeze, before any unseen run it could change* (b8e4eeeb to 7a6aa995): `circuit-core` held the card against 0.84 of the processor's time where that had several threads, `circuit-spice` against 0.8. Both have 0.8 now.
+- `pll_1k` is 300 ns long as it is; at a hundred times that the processor took 80 s and the card stopped after 234. It runs at ten times. The stop is a find of its own, below.
