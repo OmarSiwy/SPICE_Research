@@ -544,3 +544,42 @@ The down product still takes 413 us where the one up takes 275. The H100 has not
 - **In `Sites` a step before this one is read where the threads share it**, for the plane is being written by the thread beside.
 - **Four doublings, for 16 threads a chain.** Another `lanes_max` leaves the sums on the other side.
 - **After any change:** `tests/card_oracle.zig` and `tests/card_window.zig` on a real card and on the host's kernels, then `layout_rw` in turns, old and new in one program: the bytes say nothing about the time.
+
+## 13. FinFETs, folded circuits, devices without an image: the line (30 December 2026, before any run on a card)
+
+What is new: thirteen more images (three of BSIM4, ten of BSIM-CMG), a circuit folded by its equal parts, and the host evaluating what has no image (DECISIONS TW13). Everything goes through the loop of section 9. The runs are
+`research/campaign/card/clocks.py`, the same on this desk and on a rented card. It goes in if:
+
+1. **Answers.** On its eleven decks every step of the host's window of 12, taken and rejected, every watched unknown within 1e-5 of it, the same bytes from two processes, `layout_rw` its own word; every image the library's bits on 37 random transistors at six steps (`zig build oracle`).
+2. **Nobody pays.** The five BSIM4 decks that ran before keep their bytes and at most 1.01 of d73698ca's time on the RTX 3070, in turns; a process's first run no longer than before, though the program holds more images.
+3. **The build.** The three images in a default build at most 30 s of one core, once, and 0.8 MB.
+4. **The host's part.** `logic_10k` with one diode for each hundred transistors at most 1.05 of its time without them on the RTX 3070.
+
+**What should come out** (estimates; the card over the host's best at the same cores):
+
+| | RTX 3070, 4 cores | 8 cores | H100 |
+|---|---|---|---|
+| layouts of 4,300 to 4,600 BSIM4 transistors | 0.8 to 1.0 | 1.0 to 1.2 | 0.4 |
+| logic and memory of 10,000 | 1.3 to 1.6 | over 1.5 | 0.8 to 1.0 |
+| 4,000 FinFETs in chains, nine in ten asleep | over 2 | over 2 | about 1 |
+| 40,000 of them | about 2 | over 2 | under 0.5 |
+| the layout of 4,343 as FinFETs | 1.0 to 1.2 | over 1.2 | 0.4 |
+| `layout_rw` | 0.35 | 0.5 | 0.2 |
+
+An RTX 3070 evaluates a BSIM4 transistor in 17 ns (measured) and should take some 40 for BSIM-CMG, by its operations; a core of this desk some 285. **No clause asks that a FinFET circuit win on the RTX 3070:** where it loses the guide says so, and nothing picks a card unasked.
+
+
+**What came of the FinFETs** (the same day; RTX 3070, four cores of a Ryzen 9 3950X, `clocks.py`, ALONE).
+
+| Circuit | Steps, card and host's window | Farthest apart | Rounds | Card, s | Host's plan, s | Card over host |
+|---|---|---|---|---|---|---|
+| `asap7_2000`, 4,000 in chains | 219, 219 | 5.2e-8 V | 148, 155 | 0.363 | 0.102 | 3.54 |
+| `asap7_20000`, 40,000 | 219, 219 | 5.2e-8 V | 148, 155 | 2.720 | 1.456 | 1.87 |
+| `fin_digital_pll_use`, a layout as FinFETs | 2,017, 2,017 | 1.3e-6 V | 803, 796 | 2.818 | 3.604 | **0.78** |
+
+1. **Answers: hold** on what was run: these three, `logic_10k`, `sram_10k` and `digital_pll_use`, every step of the host's window and the same bytes from two processes each; `caravel_clocking_use` has the bytes that `../fold` judged; all 14 images have the library's bits on this card. Not run: `fin_logic_10k`, both `layout_100k` and `layout_rw`.
+2. **Nobody pays: the bytes had moved before, with the weighed solve** (`../fold/KILL.md`); against that build they stay on all four decks, and the time is 1.003, 1.012, 0.997 and 1.005 of it (`digital_pll_use`, `logic_10k`, `sram_10k`, `caravel_clocking_use`; six turns in pairs), a process's first run 0.997 to 1.006. `logic_10k` is over the 1.01.
+3. **The build: 8 s of one core, once, and 0.85 MB** in a default build, the new code in it, for the 0.8 allowed: over by a twentieth. The ten of BSIM-CMG take some 35 s of one core where that model is built, nine tenths of it for AMD's cards.
+4. **The estimates were too kind to the chains** (over 2, about 2) **and too hard on the layout** (1.0 to 1.2). Where nine transistors in ten sleep the host skips them and the card does not.
+
+**What came of the host's part** (the same day). `logic_10k` with 104 diodes at the outputs of its gates, one for each hundred transistors, beside itself without them, eleven turns of two runs in pairs, both clocks disturbed by others' work: 1.029 and 1.019 where they block, 1.027 and 1.057 where they conduct. So clause 4, at most 1.05, holds for the first and is not settled for the second; it wants a quiet hour. The same 105 steps, at most 8.7e-10 V from the host's window.

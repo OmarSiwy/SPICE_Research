@@ -96,6 +96,8 @@ const taken = 32;
 const piece_entries = 64;
 /// How far the inverses' weights lie apart, as a ratio: no step is over its root from one.
 const apart = 4.0;
+/// Entries there is room for at the least, or for every one of a triangle: 6 MB in all of either product.
+const triangle_room = 1 << 16;
 /// The most of a run: twice what one was ever seen to need.
 const inverses_max = 16;
 /// What one worker found, and where each group of columns lies in it.
@@ -156,7 +158,9 @@ pub fn Shelf(comptime Queue: type) type {
             const uppers = (n - 1) >> 16;
             const kept = queue.pinned.items.len;
             if (shelf.room[0] == 0) {
-                shelf.room = .{ inverses_max * entries * 5 / 4, inverses_max * (entries / piece_entries + (2 + uppers) * n) };
+                // The first is of a run's shortest step, the thinnest there is: a small matrix gets room for whole triangles.
+                const each = @max(entries * 5 / 4, @min(n * (n + 1) / 2, triangle_room));
+                shelf.room = .{ inverses_max * each, inverses_max * (each / piece_entries + (2 + uppers) * n) };
                 for (&view.products) |*product| product.* = .{
                     .groups = try queue.column(u32, shelf.room[1] + 1),
                     .pieces = try queue.column(layout.Piece, shelf.room[1]),

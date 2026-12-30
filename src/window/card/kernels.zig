@@ -9,7 +9,7 @@
 //! `research/campaign/card/kernel/loop.cu`; ngspice `cktterr.c`, `niconv.c`.
 //!
 //! Contents:
-//! - `pub const Rows`, `Entries`, `System`, `Dots`, `Update`, `Right`, `Held`, `Correct`, `Apply`, `Solution`, `Close`, `Sites`, `Place`, `Publish`: the kernels, in the order of a round.
+//! - `pub const Rows`, `Entries`, `System`, `Weigh`, `Dots`, `Update`, `Right`, `Held`, `Correct`, `Apply`, `Solution`, `Close`, `Sites`, `Place`, `Show`, `Publish`: the kernels, in the order of a round.
 //! - `pub const all`: every one of them.
 //!
 //! `count` names the rows of a chain that is not over the unknowns (`Chain`).
@@ -51,18 +51,19 @@ pub const Entries = group.Elements("window_entries", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
         const at = Cell.of(view, element, view.entries) orelse return;
-        const g = @as(f32, @floatCast(view.entry_g[at.row])) + pull(view, 2, at);
+        const conducted = pull(view, 2, at);
+        const g = @as(f32, @floatCast(view.entry_g[at.row])) + conducted;
         const c = @as(f32, @floatCast(view.entry_c[at.row])) + pull(view, 3, at);
         view.g[at.into] = g;
         view.c[at.into] = c;
         const sum = @mulAdd(f32, @floatCast(view.round[0].current[at.lane]), c, g);
         view.a[at.into] = sum;
-        if (!(@abs(sum) < std.math.inf(f32))) group.raise(&view.round[0].worst[at.lane], std.math.inf(f64));
+        if (!(@abs(sum) < std.math.inf(f32) and @abs(conducted) < siemens_max)) group.raise(&view.round[0].worst[at.lane], std.math.inf(f64));
     }
 }.body);
 
 /// The rows' currents through time, and Newton's right side, each row over
-/// its diagonal and its tolerance: a residual of one is one tolerance of Newton's test.
+/// its diagonal and its tolerance: a residual of one is one tolerance of Newton's test. How large a step's is goes to it and those behind it (`Weigh`).
 pub const System = Chain("window_system", f64, struct {
     fn begin(args: *const Call, at: Cell) [2]f64 {
         return .{ args.view.charge[at.row * args.view.slots + args.view.round[0].slot[at.lane]], 0 };
@@ -75,12 +76,28 @@ pub const System = Chain("window_system", f64, struct {
         view.scale[at.into] = scale;
         view.pivot[at.into] = @floatCast(1 / own);
         const right = -(view.static[at.into] + rate) * scale;
-        // A step that is no number, here or in its matrix, says so, and makes the norm none.
-        if (@abs(right) < number_max and view.round[0].worst[at.lane] == 0) return right;
+        // A step that has run away, or is no number, here or in its matrix, says so, and makes the norm none.
+        if (@abs(right) < number_max and view.round[0].worst[at.lane] == 0) {
+            for (at.lane..view.round[0].live) |lane| group.raise(&view.round[0].size[lane], @as(f32, @floatCast(@abs(right))));
+            return right;
+        }
         group.raise(&view.round[0].worst[at.lane], std.math.inf(f64));
         return std.math.nan(f64);
     }
 });
+
+/// Each step's rows weighed by one over the largest residual up to it. A solve has one end for all steps: unweighed, what it leaves of the steps
+/// far ahead, a thousandth of thousands of tolerances, may stand in the front's rows, where one is too much. By a step's own
+/// residual alone one that follows a larger would weigh what that hands on over its own.
+pub const Weigh = group.Elements("window_weigh", Call, group.size, struct {
+    fn body(args: *const Call, element: usize) void {
+        const view = &args.view;
+        const at = Cell.of(view, element, view.unknowns) orelse return;
+        const share = 1 / view.round[0].size[at.lane];
+        view.scale[at.into] *= share;
+        view.w[at.into] *= share;
+    }
+}.body);
 
 /// `w` with each of the basis' first `index` vectors and with itself: a group for a vector and a part, added up in a tree.
 pub const Dots = group.Kernel("window_dots", Call, void, [group.size]f64, group.size, .{struct {
@@ -102,7 +119,7 @@ pub const Dots = group.Kernel("window_dots", Call, void, [group.size]f64, group.
 }.store});
 
 /// Vector `index` of the basis: `w` less its parts along the ones before, at
-/// length one. One pass: on an f64 basis what is left of them is the square of the reduction, times its rounding.
+/// length one. One pass: on an f64 basis what is left of them is the square of the reduction, times its rounding. At `stage` 1 what is left goes back into `w` as it is, for a second.
 pub const Update = group.Kernel("window_update", Call, void, [layout.basis_max + 1]f64, group.size, .{ struct {
     fn gather(args: *const Call, at: At, _: *void, along: Pointer([layout.basis_max + 1]f64)) void {
         if (at.thread > args.index) return;
@@ -124,7 +141,7 @@ pub const Update = group.Kernel("window_update", Call, void, [layout.basis_max +
         if (element >= @as(usize, view.unknowns) * view.lanes) return;
         var value = view.w[element];
         for (0..args.index) |k| value = @mulAdd(f64, -along[k], directionOf(view, view.v, k)[element], value);
-        directionOf(view, view.v, args.index)[element] = value * along[args.index];
+        if (args.stage == 1) view.w[element] = value else directionOf(view, view.v, args.index)[element] = value * along[args.index];
     }
 }.store });
 
@@ -194,7 +211,7 @@ pub const Apply = Chain("window_apply", f32, struct {
     }
 });
 
-/// The update, from the `index` directions, and how far it is in Newton's tolerances.
+/// The update, from the `index` directions, how far it is in Newton's tolerances, and as much of it as a node moves at once.
 pub const Solution = group.Elements("window_solution", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
@@ -203,7 +220,9 @@ pub const Solution = group.Elements("window_solution", Call, group.size, struct 
         for (0..args.index) |k| sum = @mulAdd(f64, view.round[0].solution[k], directionOf(view, view.z, k)[at.into], sum);
         const step: f32 = @floatCast(sum);
         const x = view.x[at.row * view.slots + view.round[0].slot[at.lane]];
-        view.dx[at.into] = step;
+        // Held after the test, which a step so long has failed.
+        const stride: f32 = @floatCast(view.round[0].stride);
+        view.dx[at.into] = @min(@max(step, -stride), stride);
         group.raise(&view.round[0].worst[at.lane], @abs(step) / (view.reltol * @max(@abs(x), @abs(x + step)) + view.vntol));
     }
 }.body);
@@ -236,11 +255,19 @@ pub const Sites = Chain("window_sites", f64, struct {
         const view = &args.view;
         const rows = view.site_rows[at.row];
         const slot = view.round[0].slot[at.lane];
-        if (at.row >= view.transistor_sites) return .{ view.site_scale[at.row] * (view.x[@as(usize, rows[0]) * view.slots + slot] - view.x[@as(usize, rows[1]) * view.slots + slot]), 0 };
+        if (at.row >= view.listed_sites) return .{ view.site_scale[at.row] * (view.x[@as(usize, rows[0]) * view.slots + slot] - view.x[@as(usize, rows[1]) * view.slots + slot]), 0 };
         const cells = view.site_cells[at.row];
-        const against = view.dx[@as(usize, rows[3]) * view.lanes + at.lane];
-        var charge = view.cells[@as(usize, cells[0]) * view.lanes + at.lane];
-        inline for (0..3) |k| charge += view.partials[@as(usize, cells[k + 1]) * view.lanes + at.lane] * (view.dx[@as(usize, rows[k]) * view.lanes + at.lane] - against);
+        var charge: f64 = 0;
+        if (at.row < view.transistor_sites) {
+            const against = view.dx[@as(usize, rows[3]) * view.lanes + at.lane];
+            charge = view.cells[@as(usize, cells[0]) * view.lanes + at.lane];
+            inline for (0..3) |k| charge += view.partials[@as(usize, cells[k + 1]) * view.lanes + at.lane] * (view.dx[@as(usize, rows[k]) * view.lanes + at.lane] - against);
+        } else for (cells[0]..cells[2]) |p| {
+            const term = view.site_terms[p];
+            const from = @as(usize, term.at & std.math.maxInt(u31)) * view.lanes + at.lane;
+            const value = if (p < cells[1]) view.cells[from] else view.partials[from] * (view.dx[@as(usize, term.row) * view.lanes + at.lane] - view.dx[@as(usize, term.against) * view.lanes + at.lane]);
+            charge += if (term.at >> 31 == 1) -value else value;
+        }
         return .{ charge * view.site_scale[at.row], 0 };
     }
     fn end(args: *const Call, at: Cell, own: [2]f64, rate: f64, beside: anytype) void {
@@ -286,16 +313,27 @@ pub const Place = group.Kernel("window_place", Call, void, Pools, group.size, .{
         const into = &view.x[cell.row * view.slots + round.slot[cell.lane]];
         if (cell.row >= view.unknowns) {
             into.* = view.source_x[(cell.row - view.unknowns) * view.lanes + cell.lane];
-        } else if (round.moves[cell.lane] == 1) {
+        } else if (round.moves[cell.lane] > 0) {
             const x = &pools[at.thread / lanes_max];
             var sum: f64 = 0;
             // A plane of no weight counts for nothing whatever it holds: a step that was lost leaves no numbers there.
             for (0..view.slots) |slot| sum += if (round.weights[cell.lane][slot] == 0) 0 else round.weights[cell.lane][slot] * x[slot];
             const settled = x[round.settled];
-            into.* = if (cell.lane == 0) sum else @min(@max(sum, @min(round.band[0], settled)), @max(round.band[1], settled));
+            // A step that goes on from its own iterate may pass the band, as a node between two transistors does, by no more than twice what a node moves at once.
+            const past = if (round.moves[cell.lane] == 2) 2 * round.stride else 0;
+            into.* = if (cell.lane == 0) sum else @min(@max(sum, @min(round.band[0] - past, settled)), @max(round.band[1] + past, settled));
         }
     }
 }.store });
+
+/// The planes of the unknowns that devices of the host read.
+pub const Show = group.Elements("window_show", Call, group.size, struct {
+    fn body(args: *const Call, element: usize) void {
+        const view = &args.view;
+        const row = element / view.slots;
+        if (row < view.shown_rows) view.shown[element] = view.x[@as(usize, view.shown_of[row]) * view.slots + element % view.slots];
+    }
+}.body);
 
 /// The unknowns of the `index` steps just published, step after step.
 pub const Publish = group.Elements("window_publish", Call, group.size, struct {
@@ -307,10 +345,13 @@ pub const Publish = group.Elements("window_publish", Call, group.size, struct {
 }.body);
 
 /// Every kernel of this file.
-pub const all = [_]type{ Rows, Entries, System, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Sites, Place, Publish };
+pub const all = [_]type{ Rows, Entries, System, Weigh, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Sites, Place, Show, Publish };
 
-/// The largest residual, in tolerances, whose square is still a number beside others.
-const number_max = 1e100;
+/// The largest residual, in tolerances, that is a number: far over any iterate's, and under what an f32 holds.
+const number_max = 1e30;
+/// The most the devices at an entry conduct, in siemens, in a step that is a number: a millionth of an ohm, far under any transistor's. A far step whose diode was guessed volts too high had 1e23, which times a
+/// direction leaves an f32 and takes the steps before it along. From 1e5 to 1e10 the steps are the same; at 1e3 a step that truly passes it on its way is lost.
+const siemens_max = 1e6;
 
 /// What a thread of `Held` keeps: its step, and the row it sums the pieces of, if it does.
 const Pieced = struct { lane: usize, row: u32, count: u32 };

@@ -12,7 +12,7 @@
 //!     - `pub fn factored(topology: *const Topology) Pattern`
 //!     - `pub fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void`
 //!     - `pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void`
-//!     - `pub fn fitsCard(topology: *const Topology, circuit: *const Circuit) bool`
+//!     - `pub fn cardBar(topology: *const Topology, circuit: *const Circuit, steps: bool) ?window.card.Bar`
 //!     - `pub fn deinit(topology: *Topology, gpa: Allocator) void`
 
 const std = @import("std");
@@ -163,11 +163,14 @@ pub const Topology = struct {
         topology.torn = try .init(gpa, pattern, split, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));
     }
 
-    /// Whether a card's kernels know all of `circuit` as the session split it (`window.card.admits`).
-    pub fn fitsCard(topology: *const Topology, circuit: *const core.circuit.Circuit) bool {
-        const held = if (topology.held) |*made| made else return false;
-        const reduced = if (topology.system.reduced) |*split| split else return false;
-        return held.currents == null and window.card.admits(circuit, &held.structure, &reduced.split);
+    /// What keeps `circuit`, as the session split it, off a card (`window.card.barOf`); null for nothing. `steps`: whether what is asked is a transient as a card walks it.
+    pub fn cardBar(topology: *const Topology, circuit: *const core.circuit.Circuit, steps: bool) ?window.card.Bar {
+        if (!steps) return .transient;
+        if (topology.system.delays.len > 0) return .{ .state = .line };
+        const held = if (topology.held) |*made| made else return if (topology.held_refused != null) .current else .matrix;
+        const reduced = if (topology.system.reduced) |*split| split else return .matrix;
+        if (held.currents != null) return .current;
+        return window.card.barOf(circuit, &held.structure, &reduced.split);
     }
 
     /// Frees everything built. Call it on the one that is in its place.

@@ -97,6 +97,11 @@ fn update(window: anytype, context: anytype, lane: anytype, turn: *Turn) sweep.M
         };
         moved = sweep.advance(context.width, point.x[0..n], dx, window.floors, context.accuracy.reltol, point.updated[0..n]);
     }
+    // After the test, which a step so long has failed.
+    if (moved.finite and std.math.isFinite(window.stride)) for (context.system.voltage, point.x[0..n], dx, point.updated[0..n]) |is_voltage, x, *step, *onto| if (is_voltage) {
+        step.* = @min(@max(step.*, -window.stride), window.stride);
+        onto.* = x + step.*;
+    };
     if (!moved.finite) {
         @memset(dx, 0);
         @memcpy(point.updated, point.x);
@@ -119,6 +124,9 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
     // One that passed and does not balance goes on: a shorter step would start from the same voltages.
     const limit = if (passed) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4;
     if (!converged and !lane.singular and lane.led < limit) return false;
+    // It began on guesses, and Newton wandered from there: once from the published points, as a step solved alone, before its length is at fault.
+    turn.over = !converged and lane.iterates > lane.led;
+    if (turn.over) return false;
     const measured = probe.begin(site.io, site.ledger);
     var outcome: clock.Outcome = .{ .converged = converged, .bound = 0, .promoted = 0 };
     if (converged) {

@@ -40,7 +40,7 @@
 //! - `pub const Outcome = union(enum)`: the one or the other.
 //! - `pub var late_ready`: in a test build, the latest order of the lanes the waits allow.
 //! - `pub var card_on_host`: in a test build, a card's rounds on the host.
-//! - `pub const card`: a card's `kernels`, their `view`, the held `inverse`, and `admits`: whether they know a circuit.
+//! - `pub const card`: a card's `kernels`, the transistors' (`images`), their `view`, the held `inverse`, `barOf`, a `Bar`: what keeps a circuit off a card, and `hasImage`: whether a card has a kernel.
 //! - `pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome`
 //!
 //! `Window` is what the phases (`enter.zig`, `pass.zig` with `crossing.zig`,
@@ -138,9 +138,12 @@ pub const Outcome = union(enum) { ran: Totals, refused: Refusal };
 /// The window's side of a card (`run` with a `backend`).
 pub const card = struct {
     pub const kernels = @import("card/kernels.zig");
+    pub const images = @import("card/tables.zig").production_kernels;
     pub const inverse = @import("card/inverse.zig");
     pub const view = @import("card/view.zig");
-    pub const admits = loop.admits;
+    pub const barOf = loop.barOf;
+    pub const hasImage = @import("card/tables.zig").hasImage;
+    pub const Bar = @import("card/tables.zig").Bar;
     const loop = @import("card/loop.zig");
 };
 
@@ -153,6 +156,9 @@ const state_floor = 1e-20;
 /// How far past the sources' range a guess may start, as a share of it
 /// (`win.cpp`: 0.1 V on supplies of 1.0 to 1.8 V).
 const band_margin = 1.0 / 12.0;
+/// The most a node without a limiter's hold moves in an iteration, as a share of the sources' range. By a card's rounds eight inverters of ASAP7 took 80 steps in 30 rounds at a half, 28 at the whole, 44 at three
+/// tenths, and 155 steps with 28 rejected without; four transistors side by side 33, 45, 51 and 246.
+const stride = 0.5;
 
 /// The most rounds one transient may take before a bug is assumed.
 const rounds_max = std.math.maxInt(u32) - 1;
@@ -257,6 +263,14 @@ fn bandOf(sources: *const core.circuit.VoltageSources, held_volts: f64) [2]f64 {
     return .{ least - margin, greatest + margin };
 }
 
+/// The most a node moves in one iteration, on the host and on a card: `stride` of the range of the sources in `band` where a device of `circuit` has no
+/// limiter of its own, for nothing holds Newton near a guess then; else no bound.
+fn strideOf(circuit: *const core.circuit.Circuit, band: [2]f64) f64 {
+    return for (circuit.batches) |batch| {
+        if (batch.plane == .iteration and batch.instance_count > 0 and !device.layoutOf(device.kindOf(batch)).limits) break stride * (band[1] - band[0]);
+    } else std.math.inf(f64);
+}
+
 /// One window on technique `T`, as its owners share it.
 fn Window(comptime T: type) type {
     return struct {
@@ -280,6 +294,8 @@ fn Window(comptime T: type) type {
         room: []f64,
         /// The volts a guess is held to (`enter.zig`).
         band: [2]f64,
+        /// The most a node moves in one iteration (`strideOf`).
+        stride: f64,
         /// The devices' charges, one list for every lane.
         charges: assembly.StepCharges,
         /// The watched crossings, and each one's side at the last published point.
@@ -323,6 +339,7 @@ fn Window(comptime T: type) type {
             window.room = try gpa.alloc(f64, if (problem.given) n + solver.nonlinear.balance.roomOf(context) else 0);
             errdefer gpa.free(window.room);
             window.band = bandOf(&context.circuit.voltage_sources, problem.held_volts);
+            window.stride = strideOf(context.circuit, window.band);
             window.lanes = try gpa.alloc(Lane, lane_count);
             errdefer gpa.free(window.lanes);
             const made = try gpa.alloc(bool, lane_count);
@@ -395,6 +412,7 @@ fn Window(comptime T: type) type {
                 .first = 0,
                 .published = true,
                 .rejected = false,
+                .over = false,
                 .heard = known,
                 .after = state,
                 .near = true,

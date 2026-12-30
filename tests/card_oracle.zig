@@ -26,7 +26,11 @@ const matrix_rows = 43;
 const rows = 43;
 const entries = 5 * matrix_rows;
 const sites = 50;
+/// Of these the ones of one charge and three partials; eight listed ones follow, and capacitors.
+const own_sites = 30;
 const cells = 60;
+/// Rows shown to the host.
+const shown_rows = 9;
 const lanes = 7;
 const slots = lanes + 3;
 const inverses = 2;
@@ -44,17 +48,10 @@ const lengths = .{
     .{ "z", view_file.basis_max * plane },  .{ "w", plane },                    .{ "scale", plane },
     .{ "pivot", plane },                    .{ "right", plane },                .{ "middle", plane },
     .{ "guess", plane },                    .{ "dx", plane },                   .{ "sums", view_file.parts * (view_file.basis_max + 2) },
-    .{ "held_pivot", inverses * unknowns },
+    .{ "held_pivot", inverses * unknowns }, .{ "shown", shown_rows * slots },
 };
 
-/// The transistor's launch, on the host the library's body.
-const Transistor = exec.group.Elements("bsim4va_bench_window", abi.Window, abi.window_group, struct {
-    fn body(args: *const abi.Window, element: usize) void {
-        abi.externs(abi.Admission, "", "bsim4va_bench").window(args, element);
-    }
-}.body);
-
-const every = kernels.all ++ [_]type{Transistor};
+const every = kernels.all ++ card.images;
 
 const names = list: {
     var list: [kernels.all.len][]const u8 = undefined;
@@ -82,7 +79,7 @@ fn Side(comptime backend: exec.Backend) type {
             var prng: std.Random.DefaultPrng = .init(0x3070);
             const random = prng.random();
             const view = &side.view;
-            const numbers = .{ .unknowns = unknowns, .held_rows = unknowns, .matrix_rows = matrix_rows, .rows = rows, .entries = entries, .transistor_sites = 30, .sites = sites, .lanes = lanes, .slots = slots, .reltol = 1e-3, .vntol = 1e-6, .abstol = 1e-12, .chgtol = 1e-14, .trtol = 7 };
+            const numbers = .{ .unknowns = unknowns, .held_rows = unknowns, .matrix_rows = matrix_rows, .rows = rows, .entries = entries, .transistor_sites = own_sites, .listed_sites = own_sites + 8, .sites = sites, .shown_rows = shown_rows, .lanes = lanes, .slots = slots, .reltol = 1e-3, .vntol = 1e-6, .abstol = 1e-12, .chgtol = 1e-14, .trtol = 7 };
             inline for (@typeInfo(@TypeOf(numbers)).@"struct".field_names) |name| @field(view, name) = @field(numbers, name);
             inline for (lengths) |of| @field(view, of[0]) = try side.drawn(Child(of[0]), random, of[1]);
 
@@ -91,6 +88,7 @@ fn Side(comptime backend: exec.Backend) type {
             // Five entries a row, the diagonal first; three terms a destination; the held rows in up to three pieces.
             view.entry_starts = try side.table(u32, random, matrix_rows + 1, 5, null);
             view.entry_columns = try side.table(u32, random, entries, 0, rows);
+            view.shown_of = try side.table(u32, random, shown_rows, 0, rows);
             view.diagonal = try side.table(u32, random, unknowns, 5, null);
             for (0..4) |which| {
                 const count: usize = if (which < 2) matrix_rows else entries;
@@ -104,8 +102,16 @@ fn Side(comptime backend: exec.Backend) type {
                 for (quads) |*quad| for (quad) |*value| {
                     value.* = random.uintLessThan(u32, of[1]);
                 };
+                // Three charges and nine partials of the terms from here on.
+                if (comptime std.mem.eql(u8, of[0], "site_cells")) for (quads[own_sites..], 0..) |*quad, k| {
+                    const first: u32 = @intCast(k);
+                    quad.* = .{ first, first + 3, first + 12, 0 };
+                };
                 @field(view, of[0]) = try side.up([4]u32, quads);
             }
+            const listed = try side.queue.staging(view_file.Term, sites + 12);
+            for (listed) |*term| term.* = .{ .at = random.uintLessThan(u32, cells) | @as(u32, random.int(u1)) << 31, .row = random.uintLessThan(u32, rows), .against = random.uintLessThan(u32, rows) };
+            view.site_terms = try side.up(view_file.Term, listed);
             for (&view.products) |*product| product.* = try side.heldProduct(random);
 
             const round = try side.queue.staging(Round, 1);
@@ -124,7 +130,9 @@ fn Side(comptime backend: exec.Backend) type {
                 round[0].published[lane] = @intCast(lane);
             }
             for (&round[0].solution) |*value| value.* = random.float(f64) - 0.5;
+            for (&round[0].size) |*size| size.* = 1 + random.float(f32);
             round[0].band = .{ -0.1, 0.4 };
+            round[0].stride = 0.5;
             view.round = try side.up(Round, round);
         }
 
@@ -221,6 +229,7 @@ fn expectSame(comptime K: type, groups: u32, given: struct { index: u32 = 0, sta
     const got = &(try there.down(Round, there.view.round, 1))[0];
     try expectBits(f64, &want.worst, &got.worst, "worst");
     for (&want.bound, &got.bound) |*a, *b| try expectBits(f64, a, b, "bound");
+    try expectBits(f32, &want.size, &got.size, "size");
 }
 
 /// A hash of every plane of the host's view, and of its round.
@@ -303,8 +312,8 @@ fn expectBits(comptime T: type, want: []const T, got: []const T, name: []const u
     }
 }
 
-/// 37 transistors of one card on random terminals, run once; what the launch writes.
-fn transistors(side: anytype, table: []const f64) !struct { []const f64, []const f32, []const f64, []const u32 } {
+/// 37 transistors of one card on random terminals, run once by `Transistor`; what the launch writes.
+fn transistors(side: anytype, comptime Transistor: type, table: []const f64) !struct { []const f64, []const f32, []const f64, []const u32 } {
     const count = 37;
     var prng: std.Random.DefaultPrng = .init(0xb514);
     const random = prng.random();
@@ -362,6 +371,9 @@ test "window_entries" {
 test "window_system" {
     try expectSame(kernels.System, 3, .{});
 }
+test "window_weigh" {
+    try expectSame(kernels.Weigh, 3, .{});
+}
 test "window_dots" {
     try expectSame(kernels.Dots, 4 * view_file.parts, .{ .index = 3 });
 }
@@ -400,6 +412,9 @@ test "window_sites" {
 test "window_place" {
     try expectSame(kernels.Place, 3, .{});
 }
+test "window_show" {
+    try expectSame(kernels.Show, 1, .{});
+}
 test "window_publish" {
     try expectSame(kernels.Publish, 1, .{ .index = 4 });
 }
@@ -414,23 +429,27 @@ test "every kernel of the window has a test here" {
     }
 }
 
-test "bsim4va_bench_window" {
-    // Oracle: the library's width-1 kernel, its limiter and the carry to the iterate, on 37 transistors at six steps:
+test "every transistor with an image" {
+    // Oracle: the library's width-1 kernel, its limiter where it has one and the carry to the iterate, on 37 transistors at six steps:
     // iterates in -0.2 V to 1.2 V, some from the point last evaluated and some from another step's iterate.
     const gpa = testing.allocator;
-    const kind = std.meta.stringToEnum(device.Kind, "bsim4va_bench") orelse return error.SkipZigTest;
-    const record = device.layoutOf(kind);
-    const words = try device.example(gpa, kind);
-    defer gpa.free(words);
-    const table = words[device.layoutOf(device.modelOfKernel(kind)).word_count + 1 ..][0..record.word_count];
-    var host: Side(.cpu) = undefined;
-    try host.init(gpa);
-    defer host.queue.deinit();
-    const on_host = try transistors(&host, table);
-    if (!exec.capability(.cuda).available()) return noCard();
-    var there: Side(.cuda) = undefined;
-    try there.init(gpa);
-    defer there.queue.deinit();
-    const on_card = try transistors(&there, table);
-    inline for (on_host, on_card, 0..) |want, got, which| try expectBits(@typeInfo(@TypeOf(want)).pointer.child, want, got, ([_][]const u8{ "cells", "partials", "last", "limited" })[which]);
+    inline for (production.on_card, card.images) |name, Transistor| {
+        errdefer std.debug.print("{s}\n", .{name});
+        const kind = @field(device.Kind, name);
+        const record = device.layoutOf(kind);
+        const words = try device.example(gpa, kind);
+        defer gpa.free(words);
+        const table = words[device.layoutOf(device.modelOfKernel(kind)).word_count + 1 ..][0..record.word_count];
+        var host: Side(.cpu) = undefined;
+        try host.init(gpa);
+        defer host.queue.deinit();
+        const on_host = try transistors(&host, Transistor, table);
+        if (exec.capability(.cuda).available()) {
+            var there: Side(.cuda) = undefined;
+            try there.init(gpa);
+            defer there.queue.deinit();
+            const on_card = try transistors(&there, Transistor, table);
+            inline for (on_host, on_card, 0..) |want, got, which| try expectBits(@typeInfo(@TypeOf(want)).pointer.child, want, got, ([_][]const u8{ "cells", "partials", "last", "limited" })[which]);
+        } else try noCard();
+    }
 }

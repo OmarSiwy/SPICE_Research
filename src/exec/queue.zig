@@ -56,7 +56,9 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
         arena: std.heap.ArenaAllocator,
         context: if (on_host) void else runtime.Context,
         stream: if (on_host) void else runtime.Stream,
+        /// Each kernel once it was launched: a program has an image for every model, and a circuit uses few.
         entries: if (on_host) void else Entries,
+        ordinal: u32,
         buffers: std.ArrayList(if (on_host) void else runtime.Buffer),
         pinned: std.ArrayList([]u8),
         /// The bytes of its columns, and, once one had no room, what there was.
@@ -69,17 +71,16 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
         /// A stretch of launches as a card replays it; nothing on the host.
         pub const Record = struct { graph: if (on_host) void else ?runtime.GraphExec = if (on_host) {} else null };
 
-        /// Opens device `ordinal` and loads every kernel. The queue must not
-        /// move; its owner calls `deinit`. Errors: as `EntryLaunch.init`, with nothing left open.
+        /// Opens device `ordinal`; a kernel is loaded where it is first launched. The queue must not
+        /// move; its owner calls `deinit`. Errors: the backend's, with nothing left open.
         pub fn init(queue: *Self, gpa: Allocator, ordinal: u32) (Error || Allocator.Error)!void {
-            queue.* = .{ .gpa = gpa, .arena = .init(gpa), .context = undefined, .stream = undefined, .entries = undefined, .buffers = .empty, .pinned = .empty };
+            queue.* = .{ .gpa = gpa, .arena = .init(gpa), .context = undefined, .stream = undefined, .entries = undefined, .ordinal = ordinal, .buffers = .empty, .pinned = .empty };
             if (on_host) return;
             queue.context = try .init(@intCast(ordinal));
             errdefer queue.context.deinit();
             queue.stream = try queue.context.createStreamNonBlocking();
             errdefer queue.stream.deinit();
-            // The modules stay loaded for the process, so a handle left behind holds nothing.
-            inline for (&queue.entries) |*entry| entry.* = try .init(@intCast(ordinal));
+            inline for (&queue.entries) |*entry| entry.* = null;
         }
 
         /// Waits for what is queued and frees every column.
@@ -88,7 +89,7 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
                 queue.wait() catch {};
                 for (queue.buffers.items) |*buffer| buffer.free();
                 for (queue.pinned.items) |bytes| queue.context.freePinned(bytes);
-                inline for (&queue.entries) |*entry| entry.deinit();
+                inline for (&queue.entries) |*entry| if (entry.*) |*loaded| loaded.deinit();
                 queue.stream.deinit();
                 queue.context.deinit();
             }
@@ -161,7 +162,9 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
             if (on_host) return group.run(K, groups, args);
             const index = comptime std.mem.findScalar(type, kernels, K) orelse @compileError("kernel '" ++ K.name ++ "' is not one of its queue's");
             var given = args;
-            try queue.entries[index].launchOn(&queue.stream, .{ .x = groups }, .{ .x = K.size }, 0, &.{g.interface.arg(&given)});
+            const entry = &queue.entries[index];
+            if (entry.* == null) entry.* = try .init(@intCast(queue.ordinal));
+            try entry.*.?.launchOn(&queue.stream, .{ .x = groups }, .{ .x = K.size }, 0, &.{g.interface.arg(&given)});
         }
 
         /// Queues what `body(context)` launches and copies on this queue. A
@@ -205,6 +208,6 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
 
 fn entryTypes(comptime backend: Backend, comptime kernels: []const type) [if (backend == .cpu) 0 else kernels.len]type {
     var types: [if (backend == .cpu) 0 else kernels.len]type = undefined;
-    for (&types, 0..) |*Entry, index| Entry.* = g.RawKernel(kernels[index].name, if (backend == .cuda) .cuda else .hip);
+    for (&types, 0..) |*Entry, index| Entry.* = ?g.RawKernel(kernels[index].name, if (backend == .cuda) .cuda else .hip);
     return types;
 }

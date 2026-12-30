@@ -3,6 +3,21 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit; a decision made in a message is one too, and whoever makes it writes the line that day.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 30 December 2026
+
+| What | Result | Where |
+|---|---|---|
+| in: the host evaluates beside a card what has no image there | diodes, PSP103, any model of the build; 104 diodes in `logic_10k` 2 to 6% of its time on an RTX 3070 (disturbed clocks), answers at 0.0003 of Newton's tolerance from the host's window | TW13; `research/campaign/card/core/README.md`, section 13 |
+| in: a step that began on guesses begins again at the front before it is cut | the host's window of 12 with a diode that conducts: 83 steps for the loop's 83, where it took 90 and rejected 3; the card's with it | TW13 |
+| fault, mended: a card's solve read lost digits as solved | a direction's length is a difference of squares; with devices of 1e23 siemens in far steps it was zero or less, the solve ended with the front's whole residual left, and a small wrong update passed Newton's test. A second pass, and no step on a solve that did not end. No deck of BSIM4 or FinFETs moved a byte | TW13 |
+| in: FinFETs on a card | the loop's steps on chains, a latch, a memory and a layout; on an RTX 3070 the layout 0.78 of four cores' time, chains 1.9 to 3.5 times, for nine transistors in ten sleep there and the host skips them | TW13, CORE-46; `research/campaign/card/core/README.md`, section 13 |
+| in: Newton held near a guess in a window, host's and card's, where a device has no limiter | half of the sources' range an iteration; 0.3, 1 and none tried on the card's rounds: 44, 28 and 190 rounds for 30. BSIM4 has no bound and its bytes | TW13, ES-DV |
+| fault, mended: one step that is no number made a card publish every step of its window unsolved | a source that strikes with 1e200 V after 0.8 ns: 1.9 V off before the strike, and `complete`; now lost alone, on the RTX 3070 too. Four real circuits: the same bytes, the same time | TW12 |
+| in: a circuit with equal parts folds where a card is asked for too | the refusal was for want of a test. On the RTX 3070 nine rows of inverters behind wires, folded, take the whole circuit's steps and stand inside Newton's tolerance of it | FO1, rep-fold; `tests/card_window.zig` |
+| in: each step of a card's solve weighed by its own residual | found by that test: unweighed the folded run stood five Newton tolerances off at a node of 10 mV. Four real circuits: at most 0.015 of Newton's tolerance from the host's window for 0.028, as far from a careful run as before, 0.975 to 1.023 of the time | TW12; `research/campaign/card/fold/KILL.md` |
+| decided: what of the card's limits is lifted, and in which order (the lead, 30 December) | folding; FinFETs, with only the circuit's images loaded; the host's part for models without an image, named in the output; inner nodes as unknowns. Three more BSIM4 images in a default build. `.mc` and `.step` on a card go before the owner | branch `card-more` |
+| out, by arithmetic: `.op`, `.dc`, `.ac`, `.noise`, `.hb` and `.pss` on a card | a round is shorter than a launch; 10,000 points of 1,000 transistors 0.65 s on eight cores for some 0.2 and 0.4 to start a card; one chain a frequency; evaluation 5 to 20% of a balance; steps that follow one another (estimates from recorded numbers) | [cards](08-gpu.md) |
+
 ## 29 December 2026
 
 | What | Result | Where |
