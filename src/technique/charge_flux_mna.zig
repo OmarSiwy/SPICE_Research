@@ -765,7 +765,8 @@ fn pull(system: *const System, stage: *const assembly.Stage, planes: *Planes, x:
     }
     const tables: *const Tables = if (replayed) &system.replayed.? else if (reduced) |part| &part.tables else &system.whole;
     assert(tables.matrix.to.len + tables.matrix.bare.len > 0);
-    const laid: ?kernel.pull.Laid = if (replayed and tables.rows.laid.len > 0) layOut(tables, planes, step.jacobian_step, pool) else null;
+    const laid: ?kernel.pull.Laid = if (replayed and tables.rows.laid.len > 0) .{ .values = .{ planes.laid[0].ptr, planes.laid[1].ptr }, .stands = planes.laid_stands } else null;
+    if (replayed and !planes.laid_stands) tables.layOut(step.jacobian_step, planes.laid, lane_count, pool);
     // Any other assembly writes another plane over the same slots.
     planes.laid_stands = replayed;
     const matrix_part: kernel.pull.Matrix = .{ .table = &tables.matrix, .base = step.jacobian_step, .out = planes.jacobian };
@@ -788,14 +789,6 @@ fn pull(system: *const System, stage: *const assembly.Stage, planes: *Planes, x:
         }
         if (moves) kernel.pull.system(pool, width, dynamics, tables.columnOf(k), stage.padded(), step.weights, matrix_part, null, null, lane_count);
     }
-}
-
-/// The values of `jacobian_step` as the laid `tables` read them, laid out anew if they do not stand.
-fn layOut(tables: *const Tables, planes: *Planes, jacobian_step: []const f64, pool: *exec.Pool) kernel.pull.Laid {
-    if (!planes.laid_stands) for (planes.laid, [2][]const u32{ tables.matrix.laid, tables.rows.laid }) |values, slots| {
-        kernel.gather.run(pool, jacobian_step, planes.lane_count, slots, values);
-    };
-    return .{ .values = .{ planes.laid[0].ptr, planes.laid[1].ptr }, .stands = planes.laid_stands };
 }
 
 /// The slots of `pattern` that the step-size planes of `matrices` stamp,

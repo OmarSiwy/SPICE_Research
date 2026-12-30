@@ -9,6 +9,7 @@
 //! - `pub const Tables = struct`: the matrix's table, the residual's and the order of both.
 //!     - `pub fn init(memory: Allocator, matrix: Table, rows: Table) Allocator.Error!Tables`
 //!     - `pub fn main(tables: *const Tables) grouping.Order`
+//!     - `pub fn layOut(tables: *const Tables, base: []const f64, into: [2][]f64, lane_count: u32, pool: *exec.Pool) void`
 //!     - `pub fn columnOf(tables: *const Tables, k: usize) grouping.Order`
 //!     - `pub fn scattered(tables: *const Tables) bool`
 //! - `pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: PullMap, capacitance_slots: []const u32) Allocator.Error!Jacobian`
@@ -24,6 +25,8 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
+const exec = @import("exec");
+const gather = @import("kernel").gather;
 const grouping = @import("kernel").grouping;
 const Subset = core.pattern.Subset;
 const Term = device.staging.Term;
@@ -62,6 +65,11 @@ pub const Tables = struct {
     /// The order of the chunks every assembly pulls: the rows', and the matrix's but for the columns of sources.
     pub fn main(tables: *const Tables) grouping.Order {
         return tables.order.stretch(0, tables.matrix.chunk_ends[0] + tables.rows.chunks.len);
+    }
+
+    /// What `base`, a step-size plane, holds where laid tables read it, in the order of either (`Table.laid`).
+    pub fn layOut(tables: *const Tables, base: []const f64, into: [2][]f64, lane_count: u32, pool: *exec.Pool) void {
+        for (into, [2][]const u32{ tables.matrix.laid, tables.rows.laid }) |values, slots| gather.run(pool, base, lane_count, slots, values);
     }
 
     /// The order of the chunks of source `k`'s column alone.
