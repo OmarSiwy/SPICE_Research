@@ -29,3 +29,5 @@ The owner: the program picks the card or the processor itself, by default, by th
 
 - *After the freeze, before any unseen run it could change* (b8e4eeeb to 7a6aa995): `circuit-core` held the card against 0.84 of the processor's time where that had several threads, `circuit-spice` against 0.8. Both have 0.8 now.
 - `pll_1k` is 300 ns long as it is; at a hundred times that the processor took 80 s and the card stopped after 234. It runs at ten times. The stop is a find of its own, below.
+
+**Six large ones beside the draw** (30 December, 17:05, before their runs): the ten drawn have at most 2,000 transistors; the processor won all twenty runs and was taken for all twenty, so they show nothing of taking a card rightly. v_logic_5k_x30, v_logic_1v2_x100, w_logic_2k_x50, u_wired_mesh_x100, logic_10k_rail_x30, tran_chain_10k_rail_x20, three turns, code and calibration as they stand.
