@@ -74,3 +74,17 @@ Held in all six: it is offered. Missed in one: it is out, and the paper's chains
    A deck beside the line: `mesh_16_stiff` as FinFETs swings between 53 and 67 M instructions in main's build too when `reltol` moves in its fifth digit.
 6. *Held:* the same bits at every node of the 144 circuits.
 By the clock, a disturbed run and so void: the paper's chains 0.51 and 0.53 of the time on one core, 0.56 and 0.68 on four.
+
+## 5. Cells between two states (29 December 2026, the lead's line; it stands here before its runs)
+
+**Why.** Today a balanced cell stays in the middle and the deck is told so (C15). Section 4 showed 604 cells that today's point leaves in the middle and the new one decides, and called that right because the decks name a side. It did not ask what happens where no deck does, nor what ngspice does; and it says that `gmin` stepping forgets nodesets "as in ngspice", which nobody looked at.
+
+**The circuits:** every one with cells that part A can touch, as FinFETs and with tunnelling: `latch`, `latches_1k`, `logic_1k_flipflop`, `crossing`, the samplers, `sense_amp_column`, the memories, `strongarm_offset`; and the latches, memories, shifters and comparators of `unseen.py`, seeds 1 to 6, which have been looked at, and 7 to 9, which have not. Each as it is, and once more with every `nodeset` taken out.
+**The line:**
+1. No cell that main's point decides is on another side.
+2. *Where no nodeset names a side* no cell is decided that main's point leaves in the middle, unless the deck is still told of it, or a run in time from main's point, pushed by nothing, falls to the same side; one that does is named with the reason why its sides are not equal. By chance: out.
+3. Where a nodeset names a side, a cell that main leaves in the middle may stand on that side and on no other.
+4. A cell of equal halves with nothing that names a side stands in the middle, its two nodes equal within Newton's bound, and C15 counts it.
+5. The count of cells told by C15, before and after, is written down for every one of these circuits, and beside it where ngspice 47 has its cells: the middle, or a side, and which.
+6. *The look where it is not needed:* at most **1.005** of the instructions of an operating point alone, on every circuit whose order it does not change. (Section 4 had up to 1.014.)
+7. *The scale:* with gates drawn by a seed (FinFETs of 14 to 60 nm, 1 to 20 fins, another oxide; BSIM4 with `igcmod` 1 and 2 under 1.2 to 2.4 nm; PSP103 with `swigate`) no chain or logic takes more iterations than main, and the share by which a gate is told from a channel, 2e-3, may be moved by ten either way without a change.
