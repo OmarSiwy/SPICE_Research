@@ -62,3 +62,11 @@ Missed in 1 or 2: out. In 3 or 4: the lead decides by the numbers.
 **What the known circuits changed of the form, before its unseen run (30 December 2026).** With the names asked in the order alone, the start put cells where it liked and Newton, holding the names, had the logic behind them to turn: it failed, 1.12 of an operating point. So the start holds the named nodes itself, and where all around a node stands and what drives it would move it by over a quarter of the greatest source, its name gives way there and then; Newton begins with nothing held.
 A component of over 64 unknowns left without the ties keeps main's way. Lanes with names are solved each by itself, or a lane's order would hang on its neighbours. `.ic` nodes of a transient's point are names too.
 On the known: `flops.py` seed 40 with names 0.080 and 0.009 of part 1's operating point, 2 iterations for 187 and 1,062; latches hung into FinFET logic 0.01 to 0.04 where it arrives, 1.09 at most where it does not; bare the same bits. The line stays as it stands above; the build judged is this commit.
+
+**What came of 3, 30 December 2026: *held in 1 to 4, missed in 5 on three kinds; offered.*** Logs: `logs/unseen-names.tsv`, `names-whole.tsv`.
+1. *Held:* the same bits in all 228 runs without a nodeset, 0.9996 on the mean, 1.0011 at most.
+2. *Held:* of 5,399 named cells 4,004 as asked before and 4,331 after, none lost; no cell that nobody names elsewhere. Lanes: `tests/wave_order.zig`.
+3. *Held:* none lost, the seven that moved still within 2e-10 V for 1 ns; six within 1e-6 of Newton's bound of a careful point, the seventh's careful run from zero came to another of its states, and in time its own point stands within 2.4e-15 V.
+4. *Held:* 0.043 and 0.050 of the operating point at 1,000 transistors, 0.016 and 0.020 at 10,000, 2 iterations for 298 to 627, and all 690 latches as named for 372. Of whole runs of two clock periods 0.39, 0.70 and 0.97 (their waves differ, for more latches begin where the deck says).
+5. ***Missed:*** latches hung into FinFET logic whose nodesets fight their drive take 1.051 on the mean of three, 1.083 at most, Schmitt triggers inside their hysteresis 1.024 and 1.026: starts that Newton does not take.
+A design with a flip-flop that nobody names has main's bits and main's time, as was known. No third form.

@@ -645,3 +645,4 @@ gate-leak	built: 0.54 of the instructions on the paper's chains	nothing: the sta
 step-bound	closed, measured: other states, and 1.1 to 1.6 times where it fails	closed: the same states, whatever runs it
 block-halving	closed, measured: BSIM4's rings 9 iterations to 48	closed: the start is the host's
 kept-nodesets	built: named cells stand on their side whatever rung found the point	nothing: the start is the host's
+named-loops	built: 0.02 to 0.05 of the operating point where the deck names its latches	nothing: the start is the host's, and a card's run begins sooner by as much
