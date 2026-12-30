@@ -17,7 +17,7 @@ Where a new thing goes, what it must define, and what must not change. One page;
 | A technique | there is one, `src/technique/charge_flux_mna.zig`, which everybody names; a second is a change of code | every reader of its `System` | the tests of the analyses |
 | A bench case | one file, `bench/<name>.zig` | none | the build |
 | A device written by hand | one file in `src/device/models/` and one entry of `hand_written` in `src/device/models.zig` | that list | `device.validate` |
-| A production model | one `.va` file in `models/`; a line of `upstream` in `build/models.zig` where its module is not named as its file; `-Dmodels=` with its name, or `all` | none in the core; for a deck to reach it, a row in the tables of `src/frontend/models.zig` | the model library's checks |
+| A production model | one `.va` file in `models/`; a line of `upstream` in `build/models.zig` where its module is not named as its file; `-Dmodels=` with its name, or `all` | none in the core; for a deck to reach it, a row in the tables of `src/frontend/models.zig`; to run at full speed, its line in `build/properties.zig` (below) | the model library's checks |
 | A transistor kernel for a card | `.on_card = true` on its shape in `build/shapes.zig`: a straight-line kernel without state or inner nodes | none | `tests/card_oracle.zig` |
 | A linear solver | a member of the closed union in `src/solver/linear/direct.zig` | its switches; the compiler lists them | the shared residual tests |
 | An integrator | there is one, `src/solver/integrate/coefficients.zig`; a second needs a case it wins at equal error (DECISIONS SC15) | the clock's grid | observed order on RC and RLC |
@@ -42,6 +42,19 @@ The exact signatures are in `src/registry/analysis.zig`; a file that misses one 
 ### A device
 
 Required: `name`, `Unknown`, `terminal_count`, `Model`, `Instance`, `jac_rows`, `jac_pattern`, `eval`. Charges, noise, state, limiting, `seed` and the DC pattern are optional declarations, listed in DEVICE_INTERFACE.md section 2. A misspelled one is an error.
+
+### A production model's promises
+
+The core names no model (`tools/check_style.py` refuses one in a string). It asks for a property, `device.propertiesOf(kind)`, which stands in the model's line of `build/properties.zig`. A model without a line runs, right and slower. What each promises stands at its field; before you give it:
+
+| Property | Without it | Judge first |
+|---|---|---|
+| `replays` | every transistor is evaluated at every iteration | the error of whole transients against a careful run, on many kinds of circuit (DECISIONS RB5, RB11) |
+| `spares_ground` | what a replayed one adds at ground has a budget | the same, with chains in wires (RB12) |
+| `gate` | each card is asked for its pattern at DC, 20 us | `tests/model_kernels.zig`, "a MOS transistor has a gate" |
+| `copies` | equal parts of a circuit that hold it do not fold by its multiplier | the test in `src/run/folded.zig`, and that no equation or mismatch of the model reads `$mfactor` for itself |
+| `remembers`, `remembers_by` | a model with a state is refused by the analyses that walk no path | a periodic analysis against a settled transient (M20) |
+| `bounded_by` | each of its nodes bounds the step, as ngspice does through OSDI | ngspice's own `*trunc.c`, if it holds the model itself (SC1) |
 
 ## What must not change
 

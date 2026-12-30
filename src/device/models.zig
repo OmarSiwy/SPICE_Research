@@ -22,6 +22,7 @@
 //! - `pub fn modelOfKernel(kind: Kind) Kind`: the model whose cards a kernel serves.
 //! - `pub fn kindOfProduction(index: u16) Kind`: the kind of a production model or kernel.
 //! - `pub fn layoutOf(kind: Kind) *const abi.Layout`: what a model declares, as data.
+//! - `pub fn propertiesOf(kind: Kind) *const Properties`: what it promises beside that.
 //! - `pub fn entriesOf(kind: Kind) *const abi.Evaluations`: a production model's evaluation entries.
 
 const std = @import("std");
@@ -29,6 +30,7 @@ const assert = std.debug.assert;
 const abi = @import("vera_abi");
 const contract = @import("contract.zig");
 const vera_map = @import("vera_map.zig");
+const Properties = @import("model_properties").Properties;
 const rt = @import("models/rt.zig");
 const cnl = @import("models/cnl.zig");
 const lrs = @import("models/lrs.zig");
@@ -115,6 +117,11 @@ pub fn kindOfProduction(index: u16) Kind {
 pub fn layoutOf(kind: Kind) *const abi.Layout {
     if (handWrittenOf(kind)) |hand| return &hand_layouts[@backingInt(hand)];
     return vera_map.layout(productionOf(kind).?);
+}
+
+/// What the model of `kind` promises (`build/properties.zig`): asked for in place of its name. A hand-written model promises nothing.
+pub fn propertiesOf(kind: Kind) *const Properties {
+    return vera_map.propertiesOf(productionOf(kind) orelse return &.{});
 }
 
 /// The evaluation entries of production model `kind`.

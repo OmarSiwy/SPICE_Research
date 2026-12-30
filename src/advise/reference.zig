@@ -163,7 +163,7 @@ pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, machine: *const Mac
 /// pulse, `segments` of RC wire into each but the first; in rows of `row`
 /// that all start at the input, or in one for 0.
 fn chain(gpa: Allocator, stages: u32, segments: u32, row: u32) Allocator.Error!Circuit {
-    const kind = std.meta.stringToEnum(device.Kind, "bsim4va") orelse return circuits.chain(gpa, .{ .stages = stages });
+    const kind = std.meta.stringToEnum(device.Kind, bench_cards.bsim4_nch.model) orelse return circuits.chain(gpa, .{ .stages = stages });
     return circuits.cmosChain(gpa, kind, .{ .stages = stages, .segments = segments, .row = row, .pulse = true, .n = bench_cards.bsim4_nch.parameters, .p = bench_cards.bsim4_pch.parameters });
 }
 

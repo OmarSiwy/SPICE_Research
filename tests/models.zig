@@ -212,6 +212,20 @@ fn valueOf(record: *const abi.Layout, output: abi.Output) usize {
     } else unreachable;
 }
 
+test "a model without a line promises nothing, and those that replay are the two judged" {
+    // Oracle: docs/DECISIONS.md RB5, RB11 and RB12, which name them; what is new in a build has been judged for nothing (M21).
+    const nothing = @import("model_properties").of("nobody_registered_this");
+    try testing.expect(!nothing.replays and !nothing.spares_ground and !nothing.gate and !nothing.copies);
+    try testing.expect(nothing.remembers == .charge and nothing.remembers_by.len == 0 and nothing.bounded_by == .nodes);
+    for (std.enums.values(device.Kind)) |kind| {
+        errdefer std.debug.print("{t}\n", .{kind});
+        const model = @tagName(device.modelOfKernel(kind));
+        const is_bsim4 = std.mem.eql(u8, model, "bsim4va");
+        try testing.expectEqual(is_bsim4 or std.mem.eql(u8, model, "bsimcmg"), device.propertiesOf(kind).replays);
+        try testing.expectEqual(is_bsim4, device.propertiesOf(kind).spares_ground);
+    }
+}
+
 test "a BSIM4 inverter from its cards, at its operating point" {
     // Oracle: ngspice 47 loading the same bsim4va.va through OSDI
     // (`fixtures/models.zon`, circuit `bsim4_inverter_060`), within its tolerance.

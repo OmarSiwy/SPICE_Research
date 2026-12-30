@@ -7,7 +7,7 @@ separator, tests), each separator present where its region starts, no top-level 
 type above the tests separator that only tests use, no assertion that scans a slice
 and no loop of nothing but assertions in a release build (the argument is evaluated
 there: guard either with `std.debug.runtime_safety`), code lines before tests <= MAX_CODE_LINES, no `item_x` file beside `item` (nest it as `item/x`), no source folder
-holding a single file, and no test in a file no test binary reaches (from the working folder's `build/modules.zon`). Prints `path:line: rule: message` per violation and exits 1
+holding a single file, no test in a file no test binary reaches (from the working folder's `build/modules.zon`), and no string in the core that names a registered model. Prints `path:line: rule: message` per violation and exits 1
 if any. `--self-test` runs the built-in cases.
 
 Usage: check_style.py <dir-or-file>... | --self-test
@@ -321,8 +321,38 @@ def check_reached(root):
     return out
 
 
+def registered(root):
+    """The production models' names: the files of `models/` and the rows of the tables of `build/models.zig`."""
+    with open(os.path.join(root, "build", "models.zig"), encoding="utf-8") as f:
+        rows = set(re.findall(r'\.name = "(\w+)", \.(?:base|file) = ', f.read()))
+    return rows | {name[:-3] for name in os.listdir(os.path.join(root, "models")) if name.endswith(".va")}
+
+
+def check_named(root):
+    """Strings of the core that are a registered model's name, a kernel's of one or the start of either. What a model is stands
+    in `build/properties.zig`, and the core asks for that. The reader knows names by its nature; tests may."""
+    models = registered(root)
+    out = []
+    for d, _, files in os.walk(os.path.join(root, "src")):
+        if os.path.relpath(d, root).split(os.sep)[:2] == ["src", "frontend"]:
+            continue
+        for f in sorted(files):
+            if not f.endswith(".zig"):
+                continue
+            path = os.path.join(d, f)
+            for n, line in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
+                if TEST_SEPARATOR.match(line):
+                    break
+                for text, comment in re.findall(r'"((?:[^"\\]|\\.)*)"|(//|\\\\)', line):
+                    if comment:
+                        break
+                    if text in models or any(text.startswith(m + "_") or (len(text) > 2 and m.startswith(text)) for m in models):
+                        out.append((path, n, "named", f'"{text}" names a model: ask for a property of `build/properties.zig`'))
+    return out
+
+
 def run(paths):
-    found = check_reached(".") if "src" in paths and os.path.exists("build/modules.zon") else []
+    found = check_reached(".") + check_named(".") if "src" in paths and os.path.exists("build/modules.zon") else []
     for p in paths:
         if os.path.isfile(p):
             if not is_copied(p):
@@ -486,6 +516,11 @@ fn assertSame(a: []const u8) void {
         for name in ("idle", "used", "part"):
             write(f"graph/src/{name}.zig", "test {}\n")
         assert [os.path.basename(p) for p, _, _, _ in sorted(check_reached(os.path.join(t, "graph")))] == ["idle.zig", "part.zig"]
+        write("graph/build/models.zig", '.{ .name = "mextram", .file = "bjt505.va" },')
+        write("graph/models/mos1.va", "")
+        write("graph/src/named.zig", 'const a = "mos1"; // "mextram"\nconst b = "mextram_npn";\nconst c = "mos";\nconst d = "mosaic";\n// "mos1"\n// ---- tests ----\nconst e = "mos1";\n')
+        write("graph/src/frontend/names.zig", 'const a = "mos1";\n')
+        assert [(os.path.basename(p), n) for p, n, _, _ in check_named(os.path.join(t, "graph"))] == [("named.zig", 1), ("named.zig", 2), ("named.zig", 3)]
         big = "//! Big.\n" + "".join(f"pub const c{i} = {i};\n" for i in range(MAX_CODE_LINES + 1))
         assert "size" in {r for _, r, _ in check_file(write("big.zig", big))}
 

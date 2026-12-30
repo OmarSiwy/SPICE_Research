@@ -32,7 +32,7 @@
 //! - `pub const Merges = struct`: what a card leaves of a model's unknowns.
 //! - `pub fn entries(index: u16) *const abi.Evaluations`: the library's evaluation entries of one of them.
 //! - `pub fn baseOf(index: u16) u16`: the model a kernel serves cards of, or the model itself.
-//! - `pub fn hasKernels(index: u16) bool`: whether its model has kernels.
+//! - `pub fn propertiesOf(index: u16) *const Properties`: what its model promises.
 //! - `pub fn served(index: u16, card: []const f64) u16`: what evaluates a prepared card.
 //! - `pub fn cardWords(index: u16) usize`: the words a card is prepared in.
 //! - `pub fn keptWords(index: u16, card: []const f64) usize`: how many of them are ever read.
@@ -57,6 +57,8 @@ const std = @import("std");
 const assert = std.debug.assert;
 const abi = @import("vera_abi");
 const production = @import("production");
+const model_properties = @import("model_properties");
+const Properties = model_properties.Properties;
 
 /// One value by name: a parameter as the model's source spells it, in any
 /// case as SPICE reads it. An integer parameter takes an integral value.
@@ -137,6 +139,14 @@ const insides: [model_count]abi.Inside = list: {
     break :list list;
 };
 
+/// Every model's promises.
+const promised: [model_count]Properties = list: {
+    @setEvalBranchQuota(100_000 * (count + 1));
+    var list: [model_count]Properties = undefined;
+    for (&list, production.names) |*model, name| model.* = model_properties.of(name);
+    break :list list;
+};
+
 /// The model whose cards a kernel serves, and how it admits one.
 const Kernel = struct { model: u16, admission: abi.Admission };
 
@@ -160,10 +170,10 @@ pub fn baseOf(index: u16) u16 {
     return if (index < model_count) index else kernelAt(index).model;
 }
 
-/// Whether the build makes kernels of the model production model `index` is, or serves.
-pub fn hasKernels(index: u16) bool {
-    for (kernels) |kernel| if (kernel.model == baseOf(index)) return true;
-    return false;
+/// What the model that production model or kernel `index` is, or serves, promises beside its layout: its line of `build/properties.zig`.
+/// Asserts that it exists.
+pub fn propertiesOf(index: u16) *const Properties {
+    return &promised[baseOf(index)];
 }
 
 /// The words of a prepared card of model `index`: the library's own, one
