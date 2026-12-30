@@ -98,6 +98,15 @@ fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, ove
     });
 }
 
+/// The operating points `points` of `circuit` in one session, from `start`.
+fn pointsOf(gpa: Allocator, arena: Allocator, circuit: *const Circuit, points: []const op.Params, start: plan.Initialiser) !run.Report {
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const queries = try arena.alloc(core.Query, points.len);
+    for (queries, 0..) |*query, index| query.* = .{ .analysis = run.tagOf("op"), .params = @intCast(index) };
+    return run.run(gpa, arena, testing.io, &pool, null, .{ .circuit = circuit, .queries = queries, .parameters = .{ .op = points }, .accuracy = .{}, .machine = &machine, .overrides = .{ .initialiser = start } });
+}
+
 /// Fails unless every unknown of `actual` is within ngspice's bound of `expected`
 /// (`reltol` relative plus `vntol` on a voltage, `abstol` on a current), at twice
 /// the bound, since both points are Newton's within it.
@@ -308,6 +317,43 @@ test "a circuit in which something is fed back through a gate keeps the ties of 
         const waved = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .wave_order });
         try testing.expectEqual(.complete, zero.statuses[0]);
         try testing.expectEqualSlices(u64, @ptrCast(zero.results[0].data), @ptrCast(waved.results[0].data));
+    }
+}
+
+test "a loop that the deck names a node of keeps no ties: the start heeds the name, a name against its drive gives way, and each lane is its run alone" {
+    // Oracle: by hand. The chain's stages alternate between the rails; a cell with `q` named high has `b` low, and the other way round. The ladder with the same
+    // nodesets needs over ten iterations, the start in order one or two. The third point names a stage against what drives it as well, which moves nothing; the
+    // fourth holds `q` to the end as an `.ic` does; the last names nothing and has the ladder's bits. In one batch of five every lane has its bits alone.
+    const gpa = testing.allocator;
+    for ([_]Beside{ .crossed, .through }) |beside| {
+        var circuit = try leakingChain(gpa, 70, beside);
+        defer circuit.deinit();
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const q: core.circuit.NodeId, const b: core.circuit.NodeId, const stage: core.circuit.NodeId = .{ .from(72), .from(73), .from(41) };
+        const high = [_]op.Nodeset{ .{ .node = q, .volts = 1.2 }, .{ .node = b, .volts = 0 } };
+        const points = [_]op.Params{
+            .{ .nodesets = &high },
+            .{ .nodesets = &.{.{ .node = q, .volts = 0 }} },
+            .{ .nodesets = &(high ++ .{op.Nodeset{ .node = stage, .volts = 1.2 }}) },
+            .{ .held = &.{.{ .node = q, .volts = 1.2 }} },
+            .{},
+        };
+        const together = try pointsOf(gpa, arena.allocator(), &circuit, &points, .wave_order);
+        for (points, 0..) |point, lane| {
+            errdefer std.debug.print("{t}, point {d}\n", .{ beside, lane });
+            const alone = try pointsOf(gpa, arena.allocator(), &circuit, &.{point}, if (lane == 4) .continuation else .wave_order);
+            try testing.expectEqual(.complete, together.statuses[lane]);
+            try testing.expectEqualSlices(u64, @ptrCast(alone.results[0].data), @ptrCast(together.results[lane].data));
+            if (lane == 4) continue;
+            const volts = together.results[lane].data;
+            const is_high = lane != 1;
+            try testing.expectApproxEqAbs(@as(f64, if (is_high) 1.2 else 0), volts[q.index()], 0.05);
+            try testing.expectApproxEqAbs(@as(f64, if (is_high) 0 else 1.2), volts[b.index()], 0.05);
+            // An odd stage of a chain whose input is low.
+            try testing.expectApproxEqAbs(0, volts[stage.index()], 0.05);
+            try testing.expect(together.iterations[lane] <= 3);
+        }
     }
 }
 

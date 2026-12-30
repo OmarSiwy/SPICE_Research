@@ -58,3 +58,7 @@ Missed in 1 or 2: out. In 3 or 4: the lead decides by the numbers.
 4. FinFET logic of 1,000 and 10,000 transistors with flip-flops that the deck names: at most 0.8 of the operating point.
 5. No kind slower on the mean.
 **The unseen set:** `cells=named` seeds 34 to 36 with their nodesets and without, `seed` 19 and 20, and the logic of clause 4 drawn by seeds 41 and 42 (`flops.py`). One correction. Missed in 1, 2 or 3: out, and recorded.
+
+**What the known circuits changed of the form, before its unseen run (30 December 2026).** With the names asked in the order alone, the start put cells where it liked and Newton, holding the names, had the logic behind them to turn: it failed, 1.12 of an operating point. So the start holds the named nodes itself, and where all around a node stands and what drives it would move it by over a quarter of the greatest source, its name gives way there and then; Newton begins with nothing held.
+A component of over 64 unknowns left without the ties keeps main's way. Lanes with names are solved each by itself, or a lane's order would hang on its neighbours. `.ic` nodes of a transient's point are names too.
+On the known: `flops.py` seed 40 with names 0.080 and 0.009 of part 1's operating point, 2 iterations for 187 and 1,062; latches hung into FinFET logic 0.01 to 0.04 where it arrives, 1.09 at most where it does not; bare the same bits. The line stays as it stands above; the build judged is this commit.

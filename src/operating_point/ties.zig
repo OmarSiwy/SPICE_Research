@@ -4,13 +4,14 @@
 //! decides nothing that Newton accepts, but in a circuit of two states it can decide which: a component's own Newton finds the middle of a
 //! latch as readily as a side, where the climb from zero may come to a side. So the ties go only where, without them, no unknown of a
 //! component steers by a gate another of the same: chains, trees and logic without feedback, on meshes and behind wires. Such a circuit has one
-//! state. Every other keeps the order, and so the bits, that it has.
-//! Cites: docs/DECISIONS.md ST15 and C15; research/quick-start; Tarjan 1972 through `wave_order.zig`.
+//! state. So has one whose every loop goes through a node that the deck names, by a `.nodeset` or an `.ic`: there the question is asked of what is left without
+//! those nodes, and the start holds them (`waves.zig`). Every other keeps the order, and so the bits, that it has.
+//! Cites: docs/DECISIONS.md ST15, ST16 and C15; research/quick-start; Tarjan 1972 through `wave_order.zig`.
 //!
 //! Contents:
 //! - `pub const Free = struct`: which slots stay without the ties.
 //!     - `pub fn has(free: Free, slot: usize) bool`
-//! - `pub fn untie(gpa: Allocator, pass: anytype, waves: *Waves, dc: []bool, live: []bool) Allocator.Error!void`
+//! - `pub fn untie(gpa: Allocator, pass: anytype, waves: *Waves, dc: []bool, live: []bool, named: []const bool) Allocator.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -19,6 +20,7 @@ const core = @import("core");
 const solver = @import("solver");
 const device = @import("device");
 const assembly = @import("assembly");
+const block_max = @import("wave_graph.zig").block_max;
 const Waves = solver.nonlinear.wave_order.Waves;
 
 /// Which slots of the DC graph stay when the gates' own ties go.
@@ -57,9 +59,9 @@ const Gate = struct { terminal: u8, leaks: bool };
 const leak_max = 2e-3;
 
 /// The waves without the ties that a gate's own current makes, in place of `waves` where the largest component is then at most half and none is
-/// fed back through a gate. `dc` and `live` lose those entries, and the stage's cells the currents of the last probe, so that a start is off by
+/// fed back through a gate but by way of a node that is `named` (one flag per unknown, or none). `dc` and `live` lose those entries, and the stage's cells the currents of the last probe, so that a start is off by
 /// the leak alone. Nothing where no gate leaks. Allocates its scratch and frees it.
-pub fn untie(gpa: Allocator, pass: anytype, waves: *Waves, dc: []bool, live: []bool) Allocator.Error!void {
+pub fn untie(gpa: Allocator, pass: anytype, waves: *Waves, dc: []bool, live: []bool, named: []const bool) Allocator.Error!void {
     const system = pass.system;
     const pattern = system.conductance.pattern;
     const n: usize = pattern.unknownCount();
@@ -100,7 +102,25 @@ pub fn untie(gpa: Allocator, pass: anytype, waves: *Waves, dc: []bool, live: []b
         error.StructurallySingular => return,
     };
     defer freed.deinit(gpa);
-    if (2 * @as(u64, freed.largest) > waves.largest or try isFedBack(memory, pass, freed, gates)) return;
+    if (2 * @as(u64, freed.largest) > waves.largest) return;
+    if (named.len == 0) {
+        if (try isFedBack(memory, pass, freed, gates)) return;
+    } else {
+        // Newton has the names again where the start leaves a component to it, and then all of it was in vain.
+        if (freed.largest > block_max) return;
+        // The deck decides what a named node ties: a loop is one that is left without them.
+        const cut = try memory.dupe(bool, kept);
+        for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+            const row = pattern.row_of[slot].index();
+            cut[slot] = cut[slot] and (row == column or !named[row] and !named[column]);
+        };
+        var open = Waves.init(gpa, pattern, cut) catch |failure| switch (failure) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.StructurallySingular => return,
+        };
+        defer open.deinit(gpa);
+        if (try isFedBack(memory, pass, open, gates)) return;
+    }
     std.mem.swap(Waves, waves, &freed);
     @memcpy(dc, kept);
     for (system.currents.iteration.terms, live) |term, *flag| flag.* = flag.* and !leaks[term.cell];

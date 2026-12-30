@@ -67,6 +67,7 @@ const continuation = solver.nonlinear.continuation;
 const homotopy = solver.nonlinear.homotopy;
 const waves = @import("waves.zig");
 const late = @import("late.zig");
+const heeded = @import("heeded.zig");
 /// The nodes no DC current reaches (`adrift.zig`).
 pub const adrift = @import("adrift.zig");
 /// `G` with the charge of each island of such nodes in the place of one of its rows (`charged.zig`).
@@ -217,6 +218,8 @@ pub fn Batch(comptime T: type) type {
         own_fields: []bool,
         /// The nodes held through the whole climb.
         anchors: std.ArrayList(Anchor) = .empty,
+        /// The nodes that the points give volts for, for the start of a batch of one lane.
+        names: std.ArrayList(waves.Name) = .empty,
         /// Lanes that left B4's shared factor, when the context names it.
         left_shared: u32 = 0,
 
@@ -274,6 +277,7 @@ pub fn Batch(comptime T: type) type {
         /// Frees every plane with the `gpa` they were allocated from.
         pub fn deinit(batch: *Self, gpa: Allocator) void {
             batch.anchors.deinit(gpa);
+            batch.names.deinit(gpa);
             batch.holds.deinit(gpa);
             batch.targets.deinit(gpa);
             batch.ladder.deinit(gpa);
@@ -305,6 +309,7 @@ pub fn Batch(comptime T: type) type {
             batch.holds.deinit(gpa);
             batch.holds = holds;
             batch.anchors.clearRetainingCapacity();
+            batch.names.clearRetainingCapacity();
             const sources = context.circuit.voltage_sources.volts;
             const pattern = context.system.conductance.pattern;
             @memset(batch.x, 0);
@@ -329,11 +334,13 @@ pub fn Batch(comptime T: type) type {
                     const slot = homotopy.diagonalSlot(pattern, unknown) orelse continue;
                     const entry = if (context.linear.split) |split| split.entry_of[slot] else slot;
                     batch.holds.append(unknown, entry, @intCast(lane), nodeset.volts);
+                    try batch.names.append(gpa, .{ .row = unknown, .volts = nodeset.volts, .gives_way = true });
                 }
                 if (batch.holds.len > holds_before) batch.ladder.hold(lane);
                 const held_on = (try held.of(gpa, context, row)).free;
                 defer gpa.free(held_on);
                 for (held_on) |hold| try batch.anchors.append(gpa, .{ .node = Circuit.unknownOf(hold.node), .lane = @intCast(lane), .volts = hold.volts, .siemens = homotopy.hold_siemens });
+                for (held_on) |hold| try batch.names.append(gpa, .{ .row = Circuit.unknownOf(hold.node).index(), .volts = hold.volts, .gives_way = false });
             }
             assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
         }
@@ -417,23 +424,26 @@ pub fn Batch(comptime T: type) type {
         /// factor chooses its pivots afresh, and P4's tables. Errors:
         /// `OutOfMemory`, after which the batch is not to be iterated.
         pub fn solve(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
+            if (try heeded.apart(gpa, context, batch)) return;
             if (context.estimator == .multilevel and batch.lane_count > 1 and batch.holds.len + batch.anchors.items.len == 0) {
-                batch.left_shared = try batch.solveOnNominal(gpa, context);
+                batch.left_shared = try @import("nominal.zig").solve(gpa, context, batch);
             } else if (context.initialiser == .wave_order) {
                 try batch.startWaves(gpa, context);
             }
-            const iterations_max = batch.ladder.options.iterationsMax() + batch.ladder.options.itl4;
+            const iterations_max = batch.ladder.options.iterationsMax() + batch.ladder.options.itl1 + batch.ladder.options.itl4;
             var iteration: u64 = 0;
             while (batch.state.running()) : (iteration += 1) {
                 assert(iteration < iterations_max);
                 try batch.iterate(gpa, context);
+                // The start that heeded its nodesets was in vain: from zero they are held, as without it.
+                if (batch.lane_count == 1 and batch.holds.len > 0 and batch.ladder.startsCold(0)) batch.ladder.hold(0);
             }
             // The planes hold every lane's matrix where its climb ended; an ensemble on one factor has none of its own.
             if (context.estimator != .multilevel) for (batch.state.verdicts, 0..) |verdict, lane| {
                 if (verdict == .converged) try batch.judge(gpa, context, lane);
             };
             try late.climb(T, gpa, context, batch);
-            try @import("heeded.zig").turn(T, gpa, context, batch);
+            try heeded.turn(T, gpa, context, batch);
             batch.nameSmallPivots(context);
             assert(!batch.state.running());
         }
@@ -455,6 +465,7 @@ pub fn Batch(comptime T: type) type {
             // What a climb behind the point before remembers of its own time is that point's (`late.climb`).
             @memcpy(batch.stage.state.committed, batch.stage.state.pending);
             const ladder = &batch.ladder;
+            batch.names.clearRetainingCapacity();
             if (next.field) |field| {
                 batch.own_fields[0] = true;
                 batch.stage.setField(context.layout.offsets[field.batch.index()], field.field, field.instance, field.value);
@@ -658,6 +669,7 @@ pub fn Batch(comptime T: type) type {
                 .stage = &batch.stage,
                 .planes = planes,
                 .volts = batch.volts,
+                .names = if (batch.lane_count == 1) batch.names.items else &.{},
                 .x = batch.x,
                 .own_fields = batch.own_fields,
             };
@@ -694,46 +706,10 @@ pub fn Batch(comptime T: type) type {
             defer if (own) |*built| built.deinit(gpa);
             if (context.graph orelse if (own) |*built| built else null) |graph| {
                 batch.census = try waves.start(T, gpa, graph, batch.passOf(whole, given));
+                if (graph.named.len > 0 and batch.ladder.held[0]) batch.ladder.letGo(0);
                 for (batch.state.limits, 0..) |*limit, lane| limit.* = batch.ladder.nearStart(lane) orelse limit.*;
                 assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
             } else assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
-        }
-
-        /// B4's level on a shared factor (request 19): solves the nominal
-        /// operating point (the circuit as built, one lane, the incumbent's
-        /// path), then `chord`s every lane from it for at most `itl1`
-        /// iterations. A lane that settles is recorded as plain Newton's;
-        /// every other restarts from zero on its own factors, the
-        /// incumbent's path. Returns how many lanes left the shared factor
-        /// (all of them when the nominal point fails or its factor is not
-        /// the sparse one on its planes).
-        fn solveOnNominal(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!u32 {
-            const lanes = batch.lane_count;
-            const n: usize = context.system.unknown_count;
-            var nominal_context = context;
-            nominal_context.estimator = .independent;
-            var nominal: Self = try .init(gpa, nominal_context, 1);
-            defer nominal.deinit(gpa);
-            try nominal.prepare(gpa, nominal_context, &.{.{}});
-            nominal.stampStepSize(nominal_context);
-            try nominal.solve(gpa, nominal_context);
-            if (nominal.state.verdicts[0] != .converged) return lanes;
-            var chords: newton.State = try .init(gpa, lanes, context.accuracy.itl1);
-            defer chords.deinit(gpa);
-            if (!try batch.chord(gpa, context, &nominal, &chords)) return lanes;
-            var left: u32 = 0;
-            for (chords.verdicts, chords.iterations, 0..) |verdict, iterations, lane| {
-                if (verdict == .converged) {
-                    batch.ladder.settle(lane, iterations);
-                    batch.state.verdicts[lane] = .converged;
-                    continue;
-                }
-                left += 1;
-                for (0..n) |unknown| batch.x[laneIndex(unknown, lane, lanes)] = 0;
-            }
-            assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
-            assert(left <= lanes);
-            return left;
         }
 
         /// Makes the iterate of every lane the ladder moved the previous
