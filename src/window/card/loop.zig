@@ -264,7 +264,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
                 const old = row.*;
                 for (loop.steps[0..loop.count]) |*step| if (step.moves) {
                     row[step.slot] = 0;
-                    for (step.weights[0..view.slots], old[0..view.slots]) |weight, value| row[step.slot] += weight * value;
+                    for (step.weights[0..view.slots], old[0..view.slots]) |weight, value| row[step.slot] += if (weight == 0) 0 else weight * value;
                 };
             }
             try loop.queue.upload(f64, view.source_x, loop.source_x);
@@ -339,7 +339,11 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             const site = loop.window.context.site;
             const solving = probe.begin(site.io, site.ledger);
             try loop.wait();
-            const first = @sqrt(sumOf(loop.sums[0..parts]));
+            var first = @sqrt(sumOf(loop.sums[0..parts]));
+            if (!std.math.isFinite(first)) {
+                try loop.cut();
+                first = @sqrt(sumOf(loop.sums[0..parts]));
+            }
             var h: [basis_max][basis_max + 1]f64 = undefined;
             var turns: [basis_max][2]f64 = undefined;
             var g: [basis_max + 1]f64 = undefined;
@@ -388,6 +392,26 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             return used;
         }
 
+        /// Takes the first step that is no number, and those behind it, out of the round, so that they do not take the steps before
+        /// along: a guess far ahead can lie where a model's exponentials end. The judge has them lost, as the host's window has.
+        fn cut(loop: *Self) Error!void {
+            const view = &loop.view;
+            const far = &view.round[0];
+            try loop.queue.download(f64, &loop.round.worst, &far.worst);
+            try loop.wait();
+            loop.round.live = for (loop.round.worst[0..loop.round.live], 0..) |worst, k| {
+                if (worst != 0) break @intCast(k);
+            } else 0;
+            loop.round.worst = @splat(0);
+            try loop.queue.upload(u32, (&far.live)[0..1], (&loop.round.live)[0..1]);
+            try loop.queue.upload(f64, &far.worst, &loop.round.worst);
+            try loop.launch(kernels.System, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Dots, parts, .{ .view = view.* });
+            try loop.launch(kernels.Update, groupsOf(view.unknowns * view.lanes, 1), .{ .view = view.* });
+            try loop.queue.download(f64, loop.sums[0..parts], view.sums);
+            try loop.wait();
+        }
+
         /// What one application of the window's matrix behind the held inverses launches, its sums on their way up.
         fn apply(loop: *Self, j: u32) exec.Error!void {
             const view = &loop.view;
@@ -422,6 +446,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             try queue.download(u32, &loop.round.limited, &far.limited);
             try queue.download(f64, loop.fed, view.fed);
             try loop.wait();
+            @memset(loop.round.worst[loop.round.live..loop.count], std.math.inf(f64));
         }
 
         /// The current of each source at the iterate of step `k`; how far the last update moved one, in its tolerances.

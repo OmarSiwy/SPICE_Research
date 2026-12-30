@@ -117,7 +117,7 @@ fn Side(comptime backend: exec.Backend) type {
                 // Both inverses have steps in either stage.
                 round[0].held[lane] = @intCast(lane / 2 % inverses);
                 round[0].moves[lane] = random.int(u1);
-                inline for (.{ "current", "previous", "slope", "worst" }) |name| @field(round[0], name)[lane] = random.float(f64);
+                inline for (.{ "current", "previous", "slope" }) |name| @field(round[0], name)[lane] = random.float(f64);
                 for (&round[0].per) |*per| per[lane] = random.float(f64);
                 for (&round[0].weights[lane]) |*weight| weight.* = random.float(f64) - 0.5;
                 for (&round[0].bound) |*bound| bound[lane] = std.math.inf(f64);

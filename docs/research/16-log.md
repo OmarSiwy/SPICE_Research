@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault, mended: one step that is no number made a card publish every step of its window unsolved | a source that strikes with 1e200 V after 0.8 ns: 1.9 V off before the strike, and `complete`; now lost alone, on the RTX 3070 too. Four real circuits: the same bytes, the same time | TW12 |
 | decided: the core names no model, it asks for a property (M21) | the owner, 30 December: "no device model is hardcoded in"; seven places, each a field of `build/properties.zig`; a model without a line runs, right and slower; `check_style.py` refuses a name in a string of the core; none of them derived, with the reason of each | [DECISIONS M21](../DECISIONS.md) |
 | decided: one way for each analysis at every size (OW1) | the owner, 30 December; 13 places read, one changed: the blocks of a pole-zero, small or large, go one way; the others are conditions inside one loop, but for `src/window` beside the loop of `.tran` | [DECISIONS OW1](../DECISIONS.md) |
 | decided: a sizing search ends later by itself (KR21) | itropt=400 relin=1e-4 relout=1e-4; the owner, 30 December: yes; a mean score of 0.418 for 1.594 with 22 sizes, 3.5 times the runs | [parallel, 9](../../research/parallel/README.md) |

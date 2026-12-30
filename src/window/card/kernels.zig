@@ -55,7 +55,9 @@ pub const Entries = group.Elements("window_entries", Call, group.size, struct {
         const c = @as(f32, @floatCast(view.entry_c[at.row])) + pull(view, 3, at);
         view.g[at.into] = g;
         view.c[at.into] = c;
-        view.a[at.into] = @mulAdd(f32, @floatCast(view.round[0].current[at.lane]), c, g);
+        const sum = @mulAdd(f32, @floatCast(view.round[0].current[at.lane]), c, g);
+        view.a[at.into] = sum;
+        if (!(@abs(sum) < std.math.inf(f32))) group.raise(&view.round[0].worst[at.lane], std.math.inf(f64));
     }
 }.body);
 
@@ -72,7 +74,11 @@ pub const System = Chain("window_system", f64, struct {
         const scale: f32 = @floatCast(1 / (@abs(own) * (view.reltol * @abs(x) + view.vntol)));
         view.scale[at.into] = scale;
         view.pivot[at.into] = @floatCast(1 / own);
-        return -(view.static[at.into] + rate) * scale;
+        const right = -(view.static[at.into] + rate) * scale;
+        // A step that is no number, here or in its matrix, says so, and makes the norm none.
+        if (@abs(right) < number_max and view.round[0].worst[at.lane] == 0) return right;
+        group.raise(&view.round[0].worst[at.lane], std.math.inf(f64));
+        return std.math.nan(f64);
     }
 });
 
@@ -283,7 +289,8 @@ pub const Place = group.Kernel("window_place", Call, void, Pools, group.size, .{
         } else if (round.moves[cell.lane] == 1) {
             const x = &pools[at.thread / lanes_max];
             var sum: f64 = 0;
-            for (0..view.slots) |slot| sum += round.weights[cell.lane][slot] * x[slot];
+            // A plane of no weight counts for nothing whatever it holds: a step that was lost leaves no numbers there.
+            for (0..view.slots) |slot| sum += if (round.weights[cell.lane][slot] == 0) 0 else round.weights[cell.lane][slot] * x[slot];
             const settled = x[round.settled];
             into.* = if (cell.lane == 0) sum else @min(@max(sum, @min(round.band[0], settled)), @max(round.band[1], settled));
         }
@@ -301,6 +308,9 @@ pub const Publish = group.Elements("window_publish", Call, group.size, struct {
 
 /// Every kernel of this file.
 pub const all = [_]type{ Rows, Entries, System, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Sites, Place, Publish };
+
+/// The largest residual, in tolerances, whose square is still a number beside others.
+const number_max = 1e100;
 
 /// What a thread of `Held` keeps: its step, and the row it sums the pieces of, if it does.
 const Pieced = struct { lane: usize, row: u32, count: u32 };
