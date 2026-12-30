@@ -112,11 +112,11 @@ pub fn fixedNodes(overrides: plan.Overrides, queries: []const core.Query) plan.F
 
 /// Whether every assembly of the session may read the devices closed over
 /// their inner nodes (DECISIONS DN1): operating points and
-/// transients, but not a sweep, whose points each may start from a system with those nodes, nor a window of steps,
+/// transients, but not a sweep, whose points each may start from a system with those nodes, nor a window of steps, here or on a card,
 /// whose matrix stands before a step's past is known, nor a transient that checks a crossing, by the
 /// residual of every node.
 pub fn mayClose(overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool {
-    if ((overrides.window orelse 1) != 1 or overrides.linear == .torn_krylov) return false;
+    if ((overrides.window orelse 1) != 1 or (overrides.evaluate orelse .cpu) != .cpu or overrides.linear == .torn_krylov) return false;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         .op => {},
         .tran => if (parameters.tran[query.params].crossings.len != 0) return false,

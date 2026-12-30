@@ -55,6 +55,7 @@ pub fn judge(loop: anytype) !?clock.State {
         var leads = k == 0;
         turn.published = false;
         turn.rejected = false;
+        turn.over = false;
         if (k > 0 and steps[k - 1].turn.published) {
             const exact, const weights = clock.propose(track.lane, track.breakpoints, steps[k - 1].turn.after);
             leads = grid.same(exact, turn.attempt);
@@ -73,6 +74,8 @@ pub fn judge(loop: anytype) !?clock.State {
         const converged = passed and (loop.window.room.len == 0 or turn.attempt.accepted > 0 or try loop.balances(step, k));
         const limit = if (passed) @max(accuracy.itl1, accuracy.itl4) else accuracy.itl4;
         if (!converged and !turn.lost and step.led < limit) continue;
+        turn.over = !converged and step.iterates > step.led;
+        if (turn.over) continue;
         const bounds = boundsOf(loop, k);
         turn.after, const result = clock.verdict(track.lane, track.breakpoints, turn.attempt, .{ .converged = converged, .bound = bounds.bound, .promoted = bounds.promoted });
         turn.published = result == .accepted;
@@ -100,7 +103,7 @@ pub fn judge(loop: anytype) !?clock.State {
         turn.next_weights = turn.weights;
         turn.changed = false;
         grading.regrid(track, turn, if (k == 0) null else &steps[k - 1].turn);
-        if (turn.move == .keep and turn.lost and k > 0) turn.move = .enter;
+        if (turn.move == .keep and (turn.over or turn.lost and k > 0)) turn.move = .enter;
         if (turn.move == .idle) {
             alive = k;
             break;

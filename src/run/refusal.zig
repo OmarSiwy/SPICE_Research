@@ -19,6 +19,7 @@ const Published = solver.integrate.published.Published;
 const Fault = @import("small_signal").changed.Fault;
 const operating_point = @import("operating_point");
 const registry = @import("registry");
+const window = @import("window");
 
 /// What an analysis does that no transient would: `strays` from the path a charge is summed along (`.charge`),
 /// `sweeps` over points that do not know one another (`.hysteresis`), `drops_positions` between its points (`.position`),
@@ -61,6 +62,8 @@ pub const Refusal = union(enum) {
     /// The circuit's matrix has no zero-free diagonal: it is singular
     /// whatever its values, and no factor exists.
     structurally_singular,
+    /// The session pins a card, and this of the circuit or of what is asked keeps it off one.
+    off_card: window.card.Bar,
     /// The plan names a card, and no point came from it: the bytes it asked for and those there were, or zeros where it stopped for another reason.
     card: exec.Room,
     /// Memory ran out inside the batch.
