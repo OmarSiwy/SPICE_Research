@@ -75,7 +75,7 @@ pub const System = Chain("window_system", f64, struct {
         view.scale[at.into] = scale;
         view.pivot[at.into] = @floatCast(1 / own);
         const right = -(view.static[at.into] + rate) * scale;
-        // A step that is no number, here or in its matrix, says so, and makes the norm none.
+        // A step that has run away, or is no number, here or in its matrix, says so, and makes the norm none.
         if (@abs(right) < number_max and view.round[0].worst[at.lane] == 0) {
             for (at.lane..view.round[0].live) |lane| group.raise(&view.round[0].size[lane], @as(f32, @floatCast(@abs(right))));
             return right;
@@ -333,8 +333,9 @@ pub const Publish = group.Elements("window_publish", Call, group.size, struct {
 /// Every kernel of this file.
 pub const all = [_]type{ Rows, Entries, System, Weigh, Dots, Update, Right, Held, Correct, Apply, Solution, Close, Sites, Place, Publish };
 
-/// The largest residual, in tolerances, that is a number: far over any iterate's, and under what an f32 holds.
-const number_max = 1e30;
+/// The largest residual, in tolerances, of a step that Newton can go on from: 100 V at a node at rest. Past it a transistor without a limiter, far
+/// from its answer, has run away, and three iterations on its currents leave an f32: it is lost, and taken again from the steps before it.
+const number_max = 1e8;
 
 /// What a thread of `Held` keeps: its step, and the row it sums the pieces of, if it does.
 const Pieced = struct { lane: usize, row: u32, count: u32 };
