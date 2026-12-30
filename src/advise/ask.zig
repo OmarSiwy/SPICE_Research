@@ -65,12 +65,15 @@ pub const Standing = enum(u8) {
     runs,
     /// Its time rests on a model: shown, never picked.
     not_measured,
+    /// Another program computes on the card, beside which its price is not true.
+    in_use,
 
     /// The standing as a clause a person can read; empty for one that runs.
     pub fn text(standing: Standing) []const u8 {
         return switch (standing) {
             .runs => "",
             .not_measured => "its time was not measured, so it is not picked",
+            .in_use => "another program is using the card",
         };
     }
 };
@@ -301,6 +304,11 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
         }
     };
     std.mem.sort(Option, options.items, {}, better);
+    // Only a card that would be taken, and by nobody's word, is worth the question.
+    if (asked.otherwise != null and options.items[0].onCard() and exec.inUse(options.items[0].pins.evaluate.?)) {
+        options.items[0].standing = .in_use;
+        std.mem.sort(Option, options.items, {}, better);
+    }
     answer.options = options.items;
     for (wanted) |extent| answer.uncovered = answer.uncovered or extent == null;
     answer.bytes = bytesOf(&answer.options[0]);
@@ -398,6 +406,8 @@ test better {
         const card: Option = .{ .pins = .{ .evaluate = .cuda }, .threads = 4, .queries = &.{}, .seconds = .exactly(told), .standing = .runs, .published = null };
         try std.testing.expectEqual(told < card_under, better({}, card, host));
     }
+    // One that another program uses goes behind, whatever it is told.
+    try std.testing.expect(better({}, host, .{ .pins = .{ .evaluate = .cuda }, .threads = 4, .queries = &.{}, .seconds = .exactly(0.1), .standing = .in_use, .published = null }));
     host.threads = 1;
     try std.testing.expect(!better({}, .{ .pins = .{ .evaluate = .cuda }, .threads = 4, .queries = &.{}, .seconds = .exactly(0.85), .standing = .runs, .published = null }, host));
 }

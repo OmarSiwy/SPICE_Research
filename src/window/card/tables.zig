@@ -9,10 +9,12 @@
 //! `src/device/assembly/step_charges.zig` (what bounds a step: the host's own list is read, so a model's rule stands there alone).
 //!
 //! Contents:
-//! - `pub fn admits(circuit: *const Circuit, split: *const Reduction) bool`: whether the kernels know all of it.
+//! - `pub const Bar = union(enum)`, `pub fn barOf(circuit: *const Circuit, split: *const Reduction) ?Bar`: what keeps a circuit off a card.
+//! - `pub fn hasImage(kind: device.Kind) bool`: whether a card evaluates a batch of that kind; the host does any other.
 //! - `pub const Asked = struct`: what the tables are made of.
 //! - `pub const none`: no row.
 //! - `pub const Transistors = struct`: a kernel's launch.
+//! - `pub const Beside = struct`: a batch the host evaluates.
 //! - `pub const Tables = struct`: what stands on the host.
 //!     - `pub fn init(arena: Allocator, gpa: Allocator, queue: anytype, view: *View, asked: Asked) (exec.Error || Allocator.Error)!Tables`
 //! - `pub const production_kernels`: the kernels with an image, as `exec.Queue` takes them.
@@ -27,10 +29,15 @@ const solver = @import("solver");
 const production = @import("production");
 const abi = @import("vera_abi");
 const layout = @import("view.zig");
+const matrix = @import("matrix.zig");
+const Sites = @import("sites.zig").Sites;
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const View = layout.View;
 const Circuit = core.circuit.Circuit;
+const Making = matrix.Making;
+const Placed = matrix.Placed;
+const entriesOf = matrix.entriesOf;
 const Reduction = solver.linear.reduction.Reduction;
 
 /// No row.
@@ -38,14 +45,34 @@ pub const none = layout.none;
 /// The launch of every transistor of a kernel: which of `production_kernels`, and its arguments.
 pub const Transistors = struct { kernel: usize, args: abi.Window };
 
+/// A batch that the host evaluates every round: its number in the circuit, and per output its first row of the cells or of the partials.
+pub const Beside = struct { batch: u32, first_of: []const u32 };
+
+/// What keeps a circuit off a card, and the model where it is one.
+pub const Bar = union(enum) {
+    /// It is not one transient on ngspice's grid by the trapezoid that watches no crossing.
+    transient,
+    /// Its matrix has no held factor, or is larger than a held inverse counts.
+    matrix,
+    /// A current is an unknown of it: a coil's, a controlled voltage's, that of a source between two nodes.
+    current,
+    /// No device of it has a kernel with an image.
+    transistor,
+    /// This model keeps something from one step to the next.
+    state: device.Kind,
+    /// This linear model holds a charge.
+    charge: device.Kind,
+};
+
 /// What the tables are made of; `lanes` steps in the window.
 pub const Asked = struct {
     circuit: *const Circuit,
     split: *const Reduction,
     structure: *const solver.linear.held.Structure,
     layout: assembly.Layout,
-    /// Of one lane, started.
+    /// Of one lane, started; and what it staged of the devices whose partials are constants.
     charges: *const assembly.StepCharges,
+    stage: *const assembly.Stage,
     accuracy: core.Accuracy,
     lanes: u32,
 };
@@ -57,6 +84,10 @@ pub const Tables = struct {
     /// Per part of a source's row, the source, as the reduction's.
     source_of_part: []const u32,
     kinds: []Transistors,
+    /// What the host evaluates, the cells and partials it fills, `from .. to` each, and the unknowns it reads for that.
+    beside: []const Beside,
+    filled: [2][2]u32,
+    read: []const u32,
 
     /// Writes every table and size of `view`, and gives every plane its
     /// column. Asserts that the kernels know the circuit.
@@ -64,28 +95,23 @@ pub const Tables = struct {
         const circuit = asked.circuit;
         const n = asked.structure.n;
         const sources: u32 = @intCast(asked.split.sources.len);
-        assert(admits(circuit, asked.split));
+        assert(barOf(circuit, asked.split) == null);
         var making: Making = .{ .gpa = gpa, .n = n, .ground = n + sources, .open = try gpa.alloc(u32, sources), .filled = try gpa.alloc(u32, sources) };
         defer making.deinit();
-        @memset(making.filled, part_terminals);
+        @memset(making.filled, matrix.part_terminals);
         const row_of = try arena.alloc(u32, circuit.unknown_count);
         making.row_of = row_of;
         @memset(row_of, none);
         for (asked.structure.unknown_of, 0..) |reduced, step| row_of[asked.split.unknowns[reduced]] = @intCast(step);
         for (asked.split.sources, n..) |source, row| row_of[source.node] = @intCast(row);
 
-        // The transistors, every batch of a kernel together: which cell enters where, and the sites that bound a step.
-        var cells: u32 = 0;
-        var partials: u32 = 0;
-        var points: u32 = 0;
-        var point_rows: std.ArrayList(u32) = .empty;
-        defer point_rows.deinit(gpa);
+        // The devices: each kernel with an image has all its batches together, then come the batches that the host evaluates.
         var sites: Sites = .{};
         defer sites.deinit(gpa);
         const batches = try gpa.alloc(Placed, circuit.batches.len);
         defer gpa.free(batches);
+        @memset(batches, .{ .kind = none, .first = 0 });
         const kinds = try arena.alloc(Transistors, production.on_card.len);
-        try making.kinds.resize(gpa, kinds.len);
         for (kinds, production.on_card, 0..) |*into, name, kernel| {
             const kind = std.meta.stringToEnum(device.Kind, name).?;
             const record = device.layoutOf(kind);
@@ -96,28 +122,9 @@ pub const Tables = struct {
                 placed.* = .{ .kind = @intCast(kernel), .first = @intCast(all.multipliers.items.len) };
                 try all.add(gpa, batch, record);
             };
+            const next = .{ making.next, making.points.items.len };
             const instances = all.multipliers.items.len;
-            const rows = try gpa.alloc(u32, terminals * instances);
-            defer gpa.free(rows);
-            const kernels = &making.kinds.items[kernel];
-            kernels.* = .{ .record = record, .instances = instances, .rows = try arena.alloc(u32, rows.len), .first_of = undefined, .first_point = points, .entries = try arena.alloc(u32, terminals * rows.len) };
-            for (0..terminals) |terminal| for (all.terminals.items, rows[terminal * instances ..][0..instances], kernels.rows[terminal * instances ..][0..instances]) |own, *row, *into_row| {
-                row.* = making.rowOf(own[terminal]);
-                into_row.* = try making.matrixRow(row.*);
-            };
-            // Until the pattern stands, an entry is its column.
-            for (0..terminals) |row| for (0..terminals) |column| {
-                const into_entries = kernels.entries[(row * terminals + column) * instances ..][0..instances];
-                for (into_entries, kernels.rows[row * instances ..][0..instances], rows[column * instances ..][0..instances]) |*entry, own, at| entry.* = if (own == none or at >= n) none else at;
-            };
-            // Currents and charges lie in one plane, the partials in another, each in the record's order.
-            var next: [2]u32 = .{ cells, partials };
-            for (record.outputs[0..record.linearize_count], kernels.first_of[0..record.linearize_count]) |output, *into_first| {
-                const plane = &next[@intFromBool(output.plane == .g or output.plane == .c)];
-                into_first.* = plane.*;
-                plane.* += @intCast(instances);
-            }
-            try point_rows.appendSlice(gpa, rows);
+            try making.kinds.append(gpa, try making.placed(arena, asked, batches, @intCast(kernel), record, record.outputs[0..record.linearize_count], instances));
             into.* = .{ .kernel = kernel, .args = .{
                 .x = undefined,
                 .last = undefined,
@@ -130,18 +137,26 @@ pub const Tables = struct {
                 .multiplier = try put(queue, f64, all.multipliers.items),
                 .card = try put(queue, u32, all.cards.items),
                 .tables = try put(queue, f64, all.tables.items),
-                .first_point = points,
-                .first_cell = cells,
-                .first_partial = partials,
+                .first_point = @intCast(next[1]),
+                .first_cell = next[0][0],
+                .first_partial = next[0][1],
                 .instances = @intCast(instances),
                 .lanes = asked.lanes,
                 .live = 0,
                 .slots = asked.lanes + 3,
             } };
-            points += @intCast(rows.len);
-            cells, partials = next;
         }
-        const transistor_sites = try sites.ofDevices(gpa, &making, asked, batches, point_rows.items);
+        const from_host = making.next;
+        const transistor_points = making.points.items.len;
+        var beside: std.ArrayList(Beside) = .empty;
+        for (circuit.batches, batches, 0..) |batch, *placed, index| {
+            if (hasImage(device.kindOf(batch)) or batch.instance_count == 0) continue;
+            placed.* = .{ .kind = @intCast(making.kinds.items.len), .first = 0 };
+            const kind = try making.placed(arena, asked, batches, placed.kind, device.layoutOf(device.kindOf(batch)), asked.layout.staged[index].outputs, batch.instance_count);
+            try making.kinds.append(gpa, kind);
+            if (batch.plane == .iteration) try beside.append(arena, .{ .batch = @intCast(index), .first_of = kind.first_of }) else try making.constant(asked, batch, index, kind);
+        }
+        const transistor_sites = try sites.ofDevices(gpa, &making, asked, batches);
 
         // The linear elements, a capacitor a site too.
         for (circuit.resistors.a, circuit.resistors.b, circuit.resistors.siemens) |a, b, siemens| try making.element(0, making.rowOf(a), making.rowOf(b), siemens);
@@ -181,8 +196,13 @@ pub const Tables = struct {
         view.x = try queue.column(f64, rows * slots);
         inline for (.{ "charge", "rate" }) |name| @field(view, name) = try queue.column(f64, matrix_rows * slots);
         inline for (.{ "site_charge", "site_rate" }) |name| @field(view, name) = try queue.column(f64, view.sites * slots);
-        view.cells = try queue.column(f64, cells * lanes);
-        view.partials = try queue.column(f32, partials * lanes);
+        view.cells = try queue.column(f64, making.next[0] * lanes);
+        view.partials = try queue.column(f32, making.next[1] * lanes);
+        for (making.constants.items) |constant| {
+            const near = try queue.staging(f64, lanes);
+            @memset(near, constant.value);
+            try queue.upload(f64, view.cells + constant.cell * lanes, near);
+        }
         view.static = try queue.column(f64, matrix_rows * lanes);
         inline for (.{ "g", "c", "a" }) |name| @field(view, name) = try queue.column(f32, entries * lanes);
         view.fed = try queue.column(f64, (matrix_rows - n) * lanes);
@@ -194,8 +214,8 @@ pub const Tables = struct {
         view.w = try queue.column(f64, plane);
         inline for (.{ "scale", "pivot", "right", "guess", "dx" }) |name| @field(view, name) = try queue.column(f32, plane);
         view.sums = try queue.column(f64, layout.parts * (layout.basis_max + 2));
-        const last = try queue.column(f64, points * slots);
-        const point_table = try put(queue, u32, point_rows.items);
+        const last = try queue.column(f64, transistor_points * slots);
+        const point_table = try put(queue, u32, making.points.items[0..transistor_points]);
         for (kinds) |*batch| {
             batch.args.x = view.x;
             batch.args.last = last;
@@ -206,7 +226,22 @@ pub const Tables = struct {
             batch.args.cells = view.cells;
             batch.args.partials = view.partials;
         }
-        return .{ .row_of = row_of, .source_of_part = try arena.dupe(u32, making.parts.items), .kinds = kinds };
+        // The unknowns that devices of the host read, each once.
+        var read: std.ArrayList(u32) = .empty;
+        var shown: std.ArrayList(u32) = .empty;
+        defer shown.deinit(gpa);
+        const seen = try gpa.alloc(bool, circuit.unknown_count);
+        defer gpa.free(seen);
+        @memset(seen, false);
+        for (beside.items) |one| for (entriesOf(asked.layout, one.batch)) |unknown| if (unknown < seen.len and !seen[unknown]) {
+            seen[unknown] = true;
+            try read.append(arena, unknown);
+            try shown.append(gpa, row_of[unknown]);
+        };
+        view.shown_rows = @intCast(shown.items.len);
+        view.shown_of = try put(queue, u32, shown.items);
+        view.shown = try queue.column(f64, shown.items.len * slots);
+        return .{ .row_of = row_of, .source_of_part = try arena.dupe(u32, making.parts.items), .kinds = kinds, .beside = beside.items, .filled = .{ .{ from_host[0], making.next[0] }, .{ from_host[1], making.next[1] } }, .read = read.items };
     }
 };
 
@@ -221,22 +256,17 @@ pub const production_kernels = list: {
     break :list list;
 };
 
-/// Terminals and linear elements in one part of a source's row.
-const part_terminals = 16;
-
-/// The batches of one kernel as one: an instance's terminals, its multiplier, its card's table.
+/// The batches of one kernel as one: an instance's multiplier, its card's table.
 const Gathered = struct {
-    terminals: std.ArrayList([4]core.circuit.NodeId) = .empty,
     multipliers: std.ArrayList(f64) = .empty,
     cards: std.ArrayList(u32) = .empty,
     tables: std.ArrayList(f64) = .empty,
 
     fn deinit(all: *Gathered, gpa: Allocator) void {
-        inline for (.{ &all.terminals, &all.multipliers, &all.cards, &all.tables }) |list| list.deinit(gpa);
+        inline for (.{ &all.multipliers, &all.cards, &all.tables }) |list| list.deinit(gpa);
     }
 
     fn add(all: *Gathered, gpa: Allocator, batch: core.circuit.Batch, record: *const abi.Layout) !void {
-        assert(record.terminal_count == terminals);
         const field: u8 = for (record.field_names[0..record.field_count], 0..) |named, at| {
             if (std.mem.eql(u8, std.mem.span(named), "mfactor")) break @intCast(at);
         } else unreachable; // a kernel with an image weighs its instances
@@ -248,283 +278,31 @@ const Gathered = struct {
             try all.cards.appendNTimes(gpa, card_index, part.count);
         }
         try all.multipliers.appendSlice(gpa, batch.field(field));
-        for (0..batch.instance_count) |i| {
-            var own: [4]core.circuit.NodeId = undefined;
-            for (&own, 0..) |*node, terminal| node.* = batch.terminal(@intCast(terminal))[i];
-            try all.terminals.append(gpa, own);
-        }
     }
 };
 
-/// Terminals of a transistor.
-const terminals = 4;
-
-/// The transistors of one kernel in the matrix: each terminal's row of it, and each pair's entry, `none` for none;
-/// where each staged output lies in its plane.
-const Kind = struct {
-    record: *const abi.Layout,
-    instances: usize,
-    /// Where the rows of `x` its terminals read begin among all kernels'.
-    first_point: u32,
-    rows: []u32,
-    entries: []u32,
-    first_of: [64]u32,
-
-    /// Where the entry of `rows[at]`'s terminal and terminal `column` of the same transistor lies.
-    fn pair(kind: Kind, at: usize, column: usize) usize {
-        return (at / kind.instances * terminals + column) * kind.instances + at % kind.instances;
-    }
-};
-
-/// The matrix in the making.
-const Making = struct {
-    gpa: Allocator,
-    n: u32,
-    ground: u32,
-    row_of: []const u32 = &.{},
-    /// Per source its last part, and the terminals that has.
-    open: []u32,
-    filled: []u32,
-    /// Per part its source.
-    parts: std.ArrayList(u32) = .empty,
-    kinds: std.ArrayList(Kind) = .empty,
-    /// Of G and of C.
-    linear: [2]std.ArrayList(struct { row: u32, column: u32, value: f64 }) = @splat(.empty),
-
-    fn deinit(making: *Making) void {
-        making.kinds.deinit(making.gpa);
-        for (&making.linear) |*list| list.deinit(making.gpa);
-        making.parts.deinit(making.gpa);
-        making.gpa.free(making.open);
-        making.gpa.free(making.filled);
-    }
-
-    fn rowOf(making: *const Making, node: core.circuit.NodeId) u32 {
-        return if (node == core.circuit.ground) making.ground else making.row_of[Circuit.unknownOf(node).index()];
-    }
-
-    /// The matrix's row for one more terminal on row `row` of `x`: its own, a part of a source's, or none for ground.
-    fn matrixRow(making: *Making, row: u32) !u32 {
-        if (row < making.n) return row;
-        if (row == making.ground) return none;
-        const source = row - making.n;
-        if (making.filled[source] == part_terminals) {
-            making.open[source] = @intCast(making.parts.items.len);
-            making.filled[source] = 0;
-            try making.parts.append(making.gpa, source);
-        }
-        making.filled[source] += 1;
-        return making.n + making.open[source];
-    }
-
-    /// A linear element of `value` between two rows of `x`.
-    fn element(making: *Making, plane: u1, a: u32, b: u32, value: f64) !void {
-        for ([2][2]u32{ .{ a, b }, .{ b, a } }) |ends| {
-            const row = try making.matrixRow(ends[0]);
-            if (row == none) continue;
-            try making.linear[plane].append(making.gpa, .{ .row = row, .column = ends[0], .value = value });
-            if (ends[1] != making.ground) try making.linear[plane].append(making.gpa, .{ .row = row, .column = ends[1], .value = -value });
-        }
-    }
-
-    /// Uploads the pattern, the linear values and the lists of cells; returns the entries.
-    fn pattern(making: *Making, queue: anytype, view: *View, matrix_rows: u32) !u32 {
-        const gpa = making.gpa;
-        const starts = try gpa.alloc(u32, @as(usize, matrix_rows) + 1);
-        defer gpa.free(starts);
-        @memset(starts, 0);
-        // Every column a row is stamped in, its diagonal first, then each once.
-        for (starts[1 .. making.n + 1]) |*count| count.* = 1;
-        for (making.kinds.items) |kind| for (kind.rows, 0..) |row, at| {
-            if (row == none) continue;
-            for (0..terminals) |column| starts[row + 1] += @intFromBool(kind.entries[kind.pair(at, column)] != none);
-        };
-        for (making.linear) |list| for (list.items) |stamp| {
-            starts[stamp.row + 1] += 1;
-        };
-        for (starts[1..], starts[0..matrix_rows]) |*end, start| end.* += start;
-        const columns = try gpa.alloc(u32, starts[matrix_rows]);
-        defer gpa.free(columns);
-        const ends = try gpa.dupe(u32, starts[0..matrix_rows]);
-        defer gpa.free(ends);
-        for (0..making.n) |row| {
-            columns[ends[row]] = @intCast(row);
-            ends[row] += 1;
-        }
-        const Rows = struct {
-            starts: []u32,
-            ends: []u32,
-            columns: []u32,
-
-            fn meet(rows: @This(), row: u32, column: u32) void {
-                if (std.mem.findScalar(u32, rows.columns[rows.starts[row]..rows.ends[row]], column) != null) return;
-                rows.columns[rows.ends[row]] = column;
-                rows.ends[row] += 1;
-            }
-        };
-        const met: Rows = .{ .starts = starts, .ends = ends, .columns = columns };
-        for (making.kinds.items) |kind| for (kind.rows, 0..) |row, at| for (0..terminals) |column| {
-            const own = kind.entries[kind.pair(at, column)];
-            if (own != none) met.meet(row, own);
-        };
-        for (making.linear) |list| for (list.items) |stamp| met.meet(stamp.row, stamp.column);
-        var entries: u32 = 0;
-        for (0..matrix_rows) |row| {
-            const own = columns[starts[row]..ends[row]];
-            std.mem.sort(u32, own, {}, std.sort.asc(u32));
-            starts[row] = entries;
-            std.mem.copyForwards(u32, columns[entries..][0..own.len], own);
-            entries += @intCast(own.len);
-        }
-        starts[matrix_rows] = entries;
-        const found: Entry = .{ .starts = starts, .columns = columns[0..entries] };
-        view.entry_starts = try put(queue, u32, starts);
-        view.entry_columns = try put(queue, u32, columns[0..entries]);
-        const diagonal = try gpa.alloc(u32, making.n);
-        defer gpa.free(diagonal);
-        for (diagonal, 0..) |*entry, row| entry.* = found.at(@intCast(row), @intCast(row));
-        view.diagonal = try put(queue, u32, diagonal);
-        for (making.linear, 0..) |list, plane| {
-            const values = try gpa.alloc(f64, entries);
-            defer gpa.free(values);
-            @memset(values, 0);
-            for (list.items) |stamp| values[found.at(stamp.row, stamp.column)] += stamp.value;
-            (if (plane == 0) &view.entry_g else &view.entry_c).* = try put(queue, f64, values);
-        }
-        for (making.kinds.items) |kind| for (kind.rows, 0..) |row, at| for (0..terminals) |column| {
-            const entry = &kind.entries[kind.pair(at, column)];
-            if (entry.* != none) entry.* = found.at(row, entry.*);
-        };
-        // The view's lists: the rows' currents and charges, the entries of G and of C, each its terms in the outputs' order.
-        for ([4]abi.Plane{ .f, .q, .g, .c }, 0..) |plane, which| {
-            const next = try gpa.alloc(u32, @as(usize, if (which < 2) matrix_rows else entries) + 1);
-            defer gpa.free(next);
-            @memset(next, 0);
-            var terms: []u32 = &.{};
-            defer gpa.free(terms);
-            // Counted, then given: `next[d + 1]` is where destination `d`'s next term goes, and so, in the end, where `d + 1` begins.
-            for ([_]bool{ true, false }) |counts| {
-                for (making.kinds.items) |kind| for (kind.record.outputs[0..kind.record.linearize_count], 0..) |output, at| {
-                    if (output.plane != plane) continue;
-                    var buffer: [assembly.places_max]assembly.Place = undefined;
-                    for (assembly.placesOf(kind.record, output, &buffer)) |place| {
-                        const into = if (place.column) |column| kind.entries[(@as(usize, place.row) * terminals + column) * kind.instances ..] else kind.rows[place.row * kind.instances ..];
-                        for (into[0..kind.instances], 0..) |to, instance| {
-                            if (to == none) continue;
-                            if (!counts) terms[next[to + 1]] = kind.first_of[at] + @as(u32, @intCast(instance)) | @as(u32, @intFromBool(place.minus)) << 31;
-                            next[to + 1] += 1;
-                        }
-                    }
-                };
-                if (!counts) break;
-                var sum: u32 = 0;
-                for (next[1..]) |*own| {
-                    sum += own.*;
-                    own.* = sum - own.*;
-                }
-                terms = try gpa.alloc(u32, sum);
-            }
-            view.starts[which] = try put(queue, u32, next);
-            view.terms[which] = try put(queue, u32, terms);
-        }
-        return entries;
-    }
-};
-
-/// The entries by rows.
-const Entry = struct {
-    starts: []const u32,
-    columns: []const u32,
-
-    fn at(entry: Entry, row: u32, column: u32) u32 {
-        return entry.starts[row] + @as(u32, @intCast(std.mem.findScalar(u32, entry.columns[entry.starts[row]..entry.starts[row + 1]], column).?));
-    }
-};
-
-/// Where a batch of the circuit went: its kernel, and its first instance there.
-const Placed = struct { kind: u32, first: u32 };
-
-/// The sites that bound a step, as the view has them: the devices', then the capacitors'.
-const Sites = struct {
-    cells: std.ArrayList([4]u32) = .empty,
-    rows: std.ArrayList([4]u32) = .empty,
-    scale: std.ArrayList(f64) = .empty,
-    terms: std.ArrayList(layout.Term) = .empty,
-
-    fn deinit(sites: *Sites, gpa: Allocator) void {
-        inline for (.{ &sites.cells, &sites.rows, &sites.scale, &sites.terms }) |list| list.deinit(gpa);
-    }
-
-    /// The devices' charges that the host's window bounds a step by, by their cells and partials here. First those of one charge
-    /// with three partials against the reference, whose number it returns; then the others, such as BSIM-CMG's source, which
-    /// returns what the three nodes beside it hold. `rows` are the terminals' of `x`.
-    fn ofDevices(sites: *Sites, gpa: Allocator, making: *const Making, asked: Asked, batches: []const Placed, rows: []const u32) !u32 {
-        const columns = asked.charges.columns;
-        var plain: u32 = 0;
-        for ([_]bool{ true, false }) |wants_plain| {
-            var next: usize = 0;
-            while (next < columns.len) {
-                const first = columns[next];
-                const from = next;
-                while (next < columns.len and columns[next].charge == first.charge) next += 1;
-                const kind = &making.kinds.items[batches[first.batch].kind];
-                const record = kind.record;
-                const outputs = record.outputs[0..record.linearize_count];
-                // The charges summed, each with its sign, then their partials.
-                var found: [64]struct { output: usize, column: u8, minus: bool } = undefined;
-                var count: usize = 0;
-                for (columns[from..next]) |column| {
-                    assert(!column.pending and count < found.len);
-                    found[count] = .{ .output = (column.cell - asked.layout.offsets[column.batch].first_cell) / column.count, .column = 0, .minus = column.sign < 0 };
-                    count += 1;
-                }
-                const summed = count;
-                var floats = true;
-                for (0..summed) |charge| for (outputs, 0..) |output, at| {
-                    if (output.plane != .c or output.row != outputs[found[charge].output].row) continue;
-                    floats = floats and record.floating >> @intCast(output.column) & 1 == 1;
-                    found[count] = .{ .output = at, .column = output.column, .minus = found[charge].minus };
-                    count += 1;
-                };
-                if (wants_plain != (summed == 1 and count == 4 and floats and !found[0].minus)) continue;
-                for (asked.charges.scales[first.charge..][0..first.count], batches[first.batch].first..) |scale, instance| {
-                    const own = rows[kind.first_point + instance ..];
-                    if (wants_plain) {
-                        var cells: [4]u32 = undefined;
-                        for (&cells, found[0..4]) |*cell, one| cell.* = kind.first_of[one.output] + @as(u32, @intCast(instance));
-                        try sites.cells.append(gpa, cells);
-                        try sites.rows.append(gpa, .{ own[found[1].column * kind.instances], own[found[2].column * kind.instances], own[found[3].column * kind.instances], own[record.reference * kind.instances] });
-                    } else {
-                        const start: u32 = @intCast(sites.terms.items.len);
-                        for (found[0..count], 0..) |one, at| {
-                            var term: layout.Term = .{ .at = kind.first_of[one.output] + @as(u32, @intCast(instance)) | @as(u32, @intFromBool(one.minus)) << 31 };
-                            if (at >= summed) {
-                                term.row = own[one.column * kind.instances];
-                                term.against = if (record.floating >> @intCast(one.column) & 1 == 1) own[record.reference * kind.instances] else making.ground;
-                            }
-                            try sites.terms.append(gpa, term);
-                        }
-                        try sites.cells.append(gpa, .{ start, start + @as(u32, @intCast(summed)), start + @as(u32, @intCast(count)), 0 });
-                        try sites.rows.append(gpa, @splat(0));
-                    }
-                    try sites.scale.append(gpa, scale);
-                }
-            }
-            if (wants_plain) plain = @intCast(sites.cells.items.len);
-        }
-        return plain;
-    }
-};
-
-/// Whether the kernels know all of `circuit`: its transistors have an image for a card, and its sources stand against ground.
-pub fn admits(circuit: *const Circuit, split: *const Reduction) bool {
-    if (split.sources.len != circuit.voltage_sources.volts.len) return false;
+/// What of `circuit`, with its sources taken out by `split`, keeps it off a card: null where the kernels know most of it and the host can do the rest.
+pub fn barOf(circuit: *const Circuit, split: *const Reduction) ?Bar {
+    if (split.sources.len != circuit.voltage_sources.volts.len) return .current;
+    var with_image = false;
     for (circuit.batches) |batch| {
-        for (production.on_card) |name| {
-            if (std.mem.eql(u8, name, @tagName(device.kindOf(batch)))) break;
-        } else return false;
+        if (batch.instance_count == 0) continue;
+        if (hasImage(device.kindOf(batch))) {
+            with_image = true;
+            continue;
+        }
+        const kind = device.kindOf(batch);
+        if (device.sumsCharge(kind) or device.holdsPosition(batch)) return .{ .state = kind };
+        if (batch.plane == .step_size and device.layoutOf(kind).site_count > 0) return .{ .charge = kind };
     }
-    return circuit.batches.len > 0;
+    return if (with_image) null else .transistor;
+}
+
+/// Whether a card has the kernel `kind`.
+pub fn hasImage(kind: device.Kind) bool {
+    return for (production.on_card) |name| {
+        if (std.mem.eql(u8, name, @tagName(kind))) break true;
+    } else false;
 }
 
 /// `values` as a column of the queue.

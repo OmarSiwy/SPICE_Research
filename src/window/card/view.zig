@@ -111,6 +111,9 @@ pub const View = extern struct {
     site_rows: Global([4]u32),
     site_scale: Global(f64),
     site_terms: Global(Term),
+    /// The rows of `x` that devices evaluated by the host read, and all their planes side by side.
+    shown_of: Global(u32),
+    shown: Global(f64),
     /// What each part of a source's row takes in after the update; the sources' values; the published unknowns, step by step.
     fed: Global(f64),
     source_x: Global(f64),
@@ -141,6 +144,7 @@ pub const View = extern struct {
     transistor_sites: u32,
     listed_sites: u32,
     sites: u32,
+    shown_rows: u32,
     lanes: u32,
     slots: u32,
     reltol: f64,

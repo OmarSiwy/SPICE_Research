@@ -7,6 +7,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: the host evaluates beside a card what has no image there | diodes, PSP103, any model of the build; 104 diodes in `logic_10k` 2 to 6% of its time on an RTX 3070 (disturbed clocks), answers at 0.0003 of Newton's tolerance from the host's window | TW13; `research/campaign/card/core/README.md`, section 13 |
+| in: a step that began on guesses begins again at the front before it is cut | the host's window of 12 with a diode that conducts: 83 steps for the loop's 83, where it took 90 and rejected 3; the card's with it | TW13 |
+| fault, mended: a card's solve read lost digits as solved | a direction's length is a difference of squares; with devices of 1e23 siemens in far steps it was zero or less, the solve ended with the front's whole residual left, and a small wrong update passed Newton's test. A second pass, and no step on a solve that did not end. No deck of BSIM4 or FinFETs moved a byte | TW13 |
 | in: FinFETs on a card | the loop's steps on chains, a latch, a memory and a layout; on an RTX 3070 the layout 0.78 of four cores' time, chains 1.9 to 3.5 times, for nine transistors in ten sleep there and the host skips them | TW13, CORE-46; `research/campaign/card/core/README.md`, section 13 |
 | in: runs of a `.mc` or `.step` side by side on a card, a queue each | the bytes of a run alone at 1, 2, 4 and 8 at once; 0.72 and 0.68 of one at a time on an RTX 3070 and four cores; an H100 decides whether it stays | CH1, run-card |
 | in: the program picks card or processor by the time told | 20 of 20 unseen right, 55 of 62 in all; a gaming card seldom wins; on a resistive rail it takes 7 to 12 times the processor's time and is told under one | CH1, card-auto |
