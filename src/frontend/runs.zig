@@ -359,7 +359,8 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     try sayStopped(deck, notes, job, &report);
     try sayShort(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift, report.adrift_by_path);
-    if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node);
+    if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node, report.forsaken != null);
+    if (report.forsaken) |node| try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "a .nodeset gave way, at {s} first: it says where to look, and this circuit was found in no such state; an .ic holds a node until a transient begins", .{job.built.circuit.nodeName(.from(node.index()))});
     return for (report.plans) |planned| {
         if (planned) |known| if (known.where.evaluate != .cpu) break true;
     } else false;
@@ -603,10 +604,10 @@ fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const c
     try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge{s}, and an operating point fails where it has none", .{ named.items, order });
 }
 
-/// Says that an operating point has cells between two states, and how a user chooses.
-fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, cells: u32, node: u32) Allocator.Error!void {
+/// Says that an operating point has cells between two states, and how a user chooses: not by what the deck has, where a nodeset `gave_way`.
+fn sayUndecided(deck: *const Deck, notes: *Notes, job: *const Job, cells: u32, node: u32, gave_way: bool) Allocator.Error!void {
     const name = if (node < job.built.circuit.nodeCount()) job.built.circuit.nodeName(.from(node)) else "inside a device";
-    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "cells of this operating point balanced between two states: {d} (first: {s}); a transient from here may fall either way; give a .nodeset or .ic to choose", .{ cells, name });
+    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "cells of this operating point balanced between two states: {d} (first: {s}); a transient from here may fall either way; give {s} to choose", .{ cells, name, if (gave_way) "an .ic" else "a .nodeset or .ic" });
 }
 
 // ---- tests ----

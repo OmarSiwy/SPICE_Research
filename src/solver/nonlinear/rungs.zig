@@ -52,6 +52,8 @@ pub const Record = struct {
     /// The cells of the point that stand between two states (DECISIONS C15);
     /// of a sweep its first point's.
     undecided: Undecided = .{},
+    /// The first node of a nodeset that the point does not keep, or `maxInt` (DECISIONS C22); of a sweep its first point's.
+    forsaken: u32 = std.math.maxInt(u32),
     /// The rung the lane converged on; null while it has not.
     converged_on: ?Rung = null,
     /// Newton iterations each rung took; a nodeset hold's are plain Newton's.
