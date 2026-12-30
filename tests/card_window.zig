@@ -232,26 +232,35 @@ test "a card's rounds take the steps of the host's window, and every unknown sta
 }
 
 test "a card runs a circuit with equal parts once, and tells it whole" {
-    // Oracle: the host's window on every element of it: the same steps, whose bounds weigh a charge as one device's, and every unknown within a hundredth of reltol. Nine rows of
-    // three inverters behind wires; the first has no wire before its first gate, so two kinds of row are left: how many elements, by hand.
+    // Oracle: every element of it, on the host's window and on the card's rounds: the same steps, whose bounds weigh a charge as one device's, and no unknown further off than Newton's own
+    // tolerance, `reltol |x|` and `vntol` or `abstol`. Nine rows of three inverters behind wires; the first has no wire before its first gate, so two kinds of row are left: how many elements, by hand.
     var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 27, .row = 3, .segments = 2, .pulse = true, .n = shape.n, .p = shape.p });
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const memory = arena.allocator();
-    const want = try ranWith(memory, &circuit, paramsOf(null), as_a_card, 1);
+    const accuracy: core.Accuracy = .{};
+    const on_host = try ranWith(memory, &circuit, paramsOf(null), as_a_card, 1);
     windowed.card_on_host = std.math.maxInt(u32);
     defer windowed.card_on_host = null;
+    const on_card = try ranWith(memory, &circuit, paramsOf(null), as_a_card, 1);
     const report = try reported(memory, &circuit, paramsOf(null), as_a_card, 1, true);
     // The sources; six transistors a kind of row; two resistors and two capacitors a wire, two wires in the first row and three in the others.
     try testing.expectEqual(run.Sizes{ .whole = 2 + 54 + 4 * 26, .small = 2 + 12 + 4 * 5 }, report.folded.?);
     const got = try ranOf(report);
-    try testing.expectEqual(want.steps.accepted, got.steps.accepted);
-    try testing.expectEqual(want.steps.rejected, got.steps.rejected);
     const row = circuit.unknown_count + 1;
-    for (want.data, got.data, 0..) |a, b, at| {
-        if (at % row == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, 1e-5 * @max(@abs(a), 1));
+    for ([_]Ran{ on_host, on_card }) |want| {
+        try testing.expectEqual(want.steps.accepted, got.steps.accepted);
+        try testing.expectEqual(want.steps.rejected, got.steps.rejected);
+        for (want.data, got.data, 0..) |a, b, at| {
+            const unknown = at % row;
+            const absolute = if (unknown > circuit.nodeCount()) accuracy.abstol else accuracy.vntol;
+            if (unknown == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, accuracy.reltol * @max(@abs(a), @abs(b)) + absolute);
+        }
     }
+    if (!exec.capability(.cuda).available()) return;
+    const there = try ranOf(try reported(memory, &circuit, paramsOf(null), .{ .linear = .held_factor, .evaluate = .cuda }, 1, true));
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(there.data));
 }
 
 test "a card has the bytes of its kernels on the host" {
@@ -338,7 +347,7 @@ test "a step that is no number takes none of those before it along" {
     var params = paramsOf(null);
     params.published = .updated;
     const row = circuit.unknown_count + 1;
-    const want = (try reported(memory, &circuit, params, .{ .window = 1, .bypass = .none }, 1)).results[0].data;
+    const want = (try reported(memory, &circuit, params, .{ .window = 1, .bypass = .none }, 1, false)).results[0].data;
     const points = for (0..want.len / row) |point| {
         if (want[point * row] > 0.8e-9) break point;
     } else want.len / row;
@@ -346,7 +355,7 @@ test "a step that is no number takes none of those before it along" {
     for ([_]bool{ false, true }) |on_card| {
         windowed.card_on_host = if (on_card) std.math.maxInt(u32) else null;
         defer windowed.card_on_host = null;
-        try expectStruck(want[0 .. points * row], try reported(memory, &circuit, params, as_a_card, 1), row);
+        try expectStruck(want[0 .. points * row], try reported(memory, &circuit, params, as_a_card, 1, false), row);
     }
-    if (exec.capability(.cuda).available()) try expectStruck(want[0 .. points * row], try reported(memory, &circuit, params, .{ .linear = .held_factor, .evaluate = .cuda }, 1), row);
+    if (exec.capability(.cuda).available()) try expectStruck(want[0 .. points * row], try reported(memory, &circuit, params, .{ .linear = .held_factor, .evaluate = .cuda }, 1, false), row);
 }

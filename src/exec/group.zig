@@ -115,10 +115,10 @@ pub fn run(comptime K: type, groups: u32, args: K.Args) void {
 /// the result does not depend on their order. A NaN counts as infinite.
 /// The bits of numbers not below zero are ordered as the numbers are.
 /// Asserts a value not below zero.
-pub inline fn raise(cell: anytype, value: f64) void {
-    const held: f64 = if (value == value) value else std.math.inf(f64);
+pub inline fn raise(cell: anytype, value: @typeInfo(@TypeOf(cell)).pointer.child) void {
+    const held = if (value == value) value else std.math.inf(@TypeOf(value));
     // A look first: nearly no thread has the most, and an atomic is dear.
-    if (held > cell.*) _ = @atomicRmw(u64, @as(Bits(@TypeOf(cell)), @ptrCast(cell)), .Max, @bitCast(held), .monotonic);
+    if (held > cell.*) _ = @atomicRmw(@typeInfo(Bits(@TypeOf(cell))).pointer.child, @as(Bits(@TypeOf(cell)), @ptrCast(cell)), .Max, @bitCast(held), .monotonic);
 }
 
 /// Lowers `cell` to `value` if that is less; a NaN counts as zero. As `raise`.
@@ -129,8 +129,8 @@ pub inline fn lower(cell: anytype, value: f64) void {
 
 // ---- private ----
 
-/// The pointer `P` to an `f64` as one to its bits, in the same memory.
+/// The pointer `P` to an `f64` or an `f32` as one to its bits, in the same memory.
 fn Bits(comptime P: type) type {
-    assert(@typeInfo(P).pointer.child == f64);
-    return if (device.is_device) *addrspace(.global) u64 else *u64;
+    const Word = @Int(.unsigned, @bitSizeOf(@typeInfo(P).pointer.child));
+    return if (device.is_device) *addrspace(.global) Word else *Word;
 }
