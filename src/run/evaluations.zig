@@ -34,7 +34,7 @@ pub const Path = enum {
 /// The instances of each device kind of one circuit. Plain data, no allocation.
 pub const Evaluations = struct {
     instances: std.EnumArray(device.Kind, u64),
-    on_card: bool,
+    on_card: bool = false,
 
     /// Counts the instances of every device batch of `circuit`, which ran on a card where `on_card`.
     pub fn of(circuit: *const Circuit, on_card: bool) Evaluations {

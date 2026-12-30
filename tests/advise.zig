@@ -247,7 +247,7 @@ test "a card is no way to run unless pinned, and a pin a card cannot take is ref
     for (answer.options) |option| for (option.queries) |told| try testing.expectEqual(exec.Backend.cpu, told.plan.where.evaluate);
 
     session.overrides.evaluate = .cuda;
-    const refusal: run.Refusal = .{ .pin = .{ .field = .evaluate, .cause = error.PinNotApplicable } };
+    const refusal: run.Refusal = .{ .off_card = .matrix };
     const pinned = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
     try testing.expectEqual(refusal, pinned.refusal.?);
     var pool: exec.Pool = try .init(gpa, testing.io, 1);

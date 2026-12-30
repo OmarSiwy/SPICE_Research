@@ -127,7 +127,7 @@ pub fn measure(comptime Case: type, gpa: Allocator, io: std.Io, pools: Pools, ma
         .rates = ratesOf(&machine.host, &circuit),
         .plan = reference.plan,
         .outcome = reference.outcome,
-        .evaluations = .of(&circuit),
+        .evaluations = .of(&circuit, reference.plan.where.evaluate != .cpu),
         .unknowns = circuit.unknown_count,
         .workers = pools.all.workerCount(),
     };
