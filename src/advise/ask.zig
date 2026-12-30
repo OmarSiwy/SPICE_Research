@@ -165,6 +165,9 @@ pub const Answer = struct {
 /// A card is taken where its time is under this share of the host's: its bits are not the host's, and its price is the coarser.
 pub const card_under = 0.8;
 
+/// What more than one thread is charged beside its time.
+const threads_price = 1.05;
+
 /// What every option of one session shares.
 const Situation = struct {
     session: run.Session,
@@ -362,10 +365,10 @@ fn better(_: void, a: Option, b: Option) bool {
     return a.seconds.middle * priceOf(a) < b.seconds.middle * priceOf(b);
 }
 
-/// A second thread must earn its core: more than one costs a twentieth; and a card its other bits.
+/// A second thread must earn its core: more than one costs a twentieth. A card, whose host has all of them, must be under `card_under` of that.
 fn priceOf(option: Option) f64 {
-    if (option.onCard()) return 1 / @as(f64, card_under);
-    return if (option.threads > 1) 1.05 else 1;
+    if (option.onCard()) return threads_price / card_under;
+    return if (option.threads > 1) threads_price else 1;
 }
 
 /// The bytes a run of `option` holds, in doubles: per query two copies of its factor
@@ -384,4 +387,17 @@ fn bytesOf(option: *const Option) u64 {
         doubles += matrices + 30 * unknowns + staged + 2 * parts * points * (unknowns + 1);
     }
     return @intFromFloat(doubles * @sizeOf(f64));
+}
+
+// ---- tests ----
+
+test better {
+    // Oracle: DECISIONS CH1. A card goes first under 0.8 of the host's time and not over it, also where the host has more than one thread and pays for them.
+    var host: Option = .{ .pins = .{}, .threads = 4, .queries = &.{}, .seconds = .exactly(1), .standing = .runs, .published = null };
+    for ([_]f64{ 0.79, 0.81 }) |told| {
+        const card: Option = .{ .pins = .{ .evaluate = .cuda }, .threads = 4, .queries = &.{}, .seconds = .exactly(told), .standing = .runs, .published = null };
+        try std.testing.expectEqual(told < card_under, better({}, card, host));
+    }
+    host.threads = 1;
+    try std.testing.expect(!better({}, .{ .pins = .{ .evaluate = .cuda }, .threads = 4, .queries = &.{}, .seconds = .exactly(0.85), .standing = .runs, .published = null }, host));
 }
