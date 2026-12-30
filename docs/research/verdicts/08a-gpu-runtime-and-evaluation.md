@@ -43,6 +43,10 @@ Topic: [08-gpu](../08-gpu.md). Two costs changed under these ideas after they we
 
 **Evidence.** [core gpu: 4. First card placement](../../../research/gpu/REPORT.md#4-first-card-placement), [core gpu: 7. What remains](../../../research/gpu/REPORT.md#7-what-remains), [PLAN: Step 5. Close the gaps to the original architect](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan), [r4 gpu: T8. Device-evaluation stand-in (24 stages; see t](../sources/r4/gpu/REPORT.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios)
 
+### card-auto Card or processor, by the time told: TAKEN
+
+**2026-12-30.** The owner: by default, by the hardware there, and the user told how long. Six prices are read off the card once; two of them are shares of what the host is told for the same work, for its rows know every model and its price of a held solve knows entries and unknowns. A price an entry, the first form, spread five times over eighteen circuits; the share spreads 0.13 to 0.21 on fourteen of them. The line of 0.8 was given, and the runs bear it out: at 0.9 one circuit of 62 would have cost 6.8 times. Every wrong choice kept the processor. What nothing foretells is how many directions a solve takes the card: circuits on a resistive rail and a PLL take it 7 to 12 times the processor's time (DECISIONS CH1; `research/campaign/card/choice/KILL.md`).
+
 ### CORE-46 Production models on a card: TAKEN (one model measured on two cards)
 
 **2026-12-30.** In, for FinFETs: 14 kernels have an image, four of BSIM4 and ten of BSIM-CMG, in a build that has it. A word in `build/shapes.zig` was not enough, as the entry below says: the card bounded a step by BSIM4's own rule. On an RTX 3070 0.78 of four cores' time on a layout, 1.9 to 3.5 times on chains, whose transistors mostly sleep on the host (DECISIONS TW13).

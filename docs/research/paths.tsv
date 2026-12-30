@@ -600,6 +600,7 @@ band-krylov	closed, measured: its line missed on two of six kinds; nothing for c
 bare-clock	taken, built: a measurement, not a speed	does not apply: a run on a card takes seconds
 fs-margin	closed, measured: 0.964 of the work on 15 circuits that refuse, 0.90 asked; the error over 1.02 somewhere at every setting	closed with it: the same steps, and a refused step is a round in both
 run-beside	taken, bound counted: 5 to 6.5x fewer instructions a run at rest, a slope 3% of its run	nothing by itself: what it saves is the host's; its lanes are run-card's
+card-auto	taken: the processor is one side of the choice, its held solve priced for several threads	taken: a gaming card is seldom picked; an H100 has not been tried
 run-card	run-beside and run-lanes on cores are its rival	open, priced: 3 to 6x on an H100, a loss on an RTX 3070
 run-handed	closed, measured: 0.87 to 0.97 where 0.90 on two of four was asked	does not apply: a card takes all runs of a launch at once
 run-lanes	open: 2.9x by a stand-in, in time only	run-card

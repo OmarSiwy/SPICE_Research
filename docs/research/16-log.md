@@ -8,6 +8,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 | What | Result | Where |
 |---|---|---|
 | in: FinFETs on a card | the loop's steps on chains, a latch, a memory and a layout; on an RTX 3070 the layout 0.78 of four cores' time, chains 1.9 to 3.5 times, for nine transistors in ten sleep there and the host skips them | TW13, CORE-46; `research/campaign/card/core/README.md`, section 13 |
+| in: the program picks card or processor by the time told | 20 of 20 unseen right, 55 of 62 in all; a gaming card seldom wins; on a resistive rail it takes 7 to 12 times the processor's time and is told under one | CH1, card-auto |
 | in: Newton held near a guess in a window, host's and card's, where a device has no limiter | half of the sources' range an iteration; 0.3, 1 and none tried on the card's rounds: 44, 28 and 190 rounds for 30. BSIM4 has no bound and its bytes | TW13, ES-DV |
 | fault, mended: one step that is no number made a card publish every step of its window unsolved | a source that strikes with 1e200 V after 0.8 ns: 1.9 V off before the strike, and `complete`; now lost alone, on the RTX 3070 too. Four real circuits: the same bytes, the same time | TW12 |
 | in: a circuit with equal parts folds where a card is asked for too | the refusal was for want of a test. On the RTX 3070 nine rows of inverters behind wires, folded, take the whole circuit's steps and stand inside Newton's tolerance of it | FO1, rep-fold; `tests/card_window.zig` |
