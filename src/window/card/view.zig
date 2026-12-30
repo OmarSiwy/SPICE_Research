@@ -11,6 +11,7 @@
 //! Contents:
 //! - `pub const lanes_max`, `basis_max`, `parts`, `slots_max`, `piece_lanes`, `group_pieces`, `group_rows`: the sizes the kernels are written for.
 //! - `pub const none`: no row, no entry.
+//! - `pub fn groupsOf(rows: usize, threads: usize) u32`: the groups of a launch.
 //! - `pub const Round`, `Piece`, `Product`, `Term`, `View`, `Call`: `extern struct`s, what a launch reads.
 
 const std = @import("std");
@@ -156,3 +157,8 @@ pub const View = extern struct {
 
 /// What every kernel takes: the view, and numbers of its own: a direction or a count, a stage, a held inverse and its first group.
 pub const Call = extern struct { view: View, index: u32 = 0, stage: u32 = 0, held: u32 = 0, first: u32 = 0 };
+
+/// Groups for `rows` rows of `threads` threads each.
+pub fn groupsOf(rows: usize, threads: usize) u32 {
+    return @intCast(@divCeil(rows * threads, exec.group.size));
+}

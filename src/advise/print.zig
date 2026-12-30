@@ -152,7 +152,7 @@ pub fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) 
             .state => |kind| try writer.print("{t} keeps something from one step to the next, and a card takes many steps at once", .{kind}),
             .charge => |kind| try writer.print("{t} holds a charge by constants, which the host beside a card does not evaluate", .{kind}),
         },
-        .card => |room| if (room.asked == 0) try writer.writeAll("the card did not run it") else try writer.print("it asked the card for {d:.2} GB or more, and {d:.2} GB were free", .{ @as(f64, @floatFromInt(room.asked)) * 1e-9, @as(f64, @floatFromInt(room.free)) * 1e-9 }),
+        .card => |room| try writer.print("the card {f}", .{room}),
         .out_of_memory => try writer.writeAll("memory ran out while planning it"),
     }
 }
