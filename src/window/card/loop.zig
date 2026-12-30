@@ -250,7 +250,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
                 assert(turn.weights.before == 0);
                 const h = [3]f64{ turn.attempt.step, turn.attempt.taken, turn.attempt.taken_before };
                 for ([6]f64{ h[0], h[1], h[2], h[0] + h[1], h[1] + h[2], h[0] + h[1] + h[2] }, 0..) |over, q| round.per[q][k] = 1 / over;
-                round.moves[k] = @intFromBool(step.moves);
+                round.moves[k] = if (step.moves) 1 else if (k > 0) 2 else 0;
                 round.weights[k] = step.weights;
                 round.held[k] = try loop.inverses.of(loop.window, loop.team, turn.weights.current);
                 lane.sourcesAt(loop.window.context, turn.attempt.target);

@@ -52,8 +52,8 @@ pub const Round = extern struct {
     per: [6][lanes_max]f64,
     /// The solution in the basis.
     solution: [basis_max]f64,
-    /// Whether a step's iterate moves, and the weight of each slot in it; the last published slot; the band a guess
-    /// is held to, but for the first step's, which starts as ngspice starts it.
+    /// Whether a step's iterate moves (1), goes on behind the first (2) or is the first's own (0), and the weight of each slot in it; the last published slot; the
+    /// band a guess is held to, but for the first step's, which starts as ngspice starts it.
     moves: [lanes_max]u32,
     weights: [lanes_max][slots_max]f64,
     settled: u32,

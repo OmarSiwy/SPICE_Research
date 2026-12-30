@@ -310,13 +310,16 @@ pub const Place = group.Kernel("window_place", Call, void, Pools, group.size, .{
         const into = &view.x[cell.row * view.slots + round.slot[cell.lane]];
         if (cell.row >= view.unknowns) {
             into.* = view.source_x[(cell.row - view.unknowns) * view.lanes + cell.lane];
-        } else if (round.moves[cell.lane] == 1) {
+        } else if (round.moves[cell.lane] > 0) {
             const x = &pools[at.thread / lanes_max];
             var sum: f64 = 0;
             // A plane of no weight counts for nothing whatever it holds: a step that was lost leaves no numbers there.
             for (0..view.slots) |slot| sum += if (round.weights[cell.lane][slot] == 0) 0 else round.weights[cell.lane][slot] * x[slot];
             const settled = x[round.settled];
-            into.* = if (cell.lane == 0) sum else @min(@max(sum, @min(round.band[0], settled)), @max(round.band[1], settled));
+            // A step that goes on from its own iterate may pass the band, as a node between two transistors does, by no more than its width: a transistor
+            // without a limiter runs away there, and Newton with it.
+            const past = if (round.moves[cell.lane] == 2) round.band[1] - round.band[0] else 0;
+            into.* = if (cell.lane == 0) sum else @min(@max(sum, @min(round.band[0] - past, settled)), @max(round.band[1] + past, settled));
         }
     }
 }.store });
