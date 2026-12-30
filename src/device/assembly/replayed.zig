@@ -54,9 +54,10 @@ pub const Kept = struct {
     first_record: []usize,
     record_len: []u32,
     /// The iterate of the last `linearize`, a plane of the unknowns: every element's previous point but where a limiter moved it from there. Then it is in
-    /// `Stage.limited` and the element has its bit in `moved[1]`; `moved[0]` are those that this one moves.
+    /// `Stage.limited` and the element has its bit in `moved[1]`; `moved[0]` are those that this one moves, and `any_moved` whether the last one did.
     last: []f64,
     moved: [2][]u64,
+    any_moved: bool,
     /// The blocks of all replaying batches, in batch order, and the elements each found awake in the last `linearize`, a number a lane.
     blocks: []Block,
     found: []u32,

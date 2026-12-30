@@ -378,7 +378,7 @@ const Task = struct {
                 pointers[n + at][first..][0..4].* = inner.gathered(before, &four);
             }
         }
-        for (elements.at, 0..) |element, k| if (kept.moved[1][(task.first + element) / 64] >> @intCast((task.first + element) % 64) & 1 != 0) {
+        if (kept.any_moved) for (elements.at, 0..) |element, k| if (kept.moved[1][(task.first + element) / 64] >> @intCast((task.first + element) % 64) & 1 != 0) {
             for (0..n) |at| pointers[n + at][k] = task.unknown(stage.limited, at)[element];
         };
         for (0..record.field_count) |field| elements.take(pointers[2 * n + field], stage.field(task.offsets, @intCast(field)));
@@ -404,16 +404,12 @@ const Task = struct {
             first = end;
         }
         if (task.closed()) |transistors| transistors.keep(reads == .blocks, elements.at, pointers[0..n], pointers[n..][0..n], pointers[outputs..]) else task.keep(reads, elements, made);
-        const stays = for (pointers[0..n], pointers[n..][0..n]) |iterate, point| {
-            if (!std.mem.eql(u8, std.mem.sliceAsBytes(iterate[0..elements.at.len]), std.mem.sliceAsBytes(point[0..elements.at.len]))) break false;
-        } else true;
-        if (!stays) {
+        if (kernel.moved.mark(.{ .lanes = stage.moved_lanes, .elements = elements.at, .unknown_count = n }, @ptrCast(pointers.ptr), @ptrCast(pointers[n..].ptr), 0, elements.at.len)) {
             for (0..n) |at| elements.give(task.unknown(stage.limited, at), pointers[n + at]);
             for (elements.at) |element| _ = @atomicRmw(u64, &kept.moved[0][(task.first + element) / 64], .Or, @as(u64, 1) << @intCast((task.first + element) % 64), .monotonic);
         }
         // Not told, one closed over its inner nodes is closed again by the assembly (`inner.close`), at the iterate.
         if (reads == .partials and task.shape.node_count > 0) for (0..n) |at| elements.give(task.unknown(stage.unknowns, at), pointers[at]);
-        kernel.moved.mark(.{ .lanes = stage.moved_lanes, .elements = elements.at, .unknown_count = n }, @ptrCast(pointers.ptr), @ptrCast(pointers[n..].ptr), 0, elements.at.len);
     }
 
     /// Makes the columns of `made` those that a library's calls read the iterate and the points from and write the outputs, from
@@ -488,6 +484,7 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
     const pass: Pass = .{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width, .told = told, .reforms = reforms };
     std.mem.swap([]u64, &kept.moved[0], &kept.moved[1]);
     @memset(kept.moved[0], 0);
+    kept.any_moved = !std.mem.allEqual(u64, kept.moved[1], 0);
     pool.run(@intCast(kept.blocks.len), &pass, Pass.look);
     pool.run(kept.collect(), &pass, Pass.evaluate);
     exec.copy(pool, x, kept.last);

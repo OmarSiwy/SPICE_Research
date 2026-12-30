@@ -428,7 +428,7 @@ fn walkedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, lim
             at.* = stage.unknowns[first..].ptr;
             evaluated.* = stage.limited[first..].ptr;
         }
-        kernel.moved.mark(.{ .lanes = limited, .unknown_count = record.unknown_count }, &iterate, &point, 0, count);
+        _ = kernel.moved.mark(.{ .lanes = limited, .unknown_count = record.unknown_count }, &iterate, &point, 0, count);
     }
 }
 
