@@ -275,7 +275,7 @@ test "a card is taken where it is told to be a fifth quicker, and the host runs 
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
     const want = try run.run(gpa, arena.allocator(), testing.io, &pool, null, session);
-    for ([_]f64{ 0, 3e16 }) |price| {
+    for ([_]f64{ 3e16, 0 }) |price| {
         calibration.card = .{ .name = "fixture", .backend = .hip, .start = 0, .run = 0, .made = 0, .round_least = price, .entry = 0, .evaluation = 0 };
         const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
         try testing.expectEqual(null, answer.off_card);
