@@ -544,3 +544,27 @@ The down product still takes 413 us where the one up takes 275. The H100 has not
 - **In `Sites` a step before this one is read where the threads share it**, for the plane is being written by the thread beside.
 - **Four doublings, for 16 threads a chain.** Another `lanes_max` leaves the sums on the other side.
 - **After any change:** `tests/card_oracle.zig` and `tests/card_window.zig` on a real card and on the host's kernels, then `layout_rw` in turns, old and new in one program: the bytes say nothing about the time.
+
+## 13. FinFETs, folded circuits, devices without an image: the line (30 December 2026, before any run on a card)
+
+What is new: thirteen more images (three of BSIM4, ten of BSIM-CMG), a circuit folded by its equal parts, and the host evaluating what has no image (DECISIONS TW13). Everything goes through the loop of section 9. The runs are
+`research/campaign/card/clocks.py`, the same on this desk and on a rented card. It goes in if:
+
+1. **Answers.** On its eleven decks every step of the host's window of 12, taken and rejected, every watched unknown within 1e-5 of it, the same bytes from two processes, `layout_rw` its own word; every image the library's bits on 37 random transistors at six steps (`zig build oracle`).
+2. **Nobody pays.** The five BSIM4 decks that ran before keep their bytes and at most 1.01 of d73698ca's time on the RTX 3070, in turns; a process's first run no longer than before, though the program holds more images.
+3. **The build.** The three images in a default build at most 30 s of one core, once, and 0.8 MB.
+4. **The host's part.** `logic_10k` with one diode for each hundred transistors at most 1.05 of its time without them on the RTX 3070.
+
+**What should come out** (estimates; the card over the host's best at the same cores):
+
+| | RTX 3070, 4 cores | 8 cores | H100 |
+|---|---|---|---|
+| layouts of 4,300 to 4,600 BSIM4 transistors | 0.8 to 1.0 | 1.0 to 1.2 | 0.4 |
+| logic and memory of 10,000 | 1.3 to 1.6 | over 1.5 | 0.8 to 1.0 |
+| 4,000 FinFETs in chains, nine in ten asleep | over 2 | over 2 | about 1 |
+| 40,000 of them | about 2 | over 2 | under 0.5 |
+| the layout of 4,343 as FinFETs | 1.0 to 1.2 | over 1.2 | 0.4 |
+| `layout_rw` | 0.35 | 0.5 | 0.2 |
+
+An RTX 3070 evaluates a BSIM4 transistor in 17 ns (measured) and should take some 40 for BSIM-CMG, by its operations; a core of this desk some 285. **No clause asks that a FinFET circuit win on the RTX 3070:** where it loses the guide says so, and nothing picks a card unasked.
+
