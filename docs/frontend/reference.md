@@ -73,6 +73,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.sens v(out)\|v(a,b)\|i(source)` | an output between two nodes in `.tf`, `.noise`, `.pz`, `.pnoise`, `.hbnoise` and `.trannoise` too |
 | `.pz` | the circuit's poles |
 | `.pz in+ in- out 0 vol pol\|zer\|pz`, `.pz v(out) source` | of a transfer from a voltage source |
+| `nearest=<n>` at the end of any of them | the `n` poles and `n` zeros nearest to zero, all without it |
 | `.sp dec\|oct\|lin points from to` | sources with `portnum`, 1 and up |
 | `.four frequency v(a) v(a,b) i(v1) [harmonics]` | the last period of the `.tran` above it |
 | `.fft v(a) [np=1024] [start=] [stop=] [window=rect] [alfa=3] [format=norm\|unorm] [freq=]` | |

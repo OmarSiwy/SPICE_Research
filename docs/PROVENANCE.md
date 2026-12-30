@@ -319,3 +319,4 @@ A smaller circuit out of a circuit (branch `build-reduced`).
 | `src/run/symmetry.zig` | this repository's `research/repeats/refine.c` and `quotient.py`; Paige and Tarjan, SIAM J. Comput. 16(6), 1987 (the work list); Tognazzi, Tribastone, Tschaikowski and Vandin 2018 (differential equivalence) | rewritten on the circuit's own columns; the rounds before it and the rule for loops are new |
 | `src/run/folded.zig` | this repository's `research/repeats/folded.py` | written here |
 | `src/operating_point/unwired.zig` | this repository's `research/near/contract.py` and `start.patch` | written here on `core.quotient` |
+| `src/solver/linear/sparse_eigen.zig`, `sparse_eigen/` | this repository's `research/poles/windows.py` | rewritten |

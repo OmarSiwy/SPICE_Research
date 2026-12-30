@@ -53,8 +53,17 @@ const long = 2_000_000;
 const short = 10_000;
 /// Up to so many devices others would wait for each other longer than they work, however long the run.
 const handful = 30;
-/// The most columns printed of a plot of one point.
+/// The most columns printed of a plot of one point; of more poles and zeros the nearest to the origin are.
 const printed_max = 400;
+const nearest_printed = 40;
+/// Up to so many unknowns a `.pz` is solved dense, over it by windows, each of which a thread takes.
+const large_pencil = 200;
+/// What every pole and zero costs at most: seconds times the threads' root over the square of the unknowns, and the seconds from which it
+/// is told. By research/poles nothing measured took more, up to `pencil_measured` unknowns and with four threads, which is as far as
+/// they pay there; a line of 10,000 takes a tenth of it, equal cells a hundredth (29 December 2026).
+const pole_price = 2e-6;
+const poles_told_from = 10;
+const pencil_measured = 17_788;
 
 /// What the command line asks.
 const Arguments = struct {
@@ -124,6 +133,11 @@ fn parse(words: []const [:0]const u8) ?Arguments {
         } else return null;
     }
     return if (arguments.deck.len == 0) null else arguments;
+}
+
+/// Whether the complex column `x` of `data` is smaller than `y`.
+fn nearerZero(data: []const f64, x: usize, y: usize) bool {
+    return std.math.hypot(data[2 * x], data[2 * x + 1]) < std.math.hypot(data[2 * y], data[2 * y + 1]);
 }
 
 fn plural(count: usize) []const u8 {
@@ -200,8 +214,10 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             var transistors: u64 = 0;
             for (circuit.batches) |batch| transistors += batch.instance_count;
             // As many as the engine wakes, whose own rule it is; where nobody follows the caller four of a small circuit, for free ones beat eight (DECISIONS KR8).
-            // Noise followed through a transient has work for them in the smallest: a solve a source at every point.
-            if (job.session.parameters.tnoise.len > 0 or work >= short and transistors > handful) alone = @min(exec.coresAllowed(io), plan.transientWorkers(if (exec.nearHere(io)) |near| near.cores else 4, transistors));
+            // Noise followed through a transient has work for them in the smallest: a solve a source at every point. So has a large `.pz`: sixteen windows
+            // a round, 30 ms on one and 12 on four at 201 unknowns, 14.6 and 4.5 s at 10,000.
+            const has_windows = job.session.parameters.pz.len > 0 and circuit.unknown_count > large_pencil;
+            if (has_windows or job.session.parameters.tnoise.len > 0 or work >= short and transistors > handful) alone = @min(exec.coresAllowed(io), plan.transientWorkers(if (exec.nearHere(io)) |near| near.cores else 4, transistors));
             // Steps and runs go side by side: a core each, and never fewer than one run is given.
             threads = if (groups > 1) @max(alone, @min(exec.coresAllowed(io), groups)) else alone;
             if (groups > 1 and threads > 1) try writer.print("up to {d} runs at a time\n", .{@min(threads, groups)});
@@ -221,6 +237,15 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                 };
             }
         }
+        for (job.session.parameters.pz) |asked| if (asked.nearest == null) {
+            const unknowns: f64 = @floatFromInt(circuit.unknown_count);
+            const most: advise.Duration = .{ .seconds = pole_price * unknowns * unknowns / @sqrt(@as(f64, @floatFromInt(@min(alone, 4)))) };
+            if (most.seconds < poles_told_from) break;
+            const before, const behind = if (circuit.unknown_count > pencil_measured) .{ "take some", " or more" } else .{ "may take up to", "" };
+            try writer.print("every pole and zero of {d} unknowns {s} {f}{s}{s} on {d} thread{s}; 'nearest=40' on the .pz card gives the 40 nearest to zero at once\n", .{ circuit.unknown_count, before, most, behind, if (passes.len > 1) " a run" else "", alone, plural(alone) });
+            try writer.flush();
+            break;
+        };
     }
     var pool: exec.Pool = try .init(gpa, io, threads);
     defer pool.deinit(gpa);
@@ -247,8 +272,22 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             }
             try writer.writeByte('\n');
         }
-        if (result.npoints != 1 or result.varnames.len > printed_max) continue;
-        for (result.varnames, 0..) |name, at| {
+        if (result.npoints != 1) continue;
+        const columns = try arena.alloc(usize, result.varnames.len);
+        for (columns, 0..) |*column, at| column.* = at;
+        var printed = columns;
+        if (columns.len > printed_max) {
+            printed = columns[0..0];
+            try writer.print("  {d} values, which out=<file> writes", .{columns.len});
+            if (std.mem.startsWith(u8, result.plotname, "Pole-Zero Analysis")) {
+                std.mem.sort(usize, columns, result.data, nearerZero);
+                printed = columns[0..nearest_printed];
+                try writer.print("; the {d} nearest to zero:", .{nearest_printed});
+            }
+            try writer.writeByte('\n');
+        }
+        for (printed) |at| {
+            const name = result.varnames[at];
             if (result.is_complex) {
                 try writer.print("  {s:<24} {e:.6} {e:.6}j\n", .{ name, result.data[2 * at], result.data[2 * at + 1] });
             } else try writer.print("  {s:<24} {e:.6}\n", .{ name, result.data[at] });

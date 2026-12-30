@@ -79,15 +79,15 @@
    "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the runs of a deck stand on the first one's tables (KR14), a period's transforms from packed tables (P16), the same answers, by batch-114; all frequencies about a period share what their solves find (P19): the answers within 2.2e-12 of the largest, by batch-117; the passes of a step cost this deck 1.1% (SC25), which takes 0.5 to 13% off fifty others, by batch-123; the check of a balance foretells its steps (P22 to P24), by batch-125"
   },
   "typed.poles": {
-   "instructions": 75471622,
-   "memory": 17.9140625,
-   "faults": 2468,
+   "instructions": 515471130,
+   "memory": 17.390625,
+   "faults": 2365,
    "counts": {
-    "prints": "1554472b6f4b",
+    "prints": "e778a589f471",
     "exit": 0
    },
-   "answers": "6a5c5ed9fd01",
-   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "answers": "cb0d69c4ca8f",
+   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; every pole and zero is found and counted, where the 40 nearest were, so the answers are more (PZ1), by batch-127"
   },
   "typed.instants": {
    "instructions": 3503910993,
@@ -123,26 +123,26 @@
    "expected": "by the cleanup's first merge (c8a36f95); a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
   },
   "typed.coils": {
-   "instructions": 65708923,
-   "memory": 17.84765625,
-   "faults": 3744,
+   "instructions": 65534665,
+   "memory": 17.5,
+   "faults": 3686,
    "counts": {
-    "prints": "7ea18c1b17c0",
+    "prints": "ccc8d500a429",
     "exit": 0
    },
    "answers": "1af311bc6a53",
-   "expected": "the columns are named without a walk through all names, by names-linear (9d88913e); by the cleanup's first merge (c8a36f95); the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "the columns are named without a walk through all names, by names-linear (9d88913e); by the cleanup's first merge (c8a36f95); the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a table that is not printed says how many values there are; the answers are the same (PZ1), by batch-127"
   },
   "typed.vias": {
-   "instructions": 48410746,
-   "memory": 17.171875,
-   "faults": 3568,
+   "instructions": 48318130,
+   "memory": 17.7890625,
+   "faults": 3581,
    "counts": {
-    "prints": "3e4233ea6f6d",
+    "prints": "e167739d29ba",
     "exit": 0
    },
    "answers": "39bf3bb398b1",
-   "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a table that is not printed says how many values there are; the answers are the same (PZ1), by batch-127"
   },
   "typed.switches": {
    "instructions": 3284543847,
@@ -266,15 +266,15 @@
    "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the loops of a direction behind a held factor in lanes (HF18), by batch-125"
   },
   "typed.grid_1m.op": {
-   "instructions": 63377227995,
-   "memory": 4052.328125,
-   "faults": 1038566,
+   "instructions": 63257014230,
+   "memory": 4060.88671875,
+   "faults": 1040169,
    "counts": {
-    "prints": "8db130a57c2a",
+    "prints": "7c1732ead65e",
     "exit": 0
    },
    "answers": "ce1f868db07b",
-   "expected": "no forecast is told before an operating point (KR12); the answers are the same, the counts are of one line less printed, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "no forecast is told before an operating point (KR12); the answers are the same, the counts are of one line less printed, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a table that is not printed says how many values there are; the answers are the same (PZ1), by batch-127"
   },
   "typed.opamp_two_stage.op": {
    "instructions": 1061938,
@@ -1637,15 +1637,15 @@
    "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "typed.saved": {
-   "instructions": 54711630,
-   "memory": 17.65625,
-   "faults": 3289,
+   "instructions": 54774329,
+   "memory": 17.37109375,
+   "faults": 3223,
    "counts": {
-    "prints": "5aa933a6a0bd",
+    "prints": "26a51363f721",
     "exit": 0
    },
    "answers": "a80787a3aee0",
-   "expected": "by the cleanup's first merge (c8a36f95); half a per cent more instructions beside the optimize call, answers the same, the cause not looked for, by batch-112; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "by the cleanup's first merge (c8a36f95); half a per cent more instructions beside the optimize call, answers the same, the cause not looked for, by batch-112; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a table that is not printed says how many values there are; the answers are the same (PZ1), by batch-127"
   },
   "mesh_sweep_cube": {
    "instructions": 435902535,
