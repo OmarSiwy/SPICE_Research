@@ -1,0 +1,373 @@
+diff --git a/src/operating_point/root.zig b/src/operating_point/root.zig
+index b2df1aef..91084d7f 100644
+--- a/src/operating_point/root.zig
++++ b/src/operating_point/root.zig
+@@ -243,6 +243,7 @@ pub fn Batch(comptime T: type) type {
+             errdefer state.deinit(gpa);
+             var climbs: continuation.Options = .of(context.accuracy);
+             for (context.circuit.batches) |given| climbs.device_gmin = climbs.device_gmin or device.productionOf(device.kindOf(given)) != null;
++            for (context.circuit.batches) |given| climbs.bounds = climbs.bounds or (!device.layoutOf(device.kindOf(given)).limits and device.gated(given));
+             var ladder: continuation.Ladder = try .init(gpa, lane_count, context.system.unknown_count, climbs);
+             errdefer ladder.deinit(gpa);
+             const system = context.system;
+@@ -399,6 +400,7 @@ pub fn Batch(comptime T: type) type {
+             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
+ 
+             const converged = probe.begin(site.io, site.ledger);
++            newton.bound(batch.ladder.bounded, batch.volts, batch.step, context.system.voltage);
+             const iterating: u64 = std.mem.countScalar(newton.Verdict, batch.state.verdicts, .active);
+             assembly.limitedLanes(context.circuit, context.layout, &batch.stage, batch.state.limited);
+             if (batch.ladder.isLast(0)) try batch.acceptRounding(gpa, context);
+diff --git a/src/solver/nonlinear/continuation.zig b/src/solver/nonlinear/continuation.zig
+index a9d8bff7..b796541b 100644
+--- a/src/solver/nonlinear/continuation.zig
++++ b/src/solver/nonlinear/continuation.zig
+@@ -3,7 +3,9 @@
+ //! runs (its diagonal gmin, its share of the sources, whether it holds its
+ //! nodesets, its iteration limit and where its iterate starts), or its
+ //! final verdict, out. As ngspice's `CKTop` climbs it: plain Newton, its
+-//! nodesets held until it first passes and then released; then gmin
++//! nodesets held until it first passes and then released; where a transistor's
++//! model has no limiter, that once more from zero, the steps of the voltages
++//! bounded (not ngspice's, docs/DECISIONS.md C22); then gmin
+ //! stepping (`gminsteps` 1: ngspice's dynamic gmin, its factor grown on an
+ //! easy rung, shrunk on a hard one, and its fourth root taken on a failed
+ //! one, which restarts from the last converged rung; more than 1: the fixed
+@@ -32,7 +34,7 @@
+ //! nodesets force one more iteration), read at ngspice 45.2; ESpice `main`
+ //! `src/analysis/dc/op_ladder.zig` and `src/solver/converger.zig` at
+ //! 9578555 (a held solve, the restart point of both stepping rungs)
+-//! (docs/PROVENANCE.md); docs/DECISIONS.md C1 to C11.
++//! (docs/PROVENANCE.md); docs/DECISIONS.md C1 to C11, C22.
+ //!
+ //! Contents:
+ //! - `pub const Rung`, from `rungs.zig` with the next two: plain Newton, gmin stepping, the devices' own, source stepping, a transient.
+@@ -99,6 +101,10 @@ pub const Ladder = struct {
+     good: []f64,
+     /// Rungs taken on a fixed ladder, or on the sources-off decades.
+     rungs: []u32,
++    /// Whether each lane has nodesets, held in its first solve.
++    given: []bool,
++    /// Whether each lane is on plain Newton for the second time, the steps of its voltages bounded. The caller bounds them.
++    bounded: []bool,
+     /// Whether `advance` replaced each lane's iterate: a restart from zero
+     /// or from the last converged rung.
+     moved: []bool,
+@@ -122,7 +128,7 @@ pub const Ladder = struct {
+         errdefer gpa.free(phases);
+         const floats = try gpa.alloc(f64, (5 + @as(usize, unknown_count)) * lane_count);
+         errdefer gpa.free(floats);
+-        const flags = try gpa.alloc(bool, 2 * @as(usize, lane_count));
++        const flags = try gpa.alloc(bool, 4 * @as(usize, lane_count));
+         errdefer gpa.free(flags);
+         const taken = try gpa.alloc(u32, lane_count);
+         errdefer gpa.free(taken);
+@@ -145,7 +151,9 @@ pub const Ladder = struct {
+             .device_gmin = floats[4 * lanes ..][0..lanes],
+             .saved = floats[5 * lanes ..],
+             .held = flags[0..lanes],
+-            .moved = flags[lanes..],
++            .moved = flags[lanes..][0..lanes],
++            .given = flags[2 * lanes ..][0..lanes],
++            .bounded = flags[3 * lanes ..],
+             .rungs = taken,
+             .records = records,
+             .loading_lanes = 0,
+@@ -174,6 +182,7 @@ pub const Ladder = struct {
+         assert(!ladder.held[lane]);
+         ladder.phases[lane] = .held;
+         ladder.held[lane] = true;
++        ladder.given[lane] = true;
+         ladder.loading_lanes += 1;
+     }
+ 
+@@ -214,6 +223,7 @@ pub const Ladder = struct {
+         assert(ladder.phases[lane] == .converged);
+         assert(!ladder.loads(lane));
+         ladder.phases[lane] = .warm;
++        ladder.given[lane] = false;
+         ladder.records[lane] = .{};
+         return ladder.options.itl2;
+     }
+@@ -230,6 +240,7 @@ pub const Ladder = struct {
+         ladder.step[lane] = 0;
+         ladder.good[lane] = 0;
+         ladder.rungs[lane] = 0;
++        ladder.given[lane] = false;
+         ladder.records[lane] = .{};
+         return ladder.options.itl1;
+     }
+@@ -308,7 +319,7 @@ pub const Ladder = struct {
+     /// begins as the first solve of a session does, junctions included. The
+     /// ladder's own rungs from zero do not.
+     pub fn startsCold(ladder: Ladder, lane: usize) bool {
+-        return ladder.moved[lane] and ladder.phases[lane] == .cold;
++        return ladder.moved[lane] and (ladder.phases[lane] == .cold or ladder.phases[lane] == .held);
+     }
+ 
+     /// Whether `lane` is on a solve of the circuit as it is, whose point
+@@ -376,9 +387,9 @@ pub const Ladder = struct {
+         const limit = switch (ladder.phases[lane]) {
+             // Released nodesets: the hold's iterations came out of the same `itl1`.
+             .plain => ladder.options.itl1 - state.iterations[lane],
+-            .gmin_final, .device_gmin_final, .cold => ladder.options.itl1,
++            .gmin_final, .device_gmin_final, .cold, .held => ladder.options.itl1,
+             .warm, .gmin_dynamic, .gmin_fixed, .device_gmin, .source_zero, .source_zero_gmin, .source_dynamic, .source_fixed => ladder.options.itl2,
+-            .held, .settled, .last, .waiting, .converged, .failed => unreachable,
++            .settled, .last, .waiting, .converged, .failed => unreachable,
+         };
+         assert(limit >= 1);
+         return limit;
+@@ -399,9 +410,9 @@ pub const Ladder = struct {
+                     ladder.phases[lane] = .plain;
+                     return .keep;
+                 }
+-                return ladder.startGmin(lane);
++                return ladder.again(lane);
+             },
+-            .plain, .cold => return if (converged) ladder.finish(lane, .plain) else if (ladder.records[lane].adrift) ladder.finish(lane, null) else ladder.startGmin(lane),
++            .plain, .cold => return if (converged) ladder.finish(lane, .plain) else if (ladder.records[lane].adrift) ladder.finish(lane, null) else ladder.again(lane),
+             .warm => {
+                 if (converged) return ladder.finish(lane, .plain);
+                 ladder.phases[lane] = .cold;
+@@ -514,6 +525,16 @@ pub const Ladder = struct {
+         return start;
+     }
+ 
++    /// Plain Newton did not settle: once more from zero, bounded and its nodesets held again, where the options have
++    /// that; then gmin stepping, whose rungs take their steps whole.
++    fn again(ladder: *Ladder, lane: usize) Start {
++        ladder.bounded[lane] = ladder.options.bounds and !ladder.bounded[lane];
++        if (!ladder.bounded[lane]) return ladder.startGmin(lane);
++        ladder.phases[lane] = if (ladder.given[lane]) .held else .cold;
++        ladder.held[lane] = ladder.given[lane];
++        return .zero;
++    }
++
+     /// Gmin stepping as `gminsteps` chooses, or source stepping when it is 0.
+     fn startGmin(ladder: *Ladder, lane: usize) Start {
+         const options = ladder.options;
+@@ -595,6 +616,7 @@ pub const Ladder = struct {
+         ladder.diagonal[lane] = 0;
+         ladder.scale[lane] = 1;
+         ladder.held[lane] = false;
++        ladder.bounded[lane] = false;
+         return .finish;
+     }
+ 
+@@ -910,11 +932,49 @@ test "a lane holds its nodesets until it first passes, then plain Newton goes on
+     try testing.expectEqual(@as(?Rung, null), ladder.records[0].converged_on);
+ }
+ 
++test "where steps may be bounded a failed plain Newton runs once more from zero, bounded and its nodesets held again, then the rungs run whole" {
++    // Oracle: the rule by hand (DECISIONS C22). Lane 0 has a nodeset, lane 1 none; each fails, is put
++    // at zero with `itl1` iterations and its bound, fails again, and goes to dynamic gmin's first rung as a
++    // lane without the option does after its first failure. A lane that passes is bounded no longer.
++    const gpa = testing.allocator;
++    var options: Options = .of(.{});
++    options.bounds = true;
++    var ladder: Ladder = try .init(gpa, 2, 1, options);
++    defer ladder.deinit(gpa);
++    var state: newton.State = try .init(gpa, 2, options.itl1);
++    defer state.deinit(gpa);
++    ladder.hold(0);
++    for ([_]bool{ true, false }) |is_first| {
++        var x = [_]f64{ 7, 7 };
++        @memset(state.verdicts, .failed);
++        @memset(state.iterations, 5);
++        try testing.expect(ladder.advance(&state, &x));
++        try testing.expectEqualSlices(f64, &.{ 0, 0 }, &x);
++        try testing.expectEqualSlices(bool, &.{ is_first, is_first }, ladder.bounded);
++        try testing.expectEqualSlices(bool, &.{ is_first, false }, ladder.held);
++        try testing.expectEqualSlices(u16, &@as([2]u16, @splat(if (is_first) options.itl1 else options.itl2)), state.limits);
++        try testing.expectEqualSlices(f64, &@as([2]f64, @splat(if (is_first) 0 else 1e-3)), ladder.diagonal);
++        try testing.expectEqual(is_first, ladder.startsCold(0) and ladder.startsCold(1));
++    }
++    var alone: Ladder = try .init(gpa, 1, 1, options);
++    defer alone.deinit(gpa);
++    var one: newton.State = try .init(gpa, 1, options.itl1);
++    defer one.deinit(gpa);
++    var x = [_]f64{0};
++    for ([_]newton.Verdict{ .failed, .converged }) |verdict| _ = end(&alone, &one, &x, verdict, 9, 1);
++    try testing.expectEqual(@as(?Rung, .plain), alone.records[0].converged_on);
++    try testing.expectEqual(@as(u32, 18), alone.records[0].iterations.get(.plain));
++    try testing.expect(!alone.bounded[0]);
++}
++
+ test "the most iterations a lane can take is finite under every step count" {
+     // Oracle: the rules' own bounds (`Options.iterationsMax`'s comment); plain Newton
+-    // alone is `itl1`, and every ladder adds to it.
++    // alone is `itl1`, twice where it is run again with its steps bounded, and every ladder adds to it.
+     const plain: Options = .of(.{ .gminsteps = 0, .srcsteps = 0 });
+     try testing.expectEqual(@as(u64, 100), plain.iterationsMax());
++    var twice = plain;
++    twice.bounds = true;
++    try testing.expectEqual(@as(u64, 200), twice.iterationsMax());
+     const fixed: Options = .of(.{ .gminsteps = 5, .srcsteps = 0 });
+     try testing.expectEqual(@as(u64, 100 + 6 * 50 + 100), fixed.iterationsMax());
+     const full: Options = .of(.{});
+diff --git a/src/solver/nonlinear/newton.zig b/src/solver/nonlinear/newton.zig
+index 69185402..8beb51b8 100644
+--- a/src/solver/nonlinear/newton.zig
++++ b/src/solver/nonlinear/newton.zig
+@@ -33,6 +33,7 @@
+ //!     - `pub fn fail(state: *State, lanes: []const bool) void`
+ //!     - `pub fn refuse(state: *State, lane: usize) void`
+ //! - `pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options, pool: *exec.Pool, width: exec.Width) void`
++//! - `pub fn bound(bounded: []const bool, volts: []const f64, step: []f64, voltage: []const bool) void`
+ //! - `pub fn voltsStand(x: []const f64, step: []const f64, voltage: []const bool, options: Options, lane: usize, lanes: u32) bool`
+ //! - `pub inline fn rowWithin(comptime F: type, old: F.V, new: F.V, floor: F.V, reltol: f64) F.Mask`: the row test of one unknown.
+ 
+@@ -187,6 +188,9 @@ pub const State = struct {
+     }
+ };
+ 
++/// The least a voltage may move in a bounded iteration, in volts, where the sources are small or none and currents make the levels.
++const bound_least = 0.3;
++
+ /// Unknowns of a lone lane in a chunk of its test: at a cycle or two each,
+ /// fewer are tested in the time that waking a second worker takes.
+ const alone_chunk = 4 * exec.chunk_len;
+@@ -227,6 +231,28 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
+     }.group);
+ }
+ 
++/// Cuts the voltages' steps of every lane of `bounded`, node by node, to half its largest source (`volts`, a source's lanes
++/// adjacent) either way: from one rail a node comes to the middle, where a stage turns, and no farther. It is what a
++/// limiter does for a transistor that has one. A step that is cut is far over its test, so nobody accepts its
++/// iteration; one that is no number stays one.
++/// Asserts the sizes of the planes.
++pub fn bound(bounded: []const bool, volts: []const f64, step: []f64, voltage: []const bool) void {
++    const lanes: u32 = @intCast(bounded.len);
++    assert(step.len == voltage.len * lanes);
++    assert(volts.len % lanes == 0);
++    for (bounded, 0..) |is_bounded, lane| {
++        if (!is_bounded) continue;
++        var greatest: f64 = 0;
++        for (0..volts.len / lanes) |source| greatest = @max(greatest, @abs(volts[laneIndex(source, lane, lanes)]));
++        const most = @max(greatest / 2, bound_least);
++        // Scalar over the lanes, of which few come here; a lone one's loop is over neighbours.
++        for (voltage, 0..) |is_voltage, unknown| {
++            const by = &step[laneIndex(unknown, lane, lanes)];
++            by.* = if (is_voltage and @abs(by.*) > most) std.math.copysign(most, by.*) else by.*;
++        }
++    }
++}
++
+ /// Whether every voltage of `lane` passes its test for the step `step` from `x`: what still refuses is then a current.
+ /// Asserts the sizes of the planes.
+ pub fn voltsStand(x: []const f64, step: []const f64, voltage: []const bool, options: Options, lane: usize, lanes: u32) bool {
+@@ -398,6 +424,18 @@ test "a lane alone gets ngspice's verdict and moves as one unknown after another
+     };
+ }
+ 
++test "a bound cuts one lane's voltages to half its largest source and nothing else" {
++    // Oracle: by hand. Lane 1 of two, its sources 1 V and -0.2: a voltage over 0.5 either way stands at it, one under
++    // it, a current and lane 0 stay, an infinite step is cut and one that is no number stays none. Of 0.2 V at the most 0.3 is left.
++    const inf = std.math.inf(f64);
++    for ([_]f64{ 1, 0.2 }, [_]f64{ 0.5, 0.3 }) |source, most| {
++        var step = [_]f64{ 9, 9, 9, -9, 9, 0.1, 9, 9, 9, -inf, 9, std.math.nan(f64) };
++        bound(&.{ false, true }, &.{ 5, source, 5, -0.2 }, &step, &.{ true, true, true, false, true, true });
++        try std.testing.expectEqualSlices(f64, &.{ 9, most, 9, -most, 9, 0.1, 9, 9, 9, -most, 9 }, step[0..11]);
++        try std.testing.expect(std.math.isNan(step[11]));
++    }
++}
++
+ test "a lane takes the step it converges on where the caller asks, and is then off by its square" {
+     // Oracle: x^2 = 2 by Newton from 1.5. The error after a step from error e is
+     // e^2 / (2 x); at reltol 2e-3 the iteration accepts a step of 2.5e-3, so the point
+diff --git a/src/solver/nonlinear/rungs.zig b/src/solver/nonlinear/rungs.zig
+index 98b9ecf7..ea297be3 100644
+--- a/src/solver/nonlinear/rungs.zig
++++ b/src/solver/nonlinear/rungs.zig
+@@ -81,6 +81,8 @@ pub const Options = struct {
+     /// Whether the circuit has devices that read `gmin`, and so a rung that
+     /// steps theirs.
+     device_gmin: bool = false,
++    /// Whether a lane that plain Newton does not settle tries it once more with its voltages' steps bounded.
++    bounds: bool = false,
+ 
+     /// The ladder's options under `accuracy`.
+     /// Asserts that the options are in range (`core.accuracy.invalidOption`).
+@@ -127,7 +129,8 @@ pub const Options = struct {
+             else => @as(u64, options.srcsteps) + 1,
+         };
+         const final: u64 = if (options.gminsteps == 0) 0 else itl1;
+-        return itl1 + gmin_solves * itl2 + final + source_solves * itl2;
++        const plain = if (options.bounds) 2 * itl1 else itl1;
++        return plain + gmin_solves * itl2 + final + source_solves * itl2;
+     }
+ };
+ 
+diff --git a/tests/continuation.zig b/tests/continuation.zig
+index 5a040861..ad90439d 100644
+--- a/tests/continuation.zig
++++ b/tests/continuation.zig
+@@ -473,6 +473,26 @@ test "a latch lands in the state its nodesets select" {
+     }
+ }
+ 
++test "transistors without a limiter are settled from zero by bounded steps, on no rung" {
++    // Oracle: the point of the wave-order start, which solves one stage at a time. PSP103 limits nothing, so plain
++    // Newton's steps grow by a stage's gain at every stage and the solve ends far from the supplies; it ran on gmin stepping.
++    const gpa = testing.allocator;
++    var pool: exec.Pool = try .init(gpa, testing.io, 1);
++    defer pool.deinit(gpa);
++    var arena: std.heap.ArenaAllocator = .init(gpa);
++    defer arena.deinit();
++    var chain = try circuits.cmosChain(gpa, .psp103, .{ .stages = 20, .input_volts = 0.55, .n = &.{.{ .name = "type", .value = 1 }}, .p = &.{.{ .name = "type", .value = -1 }} });
++    defer chain.deinit();
++    const accuracy: core.Accuracy = .{};
++    const zero = try solvePinned(gpa, arena.allocator(), &pool, &chain, accuracy, &.{.{}}, .{ .initialiser = .continuation });
++    const waved = try solvePinned(gpa, arena.allocator(), &pool, &chain, accuracy, &.{.{}}, .{ .initialiser = .wave_order });
++    try testing.expectEqual(sched.Status.complete, zero.statuses[0]);
++    try testing.expectEqual(@as(?continuation.Rung, .plain), zero.continuation[0].converged_on);
++    for (waved.results[0].data[0..chain.nodeCount()], zero.results[0].data[0..chain.nodeCount()]) |want, got| {
++        try testing.expectApproxEqAbs(want, got, 2 * (accuracy.reltol * @abs(want) + accuracy.vntol));
++    }
++}
++
+ test "holding nodesets writes two entries per nodeset, whatever the circuit's size" {
+     // Oracle: the planes themselves, compared bit for bit before and after one load of
+     // the holds: the entries that changed are counted, not taken from the load. ngspice
+diff --git a/tests/fixtures/models/circuits.zig b/tests/fixtures/models/circuits.zig
+index e8c8188a..6226cfc7 100644
+--- a/tests/fixtures/models/circuits.zig
++++ b/tests/fixtures/models/circuits.zig
+@@ -124,7 +124,7 @@ pub fn exampleNamed(name: []const u8, oracle: []const u8) Example {
+ 
+ /// Fails unless the core's operating point of `example`, at `tight`, is
+ /// ngspice's within the example's tolerance at every node it lists, the
+-/// core's continuation ladder converged on the rung ngspice's did, and,
++/// core's continuation ladder converged on the rung ngspice's did or on one before it, and,
+ /// under the OSDI oracle (whose collapse is VerA's own), the circuit has
+ /// ngspice's unknowns:
+ /// `error.LaneFailed` when the core reaches no operating point.
+@@ -136,8 +136,8 @@ pub fn expectOperatingPoint(gpa: Allocator, pool: *exec.Pool, example: Example)
+     if (std.mem.eql(u8, example.oracle, "osdi")) try testing.expectEqual(example.unknowns, circuit.unknown_count);
+     var rung: continuation.Rung = undefined;
+     const result = try operatingPointOn(gpa, arena.allocator(), &circuit, tight, pool, &rung);
+-    testing.expectEqualStrings(example.rung, @tagName(rung)) catch |failure| {
+-        std.debug.print("{s} ({s}): converged on another rung than ngspice\n", .{ example.name, example.oracle });
++    testing.expect(@intFromEnum(rung) <= @intFromEnum(std.meta.stringToEnum(continuation.Rung, example.rung).?)) catch |failure| {
++        std.debug.print("{s} ({s}): converged on {t}, ngspice on {s}\n", .{ example.name, example.oracle, rung, example.rung });
+         return failure;
+     };
+     for (example.expected) |node| {
+diff --git a/tests/models.zig b/tests/models.zig
+index 441482c5..02518b7a 100644
+--- a/tests/models.zig
++++ b/tests/models.zig
+@@ -248,9 +248,9 @@ test "operating points of BSIM4 and PSP103 circuits match ngspice" {
+     // Oracles, per circuit (`fixtures/models.zon`): ngspice 47 loading the
+     // same `.va` through OSDI, and for BSIM4 also ngspice's own C BSIM4 on the
+     // deck's original card. Tolerances are the fixture's, from ngspice's
+-    // reltol 1e-10 and vntol 1e-13. The rung of the continuation ladder each
+-    // converges on is the one ngspice's log shows: plain Newton for all but
+-    // `psp103_chain` and `psp103_pair`, which take dynamic gmin stepping.
++    // reltol 1e-10 and vntol 1e-13. None needs a later rung of the ladder than
++    // ngspice's log shows: plain Newton, but dynamic gmin stepping for
++    // `psp103_chain` and `psp103_pair`, whose steps are bounded here (DECISIONS C22).
+     // `bsim4_inverter_modes` has source, gate and body networks, whose nodes no source
+     // holds: limiting refused it for ever before DECISIONS SC6.
+     const gpa = testing.allocator;

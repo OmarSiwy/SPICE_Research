@@ -1,0 +1,84 @@
+diff --color -ru a/src/core/root.zig src/core/root.zig
+--- a/src/core/root.zig	2026-12-29 19:33:49.458450563 -0500
++++ b/src/core/root.zig	2026-12-29 19:33:49.493738578 -0500
+@@ -30,6 +30,8 @@
+ pub const pattern = @import("pattern.zig");
+ /// The float types a plan may pick for a preconditioner.
+ pub const precision = @import("precision.zig");
++/// A trial's switches.
++pub const trial = @import("trial.zig");
+ /// Requirement codes R1 to R11 and the check that a combination meets them.
+ pub const requirements = @import("requirements.zig");
+ /// The immutable circuit and its in-memory builder.
+Only in src/core: trial.zig
+diff --color -ru a/src/operating_point/root.zig src/operating_point/root.zig
+--- a/src/operating_point/root.zig	2026-12-29 19:33:49.462826995 -0500
++++ b/src/operating_point/root.zig	2026-12-29 19:33:49.494310937 -0500
+@@ -402,6 +402,7 @@
+             const iterating: u64 = std.mem.countScalar(newton.Verdict, batch.state.verdicts, .active);
+             assembly.limitedLanes(context.circuit, context.layout, &batch.stage, batch.state.limited);
+             if (batch.ladder.isLast(0)) try batch.acceptRounding(gpa, context);
++            if (core.trial.set("QS_TRACE")) batch.tell(context);
+             newton.accept(&batch.state, unknowns, batch.step, context.system.voltage, optionsOf(context), context.pool, context.width);
+             try batch.refuseUnbalanced(gpa, context);
+             if (batch.ladder.advance(&batch.state, unknowns)) batch.reseed(context);
+@@ -432,6 +433,9 @@
+             try late.climb(T, gpa, context, batch);
+             batch.nameSmallPivots(context);
+             assert(!batch.state.running());
++            if (core.trial.set("QS_TRACE")) std.debug.print("QS end {t} {?t} undecided={d} {any}\n", .{ context.initialiser, batch.ladder.records[0].converged_on, batch.ladder.records[0].undecided.cells, batch.ladder.records[0].iterations.values });
++            if (core.trial.set("QS_POINT")) for (batch.x[0..context.system.unknown_count], context.system.voltage, 0..) |value, is, unknown| std.debug.print("QP {d} {d} {e}\n", .{ unknown, @intFromBool(is), value });
++            if (core.trial.set("QS_OP")) std.process.exit(0);
+         }
+ 
+         /// Solves the one lane of the batch at `next`, a sweep's next
+@@ -561,6 +565,30 @@
+ 
+         // ---- private ----
+ 
++        fn tell(batch: *Self, context: Context(T)) void {
++            if (batch.lane_count != 1) return;
++            const n = context.system.unknown_count;
++            var most: f64 = 0;
++            var where: usize = 0;
++            var top: f64 = 0;
++            var refusing: usize = 0;
++            var moving: [3]usize = @splat(0);
++            for (batch.x[0..n], batch.step[0..n], context.system.voltage, 0..) |x, by, is, unknown| {
++                if (is and (@abs(by) > most or std.math.isNan(by))) {
++                    most = @abs(by);
++                    where = unknown;
++                }
++                if (is) top = @max(top, @abs(x));
++                const floor = if (is) context.accuracy.vntol else context.accuracy.abstol;
++                refusing += @intFromBool(!(@abs(by) <= context.accuracy.reltol * @max(@abs(x), @abs(x + by)) + floor));
++                if (is) for (&moving, [3]f64{ 1e-3, 2e-2, 0.3 }) |*count, bound| {
++                    count.* += @intFromBool(!(@abs(by) <= bound));
++                };
++            }
++            const ladder = &batch.ladder;
++            std.debug.print("QS {t} g={e:.3} s={d:.6} it={d} limited={} singular={} step={e:.3}@{d} x={e:.3} refusing={d}/{d} moving={d},{d},{d}\n", .{ ladder.phases[0], ladder.diagonal[0] + ladder.device_gmin[0], ladder.scale[0], batch.state.iterations[0], batch.state.limited[0], batch.numeric.singular()[0], most, where, top, refusing, n, moving[0], moving[1], moving[2] });
++        }
++
+         /// `waveGraph` where the context's system is of the whole matrix and `planes` are its.
+         fn graphOn(batch: *Self, gpa: Allocator, context: Context(T), planes: *T.Planes) Allocator.Error!?Graph {
+             if (batch.isPlain()) return Graph.init(T, gpa, batch.passOf(context, planes));
+@@ -690,6 +718,7 @@
+             defer if (own) |*built| built.deinit(gpa);
+             if (context.graph orelse if (own) |*built| built else null) |graph| {
+                 batch.census = try waves.start(T, gpa, graph, batch.passOf(whole, given));
++                if (core.trial.set("QS_TRACE")) std.debug.print("QS waves {any}\n", .{batch.census});
+                 for (batch.state.limits, 0..) |*limit, lane| limit.* = batch.ladder.nearStart(lane) orelse limit.*;
+                 assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+             } else assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+diff --color -ru a/src/operating_point/wave_graph.zig src/operating_point/wave_graph.zig
+--- a/src/operating_point/wave_graph.zig	2026-12-29 19:33:49.462783675 -0500
++++ b/src/operating_point/wave_graph.zig	2026-12-29 19:33:49.493895648 -0500
+@@ -133,6 +133,7 @@
+             },
+         };
+         errdefer waves.deinit(gpa);
++        if (core.trial.set("QS_TRACE")) std.debug.print("QS graph largest={d} of {d}\n", .{ waves.largest, n });
+         if (waves.largest > block_max) try untie(T, gpa, pass, &waves, dc, live);
+         if (waves.largest > block_max and 2 * @as(usize, waves.largest) > n) {
+             waves.deinit(gpa);

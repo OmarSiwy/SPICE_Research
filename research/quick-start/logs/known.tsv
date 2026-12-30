@@ -1,0 +1,398 @@
+deck	nodes	largest_a	left_a	on_a	rungs_a	iterations_a	undecided_a	instructions_a	largest_b	left_b	on_b	rungs_b	iterations_b	undecided_b	instructions_b	apart	over_1mV	elsewhere	ratio
+decks/asap7_500.txt	502	125	6	gmin	5 246 0 0 0	251	0	460404630	125	2	plain	2 0 0 0 0	2	0	22902792	1.11e-16	0	0	0.050
+decks/asap7_2000.txt	2002	125	18	gmin	5 246 0 0 0	251	0	1837845320	125	2	plain	2 0 0 0 0	2	0	89756577	1.11e-16	0	0	0.049
+kinds/finfet_ac_amp_100.ac.txt	102	97		plain	4 0 0 0 0	4	0	4144284	97		plain	4 0 0 0 0	4	0	4176384	0.00e+00	0	0	1.008
+kinds/finfet_ac_cs_1001.ac.txt	3	1	2	plain	2 0 0 0 0	2	0	887340	1	2	plain	2 0 0 0 0	2	0	887568	0.00e+00	0	0	1.000
+kinds/finfet_adder_monte_carlo.op.txt	114	112		gmin	3 295 0 0 0	298	0	144495762	112	2	plain	2 0 0 0 0	2	0	7293775	6.52e-12	0	0	0.050
+kinds/finfet_adder_monte_carlo.tran.txt	114	112		gmin	3 295 0 0 0	298	0	133664222	112	2	plain	2 0 0 0 0	2	0	8862436	6.52e-12	0	0	0.066
+kinds/finfet_bus_32.tran.txt	289	8	33	plain	2 0 0 0 0	2	0	32143902	8	33	plain	2 0 0 0 0	2	0	32134205	0.00e+00	0	0	1.000
+kinds/finfet_cell_corners.tran.txt	16	14	2	plain	2 0 0 0 0	2	0	3570531	14	2	plain	2 0 0 0 0	2	0	3568721	0.00e+00	0	0	0.999
+kinds/finfet_chain_analog.tran.txt	10	8	2	plain	2 0 0 0 0	2	0	1834830	8	2	plain	2 0 0 0 0	2	0	1834401	0.00e+00	0	0	1.000
+kinds/finfet_clock_tree.tran.txt	2552	2550		gmin	3 154 0 0 0	157	0	454253105	2550	2	plain	2 0 0 0 0	2	0	62093600	1.11e-16	0	0	0.137
+kinds/finfet_crossing.tran.txt	13	3	4	plain	3 0 0 0 0	3	0	1795503	3	4	plain	3 0 0 0 0	3	0	1794801	0.00e+00	0	0	1.000
+kinds/finfet_crowd.tran.txt	424	421		gmin	4 169 0 0 0	173	0	281810170	421		gmin	4 169 0 0 0	173	0	281982808	0.00e+00	0	0	1.001
+kinds/finfet_crystal_oscillator.tran.txt	no point: exit 0; exit 0
+kinds/finfet_dc_sweep_64.dc.txt	52	50	2	plain	2 0 0 0 0	2	0	4037371	50	2	plain	2 0 0 0 0	2	0	4032923	0.00e+00	0	0	0.999
+kinds/finfet_filter_bank_1k.ac.txt	602	5	102	plain	2 0 0 0 0	2	0	20665261	5	102	plain	2 0 0 0 0	2	0	20598179	0.00e+00	0	0	0.997
+kinds/finfet_filter_bank_1k.noise.txt	602	5	102	plain	2 0 0 0 0	2	0	20665240	5	102	plain	2 0 0 0 0	2	0	20598154	0.00e+00	0	0	0.997
+kinds/finfet_filter_bank_1k.op.txt	602	5	102	plain	2 0 0 0 0	2	0	18058144	5	102	plain	2 0 0 0 0	2	0	17991054	0.00e+00	0	0	0.996
+kinds/finfet_filter_bank_1k.tran.txt	602	5	102	plain	2 0 0 0 0	2	0	23928574	5	102	plain	2 0 0 0 0	2	0	23861491	0.00e+00	0	0	0.997
+kinds/finfet_grid_ac_1k.ac.txt	1042	1	18	plain	2 0 0 0 0	2	0	54156094	1	18	plain	2 0 0 0 0	2	0	54164897	0.00e+00	0	0	1.000
+kinds/finfet_latch.tran.txt	10	2	6	plain	2 0 0 0 0	2	0	1732683	2	6	plain	2 0 0 0 0	2	0	1731992	0.00e+00	0	0	1.000
+kinds/finfet_latches_1k.op.txt	501	2	1	plain	2 0 0 0 0	2	250	24605264	2	1	plain	2 0 0 0 0	2	250	24589760	0.00e+00	0	0	0.999
+kinds/finfet_logic_100.tran.txt	58	40	9	plain	2 0 0 0 0	2	0	9533459	40	9	plain	2 0 0 0 0	2	0	9526492	0.00e+00	0	0	0.999
+kinds/finfet_logic_100_m4.tran.txt	58	40	9	plain	2 0 0 0 0	2	0	9533457	40	9	plain	2 0 0 0 0	2	0	9526507	0.00e+00	0	0	0.999
+kinds/finfet_logic_100_rc.tran.txt	118	91		gmin	5 108 0 0 0	113	0	34193164	91	9	plain	2 0 0 0 0	2	0	6902929	6.48e-12	0	0	0.202
+kinds/finfet_logic_100_t50.tran.txt	58	40	9	plain	2 0 0 0 0	2	0	9584322	40	9	plain	2 0 0 0 0	2	0	9577392	0.00e+00	0	0	0.999
+kinds/finfet_logic_10k.tran.txt	5231	5188		gmin	2 251 0 0 0	253	0	35792457673	5188	9	plain	2 0 0 0 0	2	0	596690282	3.79e-10	0	0	0.017
+kinds/finfet_logic_10k_coil.tran.txt	5233	5188		gmin	2 249 0 0 0	251	0	59841782358	5188	10	plain	2 0 0 0 0	2	0	953543971	3.79e-10	0	0	0.016
+kinds/finfet_logic_1k.tran.txt	532	517		gmin	3 166 0 0 0	169	0	489560506	517	9	plain	2 0 0 0 0	2	0	40906038	3.76e-10	0	0	0.084
+kinds/finfet_logic_1k_ammeter.tran.txt	533	519		gmin	3 167 0 0 0	170	0	482008047	519	9	plain	2 0 0 0 0	2	0	41754237	3.76e-10	0	0	0.087
+kinds/finfet_logic_1k_coil.tran.txt	534	517		gmin	3 153 0 0 0	156	0	483963922	517	10	plain	2 0 0 0 0	2	0	46142217	3.76e-10	0	0	0.095
+kinds/finfet_logic_1k_flipflop.tran.txt	533	517		gmin	3 166 0 0 0	169	0	489774471	517	9	plain	2 0 0 0 0	2	0	40967033	3.76e-10	0	0	0.084
+kinds/finfet_logic_1k_pwl.tran.txt	532	517		gmin	3 166 0 0 0	169	0	490226169	517	9	plain	2 0 0 0 0	2	0	41571626	3.76e-10	0	0	0.085
+kinds/finfet_logic_1k_rc.tran.txt	1210	1195		gmin	3 168 0 0 0	171	0	589554702	1195	9	plain	2 0 0 0 0	2	0	60530738	3.79e-10	0	0	0.103
+kinds/finfet_logic_1k_resistive.tran.txt	532	517		gmin	3 166 0 0 0	169	0	489573855	517	9	plain	2 0 0 0 0	2	0	40919355	3.76e-10	0	0	0.084
+kinds/finfet_logic_1k_t50.tran.txt	532	517		gmin	3 166 0 0 0	169	0	489464231	517	9	plain	2 0 0 0 0	2	0	40809752	3.76e-10	0	0	0.083
+kinds/finfet_mesh_100.tran.txt	417	36	3	plain	2 0 0 0 0	2	0	18835660	36	3	plain	2 0 0 0 0	2	0	18847372	0.00e+00	0	0	1.001
+kinds/finfet_mesh_16.tran.txt	73	10	3	plain	2 0 0 0 0	2	0	3991340	10	3	plain	2 0 0 0 0	2	0	3992751	0.00e+00	0	0	1.000
+kinds/finfet_mesh_16_stiff.tran.txt	73	10	3	plain	2 0 0 0 0	2	0	3995362	10	3	plain	2 0 0 0 0	2	0	3996770	0.00e+00	0	0	1.000
+kinds/finfet_mesh_600.tran.txt	2197	86	21	gmin	5 117 0 0 0	122	0	1862137788	86	3	plain	2 0 0 0 0	2	0	110748728	1.10e-14	0	0	0.059
+kinds/finfet_one_transistor.tran.txt	4	1	2	plain	2 0 0 0 0	2	0	897075	1	2	plain	2 0 0 0 0	2	0	897369	0.00e+00	0	0	1.000
+kinds/finfet_op_chain_100.op.txt	52	50	2	plain	2 0 0 0 0	2	0	3819660	50	2	plain	2 0 0 0 0	2	0	3815204	0.00e+00	0	0	0.999
+kinds/finfet_op_chain_10k.op.txt	5002	5000		gmin	3 311 0 0 0	314	0	6120385495	5000	2	plain	2 0 0 0 0	2	0	174401837	1.42e-16	0	0	0.028
+kinds/finfet_op_chain_1k.op.txt	502	500		gmin	3 219 0 0 0	222	0	443737331	500	2	plain	2 0 0 0 0	2	0	18437945	1.39e-16	0	0	0.042
+kinds/finfet_op_mesh_1k.op.txt	3937	116	27	gmin	5 138 0 0 0	143	0	2275698574	116	3	plain	2 0 0 0 0	2	0	137056226	2.60e-14	0	0	0.060
+kinds/finfet_op_mesh_1k_shuffled.op.txt	3937	116	27	gmin	5 137 0 0 0	142	0	1944141594	116	3	plain	2 0 0 0 0	2	0	165813113	1.15e-13	0	0	0.085
+kinds/finfet_opamp_loop.tran.txt	8	5	3	plain	2 0 0 0 0	2	0	2077248	5	3	plain	2 0 0 0 0	2	0	2076931	0.00e+00	0	0	1.000
+kinds/finfet_opamp_open.tran.txt	8	4	4	plain	2 0 0 0 0	2	0	2089018	4	4	plain	2 0 0 0 0	2	0	2088692	0.00e+00	0	0	1.000
+kinds/finfet_opamp_two_stage.ac.txt	8	6	2	plain	2 0 0 0 0	2	0	2573275	6	2	plain	2 0 0 0 0	2	0	2572953	0.00e+00	0	0	1.000
+kinds/finfet_opamp_two_stage.noise.txt	8	6	2	plain	2 0 0 0 0	2	0	2573246	6	2	plain	2 0 0 0 0	2	0	2572926	0.00e+00	0	0	1.000
+kinds/finfet_opamp_two_stage.op.txt	8	6	2	plain	2 0 0 0 0	2	0	2552666	6	2	plain	2 0 0 0 0	2	0	2552332	0.00e+00	0	0	1.000
+kinds/finfet_opamp_two_stage.tran.txt	8	6	2	plain	2 0 0 0 0	2	0	2757962	6	2	plain	2 0 0 0 0	2	0	2757630	0.00e+00	0	0	1.000
+kinds/finfet_pll_1k.tran.txt	no point: exit 0; exit 0
+kinds/finfet_pll_with_loop.tran.txt	no point: exit 0; exit 0
+kinds/finfet_pulse_train.tran.txt	4	1	2	plain	2 0 0 0 0	2	0	1251355	1	2	plain	2 0 0 0 0	2	0	1251581	0.00e+00	0	0	1.000
+kinds/finfet_ring_100.tran.txt	48	24	2	plain	2 0 0 0 0	2	0	6344219	24	2	plain	2 0 0 0 0	2	0	6339808	0.00e+00	0	0	0.999
+kinds/finfet_ring_10k.tran.txt	5024	32	4	gmin	15 216 0 0 0	231	0	4502746251	32	4	gmin	15 216 0 0 0	231	0	4502147118	0.00e+00	0	0	1.000
+kinds/finfet_ring_1k.tran.txt	488	32	4	gmin	15 216 0 0 0	231	0	455925039	32	4	gmin	15 216 0 0 0	231	0	455878347	0.00e+00	0	0	1.000
+kinds/finfet_ring_pss_1k.tran.txt	no point: exit 0; exit 0
+kinds/finfet_sampler_100.tran.txt	61	56	5	plain	16 0 0 0 0	16	0	10290705	56	5	plain	16 0 0 0 0	16	0	10282152	0.00e+00	0	0	0.999
+kinds/finfet_sampler_100_t50.tran.txt	61	56	5	plain	16 0 0 0 0	16	0	10360075	56	5	plain	16 0 0 0 0	16	0	10351520	0.00e+00	0	0	0.999
+kinds/finfet_sampler_10k.tran.txt	5185	5180		gmin	9 51 0 0 0	60	370	1313082125	5180	6	plain	16 0 0 0 0	16	0	516644806	3.69e-01	1480	1480	0.393
+kinds/finfet_sampler_1k.tran.txt	523	518		gmin	17 48 0 0 0	65	37	144333417	518	5	plain	16 0 0 0 0	16	0	66195328	3.69e-01	148	148	0.459
+kinds/finfet_sampler_1k_t50.tran.txt	523	518		gmin	17 48 0 0 0	65	37	144375176	518	5	plain	16 0 0 0 0	16	0	66237081	3.69e-01	148	148	0.459
+kinds/finfet_sense_amp_column.tran.txt	4523	533	267	gmin	8 45 0 0 0	53	2048	1344762143	533	267	gmin	8 45 0 0 0	53	2048	1346724977	0.00e+00	0	0	1.001
+kinds/finfet_sleeper.tran.txt	10	8	2	plain	2 0 0 0 0	2	0	1556016	8	2	plain	2 0 0 0 0	2	0	1555590	0.00e+00	0	0	1.000
+kinds/finfet_snap.tran.txt	8	2	2	plain	2 0 0 0 0	2	0	1429514	2	2	plain	2 0 0 0 0	2	0	1429280	0.00e+00	0	0	1.000
+kinds/finfet_sram_100.tran.txt	39	34	5	plain	5 0 0 0 0	5	0	6638573	34	5	plain	5 0 0 0 0	5	0	6631535	0.00e+00	0	0	0.999
+kinds/finfet_sram_10k.tran.txt	3449	3444		gmin	100 33 0 0 0	133	1664	2849720294	3444	31	gmin	100 33 0 0 0	133	1664	2858069378	0.00e+00	0	0	1.003
+kinds/finfet_sram_1k.tran.txt	361	356		gmin	100 33 0 0 0	133	160	274484163	356	5	plain	5 0 0 0 0	5	0	35301891	3.79e-01	320	320	0.129
+kinds/finfet_strongarm_offset.tran.txt	9	5	4	plain	2 0 0 0 0	2	0	3269593	5	4	plain	2 0 0 0 0	2	0	3268852	0.00e+00	0	0	1.000
+kinds/finfet_tran_chain_100.tran.txt	52	50	2	plain	2 0 0 0 0	2	0	4227441	50	2	plain	2 0 0 0 0	2	0	4222993	0.00e+00	0	0	0.999
+kinds/finfet_tran_chain_10k.tran.txt	5002	5000		gmin	3 311 0 0 0	314	0	5615820742	5000	2	plain	2 0 0 0 0	2	0	208086108	1.42e-16	0	0	0.037
+kinds/finfet_tran_chain_1k.tran.txt	502	500		gmin	3 219 0 0 0	222	0	409618838	500	2	plain	2 0 0 0 0	2	0	22018650	1.39e-16	0	0	0.054
+kinds/finfet_tran_post_200.tran.txt	1092	1090		gmin	3 146 0 0 0	149	0	123667282	1090	2	plain	2 0 0 0 0	2	0	22703296	1.15e-16	0	0	0.184
+kinds/finfet_tran_post_200_shuffled.tran.txt	1092	1090		gmin	3 146 0 0 0	149	0	124579641	1090	2	plain	2 0 0 0 0	2	0	27702910	2.90e-14	0	0	0.222
+kinds/finfet_tran_post_2k.tran.txt	10992	10990		gmin	3 337 0 0 0	340	0	2486621766	10990	2	plain	2 0 0 0 0	2	0	217275474	1.11e-16	0	0	0.087
+kinds/finfet_v_ring_0v6.tran.txt	119	36	9	device_gmin	15 421 329 0 0	765	0	350067553	36	9	device_gmin	15 421 329 0 0	765	0	350056568	0.00e+00	0	0	1.000
+kinds/tunnel_ac_amp_100.ac.txt	102	89		plain	5 0 0 0 0	5	0	10150811	89		plain	5 0 0 0 0	5	0	10185420	0.00e+00	0	0	1.003
+kinds/tunnel_ac_cs_1001.ac.txt	3	1	2	plain	2 0 0 0 0	2	0	886369	1	2	plain	2 0 0 0 0	2	0	886653	0.00e+00	0	0	1.000
+kinds/tunnel_adder_monte_carlo.op.txt	114	112		plain	87 0 0 0 0	87	0	208167698	112	2	plain	2 0 0 0 0	2	0	19406413	1.48e-07	0	0	0.093
+kinds/tunnel_adder_monte_carlo.tran.txt	114	112		plain	87 0 0 0 0	87	0	206463120	112	2	plain	2 0 0 0 0	2	0	20470607	1.48e-07	0	0	0.099
+kinds/tunnel_bus_32.tran.txt	289	8	33	plain	2 0 0 0 0	2	0	36806415	8	33	plain	2 0 0 0 0	2	0	36801744	0.00e+00	0	0	1.000
+kinds/tunnel_cell_corners.tran.txt	16	14	2	plain	2 0 0 0 0	2	0	6857619	14	2	plain	2 0 0 0 0	2	0	6857260	0.00e+00	0	0	1.000
+kinds/tunnel_chain_analog.tran.txt	10	8	2	plain	2 0 0 0 0	2	0	3776895	8	2	plain	2 0 0 0 0	2	0	3777264	0.00e+00	0	0	1.000
+kinds/tunnel_clock_tree.tran.txt	2552	2550		plain	17 0 0 0 0	17	0	251556556	2550	2	plain	2 0 0 0 0	2	0	96578865	9.06e-11	0	0	0.384
+kinds/tunnel_crossing.tran.txt	13	3	4	plain	3 0 0 0 0	3	0	2050829	3	4	plain	3 0 0 0 0	3	0	2050449	0.00e+00	0	0	1.000
+kinds/tunnel_crowd.tran.txt	424	421		plain	37 0 0 0 0	37	0	343634008	421		plain	37 0 0 0 0	37	0	343809352	0.00e+00	0	0	1.001
+kinds/tunnel_crystal_oscillator.tran.txt	no point: exit 0; exit 0
+kinds/tunnel_dc_sweep_64.dc.txt	52	50	2	plain	2 0 0 0 0	2	0	16738585	50	2	plain	2 0 0 0 0	2	0	16739297	0.00e+00	0	0	1.000
+kinds/tunnel_filter_bank_1k.ac.txt	602	5	102	plain	2 0 0 0 0	2	0	44718508	5	102	plain	2 0 0 0 0	2	0	44686855	0.00e+00	0	0	0.999
+kinds/tunnel_filter_bank_1k.noise.txt	602	5	102	plain	2 0 0 0 0	2	0	44718494	5	102	plain	2 0 0 0 0	2	0	44686840	0.00e+00	0	0	0.999
+kinds/tunnel_filter_bank_1k.op.txt	602	5	102	plain	2 0 0 0 0	2	0	41859397	5	102	plain	2 0 0 0 0	2	0	41827743	0.00e+00	0	0	0.999
+kinds/tunnel_filter_bank_1k.tran.txt	602	5	102	plain	2 0 0 0 0	2	0	45723112	5	102	plain	2 0 0 0 0	2	0	45691464	0.00e+00	0	0	0.999
+kinds/tunnel_grid_ac_1k.ac.txt	1042	1	18	plain	2 0 0 0 0	2	0	72740825	1	18	plain	2 0 0 0 0	2	0	72749646	0.00e+00	0	0	1.000
+kinds/tunnel_latch.tran.txt	10	2	6	plain	2 0 0 0 0	2	0	2731624	2	6	plain	2 0 0 0 0	2	0	2731486	0.00e+00	0	0	1.000
+kinds/tunnel_latches_1k.op.txt	501	2	1	plain	2 0 0 0 0	2	250	112244769	2	1	plain	2 0 0 0 0	2	250	112282534	0.00e+00	0	0	1.000
+kinds/tunnel_logic_100.tran.txt	58	40	10	plain	7 0 0 0 0	7	0	43703728	40	10	plain	7 0 0 0 0	7	0	43702467	0.00e+00	0	0	1.000
+kinds/tunnel_logic_100_m4.tran.txt	58	40	10	plain	7 0 0 0 0	7	0	43703726	40	10	plain	7 0 0 0 0	7	0	43702466	0.00e+00	0	0	1.000
+kinds/tunnel_logic_100_rc.tran.txt	118	91		plain	37 0 0 0 0	37	0	43857652	91	9	plain	2 0 0 0 0	2	0	13138159	1.05e-06	0	0	0.300
+kinds/tunnel_logic_100_t50.tran.txt	58	40	10	plain	7 0 0 0 0	7	0	43754638	40	10	plain	7 0 0 0 0	7	0	43753346	0.00e+00	0	0	1.000
+kinds/tunnel_logic_1k.tran.txt	532	517		gmin	100 95 0 0 0	195	0	2723937807	517	9	plain	2 0 0 0 0	2	0	96561237	4.62e-08	0	0	0.035
+kinds/tunnel_logic_1k_ammeter.tran.txt	533	519		gmin	100 96 0 0 0	196	0	2730418032	519	9	plain	2 0 0 0 0	2	0	97729278	4.62e-08	0	0	0.036
+kinds/tunnel_logic_1k_coil.tran.txt	534	517		gmin	53 104 0 0 0	157	0	2415274528	517	10	plain	2 0 0 0 0	2	0	101635076	4.62e-08	0	0	0.042
+kinds/tunnel_logic_1k_flipflop.tran.txt	533	517		gmin	100 95 0 0 0	195	0	2724236795	517	9	plain	2 0 0 0 0	2	0	96610955	4.62e-08	0	0	0.035
+kinds/tunnel_logic_1k_pwl.tran.txt	532	517		gmin	100 95 0 0 0	195	0	2724607475	517	9	plain	2 0 0 0 0	2	0	97230925	4.62e-08	0	0	0.036
+kinds/tunnel_logic_1k_rc.tran.txt	1210	1195		plain	61 0 0 0 0	61	0	808307841	1195	9	plain	2 0 0 0 0	2	0	126427312	2.26e-09	0	0	0.156
+kinds/tunnel_logic_1k_resistive.tran.txt	2624	2585		gmin	2 218 0 0 0	220	0	4133932140	2585	9	plain	2 0 0 0 0	2	0	154604779	1.32e-08	0	0	0.037
+kinds/tunnel_logic_1k_t50.tran.txt	532	517		gmin	100 95 0 0 0	195	0	2723841553	517	9	plain	2 0 0 0 0	2	0	96464946	4.62e-08	0	0	0.035
+kinds/tunnel_mesh_100.tran.txt	417	36	3	plain	2 0 0 0 0	2	0	26046612	36	3	plain	2 0 0 0 0	2	0	26064624	0.00e+00	0	0	1.001
+kinds/tunnel_mesh_16.tran.txt	73	10	3	plain	2 0 0 0 0	2	0	6442545	10	3	plain	2 0 0 0 0	2	0	6445431	0.00e+00	0	0	1.000
+kinds/tunnel_mesh_16_stiff.tran.txt	73	10	3	plain	2 0 0 0 0	2	0	6445916	10	3	plain	2 0 0 0 0	2	0	6448808	0.00e+00	0	0	1.000
+kinds/tunnel_mesh_600.tran.txt	2197	86	21	gmin	110 57 0 0 0	167	0	7171935380	86	3	plain	2 0 0 0 0	2	0	135916599	1.09e-14	0	0	0.019
+kinds/tunnel_one_transistor.tran.txt	4	1	2	plain	2 0 0 0 0	2	0	838907	1	2	plain	2 0 0 0 0	2	0	839214	0.00e+00	0	0	1.000
+kinds/tunnel_op_chain_100.op.txt	52	50	2	plain	2 0 0 0 0	2	0	16491209	50	2	plain	2 0 0 0 0	2	0	16491909	0.00e+00	0	0	1.000
+kinds/tunnel_op_chain_1k.op.txt	502	500		gmin	2 140 0 0 0	142	0	1522838924	500	2	plain	2 0 0 0 0	2	0	52694405	4.44e-16	0	0	0.035
+kinds/tunnel_op_mesh_1k.op.txt	3937	116	27	gmin	4 60 0 0 0	64	0	1816486867	116	3	plain	2 0 0 0 0	2	0	194184851	6.99e-12	0	0	0.107
+kinds/tunnel_op_mesh_1k_shuffled.op.txt	3937	116	27	gmin	4 60 0 0 0	64	0	1670025450	116	3	plain	2 0 0 0 0	2	0	268417082	7.05e-12	0	0	0.161
+kinds/tunnel_opamp_loop.tran.txt	8	5	3	plain	2 0 0 0 0	2	0	2613764	5	3	plain	2 0 0 0 0	2	0	2613746	0.00e+00	0	0	1.000
+kinds/tunnel_opamp_open.tran.txt	8	4	4	plain	2 0 0 0 0	2	0	2594456	4	4	plain	2 0 0 0 0	2	0	2594397	0.00e+00	0	0	1.000
+kinds/tunnel_opamp_two_stage.ac.txt	8	6	2	plain	2 0 0 0 0	2	0	2859186	6	2	plain	2 0 0 0 0	2	0	2859314	0.00e+00	0	0	1.000
+kinds/tunnel_opamp_two_stage.noise.txt	8	6	2	plain	2 0 0 0 0	2	0	2859178	6	2	plain	2 0 0 0 0	2	0	2859290	0.00e+00	0	0	1.000
+kinds/tunnel_opamp_two_stage.op.txt	8	6	2	plain	2 0 0 0 0	2	0	2765683	6	2	plain	2 0 0 0 0	2	0	2765810	0.00e+00	0	0	1.000
+kinds/tunnel_opamp_two_stage.tran.txt	8	6	2	plain	2 0 0 0 0	2	0	2879825	6	2	plain	2 0 0 0 0	2	0	2879942	0.00e+00	0	0	1.000
+kinds/tunnel_pll_1k.tran.txt	no point: exit 0; exit 0
+kinds/tunnel_pll_with_loop.tran.txt	no point: exit 0; exit 0
+kinds/tunnel_pulse_train.tran.txt	4	1	2	plain	2 0 0 0 0	2	0	1204196	1	2	plain	2 0 0 0 0	2	0	1204510	0.00e+00	0	0	1.000
+kinds/tunnel_ring_100.tran.txt	48	24	2	plain	2 0 0 0 0	2	0	30014801	24	2	plain	2 0 0 0 0	2	0	30015165	0.00e+00	0	0	1.000
+kinds/tunnel_ring_1k.tran.txt	488	32	5	plain	6 0 0 0 0	6	0	194482756	32	5	plain	6 0 0 0 0	6	0	194486358	0.00e+00	0	0	1.000
+kinds/tunnel_ring_pss_1k.tran.txt	no point: exit 0; exit 0
+kinds/tunnel_sampler_100.tran.txt	61	56	5	plain	23 0 0 0 0	23	0	44875482	56	5	plain	23 0 0 0 0	23	0	44872887	0.00e+00	0	0	1.000
+kinds/tunnel_sampler_100_t50.tran.txt	61	56	5	plain	23 0 0 0 0	23	0	44944839	56	5	plain	23 0 0 0 0	23	0	44942237	0.00e+00	0	0	1.000
+kinds/tunnel_sampler_1k.tran.txt	523	518		plain	25 0 0 0 0	25	0	282897519	518	5	plain	23 0 0 0 0	23	0	330508784	1.41e-14	0	0	1.168
+kinds/tunnel_sampler_1k_t50.tran.txt	523	518		plain	25 0 0 0 0	25	0	282939308	518	5	plain	23 0 0 0 0	23	0	330550543	1.41e-14	0	0	1.168
+kinds/tunnel_sleeper.tran.txt	10	8	2	plain	2 0 0 0 0	2	0	3443783	8	2	plain	2 0 0 0 0	2	0	3444155	0.00e+00	0	0	1.000
+kinds/tunnel_snap.tran.txt	8	2	2	plain	2 0 0 0 0	2	0	1866142	2	2	plain	2 0 0 0 0	2	0	1866397	0.00e+00	0	0	1.000
+kinds/tunnel_sram_100.tran.txt	39	34	5	plain	5 0 0 0 0	5	0	16335048	34	5	plain	5 0 0 0 0	5	0	16333213	0.00e+00	0	0	1.000
+kinds/tunnel_sram_1k.tran.txt	361	356		plain	8 0 0 0 0	8	0	124285300	356	5	plain	5 0 0 0 0	5	0	101306894	2.22e-16	0	0	0.815
+kinds/tunnel_strongarm_offset.tran.txt	9	5	4	plain	2 0 0 0 0	2	0	3731081	5	4	plain	2 0 0 0 0	2	0	3730924	0.00e+00	0	0	1.000
+kinds/tunnel_tran_chain_100.tran.txt	52	50	2	plain	2 0 0 0 0	2	0	16938112	50	2	plain	2 0 0 0 0	2	0	16938831	0.00e+00	0	0	1.000
+kinds/tunnel_tran_chain_1k.tran.txt	502	500		gmin	2 140 0 0 0	142	0	1505207238	500	2	plain	2 0 0 0 0	2	0	56803340	4.44e-16	0	0	0.038
+kinds/tunnel_tran_post_200.tran.txt	1092	1090		gmin	2 157 0 0 0	159	0	453673894	1090	2	plain	2 0 0 0 0	2	0	29722168	6.66e-16	0	0	0.066
+kinds/tunnel_tran_post_200_shuffled.tran.txt	1092	1090		gmin	2 157 0 0 0	159	0	438917263	1090	2	plain	2 0 0 0 0	2	0	41782426	4.13e-14	0	0	0.095
+kinds/tunnel_tran_post_2k.tran.txt	10992	10990		gmin	2 155 0 0 0	157	0	4456821835	10990	2	plain	2 0 0 0 0	2	0	286692177	6.66e-16	0	0	0.064
+kinds/tunnel_v_ring_0v6.tran.txt	119	36	8	device_gmin	110 763 387 0 0	1260	0	3030847211	36	8	device_gmin	110 763 387 0 0	1260	0	3030848041	0.00e+00	0	0	1.000
+kinds/psp103_ac_amp_100.ac.txt	202	99	3	plain	5 0 0 0 0	5	0	13841238	99	3	plain	5 0 0 0 0	5	0	13842253	0.00e+00	0	0	1.000
+kinds/psp103_ac_cs_1001.ac.txt	4	1	2	plain	2 0 0 0 0	2	0	936905	1	2	plain	2 0 0 0 0	2	0	937293	0.00e+00	0	0	1.000
+kinds/psp103_adder_monte_carlo.op.txt	338	7	2	plain	2 0 0 0 0	2	0	29672223	7	2	plain	2 0 0 0 0	2	0	29670383	0.00e+00	0	0	1.000
+kinds/psp103_adder_monte_carlo.tran.txt	338	7	2	plain	2 0 0 0 0	2	0	32937706	7	2	plain	2 0 0 0 0	2	0	32935869	0.00e+00	0	0	1.000
+kinds/psp103_bus_32.tran.txt	417	7	33	plain	2 0 0 0 0	2	0	40925699	7	33	plain	2 0 0 0 0	2	0	40929463	0.00e+00	0	0	1.000
+kinds/psp103_cell_corners.tran.txt	44	7	2	plain	2 0 0 0 0	2	0	10157448	7	2	plain	2 0 0 0 0	2	0	10157474	0.00e+00	0	0	1.000
+kinds/psp103_chain_analog.tran.txt	26	1	2	plain	2 0 0 0 0	2	0	3116598	1	2	plain	2 0 0 0 0	2	0	3116904	0.00e+00	0	0	1.000
+kinds/psp103_clock_tree.tran.txt	3572	9	2	plain	2 0 0 0 0	2	0	125902836	9	2	plain	2 0 0 0 0	2	0	125949714	0.00e+00	0	0	1.000
+kinds/psp103_crossing.tran.txt	19	3	4	plain	2 0 0 0 0	2	0	2193343	3	4	plain	2 0 0 0 0	2	0	2193445	0.00e+00	0	0	1.000
+kinds/psp103_crowd.tran.txt	1264	421	4	gmin	110 57 0 0 0	167	0	1963857790	421	4	gmin	110 57 0 0 0	167	0	1963863452	0.00e+00	0	0	1.000
+kinds/psp103_crystal_oscillator.tran.txt	no point: exit 0; exit 0
+kinds/psp103_dc_sweep_64.dc.txt	152	1	2	plain	2 0 0 0 0	2	0	8923639	1	2	plain	2 0 0 0 0	2	0	8924903	0.00e+00	0	0	1.000
+kinds/psp103_filter_bank_1k.ac.txt	1302	5	102	plain	2 0 0 0 0	2	0	61515609	5	102	plain	2 0 0 0 0	2	0	61518400	0.00e+00	0	0	1.000
+kinds/psp103_filter_bank_1k.noise.txt	1302	5	102	plain	2 0 0 0 0	2	0	61515598	5	102	plain	2 0 0 0 0	2	0	61518408	0.00e+00	0	0	1.000
+kinds/psp103_filter_bank_1k.op.txt	1302	5	102	plain	2 0 0 0 0	2	0	55789327	5	102	plain	2 0 0 0 0	2	0	55792120	0.00e+00	0	0	1.000
+kinds/psp103_filter_bank_1k.tran.txt	1302	5	102	plain	2 0 0 0 0	2	0	66320649	5	102	plain	2 0 0 0 0	2	0	66323451	0.00e+00	0	0	1.000
+kinds/psp103_grid_ac_1k.ac.txt	1554	1	18	plain	2 0 0 0 0	2	0	87553012	1	18	plain	2 0 0 0 0	2	0	87591068	0.00e+00	0	0	1.000
+kinds/psp103_latch.tran.txt	22	2	6	plain	2 0 0 0 0	2	0	3119820	2	6	plain	2 0 0 0 0	2	0	3119777	0.00e+00	0	0	1.000
+kinds/psp103_latches_1k.op.txt	1501	2	1	plain	2 0 0 0 0	2	250	137606721	2	1	plain	2 0 0 0 0	2	250	137625132	0.00e+00	0	0	1.000
+kinds/psp103_logic_100.tran.txt	156	2	9	plain	2 0 0 0 0	2	0	16850045	2	9	plain	2 0 0 0 0	2	0	16849207	0.00e+00	0	0	1.000
+kinds/psp103_logic_100_m4.tran.txt	156	2	9	plain	2 0 0 0 0	2	0	16850032	2	9	plain	2 0 0 0 0	2	0	16849203	0.00e+00	0	0	1.000
+kinds/psp103_logic_100_rc.tran.txt	216	5	9	plain	2 0 0 0 0	2	0	22565630	5	9	plain	2 0 0 0 0	2	0	22563869	0.00e+00	0	0	1.000
+kinds/psp103_logic_100_t50.tran.txt	156	2	9	plain	2 0 0 0 0	2	0	16901049	2	9	plain	2 0 0 0 0	2	0	16900215	0.00e+00	0	0	1.000
+kinds/psp103_logic_1k.tran.txt	1578	2	9	plain	2 0 0 0 0	2	0	117850620	2	9	plain	2 0 0 0 0	2	0	117842272	0.00e+00	0	0	1.000
+kinds/psp103_logic_1k_ammeter.tran.txt	1579	2	9	plain	2 0 0 0 0	2	0	119267465	2	9	plain	2 0 0 0 0	2	0	119258935	0.00e+00	0	0	1.000
+kinds/psp103_logic_1k_coil.tran.txt	1580	2	10	plain	2 0 0 0 0	2	0	140720280	2	10	plain	2 0 0 0 0	2	0	140755867	0.00e+00	0	0	1.000
+kinds/psp103_logic_1k_flipflop.tran.txt	1579	2	9	plain	2 0 0 0 0	2	0	117825175	2	9	plain	2 0 0 0 0	2	0	117816861	0.00e+00	0	0	1.000
+kinds/psp103_logic_1k_pwl.tran.txt	1578	2	9	plain	2 0 0 0 0	2	0	118521146	2	9	plain	2 0 0 0 0	2	0	118512815	0.00e+00	0	0	1.000
+kinds/psp103_logic_1k_rc.tran.txt	2256	5	9	plain	2 0 0 0 0	2	0	171130812	5	9	plain	2 0 0 0 0	2	0	171113439	0.00e+00	0	0	1.000
+kinds/psp103_logic_1k_resistive.tran.txt	1578	2	9	plain	2 0 0 0 0	2	0	117863924	2	9	plain	2 0 0 0 0	2	0	117855566	0.00e+00	0	0	1.000
+kinds/psp103_logic_1k_t50.tran.txt	1578	2	9	plain	2 0 0 0 0	2	0	117754317	2	9	plain	2 0 0 0 0	2	0	117745985	0.00e+00	0	0	1.000
+kinds/psp103_mesh_100.tran.txt	545	5	3	plain	2 0 0 0 0	2	0	27775238	5	3	plain	2 0 0 0 0	2	0	27789627	0.00e+00	0	0	1.001
+kinds/psp103_mesh_16.tran.txt	105	3	3	plain	2 0 0 0 0	2	0	6692193	3	3	plain	2 0 0 0 0	2	0	6694758	0.00e+00	0	0	1.000
+kinds/psp103_mesh_16_stiff.tran.txt	105	3	3	plain	2 0 0 0 0	2	0	6696439	3	3	plain	2 0 0 0 0	2	0	6699004	0.00e+00	0	0	1.000
+kinds/psp103_mesh_600.tran.txt	2845	5	3	plain	2 0 0 0 0	2	0	164234086	5	3	plain	2 0 0 0 0	2	0	164310581	0.00e+00	0	0	1.000
+kinds/psp103_one_transistor.tran.txt	5	1	2	plain	2 0 0 0 0	2	0	875876	1	2	plain	2 0 0 0 0	2	0	876227	0.00e+00	0	0	1.000
+kinds/psp103_op_chain_100.op.txt	152	1	2	plain	2 0 0 0 0	2	0	8455435	1	2	plain	2 0 0 0 0	2	0	8456706	0.00e+00	0	0	1.000
+kinds/psp103_op_chain_1k.op.txt	1502	1	2	plain	2 0 0 0 0	2	0	72093790	1	2	plain	2 0 0 0 0	2	0	72110387	0.00e+00	0	0	1.000
+kinds/psp103_op_mesh_1k.op.txt	5089	5	3	plain	2 0 0 0 0	2	0	223695769	5	3	plain	2 0 0 0 0	2	0	223832333	0.00e+00	0	0	1.001
+kinds/psp103_op_mesh_1k_shuffled.op.txt	5089	5	3	plain	2 0 0 0 0	2	0	303079876	5	3	plain	2 0 0 0 0	2	0	303216053	0.00e+00	0	0	1.000
+kinds/psp103_opamp_loop.tran.txt	15	5	3	plain	2 0 0 0 0	2	0	2912215	5	3	plain	2 0 0 0 0	2	0	2912378	0.00e+00	0	0	1.000
+kinds/psp103_opamp_open.tran.txt	15	3	4	plain	2 0 0 0 0	2	0	2623082	3	4	plain	2 0 0 0 0	2	0	2623367	0.00e+00	0	0	1.000
+kinds/psp103_opamp_two_stage.ac.txt	16	5	2	plain	2 0 0 0 0	2	0	3719478	5	2	plain	2 0 0 0 0	2	0	3719689	0.00e+00	0	0	1.000
+kinds/psp103_opamp_two_stage.noise.txt	16	5	2	plain	2 0 0 0 0	2	0	3719455	5	2	plain	2 0 0 0 0	2	0	3719667	0.00e+00	0	0	1.000
+kinds/psp103_opamp_two_stage.op.txt	16	5	2	plain	2 0 0 0 0	2	0	3505809	5	2	plain	2 0 0 0 0	2	0	3506020	0.00e+00	0	0	1.000
+kinds/psp103_opamp_two_stage.tran.txt	16	5	2	plain	2 0 0 0 0	2	0	3764030	5	2	plain	2 0 0 0 0	2	0	3764232	0.00e+00	0	0	1.000
+kinds/psp103_pll_1k.tran.txt	no point: exit 0; exit 0
+kinds/psp103_pll_with_loop.tran.txt	no point: exit 0; exit 0
+kinds/psp103_pulse_train.tran.txt	6	1	2	plain	2 0 0 0 0	2	0	1326071	1	2	plain	2 0 0 0 0	2	0	1326310	0.00e+00	0	0	1.000
+kinds/psp103_ring_100.tran.txt	140	24	4	gmin	7 38 0 0 0	45	0	105627244	24	4	gmin	7 38 0 0 0	45	0	105628573	0.00e+00	0	0	1.000
+kinds/psp103_ring_1k.tran.txt	1460	32	8	gmin	7 45 0 0 0	52	0	927104877	32	8	gmin	7 45 0 0 0	52	0	927121221	0.00e+00	0	0	1.000
+kinds/psp103_ring_pss_1k.tran.txt	no point: exit 0; exit 0
+kinds/psp103_sampler_100.tran.txt	165	5	5	gmin	100 50 0 0 0	150	4	235289222	5	5	gmin	100 50 0 0 0	150	4	235287797	0.00e+00	0	0	1.000
+kinds/psp103_sampler_100_t50.tran.txt	165	5	5	gmin	100 50 0 0 0	150	4	235358935	5	5	gmin	100 50 0 0 0	150	4	235357514	0.00e+00	0	0	1.000
+kinds/psp103_sampler_1k.tran.txt	1485	37	5	gmin	100 53 0 0 0	153	37	2192787057	37	5	gmin	100 53 0 0 0	153	37	2192775510	0.00e+00	0	0	1.000
+kinds/psp103_sampler_1k_t50.tran.txt	1485	37	5	gmin	100 53 0 0 0	153	37	2192828816	37	5	gmin	100 53 0 0 0	153	37	2192817265	0.00e+00	0	0	1.000
+kinds/psp103_sense_amp_column.op.txt	16883	533	267	plain	13 0 0 0 0	13	0	2752376488	533	267	plain	13 0 0 0 0	13	0	2751932298	0.00e+00	0	0	1.000
+kinds/psp103_sense_amp_column.tran.txt	16883	533	267	plain	13 0 0 0 0	13	0	2910979671	533	267	plain	13 0 0 0 0	13	0	2910535456	0.00e+00	0	0	1.000
+kinds/psp103_sleeper.tran.txt	26	1	2	plain	2 0 0 0 0	2	0	2729303	1	2	plain	2 0 0 0 0	2	0	2729603	0.00e+00	0	0	1.000
+kinds/psp103_snap.tran.txt	20	1	2	plain	2 0 0 0 0	2	0	2411858	1	2	plain	2 0 0 0 0	2	0	2412235	0.00e+00	0	0	1.000
+kinds/psp103_sram_100.tran.txt	131	10	5	plain	5 0 0 0 0	5	0	16299383	10	5	plain	5 0 0 0 0	5	0	16297237	0.00e+00	0	0	1.000
+kinds/psp103_sram_1k.tran.txt	1393	34	5	plain	5 0 0 0 0	5	0	146265925	34	5	plain	5 0 0 0 0	5	0	146244288	0.00e+00	0	0	1.000
+kinds/psp103_strongarm_offset.tran.txt	20	5	4	plain	2 0 0 0 0	2	0	4088226	5	4	plain	2 0 0 0 0	2	0	4088424	0.00e+00	0	0	1.000
+kinds/psp103_tran_chain_100.tran.txt	152	1	2	plain	2 0 0 0 0	2	0	9900839	1	2	plain	2 0 0 0 0	2	0	9902103	0.00e+00	0	0	1.000
+kinds/psp103_tran_chain_1k.tran.txt	1502	1	2	plain	2 0 0 0 0	2	0	86452226	1	2	plain	2 0 0 0 0	2	0	86468824	0.00e+00	0	0	1.000
+kinds/psp103_tran_post_200.tran.txt	1292	11	2	plain	2 0 0 0 0	2	0	34945851	11	2	plain	2 0 0 0 0	2	0	34968643	0.00e+00	0	0	1.001
+kinds/psp103_tran_post_200_shuffled.tran.txt	1292	11	2	plain	2 0 0 0 0	2	0	47957568	11	2	plain	2 0 0 0 0	2	0	47982599	0.00e+00	0	0	1.001
+kinds/psp103_tran_post_2k.tran.txt	12992	11	2	plain	2 0 0 0 0	2	0	338926556	11	2	plain	2 0 0 0 0	2	0	339125034	0.00e+00	0	0	1.001
+kinds/psp103_v_ring_0v6.tran.txt	347	36	10	gmin	17 208 0 0 0	225	0	822849382	36	10	gmin	17 208 0 0 0	225	0	822853127	0.00e+00	0	0	1.000
+decks/ab_integ.tran.txt	90			plain	21 0 0 0 0	21	0	6066000			plain	21 0 0 0 0	21	0	6066023	0.00e+00	0	0	1.000
+decks/ab_opamp.tran.txt	90			plain	79 0 0 0 0	79	0	15326383			plain	79 0 0 0 0	79	0	15326406	0.00e+00	0	0	1.000
+decks/ac_amp_100.ac.txt	102	37	2	plain	3 0 0 0 0	3	0	3639154	37	2	plain	3 0 0 0 0	3	0	3636779	0.00e+00	0	0	0.999
+decks/ac_cs_1001.ac.txt	3	1	2	plain	2 0 0 0 0	2	0	716247	1	2	plain	2 0 0 0 0	2	0	716530	0.00e+00	0	0	1.000
+decks/active_filter.ac.txt	13			plain	2 0 0 0 0	2	0	746988			plain	2 0 0 0 0	2	0	747015	0.00e+00	0	0	1.000
+decks/active_filter.tran.txt	13			plain	2 0 0 0 0	2	0	771649			plain	2 0 0 0 0	2	0	771675	0.00e+00	0	0	1.000
+decks/add20.tran.txt	2437			gmin	2 79 0 0 0	81	0	354939259			gmin	2 79 0 0 0	81	0	354939361	0.00e+00	0	0	1.000
+decks/add32.tran.txt	5026			gmin	3 78 0 0 0	81	0	461043764			gmin	3 78 0 0 0	81	0	461043783	0.00e+00	0	0	1.000
+decks/adder_monte_carlo.op.txt	114	7	2	plain	2 0 0 0 0	2	0	4680972	7	2	plain	2 0 0 0 0	2	0	4671891	0.00e+00	0	0	0.998
+decks/adder_monte_carlo.tran.txt	114	7	2	plain	2 0 0 0 0	2	0	6403176	7	2	plain	2 0 0 0 0	2	0	6394103	0.00e+00	0	0	0.999
+decks/bandgap.dc.txt	12			plain	29 0 0 0 0	29	0	1455481			plain	29 0 0 0 0	29	0	1455489	0.00e+00	0	0	1.000
+decks/bandgap.tran.txt	12			plain	29 0 0 0 0	29	0	1548909			plain	29 0 0 0 0	29	0	1548917	0.00e+00	0	0	1.000
+decks/buck_converter.tran.txt	12			plain	5 0 0 0 0	5	0	856178			plain	5 0 0 0 0	5	0	856202	0.00e+00	0	0	1.000
+decks/bus_32.tran.txt	289	7	33	plain	2 0 0 0 0	2	0	30597872	7	33	plain	2 0 0 0 0	2	0	30598420	0.00e+00	0	0	1.000
+decks/caravel_clocking.tran.txt	5152	1307	21	transient	2 0 0 0 0	2	0	5095310592	1307	21	transient	2 0 0 0 0	2	0	5095318092	0.00e+00	0	0	1.000
+decks/caravel_clocking_use.tran.txt	5152	1307	16	transient	2 0 0 0 0	2	0	4833284047	1307	16	transient	2 0 0 0 0	2	0	4833291684	0.00e+00	0	0	1.000
+decks/cell_corners.tran.txt	16	7	2	plain	2 0 0 0 0	2	0	2092245	7	2	plain	2 0 0 0 0	2	0	2091275	0.00e+00	0	0	1.000
+decks/chain_1k_psp.tran.txt	1502	1	2	plain	2 0 0 0 0	2	0	87622986	1	2	plain	2 0 0 0 0	2	0	87639591	0.00e+00	0	0	1.000
+decks/chain_analog.tran.txt	10	1	2	plain	2 0 0 0 0	2	0	1181377	1	2	plain	2 0 0 0 0	2	0	1181325	0.00e+00	0	0	1.000
+decks/charge_pump.tran.txt	25			plain	16 0 0 0 0	16	0	1134027			plain	16 0 0 0 0	16	0	1134034	0.00e+00	0	0	1.000
+decks/chip2.tran.txt	46829			device_gmin	2 69 179 0 0	250	0	10863116847			device_gmin	2 69 179 0 0	250	0	10863116241	0.00e+00	0	0	1.000
+decks/clock_tree.tran.txt	2552	9	2	plain	2 0 0 0 0	2	0	53831317	9	2	plain	2 0 0 0 0	2	0	53834328	0.00e+00	0	0	1.000
+decks/colpitts.op.txt	8			plain	9 0 0 0 0	9	0	860531			plain	9 0 0 0 0	9	0	860565	0.00e+00	0	0	1.000
+decks/colpitts.tran.txt	8			plain	9 0 0 0 0	9	0	895478			plain	9 0 0 0 0	9	0	895511	0.00e+00	0	0	1.000
+decks/cram.tran.txt	152			plain	10 0 0 0 0	10	0	4449092			plain	10 0 0 0 0	10	0	4449094	0.00e+00	0	0	1.000
+decks/crossing.tran.txt	13	3	4	plain	3 0 0 0 0	3	0	1275558	3	4	plain	3 0 0 0 0	3	0	1275336	0.00e+00	0	0	1.000
+decks/crowd.tran.txt	424	421		plain	30 0 0 0 0	30	0	38679119	421		plain	30 0 0 0 0	30	0	38671782	0.00e+00	0	0	1.000
+decks/crystal_oscillator.tran.txt	no point: exit 0; exit 0
+decks/dac.tran.txt	6364			transient	1 0 0 0 0	1	0	3742855571			transient	1 0 0 0 0	1	0	3742855628	0.00e+00	0	0	1.000
+decks/dc_sweep_1024.dc.txt	52	1	2	plain	2 0 0 0 0	2	0	2169507	1	2	plain	2 0 0 0 0	2	0	2167841	0.00e+00	0	0	0.999
+decks/dc_sweep_64.dc.txt	52	1	2	plain	2 0 0 0 0	2	0	2168404	1	2	plain	2 0 0 0 0	2	0	2166728	0.00e+00	0	0	0.999
+decks/digital_pll.tran.txt	4127	2370		transient	1 0 0 0 0	1	0	4725280232	2370		transient	1 0 0 0 0	1	0	4725299697	0.00e+00	0	0	1.000
+decks/digital_pll_use.tran.txt	4127	2370		null	101 749 10 25 0	885	0	243555405266	2370		null	101 749 10 25 0	885	0	243555441229	0.00e+00	0	0	1.000
+decks/e1480.tran.txt	201			plain	45 0 0 0 0	45	0	18647267			plain	45 0 0 0 0	45	0	18647645	0.00e+00	0	0	1.000
+decks/ecl_chain_1k.op.txt	4345			device_gmin	100 1085 35 0 0	1220	0	2569856825			device_gmin	100 1085 35 0 0	1220	0	2569856842	0.00e+00	0	0	1.000
+decks/ecl_chain_1k.tran.txt	4345			device_gmin	100 1085 35 0 0	1220	0	2169953888			device_gmin	100 1085 35 0 0	1220	0	2169953948	0.00e+00	0	0	1.000
+decks/filter_bank_1k.ac.txt	602	5	102	plain	2 0 0 0 0	2	0	16971548	5	102	plain	2 0 0 0 0	2	0	16945464	0.00e+00	0	0	0.998
+decks/filter_bank_1k.noise.txt	602	5	102	plain	2 0 0 0 0	2	0	16971534	5	102	plain	2 0 0 0 0	2	0	16945442	0.00e+00	0	0	0.998
+decks/filter_bank_1k.op.txt	602	5	102	plain	2 0 0 0 0	2	0	13566879	5	102	plain	2 0 0 0 0	2	0	13540790	0.00e+00	0	0	0.998
+decks/filter_bank_1k.tran.txt	602	5	102	plain	2 0 0 0 0	2	0	20236603	5	102	plain	2 0 0 0 0	2	0	20210516	0.00e+00	0	0	0.999
+decks/g1310.tran.txt	94			plain	11 0 0 0 0	11	0	3697363			plain	11 0 0 0 0	11	0	3697412	0.00e+00	0	0	1.000
+decks/gilbert_mixer.noise.txt	30			plain	9 0 0 0 0	9	0	1375176			plain	9 0 0 0 0	9	0	1375197	0.00e+00	0	0	1.000
+decks/gilbert_mixer.tran.txt	30			plain	9 0 0 0 0	9	0	1312390			plain	9 0 0 0 0	9	0	1312415	0.00e+00	0	0	1.000
+decks/gm17.tran.txt	143			plain	20 0 0 0 0	20	0	5626416			plain	20 0 0 0 0	20	0	5626427	0.00e+00	0	0	1.000
+decks/gm6.tran.txt	17			plain	4 0 0 0 0	4	0	1107470			plain	4 0 0 0 0	4	0	1107491	0.00e+00	0	0	1.000
+decks/grid_ac_1k.ac.txt	1042	1	18	plain	2 0 0 0 0	2	0	51450369	1	18	plain	2 0 0 0 0	2	0	51459189	0.00e+00	0	0	1.000
+decks/hussamp.tran.txt	14			plain	6 0 0 0 0	6	0	2346912			plain	6 0 0 0 0	6	0	2347042	0.00e+00	0	0	1.000
+decks/jfet_preamp.ac.txt	14			plain	17 0 0 0 0	17	0	1083002			plain	17 0 0 0 0	17	0	1083018	0.00e+00	0	0	1.000
+decks/jfet_preamp.noise.txt	14			plain	17 0 0 0 0	17	0	1083078			plain	17 0 0 0 0	17	0	1083087	0.00e+00	0	0	1.000
+decks/jfet_preamp.op.txt	14			plain	17 0 0 0 0	17	0	986712			plain	17 0 0 0 0	17	0	986722	0.00e+00	0	0	1.000
+decks/jfet_preamp.tran.txt	14			plain	17 0 0 0 0	17	0	1073779			plain	17 0 0 0 0	17	0	1073789	0.00e+00	0	0	1.000
+decks/jge.tran.txt	180			gmin	100 117 0 0 0	217	0	106484240			gmin	100 117 0 0 0	217	0	106484369	0.00e+00	0	0	1.000
+decks/ladder_20.tran.txt	21			plain	2 0 0 0 0	2	0	760209			plain	2 0 0 0 0	2	0	760197	0.00e+00	0	0	1.000
+decks/latch.tran.txt	10	2	6	plain	2 0 0 0 0	2	0	1215900	2	6	plain	2 0 0 0 0	2	0	1215703	0.00e+00	0	0	1.000
+decks/latches_1k.op.txt	501	2	1	plain	2 0 0 0 0	2	250	19698653	2	1	plain	2 0 0 0 0	2	250	19681197	0.00e+00	0	0	0.999
+decks/lc_vco.tran.txt	no point: exit 0; exit 0
+decks/ldo_load_step.ac.txt	10			plain	24 0 0 0 0	24	0	1410730			plain	24 0 0 0 0	24	0	1410745	0.00e+00	0	0	1.000
+decks/ldo_load_step.noise.txt	10			plain	24 0 0 0 0	24	0	1410747			plain	24 0 0 0 0	24	0	1410769	0.00e+00	0	0	1.000
+decks/ldo_load_step.op.txt	10			plain	24 0 0 0 0	24	0	1297200			plain	24 0 0 0 0	24	0	1297214	0.00e+00	0	0	1.000
+decks/ldo_load_step.tran.txt	10			plain	24 0 0 0 0	24	0	1363410			plain	24 0 0 0 0	24	0	1363430	0.00e+00	0	0	1.000
+decks/linear_supply.tran.txt	18			plain	21 0 0 0 0	21	0	1458088			plain	21 0 0 0 0	21	0	1458135	0.00e+00	0	0	1.000
+decks/lna_sige.ac.txt	29			plain	11 0 0 0 0	11	0	1861218			plain	11 0 0 0 0	11	0	1861246	0.00e+00	0	0	1.000
+decks/lna_sige.noise.txt	29			plain	11 0 0 0 0	11	0	1861238			plain	11 0 0 0 0	11	0	1861270	0.00e+00	0	0	1.000
+decks/lna_sige.op.txt	29			plain	11 0 0 0 0	11	0	1738904			plain	11 0 0 0 0	11	0	1738930	0.00e+00	0	0	1.000
+decks/load_switch.tran.txt	9			plain	6 0 0 0 0	6	0	836355			plain	6 0 0 0 0	6	0	836380	0.00e+00	0	0	1.000
+decks/logic_100.tran.txt	58	2	9	plain	2 0 0 0 0	2	0	3790101	2	9	plain	2 0 0 0 0	2	0	3786178	0.00e+00	0	0	0.999
+decks/logic_100_m4.tran.txt	58	2	9	plain	2 0 0 0 0	2	0	3790190	2	9	plain	2 0 0 0 0	2	0	3786255	0.00e+00	0	0	0.999
+decks/logic_100_rc.tran.txt	118	5	9	plain	2 0 0 0 0	2	0	5292544	5	9	plain	2 0 0 0 0	2	0	5288794	0.00e+00	0	0	0.999
+decks/logic_100_t50.tran.txt	58	2	9	plain	2 0 0 0 0	2	0	3841228	2	9	plain	2 0 0 0 0	2	0	3837293	0.00e+00	0	0	0.999
+decks/logic_10k.tran.txt	5231	2	9	plain	2 0 0 0 0	2	0	523721419	2	9	plain	2 0 0 0 0	2	0	523191202	0.00e+00	0	0	0.999
+decks/logic_10k_asleep.tran.txt	5231	2	9	plain	2 0 0 0 0	2	0	523995389	2	9	plain	2 0 0 0 0	2	0	523465118	0.00e+00	0	0	0.999
+decks/logic_10k_awake.tran.txt	5002	1	2	plain	2 0 0 0 0	2	0	163825315	1	2	plain	2 0 0 0 0	2	0	163472266	0.00e+00	0	0	0.998
+decks/logic_10k_coil.tran.txt	5233	2	10	plain	2 0 0 0 0	2	0	879842952	2	10	plain	2 0 0 0 0	2	0	879793974	0.00e+00	0	0	1.000
+decks/logic_10k_mos1.tran.txt	5231			gmin	2 78 0 0 0	80	0	9280211506			gmin	2 78 0 0 0	80	0	9280211518	0.00e+00	0	0	1.000
+decks/logic_1k.tran.txt	532	2	9	plain	2 0 0 0 0	2	0	32779017	2	9	plain	2 0 0 0 0	2	0	32733484	0.00e+00	0	0	0.999
+decks/logic_1k_ammeter.tran.txt	533	2	9	plain	2 0 0 0 0	2	0	33598047	2	9	plain	2 0 0 0 0	2	0	33552488	0.00e+00	0	0	0.999
+decks/logic_1k_coil.tran.txt	534	2	10	plain	2 0 0 0 0	2	0	37932092	2	10	plain	2 0 0 0 0	2	0	37930869	0.00e+00	0	0	1.000
+decks/logic_1k_flipflop.tran.txt	533	2	9	plain	2 0 0 0 0	2	0	32836465	2	9	plain	2 0 0 0 0	2	0	32790965	0.00e+00	0	0	0.999
+decks/logic_1k_psp.tran.txt	1578	2	9	plain	2 0 0 0 0	2	0	117863684	2	9	plain	2 0 0 0 0	2	0	117855333	0.00e+00	0	0	1.000
+decks/logic_1k_pwl.tran.txt	532	2	9	plain	2 0 0 0 0	2	0	33449220	2	9	plain	2 0 0 0 0	2	0	33403701	0.00e+00	0	0	0.999
+decks/logic_1k_rc.tran.txt	1210	5	9	plain	2 0 0 0 0	2	0	50719101	5	9	plain	2 0 0 0 0	2	0	50674987	0.00e+00	0	0	0.999
+decks/logic_1k_resistive.tran.txt	2624	10	9	plain	2 0 0 0 0	2	0	62989259	10	9	plain	2 0 0 0 0	2	0	62933658	0.00e+00	0	0	0.999
+decks/logic_1k_t50.tran.txt	532	2	9	plain	2 0 0 0 0	2	0	32682719	2	9	plain	2 0 0 0 0	2	0	32637192	0.00e+00	0	0	0.999
+decks/mcnc_latch.tran.txt	61			plain	23 0 0 0 0	23	1	1982350			plain	23 0 0 0 0	23	1	1982348	0.00e+00	0	0	1.000
+decks/mcnc_opampal.tran.txt	515			gmin	100 453 0 0 0	553	0	147315452			gmin	100 453 0 0 0	553	0	147315453	0.00e+00	0	0	1.000
+decks/mcnc_rca.tran.txt	29			plain	14 0 0 0 0	14	0	1382367			plain	14 0 0 0 0	14	0	1382378	0.00e+00	0	0	1.000
+decks/mem_plus.tran.txt	17773			device_gmin	36 86 72 0 0	194	888	5956541260			device_gmin	36 86 72 0 0	194	888	5956541462	0.00e+00	0	0	1.000
+decks/mesh_100.tran.txt	417	5	3	plain	2 0 0 0 0	2	0	16405652	5	3	plain	2 0 0 0 0	2	0	16416602	0.00e+00	0	0	1.001
+decks/mesh_16.tran.txt	73	3	3	plain	2 0 0 0 0	2	0	3404047	3	3	plain	2 0 0 0 0	2	0	3405800	0.00e+00	0	0	1.001
+decks/mesh_16_stiff.tran.txt	73	3	3	plain	2 0 0 0 0	2	0	3407657	3	3	plain	2 0 0 0 0	2	0	3409405	0.00e+00	0	0	1.001
+decks/mesh_600.tran.txt	2197	5	3	plain	2 0 0 0 0	2	0	105076258	5	3	plain	2 0 0 0 0	2	0	105135556	0.00e+00	0	0	1.001
+decks/mosrect.tran.txt	16			plain	7 0 0 0 0	7	0	1021340			plain	7 0 0 0 0	7	0	1021383	0.00e+00	0	0	1.000
+decks/mux8.tran.txt	158			plain	15 0 0 0 0	15	0	6234979			plain	15 0 0 0 0	15	0	6234991	0.00e+00	0	0	1.000
+decks/nand.tran.txt	67			plain	11 0 0 0 0	11	0	2237906			plain	11 0 0 0 0	11	0	2237908	0.00e+00	0	0	1.000
+decks/one_transistor.tran.txt	4	1	2	plain	2 0 0 0 0	2	0	741876	1	2	plain	2 0 0 0 0	2	0	742177	0.00e+00	0	0	1.000
+decks/op_chain_100.op.txt	52	1	2	plain	2 0 0 0 0	2	0	2023418	1	2	plain	2 0 0 0 0	2	0	2021682	0.00e+00	0	0	0.999
+decks/op_chain_10k.op.txt	5002	1	2	plain	2 0 0 0 0	2	0	122007589	1	2	plain	2 0 0 0 0	2	0	121703383	0.00e+00	0	0	0.998
+decks/op_chain_1k.op.txt	502	1	2	plain	2 0 0 0 0	2	0	12836048	1	2	plain	2 0 0 0 0	2	0	12817827	0.00e+00	0	0	0.999
+decks/op_mesh_1k.op.txt	3937	5	3	plain	2 0 0 0 0	2	0	122581707	5	3	plain	2 0 0 0 0	2	0	122688605	0.00e+00	0	0	1.001
+decks/op_mesh_1k_shuffled.op.txt	3937	5	3	plain	2 0 0 0 0	2	0	142613016	5	3	plain	2 0 0 0 0	2	0	142719950	0.00e+00	0	0	1.001
+decks/opamp_loop.tran.txt	8	5	3	plain	2 0 0 0 0	2	0	1335140	5	3	plain	2 0 0 0 0	2	0	1335201	0.00e+00	0	0	1.000
+decks/opamp_macromodel.ac.txt	9			plain	5 0 0 0 0	5	0	775073			plain	5 0 0 0 0	5	0	775097	0.00e+00	0	0	1.000
+decks/opamp_macromodel.op.txt	9			plain	5 0 0 0 0	5	0	743453			plain	5 0 0 0 0	5	0	743478	0.00e+00	0	0	1.000
+decks/opamp_macromodel.tran.txt	9			plain	5 0 0 0 0	5	0	763105			plain	5 0 0 0 0	5	0	763130	0.00e+00	0	0	1.000
+decks/opamp_open.tran.txt	8	3	4	plain	2 0 0 0 0	2	0	1231281	3	4	plain	2 0 0 0 0	2	0	1231412	0.00e+00	0	0	1.000
+decks/opamp_two_stage.ac.txt	8	5	2	plain	2 0 0 0 0	2	0	1489359	5	2	plain	2 0 0 0 0	2	0	1489351	0.00e+00	0	0	1.000
+decks/opamp_two_stage.noise.txt	8	5	2	plain	2 0 0 0 0	2	0	1489336	5	2	plain	2 0 0 0 0	2	0	1489357	0.00e+00	0	0	1.000
+decks/opamp_two_stage.op.txt	8	5	2	plain	2 0 0 0 0	2	0	1452090	5	2	plain	2 0 0 0 0	2	0	1452118	0.00e+00	0	0	1.000
+decks/opamp_two_stage.tran.txt	8	5	2	plain	2 0 0 0 0	2	0	1625402	5	2	plain	2 0 0 0 0	2	0	1625398	0.00e+00	0	0	1.000
+decks/pc_frame.tran.txt	35057			transient	1 0 0 0 0	1	0	75693980225			transient	1 0 0 0 0	1	0	75693980660	0.00e+00	0	0	1.000
+decks/pchip.tran.txt	2291			gmin	2 94 0 0 0	96	0	321622413			gmin	2 94 0 0 0	96	0	321622576	0.00e+00	0	0	1.000
+decks/pll_1k.tran.txt	no point: exit 0; exit 0
+decks/pll_with_loop.tran.txt	no point: exit 0; exit 0
+decks/pulse_train.tran.txt	4	1	2	plain	2 0 0 0 0	2	0	871458	1	2	plain	2 0 0 0 0	2	0	871711	0.00e+00	0	0	1.000
+decks/pump.tran.txt	5			plain	6 0 0 0 0	6	0	788818			plain	6 0 0 0 0	6	0	788817	0.00e+00	0	0	1.000
+decks/ram2k.tran.txt	32609			plain	34 0 0 0 0	34	0	1784038023			plain	34 0 0 0 0	34	0	1784038137	0.00e+00	0	0	1.000
+decks/rc.tran.txt	2			plain	2 0 0 0 0	2	0	561290			plain	2 0 0 0 0	2	0	561281	0.00e+00	0	0	1.000
+decks/ring.tran.txt	86			gmin	100 30 0 0 0	130	0	12471169			gmin	100 30 0 0 0	130	0	12471167	0.00e+00	0	0	1.000
+decks/ring_100.tran.txt	48	24	4	plain	9 0 0 0 0	9	0	6565703	24	4	plain	9 0 0 0 0	9	0	6564040	0.00e+00	0	0	1.000
+decks/ring_10k.tran.txt	5024	32	8	plain	9 0 0 0 0	9	0	250666374	32	8	plain	9 0 0 0 0	9	0	250358915	0.00e+00	0	0	0.999
+decks/ring_1k.tran.txt	488	32	8	plain	9 0 0 0 0	9	0	35950513	32	8	plain	9 0 0 0 0	9	0	35931933	0.00e+00	0	0	0.999
+decks/ring_pss_1k.tran.txt	no point: exit 0; exit 0
+decks/rlc.tran.txt	3			plain	2 0 0 0 0	2	0	605179			plain	2 0 0 0 0	2	0	605198	0.00e+00	0	0	1.000
+decks/sampler_100.tran.txt	61	5	5	plain	23 0 0 0 0	23	0	7461510	5	5	plain	23 0 0 0 0	23	0	7456127	0.00e+00	0	0	0.999
+decks/sampler_100_t50.tran.txt	61	5	5	plain	23 0 0 0 0	23	0	7530962	5	5	plain	23 0 0 0 0	23	0	7525581	0.00e+00	0	0	0.999
+decks/sampler_10k.tran.txt	5185	370	6	plain	23 0 0 0 0	23	0	453212858	370	6	plain	23 0 0 0 0	23	0	452685013	0.00e+00	0	0	0.999
+decks/sampler_1k.tran.txt	523	37	5	plain	23 0 0 0 0	23	0	56987085	37	5	plain	23 0 0 0 0	23	0	56937729	0.00e+00	0	0	0.999
+decks/sampler_1k_t50.tran.txt	523	37	5	plain	23 0 0 0 0	23	0	57028862	37	5	plain	23 0 0 0 0	23	0	56979484	0.00e+00	0	0	0.999
+decks/schmitecl.tran.txt	16			plain	8 0 0 0 0	8	0	940350			plain	8 0 0 0 0	8	0	940358	0.00e+00	0	0	1.000
+decks/schmitfast.dc.txt	17			plain	35 0 0 0 0	35	0	1675985			plain	35 0 0 0 0	35	0	1675990	0.00e+00	0	0	1.000
+decks/schmitt_sweep.dc.txt	11			plain	10 0 0 0 0	10	0	900980			plain	10 0 0 0 0	10	0	900982	0.00e+00	0	0	1.000
+decks/schmitt_sweep.down.txt	11			plain	10 0 0 0 0	10	0	910740			plain	10 0 0 0 0	10	0	910740	0.00e+00	0	0	1.000
+decks/sense_amp_column.op.txt	4523	533	267	plain	13 0 0 0 0	13	0	317893576	533	267	plain	13 0 0 0 0	13	0	317078928	0.00e+00	0	0	0.997
+decks/sense_amp_column.tran.txt	4523	533	267	plain	13 0 0 0 0	13	0	355326867	533	267	plain	13 0 0 0 0	13	0	354512220	0.00e+00	0	0	0.998
+decks/sleeper.tran.txt	10	1	2	plain	2 0 0 0 0	2	0	1095263	1	2	plain	2 0 0 0 0	2	0	1095206	0.00e+00	0	0	1.000
+decks/slowlatch.tran.txt	40			plain	21 0 0 0 0	21	0	2902669			plain	21 0 0 0 0	21	0	2902680	0.00e+00	0	0	1.000
+decks/smult20.tran.txt	28709			gmin	2 368 0 0 0	370	0	21294517131			gmin	2 368 0 0 0	370	0	21294517918	0.00e+00	0	0	1.000
+decks/snap.tran.txt	8	1	2	plain	2 0 0 0 0	2	0	1058740	1	2	plain	2 0 0 0 0	2	0	1058661	0.00e+00	0	0	1.000
+decks/soi_ring.op.txt	1504	1503		plain	11 0 0 0 0	11	0	42430362	1503		plain	11 0 0 0 0	11	0	43036932	0.00e+00	0	0	1.014
+decks/soi_ring.tran.txt	no point: exit 0; exit 0
+decks/sqrt.tran.txt	2891			plain	44 0 0 0 0	44	0	236087427			plain	44 0 0 0 0	44	0	236087526	0.00e+00	0	0	1.000
+decks/sram.tran.txt	2359			device_gmin	2 253 73 0 0	328	0	1105956267			device_gmin	2 253 73 0 0	328	0	1105956399	0.00e+00	0	0	1.000
+decks/sram_100.tran.txt	39	10	5	plain	5 0 0 0 0	5	0	3719539	10	5	plain	5 0 0 0 0	5	0	3714230	0.00e+00	0	0	0.999
+decks/sram_10k.tran.txt	3449	130	31	plain	7 0 0 0 0	7	0	329295906	130	31	plain	7 0 0 0 0	7	0	328529409	0.00e+00	0	0	0.998
+decks/sram_1k.tran.txt	361	34	5	plain	5 0 0 0 0	5	0	27316762	34	5	plain	5 0 0 0 0	5	0	27247698	0.00e+00	0	0	0.997
+decks/strongarm_offset.tran.txt	9	5	4	plain	2 0 0 0 0	2	0	1829452	5	4	plain	2 0 0 0 0	2	0	1829335	0.00e+00	0	0	1.000
+decks/todd3.tran.txt	39			plain	14 0 0 0 0	14	0	2541653			plain	14 0 0 0 0	14	0	2541670	0.00e+00	0	0	1.000
+decks/toronto.tran.txt	141			plain	20 0 0 0 0	20	0	9460459			plain	20 0 0 0 0	20	0	9460576	0.00e+00	0	0	1.000
+decks/tran_chain_100.tran.txt	52	1	2	plain	2 0 0 0 0	2	0	2535420	1	2	plain	2 0 0 0 0	2	0	2533686	0.00e+00	0	0	0.999
+decks/tran_chain_10k.tran.txt	5002	1	2	plain	2 0 0 0 0	2	0	166897426	1	2	plain	2 0 0 0 0	2	0	166593218	0.00e+00	0	0	0.998
+decks/tran_chain_1k.tran.txt	502	1	2	plain	2 0 0 0 0	2	0	17516241	1	2	plain	2 0 0 0 0	2	0	17498092	0.00e+00	0	0	0.999
+decks/tran_post_200.tran.txt	1092	11	2	plain	2 0 0 0 0	2	0	20841651	11	2	plain	2 0 0 0 0	2	0	20857983	0.00e+00	0	0	1.001
+decks/tran_post_200_shuffled.tran.txt	1092	11	2	plain	2 0 0 0 0	2	0	24744940	11	2	plain	2 0 0 0 0	2	0	24764805	0.00e+00	0	0	1.001
+decks/tran_post_2k.tran.txt	10992	11	2	plain	2 0 0 0 0	2	0	202336108	11	2	plain	2 0 0 0 0	2	0	202504217	0.00e+00	0	0	1.001
+decks/v_ring_0v6.tran.txt	119	36	8	gmin	110 329 0 0 0	439	0	136883003	36	8	gmin	110 329 0 0 0	439	0	136878637	0.00e+00	0	0	1.000
+decks/voter.tran.txt	10194			plain	54 0 0 0 0	54	0	2412127041			plain	54 0 0 0 0	54	0	2412127645	0.00e+00	0	0	1.000
+decks/vreg.dc.txt	19			plain	34 0 0 0 0	34	0	2785775			plain	34 0 0 0 0	34	0	2785779	0.00e+00	0	0	1.000
+decks/caravel_clocking.txt	no point: exit 0; exit 0
+decks/caravel_clocking_use.txt	no point: exit 0; exit 0
+decks/digital_pll.txt	no point: exit 0; exit 0
+decks/digital_pll_use.txt	no point: exit 0; exit 0
+decks/logic_100.txt	58	2	9	plain	2 0 0 0 0	2	0	3810675	2	9	plain	2 0 0 0 0	2	0	3806744	0.00e+00	0	0	0.999
+decks/logic_100_rc.txt	118	5	9	plain	2 0 0 0 0	2	0	5323833	5	9	plain	2 0 0 0 0	2	0	5320101	0.00e+00	0	0	0.999
+decks/logic_10k.txt	5231	2	9	plain	2 0 0 0 0	2	0	523376942	2	9	plain	2 0 0 0 0	2	0	522846736	0.00e+00	0	0	0.999
+decks/logic_10k_rail.txt	5232	2	9	plain	2 0 0 0 0	2	0	526425813	2	9	plain	2 0 0 0 0	2	0	526251842	0.00e+00	0	0	1.000
+decks/logic_1k.txt	532	2	9	plain	2 0 0 0 0	2	0	32797491	2	9	plain	2 0 0 0 0	2	0	32751969	0.00e+00	0	0	0.999
+decks/logic_1k_b3soifd.txt	532			gmin	10 129 0 0 0	139	0	690018913			gmin	10 129 0 0 0	139	0	690018923	0.00e+00	0	0	1.000
+decks/logic_1k_bsim3.txt	532			gmin	1 87 0 0 0	88	0	528738136			gmin	1 87 0 0 0	88	0	528738160	0.00e+00	0	0	1.000
+decks/mesh_100.txt	417	5	3	plain	2 0 0 0 0	2	0	16643289	5	3	plain	2 0 0 0 0	2	0	16654232	0.00e+00	0	0	1.001
+decks/mesh_600.txt	2197	5	3	plain	2 0 0 0 0	2	0	106160103	5	3	plain	2 0 0 0 0	2	0	106219388	0.00e+00	0	0	1.001
+decks/ring_100.txt	48	24	4	plain	9 0 0 0 0	9	0	6589683	24	4	plain	9 0 0 0 0	9	0	6588031	0.00e+00	0	0	1.000
+decks/ring_10k.txt	5024	32	8	plain	9 0 0 0 0	9	0	251539922	32	8	plain	9 0 0 0 0	9	0	251232448	0.00e+00	0	0	0.999
+decks/ring_1k.txt	488	32	8	plain	9 0 0 0 0	9	0	36067815	32	8	plain	9 0 0 0 0	9	0	36049233	0.00e+00	0	0	0.999
+decks/ring_1k_b3soifd.txt	488			gmin	19 48 0 0 0	67	0	280148108			gmin	19 48 0 0 0	67	0	280148127	0.00e+00	0	0	1.000
+decks/ring_1k_bsim3.txt	488			plain	39 0 0 0 0	39	0	197255011			plain	39 0 0 0 0	39	0	197255050	0.00e+00	0	0	1.000
+decks/sampler_100.txt	61	5	5	plain	23 0 0 0 0	23	0	7501478	5	5	plain	23 0 0 0 0	23	0	7496098	0.00e+00	0	0	0.999
+decks/sampler_1k.txt	523	37	5	plain	23 0 0 0 0	23	0	57173179	37	5	plain	23 0 0 0 0	23	0	57123814	0.00e+00	0	0	0.999
+decks/sram_100.txt	39	10	5	plain	5 0 0 0 0	5	0	3715451	10	5	plain	5 0 0 0 0	5	0	3710134	0.00e+00	0	0	0.999
+decks/sram_10k.txt	3449	130	31	plain	7 0 0 0 0	7	0	328309227	130	31	plain	7 0 0 0 0	7	0	327542755	0.00e+00	0	0	0.998
+decks/sram_1k.txt	361	34	5	plain	5 0 0 0 0	5	0	27249169	34	5	plain	5 0 0 0 0	5	0	27180113	0.00e+00	0	0	0.997
+decks/tran_chain_10k.txt	5002	1	2	plain	2 0 0 0 0	2	0	168912375	1	2	plain	2 0 0 0 0	2	0	168608166	0.00e+00	0	0	0.998
+decks/tran_chain_10k_rail.txt	5003	1	2	plain	2 0 0 0 0	2	0	181598387	1	2	plain	2 0 0 0 0	2	0	181501750	0.00e+00	0	0	0.999
+decks/tran_chain_1k.txt	502	1	2	plain	2 0 0 0 0	2	0	17738891	1	2	plain	2 0 0 0 0	2	0	17720747	0.00e+00	0	0	0.999
+decks/tran_post_2k.txt	10992	11	2	plain	2 0 0 0 0	2	0	214529892	11	2	plain	2 0 0 0 0	2	0	214697998	0.00e+00	0	0	1.001

@@ -1,0 +1,423 @@
+diff --git a/src/core/root.zig b/src/core/root.zig
+index ede8e91d..a646df60 100644
+--- a/src/core/root.zig
++++ b/src/core/root.zig
+@@ -30,6 +30,8 @@ pub const lanes = @import("lanes.zig");
+ pub const pattern = @import("pattern.zig");
+ /// The float types a plan may pick for a preconditioner.
+ pub const precision = @import("precision.zig");
++/// A trial's switches.
++pub const trial = @import("trial.zig");
+ /// Requirement codes R1 to R11 and the check that a combination meets them.
+ pub const requirements = @import("requirements.zig");
+ /// The immutable circuit and its in-memory builder.
+diff --git a/src/core/trial.zig b/src/core/trial.zig
+new file mode 100644
+index 00000000..b69ec7a2
+--- /dev/null
++++ b/src/core/trial.zig
+@@ -0,0 +1,13 @@
++//! A trial's switches from the environment. Never merged: `research/quick-start/trial.patch`.
++const std = @import("std");
++
++/// The number `name` holds in the environment, or `otherwise`.
++pub fn number(name: [*:0]const u8, otherwise: f64) f64 {
++    const text = std.c.getenv(name) orelse return otherwise;
++    return std.fmt.parseFloat(f64, std.mem.span(text)) catch otherwise;
++}
++
++/// Whether `name` stands in the environment.
++pub fn set(name: [*:0]const u8) bool {
++    return std.c.getenv(name) != null;
++}
+diff --git a/src/operating_point/root.zig b/src/operating_point/root.zig
+index b2df1aef..4b374081 100644
+--- a/src/operating_point/root.zig
++++ b/src/operating_point/root.zig
+@@ -243,6 +243,7 @@ pub fn Batch(comptime T: type) type {
+             errdefer state.deinit(gpa);
+             var climbs: continuation.Options = .of(context.accuracy);
+             for (context.circuit.batches) |given| climbs.device_gmin = climbs.device_gmin or device.productionOf(device.kindOf(given)) != null;
++            climbs.bounded = core.trial.number("QS_BOUND", 0) > 0 and lane_count == 1 and unlimited(context.circuit);
+             var ladder: continuation.Ladder = try .init(gpa, lane_count, context.system.unknown_count, climbs);
+             errdefer ladder.deinit(gpa);
+             const system = context.system;
+@@ -402,7 +403,15 @@ pub fn Batch(comptime T: type) type {
+             const iterating: u64 = std.mem.countScalar(newton.Verdict, batch.state.verdicts, .active);
+             assembly.limitedLanes(context.circuit, context.layout, &batch.stage, batch.state.limited);
+             if (batch.ladder.isLast(0)) try batch.acceptRounding(gpa, context);
+-            newton.accept(&batch.state, unknowns, batch.step, context.system.voltage, optionsOf(context), context.pool, context.width);
++            if (core.trial.set("QS_TRACE")) batch.tell(context);
++            var options = optionsOf(context);
++            if (core.trial.number("QS_CLAMP", 0) > 0 and (core.trial.set("QS_CLAMP_ALL") or unlimited(context.circuit))) options.bound = core.trial.number("QS_CLAMP", 0);
++            if (lanes == 1 and batch.ladder.phases[0] == .bounded) {
++                var span: f64 = 0;
++                for (batch.volts) |value| span = @max(span, @abs(value));
++                options.bound = core.trial.number("QS_BOUND", 0) * span;
++            }
++            newton.accept(&batch.state, unknowns, batch.step, context.system.voltage, options, context.pool, context.width);
+             try batch.refuseUnbalanced(gpa, context);
+             if (batch.ladder.advance(&batch.state, unknowns)) batch.reseed(context);
+             probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
+@@ -425,6 +434,7 @@ pub fn Batch(comptime T: type) type {
+                 assert(iteration < iterations_max);
+                 try batch.iterate(gpa, context);
+             }
++            if (core.trial.set("QS_TRACE")) std.debug.print("QS done {t} {any}\n", .{ context.initialiser, batch.ladder.records[0].iterations.values });
+             // The planes hold every lane's matrix where its climb ended; an ensemble on one factor has none of its own.
+             if (context.estimator != .multilevel) for (batch.state.verdicts, 0..) |verdict, lane| {
+                 if (verdict == .converged) try batch.judge(gpa, context, lane);
+@@ -432,6 +442,9 @@ pub fn Batch(comptime T: type) type {
+             try late.climb(T, gpa, context, batch);
+             batch.nameSmallPivots(context);
+             assert(!batch.state.running());
++            if (core.trial.set("QS_TRACE")) std.debug.print("QS end {t} {?t} undecided={d} {any}\n", .{ context.initialiser, batch.ladder.records[0].converged_on, batch.ladder.records[0].undecided.cells, batch.ladder.records[0].iterations.values });
++            if (core.trial.set("QS_POINT")) for (batch.x[0..context.system.unknown_count], context.system.voltage, 0..) |value, is, unknown| std.debug.print("QP {d} {d} {e}\n", .{ unknown, @intFromBool(is), value });
++            if (core.trial.set("QS_OP")) std.process.exit(0);
+         }
+ 
+         /// Solves the one lane of the batch at `next`, a sweep's next
+@@ -561,6 +574,37 @@ pub fn Batch(comptime T: type) type {
+ 
+         // ---- private ----
+ 
++        /// TRIAL: whether some device with a gate has no limiter.
++        fn unlimited(circuit: *const Circuit) bool {
++            return for (circuit.batches) |given| {
++                if (device.gated(given) and !device.layoutOf(device.kindOf(given)).limits) break true;
++            } else false;
++        }
++
++        fn tell(batch: *Self, context: Context(T)) void {
++            if (batch.lane_count != 1) return;
++            const n = context.system.unknown_count;
++            var most: f64 = 0;
++            var where: usize = 0;
++            var top: f64 = 0;
++            var refusing: usize = 0;
++            var moving: [3]usize = @splat(0);
++            for (batch.x[0..n], batch.step[0..n], context.system.voltage, 0..) |x, by, is, unknown| {
++                if (is and (@abs(by) > most or std.math.isNan(by))) {
++                    most = @abs(by);
++                    where = unknown;
++                }
++                if (is) top = @max(top, @abs(x));
++                const floor = if (is) context.accuracy.vntol else context.accuracy.abstol;
++                refusing += @intFromBool(!(@abs(by) <= context.accuracy.reltol * @max(@abs(x), @abs(x + by)) + floor));
++                if (is) for (&moving, [3]f64{ 1e-3, 2e-2, 0.3 }) |*count, bound| {
++                    count.* += @intFromBool(!(@abs(by) <= bound));
++                };
++            }
++            const ladder = &batch.ladder;
++            std.debug.print("QS {t} g={e:.3} s={d:.6} it={d} limited={} singular={} step={e:.3}@{d} x={e:.3} refusing={d}/{d} moving={d},{d},{d}\n", .{ ladder.phases[0], ladder.diagonal[0] + ladder.device_gmin[0], ladder.scale[0], batch.state.iterations[0], batch.state.limited[0], batch.numeric.singular()[0], most, where, top, refusing, n, moving[0], moving[1], moving[2] });
++        }
++
+         /// `waveGraph` where the context's system is of the whole matrix and `planes` are its.
+         fn graphOn(batch: *Self, gpa: Allocator, context: Context(T), planes: *T.Planes) Allocator.Error!?Graph {
+             if (batch.isPlain()) return Graph.init(T, gpa, batch.passOf(context, planes));
+@@ -690,6 +734,7 @@ pub fn Batch(comptime T: type) type {
+             defer if (own) |*built| built.deinit(gpa);
+             if (context.graph orelse if (own) |*built| built else null) |graph| {
+                 batch.census = try waves.start(T, gpa, graph, batch.passOf(whole, given));
++                if (core.trial.set("QS_TRACE")) std.debug.print("QS waves {any}\n", .{batch.census});
+                 for (batch.state.limits, 0..) |*limit, lane| limit.* = batch.ladder.nearStart(lane) orelse limit.*;
+                 assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+             } else assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
+diff --git a/src/operating_point/wave_graph.zig b/src/operating_point/wave_graph.zig
+index 42f9b7a1..2482796c 100644
+--- a/src/operating_point/wave_graph.zig
++++ b/src/operating_point/wave_graph.zig
+@@ -106,7 +106,9 @@ pub const Graph = struct {
+         const live = flags[pattern.slotCount()..];
+         var supplies: Supplies = try .init(gpa, pass.circuit);
+         errdefer supplies.deinit(gpa);
+-        try probed(T, gpa, pass, &supplies, dc, live);
++        const weights = try gpa.alloc(f64, pattern.slotCount());
++        defer gpa.free(weights);
++        try probed(T, gpa, pass, &supplies, dc, live, weights);
+ 
+         const site = pass.site;
+         const built = probe.begin(site.io, site.ledger);
+@@ -132,6 +134,86 @@ pub const Graph = struct {
+             },
+         };
+         errdefer waves.deinit(gpa);
++        const cut = core.trial.number("QS_CUT", 0);
++        if (waves.largest > block_max and (cut > 0 or core.trial.set("QS_TRACE"))) {
++            // Per unknown, its oversized block, or none; per row the unknown it is matched to.
++            const home = try gpa.alloc(u32, 2 * n);
++            defer gpa.free(home);
++            const own = home[n..];
++            @memset(home[0..n], none);
++            for (0..waves.read.len) |block| {
++                const unknowns = waves.unknownsOf(@intCast(block));
++                for (unknowns, waves.rowsOf(@intCast(block))) |unknown, row| {
++                    own[row] = unknown;
++                    if (unknowns.len > block_max) home[unknown] = @intCast(block);
++                }
++            }
++            const strong = try gpa.dupe(bool, dc);
++            defer gpa.free(strong);
++            const most = try gpa.alloc(f64, n);
++            defer gpa.free(most);
++            @memset(most, 0);
++            for (pattern.row_of, weights, dc) |row, weight, flag| if (flag) {
++                most[row.index()] = @max(most[row.index()], weight);
++            };
++            // Per unknown, the oversized part it is in so far.
++            const part = try gpa.dupe(u32, home[0..n]);
++            defer gpa.free(part);
++            var shares: f64 = 1e-8;
++            while (cut > 0 and shares <= cut * 1.0001) : (shares *= 10) {
++                for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
++                    const row = pattern.row_of[slot].index();
++                    if (dc[slot] and part[column] != none and part[own[row]] == part[column] and weights[slot] < shares * most[row]) strong[slot] = false;
++                };
++                var again = Waves.init(gpa, pattern, strong) catch |failure| switch (failure) {
++                    error.OutOfMemory => return error.OutOfMemory,
++                    error.StructurallySingular => {
++                        if (core.trial.set("QS_TRACE")) std.debug.print("QS cut singular\n", .{});
++                        break;
++                    },
++                };
++                @memset(part, none);
++                for (0..again.read.len) |block| {
++                    const unknowns = again.unknownsOf(@intCast(block));
++                    if (unknowns.len > block_max) for (unknowns) |unknown| {
++                        part[unknown] = @intCast(block);
++                    };
++                }
++                if (core.trial.set("QS_TRACE")) std.debug.print("QS cut at {e:.0} largest {d} to {d} of {d}\n", .{ shares, waves.largest, again.largest, n });
++                const last = again.largest <= block_max or shares * 10 > cut * 1.0001;
++                if (last) {
++                    // What still holds a part too large keeps its weak entries.
++                    const whole = try gpa.alloc(bool, waves.read.len);
++                    defer gpa.free(whole);
++                    @memset(whole, false);
++                    const share = core.trial.number("QS_PART", 0);
++                    for (part, home[0..n]) |at, from| if (at != none and from != none) {
++                        const parted: f64 = @floatFromInt(again.unknownsOf(at).len);
++                        const before: f64 = @floatFromInt(waves.unknownsOf(from).len);
++                        if (parted > share * before) whole[from] = true;
++                    };
++                    if (std.mem.findScalar(bool, whole, true) != null) {
++                        for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
++                            if (dc[slot] and home[column] != none and whole[home[column]]) strong[slot] = true;
++                        };
++                        again.deinit(gpa);
++                        again = Waves.init(gpa, pattern, strong) catch return error.OutOfMemory;
++                    }
++                    waves.deinit(gpa);
++                    waves = again;
++                    break;
++                }
++                again.deinit(gpa);
++            }
++        }
++        if (core.trial.set("QS_ROWS")) {
++            var most: [4096]f64 = @splat(0);
++            for (pattern.row_of, weights, dc) |row, weight, flag| if (flag) {
++                most[row.index()] = @max(most[row.index()], weight);
++            };
++            for (0..@min(n, 40)) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| if (pattern.row_of[slot].index() < 40) std.debug.print("QR row {d} reads {d} {e:.2} of {e:.2}\n", .{ pattern.row_of[slot].index(), column, weights[slot], most[pattern.row_of[slot].index()] });
++        }
++        if (core.trial.set("QS_TRACE")) std.debug.print("QS graph largest={d} of {d}\n", .{ waves.largest, n });
+         if (waves.largest > block_max and 2 * @as(usize, waves.largest) > n) {
+             waves.deinit(gpa);
+             supplies.deinit(gpa);
+@@ -345,11 +427,12 @@ pub fn Pass(comptime T: type) type {
+ /// probe there would cut every gate's edge. Flags in `dc` and `live` what
+ /// was nonzero, and frees from `supplies` the nodes their nets do not hold;
+ /// one freed at the first probe is spread at the second.
+-fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, dc: []bool, live: []bool) Allocator.Error!void {
++fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, dc: []bool, live: []bool, weights: []f64) Allocator.Error!void {
+     const n: usize = pass.system.unknown_count;
+     const volts = pass.circuit.voltage_sources.volts;
+     @memset(dc, false);
+     @memset(live, false);
++    @memset(weights, 0);
+     const point = try gpa.alloc(f64, n + 1);
+     defer gpa.free(point);
+     var span: f64 = 0;
+@@ -369,6 +452,7 @@ fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies,
+         T.restingJacobian(pass.system, pass.stage.*, pass.planes);
+         probe.end(pulled, pass.site.io, pass.site.ledger, pass.site.worker, pass.site.query, .assemble, pass.planes.jacobian.len);
+         for (dc, pass.planes.jacobian) |*flag, value| flag.* = flag.* or value != 0;
++        for (weights, pass.planes.jacobian[0..weights.len]) |*weight, value| weight.* = @max(weight.*, @abs(value));
+         for (pass.system.currents.iteration.terms, live) |term, *flag| flag.* = flag.* or pass.stage.cells[term.cell] != 0;
+         supplies.release(pass.system.conductance.pattern, pass.planes.jacobian);
+     }
+diff --git a/src/operating_point/waves.zig b/src/operating_point/waves.zig
+index 9471a12a..1e5c5f1d 100644
+--- a/src/operating_point/waves.zig
++++ b/src/operating_point/waves.zig
+@@ -110,6 +110,9 @@ const Scratch = struct {
+     /// block of it moved in this iteration.
+     running: []bool,
+     moved: []bool,
++    /// TRIAL: per unknown and lane, the most it moves, its sign its last way; and whether it halves.
++    bounds: []f64,
++    halves: bool = false,
+     /// One wave's instances, then its ranges.
+     keys: []u64,
+     ranges: []Range,
+@@ -138,6 +141,8 @@ const Scratch = struct {
+         scratch.earlier = take(&rest, blocks * lanes);
+         scratch.copies = take(&rest, blocks * lanes);
+         scratch.leaders = take(&rest, blocks);
++        scratch.bounds = try gpa.alloc(f64, graph.waves.unknowns.len * lanes);
++        scratch.halves = false;
+         scratch.keys = keys;
+         scratch.ranges = ranges;
+         scratch.running = flags[0..lanes];
+@@ -148,6 +153,7 @@ const Scratch = struct {
+ 
+     fn deinit(scratch: *Scratch, gpa: Allocator) void {
+         gpa.free(scratch.memory);
++        gpa.free(scratch.bounds);
+         gpa.free(scratch.running.ptr[0 .. 2 * scratch.running.len]);
+         gpa.free(scratch.keys);
+         gpa.free(scratch.ranges);
+@@ -211,7 +217,10 @@ pub fn start(comptime T: type, gpa: Allocator, graph: *const Graph, pass: Pass(T
+         probe.end(recalled, site.io, site.ledger, site.worker, site.query, .solve, 0);
+         var moving: usize = 0;
+         var iteration: u32 = 0;
+-        while (std.mem.findScalar(bool, scratch.running, true) != null and iteration < iterations_max) : (iteration += 1) {
++        const settle: u32 = @trunc(core.trial.number("QS_SETTLE", 0));
++        @memset(scratch.bounds, clamp_volts);
++        while (std.mem.findScalar(bool, scratch.running, true) != null and iteration < iterations_max + settle) : (iteration += 1) {
++            scratch.halves = iteration >= iterations_max or core.trial.set("QS_SETTLE_ALL");
+             for (ranges) |range| assembly.linearizeInstances(pass.circuit, pass.layout, pass.stage, pass.x, range.batch, range.first, range.end, pass.pool, pass.width, site);
+             const stepped = probe.begin(site.io, site.ledger);
+             moving = 0;
+@@ -221,6 +230,7 @@ pub fn start(comptime T: type, gpa: Allocator, graph: *const Graph, pass: Pass(T
+             probe.end(stepped, site.io, site.ledger, site.worker, site.query, .solve, @as(u64, leaders.len) * lanes);
+         }
+         census.left += @intCast(moving);
++        if (core.trial.set("QS_TRACE") and iteration > 12) std.debug.print("QS wave {d} iterations={d} leaders={d} left={d}\n", .{ wave, iteration, leaders.len, moving });
+         // The wave's copies, now that what they copy is solved.
+         for (blocks[0]..blocks[1]) |block| for (scratch.copies[block * lanes ..][0..lanes], 0..) |from, lane| {
+             if (from == none) continue;
+@@ -345,10 +355,20 @@ fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Sc
+         }
+         _ = solver.linear.dense_lu.solveDense(s, jacobian, step) catch continue;
+         var settled = true;
++        var worst: f64 = 0;
++        var clamped: u32 = 0;
++        var turned: u32 = 0;
++        defer if (core.trial.set("QS_BLOCKS")) std.debug.print("QB {d} s={d} at={any} rows={any} x={e:.6} worst={e:.2} clamped={d} turned={d} settled={}\n", .{ block, s, unknowns, rows, pass.x[laneIndex(unknowns[0], lane, lanes)], worst, clamped, turned, settled });
+         for (unknowns, step) |unknown, change| {
+             const at = laneIndex(unknown, lane, lanes);
+             const voltage = system.voltage[unknown];
+-            const bounded = if (voltage) std.math.clamp(-change, -clamp_volts, clamp_volts) else -change;
++            const bound = &scratch.bounds[at];
++            if (voltage) worst = @max(worst, @abs(change));
++            if (voltage and @abs(change) > @abs(bound.*)) clamped += 1;
++            if (voltage and -change * bound.* < 0) turned += 1;
++            if (voltage and scratch.halves and -change * bound.* < 0) bound.* *= core.trial.number("QS_SHRINK", 0.5) else if (voltage and scratch.halves) bound.* = std.math.copysign(@min(clamp_volts, @abs(bound.*) * core.trial.number("QS_GROW", 1)), bound.*);
++            const bounded = if (voltage) std.math.clamp(-change, -@abs(bound.*), @abs(bound.*)) else -change;
++            if (voltage) bound.* = std.math.copysign(bound.*, -change);
+             const old = pass.x[at];
+             const new = old + bounded;
+             const floor = if (voltage) pass.accuracy.vntol else pass.accuracy.abstol;
+diff --git a/src/solver/nonlinear/continuation.zig b/src/solver/nonlinear/continuation.zig
+index a9d8bff7..b0935697 100644
+--- a/src/solver/nonlinear/continuation.zig
++++ b/src/solver/nonlinear/continuation.zig
+@@ -376,7 +376,7 @@ pub const Ladder = struct {
+         const limit = switch (ladder.phases[lane]) {
+             // Released nodesets: the hold's iterations came out of the same `itl1`.
+             .plain => ladder.options.itl1 - state.iterations[lane],
+-            .gmin_final, .device_gmin_final, .cold => ladder.options.itl1,
++            .gmin_final, .device_gmin_final, .cold, .bounded => ladder.options.itl1,
+             .warm, .gmin_dynamic, .gmin_fixed, .device_gmin, .source_zero, .source_zero_gmin, .source_dynamic, .source_fixed => ladder.options.itl2,
+             .held, .settled, .last, .waiting, .converged, .failed => unreachable,
+         };
+@@ -401,7 +401,14 @@ pub const Ladder = struct {
+                 }
+                 return ladder.startGmin(lane);
+             },
+-            .plain, .cold => return if (converged) ladder.finish(lane, .plain) else if (ladder.records[lane].adrift) ladder.finish(lane, null) else ladder.startGmin(lane),
++            .plain, .cold => {
++                if (converged) return ladder.finish(lane, .plain);
++                if (ladder.records[lane].adrift) return ladder.finish(lane, null);
++                if (!options.bounded) return ladder.startGmin(lane);
++                ladder.phases[lane] = .bounded;
++                return .zero;
++            },
++            .bounded => return if (converged) ladder.finish(lane, .plain) else ladder.startGmin(lane),
+             .warm => {
+                 if (converged) return ladder.finish(lane, .plain);
+                 ladder.phases[lane] = .cold;
+@@ -517,7 +524,7 @@ pub const Ladder = struct {
+     /// Gmin stepping as `gminsteps` chooses, or source stepping when it is 0.
+     fn startGmin(ladder: *Ladder, lane: usize) Start {
+         const options = ladder.options;
+-        assert(ladder.phases[lane] == .plain or ladder.phases[lane] == .held or ladder.phases[lane] == .cold);
++        assert(ladder.phases[lane] == .plain or ladder.phases[lane] == .held or ladder.phases[lane] == .cold or ladder.phases[lane] == .bounded);
+         assert(ladder.diagonal[lane] == 0);
+         switch (options.gminsteps) {
+             0 => return ladder.startSource(lane),
+@@ -635,6 +642,8 @@ const Phase = enum(u8) {
+     warm,
+     /// Plain Newton from zero within `itl1` on a new point.
+     cold,
++    /// TRIAL: the same with every voltage's step bounded.
++    bounded,
+     /// A rung of ngspice's dynamic gmin stepping (`gminsteps` 1).
+     gmin_dynamic,
+     /// A rung of spice3 gmin stepping (`gminsteps` above 1).
+@@ -689,7 +698,7 @@ comptime {
+ /// The rung a phase's iterations count to.
+ fn rungOf(phase: Phase) Rung {
+     return switch (phase) {
+-        .held, .plain, .warm, .cold, .last => .plain,
++        .held, .plain, .warm, .cold, .bounded, .last => .plain,
+         .gmin_dynamic, .gmin_fixed, .gmin_final => .gmin,
+         .device_gmin, .device_gmin_final => .device_gmin,
+         .source_zero, .source_zero_gmin, .source_dynamic, .source_fixed => .source,
+diff --git a/src/solver/nonlinear/newton.zig b/src/solver/nonlinear/newton.zig
+index 69185402..35218900 100644
+--- a/src/solver/nonlinear/newton.zig
++++ b/src/solver/nonlinear/newton.zig
+@@ -61,6 +61,8 @@ pub const Options = struct {
+     keeps_last_step: bool = false,
+     /// Whether the first iteration of a solve may be the last. ngspice's never is.
+     first_counts: bool = false,
++    /// TRIAL: the most a voltage moves in an iteration.
++    bound: f64 = std.math.inf(f64),
+ 
+     /// The options of a solve whose equations are linear, on a factor known
+     /// good: its one step lands on the solution, so it is taken and accepted
+@@ -281,6 +283,10 @@ fn acceptAlone(state: *State, x: []f64, step: []const f64, voltage: []const bool
+     if (!converged or options.keeps_last_step) elements.runIn(alone_chunk, pool, width, 1, x.len, &context, struct {
+         fn pass(comptime G: type, of: *const Context, _: usize, first: usize, end: usize) void {
+             var unknown = first;
++            if (of.options.bound < std.math.inf(f64)) {
++                for (of.x[first..end], of.step[first..end], of.voltage[first..end]) |*at, by, is| at.* += if (is) std.math.clamp(by, -of.options.bound, of.options.bound) else by;
++                return;
++            }
+             while (unknown < end) : (unknown += G.step) {
+                 G.F.store(of.x, unknown, G.F.load(of.x, unknown) + G.F.splat(of.options.scale) * G.F.load(of.step, unknown));
+             }
+diff --git a/src/solver/nonlinear/rungs.zig b/src/solver/nonlinear/rungs.zig
+index 98b9ecf7..cc441802 100644
+--- a/src/solver/nonlinear/rungs.zig
++++ b/src/solver/nonlinear/rungs.zig
+@@ -81,6 +81,7 @@ pub const Options = struct {
+     /// Whether the circuit has devices that read `gmin`, and so a rung that
+     /// steps theirs.
+     device_gmin: bool = false,
++    bounded: bool = false,
+ 
+     /// The ladder's options under `accuracy`.
+     /// Asserts that the options are in range (`core.accuracy.invalidOption`).
+@@ -127,7 +128,7 @@ pub const Options = struct {
+             else => @as(u64, options.srcsteps) + 1,
+         };
+         const final: u64 = if (options.gminsteps == 0) 0 else itl1;
+-        return itl1 + gmin_solves * itl2 + final + source_solves * itl2;
++        return 2 * itl1 + gmin_solves * itl2 + final + source_solves * itl2;
+     }
+ };
+ 

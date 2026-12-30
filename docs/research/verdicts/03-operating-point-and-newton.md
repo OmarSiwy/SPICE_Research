@@ -474,7 +474,9 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **2026-12-28, built** ([DECISIONS C21](../../DECISIONS.md)), and the wrong level had a cause of its own: each step was given back what Newton had left of the last, which over long steps is the rounding of a wire's current times seconds. With the charge kept as it began `digital_pll` stands at 0.5629315 V in nine orders of nine without this start too, and takes 19.2 to 21.2 G in all of them, so the 48.9 G were that fault as well. Begun without wires 4.54 to 4.60 G. It gives up after 256 steps, which bounds the attempt on a circuit without a rest under 22%, 8% on `digital_pll_use`; and it is refused where a cell then stands between two states, for a latch may be uneven by its wires alone.
 - **Evidence.** measured, `research/near/start.patch`, `start.py`, `still.py`, `behind.py`, `logs/start.txt`, 28 December 2026.
 
-### rest-replay Transistors that sleep between the rungs of the operating point: OPEN
+### rest-replay Transistors that sleep between the rungs of the operating point: DISCARDED
+
+**2026-12-29, a shorter ladder took the piece** ([gate-leak](#gate-leak-a-gates-own-current-orders-nothing-in-the-start-taken)), as the line below foresaw: the paper's chains have 2 iterations at rest for 251, logic, meshes and samplers of FinFETs 2 to 16, and nothing is left to sleep in. A ring of 1,000 still climbs, 231 iterations and some 4% of its run; for that alone a rule of rest is not worth its risk. The count was not made.
 
 - **What it is.** Replay on a budget begins with the transient. In the operating point every transistor is evaluated in every iteration, on every rung. The idea: one whose terminals moved little since its last evaluation keeps its line there too. A rung changes the terms on the diagonal and no transistor, so a line made on one rung is as good on the next.
 - **The bound.** With FinFETs asleep in time (RB11) the kernel at rest is the largest piece left on the paper's 4,000: 305 of 735 cycles a transistor an iteration, 41%, by samples of a disturbed run. 251 of the run's 809 iterations are the operating point's, 246 of these on the `gmin` ladder. So a chain falls to 0.59 of its time if sleeping were free, and to some 0.7 if a tenth were awake, as in time, and a sleeper cost what it costs there (arithmetic). The ring of 1,000 has 16% at rest, logic of 1,000 8, the sampler 5. A transient of more steps has less.
@@ -482,3 +484,29 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What would settle it.** Count first, on chains, logic and a ring of FinFETs and of BSIM4: of the ladder's evaluations, those whose terminals moved less than 20 mV, and than 1 mV, since the last one. Dead if over half are awake at 1 mV, or if a shorter ladder takes the piece.
 - **Independent in it.** Every transistor: lanes, cores.
 - **Evidence.** counted, not tried. [README](../../../research/tran/README.md), "After the three were built".
+
+### gate-leak A gate's own current orders nothing in the start: TAKEN
+
+- **What it is.** The wave-order start ([r3-P4](#r3-p4-wave-order-start-taken)) reads from the matrix who depends on whom. A gate that tunnels reads its drain, by 1e-8 of what the drain reads it by on ASAP7's cards, and that was a tie like any other: 125 stages one component, where 64 unknowns are the most it solves. Where a component is too large, the entries that come of gates' currents alone are left out of the order.
+- **Which state.** Newton judges the whole circuit under the same test, so no false point can come of it, but another true one can: a component's own Newton finds the middle of a latch as readily as a side. So the ties go only where nothing is fed back through a gate. Every other circuit has its bits.
+- **Measured** ([quick-start](../../../research/quick-start/README.md)). The paper's 4,000 FinFETs 251 iterations to 2, 0.539 of the run, a sweep 0.052; ngspice 47 takes 472 at rest. 65 circuits as FinFETs 0.783 on the mean, none over 1.0006. 240 unseen circuits: chains 0.12 of the operating point, meshes 0.21, logic 0.27, wired logic 0.38, all else unchanged; 120 with cells hung into logic the same bits.
+- **What unseen sets taught, three times.** The first form acted on every circuit and on every terminal that leaks: right on 350 known circuits, wrong on five of 240 new ones. The second held on 240 more and was wrong all the same: nearly every cell of theirs had a nodeset, and nobody had asked what happens without. The lead did, and 60 latches that main decides stood in the middle. The third kept every state and cost up to 1.11 where its attempt was in vain.
+- **Dropped on the way.** Entries under 1e-8 to 1e-6 of their row left out (`ties.patch`): the same on FinFETs, nothing on planar gates that leak 4e-4 of the current.
+- **Independent in it.** The probes and the pass over lanes; the graph is one worker's. On a card: nothing, the start is the host's.
+- **Open.** Pairs of nodes inside a shut stack that swing for the start's ten iterations (1 circuit in 40); one loop anywhere, a flip-flop of transistors in a large FinFET design, keeps the whole component on the ladder; the third form (`named.patch`) goes on where nodesets name every cell, 0.72 on a memory of 1,000.
+- **Evidence.** measured in core, 29 December 2026. [DECISIONS ST15](../../DECISIONS.md).
+
+### step-bound A bounded step where the model has no limiter, behind plain Newton: DISCARDED
+
+- **What it is.** [ES-DVOPT](09b-host-levers-in-these-notes.md#es-dvopt-bound-on-the-newton-update-dv-taken) in the core: where BSIM-CMG or PSP103 did not settle, plain Newton once more from zero, no voltage moving by over half the largest source an iteration, the nodesets held again; then the ladder.
+- **Measured.** 2,681 iterations to 1,114 on the 14 circuits that climb: FinFET rings 231 to 55, a supply behind a resistor 173 to 23.
+- **Why it is out.** On 240 unseen circuits it put decided latches of PSP103 and Schmitt triggers inside their hysteresis into the other state than `gmin` stepping does, and where it fails too its 100 iterations come on top, 1.09 to 1.58 times on 14 circuits.
+- **Improve or reopen.** It needs a word on which state of two is the right one; or a circuit known to have one. In a trial the bound from the first iteration on, not behind plain Newton, took them to some 0.15 of the iterations, for 6 iterations where small memories take 5.
+- **Evidence.** measured, `research/quick-start/step-bound.patch`, `logs/unseen-1-both.tsv`, 29 December 2026.
+
+### block-halving Steps halved at every turn in a component of the start that does not settle: DISCARDED
+
+- **What it is.** A component that still moves after the start's 30 iterations gets 30 more, each node's step halved whenever it turns back.
+- **Measured.** A trial took a FinFET ring from 231 iterations to 2; as code BSIM4's rings went from 9 to 48, PSP103's took 1.16 and 1.37 times the instructions, self-biased references 1.02 to 1.5, and latches, shifters and comparators changed sides.
+- **Reasoning.** What Newton does with a component left unsettled is often better than a point that halving froze somewhere.
+- **Evidence.** measured, `research/quick-start/settle.patch`, `logs/settle-*.tsv`, 29 December 2026.

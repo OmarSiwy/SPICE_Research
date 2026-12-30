@@ -40,6 +40,7 @@ const solver = @import("solver");
 const device = @import("device");
 const assembly = @import("assembly");
 const Supplies = @import("supplies.zig").Supplies;
+const ties = @import("ties.zig");
 const Waves = solver.nonlinear.wave_order.Waves;
 const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
@@ -84,7 +85,8 @@ pub const Graph = struct {
     /// The graph of `pass`'s circuit as built: `pass` is one lane with no
     /// instance field of its own, and its source values are not read. Evaluates every
     /// iteration instance twice and leaves the devices' previous points at
-    /// the last probe; the iterate `pass.x` is not touched. Null when P4 has
+    /// the last probe; the iterate `pass.x` is not touched. Where a component is past
+    /// `block_max`, what the gates let through may tie no more (`ties.zig`). Null when P4 has
     /// nothing to offer: no zero-free diagonal (a node with no DC path), or
     /// one component past `block_max` that holds over half the unknowns
     /// (its registered kill line). Caller owns the result and must `deinit`
@@ -132,6 +134,7 @@ pub const Graph = struct {
             },
         };
         errdefer waves.deinit(gpa);
+        if (waves.largest > block_max) try ties.untie(gpa, pass, &waves, dc, live);
         if (waves.largest > block_max and 2 * @as(usize, waves.largest) > n) {
             waves.deinit(gpa);
             supplies.deinit(gpa);
