@@ -139,6 +139,9 @@ pub const Initialiser = enum { none, continuation, wave_order };
 /// How a lane's point was reached, or what kept it from one (`solver.nonlinear.continuation`).
 pub const Record = continuation.Record;
 
+/// The share of a point's volts, from the lowest to the highest, that a node may stand from its nodeset without a word.
+const forsaken_share = 0.25;
+
 /// What P4's pass did on a batch (`waves.zig`).
 pub const Census = waves.Census;
 
@@ -387,7 +390,7 @@ pub fn Batch(comptime T: type) type {
             batch.stands = constant;
             batch.state.fail(batch.numeric.singular());
             // Without a DC path no rung has an equation for a node either: the lane goes where time finds one (DECISIONS C17).
-            for (batch.numeric.singular(), batch.ladder.phases, batch.ladder.records) |fails, phase, *kept| if (fails and (phase == .plain or phase == .cold) and batch.anchors.items.len == 0) {
+            for (batch.numeric.singular(), batch.ladder.phases, batch.ladder.records) |fails, phase, *kept| if (fails and (phase == .held or phase == .plain or phase == .cold) and batch.anchors.items.len == 0) {
                 const nodes = try adrift.of(gpa, context.circuit, context.pool, site, null);
                 defer gpa.free(nodes);
                 kept.adrift = nodes.len > 0;
@@ -419,7 +422,8 @@ pub fn Batch(comptime T: type) type {
             } else if (context.initialiser == .wave_order) {
                 try batch.startWaves(gpa, context);
             }
-            const iterations_max = batch.ladder.options.iterationsMax() + batch.ladder.options.itl4;
+            // A climb with its nodesets may have one without behind it.
+            const iterations_max = (1 + @as(u64, @intFromBool(batch.holds.len > 0))) * batch.ladder.options.iterationsMax() + batch.ladder.options.itl4;
             var iteration: u64 = 0;
             while (batch.state.running()) : (iteration += 1) {
                 assert(iteration < iterations_max);
@@ -431,6 +435,7 @@ pub fn Batch(comptime T: type) type {
             };
             try late.climb(T, gpa, context, batch);
             batch.nameSmallPivots(context);
+            batch.nameForsaken(context);
             assert(!batch.state.running());
         }
 
@@ -501,6 +506,23 @@ pub fn Batch(comptime T: type) type {
             for (batch.ladder.records, 0..) |*record, lane| {
                 record.small_pivot = batch.numeric.smallPivot(context.linear, lane) orelse record.small_pivot;
             }
+        }
+
+        /// Notes in every lane's record the first node whose nodeset its point does not keep: it stands over a quarter of all the point's volts from there,
+        /// so that a guess that was only near is not told. Costs nothing where nobody gave a nodeset.
+        fn nameForsaken(batch: *Self, context: Context(T)) void {
+            const lanes = batch.lane_count;
+            const holds = batch.holds;
+            for (batch.ladder.records, batch.state.verdicts, 0..) |*record, verdict, lane| if (verdict == .converged and std.mem.findScalar(u32, holds.lanes[0..holds.len], @intCast(lane)) != null) {
+                var ends = [2]f64{ 0, 0 };
+                for (0..context.circuit.nodeCount()) |node| {
+                    const volts = batch.x[laneIndex(node, lane, lanes)];
+                    ends = .{ @min(ends[0], volts), @max(ends[1], volts) };
+                }
+                for (holds.rows[0..holds.len], holds.lanes[0..holds.len], holds.volts[0..holds.len]) |row, of, volts| {
+                    if (of == lane and @abs(batch.x[laneIndex(row, lane, lanes)] - volts) > forsaken_share * (ends[1] - ends[0])) record.forsaken = @min(record.forsaken, row);
+                }
+            };
         }
 
         /// Iterates every lane from the converged point of the single-lane

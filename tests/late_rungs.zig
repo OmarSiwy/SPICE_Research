@@ -76,6 +76,61 @@ test "a BSIM4 circuit that only a late rung carries stands where ngspice has it,
     }
 }
 
+test "a latch stands on the side its nodesets name whatever rung finds its point, and a nodeset the circuit cannot keep gives way" {
+    // Oracle: by symmetry the two sides are one another's mirror, and each is the point that plain Newton gives from the same nodesets (ngspice's too,
+    // `tests/continuation.zig`); with none both halves are equal. The third node is an inverter's behind the latch, asked for against what drives it.
+    const gpa = testing.allocator;
+    const inverter = examples.exampleNamed("bsim4_inverter_000", "builtin");
+    var devices = [_]@TypeOf(inverter.devices[0]){ inverter.devices[0], inverter.devices[1], inverter.devices[0], inverter.devices[1], inverter.devices[0], inverter.devices[1] };
+    for (&devices, 0..) |*one, k| {
+        const is_n = std.mem.eql(u8, one.card, "bsim4_nch");
+        const ends = [_][2][]const u8{ .{ "q", "r" }, .{ "r", "q" }, .{ "z", "q" } };
+        one.terminals = switch (k / 2) {
+            inline 0...2 => |pair| if (is_n) &.{ ends[pair][0], ends[pair][1], "0", "0" } else &.{ ends[pair][0], ends[pair][1], "vdd", "vdd" },
+            else => unreachable,
+        };
+    }
+    var cell = inverter;
+    cell.supplies = &.{.{ .plus = "vdd", .minus = "0", .volts = 1.2 }};
+    cell.devices = &devices;
+    var circuit = try examples.build(gpa, cell);
+    defer circuit.deinit();
+    const nodeOf = struct {
+        fn of(of_circuit: *const Circuit, name: []const u8) core.circuit.NodeId {
+            for (0..of_circuit.nodeCount()) |node| if (std.mem.eql(u8, of_circuit.nodeName(.from(node)), name)) return .from(node);
+            unreachable;
+        }
+    }.of;
+    const q, const r, const z = .{ nodeOf(&circuit, "q"), nodeOf(&circuit, "r"), nodeOf(&circuit, "z") };
+    const points = [_]op.Params{
+        .{ .nodesets = &.{ .{ .node = q, .volts = 1.2 }, .{ .node = r, .volts = 0 } } },
+        .{ .nodesets = &.{ .{ .node = q, .volts = 0 }, .{ .node = r, .volts = 1.2 }, .{ .node = z, .volts = 0 } } },
+        .{},
+    };
+    var fixed = short(5, 50, 6);
+    fixed.srcsteps = 0;
+    var raised = short(5, 50, 0);
+    raised.srcsteps = 1;
+    var shares = raised;
+    shares.srcsteps = 10;
+    for ([_]core.Accuracy{ .{}, short(5, 50, 1), fixed, raised, shares, short(3, 2, 0) }, [_]continuation.Rung{ .plain, .gmin, .gmin, .source, .source, .transient }) |accuracy, rung| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const report = try solve(gpa, arena.allocator(), 1, &circuit, accuracy, &points, .w1);
+        errdefer for (report.results, report.continuation) |result, record| std.debug.print("{t}: {any} by {any}\n", .{ rung, result.data, record.converged_on });
+        for (report.continuation) |record| try testing.expectEqual(rung, record.converged_on);
+        const high, const low = .{ report.results[0].data[q.index()], report.results[0].data[r.index()] };
+        try testing.expectApproxEqAbs(1.2, high, 0.01);
+        try testing.expectApproxEqAbs(0, low, 0.01);
+        try testing.expectApproxEqAbs(high, report.results[1].data[r.index()], 1.2e-3);
+        try testing.expectApproxEqAbs(low, report.results[1].data[q.index()], 1.2e-3);
+        try testing.expectApproxEqAbs(report.results[2].data[q.index()], report.results[2].data[r.index()], 1.2e-3);
+        try testing.expectApproxEqAbs(1.2, report.results[1].data[z.index()], 0.01);
+        try testing.expectEqual(z.index(), report.forsaken.?.index());
+        try testing.expectEqual(1, report.undecided.cells);
+    }
+}
+
 test "lanes that take the late rungs beside lanes that do not each equal their run alone, bitwise" {
     // Oracle: each point of a sweep of an inverter's input by itself at width 1. The sweep
     // must hold a lane of plain Newton, one of each late rung.

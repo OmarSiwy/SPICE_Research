@@ -213,6 +213,7 @@ pub fn run(
             iterations += batch.ladder.records[point].total();
             small_pivot = batch.ladder.records[point].small_pivot orelse small_pivot;
             if (index == 0) outcome.continuation[row.index()].undecided = batch.ladder.records[point].undecided;
+            if (index == 0) outcome.continuation[row.index()].forsaken = batch.ladder.records[point].forsaken;
             if (batch.ladder.records[point].adrift) outcome.continuation[row.index()].adrift = true;
             if (batch.ladder.records[point].stray) |node| outcome.continuation[row.index()].stray = node;
             if (batch.state.verdicts[point] != .converged) outcome.continuation[row.index()].unbalanced = batch.ladder.records[point].unbalanced;
@@ -382,6 +383,7 @@ fn runWarm(
             sum += iterations[segment_at];
             const last = records[segment_at];
             if (segments[segment_at].first == 0) outcome.continuation[row.index()].undecided = last.undecided;
+            if (segments[segment_at].first == 0) outcome.continuation[row.index()].forsaken = last.forsaken;
             small_pivot = last.small_pivot orelse small_pivot;
             if (last.adrift) outcome.continuation[row.index()].adrift = true;
             if (last.stray) |node| outcome.continuation[row.index()].stray = node;
@@ -465,7 +467,7 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
     } else try batch.solve(gpa, context);
     var total = record(&batch, segment.offset, shared.solutions, shared.settled, n);
     var kept = if (start == null) batch.ladder.records[0] else shared.records[index];
-    const undecided = kept.undecided;
+    const undecided, const forsaken = .{ kept.undecided, kept.forsaken };
     for (1..segment.length) |step| {
         @memcpy(last, batch.x);
         try batch.solveNext(gpa, context, pointOf(sweep, segment.first + @as(u32, @intCast(step))), last);
@@ -482,6 +484,7 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
     }
     shared.iterations[index] += total;
     kept.undecided = undecided; // its first point's
+    kept.forsaken = forsaken;
     shared.records[index] = kept;
 }
 

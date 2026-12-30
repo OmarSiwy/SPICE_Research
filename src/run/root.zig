@@ -143,6 +143,8 @@ pub const Report = struct {
     /// The cells of the first operating point that has some between two states: Newton's point is
     /// right and time would not hold it, so a transient falls either way (DECISIONS C15).
     undecided: solver.nonlinear.undecided.Undecided,
+    /// The first node of a nodeset that the operating point does not keep, or null: the circuit has no such state, or none was found (DECISIONS C22).
+    forsaken: ?core.UnknownId = null,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The point of its converged steps each transient published
@@ -656,6 +658,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .held_refused = folding.asTold(folded, if (spine.topology.*) |*topology| topology.held_refused else null),
         .adrift = try operating_point.adrift.told(arena, told.circuit, pool, .{ .io = io, .ledger = ledger, .worker = 0, .query = .from(0) }, spine.rows.items(.continuation), spine.structurally_singular),
         .undecided = for (spine.rows.items(.continuation)) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
+        .forsaken = for (spine.rows.items(.continuation)) |record| (if (record.forsaken != std.math.maxInt(u32)) break folding.asTold(folded, .from(record.forsaken))) else null,
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
