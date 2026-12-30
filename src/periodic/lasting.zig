@@ -363,23 +363,20 @@ pub fn growing(gpa: Allocator, context: anytype, points: Points, autonomous: boo
         found.push = try grown(gpa, context, on(points, factors.numerics), autonomous, null);
     }
     const copies = context.circuit.copies orelse return found;
-    const scratch = try gpa.alloc(u32, context.system.unknown_count);
-    defer gpa.free(scratch);
-    if (!try core.quotient.nest(gpa, copies, scratch)) return .{ .push = found.push, .partly = found.push == null };
-    const free = try gpa.alloc(bool, scratch.len);
+    const sizes = try gpa.alloc(u32, context.system.unknown_count);
+    defer gpa.free(sizes);
+    if (!try core.quotient.nest(gpa, copies, sizes)) return .{ .push = found.push, .partly = found.push == null };
+    const free = try gpa.alloc(bool, sizes.len);
     defer gpa.free(free);
     // What the copies share rests: the nodes of a class of one, then those of the next size too, and so on.
+    const most = std.mem.max(u32, sizes);
     var resting: u32 = 0;
     while (true) {
-        var next: u32 = std.math.maxInt(u32);
-        for (scratch) |size| next = if (size > resting) @min(next, size) else next;
-        var any = false;
-        for (free, scratch) |*moves, size| {
-            moves.* = size > next;
-            any = any or moves.*;
-        }
-        if (!any) return found;
+        var next = most;
+        for (sizes) |size| next = if (size > resting) @min(next, size) else next;
+        if (next == most) return found;
         resting = next;
+        for (free, sizes) |*moves, size| moves.* = size > resting;
         var factors: Factors = try .init(gpa, context, points, free);
         defer factors.deinit(gpa);
         var push = try grown(gpa, context, on(points, factors.numerics), false, free) orelse continue;

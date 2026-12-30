@@ -1,2 +1,2 @@
 236 decks, 187 with an answer, 0 with other bytes, 0 accused that do not part
-the check over the analysis itself: 0.010 on the median, 2.231 at most; the dearest: amplifier 1000, 0.01 V 2.23 of 7.5 M, amplifier 1000, 0.1 V 0.97 of 8.6 M, amplifier of 20, 40 wires each .pss 0.70 of 677.0 M, amplifier of 20, 40 wires each 0.54 of 243.6 M, amplifier 1000, 0.3 V 0.39 of 11.5 M, amplifier 1000, 0.01 V .pss 0.24 of 19.0 M
+the check over the analysis itself: 0.002 on the median, 0.127 at most; the dearest: ring mixer, 8 .pss 0.13 of 22.1 M, ring mixer, 32 .pss 0.13 of 22.1 M, linear, 8 0.08 of 1.3 M, Gilbert cells, 50 .pss 0.06 of 46.0 M, linear, ringing at Q 10, 32 .pss 0.05 of 7.0 M, linear, ringing at Q 10, 64 .pss 0.05 of 7.0 M

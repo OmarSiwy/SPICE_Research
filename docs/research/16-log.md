@@ -7,11 +7,14 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in, on `hb-lasting`: `.hb` and `.pss` tell a period that no circuit keeps, with the node and the factor a period | 136 of 139 silent wrong answers of `fooled.py`, 195 of 204 drawn that part; none that lasts on 236 decks; 0.010 of the analysis on the median | hb-lasting, P25, `research/hb-lasting/` |
+| in, on `hb-lasting`: `.hb` and `.pss` tell a period that no circuit keeps, with the node and the factor a period | 136 of 139 silent wrong answers of `fooled.py`, 195 of 204 drawn that part; none that lasts on 236 decks; 0.002 of the analysis on the median | hb-lasting, P25, `research/hb-lasting/` |
+| in, on `hb-lasting`: no push is sent through a circuit whose transistors lead one way only, from mesh to mesh | the check of `hb_amplifier_*` 0.12 to 0.001 of the instructions, 190 MB less; 0 of 600 drawn circuits and of 2,173 decks say other words | hb-lasting, `src/periodic/oneway.zig` |
+| out: large amplifiers cut into strong components for that | one component: drain to gate through each transistor's capacitance | the same |
+| out: the pieces of a folded circuit found by letting its nodes go, and every way counted | 271 lines, 107 M instructions of a folded run of 336 M at 100,000 devices; the same words as one walk in 40 lines | the same, 58833a51 |
 | out: one start of Arnoldi for a value over one | accuses 1,912 of 3,000 rows of one-way stages, which last; a scaled state and 1e-9 still 174; two starts that agree none | the same, `twice.py` |
 | out: backward Euler, or steps a quarter as long, for the push of a period | the first is silent on 8 of 136 that grow, the second says the same for four times the memory | hb-lasting |
 | out: the poles about a period's mean as the word on whether it lasts | the same on all but one of 900, one false; no safe search for the rightmost pole of a large circuit | hb-lasting |
-| fault, mended before it was merged: P25 said that a folded circuit loses nothing | 60 cells held together by their sum: 1.649 a period whole, silent folded; now asked with the shared nodes at rest, by pieces found on the whole circuit, 207 drawn arrays as with `fold=0` | the same, `src/run/parting.zig` |
+| fault, mended before it was merged: P25 said that a folded circuit loses nothing | 60 cells held together by their sum: 1.649 a period whole, silent folded; now asked with the shared nodes at rest where the copies lie in each other, 207 drawn arrays as with `fold=0` | the same, `core.quotient.nest` |
 | out: the folded map with every class up to a size held, and no more asked | right for copies on shared nodes, but on a grid of lines there is no copy, and the map belongs to no way the circuit moves (argued) | the same |
 | fault, mended: Arnoldi ended once its largest value was settled to a tenth | 217 of 6,000 maps and 30 of 600 circuits let a growing state pass; by what the start could still hide 2 of 6,000 | the same, `early.py` |
 | fault, open: `.pss` fails on eight equal one-way stages with gains of 100 | aloud; `.hb` solves them | ISSUES.md |

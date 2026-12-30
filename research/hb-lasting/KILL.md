@@ -121,3 +121,20 @@ Anything else is looked at as before: a mesh that hears itself through a transis
 2. Every warning of the lists (`list`, `drawn 2912`, `pss`, `hidden 2914`, the named arrays) as on 58833a51, its growth to 1%; a warning of equal parts may give way to the note on a grid. The 236 decks: no byte, no new word.
 3. The rule is right: of 600 circuits drawn with **seed 2915** (`judge.py oneway`), transistors with their sources on a rail between random meshes of resistors and capacitors, each with a size and a drive of its own, some with a way back, whatever 58833a51 finds growing is found as before, no exception.
 4. Equal parts: at most 80 lines of `src/` in all, and at most a fiftieth of the instructions of the folded run of `hb_amplifier_100000`, which has no note.
+
+## As they came, on the last program
+
+The part before this one was judged on 58833a51; its tables stand as they were. What it had missed on the decks, over once, holds now: 0.127 at most of the 236, 0.002 on the median.
+
+| Line of the price | Asked | Came | |
+|---|---|---|---|
+| 1, instructions | 1.04 | 1.001 to 1.002 at both sizes, equal and unlike, one thread and four | holds |
+| 1, peak | 1.03 | 1.000 to 1.007 | holds |
+| 1, clock | 1.04, alone, the copy within 1.01 | alone at the ninth try (`logs/clock.txt`): 0.94 to 1.02 on all eight; the copy within 1.01 on three of them, 0.97, 0.95 and 0.98, and 0.93 to 1.03 on the others | holds where the copy lets it be judged, no word against it elsewhere |
+| 2 | every warning as before | 2,173 decks, 701 warned of, no other word or byte; `hidden` 600 of 600; 236 decks with main's bytes and words at 1 and 4 threads | holds |
+| 3, seed 2915 | what grows is found as before | 586 answers; of 250 one way none grows by looking, of 336 with a way back 58; none differs | holds |
+| 4, lines | some 80 | 83 of code, 40 of them the walk | holds, by a hair |
+| 4, walk | a fiftieth of the folded run of `hb_amplifier_100000`, no note | nothing: it leaves no way back, so there is no walk, 1.000 of its instructions by `.hb` and by `.pss` | holds |
+
+*What is not proved:* that a circuit of meshes and one-way transistors keeps every period, where its conductances and capacitances move. A pumped capacitance between switches can make charge; none of those drawn did, and MOS capacitances move by a factor of three at the most.
+*Who still pays:* a circuit with one way back anywhere is looked at whole, 0.1 of a large balance's instructions, four products of 65 solves. Not tried for want of a line: both starts together, factors let go, single precision. The balance's own factors do not serve: they are of the mean at the harmonics, and the mean knows no state that a period pumps.
