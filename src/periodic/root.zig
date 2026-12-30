@@ -17,7 +17,6 @@
 //! - `pub const Eights`, `pub const Rows`: its harmonics' factors, eight in each, and a matrix by rows (`eights.zig`, `rows.zig`).
 //! - `pub const Conversion`, `pub const Direction`, `pub const samplesOf`: the conversion matrix of an orbit, for PAC and PNOISE (`conversion.zig`, `march.zig`).
 //! - `pub const oneway`: whether a push of a circuit has a way back (`oneway.zig`).
-//! - `pub const lasting`: whether a period is one that a circuit keeps (`lasting.zig`).
 //! - `pub const alone`: items that do not read each other, handed to the workers one by one (`alone.zig`).
 //! - `pub const sweep`, `pub const eachLane`: a right-hand side's answers at all frequencies about an orbit, and a batch of such sweeps (`sweep.zig`).
 
@@ -47,7 +46,5 @@ pub const sweep = @import("sweep.zig").sweep;
 pub const eachLane = @import("sweep.zig").eachLane;
 /// Whether a push of a circuit has a way back.
 pub const oneway = @import("oneway.zig");
-/// Whether a period is one that a circuit keeps.
-pub const lasting = @import("lasting.zig");
 /// Items that do not read each other, each on a worker's own.
 pub const alone = @import("alone.zig");

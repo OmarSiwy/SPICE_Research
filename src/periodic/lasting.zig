@@ -1,10 +1,9 @@
 //! Whether a period that solves its equations is one that a circuit keeps: `G` and `C` along it in; what a small push grows by in a period and the nodes
 //! that it moves, or nothing, out. A push goes by the trapezoid from point to point, `x = (G + w C)^-1 b` and `b' = (w + w') C x - b`, where `b` is
 //! `w q + q'` of the point before. A round is a product with the period's map, and Arnoldi finds the map's largest value from a few. The trapezoid
-//! shrinks what shrinks and grows what grows whatever its step is, so seventeen points of the period serve a large circuit. But it makes little of a rate far over a
-//! step's. So the push found goes round once more, its rate `s` is read at every point, and `ln |(w' + s) / (w - s)|` gives way to `s h`.
-//! Nothing is sent through a circuit that leaves a push no way back (`oneway.zig`). A folded one moves its equal parts alike: how they part from each other is
-//! asked beside it, with what they share at rest (`core.quotient.nest`).
+//! shrinks what shrinks and grows what grows at any step, so a few points of the period serve; but it makes little of a rate far over a step's. So
+//! the push found goes round once more, its rate `s` is read at every point, and `ln |(w' + s) / (w - s)|` gives way to `s h`. Nothing is sent through a
+//! circuit that leaves a push no way back (`oneway.zig`), and the equal parts of a folded one are pushed apart too (`core.quotient.nest`).
 //! Cites: Aprille and Trick, Proc. IEEE 60(1), 1972 (the period's map); Saad, Numerical Methods for Large Eigenvalue Problems, 2nd ed., 6.2; docs/DECISIONS.md P25.
 //!
 //! Contents:
@@ -23,15 +22,7 @@ const oneway = @import("oneway.zig");
 const take = core.take;
 
 /// Entry `e` of a matrix at sample `s` is `values[e * entry_stride + s * sample_stride]`.
-pub const Plane = struct {
-    values: []const f64,
-    entry_stride: usize,
-    sample_stride: usize,
-
-    fn at(plane: Plane, entry: usize, sample: usize) f64 {
-        return plane.values[entry * plane.entry_stride + sample * plane.sample_stride];
-    }
-};
+pub const Plane = struct { values: []const f64, entry_stride: usize, sample_stride: usize };
 
 /// A period of `steps` equal steps, `per_second` of them a second, and the circuit at `samples` of its points in a row: `G + held C` and `C`. A push goes through
 /// `points` of them at the most, or `points_min`: as many as cost a twenty-fifth of what the period cost to find, which is all where it was hard to find.
@@ -45,13 +36,10 @@ const told = 1e-3;
 const looked = 2e-6;
 
 /// The fewest points that a push goes through where there are as many samples.
-const points_min = 17;
-
-/// The most pieces of free memory.
-const free_max = 5;
+const points_min = 13;
 
 /// The most products from one start: circuits of 2 to 450 unknowns took 1 to 8.
-const products_max = 14;
+const products_max = 16;
 
 /// A period lasts once a value over one would have been seen, of which the start held this share of what it holds of a state on the average.
 /// To end where the largest value was settled to a tenth let 217 of 6,000 maps pass whose growing state it hid; this lets 2 (`research/hb-lasting/early.py`).
@@ -143,7 +131,8 @@ const Walk = struct {
         var h: [(m + 1) * m]f64 = @splat(0);
         var random: std.Random.DefaultPrng = .init(seed);
         for (basis[0..n], walk.kept) |*value, holds| value.* = if (holds) random.random().floatNorm(f64) else 0;
-        scale(basis[0..n], 1 / @sqrt(inner(basis[0..n], basis[0..n])));
+        const drawn = @sqrt(inner(basis[0..n], basis[0..n]));
+        for (basis[0..n]) |*value| value.* /= drawn;
         // What is left of the start behind the polynomial with the values found for zeros: the remainders multiplied.
         var length: f64 = 1;
         for (1..@min(m, room) + 1) |size| {
@@ -168,16 +157,16 @@ const Walk = struct {
             for (0..size) |row| @memcpy(small[row * size ..][0..size], h[row * m ..][0..size]);
             linear.dense_eigen.ofHessenberg(small[0 .. size * size], size, values[0][0..size], values[1][0..size]) catch return null;
             var phase = size;
-            if (autonomous) for (0..size) |at| {
-                if (phase == size or std.math.hypot(values[0][at] - 1, values[1][at]) < std.math.hypot(values[0][phase] - 1, values[1][phase])) phase = at;
+            if (autonomous) for (0..size) |place| {
+                if (phase == size or std.math.hypot(values[0][place] - 1, values[1][place]) < std.math.hypot(values[0][phase] - 1, values[1][phase])) phase = place;
             };
             var found: Complex = .init(0, 0);
             // A value of size one, of which the start held one, would have come out of the polynomial at least so long.
             var beyond: f64 = 1;
-            for (values[0][0..size], values[1][0..size], 0..) |re, im, at| {
+            for (values[0][0..size], values[1][0..size], 0..) |re, im, place| {
                 const value: Complex = .init(re, im);
                 beyond *= @max(1 - value.magnitude(), looked);
-                if (at != phase and im >= 0 and value.magnitude() > found.magnitude()) found = value;
+                if (place != phase and im >= 0 and value.magnitude() > found.magnitude()) found = value;
             }
             const over = found.magnitude() - 1;
             if (over > looked) {
@@ -193,7 +182,7 @@ const Walk = struct {
                 }
             } else if (length * @sqrt(@as(f64, @floatFromInt(room))) <= hidden * beyond) return null;
             if (closed) return null;
-            scale(next, 1 / left);
+            for (next) |*value| value.* /= left;
         }
         return null;
     }
@@ -210,8 +199,8 @@ const Walk = struct {
         // Where the push goes furthest, and what goes the other way there.
         const n = voltage.len;
         var peak: usize = 0;
-        for (walk.sides[0], 0..) |x, at| if (voltage[at % n] and @abs(x) > @abs(walk.sides[0][peak])) {
-            peak = at;
+        for (walk.sides[0], 0..) |x, place| if (voltage[place % n] and @abs(x) > @abs(walk.sides[0][peak])) {
+            peak = place;
         };
         var moved: [2]core.UnknownId = .{ .from(@intCast(peak % n)), .none };
         var against = @abs(walk.sides[0][peak]) / 2;
@@ -235,15 +224,13 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
     const site = context.site;
     const looking = probe.begin(site.io, site.ledger);
     defer probe.end(looking, site.io, site.ledger, site.worker, site.query, .solve, period.samples);
-    var rooms: [free_max]std.heap.BufferFirstAllocator = undefined;
+    var rooms: [5]std.heap.BufferFirstAllocator = undefined;
     var room = gpa;
     for (rooms[0..period.free.len], period.free) |*own, plane| {
         own.* = .init(std.mem.sliceAsBytes(plane), room);
         room = own.allocator();
     }
-    const n: usize = system.unknown_count;
-    const slots = system.capacitance_slots.len;
-    const pattern = system.conductance.pattern;
+    const n: usize, const slots, const pattern = .{ system.unknown_count, system.capacitance_slots.len, system.conductance.pattern };
     const stride = @divCeil(period.samples, @max(period.points, points_min));
     const count = @divCeil(period.samples, stride);
     assert(period.samples > 0);
@@ -268,7 +255,7 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
     for (matrix, 0..) |*siemens, entry| {
         siemens.* = 0;
         for (0..count) |point| {
-            const value = period.conductance.at(entry, point * stride);
+            const value = at(period.conductance, entry, point * stride);
             siemens.* += share * value;
             largest = @max(largest, @abs(value));
         }
@@ -276,7 +263,7 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
     for (system.capacitance_slots, mean, 0..) |slot, *across, entry| {
         across.* = 0;
         for (0..count) |point| {
-            farads[point * slots + entry] = period.capacitance.at(entry, point * stride);
+            farads[point * slots + entry] = at(period.capacitance, entry, point * stride);
             across.* += share * farads[point * slots + entry];
         }
         // Of an entry that is `C` alone only the last digits are left.
@@ -300,7 +287,7 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
     var push: registry.analysis.Push = .{};
     while (push.growth == 0 and resting < most) {
         for (points, 0..) |*factors, point| {
-            for (matrix, 0..) |*value, entry| value.* = period.conductance.at(entry, point * stride);
+            for (matrix, 0..) |*value, entry| value.* = at(period.conductance, entry, point * stride);
             for (system.capacitance_slots, farads[point * slots ..][0..slots]) |slot, held| matrix[slot] += (walk.weightOf(point) - period.held) * held;
             // Held by an entry on the diagonal beside which the others are none. One without a diagonal is a source's current, or its node.
             for (sizes, 0..) |size, unknown| if (size <= resting) for (pattern.column_starts[unknown]..pattern.column_starts[unknown + 1]) |entry| {
@@ -350,10 +337,11 @@ fn vectorOf(h: *const [(products_max + 1) * products_max]f64, value: Complex, ou
     for (out) |*share| share.* = share.mul(.init(1 / @sqrt(total), 0));
 }
 
-fn inner(a: []const f64, b: []const f64) f64 {
-    return linear.gmres.dot(core.lanes.Lanes(f64, 1), a, b, a.len, 1, 0);
+/// Entry `entry` of a matrix at sample `sample`.
+fn at(plane: Plane, entry: usize, sample: usize) f64 {
+    return plane.values[entry * plane.entry_stride + sample * plane.sample_stride];
 }
 
-fn scale(values: []f64, by: f64) void {
-    for (values) |*value| value.* *= by;
+fn inner(a: []const f64, b: []const f64) f64 {
+    return linear.gmres.dot(core.lanes.Lanes(f64, 1), a, b, a.len, 1, 0);
 }

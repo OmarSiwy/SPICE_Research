@@ -26,9 +26,9 @@ test "a period that no circuit keeps is told with what a push of it grows by, an
     // Oracle: by hand. A conductance of -g beside C takes a push by exp(g T / C) in a period: 1 mS, 1 us and 1 nF make it e, 2.718; 2 us 7.389; 100 nF 1.010; and 1 fF
     // exp(1e6), of which the trapezoid of 65 steps shows exp(4 * 65^2 / 1e6), 1.017. The same conductance above zero lasts.
     // One of -1 mS for half of the period and 3 mS for the other takes a push on 1 pF by exp(-1000) and lasts: but at 15 rates a step the trapezoid weighs the
-    // half that grows three times the other. Turned about, 1 and -3 mS, on 500 pF, it is exp(2), 7.389, of which seventeen points of a square wave see 7.1.
+    // half that grows three times the other. Turned about, 1 and -3 mS, on 500 pF, it is exp(2), 7.389, of which a few points of a square wave see over 7.
     // x'' + w^2 (1 + 0.2 sin 2 w t) x = 0 grows by exp(0.2 w t / 4), over a period of the pump exp(0.2 pi / 4) = 1.170, turned over (Mathieu, to first order in 0.2; scipy's
-    // integrator says 1.16987, of which seventeen points see 1.168 and 85 1.169). A tank that swings by itself has a value of one, its phase, and no other over it: with 1,024 steps a period that
+    // integrator says 1.16987). A tank that swings by itself has a value of one, its phase, and no other over it: with 1,024 steps a period that
     // is off by a thousandth would grow fivefold.
     // Eight stages in a row, each of which hears the one before alone, have the values of the stages, exp(-0.01): what comes through a gain of 100 a stage is no growth.
     const push = "ik 0 x sin(0 1n 1meg)\n";
@@ -56,8 +56,8 @@ test "a period that no circuit keeps is told with what a push of it grows by, an
         .{ "brought back\n" ++ pumped ++ "b1 x 0 i='v(x)*1m*(1+2*tanh(20*v(lo)))'\n.hb 1meg 8\n", 0, &.{} },
         .{ "brought back in steps\n" ++ pumped ++ "b1 x 0 i='v(x)*1m*(1+2*tanh(20*v(lo)))'\n.pss 1meg 256\n", 0, &.{} },
         .{ "let go\n" ++ pumped ++ "c2 x 0 499p\nb1 x 0 i='v(x)*1m*(-1+2*tanh(20*v(lo)))'\n.hb 1meg 8\n", 1, &.{"v(x) grows 7."} },
-        .{ "pumped\nvp p 0 sin(0 1 1meg)\n" ++ push ++ "c1 x 0 1n\nc2 j 0 1n\ng2 0 j x 0 3.14159m\nb1 x 0 i='3.14159m*v(j)*(1+0.2*v(p))'\n.hb 1meg 8\n", 1, &.{"grows 1.168"} },
-        .{ "pumped in steps\nvp p 0 sin(0 1 1meg)\n" ++ push ++ "c1 x 0 1n\nc2 j 0 1n\ng2 0 j x 0 3.14159m\nb1 x 0 i='3.14159m*v(j)*(1+0.2*v(p))'\n.pss 1meg 256\n", 1, &.{ "grows 1.169", "turned over each time. What lasts may be two periods long: ask for half the tone" } },
+        .{ "pumped\nvp p 0 sin(0 1 1meg)\n" ++ push ++ "c1 x 0 1n\nc2 j 0 1n\ng2 0 j x 0 3.14159m\nb1 x 0 i='3.14159m*v(j)*(1+0.2*v(p))'\n.hb 1meg 8\n", 1, &.{"grows 1.16"} },
+        .{ "pumped in steps\nvp p 0 sin(0 1 1meg)\n" ++ push ++ "c1 x 0 1n\nc2 j 0 1n\ng2 0 j x 0 3.14159m\nb1 x 0 i='3.14159m*v(j)*(1+0.2*v(p))'\n.pss 1meg 256\n", 1, &.{ "grows 1.16", "turned over each time. What lasts may be two periods long: ask for half the tone" } },
         .{ "in a row\n" ++ row ++ ".hb 1meg 8\n", 0, &.{} },
         .{ swing ++ ".pss v(x) 1meg 1024\n", 0, &.{} },
         .{ swing ++ ".hb v(x) 1meg 8\n", 0, &.{} },

@@ -1,10 +1,8 @@
 //! Whether a push of a circuit has a way back to where it began: its mean `G` and `C` over a period in, yes or no out. Where it has none, a period lasts and
-//! nobody need send a push through it (`lasting.zig`). Two nodes that hear each other alike, by a conductance or a capacitance between them, are one
-//! mesh, and a mesh of such alone gives no energy. A node that hears another which does not hear it is a transistor's drain, its source on a rail: one
-//! way, from mesh to mesh. Where these ways go round nowhere, what a push does it does downhill. The transistor's own capacitance from drain to gate is a
-//! way back, but no round: behind a mesh of conductances and capacitances it is to the gate what a conductance and a capacitance above zero are (Miller).
-//! Whatever else there is may go round: a mesh that hears itself through a transistor, two nodes that hear each other unlike, a conductance below zero, an
-//! unknown current but a source's. A yes is then no verdict, only a reason to look.
+//! nobody need send a push through it (`lasting.zig`). Two nodes that hear each other alike, by a conductance or a capacitance between them, are one mesh, and
+//! a mesh of such alone gives no energy. A node that hears another which does not hear it is a transistor's drain, its source on a rail: one way, from mesh to
+//! mesh. Where these ways go round nowhere, a push runs downhill; the transistor's own capacitance from drain to gate is no round, for to its gate it is
+//! what a conductance and a capacitance above zero are (Miller). All else may go round, so a yes is no verdict, only a reason to look.
 //! Cites: Miller, Scientific Papers of the Bureau of Standards 15, 1920 (the input admittance of a stage); docs/DECISIONS.md P25.
 //!
 //! Contents:
