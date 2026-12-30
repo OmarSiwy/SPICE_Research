@@ -176,7 +176,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.round = &(try loop.queue.staging(Round, 1))[0];
             loop.round.* = std.mem.zeroes(Round);
             loop.round.band = window.band;
-            loop.round.stride = window.band[1] - window.band[0];
+            loop.round.stride = window.stride;
             loop.sums = try loop.queue.staging(f64, parts * (basis_max + 2));
             loop.fed = try loop.queue.staging(f64, loop.made.source_of_part.len * lanes);
             loop.source_x = try loop.queue.staging(f64, sources * lanes);
@@ -251,7 +251,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
                 assert(turn.weights.before == 0);
                 const h = [3]f64{ turn.attempt.step, turn.attempt.taken, turn.attempt.taken_before };
                 for ([6]f64{ h[0], h[1], h[2], h[0] + h[1], h[1] + h[2], h[0] + h[1] + h[2] }, 0..) |over, q| round.per[q][k] = 1 / over;
-                round.moves[k] = if (step.moves) 1 else if (k > 0) 2 else 0;
+                round.moves[k] = if (step.moves) 1 else if (k > 0 and std.math.isFinite(round.stride)) 2 else 0;
                 round.weights[k] = step.weights;
                 round.held[k] = try loop.inverses.of(loop.window, loop.team, turn.weights.current);
                 lane.sourcesAt(loop.window.context, turn.attempt.target);

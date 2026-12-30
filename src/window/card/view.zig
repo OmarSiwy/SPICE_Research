@@ -58,7 +58,7 @@ pub const Round = extern struct {
     weights: [lanes_max][slots_max]f64,
     settled: u32,
     band: [2]f64,
-    /// The most a node moves in one iteration.
+    /// The most a node moves in one iteration, infinite where every device limits itself (`Window.stride`).
     stride: f64,
     /// The card's: Newton's worst ratio to its tolerance, raised; the step bounds at order 1 and 2, the second squared, lowered; whether a transistor was limited.
     worst: [lanes_max]f64,

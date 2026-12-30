@@ -219,7 +219,7 @@ pub const Solution = group.Elements("window_solution", Call, group.size, struct 
         for (0..args.index) |k| sum = @mulAdd(f64, view.round[0].solution[k], directionOf(view, view.z, k)[at.into], sum);
         const step: f32 = @floatCast(sum);
         const x = view.x[at.row * view.slots + view.round[0].slot[at.lane]];
-        // Held after the test, which a step so long has failed. Without a limiter Newton runs volts, then kilovolts, past a FinFET's answer.
+        // Held after the test, which a step so long has failed.
         const stride: f32 = @floatCast(view.round[0].stride);
         view.dx[at.into] = @min(@max(step, -stride), stride);
         group.raise(&view.round[0].worst[at.lane], @abs(step) / (view.reltol * @max(@abs(x), @abs(x + step)) + view.vntol));
@@ -318,9 +318,8 @@ pub const Place = group.Kernel("window_place", Call, void, Pools, group.size, .{
             // A plane of no weight counts for nothing whatever it holds: a step that was lost leaves no numbers there.
             for (0..view.slots) |slot| sum += if (round.weights[cell.lane][slot] == 0) 0 else round.weights[cell.lane][slot] * x[slot];
             const settled = x[round.settled];
-            // A step that goes on from its own iterate may pass the band, as a node between two transistors does, by no more than its width: a transistor
-            // without a limiter runs away there, and Newton with it.
-            const past = if (round.moves[cell.lane] == 2) round.band[1] - round.band[0] else 0;
+            // A step that goes on from its own iterate may pass the band, as a node between two transistors does, by no more than twice what a node moves at once.
+            const past = if (round.moves[cell.lane] == 2) 2 * round.stride else 0;
             into.* = if (cell.lane == 0) sum else @min(@max(sum, @min(round.band[0] - past, settled)), @max(round.band[1] + past, settled));
         }
     }
