@@ -677,16 +677,17 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         const lane = schedule.laneOf(row);
         report.statuses[query] = outcomes[lane];
         const left = spine.rows.get(row.index());
-        report.iterations[query] = left.iterations;
-        report.continuation[query] = left.continuation;
+        report.iterations[query], report.continuation[query] = .{ left.iterations, left.continuation };
         report.steps[query] = left.steps;
         report.krylov[query] = left.krylov;
         report.small_pivots[query] = folding.asTold(folded, schedule.inherited(spine.rows.items(.small_pivot), row));
         report.strayed[query] = schedule.inherited(spine.rows.items(.strayed), row);
-        if (report.strayed[query]) |*strayed| for ([_]*core.UnknownId{ &strayed.unknown, &strayed.push.moved[0], &strayed.push.moved[1] }) |unknown| unknown.* = folding.asTold(folded, unknown.*).?;
+        if (report.strayed[query]) |*strayed| strayed.unknown = folding.asTold(folded, strayed.unknown).?;
+        if (report.strayed[query]) |*strayed| for (&strayed.push.moved) |*unknown| {
+            unknown.* = folding.asTold(folded, unknown.*).?;
+        };
         report.events[query] = try arena.dupe(f64, left.waveform.events.items);
-        report.published[query] = left.published;
-        report.plans[query] = left.plan;
+        report.published[query], report.plans[query] = .{ left.published, left.plan };
         report.refusals[query] = schedule.inherited(spine.rows.items(.refusal), row);
         report.waited[query] = if (outcomes[lane] == .cancelled) schedule.inherited(failed, row) else null;
         const points = left.waveform.points.items;

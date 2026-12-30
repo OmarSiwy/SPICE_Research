@@ -24,9 +24,15 @@ The owner, 29 December, on the FinFETs: "If it is within this simulator do it." 
 
 **Batch-126 is on `main` (d2595eaf, 29 December, 19:05):** `cmg-units`; `own-kept` and the rows sorted inside 1,024: `layout_rw` on eight threads 112 to 100 s, one foreign core beside both; `layout-threads` has ended. The run waits for memory (33.5 GB/s on eight cores, 24.7 on one), so what comes next on layouts is `tran-bytes`, or `own-tree` by the owner's word. For batch-127: `pz-all`, `quick-start`, `hb-lasting`.
 
-**Batch-127 is on `main` (3aa94bcc, 29 December, 21:19):** `pz-all` (PZ1), ended. For batch-128: `hb-lasting`, whose price and size are being brought down; `quick-start` (ST15), ended: 0.54 of the paper's chain, the same bits wherever something is fed back through a gate; the owner said yes on the two patents near by subject (chapter 14).
-**Begun, the owner's yes of 29 December:** `cell-starts`: a design with one flip-flop keeps the quick start for all that no loop holds, and a `.nodeset` is heeded on the ladder too (ISSUES.md: 4,316 of 4,336 named cells of nine FinFET circuits end in the middle, in ngspice all).
-**Next, begun by nobody:** `tran-bytes` for large layouts.
+**Where the second round ends, 30 December 2026, 01:30.** On `main` since: `pz-all` (PZ1: every pole and zero, counted by the determinant); `quick-start` (ST15: 0.54 of the paper's FinFET chain, the same bits wherever something is fed back through a gate; the owner's yes beside two patents, chapter 14); with batch-129 `hb-lasting` (P25: a period that solves its equations and that no circuit keeps is told) and `cell-starts` part 1 (C22: 6,384 of 6,384 cells of ten FinFET decks stand where their nodesets say, 20 before).
+The day in one table, this machine, `fold=0`: 4,000 FinFETs 1.71 to 0.22 s on one core; `layout_rw` 126 to 100 s on eight threads; `hb_amplifier_100000` 4.46 to 3.10 s; `.four` at 100,000 devices 1,611 to 137 MB.
+
+**Open, in the order I would take it:**
+1. `cell-starts` part 2 (branch `cell-starts`, `research/cell-starts/`): the quick start for a design with loops. One form, one correction; what came of it stands in its KILL.md.
+2. The final measurement with one program and the paper's tables ("Behind them", below): the numbers of `research/final` are of before this round. It needs a quiet machine for some three hours.
+3. `tran-bytes`: a large layout waits for memory (33.5 GB/s on eight cores, 24.7 on one); evaluation, assembly and step control read 0.73 of its 1.7 TB.
+4. A balance wakes four workers at most, and eight bring it nothing (`hb-owner`). Growth in many parts of which no two are alike is not told (ISSUES.md).
+**With the owner:** `ground-row` for BSIM4 alone (7% fewer instructions, two lines missed by little); the default end of the sizing search; `small-flat`; `hb-march` and `hb-grow` beside their patents; `own-tree` (not needed for now); the old folder names in the history.
 
 **Added on the way:** `hb-lasting` (a period that solves the equations and does not last is told, for `.hb` and `.pss`; found by `build-balance`), and `quick-start` (the owner, 29 December, on the operating point of FinFET chains: "Yes, lets try it"): why plain Newton gives up there, a shorter ladder, and only then sleeping at rest; the same state on every circuit, the paper's chain at most 0.75 of its instructions.
 **Ended:** `build-finfet`, all three parts, 0.27 of the time on the paper's chains where 0.35 was asked; `build-replay`, `kept-cards` alone: `four-bend`, `wake-floor` and `ground-row` each missed a line on circuits nobody had seen; `build-balance`.
