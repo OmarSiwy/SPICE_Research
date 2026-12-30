@@ -21,7 +21,6 @@ const solver = @import("solver");
 const device = @import("device");
 const plan = @import("plan");
 const assembly = @import("assembly");
-const window = @import("window");
 const admission = @import("admission.zig");
 const sparse_lu = solver.linear.sparse_lu;
 const Circuit = core.circuit.Circuit;
@@ -71,7 +70,7 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         const kind = device.kindOf(batch);
         const model = device.modelOfKernel(kind);
         // The model's outputs, whatever kernel serves the card: the proxy ranks models.
-        const own: plan.ModelCount = .{ .kernel = kernelName(batch), .instances = 0, .outputs = device.layoutOf(model).linearize_count, .gated = device.gated(batch), .model = if (model == kind) "" else @tagName(model), .in_lanes = device.inLanes(kind), .replays = assembly.canReplay(batch), .on_card = window.card.hasImage(kind) };
+        const own: plan.ModelCount = .{ .kernel = kernelName(batch), .instances = 0, .outputs = device.layoutOf(model).linearize_count, .gated = device.gated(batch), .model = if (model == kind) "" else @tagName(model), .in_lanes = device.inLanes(kind), .replays = assembly.canReplay(batch) };
         row.* = for (kernels[0..count], 0..) |known, at| {
             if (known.kernel.ptr == own.kernel.ptr and known.gated == own.gated and known.replays == own.replays) break @intCast(at);
         } else count;

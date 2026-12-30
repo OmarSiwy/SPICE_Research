@@ -224,7 +224,7 @@ fn ofCard(asked: Asked, loop: Forecast) Forecast {
             continue;
         };
         const each = switch (term.region) {
-            .evaluate => card.transistors(&asked.machine.host, asked.features, asked.window, asked.threads),
+            .evaluate => card.transistors(&asked.machine.host, asked.features, asked.window),
             .solve => card.round(asked.features, asked.window),
             .schedule => card.once(asked.features),
             else => 0,

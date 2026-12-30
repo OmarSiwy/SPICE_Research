@@ -142,8 +142,6 @@ pub const Answer = struct {
     uncovered: bool,
     /// The noise sources of the devices that the session's noise queries leave out.
     omitted_noise: []const device.Omission,
-    /// Why the card this machine has cannot run it; null where it can, or none was asked.
-    off_card: ?run.Refusal = null,
 
     /// The option to run: the quickest that runs. Null after a refusal.
     pub fn pick(answer: *const Answer) ?*const Option {
@@ -288,11 +286,10 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
         if (try situation.option(arena, pins, cores)) |made| try options.append(arena, made);
         break;
     };
-    // Its matrix may be one that the host factors: the features behind a held factor are another preview's.
+    // Its matrix may be one that the host factors: the features behind a held factor are another preview's. One that a card does not know is refused there.
     if (known.calibration.card) |card| if (known.measuredHere() and situation.moves() and std.meta.eql(session.overrides, plan.Overrides{ .steady = session.overrides.steady })) {
         asked.overrides.evaluate, asked.overrides.linear, asked.otherwise = .{ card.backend, .held_factor, session.overrides };
         const planned = try run.preview(gpa, arena, io, asked);
-        answer.off_card = planned.refusal;
         if (planned.refusal == null) {
             var beside = situation;
             beside.preview, beside.session = .{ &planned, asked };

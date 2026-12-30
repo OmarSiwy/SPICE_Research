@@ -266,10 +266,6 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                     } else if (seconds.middle > told_from) {
                         try writer.print("between {f} and {f} on {d} thread{s}{s}", .{ said(seconds.low), said(seconds.high), pick.threads, plural(pick.threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
                         if (beside) |card| try writer.print("; the {s}: about {f}", .{ calibration.card.?.name, said(card.middle) });
-                        if (advice.off_card) |why| {
-                            try writer.print("; not on the {s}: ", .{calibration.card.?.name});
-                            try advise.printRefusal(why, writer);
-                        }
                         try writer.writeByte('\n');
                     }
                     try writer.flush();

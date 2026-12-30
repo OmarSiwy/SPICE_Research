@@ -71,7 +71,7 @@ pub const Refusal = union(enum) {
     pub fn ofCard(refusals: []const ?Refusal) ?Refusal {
         return for (refusals) |refusal| {
             const why = refusal orelse continue;
-            if (why == .card or why == .off_card or (why == .pin and why.pin.field == .evaluate)) break why;
+            if (why == .card or (why == .pin and why.pin.field == .evaluate)) break why;
         } else null;
     }
 

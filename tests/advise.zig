@@ -278,7 +278,6 @@ test "a card is taken where it is told to be a fifth quicker, and the host runs 
     for ([_]f64{ 3e16, 0 }) |price| {
         calibration.card = .{ .name = "fixture", .backend = .hip, .start = 0, .run = 0, .made = 0, .round_least = price, .entry = 0, .evaluation = 0 };
         const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
-        try testing.expectEqual(null, answer.off_card);
         try testing.expect(answer.best(true) != null);
         try testing.expect(answer.best(false) != null);
         try testing.expectEqual(price == 0, answer.pick().?.onCard());
