@@ -21,10 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 # The register's row (its beginning), whether a check held it, the file, what stands there, what stands there without it.
 OUT = [
-    ("Which batches have gates, told by name", False, "src/device/batch.zig", """    const name = std.mem.span(models.layoutOf(kindOf(batch)).name);
-    if (models.productionOf(kindOf(batch))) |index| if (vera_map.hasKernels(index) and
-        (std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103") or std.mem.startsWith(u8, name, "bsimcmg"))) return true;
-""", ""),
+    ("Which batches have gates, told by name", False, "src/device/batch.zig", "    if (models.propertiesOf(kindOf(batch)).gate) return true;\n", ""),
     ("A width for each model", True, "src/device/assembly/stage.zig", "    pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width {\n", "    pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width {\n        if (index < layout.offsets.len) return call;\n"),
     ("No plane for blocks nobody reads", False, "src/run/topology.zig", "        if (system.replayed == null and !layout.closed) layout.dropBlocks();\n", ""),
     ("Equal columns merged before cutting", False, "src/solver/linear/sparse_lu/nested_dissection/root.zig", "@as(u64, groups) * 100 < @as(u64, size) * 85", "groups > size"),
