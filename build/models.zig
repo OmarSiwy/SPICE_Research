@@ -25,6 +25,7 @@
 
 const std = @import("std");
 const shapes = @import("shapes.zig");
+const properties = @import("properties.zig");
 const Build = std.Build;
 
 /// What an instance of the graph is given: `names`, the root of its
@@ -145,7 +146,13 @@ const Objects = struct {
 /// Panics, naming it, on a name that is no model.
 pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Production {
     const vera = b.dependency("vera", .{ .target = b.resolveTargetQuery(.{ .cpu_model = .baseline }), .optimize = .debug });
-    const models = choose(b, discover(b), choice);
+    const catalog = discover(b);
+    for (properties.rows) |row| {
+        for (catalog) |model| {
+            if (std.mem.eql(u8, model.name, row.name)) break;
+        } else std.debug.panic("build/properties.zig names '{s}', which is no model of models/", .{row.name});
+    }
+    const models = choose(b, catalog, choice);
     const contract_files = contractFiles(b, vera);
     const generated = b.allocator.alloc(Build.LazyPath, models.len) catch @panic("OOM");
     for (models, generated) |model, *source| source.* = generate(b, vera, contract_files, model, .device);

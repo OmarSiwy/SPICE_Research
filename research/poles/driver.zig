@@ -34,7 +34,9 @@ pub fn main(init: std.process.Init) !void {
         var least: f64 = std.math.inf(f64);
         for (0..numbers.repeats) |turn| {
             const start = std.Io.Clock.awake.now(init.io);
-            const found = try pencil.nearest(init.gpa, given, .{ .wanted = numbers.nearest, .pivoting = .of(.{}) }, &pool, exec.width_suggested);
+            var one: [1]pencil.Error!pencil.Found = undefined;
+            try pencil.nearest(init.gpa, &.{given}, .{ .wanted = numbers.nearest, .pivoting = .of(.{}) }, &pool, exec.width_suggested, &one);
+            const found = try one[0];
             defer init.gpa.free(found.roots);
             least = @min(least, @as(f64, @floatFromInt(start.durationTo(std.Io.Clock.awake.now(init.io)).nanoseconds)) * 1e-6);
             if (turn + 1 < numbers.repeats) continue;

@@ -32,6 +32,28 @@ The day in one table, this machine, `fold=0`: 4,000 FinFETs 1.71 to 0.22 s on on
 2. `tran-bytes`: a large layout waits for memory (33.5 GB/s on eight cores, 24.7 on one); evaluation, assembly and step control read 0.73 of its 1.7 TB.
 3. A balance wakes four workers at most, and eight bring it nothing (`hb-owner`). Growth in many parts of which no two are alike is not told (ISSUES.md).
 **Decided by the owner, 30 December:** `ground-row` for BSIM4 alone goes in (RB12), and the longer sizing search (KR21); `small-flat` is held off; `own-tree` is not built. The final measurement and then `tran-bytes` are next; the measurement's graphs go into README.md.
+**Asked by the owner on 30 December, in this order, once the measurement (main d73698ca, begun 08:41) has ended:**
+1. The measurement's numbers into `research/final` and the paper, and graphs of them into README.md: ngspice, Xyce and VACASK; a row that folds stands beside itself with `fold=0`.
+2. The estimates that the command prints against the times that runs took (`research/forecast/told.py`); prices mended where they miss, and judged on circuits that did not mend them.
+3. No model named in the core. What it asks by name today becomes a property where a model is registered: who may sleep and who has no budget at ground (`kept_shape.zig`), the gate's shortcut, what is remembered beside a charge and who has no charge (`batch.zig`), the charges that the step is tested by (`step_charges.zig`), whose multiplier is no copies (`folded.zig`). The same bytes; `check_style.py` then refuses a model's name in the core.
+4. The owner, 30 December, on the card's two limits and on the names: "We need to fix this, and also fix the hardcoded device models and paths". Two packages: **`one-path`** (point 3, then one way for each analysis at every size: `.pz` always by the blocks of its pencil; what else changes its method by size) and **`card-more`** (a card takes every model that has a kernel, FinFETs first; folded circuits; then `.mc` and `.step` of `.tran` as lanes of the card, the only analyses beside it that a card gains on). The owner, later the same morning: card or processor is chosen by the program itself, by the hardware that is there, and the user is told how long it takes; `evaluate=` stays as a pin.
+5. `tran-bytes`.
+6. A card against the processor with one program, large layouts first: the RTX 3070 here; an H100 once the owner has opened Modal and named the most it may cost.
+7. **`src-layers`** (the owner, 30 December, on the tree below: "Agreed, this is good. Do it after they are merged"): begun when `one-path` and `card-more` are on `main`, and by one hand alone, for every open branch would break.
+
+```
+src/
+  text/       reader (lines, expressions, numbers), netlist (cards and models to a circuit), control (sweeps, searches, measurements), output
+  session/    run, sched, plan, forecast, calibrate, advise
+  analysis/   a file an analysis; shared: operating_point, small_signal, periodic, window
+  device/     model, vera, kernel, assembly, technique
+  solver/     linear, nonlinear, integrate, steady
+  base/       core, exec, probe, events
+```
+A folder imports from those below it alone; `build/modules.zon` says so already, module by module, and stays the judge. The bench's own code goes from `src/bench` to `bench/`.
+*First, files moved and nothing else:* `git mv`, the paths of `modules.zon`, some 3,000 mentions of `src/<folder>/` in the documents by a script (`check.py` finds what it missed). The same bytes of every answer, the ledger at 0.00%, no line of logic changed.
+*Then the two large ones cut into modules,* each with tests of its own: `solver` (31,500 lines, `linear` alone 25,000: `sparse_lu`, `held`, `torn_krylov`, the eigenvalue searches, `nonlinear`, `integrate`, `steady`) and `frontend` (16,000 lines in one folder of 50 files). In the way stands one circle, `sparse_lu` imports `held` three times and `held` `sparse_lu` twice; its cause is found and cut, no shared folder made for it.
+*What it is for:* a reader finds a file by asking what it stands on; a module is tested by itself; and if Zig compiles modules side by side one day, the two largest are ready. It makes no build faster today.
 **Still with the owner:** `hb-march` and `hb-grow` beside their patents; the old folder names in the history.
 
 **Added on the way:** `hb-lasting` (a period that solves the equations and does not last is told, for `.hb` and `.pss`; found by `build-balance`), and `quick-start` (the owner, 29 December, on the operating point of FinFET chains: "Yes, lets try it"): why plain Newton gives up there, a shorter ladder, and only then sleeping at rest; the same state on every circuit, the paper's chain at most 0.75 of its instructions.

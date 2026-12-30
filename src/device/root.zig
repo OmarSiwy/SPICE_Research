@@ -17,7 +17,7 @@
 //! - namespaces: `contract` (the contract, `validate`, `Family`), `physics`,
 //!   `staging` (staging cells and the pull map), `abi` (the model library's ABI)
 //! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `handWrittenOf`,
-//!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
+//!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `propertiesOf`, `Properties`, `Sites`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `cardWords`, `begin`, `finish`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `changeCardAll`, `setGmin`, `sameCard`, `ProductionCard`,
 //!   `productionCard`, `productionCardAmong`, `Among`, `joins`, `kindOf`, `sumsCharge`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
@@ -27,6 +27,7 @@
 const models = @import("models.zig");
 const batch = @import("batch.zig");
 const vera_map = @import("vera_map.zig");
+const model_properties = @import("model_properties");
 const omitted_noise = @import("omitted_noise.zig");
 
 /// The device contract: the declarations a device makes and the typed
@@ -56,6 +57,11 @@ pub const inLanes = models.inLanes;
 pub const modelOfKernel = models.modelOfKernel;
 /// What a model declares, as data.
 pub const layoutOf = models.layoutOf;
+/// What a model promises beside that: what the core asks for in place of its name.
+pub const propertiesOf = models.propertiesOf;
+pub const Properties = model_properties.Properties;
+/// Some charge sites of a model.
+pub const Sites = model_properties.Sites;
 /// The kinds of noise generator an analysis carries.
 pub const Carried = omitted_noise.Carried;
 /// A noise source of a circuit's devices that a run leaves out.

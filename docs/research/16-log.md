@@ -7,6 +7,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided: the core names no model, it asks for a property (M21) | the owner, 30 December: "no device model is hardcoded in"; seven places, each a field of `build/properties.zig`; a model without a line runs, right and slower; `check_style.py` refuses a name in a string of the core; none of them derived, with the reason of each | [DECISIONS M21](../DECISIONS.md) |
+| decided: one way for each analysis at every size (OW1) | the owner, 30 December; 13 places read, one changed: the blocks of a pole-zero, small or large, go one way; the others are conditions inside one loop, but for `src/window` beside the loop of `.tran` | [DECISIONS OW1](../DECISIONS.md) |
 | decided: a sizing search ends later by itself (KR21) | itropt=400 relin=1e-4 relout=1e-4; the owner, 30 December: yes; a mean score of 0.418 for 1.594 with 22 sizes, 3.5 times the runs | [parallel, 9](../../research/parallel/README.md) |
 | decided: ST15 beside two active patents | the owner, 29 December: yes; it chooses an order alone and the whole is solved as one | [chapter 14](14-references-and-patents.md) |
 | in, on `cell-starts`: the start in the order of the stages where every loop goes through a named node | FinFET logic with named flip-flops 0.05 of the operating point at 1,000 transistors and 0.02 at 10,000, 0.39 to 0.97 of a run; the same bits in 228 unseen runs without names; 1.083 at most where nodesets fight their drive | named-loops, ST16; `research/cell-starts/logs/unseen-names.tsv` |

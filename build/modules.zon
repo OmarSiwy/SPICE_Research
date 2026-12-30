@@ -20,10 +20,12 @@
         // The estimator layer: point sets, levels, the combiner and B4's driver, as plain data.
         // The solvers by purpose. Above `kernel`, whose root exports their GPU entries.
         .{ .name = "solver", .path = "src/solver/root.zig", .imports = .{ "core", "exec", "events" } },
+        // What the production models promise the core, a line a model.
+        .{ .name = "model_properties", .path = "build/properties.zig", .tested = false },
         // What a device is, and the hand-written models. Above `kernel`, whose root exports their GPU entries.
         // `vera_abi` and `production` are made by build.zig: the model library's ABI and the
         // production models' names (build/models.zig, docs/DECISIONS.md ML1).
-        .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec", "vera_abi", "production" } },
+        .{ .name = "device", .path = "src/device/root.zig", .imports = .{ "core", "exec", "vera_abi", "production", "model_properties" } },
         .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device" } },
         // The device stage of the spine: where the device kernels are driven and their regions open.
         .{ .name = "assembly", .path = "src/device/assembly/root.zig", .imports = .{ "core", "probe", "exec", "events", "device", "kernel", "solver" } },

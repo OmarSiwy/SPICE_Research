@@ -231,7 +231,9 @@ test "a pencil made of its roots gives them back: 16 decades of them, pairs, and
         try columns.append(gpa, @intCast(rows.items.len));
         var pool: exec.Pool = try .init(gpa, testing.io, 1);
         defer pool.deinit(gpa);
-        const found = try pencil.nearest(gpa, .{ .column_starts = columns.items, .rows = rows.items, .a = values[0].items, .b = values[1].items }, .{ .wanted = n, .pivoting = .of(.{}) }, &pool, exec.width_suggested);
+        var one: [1]pencil.Error!pencil.Found = undefined;
+        try pencil.nearest(gpa, &.{.{ .column_starts = columns.items, .rows = rows.items, .a = values[0].items, .b = values[1].items }}, .{ .wanted = n, .pivoting = .of(.{}) }, &pool, exec.width_suggested, &one);
+        const found = try one[0];
         defer gpa.free(found.roots);
         if (case.chains > 0) {
             try testing.expectEqual(null, found.counted);
@@ -254,19 +256,23 @@ test "a pencil made of its roots gives them back: 16 decades of them, pairs, and
     }
 }
 
-test "every root of a large circuit is the same bytes on 1, 3 and 16 workers" {
+test "every root of a circuit, small or large, is the same bytes on 1, 3 and 16 workers" {
     // Oracle: the bytes of one worker.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    var circuit = try ladder(gpa, 130, .{ .ohms = 30, .henries = 1e-9, .farads = 1e-12 });
-    defer circuit.deinit();
-    const row: pz.Params = .{ .source = .from(0), .output = .from(5) };
-    const alone = try rootsOf(gpa, arena.allocator(), &circuit, row);
-    for ([_]u32{ 3, 16 }) |workers| {
-        const many = try rootsBy(gpa, arena.allocator(), &circuit, row, workers);
-        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.poles), std.mem.sliceAsBytes(many.poles));
-        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.zeros), std.mem.sliceAsBytes(many.zeros));
+    // By the dense solver, whose blocks go to the cores side by side, and by windows, a block with all cores.
+    for ([_]u32{ 20, 130 }) |sections| {
+        var circuit = try ladder(gpa, sections, .{ .ohms = 30, .henries = 1e-9, .farads = 1e-12 });
+        defer circuit.deinit();
+        const row: pz.Params = .{ .source = .from(0), .output = .from(5) };
+        const alone = try rootsOf(gpa, arena.allocator(), &circuit, row);
+        try testing.expect(alone.poles.len > 0 and alone.zeros.len > 0);
+        for ([_]u32{ 3, 16 }) |workers| {
+            const many = try rootsBy(gpa, arena.allocator(), &circuit, row, workers);
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.poles), std.mem.sliceAsBytes(many.poles));
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.zeros), std.mem.sliceAsBytes(many.zeros));
+        }
     }
 }
 

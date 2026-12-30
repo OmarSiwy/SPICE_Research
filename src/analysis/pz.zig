@@ -33,7 +33,6 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
 const technique = @import("technique");
@@ -181,37 +180,22 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 
 /// The poles and the zeros of lane `lane`, all or those nearest
 /// `row.around`, appended to `points` as `run` writes them; whether both were found.
-/// Neither needs anything of the other: a core each (docs/DECISIONS.md SS16), but in a large circuit, where each search has work for all of them.
+/// Small or large, one way: `solver.linear.pencil` cuts both pencils into blocks and hands each to the solver its size asks for.
 fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *const small_signal.Linearized(T), lane: usize, count: usize, row: Params, points: *std.ArrayList(f64)) Allocator.Error!bool {
-    const Searches = struct {
-        gpa: Allocator,
-        context: Context(T),
-        linearized: *const small_signal.Linearized(T),
-        lane: usize,
-        count: usize,
-        row: Params,
-        pool: *exec.Pool,
-        found: [2]pencil.Error!pencil.Found = undefined,
-
-        fn half(searches: *@This(), index: u32, _: u32) void {
-            searches.found[index] = nearest(T, searches.gpa, searches.context, searches.linearized, searches.lane, searches.count, searches.row, index == 1, searches.pool);
-        }
-    };
-    var solo = exec.Pool.init(gpa, context.site.io, 1) catch return error.OutOfMemory;
-    defer solo.deinit(gpa);
-    const large = context.system.unknown_count > dense_eigen.unknowns_max;
-    var searches: Searches = .{ .gpa = gpa, .context = context, .linearized = linearized, .lane = lane, .count = count, .row = row, .pool = if (large) context.pool else &solo };
-    if (large) {
-        for (0..2) |half| searches.half(@intCast(half), 0);
-    } else context.pool.run(2, &searches, Searches.half);
-    defer for (searches.found) |found| if (found) |seen| gpa.free(seen.roots) else |_| {};
+    var memory: std.heap.ArenaAllocator = .init(gpa);
+    defer memory.deinit();
+    var pencils: [2]pencil.Pencil = undefined;
+    for (&pencils, [_]bool{ false, true }) |*into, bordered| into.* = try pencilOf(T, memory.allocator(), context, linearized, lane, count, row, bordered);
+    var found: [2]pencil.Error!pencil.Found = undefined;
+    try pencil.nearest(gpa, &pencils, .{ .wanted = @max(row.nearest orelse std.math.maxInt(u32), 1), .around = row.around, .pivoting = .of(context.accuracy) }, context.pool, context.width, &found);
+    defer for (found) |one| if (one) |seen| gpa.free(seen.roots) else |_| {};
     const first = points.items.len;
     try points.appendNTimes(gpa, 0, head);
     var heads: [2]Head = @splat(.{});
     defer points.items[first..][0..head].* = @as(*const [head]f64, @ptrCast(&heads)).*;
     var some = true;
-    for (searches.found, 0..) |found, which| {
-        const seen = found catch |err| switch (err) {
+    for (found, 0..) |one, which| {
+        const seen = one catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.SingularPencil, error.NoConvergence => {
                 // A transfer function that vanishes for every `s` has no zeros.
@@ -226,26 +210,23 @@ fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
         if (seen.apart) |apart| heads[which].least, heads[which].most = apart;
         // None of those there are is no answer.
         some = some and (seen.roots.len > 0 or seen.apart == null);
+        std.mem.sort(dense_eigen.Root, seen.roots, {}, dense_eigen.ascending);
         for (seen.roots) |root| try points.appendSlice(gpa, &.{ root.s.re, root.s.im, @floatFromInt(@intFromBool(root.doubtful)) });
     }
     return some;
 }
 
-/// The poles of lane `lane`, or `bordered` its zeros, ascending, in `gpa`'s memory.
-fn nearest(comptime T: type, gpa: Allocator, context: Context(T), linearized: *const small_signal.Linearized(T), lane: usize, count: usize, row: Params, bordered: bool, pool: *exec.Pool) pencil.Error!pencil.Found {
+/// The pencil of lane `lane`'s poles, or `bordered` of its zeros, in `arena`.
+fn pencilOf(comptime T: type, arena: Allocator, context: Context(T), linearized: *const small_signal.Linearized(T), lane: usize, count: usize, row: Params, bordered: bool) Allocator.Error!pencil.Pencil {
     const system = context.system;
     const conductance = system.conductance.pattern;
     const n = conductance.unknownCount();
     const slots = conductance.slotCount();
     // The pencil bordered by the free input and the output held at zero; the poles' is what stands before the border.
-    const starts = try gpa.alloc(u32, n + 2);
-    defer gpa.free(starts);
-    const rows = try gpa.alloc(u32, slots + 3);
-    defer gpa.free(rows);
-    const values = try gpa.alloc(f64, 2 * (@as(usize, slots) + 3));
-    defer gpa.free(values);
+    const starts = try arena.alloc(u32, n + 2);
+    const rows = try arena.alloc(u32, slots + 3);
+    const values = try arena.alloc(f64, 2 * (@as(usize, slots) + 3));
     assert(row.against != row.output);
-    const wanted = @max(row.nearest orelse std.math.maxInt(u32), 1);
     const a = values[0 .. slots + 3];
     const b = values[slots + 3 ..];
     @memset(b, 0);
@@ -280,7 +261,5 @@ fn nearest(comptime T: type, gpa: Allocator, context: Context(T), linearized: *c
         starts[n + 1] = entry;
     }
     const size: usize = @as(usize, n) + @intFromBool(bordered);
-    const found = try pencil.nearest(gpa, .{ .column_starts = starts[0 .. size + 1], .rows = rows[0..entry], .a = a[0..entry], .b = b[0..entry] }, .{ .wanted = wanted, .around = row.around, .pivoting = .of(context.accuracy) }, pool, context.width);
-    std.mem.sort(dense_eigen.Root, found.roots, {}, dense_eigen.ascending);
-    return found;
+    return .{ .column_starts = starts[0 .. size + 1], .rows = rows[0..entry], .a = a[0..entry], .b = b[0..entry] };
 }
