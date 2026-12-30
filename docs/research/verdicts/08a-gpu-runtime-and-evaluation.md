@@ -45,6 +45,8 @@ Topic: [08-gpu](../08-gpu.md). Two costs changed under these ideas after they we
 
 ### CORE-46 Production models on a card: TAKEN (one model measured on two cards)
 
+**2026-12-30.** In, for FinFETs: 14 kernels have an image, four of BSIM4 and ten of BSIM-CMG, in a build that has it. A word in `build/shapes.zig` was not enough, as the entry below says: the card bounded a step by BSIM4's own rule. On an RTX 3070 0.78 of four cores' time on a layout, 1.9 to 3.5 times on chains, whose transistors mostly sleep on the host (DECISIONS TW13).
+
 **2026-12-24.** One kernel has an image in the core, the bench's BSIM4 (`on_card` in `build/shapes.zig`), with limiter and carry in the same launch, 1.31 ns a transistor on an H100 at width 12. Others are a word each in that file; none was tried.
 
 **2026-12-22, campaign, both paths.** Its kill line, over 3 ns an instance at 65,536 on an A100, is passed: 73.6 us with launch and wait, 1.12 ns, and 0 of 76,000 values differ from the host's build (measured, one container a card). Kernels for the CPU are what VerA's fork builds. Left: limiting, gather and sums on a card are written in loop.cu and have run on a processor only (run A). The kernel fills 255 registers and spills 504 to 528 bytes a thread, so R4-K4's census has something to watch.
@@ -282,6 +284,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Evidence.** [espice 16: 2. Analyses on the card today](../sources/espice/16-gpu-parity.md#2-analyses-on-the-card-today)
 
 ### ES-DV Voltage clamp in the card's update kernel: TAKEN
+
+**2026-12-30.** In, on the host's window and the card's by one rule, and only where a device has no limiter: half of the sources' range an iteration (DECISIONS TW13).
 
 **2026-12-22, campaign.** The same rule as [ES-DVOPT](09b-host-levers-in-these-notes.md#es-dvopt-bound-on-the-newton-update-dv-taken), which was measured: 5.7x fewer iterations, each a dependent round on a card, and the clamp needs nothing but the node's own update. No card has run the kernel. [report](../../../research/campaign/iterations/REPORT.md).
 

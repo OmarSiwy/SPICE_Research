@@ -10,11 +10,15 @@
 //!
 //! Contents:
 //! - `pub const lanes_max`, `basis_max`, `parts`, `slots_max`, `piece_lanes`, `group_pieces`, `group_rows`: the sizes the kernels are written for.
-//! - `pub const Round`, `Piece`, `Product`, `View`, `Call`: `extern struct`s, what a launch reads.
+//! - `pub const none`: no row, no entry.
+//! - `pub const Round`, `Piece`, `Product`, `Term`, `View`, `Call`: `extern struct`s, what a launch reads.
 
+const std = @import("std");
 const exec = @import("exec");
 const Global = exec.device.Global;
 
+/// No row, no entry.
+pub const none = std.math.maxInt(u32);
 /// Threads of a chain through time, so the widest window.
 pub const lanes_max = 16;
 /// Directions of a solve.
@@ -48,12 +52,14 @@ pub const Round = extern struct {
     per: [6][lanes_max]f64,
     /// The solution in the basis.
     solution: [basis_max]f64,
-    /// Whether a step's iterate moves, and the weight of each slot in it; the last published slot; the band a guess
-    /// is held to, but for the first step's, which starts as ngspice starts it.
+    /// Whether a step's iterate moves (1), goes on behind the first (2) or is the first's own (0), and the weight of each slot in it; the last published slot; the
+    /// band a guess is held to, but for the first step's, which starts as ngspice starts it.
     moves: [lanes_max]u32,
     weights: [lanes_max][slots_max]f64,
     settled: u32,
     band: [2]f64,
+    /// The most a node moves in one iteration, infinite where every device limits itself (`Window.stride`).
+    stride: f64,
     /// The card's: Newton's worst ratio to its tolerance, raised; the step bounds at order 1 and 2, the second squared, lowered; whether a transistor was limited.
     worst: [lanes_max]f64,
     bound: [2][lanes_max]f64,
@@ -68,6 +74,9 @@ pub const Piece = extern struct { from: u32, to: u32, row: u32, count: u16, uppe
 /// One of the two products of every held inverse, one inverse after another: groups of pieces.
 /// `others` is the lower half of an entry's column.
 pub const Product = extern struct { groups: Global(u32), pieces: Global(Piece), others: Global(u16), values: Global(f32) };
+
+/// A cell of a site's charge; or a partial of it, by row `row` of `x` against row `against`. The top bit of `at` is a sign.
+pub const Term = extern struct { at: u32, row: u32 = 0, against: u32 = 0 };
 
 /// Every plane and table.
 pub const View = extern struct {
@@ -96,11 +105,12 @@ pub const View = extern struct {
     /// The cells a row's current and charge sum, the partials an entry of `g` and of `c` sums; the top bit is a sign.
     starts: [4]Global(u32),
     terms: [4]Global(u32),
-    /// A transistor's site: its charge's cell and its partials, the rows they are taken by and against, one over the multiplier.
-    /// A capacitor's: its two rows and its farads.
+    /// A transistor's site: its charge's cell and its partials, the rows they are taken by and against, one over how many devices the charge is of.
+    /// Behind those the sites of any other form: where in `site_terms` their cells begin, their partials, and both end. A capacitor's: its two rows and its farads.
     site_cells: Global([4]u32),
     site_rows: Global([4]u32),
     site_scale: Global(f64),
+    site_terms: Global(Term),
     /// What each part of a source's row takes in after the update; the sources' values; the published unknowns, step by step.
     fed: Global(f64),
     source_x: Global(f64),
@@ -127,7 +137,9 @@ pub const View = extern struct {
     matrix_rows: u32,
     rows: u32,
     entries: u32,
+    /// Where the sites of one charge and three partials end, and those of any other form; the capacitors' follow.
     transistor_sites: u32,
+    listed_sites: u32,
     sites: u32,
     lanes: u32,
     slots: u32,

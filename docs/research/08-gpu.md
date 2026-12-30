@@ -21,7 +21,7 @@ State: 2026-12-25. Reasoning per idea: [runtime and evaluation](verdicts/08a-gpu
 | Calibration of a card and three card files | out | measured in core, [core gpu](../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s) |
 | Planner gates and prices | out; placed all 25 bench cases on the host | measured in core, [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
 | **A device stage that runs a batch on a card** | a transient's window of steps (TW12); lanes of a sweep **missing** (ES-JG) | [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
-| **BSIM4, PSP103 or any production model on a card** | the bench's BSIM4, bit for bit the library's; no other (request 46) | [core gpu](../../research/gpu/REPORT.md#5-gpu-model-images-item-5) |
+| **BSIM4, PSP103 or any production model on a card** | BSIM4 and BSIM-CMG without nodes inside, 14 images, bit for bit the library's; no other (TW13) | [core gpu](../../research/gpu/REPORT.md#5-gpu-model-images-item-5) |
 | A factor with many threads inside a lane | missing; the built one is one thread per lane | [CORE-LEVEL](verdicts/08b-gpu-factor-and-solve.md#core-level-a-card-refactor-scheduled-by-level-or-by-column-discarded-for-blocks-under-gmres) |
 | Card rows for lane batches | never measured; what a sweep would bring back is written down | [ES-JG](verdicts/08c-gpu-placement.md#es-jg-job-gain-and-lane-rows-in-the-calibration-open) |
 | AMD | images are built; none has ever run | [r3 hardware](sources/r3/hardware/REPORT.md#42-amd-gpus-through-hip) |

@@ -97,6 +97,11 @@ fn update(window: anytype, context: anytype, lane: anytype, turn: *Turn) sweep.M
         };
         moved = sweep.advance(context.width, point.x[0..n], dx, window.floors, context.accuracy.reltol, point.updated[0..n]);
     }
+    // After the test, which a step so long has failed.
+    if (moved.finite and std.math.isFinite(window.stride)) for (context.system.voltage, point.x[0..n], dx, point.updated[0..n]) |is_voltage, x, *step, *onto| if (is_voltage) {
+        step.* = @min(@max(step.*, -window.stride), window.stride);
+        onto.* = x + step.*;
+    };
     if (!moved.finite) {
         @memset(dx, 0);
         @memcpy(point.updated, point.x);
