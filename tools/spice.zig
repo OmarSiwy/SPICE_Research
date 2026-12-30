@@ -56,11 +56,14 @@ const handful = 30;
 /// The most columns printed of a plot of one point; of more poles and zeros the nearest to the origin are.
 const printed_max = 400;
 const nearest_printed = 40;
-/// What every pole and zero costs, roughly: the seconds of one thread over the square of the unknowns, and the seconds from which it is
-/// told. By the table of research/poles lines and transistor circuits of 2,000 to 17,788 unknowns take 0.3 to 3 times as much, and four
-/// threads a third (29 December 2026). Equal cells take a hundredth, and nothing sees that beforehand.
-const pole_price = 5e-7;
+/// The unknowns from which every root of a `.pz` is looked for by windows, which other threads take from each other's hands.
+const large_pencil = 200;
+/// What every pole and zero costs at most: seconds times the threads' root over the square of the unknowns, and the seconds from which it
+/// is told. By research/poles nothing measured took more, up to `pencil_measured` unknowns and with four threads, which is as far as
+/// they pay there; a line of 10,000 takes a tenth of it, equal cells a hundredth (29 December 2026).
+const pole_price = 2e-6;
 const poles_told_from = 10;
+const pencil_measured = 17_788;
 
 /// What the command line asks.
 const Arguments = struct {
@@ -213,6 +216,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             // As many as the engine wakes, whose own rule it is; where nobody follows the caller four of a small circuit, for free ones beat eight (DECISIONS KR8).
             // Noise followed through a transient has work for them in the smallest: a solve a source at every point.
             if (job.session.parameters.tnoise.len > 0 or work >= short and transistors > handful) alone = @min(exec.coresAllowed(io), plan.transientWorkers(if (exec.nearHere(io)) |near| near.cores else 4, transistors));
+            // Every root of a large circuit is sixteen windows a round, whatever else the deck asks: four take a third of the time.
+            if (job.session.parameters.pz.len > 0 and circuit.unknown_count > large_pencil) alone = @max(alone, @min(4, exec.coresAllowed(io)));
             // Steps and runs go side by side: a core each, and never fewer than one run is given.
             threads = if (groups > 1) @max(alone, @min(exec.coresAllowed(io), groups)) else alone;
             if (groups > 1 and threads > 1) try writer.print("up to {d} runs at a time\n", .{@min(threads, groups)});
@@ -233,8 +238,11 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             }
         }
         for (job.session.parameters.pz) |asked| if (asked.nearest == null) {
-            const seconds = pole_price * std.math.pow(f64, @floatFromInt(circuit.unknown_count), 2) / std.math.pow(f64, @floatFromInt(alone), 0.8);
-            if (seconds > poles_told_from) try writer.print("every pole of {d} unknowns: roughly {f}{s}; 'nearest=40' on the .pz card gives the 40 nearest to zero at once\n", .{ circuit.unknown_count, advise.Duration{ .seconds = seconds }, if (passes.len > 1) " a run" else "" });
+            const unknowns: f64 = @floatFromInt(circuit.unknown_count);
+            const most: advise.Duration = .{ .seconds = pole_price * unknowns * unknowns / @sqrt(@as(f64, @floatFromInt(@min(alone, 4)))) };
+            if (most.seconds < poles_told_from) break;
+            const before, const behind = if (circuit.unknown_count > pencil_measured) .{ "take some", " or more" } else .{ "may take up to", "" };
+            try writer.print("every pole and zero of {d} unknowns {s} {f}{s}{s} on {d} thread{s}; 'nearest=40' on the .pz card gives the 40 nearest to zero at once\n", .{ circuit.unknown_count, before, most, behind, if (passes.len > 1) " a run" else "", alone, plural(alone) });
             try writer.flush();
             break;
         };
