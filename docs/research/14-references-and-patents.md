@@ -4,6 +4,7 @@
 
 - **Four things are not built because of a patent**, all on one page, [BLOCKED_OPTIMIZATIONS](../BLOCKED_OPTIMIZATIONS.md): no joint solve for the state and a crossing time; no summed matrix of skipped devices; no elimination inside the zeroed pattern of the new factor; no evaluation shared by transistors in one state while a run goes.
 - **The owner decided to go on** with ideas near four older patents, of which three were shown as expired ([build brief, 2.5](sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research), [DECISIONS Brief 6.10](../DECISIONS.md#the-registered-items-and-the-time-loop)).
+- **The owner decided, 29 December 2026,** that the start of ST15 goes in with US 8,060,355 and US 8,352,893 in view, after the elements were set side by side: it chooses an order alone, cuts nothing, recognises no circuit, and the whole is solved as one.
 - **Nothing here is legal advice.** Status is what Google Patents displayed on one day; the page calls it an assumption. One title search an item was made, no clearance search.
 - **The bundled BSIM4 source is non-commercial** (CC-BY-NC 4.0, [PROVENANCE, The production models](../PROVENANCE.md#the-production-models)).
 - **Citations are mostly sound**: of 51 re-opened by two audits, 42 held, none was invented; the errors were in what a number was attached to.
