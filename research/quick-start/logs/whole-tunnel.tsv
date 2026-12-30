@@ -1,0 +1,56 @@
+deck	status_a	steps_a	instructions_a	status_b	steps_b	instructions_b	ratio	apart
+kinds/tunnel_ac_amp_100.ac.txt	complete	0 0 0	37292987	complete	0 0 0	37327620	1.0009	0.00e+00
+kinds/tunnel_ac_cs_1001.ac.txt	complete	0 0 0	3996834	complete	0 0 0	3997120	1.0001	0.00e+00
+kinds/tunnel_adder_monte_carlo.op.txt	complete	0 0 0	207366835	complete	0 0 0	19423885	0.0937	1.48e-07
+kinds/tunnel_adder_monte_carlo.tran.txt	complete	169 0 373	1104623598	complete	169 0 373	919444922	0.8324	2.80e-14
+kinds/tunnel_bus_32.tran.txt	complete	364 30 1143	2428556753	complete	364 30 1143	2428552087	1.0000	0.00e+00
+kinds/tunnel_cell_corners.tran.txt	complete	259 0 554	187070003	complete	259 0 554	187069704	1.0000	0.00e+00
+kinds/tunnel_chain_analog.tran.txt	complete	419 0 909	169118464	complete	419 0 909	169118860	1.0000	0.00e+00
+kinds/tunnel_crossing.tran.txt	complete	511 0 1045	93702160	complete	511 0 1045	93701832	1.0000	0.00e+00
+kinds/tunnel_crowd.tran.txt	complete	343 0 917	8516678906	complete	343 0 917	8516854104	1.0000	0.00e+00
+kinds/tunnel_dc_sweep_64.dc.txt	complete	0 0 0	311875504	complete	0 0 0	311876216	1.0000	0.00e+00
+kinds/tunnel_filter_bank_1k.ac.txt	complete	0 0 0	76583523	complete	0 0 0	76551932	0.9996	0.00e+00
+kinds/tunnel_filter_bank_1k.noise.txt	complete	0 0 0	63332698	complete	0 0 0	63301108	0.9995	0.00e+00
+kinds/tunnel_filter_bank_1k.op.txt	complete	0 0 0	41809016	complete	0 0 0	41777375	0.9992	0.00e+00
+kinds/tunnel_filter_bank_1k.tran.txt	complete	1007 0 2015	15395639464	complete	1007 0 2015	15395607835	1.0000	0.00e+00
+kinds/tunnel_grid_ac_1k.ac.txt	complete	0 0 0	228547440	complete	0 0 0	228556284	1.0000	0.00e+00
+kinds/tunnel_latch.tran.txt	complete	413 0 828	124827660	complete	413 0 828	124827547	1.0000	0.00e+00
+kinds/tunnel_latches_1k.op.txt	complete	0 0 0	112298740	complete	0 0 0	112336512	1.0003	0.00e+00
+kinds/tunnel_logic_100.tran.txt	complete	422 0 1114	1227676255	complete	422 0 1114	1227675027	1.0000	0.00e+00
+kinds/tunnel_logic_100_m4.tran.txt	complete	422 0 1114	1227676273	complete	422 0 1114	1227675041	1.0000	0.00e+00
+kinds/tunnel_logic_100_rc.tran.txt	complete	422 0 1122	1270601228	complete	422 0 1122	1240226053	0.9761	1.06e-06
+kinds/tunnel_logic_100_t50.tran.txt	complete	338 0 911	1018417614	complete	338 0 911	1018416374	1.0000	0.00e+00
+kinds/tunnel_logic_1k.tran.txt	complete	422 0 1177	16086711108	complete	422 0 1177	13464818833	0.8370	4.73e-08
+kinds/tunnel_logic_1k_t50.tran.txt	complete	340 2 981	13891599179	complete	340 2 981	11269710568	0.8113	another grid
+kinds/tunnel_mesh_100.tran.txt	complete	119 0 263	483840335	complete	119 0 263	483858375	1.0000	0.00e+00
+kinds/tunnel_mesh_16.tran.txt	complete	119 0 279	123131295	complete	119 0 279	123134213	1.0000	0.00e+00
+kinds/tunnel_mesh_16_stiff.tran.txt	complete	119 0 280	123265236	complete	119 0 280	123268137	1.0000	0.00e+00
+kinds/tunnel_mesh_600.tran.txt	complete	119 0 263	9516854901	complete	119 0 263	2498232436	0.2625	1.81e-07
+kinds/tunnel_one_transistor.tran.txt	complete	119 0 247	5733314	complete	119 0 247	5733652	1.0001	0.00e+00
+kinds/tunnel_op_chain_100.op.txt	complete	0 0 0	16493029	complete	0 0 0	16493747	1.0000	0.00e+00
+kinds/tunnel_op_chain_1k.op.txt	complete	0 0 0	1519055038	complete	0 0 0	52762065	0.0347	4.44e-16
+kinds/tunnel_op_mesh_1k.op.txt	complete	0 0 0	1804762648	complete	0 0 0	193748800	0.1074	6.99e-12
+kinds/tunnel_op_mesh_1k_shuffled.op.txt	complete	0 0 0	1658295162	complete	0 0 0	267980703	0.1616	another grid
+kinds/tunnel_opamp_loop.tran.txt	complete	419 0 846	86417084	complete	419 0 846	86417117	1.0000	0.00e+00
+kinds/tunnel_opamp_open.tran.txt	complete	419 0 857	86720564	complete	419 0 857	86720549	1.0000	0.00e+00
+kinds/tunnel_opamp_two_stage.ac.txt	complete	0 0 0	3798265	complete	0 0 0	3798467	1.0001	0.00e+00
+kinds/tunnel_opamp_two_stage.noise.txt	complete	0 0 0	3344107	complete	0 0 0	3344308	1.0001	0.00e+00
+kinds/tunnel_opamp_two_stage.op.txt	complete	0 0 0	2766907	complete	0 0 0	2767032	1.0000	0.00e+00
+kinds/tunnel_opamp_two_stage.tran.txt	complete	2007 0 4014	464942101	complete	2007 0 4014	464942292	1.0000	0.00e+00
+kinds/tunnel_pulse_train.tran.txt	complete	475 39 1508	51108871	complete	475 39 1508	51109205	1.0000	0.00e+00
+kinds/tunnel_ring_100.tran.txt	complete	213 0 503	524442499	complete	213 0 503	524442902	1.0000	0.00e+00
+kinds/tunnel_ring_1k.tran.txt	complete	213 0 503	5355491522	complete	213 0 503	5355495125	1.0000	0.00e+00
+kinds/tunnel_sampler_100.tran.txt	complete	258 0 620	745117159	complete	258 0 620	745114598	1.0000	0.00e+00
+kinds/tunnel_sampler_100_t50.tran.txt	complete	126 0 355	447753875	complete	126 0 355	447751326	1.0000	0.00e+00
+kinds/tunnel_sampler_1k.tran.txt	complete	258 0 645	6927148609	complete	258 0 645	6974824112	1.0069	3.33e-15
+kinds/tunnel_sampler_1k_t50.tran.txt	complete	126 0 366	4039929294	complete	126 0 366	4087664225	1.0118	another grid
+kinds/tunnel_sleeper.tran.txt	complete	546 0 1157	214920803	complete	546 0 1157	214921197	1.0000	0.00e+00
+kinds/tunnel_snap.tran.txt	complete	172 0 409	59111079	complete	172 0 409	59111351	1.0000	0.00e+00
+kinds/tunnel_sram_100.tran.txt	complete	140 2 349	368705110	complete	140 2 349	368703377	1.0000	0.00e+00
+kinds/tunnel_sram_1k.tran.txt	complete	140 2 344	3924791990	complete	140 2 344	3901900100	0.9942	another grid
+kinds/tunnel_strongarm_offset.tran.txt	complete	333 0 680	105674751	complete	333 0 680	105674674	1.0000	0.00e+00
+kinds/tunnel_tran_chain_100.tran.txt	complete	231 0 587	640619438	complete	231 0 587	640620180	1.0000	0.00e+00
+kinds/tunnel_tran_chain_1k.tran.txt	complete	231 0 587	7658043983	complete	231 0 587	6213563405	0.8114	2.55e-15
+kinds/tunnel_tran_post_200.tran.txt	complete	231 0 475	1567280032	complete	231 0 475	1151841599	0.7349	3.25e-14
+kinds/tunnel_tran_post_200_shuffled.tran.txt	complete	231 0 475	1557413287	complete	231 0 475	1168807205	0.7505	3.18e-14
+kinds/tunnel_tran_post_2k.tran.txt	complete	231 0 476	15571700517	complete	231 0 476	11486002037	0.7376	5.39e-14

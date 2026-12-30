@@ -255,15 +255,15 @@
    "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
   },
   "typed.logic_1k.tran": {
-   "instructions": 1558788865,
-   "memory": 19.9140625,
+   "instructions": 1550978221,
+   "memory": 19.671875,
    "faults": 4810,
    "counts": {
     "prints": "73b638b68949",
     "exit": 0
    },
    "answers": "6680ad48d188",
-   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the loops of a direction behind a held factor in lanes (HF18), by batch-125"
+   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound"
   },
   "typed.grid_1m.op": {
    "instructions": 63257014230,
@@ -1757,26 +1757,26 @@
    "expected": "new with batch-121: equal parts run once (FO1); the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "typed.finfet": {
-   "instructions": 941507230,
-   "memory": 17.01171875,
-   "faults": 2638,
+   "instructions": 514343422,
+   "memory": 17.37109375,
+   "faults": 2626,
    "counts": {
     "prints": "5d0d772fabbe",
     "exit": 0
    },
-   "answers": "0764217c62e1",
-   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126"
+   "answers": "d6d5b95153a9",
+   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound"
   },
   "typed.finfet.unlike": {
-   "instructions": 1203525312,
-   "memory": 36.65625,
-   "faults": 8768,
+   "instructions": 661539446,
+   "memory": 35.17578125,
+   "faults": 8611,
    "counts": {
     "prints": "5d0d772fabbe",
     "exit": 0
    },
-   "answers": "cd02519d84f0",
-   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126"
+   "answers": "ea03daf2eb4b",
+   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound"
   }
  }
 }

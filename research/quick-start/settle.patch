@@ -1,0 +1,77 @@
+diff --git a/src/operating_point/waves.zig b/src/operating_point/waves.zig
+index 9471a12a..21915fdf 100644
+--- a/src/operating_point/waves.zig
++++ b/src/operating_point/waves.zig
+@@ -110,6 +110,8 @@ const Scratch = struct {
+     /// block of it moved in this iteration.
+     running: []bool,
+     moved: []bool,
++    /// Per unknown and lane, the most its voltage may step in a wave that is slow to settle, with the sign of its last step.
++    bounds: []f32,
+     /// One wave's instances, then its ranges.
+     keys: []u64,
+     ranges: []Range,
+@@ -126,6 +128,8 @@ const Scratch = struct {
+         errdefer gpa.free(keys);
+         const ranges = try gpa.alloc(Range, instances);
+         errdefer gpa.free(ranges);
++        const bounds = try gpa.alloc(f32, graph.waves.unknowns.len * lanes);
++        errdefer gpa.free(bounds);
+         const flags = try gpa.alloc(bool, 2 * lanes);
+         var rest = memory;
+         var scratch: Scratch = undefined;
+@@ -140,6 +144,7 @@ const Scratch = struct {
+         scratch.leaders = take(&rest, blocks);
+         scratch.keys = keys;
+         scratch.ranges = ranges;
++        scratch.bounds = bounds;
+         scratch.running = flags[0..lanes];
+         scratch.moved = flags[lanes..];
+         assert(rest.len == 0);
+@@ -149,6 +154,7 @@ const Scratch = struct {
+     fn deinit(scratch: *Scratch, gpa: Allocator) void {
+         gpa.free(scratch.memory);
+         gpa.free(scratch.running.ptr[0 .. 2 * scratch.running.len]);
++        gpa.free(scratch.bounds);
+         gpa.free(scratch.keys);
+         gpa.free(scratch.ranges);
+         scratch.* = undefined;
+@@ -211,12 +217,14 @@ pub fn start(comptime T: type, gpa: Allocator, graph: *const Graph, pass: Pass(T
+         probe.end(recalled, site.io, site.ledger, site.worker, site.query, .solve, 0);
+         var moving: usize = 0;
+         var iteration: u32 = 0;
+-        while (std.mem.findScalar(bool, scratch.running, true) != null and iteration < iterations_max) : (iteration += 1) {
++        while (std.mem.findScalar(bool, scratch.running, true) != null and iteration < 2 * iterations_max) : (iteration += 1) {
++            const halves = iteration >= iterations_max;
++            if (iteration == iterations_max) @memset(scratch.bounds, clamp_volts);
+             for (ranges) |range| assembly.linearizeInstances(pass.circuit, pass.layout, pass.stage, pass.x, range.batch, range.first, range.end, pass.pool, pass.width, site);
+             const stepped = probe.begin(site.io, site.ledger);
+             moving = 0;
+             @memset(scratch.moved, false);
+-            for (leaders) |block| moving += @intFromBool(newtonStep(T, pass, graph, &scratch, block));
++            for (leaders) |block| moving += @intFromBool(newtonStep(T, pass, graph, &scratch, block, halves));
+             @memcpy(scratch.running, scratch.moved);
+             probe.end(stepped, site.io, site.ledger, site.worker, site.query, .solve, @as(u64, leaders.len) * lanes);
+         }
+@@ -307,7 +315,7 @@ fn boundaryDistance(comptime T: type, graph: *const Graph, pass: Pass(T), lane:
+ /// `scratch.moved` the lanes whose step was outside ngspice's bound, or
+ /// clamped, and returns whether there is one. A lane whose Jacobian has a
+ /// zero pivot takes no step and is left to Newton.
+-fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Scratch, block: u32) bool {
++fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Scratch, block: u32, halves: bool) bool {
+     const unknowns = graph.waves.unknownsOf(block);
+     const rows = graph.waves.rowsOf(block);
+     const s = unknowns.len;
+@@ -348,7 +356,11 @@ fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Sc
+         for (unknowns, step) |unknown, change| {
+             const at = laneIndex(unknown, lane, lanes);
+             const voltage = system.voltage[unknown];
+-            const bounded = if (voltage) std.math.clamp(-change, -clamp_volts, clamp_volts) else -change;
++            const most = &scratch.bounds[at];
++            // A node that turns has gone past its place.
++            if (halves and voltage) most.* = std.math.copysign(if (-change * most.* < 0) most.* / 2 else most.*, @as(f32, @floatCast(-change)));
++            const bound: f64 = if (halves) @abs(most.*) else clamp_volts;
++            const bounded = if (voltage) std.math.clamp(-change, -bound, bound) else -change;
+             const old = pass.x[at];
+             const new = old + bounded;
+             const floor = if (voltage) pass.accuracy.vntol else pass.accuracy.abstol;

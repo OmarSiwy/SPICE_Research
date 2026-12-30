@@ -1,0 +1,17 @@
+finfet_sram_1k.tran: off its careful point 6.1e-12 today, 7.3e-12 new; still: 1.1e-16 V in 1 ns
+   160 cells, 160 undecided today, 0 new
+   push 1e-06: 16 starts, 2560 of 2560 decided, 1 cells on one side in 15 of 16, of these 0 elsewhere in the new point
+   push 1e-09: 16 starts, 2560 of 2560 decided, 0 cells on one side in 15 of 16, of these 0 elsewhere in the new point
+finfet_sampler_1k.tran: off its careful point 3.8e-10 today, 4.4e-10 new; still: 9.0e-15 V in 1 ns
+   37 cells, 37 undecided today, 0 new
+   push 1e-06: 16 starts, 592 of 592 decided, 0 cells on one side in 15 of 16, of these 0 elsewhere in the new point
+   push 1e-09: 16 starts, 592 of 592 decided, 0 cells on one side in 15 of 16, of these 0 elsewhere in the new point
+finfet_sampler_1k_t50.tran: off its careful point 3.8e-10 today, 4.4e-10 new; still: 9.0e-15 V in 1 ns
+   37 cells, 37 undecided today, 0 new
+   push 1e-06: 16 starts, 592 of 592 decided, 0 cells on one side in 15 of 16, of these 0 elsewhere in the new point
+   push 1e-09: 16 starts, 592 of 592 decided, 0 cells on one side in 15 of 16, of these 0 elsewhere in the new point
+finfet_sampler_10k.tran: off its careful point 6.9e-10 today, 6.9e-10 new; still: 1.1e-14 V in 1 ns
+   370 cells, 370 undecided today, 0 new
+   push 1e-06: 16 starts, 5920 of 5920 decided, 0 cells on one side in 15 of 16, of these 0 elsewhere in the new point
+   push 1e-09: 16 starts, 5920 of 5920 decided, 0 cells on one side in 15 of 16, of these 0 elsewhere in the new point
+$W/build/busy.sh python3 research/quick-start/states.py $M/bin/vs-driver  pus  52.93s user 1.10s system 130% cpu 41.402 total

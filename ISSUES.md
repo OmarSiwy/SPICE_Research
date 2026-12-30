@@ -48,6 +48,10 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **A folded run on a card is unproven:** the card's tables divide a capacitor's charge by the number of equal ones (`src/window/card/tables.zig`), and no such run was held against the processor's. Until somebody has, a circuit runs whole where a card is asked for (`isAsked` in `src/run/folded.zig`).
 - **`inoise_spectrum` is `inf` and `inoise_total` `inf` or `-nan` where the output does not feel the source;** ngspice takes a gain of 1e-20 at the least and gives a large number.
 - **`astar=0` on a MESA card** is refused; ngspice runs it (`tests/mesa/mesa.cir`).
+- **`gmin` stepping forgets the nodesets.** Where plain Newton fails, the first rung begins at zero with nothing held, so a cell stands in the middle though the deck names a side for it. The deck is told so, "cells of this operating point balanced between two states: 37 (first: q0)", and advised to give a `.nodeset`, which it has.
+  Of 4,336 named cells in nine FinFET memories, samplers and columns main leaves 4,316 in the middle, ngspice 47 all 4,336 on the same model. (A form of ST15 that is not built, `research/quick-start/named.patch`, left 4,156.)
+  Deck: `finfet_sampler_1k.tran.txt`, 37 cells and 74 nodesets, for `vs-driver`: `research/quick-start/kinds.py finfet <chain of research/finfet/chain.py> <into> <sampler_1k.tran.txt of the coverage decks>`. To try: a first rung that holds them. Its counts: `research/quick-start/logs/cells-known.tsv`.
+- **A memory of equal halves that nobody names is decided by rounding, without a word:** `tunnel_sram_1k` without its nodesets, 160 cells on one side; ngspice 47 has them on the same.
 
 ## ngspice 47 has three faults that 44.2 and 45 have not
 

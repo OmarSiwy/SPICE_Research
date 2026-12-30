@@ -1,0 +1,11 @@
+deck	status_a	steps_a	instructions_a	status_b	steps_b	instructions_b	ratio	apart
+op/digital_pll.tran.txt	complete	0 0 0	4635180617	complete	0 0 0	4635186359	1.0000	0.00e+00
+op/finfet_ac_amp_100.ac.txt	complete	0 0 0	3844717	complete	0 0 0	3856788	1.0031	0.00e+00
+op/finfet_crowd.tran.txt	complete	0 0 0	295447988	complete	0 0 0	295509405	1.0002	0.00e+00
+op/finfet_ring_1k.tran.txt	complete	0 0 0	481731315	complete	0 0 0	481692061	0.9999	0.00e+00
+op/finfet_sram_1k.tran.txt	complete	0 0 0	296135996	complete	0 0 0	296663527	1.0018	0.00e+00
+op/one_transistor.tran.txt	complete	0 0 0	685864	complete	0 0 0	686105	1.0004	0.00e+00
+op/opamp_two_stage.op.txt	complete	0 0 0	1438945	complete	0 0 0	1438870	0.9999	0.00e+00
+op/op_chain_1k.op.txt	complete	0 0 0	12734662	complete	0 0 0	12717895	0.9987	0.00e+00
+op/sampler_10k.tran.txt	complete	0 0 0	386149308	complete	0 0 0	385680369	0.9988	0.00e+00
+op/soi_ring.op.txt	complete	0 0 0	41511426	complete	0 0 0	41813839	1.0073	0.00e+00

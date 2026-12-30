@@ -120,6 +120,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-DVOPT Bound on the Newton update (`dv`): TAKEN
 
+**2026-12-29, tried in the core and out** ([step-bound](03-operating-point-and-newton.md#step-bound-a-bounded-step-where-the-model-has-no-limiter-behind-plain-newton-discarded)): behind a plain Newton that failed it takes most circuits of FinFETs and PSP103 off the ladder, but it puts circuits of two states into another one than `gmin` stepping does. The 17 circuits below have one state each but for a regulator, which it moved too.
+
 **2026-12-22, campaign.** Swept on PSP103 in a harness that repeats ngspice's Newton and ladder on the compiled model (its voltages agree with ngspice-OSDI to 0.2 tolerances, its iterations to two). 17 circuits, sum of iterations: none 952; clamp at 0.3, 0.5, 1 and 2 V: 202, 333, **167**, 182. No circuit is lost and none needs the ladder any more. On a regulated supply the ladder ends, as ngspice does, in the regulator's dead state (0.2 mV on the rail) and the clamp in its working one (1.199 V); both are operating points. On ten diode circuits without `pnjlim`: 2,101 to 257. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** Clamp each node's change per Newton iteration (HSPICE's `DV`), counting a clamped iteration as limited, never accepted.

@@ -24,6 +24,10 @@ The owner, 29 December, on the FinFETs: "If it is within this simulator do it." 
 
 **Batch-126 is on `main` (d2595eaf, 29 December, 19:05):** `cmg-units`; `own-kept` and the rows sorted inside 1,024: `layout_rw` on eight threads 112 to 100 s, one foreign core beside both; `layout-threads` has ended. The run waits for memory (33.5 GB/s on eight cores, 24.7 on one), so what comes next on layouts is `tran-bytes`, or `own-tree` by the owner's word. For batch-127: `pz-all`, `quick-start`, `hb-lasting`.
 
+**Batch-127 is on `main` (3aa94bcc, 29 December, 21:19):** `pz-all` (PZ1), ended. For batch-128: `hb-lasting`, whose price and size are being brought down; `quick-start` (ST15), ended: 0.54 of the paper's chain, the same bits wherever something is fed back through a gate; the owner said yes on the two patents near by subject (chapter 14).
+**Begun, the owner's yes of 29 December:** `cell-starts`: a design with one flip-flop keeps the quick start for all that no loop holds, and a `.nodeset` is heeded on the ladder too (ISSUES.md: 4,316 of 4,336 named cells of nine FinFET circuits end in the middle, in ngspice all).
+**Next, begun by nobody:** `tran-bytes` for large layouts.
+
 **Added on the way:** `hb-lasting` (a period that solves the equations and does not last is told, for `.hb` and `.pss`; found by `build-balance`), and `quick-start` (the owner, 29 December, on the operating point of FinFET chains: "Yes, lets try it"): why plain Newton gives up there, a shorter ladder, and only then sleeping at rest; the same state on every circuit, the paper's chain at most 0.75 of its instructions.
 **Ended:** `build-finfet`, all three parts, 0.27 of the time on the paper's chains where 0.35 was asked; `build-replay`, `kept-cards` alone: `four-bend`, `wake-floor` and `ground-row` each missed a line on circuits nobody had seen; `build-balance`.
 
