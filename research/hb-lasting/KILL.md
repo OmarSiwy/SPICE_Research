@@ -138,3 +138,17 @@ The part before this one was judged on 58833a51; its tables stand as they were. 
 
 *What is not proved:* that a circuit of meshes and one-way transistors keeps every period, where its conductances and capacitances move. A pumped capacitance between switches can make charge; none of those drawn did, and MOS capacitances move by a factor of three at the most.
 *Who still pays:* a circuit with one way back anywhere is looked at whole, 0.1 of a large balance's instructions, four products of 65 solves. Not tried for want of a line: both starts together, factors let go, single precision. The balance's own factors do not serve: they are of the mean at the harmonics, and the mean knows no state that a period pumps.
+
+# The bounds once and for all, 29 December 2026: the lines, before the program
+
+The lead's word, in place of all bounds on price and size above. Counted on 89fae2cf with circuits of 1,000 devices and more that leave a way back (`price.py`: dividers that divide, stages fed back, steered pairs, rings at rest, cells on a line): 1.011 to **1.126** of the whole command; 1.12 at most on the small decks. The profile: of a circuit that grows, two starts of some six products of 65 solves each, and the products with `C`; the factors are little.
+
+**What is built.** A push goes through some 17 points of the period and not through all of them: the trapezoid's map shrinks and grows what the circuit does at any step, and the rate read at each point mends the size. On 897 dumped circuits (`G` and `C` of balances) 17 points told the same 425 as 65 to 401 points did, none more and none less, once a value is looked at from 2e-6 over one on. The size was off by up to a half for a tank, whose push turns by more than a radian a step; so the rate is read with how fast it turns, and a tank's exponent is then the right one at 17 points as at 129.
+One path for `.hb` and `.pss` in place of two. A folded circuit that is seen to grow whole is not searched for how its equal parts part: it is told once, with a push that is there, not always the fastest.
+
+1. Price, of the whole command, by instructions and by the clock: at most 1.04 on every deck of 1,000 devices and more, folded or not, at one thread and at four (`clock.py`, `price.py`); at most 1.10 on the 236 decks. Peak at most 1.03.
+2. At most 600 lines net in `src/` for all of it.
+3. The same circuits are told as by 89fae2cf on every list (`words`, 2,173 decks; `hidden 2914`; `oneway 2915`): none more, none less, no exception but what this program has nearer to the truth, each such one shown by the exact exponents or by a run in time.
+   The exponent told is that of 89fae2cf to a tenth on nine in ten of what is not folded; where it is further off, which of the two is nearer to the truth is said.
+4. Equal parts (`arrays 2913`): told whole, then told folded or noted, no exception; none told folded that is not told whole. The size is no line any more, by what is built.
+5. Nothing moves: no byte and no new word on the 236 decks at 1 and 4 threads, the same bytes at 1, 3 and 16.
