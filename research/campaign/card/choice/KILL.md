@@ -31,3 +31,30 @@ The owner: the program picks the card or the processor itself, by default, by th
 - `pll_1k` is 300 ns long as it is; at a hundred times that the processor took 80 s and the card stopped after 234. It runs at ten times. The stop is a find of its own, below.
 
 **Six large ones beside the draw** (30 December, 17:05, before their runs): the ten drawn have at most 2,000 transistors; the processor won all twenty runs and was taken for all twenty, so they show nothing of taking a card rightly. v_logic_5k_x30, v_logic_1v2_x100, w_logic_2k_x50, u_wired_mesh_x100, logic_10k_rail_x30, tran_chain_10k_rail_x20, three turns, code and calibration as they stand.
+
+## What came of it (30 December 2026; Ryzen 9 3950X, four cores, RTX 3070, `judge.py`, ALONE but where it says so)
+
+| Circuits | Right | Always the processor | Dearest wrong one | Taken inside the range told | Off the middle, median |
+|---|---|---|---|---|---|
+| ten unseen, two lengths each, one turn | **20 of 20** | 20 | none | 20 of 20 | 1.36 |
+| six large unseen, long, three turns | 5 of 6 | 5 | 1.02 | 6 of 6 | 1.08 |
+| the known nineteen, 36 runs, one turn, after the one correction | 30 of 36 | 28 | 1.33 | 36 of 36 | 1.26 |
+| FinFETs through `circuit-spice`, one turn, DISTURBED | 5 of 6 | 4 | 1.60 | 1 of 1 told | 1.32 |
+| six of them on 16 cores, two turns, DISTURBED | 3 of 6 | 1 | 1.57 | 6 of 6 | 1.13 |
+
+1. **The choice: holds on the unseen ten, which decide, and says little there:** on none of the twenty was this card the quicker. On all 62 BSIM4 runs on four cores 55 are right (0.89, for 0.9), and the dearest wrong one costs 1.33 (for 1.2). **Every wrong one keeps the processor where the card is quicker; none takes the card wrongly.** The card was taken for both layouts at ten times their length (9.6 s for 11.9, 13.4 for 15.3) and for the layout of FinFETs at four times (11.3 for 16.3).
+2. **The time told: holds.**
+3. **Nobody else pays: holds.** `LD_DEBUG=files` in place of `strace`: `libcuda` is opened by the run that goes to the card and by no other, with the card's rows or without.
+4. **The calibration:** 56 to 59 s with the card, 49 to 52 without: some 7 s for the 5 allowed.
+5. **Never a failure: holds.** The FinFET layout, picked for the card: with no card in view and with 7,347 of its 7,859 MB held by another program the processor ran it, with a warning, and its file is byte for byte that of `evaluate=cpu`.
+6. **The accuracy** was not judged again: no kernel, table or rule of a step is touched here (`../fold/KILL.md` has it).
+7. **The size: 267 lines** of code net in `src/` and `tools/`, tests and comments aside.
+
+**The first prices failed.** At ten to a hundred times their length the card was told 15.6 s for 8.3 (`digital_pll_use`). The one correction, on the known circuits: a card's rounds are its own, ten iterations a round at twelve steps and not the host's window's seven; its solve is a share of what the host is told for the same solve, not a price an entry (0.13 to 0.21 on fourteen of eighteen circuits, where a price an entry spread five times); its set-up goes by unknowns; the host's held solve takes 0.42 of its one-thread price on several threads; the reference chain has short wires, for the making of inverses had hidden the rounds.
+
+**0.8 is the right line on these runs.** From the same told and taken times: at 0.9 the 62 give 53 right and one that costs 6.8 times, at 1.0 48 and 11.7.
+
+**What is still wrong, and known.**
+- *Circuits on a resistive rail, and a PLL:* `logic_10k_rail` takes the card 6.8 times the processor's time, `tran_chain_10k_rail` 11.7, `pll_1k` 10.8, `crowd` 6; the first two are told 0.87 and 0.96. A solve there takes the card many times the directions, which nothing foretells. Only the line of 0.8 keeps them off, by a tenth.
+- *A layout's held solve beyond the shared cache* takes 3.8 times its price (`layout_100k`: 5.3 s told, 9.4 taken), and FinFETs iterate 3.5 times a step for the 2.5 assumed, their held solve twice its price.
+- *A card stops for good after 234 s* (`pll_1k` at a hundred times its length) and says no reason; the processor then begins from nothing.

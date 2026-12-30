@@ -244,8 +244,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                 var known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
                 if (circuit_core.calibrationIn(init, null) catch null) |own| {
                     calibration = own;
-                    // Who asks for one side is told nothing of the other; and what several runs take a card has not been measured.
-                    if (chosen.evaluate != null or passes.len > 1) calibration.card = null;
+                    // What several runs take a card has not been measured.
+                    if (chosen.evaluate == .cpu or passes.len > 1) calibration.card = null;
                     known.hardware = try advise.hardwareNow(gpa, arena, io);
                 }
                 const advice = try advise.ask(gpa, arena, io, job.session, known);
@@ -253,10 +253,11 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                     const seconds = waited(&advice, pick, io, passes.len, groups, deck.searches() or passes[0].draw != null, building);
                     const beside = if (advice.best(true)) |card| card.seconds else null;
                     // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told of what runs.
-                    if (beside != null and beside.?.middle < advise.card_under * seconds.middle) {
-                        chosen.evaluate, chosen.otherwise = .{ calibration.card.?.backend, .{} };
+                    const named = (chosen.evaluate orelse .cpu) != .cpu;
+                    if (beside != null and (named or beside.?.middle < advise.card_under * seconds.middle)) {
+                        if (!named) chosen.evaluate, chosen.otherwise = .{ calibration.card.?.backend, .{} };
                         try writer.print("on the {s}, {f} to {f}; {d} thread{s}: about {f}\n", .{ calibration.card.?.name, said(beside.?.low), said(beside.?.high), pick.threads, plural(pick.threads), said(seconds.middle) });
-                    } else if (seconds.middle > told_from) {
+                    } else if (!named and seconds.middle > told_from) {
                         try writer.print("between {f} and {f} on {d} thread{s}{s}", .{ said(seconds.low), said(seconds.high), pick.threads, plural(pick.threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
                         if (beside) |card| try writer.print("; the {s}: about {f}", .{ calibration.card.?.name, said(card.middle) });
                         try writer.writeByte('\n');
