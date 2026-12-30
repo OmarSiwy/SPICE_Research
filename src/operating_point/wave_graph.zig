@@ -402,23 +402,25 @@ fn insulate(circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.S
     assert(stage.lane_count == 1);
     var found = false;
     for (circuit.batches, layout.offsets, layout.staged) |batch, offsets, staged| {
-        if (!device.gated(batch)) continue;
         assert(batch.terminal_count <= device.contract.unknowns_max);
         var currents: [device.contract.unknowns_max]f64 = undefined;
         const own = currents[0..batch.terminal_count];
         @memset(own, 0);
         // The currents are the first outputs. Scalar: three reads a transistor, twice a circuit, beside its evaluation.
-        const flows = for (staged.outputs, 0..) |output, at| {
-            if (output.plane != .f) break at;
+        for (staged.outputs, 0..) |output, at| {
+            if (output.plane != .f) break;
             if (output.row >= own.len) continue;
             for (columnOf(stage, offsets, at)) |value| own[output.row] = @max(own[output.row], @abs(value));
-        } else staged.outputs.len;
-        const leak = leak_max * std.mem.max(f64, own);
-        for (staged.outputs[0..flows]) |flow| {
-            if (flow.row >= own.len or own[flow.row] == 0 or own[flow.row] > leak) continue;
-            for (staged.outputs, 0..) |output, at| if (output.row == flow.row and (output.plane == .f or output.plane == .g)) @memset(columnOf(stage, offsets, at), 0);
-            found = true;
         }
+        const leak = leak_max * std.mem.max(f64, own);
+        var leaking: u64 = 0;
+        for (own, 0..) |current, row| leaking |= @as(u64, @intFromBool(current != 0 and current <= leak)) << @intCast(row);
+        if (leaking == 0 or !device.gated(batch)) continue;
+        for (staged.outputs, 0..) |output, at| {
+            if (output.plane != .f and output.plane != .g) break;
+            if (leaking >> @intCast(output.row) & 1 != 0) @memset(columnOf(stage, offsets, at), 0);
+        }
+        found = true;
     }
     return found;
 }

@@ -30,3 +30,11 @@ The campaign's clamp (ES-DVOPT) took 17 circuits of PSP103 from 952 iterations t
 
 **The line:** 2, 3, 4 and 5 of section 1, against the build with part 1; and the iterations at rest of the circuits that climb with part 1 (`ring_1k`, `ring_10k`, `crowd`, `v_ring_0v6`, `sense_amp_column`, `sram_10k` as FinFETs; `crowd`, the rings and the samplers on PSP103) at most **0.5** of what they are, summed.
 No other model's circuit moves by a bit.
+
+## 3. The unseen set (29 December 2026, committed before its first run)
+
+`unseen.py seed=1`, `seed=2` and `seed=3`: sixteen kinds (logic, logic behind wires, on a supply mesh, behind one resistor; chains from mid rail; transmission gates; latches; memory; Schmitt triggers; rings; starved rings; amplifiers; self-biased references with a state in which nothing flows; mirrors; level shifters; comparators),
+each drawn for five families: ASAP7's FinFETs at -40 to 125 degrees, PSP103, BSIM4 with and without tunnelling, SkyWater's. 240 circuits, the operating point alone. `seed=0` was run once by today's build, to see that its decks are read; no other seed by any build.
+
+**The line:** main's build against both parts together, lines 2, 3, 4 and 5 of section 1. For line 3 a cell is any pair of nodes of a latch, a memory, a comparator or a shifter that the deck names so; a reference that today's point has at work must be at work, and one that today's has asleep, asleep.
+Where today's build has no point, what the new one finds is told and must stand still for 1 ns. One circuit that loses its point, or one decided cell or reference on another side: the part that does it goes out.
