@@ -21,3 +21,16 @@ Only for a circuit whose planes do not fit the caches: any other keeps the two p
 The functions of the second pass bring 77 GB for 108, 31 fewer, and the others as much more. On one group of four cores, with 16 MB of L3, it saves the 22 MB a system that were counted (1.6 ns of the run: 223.5 GB for 230.9); eight workers lie over all four groups here, 64 MB, and what a system reads a second time they have still in L3.
 So the bound was wrong: it counted what is read twice, and only what is touched for the first time in a system comes from memory. The next parts are counted by first touches.
 The run takes 1,220 GB by these counters today, not the 1,700 of 29 December; 635 of them are evaluation, assembly and step control (`logs/functions.txt`).
+
+## no-copies: a sleeping transistor's iterate and previous point are read from `x`, 30 December 2026, 16:30, before its code
+
+**What it is.** Replay copies the unknowns of every transistor's terminals into columns of its own (32 bytes), tests and carries it from there, and copies them once more as the point its limiter would start from (32 bytes). Both are `x`, 1.2 MB for the whole circuit. At a step's start every previous point is written again, and at its end every column is moved by the step.
+Now a block gathers into a few columns of the worker's own, in the first cache; the iterate of the last system is kept once, as a plane of the unknowns; and a previous point is kept only of a transistor that was evaluated, for its limiter may have moved it. One that wakes from sleep takes it from the plane.
+
+**The bound, by first touches.** 64 bytes a transistor and system, 10.4 MB, 34 GB of the run; 80 bytes and step, 13 GB; back come the points of the evaluated and the plane, some 10. So 35 to 40 GB of 1,220, and as many bytes less written back to memory, which these counters do not show.
+
+**The line.** Two runs each in turns, for the solver's bytes move by some 10 GB between runs.
+1. Bytes from memory at eight workers: at least 30 GB fewer. (The lead's measure is 40 GB for 80 lines; this is meant to take half of them.)
+2. The same bytes of every answer as main's, at 1, 4, 8 and 16 workers.
+3. One worker's instructions at most 1.005 of main's on `layout_rw` and on each of the others.
+4. At most 40 lines net in `src/`, tests not counted.
