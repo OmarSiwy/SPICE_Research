@@ -7037,6 +7037,9 @@ Without it an extracted memory that switches ends nearly every solve at the cap 
 enough for the suite wears them out: the check is `research/campaign/card/core/ram128.py`, a word written and read back in 1,015 steps.
 That deck, 162,890 transistors, takes this card 47.5 s (56.1 before the long rows, 3.9 of the 8.6 s theirs, the rest by chance) for four cores' 148 in one quiet run, 136 in another; its first 300 ps, 78 steps, 11.3 for 7.9: the inverses must earn their making.
 An H100 with 16 cores takes the long one in 20.6 s and the short in 6.7, where its host alone needs 3.8 (`research/campaign/card/core/paid`).
+*A step that is no number is lost alone* (30 December 2026; a fault until then). A far step may stand where nothing is a number: a source that will strike, a model past its exponentials. All steps are solved at once and end at one norm, so one
+of them made the norm none, the solve ended before it began, and every step was judged by an update of zero: a run was published 1.9 V off and called complete. Now such a step says so before the solve (a residual past 1e100 tolerances counts as one), it and those behind it are left out
+of the round, the judge has them lost as the host's window has, and a plane without weight counts for nothing whatever it holds. No BSIM4 circuit of the campaign met it (steps, rounds, bytes and times on the RTX 3070 are the same on four of them); 1e12 V on a gate's neighbour does.
 *Width.* An entry of a held inverse is six bytes, two of them the lower half of its column's number; the upper half stands once
 a piece, and a row is cut where it changes (`card-upper`). `layout_100k`, 152,974 unknowns: 1.7 GB and some 90 MB an inverse.
 *Long rows* (`card-long-rows`). A row of over 4,096 entries is cut into parts that are rows of their own behind the unknowns, and a second launch of the same kernel adds them:

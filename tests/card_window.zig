@@ -95,6 +95,38 @@ fn paramsOf(given: ?[]const f64) tran.Params {
     return params;
 }
 
+/// Two inverters, and a capacitor to the first's output from a source that steps to `high` volts 0.8 ns on.
+fn struck(gpa: std.mem.Allocator, high: f64) !core.circuit.Circuit {
+    const ground = core.circuit.ground;
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 5, .name_bytes = 32, .voltage_sources = 3, .waveform_values = 14, .resistors = 0, .capacitors = 1, .batches = 2 });
+    errdefer b.deinit();
+    const vdd = b.node("vdd");
+    const input = b.node("in");
+    const strikes = b.node("strikes");
+    b.voltageSource(vdd, ground, 1.2);
+    b.voltageWaveform(input, ground, .{ .pulse = .{ .low = 0, .high = 1.2, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
+    b.voltageWaveform(strikes, ground, .{ .pulse = .{ .low = 0, .high = high, .delay = 0.8e-9, .rise = 50e-12, .fall = 50e-12, .width = 1, .period = 2 } });
+    const outputs = [2]core.circuit.NodeId{ b.node("a"), b.node("b") };
+    b.capacitor(strikes, outputs[0], 1e-15);
+    for ([_][]const device.Parameter{ shape.n, shape.p }, [_]f64{ 0.4e-6, 0.8e-6 }, [_]core.circuit.NodeId{ ground, vdd }) |parameters, width, rail| {
+        const words = try device.prepare(gpa, .bsim4va, parameters, &.{ .{ .name = "w", .value = width }, .{ .name = "l", .value = 0.1e-6 } });
+        defer gpa.free(words);
+        const both = try device.productionCard(&b, .bsim4va, words, 2);
+        for ([_]core.circuit.NodeId{ input, outputs[0] }, outputs) |gate, drain| both.instance(&b, &.{ drain, gate, rail, rail }, &.{}) catch unreachable;
+    }
+    return b.finish();
+}
+
+/// A run that no strike of 1e200 V lets end has the points of `want` before it, or none and its cause.
+fn expectStruck(want: []const f64, report: run.Report, row: usize) !void {
+    try testing.expect(report.statuses[0] != .complete);
+    const got = report.results[0].data;
+    if (got.len == 0) return try testing.expect(report.refusals[0] != null);
+    for (want, got[0..want.len], 0..) |a, b, at| {
+        if (at % row == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, 1e-5 * @max(@abs(a), 1));
+    }
+}
+
 test "the host's groups run every phase of every thread before the next" {
     // Oracle: running sums of 1, 2, 3, ... by Gauss: the k-th of each sixteen from `s` on is
     // k s + k (k - 1) / 2, exact in f32 here; their largest and smallest by the same formula.
@@ -265,4 +297,28 @@ test "a pinned card is the way a front end is told to run, its window with it" {
     try testing.expectEqual(12, pick.queries[0].plan.where.window);
     // Nobody has timed a card, so no time is told.
     try testing.expect(pick.unpriced().contains(.evaluate));
+}
+
+test "a step that is no number takes none of those before it along" {
+    // Oracle: the loop of one step at a time, which knows nothing of the strike before it comes. A source steps to 1e200 V, and from the round on in which the window first reaches it
+    // its far steps are no numbers. They made every step of the card's window none, the solve ended before it began, and steps were published by an update of zero: 1.9 V off, and complete.
+    var circuit = try struck(testing.allocator, 1e200);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    var params = paramsOf(null);
+    params.published = .updated;
+    const row = circuit.unknown_count + 1;
+    const want = (try reported(memory, &circuit, params, .{ .window = 1, .bypass = .none }, 1)).results[0].data;
+    const points = for (0..want.len / row) |point| {
+        if (want[point * row] > 0.8e-9) break point;
+    } else want.len / row;
+    try testing.expect(points > 50);
+    for ([_]bool{ false, true }) |on_card| {
+        windowed.card_on_host = if (on_card) std.math.maxInt(u32) else null;
+        defer windowed.card_on_host = null;
+        try expectStruck(want[0 .. points * row], try reported(memory, &circuit, params, as_a_card, 1), row);
+    }
+    if (exec.capability(.cuda).available()) try expectStruck(want[0 .. points * row], try reported(memory, &circuit, params, .{ .linear = .held_factor, .evaluate = .cuda }, 1), row);
 }
