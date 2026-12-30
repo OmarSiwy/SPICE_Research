@@ -127,7 +127,12 @@ pub const stateCount = planes.stateCount;
 /// Asserts the size of `x`.
 pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
     assert(x.len == @as(usize, layout.entry_count) * stage.lane_count and layout.offsets.len == circuit.batches.len);
-    kernel.gather.run(pool, x, stage.lane_count, layout.entries, stage.limited);
+    if (stage.kept) |*kept| {
+        // Of one that replays the plane itself.
+        exec.copy(pool, x, kept.last);
+        @memset(kept.moved[0], 0);
+        for (layout.offsets, 0..) |offsets, index| if (!kept.replays(index)) gatherInstances(circuit, layout, stage.limited, stage.lane_count, x, index, 0, offsets.instance_count, pool);
+    } else kernel.gather.run(pool, x, stage.lane_count, layout.entries, stage.limited);
     stage.moved_known = false;
     @memset(stage.junction_lanes, false);
 }
@@ -138,7 +143,9 @@ pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
 /// transient from given voltages. Asserts a lane of the stage.
 pub fn zeroLimits(stage: *Stage, lane: usize) void {
     assert(lane < stage.lane_count);
-    for (0..stage.limited.len / stage.lane_count) |entry| stage.limited[entry * stage.lane_count + lane] = 0;
+    for ([2][]f64{ stage.limited, if (stage.kept) |kept| kept.last else &.{} }) |plane| for (0..plane.len / stage.lane_count) |entry| {
+        plane[entry * stage.lane_count + lane] = 0;
+    };
 }
 
 /// A cold start of every lane, SPICE's `MODEINITJCT`: `seedLimits`, and the
@@ -265,7 +272,8 @@ pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage
     assert(limited.len == stage.lane_count);
     if (!stage.moved_known) return walkedLanes(circuit, layout, stage, limited);
     @memcpy(limited, stage.moved_lanes);
-    // The walk agrees, in every checked build.
+    // The walk agrees, in every checked build; those that replay keep no columns to walk.
+    if (stage.kept != null) return;
     if (std.debug.runtime_safety) walkedLanes(circuit, layout, stage, stage.moved_lanes);
     if (std.debug.runtime_safety) assert(std.mem.eql(bool, limited, stage.moved_lanes));
 }

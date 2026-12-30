@@ -58,3 +58,23 @@ the same, with at-once
 
 the sums, by perf stat: base 1219.8 GB, at-once 1224.4
 1.6 ns of it (331 systems), GB: four workers on spread cores 167.1 and 176.8, eight 127.8 and 131.6, four on one group of cores (16 MB of L3) 230.9 and 223.5
+
+no-copies, 30 December 2026. GB from memory, eight workers
+the whole deck in turns, first pair of runs of the second form: main 1175.3 1167.0, no-copies 1170.2 1113.9
+by function, one run each:
+main: evaluation, assembly, steps 664.2 GB, the rest 501.1
+no-copies: evaluation, assembly, steps 625.1 GB, the rest 528.6
+1.6 ns, six turns, sorted: main 121.05 124.07 124.17 125.30 125.73 126.84; no-copies 115.44 116.46 118.78 120.17 120.37 120.70
+
+one worker, instructions over main (rw16: the 1.6 ns)
+digital_pll 0.99577
+digital_pll_use 0.99227
+caravel_clocking 0.99401
+logic_10k 0.98074
+sram_10k 0.99974
+tran_chain_10k 0.95067
+ring_1k 0.98258
+logic_100 1.00005
+mesh_600 1.00018
+sampler_1k 0.99184
+rw16 1.00154

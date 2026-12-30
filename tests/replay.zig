@@ -201,7 +201,18 @@ test "only the transistors whose terminals left the budget are evaluated, limite
     stage.kept.?.evaluations[0] = 0;
     for (both) |each| linearize(&bench, &circuit, each, x, .w4);
     try testing.expectEqual(touched, stage.kept.?.evaluations[0]);
-    for (plain.limited, stage.limited) |want, got| try testing.expectEqual(want, got);
+    // The previous point of one that no limiter moved is the iterate, which no column holds for it.
+    const kept = &stage.kept.?;
+    var moved_ones: [2]u32 = .{ 0, 0 };
+    for (circuit.batches, bench.layout.offsets, kept.first) |batch, offsets, first| for (0..batch.instance_count) |instance| {
+        const is_moved = kept.moved[0][(first + instance) / 64] >> @intCast((first + instance) % 64) & 1 != 0;
+        moved_ones[@intFromBool(is_moved)] += 1;
+        for (0..4) |unknown| {
+            const at = offsets.first_unknown + unknown * batch.instance_count + instance;
+            try testing.expectEqual(plain.limited[at], if (is_moved) stage.limited[at] else kept.last[bench.layout.entries[at]]);
+        }
+    };
+    try testing.expect(moved_ones[0] > 0 and moved_ones[1] > 0);
     for (bench.layout.offsets, bench.layout.staged) |offsets, staged| for (staged.outputs, 0..) |output, at| {
         // A plain stage leaves its charges at the limited point (`carryCharges`).
         if (output.plane == .q) continue;

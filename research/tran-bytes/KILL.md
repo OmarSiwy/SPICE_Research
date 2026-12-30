@@ -34,3 +34,7 @@ Now a block gathers into a few columns of the worker's own, in the first cache; 
 2. The same bytes of every answer as main's, at 1, 4, 8 and 16 workers.
 3. One worker's instructions at most 1.005 of main's on `layout_rw` and on each of the others.
 4. At most 40 lines net in `src/`, tests not counted.
+
+**What came** (30 December 2026, 17:15). **Line 1 is missed by a hair as it was written: 29.2 GB fewer on two runs each, 30 asked** (1,171 to 1,142; single runs scatter by 25 to 50 GB with what other jobs leave of the L3). Two measures that repeat better: by function 664 GB of evaluation, assembly and steps become 625, 39 fewer; and six turns of the first 1.6 ns give 124.7 and 119.5 GB, the dearest run without copies cheaper than the cheapest with them. For the lead to judge.
+Line 2 holds, at 1, 4, 8 and 16 workers on ten circuits, on `layout_rw` at eight. Line 3 holds: 0.951 to 1.0002 on the ten, 1.0015 on the layout. Line 4 holds: 39 lines net.
+A first form kept the previous point of every evaluated transistor and handed it to each that woke: 1.02 of the instructions on `sampler_1k`. Now a point is kept only where a limiter moved it from the iterate.

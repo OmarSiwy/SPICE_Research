@@ -53,6 +53,10 @@ pub const Kept = struct {
     records: []align(64) f64,
     first_record: []usize,
     record_len: []u32,
+    /// The iterate of the last `linearize`, a plane of the unknowns: every element's previous point but where a limiter moved it from there. Then it is in
+    /// `Stage.limited` and the element has its bit in `moved[1]`; `moved[0]` are those that this one moves.
+    last: []f64,
+    moved: [2][]u64,
     /// The blocks of all replaying batches, in batch order, and the elements each found awake in the last `linearize`, a number a lane.
     blocks: []Block,
     found: []u32,
@@ -126,6 +130,12 @@ pub const Kept = struct {
         kept.records = try gpa.alignedAlloc(f64, .@"64", record_count);
         errdefer gpa.free(kept.records);
         @memset(kept.records, 0);
+        kept.last = try gpa.alloc(f64, @as(usize, layout.entry_count) * lane_count);
+        errdefer gpa.free(kept.last);
+        kept.moved[0] = try gpa.alloc(u64, count / 64 + 1);
+        errdefer gpa.free(kept.moved[0]);
+        kept.moved[1] = try gpa.alloc(u64, count / 64 + 1);
+        errdefer gpa.free(kept.moved[1]);
         kept.found = try gpa.alloc(u32, block_count * lane_count);
         errdefer gpa.free(kept.found);
         kept.evaluations = try gpa.alloc(u64, lane_count);
@@ -165,7 +175,8 @@ pub const Kept = struct {
 
     /// Frees the planes with the `gpa` they were allocated from.
     pub fn deinit(kept: *Kept, gpa: Allocator) void {
-        inline for (.{ "first", "shapes", "hot", "shown", "grounded", "records", "first_record", "record_len", "awake", "standing", "found", "evaluations", "blocks", "packs", "scratch", "pointers", "made" }) |name| gpa.free(@field(kept, name));
+        for (kept.moved) |bits| gpa.free(bits);
+        inline for (.{ "first", "shapes", "hot", "shown", "grounded", "records", "first_record", "record_len", "last", "awake", "standing", "found", "evaluations", "blocks", "packs", "scratch", "pointers", "made" }) |name| gpa.free(@field(kept, name));
         kept.* = undefined;
     }
 

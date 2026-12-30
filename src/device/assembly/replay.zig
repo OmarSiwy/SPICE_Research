@@ -28,6 +28,7 @@
 //!
 //! Contents:
 //! - `pub const Kept`: what replay keeps for one lane batch (`replayed.zig`).
+//! - `pub const Volts`: the potentials of a block's elements.
 //! - `pub fn canReplay(batch: Batch) bool`
 //! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) u64`
@@ -50,6 +51,7 @@ const inner = @import("inner.zig");
 const Four = inner.Four;
 const Transistors = @import("closed_replay.zig").Transistors;
 const sides_max = @import("kept_shape.zig").sides_max;
+const nodes_max = @import("kept_shape.zig").nodes_max;
 const Elements = @import("made.zig").Elements;
 const Made = @import("made.zig").Made;
 const Reads = @import("made.zig").Reads;
@@ -69,6 +71,9 @@ const Awake = state.Awake;
 
 /// What replay keeps for one lane batch.
 pub const Kept = state.Kept;
+
+/// The potentials of a block's elements, a column an unknown of theirs: the worker's own, 8 KB of them for four terminals.
+pub const Volts = [rows + nodes_max][block_len]f64;
 
 /// One pass over every block, shared by the workers: of `linearize`, whose
 /// `plane` is the iterate, or of `moveCharges`, whose `plane` is the step.
@@ -94,6 +99,8 @@ const Pass = struct {
             .elements = @as(usize, offsets.instance_count) * pass.stage.lane_count,
             .batch = pass.circuit.batches[index],
             .offsets = offsets,
+            .plane = pass.plane,
+            .entries = pass.layout.entries[offsets.first_unknown..],
             .stage = pass.stage,
             .width = pass.layout.widthOf(index, pass.width),
             .reforms = pass.reforms,
@@ -103,10 +110,11 @@ const Pass = struct {
     fn look(pass: *const Pass, index: u32, _: u32) void {
         const at = pass.kept.blocks[index];
         const task = pass.taskOf(at.batch);
-        pass.gather(&task, at, .set);
+        var volts: Volts align(64) = undefined;
+        task.gather(at, &volts, .iterate);
         if (task.closed()) |own| if (pass.told and (pass.reforms or !pass.stage.history_stands)) own.form(at.from, at.end);
         const awake = &pass.kept.standing[index];
-        awake.* = task.awakeOf(at.from, at.end, pass.told);
+        awake.* = task.awakeOf(&volts, at.from, at.end, pass.told);
         const lanes = pass.stage.lane_count;
         const found = pass.kept.found[index * lanes ..][0..lanes];
         @memset(found, 0);
@@ -115,7 +123,8 @@ const Pass = struct {
         } else for (0..pack) |next| {
             found[(at.from + pack * k + next) % lanes] += @intCast(which >> @intCast(next) & 1);
         };
-        task.carryAsleep(if (pass.told) .blocks else .partials, at.from, at.end, awake);
+        // Where all are awake, their evaluation writes all of it.
+        if (!std.mem.allEqual(u64, awake, std.math.maxInt(u64))) task.carryAsleep(if (pass.told) .blocks else .partials, &volts, at.from, at.end);
         pass.kept.list(index);
     }
 
@@ -142,34 +151,9 @@ const Pass = struct {
     fn moveCharges(pass: *const Pass, index: u32, _: u32) void {
         const at = pass.kept.blocks[index];
         const task = pass.taskOf(at.batch);
-        pass.gather(&task, at, .add);
-        if (task.closed()) |own| own.charges(at.from, at.end) else task.carry(at.from, at.end, .charges);
-    }
-
-    /// The plane at the unknowns of the block's elements, into their gathered iterate or onto it.
-    fn gather(pass: *const Pass, task: *const Task, at: Block, comptime how: enum { set, add }) void {
-        const lanes: usize = pass.stage.lane_count;
-        for (0..rows) |terminal| {
-            const tape = pass.layout.entries[task.offsets.first_unknown + terminal * task.offsets.instance_count ..][0..task.offsets.instance_count];
-            const column = task.unknown(pass.stage.unknowns, terminal)[at.from..at.end];
-            // By fours where they lie side by side: half the instructions of one after the other.
-            const fours = if (lanes == 1) std.mem.alignBackward(usize, column.len, 4) else 0;
-            var next: usize = 0;
-            while (next < fours) : (next += 4) {
-                const read = inner.gathered(pass.plane, tape[at.from + next ..][0..4]);
-                column[next..][0..4].* = if (how == .set) read else @as(Four.V, column[next..][0..4].*) + read;
-            }
-            for (column[fours..], at.from + fours..) |*value, element| {
-                const read = pass.plane[if (lanes == 1) tape[element] else core.lanes.laneIndex(tape[element / lanes], element % lanes, lanes)];
-                value.* = if (how == .set) read else value.* + read;
-            }
-        }
-        for (rows..rows + task.shape.node_count) |node| {
-            // The batch's own, one instance after the other.
-            const read = pass.plane[pass.layout.entries[task.offsets.first_unknown + node * task.offsets.instance_count] * lanes ..][at.from..at.end];
-            const column = task.unknown(pass.stage.unknowns, node)[at.from..at.end];
-            if (how == .set) @memcpy(column, read) else for (column, read) |*value, moved| value.* += moved;
-        }
+        var volts: Volts align(64) = undefined;
+        task.gather(at, &volts, .moved);
+        if (task.closed()) |own| own.charges(&volts, at.from, at.end) else task.carry(&volts, at.from, at.end, .charges);
     }
 };
 
@@ -185,9 +169,47 @@ const Task = struct {
     elements: usize,
     batch: Batch,
     offsets: Offsets,
+    /// The pass's plane, and which of its entries each instance reads, a column an unknown.
+    plane: []const f64,
+    entries: []const u32,
     stage: *Stage,
     width: exec.Width,
     reforms: bool,
+
+    /// The potentials of block `at`: the plane's, the iterate, or that plus the plane, a step from the last iterate.
+    fn gather(task: *const Task, at: Block, volts: *Volts, comptime how: enum { iterate, moved }) void {
+        const lanes: usize = task.stage.lane_count;
+        const count = at.end - at.from;
+        for (volts[0..rows], 0..) |*column, terminal| {
+            const tape = task.entries[terminal * task.offsets.instance_count ..][0..task.offsets.instance_count];
+            // By fours where they lie side by side: half the instructions of one after the other.
+            const fours = if (lanes == 1) std.mem.alignBackward(usize, count, 4) else 0;
+            var next: usize = 0;
+            while (next < fours) : (next += 4) {
+                const read = inner.gathered(task.plane, tape[at.from + next ..][0..4]);
+                column[next..][0..4].* = if (how == .iterate) read else inner.gathered(task.kept.last, tape[at.from + next ..][0..4]) + read;
+            }
+            for (column[fours..count], at.from + fours..) |*value, element| {
+                const entry = task.entryOf(terminal, element);
+                value.* = if (how == .iterate) task.plane[entry] else task.kept.last[entry] + task.plane[entry];
+            }
+        }
+        for (volts[rows..][0..task.shape.node_count], rows..) |*column, node| {
+            // The batch's own, one instance after the other.
+            const first = task.entryOf(node, 0) + at.from;
+            @memcpy(column[0..count], task.plane[first..][0..count]);
+            if (how == .moved) for (column[0..count], task.kept.last[first..][0..count]) |*value, before| {
+                value.* += before;
+            };
+        }
+    }
+
+    /// The entry of the plane that unknown `at` of element `element` is.
+    inline fn entryOf(task: *const Task, at: usize, element: usize) usize {
+        const lanes: usize = task.stage.lane_count;
+        const tape = task.entries[at * task.offsets.instance_count ..];
+        return if (lanes == 1) tape[element] else core.lanes.laneIndex(tape[element / lanes], element % lanes, lanes);
+    }
 
     /// The batch's column of a kept plane.
     fn own(task: Task, of: Column) []f64 {
@@ -213,44 +235,28 @@ const Task = struct {
 
     /// Which of the elements `from .. end` must be evaluated: of a batch closed over its inner nodes all where no step was `told`, whose
     /// past their inner nodes stand by.
-    fn awakeOf(task: *const Task, from: usize, end: usize, told: bool) Awake {
+    fn awakeOf(task: *const Task, volts: *const Volts, from: usize, end: usize, told: bool) Awake {
         var awake: Awake = @splat(0);
         if (task.shape.node_count > 0 and !told) {
             for (0..end - from) |at| awake[at / pack] |= @as(u64, 1) << @intCast(at % pack);
         } else switch (task.width.built()) {
-            inline else => |width| task.testAt(comptime width.lanes(), from, end, &awake),
+            inline else => |width| task.testAt(comptime width.lanes(), volts, from, end, &awake),
         }
         return awake;
     }
 
-    /// Elements `from .. end` along their own partials to the iterate, their point but for the `awake`, which keep the last one: a limiter reads it.
-    fn carryAsleep(task: *const Task, reads: Reads, from: usize, end: usize, awake: *const Awake) void {
-        // Where all are awake, their evaluation writes all of it.
-        if (std.mem.allEqual(u64, awake, std.math.maxInt(u64))) return;
-        const F = core.lanes.Lanes(f64, 8);
-        for (0..rows + task.shape.node_count) |at| {
-            const points = task.unknown(task.stage.limited, at)[from..end];
-            const iterate = task.unknown(task.stage.unknowns, at)[from..end];
-            const eights = std.mem.alignBackward(usize, points.len, 8);
-            var next: usize = 0;
-            while (next < eights) : (next += 8) {
-                const which: F.Mask = @truncate(awake[next / pack] >> @intCast(next % pack));
-                F.store(points, next, F.select(which, F.load(points, next), F.load(iterate, next)));
-            }
-            for (points[eights..], iterate[eights..], eights..) |*point, value, last| {
-                if (awake[last / pack] >> @intCast(last % pack) & 1 == 0) point.* = value;
-            }
-        }
+    /// Elements `from .. end` along their own partials to the iterate `volts`.
+    fn carryAsleep(task: *const Task, reads: Reads, volts: *const Volts, from: usize, end: usize) void {
         if (reads == .blocks) {
-            if (task.closed()) |transistors| transistors.alongRows(from, end) else task.carryRows(from, end);
-        } else if (task.closed() == null) task.carry(from, end, .all);
+            if (task.closed()) |transistors| transistors.alongRows(volts, from, end) else task.carryRows(volts, from, end);
+        } else if (task.closed() == null) task.carry(volts, from, end, .all);
     }
 
     /// Sets the bits of the elements `from .. end` that must be evaluated.
-    fn testAt(task: *const Task, comptime W: usize, from: usize, end: usize, awake: *Awake) void {
+    fn testAt(task: *const Task, comptime W: usize, volts: *const Volts, from: usize, end: usize, awake: *Awake) void {
         comptime assert(pack % W == 0);
         var iterate: [rows][]const f64 = undefined;
-        for (&iterate, task.shape.unknown[0..rows]) |*column, at| column.* = task.unknown(task.stage.unknowns, at);
+        for (&iterate, task.shape.unknown[0..rows]) |*column, at| column.* = &volts[at];
         const lag: ?[]const f64 = if (task.shape.node_count > 0) task.own(.lag) else null;
         var held: [3][directions][]const f64 = undefined;
         inline for (.{ "at", "weight", "travelled" }, &held) |name, *columns| for (columns, 0..) |*column, k| {
@@ -263,13 +269,13 @@ const Task = struct {
 
     inline fn testLanes(task: *const Task, comptime W: usize, element: usize, iterate: [rows][]const f64, held: [3][directions][]const f64, lag: ?[]const f64, from: usize, into: *Awake) void {
         const F = core.lanes.Lanes(f64, W);
-        const reference = F.load(iterate[directions], element);
+        const reference = F.load(iterate[directions], element - from);
         var move: [directions]F.V = undefined;
         var weight: [directions]F.V = undefined;
         var travelled: [directions]F.V = undefined;
         var crossed: F.Mask = F.none;
         inline for (0..directions) |k| {
-            const now = F.load(iterate[k], element) - reference;
+            const now = F.load(iterate[k], element - from) - reference;
             const at = F.load(held[0][k], element);
             move[k] = now - at;
             // What an inner node does beside following the terminals may enter along any of them.
@@ -284,16 +290,13 @@ const Task = struct {
         into[(element - from) / pack] |= @as(u64, bits) << @intCast((element - from) % pack);
     }
 
-    /// The currents and charges of elements `from .. end` at the iterate, along each element's own partials; with `.charges` those alone.
-    fn carry(task: *const Task, from: usize, end: usize, comptime what: enum { all, charges }) void {
+    /// The currents and charges of elements `from .. end` at `potentials`, along each element's own partials; with `.charges` those alone.
+    fn carry(task: *const Task, potentials: *const Volts, from: usize, end: usize, comptime what: enum { all, charges }) void {
         var volts: [directions][block_len]f64 = undefined;
-        const reference = task.unknown(task.stage.unknowns, task.shape.unknown[directions])[from..end];
+        const reference = &potentials[task.shape.unknown[directions]];
         for (&volts, task.shape.unknown[0..directions]) |*column, at| {
-            const potentials = task.unknown(task.stage.unknowns, at)[from..end];
-            const fours = std.mem.alignBackward(usize, reference.len, 4);
-            var next: usize = 0;
-            while (next < fours) : (next += 4) Four.store(column, next, Four.load(potentials, next) - Four.load(reference, next));
-            for (column[fours..reference.len], potentials[fours..], reference[fours..]) |*volt, value, base| volt.* = value - base;
+            // Whole vectors, past the end too: a block's columns are as long.
+            for (0..@divCeil(end - from, 4)) |four| Four.store(column, 4 * four, Four.load(&potentials[at], 4 * four) - Four.load(reference, 4 * four));
         }
         for (0..directions) |r| {
             if (what == .all) task.carryRow(from, end, &volts, task.shape.current[r], .of("current", r), task.shape.conductance[r][0..directions].*);
@@ -301,8 +304,8 @@ const Task = struct {
         }
     }
 
-    /// The row entries of elements `from .. end` at the iterate, off each one's block and line. The staged currents and charges stay behind: nobody reads them before `moveCharges` writes the charges.
-    fn carryRows(task: *const Task, from: usize, end: usize) void {
+    /// The row entries of elements `from .. end` at the iterate `volts`, off each one's block and line. The staged currents and charges stay behind: nobody reads them before `moveCharges` writes the charges.
+    fn carryRows(task: *const Task, volts: *const Volts, from: usize, end: usize) void {
         const stage = task.stage;
         const blocked = task.blocked.?;
         if (task.reforms) {
@@ -315,7 +318,7 @@ const Task = struct {
             blocks.formLines(stage, blocked, &zero, from, end, stage.expected_weights);
         }
         var at: [rows][*]const f64 = undefined;
-        for (&at, task.shape.unknown[0..rows]) |*column, unknown_| column.* = task.unknown(stage.unknowns, unknown_)[from..].ptr;
+        for (&at, task.shape.unknown[0..rows]) |*column, unknown_| column.* = &volts[unknown_];
         blocks.formRowsAlong(stage, blocked, &at, from, end, task.width);
     }
 
@@ -364,12 +367,20 @@ const Task = struct {
         const made = &kept.made[worker];
         if (task.shape.node_count == 0) task.place(made, pointers, outputs);
 
-        // The iterate, the previous point and the instance fields, copied together.
+        // The iterate, the previous point and the instance fields, copied together. Without a limiter the point is the iterate.
+        const before = if (record.limits) kept.last else task.plane;
         for (0..n) |at| {
-            elements.take(pointers[at], task.unknown(stage.unknowns, at));
-            // Without a limiter the point is the iterate.
-            elements.take(pointers[n + at], task.unknown(if (record.limits) stage.limited else stage.unknowns, at));
+            var first: usize = 0;
+            while (first < elements.at.len) : (first += 4) {
+                var four: [4]u32 = undefined;
+                inline for (&four, 0..) |*entry, k| entry.* = @intCast(task.entryOf(at, elements.at[first + k]));
+                pointers[at][first..][0..4].* = inner.gathered(task.plane, &four);
+                pointers[n + at][first..][0..4].* = inner.gathered(before, &four);
+            }
         }
+        for (elements.at, 0..) |element, k| if (kept.moved[1][(task.first + element) / 64] >> @intCast((task.first + element) % 64) & 1 != 0) {
+            for (0..n) |at| pointers[n + at][k] = task.unknown(stage.limited, at)[element];
+        };
         for (0..record.field_count) |field| elements.take(pointers[2 * n + field], stage.field(task.offsets, @intCast(field)));
         const staged = &stage.staged[task.offsets.batch];
         const parts = run.partsOf(task.batch, staged, task.width, stage.lane_count);
@@ -393,7 +404,15 @@ const Task = struct {
             first = end;
         }
         if (task.closed()) |transistors| transistors.keep(reads == .blocks, elements.at, pointers[0..n], pointers[n..][0..n], pointers[outputs..]) else task.keep(reads, elements, made);
-        for (0..n) |at| elements.give(task.unknown(stage.limited, at), pointers[n + at]);
+        const stays = for (pointers[0..n], pointers[n..][0..n]) |iterate, point| {
+            if (!std.mem.eql(u8, std.mem.sliceAsBytes(iterate[0..elements.at.len]), std.mem.sliceAsBytes(point[0..elements.at.len]))) break false;
+        } else true;
+        if (!stays) {
+            for (0..n) |at| elements.give(task.unknown(stage.limited, at), pointers[n + at]);
+            for (elements.at) |element| _ = @atomicRmw(u64, &kept.moved[0][(task.first + element) / 64], .Or, @as(u64, 1) << @intCast((task.first + element) % 64), .monotonic);
+        }
+        // Not told, one closed over its inner nodes is closed again by the assembly (`inner.close`), at the iterate.
+        if (reads == .partials and task.shape.node_count > 0) for (0..n) |at| elements.give(task.unknown(stage.unknowns, at), pointers[at]);
         kernel.moved.mark(.{ .lanes = stage.moved_lanes, .elements = elements.at, .unknown_count = n }, @ptrCast(pointers.ptr), @ptrCast(pointers[n..].ptr), 0, elements.at.len);
     }
 
@@ -452,10 +471,10 @@ const Task = struct {
 };
 
 /// Linearizes every batch that replays at the unknowns `x`, their previous
-/// points in `stage.limited`: evaluates the elements the rule wakes and
+/// points in `kept.last` and, of those a limiter moved, in `stage.limited`: evaluates the elements the rule wakes and
 /// stages every element's currents and charges at the iterate along its own
-/// partials, or, told that a step reads the blocks, its row entries alone (`Stage.cells_behind`). `stage.limited` then holds each element's point, the limiter's
-/// of an evaluated one, else the iterate, and `stage.moved_lanes` the lanes a
+/// partials, or, told that a step reads the blocks, its row entries alone (`Stage.cells_behind`). `stage.limited` then holds the point of those
+/// it moved (`Kept.moved`), and `stage.moved_lanes` the lanes a
 /// limiter moved one in. Returns how many were evaluated. Allocates nothing.
 /// The staged bytes do not depend on the worker count, nor on `width`.
 /// Asserts that the rule is set.
@@ -467,8 +486,11 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
     const told = std.mem.eql(f64, stage.expected_weights, stage.expected_weights);
     const reforms = told and !std.mem.eql(f64, stage.expected_weights, stage.block_weights);
     const pass: Pass = .{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width, .told = told, .reforms = reforms };
+    std.mem.swap([]u64, &kept.moved[0], &kept.moved[1]);
+    @memset(kept.moved[0], 0);
     pool.run(@intCast(kept.blocks.len), &pass, Pass.look);
     pool.run(kept.collect(), &pass, Pass.evaluate);
+    exec.copy(pool, x, kept.last);
     stage.cells_behind = told;
     // Not told, the blocks of those evaluated are behind.
     if (told) @memcpy(stage.block_weights, stage.expected_weights) else @memset(stage.block_weights, std.math.nan(f64));
@@ -488,8 +510,8 @@ pub fn canReplay(batch: Batch) bool {
 }
 
 /// Moves the staged charges of every batch that replays to the point `step`
-/// away from the iterate its columns hold, a displacement of the unknowns
-/// laid out as `linearize`'s `x`, and the columns with them: each element's
+/// away from the iterate of the last `linearize`, a displacement of the unknowns
+/// laid out as `linearize`'s `x`: each element's
 /// charges read off its own line there, whose reference stays. Allocates nothing.
 pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void {
     const kept = &stage.kept.?;
