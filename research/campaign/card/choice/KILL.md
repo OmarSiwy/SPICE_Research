@@ -46,7 +46,7 @@ The owner: the program picks the card or the processor itself, by default, by th
 2. **The time told: holds.**
 3. **Nobody else pays: holds.** `LD_DEBUG=files` in place of `strace`: `libcuda` is opened by the run that goes to the card and by no other, with the card's rows or without.
 4. **The calibration:** 56 to 59 s with the card, 49 to 52 without: some 7 s for the 5 allowed.
-5. **Never a failure: holds.** The FinFET layout, picked for the card: with no card in view and with 7,347 of its 7,859 MB held by another program the processor ran it, with a warning, and its file is byte for byte that of `evaluate=cpu`.
+5. **Never a failure: holds.** The FinFET layout, picked for the card: with no card in view and with 7,347 of its 7,859 MB held by another program the processor ran it, with a warning, and its file is byte for byte that of `evaluate=cpu`. *In use:* beside two programs of another agent the card took `digital_pll_use` at ten times its length 24.4 s for 9.6, and the program still picked it; it now asks the driver's monitor first, names the other program as the reason, and the processor runs it, the same bytes again.
 6. **The accuracy** was not judged again: no kernel, table or rule of a step is touched here (`../fold/KILL.md` has it).
 7. **The size: 267 lines** of code net in `src/` and `tools/`, tests and comments aside.
 
