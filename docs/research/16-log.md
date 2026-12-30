@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| decided: ST15 beside two active patents | the owner, 29 December: yes; it chooses an order alone and the whole is solved as one | [chapter 14](14-references-and-patents.md) |
 | in, on `quick-start`: where a component is too large for the start, a gate's own current orders nothing | the paper's 4,000 FinFETs 251 iterations at rest to 2, the run 0.539, a sweep 0.052; 65 circuits as FinFETs 0.783 on the mean; 360 unseen circuits, none over 1.005; whatever is fed back through a gate keeps its bits | gate-leak, ST15; `research/quick-start/logs/unseen-4.tsv`, `hung-2.tsv` |
 | out: the same with a look at nodesets and at the point in place of the ban on loops | every state right, a FinFET memory 0.72 and amplifiers 0.52 on top, but 1.058 and 1.112 of an operating point on latches hung into logic, where 1.05 was asked | gate-leak; `named.patch`, `logs/hung-1-named-form.tsv` |
 | out: the same without asking for cells | 60 latches of an unseen FinFET circuit that main and ngspice 47 decide stood in the middle once its nodesets were taken out | gate-leak; `logs/cells-unseen-before.tsv` |
