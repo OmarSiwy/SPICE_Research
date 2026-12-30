@@ -129,7 +129,7 @@ The part before this one was judged on 58833a51; its tables stand as they were. 
 | Line of the price | Asked | Came | |
 |---|---|---|---|
 | 1, instructions | 1.04 | 1.001 to 1.002 at both sizes, equal and unlike, one thread and four | holds |
-| 1, peak | 1.03 | 1.000 to 1.007 | holds |
+| 1, peak | 1.03 | 1.000 to 1.005 | holds |
 | 1, clock | 1.04, alone, the copy within 1.01 | alone at the ninth try (`logs/clock.txt`): 0.94 to 1.02 on all eight; the copy within 1.01 on three of them, 0.97, 0.95 and 0.98, and 0.93 to 1.03 on the others | holds where the copy lets it be judged, no word against it elsewhere |
 | 2 | every warning as before | 2,173 decks, 701 warned of, no other word or byte; `hidden` 600 of 600; 236 decks with main's bytes and words at 1 and 4 threads | holds |
 | 3, seed 2915 | what grows is found as before | 586 answers; of 250 one way none grows by looking, of 336 with a way back 58; none differs | holds |
