@@ -1,0 +1,123 @@
+//! Reads a graphics card's prices off the card that is there: whole transients of three chains, each at two lengths, in; what a
+//! process, a run and a round cost on it (`forecast.Card`) out. The two lengths of a chain differ in rounds alone, so their
+//! difference prices a round; the three chains differ in transistors and in entries. A second or two, once a machine.
+//! Cites: `research/campaign/card/choice/KILL.md`; docs/DECISIONS.md CH1.
+//!
+//! Contents:
+//! - `pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, machine: *const plan.machine.Machine) !?forecast.Card`: null where no card runs them.
+//! - `pub fn solved(rows: [3]Row) [3]f64`, `pub const Row`: a price for nothing, a transistor and an entry, from three chains.
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const bench_cards = @import("bench_cards");
+const circuits = @import("circuits");
+const device = @import("device");
+const exec = @import("exec");
+const forecast = @import("forecast");
+const plan = @import("plan");
+const run = @import("run");
+const Circuit = @import("core").circuit.Circuit;
+
+/// What one chain took, and what it has of that which is paid for.
+pub const Row = struct { took: f64, transistors: f64, entries: f64 };
+
+/// Inverters and segments of wire between them: hardly anything, transistors, and wires.
+const chains = [3][2]u32{ .{ 60, 0 }, .{ 4000, 0 }, .{ 600, 20 } };
+/// The two ends of a chain's transients, in seconds.
+const ends = [2]f64{ 0.5e-9, 4e-9 };
+/// Timed runs of each, of which the quickest counts.
+const repeats = 2;
+/// The steps a card iterates together (`plan`'s own count for it).
+const window = 12;
+
+/// One transient in nanoseconds, its set-up as a preview takes it, and what of its circuit is priced: `bare` is a pass of its transistors on a thread of the host.
+const Taken = struct { seconds: f64, set_up: f64, rounds: u32, bare: f64, entries: f64 };
+
+/// Measures the first card there is against `machine`, whose rows price a transistor. Errors: `run.run`'s, and the pool's.
+pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, machine: *const plan.machine.Machine) !?forecast.Card {
+    const kind = std.meta.stringToEnum(device.Kind, bench_cards.bsim4_nch.model) orelse return null;
+    const opening: std.Io.Timestamp = .now(io, .awake);
+    const backend: exec.Backend = for ([_]exec.Backend{ .cuda, .hip }) |each| {
+        if (exec.capability(each).available()) break each;
+    } else return null;
+    const name = try exec.cardName(backend, arena) orelse return null;
+    const opened = since(io, opening);
+    var pool: exec.Pool = try .init(gpa, io, @min(4, exec.coresAllowed(io)));
+    defer pool.deinit(gpa);
+    var rounds: [3]Row = undefined;
+    var starts: [3]Row = undefined;
+    for (chains, &rounds, &starts) |shape, *round, *start| {
+        var circuit = try circuits.cmosChain(gpa, kind, .{ .stages = shape[0], .segments = shape[1], .pulse = true, .n = bench_cards.bsim4_nch.parameters, .p = bench_cards.bsim4_pch.parameters });
+        defer circuit.deinit();
+        const low = try circuits.cmosLow(gpa, .{ .stages = shape[0], .segments = shape[1], .pulse = true, .n = &.{}, .p = &.{} });
+        defer gpa.free(low);
+        var took: [2]Taken = undefined;
+        for (ends, &took) |end, *one| one.* = try timed(gpa, io, &pool, &circuit, low, end, backend, machine) orelse return null;
+        if (took[1].rounds <= took[0].rounds) return null;
+        const count: f64 = @floatFromInt(took[1].rounds - took[0].rounds);
+        const each = (took[1].seconds - took[0].seconds) / count;
+        round.* = .{ .took = each, .transistors = took[0].bare * window, .entries = took[0].entries * window };
+        start.* = .{ .took = took[0].seconds - took[0].set_up - each * @as(f64, @floatFromInt(took[0].rounds)), .transistors = 0, .entries = took[0].entries };
+    }
+    const least, const evaluation, const entry = solved(rounds);
+    const made = @max(0, (starts[2].took - starts[0].took) / (starts[2].entries - starts[0].entries));
+    return .{ .name = name, .backend = backend, .start = opened, .run = @max(0, starts[0].took - made * starts[0].entries), .made = made, .round_least = least, .entry = entry, .evaluation = evaluation };
+}
+
+/// The three prices under which each chain took what it took; none is below nothing. Asserts that the second and third are not in one
+/// line with the first.
+pub fn solved(rows: [3]Row) [3]f64 {
+    const a, const b = .{ less(rows[1], rows[0]), less(rows[2], rows[0]) };
+    const area = a.transistors * b.entries - a.entries * b.transistors;
+    std.debug.assert(area != 0);
+    const transistor = @max(0, (a.took * b.entries - a.entries * b.took) / area);
+    const entry = @max(0, (a.transistors * b.took - a.took * b.transistors) / area);
+    return .{ @max(0, rows[0].took - transistor * rows[0].transistors - entry * rows[0].entries), transistor, entry };
+}
+
+// ---- private ----
+
+/// The quickest of the runs of `circuit` from `low` to `end` on `backend`; null where the card does not finish one.
+fn timed(gpa: Allocator, io: std.Io, pool: *exec.Pool, circuit: *const Circuit, low: []const f64, end: f64, backend: exec.Backend, machine: *const plan.machine.Machine) !?Taken {
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const session: run.Session = .{
+        .circuit = circuit,
+        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+        .parameters = .{ .tran = &.{.{ .end = end, .print_step = 10e-12, .start = .{ .initial = low } }} },
+        .machine = machine,
+        .overrides = .{ .evaluate = backend, .linear = .held_factor },
+    };
+    const planning: std.Io.Timestamp = .now(io, .awake);
+    const planned = try run.preview(gpa, arena, io, session);
+    const set_up = since(io, planning);
+    if (planned.refusal != null) return null;
+    const features = &planned.rows[0].features;
+    var taken: Taken = .{ .seconds = std.math.inf(f64), .set_up = set_up, .rounds = 0, .bare = 1e3 * plan.cost.hostEvaluate(&machine.host, features, 1), .entries = forecast.Card.entriesOf(features) };
+    // The first of a process loads what the driver keeps.
+    for (0..repeats + 1) |repeat| {
+        const started: std.Io.Timestamp = .now(io, .awake);
+        const report = try run.run(gpa, arena, io, pool, null, session);
+        if (report.statuses[0] != .complete) return null;
+        if (repeat > 0) taken.seconds = @min(taken.seconds, since(io, started));
+        taken.rounds = report.steps[0].rounds;
+    }
+    return taken;
+}
+
+fn since(io: std.Io, started: std.Io.Timestamp) f64 {
+    return @floatFromInt(started.durationTo(.now(io, .awake)).nanoseconds);
+}
+
+fn less(a: Row, b: Row) Row {
+    return .{ .took = a.took - b.took, .transistors = a.transistors - b.transistors, .entries = a.entries - b.entries };
+}
+
+// ---- tests ----
+
+test solved {
+    // Oracle: hand arithmetic. 100 for nothing, 2 a transistor, 3 an entry.
+    const rows = [3]Row{ .{ .took = 100 + 2 * 10 + 3 * 30, .transistors = 10, .entries = 30 }, .{ .took = 100 + 2 * 1000 + 3 * 3000, .transistors = 1000, .entries = 3000 }, .{ .took = 100 + 2 * 100 + 3 * 5000, .transistors = 100, .entries = 5000 } };
+    for (solved(rows), [3]f64{ 100, 2, 3 }) |got, want| try std.testing.expectApproxEqRel(want, got, 1e-12);
+}

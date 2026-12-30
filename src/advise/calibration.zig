@@ -1,5 +1,5 @@
 //! A machine measured for forecasts: the planner's machine file, the stage
-//! rows of whole runs, and the hardware both were taken on, measured, saved
+//! rows of whole runs, a graphics card's prices, and the hardware they were taken on, measured, saved
 //! as one text and read back. Where the text is kept is the caller's: it
 //! gives a writer, and the text it stored. A calibration taken on other
 //! hardware is used as borrowed, never as this machine's.
@@ -20,6 +20,7 @@ const Allocator = std.mem.Allocator;
 const calibrate = @import("calibrate");
 const forecast = @import("forecast");
 const plan = @import("plan");
+const cards = @import("card.zig");
 const reference = @import("reference.zig");
 
 /// One machine, measured.
@@ -28,6 +29,8 @@ pub const Calibration = struct {
     hardware: calibrate.hardware.Hardware,
     machine: plan.machine.Machine,
     stages: forecast.Stages,
+    /// Of the card that is there; null for none, and then none is ever asked for.
+    card: ?forecast.Card = null,
 };
 
 /// Why `parse` refused.
@@ -39,12 +42,12 @@ pub const ParseError = error{
     InvalidMachine,
 };
 
-/// What a calibration times: the machine file's rows and the reference runs.
-pub const Sizes = struct { machine: calibrate.Options, reference: reference.Sizes };
+/// What a calibration times: the machine file's rows, the reference runs, and whether a card.
+pub const Sizes = struct { machine: calibrate.Options, reference: reference.Sizes, card: bool = false };
 
 /// The machine file up to 10,000 devices a pass, and the whole reference: what a user waits for.
 pub const everyday: Sizes = everyday: {
-    var sizes: Sizes = .{ .machine = calibrate.full, .reference = reference.full };
+    var sizes: Sizes = .{ .machine = calibrate.full, .reference = reference.full, .card = true };
     sizes.machine.host.instances = sizes.machine.host.instances[0..4];
     sizes.machine.host.repeats = 5;
     break :everyday sizes;
@@ -65,7 +68,9 @@ pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, sizes: Sizes) !Cali
     const stages = for (0..2) |_| {
         break reference.measure(gpa, arena, io, &machine, sizes.reference) catch |err| if (err == error.Disturbed) continue else return err;
     } else try reference.measure(gpa, arena, io, &machine, sizes.reference);
-    return .{ .hardware = hardware, .machine = machine, .stages = stages };
+    // A clock that was disturbed gives no price, and then no card is chosen.
+    const card = if (sizes.card) try cards.measure(gpa, arena, io, &machine) else null;
+    return .{ .hardware = hardware, .machine = machine, .stages = stages, .card = if (card != null and card.?.flawed()) null else card };
 }
 
 /// Writes `calibration` as the text `parse` reads.
@@ -86,5 +91,6 @@ pub fn parse(gpa: Allocator, arena: Allocator, source: [:0]const u8) ParseError!
     var diagnostics: std.zon.parse.Diagnostics = undefined;
     const calibration = try std.zon.parse.fromSlice(Calibration, .{ .gpa = gpa, .arena = arena, .source = source, .diagnostics = &diagnostics });
     if (plan.machine.flaw(&calibration.machine) != null or calibration.stages.flawed()) return error.InvalidMachine;
+    if (calibration.card) |card| if (card.flawed()) return error.InvalidMachine;
     return calibration;
 }

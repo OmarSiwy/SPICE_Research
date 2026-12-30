@@ -4,7 +4,7 @@
 //! operating points and measurements, and writes the plots to a file. docs/frontend/ teaches the language.
 //!
 //! Contents:
-//! - `Chosen.prepare(chosen: Chosen, session: *run.Session) void`: pins nothing in a session.
+//! - `Chosen.prepare(chosen: Chosen, session: *run.Session) void`: pins a card in a session where one was chosen, and nothing else.
 //! - `pub fn main(init: std.process.Init) !void`
 
 const std = @import("std");
@@ -17,7 +17,7 @@ const plan = @import("plan");
 const run = @import("run");
 
 const help =
-    \\circuit-spice <deck> [out=<file>] [format=<name>] [threads=<n>]
+    \\circuit-spice <deck> [out=<file>] [format=<name>] [threads=<n>] [evaluate=<where>]
     \\  runs the deck's analyses and prints its operating
     \\  points and measurements; every plot goes to <file>
     \\circuit-spice check <deck>
@@ -30,6 +30,11 @@ const help =
     \\threads: how many cores to use; the library chooses
     \\  where nothing is given, and says before a run told
     \\  to last over 2 s how long it will take.
+    \\evaluate: cpu, cuda or hip, as '.option evaluate=cpu'
+    \\  in the deck. Where neither says it, and circuit-core
+    \\  calibrate has measured a graphics card here, a long
+    \\  transient runs where it is told to end first; its
+    \\  last digits are that machine's.
     \\
     \\Ends with 0 when every analysis completed, 1 when one
     \\did not, 2 when the deck was refused; what was said
@@ -72,16 +77,21 @@ const Arguments = struct {
     out: ?[]const u8 = null,
     format: output.Format = .csv,
     threads: ?u32 = null,
+    evaluate: ?exec.Backend = null,
 };
 
 /// What `Deck.simulate` asks of its caller.
 const Chosen = struct {
     /// The most threads one run is given, where several go side by side.
     alone: u32,
+    /// Where its transients run, as asked or as chosen; and, for a card that nobody asked for, that the processor stands behind it.
+    evaluate: ?exec.Backend = null,
+    otherwise: ?plan.Overrides = null,
 
-    /// Nothing is pinned: how many of them a run wakes is the engine's own rule.
-    pub fn prepare(_: Chosen, session: *run.Session) void {
-        session.overrides = .{};
+    /// Nothing else is pinned: how many threads a run wakes is the engine's own rule.
+    pub fn prepare(chosen: Chosen, session: *run.Session) void {
+        session.overrides = .{ .evaluate = chosen.evaluate, .linear = if ((chosen.evaluate orelse .cpu) != .cpu) .held_factor else null };
+        session.otherwise = chosen.otherwise;
     }
 };
 
@@ -128,6 +138,8 @@ fn parse(words: []const [:0]const u8) ?Arguments {
         } else if (std.mem.cutPrefix(u8, word, "threads=")) |count| {
             arguments.threads = std.fmt.parseInt(u32, count, 10) catch return null;
             if (arguments.threads.? == 0 or arguments.threads.? > threads_max) return null;
+        } else if (std.mem.cutPrefix(u8, word, "evaluate=")) |where| {
+            arguments.evaluate = std.meta.stringToEnum(exec.Backend, where) orelse return null;
         } else if (arguments.deck.len == 0 and std.mem.findScalar(u8, word, '=') == null) {
             arguments.deck = word;
         } else return null;
@@ -140,22 +152,32 @@ fn nearerZero(data: []const f64, x: usize, y: usize) bool {
     return std.math.hypot(data[2 * x], data[2 * x + 1]) < std.math.hypot(data[2 * y], data[2 * y + 1]);
 }
 
+fn said(seconds: f64) advise.Duration {
+    return .{ .seconds = seconds };
+}
+
 fn plural(count: usize) []const u8 {
     return if (count == 1) "" else "s";
 }
 
 /// The seconds of all `passes`, which are of so many `groups`: as many at once as there are cores, each as on one thread where the
 /// forecast has that. Where the first `leads`, a Monte Carlo's or a search's, and where it is all there is, it goes alone, as `pick` has
-/// it. Every pass but the first builds its circuit first, which took `building` just now and is in no forecast.
-fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, passes: usize, groups: u32, leads: bool, building: f64) @FieldType(advise.Option, "seconds") {
+/// it. Every pass but the first builds its circuit first, which took `building` just now and is in no forecast. A card runs one after
+/// another, and its driver starts once, which takes `start`.
+fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, passes: usize, groups: u32, leads: bool, building: f64, start: f64) @FieldType(advise.Option, "seconds") {
+    var all = pick.seconds;
+    if (pick.onCard()) {
+        const count: f64 = @floatFromInt(passes);
+        inline for (.{ "low", "middle", "high" }) |field| @field(all, field) = count * @field(all, field) + (count - 1) * (building - start);
+        return all;
+    }
     const single = for (advice.options) |*option| {
-        if (option.threads == 1 and option.unpriced().count() == 0) break option;
+        if (option.threads == 1 and !option.onCard() and option.unpriced().count() == 0) break option;
     } else pick;
     const each: f64 = @floatFromInt(passes / groups);
     const first = if (leads or groups == 1) pick else single;
     const beside = if (leads or groups == 1) groups - 1 else groups;
     const rounds: f64 = @floatFromInt((std.math.divCeil(u32, beside, exec.coresAllowed(io)) catch unreachable) - @intFromBool(beside == groups));
-    var all = pick.seconds;
     inline for (.{ "low", "middle", "high" }) |field| @field(all, field) = each * (@field(first.seconds, field) + building + rounds * (@field(single.seconds, field) + building)) - building;
     return all;
 }
@@ -185,6 +207,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     const groups = if (deck.searches()) @max(2, exec.coresAllowed(io)) else frontend.groupsIn(passes);
     var alone = arguments.threads orelse 1;
     var threads = alone;
+    var chosen: Chosen = .{ .alone = alone, .evaluate = arguments.evaluate };
     // The prices the runs are planned by: this machine's own where they were read.
     var calibration = advise.borrowed;
     {
@@ -198,6 +221,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
             job.deinit();
             deck.ahead = null;
         };
+        if (chosen.evaluate == null) chosen.evaluate = job.session.overrides.evaluate;
         const circuit = &job.built.circuit;
         var elements: usize = circuit.resistors.siemens.len + circuit.voltage_sources.volts.len + circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len;
         for (circuit.batches) |batch| elements += batch.instance_count;
@@ -229,12 +253,25 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                     known.hardware = try advise.hardwareNow(gpa, arena, io);
                 }
                 const advice = try advise.ask(gpa, arena, io, job.session, known);
-                if (advice.pick()) |pick| if (pick.unpriced().count() == 0) {
-                    const seconds = waited(&advice, pick, io, passes.len, groups, deck.searches() or passes[0].draw != null, building);
-                    // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told.
-                    if (seconds.middle > told_from) try writer.print("between {f} and {f} on {d} thread{s}{s}\n", .{ advise.Duration{ .seconds = seconds.low }, advise.Duration{ .seconds = seconds.high }, pick.threads, plural(pick.threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
+                const leads = deck.searches() or passes[0].draw != null;
+                if (advice.best(false)) |pick| {
+                    const seconds = waited(&advice, pick, io, passes.len, groups, leads, building, 0);
+                    const beside = if (advice.best(true)) |card| waited(&advice, card, io, passes.len, groups, leads, building, calibration.card.?.start * 1e-9) else null;
+                    // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told of what runs.
+                    if (chosen.evaluate == null and beside != null and beside.?.middle < advise.card_under * seconds.middle) {
+                        chosen.evaluate, chosen.otherwise = .{ calibration.card.?.backend, .{} };
+                        try writer.print("on the {s}, {f} to {f}; {d} thread{s}: about {f}\n", .{ calibration.card.?.name, said(beside.?.low), said(beside.?.high), pick.threads, plural(pick.threads), said(seconds.middle) });
+                    } else if (seconds.middle > told_from) {
+                        try writer.print("between {f} and {f} on {d} thread{s}{s}", .{ said(seconds.low), said(seconds.high), pick.threads, plural(pick.threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
+                        if (beside) |card| try writer.print("; the {s}: about {f}", .{ calibration.card.?.name, said(card.middle) });
+                        if (advice.off_card) |why| {
+                            try writer.print("; not on the {s}: ", .{calibration.card.?.name});
+                            try advise.printRefusal(why, writer);
+                        }
+                        try writer.writeByte('\n');
+                    }
                     try writer.flush();
-                };
+                }
             }
         }
         for (job.session.parameters.pz) |asked| if (asked.nearest == null) {
@@ -249,7 +286,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
     }
     var pool: exec.Pool = try .init(gpa, io, threads);
     defer pool.deinit(gpa);
-    const answers = try deck.simulate(&memory, arena, io, &pool, notes, &calibration.machine, Chosen{ .alone = alone });
+    chosen.alone = alone;
+    const answers = try deck.simulate(&memory, arena, io, &pool, notes, &calibration.machine, chosen);
     if (answers.folded) |sizes| try writer.print("folded: {d} elements with equal parts run as {d}, and told for each ('.option fold=0' runs them all)\n", .{ sizes.whole, sizes.small });
     if (arguments.out) |path| try answers.write(gpa, io, .{ .format = arguments.format, .path = path });
     var status: u8 = 0;

@@ -17,6 +17,7 @@ const forecast = @import("forecast");
 const plan = @import("plan");
 const probe = @import("probe");
 const run = @import("run");
+const sched = @import("sched");
 
 /// The machine of these tests: two cores, a card, and a stage row for each analysis.
 const hardware: advise.Hardware = .{ .cpu = "fixture", .cores = 2 };
@@ -256,6 +257,38 @@ test "a card is no way to run unless pinned, and a pin a card cannot take is ref
     defer ledger.deinit(gpa);
     const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, session);
     try testing.expectEqual(refusal, report.refusals[0].?);
+}
+
+test "a card is taken where it is told to be a fifth quicker, and the host runs what no card takes" {
+    // Oracle: DECISIONS CH1. A card at no price is picked and one at a year a round is not, with nobody asking for either; the one that is not there
+    // gives way to the host, whose bytes are then those of a run that never heard of a card. No computer here has an AMD card.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 40, .pulse = true, .n = bench_cards.bsim4_nch.parameters, .p = bench_cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    var calibration = try calibrationOf(arena.allocator(), &circuit);
+    var session = transient(&circuit, &calibration.machine);
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const want = try run.run(gpa, arena.allocator(), testing.io, &pool, null, session);
+    for ([_]f64{ 0, 3e16 }) |price| {
+        calibration.card = .{ .name = "fixture", .backend = .hip, .start = 0, .run = 0, .made = 0, .round_least = price, .entry = 0, .evaluation = 0 };
+        const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
+        try testing.expect(answer.best(true) != null and answer.best(false) != null);
+        try testing.expectEqual(price == 0, answer.pick().?.onCard());
+        if (price != 0) continue;
+        session.otherwise = session.overrides;
+        session.overrides = answer.pick().?.pins;
+    }
+    if (exec.capability(.hip).available()) return error.SkipZigTest;
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, null, session);
+    try testing.expectEqual(plan.Field.evaluate, report.gave_way.?.pin.field);
+    try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.results[0].data), std.mem.sliceAsBytes(report.results[0].data));
+    // Asked for by name it is refused.
+    session.otherwise = null;
+    try testing.expect((try run.run(gpa, arena.allocator(), testing.io, &pool, null, session)).refusals[0].? == .pin);
 }
 
 test "a pin the session cannot have is the answer's refusal, not a time" {

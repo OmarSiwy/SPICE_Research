@@ -21,6 +21,7 @@ const run = @import("run");
 const groups_module = @import("groups.zig");
 const periodic = @import("periodic.zig");
 const hidden = @import("place.zig").hidden;
+const refused = @import("refused.zig");
 const settle = @import("settle.zig");
 const starts = @import("starts.zig");
 const Answers = @import("answers.zig").Answers;
@@ -346,9 +347,10 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     if (job.pass.step == 0) try saySilent(deck, notes, job, try run.omittedNoise(passing.allocator(), job.session));
     const session = if (setting.nominal) |nominal| nominal.placed(job, setting.leads) else job.session;
     const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, session);
-    try sayHeld(deck, notes, job, &report);
-    try saySteps(deck, notes, job, &report);
-    try sayDelay(deck, notes, job, &report);
+    if (report.gave_way) |why| try refused.sayCard(deck, notes, job, why);
+    try refused.sayHeld(deck, notes, job, &report);
+    try refused.saySteps(deck, notes, job, &report);
+    try refused.sayDelay(deck, notes, job, &report);
     try answers.add(job, &report);
     const looped = try sayLoop(deck, notes, job, &report);
     try sayRough(deck, notes, job, &report, looped);
@@ -379,43 +381,6 @@ fn saySilent(deck: *const Deck, notes: *Notes, job: *const Job, silent: []const 
         }
         try notes.warn(&deck.outline.files, .ignored, deck.outline.controls.items[asked.control].card, "this noise has no part of{s}, where a model's card gives any: the true noise is larger", .{named.items});
     }
-}
-
-/// Refuses the deck where its `.ic` has a node at volts that it cannot have.
-fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void {
-    for (report.refusals) |refusal| if (refusal) |why| if (why == .held) {
-        const card = for (deck.outline.controls.items) |control| {
-            if (control.kind == .initial) break control.card;
-        } else unreachable; // nothing else asks for a node to be held
-        const name = job.built.circuit.nodeName(.from(why.held.node.index()));
-        if (std.math.isNan(why.held.stands)) return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a controlled source gives it its volts: leave it out, or start with 'uic'", .{ name, why.held.asked });
-        return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a source, or a node of the .ic behind a coil or a line, has it at {d:.4} V when the transient starts", .{ name, why.held.asked, why.held.stands });
-    };
-}
-
-/// Names the deck's lines on the card of an analysis that cannot have any.
-fn sayDelay(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
-    for (report.refusals, job.asks) |refusal, asked| if (refusal) |why| if (why == .delay) {
-        const lines = job.built.names.devices[why.delay.index()];
-        const arena = notes.arena.allocator();
-        var named: std.ArrayList(u8) = .empty;
-        for (lines[0..@min(lines.len, 8)]) |name| try named.print(arena, " {s}", .{name});
-        if (lines.len > 8) try named.print(arena, " and {d} more", .{lines.len - 8});
-        try notes.warn(&deck.outline.files, .unsupported, deck.outline.controls.items[asked.control].card, "this analysis has no way to say a delay, and the deck has lines:{s}", .{named.items});
-    };
-}
-
-/// Refuses the deck where a transient's steps cannot be numbers beside its end: by the line whose delay asks for them, else by its card.
-fn saySteps(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void {
-    for (report.refusals, job.asks) |refusal, asked| if (refusal) |why| if (why == .steps) {
-        const card = deck.outline.controls.items[asked.control].card;
-        const steps = why.steps;
-        if (steps.line) |line| {
-            const name = std.mem.trimStart(u8, job.built.names.devices[line[0]][line[1]], &.{hidden});
-            return notes.refuse(&deck.outline.files, .value, card, "{s} has a delay of {e} s, and a run takes steps of half the shortest: added to {e} s, where this one ends, they are no numbers", .{ name, 2 * steps.longest, steps.end });
-        }
-        return notes.refuse(&deck.outline.files, .value, card, "steps of {e} s at the longest cannot be taken to {e} s: added to it they change nothing, or the shortest that goes with them is no number", .{ steps.longest, steps.end });
-    };
 }
 
 /// Names a coil that has no current of its own at rest, where an analysis of `job` failed: the likely reason, and one a

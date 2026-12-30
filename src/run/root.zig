@@ -71,6 +71,7 @@ const Circuit = core.circuit.Circuit;
 pub const Sizes = @import("folded.zig").Sizes;
 pub const Evaluations = @import("evaluations.zig").Evaluations;
 pub const writeCurrent = @import("names.zig").writeCurrent;
+pub const omittedNoise = @import("request.zig").omittedNoise;
 pub const Memory = @import("memory.zig").Memory;
 pub const Kept = @import("kept.zig").Kept;
 pub const Beside = @import("kept.zig").Beside;
@@ -93,6 +94,9 @@ pub const Session = struct {
     accuracy: core.Accuracy = .{},
     machine: *const plan.machine.Machine,
     overrides: plan.Overrides = .{},
+    /// Where a card is among `overrides` by a program's choice and no user's: the pins of the run that takes this one's place when none is to be
+    /// had (`Report.gave_way`). Null where a card that does not run it is a refusal.
+    otherwise: ?plan.Overrides = null,
     /// Where the results are written, in query order; a null path writes none.
     destination: output.Selection = .{},
     /// The title of every plot written.
@@ -155,6 +159,8 @@ pub const Report = struct {
     plans: []?plan.Plan,
     /// Why each query's batch did not run, or that of what it waited for and was cancelled with; or null.
     refusals: []?Refusal,
+    /// Why the card that `Session.otherwise` stood behind did not run it; null where one did, or none was asked.
+    gave_way: ?Refusal = null,
     /// Per query that was cancelled the one it waited for that failed, which may be none of the session's; null for every other.
     waited: []?Unmet,
     /// The noise sources of the devices that each noise query leaves out:
@@ -409,7 +415,9 @@ const Spine = struct {
                 if (Refusal.ofPath(spine.gpa, spine.session.circuit, .{ .strays = strays, .sweeps = @hasDecl(A, "sweeps"), .drops_positions = @hasDecl(A, "drops_positions"), .delays = strays or std.mem.eql(u8, A.name, "pz") or std.mem.eql(u8, A.name, "tnoise") }) catch return .out_of_memory) |why| return why;
                 // Ifs up: a card where none opens, or a linear solver without the codes the
                 // analysis needs, is refused; then the plan picks the linear solver.
-                if (placed.where.evaluate != .cpu and !exec.capability(placed.where.evaluate).available()) return .{ .pin = .{ .field = .evaluate, .cause = error.PinUnavailable } };
+                // Its driver takes a fifth of a second to open, which a price alone is not worth.
+                const prices = spine.planning != null and spine.session.otherwise != null;
+                if (placed.where.evaluate != .cpu and !prices and !exec.capability(placed.where.evaluate).available()) return .{ .pin = .{ .field = .evaluate, .cause = error.PinUnavailable } };
                 if (placed.what.linear == .dense_lu and unmet(A, dense_lu.provides)) return .{ .not_built = .linear };
                 if (placed.what.linear == .torn_krylov and unmet(A, torn_krylov.provides)) return .{ .not_built = .linear };
                 if (placed.what.linear == .held_factor and unmet(A, solver.linear.held.provides)) return .{ .not_built = .linear };
@@ -508,21 +516,6 @@ const Spine = struct {
     }
 };
 
-/// Per query of `session`, the noise sources of its circuit's devices that it
-/// leaves out: none for an analysis that reads no noise. `run` reports them,
-/// and a front end can ask before it runs. Lives in `arena`.
-pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission {
-    const lists = try arena.alloc([]const device.Omission, session.queries.len);
-    for (lists, session.queries) |*list, query| list.* = switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
-        // What an analysis that reads noise carries, it declares.
-        inline else => |tag| if (comptime analyses.Module(tag).requires.contains(.noise_definitions))
-            try device.omittedNoise(arena, session.circuit, analyses.Module(tag).carried_noise)
-        else
-            &.{},
-    };
-    return lists;
-}
-
 /// The analysis tag of the analysis file named `name`, for `core.Query.analysis`.
 pub fn tagOf(comptime name: []const u8) u16 {
     return @backingInt(@field(analyses.Tag, name));
@@ -546,7 +539,10 @@ pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledge
     const ran = try runSession(gpa, arena, io, pool, ledger, session, null);
     const bytes = @as(u64, session.queries.len) * session.circuit.unknown_count * @sizeOf(f64);
     probe.end(ran.published, io, ledger, 0, .from(0), .output, bytes);
-    return ran.report;
+    const why = Refusal.ofCard(ran.report.refusals) orelse return ran.report;
+    var report = try run(gpa, arena, io, pool, ledger, Kept.instead(session) orelse return ran.report);
+    report.gave_way = why;
+    return report;
 }
 
 /// Plans every query of `session` as `run` would and solves none: the same

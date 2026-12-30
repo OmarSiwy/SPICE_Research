@@ -13,11 +13,14 @@
 //!     - `pub fn text(standing: Standing) []const u8`
 //! - `pub const Told = struct`: one query of an option.
 //! - `pub const Option = struct`: one way to run the session.
+//!     - `pub fn onCard(option: *const Option) bool`
 //!     - `pub fn basis(option: *const Option) Basis`
 //!     - `pub fn unpriced(option: *const Option) forecast.RegionSet`
 //! - `pub const Answer = struct`: every way, and what a run will need.
 //!     - `pub fn pick(answer: *const Answer) ?*const Option`
+//!     - `pub fn best(answer: *const Answer, on_card: bool) ?*const Option`
 //!     - `pub fn runnerUp(answer: *const Answer) ?*const Option`
+//! - `pub const card_under`: how much quicker a card must be told to be taken.
 //! - `pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, known: Known) run.Error!Answer`
 //! - `pub fn record(answer: *const Answer, option: *const Option, session: run.Session, known: Known, report: *const run.Report, ledger: *const probe.Ledger, seconds: f64) ?forecast.history.Record`
 
@@ -96,6 +99,11 @@ pub const Option = struct {
     /// takes where it left it open. Shown, never chosen here. Null without a transient.
     published: ?Published,
 
+    /// Whether a graphics card runs it.
+    pub fn onCard(option: *const Option) bool {
+        return option.pins.evaluate != null and option.pins.evaluate != .cpu;
+    }
+
     /// What the time rests on: the weakest basis among the queries that make
     /// up all but a twentieth of it. The set-up is left out: it was timed just now.
     pub fn basis(option: *const Option) Basis {
@@ -134,6 +142,8 @@ pub const Answer = struct {
     uncovered: bool,
     /// The noise sources of the devices that the session's noise queries leave out.
     omitted_noise: []const device.Omission,
+    /// Why the card this machine has cannot run it; null where it can, or none was asked.
+    off_card: ?run.Refusal = null,
 
     /// The option to run: the quickest that runs. Null after a refusal.
     pub fn pick(answer: *const Answer) ?*const Option {
@@ -141,11 +151,21 @@ pub const Answer = struct {
         return &answer.options[0];
     }
 
+    /// The quickest that runs and has a price, on the card or off it; null for none.
+    pub fn best(answer: *const Answer, on_card: bool) ?*const Option {
+        return for (answer.options) |*option| {
+            if (option.standing == .runs and option.onCard() == on_card and option.unpriced().count() == 0) break option;
+        } else null;
+    }
+
     /// The next best option, runnable or not. Null when there is one way only.
     pub fn runnerUp(answer: *const Answer) ?*const Option {
         return if (answer.options.len > 1) &answer.options[1] else null;
     }
 };
+
+/// A card is taken where its time is under this share of the host's: its bits are not the host's, and its price is the coarser.
+pub const card_under = 0.8;
 
 /// What every option of one session shares.
 const Situation = struct {
@@ -214,6 +234,7 @@ const Situation = struct {
                 .rows_here = here,
                 .habits = habits,
                 .pace = forecast.history.pace(known.log, kind, known.hardware.hash(), habits),
+                .card = if (here) known.calibration.card else null,
             });
             seconds = seconds.plus(told.forecast.?.seconds);
         }
@@ -266,6 +287,17 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
         pins.window = plan.windowWidth(cores);
         if (try situation.option(arena, pins, cores)) |made| try options.append(arena, made);
         break;
+    };
+    // Its matrix may be one that the host factors: the features behind a held factor are another preview's.
+    if (known.calibration.card) |card| if (known.measuredHere() and situation.moves() and std.meta.eql(session.overrides, plan.Overrides{ .steady = session.overrides.steady })) {
+        asked.overrides.evaluate, asked.overrides.linear, asked.otherwise = .{ card.backend, .held_factor, session.overrides };
+        const planned = try run.preview(gpa, arena, io, asked);
+        answer.off_card = planned.refusal;
+        if (planned.refusal == null) {
+            var beside = situation;
+            beside.preview, beside.session = .{ &planned, asked };
+            if (try beside.option(arena, asked.overrides, cores)) |made| try options.append(arena, made);
+        }
     };
     std.mem.sort(Option, options.items, {}, better);
     answer.options = options.items;
@@ -329,11 +361,12 @@ pub fn record(answer: *const Answer, option: *const Option, session: run.Session
 /// Options that run before those that do not, then the quicker by its middle.
 fn better(_: void, a: Option, b: Option) bool {
     if (a.standing != b.standing) return @backingInt(a.standing) < @backingInt(b.standing);
-    return a.seconds.middle * priceOfThreads(a) < b.seconds.middle * priceOfThreads(b);
+    return a.seconds.middle * priceOf(a) < b.seconds.middle * priceOf(b);
 }
 
-/// A second thread must earn its core: more than one costs a twentieth.
-fn priceOfThreads(option: Option) f64 {
+/// A second thread must earn its core: more than one costs a twentieth; and a card its other bits.
+fn priceOf(option: Option) f64 {
+    if (option.onCard()) return 1 / @as(f64, card_under);
     return if (option.threads > 1) 1.05 else 1;
 }
 

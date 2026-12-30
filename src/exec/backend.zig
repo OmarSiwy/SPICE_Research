@@ -9,7 +9,7 @@
 //! - `pub const Capability = struct`: what one backend offers on this machine.
 //!     - `pub fn available(capability: Capability) bool`
 //! - `pub fn capability(backend: Backend) Capability`
-//!     - `pub fn name(description: *const Description) []const u8`
+//! - `pub fn cardName(backend: Backend, arena: std.mem.Allocator) std.mem.Allocator.Error!?[]const u8`: what a card's driver calls the first one.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -46,6 +46,21 @@ pub fn capability(backend: Backend) Capability {
     };
     if (backend == .cpu) assert(device_count == 1);
     return .{ .device_count = device_count };
+}
+
+/// The name of the first device of `backend`, in `arena`; null where none opens. It opens the device, which takes a tenth of a second or more.
+pub fn cardName(backend: Backend, arena: std.mem.Allocator) std.mem.Allocator.Error!?[]const u8 {
+    switch (backend) {
+        .cpu => return null,
+        inline else => |card| {
+            var context = @field(g.runtime, @tagName(card)).Context.init(0) catch return null;
+            defer context.deinit();
+            const info = context.info() catch return null;
+            var name: []const u8 = info.name();
+            for ([_][]const u8{ "NVIDIA ", "GeForce " }) |maker| name = std.mem.cutPrefix(u8, name, maker) orelse name;
+            return try arena.dupe(u8, name);
+        },
+    }
 }
 
 // ---- tests ----
