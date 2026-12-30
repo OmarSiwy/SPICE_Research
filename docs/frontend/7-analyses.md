@@ -377,7 +377,7 @@ It needs to know your card: run `circuit-core calibrate` once. Without that, on 
 - **The last digits are other ones.** The card solves twelve time steps at once and the processor one, so the two agree within `reltol` and not to the last bit. Each gives the same file every time. To compare files between computers, write `.option evaluate=cpu` in the deck, or `evaluate=cpu` after the command.
 - `.option evaluate=cuda` asks for the card whatever it costs. Where the card cannot run the deck, that is an error with its reason; where the program had picked the card itself, the processor takes over and a warning says why, for instance that the card's memory is full.
 - A card runs transients of BSIM4 and BSIM-CMG transistors with wires, capacitors and sources from a node to ground, and nothing beside them: no diodes or other models, no coils, controlled voltage sources, sources between two nodes, lines, switches or digital parts, no `method=gear`.
-- A deck with `.step`, `.mc` or anything else that makes several runs stays on the processor unless you ask for the card.
+- A deck with `.step`, `.mc` or anything else that makes several runs stays on the processor unless you ask for the card. Then up to eight runs share it, as many as its memory holds and `threads=` allows; each gives the file it gives alone.
 - On a gaming card the processor usually wins. Such cards are slow in double precision; long transients of layouts are where they come out ahead.
 - `threads=` asks for the processor too.
 

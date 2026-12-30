@@ -15,7 +15,8 @@ const frontend = @import("frontend");
 const output = @import("output");
 const probe = @import("probe");
 const run = @import("run");
-const machine = @import("asked.zig").machine;
+const asked = @import("asked.zig");
+const machine = asked.machine;
 
 /// Two stages of transistors with sizes, a resistor and a capacitor that go by `p` and `q`, and the cards that ask.
 const amplifier = "amplifier\n.model n nmos level=54 version=4.8 toxe=4n vth0=0.45 rdsw=150\n.model p pmos level=54 version=4.8 toxe=4n vth0=-0.45 rdsw=300\n" ++
@@ -424,5 +425,28 @@ test "a sweep that takes a pass a point is whole and in order, and measured whol
         try testing.expectApproxEqAbs(127, measured[0], 1e-2);
         if (first) |one| for (one.results, told.results) |a, c| try testing.expectEqualSlices(u64, @ptrCast(a.data), @ptrCast(c.data));
         first = first orelse told;
+    }
+}
+
+test "runs of a deck side by side on a card have the bytes that each has one at a time" {
+    // Oracle: the same deck on one worker, whose runs follow one another. On five the first goes alone, for only a run says what it takes of the card's memory,
+    // and the four behind it at once.
+    if (!exec.capability(.cuda).available()) return;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var text: std.ArrayList(u8) = .empty;
+    try text.appendSlice(arena.allocator(), "card\n.option evaluate=cuda\n.model n nmos level=54 toxe=2.2n vth0=0.32 k1=0.35 u0=0.028\n.model p pmos level=54 toxe=2.3n vth0=-0.33 k1=0.36 u0=0.0095\n" ++
+        ".param load=1f\nvdd v 0 1.2\nvin o0 0 pulse(0 1.2 0.1n 0.05n 0.05n 0.4n 1n)\n");
+    for (1..21) |stage| try text.print(arena.allocator(), "mn{0d} o{0d} o{1d} 0 0 n w=1u l=0.1u ad=1e-13 as=1e-13 pd=1.3u ps=1.3u\nmp{0d} o{0d} o{1d} v v p w=2u l=0.1u ad=2e-13 as=2e-13 pd=2.1u ps=2.1u\nc{0d} o{0d} 0 {{load*{0d}}}\n", .{ stage, stage - 1 });
+    try text.appendSlice(arena.allocator(), ".step param load list 1f 2f 3f 4f 5f\n.tran 0.01n 1n\n");
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const want = try asked.answerBy(arena.allocator(), &notes, 1, text.items);
+    const got = try asked.answerBy(arena.allocator(), &notes, 5, text.items);
+    try testing.expectEqual(5, want.results.len);
+    for (want.results, got.results, want.statuses, got.statuses) |one, beside, ended, status| {
+        try testing.expectEqual(.complete, ended);
+        try testing.expectEqual(ended, status);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(one.data), std.mem.sliceAsBytes(beside.data));
     }
 }
