@@ -26,6 +26,7 @@
 //!     - `pub fn init(comptime T: type, gpa: Allocator, pass: Pass(T)) Allocator.Error!?Graph`
 //!     - `pub fn deinit(graph: *Graph, gpa: Allocator) void`
 //!     - `pub fn boundaryOf(graph: Graph, block: u32) []const u32`
+//! - `pub const Name = struct`: a node that the deck gives volts for.
 //! - `pub const block_max`: the largest component the pass solves.
 //! - `pub const none`: a row, slot, position or component that names nothing.
 //! - `pub fn Pass(comptime T: type) type`: what the pass reads and writes.
@@ -81,6 +82,8 @@ pub const Graph = struct {
     /// Per block, its class, dense from zero.
     classes: []u32,
     class_count: u32,
+    /// Per unknown, whether the start holds it at its nodeset; empty where it holds none, as in every order that needed no name (`ties.zig`).
+    named: []bool,
 
     /// The graph of `pass`'s circuit as built: `pass` is one lane with no
     /// instance field of its own, and its source values are not read. Evaluates every
@@ -134,13 +137,29 @@ pub const Graph = struct {
             },
         };
         errdefer waves.deinit(gpa);
-        if (waves.largest > block_max) try ties.untie(gpa, pass, &waves, dc, live);
+        var named: []bool = &.{};
+        errdefer gpa.free(named);
+        if (waves.largest > block_max) {
+            if (pass.names.len > 0) {
+                named = try gpa.alloc(bool, n);
+                @memset(named, false);
+                for (pass.names) |name| named[name.row] = true;
+            }
+            const before = waves.largest;
+            try ties.untie(gpa, pass, &waves, dc, live, named);
+            if (waves.largest == before) {
+                gpa.free(named);
+                named = &.{};
+            }
+        }
         if (waves.largest > block_max and 2 * @as(usize, waves.largest) > n) {
             waves.deinit(gpa);
             supplies.deinit(gpa);
+            gpa.free(named);
             return null;
         }
         var graph: Graph = undefined;
+        graph.named = named;
         graph.waves = waves;
         graph.supplies = supplies;
         graph.torn = 0;
@@ -170,6 +189,7 @@ pub const Graph = struct {
         gpa.free(graph.boundary_starts);
         gpa.free(graph.boundary);
         gpa.free(graph.classes);
+        gpa.free(graph.named);
         graph.* = undefined;
     }
 
@@ -254,7 +274,7 @@ pub const Graph = struct {
         for (pulled_slots, 0..) |slot, segment| graph.pulled[slot] = @intCast(segment);
     }
 
-    /// Every solved block's boundary and class. A source's row is of no
+    /// Every solved block's boundary and class. A source's row, and one the start holds, is of no
     /// class but its own, since its constant is the lane's, not the circuit's.
     fn classify(graph: *Graph, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, conductance_step: []const f64, offset: []const f64) Allocator.Error!void {
         const block_count = graph.solved.len;
@@ -285,7 +305,8 @@ pub const Graph = struct {
             for (unknowns, 1..) |unknown, name| names[unknown] = @intCast(name);
             var hash: std.hash.Wyhash = .init(unknowns.len);
             for (graph.waves.rowsOf(block)) |row| {
-                const constant: u64 = if (row >= branches[0] and row < branches[1]) row else @bitCast(offset[row]);
+                const own = row >= branches[0] and row < branches[1] or graph.named.len > 0 and graph.named[row];
+                const constant: u64 = if (own) row else @bitCast(offset[row]);
                 hash.update(std.mem.asBytes(&[2]u64{ row_mark, constant }));
                 for (graph.touching[graph.row_starts[row]..graph.row_starts[row + 1]]) |key| {
                     const batch: u32 = @intCast(key >> 32);
@@ -313,6 +334,9 @@ pub const Graph = struct {
     }
 };
 
+/// A node that the deck gives volts for: by a nodeset, which gives way to what drives the node, or to the end of the climb.
+pub const Name = struct { row: u32, volts: f64, gives_way: bool };
+
 /// What `classify` hashes before each row: no batch index looks like it.
 const row_mark: u64 = std.math.maxInt(u64);
 
@@ -332,6 +356,8 @@ pub fn Pass(comptime T: type) type {
         stage: *assembly.Stage,
         planes: *T.Planes,
         volts: []const f64,
+        /// The nodes that the deck gives volts for, of a batch of one lane; none of any other.
+        names: []const Name = &.{},
         x: []f64,
         /// Per lane, whether it holds an instance field apart from the
         /// circuit's, so that the graph's classes do not speak for it.

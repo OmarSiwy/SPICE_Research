@@ -361,10 +361,8 @@ test "a chain of stages driven from a rail tears at the source and makes one wav
     const gpa = testing.allocator;
     const entries = [_][2]u32{
         .{ 0, 0 }, .{ 0, 1 }, .{ 0, 2 }, .{ 0, 3 }, .{ 0, 4 },
-        .{ 1, 0 }, .{ 1, 1 },
-        .{ 2, 0 }, .{ 2, 1 }, .{ 2, 2 },
-        .{ 3, 0 }, .{ 3, 2 }, .{ 3, 3 },
-        .{ 4, 0 },
+        .{ 1, 0 }, .{ 1, 1 }, .{ 2, 0 }, .{ 2, 1 }, .{ 2, 2 },
+        .{ 3, 0 }, .{ 3, 2 }, .{ 3, 3 }, .{ 4, 0 },
     };
     const built = comptime patternOf(5, &entries);
     const pattern: Pattern = .{ .column_starts = &built.starts, .row_of = &built.rows };
@@ -390,7 +388,8 @@ test "a cycle is one block, parallel blocks share a wave, and a DC-free slot cut
     const gpa = testing.allocator;
     const entries = [_][2]u32{
         .{ 0, 0 }, .{ 1, 0 },
-        .{ 0, 1 }, .{ 1, 1 }, .{ 2, 1 }, .{ 3, 1 },
+        .{ 0, 1 }, .{ 1, 1 },
+        .{ 2, 1 }, .{ 3, 1 },
         .{ 2, 2 }, .{ 3, 2 },
         .{ 3, 3 },
     };

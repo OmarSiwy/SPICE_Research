@@ -41,7 +41,7 @@ If no operating point is found, tell the solver where you expect one:
 
 A nodeset only starts the search there. It cannot change the answer of a circuit that has one, but it chooses between the two of a latch.
 
-A latch has a third answer, halfway between its states, where any push makes it fall. ngspice gives it without a word; here a warning counts such cells and names a node of one, and a `.nodeset` or `.ic` chooses. A `.nodeset` counts however the point was found (ngspice forgets it once it has to step `gmin`); where the circuit does not keep it a warning names the node, and an `.ic` holds a node until a transient begins. A latch built of ideal sources by formula is not seen.
+A latch has a third answer, halfway between its states, where any push makes it fall. ngspice gives it without a word; here a warning counts such cells and names a node of one, and a `.nodeset` or `.ic` chooses. A `.nodeset` counts however the point was found (ngspice forgets it once it has to step `gmin`); where the circuit does not keep it a warning names the node. In large FinFET designs it also saves time: where every latch has a node with a `.nodeset` or an `.ic`, the operating point is found stage by stage and not by stepping `gmin`. An `.ic` holds a node until a transient begins. A latch built of ideal sources by formula is not seen.
 
 ## .dc
 

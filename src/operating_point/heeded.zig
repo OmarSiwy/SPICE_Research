@@ -7,6 +7,7 @@
 //! Cites: ngspice 47 `cktop.c` and `cktload.c`, which forget them; docs/DECISIONS.md C22 and C5.
 //!
 //! Contents:
+//! - `pub fn apart(gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!bool`
 //! - `pub fn turn(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void`
 
 const std = @import("std");
@@ -26,6 +27,39 @@ const step_share = 0.5;
 
 /// A lane's turn takes at most this part of the iterations its climb took, but `itl4`: what is asked against the circuit costs no more than that.
 const climb_part = 20;
+
+/// Solves every lane of `batch`, prepared, by itself, where there are several and some point gives a node volts: which order a start may have hangs on them
+/// (`ties.zig`), so each has its own and its bytes are its run's alone. False, and nothing done, elsewhere. Errors: `OutOfMemory`.
+pub fn apart(gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!bool {
+    const lanes = batch.lane_count;
+    if (lanes == 1 or batch.names.items.len == 0 or context.initialiser != .wave_order) return false;
+    for (0..lanes) |lane| {
+        var alone = try loneOf(gpa, context, batch, lane);
+        defer alone.deinit(gpa);
+        const holds = batch.holds;
+        const own: homotopy.Holds = try .init(gpa, holds.len);
+        alone.holds.deinit(gpa);
+        alone.holds = own;
+        for (holds.rows[0..holds.len], holds.slots[0..holds.len], holds.lanes[0..holds.len], holds.volts[0..holds.len]) |row, slot, of, volts| if (of == lane) {
+            alone.holds.append(row, slot, 0, volts);
+            try alone.names.append(gpa, .{ .row = row, .volts = volts, .gives_way = true });
+        };
+        for (alone.anchors.items) |anchor| try alone.names.append(gpa, .{ .row = anchor.node.index(), .volts = anchor.volts, .gives_way = false });
+        for (alone.x, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
+        if (alone.holds.len > 0) {
+            alone.ladder.hold(0);
+            batch.ladder.letGo(lane);
+        }
+        assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+        alone.stampStepSize(context);
+        try alone.solve(gpa, context);
+        batch.ladder.copyLane(lane, &alone.ladder, 0);
+        batch.state.verdicts[lane] = alone.state.verdicts[0];
+        for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
+        for (alone.stage.state.committed, 0..) |value, entry| batch.stage.state.committed[laneIndex(entry, lane, lanes)] = value;
+    }
+    return true;
+}
 
 /// Turns every lane of `batch` (`operating_point.Batch`) that some rung behind plain Newton brought to its point towards its nodesets, and notes in each record the
 /// first node that keeps its nodeset not. Nothing is allocated for a batch without nodesets. Errors: `OutOfMemory`. Asserts that no lane runs.
@@ -53,18 +87,8 @@ pub fn turn(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) 
 
 /// `turn` of one lane whose point `found` keeps all but `count` nodesets. Returns whether it has another now, which keeps more.
 fn turned(comptime T: type, gpa: Allocator, context: anytype, batch: anytype, lane: usize, found: []const f64, span: f64, count: u32) Allocator.Error!bool {
-    const lanes = batch.lane_count;
-    var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
+    var alone = try loneOf(gpa, context, batch, lane);
     defer alone.deinit(gpa);
-    alone.own_fields[0] = batch.own_fields[lane];
-    inline for (.{ .{ alone.volts, batch.volts }, .{ alone.stage.fields, batch.stage.fields }, .{ alone.stage.state.committed, batch.stage.state.committed } }) |pair| {
-        for (pair[0], 0..) |*value, entry| value.* = pair[1][laneIndex(entry, lane, lanes)];
-    }
-    for (batch.anchors.items) |anchor| if (anchor.lane == lane) {
-        var own = anchor;
-        own.lane = 0;
-        try alone.anchors.append(gpa, own);
-    };
     const kept = alone.anchors.items.len;
     const holds = batch.holds;
     for (holds.rows[0..holds.len], holds.lanes[0..holds.len], holds.volts[0..holds.len]) |row, of, volts| {
@@ -101,8 +125,25 @@ fn turned(comptime T: type, gpa: Allocator, context: anytype, batch: anytype, la
     try alone.judge(gpa, context, 0);
     record.undecided = alone.ladder.records[0].undecided;
     record.forsaken = after.first;
-    for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
+    for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, batch.lane_count)] = value;
     return true;
+}
+
+/// A batch of `lane` of `batch` alone: its sources, instance fields, memory and what it holds to its end. The caller must `deinit` it with `gpa`.
+fn loneOf(gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!@TypeOf(batch.*) {
+    const lanes = batch.lane_count;
+    var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
+    errdefer alone.deinit(gpa);
+    alone.own_fields[0] = batch.own_fields[lane];
+    inline for (.{ .{ alone.volts, batch.volts }, .{ alone.stage.fields, batch.stage.fields }, .{ alone.stage.state.committed, batch.stage.state.committed } }) |pair| {
+        for (pair[0], 0..) |*value, entry| value.* = pair[1][laneIndex(entry, lane, lanes)];
+    }
+    for (batch.anchors.items) |anchor| if (anchor.lane == lane) {
+        var own = anchor;
+        own.lane = 0;
+        try alone.anchors.append(gpa, own);
+    };
+    return alone;
 }
 
 /// Whether Newton, with the anchors that the one lane of `alone` has now, ends from where it stands within `left` iterations, which it takes from there; if not,
