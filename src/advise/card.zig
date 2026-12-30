@@ -23,10 +23,11 @@ pub const Row = struct { took: f64, transistors: f64, solves: f64 };
 
 /// Drain and source areas: with them the bench's BSIM4 has the kernel that has an image.
 const areas = [_]device.Parameter{ .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 } };
-/// Inverters and segments of wire between them: hardly anything, transistors, and wires.
-const chains = [3][2]u32{ .{ 60, 0 }, .{ 4000, 0 }, .{ 600, 20 } };
+/// Inverters and segments of wire between them: hardly anything, transistors, and wires. Longer wires take the host so long to invert that
+/// its spread hides the rounds: 355 to 385 ms at 600 and 20, for 140 of rounds.
+const chains = [3][2]u32{ .{ 60, 0 }, .{ 4000, 0 }, .{ 2000, 3 } };
 /// The two ends of a chain's transients, in seconds.
-const ends = [2]f64{ 0.5e-9, 4e-9 };
+const ends = [2]f64{ 0.5e-9, 8e-9 };
 /// Timed runs of each, of which the quickest counts.
 const repeats = 2;
 /// The steps a card iterates together (`plan`'s own count for it).

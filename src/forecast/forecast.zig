@@ -134,6 +134,9 @@ pub const Forecast = struct {
     }
 };
 
+/// What a held factor's solve takes several workers, of its price: 0.24 to 0.54 on nine circuits with four of them, 0.42 on the median.
+const held_shared = 0.42;
+
 /// Forecasts one query. Where runs here have shown a pace, the range is
 /// where they landed around the middle; without one it is the product of
 /// two worst cases, the rounds and each stage's price within its basis's band.
@@ -159,9 +162,6 @@ pub fn of(asked: Asked) Forecast {
 }
 
 // ---- private ----
-
-/// What a held factor's solve takes several workers, of its price: 0.24 to 0.54 on nine circuits with four of them, 0.42 on the median.
-const held_shared = 0.42;
 
 /// The nanoseconds of `price`, told at the middle share of `habits`, with the share `awake` evaluated.
 fn at(price: Price, habits: rounds_file.Habits, awake: f64) f64 {
