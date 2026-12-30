@@ -5,7 +5,8 @@
     python3 -I judge.py table <out.tsv>
 
 A line of the list is a name and a deck: `.cir` for circuit-spice, `.txt` for circuit-core run. Each turn runs the program as it comes, then with
-`evaluate=cuda`, then with `evaluate=cpu`, whole commands, start-up in, the order turned by one each time. The program needs this machine's calibration with its card."""
+`evaluate=cuda`, then with `evaluate=cpu`, whole commands, start-up in, the order turned by one each time. The program needs this machine's
+calibration with its card, in the $XDG_DATA_HOME of these runs: the log of runs beside it is removed before each."""
 import os, re, statistics, subprocess, sys, tempfile, time
 
 ARMS = {"chosen": [], "card": ["evaluate=cuda"], "host": ["evaluate=cpu"]}
@@ -16,6 +17,10 @@ SPAN = re.compile(r"([\d.]+) (us|ms|s|min|h|days) (?:to|and) ([\d.]+) (us|ms|s|m
 def ran(folder, deck, arm):
     program = [os.path.join(folder, "circuit-spice"), deck] if deck.endswith(".cir") else [os.path.join(folder, "circuit-core"), "run", deck]
     words = ARMS[arm] + (["linear=held_factor"] if arm == "card" and not deck.endswith(".cir") else [])
+    # What an earlier turn left in the log would tell this one its answer.
+    log = os.path.join(os.environ["XDG_DATA_HOME"], "circuit-core", "runs.log")
+    if os.path.exists(log):
+        os.remove(log)
     with tempfile.TemporaryDirectory(dir="/dev/shm") as room:
         began = time.perf_counter()
         done = subprocess.run([*program, *words, "out=" + os.path.join(room, "o")], capture_output=True, text=True, errors="replace", cwd=os.path.dirname(deck))

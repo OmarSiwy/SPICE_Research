@@ -17,3 +17,10 @@ The owner: the program picks the card or the processor itself, by default, by th
 **What is read before the lines are judged.** Which circuits: the eleven decks of `../clocks.py`; ten of the coverage table's transients of over 500 transistors; and ten that nobody has run on a card, taken by a drawn number from `research/kinds/circuits.tsv` after the code is frozen. The drawn numbers and the list are committed before their runs.
 
 **Kills it:** line 1, 3 or 5 missed after one correction of the prices. Lines 2, 4, 6 and 7 go to the lead with their numbers.
+
+## What the list became (30 December, 16:00, after one turn of the known circuits at their own length and before any other run)
+
+- **Who can run.** `main`'s card has one image, `bsim4va_bench`, and no FinFETs. Of `clocks.py`'s eleven decks six are FinFETs or read themselves back, and go nowhere but to the processor: they are no test of a choice and are not counted. `logic_1k_pwl` has a source that `circuit-core` cannot read and went out before its run. 19 known circuits are left.
+- **At their own length they judge nothing.** One turn on four cores: the processor was the quicker on 19 of 19, and was taken on 19 of 19. The card's driver takes a quarter of a second to open and most of these runs last less. A program that always took the processor would have passed.
+- **So each circuit runs at two lengths,** its own and one at which the processor takes some seconds: ten times the transient, a hundred for circuits under 2,000 transistors, `layout_100k` its own alone. Line 1 is told for both together **and for the long ones alone, and beside it what "always the processor" would have scored.** The lines' numbers stay.
+- **The prices may be corrected once, on the known circuits.** The unseen are drawn after that from `research/kinds/circuits.tsv` (BSIM4 with the image, 100 transistors or more, a transient, no known one), by `random.Random(20261230).sample`, both lengths each, and decide.
