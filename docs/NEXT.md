@@ -31,7 +31,8 @@ The day in one table, this machine, `fold=0`: 4,000 FinFETs 1.71 to 0.22 s on on
 1. The final measurement with one program and the paper's tables ("Behind them", below): the numbers of `research/final` are of before this round. It needs a quiet machine for some three hours.
 2. `tran-bytes`: a large layout waits for memory (33.5 GB/s on eight cores, 24.7 on one); evaluation, assembly and step control read 0.73 of its 1.7 TB.
 3. A balance wakes four workers at most, and eight bring it nothing (`hb-owner`). Growth in many parts of which no two are alike is not told (ISSUES.md).
-**With the owner:** `ground-row` for BSIM4 alone (7% fewer instructions, two lines missed by little); the default end of the sizing search; `small-flat`; `hb-march` and `hb-grow` beside their patents; `own-tree` (not needed for now); the old folder names in the history.
+**Decided by the owner, 30 December:** `ground-row` for BSIM4 alone goes in (RB12), and the longer sizing search (KR21); `small-flat` is held off; `own-tree` is not built. The final measurement and then `tran-bytes` are next; the measurement's graphs go into README.md.
+**Still with the owner:** `hb-march` and `hb-grow` beside their patents; the old folder names in the history.
 
 **Added on the way:** `hb-lasting` (a period that solves the equations and does not last is told, for `.hb` and `.pss`; found by `build-balance`), and `quick-start` (the owner, 29 December, on the operating point of FinFET chains: "Yes, lets try it"): why plain Newton gives up there, a shorter ladder, and only then sleeping at rest; the same state on every circuit, the paper's chain at most 0.75 of its instructions.
 **Ended:** `build-finfet`, all three parts, 0.27 of the time on the paper's chains where 0.35 was asked; `build-replay`, `kept-cards` alone: `four-bend`, `wake-floor` and `ground-row` each missed a line on circuits nobody had seen; `build-balance`.

@@ -244,26 +244,26 @@
    "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a vector of a measurement carries its part and what is taken from it, so that vdb(a,b) is right (NL30), by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "typed.logic_10k_awake.tran": {
-   "instructions": 4396430358,
-   "memory": 42.9921875,
-   "faults": 11138,
+   "instructions": 4263805003,
+   "memory": 42.06640625,
+   "faults": 11070,
    "counts": {
     "prints": "33300b66dc69",
     "exit": 0
    },
-   "answers": "8deec2678728",
-   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "answers": "e4c1b3520c43",
+   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "typed.logic_1k.tran": {
-   "instructions": 1550978221,
-   "memory": 19.671875,
-   "faults": 4810,
+   "instructions": 1514680671,
+   "memory": 19.44140625,
+   "faults": 4809,
    "counts": {
     "prints": "73b638b68949",
     "exit": 0
    },
-   "answers": "6680ad48d188",
-   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound"
+   "answers": "fb91b3549a90",
+   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "typed.grid_1m.op": {
    "instructions": 63257014230,
@@ -299,15 +299,15 @@
    "expected": "by the cleanup's first merge (c8a36f95); a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "typed.sense_amp_column.tran": {
-   "instructions": 4079129923,
-   "memory": 66.88671875,
-   "faults": 17449,
+   "instructions": 4082532520,
+   "memory": 67.2890625,
+   "faults": 17469,
    "counts": {
     "prints": "11eef720422b",
     "exit": 0
    },
-   "answers": "0a141ba4ab17",
-   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "3db4276d3610",
+   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "digital_pll, 4 workers": {
    "instructions": null,
@@ -326,37 +326,42 @@
   },
   "logic_10k, 4 workers": {
    "instructions": null,
-   "memory": 46.27734375,
+   "memory": 46.80859375,
+   "faults": 12760,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "297",
     "steps": "accepted 105 rejected 0 iterations 297 factors 297 rounds 297 moves 0",
-    "krylov": "solves=297 iterations=1627 fallbacks=0 refused=0 pairs=280555316 held_factors=7 own_factors=0 chosen_exact=0",
+    "krylov": "solves=297 iterations=1628 fallbacks=0 refused=0 pairs=280702244 held_factors=7 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 10444 bsim4va_bench",
     "exit": 0
    },
-   "answers": "8cd8b436ab97"
+   "answers": "bcd650227f1f",
+   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "logic_1k, 4 workers": {
    "instructions": null,
-   "memory": 17.50390625,
+   "memory": 17.80859375,
+   "faults": 3478,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "1180",
     "steps": "accepted 422 rejected 0 iterations 1180 factors 1180 rounds 1180 moves 0",
-    "krylov": "solves=1180 iterations=7395 fallbacks=0 refused=0 pairs=125283991 held_factors=13 own_factors=0 chosen_exact=0",
+    "krylov": "solves=1180 iterations=7343 fallbacks=0 refused=0 pairs=124387249 held_factors=13 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "ba7cb74475c2"
+   "answers": "85c892cf4b13",
+   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "tran_chain_10k, 4 workers": {
    "instructions": null,
-   "memory": 25.69140625,
+   "memory": 25.18359375,
+   "faults": 7190,
    "counts": {
     "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -366,7 +371,8 @@
     "evaluation": "bsim4va kernel 10000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "07f67bd12351"
+   "answers": "099f521a792c",
+   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "mesh_600, 4 workers": {
    "instructions": null,
@@ -399,35 +405,37 @@
   },
   "logic_10k, 16 workers": {
    "instructions": null,
-   "memory": 48.7109375,
+   "memory": 49.796875,
+   "faults": 14104,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "297",
     "steps": "accepted 105 rejected 0 iterations 297 factors 297 rounds 297 moves 0",
-    "krylov": "solves=297 iterations=1627 fallbacks=0 refused=0 pairs=280555316 held_factors=7 own_factors=0 chosen_exact=0",
+    "krylov": "solves=297 iterations=1628 fallbacks=0 refused=0 pairs=280702244 held_factors=7 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 10444 bsim4va_bench",
     "exit": 0
    },
-   "answers": "8cd8b436ab97"
+   "answers": "bcd650227f1f",
+   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "logic_1k_flipflop.tran": {
-   "instructions": 1439313943,
-   "memory": 16.80078125,
-   "faults": 3103,
+   "instructions": 1402958815,
+   "memory": 17.4921875,
+   "faults": 3124,
    "counts": {
     "unknowns": "542,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "1180",
     "steps": "accepted 422 rejected 0 iterations 1180 factors 1180 rounds 1180 moves 0",
-    "krylov": "solves=1180 iterations=7394 fallbacks=0 refused=0 pairs=125431146 held_factors=13 own_factors=0 chosen_exact=0",
+    "krylov": "solves=1180 iterations=7341 fallbacks=0 refused=0 pairs=124516336 held_factors=13 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "toggle hand_written 1 toggle, bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "0a7dcd0b3bdb",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it"
+   "answers": "bc2b1fb71e3c",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "logic_1k, window": {
    "instructions": null,
@@ -549,9 +557,9 @@
    "expected": "by the cleanup's first merge (c8a36f95); a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the graph of the start asked without the named nodes (ST16), by batch-130"
   },
   "logic_1k, torn": {
-   "instructions": 2047698654,
-   "memory": 17.48046875,
-   "faults": 2858,
+   "instructions": 2011654686,
+   "memory": 17.43359375,
+   "faults": 2866,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -562,8 +570,8 @@
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "0b197fcafbff",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114"
+   "answers": "459984a0d30f",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "ecl_chain_1k.tran": {
    "instructions": 6099949485,
@@ -648,60 +656,60 @@
    "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it"
   },
   "sram_10k.tran": {
-   "instructions": 4075010512,
-   "memory": 32.27734375,
-   "faults": 8919,
+   "instructions": 4026247347,
+   "memory": 31.94921875,
+   "faults": 8924,
    "counts": {
     "unknowns": "3454,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "339",
     "steps": "accepted 140 rejected 2 iterations 339 factors 339 rounds 339 moves 0",
-    "krylov": "solves=339 iterations=1337 fallbacks=0 refused=0 pairs=153753460 held_factors=8 own_factors=0 chosen_exact=0",
+    "krylov": "solves=339 iterations=1329 fallbacks=0 refused=0 pairs=152833748 held_factors=8 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 10216 bsim4va_bench",
     "exit": 0
    },
-   "answers": "535b3818dfea",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it"
+   "answers": "7f89ece12e2f",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "logic_1k.tran": {
-   "instructions": 1440515649,
-   "memory": 17.27734375,
-   "faults": 3139,
+   "instructions": 1404195407,
+   "memory": 16.98828125,
+   "faults": 3125,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "1180",
     "steps": "accepted 422 rejected 0 iterations 1180 factors 1180 rounds 1180 moves 0",
-    "krylov": "solves=1180 iterations=7396 fallbacks=0 refused=0 pairs=125300906 held_factors=13 own_factors=0 chosen_exact=0",
+    "krylov": "solves=1180 iterations=7344 fallbacks=0 refused=0 pairs=124404154 held_factors=13 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "6876fd74301a",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it"
+   "answers": "5a3a97750d54",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "logic_10k.tran": {
-   "instructions": 2843002014,
-   "memory": 43.01953125,
-   "faults": 11824,
+   "instructions": 2811651845,
+   "memory": 43.44140625,
+   "faults": 11795,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "297",
     "steps": "accepted 105 rejected 0 iterations 297 factors 297 rounds 297 moves 0",
-    "krylov": "solves=297 iterations=1627 fallbacks=0 refused=0 pairs=280555316 held_factors=7 own_factors=0 chosen_exact=0",
+    "krylov": "solves=297 iterations=1628 fallbacks=0 refused=0 pairs=280702244 held_factors=7 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 10444 bsim4va_bench",
     "exit": 0
    },
-   "answers": "3db4aeaa41ff",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it"
+   "answers": "022579bafc6e",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "tran_chain_10k.tran": {
-   "instructions": 2178477116,
-   "memory": 23.9921875,
-   "faults": 6858,
+   "instructions": 2178238278,
+   "memory": 24.24609375,
+   "faults": 6879,
    "counts": {
     "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -711,12 +719,13 @@
     "evaluation": "bsim4va kernel 10000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "a81117186064",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "03b488ebaa8b",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "tran_chain_10k, rail": {
-   "instructions": 3938871448,
-   "memory": 25.390625,
+   "instructions": 3928235707,
+   "memory": 25.98828125,
+   "faults": 7401,
    "counts": {
     "unknowns": "5005,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -726,8 +735,8 @@
     "evaluation": "bsim4va kernel 10000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "d49f21a5a6f2",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
+   "answers": "71eeeea1a589",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "dc_sweep_1024.dc": {
    "instructions": 240372205,
@@ -1308,38 +1317,38 @@
    "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "logic_1k_ammeter.tran": {
-   "instructions": 1466478043,
-   "memory": 17.48046875,
-   "faults": 3159,
+   "instructions": 1430155241,
+   "memory": 16.61328125,
+   "faults": 3143,
    "counts": {
     "unknowns": "543,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "1183",
     "steps": "accepted 422 rejected 0 iterations 1183 factors 1183 rounds 1183 moves 0",
-    "krylov": "solves=1183 iterations=7398 fallbacks=0 refused=0 pairs=125334814 held_factors=13 own_factors=0 chosen_exact=0",
+    "krylov": "solves=1183 iterations=7346 fallbacks=0 refused=0 pairs=124438076 held_factors=13 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "3e3d6ab3e47e",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it"
+   "answers": "56ee19c6ed6f",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "logic_1k_resistive.tran": {
-   "instructions": 2644692180,
-   "memory": 17.05078125,
-   "faults": 3825,
+   "instructions": 2623190021,
+   "memory": 16.90625,
+   "faults": 3818,
    "counts": {
     "unknowns": "2633,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "1262",
     "steps": "accepted 422 rejected 0 iterations 1262 factors 1262 rounds 1262 moves 0",
-    "krylov": "solves=1262 iterations=7838 fallbacks=0 refused=0 pairs=131852574 held_factors=13 own_factors=0 chosen_exact=0",
+    "krylov": "solves=1262 iterations=7834 fallbacks=0 refused=0 pairs=131785774 held_factors=13 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 1046 bsim4va_ends_flags",
     "exit": 0
    },
-   "answers": "6bc5d9e09e80",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125"
+   "answers": "f622066d6dda",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "mesh_600.tran": {
    "instructions": 861766168,
@@ -1359,42 +1368,43 @@
    "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125"
   },
   "logic_1k_coil.tran": {
-   "instructions": 2176441610,
-   "memory": 17.33984375,
-   "faults": 3499,
+   "instructions": 2090598655,
+   "memory": 17.45703125,
+   "faults": 3502,
    "counts": {
     "unknowns": "544,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "1177",
     "steps": "accepted 422 rejected 0 iterations 1177 factors 1177 rounds 1177 moves 0",
-    "krylov": "solves=1177 iterations=7384 fallbacks=0 refused=0 pairs=137070852 held_factors=13 own_factors=0 chosen_exact=0",
+    "krylov": "solves=1177 iterations=7344 fallbacks=0 refused=0 pairs=136333868 held_factors=13 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "lrs hand_written 1 lrs, bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "30f828be918b",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125"
+   "answers": "65d8bf5f24dd",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "logic_10k_asleep.tran": {
-   "instructions": 1917418115,
-   "memory": 42.28125,
-   "faults": 11624,
+   "instructions": 1911091945,
+   "memory": 42.55859375,
+   "faults": 11609,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "199",
     "steps": "accepted 71 rejected 0 iterations 199 factors 199 rounds 199 moves 0",
-    "krylov": "solves=199 iterations=1095 fallbacks=0 refused=0 pairs=188470888 held_factors=6 own_factors=0 chosen_exact=0",
+    "krylov": "solves=199 iterations=1096 fallbacks=0 refused=0 pairs=188642096 held_factors=6 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 10444 bsim4va_bench",
     "exit": 0
    },
-   "answers": "169153f97755",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it"
+   "answers": "f6292da8e4cd",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "logic_10k_awake.tran": {
-   "instructions": 4131538164,
-   "memory": 23.390625,
+   "instructions": 4008711161,
+   "memory": 24.859375,
+   "faults": 6957,
    "counts": {
     "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1404,8 +1414,8 @@
     "evaluation": "bsim4va kernel 10000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "cc02e6817ec0",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values)"
+   "answers": "d04e5c00161b",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "power_grid_ibm.op": {
    "instructions": 38852487232,
@@ -1570,8 +1580,9 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "clock_tree.tran": {
-   "instructions": 2413289686,
-   "memory": 17.13671875,
+   "instructions": 2125524003,
+   "memory": 16.828125,
+   "faults": 3450,
    "counts": {
     "unknowns": "2554,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1581,7 +1592,8 @@
     "evaluation": "bsim4va kernel 1020 bsim4va_bench",
     "exit": 0
    },
-   "answers": "82e827e8cc88"
+   "answers": "5f6c4214a288",
+   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "digital_pll_use, card": {
    "instructions": null,
@@ -1680,15 +1692,15 @@
    "expected": "sweeps of a supply on drawn meshes: new, they guard the torn solver (N2, rule 9); the flat one of 48 a side is refused by its trial today and falls to about half when that is mended; off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114"
   },
   "typed.unlike": {
-   "instructions": 1847078088,
-   "memory": 54.4453125,
-   "faults": 13432,
+   "instructions": 1817271690,
+   "memory": 53.5078125,
+   "faults": 13418,
    "counts": {
     "prints": "e19502313d65",
     "exit": 0
    },
-   "answers": "3b64b7839c8f",
-   "expected": "a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; cards whose transistors have nodes inside share a batch (UC3): the last digits of the answers differ, by batch-123"
+   "answers": "ad159680173e",
+   "expected": "a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; cards whose transistors have nodes inside share a batch (UC3): the last digits of the answers differ, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "typed.unlike.dc": {
    "instructions": 688374583,
@@ -1735,15 +1747,15 @@
    "expected": "new with batch-120: a Monte Carlo at rest on SkyWater's kit, a run made of what its draws reach (KR16); a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; a plan walks only the rows it needs (VK19), by batch-126"
   },
   "typed.unlike.kit": {
-   "instructions": 1987121866,
-   "memory": 49.8203125,
-   "faults": 12321,
+   "instructions": 1977216676,
+   "memory": 33.44140625,
+   "faults": 8063,
    "counts": {
     "prints": "f29ecc5d4551",
     "exit": 0
    },
-   "answers": "dd6a4c620cdb",
-   "expected": "new with batch-120: transistors of SkyWater's kit with a size each, no loop grows with the pairs of cards (UC1); cards whose transistors have nodes inside share a batch (UC3): the last digits of the answers differ, by batch-123"
+   "answers": "4af13caae9e9",
+   "expected": "new with batch-120: transistors of SkyWater's kit with a size each, no loop grows with the pairs of cards (UC1); cards whose transistors have nodes inside share a batch (UC3): the last digits of the answers differ, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "typed.logic_10k_awake.tran, folded": {
    "instructions": 341126508,

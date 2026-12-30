@@ -7090,6 +7090,12 @@ The lead's test, its line written first: sixteen starts of each of the thirteen,
 The core's own count of undecided cells (C15), which knows nothing of replay, parts the circuits the same way: of 223, 39 have some, and every circuit over its limit by more than 2.1 uV, with either set of kernels, is one of them. Over nine sets of cards the 402 latches of the samplers are 6.9 mV rms off with replay, 4.3 with the updated point alone, 8.4 with ngspice's. The worst total error against a careful run is on the lowest threshold's, 1.04 of ngspice's rms and 1.14 of its worst over 24 nodes, 1.015 and 1.05 with all latches watched.
 `research/tran/logs/cmg-replay-kinds.tsv`, `cmg-replay-undecided.txt`, `cmg-sides.txt`.
 
+**RB12. A BSIM4 transistor's row at ground has no budget.** (30 December 2026; the owner's word, "I agree with you", on a part that had missed two of its lines by little.)
+Replay gives a row the share of ngspice's tolerance at its node, and at 0 V that is `vntol` alone; no current moves ground, so the budget protected nothing and asked for half of an amplifier's evaluations. The weight of a row whose terminal the circuit ties to ground is zero, by the wiring and not by its volts.
+*Gives:* 0.930 of the instructions on 44 unseen circuits of nine kinds, none over 1.000; 0.824 on amplifiers, 0.80 asked. *Error:* the total within 1.012 of today's in pairs; the added at most 0.20 of its limit where it was small, and 0.12 of the limit more on current mirrors, 0.10 asked, which is 0.69 uV. *Not for FinFETs:* a chain of them with its wires takes 0.40 to 0.58 of the limit (`Shape.sparesGround`).
+
+**KR21. A search ends later by itself: `itropt=400 relin=1e-4 relout=1e-4`.** (30 December 2026; the owner's yes.) HSPICE's 20, 1e-3 and 1e-3 stopped searches of many sizes on the way: a mean score of 0.263, 0.109 and 1.594 at 5, 12 and 22 sizes becomes 0.263, 0.077 and 0.418 for 1.06, 1.85 and 3.5 times the runs (`research/parallel/README.md`, 9). A deck that types them gets what it types.
+
 ## A device's own nodes (branch `sky130`)
 
 **DN1. The cards of a real process as fast as our own: what it takes, and the lines.**

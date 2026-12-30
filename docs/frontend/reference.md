@@ -99,7 +99,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.save [all] @m1[gm] @m.x1.m1[id]` | values inside a device, in `.op`, `.dc` and `.tran` |
 | `.dc\|.ac\|.tran ... sweep optimize=name results=a[,b ...] [model=how]` | [a search](8-test-benches.md#letting-the-simulator-find-the-sizes), one card a deck; `a`, `b`: `.meas` cards with a goal, of any analysis |
 | `.param x=name(guess, least, most [, step [, grid]])` | what it moves; the name begins with `opt`, and `optrange` belongs to all |
-| `.model how opt [itropt=20] [relin=1e-3] [relout=1e-3] [method=bisection\|passfail]` | `level=2`, `level=3` are the two methods |
+| `.model how opt [itropt=400] [relin=1e-4] [relout=1e-4] [method=bisection\|passfail]` | `level=2`, `level=3` are the two methods |
 | `.meas ... goal=x\|<x\|>x [weight=1] [minval=1e-12]` | what a search wants of it |
 | `.meas tran\|ac\|dc\|noise name trig ... targ ...` | `trig v(a) val=x rise\|fall\|cross=n\|last [td=]`, or `at=x` |
 | `.meas ... name find q at=x`, `find q when q=x` | |

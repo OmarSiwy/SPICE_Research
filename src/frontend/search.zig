@@ -101,9 +101,9 @@ const Result = struct { row: usize, name: []const u8 };
 /// What the `.model name opt` of a search says.
 const How = struct {
     /// The most generations.
-    itropt: f64 = 20,
-    relin: f64 = 1e-3,
-    relout: f64 = 1e-3,
+    itropt: f64 = 400,
+    relin: f64 = 1e-4,
+    relout: f64 = 1e-4,
     kind: enum { squares, bisection, passfail } = .squares,
 };
 
