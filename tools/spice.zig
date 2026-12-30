@@ -162,15 +162,8 @@ fn plural(count: usize) []const u8 {
 
 /// The seconds of all `passes`, which are of so many `groups`: as many at once as there are cores, each as on one thread where the
 /// forecast has that. Where the first `leads`, a Monte Carlo's or a search's, and where it is all there is, it goes alone, as `pick` has
-/// it. Every pass but the first builds its circuit first, which took `building` just now and is in no forecast. A card runs one after
-/// another, and its driver starts once, which takes `start`.
-fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, passes: usize, groups: u32, leads: bool, building: f64, start: f64) @FieldType(advise.Option, "seconds") {
-    var all = pick.seconds;
-    if (pick.onCard()) {
-        const count: f64 = @floatFromInt(passes);
-        inline for (.{ "low", "middle", "high" }) |field| @field(all, field) = count * @field(all, field) + (count - 1) * (building - start);
-        return all;
-    }
+/// it. Every pass but the first builds its circuit first, which took `building` just now and is in no forecast.
+fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, passes: usize, groups: u32, leads: bool, building: f64) @FieldType(advise.Option, "seconds") {
     const single = for (advice.options) |*option| {
         if (option.threads == 1 and !option.onCard() and option.unpriced().count() == 0) break option;
     } else pick;
@@ -178,6 +171,7 @@ fn waited(advice: *const advise.Answer, pick: *const advise.Option, io: std.Io, 
     const first = if (leads or groups == 1) pick else single;
     const beside = if (leads or groups == 1) groups - 1 else groups;
     const rounds: f64 = @floatFromInt((std.math.divCeil(u32, beside, exec.coresAllowed(io)) catch unreachable) - @intFromBool(beside == groups));
+    var all = pick.seconds;
     inline for (.{ "low", "middle", "high" }) |field| @field(all, field) = each * (@field(first.seconds, field) + building + rounds * (@field(single.seconds, field) + building)) - building;
     return all;
 }
@@ -250,15 +244,14 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                 var known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
                 if (circuit_core.calibrationIn(init, null) catch null) |own| {
                     calibration = own;
-                    // Who asks for one side is told nothing of the other.
-                    if (chosen.evaluate != null) calibration.card = null;
+                    // Who asks for one side is told nothing of the other; and what several runs take a card has not been measured.
+                    if (chosen.evaluate != null or passes.len > 1) calibration.card = null;
                     known.hardware = try advise.hardwareNow(gpa, arena, io);
                 }
                 const advice = try advise.ask(gpa, arena, io, job.session, known);
-                const leads = deck.searches() or passes[0].draw != null;
                 if (advice.best(false)) |pick| {
-                    const seconds = waited(&advice, pick, io, passes.len, groups, leads, building, 0);
-                    const beside = if (advice.best(true)) |card| waited(&advice, card, io, passes.len, groups, leads, building, calibration.card.?.start * 1e-9) else null;
+                    const seconds = waited(&advice, pick, io, passes.len, groups, deck.searches() or passes[0].draw != null, building);
+                    const beside = if (advice.best(true)) |card| card.seconds else null;
                     // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told of what runs.
                     if (beside != null and beside.?.middle < advise.card_under * seconds.middle) {
                         chosen.evaluate, chosen.otherwise = .{ calibration.card.?.backend, .{} };
