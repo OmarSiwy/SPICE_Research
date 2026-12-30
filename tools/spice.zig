@@ -250,6 +250,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                 var known: advise.Known = .{ .calibration = &calibration, .hardware = .{ .cpu = "not asked", .cores = exec.coresAllowed(io) }, .log = &.{} };
                 if (circuit_core.calibrationIn(init, null) catch null) |own| {
                     calibration = own;
+                    // Who asks for one side is told nothing of the other.
+                    if (chosen.evaluate != null) calibration.card = null;
                     known.hardware = try advise.hardwareNow(gpa, arena, io);
                 }
                 const advice = try advise.ask(gpa, arena, io, job.session, known);
@@ -258,7 +260,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                     const seconds = waited(&advice, pick, io, passes.len, groups, leads, building, 0);
                     const beside = if (advice.best(true)) |card| waited(&advice, card, io, passes.len, groups, leads, building, calibration.card.?.start * 1e-9) else null;
                     // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told of what runs.
-                    if (chosen.evaluate == null and beside != null and beside.?.middle < advise.card_under * seconds.middle) {
+                    if (beside != null and beside.?.middle < advise.card_under * seconds.middle) {
                         chosen.evaluate, chosen.otherwise = .{ calibration.card.?.backend, .{} };
                         try writer.print("on the {s}, {f} to {f}; {d} thread{s}: about {f}\n", .{ calibration.card.?.name, said(beside.?.low), said(beside.?.high), pick.threads, plural(pick.threads), said(seconds.middle) });
                     } else if (seconds.middle > told_from) {
