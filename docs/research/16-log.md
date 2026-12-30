@@ -7,6 +7,12 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured: `layout_rw` waits for memory | 1.8 TB a run by the processor's counters, 31 MB a direction, 95 MB an assembly; one core reads 24 GB/s, four 28; a model of instructions and bytes, its rates fitted for each machine, tells seven quiet clocks within 5% and today's of own-vectors but for waits of 0.3 to 1.0 ms a direction at 4 and 8 workers | `research/layout-threads/README.md`, `memory.py` |
+| out: patience of 20 ms inside a held solve | 174 thousand sleeps of `layout_rw` at eight workers to 16, 1.010 of the time in the lead's slot, 0.989 in two pairs; the 8 to 11 s first put down to them were read off a void slot | own-awake, HF20 |
+| measured: the memory's rate of the Ryzen 9 3950X | read 24.7, 33.2 and 33.5 GB/s on one, four and eight cores: eight have 1.36 of one's | `research/layout-threads/rate.c`, `logs/clocks.txt` |
+| in: the rows of the held solve's matrix sorted by length inside 1,024 | instructions 0.984 to 0.998 on seven circuits, the same bytes | held-window, HF20 |
+| out: two bytes an index past 65,535 unknowns | 12% of the matrix's steps of sixteen and a quarter of the factors' reach over 65,536: 2 of 97 s, where 4 were asked | held-short, `research/layout-threads/logs/reach.txt` |
+| in: a solve's own factor that has tired made again on its pattern, by its numbers alone | a making 0.27 of a whole one, `layout_rw` 0.947 of the instructions on one core and its chain on eight threads 334.3 to 291.2 G; error 1.0000 of before on sixteen circuits; by counts, no clock | HF19, own-kept, `research/layout-threads/KILL.md` |
 | in: behind a solve's own factor all but the sweeps goes to the crew, and two scalar loops into lanes | `layout_rw`'s longest chain on eight threads 524.0 to 334.3 G, one core 0.947 of the instructions, `digital_pll` 0.962; main's bytes at every count of threads; by counts, no clock | HF18, own-vectors, `research/layout-threads/KILL.md` |
 | measured: what is left without own-tree | the own factor's sweeps by levels 0.46 at eight with meetings of 1 us, its making on the last pattern: chain 334 to 187 G with both, 4.6 times one core | own-levels, own-kept |
 | measured: why a layout of 162,890 transistors gains so little from eight threads | 85% of the longest chain is the factor of a solve's own matrix, made by one worker 324 times, and the 2,842 solves behind it, one worker's too; the shared rest has 6 to 7.5 of 8 cores at work | `research/layout-threads`; own-tree |

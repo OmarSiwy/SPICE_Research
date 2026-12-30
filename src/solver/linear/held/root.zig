@@ -354,7 +354,7 @@ fn iterate(solving: *const Solving, lane: *Lane, index: usize) Allocator.Error!b
     if (ending == .unsound) return false;
     lane.count(structure);
     // It has cost what a factor does, or does not shrink and never will behind this one: a factor of this very matrix, and on from here.
-    if (renews and ending != .solved and try lane.shelf.own(gpa, structure, options, values, index)) {
+    if (renews and ending != .solved and try lane.shelf.own(gpa, structure, options, values, index, .failed)) {
         lane.totals.own_factors += 1;
         asked.limit = gcr.directions_max;
         asked.resumed = true;

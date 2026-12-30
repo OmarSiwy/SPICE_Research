@@ -1,0 +1,8 @@
+The lead's clocks of layout_rw, 29 December 2026, Ryzen 9 3950X, s. Eight workers on cores 0 to 7 with all our jobs halted; other projects had 1 to 1.5 cores of the machine in every slot, so each ended DISTURBED.
+morning, 8 workers, two turns: main 128.1 126.0, own-vectors 109.9 109.7
+morning, builds of others beside it: 4 workers (ALONE) main 161.4, own-vectors 157.9; 1 worker (DISTURBED) main 315.0, own-vectors 299.1
+evening, 8 workers, two slots alike: kept-main (main 1e002c26, with own-vectors) 112.3, kept-new (own-kept) 102.9, kept-window (and rows inside 1,024) 100.5, kept-awake (and 20 ms of patience) 101.5
+evening, a slot with five foreign cores, 8 workers: kept-main 116.9, kept-window 115.8
+evening, 1 worker, void: 207 and 254 an hour apart, by what ran beside it
+the memory's rate, rate.c, 1 GB: read 24.7, 33.2, 33.5 GB/s on 1, 4, 8 cores; triad 25.9, 30.8, 30.7
+quiet, of before (docs/paper/results.md), main 6b53facc: 195.5, 140.9, 131.9 on 1, 4, 8

@@ -1,0 +1,10 @@
+matrix      1160864 places,  12% of the steps reach over 65,536; MB  9.29, such steps cut in two  8.11 (0.87), such steps left at four bytes behind a branch  7.53 (0.81)
+held down    507641 places,  15% of the steps reach over 65,536; MB  4.06, such steps cut in two  3.70 (0.91), such steps left at four bytes behind a branch  3.33 (0.82)
+held up      562644 places,  18% of the steps reach over 65,536; MB  4.50, such steps cut in two  4.17 (0.93), such steps left at four bytes behind a branch  3.72 (0.83)
+own down     635953 places,  22% of the steps reach over 65,536; MB  5.09, such steps cut in two  4.99 (0.98), such steps left at four bytes behind a branch  4.29 (0.84)
+own up       622506 places,  27% of the steps reach over 65,536; MB  4.98, such steps cut in two  4.94 (0.99), such steps left at four bytes behind a branch  4.23 (0.85)
+reach matrix steps 72554 far 8565 covers 81119
+reach side down rows 147504 places 869905 steps 59142 far 30054 covers 92500 ones 6309
+reach side up rows 147504 places 1047581 steps 65766 far 34858 covers 103326 ones 477
+reach side down rows 152974 places 635953 steps 48614 far 10586 covers 60438 ones 9873
+reach side up rows 152974 places 622506 steps 39392 far 10578 covers 49973 ones 770

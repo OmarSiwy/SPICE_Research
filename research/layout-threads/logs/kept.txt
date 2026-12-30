@@ -1,0 +1,5 @@
+w1 eed2147b59ee chain 879.1 alone 879.1 work 879.1 at work 1.00 | own solves 304.1 held 73.8 makings 53.1
+w2 eed2147b59ee chain 542.1 alone 59.9 work 879.8 at work 1.62 | own solves 219.0 held 38.0 makings 53.1
+w4 eed2147b59ee chain 376.2 alone 59.9 work 880.7 at work 2.34 | own solves 176.6 held 20.4 makings 53.1
+w8 eed2147b59ee chain 291.2 alone 59.9 work 881.8 at work 3.03 | own solves 156.0 held 12.1 makings 53.1
+w16 eed2147b59ee chain 246.6 alone 59.9 work 883.7 at work 3.58 | own solves 145.0 held 7.7 makings 53.1
