@@ -38,3 +38,17 @@ Now a block gathers into a few columns of the worker's own, in the first cache; 
 **What came** (30 December 2026, 17:15). **Line 1 is missed by a hair as it was written: 29.2 GB fewer on two runs each, 30 asked** (1,171 to 1,142; single runs scatter by 25 to 50 GB with what other jobs leave of the L3). Two measures that repeat better: by function 664 GB of evaluation, assembly and steps become 625, 39 fewer; and six turns of the first 1.6 ns give 124.7 and 119.5 GB, the dearest run without copies cheaper than the cheapest with them. For the lead to judge.
 Line 2 holds, at 1, 4, 8 and 16 workers on ten circuits, on `layout_rw` at eight. Line 3 holds: 0.951 to 1.0002 on the ten, 1.0015 on the layout. Line 4 holds: 39 lines net.
 A first form kept the previous point of every evaluated transistor and handed it to each that woke: 1.02 of the instructions on `sampler_1k`. Now a point is kept only where a limiter moved it from the iterate.
+
+## laid: the linear plane in the order it is read, and no zeros of it, 30 December 2026, 17:40, before its code
+
+**What it is.** Every assembly adds what the devices give a slot to what the linear elements give it at the step's length, a plane of 1.11 M slots, 8.9 MB. Only 412 thousand of them are a linear element's: the others are zeros that are read all the same, by a list of 4 bytes a slot that says where. 355 thousand are of linear elements alone and are copied into the matrix at every system, though they change with the step's length and not else. And the rows' products read the 412 thousand again, each by a name of 4 bytes, at a line of its own.
+Now the tables of a stage that replays have the linear values laid out in the order in which they read them, 3.8 MB, made anew when the step's length changes; a slot without one reads none; and the slots without a device are written then too, and not at every system.
+No device's number is touched by this: every transistor's own entries are read in every system as before (O-BA), and what is not written again is the linear elements' alone.
+
+**The bound, by first touches,** MB a system: the plane 8.9, the places 3.0, the names 1.9, the matrix's slots without a device 2.8 go; 3.8 come. 12.8, 42 GB of the run.
+
+**The line.**
+1. By function on the whole deck at eight workers, evaluation, assembly and step control together: at least 35 GB fewer than with no-copies; and in six turns of the first 1.6 ns the median at least 3 GB fewer.
+2. The same bytes of every answer as main's, at 1, 4, 8 and 16 workers.
+3. One worker's instructions at most 1.000 of no-copies' on `layout_rw` and at most 1.005 on each of the others.
+4. At most 80 lines net in `src/`, tests not counted.
