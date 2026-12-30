@@ -135,6 +135,8 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         /// Solves behind the inverses there are, and their applications, the making among them.
         solves: u64,
         spent: u64,
+        /// Whether the round's solve ended at its last direction with most of the residual left: no step converges on such an update.
+        unsolved: bool,
         /// The window, oldest step first; the last three published steps, newest first; the slots nobody reads.
         steps: [lanes_max]judging.Step,
         count: usize,
@@ -430,6 +432,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
                 g[j] *= turns[j][0];
             }
             try loop.record();
+            loop.unsolved = @abs(g[used]) > 0.1 * first;
             var j = used;
             while (j > 0) {
                 j -= 1;
@@ -520,6 +523,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             try queue.download(f64, loop.fed, view.fed);
             try loop.wait();
             @memset(loop.round.worst[loop.round.live..loop.count], std.math.inf(f64));
+            if (loop.unsolved) @memset(loop.round.limited[0..loop.count], 1);
             if (loop.host) |*host| for (loop.round.limited[0..loop.round.live], loop.round.slot[0..loop.round.live]) |*limited, slot| {
                 limited.* |= @intFromBool(host.limited[slot]);
             };
