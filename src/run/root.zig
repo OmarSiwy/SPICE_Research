@@ -683,9 +683,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.krylov[query] = left.krylov;
         report.small_pivots[query] = folding.asTold(folded, schedule.inherited(spine.rows.items(.small_pivot), row));
         report.strayed[query] = schedule.inherited(spine.rows.items(.strayed), row);
-        if (report.strayed[query]) |*strayed| for ([_]*core.UnknownId{ &strayed.unknown, &strayed.push.moved[0], &strayed.push.moved[1] }) |unknown| {
-            unknown.* = folding.asTold(folded, unknown.*).?;
-        };
+        if (report.strayed[query]) |*strayed| for ([_]*core.UnknownId{ &strayed.unknown, &strayed.push.moved[0], &strayed.push.moved[1] }) |unknown| unknown.* = folding.asTold(folded, unknown.*).?;
         report.events[query] = try arena.dupe(f64, left.waveform.events.items);
         report.published[query] = left.published;
         report.plans[query] = left.plan;
