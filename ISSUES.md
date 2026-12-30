@@ -83,4 +83,7 @@ Measured on 7040abab (`research/leave-one-out/README.md`), so first again on the
 - **The trial of the torn mesh** takes 6% of `grid_ac_1k.ac` and tears nothing. Not looked into: which count could spare it.
 - **A step's first guess on the line** costs `logic_10k_awake` 14%, `sram_10k` 11% and `ring_10k` 5% on one core. Not looked into: why.
 - **Replay's budget** costs `filter_bank_1k` 20% and has three times the error that ngspice's own test leaves there.
-- **Three trials no longer find their text** (30 December 2026, on d73698ca): `research/audit/trial.py` 12 (huge pages), 26 (tied nodes) and 33 (tables only listed) stop with "is not there", so nothing shows whether the ledger still sees these three go. `check.py` holds a trial by its row's name alone and does not look for its text.
+
+## Three trials of the ledger no longer find their text
+
+30 December 2026, on d73698ca: `research/audit/trial.py` 12 (huge pages), 26 (tied nodes) and 33 (tables only listed) stop with "is not there", so nothing shows whether the ledger still sees these three go. `check.py` holds a trial by its row's name alone and does not look for its text.
