@@ -4,11 +4,11 @@ The core compiles nothing for a model. It links a library that exports, for each
 
 ## 1. What is delivered
 
-One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim4va.o models/bsim4va.va`:
+One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim4va.ll models/bsim4va.va`:
 
-1. **An object, or C source for one, with these symbols alone:** `vera_v13_<model>__<entry>`. Hidden is everything else. No `malloc`, no thread, no file, no global that is written, no constructor, no library beside `libm`, and rather not even that (point 4 of section 3). Every entry may be called by many threads at once.
+1. **LLVM IR as text, whose object has these symbols alone:** `vera_v13_<model>__<entry>`. Hidden is everything else. No `malloc`, no thread, no file, no global that is written, no constructor, no library beside `libm`, and rather not even that (point 4 of section 3). Every entry may be called by many threads at once.
 2. **The object of a model's own values apart** (`names`, `values`), so that no entry of a run carries them.
-3. **Who builds it:** a user of this project has `pip install ziglang` and nothing else. So either C11 that `zig cc` compiles for any target (GNU vector extensions are fine), or prebuilt archives a target, pinned by hash. The first is wanted: it serves every processor, glibc 2.17 to today, and a graphics card from one text. An LLVM of a certain version on the user's machine is not possible.
+3. **Zig's own LLVM compiles it.** A user of this project has `pip install ziglang` and nothing else, and that has an LLVM inside: `zig cc -target <any> -O3 -c model.ll` (Zig 0.17.1: LLVM 22.1.8). So the compiler writes IR that this LLVM reads, without a target triple or a data layout of its own, and Zig is pinned as it is today. Tried on 30 December 2026 with a toy of four lanes: x86-64 Linux from glibc 2.17, 64-bit ARM, Windows, and an NVIDIA card by `-target nvptx64-cuda-none -march=sm_80 -S`. AMD's cards are not tried. Vectors are `<2 x double>`, `<4 x double>`, `<8 x double>`, which every target splits as it must.
 4. **The same input gives the same bytes,** on any machine, in any folder: no path, no date. A file of dependencies (`-MD` or the like) names every include. Exit code 0 or not; what is not supported is refused by its name and line, never left out in silence.
 5. **Time:** all 59 files of `models/` are built in every fresh checkout. Writing BSIM4 takes today's compiler 1.7 s; that is the measure.
 
@@ -25,7 +25,7 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 | `collapse` | For each unknown the one that it merges into by this card, a bit for each that is held at ground. Structure is never fixed when the library is built: a card that switches a resistance off merges, and does not ask for another library |
 | `dc_pattern` | For each row the unknowns that its current depends on at DC with this card. A gate without leakage has an empty row: the core finds gates by it |
 | `linearize`, `linearize_static` | A range of elements over columns (`Chunk`): inputs are the unknowns, the instance fields, the committed state; outputs those of the layout, times the instance's `mfactor`. With `iterate`: `f + g (iterate - x)`. `linearize_static` is right in `f` and `g` |
-| `limit` | The limited point from the iterate and the point before (`$limit`, `pnjlim`, `fetlim`); may write over its own input |
+| `limit` | The limited point, one value an unknown, from the iterate and the point before (`$limit`: `pnjlim`, `fetlim`, `limvds`, `steplim`, and the pairs that a MOS transistor limits by its mode, `fetlimds` and `pnjlimds`); may write over its own input. The limits of one device have to give one point: those of a MOS transistor run as one ladder from the source, the gate and bulk by the leg that conducts, `limvds` on the channel, the other leg following. Two limits that no point meets: the first in the source holds, and the compiler names the other |
 | `seed` | The point a cold start begins at, for the unknowns of `seeds` |
 | `accept` | The state after an accepted point. State moves here and nowhere else: a rejected step leaves no trace |
 | `noise` | A density a generator, a flicker one's at 1 Hz, then the exponents. One source in several rows keeps its signs (`first`). A table over frequency is listed in `omitted` |
@@ -52,9 +52,12 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 - **To beat, by our own bench on one core of a Ryzen 9 3950X:** BSIM4's kernel at width 8, BSIM-CMG's on ASAP7's cards at 2,645 operations, 27 exponentials and 24 logarithms a point. At most 1.00 of today's time to be taken in; a FinFET run spends a half to two thirds of its time there, so 0.8 would be felt.
 - **For a card:** `window`, one transistor at one step: limit, evaluate, carry back, for `nvptx64` and `amdgcn`, from the same text as the host's kernel and with its bits; partials in single precision.
 
-## 5. Two wishes, not in version 13
+## 5. Version 14, which a new compiler may begin with
 
-What the core is told by hand today (`build/properties.zig`) a compiler can prove: whether `mfactor` copies side by side are the same as `mfactor` devices; whether a state remembers a charge or something else. As two more fields of `layout` they would end two hand-written lists. Version 14, once 13 runs.
+1. **The evaluating entries return a word of flags:** an output is not finite; a `$fatal` or `$finish` was met; a point was limited. A model that fails is then told by name and not by the step that never converges.
+2. **`set_simparam(card, name, name_len, value)`** in place of `set_gmin`: `gmin`, `tnom`, `temp`, `reltol` and what else a model asks by `$simparam`. A parameter whose default is a `$simparam` (31 lines of `models/`) is filled by `finish` where nobody set it, and set by the simulator before.
+3. **A status `structure`** from `finish`, beside `out of range`: the card asks for a structure that this library does not hold. It is a way to tell the truth on the road; the aim stays that no card of a real kit meets it.
+4. **What the compiler can prove** and `build/properties.zig` says by hand today: whether `mfactor` copies side by side are the same as `mfactor` devices; whether a state remembers a charge or something else.
 
 ## 6. The order, and how each step is judged
 
