@@ -57,14 +57,15 @@ def judge(deck):
     at_rest = re.sub(r"(?m)^(tran|ac|dc) .*$", "op", re.sub(r"(?m)^watch .*\n?", "", text))
     points = [solve(driver, at_rest, pins) for driver in (TODAY, NEW) for pins in ((), CAREFUL)]
     name = os.path.basename(deck)[:-4]
-    if None in points:
-        return f"{name}: no point {[p is None for p in points]}"
-    today, today_careful, new, new_careful = (p[0] for p in points)
+    if None in points[2:]:
+        return f"{name}: NO POINT, the new one {points[2] is None}, its careful one {points[3] is None}; today {points[0] is None}"
+    today, today_careful, new, new_careful = (p and p[0] for p in points)
 
     def off(a, b):
         return max((abs(a[n] - b[n]) / (RELTOL * max(abs(a[n]), abs(b[n])) + VNTOL) for n in a), default=0)
 
-    said = f"{name}: off its careful point {off(today, today_careful):.2g} today, {off(new, new_careful):.2g} new"
+    before = f"{off(today, today_careful):.2g} today" if today and today_careful else "none today"
+    said = f"{name}: off its careful point {before}, {off(new, new_careful):.2g} new"
     after = solve(NEW, still(text, new), TIME)
     said += f"; still: no run" if after is None else f"; still: {max(abs(after[-1][n] - new[n]) for n in new):.1e} V in 1 ns"
     if not PUSHED:

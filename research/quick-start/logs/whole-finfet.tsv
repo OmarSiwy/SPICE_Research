@@ -1,0 +1,66 @@
+deck	status_a	steps_a	instructions_a	status_b	steps_b	instructions_b	ratio	apart
+decks/asap7_500.txt	complete	219 0 809	945939086	complete	219 0 809	515378580	0.5448	7.49e-15
+decks/asap7_2000.txt	complete	219 0 809	3739604994	complete	219 0 809	2015659044	0.5390	7.49e-15
+kinds/finfet_ac_amp_100.ac.txt	complete	0 0 0	30414691	complete	0 0 0	30446793	1.0011	0.00e+00
+kinds/finfet_ac_cs_1001.ac.txt	complete	0 0 0	3997063	complete	0 0 0	3997299	1.0001	0.00e+00
+kinds/finfet_adder_monte_carlo.op.txt	complete	0 0 0	141557099	complete	0 0 0	7275878	0.0514	6.52e-12
+kinds/finfet_adder_monte_carlo.tran.txt	complete	224 25 946	600916922	complete	224 25 946	479039140	0.7972	2.37e-11
+kinds/finfet_bus_32.tran.txt	complete	345 10 1544	2641488671	complete	345 10 1544	2641478967	1.0000	0.00e+00
+kinds/finfet_cell_corners.tran.txt	complete	261 1 597	56981359	complete	261 1 597	56979588	1.0000	0.00e+00
+kinds/finfet_chain_analog.tran.txt	complete	419 0 850	38251099	complete	419 0 850	38250681	1.0000	0.00e+00
+kinds/finfet_clock_tree.tran.txt	complete	537 0 1405	2992831775	complete	537 0 1405	2618834449	0.8750	7.87e-14
+kinds/finfet_crossing.tran.txt	complete	511 0 1087	39486790	complete	511 0 1087	39486122	1.0000	0.00e+00
+kinds/finfet_crowd.tran.txt	complete	343 0 1020	1455715697	complete	343 0 1020	1455888341	1.0001	0.00e+00
+kinds/finfet_dc_sweep_64.dc.txt	complete	0 0 0	262685822	complete	0 0 0	262681376	1.0000	0.00e+00
+kinds/finfet_filter_bank_1k.ac.txt	complete	0 0 0	46249342	complete	0 0 0	46182289	0.9986	0.00e+00
+kinds/finfet_filter_bank_1k.noise.txt	complete	0 0 0	32999962	complete	0 0 0	32932918	0.9980	0.00e+00
+kinds/finfet_filter_bank_1k.op.txt	complete	0 0 0	17899519	complete	0 0 0	17832435	0.9963	0.00e+00
+kinds/finfet_filter_bank_1k.tran.txt	complete	1007 0 2014	2499177151	complete	1007 0 2014	2499110075	1.0000	0.00e+00
+kinds/finfet_grid_ac_1k.ac.txt	complete	0 0 0	205548156	complete	0 0 0	205556986	1.0000	0.00e+00
+kinds/finfet_latch.tran.txt	complete	413 0 848	31669646	complete	413 0 848	31668972	1.0000	0.00e+00
+kinds/finfet_latches_1k.op.txt	complete	0 0 0	24505628	complete	0 0 0	24490123	0.9994	0.00e+00
+kinds/finfet_logic_100.tran.txt	complete	524 33 2044	502139760	complete	524 33 2044	502132907	1.0000	0.00e+00
+kinds/finfet_logic_100_m4.tran.txt	complete	524 33 2053	504180985	complete	524 33 2053	504174067	1.0000	0.00e+00
+kinds/finfet_logic_100_rc.tran.txt	complete	491 25 1858	533046490	complete	491 25 1858	506916506	0.9510	6.48e-12
+kinds/finfet_logic_100_t50.tran.txt	complete	452 32 1873	469240536	complete	452 32 1873	469233645	1.0000	0.00e+00
+kinds/finfet_logic_1k.tran.txt	complete	640 81 3337	7634333453	complete	640 81 3334	7164460702	0.9385	1.97e-08
+kinds/finfet_logic_1k_ammeter.tran.txt	complete	640 82 3347	7836187630	complete	640 83 3354	7301511004	0.9318	another grid
+kinds/finfet_logic_1k_coil.tran.txt	complete	629 78 3262	8407361024	complete	629 77 3249	7853401681	0.9341	4.07e-09
+kinds/finfet_logic_1k_flipflop.tran.txt	complete	640 82 3347	7641222999	complete	640 80 3328	7194850233	0.9416	8.52e-09
+kinds/finfet_logic_1k_pwl.tran.txt	complete	1093 217 6697	16624685485	complete	1093 217 6697	15736764905	0.9466	5.28e-09
+kinds/finfet_logic_1k_rc.tran.txt	complete	543 48 2609	5712343797	complete	543 48 2609	5213012575	0.9126	2.00e-09
+kinds/finfet_logic_1k_resistive.tran.txt	complete	640 81 3337	7634352560	complete	640 81 3334	7164480221	0.9385	8.53e-09
+kinds/finfet_logic_1k_t50.tran.txt	complete	604 87 3276	7518738875	complete	604 84 3242	7047360277	0.9373	1.30e-08
+kinds/finfet_mesh_100.tran.txt	complete	121 1 355	240480165	complete	121 1 355	240491890	1.0000	0.00e+00
+kinds/finfet_mesh_16.tran.txt	complete	123 2 341	54168406	complete	123 2 341	54169854	1.0000	0.00e+00
+kinds/finfet_mesh_16_stiff.tran.txt	complete	123 2 338	53645607	complete	123 2 338	53647004	1.0000	0.00e+00
+kinds/finfet_mesh_600.tran.txt	complete	119 0 336	2811726857	complete	119 0 336	1072409747	0.3814	2.04e-09
+kinds/finfet_one_transistor.tran.txt	complete	119 0 243	3937510	complete	119 0 243	3937813	1.0001	0.00e+00
+kinds/finfet_op_chain_100.op.txt	complete	0 0 0	3806408	complete	0 0 0	3801945	0.9988	0.00e+00
+kinds/finfet_op_chain_1k.op.txt	complete	0 0 0	437634337	complete	0 0 0	18351906	0.0419	1.39e-16
+kinds/finfet_op_mesh_1k.op.txt	complete	0 0 0	2249449066	complete	0 0 0	136443087	0.0607	2.60e-14
+kinds/finfet_op_mesh_1k_shuffled.op.txt	complete	0 0 0	1918064091	complete	0 0 0	165199762	0.0861	another grid
+kinds/finfet_opamp_loop.tran.txt	complete	419 0 885	36984105	complete	419 0 885	36983804	1.0000	0.00e+00
+kinds/finfet_opamp_open.tran.txt	complete	419 0 905	36823509	complete	419 0 905	36823205	1.0000	0.00e+00
+kinds/finfet_opamp_two_stage.ac.txt	complete	0 0 0	3481321	complete	0 0 0	3481002	0.9999	0.00e+00
+kinds/finfet_opamp_two_stage.noise.txt	complete	0 0 0	3028199	complete	0 0 0	3027901	0.9999	0.00e+00
+kinds/finfet_opamp_two_stage.op.txt	complete	0 0 0	2551788	complete	0 0 0	2551454	0.9999	0.00e+00
+kinds/finfet_opamp_two_stage.tran.txt	complete	2007 0 4014	207577461	complete	2007 0 4014	207577160	1.0000	0.00e+00
+kinds/finfet_pulse_train.tran.txt	complete	449 52 1481	29468009	complete	449 52 1481	29468268	1.0000	0.00e+00
+kinds/finfet_ring_100.tran.txt	complete	907 295 7037	1452356818	complete	907 295 7037	1452352441	1.0000	0.00e+00
+kinds/finfet_ring_1k.tran.txt	complete	1117 365 8451	11955334424	complete	1117 365 8451	11955287834	1.0000	0.00e+00
+kinds/finfet_sampler_100.tran.txt	complete	282 9 925	235884854	complete	282 9 925	235876326	1.0000	0.00e+00
+kinds/finfet_sampler_100_t50.tran.txt	complete	160 12 713	188560729	complete	160 12 713	188552199	1.0000	0.00e+00
+kinds/finfet_sampler_1k.tran.txt	complete	299 17 1186	2126657620	complete	297 16 1154	1969484435	0.9261	another grid
+kinds/finfet_sampler_1k_t50.tran.txt	complete	183 21 960	1830981385	complete	180 20 931	1673768454	0.9141	another grid
+kinds/finfet_sense_amp_column.tran.txt	complete	229 2 580	8910149897	complete	229 2 580	8912112735	1.0002	0.00e+00
+kinds/finfet_sleeper.tran.txt	complete	561 7 1314	56852283	complete	561 7 1314	56851868	1.0000	0.00e+00
+kinds/finfet_snap.tran.txt	complete	188 7 611	25598761	complete	188 7 611	25598544	1.0000	0.00e+00
+kinds/finfet_sram_100.tran.txt	complete	144 1 418	99053951	complete	144 1 418	99046963	0.9999	0.00e+00
+kinds/finfet_sram_1k.tran.txt	complete	144 1 381	893309168	complete	144 1 391	643716934	0.7206	another grid
+kinds/finfet_strongarm_offset.tran.txt	complete	333 0 705	44743613	complete	333 0 705	44742909	1.0000	0.00e+00
+kinds/finfet_tran_chain_100.tran.txt	complete	449 90 2582	574900464	complete	449 90 2582	574896029	1.0000	0.00e+00
+kinds/finfet_tran_chain_1k.tran.txt	complete	887 274 6515	3826928968	complete	887 274 6515	3445658032	0.9004	1.61e-15
+kinds/finfet_tran_post_200.tran.txt	complete	231 0 472	427391343	complete	231 0 472	334392923	0.7824	1.61e-14
+kinds/finfet_tran_post_200_shuffled.tran.txt	complete	231 0 472	432082401	complete	231 0 472	343146393	0.7942	2.48e-14
+kinds/finfet_tran_post_2k.tran.txt	complete	231 0 472	3815834858	complete	231 0 472	1724332330	0.4519	2.54e-14
