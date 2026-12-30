@@ -114,7 +114,12 @@ fn place(window: anytype, context: anytype, lane: anytype, round: u32, next: *Tu
         },
         .idle => unreachable,
     }
-    if (next.move == .keep) return;
+    if (next.move == .keep) {
+        // An iterate may pass the band, but where nothing limits a device by no more than twice what a node moves at once.
+        const past = 2 * window.stride;
+        if (!next.front and std.math.isFinite(past)) hold(context.system.voltage, .{ window.band[0] - past, window.band[1] + past }, next.known.settled.updated[0..n], x[0..n]);
+        return;
+    }
     lane.sourcesAt(context, next.attempt.target);
     // A step far ahead starts across edges it has not seen: its sources are known.
     if (window.lanes.len > 1) knownNodes(context.circuit, lane.volts, x);
@@ -144,7 +149,7 @@ fn follow(window: anytype, context: anytype, step: u64, round: u32, time: f64, o
 /// Holds the voltages of a guess to `band`, widened to where the last
 /// published point `settled` has them: a line through two steps under
 /// iteration can run volts away, from where Newton takes rounds to come
-/// back. Only the start of an iteration is held, never an iterate: a node
+/// back. Where every device limits itself only the start of an iteration is held, never an iterate: a node
 /// between two stacked transistors truly passes the rails.
 fn hold(is_voltage: []const bool, band: [2]f64, settled: []const f64, x: []f64) void {
     assert(band[0] <= band[1]);
