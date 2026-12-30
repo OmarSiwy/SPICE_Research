@@ -1,12 +1,12 @@
 10000 devices, equal, fold=0, 1 threads: before 2.232 G, now 2.235, 1.001 of it, the copy 1.000
-10000 devices, equal, fold=0, 4 threads: before 2.246 G, now 2.249, 1.002 of it, the copy 1.000
+10000 devices, equal, fold=0, 4 threads: before 2.246 G, now 2.249, 1.001 of it, the copy 1.000
 10000 devices, unlike, 1 threads: before 2.383 G, now 2.386, 1.001 of it, the copy 1.000
-10000 devices, unlike, 4 threads: before 2.398 G, now 2.401, 1.001 of it, the copy 1.000
+10000 devices, unlike, 4 threads: before 2.398 G, now 2.400, 1.001 of it, the copy 1.000
 10000 devices, folded, 1 threads: before 0.038 G, now 0.038, 1.000 of it, the copy 1.000
-10000 devices, folded, 4 threads: before 0.038 G, now 0.038, 1.001 of it, the copy 0.996
+10000 devices, folded, 4 threads: before 0.038 G, now 0.038, 1.000 of it, the copy 0.998
 100000 devices, equal, fold=0, 1 threads: before 22.228 G, now 22.257, 1.001 of it, the copy 1.000
-100000 devices, equal, fold=0, 4 threads: before 22.321 G, now 22.344, 1.001 of it, the copy 1.000
-100000 devices, unlike, 1 threads: before 23.564 G, now 23.592, 1.001 of it, the copy 1.000
-100000 devices, unlike, 4 threads: before 23.654 G, now 23.704, 1.002 of it, the copy 1.000
+100000 devices, equal, fold=0, 4 threads: before 22.310 G, now 22.341, 1.001 of it, the copy 1.000
+100000 devices, unlike, 1 threads: before 23.564 G, now 23.593, 1.001 of it, the copy 1.000
+100000 devices, unlike, 4 threads: before 23.649 G, now 23.680, 1.001 of it, the copy 1.000
 100000 devices, folded, 1 threads: before 0.325 G, now 0.325, 1.000 of it, the copy 1.000
-100000 devices, folded, 4 threads: before 0.325 G, now 0.325, 1.000 of it, the copy 1.000
+100000 devices, folded, 4 threads: before 0.325 G, now 0.325, 1.001 of it, the copy 1.001
