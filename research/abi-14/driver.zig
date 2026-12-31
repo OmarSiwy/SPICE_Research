@@ -2,9 +2,10 @@
 //! Two builds, with and without `-Dcore-models=<folder>`, compare the same model from two compilers.
 //!
 //! Usage: `model-clock layouts [<model>]...`: counts and every output, stamp and generator of the record.
-//!        `model-clock clock [<model>]...`: ns an element of `linearize`, of `linearize_static` and of `accept`, the best of nine, at the
-//!        widest vector, over 256 points of its default card (a kernel's own), its merged unknowns at one value.
-//!        `model-clock run <entries' calls> <model>`: that many calls of `linearize` over the 256 points and nothing else, for `perf stat`.
+//!        `model-clock clock [<model>]...`: ns an element of `linearize`, `linearize_static`, `limit` and `accept`, the best of nine, at widths of
+//!        4 and 8, over 256 points of its default card (a kernel's own), its merged unknowns at one value.
+//!        `model-clock states [<model>]...`: what `accept` leaves at the first of those points, and the charges there.
+//!        `model-clock run <calls> <model>...`: that many calls of `linearize` over the 256 points at a width of 8, for `perf stat`.
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
@@ -46,10 +47,21 @@ pub fn main(init: std.process.Init) !void {
         };
         defer gpa.free(card);
         try fill(kind, card);
-        const chunk = chunkOf(card);
+        var chunk = chunkOf(card);
         const entries = device.entriesOf(kind);
         if (is_run) {
+            chunk.width = 8;
             for (0..try std.fmt.parseInt(usize, arguments[2], 10)) |_| _ = entries.linearize(&chunk);
+            continue;
+        }
+        if (std.mem.eql(u8, arguments[1], "states")) {
+            _ = entries.accept(&chunk);
+            try writer.print("{t} states", .{kind});
+            for (out[0..record.state_count]) |*column| try writer.print(" {e:.12}", .{column[0]});
+            _ = entries.linearize(&chunk);
+            try writer.writeAll("\n  charges");
+            for (record.outputs[0..record.linearize_count], 0..) |output, at| if (output.plane == .q) try writer.print(" {e:.12}", .{out[at][0]});
+            try writer.writeAll("\n");
             continue;
         }
         var finite: usize = 0;
@@ -57,12 +69,20 @@ pub fn main(init: std.process.Init) !void {
         for (out[0..record.linearize_count]) |*column| for (column) |value| {
             finite += @intFromBool(std.math.isFinite(value));
         };
-        try writer.print("{t} unknowns {d} outputs {d} finite {d:.3} linearize {d:.1} static {d:.1} accept {d:.1}\n", .{
-            kind,                                                                                record.unknown_count,
-            record.linearize_count,                                                              @as(f64, @floatFromInt(finite)) / @as(f64, @floatFromInt(elements * record.linearize_count)),
-            best(init.io, entries.linearize, &chunk),                                            best(init.io, entries.linearize_static, &chunk),
-            if (record.state_count == 0) @as(f64, 0) else best(init.io, entries.accept, &chunk),
-        });
+        try writer.print("{t} unknowns {d} outputs {d} finite {d:.3}", .{ kind, record.unknown_count, record.linearize_count, @as(f64, @floatFromInt(finite)) / @as(f64, @floatFromInt(elements * record.linearize_count)) });
+        for ([_]u32{ 4, 8 }) |width| {
+            chunk.width = width;
+            try writer.print(" linearize{d} {d:.1} static{d} {d:.1}", .{ width, best(init.io, entries.linearize, &chunk), width, best(init.io, entries.linearize_static, &chunk) });
+            // The iterate, the point before and the fields, into the same columns as the other outputs.
+            if (record.limits) {
+                for (in_pointers[0..record.unknown_count], in_pointers[record.unknown_count..][0..record.unknown_count]) |own, *before| before.* = own;
+                for (0..record.field_count) |field| in_pointers[2 * @as(usize, record.unknown_count) + field] = &in[record.unknown_count + field];
+                try writer.print(" limit{d} {d:.1}", .{ width, best(init.io, entries.limit, &chunk) });
+                for (&in_pointers, &in) |*pointer, *column| pointer.* = column;
+            }
+        }
+        if (record.state_count > 0) try writer.print(" accept {d:.1}", .{best(init.io, entries.accept, &chunk)});
+        try writer.writeAll("\n");
         try writer.flush();
     }
 }
@@ -112,9 +132,10 @@ fn best(io: std.Io, entry: *const fn (*const abi.Chunk) callconv(.c) abi.Flags, 
 }
 
 fn describe(writer: *std.Io.Writer, record: *const abi.Layout) !void {
-    try writer.print("{s} unknowns {d} terminals {d} rows {d} sites {d} fields {d} generators {d} omitted {d} limits {} constant {} reference {d} flows {x} seeds {x} words {d} state {d} outputs {d}\n ", .{
-        record.name,     record.unknown_count, record.terminal_count, record.row_count, record.site_count, record.field_count, record.generator_count, record.omitted_count, record.limits,
-        record.constant, record.reference,     record.flows,          record.seeds,     record.word_count, record.state_count, record.linearize_count,
+    try writer.print("{s} unknowns {d} terminals {d} rows {d} sites {d} fields {d} generators {d} omitted {d} limits {} constant {} reference {d} flows {x} seeds {x} words {d} state {d} outputs {d} floating {x} conductive {x},{x} capacitive {x},{x} bounding {any}\n ", .{
+        record.name,            record.unknown_count,      record.terminal_count,  record.row_count,       record.site_count, record.field_count, record.generator_count, record.omitted_count, record.limits,
+        record.constant,        record.reference,          record.flows,           record.seeds,           record.word_count, record.state_count, record.linearize_count, record.floating,      record.conductive.columns,
+        record.conductive.rows, record.capacitive.columns, record.capacitive.rows, record.bounding_states,
     });
     for (record.outputs[0..record.linearize_count]) |output| try writer.print(" {t}{d},{d}", .{ output.plane, output.row, output.column });
     try writer.writeAll("\n ");
