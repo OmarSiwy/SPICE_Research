@@ -100,7 +100,7 @@ pub const Waveform = struct {
     /// settled (a step cut there, or landed on), in order; grown and freed
     /// the same way.
     events: std.ArrayList(f64) = .empty,
-    /// What a card had no room for, under a plan that names one; there is no point then.
+    /// Why a card that a plan names stopped, and when; there is no point then.
     lacked: exec.Room = .{},
 
     /// Appends one point: `time`, then lane `lane`'s value of every entry
