@@ -1,0 +1,16 @@
+# VerA, the compiler of the production models, as `core-models` beside build.zig, where the build looks for it (docs/MODEL_COMPILER.md):
+# the program that flake.nix names by commit. Built once, 25 minutes of a core, and kept with what it needs in a cache of its own.
+name: core-models
+description: The model compiler that flake.nix names, linked as core-models
+runs:
+  using: composite
+  steps:
+    - uses: cachix/install-nix-action@v31
+    - uses: actions/cache@v4
+      with:
+        path: ~/vera-cache
+        key: vera-v1-${{ hashFiles('flake.lock') }}
+    - shell: bash
+      run: |
+        nix build .#core-models -o core-models --extra-substituters "file://$HOME/vera-cache?trusted=true"
+        [ -d ~/vera-cache ] || nix copy --to "file://$HOME/vera-cache?compression=zstd" ./core-models

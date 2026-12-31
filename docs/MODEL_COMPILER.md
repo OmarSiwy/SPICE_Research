@@ -1,8 +1,8 @@
 # What this core asks of a Verilog-A compiler
 
-The core compiles nothing for a model. It links a library that exports, for each model and for each kernel of it, the C symbols of `src/device/vera/abi.zig`; `docs/model_abi.h` is the same in C. A compiler that writes those symbols itself replaces VerA and the 1,560 lines of `src/device/vera/` beside `abi.zig` that map VerA's output onto them. Nothing else of the core changes.
+The core compiles nothing for a model. It links a library that exports, for each model and for each kernel of it, the C symbols of `src/device/model/abi.zig`; `docs/model_abi.h` is the same in C. A compiler that writes those symbols takes the place of today's, and nothing of the core changes.
 
-**The build runs such a compiler itself** (docs/DECISIONS.md ML18): `core-models` beside `build.zig`, which git does not know, is its program or a link to it. **To try another:** `zig build ... -Dcore-models=<program>`; `-Dcore-models=vera` for VerA's models, which are also those of a build where no such program stands. A folder of texts made elsewhere is taken as well: a model whose text stands there as `<name of its .va file>.ll`, its kernels `kernels/<kernel>.ll`, its values `values/<name of its .va file>.ll`, their images for a card `card/<kernel>_window.ll` (section 4, ML17); every other model is then VerA's (ML14). `research/abi-14/` judges one beside the other.
+**The build runs it itself** (docs/DECISIONS.md ML18, ML19): `core-models` beside `build.zig`, which git does not know, is its program or a link to it, and `-Dcore-models=<program>` names another. Today's is VerA, the branch `vera-cpp` of https://github.com/Scouren/VerA, an input of `flake.nix` by commit: `nix develop` links it there, `nix build .#core-models -o core-models` does without the shell, and GitHub's checks take it so. A new commit goes into the lock once its texts were compared with the last judged ones, or judged again.
 
 ## 1. What is delivered
 
@@ -86,7 +86,3 @@ A shape is text: `model`, `kernel`, `reference` and `units` or `flags`, then its
 | 2 | `bsim4va`, `psp103`, `bsimcmg`, then all 59 | the 1,097 decks of the corpus, 0 worse, and the noise and operating values |
 | 3 | kernels of `build/shapes.zig` | `admit` refuses what VerA's refuses or serves it with the model's bits; at most 1.00 of the time |
 | 4 | `window` for a card | the bits of the host's kernel on an RTX 3070: done for NVIDIA's, 17 kernels (ML17); AMD's have the bits on a processor and have run on no card |
-
-The core stays able to link VerA's library until step 3 is through: both export the same symbols, so a build takes one or the other a model.
-
-**What goes on the day VerA goes:** `fatal_models` in `build/models.zig` with its `FATAL_BY_VARIABLE`, the `` `ifndef `` around `$fatal` in `models/bsim4va.va`, and the lookup of `Fatal_Flag` in `src/device/vera/card.zig`: the text of BSIM4 stops by `$fatal` alone (DECISIONS ML15). And all of `src/device/vera/` but `abi.zig` and `absent.zig`.

@@ -331,54 +331,10 @@ reshaping the contract (brief 4.4):
 - `eval_delta` against an `f64` anchor (A3, H1 only);
 - the output-waveform descriptor of a digital block (V13).
 
-## 9. VerA-generated devices: the temporary mapping
+## 9. The production models
 
-A device `vera --emit-zig` generated reaches this contract through a
-mapping in two halves (docs/DECISIONS.md ML1 and ML2). The VerA-facing
-half is the model library's sources, `src/device/vera/`: it translates VerA's
-tables into a layout record (the rows, sites, patterns and staging order
-of section 4, the charge stamps, the generators, the instance and state
-fields with their defaults) and runs VerA's entry points per element over
-one chunk of a batch, writing the outputs of `linearize` in
-the staging order of section 4, `accept` as section 6 defines it and
-`limit` as section 2 does; it is compiled once per model, ReleaseFast, into
-the model library, which every build links (ML11). The core's half,
-`src/device/model/vera_map.zig`, is the one file of the core that touches the
-mapping and holds no VerA type: it declares the library's entries from the
-ABI's one description (`src/device/vera/abi.zig`), checks the layout record at
-start, and prepares cards; the device stage reads the record and calls the
-entries once per chunk. So a production model meets this contract's
-meanings (the staging order, the state
-protocol, limiting, noise) without being a comptime namespace in the
-core. The mapping exists until VerA's devices conform to this interface;
-each part names the request of section 7 that removes it:
-
-| Part | How it maps | Removed by |
-|---|---|---|
-| The card | parameters by name (any case; VerA's trailing `Z` of a keyword undone) into VerA's `Model`, then `derive`, `checkShape`, `checkCard`, `checkRange`, `setup` in the model's library; `Model` is the prepared card as `f64` words (DECISIONS M4) | V3, V16 |
-| Instances | `mfactor` is the instance field; geometry is on VerA's card, so one batch per geometry | V2 |
-| Internal unknowns | VerA's `U`; the card's `collapse` is the batch's merges and its `collapse_ground` the batch's `grounded`, applied by the circuit (M8, M16) | V17 |
-| `SimState` | VerA's DC operating point, `SimState{}` (M6) | V1 |
-| Families and `ddx` | a card one of the build's shapes admits: that shape's straight-line kernel, `width` elements at a time, a chunk's last vector filled with copies of its last element, every element's bits its width-1 bits (DECISIONS VK1, VK2); any other card: one point per element in VerA's reference family with `collapse_applied`, whatever the width | V6 (answered in the VerA pinned: DECISIONS VK9) |
-| The cold start and the DC pattern | the library's `seed` entry over VerA's `seed` and `seed_writes`; its `dc_pattern` entry over VerA's `contract.dcPattern` of the collapsed device | V21, V22 (answered in the VerA pinned: DECISIONS VK9) |
-| The Jacobian | VerA's lanes plus its `jac_const` partials | V4 |
-| Limiting | VerA's `limit` per point; `converged` false is a limited lane | V1 |
-| State | VerA's remembered `Instance` fields and its `State` as columns; `accept` is `updateState` then `stateCtl(.commit)` (M5) | V10 |
-| Noise | thermal, shot and flicker generators, `coeff^2 * power * mfactor` and an exponent (M10, NO2) | V18 |
-| `$mfactor` | every row, charge and density times `mfactor` (M9); of the values inside, those in A, S, C, F and W | V19 |
-| Values inside | `abi.Inside`, the names and one entry over VerA's `opVars` with every lane: an object of its own a model, generated from its source with `INSIDE` defined, which copies the card's parameters and sets itself up. The core asks for one instance at the points of a result (`device.insideOf`, `device.inside`), a kernel's through its model, from the state a circuit starts with. No analysis calls it, and the entries a run calls are compiled without it (docs/DECISIONS.md NL14) | V23 |
-
-Not mappable through this contract, and so left out (requests to VerA in
-docs/REQUESTS.md): a model's transient charges that read `iteration` or
-`$abstime` (MOS1's Meyer charges; V1), table noise (V18),
-`stateCtl(.query)` and `request_reject_at` (V12), breakpoints (V11),
-`setupInstance` and `mutable_eval` (a compile error names them), a
-remembered field that is an array or an integer wider than 53 bits (a
-compile error names its type; V3), and more than 64 unknowns or charge
-sites (a core device's mask). Of the 86
-models ESpice builds, all generate on Zig 0.17.1 and 50 map; 17 declare
-`setupInstance` (BSIM-CMG, BSIM-SOI, HiSIM, the lossy lines), 18 remember
-an array or a 64-bit integer (the delays, Laplace and pole sources,
-switches, S-parameter and W-element lines) and `asmhemt` has more than 64
-charge sites: docs/BENCH.md section 11. What of them no build compiles is
-gone since 26 December 2026 (docs/DECISIONS.md M2).
+They do not come through this contract any more. The model compiler writes what the core asks for as a library (docs/MODEL_COMPILER.md, docs/DECISIONS.md ML18 and ML19): per model a layout record
+(the rows, sites, patterns and staging order of section 4, the charge stamps, the generators, the instance and state fields with their defaults) and the entries over a chunk of a batch, `linearize` in
+the staging order of section 4, `accept` as section 6 defines it and `limit` as section 2 does. `src/device/model/library.zig` is the one file of the core that touches it: it declares the entries from the
+ABI's one description (`src/device/model/abi.zig`), checks the layout record at start and prepares cards; the device stage reads the record and calls the entries once a chunk. So a production model meets
+this contract's meanings without being a comptime namespace in the core. The requests of section 7 were to the compiler before it, whose output a layer here translated.

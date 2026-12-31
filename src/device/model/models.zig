@@ -4,7 +4,7 @@
 //! namespaces under the contract (`Device`), compiled into every kernel
 //! that runs them; each production model of the build (`build/models.zig`,
 //! named by `production`) is a layout record and the entries of the model
-//! library (`vera_map.zig`), so the core compiles nothing per production
+//! library (`library.zig`), so the core compiles nothing per production
 //! model; a straight-line kernel of a production model is one more such
 //! pair, after them. Every model has a layout record (`layoutOf`), which is all the
 //! layout, staging and stamping code reads; only the evaluation dispatches
@@ -27,9 +27,9 @@
 
 const std = @import("std");
 const assert = std.debug.assert;
-const abi = @import("vera_abi");
+const abi = @import("model_abi");
 const contract = @import("contract.zig");
-const vera_map = @import("vera_map.zig");
+const library = @import("library.zig");
 const Properties = @import("model_properties").Properties;
 const rt = @import("models/rt.zig");
 const cnl = @import("models/cnl.zig");
@@ -48,9 +48,9 @@ const nand = @import("models/nand.zig");
 /// file under `models/` and one entry of `hand_written`; a production
 /// model is one `.va` file under the repository's `models/`.
 pub const Kind = kinds: {
-    var tags: [hand_written.len + vera_map.count][]const u8 = undefined;
+    var tags: [hand_written.len + library.count][]const u8 = undefined;
     for (hand_written, 0..) |Model, index| tags[index] = Model.name;
-    for (vera_map.names, hand_written.len..) |name, index| tags[index] = name;
+    for (library.names, hand_written.len..) |name, index| tags[index] = name;
     break :kinds @Enum(u16, .exhaustive, &tags, &std.simd.iota(u16, tags.len));
 };
 
@@ -85,7 +85,7 @@ pub fn handWrittenOf(kind: Kind) ?HandWritten {
     return if (tag < hand_written.len) @fromBackingInt(tag) else null;
 }
 
-/// The production model `kind` names, as an index of `vera_map`, or null
+/// The production model `kind` names, as an index of `library`, or null
 /// for a hand-written model.
 pub fn productionOf(kind: Kind) ?u16 {
     const tag = @backingInt(kind);
@@ -96,17 +96,17 @@ pub fn productionOf(kind: Kind) ?u16 {
 /// hand-written model, and of the production models the kernels.
 pub fn inLanes(kind: Kind) bool {
     const index = productionOf(kind) orelse return true;
-    return vera_map.baseOf(index) != index;
+    return library.baseOf(index) != index;
 }
 
 /// The model whose cards kernel `kind` serves; `kind` itself for a model.
 pub fn modelOfKernel(kind: Kind) Kind {
-    return kindOfProduction(vera_map.baseOf(productionOf(kind) orelse return kind));
+    return kindOfProduction(library.baseOf(productionOf(kind) orelse return kind));
 }
 
-/// The kind of production model or kernel `index` of `vera_map`.
+/// The kind of production model or kernel `index` of `library`.
 pub fn kindOfProduction(index: u16) Kind {
-    assert(index < vera_map.count);
+    assert(index < library.count);
     return @fromBackingInt(@intCast(hand_written.len + index));
 }
 
@@ -116,18 +116,18 @@ pub fn kindOfProduction(index: u16) Kind {
 /// namespace at compile time.
 pub fn layoutOf(kind: Kind) *const abi.Layout {
     if (handWrittenOf(kind)) |hand| return &hand_layouts[@backingInt(hand)];
-    return vera_map.layout(productionOf(kind).?);
+    return library.layout(productionOf(kind).?);
 }
 
 /// What the model of `kind` promises (`build/properties.zig`): asked for in place of its name. A hand-written model promises nothing.
 pub fn propertiesOf(kind: Kind) *const Properties {
-    return vera_map.propertiesOf(productionOf(kind) orelse return &.{});
+    return library.propertiesOf(productionOf(kind) orelse return &.{});
 }
 
 /// The evaluation entries of production model `kind`.
 /// Asserts that `kind` is a production model.
 pub fn entriesOf(kind: Kind) *const abi.Evaluations {
-    return vera_map.entries(productionOf(kind).?);
+    return library.entries(productionOf(kind).?);
 }
 
 comptime {

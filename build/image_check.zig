@@ -11,7 +11,7 @@
 //! - `pub fn main(init: std.process.Init) !void`
 
 const std = @import("std");
-const abi = @import("vera_abi");
+const abi = @import("model_abi");
 const images = @import("images").images;
 
 const instances = 37;

@@ -50,12 +50,12 @@ const Allocator = std.mem.Allocator;
 const circuit = @import("core").circuit;
 const contract = @import("contract.zig");
 const models = @import("models.zig");
-const vera_map = @import("vera_map.zig");
+const library = @import("library.zig");
 const Kind = models.Kind;
 const HandWritten = models.HandWritten;
 const Device = models.Device;
-const Parameter = vera_map.Parameter;
-const CardError = vera_map.CardError;
+const Parameter = library.Parameter;
+const CardError = library.CardError;
 const Builder = circuit.Builder;
 const Batch = circuit.Batch;
 const NodeId = circuit.NodeId;
@@ -81,12 +81,12 @@ pub const ProductionCard = struct {
     /// Asserts that the batch is not full and that `terminals` holds one node per terminal of the model.
     pub fn instance(self: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) (CardError || error{GroundedTerminal})!void {
         const index = models.productionOf(self.kind).?;
-        const record = vera_map.layout(index);
+        const record = library.layout(index);
         // A kernel leaves out what its cards hold at ground.
-        assert(terminals.len == vera_map.layout(vera_map.baseOf(index)).terminal_count);
+        assert(terminals.len == library.layout(library.baseOf(index)).terminal_count);
         for (terminals, 0..) |node, terminal| if (node != circuit.ground and self.grounded >> @intCast(terminal) & 1 == 1) return error.GroundedTerminal;
         var fields: [std.math.maxInt(u8)]f64 = undefined;
-        try vera_map.instance(index, fields[0..record.field_count], values);
+        try library.instance(index, fields[0..record.field_count], values);
         builder.place(self.part, terminals[0..record.terminal_count], fields[0..record.field_count]);
     }
 
@@ -172,30 +172,30 @@ pub fn card(
 /// Asserts that `kind` is a production model.
 pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geometry: []const Parameter) (CardError || Allocator.Error)![]f64 {
     const index = models.productionOf(kind).?;
-    const words = try gpa.alloc(f64, vera_map.cardWords(index));
+    const words = try gpa.alloc(f64, library.cardWords(index));
     errdefer gpa.free(words);
-    try vera_map.prepare(index, words, parameters, geometry);
+    try library.prepare(index, words, parameters, geometry);
     return words;
 }
 
 /// The words a card of `kind` is prepared in. Asserts that `kind` is a production model.
 pub fn cardWords(kind: Kind) usize {
-    return vera_map.cardWords(models.productionOf(kind).?);
+    return library.cardWords(models.productionOf(kind).?);
 }
 
 /// The first half of `prepare`, in the caller's `words`: a copy of them is where every card of `parameters` may `finish`
 /// from, whatever its geometry, so that a model with many sizes has its parameters looked up once.
 /// Asserts `cardWords` of them.
 pub fn begin(kind: Kind, words: []f64, parameters: []const Parameter) CardError!void {
-    return vera_map.begin(models.productionOf(kind).?, words, parameters);
+    return library.begin(models.productionOf(kind).?, words, parameters);
 }
 
 /// Makes the `words` that `begin` left the card `prepare` makes of its parameters and `geometry`, to the bit, and
 /// returns the part of them that a circuit has to hold.
 pub fn finish(kind: Kind, words: []f64, geometry: []const Parameter) CardError![]f64 {
     const index = models.productionOf(kind).?;
-    try vera_map.finish(index, words, geometry);
-    return words[0..vera_map.keptWords(index, words)];
+    try library.finish(index, words, geometry);
+    return words[0..library.keptWords(index, words)];
 }
 
 /// A prepared card that `kind` evaluates: a kernel's own, one of the shape
@@ -204,9 +204,9 @@ pub fn finish(kind: Kind, words: []f64, geometry: []const Parameter) CardError![
 /// Asserts that `kind` is a production model.
 pub fn example(gpa: Allocator, kind: Kind) (CardError || Allocator.Error)![]f64 {
     const index = models.productionOf(kind).?;
-    const words = try gpa.alloc(f64, vera_map.cardWords(vera_map.baseOf(index)));
+    const words = try gpa.alloc(f64, library.cardWords(library.baseOf(index)));
     errdefer gpa.free(words);
-    try vera_map.example(index, words);
+    try library.example(index, words);
     return words;
 }
 
@@ -215,7 +215,7 @@ pub fn example(gpa: Allocator, kind: Kind) (CardError || Allocator.Error)![]f64 
 /// kernel is held against.
 /// Asserts that `kind` is a model and `words` one of its cards.
 pub fn withoutKernel(kind: Kind, words: []f64) void {
-    vera_map.withoutKernel(models.productionOf(kind).?, words);
+    library.withoutKernel(models.productionOf(kind).?, words);
 }
 
 /// The value of parameter `name` (any case) on the card of `batch`, a
@@ -223,7 +223,7 @@ pub fn withoutKernel(kind: Kind, words: []f64) void {
 /// Asserts a batch of a production model that has one card.
 pub fn parameterOf(batch: Batch, name: []const u8) CardError!f64 {
     assert(batch.parts.len == 1);
-    return vera_map.value(models.productionOf(kindOf(batch)).?, batch.card, name);
+    return library.value(models.productionOf(kindOf(batch)).?, batch.card, name);
 }
 
 /// Makes `words`, a copy of `batch`'s card, that card with `name` at `value`:
@@ -233,25 +233,25 @@ pub fn parameterOf(batch: Batch, name: []const u8) CardError!f64 {
 /// card's own set-up writes over it.
 /// Asserts a batch of a production model and words of its card's size.
 pub fn changeCard(batch: Batch, words: []f64, name: []const u8, value: f64) CardError!void {
-    return vera_map.change(models.productionOf(kindOf(batch)).?, words, name, value);
+    return library.change(models.productionOf(kindOf(batch)).?, words, name, value);
 }
 
 /// `changeCard` of several parameters together, which costs one set-up.
 pub fn changeCardAll(batch: Batch, words: []f64, parameters: []const Parameter) CardError!void {
-    return vera_map.changeAll(models.productionOf(kindOf(batch)).?, words, parameters);
+    return library.changeAll(models.productionOf(kindOf(batch)).?, words, parameters);
 }
 
 /// Makes `words`, a copy of `batch`'s card, that card where the simulator's
 /// `gmin` is `siemens`. Errors, after which the words are not to be used:
 /// `changeCard`'s of its shape. Asserts a batch of a production model.
 pub fn setGmin(batch: Batch, words: []f64, siemens: f64) CardError!void {
-    return vera_map.setGmin(models.productionOf(kindOf(batch)).?, words, siemens);
+    return library.setGmin(models.productionOf(kindOf(batch)).?, words, siemens);
 }
 
 /// Whether `words`, a card of `changeCard`, holds the values `batch`'s does.
 /// Asserts a batch of a production model.
 pub fn sameCard(batch: Batch, words: []const f64) bool {
-    return vera_map.same(models.productionOf(kindOf(batch)).?, batch.card, words);
+    return library.same(models.productionOf(kindOf(batch)).?, batch.card, words);
 }
 
 /// Opens a batch of production model `kind` with the prepared `model_card` (from
@@ -268,21 +268,21 @@ pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, in
 
 /// `productionCard`, whose instances with `among` lie in the batch that names, behind those of its other cards.
 pub fn productionCardAmong(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32, among: ?Among) Allocator.Error!ProductionCard {
-    const model = vera_map.baseOf(models.productionOf(kind).?);
-    const index = vera_map.served(model, model_card);
-    const record = vera_map.layout(index);
+    const model = library.baseOf(models.productionOf(kind).?);
+    const index = library.served(model, model_card);
+    const record = library.layout(index);
     const evaluated = models.kindOfProduction(index);
     var roots: [contract.unknowns_max]u8 = undefined;
-    const merges = vera_map.merges(index, model_card, roots[0..record.unknown_count]);
+    const merges = library.merges(index, model_card, roots[0..record.unknown_count]);
     // A kernel has no place for a terminal its cards hold at ground.
-    const left_out = (@as(u64, 1) << @intCast(vera_map.layout(model).terminal_count)) - (@as(u64, 1) << @intCast(record.terminal_count));
+    const left_out = (@as(u64, 1) << @intCast(library.layout(model).terminal_count)) - (@as(u64, 1) << @intCast(record.terminal_count));
     const spec: circuit.BatchSpec = .{
         .kind = @backingInt(evaluated),
         .terminal_count = record.terminal_count,
         .internal_count = record.unknown_count - record.terminal_count,
         .field_count = record.field_count,
         .plane = if (record.constant) .step_size else .iteration,
-        .card = model_card[0..vera_map.keptWords(model, model_card)],
+        .card = model_card[0..library.keptWords(model, model_card)],
         .merges = merges.roots,
         .grounded = merges.grounded,
     };
@@ -299,8 +299,8 @@ pub fn productionCardAmong(builder: *Builder, kind: Kind, model_card: []const f6
 /// take transistors of any of them. Null for a card its model evaluates itself.
 pub fn joins(kind: Kind, model_card: []const f64) ?Kind {
     const model = models.productionOf(kind) orelse return null;
-    const index = vera_map.served(vera_map.baseOf(model), model_card);
-    return if (index == vera_map.baseOf(index)) null else models.kindOfProduction(index);
+    const index = library.served(library.baseOf(model), model_card);
+    return if (index == library.baseOf(index)) null else models.kindOfProduction(index);
 }
 
 /// The model of `batch`.
@@ -359,8 +359,8 @@ pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model {
 /// `model_card` merges into, itself when none, written into `buffer`,
 /// which the result borrows, and those the card holds at ground.
 /// Asserts that `kind` is a production model and `buffer` one entry per unknown.
-pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) vera_map.Merges {
-    return vera_map.merges(models.productionOf(kind).?, model_card, buffer);
+pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) library.Merges {
+    return library.merges(models.productionOf(kind).?, model_card, buffer);
 }
 
 /// Writes into `rows`, one mask per unknown of the batch's model, the
@@ -391,7 +391,7 @@ pub fn dcPatternOf(batch: Batch, rows: []u64) void {
 /// gives them, as its source spells them; none for a model without any and
 /// for a hand-written one.
 pub fn insideOf(batch: Batch) []const [*:0]const u8 {
-    return vera_map.insideOf(models.productionOf(kindOf(batch)) orelse return &.{});
+    return library.insideOf(models.productionOf(kindOf(batch)) orelse return &.{});
 }
 
 /// Writes into `out` the values `insideOf` names of `instance` at every one
@@ -404,10 +404,10 @@ pub fn insideOf(batch: Batch) []const [*:0]const u8 {
 /// Asserts that the model names a value and that `out` holds them all.
 pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: []f64) Allocator.Error!void {
     const served = models.productionOf(kindOf(batch)).?;
-    const model = vera_map.baseOf(served);
-    const record = vera_map.layout(model);
+    const model = library.baseOf(served);
+    const record = library.layout(model);
     const count = points.data.len / points.stride;
-    const names = vera_map.insideOf(model);
+    const names = library.insideOf(model);
     assert(names.len > 0 and out.len == names.len * count);
     const unknowns: usize = record.unknown_count;
     const inputs = try gpa.alloc([*]const f64, unknowns + record.field_count + record.state_count);
@@ -424,7 +424,7 @@ pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: 
     const held = if (part.moved.which.len == 0) null else try gpa.create([circuit.held_words_max]f64);
     defer if (held) |room| gpa.destroy(room);
     const card_of = if (held) |room| part.words(room) else part.card;
-    const merges = vera_map.merges(model, card_of, buffer[0..unknowns]);
+    const merges = library.merges(model, card_of, buffer[0..unknowns]);
     const roots = merges.roots;
     for (roots, 0..) |root, unknown| {
         const column = columns[unknown * count ..][0..count];
@@ -444,7 +444,7 @@ pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: 
     }
     for (0..record.field_count) |field| @memset(columns[(unknowns + field) * count ..][0..count], batch.field(@intCast(field))[instance]);
     for (record.state_defaults[0..record.state_count], unknowns + record.field_count..) |value, at| @memset(columns[at * count ..][0..count], value);
-    vera_map.inside(model, card_of, inputs, outputs, count);
+    library.inside(model, card_of, inputs, outputs, count);
 }
 
 /// The value plane device `D` stamps: the step-size plane when neither

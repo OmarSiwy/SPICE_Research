@@ -162,8 +162,9 @@ for this repository.
   an output argument, every checking step an exit-code check, every file read
   at run time is declared.
 - Every dependency is pinned by commit and content hash in `build.zig.zon`
-  (Gompute, docs/DECISIONS.md V1; VerA, which generates the production
-  models, M1).
+  (Gompute, docs/DECISIONS.md V1). VerA, which writes the production models,
+  is a program beside `build.zig`, `core-models`, pinned in `flake.nix`: `nix
+  develop` links it there (ML18, ML19).
 
 ## Skills
 
@@ -210,12 +211,12 @@ governs.
   currents and charges are C's, its partials their slopes. A change is as
   small as it can be, named at the head of the file and in
   `docs/PROVENANCE.md`, and held by a test against ngspice that was red
-  before; a file's licence stays as it is. Everything that names VerA
-  is the model library's (`src/device/vera/`), compiled once per model,
-  ReleaseFast, into `libvera_models.a`, which every build links (ML1, ML11). The core reaches a
-  model only through the ABI (`src/device/vera/abi.zig`) and
-  `src/device/model/vera_map.zig`, and compiles nothing per model; never edit
-  the generated code. Its operating-point fixtures come from ngspice
+  before; a file's licence stays as it is. VerA writes it as LLVM IR
+  (`docs/MODEL_COMPILER.md`), compiled once per model, at `-O3`, into
+  `libvera_models.a`, which every build links (ML1, ML11, ML19). The core reaches a
+  model only through the ABI (`src/device/model/abi.zig`) and
+  `src/device/model/library.zig`, and compiles nothing per model; never edit
+  the generated text. Its operating-point fixtures come from ngspice
   through OSDI: `python3 -I tests/fixtures/models/generate.py NGSPICE VERA
   ZIG` rewrites `tests/fixtures/models.zon` and the decks beside the script;
   its transient fixture is a deck of `tests/fixtures/ngspice_transient.py`.

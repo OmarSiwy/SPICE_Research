@@ -711,7 +711,7 @@ test "a BSIM4 card is refused where ngspice calls it fatal, and nowhere else" {
 }
 
 test "every production model's layout passes the start check, and a record that disagrees with this core is refused" {
-    // Oracle: the ABI's own description (`vera_abi`): its version and record
+    // Oracle: the ABI's own description (`model_abi`): its version and record
     // sizes, the model's name in its symbols, and the bounds of every list
     // the core indexes. Each mutation is one way a library built from
     // another ABI or another model would mislead the core's allocation.

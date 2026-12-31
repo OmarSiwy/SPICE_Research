@@ -65,7 +65,7 @@ OUT = [
     # columns, keys at compile time.
     ("Run values staged by chunks", False, "src/solver/linear/sparse_lu/", ("front.zig|pub const wide_supernode: u32 = chunk_steps;", "front.zig|const chunk_steps = 16;", "tile.zig|const staged_steps = 32;"),
      ("pub const wide_supernode: u32 = 16;", "const chunk_steps = 1;", "const staged_steps = 1;")),
-    ("One element alone at width 1", False, "src/device/vera/kernel.zig", "switch (if (chunk.end - chunk.first == 1) 1 else chunk.width) {", "switch (chunk.width) {"),
+    ("One element alone at width 1", False, "", "the model compiler's own since DECISIONS ML19: nothing here to take out; the row keeps its number", ""),
     ("Thin factor shared by four workers", False, "src/session/run/admission.zig", "const crew_max = 4;", "const crew_max = 1;"),
     ("When tiles are worth planning", False, "src/solver/linear/sparse_lu/tile.zig", ("pub const lane_use_min = 0.5;", "const pairs_per_step_min = 16;"), ("pub const lane_use_min = 0.0;", "const pairs_per_step_min = 0;")),
     ("16,384 unknowns before a second worker", False, "src/solver/nonlinear/newton.zig", "const alone_chunk = 4 * exec.chunk_len;", "const alone_chunk = exec.chunk_len;"),
@@ -139,7 +139,7 @@ def main():
         print(*taken(sys.argv[1], int(sys.argv[3]) - 1), "without:", OUT[int(sys.argv[3]) - 1][0])
         return
     if sys.argv[2:3] == ["check"]:
-        for at in [int(word) - 1 for word in sys.argv[3:]] or range(len(OUT)):
+        for at in [int(word) - 1 for word in sys.argv[3:]] or [at for at, row in enumerate(OUT) if row[2]]:
             whole = taken(sys.argv[1], at)
             built = zig(sys.argv[1], "check")
             put_back(whole)
@@ -148,7 +148,7 @@ def main():
     if len(sys.argv) < 4:
         sys.exit(__doc__)
     tree, old, builds = map(os.path.abspath, sys.argv[1:4])  # <old build> may be what `ledger.py record` wrote of it
-    for at in [int(word) - 1 for word in sys.argv[4:]] or range(len(OUT)):
+    for at in [int(word) - 1 for word in sys.argv[4:]] or [at for at, row in enumerate(OUT) if row[2]]:
         name, held, *_ = OUT[at]
         new = os.path.join(builds, f"trial-{at + 1}")
         print(f"\n== {at + 1} {name} ({'a check holds it' if held else 'no check'})", flush=True)
