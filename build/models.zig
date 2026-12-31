@@ -443,10 +443,10 @@ fn choose(b: *Build, catalog: []const Model, choice: []const u8) []const Model {
     return chosen.items;
 }
 
-/// `<name>.ll` in `folder`; null where it does not stand there, or no folder is given.
+/// `<name>.ll` in `folder`; null where it does not stand there, or no folder is given or found: a set may be without `kernels` or `values`.
 fn textOf(b: *Build, folder: ?[]const u8, name: []const u8) ?Build.LazyPath {
-    const path = b.pathJoin(&.{ folder orelse return null, b.fmt("{s}.ll", .{name}) });
-    std.Io.Dir.cwd().access(b.graph.io, folder.?, .{}) catch return null;
+    std.Io.Dir.cwd().access(b.graph.io, folder orelse return null, .{}) catch return null;
+    const path = b.pathJoin(&.{ folder.?, b.fmt("{s}.ll", .{name}) });
     b.dependOnDirectoryContents(.{ .cwd_relative = folder.? });
     std.Io.Dir.cwd().access(b.graph.io, path, .{}) catch return null;
     return .{ .cwd_relative = path };
