@@ -23,8 +23,8 @@ python3 -m ziglang build programs # the command lines (circuit-spice runs a netl
 `AGENTS.md` has the fast loop, the gate and the rules. `-Dprobe` compiles the region ledger in; without it every
 probe call site compiles to nothing.
 
-Licensed under Apache-2.0. The two dependencies are pinned by commit and
-content hash in `build.zig.zon`: Gompute (MIT), the GPU layer, and VerA
-(Apache-2.0), which compiles the production models in `models/`. Another
-compiler does so in its place where `core-models` beside `build.zig` is its
-program or a link to it (`docs/MODEL_COMPILER.md`).
+Licensed under Apache-2.0. Gompute (MIT), the GPU layer, is pinned by commit
+and content hash in `build.zig.zon`. VerA (Apache-2.0) compiles the production
+models of `models/`: the branch `vera-cpp` of https://github.com/Scouren/VerA,
+built by its README, with `core-models` beside `build.zig` a link to its
+program (`docs/MODEL_COMPILER.md`).

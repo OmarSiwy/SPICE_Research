@@ -6,10 +6,9 @@
 //! the unknowns its card shape leaves free. Every entry
 //! that evaluates takes one chunk of a batch, a range of elements over the
 //! batch's SoA columns, so the core crosses the boundary once per chunk and
-//! never per element. `Cards`, `Admission` and `Evaluations` are the one description both
-//! halves are generated from: the library exports each of their fields
-//! under `symbol`, the core declares each as an external of the same name,
-//! so a field added here is a compile error on whichever side lacks it. No VerA type and no
+//! never per element. `Cards`, `Inside`, `Admission` and `Evaluations` describe it: the model
+//! compiler exports each of their fields under `symbol` (docs/MODEL_COMPILER.md), the core
+//! declares each as an external of the same name, so what one side lacks does not link. No
 //! core type appears here.
 //! Cites: docs/DECISIONS.md ML1 to ML4; docs/DEVICE_INTERFACE.md sections 4
 //! (the staging order of the outputs) and 9 (the mapping).

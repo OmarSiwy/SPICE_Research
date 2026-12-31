@@ -36,7 +36,7 @@ jobs:
             .zig-cache
             zig-pkg
             ~/.cache/zig
-          key: &key models-v4-${{ hashFiles('build.zig.zon', 'build/**', 'src/device/vera/**', 'src/device/model/contract.zig', 'models/**') }}
+          key: &key models-v4-${{ hashFiles('build.zig.zon', 'build/**', 'src/device/model/abi.zig', 'src/device/model/contract.zig', 'models/**') }}
           restore-keys: models-v4-
       - name: build
         if: steps.cache.outputs.cache-hit != 'true'

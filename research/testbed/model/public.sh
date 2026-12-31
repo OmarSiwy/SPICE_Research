@@ -1,6 +1,6 @@
 #!/bin/bash
 # Makes the testbed's transistor from public sources alone: VerA with its straight-line kernels at the commit named below,
-# models/bsim4va.va, the card code of src/device/vera, and the two card shapes in shapes/ (numbers VerA's writeShape took from
+# models/bsim4va.va, its card code as it was that day (vera/, abi.zig), and the two card shapes in shapes/ (numbers VerA's writeShape took from
 # bench/cards; make_shapes.sh). Home and the runners use the same generated files, so they agree in the last digit.
 #
 #   public.sh <folder>       writes <folder>/{bsim4va,kernel_folded,kernel_flags}.zig, SHA256 and libmodel.so
@@ -27,8 +27,8 @@ generate kernel_flags.zig --kernel "$here/shapes/flags.shape"
 sha256sum bsim4va.zig kernel_folded.zig kernel_flags.zig | tee SHA256
 cmp SHA256 "$here/generated.sha256"
 mkdir -p vera
-cp "$root/src/device/vera/card.zig" "$root/src/device/vera/tables.zig" vera/
-cp "$root/src/device/vera/abi.zig" "$here/lib.zig" .
+cp "$here/vera/card.zig" "$here/vera/tables.zig" vera/
+cp "$here/abi.zig" "$here/lib.zig" .
 python3 "$here/two.py"
 $zig build-lib -dynamic -OReleaseFast -fstrip -j1 -lc -mcpu=x86_64_v3 \
   --dep contract --dep vera_abi --dep generated --dep kernel_folded --dep kernel_flags --dep kernel_two -Mroot=lib.zig \

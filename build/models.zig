@@ -110,7 +110,7 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, compiler
         } else std.debug.panic("build/properties.zig names '{s}', which is no model of models/", .{row.name});
     }
     const library = b.addLibrary(.{
-        .name = "models",
+        .name = "vera_models",
         .linkage = .static,
         .root_module = b.createModule(.{ .root_source_file = b.addWriteFiles().add("models.zig", ""), .target = target, .optimize = .fast }),
     });

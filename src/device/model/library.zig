@@ -1,27 +1,16 @@
-//! The temporary mapping of the production models onto this core's device
-//! contract, the core's half: the model names of the build (`production`)
-//! in; per model its entries in the model library, declared from the ABI's
-//! one description (`model_abi`), its layout checked once at start, and the
-//! calls the device module makes through them out (a card, an instance's
-//! values, the collapse, one chunk of a batch). TEMPORARY: it exists until
-//! VerA's generated devices conform to this core's interface
-//! (docs/DEVICE_INTERFACE.md section 7). It holds no VerA type: everything
-//! that names VerA's contract or a generated type is the library's
-//! (`src/device/vera/`), compiled once, ReleaseFast, into one static library for a
-//! development build and inside the core's own compilation for a release
-//! build (docs/DECISIONS.md ML1). The core's calls are the same either way:
-//! one per chunk of a batch, through a table indexed by model.
+//! The production models as the core reads them: the model names of the build
+//! (`production`) in; per model its entries in the model library, declared from
+//! the ABI's one description (`model_abi`), its layout checked once at start, and
+//! the calls the device module makes through them out (a card, an instance's
+//! values, the collapse, one chunk of a batch). The library is what the model
+//! compiler wrote, compiled once (`build/models.zig`, docs/DECISIONS.md ML18,
+//! ML19); a core call is one per chunk of a batch, through a table indexed by model.
 //! A model may have straight-line kernels, each serving the cards of one
-//! shape (`src/device/vera/kernel.zig`): a kernel is a production model of its own
+//! shape (`build/shapes.zig`): a kernel is a production model of its own
 //! here, after the models, with its own layout and evaluation entries. A
 //! card is prepared for its model; `prepare` then asks the model's kernels
 //! in order, and the first that admits the card fills its table behind the
 //! card's words, so the words alone say what evaluates them (`served`).
-//! BSIM-IMG and BSIM-CMG have never run here: they declare `setupInstance`,
-//! which the library's half refuses by name. Missing is a way out for the
-//! fatal status their evaluation writes into its instance, after which every
-//! row is zero: one evaluation when a card is finished, and a `CardError`
-//! that names it (docs/DECISIONS.md VK10).
 //! Cites: docs/DECISIONS.md M4, M8 and ML1 to ML4; docs/DEVICE_INTERFACE.md section 9.
 //!
 //! Contents:

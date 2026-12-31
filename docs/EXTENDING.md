@@ -61,7 +61,7 @@ The core names no model (`tools/check_style.py` refuses one in a string). It ask
 
 | Rule | Why | Guard |
 |---|---|---|
-| The device interface, except by the owner's decision | VerA and every model depend on it; mismatches go through the mapping in `src/device/model/vera_map.zig` | `device.validate`, compile-fail tests |
+| The device interface, except by the owner's decision | the model compiler and every model depend on it; the production models are read through `src/device/model/library.zig` | `device.validate`, compile-fail tests |
 | The bytes `src/text/output/` writes and the digits `.meas` prints | ESpice's, C's and ngspice's (docs/OUTPUT.md) | the layer's own tests, `tests/output_round_trip.zig`, the corpus |
 | One worker and N workers give the same bytes; every SIMD width gives width 1's bytes; a lane equals its run alone | results must not depend on the machine | the determinism suites |
 | The planner's choice of method never depends on the machine | a price may cost time, never change an answer | `tests/placement/purity.zig` |

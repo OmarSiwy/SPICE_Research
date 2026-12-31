@@ -1,19 +1,16 @@
 //! The card shapes the build makes straight-line kernels of: per shape its
 //! model, its cards with their geometry, the terminal the others'
-//! potentials are taken against, and its tier; and the step that runs the
-//! device's own set-up code on those cards and writes the shape file
-//! (`src/device/vera/shape.zig`). A card is offered to its model's kernels in the
+//! potentials are taken against, and its tier; and the text that the model
+//! compiler reads of one. A card is offered to its model's kernels in the
 //! order of `all`: first those that also fold the card's zeros and ones
 //! (`units`), then those that serve every card with the same flags. A card
-//! none admits keeps VerA's evaluation.
+//! none admits keeps its model's own evaluation.
 //! Cites: docs/DECISIONS.md VK1 to VK3.
 //!
 //! Contents:
 //! - `pub const Shape = struct`
 //! - `pub const all`: every shape, in the order a card is offered to them.
-//! - `pub fn textOf(b: *Build, shape: Shape) Build.LazyPath`: the shape as another compiler reads it.
-//! - `pub fn cardsModule(b: *Build, shape: Shape) *Build.Module`: the shape as the module `src/device/vera/` reads.
-//! - `pub fn file(b: *Build, vera: *Build.Dependency, shape: Shape, cards: *Build.Module, device: Build.LazyPath) Build.LazyPath`
+//! - `pub fn textOf(b: *Build, shape: Shape) Build.LazyPath`: the shape as the model compiler reads it.
 
 const std = @import("std");
 const Build = std.Build;

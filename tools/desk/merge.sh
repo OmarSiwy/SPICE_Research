@@ -28,7 +28,7 @@ together=("test" "test -Dprobe" "test-suites -Dmodels=all" "test-suites test-sol
 # Tests, documents and research alone move no program.
 ! git diff --quiet origin/main -- src build build.zig build.zig.zon models tools bench tests || { together=("test"); alone=(); }
 # Every model, where what they are built of changed: the others build four of them.
-git diff --quiet origin/main -- src/device/vera src/device/model/contract.zig models build/models.zig build/shapes.zig build.zig.zon || models=1
+git diff --quiet origin/main -- src/device/model/abi.zig src/device/model/contract.zig models build/models.zig build/shapes.zig build.zig.zon || models=1
 # The gate builds in a worktree of its own: nobody edits there, whatever happens in the owner's folder meanwhile.
 commit=$(git rev-parse main); tree=$(cd "$d/.." && pwd)/cc-gate
 [ -d "$tree" ] || git worktree add -q --detach "$tree" "$commit"
