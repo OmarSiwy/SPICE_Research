@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Asks ngspice for the value of every expression in the test "expressions bind and round as ngspice's formula does"
-of src/frontend/expression.zig, and prints those where it differs from the test.
+of src/text/reader/expression.zig, and prints those where it differs from the test.
 
 Usage: python3 -I expressions.py <ngspice>. Exits 1 when one differs that is not in `OURS`.
 """
@@ -20,7 +20,7 @@ OURS = {
 
 
 def main():
-    text = open(os.path.join(HERE, "..", "..", "src", "frontend", "expression.zig")).read()
+    text = open(os.path.join(HERE, "..", "..", "src", "text", "reader", "expression.zig")).read()
     text = text.split('formula does" {')[1].split("};")[0]
     cases = [(json_text.encode().decode("unicode_escape"), float(worth)) for json_text, worth in re.findall(r'\.\{ "((?:[^"\\]|\\.)*)", (-?[\d.e-]+) \}', text)]
     failed = 0

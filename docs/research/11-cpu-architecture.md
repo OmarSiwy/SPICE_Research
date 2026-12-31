@@ -131,13 +131,13 @@ Guests mislead: `lscpu` reported L3 groups that latency contradicts, and vCPUs m
 
 | Part | Module | State |
 |---|---|---|
-| Pool, map | `src/exec/pool.zig`, `run.zig` | built, parks at once; region planned (1B) |
-| Chunk size | `src/kernel/library.zig` `elementsPerChunk` | constant; planned (1B) |
-| Lanes and layout | `src/core/lanes.zig` | built |
-| Pull assembly | `src/kernel/pull.zig`, `reduce.zig` | built; by owner planned (1B) |
+| Pool, map | `src/base/exec/pool.zig`, `run.zig` | built, parks at once; region planned (1B) |
+| Chunk size | `src/device/kernel/library.zig` `elementsPerChunk` | constant; planned (1B) |
+| Lanes and layout | `src/base/core/lanes.zig` | built |
+| Pull assembly | `src/device/kernel/pull.zig`, `reduce.zig` | built; by owner planned (1B) |
 | History planes rotate | `src/solver/integrate/past.zig` | built |
 | Entry-wise vectors | `src/solver/integrate/` built; `newton.accept`, `limitedLanes` scalar | partly (step 2) |
-| Kept memory on huge pages | `src/run/memory.zig` | built; one arena a lifetime planned |
+| Kept memory on huge pages | `src/session/run/memory.zig` | built; one arena a lifetime planned |
 | Gate | `tools/hotpath/`, `zig build hotpath` | built, being rewritten on branch `base` |
 | Prefetch | none | step 2, after 1A |
 

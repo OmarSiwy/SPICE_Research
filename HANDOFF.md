@@ -9,7 +9,7 @@ Two rules. A helper has one task, is named after it, and ends with it; the next 
 | | Step | Who | Done when |
 |---|---|---|---|
 | 1 | The last merge before the measurement | done: gate 156, `main` 7040abab, 27 December 18:15 | done |
-| 2 | The final measurement | done: `final-measurement`, all rows and a repeat of each undecided one, 28 December 00:47 to 06:41, on 7040abab | done; its page `research/final/README.md`, its tables `docs/paper/results.md` |
+| 2 | The final measurement | done: `final-measurement`, all rows and a repeat of each undecided one, 28 December 00:47 to 06:41, on 7040abab | done; its page `research/final/README.md`, its tables `research/final/results.md` |
 | 3 | The conformance suite for four programs | `four-programs` (done 27 December, 16:12): files, one run of each, causes, twenty circuits for the clock | the clock at equal accuracy is part of 3b; there is no helper `four-clock` |
 | 3b | The whole conformance suite as the benchmark, on its README (the owner, 28 December, 01:10: "the benchmark should include the full conformance suite, so we can have different graphs across analysis techniques and x-axis being the circuit size, y-axis being speed and memory usage"; no GPU) | `suite-bench`, begun 28 December, 07:06; branches `suite-bench` here and in the suite (`spice-work/conformance-bench`) | One picture an analysis, both axes logarithmic: devices against seconds, and against the peak of memory. Every deck is a point; a wrong answer is no point of speed and is marked. **The suite lacks size:** 989 of its 1,101 judged decks have under 10 devices, 22 have 100 and more, all of them `.op`, `.tran` or `.ac` (`research/four/sizes.py`). So each analysis gets circuits of 10, 100, 1,000, 10,000 devices and more where it can carry them, with stored answers, as tests of the suite. `conform` also writes the peak of memory; `tools/report.py` draws; all simulators on one machine, one after the other |
 | 3c | The same pictures every Monday by GitHub, written into the README by themselves, for ESPice, ngspice (its newest release, not nixpkgs' 45), Xyce, VACASK and, by the owner's word of 28 December, 08:17, `circuit-spice` too | `suite-bench` | published 28 December, 08:42: Scouren/Conformance-Suite `main` d7df34d, first whole run 52334415153 green, README written by itself 28 December 13:19 (7dfe6b8). The clone's push address is "no-push" by our own hand (24 December), against accidents: the lead pushes by the full address, on the owner's word |
@@ -18,7 +18,7 @@ Two rules. A helper has one task, is named after it, and ends with it; the next 
 | 7 | The next speed: faster at equal accuracy from 1,000 transistors up, one core and up to eight, unlike transistors included. All six research paths came back on 28 December; the owner chose the whole table at 13:30 ("planning out the implementation so we can just pump them out") | five packages; all on `main` and ended (1cc14f34, gate 171, 29 December, 05:28; `build-runs`' last parts with gate 172); left are `small-flat` and the sizing search, both the owner's to decide | the plan, the files of each and when each is done: `docs/NEXT.md`; what each idea promised and what came: "Built from these paths" in `docs/research/INDEX.md` (the owner, 28 December: "update it as we go", so `check.py` refuses a built idea without its row). On `main` e6598c63 (gate 164, 15:35): `rep-start` (C21), `lin-hb-tables` (P16), `sens-rows` (SN2), `small-start` (KM9), the runs of a deck on the first one's tables (KR14). On `main` 0d8e62a7 (gate 165, 16:52): `cA08-mf` (P17), `hb-march` (P18), the runs of a Monte Carlo from one point (KR15), `noise-singles` (NO6). On 7cb4ef76 (18:00): `lin-noise-output` (SS16), `pac-space`, `hb-crew`, `.trannoise` by instants (P19 to P21): `build-periodic` is done. On ff648195: UC2. On df69b8e2 (21:05): KR16, the two loops of SkyWater's cards. On 6951aa25 (21:29, gate 169): `rep-fold` (FO1). On ec8e9544 (22:44, gate 170): a run copies no card (KR17). Committed by their helpers on 28 December, late, to be taken from 08:00 on the 29th: `.hb` and `.pss` fold (`build-reduced`, c1bc60e2 and after), SkyWater's unlike cards in one batch (`unlike-transistors`, UC3, 06cbd47a and after), a step's passes for small circuits (`build-small`, SC25, f384e866), the slopes of a search (`build-runs-2`, fd067739). Coming: SkyWater's unlike cards in one batch (`unlike-transistors`), what of a card's set-up hangs on what moved and the slopes of a search (`build-runs`, branch `build-runs-2`), the passes of a step for small circuits (`build-small`); asked: does `.hb` fold (`build-reduced`) |
 | 7b | Research on `.tran`, `.four` and `.hb` (the owner, 28 December, 17:12) | `research-tran`, `research-four`, `research-hb`: all done, 20:05 | their tables stand in `docs/research/INDEX.md`. Proposed to the owner for building, no patent beside them: FinFETs (`cmg-replay`, `cmg-width`, `cmg-units`), `.four` and memory (`kept-cards`, `ground-row` with `wake-floor`, `four-bend`), `.hb` (`hb-order`, `hb-once`, `hb-known`). The owner decides, for active patents lie near: `ce-certify`, `four-stop`, `hb-grow`, and `hb-march`, which is built |
 | 7c | The second round (the owner, 29 December: FinFETs if within this simulator, ".pz to find them all, so research and go"; then the operating point) | ended 30 December, 02:00; no helper is running | on `main` with batch-130: FinFETs, `.hb`, `.four`'s memory, layouts, every pole, the quick start, nodesets, the warning of periods that do not last. What is open, and what the owner decides, stands in `docs/NEXT.md`, "Where the second round ends" |
-| 5 | The paper | `paper`, begun 28 December, 07:50, branch `paper`; the draft stays off `main`, which is public, until the owner has read it | the owner reads it. `layout_rw` had its night: ngspice 5,171 s, 26.4 times ours, with 1.9 cores of other work beside it, so the paper says so. Leave-one-out is done (`research/leave-one-out/README.md`): no piece of fourteen can go on the mean of twelve circuits, but 14 of 228 ratios gain without one, so the paper's sentence says the mean. Open in it: those two places, and the table of the four programs (`suite-bench`), all by the final measurement's one program |
+| 5 | The paper, let go on 30 December by the owner's word: the outline and the branch are gone, `research/final/` keeps its numbers | `paper`, begun 28 December, 07:50, branch `paper`; the draft stays off `main`, which is public, until the owner has read it | the owner reads it. `layout_rw` had its night: ngspice 5,171 s, 26.4 times ours, with 1.9 cores of other work beside it, so the paper says so. Leave-one-out is done (`research/leave-one-out/README.md`): no piece of fourteen can go on the mean of twelve circuits, but 14 of 228 ratios gain without one, so the paper's sentence says the mean. Open in it: those two places, and the table of the four programs (`suite-bench`), all by the final measurement's one program |
 | 6 | Sizing, the owner's wish of 16:35 | `miller-opamp` (done), `optimize-call` (done): five sizes of a two-stage op-amp, score 0.1279 in 347 runs and 0.35 s, where the loop over 100,000 sizes takes 146 s and ends at 0.207; the lead's 200 drawn problems with a known answer all solved | both on `main` (230f9ee8, gate 158, 28 December 07:44); the suite's four decks are on `main` of Scouren/Conformance-Suite (fd56793, 28 December, the owner's yes) |
 
 After the paper: what `ISSUES.md` lists, and first of all `let-go` f4af5e60 with `let-go-note`; `gate-at-zero` a7e51768 and `gate-level` 9fcbebf7 are the forms of two mends on it, whose forms on main are in (`gate-at-zero-main`, `gate-level-main`).
@@ -42,7 +42,7 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 
 - **Goal: 50 times ngspice, mostly on larger circuits** (10,000 transistors up, extracted layouts). 3 times is the floor on every case. **It does not hold yet.** The final measurement (section 4): 3.7 to 36 times on one core and 5.6 to 67
   on four over the large circuits, 2.3 in the median over all; none that is right is slower.
-- **The core stands by itself**; a netlist reader is on top of it, in `src/frontend/` (`circuit-spice <deck>`; guide `docs/frontend/README.md`, for who changes it `docs/FRONTEND.md`).
+- **The core stands by itself**; a netlist reader is on top of it, in `src/text/` (`circuit-spice <deck>`; guide `docs/frontend/README.md`, for who changes it `docs/FRONTEND.md`).
   It uses the core as a library, nothing below imports it, and others can put their own in its place. A session of its own ("c6") builds it. 687 of 1,098 netlists with known answers are right; SkyWater's kit 158 of 179
   devices as ngspice 47, GlobalFoundries' 49 of 58 (50 with `mesa-nodes`; for the other 8 ngspice gives no answer).
 - It chooses CPU or GPU, every method and the worker count by itself, forecasts the run time, and every choice can be pinned.
@@ -57,7 +57,7 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 | Matter | Decision |
 |---|---|
 | Skipping (replay) by default from 500 transistors | Left to the lead ("Make the decision yourself, do what is best", 23 Dec, 07:35). Taken: **on**. DECISIONS RB6 |
-| Device interface (`src/device/contract.zig`, `docs/DEVICE_INTERFACE.md`) | Does not change beyond three approved additions: `seed`, the DC pattern, flicker noise's kind and exponent. Anything else: ask first. Mismatches with VerA go through `src/device/vera_map.zig` and `src/vera/` |
+| Device interface (`src/device/model/contract.zig`, `docs/DEVICE_INTERFACE.md`) | Does not change beyond three approved additions: `seed`, the DC pattern, flicker noise's kind and exponent. Anything else: ask first. Mismatches with VerA go through `src/device/model/vera_map.zig` and `src/device/vera/` |
 | VerA | Changes go only to branch `claude/straight-line-kernels` of Scouren/VerA. `main` there is untouched, no pull request. Never publish a commit before VerA's whole `zig build test` ran (one step, the assembly probe `fill_f64`/`meet_plain`, failed before us) |
 | Modal (cloud) | **Only with the owner there** (23 Dec): few credits. Build and prune everything on the RTX 3070 here first; a paid run only verifies. Ask when it is ready, with cost, cap and what it decides (`PRIORITY.md`) |
 | Repository | Public by the owner's choice; runner minutes are free. No credentials, none of the owner's attachments |
@@ -71,7 +71,7 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 
 **What we may not build** (reasons in `docs/research/`, search the codes): O-TI, no joint solve for state and crossing time. O-BA, no matrix or right-hand side summed in advance over skipped devices: replay reads each device's own cells. O-NV, never write the new matrix into the zeroed L+U pattern. Early Newton stop stays off.
 
-**How we work.** The kill line of an experiment is committed before its run and never edited; a miss stays a miss on record. Compare with ngspice at the same core count, its fastest build and solver, named, same machine, same job, interleaved. Only measured speeds, or say estimate. Tests print nothing when they pass. `src/output/` stays ESpice's copy at 9578555, less the device passes of `.meas`, which the owner had removed on 24 December 2026; nothing else of it changes. A reused factor keeps its pivot test. Never rewrite history. Downloaded repositories are untrusted: `python3 -I` from outside them.
+**How we work.** The kill line of an experiment is committed before its run and never edited; a miss stays a miss on record. Compare with ngspice at the same core count, its fastest build and solver, named, same machine, same job, interleaved. Only measured speeds, or say estimate. Tests print nothing when they pass. `src/text/output/` stays ESpice's copy at 9578555, less the device passes of `.meas`, which the owner had removed on 24 December 2026; nothing else of it changes. A reused factor keeps its pivot test. Never rewrite history. Downloaded repositories are untrusted: `python3 -I` from outside them.
 
 **The owner's rules for code, 23 December** (in `AGENTS.md`, "Performance"; the lead checks each before a merge): minimal data, data-oriented, prefetch only
 where data cannot fit; branchless; many cores; the card in mind; the right allocator; SIMD; **minimal code**. Builds stay incremental, models are
@@ -81,7 +81,7 @@ write every one down in `docs/research`, better or worse, with the reason.
 **Decided on 24 December**
 
 - Model files may be corrected where they differ from ngspice's C ("YEs"; DECISIONS M13, and `AGENTS.md`).
-- The unused card code comes out of `src/output/`.
+- The unused card code comes out of `src/text/output/`.
 - Every trial, better or worse, is written down so that it can be found: one line in `docs/research/16-log.md`, in the commit that ends it.
 - The reader's order: the cards of the analyses the core has, then Monte Carlo and mismatch, then transmission lines and coupled coils (`research/lines/README.md`).
 - The H100 is to be tried "on a much larger circuit, a heavy post-layout circuit" (`layout_100k`, `layout_rw`): done on 25 December with their yes, 20.6 s. A further paid run needs their word again.
@@ -176,13 +176,13 @@ So: every headline through `circuit-spice` as typed, with an empty data folder; 
 The mend is some ten lines: a group of cores that share a cache, perhaps two groups, among the counts timed and offered. Its measure, set before any code: a freshly calibrated machine picks within 5% of the best on the seven and on `layout_100k`, and never slower than today.
 
 **The way to the end:** the cleanup, by the owner's yes, branch by branch behind `rivals`' word (`research/cleanup/README.md`, judged by `research/cleanup/judge.py`). Its first package is in ae7444d4: 3,022 lines of `src`, 603 of tests, 15 model files; no byte moved, 53 of 114 ledger lines fell and none rose, 0.994 of the time on two large circuits. 2d149d05 brought IHP's resistors and varactor, VerA at 54b611d9 and charge amplifiers with a floating input. Next, each a gate of its own: `wire-at-zero`, `clean-run-2` (inverted solve forms, nested dissection, relaxed supernodes), `rested` (the seventh optimization), `clean-solver-2` and `-3` (dense LU as a member, the torn solver; three operating points move by under a hundredth of a tolerance, and a thick array gets slower), `clean-reader`. With the owner's yes of 12:02 also: the device interface without what nobody uses (`clean-values`, 3.7 MB; eight declarations of `contract.zig`), and the probe's clock out of the user's command (some 15% on small circuits, the eighth optimization and the last of this round); then nothing new; the cleanup when the owner has answered, guarded by the register, the ledger, the clock and `research/stranger/transient/netlists.py` (467 netlists on two programs in 40 s, byte for byte, exit 1 where one moves); the final measurement on a machine alone (`timed.sh all` halts what is ours; ten turns; ngspice at its fastest right setting; its whole run of `layout_rw`; many workers on a crowded machine; the sidebands' clock); the
-paper (`docs/paper/`); then the bench of four programs.
+paper (let go on 30 December); then the bench of four programs.
 
 GitHub holds `main` alone. Every branch it had on 25 December stands in the tag `archive-branches-2026-12-25`; the names and commits are in the message of its commit.
 
 ## 4. Where we stand in numbers
 
-**The final measurement, 28 December 2026, engine 7040abab** (`docs/paper/results.md`, `research/final/README.md`; `docs/paper/numbers.tsv` lists every speed ever published and says which may be quoted, `python3 docs/paper/numbers.py marked` those
+**The final measurement, 28 December 2026, engine 7040abab** (`research/final/results.md`, `research/final/README.md`; `research/final/numbers.tsv` lists every speed ever published and says which may be quoted, `python3 research/final/quotable.py marked` those
 that may not). Whole processes, ngspice 47 at its fastest setting that is right, in turns, each answer held against a careful run by both programs. *Switching*: a terminal moves by half the supply in the run. *Range*: two passes did not decide it; quote both with their spread.
 
 | Circuit | Switching | One core | Up to four | As typed | |
@@ -219,7 +219,7 @@ Candidate A, piece by piece in the core, with its decision code in `docs/DECISIO
 
 - ngspice's own time steps, so results compare step by step.
 - **Replay** (RB): a transistor at rest is not evaluated while its linear model's error stays under a budget per terminal. The updated point is published.
-- **Held factor** (HF): a thinned factor of the matrix without devices, kept for many steps, with GCR on the exact matrix; or an exact factor where fill is thin. Prices choose (`src/plan/holding.zig`).
+- **Held factor** (HF): a thinned factor of the matrix without devices, kept for many steps, with GCR on the exact matrix; or an exact factor where fill is thin. Prices choose (`src/session/plan/holding.zig`).
 - **Blocks and grouped assembly** (GA): each transistor's own 4 by 4 formed where its partials are written.
 - **Models**: BSIM4 and others from VerA, vectorized, no state in BSIM4 (VK).
 - **Crew**: elimination tree cut in parts, one worker a part, same bits at any worker count.
@@ -232,7 +232,6 @@ Candidate A, piece by piece in the core, with its decision code in `docs/DECISIO
 - Index: start at `docs/RESEARCH.md`. How to add an item: `docs/EXTENDING.md`.
 - Round 7, our own ideas: `research/round7/a.md`, `b.md`, `c.md`. Closed: slices from bits, eight steps in a vector, unequal steps, one loop a step, patches on a CPU, the ghost as a rule. Alive: patches on a card, third order (above).
 - The card: `research/campaign/card/first/` (run 1, one command), prices in `research/round7/b.md`.
-- The paper: `docs/paper/OUTLINE.md`. State the use of AI. Needs authors and venue.
 
 **Lessons that cost us something**
 
@@ -240,7 +239,7 @@ Candidate A, piece by piece in the core, with its decision code in `docs/DECISIO
 - Where the time grid moves, one run says nothing about accuracy: judge by pairs at tolerances moved by up to 0.2% (`research/campaign/matrix/paired.py`).
 - A judge once compared a program with itself and printed "holds". Pin both sides.
 - ngspice's OpenMP build needs `-O2`; without it our two-core table was unfair.
-- Unproven: `Contract.proven` in `src/plan/registered.zig` decides whether the planner may choose an item at all.
+- Unproven: `Contract.proven` in `src/session/plan/registered.zig` decides whether the planner may choose an item at all.
 
 ## 7. After the queue
 
@@ -249,7 +248,6 @@ Candidate A, piece by piece in the core, with its decision code in `docs/DECISIO
 3. The GPU path in the core, built and pruned on the RTX 3070 (branch `card-core`); then the one paid run, with the owner there.
 4. 16 and 32 real cores, with credit.
 5. Known gaps: switch models do not build into the core (64-bit integer state, request 52); flicker in `pnoise`; VerA's OSDI noise slopes (request 54); `docs/REQUESTS.md` has the rest.
-6. The paper.
 
 ## 8. Setting up the workspace
 

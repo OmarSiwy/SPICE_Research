@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The parameters ngspice's models read and the engine's do not have, held against the table `missing` of
-`src/frontend/models.zig`, by which the reader refuses them instead of leaving them out.
+`src/text/netlist/models.zig`, by which the reader refuses them instead of leaving them out.
 
 Usage: python3 -I missing.py <ngspice source tree> <circuit-spice, built with -Dmodels=all>
 ngspice's names are those of the model tables in `spicelib/devices/`; each is given to the engine's model in a deck, and
@@ -111,7 +111,7 @@ def refused(spice, kind, element, names):
 
 def main():
     source, spice = sys.argv[1:3]
-    code = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/frontend/models.zig")).read()
+    code = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/text/netlist/models.zig")).read()
     table = collections.defaultdict(set)
     for model, names in re.findall(r'\.\{ "(\w+)", "([^"]*)" \}', re.search(r"const missing = .*?\n\};", code, re.S)[0]):
         table[model] |= set(names.split())

@@ -1,7 +1,7 @@
 # Coupled coils and lines: how they would go into the core
 
 24 December 2026. A plan, nothing built. The order the lead took: K, then T, then O on T's table; they come after the RF cards and Monte
-Carlo. None of them changes `src/device/contract.zig`. Counts of lines are estimates. Of the 1,097 decks of our corpus the reader refuses 4 for
+Carlo. None of them changes `src/device/model/contract.zig`. Counts of lines are estimates. Of the 1,097 decks of our corpus the reader refuses 4 for
 K, 6 for T, 14 for O, and 10 each for Y and P, older lossy and coupled lines that could follow O.
 
 ## K, any number of coupled coils

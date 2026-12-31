@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How many rows of stages, each of which hears the one before alone, Arnoldi accuses of growing: they last, by construction, whatever their gains.
 python3 twice.py [rows]: from one start with a tolerance of 0.1 of the value's distance from one, of 1e-9 and a state scaled by the root of its
-capacitance, and from two starts that have to agree, as `src/periodic/lasting.zig` does (DECISIONS P25). Needs numpy."""
+capacitance, and from two starts that have to agree, as `src/analysis/periodic/lasting.zig` does (DECISIONS P25). Needs numpy."""
 import sys
 
 import numpy as np

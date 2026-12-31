@@ -407,7 +407,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### held-internal A device's internal nodes in the held matrix: TAKEN
 
-- **What it is.** An internal node has a diagonal and its device's own conductances as branches; only `hold` in `src/run/topology.zig` refuses it, because the core takes every unknown past the circuit's nodes for a current (L7). VerA writes each unknown's kind into the generated model (`u_kinds`), so request 13 (b) needs nothing from VerA: one field of the layout record, and `voltage` filled from it.
+- **What it is.** An internal node has a diagonal and its device's own conductances as branches; only `hold` in `src/session/run/topology.zig` refuses it, because the core takes every unknown past the circuit's nodes for a current (L7). VerA writes each unknown's kind into the generated model (`u_kinds`), so request 13 (b) needs nothing from VerA: one field of the layout record, and `voltage` filled from it.
 - **What it changes besides.** Newton tests such a node on `vntol` and the ladder's gmin reaches it. D-L7 counted equal iterations either way. The record's layout moves, so every model compiles once more.
 - **The mean.** HF2 gives every instance of a batch the mean of an output. A geometry is a card and a batch of its own, so that is right for a series resistance too; only `mfactor` can spread it.
 - **Counted** (the same script). 13 directions at 1 ps for 11 to 12 without such nodes, 32 at 10 ps for 38 to 40; 20 to 22 at 1 ps if one mean served widths from 1 to 8.

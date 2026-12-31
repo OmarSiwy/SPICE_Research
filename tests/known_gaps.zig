@@ -45,7 +45,7 @@ const Gap = struct {
 /// row fails the run, and so does a row whose check stops failing.
 const gaps = [_]Gap{
     .{ .name = "exact_product_front", .belongs = "none: B3, a hook for FP64-poor cards", .body = "`src/solver/linear/sparse_lu/front.zig` (`exactProduct`)", .source = "Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, \"Narrow precision\"", .expected = error.NotBuilt, .check = linear.exactProductFront },
-    .{ .name = "periodic_digital_state", .belongs = "none: a digital primitive's bits in a periodic steady state", .body = "`src/analysis/pss.zig` (`shoot`) and `src/periodic/flow.zig`", .source = "ESpice `development` `src/analysis/pss/Shoot.zig` and `TODO.md` Part B 5.2 (a5364cd)", .expected = error.LaneFailed, .check = periodic.periodicDigitalState },
+    .{ .name = "periodic_digital_state", .belongs = "none: a digital primitive's bits in a periodic steady state", .body = "`src/analysis/pss.zig` (`shoot`) and `src/analysis/periodic/flow.zig`", .source = "ESpice `development` `src/analysis/pss/Shoot.zig` and `TODO.md` Part B 5.2 (a5364cd)", .expected = error.LaneFailed, .check = periodic.periodicDigitalState },
     .{ .name = "settled_device_currents", .belongs = "none: ngspice 47's test of each device's own current", .body = "`src/solver/nonlinear/newton.zig` (`accept`)", .source = "ngspice 47 `niconv.c`, `mos1conv.c`, `b4cvtest.c` (0638aaa16)", .expected = error.TestUnexpectedResult, .check = transients.invertersOnPoints },
 };
 

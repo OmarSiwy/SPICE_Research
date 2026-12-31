@@ -24,7 +24,7 @@ def spread(n, count, shift=0.5):
     return np.array([[(shift + at * root ** -(j + 1)) % 1 for j in range(n)] for at in range(1, count + 1)])
 
 
-# ---- climb: src/frontend/climb.zig ----
+# ---- climb: src/text/control/climb.zig ----
 
 class Way:
     """Moves in the logarithm of a size, as `Range.moved` does; `tries` lengths of step a round."""

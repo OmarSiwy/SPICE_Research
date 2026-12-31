@@ -1,6 +1,6 @@
 # Verdicts: the netlist reader
 
-How a netlist's text becomes a circuit (`src/frontend/`). Plan and sizes: [FRONTEND](../../FRONTEND.md). Ledger: [ideas.tsv](../ideas.tsv).
+How a netlist's text becomes a circuit (`src/text/`). Plan and sizes: [FRONTEND](../../FRONTEND.md). Ledger: [ideas.tsv](../ideas.tsv).
 
 Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig` of 3dbc33f5, which read text into tables and built no circuit; it is gone since 26 December 2026.
 
@@ -9,7 +9,7 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig` 
 - **What it is.** 64 bytes at a time become masks of blanks, punctuation and newlines; a comment and the `+` that continues a card vanish in carries, so nothing is joined or copied.
 - **Reasoning.** Real decks: 2 to 3 GB/s, against a tokenizer that copies continued lines first; the marks that need a quote's parity are rare and looked at alone.
 - **What would improve or reopen it.** AVX-512 would take 64 bytes in one register; kill if a reader has to know quotes at every byte.
-- **Best number.** `ibmpg6` (175 MB): 58 ms on one core, 2.3 times the plain reader with cards and names (measured). **Where:** `src/frontend/index.zig`.
+- **Best number.** `ibmpg6` (175 MB): 58 ms on one core, 2.3 times the plain reader with cards and names (measured). **Where:** `src/text/reader/index.zig`.
 - **On a card.** Closed, argued: a read is a few milliseconds of dependent byte work beside a driver's start of tens.
 
 ### nl-keys A name of up to fifteen bytes is its own key: TAKEN
@@ -17,7 +17,7 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig` 
 - **What it is.** Names fold to small letters in one 16-byte vector and are compared, hashed and kept as that vector; longer ones are a 120-bit hash.
 - **Reasoning.** Nearly every node of a deck has a short name; no pointer is followed and no string kept.
 - **What would improve or reopen it.** A netlist of names longer than fifteen bytes throughout: 24-byte keys.
-- **Best number.** names of `ibmpg6` to numbers: 302 ms for 4.8 million references (measured). **Where:** `src/frontend/names.zig`.
+- **Best number.** names of `ibmpg6` to numbers: 302 ms for 4.8 million references (measured). **Where:** `src/text/reader/names.zig`.
 - **On a card.** Closed, argued: a hash table built by first appearance is a chain.
 
 ### nl-prefetch Prefetch in the name table: DISCARDED
@@ -49,7 +49,7 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig` 
 - **What it is.** Start at 1,024 slots and double twice when half full, instead of a slot a reference.
 - **Reasoning.** A circuit names each node many times: `logic_10k` has 41,776 references to 5,231 names, and a table for the references left the cache and touched 640 new pages.
 - **What would improve or reopen it.** none.
-- **Best number.** `logic_10k` read and built in 4.1 ms, 5.5 before (measured, best of 40). **Where:** `src/frontend/names.zig`.
+- **Best number.** `logic_10k` read and built in 4.1 ms, 5.5 before (measured, best of 40). **Where:** `src/text/reader/names.zig`.
 - **On a card.** Closed, argued: as nl-keys.
 
 ### nl-direct Expressions read and computed in one pass: TAKEN
@@ -57,7 +57,7 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig` 
 - **What it is.** No tree and no bytecode: the text is read again for each different set of parameters.
 - **Reasoning.** A body is evaluated once per different call, not per call, so few expressions are evaluated twice; a tree costs more to build than a handful of words to read again.
 - **What would improve or reopen it.** A deck that calls one body with thousands of different sizes.
-- **Best number.** two sky130 transistors, 7.1 MB of kit read and bins chosen: 24 ms for the whole process, until the core refuses the cards (measured, 2 of 3 runs). **Where:** `src/frontend/expression.zig`.
+- **Best number.** two sky130 transistors, 7.1 MB of kit read and bins chosen: 24 ms for the whole process, until the core refuses the cards (measured, 2 of 3 runs). **Where:** `src/text/reader/expression.zig`.
 - **On a card.** Closed, argued: it ends before the first iteration.
 
 ### nl-compose Sources the core lacks, made of those it has: TAKEN
@@ -65,7 +65,7 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig` 
 - **What it is.** A current source is a voltage source from ground to a node of its own that drives a `vccs` of 1 S; F and H feel a current in a wire of theirs behind the source; several small signals are one sweep each, turned and added.
 - **Reasoning.** Every answer is exact, the core stays as it is, and each costs a node, a branch and a device.
 - **What would improve or reopen it.** A power grid of 100,000 current sources: a table of them in `Circuit`, right-hand side only.
-- **Best number.** 50 more decks of ESpice's corpus pass, 369 before it and 419 after (counted). **Where:** `src/frontend/place.zig`.
+- **Best number.** 50 more decks of ESpice's corpus pass, 369 before it and 419 after (counted). **Where:** `src/text/netlist/place.zig`.
 - **On a card.** The same rows on a card; a table is the better answer there too.
 
 ### core-expression Values that follow a voltage, as a tape: TAKEN

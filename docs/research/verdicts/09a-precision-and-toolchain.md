@@ -382,13 +382,13 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R3-Z18 Move to Zig 0.18: OPEN
 
-**2026-12-22, campaign, both paths.** Upkeep, not testable until Zig 0.18 is released. All of Gompute sits in `src/exec`, so the move is one directory. Then: the codegen probe and the full tests on both.
+**2026-12-22, campaign, both paths.** Upkeep, not testable until Zig 0.18 is released. All of Gompute sits in `src/base/exec`, so the move is one directory. Then: the codegen probe and the full tests on both.
 
 **What it is.** Move to Zig 0.18 and the Gompute that needs it.
 
 **Reasoning.** Its loop vectoriser would make plain loops fast, but not loops that call `exp`. Gompute dropped the layer 0.17 code uses. No 0.18 compiler could be obtained in round 3; round 4 fetched 0.18.0-dev.349 from a mirror.
 
-**What it assumed.** All Gompute calls sit in `src/exec`, so the move is one directory.
+**What it assumed.** All Gompute calls sit in `src/base/exec`, so the move is one directory.
 
 **Next.** When 0.18 is released: the codegen probe and the full tests on both.
 

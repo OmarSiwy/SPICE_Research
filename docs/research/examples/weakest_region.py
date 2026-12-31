@@ -5,7 +5,7 @@ must come from outside the program: priced against our own calibrated rate the
 BSIM4 evaluation reads "at its ceiling"; priced against ngspice's C model or a
 straight-line prototype it is the weakest region by far.
 Topic: docs/research/12-planner-scheduler-and-tests.md
-Source: src/bench/report.zig; docs/BENCH.md section 14 (regions of
+Source: bench/bottleneck/report.zig; docs/BENCH.md section 14 (regions of
 tran_prelayout_bsim4_single, ms); ngspice 668 ns and the 76 ns kernel from
 research/vs-ngspice and PLAN 1A.
 Run: python3 -I weakest_region.py

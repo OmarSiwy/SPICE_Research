@@ -4,7 +4,7 @@ State: 2026-12-22. Reasoning per idea: [precision and toolchain](verdicts/09a-pr
 
 ## The answer
 
-1. **Zig 0.17.1, with Gompute pinned at abd75e4 and named only in `src/exec`.** Every kernel body is written once, generic over its lane type. Width 1 is the oracle, wider ones are SIMD, and the card runs width 1 ([r3 toolchain](sources/r3/toolchain/REPORT.md#2a-auto-vectorization-by-disassembly-releasefast-native-cpu)).
+1. **Zig 0.17.1, with Gompute pinned at abd75e4 and named only in `src/base/exec`.** Every kernel body is written once, generic over its lane type. Width 1 is the oracle, wider ones are SIMD, and the card runs width 1 ([r3 toolchain](sources/r3/toolchain/REPORT.md#2a-auto-vectorization-by-disassembly-releasefast-native-cpu)).
 2. **Every answer is f64.** The published number is a Newton iterate, not the root, and the next step divides its error by the step size. An error of a millionth of the tolerance became 60 times the current tolerance one solve later ([espice 14](sources/espice/14-precision.md#what-this-repository-already-measured)).
 3. **Narrow numbers have three legal places**: a preconditioner, where an f64 residual decides; a level of a statistical estimator, where a later level removes the bias; and the iteration that only answers "converged?". The first is built, the other two were never tested.
 4. **Same bits everywhere** come from one body made of IEEE operations: no fused operation unless every target fuses, no table that differs, no atomic sum.
@@ -100,8 +100,8 @@ Source of the table: [espice 14](sources/espice/14-precision.md#1-which-numbers-
 
 | Module | Holds | State |
 |---|---|---|
-| `src/core/lanes.zig` | lane family, `laneIndex` | built |
-| `src/exec/root.zig` `math` | Gompute's functions with equal bits on host and card | built; to be joined by the table-free ones, PLAN 1A |
+| `src/base/core/lanes.zig` | lane family, `laneIndex` | built |
+| `src/base/exec/root.zig` `math` | Gompute's functions with equal bits on host and card | built; to be joined by the table-free ones, PLAN 1A |
 | `tests/codegen.zig`, `tools/asm_probe.py` | packed code stays packed | built for a few bodies |
 | `tests/gpu_oracle.zig` | host and card bits | built |
 | `build.zig` `addKernelImages` | PTX for `sm_75`, HSACO for `gfx1100`, no machine code | built |

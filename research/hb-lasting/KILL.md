@@ -65,7 +65,7 @@ Judged on the branch's last program (factors in eights); the program before it, 
 
 # For whoever comes after
 
-1. `src/periodic/lasting.zig` does it, `Balance.growing` and `Flow.growing` hand it the points, `tellPush` in `pss.zig` writes it down, `pushOf` in `src/frontend/runs.zig` says it.
+1. `src/analysis/periodic/lasting.zig` does it, `Balance.growing` and `Flow.growing` hand it the points, `tellPush` in `pss.zig` writes it down, `pushOf` in `src/text/control/runs.zig` says it.
 2. `judge.py list` takes a minute, `drawn <program> 2912 200` seven, `decks` five, `arrays` and `hidden` two and one. Whoever touches the check runs all but `decks`, and `twice.py` and `early.py`.
 3. The state is `b`, not `x`: an unknown without a charge has none, and the current of a grounded source would come back turned over for ever.
 4. `.pss` is read with the period of its last run, not with the one its last step moves: a thousandth of it is a growth of its own, fivefold in 1,024 steps.

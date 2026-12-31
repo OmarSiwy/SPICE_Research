@@ -100,12 +100,12 @@ AC, noise, sensitivity, poles, periodic steady state, envelope, ensembles, mixed
 
 | Piece | Module | State |
 |---|---|---|
-| AC, noise, S-parameters, tf, sens, pz | `src/analysis/`, `src/small_signal/` | built; flicker not in `pnoise`; every pole and zero of any circuit, counted (PZ1) |
-| Shooting, balance, periodic AC and noise | `src/periodic/`, `src/solver/steady/` | built; balance runs when pinned |
-| Sampled noise | `src/analysis/tnoise.zig`, `src/small_signal/sampled_noise.zig` | built on the published points, white sources, no events; its run may replay (`research/tnoise_replay`, DECISIONS TN1) |
+| AC, noise, S-parameters, tf, sens, pz | `src/analysis/`, `src/analysis/small_signal/` | built; flicker not in `pnoise`; every pole and zero of any circuit, counted (PZ1) |
+| Shooting, balance, periodic AC and noise | `src/analysis/periodic/`, `src/solver/steady/` | built; balance runs when pinned |
+| Sampled noise | `src/analysis/tnoise.zig`, `src/analysis/small_signal/sampled_noise.zig` | built on the published points, white sources, no events; its run may replay (`research/tnoise_replay`, DECISIONS TN1) |
 | Warped envelope | none | PLAN step 5 |
 | Ensembles | `Batch.chord` | built, pinned; the sampling over levels was built and is gone (DECISIONS R16) |
-| Digital primitives | `src/device/models/toggle.zig`, `nand.zig`, `bridge.zig` | built |
+| Digital primitives | `src/device/model/models/toggle.zig`, `nand.zig`, `bridge.zig` | built |
 
 ## References
 

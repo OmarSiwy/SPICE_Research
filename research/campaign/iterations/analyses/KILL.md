@@ -1,6 +1,6 @@
 # Kill lines of the ideas outside the transient, written before the first run
 
-`periodic.py`: harmonic balance as `src/periodic/balance.zig` does it (collocation, `2K + 1` samples, GMRES to `reltol` of the
+`periodic.py`: harmonic balance as `src/analysis/periodic/balance.zig` does it (collocation, `2K + 1` samples, GMRES to `reltol` of the
 Newton residual, the period's mean `G + jkwC` as preconditioner) and shooting, on circuits of smooth MOS transistors.
 `decks.py`: decks on ngspice with BSIM4.
 

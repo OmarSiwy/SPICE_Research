@@ -108,7 +108,7 @@ Weak evidence, to keep in mind:
 | Part | Module | State |
 |---|---|---|
 | Nested dissection | `src/solver/linear/sparse_lu/nested_dissection/` | built; oracle is METIS's count on `gpio_control_block` in `tests/orderings.zig` |
-| Admission by counts, N2's trial | `src/run/admission.zig`, `src/plan/ordering.zig`, `registered.zig` | built; no document describes it |
+| Admission by counts, N2's trial | `src/session/run/admission.zig`, `src/session/plan/ordering.zig`, `registered.zig` | built; no document describes it |
 | Torn Krylov | `src/solver/linear/torn_krylov/`, `gmres.zig`, `core/classes.zig` | built, chosen by the planner where a mesh exists |
 | Torn rails | `operating_point/supplies.zig` | built |
 | Parallel factor, RC reduction, Y5c, B2, low rank, bordered blocks | | missing, in no plan item |

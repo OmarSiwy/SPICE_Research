@@ -8,7 +8,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Reasoning.** No Newton, no dependence between frequencies. Preferring the operating point's pivots lets every frequency replay: 73.5 to 12.0 ms on 101 points once the order was right. Round 5's lane factor takes 0.83 us a frequency, 8 times KLU.
 - **Assumed; does it still hold?** Holds. Details of the factor belong to the `linear` writer.
 - **Improve or reopen.** Kill line: over 1.5 us a frequency.
-- **Evidence.** measured in core. [A04 1. AC analysis](../sources/collection/analyses/04-ac-polezero-sparameters.md#1-ac-analysis); [DECISIONS SS3](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3); [vs-ngspice 7.](../../../research/vs-ngspice/REPORT.md#7-the-busy-set-before-the-round-5-work-logsstep0); [PLAN Step 4](../sources/lead/PLAN.md#step-4-the-linear-solver). Code: `src/analysis/ac.zig`, `src/small_signal/`.
+- **Evidence.** measured in core. [A04 1. AC analysis](../sources/collection/analyses/04-ac-polezero-sparameters.md#1-ac-analysis); [DECISIONS SS3](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3); [vs-ngspice 7.](../../../research/vs-ngspice/REPORT.md#7-the-busy-set-before-the-round-5-work-logsstep0); [PLAN Step 4](../sources/lead/PLAN.md#step-4-the-linear-solver). Code: `src/analysis/ac.zig`, `src/analysis/small_signal/`.
 
 ### cA05-adj The adjoint: one transposed solve for all sources and parameters: TAKEN
 
@@ -16,7 +16,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Reasoning.** One solve replaces one a noise source, a parameter or an input. Checked to the printed digits against forward solves and finite differences.
 - **Assumed; does it still hold?** Holds. ngspice's `.sens` perturbs and re-solves.
 - **Improve or reopen.** None.
-- **Evidence.** measured, toy; built. [A05 1. The adjoint](../sources/collection/analyses/05-noise-and-sensitivity-adjoint.md#1-the-adjoint-idea); [A02 2. DC transfer](../sources/collection/analyses/02-dc-sweep-and-transfer-function.md#2-dc-transfer-function-tf); [DECISIONS SS2](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: `src/small_signal/`; example `adjoint_sensitivity_noise.py`.
+- **Evidence.** measured, toy; built. [A05 1. The adjoint](../sources/collection/analyses/05-noise-and-sensitivity-adjoint.md#1-the-adjoint-idea); [A02 2. DC transfer](../sources/collection/analyses/02-dc-sweep-and-transfer-function.md#2-dc-transfer-function-tf); [DECISIONS SS2](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: `src/analysis/small_signal/`; example `adjoint_sensitivity_noise.py`.
 
 ### cA05-noise Stationary noise, with flicker missing: TAKEN
 
@@ -76,7 +76,7 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 
 **2026-12-22, campaign (machine).** Take. A feature ngspice lacks. It needs a transient that records its trajectory; not before the time loop is settled. [report](../../../research/campaign/machine/REPORT.md)
 
-**2026-12-23: `built`,** as the analysis `tnoise` ([DECISIONS TN1](../../DECISIONS.md)). It needs no recorded trajectory: it linearises again on the line between two published points and takes steps of its own by TR-BDF2, since the run's are right for its signal and not for a node at rest. Within 1e-3 of `kT/C (1 - exp(-2t / RC))`, of the noise spectrum's integral on a BSIM4 amplifier and of the covariance recursion across a junction driven shut. The backward-Euler sweep above and its store had no caller and are out. White sources alone; a circuit with digital primitives is refused (r3-L3). The latch against 1,000 lanes is still to run, and so is the comparison that would let replay stand under it. Code: `src/analysis/tnoise.zig`, `src/small_signal/sampled_noise.zig`.
+**2026-12-23: `built`,** as the analysis `tnoise` ([DECISIONS TN1](../../DECISIONS.md)). It needs no recorded trajectory: it linearises again on the line between two published points and takes steps of its own by TR-BDF2, since the run's are right for its signal and not for a node at rest. Within 1e-3 of `kT/C (1 - exp(-2t / RC))`, of the noise spectrum's integral on a BSIM4 amplifier and of the covariance recursion across a junction driven shut. The backward-Euler sweep above and its store had no caller and are out. White sources alone; a circuit with digital primitives is refused (r3-L3). The latch against 1,000 lanes is still to run, and so is the comparison that would let replay stand under it. Code: `src/analysis/tnoise.zig`, `src/analysis/small_signal/sampled_noise.zig`.
 
 ### r3-L3 Carrying a linearisation across an event: OPEN
 
@@ -157,7 +157,7 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **What it is.** Insert a voltage and a current probe in one wire of a closed loop, run two AC solves on one factor, and combine them into the loop gain.
 - **Reasoning.** Derived and checked by hand at two probe points: 31.3 degrees of phase margin, equal from both, and `1 + T` zero at the closed-loop poles. No round mentions it, and the core has no such analysis.
 - **Assumed; does it still hold?** Costs one extra solve a frequency on an existing factor. ngspice users script it by hand.
-- **Improve or reopen.** An `stb` analysis on `src/small_signal/`; oracle: the collection's numbers. A day's work; not a speed item.
+- **Improve or reopen.** An `stb` analysis on `src/analysis/small_signal/`; oracle: the collection's numbers. A day's work; not a speed item.
 - **Evidence.** measured, toy. [A06 3. Measuring](../sources/collection/analyses/06-loop-gain-stability.md#3-measuring-it-with-two-injections); [A06 4. Walk-through](../sources/collection/analyses/06-loop-gain-stability.md#4-walk-through-on-the-feedback-variant).
 
 **2026-12-22, campaign (machine).** Not now. Loop gain is a day's work on code that stands, and a feature ngspice lacks. No part of the goal. [report](../../../research/campaign/machine/REPORT.md)
@@ -178,7 +178,7 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Reasoning.** Converges in a handful of periods however long the transient lasts. A fixed grid keeps the period map smooth.
 - **Assumed; does it still hold?** Holds. Each period is a chain of steps, so this is where a window over a **known** grid can be tried first ([cA08-ms](04b-parallel-in-time.md#ca08-ms-multiple-shooting-taken)).
 - **Improve or reopen.** [cA08-ms](04b-parallel-in-time.md#ca08-ms-multiple-shooting-taken) and [cA08-mf](05a-small-signal-periodic-envelope.md#ca08-mf-matrix-free-shooting-taken).
-- **Evidence.** built. [A08 2. Walk-through](../sources/collection/analyses/08-shooting-pss-and-oscillators.md#2-walk-through-the-driven-circuit); [DECISIONS P2](../../DECISIONS.md#scheduler-and-planner); [DECISIONS P3](../../DECISIONS.md#scheduler-and-planner). Code: `src/periodic/flow.zig`, `src/solver/steady/shooting.zig`.
+- **Evidence.** built. [A08 2. Walk-through](../sources/collection/analyses/08-shooting-pss-and-oscillators.md#2-walk-through-the-driven-circuit); [DECISIONS P2](../../DECISIONS.md#scheduler-and-planner); [DECISIONS P3](../../DECISIONS.md#scheduler-and-planner). Code: `src/analysis/periodic/flow.zig`, `src/solver/steady/shooting.zig`.
 
 ### cA08-mf Matrix-free shooting: TAKEN
 
@@ -201,7 +201,7 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Assumed; does it still hold?** Holds.
 - **Lesson.** The default of an odd step count had hidden a bug at every even one.
 - **Improve or reopen.** None.
-- **Evidence.** measured; built. [DECISIONS BA1](../../DECISIONS.md#round-5-step-0-a-clean-base). Code: `src/periodic/flow.zig`; example `shooting_opening_step.py`.
+- **Evidence.** measured; built. [DECISIONS BA1](../../DECISIONS.md#round-5-step-0-a-clean-base). Code: `src/analysis/periodic/flow.zig`; example `shooting_opening_step.py`.
 
 ### cA07-hb Harmonic balance, matrix-free, with the mean as preconditioner: TAKEN (pinned)
 
@@ -213,7 +213,7 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Reasoning.** All samples are independent lanes of one evaluation, so it has no chain of steps at all. The preconditioner takes 2 to 7 iterations while conductances swing by less than their surroundings and 40 to 73 when a junction swings 34 times. From eight poor guesses it found the oscillator's orbit 7 times and shooting 4.
 - **Assumed; does it still hold?** Holds. It is **the one analysis here that already answers the owner's question for smooth periodic waveforms**. Sharp edges need many harmonics: at strong drive the error falls slowly and not monotonically.
 - **Improve or reopen.** It runs only when pinned, because no session tells the planner "linear" or "smooth". Fill that hint, or compare both at K = 8 and choose.
-- **Evidence.** measured, toy; built. [A07 3. The shared circuit](../sources/collection/analyses/07-harmonic-balance.md#3-the-shared-circuit); [r3 timescales 3.1 Harmonic](../sources/r3/timescales/REPORT.md#31-harmonic-balance-preconditioners-s3_periodicpy-a-measured-here); [r3 timescales 3.3 Oscillators](../sources/r3/timescales/REPORT.md#33-oscillators-s3_periodicpy-c-measured-here); [DECISIONS P4](../../DECISIONS.md#scheduler-and-planner). Code: `src/periodic/balance.zig`; example `harmonic_balance_krylov.py`.
+- **Evidence.** measured, toy; built. [A07 3. The shared circuit](../sources/collection/analyses/07-harmonic-balance.md#3-the-shared-circuit); [r3 timescales 3.1 Harmonic](../sources/r3/timescales/REPORT.md#31-harmonic-balance-preconditioners-s3_periodicpy-a-measured-here); [r3 timescales 3.3 Oscillators](../sources/r3/timescales/REPORT.md#33-oscillators-s3_periodicpy-c-measured-here); [DECISIONS P4](../../DECISIONS.md#scheduler-and-planner). Code: `src/analysis/periodic/balance.zig`; example `harmonic_balance_krylov.py`.
 
 ### r3-S7 Two-level harmonic balance preconditioner: TAKEN
 
@@ -234,7 +234,7 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
   One march is enough, and from rest: round 3 went round twice. The march alone, closed round the period, takes 52 to 80. A factor of each sample's `G + sC` behind the mean with nothing carried from one to the next takes 22 to 128 for the best `s` of each, and with `s = 0` does not arrive on two. With `jw` left out of the march one real factor would do for every frequency: up to 1.6 times the steps at ten times the tone.
 - **Assumed; does it still hold?** The march is one sample after the other. On a card that is the worst shape; there the mean stays, and what replaces the march is open.
 - **Improve or reopen.** `.hb` has the mean alone inside Newton. It says when it does not arrive, and it asks for `reltol` only.
-- **Evidence.** measured; built, 25 December 2026. Code: `src/periodic/conversion.zig`; `tests/frontend/periodic.zig`; [DECISIONS P6](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). [r3 timescales 3.1 Harmonic](../sources/r3/timescales/REPORT.md#31-harmonic-balance-preconditioners-s3_periodicpy-a-measured-here); [r3 timescales S7. Two-level](../sources/r3/timescales/REPORT.md#s7-two-level-hb-preconditioner-p12-hook-only).
+- **Evidence.** measured; built, 25 December 2026. Code: `src/analysis/periodic/conversion.zig`; `tests/frontend/periodic.zig`; [DECISIONS P6](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). [r3 timescales 3.1 Harmonic](../sources/r3/timescales/REPORT.md#31-harmonic-balance-preconditioners-s3_periodicpy-a-measured-here); [r3 timescales S7. Two-level](../sources/r3/timescales/REPORT.md#s7-two-level-hb-preconditioner-p12-hook-only).
 
 ### period-again A period that was found, run once more in time: TAKEN
 
@@ -266,7 +266,7 @@ node's sigma is a tenth of the true one. So a sigma from one backward sweep a me
 - **Reasoning.** 32 was nobody's measure: the noise of two inverters in level 1 was 48% off with it. The half first, for it costs a quarter of a period and settles 14 of 21 circuits for the noise and 17 for the sidebands. In the reader, ahead of the session, so the core has no line of it.
 - **Assumed; does it still hold?** That an answer which no longer moves is right. The middle alone was not enough: six answers about a stranger's nine circuits were 3 to 61% off at an end and silent, five of them right in the middle. An edge that all of the numbers miss alike is still silent here, and is for a check of the period.
 - **Improve or reopen.** The period is solved again by the run itself: its samples could be handed on. More than 100 want cheaper transforms.
-- **Evidence.** measured; built, 26 December 2026, against 256 harmonics by a line set before the code. `research/periodic/settled.py`, `settled-1.txt`, `settled-2.txt`; [DECISIONS NL35](../../DECISIONS.md). Code: `src/frontend/settle.zig`; `tests/frontend/periodic.zig`.
+- **Evidence.** measured; built, 26 December 2026, against 256 harmonics by a line set before the code. `research/periodic/settled.py`, `settled-1.txt`, `settled-2.txt`; [DECISIONS NL35](../../DECISIONS.md). Code: `src/text/control/settle.zig`; `tests/frontend/periodic.zig`.
 
 ### hb-spectrum Harmonics foretold by a spectrum: DISCARDED
 
@@ -476,7 +476,7 @@ So a step begins at the point that the run's own last points foretell, as many o
 - **Tried beside it.** Backward Euler from sample to sample: silent on 8 of the 136 (`samples.py`, `logs/samples.txt`). The same map with steps a quarter as long, in place of the rate's correction: the same verdicts for four times the memory. The ratio of the push from point to point in place of its rate: wrong on tanks, whose push turns. The poles about the period's mean: the same verdict on all but one of 900, a false alarm; the rightmost pole of a large circuit has no safe search, and a pumped state is not in the mean.
 - **Learnt.** 1,300 trial answers had not one row of one-way stages, where Arnoldi accuses what lasts; an old test had one. So a value over one is asked twice, from two starts (`research/hb-lasting/twice.py`). And they had too few slow states to show that a value under one, once settled, can hide a larger one: 217 of 6,000 maps; the end now asks what the start could still hide (`early.py`).
 - **Folded circuits.** The first form said that they lose nothing, and was wrong: copies that part from each other are not in the folded map. The lead's proposal, what they share held at rest, is right where the whole falls into equal pieces there, which one walk over its tables finds where the copies are told in order; else a note says so. 207 drawn arrays agree with `fold=0`.
-- **Nothing sent where nothing comes back.** The first program cost large amplifiers a tenth of their instructions and more of their time. They are one strong component, by each transistor's drain capacitance; but they are meshes of wires with transistors one way between them, and there a push runs down and is gone. The mean matrices say so in one walk (`src/periodic/oneway.zig`). Held against the look on 600 drawn circuits, none differs.
+- **Nothing sent where nothing comes back.** The first program cost large amplifiers a tenth of their instructions and more of their time. They are one strong component, by each transistor's drain capacitance; but they are meshes of wires with transistors one way between them, and there a push runs down and is gone. The mean matrices say so in one walk (`src/analysis/periodic/oneway.zig`). Held against the look on 600 drawn circuits, none differs.
 - **Fewer points.** The first program sent a push through all 65 samples and more, 1.126 of the command where it grows. The trapezoid's sign is right at any step, so seventeen points said the same of 897 dumped circuits; but five sharp dividers of the drawn ones want every sample. They are dear to solve, so the points go by what the period cost: 11 to all, a like share at every size. A tank's push turns by more than a radian between two points; its rate is read with its imaginary part.
 - **Tried on the way.** The mean of `G` over the samples between two points: no better, and 0.01 dearer. One factor of as many lanes as points: a tenth less work, but one number a line of the cache, 1.087 of the time at 12,000 devices on four threads for 1.038 with a factor a point. A second start beside what the first found: no product less. One start and a small matrix shaken: 4 of 3,000 one-way rows accused, two starts none of 9,000.
 - **Assumed.** That the samples resolve what P15 lets pass. A fast state that decays longer than it grows is missed, and so are many growing parts of which no two are alike (ISSUES.md).
@@ -582,7 +582,7 @@ So a step begins at the point that the run's own last points foretell, as many o
 - **Reasoning.** Agrees with a two-tone transient to five digits for one linear solve against 24,000 steps. The noise figure, once "not independently verified", now has two more in-house routes.
 - **Assumed; does it still hold?** Holds. Singular at the carrier of an oscillator, where [cA08-ppv](05a-small-signal-periodic-envelope.md#ca08-ppv-oscillator-phase-noise-by-the-projection-vector-open) is the right method, and nothing refuses it there.
 - **Improve or reopen.** Refuse periodic noise on an autonomous orbit.
-- **Evidence.** built; checked by three routes. [A09 2. Walk-through](../sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md#2-walk-through-pac-on-the-shared-circuit); [r3 timescales 3.4 The PNOISE](../sources/r3/timescales/REPORT.md#34-the-pnoise-figure-is-verified-s3_pnoisepy-measured-here); [DECISIONS P8](../../DECISIONS.md#scheduler-and-planner); [round-3 audit 4. Overclaims](../sources/lead/round3-AUDIT.md#4-overclaims). Code: `src/periodic/conversion.zig`.
+- **Evidence.** built; checked by three routes. [A09 2. Walk-through](../sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md#2-walk-through-pac-on-the-shared-circuit); [r3 timescales 3.4 The PNOISE](../sources/r3/timescales/REPORT.md#34-the-pnoise-figure-is-verified-s3_pnoisepy-measured-here); [DECISIONS P8](../../DECISIONS.md#scheduler-and-planner); [round-3 audit 4. Overclaims](../sources/lead/round3-AUDIT.md#4-overclaims). Code: `src/analysis/periodic/conversion.zig`.
 
 ### r3-S6 Sideband injection as an oracle: TAKEN
 

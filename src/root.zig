@@ -9,7 +9,7 @@
 //! - `pub const exec`: backends, the pool, the kernel run and launch.
 //! - `pub const kernel`: element functions.
 //! - `pub const analyses`: the generated registry of `src/analysis/`.
-//! - `pub const technique`: the formulation, `src/technique/charge_flux_mna.zig`.
+//! - `pub const technique`: the formulation, `src/device/technique/charge_flux_mna.zig`.
 
 pub const core = @import("core");
 pub const probe = @import("probe");

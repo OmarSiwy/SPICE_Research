@@ -1,4 +1,4 @@
-//! Suite: the netlist reader (`src/frontend/`) as its caller meets it. A
+//! Suite: the netlist reader (`src/text/`) as its caller meets it. A
 //! deck and the core's own dump of one circuit give one circuit, bit for
 //! bit; a circuit written with subcircuits, parameters, libraries and
 //! branches is the one written flat; answers carry the deck's names; what

@@ -40,7 +40,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Reasoning.** 5.14 iterations a lane against 3.09, none with a Jacobian or a factor. The plain update test accepts points up to 65 times further from the root under a linear rate, so the contraction must enter the test.
 - **Assumed; does it still hold?** Its gain was a factor-to-solve ratio of about 50 on thick circuits. On thin ones a factor now costs about one solve, so it saves little there and per-lane Newton in lanes of 8 is simpler. A DC sweep's far points leave the nominal factor, which is why it runs only under a pin.
 - **Improve or reopen.** A signal that a batch is an ensemble. Dead if over 10% of lanes fall back.
-- **Evidence.** measured, toy; built. [round 1 A4](../sources/lead/RESEARCH-challengers.md#a4-shared-factor-ensemble-newton); [round 2 A4](../sources/lead/RESEARCH-challengers-v2.md#a4-shared-factor-ensemble-newton-strengthened-on-h2-fused-into-b4); [DECISIONS RM8](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/operating_point/root.zig` (`Batch.chord`).
+- **Evidence.** measured, toy; built. [round 1 A4](../sources/lead/RESEARCH-challengers.md#a4-shared-factor-ensemble-newton); [round 2 A4](../sources/lead/RESEARCH-challengers-v2.md#a4-shared-factor-ensemble-newton-strengthened-on-h2-fused-into-b4); [DECISIONS RM8](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/analysis/operating_point/root.zig` (`Batch.chord`).
 
 ### r2-B4 Multilevel Monte Carlo over the iteration index: DISCARDED (as a default)
 
@@ -208,7 +208,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Reasoning.** One contract for analog and digital means no second simulator to synchronise.
 - **Assumed; does it still hold?** Holds. Missing: a block cannot schedule a delayed edge, and a periodic analysis refuses any circuit with committed bits.
 - **Improve or reopen.** Carry the bits through the period map: a clock divider under `pss` is the open known-gap test.
-- **Evidence.** built and tested. [DECISIONS P9](../../DECISIONS.md#scheduler-and-planner); [TESTING, known gaps](../../TESTING.md). Code: `src/device/models/toggle.zig`, `nand.zig`.
+- **Evidence.** built and tested. [DECISIONS P9](../../DECISIONS.md#scheduler-and-planner); [TESTING, known gaps](../../TESTING.md). Code: `src/device/model/models/toggle.zig`, `nand.zig`.
 
 ### br-engine Keep a digital engine alive between steps: OPEN
 
@@ -246,7 +246,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Reasoning.** From counts at 10 to 10,000 gates: the incumbent takes 6.9 to 12 steps a landing, the step machine 1.9 to 5.9.
 - **Assumed; does it still hold?** Holds; synthetic generator.
 - **Improve or reopen.** Used by the planner's digital share.
-- **Evidence.** measured, toy. [r3 timescales 4.4 Cost model](../sources/r3/timescales/REPORT.md#44-cost-model-of-the-boundary-from-the-counts-above); [r3 timescales 4.3 Prototype](../sources/r3/timescales/REPORT.md#43-prototype-s4_mixedpy-measured-here). Code: `src/run/features.zig` (`digital_share`).
+- **Evidence.** measured, toy. [r3 timescales 4.4 Cost model](../sources/r3/timescales/REPORT.md#44-cost-model-of-the-boundary-from-the-counts-above); [r3 timescales 4.3 Prototype](../sources/r3/timescales/REPORT.md#43-prototype-s4_mixedpy-measured-here). Code: `src/session/run/features.zig` (`digital_share`).
 
 ### event-first-step The first step after an event judged as a run's first: DISCARDED
 
@@ -288,6 +288,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Independent:** the runs, as lanes, and groups of lanes on cores. **Next.** After the second half of `unlike-transistors`. [Record](../../../research/parallel/README.md).
 
 ### run-card Many runs of one circuit as more lanes of the card's window: OPEN
+
+**2026-12-30.** First the least there is, before a run becomes a lane: each run keeps its queue, and up to eight go side by side on one card. No kernel, table or rule moves, so the bytes are those of a run alone. On an RTX 3070 beside four cores 0.72 and 0.68 of one at a time; what it wins is the time that launches, waits and long rows leave the card idle. An H100 decides whether that is enough (`research/campaign/card/side/KILL.md`).
 
 - **What.** The matrix without its devices, its held inverses and the time points are the same for every run, so a run is one more axis of the window that is in the core.
 - **Priced, 28 December 2026, from our record.** On `digital_pll_use` an H100 spends 363 of 416 ms on what does not grow with its width: some 53 ms a further run, for 150 to 300 on 16 desk cores. An RTX 3070 needs some 385, 265 of them in transistors in double precision, whose values may not be f32 (ES-H1). A small circuit has no use for it.

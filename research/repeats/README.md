@@ -36,7 +36,7 @@ Run, with numpy: `python3 typed.py <coverage deck> > x.cir`, then `python3 folde
 
 ## For whoever comes after
 
-1. **What holds it up.** The classes are of the netlist and of what is asked, before the run (`Marks` in `src/run/folded.zig`, `of` in `symmetry.zig`). No state is ever compared, and none may be: `docs/BLOCKED_OPTIMIZATIONS.md`.
+1. **What holds it up.** The classes are of the netlist and of what is asked, before the run (`Marks` in `src/session/run/folded.zig`, `of` in `symmetry.zig`). No state is ever compared, and none may be: `docs/BLOCKED_OPTIMIZATIONS.md`.
 2. **A multiplier has to be as many devices,** in current, charge and noise. The test "every model but those named" asks each model of the library; a new model that fails it goes into `multiplierOf`, and its instances then stay side by side. The diode is there for its `gmin`.
 3. **Equal is not the same as together.** The halves of a latch and the stages of a ring are kept two and three by `markLoops` alone, and most answers do not show its loss: the tests count elements.
 4. **The same steps** need each charge divided by `Circuit.copies`, and the point after Newton's last update where the whole circuit would replay. Without either the folded run lies up to twice as far off, and nothing says so.

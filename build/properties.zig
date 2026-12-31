@@ -56,7 +56,7 @@ pub const Properties = struct {
     spares_ground: bool = false,
     /// It has a gate: what leaks through the oxide counts as nothing, and no card of it is asked for its pattern at DC (RM6; `tests/model_kernels.zig`).
     gate: bool = false,
-    /// One instance of multiplier m is m devices side by side, noise and mismatch as well: circuits fold by it (FO1; the test in `src/run/folded.zig`).
+    /// One instance of multiplier m is m devices side by side, noise and mismatch as well: circuits fold by it (FO1; the test in `src/session/run/folded.zig`).
     copies: bool = false,
     /// What its state is (M20; `tests/spine.zig`).
     remembers: Memory = .charge,

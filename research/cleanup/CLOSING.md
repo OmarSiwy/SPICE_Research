@@ -54,9 +54,9 @@ Each row that went keeps its place in the register, marked with who took it out 
 | **Run, planner, core.** The set-up of the two trial solves, once | 25 | not worth it | tried: 37 lines for 25 |
 | `pattern.build` with `SlotMap` | some 20, a guess | stays | the calibration and tests call it |
 | One command line for two | 165 | not taken, by the lead | `circuit-core` is the only one that takes pins, so the only way to a card, and the forecast's log is its |
-| Whether `src/window` is worth its lines on a CPU | not counted | open | a question of `run.md`: `window_proven` is false, so only a pin runs it there |
+| Whether `src/analysis/window` is worth its lines on a CPU | not counted | open | a question of `run.md`: `window_proven` is false, so only a pin runs it there |
 | **Analyses and devices.** A sweep's record told twice in `dc`; `Sum(3)` | some 15 | not worth it | one function is as long as the two places; the sum holds a pair of `tests/codegen.zig` |
-| `site_pattern`, `prefix` of the library's symbols | some 5 | forgotten | they lie in `src/vera`, where a cut compiles every model again, and were to go with V5; V5 went without them |
+| `site_pattern`, `prefix` of the library's symbols | some 5 | forgotten | they lie in `src/device/vera`, where a cut compiles every model again, and were to go with V5; V5 went without them |
 | `Task` beside `Transistors`, `run.gather` beside `gatherInstances`, `gathered` and `scattered`, `stateCount` | some 30, a guess | not done | small, and in the replay's hot files, where each needs a clock |
 | The eight hand-written models as one family with VerA's: the small step 95 lines, the whole one 1,600 | 95 to 1,600 | not begun | the small one waits for a yes, the whole one moves the counts of every bench case built on them |
 | The 55 functions that take the technique as a type | none | not done | shorter signatures, no line less; it touches the operating point, `solver`'s ground |

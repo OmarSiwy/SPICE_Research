@@ -90,15 +90,15 @@
    "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; every pole and zero is found and counted, where the 40 nearest were, so the answers are more (PZ1), by batch-127"
   },
   "typed.instants": {
-   "instructions": 3503910993,
-   "memory": 17.15234375,
-   "faults": 1989,
+   "instructions": 3521857121,
+   "memory": 16.8515625,
+   "faults": 2004,
    "counts": {
     "prints": "92bf88a28fd8",
     "exit": 0
    },
    "answers": "35b7df3150b9",
-   "expected": "a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
+   "expected": "a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; half a per cent more instructions, the sum of small ones: 0.42% by dc8d92ba, 0.48% by 4ce5d068, 0.03% with version 14 of the interface; the same answers"
   },
   "typed.measured": {
    "instructions": 6500663525,

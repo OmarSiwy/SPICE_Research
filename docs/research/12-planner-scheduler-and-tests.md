@@ -10,7 +10,7 @@
 
 ## What to do
 
-**Planner** (`src/plan/`). `place(machine file, features, accuracy, pins)` is pure: no clock, no probe, no memory of an earlier run ([ARCHITECTURE, 14. Planner](../ARCHITECTURE.md#14-planner-srcplan)). Rules, in order:
+**Planner** (`src/session/plan/`). `place(machine file, features, accuracy, pins)` is pure: no clock, no probe, no memory of an earlier run ([ARCHITECTURE, 14. Planner](../ARCHITECTURE.md#14-planner-srcsessionplan)). Rules, in order:
 
 1. *Combination* from features and the accuracy contract alone. A registered item runs by itself when its features admit it, its class is allowed and its own check passes. `reference` allows exact items only.
 2. *Host ceiling*: if what stays on the host takes over 1/1.3 of the run, no card is asked (9 of 20 ESpice decks decided, measured; [r3 audit, 5. Reconciled state](sources/r3/audit/AUDIT.md#5-reconciled-state)).
@@ -23,11 +23,11 @@
 
 **Machine file**: ZON, each number with its evidence, an unknown number absent. A path with a missing row is not priced and stays on the host. Add: thread rows at 1 to 16 workers, throughput of J runs at once by size, the kernel's 76 ns as `evaluate`'s ceiling, an inner lane count from each analysis.
 
-**Scheduler** (`src/sched/`). Requests form a graph; equal requests are one row; a row's wave is its longest prerequisite chain; rows of one analysis on one pattern form a batch. Six rules keep lanes independent ([ARCHITECTURE, 13. Scheduler](../ARCHITECTURE.md#13-scheduler-srcsched)): pivots come from the pattern or the lane itself, a failed lane leaves alone, nothing depends on how many failed, fallbacks are per lane, a family is placed once, nothing is drawn in completion order. Change next: teams sized by need ([verdict D-S4](verdicts/12b-planner-and-scheduler.md)), and a ready queue keyed by wave and row once a case shows idle cores.
+**Scheduler** (`src/session/sched/`). Requests form a graph; equal requests are one row; a row's wave is its longest prerequisite chain; rows of one analysis on one pattern form a batch. Six rules keep lanes independent ([ARCHITECTURE, 13. Scheduler](../ARCHITECTURE.md#13-scheduler-srcsessionsched)): pivots come from the pattern or the lane itself, a failed lane leaves alone, nothing depends on how many failed, fallbacks are per lane, a family is placed once, nothing is drawn in completion order. Change next: teams sized by need ([verdict D-S4](verdicts/12b-planner-and-scheduler.md)), and a ready queue keyed by wave and row once a case shows idle cores.
 
 **Cuts**: a chunk is a function of the batch and the cost of an item, never of the worker count. At 76 ns an item and 20 us a chunk that is 263 devices ([example](examples/deterministic_chunks.py)).
 
-**Bench** (`bench/`, `src/bench/`). Regions are the stages of the spine; calls and items are exact and must match between 1 and N workers. Weakest = share x (1 - ceiling / measured), among regions over a tenth of the run.
+**Bench** (`bench/`, `bench/bottleneck/`). Regions are the stages of the spine; calls and items are exact and must match between 1 and N workers. Weakest = share x (1 - ceiling / measured), among regions over a tenth of the run.
 
 **Tests**: name the independent judge before the code. In order of strength used here: exact arithmetic or a closed form; the width-1 or one-worker run, bitwise; a second method; ngspice's counts; ngspice's values within a stated tolerance; a fine-step reference where grids differ.
 
@@ -76,7 +76,7 @@ Ordered by what they could be worth. Each has a verdict with its next experiment
 9. **Internal nodes of BSIM4 were judged as currents** (D-L7) until HF12: a floor of 1e-12 V in place of 1e-6, and no gmin in the ladder. It cost 2 to 6% of the iterations of a transient and the held factor of the whole circuit; it was not the cause of the known gap `bsim4_resistance_modes`.
 10. **No measured ensemble has device mismatch** (D-B11).
 
-*Contradictions.* [ARCHITECTURE, 17. The time loop, events and the registered items](../ARCHITECTURE.md#17-the-time-loop-events-and-the-registered-items) still says N2 runs only when pinned; the code runs a trial solve since 5d61a87. `src/plan/registered.zig` counts B5 and N2 as proven; neither has a wall-time win on a case a user would run through the planner.
+*Contradictions.* [ARCHITECTURE, 17. The time loop, events and the registered items](../ARCHITECTURE.md#17-the-time-loop-events-and-the-registered-items) still says N2 runs only when pinned; the code runs a trial solve since 5d61a87. `src/session/plan/registered.zig` counts B5 and N2 as proven; neither has a wall-time win on a case a user would run through the planner.
 
 *Weak evidence.* Outer against inner scaling comes from two different deck sets and an old engine. The card crossover is a line through two points.
 
@@ -86,11 +86,11 @@ Ordered by what they could be worth. Each has a verdict with its next experiment
 
 | Part | Module | State |
 |---|---|---|
-| Planner, registered items, prices | `src/plan/`, `src/run/features.zig`, `admission.zig` | built |
-| Machine files, calibration | `tests/placement/machines/`, `src/calibrate/` | built; no thread rows, no throughput rows, no pool latency |
-| Scheduler | `src/sched/` | built; two worker modes only |
-| Pool | `src/exec/pool.zig` | built; sleeps at once; replaced by PLAN 1B |
-| Probe, bench | `src/probe/`, `src/bench/`, `bench/` | built |
+| Planner, registered items, prices | `src/session/plan/`, `src/session/run/features.zig`, `admission.zig` | built |
+| Machine files, calibration | `tests/placement/machines/`, `src/session/calibrate/` | built; no thread rows, no throughput rows, no pool latency |
+| Scheduler | `src/session/sched/` | built; two worker modes only |
+| Pool | `src/base/exec/pool.zig` | built; sleeps at once; replaced by PLAN 1B |
+| Probe, bench | `src/base/probe/`, `bench/bottleneck/`, `bench/` | built |
 | Hot-path gate | `tools/hotpath/` | built, first version |
 | Known gaps | `tests/known_gaps.zig` | four: resistance modes, exact products, digital state in a period, warped envelope |
 | Card path | request 45, 46 | missing; PLAN step 5 |

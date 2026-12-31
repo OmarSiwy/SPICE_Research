@@ -43,11 +43,11 @@ and EPYCs with 1 to 2 MB of L2 and AVX-512: do not mix their times with ours.
 | A program to time or try | the one driver you need (`vs-driver`), into one folder that you use again | `programs`, which is five; a new folder a trial |
 | Before an offer, here, seconds | `zig build check`, `check_style.py`, `docs/research/check.py`, your own tests by filter, seen red first | |
 | Before an offer, on GitHub | `../build/ci.sh start <branch>`, then go on with other work; `ci.sh show <branch>` after some 27 minutes: check, test, `-Dprobe`, ReleaseFast, bench, style | the same here beside it |
-| Only if you changed a model, `src/vera`, Newton, the time loop or the reader | `test-suites -Dmodels=all`, the corpus, the kits: once, at the end, those parts it can touch | twice, or "to be sure" |
+| Only if you changed a model, `src/device/vera`, Newton, the time loop or the reader | `test-suites -Dmodels=all`, the corpus, the kits: once, at the end, those parts it can touch | twice, or "to be sure" |
 
 - **The gate runs everything anyway**, side by side since today. An offer is: the seconds above at 0, GitHub green or named as running, and what you could not run. Do not hold an offer back for a test the gate has.
 - **`main` into your branch once, before the offer**, not at every push of mine: each time compiles anew for everybody.
-- **Changes of models together.** One edit of a `.va`, of `src/vera` or of VerA's pin compiles for 10 to 17 minutes in every later build of all of us. Collect them on one branch and offer it once.
+- **Changes of models together.** One edit of a `.va`, of `src/device/vera` or of VerA's pin compiles for 10 to 17 minutes in every later build of all of us. Collect them on one branch and offer it once.
 - **main's command with every model lies in `work/bin/main-all/circuit-spice`,** its commit beside it, renewed by every push: build it yourself only for a branch. **For a comparison name `work/bin/main-<eight digits of the commit>/circuit-spice`:** that one never changes, while `main-all` moves to the newest under a run that lasts (26 December: three "differences" of a judge were a push in the middle of it).
 - **A comparison of bytes or counts runs with `threads=1`** while others work here: the answers are the same at any count, and eight workers on a crowded machine wait for the one that has lost its core. `power_grid` took over 28 minutes so, and half a minute alone.
 - **A run that may have no end has a limit of memory beside the one of time:** 2 GB (`resource.setrlimit` in the child, or `ulimit -v`). An endless transient gathers points: one held 11 GB on 25 December, and the gate waits while memory is short.

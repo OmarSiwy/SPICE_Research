@@ -43,14 +43,14 @@
 - **What it is.** `DEVfetlim` and `DEVlimvds` through the limit hook.
 - **Reasoning.** `DEVfetlim` and `DEVlimvds` as in `mos1load.c`, applied to the device's own voltages. Chains settle to about 140 stages in place of 10.
 - **What would improve or reopen it.** None.
-- **Evidence.** Plain Newton settles chains to 140 stages instead of about 10. Best number: 99 iterations at 138 stages (core). [DECISIONS C6](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1), [DECISIONS B1](../../DECISIONS.md#the-bench). Code: `src/kernel/limit.zig`.
+- **Evidence.** Plain Newton settles chains to 140 stages instead of about 10. Best number: 99 iterations at 138 stages (core). [DECISIONS C6](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1), [DECISIONS B1](../../DECISIONS.md#the-bench). Code: `src/device/kernel/limit.zig`.
 
 ### D-C10 Save the ladder's rung state lazily: DISCARDED
 
 - **What it is.** Allocate the saved-unknowns plane at a lane's first rung.
 - **Reasoning.** The ladder's saved point is one more array of every unknown in every lane, allocated even when plain Newton settles. Marked as a shortcut.
 - **What would improve or reopen it.** Only for ensembles that fill memory. Four lines to fix; do it when an ensemble's memory is measured.
-- **Evidence.** One plane a batch is kept from the start. Best number: no number. [DECISIONS C10](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1). Code: `src/operating_point/root.zig`.
+- **Evidence.** One plane a batch is kept from the start. Best number: no number. [DECISIONS C10](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1). Code: `src/analysis/operating_point/root.zig`.
 
 **2026-12-22, campaign (machine).** Discard. One plane of unknowns beside 19 a transistor: 2.6% of the memory (count). Processor: closed, counted: 2.6% of an ensemble's planes at half an unknown a transistor. Card: closed, counted: the same 2.6%. [report](../../../research/campaign/machine/REPORT.md)
 
@@ -83,7 +83,7 @@
 - **Reasoning.** The contract cannot say that a gate draws no current, so the graph is read off two evaluations at made-up voltages. At all-zero volts every gate edge vanished, so the probe points are hashed values.
 - **What it assumed.** Two extra evaluations were 40% of the wave start's five. With the contract's DC pattern they are free.
 - **What would improve or reopen it.** Branch `vera` adds the pattern. Until then an edge that is zero at both points can be missed; Newton corrects it.
-- **Evidence.** Costs two evaluations an instance; the contract's DC pattern would cost none and miss no edge. Best number: 2 evaluations an instance (core). [DECISIONS RM5](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/operating_point/waves.zig`; branch `vera`.
+- **Evidence.** Costs two evaluations an instance; the contract's DC pattern would cost none and miss no edge. Best number: 2 evaluations an instance (core). [DECISIONS RM5](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/analysis/operating_point/waves.zig`; branch `vera`.
 
 ### D-RM6 Wave-order start (P4): TAKEN
 
@@ -91,7 +91,7 @@
 - **Reasoning.** Solve blocks in signal order, each with its inputs known, then check with ordinary Newton. 2.7 to 9.7x on BSIM4. It costs host work per unknown, so on cheap square-law models it loses up to 11x; the rule asks for 64 outputs a device.
 - **What it assumed.** 64 outputs was a stand-in for "dear". Kernels cut both outputs and cost, so the stand-in broke; branch `vera` counts the model's outputs again, which keeps the choice but not the reason.
 - **What would improve or reopen it.** Re-time the break-even at 76 ns. If a wave costs more than it saves, prefer the memo (D-ST5), which evaluates 20 devices in place of 300. Waves are also independent inside a level: nobody has run one level's blocks on several cores.
-- **Evidence.** Admitted at 64 outputs an instance; loses up to 11x on square-law models. Best number: 2.7 to 9.7x wall on BSIM4 (core); loses on the busy samplers, 22 iterations to 23. [DECISIONS RM6](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/operating_point/waves.zig`.
+- **Evidence.** Admitted at 64 outputs an instance; loses up to 11x on square-law models. Best number: 2.7 to 9.7x wall on BSIM4 (core); loses on the busy samplers, 22 iterations to 23. [DECISIONS RM6](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/analysis/operating_point/waves.zig`.
 
 ### D-ST1 Torn supply start: pointer to r5t-R2
 
@@ -101,7 +101,7 @@
 - **Reasoning.** On a resistive supply every stage's current moves every other stage's supply, so the graph is one block and the wave start had nothing to order. Giving each node of the net its nearest source's voltage cuts the graph; Newton then corrects the drop. A node is held only while the net outweighs everything else on its row, so no number is needed. 2 iterations against ngspice's 26.
 - **Lesson.** The mesh case had been attacked through the factor (11.5 ms each, 50 of them). The start removed 24 of 26 factors. Look at the count before the cost.
 - **What would improve or reopen it.** None.
-- **Evidence.** Answers within 0.52 of ngspice's bound with 0 to 341 mV of drop. Best number: 2 iterations on `op_mesh_1k` against 26 (core). [DECISIONS ST1](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3), [DECISIONS ST2](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: `src/operating_point/supplies.zig`.
+- **Evidence.** Answers within 0.52 of ngspice's bound with 0 to 341 mV of drop. Best number: 2 iterations on `op_mesh_1k` against 26 (core). [DECISIONS ST1](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3), [DECISIONS ST2](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: `src/analysis/operating_point/supplies.zig`.
 
 ### D-ST4 Early sign that a torn start is wrong: TAKEN
 
@@ -111,7 +111,7 @@
 - **Reasoning.** Where no ideal source reaches the net (a regulator, an inductor, a current sink), the guess is wrong or refused, and the lane loses up to 10 iterations before it starts again. The loss is bounded and was accepted.
 - **What it assumed.** Ideal supplies in the bench. Real blocks sit behind regulators.
 - **What would improve or reopen it.** Two cheap ideas, both untested: stop when the third step is no smaller than half the second; or give the net the regulator's own solved output, since the regulator is a small block that can be solved first. Kill if the 6 by 6 follower grid still costs more than the start from zero.
-- **Evidence.** "was not looked for"; a loaded regulated rail loses 10 iterations. Best number: 15 and 25 iterations against 14 and 8 on a follower-fed grid (core). [DECISIONS ST4](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: `src/operating_point/root.zig`.
+- **Evidence.** "was not looked for"; a loaded regulated rail loses 10 iterations. Best number: 15 and 25 iterations against 14 and 8 on a follower-fed grid (core). [DECISIONS ST4](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: `src/analysis/operating_point/root.zig`.
 
 ### D-ST5 Memo of solved stages: TAKEN
 
@@ -173,14 +173,14 @@
 - **What it is.** Linear elements stamped once a step size, devices every iteration.
 - **Reasoning.** Resistors and capacitors do not change between iterations, so they are stamped once a step size. ngspice restamps them every iteration, 21 to 29% of its time on thin extracted decks.
 - **What would improve or reopen it.** None.
-- **Evidence.** Ngspice restamps extracted R and C: 21 to 29% of thin post-layout runs (r4). Best number: 21 to 29% of wall removed (measured on ngspice). [DECISIONS L5](../../DECISIONS.md#the-slice), [DECISIONS T4](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2). Code: `src/technique/charge_flux_mna.zig`.
+- **Evidence.** Ngspice restamps extracted R and C: 21 to 29% of thin post-layout runs (r4). Best number: 21 to 29% of wall removed (measured on ngspice). [DECISIONS L5](../../DECISIONS.md#the-slice), [DECISIONS T4](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2). Code: `src/device/technique/charge_flux_mna.zig`.
 
 ### D-L3 Limiting inside the device stage: TAKEN
 
 - **What it is.** Evaluate at the limited point, carry the current back along its own slope.
 - **Reasoning.** A limiter moves one device's own copy of its voltages; the current is then carried back along the device's slope. Limiting the shared iterate would let two devices on one node pull against each other.
 - **What would improve or reopen it.** None.
-- **Evidence.** Limiting the shared iterate would make two devices on a node fight. Best number: no number. [DECISIONS L3](../../DECISIONS.md#the-slice). Code: `src/kernel/limit.zig`.
+- **Evidence.** Limiting the shared iterate would make two devices on a node fight. Best number: no number. [DECISIONS L3](../../DECISIONS.md#the-slice). Code: `src/device/kernel/limit.zig`.
 
 ### D-PA2 Warm sweep segments: TAKEN
 
@@ -211,7 +211,7 @@
 - **Lesson.** The request (13) was filed as a missing declaration with "would be wrong for an internal node" in it. The known gap where exactly such nodes fail (request 29) was filed later by someone else and names another cause.
 - **What the gap showed.** `bsim4_resistance_modes` closed without this change ([DECISIONS SC6](../../DECISIONS.md)), so those rows were not what failed. The strict floor may still cost iterations.
 - **What would improve or reopen it.** Ten lines: mark an internal unknown as a voltage when the layout record says so (VerA knows each unknown's nature), count the iterations of `bsim4_inverter_modes` (`tests/models.zig`). Kill if the count does not fall. This is an inference from reading the code; it was not run.
-- **Evidence.** In code every unknown past the circuit's own nodes is taken for a current: its floor is `abstol`, 1e-12, on a voltage, and gmin stepping skips its row. Best number: floor 1e6 times too strict near 0 V (read from the code, main and `vera`). [DECISIONS L7](../../DECISIONS.md#the-slice), [request 13](../../REQUESTS.md). Code: `src/technique/charge_flux_mna.zig` line 248.
+- **Evidence.** In code every unknown past the circuit's own nodes is taken for a current: its floor is `abstol`, 1e-12, on a voltage, and gmin stepping skips its row. Best number: floor 1e6 times too strict near 0 V (read from the code, main and `vera`). [DECISIONS L7](../../DECISIONS.md#the-slice), [request 13](../../REQUESTS.md). Code: `src/device/technique/charge_flux_mna.zig` line 248.
 
 ### ES06-12 Stop a rung that repeats itself: DISCARDED
 

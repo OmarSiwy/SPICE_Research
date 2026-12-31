@@ -50,7 +50,7 @@
 - **Reasoning.** In the wave start an evaluation costs 1,546 to 1,753 ns against 951 to 1,155 on the ladder: two devices a call pay the call's fixed cost. Calling once a wave needs the pass to gather all blocks of a wave first, solve them after. FIDELITY listed it as W7 (x0.62); PLAN replaced it silently with the memo, which helps repeated stages only.
 - **Lesson.** An item left the work list without a line saying why.
 - **What would improve or reopen it.** With an 8-wide kernel the loss is larger (2 devices fill a quarter of a vector). Measure on `logic_10k`'s start after 1A. Kill under 1.3x of the start's time.
-- **Evidence.** 1,546 ns an evaluation in the pass against 951 on the ladder; FIDELITY W7 asked for it, PLAN does not carry it. Best number: x0.62 a wave evaluation (argued from the two rates). [FIDELITY, 3. Ordered work list](../sources/lead/FIDELITY.md#3-ordered-work-list), [vs-ngspice tables](../../../research/vs-ngspice/logs/tables.md). Code: `src/operating_point/waves.zig`.
+- **Evidence.** 1,546 ns an evaluation in the pass against 951 on the ladder; FIDELITY W7 asked for it, PLAN does not carry it. Best number: x0.62 a wave evaluation (argued from the two rates). [FIDELITY, 3. Ordered work list](../sources/lead/FIDELITY.md#3-ordered-work-list), [vs-ngspice tables](../../../research/vs-ngspice/logs/tables.md). Code: `src/analysis/operating_point/waves.zig`.
 
 **2026-12-22, campaign (machine).** Take. X0.52 to 0.58 on lists of 8 (timed). The same work item as W7 with r5-eval-K2. [report](../../../research/campaign/machine/REPORT.md)
 
@@ -87,7 +87,7 @@
 - **The runs that found it** (rivals, 23 December 2026, one run a circuit, against 45.2): head 5314f238 has 0.45 to 0.70 of the rms error on eleven switching circuits and 0.80 to 1.01 on nine others, at 0.99 to 1.05 times the points. On five of them a build of head without this rule gave 45.2's points, iterations and error to every digit printed; one without the test of the devices' currents gave head's ([equaliser.txt](../../../research/rivals/logs/equaliser.txt)).
 - **Lesson.** An oracle ages. We matched 45.2 step by step for weeks while the current release took other steps. *Do:* read the rival's changes when it makes a release.
 - **On a card.** The same steps, the same launches.
-- **Best number.** 0.84 of the rms error over 57 cases (measured, testbed). **Where:** `src/events/breakpoints.zig`; [pairs.txt](../../../research/vs-ngspice/logs/release-47/pairs.txt), [decks.txt](../../../research/vs-ngspice/logs/release-47/decks.txt), [cost.txt](../../../research/vs-ngspice/logs/release-47/cost.txt).
+- **Best number.** 0.84 of the rms error over 57 cases (measured, testbed). **Where:** `src/base/events/breakpoints.zig`; [pairs.txt](../../../research/vs-ngspice/logs/release-47/pairs.txt), [decks.txt](../../../research/vs-ngspice/logs/release-47/decks.txt), [cost.txt](../../../research/vs-ngspice/logs/release-47/cost.txt).
 
 ### NG-Currents Newton goes on until every device's own current has settled: OPEN
 

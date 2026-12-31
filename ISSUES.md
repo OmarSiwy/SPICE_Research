@@ -37,8 +37,8 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 ## Ours: open questions
 
-- **A transient behind an ideal transmission line takes too few steps, by the look of the record:** `logic_1k_line` (coverage deck) is 0.53% rms off for ngspice's 0.09%, in 423 points for 5,723; at tight tolerances the two agree. It makes the circuit count as lost in `docs/paper/results.md`. That the steps are the cause is not proved.
-- **`buck_converter`, held out: one node's swing is 36% off** the careful run's, ngspice's 8%, though its rms is 10.0% for our 2.7. Lost in `docs/paper/results.md`; the deck was not opened.
+- **A transient behind an ideal transmission line takes too few steps, by the look of the record:** `logic_1k_line` (coverage deck) is 0.53% rms off for ngspice's 0.09%, in 423 points for 5,723; at tight tolerances the two agree. It makes the circuit count as lost in `research/final/results.md`. That the steps are the cause is not proved.
+- **`buck_converter`, held out: one node's swing is 36% off** the careful run's, ngspice's 8%, though its rms is 10.0% for our 2.7. Lost in `research/final/results.md`; the deck was not opened.
 - **The command as typed is slower than with `threads=4`** on `logic_10k` (0.185 s for 0.155), `drawn_10k`, `drawn_10k_2ns`, `pll_settled` and `pll` (final measurement, 28 December). Nobody has looked why.
 - **`.sens` at such a gate is the slope from the point, as `.ac` is, and no difference of two operating points:** those are two slow rises, 0.823 for 0.855 in one drawn circuit. The guide does not say so.
 - **`.ac` beside a floating gate of level 2 or 3** is 1 to 13% from ngspice 47's in 5 of 200 drawn circuits, before the mend of C14 as after it. Nobody has looked.
@@ -47,11 +47,11 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **An array of LC oscillators, or of any cells with a coil, does not fold:** a coil has no multiplier, so each stays apart and its nodes with it (FO1). It would take a coil of its value over the number of equal ones, and each one's share of the current told back. Nobody builds it now.
 - **`inoise_spectrum` is `inf` and `inoise_total` `inf` or `-nan` where the output does not feel the source;** ngspice takes a gain of 1e-20 at the least and gives a large number.
 - **Mended on 30 December 2026, told because it was a wrong solve without a word: a card's solve read lost digits as solved.** Since 073cee1c (24 December), the first path of a card in the core. The length of a new direction was the difference of two squares; where nothing was left of it, zero read as an exact answer, and the solve ended with the residual of the front step whole. Newton's test could then pass
-  an update that was small because it was wrong, and a point off its answer would have been published. Seen in a circuit of eight BSIM4, a PSP103 and a diode that conducts, by its steps; no deck is known to have been told wrong, and those of the campaign keep their bytes. Mended in cc551c71 by a second pass where the digits are lost (`again` in `src/window/card/solve.zig`);
+  an update that was small because it was wrong, and a point off its answer would have been published. Seen in a circuit of eight BSIM4, a PSP103 and a diode that conducts, by its steps; no deck is known to have been told wrong, and those of the campaign keep their bytes. Mended in cc551c71 by a second pass where the digits are lost (`again` in `src/analysis/window/card/solve.zig`);
   "beside a card the host evaluates what has no image" in `tests/card_window.zig` is red without it, as is the case that the devices' conductance past 1e6 siemens hides when both are taken out.
 - **A PLL on a card is slow and nothing foretells it:** `pll_1k` takes 1.5 steps a round where a layout takes over three, for its solves end only over a few steps at once. The answer is right (TW13). `evaluate=cpu` is the way; the choice of `circuit-spice` keeps it off by its line of 0.8 alone.
 - **`astar=0` on a MESA card** is refused; ngspice runs it (`tests/mesa/mesa.cir`).
-- **A deck that asks many cells against what drives them keeps others from being heeded** (C22): the turn may take a twentieth of the climb's iterations, and 474 of 2,082 cells whose sides were drawn by dice would need more. `climb_part` in `src/operating_point/heeded.zig`; `research/cell-starts/KILL.md`, section 2.
+- **A deck that asks many cells against what drives them keeps others from being heeded** (C22): the turn may take a twentieth of the climb's iterations, and 474 of 2,082 cells whose sides were drawn by dice would need more. `climb_part` in `src/analysis/operating_point/heeded.zig`; `research/cell-starts/KILL.md`, section 2.
 - **A memory of equal halves that nobody names is decided by rounding, without a word:** `tunnel_sram_1k` without its nodesets, 160 cells on one side; ngspice 47 has them on the same.
 
 ## ngspice 47 has three faults that 44.2 and 45 have not

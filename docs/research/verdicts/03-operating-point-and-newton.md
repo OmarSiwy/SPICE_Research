@@ -9,7 +9,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Assumed; does it still hold?** Holds, and it is why the core wins its largest operating points. The round-3 comparison flattered it: its MOS limiting was a simplified port, and on five of nine toys a plain clamp was as good. On the busy set it wins on rings, logic and SRAM (2 to 9 iterations against 8 to 42) and loses on the samplers (23 against 22, 31 evaluations a transistor against 22), whose point does not settle within `itl4`.
 - **Lesson.** The idea is 40 years old (Wei 1982; also the sorting step of [cF07](02a-formulations.md#cf07-acausal-equations-sorted-before-simulation-taken)). It waited in the "candidate, low confidence" column until it was run on real decks.
 - **Improve or reopen.** An early sign that a start is bad (a third update that does not contract), so the samplers and regulated rails stop paying `itl4` iterations. The same order applied to a window in time is [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken).
-- **Evidence.** measured in core. [r3 prelayout P4. SCC](../sources/r3/prelayout/REPORT.md#p4-scc-wave-initialiser); [DECISIONS RM5](../../DECISIONS.md#the-remaining-items-plan-phase-7); [DECISIONS RM6](../../DECISIONS.md#the-remaining-items-plan-phase-7); [vs-ngspice 7.](../../../research/vs-ngspice/REPORT.md#7-the-busy-set-before-the-round-5-work-logsstep0). Code: `src/operating_point/waves.zig`, `src/solver/nonlinear/wave_order.zig`; test `tests/wave_order.zig`; example `wave_order_start.py`.
+- **Evidence.** measured in core. [r3 prelayout P4. SCC](../sources/r3/prelayout/REPORT.md#p4-scc-wave-initialiser); [DECISIONS RM5](../../DECISIONS.md#the-remaining-items-plan-phase-7); [DECISIONS RM6](../../DECISIONS.md#the-remaining-items-plan-phase-7); [vs-ngspice 7.](../../../research/vs-ngspice/REPORT.md#7-the-busy-set-before-the-round-5-work-logsstep0). Code: `src/analysis/operating_point/waves.zig`, `src/solver/nonlinear/wave_order.zig`; test `tests/wave_order.zig`; example `wave_order_start.py`.
 
 ### r5t-R2 Torn-rail start: TAKEN
 
@@ -18,7 +18,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Assumed; does it still hold?** Holds for ideal supplies. Behind a regulator it costs: a loaded rail no ideal source reaches is put at the wrong side, and Newton loses 10 iterations before the ladder takes over (8 to 25 on a follower, 12 to 22 on a current sink).
 - **Lesson.** One start did what a faster factor, its threading and a second pattern were planned to do (the check: "R2 makes S4, S5 and most of R4 unnecessary for this case"). Ask for a better start before a faster solver.
 - **Improve or reopen.** A real regulator deck. Also a rail that is tied through a pass transistor: solve the regulator loop first as its own component.
-- **Evidence.** measured in core. [r5 timeloop 2.2 R2](../sources/r5/timeloop/REPORT.md#22-r2-and-r3-starts-for-operating-points); [r5 check 4. Timeloop](../sources/r5/check/REPORT.md#4-timeloop-r2-and-small-s4); [DECISIONS ST1](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3); [BENCH 24.](../../BENCH.md#24-the-torn-start-on-supply-meshes-plan-step-3). Code: `src/operating_point/supplies.zig`.
+- **Evidence.** measured in core. [r5 timeloop 2.2 R2](../sources/r5/timeloop/REPORT.md#22-r2-and-r3-starts-for-operating-points); [r5 check 4. Timeloop](../sources/r5/check/REPORT.md#4-timeloop-r2-and-small-s4); [DECISIONS ST1](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3); [BENCH 24.](../../BENCH.md#24-the-torn-start-on-supply-meshes-plan-step-3). Code: `src/analysis/operating_point/supplies.zig`.
 
 ### r5t-R3 Bit-exact copy of solved components: DISCARDED
 
@@ -36,7 +36,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Reasoning.** As a start it needs no exactness, so a hash collision costs iterations and no accuracy. Evaluations of the pass fell from 300 to 20, and on branch `start` from 5,000 to 20 instances on `op_chain_1k` and 5,760 to 40 on the mesh. With every stage a different size (20% in width, 40 mV in threshold) it still saves 2.4 to 2.6x.
 - **Assumed; does it still hold?** Holds. It is what lifts `op_chain_100` over 3x in the check's low estimate.
 - **Improve or reopen.** On a shuffled mesh it finds fewer copies because the wiring is hashed in the order unknowns are numbered: use a canonical order. Not valid where a gate draws current unless the load enters the key.
-- **Evidence.** measured in core on a branch. [r5 small S4: a memo](../sources/r5/small/REPORT.md#s4-a-memo-of-solved-stages-in-p4); [r5 check 4. Timeloop](../sources/r5/check/REPORT.md#4-timeloop-r2-and-small-s4); [PLAN Step 3](../sources/lead/PLAN.md#step-3-operating-points-and-sweeps). Code: branch `start`, `src/operating_point/wave_graph.zig` (decision ST5 there).
+- **Evidence.** measured in core on a branch. [r5 small S4: a memo](../sources/r5/small/REPORT.md#s4-a-memo-of-solved-stages-in-p4); [r5 check 4. Timeloop](../sources/r5/check/REPORT.md#4-timeloop-r2-and-small-s4); [PLAN Step 3](../sources/lead/PLAN.md#step-3-operating-points-and-sweeps). Code: branch `start`, `src/analysis/operating_point/wave_graph.zig` (decision ST5 there).
 
 **2026-12-22, campaign.** Counted at 10,000 transistors on ngspice's solutions (`blocks.py`; boundary equal within reltol and vntol): blocks to solve fall 290x on `logic_10k`, 26x on `sram_10k`, 2,500x on the chain; 29, 10, 2.3 and 3.0x on logic, sram, sampler and ring of 1,000. The pass itself is then under 0.2 ms, and probing the graph (V22) costs more than solving it. Merged on `main`. [report](../../../research/campaign/evaluations/REPORT.md).
 
@@ -46,7 +46,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Reasoning.** From zero the shared circuit takes 11 iterations against 18, and the residual peaks at 0.36 A instead of 636 A, which on a larger circuit is an overflow.
 - **Assumed; does it still hold?** Holds.
 - **Improve or reopen.** None; it is ngspice's rule and part of matching its grid.
-- **Evidence.** measured; built. [A01 3. Walk-through](../sources/collection/analyses/01-dc-operating-point.md#3-walk-through-starting-from-zero-and-why-limiting-exists); [DECISIONS C6](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1). Code: `src/kernel/limit.zig`; example `newton_limiting.py`.
+- **Evidence.** measured; built. [A01 3. Walk-through](../sources/collection/analyses/01-dc-operating-point.md#3-walk-through-starting-from-zero-and-why-limiting-exists); [DECISIONS C6](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1). Code: `src/device/kernel/limit.zig`; example `newton_limiting.py`.
 
 ### dec-C6 MOS limiting (fetlim, limvds): TAKEN
 
@@ -54,7 +54,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Reasoning.** Needed for plain Newton to settle chains up to about 140 stages. One deliberate difference: the core refuses any iteration a limit moved, ngspice only those `pnjlim` moved.
 - **Assumed; does it still hold?** The difference costs 3 iterations in 355 on `sram_100` and 5 in 1,185 on `logic_1k`, and none on ten other transients.
 - **Improve or reopen.** If iteration parity is wanted exactly, copy ngspice's flag; the core's rule is the safer one, since the device was not evaluated at the accepted point.
-- **Evidence.** measured in core. [DECISIONS C6](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1); [DECISIONS SC4](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0); [vs-ngspice 8.](../../../research/vs-ngspice/REPORT.md#8-the-step-bounded-on-the-devices-own-charges-docsdecisionsmd-sc1-to-sc3). Code: `src/kernel/limit.zig`.
+- **Evidence.** measured in core. [DECISIONS C6](../../DECISIONS.md#the-continuation-ladder-mos-limiting-and-nodesets-plan-phase-1); [DECISIONS SC4](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0); [vs-ngspice 8.](../../../research/vs-ngspice/REPORT.md#8-the-step-bounded-on-the-devices-own-charges-docsdecisionsmd-sc1-to-sc3). Code: `src/device/kernel/limit.zig`.
 
 ### fid-seed Junction start: TAKEN
 
@@ -379,7 +379,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 - **What it is.** The rows of an island sum to nothing at any level, so one of them says what the others say. In its place: the island's charge is what it was with everything at 0 V. The row that gives way is the one with the largest conductance of its own, and what it had said, that nothing flows into the island, is asked at the end.
 - **What it replaces.** C13 believed the first settling step that balanced. The first steps are 10 ns, in which a slow node beside the island has not moved either, and it was told where it began.
-- **What was thought dear and is not.** The dense row lives in a system of its own (`src/operating_point/charged.zig`), so no solver member had to be taught; the charges come from the device pass that the settling has already.
+- **What was thought dear and is not.** The dense row lives in a system of its own (`src/analysis/operating_point/charged.zig`), so no solver member had to be taught; the charges come from the device pass that the settling has already.
 - **The long step instead: out.** One settling step of 1e6 s would show who still moves, but a picofarad is then 1e-18 S beside the 1 S rows of the island, under their last digit.
 - **What it does not replace.** Which of two states a floating gate ends in is C14's to say, by time. There the system only judges whether the end is rest.
 - **Judged by** `rivals`' 1,500 linear circuits by exact fractions; 400 latches of mine against the same circuit without the wire; 1,310 decks against main.
@@ -427,7 +427,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Reasoning.** The residual is formed at the rounded iterate. In a step of 1e-16 s one last digit of 5 V on 22 uF is 2e-4 A, so two iterates never agree; the retry at an eighth of the step is eight times worse, and the run ends in "timestep too small". ngspice's capacitor puts one number into the right-hand side whatever the iterate, so its second iterate repeats the first.
 - **Result.** Of 88 runs of eleven circuits with switches none stops (4 before, one of ngspice 47's); the runs that only now finish have 0.004 to 0.64 of ngspice's error. A charge pump that crawled through 4.6 million points takes 18,000. A run that is never asked keeps its bytes.
 - **What it assumed wrongly at first.** Eight roundings of a row's terms: a diode's own charge is a small difference of large ones, 500 last digits were seen.
-- **What would improve or reopen it.** The window's Newton (`src/window`) has no such rule; no circuit that stops there is known.
+- **What would improve or reopen it.** The window's Newton (`src/analysis/window`) has no such rule; no circuit that stops there is known.
 - **On a card.** The test is a row sum asked once in a failing solve: it goes with the host's Newton control.
 - **Why ngspice does not meet it.** Its test is ours to the letter (`niconv.c`), its solve is not. It solves for the new point itself (`niiter.c`): the linear conductances stand in the matrix alone, and what a source carries comes out of the elimination, where the large terms cancel as coefficients. Ours sums the currents that flow, all of them, into a residual and solves for the step; so a source's leftover is formed anew from large numbers in every iteration. That is another solver and not a mend of this one: the residual is what the balance test, the bypass and the held factor read.
 - **At the operating point** (26 December 2026). Asked last, behind every rung, of a lane whose voltages all stood still twice; every slope counts there, the devices' as well, times the unknown it is taken at. By the rounding alone, as first built, it told 81 false points of 900 draws: beside a micro-ohm the rounding of v/r hides all the current a circuit has.
