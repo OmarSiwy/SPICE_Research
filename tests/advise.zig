@@ -279,7 +279,7 @@ test "a card is taken where it is told to be a fifth quicker, and the host runs 
     // Under 0.8 of the host's time it is taken and over it not, by what is simulated: the set-up beside it was timed by a clock. A round's price for just so much
     // comes from the times told at nothing a round and at a second, for the operating point that the host finds is in both.
     calibration.card = .{ .name = "fixture", .backend = .hip, .start = 0, .run = 0, .made = 0, .round_least = 0, .solve = 0, .evaluation = 0 };
-    const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
+    const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware, .untried = null };
     var told: [2]f64 = undefined;
     var host: f64 = undefined;
     for (&told, [_]f64{ 0, 1e9 }) |*seconds, price| {
@@ -296,7 +296,7 @@ test "a card is taken where it is told to be a fifth quicker, and the host runs 
     }
     for ([_]f64{ 3e16, 0 }) |price| {
         calibration.card = .{ .name = "fixture", .backend = .hip, .start = 0, .run = 0, .made = 0, .round_least = price, .solve = 0, .evaluation = 0 };
-        const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
+        const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
         try testing.expect(answer.best(true) != null);
         try testing.expect(answer.best(false) != null);
         try testing.expectEqual(price == 0, answer.pick().?.onCard());
@@ -312,6 +312,29 @@ test "a card is taken where it is told to be a fifth quicker, and the host runs 
     // Asked for by name it is refused.
     session.otherwise = null;
     try testing.expect((try run.run(gpa, arena.allocator(), testing.io, &pool, null, session)).refusals[0].? == .pin);
+}
+
+test "a card of AMD's is told of and never picked, and runs what asks for it by name" {
+    // Oracle: docs/research, R3-HIP: no image of ours has run on such a card, so nothing is placed there by itself. At no price at all any other card is taken.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const areas = [_]device.Parameter{ .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 } };
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 40, .pulse = true, .n = bench_cards.bsim4_nch.parameters ++ areas, .p = bench_cards.bsim4_pch.parameters ++ areas });
+    defer circuit.deinit();
+    var calibration = try calibrationOf(arena.allocator(), &circuit);
+    calibration.card = .{ .name = "fixture", .backend = .hip, .start = 0, .run = 0, .made = 0, .round_least = 0, .solve = 0, .evaluation = 0 };
+    const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
+    var session = transient(&circuit, &calibration.machine);
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
+    try testing.expect(!answer.pick().?.onCard());
+    try testing.expectEqual(null, answer.best(true));
+    try testing.expect(answer.runnerUp().?.onCard());
+    try testing.expectEqual(.untried, answer.runnerUp().?.standing);
+    // With a way back the price alone is asked, and no driver, which no computer here has.
+    session.overrides, session.otherwise = .{ .{ .evaluate = .hip, .linear = .held_factor }, .{} };
+    try testing.expect((try advise.ask(gpa, arena.allocator(), testing.io, session, known)).pick().?.onCard());
 }
 
 test "a pin the session cannot have is the answer's refusal, not a time" {

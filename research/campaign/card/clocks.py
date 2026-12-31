@@ -179,4 +179,5 @@ def table(paths):
     print("\n".join(lost))
 
 
-main()
+if __name__ == "__main__":
+    main()

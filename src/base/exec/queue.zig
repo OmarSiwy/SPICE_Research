@@ -36,6 +36,7 @@ const Allocator = std.mem.Allocator;
 const g = @import("gompute");
 const group = @import("group.zig");
 const Backend = @import("backend.zig").Backend;
+const hasImages = @import("backend.zig").hasImages;
 const Error = @import("backend.zig").Error;
 
 /// Why a run on a card stops: what its driver says, no memory on the host, an inverse larger than the room that the first of its run gave it, that it takes more than it was told and the processor less (`Worth`), or, in a test, a limit.
@@ -68,7 +69,7 @@ pub const Room = struct {
 pub var host_room: u64 = std.math.maxInt(u64);
 
 /// A queue on `backend` for launches of `kernels`. It fails to compile
-/// where the build emitted no image for one of them.
+/// where the build emitted no image for one of them, and `init` fails where it emitted none for `backend`.
 pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
     const on_host = backend == .cpu;
     const runtime = switch (backend) {
@@ -102,6 +103,7 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
         pub fn init(queue: *Self, gpa: Allocator, ordinal: u32) (Error || Allocator.Error)!void {
             queue.* = .{ .gpa = gpa, .arena = .init(gpa), .context = undefined, .stream = undefined, .entries = undefined, .ordinal = ordinal, .buffers = .empty, .pinned = .empty };
             if (on_host) return;
+            if (comptime !hasImages(backend)) return error.BackendUnavailable;
             queue.context = try .init(@intCast(ordinal));
             errdefer queue.context.deinit();
             queue.stream = try queue.context.createStreamNonBlocking();
@@ -192,6 +194,7 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
         pub fn launch(queue: *Self, comptime K: type, groups: u32, args: K.Args) Error!void {
             if (groups == 0) return;
             if (on_host) return group.run(K, groups, args);
+            if (comptime !hasImages(backend)) unreachable; // `init` failed
             const index = comptime std.mem.findScalar(type, kernels, K) orelse @compileError("kernel '" ++ K.name ++ "' is not one of its queue's");
             var given = args;
             const entry = &queue.entries[index];
@@ -238,8 +241,8 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
 
 // ---- private ----
 
-fn entryTypes(comptime backend: Backend, comptime kernels: []const type) [if (backend == .cpu) 0 else kernels.len]type {
-    var types: [if (backend == .cpu) 0 else kernels.len]type = undefined;
+fn entryTypes(comptime backend: Backend, comptime kernels: []const type) [if (backend == .cpu or !hasImages(backend)) 0 else kernels.len]type {
+    var types: [if (backend == .cpu or !hasImages(backend)) 0 else kernels.len]type = undefined;
     for (&types, 0..) |*Entry, index| Entry.* = ?g.RawKernel(kernels[index].name, if (backend == .cuda) .cuda else .hip);
     return types;
 }
