@@ -341,10 +341,12 @@ const AddScaled = struct {
 /// kernel's is its model's: its charges are its nodes' sums already, which
 /// both node rules read. Of a model tested site by site they are the same
 /// charges only where it has one, the diode; the old MOS levels' kernels
-/// give the gate's three apart as states. Asserts that there is no other.
+/// give the gate's three apart as states, and so may the model's record. Asserts that there is no other.
 pub fn ruleOf(kind: device.Kind) Rule {
     const model = device.modelOfKernel(kind);
     const record = device.layoutOf(model);
+    const kept = device.layoutOf(kind).bounding_states;
+    if (kept[0] != device.abi.no_row) return .{ .states = kept };
     if (device.handWrittenOf(kind) != null) return .{ .sites = .{ .first = 0, .count = record.site_count } };
     const sites = switch (device.propertiesOf(kind).bounded_by) {
         .nodes => return .nodes,
@@ -353,8 +355,6 @@ pub fn ruleOf(kind: device.Kind) Rule {
     };
     assert(sites.first + sites.count <= record.site_count);
     if (model == kind) return .{ .sites = sites };
-    const kept = device.layoutOf(kind).bounding_states;
-    if (kept[0] != device.abi.no_row) return .{ .states = kept };
     assert(record.site_count == 1);
     return .{ .sites = .{ .first = 0, .count = device.layoutOf(kind).site_count } };
 }
