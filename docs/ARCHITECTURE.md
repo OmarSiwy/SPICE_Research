@@ -50,6 +50,20 @@ importer. **Adding a module is one entry in that file; `build.zig` is not
 edited.** The same file lists the suites under `tests/` and the compile-fail
 cases.
 
+The folders of `src/` say what a file stands on: **a folder imports from those below it alone** (docs/DECISIONS.md LY1).
+
+```
+src/
+  text/       reader (lines, expressions, numbers), netlist (cards and models to a circuit), control (sweeps, searches, measurements), output
+  session/    run, sched, plan, forecast, calibrate, advise
+  analysis/   a file an analysis; shared: registry, operating_point, small_signal, periodic, window
+  device/     model, vera, kernel, assembly, technique
+  solver/     linear, nonlinear, integrate, steady
+  base/       core, exec, probe, events
+```
+
+Two imports go the other way, and stand here so that nobody adds a third: `run` writes its results through `output`, and `advise` runs the bench's circuits as the references of a calibration. Beside the folders stand `src/root.zig`, the library's one import, and `src/description.zig`, the dump of tests and tools. The bench has its own code under `bench/`: the cases, `circuits`, `cards`, `bottleneck`.
+
 | Module | Root | May import | Owns | Status |
 |---|---|---|---|---|
 | `core` | `src/base/core/root.zig` | std | handles, tables, the pattern and slot map, the lane family, accuracy, precision roles, requirement codes, lever classes, query rows, the classes of a circuit as index sets (mesh blocks, strongly connected components; `classes.zig`), the smaller circuit with one node a class (`quotient`); the result boundary | real |
