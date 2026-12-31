@@ -300,7 +300,7 @@ pub const Stage = struct {
     lane_count: u32,
     /// The layout's `staged`, which outlives the stage.
     staged: []const Staged,
-    /// The gathered unknowns: what the evaluation kernels read.
+    /// The gathered unknowns: what the evaluation kernels read, but of the batches that replay (`replay.zig`).
     unknowns: []f64,
     /// The instance fields per lane: a sweep or a sample writes its own
     /// parameter values here before it evaluates.
@@ -322,7 +322,7 @@ pub const Stage = struct {
     /// Whether the staged currents and charges of the batches that replay are of an earlier iterate, the row entries in their place at this one.
     cells_behind: bool = false,
     /// The unknowns each limiting batch was last evaluated at by
-    /// `linearize`: the previous point its next `limit` reads. Laid out as
+    /// `linearize`: the previous point its next `limit` reads; in a batch that replays only of those that `limit` moved (`Kept.last`). Laid out as
     /// `unknowns`; the columns of a batch that does not limit are not read.
     limited: []f64,
     /// The layout's `positions`, which outlives the stage.

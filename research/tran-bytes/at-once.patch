@@ -1,0 +1,274 @@
+diff --git a/src/device/assembly/replay.zig b/src/device/assembly/replay.zig
+index 5d8c02f9..663aed75 100644
+--- a/src/device/assembly/replay.zig
++++ b/src/device/assembly/replay.zig
+@@ -100,6 +100,30 @@ const Pass = struct {
+         };
+     }
+ 
++    /// Every block of a worker's share, each with the evaluations that fill whole vectors behind it.
++    fn share(pass: *const Pass, index: u32, worker: u32) void {
++        for (pass.kept.shares[index]..pass.kept.shares[index + 1]) |block| {
++            pass.look(@intCast(block), worker);
++            pass.evaluateBlock(block, worker);
++        }
++    }
++
++    /// Evaluates the awake of block `index`, whose planes are still in the cache, and leaves listed what fills no whole vector.
++    fn evaluateBlock(pass: *const Pass, index: usize, worker: u32) void {
++        const kept = pass.kept;
++        const at = kept.blocks[index];
++        for (kept.standing[index], 0..) |which, k| if (which == state.all) pass.evaluatePack(.wholeOf(at, k), worker);
++        const count = kept.listed[index];
++        const filled: u32 = @intCast(count - count % pass.vectorOf(&pass.taskOf(at.batch)));
++        var from: u32 = 0;
++        while (from < filled) : (from += pack) {
++            pass.evaluatePack(.{ .batch = at.batch, .from = at.from + from, .end = at.from + @min(filled, from + pack), .whole = false }, worker);
++        }
++        const own = kept.awake[kept.first[at.batch] + at.from ..];
++        kept.listed[index] = count - filled;
++        std.mem.copyForwards(u32, own[0 .. count - filled], own[filled..count]);
++    }
++
+     fn look(pass: *const Pass, index: u32, _: u32) void {
+         const at = pass.kept.blocks[index];
+         const task = pass.taskOf(at.batch);
+@@ -119,15 +143,22 @@ const Pass = struct {
+         pass.kept.list(index);
+     }
+ 
++    /// Elements that a batch's evaluation takes at a time: unlike cards go by fours at any width (`kernel.mixture`).
++    fn vectorOf(pass: *const Pass, task: *const Task) usize {
++        const is_mixed = run.partsOf(task.batch, &pass.stage.staged[task.offsets.batch], task.width, pass.stage.lane_count).len < task.batch.parts.len;
++        return if (is_mixed) kernel.mixture.width else @max(4, task.width.lanes());
++    }
++
+     fn evaluate(pass: *const Pass, index: u32, worker: u32) void {
+-        const at = pass.kept.packs[index];
++        pass.evaluatePack(pass.kept.packs[index], worker);
++    }
++
++    fn evaluatePack(pass: *const Pass, at: state.Pack, worker: u32) void {
+         const task = pass.taskOf(at.batch);
+         // Whole vectors: the last one filled with copies of the last element, which is computed alone all the same.
+         var elements: [pack]u32 = undefined;
+         const count = at.end - at.from;
+-        // Unlike cards go by fours at any width (`kernel.mixture`).
+-        const is_mixed = run.partsOf(task.batch, &pass.stage.staged[at.batch], task.width, pass.stage.lane_count).len < task.batch.parts.len;
+-        const padded = std.mem.alignForward(usize, count, if (is_mixed) kernel.mixture.width else @max(4, task.width.lanes()));
++        const padded = std.mem.alignForward(usize, count, pass.vectorOf(&task));
+         if (at.whole) {
+             for (&elements, at.from..) |*element, own| element.* = @intCast(own);
+         } else {
+@@ -467,7 +498,7 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
+     const told = std.mem.eql(f64, stage.expected_weights, stage.expected_weights);
+     const reforms = told and !std.mem.eql(f64, stage.expected_weights, stage.block_weights);
+     const pass: Pass = .{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width, .told = told, .reforms = reforms };
+-    pool.run(@intCast(kept.blocks.len), &pass, Pass.look);
++    if (kept.at_once) pool.run(kept.deal(pool.workerCount()), &pass, Pass.share) else pool.run(@intCast(kept.blocks.len), &pass, Pass.look);
+     pool.run(kept.collect(), &pass, Pass.evaluate);
+     stage.cells_behind = told;
+     // Not told, the blocks of those evaluated are behind.
+diff --git a/src/device/assembly/replayed.zig b/src/device/assembly/replayed.zig
+index 80fc9e34..bc890914 100644
+--- a/src/device/assembly/replayed.zig
++++ b/src/device/assembly/replayed.zig
+@@ -11,6 +11,7 @@
+ //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, worker_count: u32) Allocator.Error!Kept`
+ //!     - `pub fn deinit(kept: *Kept, gpa: Allocator) void`
+ //!     - `pub fn replays(kept: Kept, index: usize) bool`
++//!     - `pub fn deal(kept: *Kept, worker_count: u32) u32`
+ //!     - `pub fn list(kept: *Kept, index: usize) void`
+ //!     - `pub fn collect(kept: *Kept) u32`
+ //!     - `pub fn recordOf(kept: *const Kept, index: usize, element: usize) []f64`
+@@ -57,9 +58,13 @@ pub const Kept = struct {
+     blocks: []Block,
+     found: []u32,
+     /// Per block, which are awake. Those that lie `pack` side by side stay where they are; the others' numbers, ascending, are in `awake`: a
+-    /// block's from its first element's place on, once collected a batch's from its own. And the packs of both.
++    /// block's from its first element's place on, `listed` many, once collected a batch's from its own. And the packs of both.
+     standing: []Awake,
+     awake: []u32,
++    listed: []u32,
++    /// Whether a block's awake are evaluated behind its test, as far as they fill whole vectors, and where each worker's blocks then begin, their end last.
++    at_once: bool,
++    shares: []u32,
+     packs: []Pack,
+     /// Per worker, the columns of one pack.
+     scratch: []align(64) f64,
+@@ -128,6 +133,7 @@ pub const Kept = struct {
+         @memset(kept.records, 0);
+         kept.found = try gpa.alloc(u32, block_count * lane_count);
+         errdefer gpa.free(kept.found);
++        @memset(kept.found, 0);
+         kept.evaluations = try gpa.alloc(u64, lane_count);
+         errdefer gpa.free(kept.evaluations);
+         @memset(kept.evaluations, 0);
+@@ -146,6 +152,11 @@ pub const Kept = struct {
+         assert(next == block_count);
+         kept.awake = try gpa.alloc(u32, count);
+         errdefer gpa.free(kept.awake);
++        kept.listed = try gpa.alloc(u32, block_count);
++        errdefer gpa.free(kept.listed);
++        kept.at_once = count >= at_once_from;
++        kept.shares = try gpa.alloc(u32, worker_count + 1);
++        errdefer gpa.free(kept.shares);
+         kept.standing = try gpa.alloc(Awake, block_count);
+         errdefer gpa.free(kept.standing);
+         kept.packs = try gpa.alloc(Pack, block_count * (block_len / pack));
+@@ -165,7 +176,7 @@ pub const Kept = struct {
+ 
+     /// Frees the planes with the `gpa` they were allocated from.
+     pub fn deinit(kept: *Kept, gpa: Allocator) void {
+-        inline for (.{ "first", "shapes", "hot", "shown", "grounded", "records", "first_record", "record_len", "awake", "standing", "found", "evaluations", "blocks", "packs", "scratch", "pointers", "made" }) |name| gpa.free(@field(kept, name));
++        inline for (.{ "first", "shapes", "hot", "shown", "grounded", "records", "first_record", "record_len", "awake", "listed", "shares", "standing", "found", "evaluations", "blocks", "packs", "scratch", "pointers", "made" }) |name| gpa.free(@field(kept, name));
+         kept.* = undefined;
+     }
+ 
+@@ -174,6 +185,25 @@ pub const Kept = struct {
+         return kept.first[index] != none;
+     }
+ 
++    /// Cuts the blocks among at most `worker_count` workers by the work each block had in the last `linearize`; returns how many have a share.
++    pub fn deal(kept: *Kept, worker_count: u32) u32 {
++        const lanes = kept.evaluations.len;
++        const active: u32 = @min(worker_count, kept.shares.len - 1, kept.blocks.len);
++        var whole: u64 = 0;
++        for (kept.blocks) |block| whole += block.end - block.from;
++        for (kept.found) |found| whole += evaluation_work * found;
++        var behind: u64 = 0;
++        var share: u32 = 0;
++        for (kept.blocks, 0..) |block, index| {
++            // A share begins at the first block that has its part of the work behind it.
++            while (share < active and behind * active >= whole * share) : (share += 1) kept.shares[share] = @intCast(index);
++            behind += block.end - block.from;
++            for (kept.found[index * lanes ..][0..lanes]) |found| behind += evaluation_work * found;
++        }
++        @memset(kept.shares[share..], @intCast(kept.blocks.len));
++        return active;
++    }
++
+     /// Lists the awake elements of block `index`, but for whole packs of them.
+     pub fn list(kept: *Kept, index: usize) void {
+         const block = kept.blocks[index];
+@@ -186,6 +216,7 @@ pub const Kept = struct {
+                 count += 1;
+             }
+         }
++        kept.listed[index] = @intCast(count);
+     }
+ 
+     /// Moves each batch's listed elements together and cuts them into packs, whose number it returns with the whole ones'.
+@@ -194,13 +225,10 @@ pub const Kept = struct {
+         var filled: u32 = 0;
+         for (kept.blocks, kept.standing, 0..) |block, standing, index| {
+             if (block.from == 0) filled = 0;
+-            var count: u32 = 0;
+-            for (standing, 0..) |which, k| if (which == all) {
+-                const from: u32 = @intCast(block.from + pack * k);
+-                kept.packs[packs] = .{ .batch = block.batch, .from = from, .end = from + pack, .whole = true };
++            const count = kept.listed[index];
++            if (!kept.at_once) for (standing, 0..) |which, k| if (which == all) {
++                kept.packs[packs] = .wholeOf(block, k);
+                 packs += 1;
+-            } else {
+-                count += @popCount(which);
+             };
+             const own = kept.awake[kept.first[block.batch]..];
+             std.mem.copyForwards(u32, own[filled..][0..count], own[block.from..][0..count]);
+@@ -270,7 +298,18 @@ pub const Block = struct { batch: u32, from: u32, end: u32 };
+ pub const Awake = [block_len / pack]u64;
+ 
+ /// What a worker evaluates at a time: elements `from .. end` of one batch, or of its listed ones.
+-pub const Pack = struct { batch: u32, from: u32, end: u32, whole: bool };
++pub const Pack = struct {
++    batch: u32,
++    from: u32,
++    end: u32,
++    whole: bool,
++
++    /// Pack `k` of `block`, all of it awake.
++    pub fn wholeOf(block: Block, k: usize) Pack {
++        const from: u32 = @intCast(block.from + pack * k);
++        return .{ .batch = block.batch, .from = from, .end = from + pack, .whole = true };
++    }
++};
+ 
+ /// What an element has shown of its curvature, in half the bits: a vector a
+ /// direction, its rows' currents, then their charges. Eight elements' vectors
+@@ -278,8 +317,14 @@ pub const Pack = struct { batch: u32, from: u32, end: u32, whole: bool };
+ /// at a time cost as much as the evaluation.
+ pub const Shown = [directions]@Vector(2 * rows, f32);
+ 
++/// Elements from which their planes, some 900 bytes each, are out of any cache by the time a second pass over them begins.
++const at_once_from = 32_768;
++
++/// The work of an evaluation, that of a test being one: some 400 ns for some 50.
++const evaluation_work = 8;
++
+ /// A whole pack of a block awake.
+-const all = std.math.maxInt(u64);
++pub const all = std.math.maxInt(u64);
+ 
+ /// Where the elements start of a batch that is evaluated whole.
+ const none = std.math.maxInt(u32);
+diff --git a/tests/replay.zig b/tests/replay.zig
+index 897536b2..0411c48e 100644
+--- a/tests/replay.zig
++++ b/tests/replay.zig
+@@ -378,6 +378,55 @@ test "transistors carried whole to their evaluation, all their neighbours awake,
+     try testing.expect(carried_whole >= 32);
+ }
+ 
++test "transistors evaluated behind their own block's test have the bytes of those collected and dealt out, on any workers" {
++    // Oracle: the two passes, on one worker. Blocks full and not, a walk that wakes all, a few and none; everything replay keeps and the assembly reads.
++    const gpa = testing.allocator;
++    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 300, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
++    defer circuit.deinit();
++    var bench: fixture.Bench = try .init(gpa, testing.io, &circuit);
++    defer bench.deinit(gpa);
++    const site: assembly.Site = .{ .io = testing.io, .ledger = &bench.ledger, .worker = 0, .query = .from(0) };
++    for ([_]u32{ 1, 3 }) |lanes| for ([_]u32{ 1, 3 }) |workers| {
++        var pool: exec.Pool = try .init(gpa, testing.io, workers);
++        defer pool.deinit(gpa);
++        var stages: [2]assembly.Stage = undefined;
++        for (&stages, 0..) |*stage, made| {
++            errdefer for (stages[0..made]) |*before| before.deinit(gpa);
++            stage.* = try .init(gpa, &circuit, bench.layout, lanes, .budget);
++            errdefer stage.deinit(gpa);
++            try stage.replay(gpa, &circuit, bench.layout, .of(.{}, params.end), workers);
++        }
++        defer for (&stages) |*stage| stage.deinit(gpa);
++        const apart, const behind = .{ &stages[0], &stages[1] };
++        try testing.expect(!apart.kept.?.at_once);
++        behind.kept.?.at_once = true;
++        const x = try gpa.alloc(f64, bench.layout.entry_count * lanes);
++        defer gpa.free(x);
++        var random_state: std.Random.DefaultPrng = .init(29);
++        const random = random_state.random();
++        for (x) |*value| value.* = 1.1 * random.float(f64);
++        @memset(x[x.len - lanes ..], 0);
++        for (&stages) |*stage| assembly.seedLimits(&circuit, bench.layout, stage, x, &pool);
++        const weights: [3]f64 = .{ 1e10, 3e10, 2e11 };
++        var left: u64 = 0;
++        for (0..12) |round| {
++            const moves: f64 = ([4]f64{ 1, 0.1, 0, 0.02 })[round % 4];
++            for (x[0 .. x.len - lanes]) |*value| {
++                if (random.float(f64) < moves) value.* = 1.1 * random.float(f64);
++            }
++            for (&stages) |*stage| {
++                stage.expect(if (round % 6 < 4) weights[0..lanes] else &.{}, &.{});
++                assembly.linearize(.iteration, &circuit, bench.layout, stage, x, &(if (stage == apart) bench.pool else pool), .w4, site);
++            }
++            for (behind.kept.?.listed) |count| left += count;
++            inline for (.{ "pulled", "limited", "moved_lanes" }) |name| try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(@field(apart, name)), std.mem.sliceAsBytes(@field(behind, name)));
++            inline for (.{ "hot", "shown", "evaluations" }) |name| try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(@field(apart.kept.?, name)), std.mem.sliceAsBytes(@field(behind.kept.?, name)));
++        }
++        // Some fill no whole vector and go the old way.
++        try testing.expect(left > 0 and 2 * left < behind.kept.?.evaluations[0] * lanes);
++    };
++}
++
+ test "what an evaluation teaches comes from it and the one before" {
+     // Oracle: the rule's own body at width one, along three evaluations whose points and partials are those of a stage that
+     // evaluates everything; a terminal that the circuit's own table ties to ground has no bound on its volts there, and a node that stands at zero volts has its own.

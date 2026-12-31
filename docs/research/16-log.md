@@ -22,6 +22,11 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in: a sleeping transistor's iterate and previous point are read from the unknowns (RB13) | `layout_rw`, eight workers: 39 GB fewer from memory by function, 664 to 625; instructions 0.95 to 1.002; the same bytes; missed its line of 30 GB by the sums of two runs with 29.2 | [tran-bytes](../../research/tran-bytes/KILL.md) |
+| in: the linear elements' values laid in the order the assembly reads them (GA5) | 48 GB fewer by function, 625 to 577; the sums of six short turns say 4.4 GB more of 117, the solver's bytes move by more than that | [tran-bytes](../../research/tran-bytes/KILL.md) |
+| out: the awake evaluated in the block that tested them | 1,224 GB for 1,220 on `layout_rw` at eight workers; 22 MB a system fewer where four cores share one L3 | [tran-bytes](../../research/tran-bytes/KILL.md) |
+| out: one number a transistor for "asleep for sure" | it settles 61% of the sleepers in 1.6 ns of `layout_rw`, so hardly a line of eight; 23 GB if it settled all | [count.py](../../research/tran-bytes/count.py) |
+| out: the blocks' cells in another order (a record a transistor, eight side by side) | a simulated L2 of 512 KB reads 36.6, 43.1 and 37.4 MB a system for 37.7; in single precision 26.1 | [count.py](../../research/tran-bytes/count.py) |
 | decided: the core names no model, it asks for a property (M21) | the owner, 30 December: "no device model is hardcoded in"; seven places, each a field of `build/properties.zig`; a model without a line runs, right and slower; `check_style.py` refuses a name in a string of the core; none of them derived, with the reason of each | [DECISIONS M21](../DECISIONS.md) |
 | decided: one way for each analysis at every size (OW1) | the owner, 30 December; 13 places read, one changed: the blocks of a pole-zero, small or large, go one way; the others are conditions inside one loop, but for `src/window` beside the loop of `.tran` | [DECISIONS OW1](../DECISIONS.md) |
 | decided: a sizing search ends later by itself (KR21) | itropt=400 relin=1e-4 relout=1e-4; the owner, 30 December: yes; a mean score of 0.418 for 1.594 with 22 sizes, 3.5 times the runs | [parallel, 9](../../research/parallel/README.md) |

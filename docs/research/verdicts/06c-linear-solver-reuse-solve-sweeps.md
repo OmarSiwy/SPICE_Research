@@ -627,11 +627,29 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would reopen it.** Directions that fall as fast as entries grow.
 - **Evidence.** [cuts](../../../research/layout-threads/logs/cuts.txt).
 
-### tran-bytes What evaluation, assembly and step control read twice, or read and do not use: OPEN
+### tran-bytes What evaluation, assembly and step control read and do not need: TAKEN
 
-- **What it is.** On `layout_rw` they take 726 of the 1,770 GB that a run brings from memory: evaluation 86 MB a Newton system, assembly 95, step control 129 a step. That is 530, 580 and 790 bytes a transistor each time, though only 27% of the transistors are evaluated in a system.
-- **What to ask.** Which planes are read by two of the three, with everything else in between; what a sleeping transistor's cells are read for; which columns of a step's charges no bound uses.
-- **Bound.** At half their bytes 0.88 of the time at eight workers.
+- **What it is.** On `layout_rw` they bring 664 of the 1,165 GB that a run takes from memory at eight workers. A count by plane found what of it is no news: two copies of the unknowns for every transistor, awake or not (RB13); and in the assembly 700 thousand zeros of the linear elements' plane with the list of where they lie, the names of the other 412 thousand, and slots without a device written again at every system (GA5).
+- **What came.** 664 to 625 to 577 GB by function, 39 and 48; on 1.6 ns of the run in turns 79.2, 74.9 and 70.3. Main's bytes at every worker count. Instructions 0.973 on the layout, 0.95 to 1.0004 on ten others.
+- **How to count.** First touches. What a system reads twice it finds in L3 at eight workers, which lie over 64 MB of it here; the first estimate counted those too and was wrong by all of its 75 GB (tran-at-once). And by function: the solver's own bytes move by 20 of 50 GB with what other programs leave of the L3.
+- **What stays, and why.** A sleeper is read for its test (72 bytes), its line and slopes (96), and its block's 16 entries (128). Its entries are read in every system by the owner's rule O-BA; keeping the sums of slots that nobody woke would be the largest gain left and is forbidden. A single number that says "asleep for sure" settles 61% of the sleepers, so hardly a whole line of eight.
+- **What in it is independent.** The transistors and the slots: lanes, cores.
+- **What would improve or reopen it.** The blocks in single precision (tran-single). The sign of a term, which no block's entry has, is a word in nine of the tables: 6 GB. The charges' tables in reading order: 6 GB. The charges' multipliers, nearly all one: 4 GB.
+- **Evidence.** [Lines and what came](../../../research/tran-bytes/KILL.md), [bytes by function](../../../research/tran-bytes/logs/functions.txt), the count itself `research/tran-bytes/count.py`.
+
+### tran-at-once The awake evaluated in the block that tested them: DISCARDED
+
+- **What it is.** Replay tests every transistor, collects the awake and deals them out; the second pass brings 616 bytes for each, 320 of which the first had just read. Evaluated behind their block's test, those would be in the first two caches.
+- **What came.** 1,224 GB for 1,220 on `layout_rw` at eight workers; the second pass's own functions 77 for 108, the others as much more. On four cores that share 16 MB of L3 223.5 for 230.9 GB in 1.6 ns, the 22 MB a system that were counted.
+- **Why.** Eight workers lie over four L3 caches here, 64 MB, and the second pass found its lines there.
+- **What would reopen it.** Less L3 a worker, or a layout several times as large. The [patch](../../../research/tran-bytes/at-once.patch) is 75 lines, with its test; the shares of blocks cut by the awake of the last system.
+- **Evidence.** [KILL.md](../../../research/tran-bytes/KILL.md).
+
+### tran-single A sleeping transistor's block in single precision: OPEN
+
+- **What it is.** The matrix is pulled from 16 doubles a transistor, 21 MB a system on `layout_rw`, though the solver reads it in single precision. As `f32` a block is one line of memory.
+- **What to watch.** The row entries are the line and the slopes times the volts, and they are the residual: the line has to go through the point the transistor was evaluated at with the rounded slopes, or a volt times 6e-8 of the slope is an error that stays. Then the slopes only steer Newton.
+- **Bound.** Some 27 MB a system, 90 GB of the run, with the writes of the awake (from the sizes, not run). Other bytes: the error in pairs decides.
 - **What in it is independent.** The transistors: lanes, cores.
-- **What would close it.** A count that finds under a fifth read twice or unused.
-- **Evidence.** [bytes by region](../../../research/layout-threads/logs/bytes.txt).
+- **What would close it.** Added error over 1.01 of today's in pairs, or fewer than 60 GB.
+- **Evidence.** The count in [KILL.md](../../../research/tran-bytes/KILL.md).

@@ -9,13 +9,14 @@
 //! - `pub const Tables = struct`: the matrix's table, the residual's and the order of both.
 //!     - `pub fn init(memory: Allocator, matrix: Table, rows: Table) Allocator.Error!Tables`
 //!     - `pub fn main(tables: *const Tables) grouping.Order`
+//!     - `pub fn layOut(tables: *const Tables, base: []const f64, into: [2][]f64, lane_count: u32, pool: *exec.Pool) void`
 //!     - `pub fn columnOf(tables: *const Tables, k: usize) grouping.Order`
 //!     - `pub fn scattered(tables: *const Tables) bool`
 //! - `pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: PullMap, capacitance_slots: []const u32) Allocator.Error!Jacobian`
 //! - `pub fn blockedOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, slot_count: u32, slots: []const u32, entries: *const Entries, with_blocks: bool) Allocator.Error!Jacobian`
 //! - `pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, with_blocks: bool) Allocator.Error![2]PullMap`
-//! - `pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32, laying: Laying) Allocator.Error!Table`
-//! - `pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
+//! - `pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, stepped: Subset, zero: u32, laying: Laying) Allocator.Error!Table`
+//! - `pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, stepped: Subset, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, closed: []const assembly.Blocked, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn segmentOf(map: PullMap, slot: usize) []const Term`
 
@@ -24,6 +25,8 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
+const exec = @import("exec");
+const gather = @import("kernel").gather;
 const grouping = @import("kernel").grouping;
 const Subset = core.pattern.Subset;
 const Term = device.staging.Term;
@@ -62,6 +65,11 @@ pub const Tables = struct {
     /// The order of the chunks every assembly pulls: the rows', and the matrix's but for the columns of sources.
     pub fn main(tables: *const Tables) grouping.Order {
         return tables.order.stretch(0, tables.matrix.chunk_ends[0] + tables.rows.chunks.len);
+    }
+
+    /// What `base`, a step-size plane, holds where laid tables read it, in the order of either (`Table.laid`).
+    pub fn layOut(tables: *const Tables, base: []const f64, into: [2][]f64, lane_count: u32, pool: *exec.Pool) void {
+        for (into, [2][]const u32{ tables.matrix.laid, tables.rows.laid }) |values, slots| gather.run(pool, base, lane_count, slots, values);
     }
 
     /// The order of the chunks of source `k`'s column alone.
@@ -193,20 +201,26 @@ pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit,
 }
 
 /// The table of a plane whose entry `e` stands for slot `from[e]` of a
-/// pattern of `slot_count` slots that `pull` adds to, with the cuts `cuts`.
-pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32, laying: Laying) Allocator.Error!Table {
+/// pattern of `slot_count` slots that `pull` adds to, with the cuts `cuts`; `stepped` are the slots that the step-size plane stamps.
+pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, stepped: Subset, zero: u32, laying: Laying) Allocator.Error!Table {
     const segment_of = try gpa.alloc(u32, slot_count);
     defer gpa.free(segment_of);
+    const has_base = try gpa.alloc(bool, if (laying == .laid) slot_count else 0);
+    defer gpa.free(has_base);
+    @memset(has_base, false);
+    if (laying == .laid) for (stepped.outer_slots) |slot| {
+        has_base[slot] = true;
+    };
     @memset(segment_of, grouping.Lists.none);
     for (pull.slots, 0..) |slot, segment| segment_of[slot] = @intCast(segment);
-    return grouping.build(memory, gpa, .{ .from = from, .segment_of = segment_of, .first = pull.conductance, .second = pull.capacitance, .zero = zero }, laying, cuts);
+    return grouping.build(memory, gpa, .{ .from = from, .segment_of = segment_of, .first = pull.conductance, .second = pull.capacitance, .stepped = has_base, .zero = zero }, laying, cuts);
 }
 
 /// `matrixTable` of the whole pattern, each entry its own slot.
-pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table {
+pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, stepped: Subset, zero: u32, laying: Laying) Allocator.Error!Table {
     const own = try counted(gpa, slot_count);
     defer gpa.free(own);
-    return matrixTable(memory, gpa, pull, slot_count, own, &.{slot_count}, zero, laying);
+    return matrixTable(memory, gpa, pull, slot_count, own, &.{slot_count}, stepped, zero, laying);
 }
 
 /// The residual's table: each row its product with the step-size plane on
