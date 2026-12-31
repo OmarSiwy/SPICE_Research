@@ -22,29 +22,29 @@ const device = @import("device");
 const plan = @import("plan");
 const run = @import("run");
 const small_signal = @import("small_signal");
-const expression = @import("../reader/expression.zig");
+const expression = @import("reader").expression;
 const measure = @import("measure.zig");
-const names = @import("../reader/names.zig");
-const naming = @import("../netlist/naming.zig");
-const number = @import("../reader/number.zig");
-const outlines = @import("../reader/outline.zig");
-const passes = @import("../reader/passes.zig");
+const names = @import("reader").names;
+const naming = @import("netlist").naming;
+const number = @import("reader").number;
+const outlines = @import("reader").outline;
+const passes = @import("reader").passes;
 const periodic = @import("periodic.zig");
 const savings = @import("saved.zig");
-const place = @import("../netlist/place.zig");
-const ports_module = @import("../netlist/ports.zig");
+const place = @import("netlist").place;
+const ports_module = @import("netlist").ports;
 const search = @import("search.zig");
 const spectra = @import("spectra.zig");
-const starts = @import("../netlist/starts.zig");
+const starts = @import("netlist").starts;
 const Built = place.Built;
-const Code = @import("../reader/notes.zig").Code;
-const Cursor = @import("../reader/cursor.zig").Cursor;
+const Code = @import("reader").notes.Code;
+const Cursor = @import("reader").cursor.Cursor;
 const Evaluator = expression.Evaluator;
-const Notes = @import("../reader/notes.zig").Notes;
-const unlessRefused = @import("../reader/notes.zig").unlessRefused;
+const Notes = @import("reader").notes.Notes;
+const unlessRefused = @import("reader").notes.unlessRefused;
 const Pass = passes.Pass;
 const Asked = @import("options.zig").Asked;
-const Place = @import("../reader/cursor.zig").Place;
+const Place = @import("reader").cursor.Place;
 const Error = Notes.Error;
 const Control = outlines.Control;
 
@@ -412,7 +412,7 @@ pub const Asker = struct {
         return asker.sourceCalled(cursor.called());
     }
 
-    fn sourceCalled(asker: *Asker, called: @import("../reader/cursor.zig").Called) Error!@FieldType(Row("ac"), "source") {
+    fn sourceCalled(asker: *Asker, called: @import("reader").cursor.Called) Error!@FieldType(Row("ac"), "source") {
         for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, called.word)) return .from(row);
         return asker.refuse(.unknown, called.at, "no source is called '{s}'", .{called.word});
     }

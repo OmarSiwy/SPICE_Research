@@ -54,27 +54,27 @@ const exec = @import("exec");
 const output = @import("output");
 const plan = @import("plan");
 const run = @import("run");
-const Dice = @import("reader/dice.zig").Dice;
-const elaborate = @import("netlist/elaborate.zig");
-const expression = @import("reader/expression.zig");
-const groups = @import("control/groups.zig");
-const measure = @import("control/measure.zig");
-const options = @import("control/options.zig");
-const outlines = @import("reader/outline.zig");
-const passes_module = @import("reader/passes.zig");
-const place = @import("netlist/place.zig");
-const session = @import("control/session.zig");
-const runs = @import("control/runs.zig");
-const search = @import("control/search.zig");
-const walk = @import("reader/walk.zig");
-const Files = @import("reader/files.zig").Files;
-const Template = @import("reader/template.zig").Template;
-pub const Reached = @import("netlist/reached.zig").Reached;
-const Network = @import("netlist/ports.zig").Network;
-pub const Notes = @import("reader/notes.zig").Notes;
-pub const Note = @import("reader/notes.zig").Note;
-pub const Code = @import("reader/notes.zig").Code;
-pub const Answers = @import("control/answers.zig").Answers;
+const Dice = @import("reader").dice.Dice;
+const elaborate = @import("netlist").elaborate;
+const expression = @import("reader").expression;
+const groups = @import("groups.zig");
+const measure = @import("measure.zig");
+const options = @import("options.zig");
+const outlines = @import("reader").outline;
+const passes_module = @import("reader").passes;
+const place = @import("netlist").place;
+const session = @import("session.zig");
+const runs = @import("runs.zig");
+const search = @import("search.zig");
+const walk = @import("reader").walk;
+const Files = @import("reader").files.Files;
+const Template = @import("reader").template.Template;
+pub const Reached = @import("netlist").reached.Reached;
+const Network = @import("netlist").ports.Network;
+pub const Notes = @import("reader").notes.Notes;
+pub const Note = @import("reader").notes.Note;
+pub const Code = @import("reader").notes.Code;
+pub const Answers = @import("answers.zig").Answers;
 pub const hidden = place.hidden;
 /// How many steps and runs a deck's passes are.
 pub const groupsIn = groups.count;
@@ -222,7 +222,7 @@ pub const Deck = struct {
 
     /// `build`, and in `reached`, whose arena has the way there, which values of it another run of the deck may change.
     pub fn buildNoting(deck: *Deck, reached: *Reached, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job {
-        return deck.buildIn(&reached.arena, reached, gpa, pool, notes, machine, pass);
+        return deck.buildIn(&reached.noted.arena, reached, gpa, pool, notes, machine, pass);
     }
 
     fn buildIn(deck: *Deck, way: *std.heap.ArenaAllocator, reached: ?*Reached, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job {
@@ -249,7 +249,7 @@ pub const Deck = struct {
             try frame.note(way.allocator());
             @memset(frame.states, .unread);
             passes_module.give(frame, within.branch.outline, pass.overrides);
-            elaborator.evaluator.reached = reached;
+            elaborator.evaluator.reached = &reached.?.noted;
         }
         asked.settings.overrides = pass.overrides;
         asked.settings.rests = asked.settings.rests and pass.part != .moving;
@@ -490,17 +490,6 @@ fn begun(gpa: Allocator, io: std.Io) Allocator.Error!Deck {
 // ---- tests ----
 
 test {
-    _ = @import("reader/index.zig");
-    _ = @import("reader/number.zig");
-    _ = @import("reader/names.zig");
-    _ = @import("reader/cursor.zig");
-    _ = @import("reader/files.zig");
-    _ = @import("reader/expression.zig");
-    _ = @import("reader/walk.zig");
-    _ = @import("reader/template.zig");
-    _ = @import("netlist/source.zig");
-    _ = @import("netlist/models.zig");
-    _ = @import("netlist/line.zig");
-    _ = @import("control/groups.zig");
-    _ = @import("control/runs.zig");
+    _ = @import("groups.zig");
+    _ = @import("runs.zig");
 }

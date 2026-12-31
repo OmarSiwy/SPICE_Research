@@ -3,7 +3,7 @@
 //! and the file's calibration record (date, tool). A row it cannot measure
 //! is left out, never guessed: the planner then refuses to price the path
 //! that needs it. Imports `core`, `probe`, `exec`, `device`, `kernel`,
-//! `solver`, `assembly` and `plan`.
+//! `sparse_lu`, `assembly` and `plan`.
 //! Cites: build brief 4.9 ("Machine file: written once per machine by an
 //! external calibration tool"); docs/REQUESTS.md requests 11 and 18;
 //! docs/ARCHITECTURE.md section 14.

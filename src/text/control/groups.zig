@@ -18,9 +18,9 @@ const core = @import("core");
 const measure = @import("measure.zig");
 const spectra = @import("spectra.zig");
 const Answers = @import("answers.zig").Answers;
-const Deck = @import("../root.zig").Deck;
-const Notes = @import("../reader/notes.zig").Notes;
-const Pass = @import("../reader/passes.zig").Pass;
+const Deck = @import("root.zig").Deck;
+const Notes = @import("reader").notes.Notes;
+const Pass = @import("reader").passes.Pass;
 
 /// What the cards ask of the waves of one step or run, by the values of its first pass, for the others are the points of its sweeps.
 pub const Asked = struct {

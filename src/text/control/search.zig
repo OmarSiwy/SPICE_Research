@@ -9,7 +9,6 @@
 //! Contents:
 //! - `pub const Fit = struct`: what a search came to.
 //!     - `pub fn write(fit: *const Fit, writer: *std.Io.Writer) std.Io.Writer.Error!void`
-//! - `pub fn rangeOf(evaluator: *Evaluator, given: []const f64, place: Place) Error!Range`
 //! - `pub fn read(evaluator: *Evaluator, arena: Allocator, row: usize) Error!Card`
 //! - `pub fn fitted(deck: *Deck, setting: runs.Setting, notes: *Notes, setup: anytype, steps: []Pass, answers: *const Answers) (Error || run.Error)![]const Fit`
 
@@ -19,22 +18,24 @@ const Allocator = std.mem.Allocator;
 const run = @import("run");
 const climbs = @import("climb.zig");
 const measure = @import("measure.zig");
-const names = @import("../reader/names.zig");
-const outlines = @import("../reader/outline.zig");
-const passes = @import("../reader/passes.zig");
+const names = @import("reader").names;
+const outlines = @import("reader").outline;
+const passes = @import("reader").passes;
 const runs = @import("runs.zig");
 const Answers = @import("answers.zig").Answers;
-const Called = @import("../reader/cursor.zig").Called;
+const Called = @import("reader").cursor.Called;
 const Climb = climbs.Climb;
 const Crew = @import("crew.zig").Crew;
-const Deck = @import("../root.zig").Deck;
-const Evaluator = @import("../reader/expression.zig").Evaluator;
+const Deck = @import("root.zig").Deck;
+const Evaluator = @import("reader").expression.Evaluator;
 const Goal = measure.Goal;
 const Nominal = @import("nominal.zig").Nominal;
-const Notes = @import("../reader/notes.zig").Notes;
+const Notes = @import("reader").notes.Notes;
 const Pass = passes.Pass;
-const Place = @import("../reader/cursor.zig").Place;
-const Range = climbs.Range;
+const Place = @import("reader").cursor.Place;
+const Range = @import("reader").range.Range;
+const rangeOf = @import("reader").range.rangeOf;
+const skipQuote = @import("reader").range.skipQuote;
 const Error = Notes.Error;
 
 /// What a search came to.
@@ -125,32 +126,6 @@ const Telling = struct {
         telling.ways[k].told(telling.values[place * telling.each ..][0..telling.each]);
     }
 };
-
-/// The range that `given`, the arguments of the call at `place`, say: `name(guess, least, most [, step [, grid]])`. Refused
-/// where they are none, and where the call is not the whole value of a parameter of the deck itself: no search moves that.
-pub fn rangeOf(evaluator: *Evaluator, given: []const f64, place: Place) Error!Range {
-    const files = &evaluator.outline.files;
-    for (evaluator.outline.scopes.items[0].parameters.values()) |value| {
-        var cursor = files.at(value);
-        skipQuote(&cursor);
-        if (cursor.nextPlace() != place) continue;
-        _ = cursor.word();
-        cursor.skipEnclosed('(', ')');
-        const behind = cursor.peek();
-        if (behind == 0 or std.mem.findScalar(u8, "+-*/^%\\<>=!&|?", behind) == null) break;
-    } else return evaluator.refuse(.unsupported, place, "what a search moves is a .param of the deck itself, and this call all of its value: compute with that parameter in another one", .{});
-    if (given.len < 3 or given.len > 5) return evaluator.refuse(.form, place, "it is 'name(guess, least, most [, step [, grid]])'", .{});
-    var range: Range = .{ .guess = given[0], .least = given[1], .most = given[2], .step = if (given.len > 3) @abs(given[3]) else 0, .grid = if (given.len > 4) @abs(given[4]) else 0 };
-    if (!(range.least <= range.guess and range.guess <= range.most and range.least < range.most)) return evaluator.refuse(.value, place, "a guess of {e} between {e} and {e}", .{ range.guess, range.least, range.most });
-    if (range.grid > 0) {
-        // Both ends come in to the grid; one that a rounding puts beside it is on it.
-        range.least = range.grid * @ceil(range.least / range.grid - 1e-9);
-        range.most = range.grid * @floor(range.most / range.grid + 1e-9);
-        if (range.least >= range.most) return evaluator.refuse(.value, place, "this range has no two values on its grid of {e}", .{range.grid});
-    }
-    range.guess = range.within(range.guess);
-    return range;
-}
 
 /// The search card in row `row` of the deck's controls, with all that it names, in `arena`.
 pub fn read(evaluator: *Evaluator, arena: Allocator, row: usize) Error!Card {
@@ -420,10 +395,6 @@ fn Search(comptime Setup: type) type {
             return .{ .card = search.card.*, .label = "", .at = at, .values = values, .score = aim.scoreOf(values), .runs = search.runs, .generations = search.generations, .stop = stop };
         }
     };
-}
-
-fn skipQuote(cursor: *@import("../reader/cursor.zig").Cursor) void {
-    _ = cursor.take('{') or cursor.take('\'') or cursor.take('"');
 }
 
 /// The overrides of `base` and behind them `values`, one a parameter.

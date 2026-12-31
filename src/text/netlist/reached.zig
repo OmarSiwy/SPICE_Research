@@ -1,15 +1,13 @@
 //! The values of a deck that a draw or a step reaches: noted while a circuit is elaborated, each with where it is written,
 //! what it is drawn for and what becomes of it; for another run of the deck those values alone worked out anew, and the
 //! circuit with the cards that they change. An expression is read by the same evaluator, in a copy of the same frames, for
-//! the same owner, so its numbers are those of a circuit read whole. What nobody says the use of (`Into.none`), and a value
+//! the same owner, so its numbers are those of a circuit read whole. What nobody says the use of (`noted.Into.none`), and a value
 //! with which a card has another shape, have the run read its deck whole instead: nothing is guessed.
 //! Cites: docs/DECISIONS.md KR16.
 //!
 //! Contents:
-//! - `pub const Into = union(enum)`: what becomes of a value.
 //! - `pub const Reached = struct`
-//!     - `pub fn note(reached: *Reached, frame: *Frame, entry: Entry) Allocator.Error!void`
-//!     - `pub fn count(reached: *const Reached) usize`
+//!     - `pub fn behind(evaluator: *const Evaluator) ?*Reached`
 //!     - `pub fn toCard(reached: *Reached, from: usize, card: u32, geometry: []const device.Parameter) void`
 //!     - `pub fn toElement(reached: *Reached, from: usize, at: usize, amount: f64) Allocator.Error!void`
 //!     - `pub fn toStrayed(reached: *Reached, from: usize, frame: *Frame, value: f64, owner: Owner) Allocator.Error!void`
@@ -20,7 +18,6 @@
 //!     - `pub fn isUnder(reached: *const Reached, settings: Settings) bool`
 //!     - `pub fn builtOf(reached: *const Reached, arena: Allocator, evaluator: *Evaluator, built: *const Built) Notes.Error!?Built`
 //! - `pub const Computed = struct`: an element whose card is read again.
-//! - `pub const Entry = struct`: a value noted.
 //! - `pub fn toFormula(elaborator: *Elaborator, from: usize, computed: Computed) Allocator.Error!void`
 
 const std = @import("std");
@@ -29,65 +26,37 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
 const Circuit = core.circuit.Circuit;
-const none = @import("../reader/outline.zig").none;
+const none = @import("reader").outline.none;
 const Model = @import("cards.zig").Model;
 const Exchange = @import("exchange.zig").Exchange;
 const Like = @import("exchange.zig").Like;
 const Built = @import("place.zig").Built;
-const Key = @import("../reader/names.zig").Key;
+const Key = @import("reader").names.Key;
 const Source = @import("source.zig").Source;
 const ohms_min = @import("passive.zig").ohms_min;
 const Elaborator = @import("elaborate.zig").Elaborator;
 const Placed = @import("elaborate.zig").Placed;
-const Template = @import("../reader/template.zig").Template;
+const Template = @import("reader").template.Template;
 const Variant = @import("elaborate.zig").Variant;
 const behaviour = @import("behaviour.zig");
-const templates = @import("../reader/template.zig");
+const templates = @import("reader").template;
 const models = @import("models.zig");
-const Evaluator = @import("../reader/expression.zig").Evaluator;
+const Evaluator = @import("reader").expression.Evaluator;
 const Settings = @import("elaborate.zig").Settings;
-const Frame = @import("../reader/expression.zig").Frame;
-const Notes = @import("../reader/notes.zig").Notes;
-const Owner = @import("../reader/dice.zig").Owner;
-const Place = @import("../reader/cursor.zig").Place;
-
-/// What becomes of a value. A place in a list that is still being made is resolved once it stands (`toCard`, `toModel`).
-pub const Into = union(enum) {
-    /// Nobody has said.
-    none,
-    /// Nothing: its model leaves the parameter out.
-    nothing,
-    /// The parameter in row `row` of the frame that a call makes.
-    argument: struct { frame: *Frame, row: u32 },
-    geometry: u32,
-    parameter: []const u8,
-    /// Parameter `name` of a device's card, or of every card of a `.model`.
-    card: struct { card: u32, name: []const u8 },
-    model: struct { model: *const Model, name: []const u8 },
-    /// The value of a resistor, a capacitor or a source; then where the elaborator keeps it, `factor` times it.
-    value,
-    element: struct { at: usize, factor: f64 },
-    /// All the numbers of row `formula` of `Reached.formulas`.
-    formula: u32,
-};
+const Frame = @import("reader").expression.Frame;
+const Noted = @import("reader").noted.Noted;
+const Notes = @import("reader").notes.Notes;
+const Owner = @import("reader").dice.Owner;
+const Place = @import("reader").cursor.Place;
 
 /// An element that a card of its own computes, a source of a gain or one that follows the circuit by formula: what reads it again.
 pub const Computed = struct { letter: u8, place: Place, template: *const Template, parallel: f64, placed: Placed };
 
-/// A value noted: where its expression stands, null where it is the plain number `value`; what it is drawn for, what it came to,
-/// and what becomes of it once it is multiplied `scales` times by the option's scale. `strays`: its element strays by a share of
-/// itself, drawn for that.
-pub const Entry = struct { place: ?Place, owner: Owner = .{}, value: f64, into: Into = .none, scales: u8 = 0, frame: u32 = 0, strays: ?Owner = null };
-
-/// What the elaboration of one circuit noted. Its arena holds the elaborator's own tables too: the frames, the names.
+/// What the elaboration of one circuit noted, and where its cards are. The arena of its list holds the elaborator's own tables too: the frames, the names.
 pub const Reached = struct {
-    arena: std.heap.ArenaAllocator,
+    noted: Noted,
     /// What the options of the deck said.
     settings: Settings = .{},
-    entries: std.ArrayList(Entry) = .empty,
-    /// Every frame an entry is read in, and those around it before it.
-    frames: std.ArrayList(*Frame) = .empty,
-    ranks: std.AutoHashMapUnmanaged(*const Frame, u32) = .empty,
     /// Whether every value noted has its use, and no other way was found in which one moves the circuit.
     is_whole: bool = true,
     /// Per card that changes its part, which of `sets` are its own and by which card it is told; those of one such card stand together.
@@ -127,22 +96,15 @@ pub const Reached = struct {
     /// The tables of a circuit that hold elements of one value.
     pub const Table = enum { resistors, grounded, coupling, sources, coils };
 
-    /// Notes a value that is read in `frame`.
-    pub fn note(reached: *Reached, frame: *Frame, entry: Entry) Allocator.Error!void {
-        var own = entry;
-        own.frame = try reached.rankOf(frame);
-        try reached.entries.append(reached.arena.allocator(), own);
-    }
-
-    /// How many are noted: what comes behind belongs to what is read from here on.
-    pub fn count(reached: *const Reached) usize {
-        return reached.entries.items.len;
+    /// Whose list `evaluator` notes in; null where nobody asks. Every such list is one of a `Reached`.
+    pub fn behind(evaluator: *const Evaluator) ?*Reached {
+        return if (evaluator.reached) |noted| @fieldParentPtr("noted", noted) else null;
     }
 
     /// The entries from `from` on that are values of the geometry of a device: they are of `card`, which another of the same values
     /// may have too.
     pub fn toCard(reached: *Reached, from: usize, card: u32, geometry: []const device.Parameter) void {
-        for (reached.entries.items[from..]) |*entry| switch (entry.into) {
+        for (reached.noted.entries.items[from..]) |*entry| switch (entry.into) {
             .geometry => |which| entry.into = .{ .card = .{ .card = card, .name = geometry[which].name } },
             else => {},
         };
@@ -151,29 +113,29 @@ pub const Reached = struct {
     /// The entry from `from` on that is the value of the element which the elaborator keeps at `at`, where it is `amount` now.
     pub fn toElement(reached: *Reached, from: usize, at: usize, amount: f64) Allocator.Error!void {
         var found: ?u32 = null;
-        for (reached.entries.items[from..], from..) |entry, row| if (entry.into == .value) {
+        for (reached.noted.entries.items[from..], from..) |entry, row| if (entry.into == .value) {
             // Of two the later would hold: it is left to a reading of the deck.
             if (found != null) return;
             found = @intCast(row);
         };
-        const entry = &reached.entries.items[found orelse return];
+        const entry = &reached.noted.entries.items[found orelse return];
         const factor = if (isSame(amount, entry.value)) 1 else amount / entry.value;
         if (!std.math.isFinite(factor)) return;
         entry.into = .{ .element = .{ .at = at, .factor = factor } };
-        try reached.elements.put(reached.arena.allocator(), at, found.?);
+        try reached.elements.put(reached.noted.arena.allocator(), at, found.?);
     }
 
     /// The element whose value is read from `from` on, `value` before it strayed, strays by what is drawn for `owner`.
     pub fn toStrayed(reached: *Reached, from: usize, frame: *Frame, value: f64, owner: Owner) Allocator.Error!void {
-        if (reached.count() == from) try reached.note(frame, .{ .place = null, .value = value, .into = .value });
-        for (reached.entries.items[from..]) |*entry| entry.strays = owner;
+        if (reached.noted.count() == from) try reached.noted.note(frame, .{ .place = null, .value = value, .into = .value });
+        for (reached.noted.entries.items[from..]) |*entry| entry.strays = owner;
     }
 
     /// The element that the elaborator keeps at `at` has just become the last of the `rows` rows of `table` in the circuit.
     pub fn toSpot(reached: *Reached, at: *const anyopaque, table: Table, rows: usize) Allocator.Error!void {
         @branchHint(.cold);
         const entry = reached.elements.get(@intFromPtr(at)) orelse return;
-        try reached.spots.append(reached.arena.allocator(), .{ .entry = entry, .row = @intCast(rows - 1), .table = table });
+        try reached.spots.append(reached.noted.arena.allocator(), .{ .entry = entry, .row = @intCast(rows - 1), .table = table });
     }
 
     /// The call of `frame`, from the frame of `evaluator`, has the body of `variant`, for their values are equal: a run may part them.
@@ -191,7 +153,7 @@ pub const Reached = struct {
     /// The entries from `from` on that are values of the `.model` just read, of `version`, as `model` has them now: one that it
     /// left out changes nothing. Its level, which chose the model, has no use here.
     pub fn toModel(reached: *Reached, from: usize, model: *Model, version: f64) Allocator.Error!void {
-        const read = reached.entries.items[from..];
+        const read = reached.noted.entries.items[from..];
         for (read) |*entry| switch (entry.into) {
             .parameter => |written| {
                 model.is_moved = true;
@@ -205,11 +167,11 @@ pub const Reached = struct {
         };
         if (!model.is_moved) return;
         const units: Units = .{ .kind = model.kind.?, .version = version, .first = @intCast(from), .end = @intCast(from + read.len) };
-        try reached.units.append(reached.arena.allocator(), units);
+        try reached.units.append(reached.noted.arena.allocator(), units);
         // What else was done to a value is not known here. Of a name given twice the last one holds.
-        const turned = try reached.arena.allocator().alloc(f64, reached.count());
+        const turned = try reached.noted.arena.allocator().alloc(f64, reached.noted.count());
         for (turned[from..], read) |*value, entry| value.* = entry.value;
-        try reached.turn(reached.arena.allocator(), units, turned);
+        try reached.turn(reached.noted.arena.allocator(), units, turned);
         for (read, turned[from..]) |*entry, value| switch (entry.into) {
             .model => |of| if (!isSame(model.worth(of.name).?, value)) {
                 entry.into = .none;
@@ -221,11 +183,11 @@ pub const Reached = struct {
     /// Ends the notes of `circuit`, which stands: which cards change by which of them, card `k` of `elaborator` being part `part_of[k]`, `none`
     /// for one that no element has.
     pub fn settle(reached: *Reached, elaborator: *const Elaborator, circuit: *const Circuit, part_of: []const u32) Allocator.Error!void {
-        const arena = reached.arena.allocator();
+        const arena = reached.noted.arena.allocator();
         const cards = &elaborator.cards;
         reached.elaborator = elaborator.*;
-        const stands = try arena.alloc(bool, reached.entries.items.len);
-        for (stands, reached.entries.items) |*is, entry| is.* = switch (entry.into) {
+        const stands = try arena.alloc(bool, reached.noted.entries.items.len);
+        for (stands, reached.noted.entries.items) |*is, entry| is.* = switch (entry.into) {
             .nothing, .argument, .card, .model, .formula => true,
             .none, .geometry, .parameter, .value, .element => false,
         };
@@ -233,7 +195,7 @@ pub const Reached = struct {
         for (reached.spots.items) |spot| stands[spot.entry] = true;
         for (stands) |is| reached.is_whole = reached.is_whole and is;
         if (!reached.is_whole) return;
-        var by_model: std.AutoHashMapUnmanaged(*const Model, std.ArrayList(u32)) = .empty;
+        var by_model: std.AutoHashMapUnmanaged(*const anyopaque, std.ArrayList(u32)) = .empty;
         const by_card = try arena.alloc(std.ArrayList(u32), cards.rows.items.len);
         @memset(by_card, .empty);
         const by_formula = try arena.alloc(std.ArrayList(u32), cards.rows.items.len);
@@ -245,8 +207,8 @@ pub const Reached = struct {
             part.* = part_of[computed.placed.card];
             like.* = if (part.* == none) .{} else try .of(arena, circuit, part.*, &first);
         }
-        var firsts: std.AutoHashMapUnmanaged(*const Model, ?[]const f64) = .empty;
-        for (reached.entries.items, 0..) |entry, row| switch (entry.into) {
+        var firsts: std.AutoHashMapUnmanaged(*const anyopaque, ?[]const f64) = .empty;
+        for (reached.noted.entries.items, 0..) |entry, row| switch (entry.into) {
             .model => |of| try (try by_model.getOrPutValue(arena, of.model, .empty)).value_ptr.append(arena, @intCast(row)),
             .card => |of| try by_card[of.card].append(arena, @intCast(row)),
             .formula => |which| try by_formula[reached.formulas.items[which].placed.card].append(arena, @intCast(row)),
@@ -262,12 +224,12 @@ pub const Reached = struct {
             const first = sets.items.len;
             // A later value of a name wins, and the element's come behind the model's.
             if (by_model.get(card.model.read orelse card.model)) |list| for (list.items) |row| {
-                const name = reached.entries.items[row].into.model.name;
+                const name = reached.noted.entries.items[row].into.model.name;
                 if (isAmong(card.model.parameters, name) and !isAmong(card.geometry, name)) try sets.append(arena, .{ .entry = row, .name = name });
             };
             const begun = sets.items.len;
             for (own.items) |row| {
-                const name = reached.entries.items[row].into.card.name;
+                const name = reached.noted.entries.items[row].into.card.name;
                 const twin = for (sets.items[first..]) |set| {
                     if (std.mem.eql(u8, set.name, name)) break set.entry;
                 } else {
@@ -275,7 +237,7 @@ pub const Reached = struct {
                     continue;
                 };
                 try reached.twins.append(arena, .{ twin, row });
-                reached.is_whole = reached.is_whole and isSame(reached.entries.items[twin].value, reached.entries.items[row].value);
+                reached.is_whole = reached.is_whole and isSame(reached.noted.entries.items[twin].value, reached.noted.entries.items[row].value);
             }
             if (own.items.len != card.asked * (sets.items.len - begun) and own.items.len > 0) reached.is_whole = false;
             if (sets.items.len == first) continue;
@@ -295,8 +257,8 @@ pub const Reached = struct {
         const circuit = &built.circuit;
         const computed = try arena.alloc([]const device.Parameter, reached.formulas.items.len);
         const values = try reached.valuesOf(arena, evaluator, computed) orelse return null;
-        for (reached.twins.items) |twin| switch (reached.entries.items[twin[0]].into) {
-            .formula => |first| if (!isEqual(computed[first], computed[reached.entries.items[twin[1]].into.formula])) return null,
+        for (reached.twins.items) |twin| switch (reached.noted.entries.items[twin[0]].into) {
+            .formula => |first| if (!isEqual(computed[first], computed[reached.noted.entries.items[twin[1]].into.formula])) return null,
             else => if (!isSame(values[twin[0]], values[twin[1]])) return null,
         };
         var exchange: Exchange = try .init(arena, circuit);
@@ -338,7 +300,7 @@ pub const Reached = struct {
         const parameters_of = try arena.dupe(f64, circuit.voltage_sources.parameters);
         const signals = try arena.dupe(Source, built.signals);
         for (reached.spots.items) |spot| {
-            const amount = values[spot.entry] * reached.entries.items[spot.entry].into.element.factor;
+            const amount = values[spot.entry] * reached.noted.entries.items[spot.entry].into.element.factor;
             if (!std.math.isFinite(amount)) return null;
             switch (spot.table) {
                 // Under the least it is another element's.
@@ -380,20 +342,20 @@ pub const Reached = struct {
 
     /// Parameter `name` has one value in both frames.
     fn toAlike(reached: *Reached, name: Key, one: *Frame, other: *Frame) Allocator.Error!void {
-        const ranks: [2]u32 = .{ try reached.rankOf(one), try reached.rankOf(other) };
-        try reached.alike.append(reached.arena.allocator(), .{ .name = name, .one = ranks[0], .other = ranks[1] });
+        const ranks: [2]u32 = .{ try reached.noted.rankOf(one), try reached.noted.rankOf(other) };
+        try reached.alike.append(reached.noted.arena.allocator(), .{ .name = name, .one = ranks[0], .other = ranks[1] });
     }
 
     /// Turns those of `values` that are of one `.model` into the units of the engine's, as they are turned where it is read.
     fn turn(reached: *const Reached, arena: Allocator, units: Units, values: []f64) Allocator.Error!void {
         var list: std.ArrayList(device.Parameter) = .empty;
-        for (reached.entries.items[units.first..units.end], values[units.first..units.end]) |entry, value| switch (entry.into) {
+        for (reached.noted.entries.items[units.first..units.end], values[units.first..units.end]) |entry, value| switch (entry.into) {
             .model => |of| try list.append(arena, .{ .name = of.name, .value = value }),
             else => {},
         };
         models.inUnits(@tagName(units.kind), units.version, list.items);
         var row: usize = 0;
-        for (reached.entries.items[units.first..units.end], values[units.first..units.end]) |entry, *value| if (entry.into == .model) {
+        for (reached.noted.entries.items[units.first..units.end], values[units.first..units.end]) |entry, *value| if (entry.into == .model) {
             value.* = list.items[row].value;
             row += 1;
         };
@@ -411,16 +373,6 @@ pub const Reached = struct {
         return elaborator.cards.rows.items[placed.card].model.parameters;
     }
 
-    fn rankOf(reached: *Reached, frame: *Frame) Allocator.Error!u32 {
-        if (reached.ranks.get(frame)) |rank| return rank;
-        if (frame.up) |up| _ = try reached.rankOf(up);
-        const arena = reached.arena.allocator();
-        const rank: u32 = @intCast(reached.frames.items.len);
-        try reached.frames.append(arena, frame);
-        try reached.ranks.put(arena, frame, rank);
-        return rank;
-    }
-
     /// Per entry its value in this run, in the order they were noted: one may hang on an argument before it. Null where two calls
     /// of one body part, or a formula follows other nodes. `computed`: per formula the parameters of its card.
     fn valuesOf(reached: *const Reached, arena: Allocator, evaluator: *Evaluator, computed: [][]const device.Parameter) Notes.Error!?[]const f64 {
@@ -430,10 +382,10 @@ pub const Reached = struct {
             evaluator.frame = root;
             if (evaluator.dice) |dice| dice.owner = owner;
         }
-        const frames = try arena.alloc(Frame, reached.frames.items.len);
-        for (frames, reached.frames.items) |*own, given| {
+        const frames = try arena.alloc(Frame, reached.noted.frames.items.len);
+        for (frames, reached.noted.frames.items) |*own, given| {
             own.* = given.*;
-            own.up = if (given.up) |up| &frames[reached.ranks.get(up).?] else null;
+            own.up = if (given.up) |up| &frames[reached.noted.ranks.get(up).?] else null;
             own.values = try arena.dupe(f64, given.values);
             own.states = try arena.dupe(@typeInfo(@TypeOf(given.states)).pointer.child, given.states);
             // What moves is asked anew: the deck's own parameters as this run has them, every other when it is asked for. A call's
@@ -443,8 +395,8 @@ pub const Reached = struct {
                 if (given.up == null) own.values[row] = root.values[row];
             };
         }
-        const values = try arena.alloc(f64, reached.entries.items.len);
-        for (values, reached.entries.items) |*value, entry| {
+        const values = try arena.alloc(f64, reached.noted.entries.items.len);
+        for (values, reached.noted.entries.items) |*value, entry| {
             evaluator.frame = &frames[entry.frame];
             if (evaluator.dice) |dice| dice.owner = entry.owner;
             value.* = entry.value;
@@ -461,7 +413,7 @@ pub const Reached = struct {
             for (0..entry.scales) |_| value.* *= reached.settings.scale;
             switch (entry.into) {
                 .argument => |of| {
-                    const frame = &frames[reached.ranks.get(of.frame) orelse continue];
+                    const frame = &frames[reached.noted.ranks.get(of.frame) orelse continue];
                     frame.values[of.row], frame.states[of.row] = .{ value.*, .known };
                 },
                 else => {},
@@ -482,19 +434,19 @@ pub const Reached = struct {
 
 /// The card of `computed` is what `elaborator` made of all it noted from `from` on: a run reads the element again.
 pub fn toFormula(elaborator: *Elaborator, from: usize, computed: Computed) Allocator.Error!void {
-    const reached = elaborator.evaluator.reached orelse return;
-    if (reached.count() == from) return;
-    const first = reached.entries.items[from];
+    const reached = Reached.behind(&elaborator.evaluator) orelse return;
+    if (reached.noted.count() == from) return;
+    const first = reached.noted.entries.items[from];
     // A model that was read for it is another's too; and what follows a node of the reader's own hangs on what stands there.
-    for (reached.entries.items[from..]) |entry| if (entry.into == .parameter or entry.into == .model) {
+    for (reached.noted.entries.items[from..]) |entry| if (entry.into == .parameter or entry.into == .model) {
         reached.is_whole = false;
     };
     for (computed.placed.controls) |control| if (control & templates.inner_bit != 0) {
         reached.is_whole = false;
     };
-    reached.entries.shrinkRetainingCapacity(from);
-    const arena = reached.arena.allocator();
-    try reached.entries.append(arena, .{ .place = null, .owner = .{ .hash = first.owner.hash }, .value = 0, .into = .{ .formula = @intCast(reached.formulas.items.len) }, .frame = first.frame });
+    reached.noted.entries.shrinkRetainingCapacity(from);
+    const arena = reached.noted.arena.allocator();
+    try reached.noted.entries.append(arena, .{ .place = null, .owner = .{ .hash = first.owner.hash }, .value = 0, .into = .{ .formula = @intCast(reached.formulas.items.len) }, .frame = first.frame });
     try reached.formulas.append(arena, computed);
 }
 

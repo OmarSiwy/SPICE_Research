@@ -2,7 +2,7 @@
 //! by columns in; which slots and columns each row has, and one row of
 //! `y = A x` at every sample, out. A row's samples lie side by side in its
 //! values, in `x` and in `y`, so a row reads each run of them from end to end,
-//! where `solver.linear.apply` goes through the whole matrix once for every few
+//! where `matrix.apply` goes through the whole matrix once for every few
 //! lanes. The bytes are that one's: each row adds its terms in ascending column order.
 //! Cites: docs/DECISIONS.md P23.
 //!

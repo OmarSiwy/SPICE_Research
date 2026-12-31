@@ -2,7 +2,7 @@
 //! A plan, a problem's features, a machine's rows and the log of earlier
 //! runs in; a range of seconds with its terms and their evidence out. Pure
 //! functions over plain data; `advise` runs them on a circuit. Imports
-//! `probe`, `exec`, `plan`, `events` and `solver` (the step rule). Re-exports only.
+//! `probe`, `exec`, `plan`, `events` and `integrate` (the step rule). Re-exports only.
 //! Cites: docs/ARCHITECTURE.md section 20; docs/DECISIONS.md FC1 to FC6, FC14.
 //!
 //! Contents:

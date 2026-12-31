@@ -3,7 +3,7 @@
 //! derivative, the transforms between samples and harmonics), the
 //! shooting-Newton update by products with a period's map; the harmonic-balance and
 //! periodic small-signal systems are solved by the linear purpose's flexible
-//! GMRES (`solver.linear.gmres`). The analyses (`src/analysis/pss.zig`,
+//! GMRES (`matrix.gmres`). The analyses (`src/analysis/pss.zig`,
 //! `pac.zig`, `pnoise.zig`) evaluate the devices and drive these. Re-exports only.
 //! Cites: build brief 3 ("shooting or harmonic balance for periodic steady
 //! state") and decision 6.4 (periodic steady state is the analysis,

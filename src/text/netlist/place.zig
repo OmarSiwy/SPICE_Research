@@ -31,23 +31,23 @@ const elaborate = @import("elaborate.zig");
 const extents_of = @import("extent.zig");
 const line_module = @import("line.zig");
 const models = @import("models.zig");
-const names = @import("../reader/names.zig");
-const outlines = @import("../reader/outline.zig");
+const names = @import("reader").names;
+const outlines = @import("reader").outline;
 const starts_module = @import("starts.zig");
 const ohms_min = @import("passive.zig").ohms_min;
-const templates = @import("../reader/template.zig");
+const templates = @import("reader").template;
 const Builder = core.circuit.Builder;
 const Circuit = core.circuit.Circuit;
 const Elaborator = elaborate.Elaborator;
 const NodeId = core.circuit.NodeId;
-const Code = @import("../reader/notes.zig").Code;
+const Code = @import("reader").notes.Code;
 const joins = @import("joining.zig");
 const ladders_module = @import("ladder.zig");
-const Named = @import("naming.zig").Named;
-const Names = @import("naming.zig").Names;
-const Notes = @import("../reader/notes.zig").Notes;
-const Place = @import("../reader/cursor.zig").Place;
+const naming = @import("naming.zig");
+const Notes = @import("reader").notes.Notes;
+const Place = @import("reader").cursor.Place;
 const Port = @import("ports.zig").Port;
+const Reached = @import("reached.zig").Reached;
 const Source = @import("source.zig").Source;
 const Stand = starts_module.Stand;
 const Variant = elaborate.Variant;
@@ -61,7 +61,7 @@ pub const hidden = 1;
 /// as long as the job.
 pub const Built = struct {
     circuit: Circuit,
-    names: Names,
+    names: naming.Names,
     /// Per source its card's values.
     signals: []const Source,
     /// Whether a source stands elsewhere at rest than where its shape starts,
@@ -111,7 +111,7 @@ pub const Placer = struct {
     path: std.ArrayList(u8) = .empty,
     /// The name `inPath` made last.
     spelled: std.ArrayList(u8) = .empty,
-    sources: std.ArrayList(Named) = .empty,
+    sources: std.ArrayList(naming.Named) = .empty,
     signals: std.ArrayList(Source) = .empty,
     /// The names of the passive elements, where the settings ask for them.
     resistors: std.ArrayList([]const u8) = .empty,
@@ -155,7 +155,7 @@ pub const Placer = struct {
         };
 
         // Asked once a body: for each of a million elements it was 2% of reading them.
-        const noted = placer.elaborator.evaluator.reached;
+        const noted = Reached.behind(&placer.elaborator.evaluator);
         const resistors = template.of('r');
         for (resistors.node, variant.values[0], resistors.place, 0..) |at, ohms, place, which| {
             const a, const b = nodes.pair(at);
@@ -280,7 +280,7 @@ pub const Placer = struct {
                 minus = felt;
             }
             try placer.putSource(source, plus, try placer.metered(variant, 'v', row, minus), place, false);
-            if (placer.elaborator.evaluator.reached) |list| try list.toSpot(&variant.sources[row], .sources, placer.sources.items.len);
+            if (Reached.behind(&placer.elaborator.evaluator)) |list| try list.toSpot(&variant.sources[row], .sources, placer.sources.items.len);
         }
         const currents = variant.template.of('i');
         for (currents.node, variant.currents, variant.drivers, currents.place, 0..) |at, source, driver, place, row| {
@@ -288,7 +288,7 @@ pub const Placer = struct {
             const a, const b = nodes.pair(at);
             try placer.device(driver, &.{ a, b, control, ground }, place, false);
             try placer.putSource(source, control, ground, place, true);
-            if (placer.elaborator.evaluator.reached) |list| try list.toSpot(&variant.currents[row], .sources, placer.sources.items.len);
+            if (Reached.behind(&placer.elaborator.evaluator)) |list| try list.toSpot(&variant.currents[row], .sources, placer.sources.items.len);
         }
     }
 

@@ -79,8 +79,13 @@
         .{ .name = "description", .path = "src/description.zig", .imports = .{ "core", "device", "plan", "run" } },
         // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.
         .{ .name = "advise", .path = "src/session/advise/root.zig", .imports = .{ "core", "probe", "exec", "events", "integrate", "device", "assembly", "registry", "circuits", "bench_cards", "plan", "forecast", "calibrate", "run" } },
-        // The netlist reader: a front end like any other, which nothing above it is. It asks the modules it imports for what any front end may.
-        .{ .name = "frontend", .path = "src/text/root.zig", .imports = .{ "core", "exec", "steady", "device", "small_signal", "output", "plan", "run" }, .link_libc = true },
+        // The netlist reader, a front end like any other, which nothing above it is: it asks the modules it imports for what any front end may.
+        // Its text: lines, expressions, numbers. The number test's oracle is C's `pow`, so it links libc.
+        .{ .name = "reader", .path = "src/text/reader/root.zig", .imports = .{ "exec", "device" }, .link_libc = true },
+        // Its cards and models to a circuit.
+        .{ .name = "netlist", .path = "src/text/netlist/root.zig", .imports = .{ "core", "exec", "device", "output", "run", "reader" } },
+        // What is asked of the circuit: analyses, sweeps, searches, measurements. The front end's root.
+        .{ .name = "frontend", .path = "src/text/control/root.zig", .imports = .{ "core", "exec", "steady", "device", "small_signal", "output", "plan", "run", "reader", "netlist" } },
         // The documents a suite checks, embedded so that an edit to one reruns it.
         .{ .name = "documents", .path = "docs/documents.zig", .tested = false },
         // The bench beside the spine: runs a case of bench/, records its regions and names the weakest.

@@ -16,11 +16,11 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const run = @import("run");
-const Deck = @import("../root.zig").Deck;
-const Job = @import("../root.zig").Job;
-const Notes = @import("../reader/notes.zig").Notes;
-const Pass = @import("../reader/passes.zig").Pass;
-const Reached = @import("../netlist/reached.zig").Reached;
+const Deck = @import("root.zig").Deck;
+const Job = @import("root.zig").Job;
+const Notes = @import("reader").notes.Notes;
+const Pass = @import("reader").passes.Pass;
+const Reached = @import("netlist").reached.Reached;
 const Setting = @import("runs.zig").Setting;
 
 /// A job that others stand on, and what it left (`run.Kept`): the first that runs, or for a Monte Carlo the undrawn circuit,
@@ -39,7 +39,7 @@ pub const Nominal = struct {
     pub fn deinit(nominal: *Nominal) void {
         nominal.kept.deinit();
         if (nominal.job) |*job| job.deinit();
-        if (nominal.reached) |*reached| reached.arena.deinit();
+        if (nominal.reached) |*reached| reached.noted.arena.deinit();
     }
 
     /// The job of `pass`, made of the one here and the values that its numbers change; null where the deck has to be read whole for
@@ -110,8 +110,8 @@ pub const Nominal = struct {
     fn readWhole(nominal: *Nominal, deck: *Deck, setting: *const Setting, notes: *Notes, pass: Pass) Notes.Error!Job {
         const system = setting.memory.system;
         if (nominal.base != null) return deck.build(system, setting.pool, notes, setting.machine, pass);
-        if (nominal.reached) |*reached| reached.arena.deinit();
-        nominal.reached = .{ .arena = .init(system) };
+        if (nominal.reached) |*reached| reached.noted.arena.deinit();
+        nominal.reached = .{ .noted = .{ .arena = .init(system) } };
         return deck.buildNoting(&nominal.reached.?, system, setting.pool, notes, setting.machine, pass);
     }
 

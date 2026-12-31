@@ -20,20 +20,20 @@ const plan = @import("plan");
 const run = @import("run");
 const groups_module = @import("groups.zig");
 const periodic = @import("periodic.zig");
-const hidden = @import("../netlist/place.zig").hidden;
+const hidden = @import("netlist").place.hidden;
 const refused = @import("refused.zig");
 const settle = @import("settle.zig");
-const starts = @import("../netlist/starts.zig");
+const starts = @import("netlist").starts;
 const Answers = @import("answers.zig").Answers;
 const Asked = groups_module.Asked;
 const Crew = @import("crew.zig").Crew;
 const Worker = @import("crew.zig").Worker;
-const Deck = @import("../root.zig").Deck;
-const Job = @import("../root.zig").Job;
+const Deck = @import("root.zig").Deck;
+const Job = @import("root.zig").Job;
 const nominal_jobs = @import("nominal.zig");
 const Nominal = nominal_jobs.Nominal;
-const Notes = @import("../reader/notes.zig").Notes;
-const Pass = @import("../reader/passes.zig").Pass;
+const Notes = @import("reader").notes.Notes;
+const Pass = @import("reader").passes.Pass;
 
 /// `arena` keeps the answers. It and the system behind `memory` are asked by several workers at once.
 pub const Setting = struct {
@@ -601,7 +601,7 @@ test mayTake {
     var pool: exec.Pool = try .init(gpa, std.testing.io, 1);
     defer pool.deinit(gpa);
     inline for (.{ "1m", "1u" }, .{ 96_000_000, 0 }) |end, written| {
-        var deck = try @import("../root.zig").readText(gpa, std.testing.io, &pool, &notes, "deck", "divider\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n.tran 1n " ++ end ++ "\n");
+        var deck = try @import("root.zig").readText(gpa, std.testing.io, &pool, &notes, "deck", "divider\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n.tran 1n " ++ end ++ "\n");
         defer deck.deinit();
         var job = try deck.build(gpa, &pool, &notes, &.{ .host = .{ .name = "fixture" } }, .{});
         defer job.deinit();

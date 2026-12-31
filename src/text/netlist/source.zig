@@ -12,12 +12,12 @@
 
 const std = @import("std");
 const waveform = @import("core").circuit.waveform;
-const expression = @import("../reader/expression.zig");
-const names = @import("../reader/names.zig");
-const Cursor = @import("../reader/cursor.zig").Cursor;
-const Place = @import("../reader/cursor.zig").Place;
-const Notes = @import("../reader/notes.zig").Notes;
-const Code = @import("../reader/notes.zig").Code;
+const expression = @import("reader").expression;
+const names = @import("reader").names;
+const Cursor = @import("reader").cursor.Cursor;
+const Place = @import("reader").cursor.Place;
+const Notes = @import("reader").notes.Notes;
+const Code = @import("reader").notes.Code;
 const Evaluator = expression.Evaluator;
 const Error = Notes.Error;
 
@@ -237,8 +237,8 @@ fn corners(evaluator: *Evaluator, place: Place, given: []const f64) Error!wavefo
 
 const testing = std.testing;
 const exec = @import("exec");
-const outlines = @import("../reader/outline.zig");
-const walk = @import("../reader/walk.zig").walk;
+const outlines = @import("reader").outline;
+const walk = @import("reader").walk.walk;
 
 /// Reads `card`, what follows a source's nodes.
 fn readCard(arena: std.mem.Allocator, card: []const u8, clock: ?Clock, notes: *Notes) !Source {
