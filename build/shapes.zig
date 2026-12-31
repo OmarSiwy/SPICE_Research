@@ -50,6 +50,8 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
     .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n },
     .{ .name = "psp103_p", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p },
+    .{ .name = "psp103_n_default", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n_default },
+    .{ .name = "psp103_p_default", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p_default },
     .{ .name = "bsimcmg_asap7_n", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n, .on_card = true },
     .{ .name = "bsimcmg_asap7_n_nominal", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_nominal, .on_card = true },
     .{ .name = "bsimcmg_asap7_p", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p, .on_card = true },
@@ -62,12 +64,14 @@ pub const all = [_]Shape{
     .{ .name = "diode_zener", .model = "diode", .reference = "c", .units = false, .cards = &diode_zener },
     .{ .name = "diode_power", .model = "diode", .reference = "c", .units = false, .cards = &diode_power },
     .{ .name = "mos1_oxide", .model = "mos1", .reference = "s", .units = false, .cards = &mos1_oxide },
+    .{ .name = "mos1_bare", .model = "mos1", .reference = "s", .units = false, .cards = &mos1_bare },
     .{ .name = "mos2_ends", .model = "mos2", .reference = "s", .units = false, .cards = &mos2_ends },
     .{ .name = "mos2_sharp", .model = "mos2", .reference = "s", .units = false, .cards = &mos2_sharp },
     .{ .name = "mos3_ends", .model = "mos3", .reference = "s", .units = false, .cards = &mos3_ends },
     .{ .name = "mos3_bare", .model = "mos3", .reference = "s", .units = false, .cards = &mos3_bare },
     .{ .name = "mos2_square", .model = "mos2", .reference = "s", .units = false, .cards = &mos2_square },
     .{ .name = "mos2_series", .model = "mos2", .reference = "s", .units = false, .cards = &mos2_series },
+    .{ .name = "mos2_limited", .model = "mos2", .reference = "s", .units = false, .cards = &mos2_limited },
     .{ .name = "mos3_plain", .model = "mos3", .reference = "s", .units = false, .cards = &mos3_plain },
     .{ .name = "b3soidd_n", .model = "b3soidd", .reference = "s", .units = false, .cards = &soidd_n },
     .{ .name = "b3soidd_p", .model = "b3soidd", .reference = "s", .units = false, .cards = &soidd_p },
@@ -119,6 +123,9 @@ const ptm45 = [_]Shape.Card{
 /// parameter that parts the default card's decisions from a kit's. A shape a polarity: its body branches on `TYPE`.
 const psp_n = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = 1 }, .{ .name = \"lov\", .value = 1e-8 },") }};
 const psp_p = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = -1 }, .{ .name = \"lov\", .value = 1e-8 },") }};
+/// Two of which a deck says nothing but size and polarity: no gate overlaps.
+const psp_n_default = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = 1 },") }};
+const psp_p_default = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = -1 },") }};
 /// ASAP7's 7 nm FinFETs (`tests/fixtures/frontend/asap7_rvt.pm`), three fins of 20 nm: no resistance outside the channel,
 /// no self-heating, so nothing inside and four terminals. The kit's eight cards share these flags. An n card's `ucs` is an
 /// exponent that is 1 at the 25 degrees it was fitted at, and falls through 1 there. So two shapes and one serve the kit
@@ -202,6 +209,10 @@ const mos1_oxide = [_]Shape.Card{
     .{ .parameters = ".{ .name = \"ad\", .value = 1e-11 }, .{ .name = \"as\", .value = 1e-11 }, .{ .name = \"l\", .value = 1e-06 }, .{ .name = \"pd\", .value = 2.2e-05 }, .{ .name = \"ps\", .value = 2.2e-05 }, .{ .name = \"w\", .value = 9.999999999999999e-06 }, .{ .name = \"cgdo\", .value = 3e-10 }, .{ .name = \"cgso\", .value = 3e-10 }, .{ .name = \"cj\", .value = 0.0009 }, .{ .name = \"cjsw\", .value = 3e-10 }, .{ .name = \"gamma\", .value = 0.5 }, .{ .name = \"kp\", .value = 0.00017 }, .{ .name = \"lambda\", .value = 0.06 }, .{ .name = \"phi\", .value = 0.8 }, .{ .name = \"tnom\", .value = 27.0 }, .{ .name = \"tox\", .value = 7.6e-09 }, .{ .name = \"type\", .value = 1.0 }, .{ .name = \"vto\", .value = 0.6 }," },
     .{ .parameters = ".{ .name = \"ad\", .value = 4e-11 }, .{ .name = \"as\", .value = 4e-11 }, .{ .name = \"l\", .value = 1e-06 }, .{ .name = \"pd\", .value = 8.199999999999999e-05 }, .{ .name = \"ps\", .value = 8.199999999999999e-05 }, .{ .name = \"w\", .value = 3.9999999999999996e-05 }, .{ .name = \"cgdo\", .value = 3e-10 }, .{ .name = \"cgso\", .value = 3e-10 }, .{ .name = \"cj\", .value = 0.0009 }, .{ .name = \"cjsw\", .value = 3e-10 }, .{ .name = \"gamma\", .value = 0.5 }, .{ .name = \"kp\", .value = 5.8e-05 }, .{ .name = \"lambda\", .value = 0.06 }, .{ .name = \"phi\", .value = 0.8 }, .{ .name = \"tnom\", .value = 27.0 }, .{ .name = \"tox\", .value = 7.6e-09 }, .{ .name = \"type\", .value = -1.0 }, .{ .name = \"vto\", .value = -0.7 }," },
 };
+/// The same as textbooks have it, neither an oxide nor a junction that stores.
+const mos1_bare = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"vto\", .value = 0.7 }, .{ .name = \"kp\", .value = 0.00011 }, .{ .name = \"gamma\", .value = 0.4 }, .{ .name = \"phi\", .value = 0.65 }, .{ .name = \"lambda\", .value = 0.04 }, .{ .name = \"l\", .value = 1.8e-07 }, .{ .name = \"w\", .value = 5e-07 }" },
+};
 /// A level-2 transistor as MCNC's decks have it: subthreshold slope, velocity limit, narrow width, a square of diffusion at each end.
 const mos2_ends = [_]Shape.Card{
     .{ .parameters = ".{ .name = \"ad\", .value = 1.709e-11 }, .{ .name = \"as\", .value = 1.32e-11 }, .{ .name = \"l\", .value = 1.1e-06 }, .{ .name = \"nrd\", .value = 0.27 }, .{ .name = \"nrs\", .value = 0.21 }, .{ .name = \"pd\", .value = 2.054e-05 }, .{ .name = \"ps\", .value = 1.13e-05 }, .{ .name = \"w\", .value = 8e-06 }, .{ .name = \"cgdo\", .value = 3.54e-10 }, .{ .name = \"cgso\", .value = 3.54e-10 }, .{ .name = \"cj\", .value = 0.000363 }, .{ .name = \"cjsw\", .value = 1.83e-10 }, .{ .name = \"delta\", .value = 2.72869 }, .{ .name = \"gamma\", .value = 0.399818 }, .{ .name = \"kp\", .value = 4.769e-05 }, .{ .name = \"ld\", .value = 0.0 }, .{ .name = \"mj\", .value = 0.916 }, .{ .name = \"mjsw\", .value = 0.195 }, .{ .name = \"neff\", .value = 2.18502 }, .{ .name = \"nfs\", .value = 10.0 }, .{ .name = \"nss\", .value = 30000000000.0 }, .{ .name = \"nsub\", .value = 1.79246e+16 }, .{ .name = \"phi\", .value = 0.85 }, .{ .name = \"rsh\", .value = 70.0 }, .{ .name = \"tox\", .value = 2.15e-08 }, .{ .name = \"tpg\", .value = 1.0 }, .{ .name = \"type\", .value = 1.0 }, .{ .name = \"ucrit\", .value = 200.0 }, .{ .name = \"uexp\", .value = 0.0177713 }, .{ .name = \"uo\", .value = 683.594 }, .{ .name = \"vmax\", .value = 81459.2 }, .{ .name = \"vto\", .value = 0.688434 }, .{ .name = \"xj\", .value = 9e-07 }," },
@@ -226,6 +237,10 @@ const mos2_square = [_]Shape.Card{
 const mos2_series = [_]Shape.Card{
     .{ .parameters = ".{ .name = \"l\", .value = 1e-06 }, .{ .name = \"w\", .value = 9.999999999999999e-06 }, .{ .name = \"cgdo\", .value = 4.01e-10 }, .{ .name = \"cgso\", .value = 4.01e-10 }, .{ .name = \"cj\", .value = 0.000499 }, .{ .name = \"cjsw\", .value = 2.34e-10 }, .{ .name = \"delta\", .value = 0.0 }, .{ .name = \"gamma\", .value = 0.618101 }, .{ .name = \"kp\", .value = 1.601e-05 }, .{ .name = \"lambda\", .value = 0.0 }, .{ .name = \"ld\", .value = 0.0 }, .{ .name = \"mj\", .value = 0.341 }, .{ .name = \"mjsw\", .value = 0.307 }, .{ .name = \"neff\", .value = 0.64354 }, .{ .name = \"nfs\", .value = 166843700000.0 }, .{ .name = \"nss\", .value = 30000000000.0 }, .{ .name = \"nsub\", .value = 6.575441e+16 }, .{ .name = \"phi\", .value = 0.541111 }, .{ .name = \"rd\", .value = 50.0 }, .{ .name = \"rs\", .value = 100.0 }, .{ .name = \"rsh\", .value = 165.0 }, .{ .name = \"tox\", .value = 2.41e-08 }, .{ .name = \"tpg\", .value = -1.0 }, .{ .name = \"type\", .value = -1.0 }, .{ .name = \"ucrit\", .value = 637449.0 }, .{ .name = \"uexp\", .value = 0.08886957 }, .{ .name = \"uo\", .value = 235.0 }, .{ .name = \"vmax\", .value = 637449.0 }, .{ .name = \"vto\", .value = -0.79 }, .{ .name = \"xj\", .value = 1.1279899999999999e-07 }," },
     .{ .parameters = ".{ .name = \"l\", .value = 1e-06 }, .{ .name = \"w\", .value = 4.9999999999999996e-06 }, .{ .name = \"cgdo\", .value = 3.54e-10 }, .{ .name = \"cgso\", .value = 3.54e-10 }, .{ .name = \"cj\", .value = 0.000343 }, .{ .name = \"cjsw\", .value = 1.83e-10 }, .{ .name = \"delta\", .value = 0.0 }, .{ .name = \"gamma\", .value = 0.639243 }, .{ .name = \"kp\", .value = 3.843e-05 }, .{ .name = \"lambda\", .value = 0.0 }, .{ .name = \"ld\", .value = 0.0 }, .{ .name = \"mj\", .value = 0.99 }, .{ .name = \"mjsw\", .value = 0.195 }, .{ .name = \"neff\", .value = 4.6883 }, .{ .name = \"nfs\", .value = 4551680000000.0 }, .{ .name = \"nss\", .value = 30000000000.0 }, .{ .name = \"nsub\", .value = 1.066e+16 }, .{ .name = \"phi\", .value = 0.31 }, .{ .name = \"rd\", .value = 50.0 }, .{ .name = \"rs\", .value = 100.0 }, .{ .name = \"rsh\", .value = 66.0 }, .{ .name = \"tox\", .value = 2.41e-08 }, .{ .name = \"tpg\", .value = 1.0 }, .{ .name = \"type\", .value = 1.0 }, .{ .name = \"ucrit\", .value = 174667.0 }, .{ .name = \"uexp\", .value = 0.04612355 }, .{ .name = \"uo\", .value = 790.0 }, .{ .name = \"vmax\", .value = 177269.0 }, .{ .name = \"vto\", .value = 0.761 }, .{ .name = \"xj\", .value = 9e-07 }," },
+};
+/// The same with a velocity limit and no subthreshold slope.
+const mos2_limited = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"w\", .value = 6e-06 }, .{ .name = \"l\", .value = 2e-06 }, .{ .name = \"vto\", .value = 0.6 }, .{ .name = \"tox\", .value = 3.5e-08 }, .{ .name = \"nsub\", .value = 7e+15 }, .{ .name = \"neff\", .value = 3 }, .{ .name = \"delta\", .value = 1.5 }, .{ .name = \"ld\", .value = 2.5e-07 }, .{ .name = \"uo\", .value = 700 }, .{ .name = \"ucrit\", .value = 70000 }, .{ .name = \"uexp\", .value = 0.13 }, .{ .name = \"vmax\", .value = 50000 }, .{ .name = \"xj\", .value = 2e-07 }, .{ .name = \"rsh\", .value = 28 }, .{ .name = \"pb\", .value = 0.7 }, .{ .name = \"cj\", .value = 0.000175 }, .{ .name = \"cjsw\", .value = 4e-10 }, .{ .name = \"mj\", .value = 0.65 }, .{ .name = \"mjsw\", .value = 0.3 }, .{ .name = \"cgso\", .value = 1.5e-10 }, .{ .name = \"cgdo\", .value = 1.5e-10 }" },
 };
 /// A level-3 transistor without ends, sidewalls or a body effect given.
 const mos3_plain = [_]Shape.Card{
