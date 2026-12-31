@@ -208,7 +208,7 @@
 - **What it assumed.** `expectedRefactors` takes 300 for every transient. A transient of 10,000 steps does 20,000 refactors or more, so the rule under-counts by 60x and refuses the ordering on long runs where it pays most.
 - **Lesson.** The rule is right and its input is a constant.
 - **What would improve or reopen it.** Estimate refactors from the stop time over the print step, bounded below by 300. Check on `op_mesh_1k` as a long transient.
-- **Evidence.** Commit 5d61a87; decision never written; its prices cite a BENCH section that does not exist. Best number: ordering about 2,500 pairs an entry, walk 3 pairs a pair (core). [DECISIONS K14](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `src/plan/ordering.zig`, `src/run/admission.zig`.
+- **Evidence.** Commit 5d61a87; decision never written; its prices cite a BENCH section that does not exist. Best number: ordering about 2,500 pairs an entry, walk 3 pairs a pair (core). [DECISIONS K14](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `src/session/plan/ordering.zig`, `src/session/run/admission.zig`.
 
 ### D-PA3 Lone column first: TAKEN
 

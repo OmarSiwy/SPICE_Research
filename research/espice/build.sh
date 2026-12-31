@@ -5,7 +5,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); espice=$1 zig=$2 klu=$3/src/maths/KLU out=$4; mkdir -p "$out"
 compile() {
   (cd "$tree" && "$zig" build-exe -OReleaseFast -mcpu=native -lc -femit-bin="$out/theirs-$1" --cache-dir "$out/cache" \
-    --dep core --dep build_options --dep gompute --dep bench_options -Mroot=src/solver/theirs.zig --dep build_options --dep gompute -Mcore=src/core/root.zig \
+    --dep core --dep build_options --dep gompute --dep bench_options -Mroot=src/solver/theirs.zig --dep build_options --dep gompute -Mcore=src/base/core/root.zig \
     -Mbuild_options="$out/build_options.zig" -Mgompute="$out/gompute.zig" -Mbench_options="$out/ways.zig")
 }
 for branch in main:9578555 development:a5364cd7; do

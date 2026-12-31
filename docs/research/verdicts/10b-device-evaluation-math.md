@@ -228,7 +228,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Lesson.** Nearly a third of "evaluation" was writing results.
 - **What would improve or reopen it.** Nothing known.
 - **Evidence.** [bottlenecks, 2. Ranked](../../../research/bottlenecks/REPORT.md#2-ranked-fixes) (item 2).
-- **Best number.** 1,241 to 872 ns (in core). **Where:** `src/vera/evaluate.zig` (9d65a5d).
+- **Best number.** 1,241 to 872 ns (in core). **Where:** `src/device/vera/evaluate.zig` (9d65a5d).
 
 ### r1-tables Tables or splines for device models: DISCARDED
 

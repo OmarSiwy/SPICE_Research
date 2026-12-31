@@ -131,7 +131,7 @@ core_build() {
     cp zig-out/release/bin/vs-driver "$BIN/vs-driver-release"
     cp zig-out/release-probe/bin/vs-driver "$BIN/vs-driver-release-probe"
     cp "$CORE/zig-out/bin/circuit-core-calibrate" "$BIN/"
-    mkdir -p "$W/pp" && cp "$CORE/src/exec/pool.zig" "$CORE/research/multicore/pool_probe.zig" "$W/pp/"
+    mkdir -p "$W/pp" && cp "$CORE/src/base/exec/pool.zig" "$CORE/research/multicore/pool_probe.zig" "$W/pp/"
     (cd "$W/pp" && zig build-exe -OReleaseFast -mcpu=native -Mroot=pool_probe.zig -femit-bin="$BIN/pool-probe")
     gcc -O2 -fno-tree-vectorize -pthread "$CORE/research/multicore/siblings.c" -o "$BIN/siblings"
 }
@@ -164,7 +164,7 @@ links() {
 
 machine() {
     # The planner prices every run against the machine file compiled into the
-    # driver, src/bench/machine.zon: the 2-vCPU bench host's in the archive.
+    # driver, bench/bottleneck/machine.zon: the 2-vCPU bench host's in the archive.
     # Here the drivers are built again on this host's calibrated file (this
     # run's, else the one kept for this CPU), as driver.zig intends ("on this
     # host's machine file"), and they replace the archive-file drivers.
@@ -177,8 +177,8 @@ machine() {
     if [ ! -x "$BIN/vs-driver-host-release-probe" ] || ! cmp -s "$measured" "$BIN/machine-built.zon"; then
         models || return 1
         tree || return 1
-        cp "$measured" "$CORE/src/bench/machine.zon" || return 1
-        cmp "$measured" "$CORE/src/bench/machine.zon" || return 1
+        cp "$measured" "$CORE/bench/bottleneck/machine.zon" || return 1
+        cmp "$measured" "$CORE/bench/bottleneck/machine.zon" || return 1
         cd "$CORE/research/vs-ngspice"
         local pids=""
         zig build --cache-dir ../../.zig-cache -j"$JOBS" -Drelease --prefix zig-out/host-release >"$OUT/build-host-release.log" 2>&1 &

@@ -163,7 +163,7 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **Reasoning.** The plane was there for hand-written models, and the transient already took one solve a step where a circuit had no batch at all. Found on a supply grid of 164,000 unknowns, whose 330 coils cost it a solve that iterates, twice a step.
 - **What went wrong on the way.** With the exact factor alone that grid became slower, 100 s for 56 on a busy machine: its loads' corners change the step's length 290 times, and each change is a factor of 0.8 billion pairs. It is held again, by a price that says what an exact solve costs a linear circuit.
 - **What would improve or reopen it.** A length of step that lasts repays a factor of its own after some 25 solves; the shelf does not count that yet.
-- **Evidence.** [DECISIONS SO12](../../DECISIONS.md), [log](../../../research/giants/logs/linear.txt). Code: `src/core/circuit.zig` (`isLinear`), `src/plan/holding.zig`; `tests/transient.zig`.
+- **Evidence.** [DECISIONS SO12](../../DECISIONS.md), [log](../../../research/giants/logs/linear.txt). Code: `src/base/core/circuit.zig` (`isLinear`), `src/session/plan/holding.zig`; `tests/transient.zig`.
 
 ### lin-paired-sources The current of a source eliminated beside its node, planned beforehand: TAKEN
 
@@ -187,13 +187,13 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What it gave.** One core, alone, three pairs: `ibmpg6` 0.833 of its run, a grid of a million nodes 0.940; the factor 1.025 and 1.002. Beside others' work the same pairs read 0.909 and 0.973 with single runs up to twice apart, so that reading decided nothing.
 - **What it assumed.** That the circuit's own numbering is no worse than another. A netlist written by a layout tool numbers neighbours together; one with random names would lose up to a third of the factor and save the order's half.
 - **What would improve or reopen it.** The order is still 2.8 of 4.6 s, on one core. Where a factor is made often, the two orders could run on two cores.
-- **Evidence.** [DECISIONS SO2](../../DECISIONS.md#the-linear-solver-plan-step-4), [the line](../../../research/giants/logs/line.txt), written before the run. Code: `src/run/topology.zig`, `sparse_lu/symbolic.zig` and its test.
+- **Evidence.** [DECISIONS SO2](../../DECISIONS.md#the-linear-solver-plan-step-4), [the line](../../../research/giants/logs/line.txt), written before the run. Code: `src/session/run/topology.zig`, `sparse_lu/symbolic.zig` and its test.
 
 ### dev-timer-state The timers of a source's waveform are no state: TAKEN
 
 - **What it is.** A production model's committed state without the next firing, start and period of its timers.
 - **Reasoning.** They answer one question of VerA's, when the next corner is, and the core has that answer from its own table. Nothing else reads them, so nothing can move.
-- **Evidence.** [DECISIONS ML13](../../DECISIONS.md), [the line](../../../research/giants/logs/line.txt), written before the change: under 4 GB, the same bytes. Code: `src/vera/tables.zig`; `tests/models.zig`.
+- **Evidence.** [DECISIONS ML13](../../DECISIONS.md), [the line](../../../research/giants/logs/line.txt), written before the change: under 4 GB, the same bytes. Code: `src/device/vera/tables.zig`; `tests/models.zig`.
 
 ### lin-tied-sources Sources between two nodes out of a linear circuit's exact factor: TAKEN
 
@@ -202,7 +202,7 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What it assumed.** That the grid's time was the symbolic step. By region a third was two pivoted factors nobody had asked for; the count of fallbacks said it at once.
 - **What went wrong on the way.** The walk that finds which source hangs on which compared every pair: harmless at 13 sources, endless at 836,239.
 - **What would improve or reopen it.** Coils at rest are the same row; a linear circuit with one still pivots.
-- **Evidence.** [DECISIONS AS2](../../DECISIONS.md). Code: `src/run/topology.zig` (`tiedOf`); `tests/reduced.zig`.
+- **Evidence.** [DECISIONS AS2](../../DECISIONS.md). Code: `src/session/run/topology.zig` (`tiedOf`); `tests/reduced.zig`.
 
 ### lin-held-sum A held node's current summed in blocks of eight lanes (core SO10): DISCARDED
 

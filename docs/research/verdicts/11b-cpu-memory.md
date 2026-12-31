@@ -11,7 +11,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it assumed.** Batches long enough to stream. For calls of 2 instances a column uses a quarter of each line (counted in the example).
 - **What would improve or reopen it.** See mem-lines.
 - **Evidence.** [build brief, 4.2](../sources/lead/circuit-core-build-prompt.md#42-data), [device interface, 5. Batches](../../DEVICE_INTERFACE.md#5-batches-instance-classes-and-the-circuit), [ESpice 01, Facts](../sources/espice/01-hot-path.md#facts-a-change-must-respect); example [`cache_lines_used.py`](../examples/cache_lines_used.py).
-- **Best number.** 8 to 10x on a card (measured). **Where:** `src/core/lanes.zig`.
+- **Best number.** 8 to 10x on a card (measured). **Where:** `src/base/core/lanes.zig`.
 
 ### lay-tiles Staged outputs in tiles of instances: OPEN
 
@@ -230,7 +230,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it assumed.** About 88% of slots are linear in post-layout decks.
 - **What would improve or reopen it.** Nothing known.
 - **Evidence.** [BENCH, 18.2](../../BENCH.md#182-item-4-assembly-by-existence-decisions-a1), [bottlenecks, 2. Ranked](../../../research/bottlenecks/REPORT.md#2-ranked-fixes) (item 4), [build brief, 4.4](../sources/lead/circuit-core-build-prompt.md#44-device-contract).
-- **Best number.** 2.08x on thin assembly (in core). **Where:** `src/technique/charge_flux_mna.zig` (A1).
+- **Best number.** 2.08x on thin assembly (in core). **Where:** `src/device/technique/charge_flux_mna.zig` (A1).
 
 ### ES-C7b Store single-contributor stamps straight into the matrix (ESpice C7, step 2): DISCARDED
 
@@ -335,7 +335,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Reasoning.** An account of the largest run's memory, not of its time: 9 of its 10 GB were points, read by nobody but for one node.
 - **What it assumed.** That callers know beforehand what they want. A deck's `.save` says so, and since 29 December the reader passes it on ([kept-cards](#kept-cards-the-reader-hands-a-transient-the-columns-its-cards-name-taken)).
 - **What would improve or reopen it.** A user who does want every node: blocks written to the disk as they fill.
-- **Evidence.** [DECISIONS KM6](../../DECISIONS.md). Code: `src/registry/analysis.zig` (`Waveform.append`); `tests/window.zig`.
+- **Evidence.** [DECISIONS KM6](../../DECISIONS.md). Code: `src/analysis/registry/analysis.zig` (`Waveform.append`); `tests/window.zig`.
 
 ### kept-cards The reader hands a transient the columns its cards name: TAKEN
 
@@ -345,7 +345,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What a user loses.** Nothing: with a `.save` the file holds the saved columns alone today as well. Without a `.save` a file gets every column, as ngspice's raw file does (seen on 47: 450 vectors without, 2 with), and nothing is saved in memory.
 - **The second step.** Without a `.save` and without `out=`, what the text shows is all there is: `.four`, `.fft` and `.meas` name it, and ngspice without `-r` keeps just that (`ft_savedotargs`). 26.2 to 10.4 MB at 1,000 devices. The command knows that it writes no file; a program that calls the reader as a library must say so itself, or it finds columns missing.
 - **Independent in it:** nothing to share out; less is written. A card sends home only what is kept.
-- **To build.** Some 45 lines in `src/frontend/session.zig` and one flag from `tools/spice.zig`. Risk: a column that a reader wants later and no card names, so an unknown name falls back to all.
+- **To build.** Some 45 lines in `src/text/control/session.zig` and one flag from `tools/spice.zig`. Risk: a column that a reader wants later and no card names, so an unknown name falls back to all.
 - **Built, 29 December 2026** ([KM10](../../DECISIONS.md)). Folded, which the trial was too early for, 124 to 19 MB at 10,000 devices and 1,087 to 57 at 100,000, in 0.07 of the time; with `fold=0` 188 to 29 and 1,611 to 137. *What the trial had not seen:* the fold refused a transient that names its unknowns; the note on a run that gives up looks at every node, and the core tells it now; under `uic` the `.ic` cards were written into columns by the node's number; and `par()` in a `.meas` had kept every column.
 - **Evidence.** measured, a machine at work. `research/four-output/KILL.md`, line A: holds. `tests/frontend/kept.zig`.
 

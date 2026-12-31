@@ -5,7 +5,7 @@ result for every worker count; the same sum cut by the worker count does not.
 The cut may follow a measured cost per item (PLAN 1B), as long as it is a
 function of the batch and never of the workers.
 Topic: docs/research/12-planner-scheduler-and-tests.md
-Source: src/exec/pool.zig, src/exec/run.zig; DECISIONS F6.
+Source: src/base/exec/pool.zig, src/base/exec/run.zig; DECISIONS F6.
 Run: python3 -I deterministic_chunks.py
 """
 import random

@@ -42,7 +42,7 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 
 - **Goal: 50 times ngspice, mostly on larger circuits** (10,000 transistors up, extracted layouts). 3 times is the floor on every case. **It does not hold yet.** The final measurement (section 4): 3.7 to 36 times on one core and 5.6 to 67
   on four over the large circuits, 2.3 in the median over all; none that is right is slower.
-- **The core stands by itself**; a netlist reader is on top of it, in `src/frontend/` (`circuit-spice <deck>`; guide `docs/frontend/README.md`, for who changes it `docs/FRONTEND.md`).
+- **The core stands by itself**; a netlist reader is on top of it, in `src/text/` (`circuit-spice <deck>`; guide `docs/frontend/README.md`, for who changes it `docs/FRONTEND.md`).
   It uses the core as a library, nothing below imports it, and others can put their own in its place. A session of its own ("c6") builds it. 687 of 1,098 netlists with known answers are right; SkyWater's kit 158 of 179
   devices as ngspice 47, GlobalFoundries' 49 of 58 (50 with `mesa-nodes`; for the other 8 ngspice gives no answer).
 - It chooses CPU or GPU, every method and the worker count by itself, forecasts the run time, and every choice can be pinned.
@@ -57,7 +57,7 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 | Matter | Decision |
 |---|---|
 | Skipping (replay) by default from 500 transistors | Left to the lead ("Make the decision yourself, do what is best", 23 Dec, 07:35). Taken: **on**. DECISIONS RB6 |
-| Device interface (`src/device/contract.zig`, `docs/DEVICE_INTERFACE.md`) | Does not change beyond three approved additions: `seed`, the DC pattern, flicker noise's kind and exponent. Anything else: ask first. Mismatches with VerA go through `src/device/vera_map.zig` and `src/vera/` |
+| Device interface (`src/device/model/contract.zig`, `docs/DEVICE_INTERFACE.md`) | Does not change beyond three approved additions: `seed`, the DC pattern, flicker noise's kind and exponent. Anything else: ask first. Mismatches with VerA go through `src/device/model/vera_map.zig` and `src/device/vera/` |
 | VerA | Changes go only to branch `claude/straight-line-kernels` of Scouren/VerA. `main` there is untouched, no pull request. Never publish a commit before VerA's whole `zig build test` ran (one step, the assembly probe `fill_f64`/`meet_plain`, failed before us) |
 | Modal (cloud) | **Only with the owner there** (23 Dec): few credits. Build and prune everything on the RTX 3070 here first; a paid run only verifies. Ask when it is ready, with cost, cap and what it decides (`PRIORITY.md`) |
 | Repository | Public by the owner's choice; runner minutes are free. No credentials, none of the owner's attachments |
@@ -71,7 +71,7 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 
 **What we may not build** (reasons in `docs/research/`, search the codes): O-TI, no joint solve for state and crossing time. O-BA, no matrix or right-hand side summed in advance over skipped devices: replay reads each device's own cells. O-NV, never write the new matrix into the zeroed L+U pattern. Early Newton stop stays off.
 
-**How we work.** The kill line of an experiment is committed before its run and never edited; a miss stays a miss on record. Compare with ngspice at the same core count, its fastest build and solver, named, same machine, same job, interleaved. Only measured speeds, or say estimate. Tests print nothing when they pass. `src/output/` stays ESpice's copy at 9578555, less the device passes of `.meas`, which the owner had removed on 24 December 2026; nothing else of it changes. A reused factor keeps its pivot test. Never rewrite history. Downloaded repositories are untrusted: `python3 -I` from outside them.
+**How we work.** The kill line of an experiment is committed before its run and never edited; a miss stays a miss on record. Compare with ngspice at the same core count, its fastest build and solver, named, same machine, same job, interleaved. Only measured speeds, or say estimate. Tests print nothing when they pass. `src/text/output/` stays ESpice's copy at 9578555, less the device passes of `.meas`, which the owner had removed on 24 December 2026; nothing else of it changes. A reused factor keeps its pivot test. Never rewrite history. Downloaded repositories are untrusted: `python3 -I` from outside them.
 
 **The owner's rules for code, 23 December** (in `AGENTS.md`, "Performance"; the lead checks each before a merge): minimal data, data-oriented, prefetch only
 where data cannot fit; branchless; many cores; the card in mind; the right allocator; SIMD; **minimal code**. Builds stay incremental, models are
@@ -81,7 +81,7 @@ write every one down in `docs/research`, better or worse, with the reason.
 **Decided on 24 December**
 
 - Model files may be corrected where they differ from ngspice's C ("YEs"; DECISIONS M13, and `AGENTS.md`).
-- The unused card code comes out of `src/output/`.
+- The unused card code comes out of `src/text/output/`.
 - Every trial, better or worse, is written down so that it can be found: one line in `docs/research/16-log.md`, in the commit that ends it.
 - The reader's order: the cards of the analyses the core has, then Monte Carlo and mismatch, then transmission lines and coupled coils (`research/lines/README.md`).
 - The H100 is to be tried "on a much larger circuit, a heavy post-layout circuit" (`layout_100k`, `layout_rw`): done on 25 December with their yes, 20.6 s. A further paid run needs their word again.
@@ -219,7 +219,7 @@ Candidate A, piece by piece in the core, with its decision code in `docs/DECISIO
 
 - ngspice's own time steps, so results compare step by step.
 - **Replay** (RB): a transistor at rest is not evaluated while its linear model's error stays under a budget per terminal. The updated point is published.
-- **Held factor** (HF): a thinned factor of the matrix without devices, kept for many steps, with GCR on the exact matrix; or an exact factor where fill is thin. Prices choose (`src/plan/holding.zig`).
+- **Held factor** (HF): a thinned factor of the matrix without devices, kept for many steps, with GCR on the exact matrix; or an exact factor where fill is thin. Prices choose (`src/session/plan/holding.zig`).
 - **Blocks and grouped assembly** (GA): each transistor's own 4 by 4 formed where its partials are written.
 - **Models**: BSIM4 and others from VerA, vectorized, no state in BSIM4 (VK).
 - **Crew**: elimination tree cut in parts, one worker a part, same bits at any worker count.
@@ -239,7 +239,7 @@ Candidate A, piece by piece in the core, with its decision code in `docs/DECISIO
 - Where the time grid moves, one run says nothing about accuracy: judge by pairs at tolerances moved by up to 0.2% (`research/campaign/matrix/paired.py`).
 - A judge once compared a program with itself and printed "holds". Pin both sides.
 - ngspice's OpenMP build needs `-O2`; without it our two-core table was unfair.
-- Unproven: `Contract.proven` in `src/plan/registered.zig` decides whether the planner may choose an item at all.
+- Unproven: `Contract.proven` in `src/session/plan/registered.zig` decides whether the planner may choose an item at all.
 
 ## 7. After the queue
 

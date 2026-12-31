@@ -1,4 +1,4 @@
-//! The thread pool's fixed costs on separate cores: `src/exec/pool.zig`
+//! The thread pool's fixed costs on separate cores: `src/base/exec/pool.zig`
 //! (copied beside this file by `remote.sh`) in; per worker count and per
 //! gap of serial work on the caller between runs, the wall time of one
 //! `Pool.run` of one empty chunk per worker (fork and join), the time from

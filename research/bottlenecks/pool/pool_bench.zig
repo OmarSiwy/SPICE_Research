@@ -1,10 +1,10 @@
-//! The thread pool's fixed cost: `src/exec/pool.zig` (copied beside this
+//! The thread pool's fixed cost: `src/base/exec/pool.zig` (copied beside this
 //! file by build.sh) in; the wall time of one `Pool.run` with a given chunk
 //! count and per-chunk work, on 1 and 2 workers, out, as TSV rows on
 //! standard output. A run with one chunk never wakes a helper; with two or
 //! more it pays one futex wake and one wait. The per-chunk work is a
 //! dependent chain of multiply-adds of a known length, timed alone first.
-//! Cites: src/exec/pool.zig; docs/REVIEW.md N6 (one futex wake and sleep per run).
+//! Cites: src/base/exec/pool.zig; docs/REVIEW.md N6 (one futex wake and sleep per run).
 
 const std = @import("std");
 const Pool = @import("pool.zig").Pool;

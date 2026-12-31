@@ -124,7 +124,7 @@ the lines below say of all its starts and of 9e-5 at 22 sizes, hold for that one
 transistor's room above saturation; `corners12`, that at five corners, 55 goals; `folded22`, a folded cascode with a second stage, 22 sizes.
 Ten starts each: the deck's guess, nine drawn. **Reached** means a score within 1% of the least that any method found.
 
-**The methods** (`methods.py`): `climb`, a port of `src/frontend/climb.zig` and `search.zig`, right only if it takes the program's 347 runs in 18
+**The methods** (`methods.py`): `climb`, a port of `src/text/control/climb.zig` and `search.zig`, right only if it takes the program's 347 runs in 18
 rounds on `miller5` to 0.127948; `climb-t4`, each way trying four lengths of step a round, each with its slopes; `surface-N`, a model of every
 measure through all points so far (cubic radial functions and a plane), N points a round where models of it are least and around there; `cma-N`,
 CMA-ES with N a generation; `bo-N`, Bayesian optimization of the score alone, N Thompson draws in a trust region.
@@ -142,7 +142,7 @@ the last few per cent, where `climb` is quick. `joint-N` is the one correction a
 off the score, then one way of `climb` from its best point, a point and its slopes a round, its bends begun from the model's. It is held to lines
 1 to 4 as they stand. Priced with free slopes (`+`), a round of its way is 1.5 runs.
 
-**Runs handed out as they finish** (`handed.diff`, 9 lines in `src/frontend/runs.zig`; the line written before its build). Today each worker of a
+**Runs handed out as they finish** (`handed.diff`, 9 lines in `src/text/control/runs.zig`; the line written before its build). Today each worker of a
 `.step`, an `.mc` or a generation of a search gets an equal, fixed part of the runs. The patch gives a worker the next run that nobody has. Paired
 turns, A B B A, sixteen workers, on this machine as it is, loaded: so it asks what unequal cores cost, and not what a quiet machine of
 equal ones would gain. **To be worth building:** the same bytes; the median time at most 0.90 of today's on two of four decks (8,001 op-amps at
@@ -300,7 +300,7 @@ One number does not mend it, and the condition is worth less than the number: a 
 The one stops by itself long before its 400 rounds, so that four of 100 cost 3.6 and 2.7 times its runs. At equal runs they are worse with both sizes. Only who has time left after the one has stopped gains from more spreads, and only with 22 sizes.
 
 **Recommended, for the owner to decide; nothing of it is built:**
-1. *The default end:* `itropt=400 relin=1e-4 relout=1e-4` in place of 20, 1e-3, 1e-3. Three numbers in `src/frontend/search.zig`, two lines of the guide, and any test that leans on the old ones. It leaves HSPICE's habit on purpose; decks that name their words keep them.
+1. *The default end:* `itropt=400 relin=1e-4 relout=1e-4` in place of 20, 1e-3, 1e-3. Three numbers in `src/text/control/search.zig`, two lines of the guide, and any test that leans on the old ones. It leaves HSPICE's habit on purpose; decks that name their words keep them.
 2. *Several starts:* no. At equal runs they are worse with 12 and with 22 sizes.
 3. *The surface up to 12 sizes:* no. On one core it saves 45 ms of 96 with 5 sizes and 37 of 537 with 12 (section 7), little for some 200 lines and a second method.
 4. *CMA-ES for some twenty sizes:* only as a method that the deck names (`method=`), with a limit of its own, and only after two more circuits with 15 to 25 sizes: section 8 has one circuit a size, and with more goals on it the two ways end alike. Some 150 lines, a guess.

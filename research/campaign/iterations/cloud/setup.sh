@@ -43,7 +43,7 @@ folded, flags = sorted(kernels.values())[0], sorted(kernels.values())[-1]
 assert folded != flags
 shutil.copy(folded[1], sys.argv[2] + "/kernel_folded.zig"); shutil.copy(flags[1], sys.argv[2] + "/kernel_flags.zig")
 P
-  cp "$source"/core/src/vera/{card,tables}.zig $keep/model/vera/; cp "$source/core/src/vera/abi.zig" $keep/model/
+  cp "$source"/core/src/device/vera/{card,tables}.zig $keep/model/vera/; cp "$source/core/src/device/vera/abi.zig" $keep/model/
   contract=$(find "$source/core" "$HOME/.cache/zig" -path "*lib/contract.zig" -not -path "*/docs/*" | head -1)
   mkdir -p $keep/model/contract; cp -r "$(dirname "$contract")"/. $keep/model/contract/
   ls -la $keep/model ;;

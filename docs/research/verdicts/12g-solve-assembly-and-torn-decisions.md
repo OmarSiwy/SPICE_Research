@@ -69,7 +69,7 @@
 - **Reasoning.** Nine passes over matrix-sized arrays became two, because on extracted circuits 88% of the slots never see a device. Sums keep their order; adding `+ 0` preserves the sign of zero.
 - **Lesson.** The test that proved it was a plain scalar loop over the whole map, compared by bits, with both zeros and a NaN planted.
 - **What would improve or reopen it.** The kernels stage 24 outputs in place of 142, so the maps shrink again (PLAN step 2: 5.0 to 0.14 ms in a prototype).
-- **Evidence.** Bit suite with signed zeros and NaN. Best number: assemble 2.08x, wall 1.25x on `tran_postlayout_thin` (core). [DECISIONS A1](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `src/kernel/pull.zig`.
+- **Evidence.** Bit suite with signed zeros and NaN. Best number: assemble 2.08x, wall 1.25x on `tran_postlayout_thin` (core). [DECISIONS A1](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `src/device/kernel/pull.zig`.
 
 ### D-A1p Fold the product `J x` into the slot pass: DISCARDED
 
@@ -90,7 +90,7 @@
 - **What it is.** `C`'s pattern is read off `G`'s.
 - **Reasoning.** The pattern was sorted twice and counted by walking every instance. One build gives each contribution its slot and the capacitances' pattern is read off it. 1.15x of the symbolic step; the research had argued 1.25 to 1.4x.
 - **What would improve or reopen it.** None.
-- **Evidence.** Same tables. Best number: symbolic 1.15x (core); the research argued 1.25 to 1.4x. [DECISIONS A3](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `src/core/pattern.zig`.
+- **Evidence.** Same tables. Best number: symbolic 1.15x (core); the research argued 1.25 to 1.4x. [DECISIONS A3](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `src/base/core/pattern.zig`.
 
 ### D-A3s Sort each column's few contributions in place of the second counting pass: TAKEN (in a form that sorts no duplicate)
 
@@ -112,7 +112,7 @@
 - **Reasoning.** A block to tear is the net joined by resistors and sources, device taps included, holding a supply and at least 64 unknowns. Read literally the brief excluded taps, which would cut the mesh at every cell and leave one slow Krylov mode a tap.
 - **Lesson.** The brief's wording was tested against a pattern before it was built.
 - **What would improve or reopen it.** None.
-- **Evidence.** The brief's literal wording tears nothing useful (argued on the pattern). Best number: see D-TK8. [DECISIONS TK1](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b). Code: `src/core/classes.zig`.
+- **Evidence.** The brief's literal wording tears nothing useful (argued on the pattern). Best number: see D-TK8. [DECISIONS TK1](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b). Code: `src/base/core/classes.zig`.
 
 ### D-TK8 Torn Krylov (N2) admitted by a trial solve: OPEN: re-judge
 
@@ -121,7 +121,7 @@
 - **What it assumed.** The trial begins from zero volts. The operating point now begins from the torn rails, and a transient's matrices carry C/h, so the trial measures a system no run solves. The direct factor also became 8x faster with tiles since N2's 2.5 to 2.9x was measured.
 - **Lesson.** An input measured at the wrong point is as misleading as none.
 - **What would improve or reopen it.** Measure N2 against tiles on `op_mesh_1k` as a transient. Kill as an automatic choice under 1.5x wall; keep it for extracted designs above 70k unknowns, where it was never run.
-- **Evidence.** In code since 5d61a87 (decision OR4, cited there but absent from DECISIONS); before it, N2 ran only when pinned. Best number: 2.5 to 2.9x wall over minimum degree on the bench mesh (core, pinned). [DECISIONS TK8](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b), [DECISIONS TK6](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b). Code: `src/run/admission.zig`, `src/solver/linear/torn_krylov/`.
+- **Evidence.** In code since 5d61a87 (decision OR4, cited there but absent from DECISIONS); before it, N2 ran only when pinned. Best number: 2.5 to 2.9x wall over minimum degree on the bench mesh (core, pinned). [DECISIONS TK8](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b), [DECISIONS TK6](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b). Code: `src/session/run/admission.zig`, `src/solver/linear/torn_krylov/`.
 
 ### R1-Drung Factor of another step size as preconditioner: TAKEN (one held factor for steps within a factor of four)
 

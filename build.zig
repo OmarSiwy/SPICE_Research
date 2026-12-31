@@ -18,7 +18,7 @@ const Target = std.Build.ResolvedTarget;
 const Modules = std.StringArrayHashMapUnmanaged(*Module);
 
 /// A module rooted at `path`, or the generated registry of the files in
-/// `glob`, which the namespace `contract` of `src/registry/` checks and
+/// `glob`, which the namespace `contract` of `src/analysis/registry/` checks and
 /// whose enum literals name files of the registry `linked`.
 const Spec = struct {
     name: []const u8,
@@ -49,7 +49,7 @@ const Graph = struct {
 const Shared = struct {
     b: *std.Build,
     gompute: *std.Build.Dependency,
-    /// The modules that hold the GPU images of `src/kernel/root.zig`.
+    /// The modules that hold the GPU images of `src/device/kernel/root.zig`.
     kernels: *Module,
     models: production_models.Production,
 
@@ -88,7 +88,7 @@ const Shared = struct {
         var made: Modules = .empty;
         made.put(b.graph.arena, "gompute", host) catch @panic("OOM");
         made.put(b.graph.arena, "probe_options", options.createModule()) catch @panic("OOM");
-        made.put(b.graph.arena, "vera_abi", b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = optimize })) catch @panic("OOM");
+        made.put(b.graph.arena, "vera_abi", b.createModule(.{ .root_source_file = b.path("src/device/vera/abi.zig"), .target = target, .optimize = optimize })) catch @panic("OOM");
         made.put(b.graph.arena, "production", b.createModule(.{ .root_source_file = names })) catch @panic("OOM");
         return made;
     }
@@ -123,7 +123,7 @@ pub fn build(b: *std.Build) void {
     }
     const kernels = gompute_build.addKernels(b, gompute, .{
         .kernel_roots = roots,
-        .root_source_file = b.path("src/window/card/kernels.zig"),
+        .root_source_file = b.path("src/analysis/window/card/kernels.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &deviceImports,
@@ -213,7 +213,7 @@ fn deviceImports(b: *std.Build, target: Target, optimize: std.lang.Optimize, con
     const gompute: *std.Build.Dependency = @ptrCast(@alignCast(context.?));
     var made: Modules = .empty;
     made.put(b.graph.arena, "gompute", gompute.module("gompute_device")) catch @panic("OOM");
-    made.put(b.graph.arena, "vera_abi", b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = optimize })) catch @panic("OOM");
+    made.put(b.graph.arena, "vera_abi", b.createModule(.{ .root_source_file = b.path("src/device/vera/abi.zig"), .target = target, .optimize = optimize })) catch @panic("OOM");
     made.put(b.graph.arena, "production", b.createModule(.{ .root_source_file = production_models.noKernels(b, "") })) catch @panic("OOM");
     return resolve(b, &made, &.{ "core", "exec", "device" }, .make, target, optimize);
 }
@@ -223,8 +223,8 @@ fn imageImports(b: *std.Build, target: Target, optimize: std.lang.Optimize, cont
     const of: *const ImageContext = @ptrCast(@alignCast(context.?));
     const imports = deviceImports(b, target, optimize, of.gompute);
     const contract = b.createModule(.{ .root_source_file = of.image.contract, .target = target, .optimize = optimize });
-    const abi = b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = optimize });
-    const window = b.createModule(.{ .root_source_file = b.path("src/vera/window.zig"), .target = target, .optimize = optimize });
+    const abi = b.createModule(.{ .root_source_file = b.path("src/device/vera/abi.zig"), .target = target, .optimize = optimize });
+    const window = b.createModule(.{ .root_source_file = b.path("src/device/vera/window.zig"), .target = target, .optimize = optimize });
     window.addImport("vera_abi", abi);
     const kernel = b.createModule(.{ .root_source_file = of.image.kernel, .target = target, .optimize = optimize });
     kernel.addImport("contract", contract);

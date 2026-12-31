@@ -48,7 +48,7 @@
 - **What it is.** One symbolic step a topology.
 - **Reasoning.** One pattern holds conductances and capacitances, so ordering is done once for the operating point and the transient. The cost: an operating point carries the capacitors' fill. ST7 drops them for sessions without a transient.
 - **What would improve or reopen it.** See D-ST7b for the sessions that have one.
-- **Evidence.** A session of `op` and `dc` alone drops the capacitors on branch `start` (ST7). Best number: second pattern costs 10 to 12 ms on the mesh (core). [DECISIONS T2](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2), [DECISIONS ST7](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: `src/technique/charge_flux_mna.zig`.
+- **Evidence.** A session of `op` and `dc` alone drops the capacitors on branch `start` (ST7). Best number: second pattern costs 10 to 12 ms on the mesh (core). [DECISIONS T2](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2), [DECISIONS ST7](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: `src/device/technique/charge_flux_mna.zig`.
 
 ### D-T3 ngspice's step control: pointer to dec-T3
 

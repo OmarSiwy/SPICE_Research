@@ -2,7 +2,7 @@
 
 The owner: the program picks the card or the processor itself, by default, by the hardware that is there, and tells the user how long it will take. The lead's lines, with what I add to make them countable.
 
-**What is built.** One price for both sides, by the same forecast. The processor's is today's (`src/forecast`), with folding, sleepers and the held factor. The card's is its own few numbers, read on the card that is there by `circuit-core-calibrate`, once, in at most five seconds, and kept beside the calibration. The card is asked about only where a deck is foretold at all (KR12: 2 million rounds times elements, a transient in it), its folded circuit has a transistor with an image and nothing keeps it off a card (TW13), and the calibration holds a card's rows. It is taken where its price is under 0.8 of the processor's.
+**What is built.** One price for both sides, by the same forecast. The processor's is today's (`src/session/forecast`), with folding, sleepers and the held factor. The card's is its own few numbers, read on the card that is there by `circuit-core-calibrate`, once, in at most five seconds, and kept beside the calibration. The card is asked about only where a deck is foretold at all (KR12: 2 million rounds times elements, a transient in it), its folded circuit has a transistor with an image and nothing keeps it off a card (TW13), and the calibration holds a card's rows. It is taken where its price is under 0.8 of the processor's.
 
 **The lines.**
 

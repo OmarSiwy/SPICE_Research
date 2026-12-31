@@ -102,8 +102,8 @@ So a window pays most where threads fail: small busy circuits on many cores. It 
 
 | Piece | Where | State |
 |---|---|---|
-| Regions and counts | `src/probe/`, `bench/` | built |
-| Prices for placement | `src/plan/cost.zig`, `src/plan/machine.zig` | built; prices predate the kernel |
+| Regions and counts | `src/base/probe/`, `bench/` | built |
+| Prices for placement | `src/session/plan/cost.zig`, `src/session/plan/machine.zig` | built; prices predate the kernel |
 | Kernel, awake threads, replay | PLAN 1A, 1B, 1C | 1A building (branch `vera`), others planned |
 | Passes, assembly, set-up | PLAN step 2 | partly landed |
 | Window of steps | branch `window`; study programs in `research/window/` | building |

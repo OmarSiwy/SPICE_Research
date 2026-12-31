@@ -7,12 +7,12 @@
 
 | Part | Where | Lines | State |
 |---|---|---|---|
-| 1. The model runs | `src/vera/` | 10, and 4 for a refusal by name | tried, right against ngspice 47 |
-| 2. A deck may name it | `src/frontend/` | some 10 | not begun |
+| 1. The model runs | `src/device/vera/` | 10, and 4 for a refusal by name | tried, right against ngspice 47 |
+| 2. A deck may name it | `src/text/` | some 10 | not begun |
 | 3. A kernel for it | VerA's generator, one line a shape here | 100 to 150 in VerA, as many of tests: my estimate from a scratch copy that passes over what it lacks | not begun |
 | 4. Its inner nodes closed, replay, the held factor | here already with sky130 (DN1, DN2); a fifth terminal has to go | some 20 | not begun |
 
-With parts 1 and 2 FinFET decks run and are right, at 0.28 to 0.75 of ngspice's speed. Part 3 is what makes them fast. Nothing here needs a line in `src/device/contract.zig`.
+With parts 1 and 2 FinFET decks run and are right, at 0.28 to 0.75 of ngspice's speed. Part 3 is what makes them fast. Nothing here needs a line in `src/device/model/contract.zig`.
 
 ## 1. What stops the mapping, and two ways past it
 
@@ -134,7 +134,7 @@ where ngspice has 0.0037, 0.0245, 0.0645, and 3.5 s for 4.2 on 1,000 transistors
 ## ASM-HEMT
 
 Gallium nitride, for power and radio. It has no `$error` and stops at the core's 64 charge sites: 122 of them. They lie on 52 branches, since a field plate's charge is written in pieces, so summed by branch they fit, and the
-contract stays as it is; some 20 lines in `src/vera/tables.zig` and `evaluate.zig`, an estimate. It has 51 unknowns and was not tried further. A converter has two such transistors, so a kernel would gain little; what matters there is that it runs at all.
+contract stays as it is; some 20 lines in `src/device/vera/tables.zig` and `evaluate.zig`, an estimate. It has 51 unknowns and was not tried further. A converter has two such transistors, so a kernel would gain little; what matters there is that it runs at all.
 
 ## What I do not know
 

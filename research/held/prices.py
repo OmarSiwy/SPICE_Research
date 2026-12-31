@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The prices that choose held or exact (`src/plan/holding.zig`): what they are fitted on, the fit, and the choice each makes.
+"""The prices that choose held or exact (`src/session/plan/holding.zig`): what they are fitted on, the fit, and the choice each makes.
 
     prices.py decks <folder> fit | unseen | long      the circuits of the fit, those it never saw, layouts stretched, as descriptions; prints their names
     prices.py collect <driver> <out.json> repeats=<n> decks=<folder> <case>...    pinned held and pinned exact, one worker, in turn (timed.sh)

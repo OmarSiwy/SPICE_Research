@@ -5,7 +5,7 @@ Engine batch-126 (6b4a3a2d), instructions of one thread, nothing folded. The lin
 **Where the operating point of the paper's 4,000 FinFETs went.** 251 iterations, 246 on the `gmin` ladder, 150 of these on three rungs that failed at their limit; ngspice 47 takes 472 on the same model. Not for want of a limiter alone:
 the wave-order start, which takes 2 iterations on such a chain of BSIM4, was refused. ASAP7's gates tunnel, each gate's row reads its drain by 1e-8 of what the drain reads the gate by, and 125 stages were one component where 64 unknowns are the most the start solves.
 
-**What is built** (`src/operating_point/ties.zig`). Where a component is too large and nothing in the circuit is fed back through a gate, a gate's own current ties nothing in the start's order, if that halves the component. Newton judges the whole circuit as before. A circuit with a loop keeps its order, and so its bits.
+**What is built** (`src/analysis/operating_point/ties.zig`). Where a component is too large and nothing in the circuit is fed back through a gate, a gate's own current ties nothing in the start's order, if that halves the component. Newton judges the whole circuit as before. A circuit with a loop keeps its order, and so its bits.
 
 | Instructions over today's | |
 |---|---|

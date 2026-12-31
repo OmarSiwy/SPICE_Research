@@ -1,11 +1,11 @@
 """Requests as a graph: fixed waves against a ready queue, on N workers.
 
-Shows: waves of longest prerequisite chains (what src/sched builds), the time
+Shows: waves of longest prerequisite chains (what src/session/sched builds), the time
 they lose when runs differ in length, and a queue keyed by wave and row that
 starts work earlier. Both give the same bytes for any worker count, because a
 row reads only its prerequisites and never a completion order.
 Topic: docs/research/12-planner-scheduler-and-tests.md
-Source: src/sched/schedule.zig; DECISIONS S2 (the queue was named, never built).
+Source: src/session/sched/schedule.zig; DECISIONS S2 (the queue was named, never built).
 Run: python3 -I schedule_waves.py
 """
 import hashlib

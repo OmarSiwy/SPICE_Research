@@ -44,7 +44,7 @@ def amplifiers(count=300, side=16, seed=1):
 
 
 def sram(rows=32, columns=64, holds=False):
-    """`src/bench/circuits/sram.zig` as a deck, by a level 1 card; its loads are written as currents, for a resistor would join each cell to the mesh.
+    """`bench/circuits/sram.zig` as a deck, by a level 1 card; its loads are written as currents, for a resistor would join each cell to the mesh.
     Started cold its cells stand between their two states; where it `holds`, a `.nodeset` gives them a checkerboard."""
     lines = [".model n nmos level=1 vto=0.5 kp=1m", "vdd p0_0 0 1.8", "{input}"]
     for r in range(rows):

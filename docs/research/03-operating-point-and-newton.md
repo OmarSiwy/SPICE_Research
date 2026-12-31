@@ -102,10 +102,10 @@ Added by the check, 2026-12-22:
 
 | Piece | Module | State |
 |---|---|---|
-| Start, supplies | `src/operating_point/waves.zig`, `supplies.zig` | built |
+| Start, supplies | `src/analysis/operating_point/waves.zig`, `supplies.zig` | built |
 | Memo, shared graph, static pattern | branch `start`, `wave_graph.zig` | building |
 | Ladder, nodesets | `src/solver/nonlinear/continuation.zig`, `homotopy.zig` | built, two rungs missing |
-| Newton, limits | `src/solver/nonlinear/newton.zig`, `src/kernel/limit.zig` | built |
+| Newton, limits | `src/solver/nonlinear/newton.zig`, `src/device/kernel/limit.zig` | built |
 | Sweeps | `src/analysis/dc.zig` | built; kill line not met yet |
 | Tests | `tests/wave_order.zig`, `tests/continuation.zig` | built |
 
