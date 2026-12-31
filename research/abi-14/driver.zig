@@ -2,7 +2,7 @@
 //! Two builds, with and without `-Dcore-models=<folder>`, compare the same model from two compilers.
 //!
 //! Usage: `model-clock layouts [<model>]...`: counts and every output, stamp and generator of the record.
-//!        `model-clock clock [rounds=<n>] [<model>]...`: ns an element of `linearize`, of `linearize_static` and of `accept`, the best of nine, at the
+//!        `model-clock clock [<model>]...`: ns an element of `linearize`, of `linearize_static` and of `accept`, the best of nine, at the
 //!        widest vector, over 256 points of its default card (a kernel's own), its merged unknowns at one value.
 //!        `model-clock run <entries' calls> <model>`: that many calls of `linearize` over the 256 points and nothing else, for `perf stat`.
 //!
