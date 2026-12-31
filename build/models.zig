@@ -199,6 +199,8 @@ const Objects = struct {
 /// made of that and not by VerA. Panics, naming it, on a name that is no model.
 pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: ?[]const u8) Production {
     const vera = b.dependency("vera", .{ .target = b.resolveTargetQuery(.{ .cpu_model = .baseline }), .optimize = .debug });
+    // A model without a text is VerA's; a folder that is not there is a mistake, and would make all of them so in silence.
+    if (folder) |place| std.Io.Dir.cwd().access(b.graph.io, place, .{}) catch |err| std.debug.panic("no folder of models at '{s}': {t}", .{ place, err });
     const catalog = discover(b);
     for (properties.rows) |row| {
         for (catalog) |model| {

@@ -11,6 +11,9 @@
             .url = "git+https://github.com/OmarSiwy/Gompute#abd75e41e9027b37b271348ae23e4e80ff002ddc",
             .hash = "gompute-1.4.0-YJVc1u9XCABbNS2dh8sfuPWORX_ZA35Qhvv0OfKSBIil",
         },
+        // The models as LLVM IR text (docs/DECISIONS.md ML18): this line is where a build has them from. A folder beside this file, which git does not know, or
+        // `.url` and `.hash` of a package.
+        .core_models = .{ .path = "core-models" },
         // VerA 0.23.0 with the core's requests on top (docs/DECISIONS.md VK6,
         // VK9, VK10, NO3, NO5, UC2): branch `claude/straight-line-kernels`, 36 commits over
         // 0bc0092, the commit ESpice main pins.

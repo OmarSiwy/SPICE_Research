@@ -2853,7 +2853,7 @@ VerA's kernels read VerA's cards. `src/device/vera/absent.zig` answers for what 
 `ideal_switch` give VerA's bytes on all of them. `vcvs`, `cccs`, `ccvs` and `inductor` differ in the last places and lose the held factor, for they declare a partial that is always zero; without it they have VerA's bytes too
 (`research/abi-14/differences.md`). *Held* by `zig build test -Dcore-models=<folder>`: every test of the models and of whole runs is then about the texts.
 *The whole set, 61 models and 50 kernels:* `research/abi-14/differences.md`. Their answers are VerA's, on the same steps. Whole runs take 0.81 to 1.00 of the cycles on one worker, the kernels 0.87 and the models without one 0.77 in the mean, and a build of the default models 437 s of a processor and 18 MB for 963 s and
-161 MB. VerA's stay the default until the texts have their images for a graphics card in the build.
+161 MB. They are the default since ML18.
 `Cards.prepare` works out once what a finished card decides of the model's own evaluations, behind the word that says which kernel serves the card, where a kernel's table stands otherwise; VerA's does nothing, for its set-up is in `finish`. A model's record may name the states that bound its step, as a kernel's does (`step_charges.zig`, `ruleOf`), and `vera_map.check` refuses one
 whose charge sites are fewer than `build/properties.zig` counts on.
 
@@ -2871,6 +2871,14 @@ the transient, the window, `.ac`, `.noise`, `.sp`, `.pz`, shooting, the balance 
 *Measured* against ngspice 47 with the same two files through OSDI, orders 0, 1, 2, 3, 5 and 9 of both: a gate of 5 um stepped in 50 ps takes the same number of steps, 638 to 825 (one fewer once), and is at most 5 nA off in 1 mA; `.ac` from 1 MHz to 100 GHz is within 1e-9; `.dc` within 4e-8 V; a start from given volts the same to
 0.1 mV. The noise above 100 MHz is up to 13% under ngspice's, with and without the delay, and in `psp103va` too: the gate's induced noise is one generator on two paths, which OSDI adds as if they were two. The shooting period is the settled transient's.
 VerA's models have no such field and no delay in time, so the two are in no build of VerA's; `-Dmodels=all` has them where their texts are. *Held* by `tests/frontend/starts.zig` (ngspice's numbers), red without the write.
+
+**ML18. The models are another compiler's texts by default; where they come from is one line of `build.zig.zon`.** (31 December 2026)
+A build takes every model of the default, and of `-Dmodels=all`, from the package `core_models`: a folder `core-models` beside the file today, which git does not know, or a URL with its hash. `build.zig` asks the package for its place and reads the same files either way. `-Dcore-models=<folder>` takes another set and `-Dcore-models=vera` VerA's models, which
+stay whole and tested until VerA goes. A folder that is not there stops the build by its name: a model without a text would else be VerA's in silence.
+*Which stay VerA's:* none of the default's 13 and none of the 55 of `all`. VerA is built for one test's model alone (`tests/models/stops.va`), which no set has. By the rule a kernel over 1.02 of VerA's cycles stays VerA's: the bipolar's plain one, at 1.06, does not, for a card's model and its kernels are of one compiler, and that model's others take 0.88 to 1.01 and it itself 0.74.
+*Judged* on the fifteenth set (`research/abi-14/differences.md`): the corpus 0 worse and 0 moved; the default's models 0.51 to 0.89 of the cycles; eight large circuits 0.81 to 1.00; a cold build 437 s of a processor for 963. The ledger, VerA's program against this one: 75 lines take fewer instructions, 2% in the middle, and 16 over 0.5% more: five in which many unlike
+cards are read (`admit`, 1 to 8%), seven whose cards have fewer devices than fill a vector of four (1 to 4%, at most 1.03 in cycles once the run repeats but for one of 1 M instructions), a sweep of level 2 (12%, 1.03 in cycles), and three under 1.5%.
+*What it waits for:* the owner's word on how the texts reach a build. Until then a fresh clone has no folder and stops at this line.
 
 ## Straight-line kernels (round-5 plan, item 1A)
 

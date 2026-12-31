@@ -104,7 +104,8 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const probe = b.option(bool, "probe", "Record calls, items and nanoseconds per region") orelse false;
     const chosen = b.option([]const u8, "models", "Production models: default, all, or a comma list") orelse "default";
-    const core_models = b.option([]const u8, "core-models", "A folder of models as LLVM IR text (docs/MODEL_COMPILER.md): each is taken in place of VerA's");
+    const place = b.option([]const u8, "core-models", "A folder of models as LLVM IR text (docs/MODEL_COMPILER.md) in place of the one build.zig.zon names; `vera` for VerA's models") orelse b.dependency("core_models", .{}).builder.root.toString(b.allocator) catch @panic("OOM");
+    const core_models: ?[]const u8 = if (std.mem.eql(u8, place, "vera")) null else place;
     // Then a test that skips fails, but where the models are texts, which bring no image for a card.
     const every_model = std.mem.eql(u8, chosen, "all") and core_models == null;
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this text (repeatable); compiles nothing again") orelse &.{};
