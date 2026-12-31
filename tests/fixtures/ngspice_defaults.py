@@ -94,6 +94,9 @@ CARDS = {
     "b3soifd_checked": ("b3soifd", "m", ("nmos", "pmos"), "level=55 paramchk=1 a1=0.02 a2=1.118", "w=1e-5 l=1e-6", [(first, second) for first, second, _ in SHORT[::2]], ""),
     # What ngspice sets by the polarity, on cards that say nothing.
     "vdmos_bare": ("vdmos", "mv", ("vdmos nchan", "vdmos pchan"), "", "", [(d, g) for d in (0.2, 2.0, 8.0) for g in (2.0, 4.0, 7.0)], ""),
+    # Hot, its threshold falling as ngspice's own example cards have it; its mobility by the volts over the threshold, at the threshold too.
+    "vdmos_hot": ("vdmos", "mv", ("vdmos nchan", "vdmos pchan"), "vto=4 kp=5.9 lambda=.001 ksubthres=.27 tcvth=-0.0065 mu=-1.27", "temp=100", [(d, g) for d in (0.2, 2.0, 20.0) for g in (3.0, 4.2, 6.0)], ""),
+    "vdmos_theta": ("vdmos", "mv", ("vdmos nchan", "vdmos pchan"), "vto=3 kp=20 theta=0.4 subshift=0.2", "", [(d, g) for d in (0.2, 2.0, 8.0) for g in (3.0, 3.1, 6.0)], ""),
     "hfet1_bare": ("hfet1", "z", ("nhfet", "phfet"), "level=5", "l=1e-6 w=2e-5", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.2, 0.3, 0.7)], ""),
     "hfet2_bare": ("hfet2", "z", ("nhfet", "phfet"), "level=6", "l=1e-6 w=2e-5", [(d, g) for d in (0.1, 0.8, 2.0) for g in (-0.2, 0.3, 0.7)], ""),
     # Electron-volts and Celsius on the card, joules and kelvin in the model.
@@ -236,8 +239,8 @@ def main():
     for name, (kind, letter, types, card, line, biases, judge) in CARDS.items():
         for polarity, type_ in zip((1, -1), types):
             text = whole(card, type_) if card.endswith(".sp") else card
-            if polarity < 0 and letter == "m":
-                text = text.replace("vto=", "vto=-")
+            if polarity < 0 and letter in ("m", "mv"):
+                text = text.replace("vto=", "vto=-").replace("tcvth=-", "tcvth=")
             on_bench = kind == "bsim4va" and text == card and not name.endswith("_bare")
             model = f".model dut {type_} {text}" if not on_bench else re.sub(r"^\.model\s+\S+", ".model dut", bsim4(polarity), flags=re.I).rstrip(")") + f" {text})"
             said = [pair.split("=") for pair in f"{text} {line}".split()]
