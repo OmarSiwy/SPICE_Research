@@ -40,6 +40,7 @@
 //! - `pub const Outcome = union(enum)`: the one or the other.
 //! - `pub var late_ready`: in a test build, the latest order of the lanes the waits allow.
 //! - `pub var card_on_host`: in a test build, a card's rounds on the host.
+//! - `pub var card_directions`: in a test build, the most directions of a card's solve.
 //! - `pub const card`: a card's `kernels`, the transistors' (`images`), their `view`, the held `inverse`, `barOf`, a `Bar`: what keeps a circuit off a card, and `hasImage`: whether a card has a kernel.
 //! - `pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome`
 //!
@@ -83,6 +84,9 @@ pub var late_ready = false;
 
 /// In a test build, a window on the host runs a card's rounds, its kernels thread by thread, and stops as a card may after so many.
 pub var card_on_host: ?u32 = null;
+
+/// In a test build, the most directions of a card's solve; null for the kernels' own.
+pub var card_directions: ?u32 = null;
 
 /// The transient a window solves.
 pub const Problem = struct {
@@ -221,7 +225,8 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
 
 /// The rounds of `window`, started, on a card; no point if it stopped.
 fn onCard(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64, last: []f64) Outcome {
-    const totals = card.loop.run(backend, window, team, lanes, start, last) catch {
+    const totals = card.loop.run(backend, window, team, lanes, start, last) catch |fault| {
+        window.waveform.lacked.fault = fault;
         window.waveform.points.clearRetainingCapacity();
         return .{ .refused = .card };
     };

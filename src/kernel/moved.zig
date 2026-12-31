@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Flags = struct`: where a batch's elements report, and which lane each is.
-//! - `pub inline fn mark(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]const f64, first: usize, end: usize) void`
+//! - `pub inline fn mark(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]const f64, first: usize, end: usize) bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -28,14 +28,15 @@ const widths = .{ 8, 4 };
 
 /// Sets the flag of every lane that has an element in `first .. end` whose
 /// point, over its unknowns' columns, is not its iterate; a terminal that
-/// rounding alone moved (`rebuilt`) has not moved. Safe beside itself on
+/// rounding alone moved (`rebuilt`) has not moved. Returns whether any point is another number than its iterate, by rounding too. Safe beside itself on
 /// other elements: a flag is stored atomically. Inline, for most batches of a small circuit are one element, and a call is as long as
 /// what it does for that. Allocates nothing.
 /// Asserts that there is a lane and an unknown.
-pub inline fn mark(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]const f64, first: usize, end: usize) void {
+pub inline fn mark(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]const f64, first: usize, end: usize) bool {
     assert(flags.lanes.len >= 1);
     assert(flags.unknown_count >= 1);
     var element = first;
+    var differs = false;
     inline for (widths) |width| while (element + width <= end) : (element += width) {
         const V = @Vector(width, f64);
         var differ: @Vector(width, bool) = @splat(false);
@@ -44,21 +45,27 @@ pub inline fn mark(flags: Flags, iterate: [*]const [*]const f64, point: [*]const
             differ = @select(bool, @as(V, at[element..][0..width].*) != @as(V, evaluated[element..][0..width].*), @as(@Vector(width, bool), @splat(true)), differ);
         }
         if (!@reduce(.Or, differ)) continue;
-        for (element..element + width) |one| markOne(flags, iterate, point, one);
+        differs = true;
+        for (element..element + width) |one| _ = markOne(flags, iterate, point, one);
     };
-    while (element < end) : (element += 1) markOne(flags, iterate, point, element);
+    while (element < end) : (element += 1) differs = markOne(flags, iterate, point, element) or differs;
+    return differs;
 }
 
 // ---- private ----
 
-fn markOne(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]const f64, element: usize) void {
+/// Flags the lane of `element` if it moved, and says whether its point is another number than its iterate.
+fn markOne(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]const f64, element: usize) bool {
+    var differs = false;
     for (iterate[0..flags.unknown_count], point[0..flags.unknown_count]) |at, evaluated| {
         if (at[element] == evaluated[element]) continue;
+        differs = true;
         if (rebuilt(flags.unknown_count, iterate, point, at[element], evaluated[element], element)) continue;
         const lane = (if (flags.elements) |taken| taken[element] else element) % flags.lanes.len;
         @atomicStore(bool, &flags.lanes[lane], true, .monotonic);
-        return;
+        break;
     }
+    return differs;
 }
 
 /// Whether `value`, evaluated at `evaluated`, was moved by rounding alone. A
@@ -94,8 +101,8 @@ test "a moved element flags its lane alone, a rebuilt terminal none, at every pl
         var lanes: [5]bool = @splat(false);
         // In two calls, as two chunks of a batch run.
         const flags: Flags = .{ .lanes = lanes[0..lane_count], .unknown_count = 3 };
-        mark(flags, &at, &evaluated, 0, 9);
-        mark(flags, &at, &evaluated, 9, count);
+        const differs = [2]bool{ mark(flags, &at, &evaluated, 0, 9), mark(flags, &at, &evaluated, 9, count) };
+        for (differs, [2]bool{ element < 9, element >= 9 }) |any, here| try testing.expectEqual(here and value != 0.3, any);
         for (lanes[0..lane_count], 0..) |flag, lane| try testing.expectEqual(moves and element % lane_count == lane, flag);
     };
 }

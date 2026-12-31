@@ -600,6 +600,7 @@ band-krylov	closed, measured: its line missed on two of six kinds; nothing for c
 bare-clock	taken, built: a measurement, not a speed	does not apply: a run on a card takes seconds
 fs-margin	closed, measured: 0.964 of the work on 15 circuits that refuse, 0.90 asked; the error over 1.02 somewhere at every setting	closed with it: the same steps, and a refused step is a round in both
 run-beside	taken, bound counted: 5 to 6.5x fewer instructions a run at rest, a slope 3% of its run	nothing by itself: what it saves is the host's; its lanes are run-card's
+card-auto	taken: the processor is one side of the choice, its held solve priced for several threads	taken: a gaming card is seldom picked; an H100 has not been tried
 run-card	run-beside and run-lanes on cores are its rival	open, priced: 3 to 6x on an H100, a loss on an RTX 3070
 run-handed	closed, measured: 0.87 to 0.97 where 0.90 on two of four was asked	does not apply: a card takes all runs of a launch at once
 run-lanes	open: 2.9x by a stand-in, in time only	run-card
@@ -641,7 +642,9 @@ held-window	taken: 0.85 of the places	open: held products are cut in pieces ther
 held-short	closed, counted: 0.87 and 0.98 of the bytes, for sixteen rows read far and near	built there (card-upper)
 held-half	closed, argued: 3 of 99 s for other bytes	closed, argued: held inverses are bound by processors there
 own-cut	closed, counted	closed there: an inverse is cut at 1e-5 because a direction is cheap
-tran-bytes	open: 0.88 of the time as a bound	open: a card evaluates all and reads all, 18 s of `layout_rw` on an RTX 3070 (card-asleep)
+tran-bytes	taken: 87 of 664 GB from memory on `layout_rw` at eight workers, the same bytes	open: a card evaluates all and reads all, 18 s of `layout_rw` on an RTX 3070 (card-asleep); values in reading order would spare its assembly the same zeros and names
+tran-at-once	closed, measured: what a system reads twice is in L3 at eight workers	closed, argued: a card evaluates every transistor in one launch, there is no second pass
+tran-single	closed, argued: 3 in 100 of the time as counted from the sizes, for other bytes in every answer that replays	open: the card's blocks are doubles too, and its memory is as much the limit
 gate-leak	built: 0.54 of the instructions on the paper's chains	nothing: the start is the host's, and a card's run begins sooner by as much
 step-bound	closed, measured: other states, and 1.1 to 1.6 times where it fails	closed: the same states, whatever runs it
 block-halving	closed, measured: BSIM4's rings 9 iterations to 48	closed: the start is the host's

@@ -1,0 +1,98 @@
+GB from memory by function, layout_rw whole, eight workers on free cores (four groups of cores, 64 MB of L3), main c08d824b
+   270567 MB  22.0%  pull.systemAt__func_1609__struct_1625.share
+   262231 MB  21.3%  linear.held.slices.Side.run
+   231357 MB  18.8%  linear.held.gcr.Space(f32).Run.work
+   145233 MB  11.8%  replay.Pass.look
+    43207 MB   3.5%  made.Elements.give
+    35257 MB   2.9%  made.Elements.take
+    30008 MB   2.4%  replay.Pass.evaluate
+    22410 MB   1.8%  linear.held.shelf.Shelf.own
+    21646 MB   1.8%  linear.held.gcr.Space(f32).Making.dots
+    19022 MB   1.5%  pool.Pool.run__func_2168__struct_2172.call
+    18890 MB   1.5%  replay.Task.carryRow
+    18885 MB   1.5%  pull.systemAt__func_1583__struct_1601.share
+    12912 MB   1.0%  linear.held.gcr.Space(f32).Making.sweepAlone
+    12299 MB   1.0%  compiler_rt.memcpy.memcpyFast
+     9641 MB   0.8%  replay.Pass.moveCharges
+     9349 MB   0.8%  compiler_rt.fastMemset
+     8529 MB   0.7%  step_charges.StepCharges.read__struct_1566.chunk
+     8081 MB   0.7%  integrate.policy.boundsAlone__struct_2196.chunk
+     7483 MB   0.6%  pool.Pool.run__func_1350__struct_1351.call
+     7259 MB   0.6%  linear.direct.step
+     3961 MB   0.3%  pool.Pool.run__func_2248__struct_2258.call
+     3544 MB   0.3%  bsim4va.Bodies(8,f64).limit
+     3136 MB   0.3%  tran.Batch(charge_flux_mna).attempt
+     2894 MB   0.2%  pool.Pool.run__func_2288__struct_2292.call
+     2688 MB   0.2%  pool.Pool.run__func_1703__struct_1710.call
+     2198 MB   0.2%  pool.Pool.run__func_2220__struct_2224.call
+     2091 MB   0.2%  [unknown]
+     2022 MB   0.2%  bsim4va.Bodies(8,f64).transient
+     1857 MB   0.2%  linear.held.slices.Side.init
+     1340 MB   0.1%  mna.passive.Linearised(charge_flux_mna.System,charge_flux_mna.Planes).fill
+
+the same, with at-once
+   275464 MB  22.6%  pull.systemAt__func_1611__struct_1627.share
+   262707 MB  21.6%  linear.held.slices.Side.run
+   244626 MB  20.1%  linear.held.gcr.Space(f32).Run.work
+   141757 MB  11.6%  replay.Pass.look
+    28017 MB   2.3%  replay.Pass.evaluatePack
+    25678 MB   2.1%  made.Elements.give
+    23612 MB   1.9%  linear.held.gcr.Space(f32).Making.dots
+    23591 MB   1.9%  made.Elements.take
+    21839 MB   1.8%  linear.held.shelf.Shelf.own
+    19177 MB   1.6%  pull.systemAt__func_1585__struct_1603.share
+    18992 MB   1.6%  pool.Pool.run__func_2170__struct_2174.call
+    18574 MB   1.5%  replay.Task.carryRow
+    12241 MB   1.0%  linear.held.gcr.Space(f32).Making.sweepAlone
+    11786 MB   1.0%  compiler_rt.memcpy.memcpyFast
+     9974 MB   0.8%  replay.Pass.moveCharges
+     9455 MB   0.8%  integrate.policy.boundsAlone__struct_2198.chunk
+     9265 MB   0.8%  compiler_rt.fastMemset
+     8392 MB   0.7%  step_charges.StepCharges.read__struct_1568.chunk
+     7642 MB   0.6%  pool.Pool.run__func_1350__struct_1351.call
+     7000 MB   0.6%  linear.direct.step
+     4087 MB   0.3%  pool.Pool.run__func_2250__struct_2260.call
+     3140 MB   0.3%  tran.Batch(charge_flux_mna).attempt
+     2961 MB   0.2%  pool.Pool.run__func_2290__struct_2294.call
+     2575 MB   0.2%  pool.Pool.run__func_1705__struct_1712.call
+
+the sums, by perf stat: base 1219.8 GB, at-once 1224.4
+1.6 ns of it (331 systems), GB: four workers on spread cores 167.1 and 176.8, eight 127.8 and 131.6, four on one group of cores (16 MB of L3) 230.9 and 223.5
+
+no-copies, 30 December 2026. GB from memory, eight workers
+the whole deck in turns, first pair of runs of the second form: main 1175.3 1167.0, no-copies 1170.2 1113.9
+by function, one run each:
+main: evaluation, assembly, steps 664.2 GB, the rest 501.1
+no-copies: evaluation, assembly, steps 625.1 GB, the rest 528.6
+1.6 ns, six turns, sorted: main 121.05 124.07 124.17 125.30 125.73 126.84; no-copies 115.44 116.46 118.78 120.17 120.37 120.70
+
+one worker, instructions over main (rw16: the 1.6 ns)
+digital_pll 0.99577
+digital_pll_use 0.99227
+caravel_clocking 0.99401
+logic_10k 0.98074
+sram_10k 0.99974
+tran_chain_10k 0.95067
+ring_1k 0.98258
+logic_100 1.00005
+mesh_600 1.00018
+sampler_1k 0.99184
+rw16 1.00154
+
+laid, 30 December 2026. Whole deck, eight workers, by function, one run:
+laid: evaluation, assembly, steps 576.8 GB, the rest 539.7
+1.6 ns, eight workers, by function, three turns (GB: evaluation, assembly and steps; the solver):
+main 79.1 45.8, 79.2 47.7, 82.5 65.6; no-copies 74.9 46.2, 74.9 49.2, 74.7 51.8; laid 70.2 48.4, 70.4 48.2, 73.7 67.2
+the same, sums of six turns, sorted: main 120.51 121.28 122.44 124.43 125.05 132.89; no-copies 115.67 116.18 116.84 117.46 118.45 119.69; laid 117.79 118.20 119.99 123.16 124.65 125.29
+the same on four workers in a group of cores of their own (timed.sh; its clocks void), five turns:
+main 233.81 229.00 231.91 229.64 227.97; no-copies 226.10 224.94 226.17 223.43 224.56; laid 220.46 224.11 219.55 223.04 218.27
+
+The offered code (now) against main c08d824b (base), whole deck, eight workers, by function, alternating; run 2 was halted by a quiet slot and is void
+pr.1.now.by: evaluation, assembly, steps 567.8 GB, the rest 516.7 load 10.48 to 12.27 84.4 s
+pr.2.base.by: evaluation, assembly, steps 362.7 GB, the rest 324.3 load 12.27 to 8.91 335.6 s
+pr.3.base.by: evaluation, assembly, steps 670.0 GB, the rest 557.9 load 8.91 to 33.84 102.7 s
+pr.4.now.by: evaluation, assembly, steps 582.7 GB, the rest 575.5 load 33.84 to 33.06 106.5 s
+pr.5.now.by: evaluation, assembly, steps 579.1 GB, the rest 568.1 load 33.06 to 19.15 100.1 s
+pr.6.base.by: evaluation, assembly, steps 680.8 GB, the rest 597.2 load 19.15 to 21.88 137.2 s
+pr.7.base.by: evaluation, assembly, steps 677.5 GB, the rest 568.7 load 21.88 to 15.13 96.1 s
+pr.8.now.by: evaluation, assembly, steps 579.6 GB, the rest 553.8 load 15.13 to 13.30 92.0 s

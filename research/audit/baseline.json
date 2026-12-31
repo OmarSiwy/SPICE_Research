@@ -255,15 +255,15 @@
    "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "typed.logic_1k.tran": {
-   "instructions": 1514680671,
-   "memory": 19.44140625,
-   "faults": 4809,
+   "instructions": 1485896618,
+   "memory": 19.421875,
+   "faults": 4814,
    "counts": {
     "prints": "73b638b68949",
     "exit": 0
    },
    "answers": "fb91b3549a90",
-   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "typed.grid_1m.op": {
    "instructions": 63257014230,
@@ -299,15 +299,15 @@
    "expected": "by the cleanup's first merge (c8a36f95); a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "typed.sense_amp_column.tran": {
-   "instructions": 4082532520,
-   "memory": 67.2890625,
-   "faults": 17469,
+   "instructions": 3990709209,
+   "memory": 65.35546875,
+   "faults": 17292,
    "counts": {
     "prints": "11eef720422b",
     "exit": 0
    },
    "answers": "3db4276d3610",
-   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "digital_pll, 4 workers": {
    "instructions": null,
@@ -421,9 +421,9 @@
    "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
   },
   "logic_1k_flipflop.tran": {
-   "instructions": 1402958815,
-   "memory": 17.4921875,
-   "faults": 3124,
+   "instructions": 1366897352,
+   "memory": 17.44140625,
+   "faults": 3125,
    "counts": {
     "unknowns": "542,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -435,7 +435,7 @@
     "exit": 0
    },
    "answers": "bc2b1fb71e3c",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "logic_1k, window": {
    "instructions": null,
@@ -557,9 +557,9 @@
    "expected": "by the cleanup's first merge (c8a36f95); a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the graph of the start asked without the named nodes (ST16), by batch-130"
   },
   "logic_1k, torn": {
-   "instructions": 2011654686,
-   "memory": 17.43359375,
-   "faults": 2866,
+   "instructions": 1975563497,
+   "memory": 17.5390625,
+   "faults": 2853,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -571,7 +571,7 @@
     "exit": 0
    },
    "answers": "459984a0d30f",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "ecl_chain_1k.tran": {
    "instructions": 6099949485,
@@ -639,9 +639,9 @@
    "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "digital_pll": {
-   "instructions": 4727679104,
-   "memory": 33.41796875,
-   "faults": 9331,
+   "instructions": 4646271769,
+   "memory": 34.26171875,
+   "faults": 9264,
    "counts": {
     "unknowns": "4163,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -653,12 +653,12 @@
     "exit": 0
    },
    "answers": "b2f7cf65969c",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it"
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "sram_10k.tran": {
-   "instructions": 4026247347,
-   "memory": 31.94921875,
-   "faults": 8924,
+   "instructions": 3996532358,
+   "memory": 30.84765625,
+   "faults": 8774,
    "counts": {
     "unknowns": "3454,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -670,12 +670,12 @@
     "exit": 0
    },
    "answers": "7f89ece12e2f",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "logic_1k.tran": {
-   "instructions": 1404195407,
-   "memory": 16.98828125,
-   "faults": 3125,
+   "instructions": 1368067294,
+   "memory": 16.94921875,
+   "faults": 3114,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -687,12 +687,12 @@
     "exit": 0
    },
    "answers": "5a3a97750d54",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "logic_10k.tran": {
-   "instructions": 2811651845,
-   "memory": 43.44140625,
-   "faults": 11795,
+   "instructions": 2739528802,
+   "memory": 42.1640625,
+   "faults": 11651,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -704,12 +704,12 @@
     "exit": 0
    },
    "answers": "022579bafc6e",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "tran_chain_10k.tran": {
-   "instructions": 2178238278,
-   "memory": 24.24609375,
-   "faults": 6879,
+   "instructions": 2072363589,
+   "memory": 23.5390625,
+   "faults": 6734,
    "counts": {
     "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -720,12 +720,12 @@
     "exit": 0
    },
    "answers": "03b488ebaa8b",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "tran_chain_10k, rail": {
-   "instructions": 3928235707,
-   "memory": 25.98828125,
-   "faults": 7401,
+   "instructions": 3816668736,
+   "memory": 26.10546875,
+   "faults": 7259,
    "counts": {
     "unknowns": "5005,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -736,7 +736,7 @@
     "exit": 0
    },
    "answers": "71eeeea1a589",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "dc_sweep_1024.dc": {
    "instructions": 240372205,
@@ -1317,9 +1317,9 @@
    "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "logic_1k_ammeter.tran": {
-   "instructions": 1430155241,
-   "memory": 16.61328125,
-   "faults": 3143,
+   "instructions": 1393885991,
+   "memory": 16.953125,
+   "faults": 3136,
    "counts": {
     "unknowns": "543,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1331,12 +1331,12 @@
     "exit": 0
    },
    "answers": "56ee19c6ed6f",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "logic_1k_resistive.tran": {
-   "instructions": 2623190021,
-   "memory": 16.90625,
-   "faults": 3818,
+   "instructions": 2576542067,
+   "memory": 17.51953125,
+   "faults": 3822,
    "counts": {
     "unknowns": "2633,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1348,7 +1348,7 @@
     "exit": 0
    },
    "answers": "f622066d6dda",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "mesh_600.tran": {
    "instructions": 861766168,
@@ -1368,9 +1368,9 @@
    "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125"
   },
   "logic_1k_coil.tran": {
-   "instructions": 2090598655,
-   "memory": 17.45703125,
-   "faults": 3502,
+   "instructions": 2053294458,
+   "memory": 17.1015625,
+   "faults": 3482,
    "counts": {
     "unknowns": "544,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1382,12 +1382,12 @@
     "exit": 0
    },
    "answers": "65d8bf5f24dd",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "logic_10k_asleep.tran": {
-   "instructions": 1911091945,
-   "memory": 42.55859375,
-   "faults": 11609,
+   "instructions": 1864928441,
+   "memory": 42.7265625,
+   "faults": 11459,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1399,7 +1399,7 @@
     "exit": 0
    },
    "answers": "f6292da8e4cd",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "logic_10k_awake.tran": {
    "instructions": 4008711161,
@@ -1692,15 +1692,15 @@
    "expected": "sweeps of a supply on drawn meshes: new, they guard the torn solver (N2, rule 9); the flat one of 48 a side is refused by its trial today and falls to about half when that is mended; off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114"
   },
   "typed.unlike": {
-   "instructions": 1817271690,
-   "memory": 53.5078125,
-   "faults": 13418,
+   "instructions": 1803013978,
+   "memory": 52.91796875,
+   "faults": 13443,
    "counts": {
     "prints": "e19502313d65",
     "exit": 0
    },
    "answers": "ad159680173e",
-   "expected": "a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; cards whose transistors have nodes inside share a batch (UC3): the last digits of the answers differ, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "expected": "a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; cards whose transistors have nodes inside share a batch (UC3): the last digits of the answers differ, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "typed.unlike.dc": {
    "instructions": 688374583,
@@ -1769,26 +1769,26 @@
    "expected": "new with batch-121: equal parts run once (FO1); the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "typed.finfet": {
-   "instructions": 514343422,
-   "memory": 17.37109375,
-   "faults": 2626,
+   "instructions": 504963637,
+   "memory": 17.12890625,
+   "faults": 2622,
    "counts": {
     "prints": "5d0d772fabbe",
     "exit": 0
    },
    "answers": "d6d5b95153a9",
-   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound"
+   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   },
   "typed.finfet.unlike": {
-   "instructions": 661539446,
-   "memory": 35.17578125,
-   "faults": 8611,
+   "instructions": 650943253,
+   "memory": 35.3671875,
+   "faults": 8604,
    "counts": {
     "prints": "5d0d772fabbe",
     "exit": 0
    },
    "answers": "ea03daf2eb4b",
-   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound"
+   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
   }
  }
 }

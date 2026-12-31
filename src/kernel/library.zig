@@ -138,7 +138,7 @@ pub inline fn chunk(batch: *const Run, first: usize, end: usize) void {
     if (batch.limit) |limit| _ = limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = batch.card, .first = first, .end = end, .width = width });
     const evaluate = batch.evaluate;
     // An evaluation's first inputs are the point's unknowns.
-    if (batch.moved) |flags| moved.mark(flags, batch.iterate.?, evaluate.inputs, first, end);
+    if (batch.moved) |flags| _ = moved.mark(flags, batch.iterate.?, evaluate.inputs, first, end);
     _ = evaluate.call(&.{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = batch.card, .first = first, .end = end, .width = width, .iterate = batch.iterate, .places = batch.places });
 }
 
@@ -171,7 +171,7 @@ noinline fn chunkMixed(batch: *const Run, first: usize, end: usize) void {
         return chunk(&alike, first, end);
     }
     if (mixed.kept(first) != null) vectors(batch, first, end, null) else filled(batch, first, end);
-    if (batch.moved) |flags| moved.mark(flags, batch.iterate.?, batch.evaluate.inputs, first, end);
+    if (batch.moved) |flags| _ = moved.mark(flags, batch.iterate.?, batch.evaluate.inputs, first, end);
 }
 
 /// The vectors of a batch that keeps no table. Apart, for the 32 KB of one on the stack would push whatever a small circuit calls into pages it had not touched.

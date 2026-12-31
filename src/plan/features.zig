@@ -56,6 +56,8 @@ pub const ModelCount = struct {
     in_lanes: bool = true,
     /// Whether replay on a budget takes them (`assembly.canReplay`).
     replays: bool = false,
+    /// Whether a card has their kernel (`window.card.hasImage`); beside one the host evaluates the others.
+    on_card: bool = false,
 };
 
 /// What one ordering gives a block's factor. The symbolic step counts it (`sparse_lu.Counts`).
@@ -101,6 +103,8 @@ pub const Features = struct {
     linear: bool = false,
     /// z: structural nonzeros of that matrix.
     jacobian_nonzeros: u64,
+    /// The entries of its longest column, which for a node is its row's too: one thread of a card walks them one after another. Counted where a card knows the circuit, else 0.
+    longest_column: u32 = 0,
     /// z_LU, nnz(L+U): structural nonzeros of the factors.
     factor_nonzeros: u64,
     /// M: samples of an ensemble.

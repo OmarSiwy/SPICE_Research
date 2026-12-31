@@ -113,8 +113,9 @@ def command(line, build, folder):
 
 
 def seen(line):
-    """The surroundings of a run, the same whoever calls: a program walks through its environment at the start, three instructions a byte, 0.4% of a small line. A card's driver is found by its path."""
-    return {"HOME": os.path.expanduser("~"), "PATH": "/usr/bin"} | ({"LD_LIBRARY_PATH": "/run/opengl-driver/lib", "CUDA_VISIBLE_DEVICES": "0"} if line["card"] else {})
+    """The surroundings of a run, the same whoever calls: a program walks through its environment at the start, three instructions a byte, 0.4% of a small line. A card's driver is found by its path.
+    Nobody's calibration is in that home, or a typed deck would run on the card that its owner measured (DECISIONS CH1); it is as long as the baseline's."""
+    return {"HOME": "/dev/null/x", "PATH": "/usr/bin"} | ({"LD_LIBRARY_PATH": "/run/opengl-driver/lib", "CUDA_VISIBLE_DEVICES": "0"} if line["card"] else {})
 
 
 def has(build, line):
@@ -227,6 +228,8 @@ def counts(old, new, asked):
             continue
         said = [f"{key} {a['counts'].get(key)} to {b['counts'].get(key)}" for key in sorted({*a["counts"], *b["counts"]}) if a["counts"].get(key) != b["counts"].get(key)]
         uncounted = line["held"] or a["instructions"] is None
+        if os.path.isdir(new) and not line["card"] and not line["held"] and abs(max(b["memory"], SMALL) / max(a["memory"], SMALL) - 1) > ROOM:
+            b["memory"] = statistics.median(measure(line, new)["memory"] for _ in range(5))  # one program's peaks lie 3 to 4% apart, with the same faults: 70.3 to 72.6 MB in twelve runs
         more, room = 0 if uncounted else b["instructions"] / a["instructions"] - 1, 0 if line["card"] else max(b["memory"], SMALL) / max(a["memory"], SMALL) - 1  # beside a card most of it is its driver's, and moves by a tenth
         said += [f"answers {a['answers']} to {b['answers']}"] * (a["answers"] != b["answers"])
         if not line["held"]:

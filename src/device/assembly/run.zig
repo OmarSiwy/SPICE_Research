@@ -283,7 +283,7 @@ fn linearizeBatch(comptime kind: device.HandWritten, batch: Batch, offsets: Offs
             x.* = from.ptr;
             p.* = to.ptr;
         }
-        kernel.moved.mark(flagsOf(stage, range, n), &at, &evaluated, 0, range.end - range.first);
+        _ = kernel.moved.mark(flagsOf(stage, range, n), &at, &evaluated, 0, range.end - range.first);
     }
 
     runEvaluation(kind, batch, offsets, stage, range, point, pool, width);

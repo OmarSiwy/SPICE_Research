@@ -26,7 +26,9 @@ const help =
     \\circuit-core run <dump> [out=<file.csv>] [pins]
     \\  runs it that way, and logs the time it took
     \\circuit-core calibrate
-    \\  measures this machine once; estimates rest on it
+    \\  measures this machine and its graphics card, once;
+    \\  estimates rest on it, and without it no card is
+    \\  ever chosen
     \\
     \\Pins choose for the planner: threads=1,
     \\  evaluate=cpu, linear=dense_lu, lane_width=w4,
@@ -168,6 +170,7 @@ fn calibrate(init: std.process.Init, arguments: Arguments, store: []const u8, wr
     defer folder.close(io);
     try folder.writeFile(io, .{ .sub_path = calibration_name, .data = text.written() });
     try writer.print("Done in {f}.\n{s}, {d} cores", .{ advise.Duration{ .seconds = since(io, started) }, measured.hardware.cpu, measured.hardware.cores });
+    if (measured.card) |card| try writer.print("\n{s}: {f} to start, {d:.2} ms a round. A long transient now runs on it where it is told to end first", .{ card.name, advise.Duration{ .seconds = 1e-9 * (card.start + card.run) }, 1e-6 * card.round_least }) else try writer.writeAll("\nNo graphics card that runs a transient: none is ever chosen");
     try writer.print("\nSaved in {s}\n", .{store});
 }
 
@@ -208,6 +211,8 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     if (!arguments.json) try writer.writeAll("\nRunning.\n");
     try writer.flush();
 
+    // A card that the answer picked, and no pin: the processor stands behind it.
+    if (pick.onCard() and session.overrides.evaluate == null) session.otherwise = session.overrides;
     session.overrides = pick.pins;
     if (arguments.out) |out| session.destination = .{ .format = .csv, .path = out };
     var pool: exec.Pool = try .init(gpa, io, pick.threads);
@@ -226,6 +231,11 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
         try writer.flush();
         return error.Refused;
     }
+    if (report.gave_way) |why| if (!arguments.json) {
+        try writer.writeAll("The processor ran it: ");
+        try advise.printRefusal(why, writer);
+        try writer.writeByte('\n');
+    };
     if (advise.record(&answer, pick, session, known, &report, &ledger, seconds)) |record| {
         var line: std.Io.Writer.Allocating = .init(arena);
         try forecast.history.write(record, &line.writer);

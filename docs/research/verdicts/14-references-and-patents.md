@@ -15,7 +15,7 @@
 - **What it assumed.** Reading the cells costs a pull per device output, about what assembly costs already.
 - **Lesson.** This rule constrains PLAN 1C, not the linear solver where it is recorded. Whoever builds replay must know it.
 - **What would improve or reopen it.** None.
-- **Evidence.** US 10,002,217. Best number: no number. [DECISIONS O-BA](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: PLAN binding rule.
+- **Evidence.** US 10,002,217. Best number: at most some 150 GB of the 1,200 that a run of `layout_rw` takes from memory: 47 MB a system of matrix entries' cells, names and places, if no slot had an awake transistor (from the sizes, neither built nor run). It is the largest gain that the count of `tran-bytes` left, and it comes up again in other words: not to pull a slot again whose transistors all sleep, since its sum still stands. That sum is one of skipped devices, so it is this idea, and it was not tried. [DECISIONS O-BA](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: PLAN binding rule.
 
 **2026-12-22, campaign (machine).** The machine batch built a block equation summed over replayed transistors before it had read this rule; the lead caught it. It is deleted from the loops and no result rests on it. A block solver is bound by the rule as replay is: each visit reads each device's own cells.
 

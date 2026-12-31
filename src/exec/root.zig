@@ -8,10 +8,10 @@
 //!
 //! Contents:
 //! - namespaces: `device` (the GPU vocabulary), `math` (device-safe libm)
-//! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`
+//! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`, `cardName`, `inUse`
 //! - the team (`pool.zig`): `Pool`, `Block`, `blockOf`; its point-to-point flags (`flag.zig`): `Flag`, `line_pair`, `coresAllowed`, `nearHere`
 //! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`, `mapRange`, `copy`
-//! - a queue of group kernels, on a card or the host (`queue.zig`): `Queue`, `Room`, `host_room`
+//! - a queue of group kernels, on a card or the host (`queue.zig`): `Queue`, `Fault`, `Room`, `host_room`
 
 const backend = @import("backend.zig");
 const pool = @import("pool.zig");
@@ -31,6 +31,8 @@ pub const Backend = backend.Backend;
 pub const Error = backend.Error;
 pub const Capability = backend.Capability;
 pub const capability = backend.capability;
+pub const cardName = backend.cardName;
+pub const inUse = backend.inUse;
 
 pub const Pool = pool.Pool;
 pub const Block = pool.Block;
@@ -50,6 +52,7 @@ pub const copy = run.copy;
 pub const mapRange = run.mapRange;
 
 pub const Queue = queue.Queue;
+pub const Fault = queue.Fault;
 pub const Room = queue.Room;
 pub const host_room = &queue.host_room;
 // ---- tests ----
