@@ -44,3 +44,5 @@ The rail of `u_logic_2k` missed at first, 2.29 s and 1.27 in two turns beside an
 **What it does not catch.** With the margin set aside `logic_1k_rc` stays (told 0.90 again, truly 1.23), and `logic_10k` (0.75 to 1.00, truly 1.3): the prices are that coarse. Neither is under 0.8 as told, so neither is ever offered.
 
 **A clock stood in the choice,** and is out: options were compared with their set-up in, which `ask` times, so near 0.8 a deck could have changed sides from run to run. Now by `Option.simulated` alone. `circuit-core run` still learns from its log of runs, as it is meant to; `circuit-spice` keeps none.
+
+**Found on the way: a folded circuit went to the card twice before it gave way,** through `circuit-spice`, whose circuits fold: what fails folded is run once more whole, so that a failure is told of the circuit as it is, and a card that left, was full or stopped went through the same door. A refusal of the card's no longer does (`tests/card_window.zig`). The decks of line 1 ran through `circuit-core`, which folds nothing, so their times are of one attempt.

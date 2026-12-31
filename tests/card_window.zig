@@ -365,6 +365,10 @@ test "a card runs a circuit with equal parts once, and tells it whole" {
             if (unknown == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, accuracy.reltol * @max(@abs(a), @abs(b)) + absolute);
         }
     }
+    // Where the card stops it is asked once: a report of the whole circuit would be of a second attempt.
+    windowed.card_on_host = 5;
+    const stopped = try reported(memory, &circuit, paramsOf(null), as_a_card, 1, true);
+    try testing.expect(stopped.refusals[0].? == .card and stopped.folded != null);
     if (!exec.capability(.cuda).available()) return;
     const there = try ranOf(try reported(memory, &circuit, paramsOf(null), .{ .linear = .held_factor, .evaluate = .cuda }, 1, true));
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(there.data));

@@ -637,8 +637,8 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     if (spine.out_of_memory) return error.OutOfMemory;
     if (session.keep) |kept| try kept.take(session, spine.solutions[0..if (kept.wants_points and remembered == 0) row_count * n else 0], spine.rows.items(.alone), spine.structurally_singular);
 
-    // A failure is told of the circuit as it is, and so is a point between two states, which equal parts leave together and one of many may leave alone.
-    if (folded != null and planning == null and !folding.isPlain(outcomes, spine.rows.items(.continuation))) {
+    // A failure is told of the circuit as it is, but for a card that did not run it, and so is a point between two states, which equal parts leave together and one of many may leave alone.
+    if (folded != null and planning == null and Refusal.ofCard(spine.rows.items(.refusal)) == null and !folding.isPlain(outcomes, spine.rows.items(.continuation))) {
         var whole = told;
         whole.folds = false;
         return runSession(gpa, arena, io, pool, ledger, whole, null);
