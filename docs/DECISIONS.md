@@ -609,7 +609,7 @@ Per lane batch, the step-size planes are filled once: the constant-Jacobian
 batches (RT, LRS) are linearised at zero and pulled through their own pull
 maps, and the linear elements are stamped by slot in table order. Each
 iteration pulls only the iteration batches, then `J = G_step + G_iteration`
-and `r = G_step x + offset + f_iteration` (`kernel.sum`, `solver.linear.apply`),
+and `r = G_step x + offset + f_iteration` (`kernel.sum`, `matrix.apply`),
 where `offset` holds the constant devices' currents at zero and minus each
 source's value on its branch row. One union pattern per matrix plane serves
 both pull maps. Alternative: re-pull the step-size cells every iteration
@@ -1138,7 +1138,7 @@ packages are extracted into `zig-pkg/` at the project root.
 ## The continuation ladder, MOS limiting and nodesets (plan phase 1)
 
 **C1. The ladder runs per lane inside the operating point, by `cktop.c`'s rules and SPICE's options alone.**
-`solver.nonlinear.continuation.Ladder` holds each lane's rung; `op.Batch`
+`nonlinear.continuation.Ladder` holds each lane's rung; `op.Batch`
 asks it, after the acceptance test of every iteration, what each lane whose
 solve ended runs next. Plain Newton (`itl1`), then gmin stepping
 (`gminsteps` 1: ngspice's `dynamic_gmin`, its factor grown on an easy rung,
@@ -3929,7 +3929,7 @@ period. The trapezoid's stiff modes had multipliers near `(-1)^steps`, so
 `periodic.Balance` evaluates every device at every sample in one batched
 call (S lanes), forms `R_n = f(x_n) - b(t_n) + sum_m D_nm q(x_m)` with the
 spectral derivative (`steady.spectral`, odd and even `S`), and solves each
-Newton step by flexible GMRES (`solver.linear.gmres`, the torn builder's,
+Newton step by flexible GMRES (`matrix.gmres`, the torn builder's,
 after the merge removed this phase's own) applying `diag(G_n) + D diag(C_m)`
 from the stage's planes, preconditioned by the period's mean
 `G + jkwC`, `k = 0 .. K`, factored as the `K + 1` lanes of one complex factor
@@ -4147,7 +4147,7 @@ Whoever begins with a wave, an oscillator above all, is evaluated at each sample
 *In parallel:* one lane of every device, cut as any evaluation; the copies by entry over the workers. *Memory:* a 65th of the stage more.
 
 **P23. The harmonics of a balance have a factor for each eight of them, and its products go a row at a time.** (29 December 2026; hb-order, on the plan's second round; the research's patch was the start.)
-*The fault.* One factor of 33 lanes is gone through once for each eight, 264 bytes from one read to the next, and `solver.linear.apply` went through `G` and `C` so for each eight of 65 samples. 7% of the instructions took 22 to 30% of the time.
+*The fault.* One factor of 33 lanes is gone through once for each eight, 264 bytes from one read to the next, and `matrix.apply` went through `G` and `C` so for each eight of 65 samples. 7% of the instructions took 22 to 30% of the time.
 *What was built.* `periodic.Eights` holds a complex factor for each eight harmonics and one for what is left, with planes of its own; an entry's eight are one cache line. `spectral.Cut` says how a plane of harmonics lies, and the transforms write and read it so. `periodic.Rows` has the patterns by rows: `G v`, `C v` and the derivative of a row are made together, every sample at once.
 *The planes stay* from round to round while the mean `G` keeps its pivots; its order is made anew each round, as before, and compared. **An eight with a harmonic that has pivots of its own begins anew:** held, it would try those first, and end elsewhere in the last digits. A test draws matrices that do this, and was red for it, for planes made anew each round and for an order kept too long.
 *The line* (`docs/NEXT.md`): the same bytes, on 236 decks of which 187 have an answer, on one thread and on four, and on `hb_amplifier_100000`, unlike and with `fold=0`, on one and eight. *Counted* against P22: 1.010 and 1.011 of the instructions on amplifiers of 1,000 and 10,000 devices, 1.026 of main's at most, on a linear circuit of a few elements. *By the clock,* with P22 and without P24, `hb_amplifier_100000` with `fold=0`: 4.79 to 4.04 s on one thread, 3.17 to 2.20 on eight (the lead's runs).
@@ -7459,7 +7459,7 @@ Since then every cell is within 0.001%, for the whole and for the shared source 
 **SS13. Past 200 unknowns a pole-zero gives the roots nearest a point.** (In; the line was written before its first run.)
 The dense path gives every root and stops at 200 unknowns (SS8). A larger
 circuit has as many poles as nodes with charge: nobody wants them all, and a
-sparse factor finds the slowest first. `solver.linear.sparse_eigen`: shift and
+sparse factor finds the slowest first. `eigen.sparse_eigen`: shift and
 invert at the point asked for, Arnoldi with every vector orthogonal to all
 before it and no restart, the found deflated and a new start taken until one
 finds nothing nearer, since one start sees one copy of a repeated pole.
@@ -7467,7 +7467,7 @@ finds nothing nearer, since one start sees one copy of a repeated pole.
 more solve for their border, and a line of 1,000 sections before its output
 gave 14 true zeros and 26 that are none: a transfer function that falls as
 `s^-k` has a chain of `k` at infinity, which rounding opens to a ring of
-radius `eps^(1/k)`. `solver.linear.pencil` cuts the pencil into the blocks of
+radius `eps^(1/k)`. `eigen.pencil` cuts the pencil into the blocks of
 its pattern first, so such a chain falls into blocks of one; equal stages in a
 row, one pole `k` times, do too. A chain inside a block is not cut, so each value a
 large block gives is tested by a Newton step on its own complex factor, and
@@ -7578,7 +7578,7 @@ Read through the core for every place where the method, not a share of threads, 
 
 *`.pz` measured:* 133 analyses give the bytes of before, at 1, 4 and 16 threads alike: lines of 2 to 1,000 sections, coils, chains of 2 to 300 blocks, the coverage's amplifiers and filters. The lines are within 8e-11 of their closed forms. Instructions on one core 0.993 to 1.0008 of before, 1.0021 on 60 blocks of 8, each of which now has its own memory. No clock was taken, so what the blocks side by side bring on many cores is not known.
 Shares of threads by size (pieces, crews, stretches) change no method and no byte. In `.dc`, `.ac`, `.noise`, `.tf`, `.sp`, `.sens`, `.hb`, `.pac` and `.pnoise` themselves no comparison with a size of the circuit was found.
-*The window and the loop.* They share ngspice's grid, bounds and tests (`solver.integrate`, `newton`), and the front of a window makes the loop's own iteration, so a loop is a window of width one in what it computes. Not in what it can: the window refuses devices that read their committed state, delays, replay, another grid or method and batches of lanes, and has an exact factor a lane where the loop has the held one. One loop with a width would need a line of replay, a past and a shelf of factors a step in place of a run, and width one wherever a state is read. No processor has yet earned such a width, and the card's rounds are kernels of their own in any case. **So the window is the card's.** On a processor nothing chooses it (`window_proven` in `src/session/plan/place.zig` is false); the pin `window` stays there to hold a card's answers against a processor's, not to make a run faster.
+*The window and the loop.* They share ngspice's grid, bounds and tests (`integrate`, `newton`), and the front of a window makes the loop's own iteration, so a loop is a window of width one in what it computes. Not in what it can: the window refuses devices that read their committed state, delays, replay, another grid or method and batches of lanes, and has an exact factor a lane where the loop has the held one. One loop with a width would need a line of replay, a past and a shelf of factors a step in place of a run, and width one wherever a state is read. No processor has yet earned such a width, and the card's rounds are kernels of their own in any case. **So the window is the card's.** On a processor nothing chooses it (`window_proven` in `src/session/plan/place.zig` is false); the pin `window` stays there to hold a card's answers against a processor's, not to make a run faster.
 
 **TN1. The noise of a transient at an instant: `tnoise`, a sweep back over the published run.** (In; the line was written before its first run.)
 A6's sweep (SS11) reads a store the transient never filled, under backward
@@ -8196,5 +8196,5 @@ A reader finds a file by asking what it stands on. `build/modules.zon` said so a
 *The circle:* the thin exact factor came to be shared by several workers (SO9) and took the crew of the held solver for it, so the factor that the held one stands on imported upwards, three times. The tree of parts and the team that walks it stand with the sparse factor now (`sparse_lu/{tree,team,heap}.zig`), beside the elimination tree they are cut from.
 *The solver:* `matrix` (what needs no sparse factor, and what every member that factors shares), `sparse_lu`, `held`, `torn_krylov`, `eigen`, `linear` (the members behind one enum: it is no list of names, `direct.zig` was its body), `integrate`, `nonlinear`, `steady`. Whoever wrote `solver.linear.held` names `held` in `build/modules.zon` and imports it, so the table says who hangs on what.
 *The reader:* `reader` (text to values), `netlist` (values to a circuit), `frontend` (what is asked of it, in `text/control/`). Three imports went up and are cut where they came from: what an evaluator notes for the runs of a Monte Carlo is a list that knows no card (`noted.zig`); the range in which a search moves a parameter is read where any call is (`range.zig`); a result in the deck's names stands with the control (`shown.zig`), the names with the netlist.
-*What it costs:* no instruction of a run: the ledger's 122 lines within 0.02%, `.text` of the driver to the byte as long as before. `zig build test` after an edit in the core executes 2.1% more, for eleven more test programs. *What it brings:* the tests of one module alone (`research/src-layers/KILL.md`).
+*What it costs:* nothing in a run: Zig compiles the modules into one unit, the ledger's 122 lines lie within 0.02%, and `.text` of the driver is as long as before to the byte. `zig build test` after an edit in the core executes 2.1% more, for ten more test programs. *What it brings:* the tests of one module alone (`research/src-layers/KILL.md`).
 *A name to know:* Zig calls a function by its file in its module, so a profile says `gmres.dot` where it said `linear.gmres.dot`; `tools/hotpath/gate.py` asks for it so.
