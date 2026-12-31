@@ -4,11 +4,15 @@
     python3 -I clocks.py run <vs-driver> <folder> [only=deck,...] [on=card4,card8,host4,host8] [turns=3]     appends to <folder>/clocks.txt
     python3 -I clocks.py answers <vs-driver> <folder> [only=deck,...]      the card's points and volts against the host's window of the same steps
     python3 -I clocks.py table <clocks.txt>...                             medians, and the card over the host
+    python3 -I clocks.py runs <circuit-spice> <folder> [only=deck,...] [turns=3] [runs=17]
+                                                                           a Monte Carlo with one, two, four and eight runs at once on the card, against
+                                                                           the host on every core; whether each run has its bytes at every count.
+                                                                           A count brings as many workers, who also write the files
 
 A deck that is not in the folder is made there from what the repository holds, and layout_rw reads its own word back. "card4" is a card beside
 four cores, "host8" the host alone as its planner has it on eight. A side's turn is a process of its own, two runs in it, the first of which opens the card; the two long
 decks get one turn of one run. The driver folds nothing. On the desk this goes through `timed.sh all`, a deck or two at a time: it stops everybody."""
-import hashlib, lzma, os, re, statistics, subprocess, sys
+import hashlib, lzma, os, re, statistics, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..")
@@ -57,6 +61,63 @@ def ran(driver, folder, name, cores, repeats, pins):
     return [int(ns) / 1e9 for ns in re.search(r"^run_ns (.*)$", text, re.M)[1].split()], f"{steps[1]}+{steps[2]} steps {steps[3]} rounds", rows, answers
 
 
+def netlist(folder, name, runs):
+    """The deck as `circuit-spice` reads it, its supply drawn anew for each of `runs` runs."""
+    path = os.path.join(folder, f"{name}_mc{runs}.cir")
+    if os.path.exists(path):
+        return path
+    size, out = {}, [name]
+    for at, line in enumerate(open(made(folder, name))):
+        w = line.split()
+        if w[0] == "card":
+            split = w.index("parameters")
+            size[w[1]] = " ".join(w[5:split])
+            out.append(f".model {w[1]} {'pmos' if 'type=-1.0' in w else 'nmos'} level=54 " + " ".join(v for v in w[split + 1:] if not v.startswith("type=")))
+        elif w[0] == "m":
+            out.append(f"m{at} {' '.join(w[2:6])} {w[1]} {size[w[1]]} m={w[6] if len(w) > 6 else 1}")
+        elif w[0] == "x":
+            out.append(f"m{at} {' '.join(w[3:7])} {w[1]} {size[w[1]]} m={w[2]}")
+        elif w[0] == "vdc":
+            out.append(f"v{at} {w[1]} {w[2]} " + (f"{{{w[3]}*agauss(1,0.02,1)}}" if w[1] == "vdd" else w[3]))
+        elif w[0] == "vpulse":
+            out.append(f"v{at} {w[1]} {w[2]} pulse({' '.join(w[3:])})")
+        elif w[0] in "rc":
+            out.append(f"{w[0]}{at} {' '.join(w[1:])}")
+        elif w[0] in ("nodeset", "start") and w[1] != "vdd":
+            out.append(f".{'ic' if w[0] == 'start' else 'nodeset'} v({w[1]})={w[2]}")
+        elif w[0] == "tran":
+            out.append(" ".join([".tran", *w[1:]]))
+        elif w[0] == "watch":
+            out.append(".save " + " ".join(f"v({node})" for node in w[1:]))
+    open(path, "w").write("\n".join([*out, f".mc {runs}", ".end", ""]))
+    return path
+
+
+def side_by_side(program, folder, names, turns, runs):
+    cores = len(os.sched_getaffinity(0))
+    sides = [(f"{n} at once", ["evaluate=cuda", f"threads={n}"]) for n in (1, 2, 4, 8) if n <= cores] + [(f"host, {cores} cores", ["evaluate=cpu", f"threads={cores}"])]
+    for name in names:
+        took, seen = {}, {}
+        for turn in range(turns):
+            for side, words in sides[turn % len(sides):] + sides[:turn % len(sides)]:
+                with tempfile.TemporaryDirectory(dir=folder) as room:
+                    began = time.perf_counter()
+                    done = subprocess.run([program, netlist(folder, name, runs), "out=" + os.path.join(room, "o"), *words], capture_output=True, text=True)
+                    took.setdefault(side, []).append(time.perf_counter() - began)
+                    if done.returncode or "did not run" in done.stdout + done.stderr:
+                        sys.exit(f"{name}, {side}: {(done.stdout + done.stderr)[-300:]}")
+                    files = sorted(os.listdir(room), key=lambda file: (len(file), file))
+                    assert len(files) == runs, files
+                    seen[side] = [open(os.path.join(room, file), "rb").read() for file in files]
+        first, host = seen[sides[0][0]], seen[sides[-1][0]]
+        same = all(seen[side] == first for side, _ in sides[:-1])
+        volts = lambda text: [[float(v) for v in line.split(b",")[1:]] for line in text.splitlines()[1:]]
+        apart = max(abs(a - b) for x, y in zip(first, host) for p, q in zip(volts(x), volts(y)) for a, b in zip(p, q))
+        middle = {side: statistics.median(times) for side, times in took.items()}
+        print(f"{name}, {runs} runs: " + ", ".join(f"{side} {t:.2f} s" for side, t in middle.items()) + f"; the best on the card over one at a time {min(middle[s] for s, _ in sides[:-1]) / middle[sides[0][0]]:.2f}, over the host "
+              f"{min(middle[s] for s, _ in sides[:-1]) / middle[sides[-1][0]]:.2f}; bytes at every count {'the same' if same else 'OTHER'}, at most {apart:.1e} V from the host", flush=True)
+
+
 def table_of(path):
     return [[float(v) for v in line.split()[1:]] for line in open(path) if line.startswith("row ")]
 
@@ -69,6 +130,8 @@ def main():
         return table(plain)
     driver, folder = os.path.abspath(plain[0]), os.path.abspath(plain[1])
     os.makedirs(folder, exist_ok=True)
+    if what == "runs":
+        return side_by_side(driver, folder, given.get("only", "digital_pll_use,caravel_clocking_use,logic_10k,sram_10k").split(","), int(given.get("turns", 3)), int(given.get("runs", 17)))
     names = given.get("only", ",".join(DECKS)).split(",")
     if what == "answers":
         for name in names:

@@ -59,7 +59,12 @@ pub const Setting = struct {
 };
 
 /// What a group did that the next ones have to know: the random numbers drawn, whether a card ran any of it, and its bytes.
-pub const Told = struct { drawn: u64 = 0, on_card: bool = false, taken: u64 = 0 };
+pub const Told = struct {
+    drawn: u64 = 0,
+    /// What a run took of a card's memory; zeros without one.
+    on_card: exec.Room = .{},
+    taken: u64 = 0,
+};
 
 const Error = Notes.Error || run.Error;
 
@@ -78,6 +83,9 @@ const Slot = struct {
         told.drawn += slot.drawn;
     }
 };
+
+/// Runs on a card at once, where its memory holds them: a card has eight queues of work open unless a user sets another number, and each run is one.
+const beside_on_card = 8;
 
 /// What `Deck.ahead` is built in: a run's own memory, which its pages are warm in, or the system behind it where others will
 /// stand on that job, for the second run takes the first one's memory again.
@@ -119,8 +127,8 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
     const free = if (freeBytes(setting.io)) |bytes| bytes / 2 else std.math.maxInt(u64);
     var context: Side(@TypeOf(setup)) = .{ .setting = within, .setup = setup, .answers = answers, .groups = groups, .slots = slots, .workers = &.{}, .nominals = nominals, .nominal_of = nominal_of };
     var told = setting.seen orelse told: {
-        // A caller who does not say what one run is best given may have it run on a card, which serves one at a time.
-        const first: u32 = if (knows and passes[0].draw == null and deck.ahead != null) @intCast(std.math.clamp(free / mayTake(&deck.ahead.?), 1, @min(threads, groups.len))) else 1;
+        // Of a card's memory only a run says what it takes, so the first goes alone. A caller who does not say what one run is best given may have it run there.
+        const first: u32 = if (knows and !toCard(deck, setup) and passes[0].draw == null and deck.ahead != null) @intCast(std.math.clamp(free / mayTake(&deck.ahead.?), 1, @min(threads, groups.len))) else 1;
         var few = setting.pool.first(alone);
         context.setting.pool = &few;
         context.setting.leads = within.leads or setting.nominal != null;
@@ -139,8 +147,8 @@ pub fn all(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes:
 
     const wanted: u32 = @intCast(@max(1, @min(threads, others.len)));
     const fits: u32 = @intCast(std.math.clamp(free / @max(told.taken, 1), 1, wanted));
-    // A card serves one run at a time.
-    const at_once = if (told.on_card) 1 else fits;
+    // Each has the bytes its queue took, of a fifth of which nobody can say who has them next.
+    const at_once: u32 = if (told.on_card.asked == 0) fits else @intCast(@min(fits, beside_on_card, @max(1, told.on_card.free / 5 * 4 / told.on_card.asked)));
     if (fits < wanted) try notes.warn(&deck.outline.files, .ignored, deck.outline.scopes.items[0].place, "{d} runs at once for {d}: one takes {d} MB, and half of the free memory is {d}", .{ fits, wanted, told.taken >> 20, free >> 20 });
 
     const workers = if (others.len == 0) &.{} else try crew.first(deck, setting.io, at_once, @min(alone, @max(1, threads / @max(at_once, setting.at_a_time))));
@@ -314,7 +322,10 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
                 part = .resting;
                 continue;
             }
-            if (job.session.queries.len != 0) told.on_card = try solve(deck, setting, notes, setup, &job, answers) or told.on_card;
+            if (job.session.queries.len != 0) {
+                const taken = try solve(deck, setting, notes, setup, &job, answers);
+                if (taken.asked > told.on_card.asked) told.on_card = taken;
+            }
             if (part != .resting) break;
             part = .moving;
         }
@@ -329,8 +340,8 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
     return told;
 }
 
-/// Runs the session of `job`; whether a card did any of it.
-fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job, answers: *Answers) Error!bool {
+/// Runs the session of `job`; what it took of a card's memory, zeros where none did any of it.
+fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job, answers: *Answers) Error!exec.Room {
     const gpa = setting.memory.allocator();
     // How a card's periods are found is the card's to say.
     const steady = job.session.overrides.steady;
@@ -363,9 +374,13 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift, report.adrift_by_path);
     if (report.undecided.cells > 0) try sayUndecided(deck, notes, job, report.undecided.cells, report.undecided.node, report.forsaken != null);
     if (report.forsaken) |node| try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "a .nodeset gave way, at {s} first: it says where to look, and this circuit was found in no such state; an .ic holds a node until a transient begins", .{job.built.circuit.nodeName(.from(node.index()))});
-    return for (report.plans) |planned| {
-        if (planned) |known| if (known.where.evaluate != .cpu) break true;
-    } else false;
+    return report.on_card;
+}
+
+/// Whether the deck's runs go to a card, as `setup` says or the deck itself.
+fn toCard(deck: *const Deck, setup: anytype) bool {
+    const asked = if (@hasField(@TypeOf(setup), "evaluate")) setup.evaluate else if (deck.ahead) |job| job.session.overrides.evaluate else null;
+    return (asked orelse .cpu) != .cpu;
 }
 
 /// Names, per card about noise, the kinds of it that its analysis leaves out.
