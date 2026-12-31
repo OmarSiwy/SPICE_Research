@@ -10,7 +10,7 @@
 //! - `pub const calibration`: `Calibration`, `measure`, `write`, `parse` and the size sets.
 //! - `pub const Hardware`, `pub const hardwareNow`: what this machine says it is.
 //! - `pub const borrowed: Calibration`: another machine's, for one never calibrated.
-//! - the question (`ask.zig`): `Known`, `Standing`, `Told`, `Option`, `Answer`, `ask`, `card_under`, `record`
+//! - the question (`ask.zig`): `Known`, `Standing`, `Told`, `Option`, `Answer`, `ask`, `untried`, `card_under`, `record`
 //! - `pub const leastRounds`: how many steps, points and frequencies a session takes at the least, before any set-up (`extent.zig`)
 //! - a run beside its forecast (`taken.zig`): `Taken`, `StageTaken`, `roundsOf`, `stagesOf`
 //! - the answer in words (`print.zig`): `Duration`, `print`, `printJson`, `printRefusal`
@@ -37,6 +37,7 @@ pub const Told = asking.Told;
 pub const Option = asking.Option;
 pub const Answer = asking.Answer;
 pub const ask = asking.ask;
+pub const untried = asking.untried;
 pub const card_under = asking.card_under;
 pub const record = asking.record;
 pub const leastRounds = extent.leastRounds;

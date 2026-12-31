@@ -21,6 +21,7 @@
 //!     - `pub fn pick(answer: *const Answer) ?*const Option`
 //!     - `pub fn best(answer: *const Answer, on_card: bool) ?*const Option`
 //!     - `pub fn runnerUp(answer: *const Answer) ?*const Option`
+//! - `pub const untried`: whose cards are never taken by themselves.
 //! - `pub const card_under`: how much quicker a card must be told to be taken.
 //! - `pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, known: Known) run.Error!Answer`
 //! - `pub fn record(answer: *const Answer, option: *const Option, session: run.Session, known: Known, report: *const run.Report, ledger: *const probe.Ledger, seconds: f64) ?forecast.history.Record`
@@ -54,6 +55,8 @@ pub const Known = struct {
     hardware: calibrate.hardware.Hardware,
     /// Earlier runs, oldest first (`forecast.history.parse`).
     log: []const Record = &.{},
+    /// Whose cards are never picked: null in a test of how a card is.
+    untried: ?exec.Backend = untried,
 
     /// Whether the calibration was taken on this hardware.
     pub fn measuredHere(known: Known) bool {
@@ -68,6 +71,8 @@ pub const Standing = enum(u8) {
     not_measured,
     /// Another program computes on the card, beside which its price is not true.
     in_use,
+    /// A card of a maker on whose cards no image of ours has ever run (`Known.untried`): told of, and taken by name alone.
+    untried,
 
     /// The standing as a clause a person can read; empty for one that runs.
     pub fn text(standing: Standing) []const u8 {
@@ -75,6 +80,7 @@ pub const Standing = enum(u8) {
             .runs => "",
             .not_measured => "its time was not measured, so it is not picked",
             .in_use => "another program is using the card",
+            .untried => "nobody has checked a run on an AMD card yet, so it is not picked: evaluate=hip asks for it",
         };
     }
 };
@@ -176,6 +182,9 @@ pub const Answer = struct {
         return if (answer.options.len > 1) &answer.options[1] else null;
     }
 };
+
+/// Whose cards no image of ours has ever run on (docs/research, R3-HIP): whoever has one may calibrate it and ask for it by name, and nothing goes there by itself.
+pub const untried: ?exec.Backend = .hip;
 
 /// A card is taken where its time is under this share of the host's: its bits are not the host's, and its price is the coarser.
 pub const card_under = 0.8;
@@ -318,8 +327,8 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
                 };
                 const taken = host.standing != .runs or made.simulated() < card_under * host.simulated();
                 // Only of a card that would be taken is it worth the question.
-                if (taken and exec.inUse(card.backend)) on_card.standing = .in_use;
-                try options.insert(arena, @intFromBool(!taken or on_card.standing == .in_use), on_card);
+                if (card.backend == known.untried) on_card.standing = .untried else if (taken and exec.inUse(card.backend)) on_card.standing = .in_use;
+                try options.insert(arena, @intFromBool(!taken or on_card.standing != .runs), on_card);
             }
         }
     };

@@ -366,7 +366,7 @@ The file still has every node, every current and every value inside a device, as
 
 ## Graphics cards
 
-A long transient of many transistors can run on an NVIDIA card. The program is built for AMD's cards too (`evaluate=hip`), but nobody has run it on one yet: compare such a run with `evaluate=cpu` before you trust it. `circuit-spice` picks the card or the processor by itself, whichever it expects to end first, and says so before it starts:
+A long transient of many transistors can run on an NVIDIA card. The program is built for AMD's cards too, but nobody has run it on one yet. So it never picks one by itself, and says so where `circuit-core calibrate` found one; `evaluate=hip` asks for it, and compare such a run with `evaluate=cpu` before you trust it. Between an NVIDIA card and the processor `circuit-spice` picks by itself, whichever it expects to end first, and says so before it starts:
 
 ```text
 on the RTX 3070, 40 s to 70 s; 8 threads: about 100 s

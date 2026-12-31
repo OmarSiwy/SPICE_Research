@@ -350,7 +350,7 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 **What it assumed.** Bit equality is proven only on NVIDIA; another compiler may fuse or reorder.
 
-**Next.** One oracle run on a rented MI300X. The rule stays: build it, never place on it automatically.
+**Next.** One oracle run on a rented MI300X. The rule stays: build it, never place on it automatically; since 31 December 2026 the code holds it (`advise.untried`, [CH1](../../DECISIONS.md)), where a calibrated card of AMD's could be picked before.
 
 **Evidence.** [r3 hardware: 4.2 AMD GPUs through HIP](../sources/r3/hardware/REPORT.md#42-amd-gpus-through-hip)
 
