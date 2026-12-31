@@ -10,7 +10,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Reasoning.** It lets equal inputs share an evaluation, lets replay work at all, and lets a stage point evaluate without side effects. BSIM4, PSP103 and the diode already read none; MOS1 and MOS2 read the iteration, so MOS1's Meyer charges do not map.
 - **What it assumed.** Holds.
 - **What would improve or reopen it.** MOS1's charges need VerA's side.
-- **Evidence.** [device interface, 1. What](../../DEVICE_INTERFACE.md#1-what-the-solver-wants-from-a-device), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera), [device interface, 9. VerA](../../DEVICE_INTERFACE.md#9-vera-generated-devices-the-temporary-mapping).
+- **Evidence.** [device interface, 1. What](../../DEVICE_INTERFACE.md#1-what-the-solver-wants-from-a-device), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera), [device interface, 9. VerA](../../DEVICE_INTERFACE.md#9-the-production-models).
 - **Best number.** none. **Where:** `src/device/model/contract.zig`.
 
 ### V2 Instance and card as plain f64 columns (V2, V3): TAKEN

@@ -14,7 +14,7 @@ top of it: [write your first one](docs/frontend/README.md).
 ## Build
 
 ```sh
-nix develop                       # NixOS: every tool; elsewhere: pip install ziglang==0.17.1
+nix develop                       # NixOS: every tool; elsewhere: pip install ziglang==0.17.1, and core-models (below)
 python3 -m ziglang build          # type-check everything
 python3 -m ziglang build test     # every test and check; -Dtest-filter=<text> runs the matching tests
 python3 -m ziglang build programs # the command lines (circuit-spice runs a netlist), the bench, the calibration, ReleaseFast
@@ -23,8 +23,10 @@ python3 -m ziglang build programs # the command lines (circuit-spice runs a netl
 `AGENTS.md` has the fast loop, the gate and the rules. `-Dprobe` compiles the region ledger in; without it every
 probe call site compiles to nothing.
 
-Licensed under Apache-2.0. The two dependencies are pinned by commit and
-content hash in `build.zig.zon`: Gompute (MIT), the GPU layer, and VerA
-(Apache-2.0), which compiles the production models in `models/`. Another
-compiler does so in its place where `core-models` beside `build.zig` is its
-program or a link to it (`docs/MODEL_COMPILER.md`).
+Licensed under Apache-2.0. Gompute (MIT), the GPU layer, is pinned by commit
+and content hash in `build.zig.zon`. VerA (Apache-2.0) compiles the production
+models of `models/`: the branch `vera-cpp` of https://github.com/Scouren/VerA,
+pinned in `flake.nix`. The build looks for its program as `core-models` beside
+`build.zig`: `nix develop` links it there, and so does
+`nix build .#core-models -o core-models`; without Nix, build it by its own
+README (GCC 13 and the LLVM library) and make the link (`docs/MODEL_COMPILER.md`).

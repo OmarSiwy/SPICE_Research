@@ -6,6 +6,9 @@
 #   nix develop .#gpu               the same and nvcc 13, for research/campaign/card (unfree, several GB)
 #   nix develop -c spice-env <cmd>  the same where the scripts of research/ and of tools/desk expect to be:
 #                                   /home/claude/work and /bin/bash exist. A mount namespace: same kernel, same clocks
+#   nix build .#core-models -o core-models
+#                                   VerA, the compiler of the production models, where build.zig looks for it (docs/MODEL_COMPILER.md);
+#                                   `nix develop` has linked it there already
 #   nix develop -c spice-setup      once: fills that workspace (the scripts of tools/desk, ngspice, the testbed's
 #                                   transistor, every deck and layout, checked against cases.json and matrices.json)
 #
@@ -14,9 +17,11 @@
   description = "The circuit core: toolchain, benchmarks and the ngspice builds it is judged against";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  # The branch vera-cpp, by commit, with the nixpkgs of its own lock: the program that was judged, bit for bit (docs/DECISIONS.md ML18).
+  inputs.vera.url = "github:Scouren/VerA/cd8d945aaf920db5f2dcbf13ce01e9b3b21cd41a";
 
   outputs =
-    { self, nixpkgs }:
+    { self, nixpkgs, vera }:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
@@ -37,6 +42,9 @@
       python = pkgs.python3.withPackages (p: [ ziglang p.numpy p.scipy p.modal ]);
       # `zig` on the path is that same compiler.
       zig = pkgs.writeShellScriptBin "zig" ''exec ${python}/bin/python3 -m ziglang "$@"'';
+
+      # A link to VerA's program, which `core-models` beside build.zig is to be.
+      core-models = pkgs.runCommand "core-models" { } "ln -s ${pkgs.lib.getExe vera.packages.${system}.default} $out";
 
       # The rival, at the tag ngspice-47 with the flags of research/testbed/remote/setup.sh: serial (ng) and OpenMP
       # (ng-omp), and what the testbed's Makefile reads of the two trees. Nix's hardening flags would slow it: off.
@@ -135,14 +143,15 @@
         packages = tools ++ [ spice-env spice-setup ] ++ extra;
         # A shell for timing: no flag of Nix's own reaches a compiler run by hand.
         hardeningDisable = [ "all" ];
-        # One build cache for every worktree of the clone (AGENTS.md).
+        # One build cache for every worktree of the clone (AGENTS.md), and in this one the compiler of the models.
         shellHook = ''
+          top=$(git rev-parse --show-toplevel 2>/dev/null) && [ -e "$top/build/shapes.zig" ] && ln -sfn ${core-models} "$top/core-models"
           common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && export ZIG_LOCAL_CACHE_DIR=''${common%/.git}/.zig-cache
         '';
       };
     in
     {
-      packages.${system} = { inherit oracle python zig spice-env spice-setup; default = python; };
+      packages.${system} = { inherit core-models oracle python zig spice-env spice-setup; default = python; };
       devShells.${system} = {
         default = shell [ ];
         gpu = (shell [ cuda.cuda_nvcc cuda.cuda_cudart cuda.cuda_cuobjdump cuda.cuda_nvdisasm ]).overrideAttrs { LD_LIBRARY_PATH = "/run/opengl-driver/lib"; };

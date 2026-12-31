@@ -89,14 +89,11 @@ const Shared = struct {
         var made: Modules = .empty;
         made.put(b.graph.arena, "gompute", host) catch @panic("OOM");
         made.put(b.graph.arena, "probe_options", options.createModule()) catch @panic("OOM");
-        made.put(b.graph.arena, "vera_abi", b.createModule(.{ .root_source_file = b.path("src/device/vera/abi.zig"), .target = target, .optimize = optimize })) catch @panic("OOM");
+        made.put(b.graph.arena, "model_abi", b.createModule(.{ .root_source_file = b.path("src/device/model/abi.zig"), .target = target, .optimize = optimize })) catch @panic("OOM");
         made.put(b.graph.arena, "production", b.createModule(.{ .root_source_file = names })) catch @panic("OOM");
         return made;
     }
 };
-
-/// What a transistor's image is made of.
-const ImageContext = struct { gompute: *std.Build.Dependency, image: *const @FieldType(@FieldType(production_models.Image, "made"), "vera") };
 
 /// Declares every step from `build/modules.zon`.
 pub fn build(b: *std.Build) void {
@@ -104,7 +101,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const probe = b.option(bool, "probe", "Record calls, items and nanoseconds per region") orelse false;
     const chosen = b.option([]const u8, "models", "Production models: default, all, or a comma list") orelse "default";
-    const origin = production_models.originOf(b, b.option([]const u8, "core-models", "Who makes the models: a program that writes them as LLVM IR text (docs/MODEL_COMPILER.md; default: `core-models` beside build.zig, if it stands there), a folder of such texts, or `vera`"), chosen);
+    const compiler = production_models.compilerOf(b, b.option([]const u8, "core-models", "The program that makes the models (docs/MODEL_COMPILER.md; default: `core-models` beside build.zig)"));
     // Then a test that skips fails.
     const every_model = std.mem.eql(u8, chosen, "all");
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this text (repeatable); compiles nothing again") orelse &.{};
@@ -115,24 +112,11 @@ pub fn build(b: *std.Build) void {
     b.default_step = check;
 
     const gompute = b.dependency("gompute", .{ .target = target, .optimize = optimize });
-    const models = production_models.add(b, target, chosen, origin);
+    const models = production_models.add(b, target, chosen, compiler);
     // An image a root: an edit of the core compiles no transistor again.
     const roots = b.graph.arena.alloc(gompute_build.KernelRoot, models.images.len) catch @panic("OOM");
-    // Gompute has a card's images all or none: with one missing among the texts for AMD's no such card is taken.
-    var amd = true;
-    for (roots, models.images) |*root, *image| switch (image.made) {
-        .vera => |*made| {
-            const context = b.graph.arena.create(ImageContext) catch @panic("OOM");
-            context.* = .{ .gompute = gompute, .image = made };
-            root.* = .{ .name = image.name, .root = made.root, .imports = &imageImports, .imports_ctx = context };
-        },
-        // Its place in the list alone: what stands there is put in below.
-        .text => |made| {
-            amd = amd and made.amdgcn != null;
-            root.* = .{ .name = image.name, .root = made.names };
-        },
-    };
-    if (!amd) std.log.info("the folder of -Dcore-models has not every image for an AMD card, so this build takes none", .{});
+    // Its place in the list alone: what stands there is put in below.
+    for (roots, models.images) |*root, image| root.* = .{ .name = image.name, .root = image.names };
     const kernels = gompute_build.addKernels(b, gompute, .{
         .kernel_roots = roots,
         .root_source_file = b.path("src/analysis/window/card/kernels.zig"),
@@ -141,19 +125,15 @@ pub fn build(b: *std.Build) void {
         .imports = &deviceImports,
         .imports_ctx = gompute,
         .cuda = .{ .gpu = .{ .name = cuda_arch }, .sass = false },
-        .hip = .{ .enabled = amd, .gpu = .{ .name = hip_arch } },
+        .hip = .{ .gpu = .{ .name = hip_arch } },
     }).kernels;
-    for (models.images, 1..) |image, blob| switch (image.made) {
-        .vera => {},
-        .text => |made| {
-            const names_of = b.createModule(.{ .root_source_file = made.names });
-            kernels.addAnonymousImport(b.fmt("cuda_blob_{d}", .{blob}), .{ .root_source_file = production_models.ptxOf(b, made.nvptx, cuda_arch) });
-            kernels.addImport(b.fmt("cuda_names_{d}", .{blob}), names_of);
-            if (!amd) continue;
-            kernels.addAnonymousImport(b.fmt("hip_blob_{d}", .{blob}), .{ .root_source_file = production_models.hsacoOf(b, made.amdgcn.?, hip_arch) });
-            kernels.addImport(b.fmt("hip_names_{d}", .{blob}), names_of);
-        },
-    };
+    for (models.images, 1..) |image, blob| {
+        const names_of = b.createModule(.{ .root_source_file = image.names });
+        kernels.addAnonymousImport(b.fmt("cuda_blob_{d}", .{blob}), .{ .root_source_file = production_models.ptxOf(b, image.nvptx, cuda_arch) });
+        kernels.addImport(b.fmt("cuda_names_{d}", .{blob}), names_of);
+        kernels.addAnonymousImport(b.fmt("hip_blob_{d}", .{blob}), .{ .root_source_file = production_models.hsacoOf(b, image.amdgcn, hip_arch) });
+        kernels.addImport(b.fmt("hip_names_{d}", .{blob}), names_of);
+    }
     const shared: Shared = .{ .b = b, .gompute = gompute, .kernels = kernels, .models = models };
 
     const own = shared.instance(target, optimize, probe);
@@ -175,7 +155,7 @@ pub fn build(b: *std.Build) void {
 
     // The command line of a build whose models have no kernel: only there is the table of kernels empty. Its one model stops a run, which none of the others does.
     var bare = shared;
-    bare.models = production_models.add(b, target, "stops", if (origin == .folder) .vera else origin);
+    bare.models = production_models.add(b, target, "stops", compiler);
     const plain = bare.instance(target, optimize, probe);
     addTests(b, check, tests, filters, false, graph.bare.name, consumer(b, &plain, b.path(graph.bare.path), target, optimize), 1);
     for ([_][]const u8{ "circuit_core", "spice" }) |name| {
@@ -237,25 +217,9 @@ fn deviceImports(b: *std.Build, target: Target, optimize: std.lang.Optimize, con
     const gompute: *std.Build.Dependency = @ptrCast(@alignCast(context.?));
     var made: Modules = .empty;
     made.put(b.graph.arena, "gompute", gompute.module("gompute_device")) catch @panic("OOM");
-    made.put(b.graph.arena, "vera_abi", b.createModule(.{ .root_source_file = b.path("src/device/vera/abi.zig"), .target = target, .optimize = optimize })) catch @panic("OOM");
+    made.put(b.graph.arena, "model_abi", b.createModule(.{ .root_source_file = b.path("src/device/model/abi.zig"), .target = target, .optimize = optimize })) catch @panic("OOM");
     made.put(b.graph.arena, "production", b.createModule(.{ .root_source_file = production_models.noKernels(b, "") })) catch @panic("OOM");
     return resolve(b, &made, &.{ "core", "exec", "device" }, .make, target, optimize);
-}
-
-/// The imports of a transistor's image: the vocabulary of `exec`, the kernel and its body, and nothing of the core that changes.
-fn imageImports(b: *std.Build, target: Target, optimize: std.lang.Optimize, context: ?*anyopaque) []const Module.Import {
-    const of: *const ImageContext = @ptrCast(@alignCast(context.?));
-    const imports = deviceImports(b, target, optimize, of.gompute);
-    const contract = b.createModule(.{ .root_source_file = of.image.contract, .target = target, .optimize = optimize });
-    const abi = b.createModule(.{ .root_source_file = b.path("src/device/vera/abi.zig"), .target = target, .optimize = optimize });
-    const window = b.createModule(.{ .root_source_file = b.path("src/device/vera/window.zig"), .target = target, .optimize = optimize });
-    window.addImport("vera_abi", abi);
-    const kernel = b.createModule(.{ .root_source_file = of.image.kernel, .target = target, .optimize = optimize });
-    kernel.addImport("contract", contract);
-    for (imports) |import| if (std.mem.eql(u8, import.name, "exec")) {
-        return b.graph.arena.dupe(Module.Import, &.{ import, .{ .name = "vera_abi", .module = abi }, .{ .name = "window", .module = window }, .{ .name = "kernel", .module = kernel } }) catch @panic("OOM");
-    };
-    unreachable;
 }
 
 /// A root outside the graph that may import every module of `instance`.

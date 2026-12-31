@@ -7,7 +7,7 @@
 //! the width or on where a chunk starts. Elements of several cards of one
 //! kernel go four at a time, each lane with its own card's constants (`mixture.zig`).
 //! Cites: docs/DECISIONS.md L3 (limiting in the device stage), ML1 and UC2;
-//! `vera_abi` (`Chunk`, the entries' column orders).
+//! `model_abi` (`Chunk`, the entries' column orders).
 //!
 //! Contents:
 //! - `pub const Entry`: a chunk entry of the library.
