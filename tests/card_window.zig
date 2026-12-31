@@ -495,6 +495,7 @@ test "a card that a program chose gives way to the host where it has no room, or
 
 test "a chosen card whose steps are more work than told gives way by count, and one that is worth it has the bytes of one nobody asks" {
     // Oracle: the host's run bit for bit, and the card's without a question. At a second a round the first look, at sixteen, ends it; at nothing none does.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
