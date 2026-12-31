@@ -340,7 +340,7 @@ const Of = struct {
                 value.* = of.pass.remembered[laneIndex(of.offsets.first_state + state * of.offsets.instance_count + instance, point, of.pass.sources.point_count)];
             }
             of.gather(instance, point, values[0..n]);
-            device.entriesOf(of.kind).noise(&.{ .inputs = &in, .outputs = &out, .card = of.card.ptr, .first = 0, .end = 1 });
+            _ = device.entriesOf(of.kind).noise(&.{ .inputs = &in, .outputs = &out, .card = of.card.ptr, .first = 0, .end = 1 });
             of.keep(instance, point, densities[0..generators], densities[generators..][0..generators]);
         }
     }

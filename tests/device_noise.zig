@@ -332,7 +332,7 @@ test "BSIM-CMG has one thermal source of its channel in each of its two equation
             from.* = @ptrCast(value);
             to.* = @ptrCast(density);
         }
-        device.entriesOf(kind).noise(&.{ .inputs = &in, .outputs = &out, .card = card.ptr, .first = 0, .end = 1 });
+        _ = device.entriesOf(kind).noise(&.{ .inputs = &in, .outputs = &out, .card = card.ptr, .first = 0, .end = 1 });
         var channel: [2]f64 = undefined;
         var found: usize = 0;
         var correlated: f64 = 0;
