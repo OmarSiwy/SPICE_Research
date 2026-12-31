@@ -6677,7 +6677,7 @@ the border, and answers that differ between hosts by the solver's class.
 **HF6. The unknowns are cut into parts by the circuit, and the workers share the parts.**
 A held solve is a loop of a hundred microseconds a direction whose sweeps are
 chains, so it gains from a second core only if each worker keeps its own rows
-and meets the others rarely. `linear/held/tree.zig` cuts the elimination tree
+and meets the others rarely. `linear/sparse_lu/tree.zig` cuts the elimination tree
 of the first held factor into a power of two of parts (one for 200 unknowns,
 16 at most) that share no entry of L, and above every two of them the few rows both lead to,
 up to one top; the order keeps every node together, so the factor's fill is

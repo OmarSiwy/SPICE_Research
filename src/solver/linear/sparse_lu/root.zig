@@ -27,6 +27,7 @@
 //! - `pub const Pivoting`: the pivot thresholds (`pivot.zig`).
 //! - `pub const nested_dissection`: registered item 1, one of the symbolic step's orderings.
 //! - `pub const transversal`: the zero-free diagonal, which P4's waves match equations by (`transversal.zig`).
+//! - `pub const tree`, `pub const team`, `pub const heap`: the unknowns cut into parts, the workers that walk them, a heap (`tree.zig`, `team.zig`, `heap.zig`).
 //! - `pub const front`: the dense-front kernel, its implementations named by `front.Kernel` (`front.zig`).
 //! - `pub const tile`: the supernode-panel update, a structure's tiles and the replay by them (`tile.zig`).
 //! - `pub const row_lanes`: the thin factor of one circuit, its alike rows in lanes (`lanes.zig`).
@@ -80,6 +81,12 @@ pub const nested_dissection = @import("nested_dissection/root.zig");
 pub const transversal = @import("transversal.zig");
 /// Replay's solve with a factor a lane, or one that all lanes share.
 pub const solve_forms = @import("solve_forms.zig");
+/// The unknowns cut into parts for several workers, each part a stretch of rows.
+pub const tree = @import("tree.zig");
+/// The workers of one factor or solve, which walk that tree and wait for each other.
+pub const team = @import("team.zig");
+/// The least of the numbers put in.
+pub const heap = @import("heap.zig");
 /// The dense-front kernel and its implementations.
 pub const front = @import("front.zig");
 /// The supernode-panel update: a structure's tiles and the replay by them.
@@ -724,6 +731,9 @@ test {
     _ = solve_forms;
     _ = tile;
     _ = @import("etree.zig");
+    _ = tree;
+    _ = team;
+    _ = heap;
     _ = epoch_states;
     _ = row_lanes;
     _ = lane_batch;

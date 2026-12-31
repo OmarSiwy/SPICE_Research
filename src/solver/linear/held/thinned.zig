@@ -19,7 +19,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Structure = @import("structure.zig").Structure;
-const Heap = @import("heap.zig").Heap;
+const Heap = @import("../sparse_lu/root.zig").heap.Heap;
 const Rows = @import("rows.zig").Rows;
 const Sweeps = @import("sweeps.zig").Sweeps;
 

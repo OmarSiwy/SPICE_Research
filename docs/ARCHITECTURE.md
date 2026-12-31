@@ -370,7 +370,7 @@ for one circuit, a row at a time at eight lanes for a batch
 It is `plan.Ordering.independent_sets`, rounding class. The rows lie in the sets
 of a binary tree over stretches of the matrix (`Order.setsOf`, SO9), one set for one worker, and one
 lane's factor and solves are the held factor's crew walking them (`lane_crew.zig` over
-`held/crew.zig`): the same bits for any number of workers, one of them without a pool. A lane whose pivots
+`sparse_lu/team.zig`): the same bits for any number of workers, one of them without a pool. A lane whose pivots
 fail its test takes a general factor of its own (`thin.zig`).
 Numeric (`Numeric`, per lane batch): each lane's first `factor` is a fresh
 Gilbert-Peierls factor with threshold partial pivoting (`pivot.zig`;

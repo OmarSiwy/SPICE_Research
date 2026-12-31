@@ -18,7 +18,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const exec = @import("exec");
-const crews = @import("crew.zig");
+const crews = @import("../sparse_lu/root.zig").team;
 const Crew = crews.Crew;
 const Worker = crews.Worker;
 const Shares = crews.Shares;
@@ -26,7 +26,7 @@ const Lists = @import("sweeps.zig").Lists;
 const Sweeps = @import("sweeps.zig").Sweeps;
 const Rows = @import("rows.zig").Rows;
 const Structure = @import("structure.zig").Structure;
-const Tree = @import("tree.zig").Tree;
+const Tree = @import("../sparse_lu/root.zig").tree.Tree;
 
 /// The end of a list, or no step.
 const none = std.math.maxInt(u32);

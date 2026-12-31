@@ -17,7 +17,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const Matrix = @import("slices.zig").Matrix;
-const Tree = @import("tree.zig").Tree;
+const Tree = @import("../sparse_lu/root.zig").tree.Tree;
 const Pattern = core.pattern.Pattern;
 
 /// One topology's structure. Immutable; every slice lives in `arena`.
