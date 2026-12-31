@@ -4,7 +4,7 @@
     python3 -I judge.py leaves <programs with the margin set aside> <turns> <deck>...     as chosen against evaluate=cpu
     python3 -I judge.py stays <programs> <turns> <deck>...                                as chosen against evaluate=cuda, which is never asked
 
-Whole commands in turns, start-up in, each with its answers' hash. `card_under` in `src/advise/ask.zig` is the margin: a build with it at 1e9 takes the card for every deck that one
+Whole commands in turns, start-up in, each with its answers' hash. `card_under` in `src/session/advise/ask.zig` is the margin: a build with it at 1e9 takes the card for every deck that one
 can run. Needs this machine's calibration with its card, in the $XDG_DATA_HOME of these runs."""
 import hashlib, os, re, statistics, subprocess, sys, tempfile, time
 
