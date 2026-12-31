@@ -253,7 +253,7 @@ test "a sweep that switches self-heating on decides the nodes anew at each point
 test "a kernel serves every transistor of the published cards at eight lanes, from -40 to 125 degrees and from 20 to 100 nm" {
     // Oracle: `build/shapes.zig`: which shape was made for which card. A resistance at the ends, or heat, has no shape. And
     // the machine file: a kernel without a row of its own runs at the build's default, four lanes, 1.12 times as long.
-    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    if (!@hasField(device.Kind, "bsimcmg") or comptime @import("fixtures/models/circuits.zig").isBare("bsimcmg")) return error.SkipZigTest;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const gpa = testing.allocator;

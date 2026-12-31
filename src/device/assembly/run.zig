@@ -238,7 +238,7 @@ pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void {
         const columns: Pointers = .fill(stage.columns, record, stage.*, offsets, 0, stage.limited, stage.state.committed, 0);
         for (0..count) |element| if (stage.junction_lanes[element % lanes]) {
             const part = batch.partOf(@intCast(element / lanes));
-            if (part.moved.which.len > 0) seedHeld(kind, part, &columns, element) else device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = part.card.ptr, .first = element, .end = element + 1 });
+            if (part.moved.which.len > 0) seedHeld(kind, part, &columns, element) else _ = device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = part.card.ptr, .first = element, .end = element + 1 });
         };
     }
 }
@@ -399,7 +399,7 @@ fn linearization(entries: *const device.abi.Evaluations, stage: Stage) kernel.li
 /// The library's `seed` of `element`, whose card is held as another's. Apart, so that no other frame has its room.
 noinline fn seedHeld(kind: device.Kind, part: *const Part, columns: *const Pointers, element: usize) void {
     var room: [core.circuit.held_words_max]f64 = undefined;
-    device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = part.words(&room).ptr, .first = element, .end = element + 1 });
+    _ = device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = part.words(&room).ptr, .first = element, .end = element + 1 });
 }
 
 /// Runs one stateful production batch's library `accept` into the pending state plane.
