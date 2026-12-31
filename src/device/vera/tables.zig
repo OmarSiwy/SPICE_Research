@@ -121,6 +121,13 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         for (if (@hasDecl(V, "q_stamps")) V.q_stamps else .{}) |given| list = list ++ [1]abi.QStamp{.{ .site = given.site, .row = @backingInt(given.row), .minus = !(given.sign > 0) }};
         break :list list;
     };
+    // The unknown that most charges return to; none where two are named as often.
+    const return_row = comptime row: {
+        var returns: [T.unknown_count]u32 = @splat(0);
+        for (stamps) |stamp| returns[stamp.row] += @intFromBool(stamp.minus);
+        const most = std.mem.findMax(u32, &returns);
+        break :row if (returns[most] > 0 and std.mem.countScalar(u32, &returns, returns[most]) == 1) most else abi.no_row;
+    };
     const field_defaults = comptime defaults(V, T.instance_fields);
     const field_names = comptime list: {
         var list: [T.instance_fields.len][*:0]const u8 = undefined;
@@ -142,6 +149,7 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .word_count = T.word_count,
         .state_count = T.state_fields.len,
         .constant = isConstant(V),
+        .return_row = return_row,
         .linearize_count = T.outputs.len,
         .q_stamp_count = stamps.len,
         .outputs = &T.outputs,

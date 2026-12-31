@@ -143,6 +143,9 @@ pub const Layout = extern struct {
     /// potentials enter the evaluation only as differences from its own.
     /// `no_row` when every output is staged.
     reference: u8 = no_row,
+    /// The unknown that most of the source's `ddt` contributions name as their second node, before any merge: the inner source of a MOS model, whose charge
+    /// is minus the others' sum. ngspice tests the others alone (`b4trunc.c`). `no_row` where none is named or two are as often. A kernel's by its own numbers.
+    return_row: u8 = no_row,
     /// The unknowns that float with `reference`, itself included: one bit each.
     floating: u64 = 0,
     /// Which of the reference's entries the model has, of `G` and of `C`. Where it has none those sums are zero
@@ -356,6 +359,7 @@ pub fn externs(comptime Entries: type, comptime prefix: []const u8, comptime mod
 }
 
 comptime {
+    std.debug.assert(@offsetOf(Layout, "return_row") == 35 and @sizeOf(Layout) == 176);
     std.debug.assert(@sizeOf(Output) == 3);
     std.debug.assert(@sizeOf(QStamp) == 3);
 }
