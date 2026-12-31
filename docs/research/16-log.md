@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| src-modules: the solver nine modules, the netlist reader three (LY2) | the circle of the sparse and the held factor cut where the thin factor's workers came from; every ledger line within 0.02%; the tests of one module 6 to 19 s for 20 to 56, all tests 2.1% more instructions | DECISIONS LY2, ARCHITECTURE, research/src-layers |
 | src-layers: the folders of src/ (LY1) | six folders, each on those below it alone; 279 files moved by one script, the machine code of the programs unchanged | DECISIONS LY1, ARCHITECTURE, research/src-layers |
 | fault, mended: a long run on a card stopped without a word | `pll_1k` at a hundred times its length, 7.4 us into 30: solves over twelve steps that did not end, steps cut to 1e-20 s, more lengths than the sixteen inverses there is room for. Now half the steps where a solve does not end, a shelf that begins again, and a sentence for every end: 321,014 steps for the host's 321,011 | TW13; `src/analysis/window/card/solve.zig` |
 | in: the host evaluates beside a card what has no image there | diodes, PSP103, any model of the build; 104 diodes in `logic_10k` 2.0% of its time on an RTX 3070 where they block, 5.3% where they conduct, over the 5 of its line, answers at 0.0003 of Newton's tolerance from the host's window | TW13; `research/campaign/card/core/README.md`, section 13 |

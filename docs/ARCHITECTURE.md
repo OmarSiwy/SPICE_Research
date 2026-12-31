@@ -58,7 +58,7 @@ src/
   session/    run, sched, plan, forecast, calibrate, advise
   analysis/   a file an analysis; shared: registry, operating_point, small_signal, periodic, window
   device/     model, vera, kernel, assembly, technique
-  solver/     linear, nonlinear, integrate, steady
+  solver/     linear (over matrix, sparse_lu, held, torn_krylov, eigen), nonlinear, integrate, steady
   base/       core, exec, probe, events
 ```
 
