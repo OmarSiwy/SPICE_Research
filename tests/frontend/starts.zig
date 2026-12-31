@@ -1,6 +1,6 @@
 //! Suite: where a capacitor and a coil start by their own `ic` when a transient has `uic`: alone, in chains, coupled, in a
-//! call, beside an `.ic`; and what cannot start so.
-//! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32.
+//! call, beside an `.ic`; and what cannot start so. And oscillators that nobody pushes.
+//! Cites: ngspice 47 `spicelib/devices/cap/capload.c`, `ind/indload.c`; docs/DECISIONS.md NL32, T19.
 //!
 //! Contents: tests only.
 
@@ -205,9 +205,11 @@ test "the start cards of a subcircuit are of each of its calls, with that call's
         const wave = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "inner\n", case[0] }));
         for (case[1]) |due| {
             errdefer std.debug.print("{s}\n", .{due[0]});
-            try testing.expectApproxEqAbs(due[1], wave.data[for (wave.varnames, 0..) |one, row| {
-                if (std.mem.eql(u8, one, due[0])) break row;
-            } else return error.NoColumn], 1e-5);
+            try testing.expectApproxEqAbs(due[1], wave.data[
+                for (wave.varnames, 0..) |one, row| {
+                    if (std.mem.eql(u8, one, due[0])) break row;
+                } else return error.NoColumn
+            ], 1e-5);
         }
         try testing.expectEqual(case[2], notes.warnings);
     }
@@ -253,4 +255,88 @@ test "the channel of a PSP with nine points inside follows its gate late, in tim
         const period = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ swung, ".pss 500meg 400\n" }));
         for ([_]f64{ 0.3e-9, 0.9e-9, 1.6e-9 }) |moment| try testing.expectApproxEqAbs(try at(settled, "v(d)", 38e-9 + moment), try at(period, "v(d)", moment), 2e-3);
     }
+}
+
+/// An n and a p card of level 1, and the supply `v`.
+const square_law = ".model n nmos level=1 vto=0.5 kp=200u lambda=0.05 tox=4n cgso=0.3n cgdo=0.3n\n.model p pmos level=1 vto=-0.5 kp=80u lambda=0.05 tox=4n cgso=0.3n cgdo=0.3n\nvdd v 0 1.8\n";
+
+/// `stages` inverters alike in a ring, each with 10 fF behind it.
+fn ringOf(arena: Allocator, stages: usize) ![]const u8 {
+    var text: std.Io.Writer.Allocating = .init(arena);
+    for (0..stages) |k| try text.writer.print("mp{0d} n{1d} n{0d} v v p w=2u l=0.18u\nmn{0d} n{1d} n{0d} 0 0 n w=1u l=0.18u\nc{0d} n{1d} 0 10f\n", .{ k, (k + 1) % stages });
+    return text.written();
+}
+
+test "an oscillator that nobody pushes leaves its balance point, on one step at a time and on several" {
+    // Oracle: ngspice 44.2 with reltol=1e-4, which starts each of them: the period between the first and the last rise through the middle in the last 40%.
+    // Each stood still before T19: Newton finds the point where all currents balance to the last bit, and no step then moves anything.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const pair = "l1 v n0 2n\nl2 v n1 2n\nr1 v n0 2k\nr2 v n1 2k\nc1 n0 0 1p\nc2 n1 0 1p\nm1 n0 n1 t 0 n w=40u l=0.18u\nm2 n1 n0 t 0 n w=40u l=0.18u\nit t 0 3m\n";
+    for ([_]struct { []const u8, []const u8, f64, f64 }{
+        .{ try ringOf(arena.allocator(), 3), ".tran 2p 10n\n", 2.13874e-10, 1.7979 },
+        .{ try ringOf(arena.allocator(), 5), ".tran 2p 16n\n", 3.71459e-10, 1.9052 },
+        .{ pair, ".tran 2p 24n\n", 3.06978e-10, 5.0261 },
+    }) |case| for ([_]u32{ 1, 4 }) |workers| {
+        errdefer std.debug.print("{s}{s}", .{ case[0], case[1] });
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const text = try std.mem.concat(arena.allocator(), u8, &.{ "unpushed\n", square_law, case[0], case[1], ".option reltol=1e-4\n.print tran v(n0)\n.end\n" });
+        const wave = (try asks.answerBy(arena.allocator(), &notes, workers, text)).results[0];
+        const column, const width = .{ try asks.columnOf(wave, "v(n0)"), wave.varnames.len };
+        const late = wave.data[wave.npoints * 3 / 5 * width ..];
+        var least = std.math.inf(f64);
+        var most = -std.math.inf(f64);
+        var at_row = column;
+        while (at_row < late.len) : (at_row += width) least, most = .{ @min(least, late[at_row]), @max(most, late[at_row]) };
+        try testing.expectApproxEqRel(case[3], most - least, 1e-2);
+        const middle = (least + most) / 2;
+        var rises: u32 = 0;
+        var first: f64 = 0;
+        var last: f64 = 0;
+        at_row = width;
+        while (at_row < late.len) : (at_row += width) {
+            const before, const here = .{ late[at_row - width ..][0..width], late[at_row..][0..width] };
+            if (before[column] >= middle or here[column] < middle) continue;
+            last = before[0] + (here[0] - before[0]) * (middle - before[column]) / (here[column] - before[column]);
+            if (rises == 0) first = last;
+            rises += 1;
+        }
+        try testing.expect(rises > 10);
+        try testing.expectApproxEqRel(case[2], (last - first) / @as(f64, @floatFromInt(rises - 1)), 1e-3);
+    };
+}
+
+test "a source that holds a node with a large capacitor feels nothing of the start" {
+    // Oracle: Kirchhoff. Nothing moves in this circuit, so each source's current is its first one, but for the last bit of 1.6 uC in a first step of 1e-14 s, 20 nA; a trace on 1 uF would be some 10 uA.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const wave = try answer(arena.allocator(), &notes, "held\n" ++ square_law ++ "mp o i v v p w=2u l=0.18u\nmn o i 0 0 n w=1u l=0.18u\nvi i 0 0.8\ncv v 0 1u\nci i 0 1u\ne1 q 0 i 0 2\nce q 0 1u\nrq q 0 1k\n" ++
+        ".tran 1p 100p\n.print tran i(vdd) i(vi) i(e1)\n.end\n");
+    const width = wave.varnames.len;
+    for ([_][]const u8{ "i(vdd)", "i(vi)", "i(e1)" }) |name| {
+        errdefer std.debug.print("{s}\n", .{name});
+        const column = try asks.columnOf(wave, name);
+        for (1..wave.npoints) |point| try testing.expectApproxEqAbs(wave.data[column], wave.data[point * width + column], 1e-7);
+    }
+}
+
+test "a formula at exactly no volts, where its root ends, is asked nowhere else" {
+    // Oracle: by hand. Everything rests at 0 V but the ring, which starts, and no node that a formula reads leaves its place: a root of a negative number is none, and the run would end there.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try asks.answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{
+        "roots\n",                                                                                                                                                                  square_law, try ringOf(arena.allocator(), 3),
+        "ra a 0 50\nca a 0 1p\nba a 0 i=sqrt(v(a))*1m\nrb b 0 50\ncb b 0 1p\nrc c 0 50\ncc c 0 1p\nbb b 0 i=sqrt(v(b)-v(c))*1m\n.tran 2p 10n\n.print tran v(a) v(b) v(n0)\n.end\n",
+    }));
+    try testing.expectEqual(.complete, told.statuses[0]);
+    const wave = told.results[0];
+    const width = wave.varnames.len;
+    for ([_][]const u8{ "v(a)", "v(b)" }) |name| for (0..wave.npoints) |point| try testing.expectEqual(0, wave.data[point * width + try asks.columnOf(wave, name)]);
+    const swings = try asks.columnOf(wave, "v(n0)");
+    try testing.expect(@abs(wave.data[(wave.npoints - 1) * width + swings] - wave.data[swings]) > 0.1);
 }

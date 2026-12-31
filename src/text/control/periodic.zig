@@ -228,7 +228,7 @@ pub fn findStarts(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool
             values[phase.entry.index()] += @max(push_min, @abs(values[phase.entry.index()]) / 10);
         }
         const step = row.period / run_up_points;
-        alone.parameters.tran = &.{.{ .end = run_up * row.period, .print_step = step, .step_max = step, .start = .{ .initial = values } }};
+        alone.parameters.tran = &.{.{ .end = run_up * row.period, .print_step = step, .step_max = step, .start = .{ .initial = values }, .trace = 0 }};
         const wave = try runAlone(gpa, scratch, io, pool, &alone, "tran", folded) orelse return @intCast(at);
         const column = 1 + phase.entry.index();
         const stride = wave.varnames.len;

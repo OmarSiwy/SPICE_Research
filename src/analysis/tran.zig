@@ -114,6 +114,8 @@ pub const Params = struct {
     /// The longest step; 0 takes ngspice's `min(print_step, end / 50)`.
     step_max: f64 = 0,
     start: Start = .{ .operating_point = 0 },
+    /// How far beside its start the run begins, so that it leaves a point that does not hold (`assembly.loosen`); 0 for a caller who has pushed the circuit.
+    trace: f64 = assembly.loosen.trace,
     grid: clock.Grid = .ngspice,
     /// The point of each converged step the row publishes; null leaves it
     /// to the run: `.updated` in a window of steps, else ngspice's,
@@ -203,8 +205,7 @@ pub fn run(
     const T = technique;
     const site, const count = .{ context.site, lanes.count() };
     const n: usize = context.system.unknown_count;
-    assert(outcome.waveforms.len == outcome.converged.len);
-    assert(outcome.steps.len == outcome.converged.len);
+    assert(outcome.waveforms.len == outcome.converged.len and outcome.steps.len == outcome.converged.len);
     for (lanes.rows, 0..) |row, lane| outcome.waveforms[row.index()].kept = table[lanes.parameterRow(lane)].kept;
     if (try runWindow(T, gpa, context, lanes, table, outcome) or context.backend != .cpu) return;
 
@@ -266,6 +267,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
         .held_volts = row.volts,
         .start = startOf(context.system.unknown_count, lanes, 0, row, outcome),
         .given = row.start == .initial,
+        .trace = row.trace,
         .crossings = row.crossings,
         .lanes = context.window,
         .published = .updated,
@@ -391,16 +393,14 @@ fn Batch(comptime T: type) type {
             var longest: f64 = 0;
             for (self.lanes, self.held, self.held_volts, self.crossings, runs, 0..) |*lane, *held, *held_volts, *watched, *run_of, index| {
                 const row = table[lanes.parameterRow(index)];
-                assert(row.end > 0);
-                assert(row.print_step > 0);
+                assert(row.end > 0 and row.print_step > 0);
                 // One bound kernel serves the batch: its lanes share the method.
                 assert(row.method == table[lanes.parameterRow(0)].method);
                 if (row.source != .none) assert(row.source.index() < context.circuit.voltage_sources.volts.len);
                 lane.* = laneOf(row, context.circuit);
                 held.* = heldRow(row);
-                held_volts.* = row.volts;
+                held_volts.*, watched.* = .{ row.volts, row.crossings };
                 longest = @max(longest, row.end);
-                watched.* = row.crossings;
                 self.given[index], lane.given = .{ row.start == .initial, row.start == .initial };
                 // The spine refused a row that asks for a point the run does not publish.
                 self.published[index] = integrate.published.publishedBy(row.published, context.window, context.bypass == .budget).?;
@@ -443,8 +443,7 @@ fn Batch(comptime T: type) type {
         /// side of each watched node.
         fn start(self: *Self, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) void {
             const n: usize = context.system.unknown_count;
-            const count, const site = .{ self.lane_count, context.site };
-            const unknowns = self.x[0 .. n * count];
+            const count, const site, const unknowns = .{ self.lane_count, context.site, self.x[0 .. n * self.lane_count] };
             @memset(self.volts, 0);
             if (std.debug.runtime_safety) assert(std.mem.allEqual(f64, self.x, 0));
             assembly.linearize(.step_size, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
@@ -457,6 +456,9 @@ fn Batch(comptime T: type) type {
             };
             for (0..count) |lane| if (table[lanes.parameterRow(lane)].start != .initial) outcome.remind(&self.stage, lane, lanes.prerequisite(lane, 0));
             if (given) assembly.seed_inner.seed(context.circuit, context.layout, &self.stage, self.x);
+            // The run begins a trace beside its start, which is what it publishes.
+            for (0..count) |lane| assembly.loosen.loosen(context.circuit, startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), self.x, lane, count, table[lanes.parameterRow(lane)].trace);
+            defer for (0..count) |lane| assembly.loosen.loosen(context.circuit, startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), self.x, lane, count, 0);
             for (0..count) |lane| _ = self.watch.settle(lane, self.x, 0, self.lanes[lane].grid.step_max);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
             // The start point is accepted: device state is committed there before its charges are read.
