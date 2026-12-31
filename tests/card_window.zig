@@ -418,6 +418,36 @@ test "a card that cannot run it, or stops, refuses by its cause and publishes no
     try testing.expect(queue.lacked.free > 4096 and queue.lacked.free < 1 << 50);
 }
 
+test "a card that a program chose gives way to the host where it has no room, or stops" {
+    // Oracle: the run that never heard of a card, bit for bit. The limits are those of the test above, where the same card is asked for by name and refuses.
+    var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const want = try reported(arena.allocator(), &circuit, paramsOf(null), .{}, 1, false);
+    var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+    defer pool.deinit(testing.allocator);
+    windowed.card_on_host = 5;
+    defer windowed.card_on_host = null;
+    for ([_]u64{ 100_000, std.math.maxInt(u64) }) |room| {
+        exec.host_room.* = room;
+        defer exec.host_room.* = std.math.maxInt(u64);
+        const report = try run.run(testing.allocator, arena.allocator(), testing.io, &pool, null, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+            .parameters = .{ .op = &.{.{}}, .tran = &.{paramsOf(null)} },
+            .machine = &machine,
+            .overrides = as_a_card,
+            .otherwise = .{},
+            .folds = false,
+        });
+        try testing.expectEqual(room == 100_000, report.gave_way.?.card.asked > room);
+        try testing.expectEqual(null, report.refusals[0]);
+        try testing.expectEqual(.complete, report.statuses[0]);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.results[0].data), std.mem.sliceAsBytes(report.results[0].data));
+    }
+}
+
 test "a pinned card is the way a front end is told to run, its window with it" {
     // Oracle: the pin is the caller's own choice, so what it brings is picked. Where no card opens the refusal names it.
     const gpa = testing.allocator;

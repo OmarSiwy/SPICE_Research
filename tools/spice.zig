@@ -261,7 +261,7 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                         if (!named) chosen.evaluate, chosen.otherwise = .{ calibration.card.?.backend, .{} };
                         try writer.print("on the {s}, {f} to {f}; {d} thread{s}: about {f}\n", .{ calibration.card.?.name, said(beside.?.low), said(beside.?.high), pick.threads, plural(pick.threads), said(seconds.middle) });
                     } else if (!named and (seconds.middle > told_from or in_use)) {
-                        try writer.print("between {f} and {f} on {d} thread{s}{s}", .{ said(seconds.low), said(seconds.high), pick.threads, plural(pick.threads), if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
+                        try writer.print("between {f} and {f} on {d} thread{s}{s}", .{ said(seconds.low), said(seconds.high), pick.threads, plural(pick.threads), if (known.measuredHere()) "" else "; for a closer time, and for a graphics card to be considered, run 'circuit-core calibrate' once" });
                         if (beside) |card| try writer.print("; the {s}: about {f}", .{ calibration.card.?.name, said(card.middle) });
                         if (in_use) try writer.print("; another program is using the {s}", .{calibration.card.?.name});
                         try writer.writeByte('\n');

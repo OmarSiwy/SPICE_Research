@@ -13,6 +13,7 @@ const core = @import("core");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const output = @import("output");
+const plan = @import("plan");
 const probe = @import("probe");
 const run = @import("run");
 const asked = @import("asked.zig");
@@ -434,19 +435,52 @@ test "runs of a deck side by side on a card have the bytes that each has one at 
     if (!exec.capability(.cuda).available()) return;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    var text: std.ArrayList(u8) = .empty;
-    try text.appendSlice(arena.allocator(), "card\n.option evaluate=cuda\n.model n nmos level=54 toxe=2.2n vth0=0.32 k1=0.35 u0=0.028\n.model p pmos level=54 toxe=2.3n vth0=-0.33 k1=0.36 u0=0.0095\n" ++
-        ".param load=1f\nvdd v 0 1.2\nvin o0 0 pulse(0 1.2 0.1n 0.05n 0.05n 0.4n 1n)\n");
-    for (1..21) |stage| try text.print(arena.allocator(), "mn{0d} o{0d} o{1d} 0 0 n w=1u l=0.1u ad=1e-13 as=1e-13 pd=1.3u ps=1.3u\nmp{0d} o{0d} o{1d} v v p w=2u l=0.1u ad=2e-13 as=2e-13 pd=2.1u ps=2.1u\nc{0d} o{0d} 0 {{load*{0d}}}\n", .{ stage, stage - 1 });
-    try text.appendSlice(arena.allocator(), ".step param load list 1f 2f 3f 4f 5f\n.tran 0.01n 1n\n");
+    const text = try cardDeck(arena.allocator(), ".option evaluate=cuda\n", ".step param load list 1f 2f 3f 4f 5f\n.tran 0.01n 1n\n");
     var notes: frontend.Notes = .init(testing.allocator);
     defer notes.deinit();
-    const want = try asked.answerBy(arena.allocator(), &notes, 1, text.items);
-    const got = try asked.answerBy(arena.allocator(), &notes, 5, text.items);
+    const want = try asked.answerBy(arena.allocator(), &notes, 1, text);
+    const got = try asked.answerBy(arena.allocator(), &notes, 5, text);
     try testing.expectEqual(5, want.results.len);
     for (want.results, got.results, want.statuses, got.statuses) |one, beside, ended, status| {
         try testing.expectEqual(.complete, ended);
         try testing.expectEqual(ended, status);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(one.data), std.mem.sliceAsBytes(beside.data));
     }
+
+/// A chain of twenty inverters whose transistors have a kernel on a card, its loads by `load`, between `head` and `cards`.
+fn cardDeck(arena: Allocator, head: []const u8, cards: []const u8) ![]const u8 {
+    var text: std.ArrayList(u8) = .empty;
+    try text.print(arena, "card\n{s}.model n nmos level=54 toxe=2.2n vth0=0.32 k1=0.35 u0=0.028\n.model p pmos level=54 toxe=2.3n vth0=-0.33 k1=0.36 u0=0.0095\n" ++
+        ".param load=1f\nvdd v 0 1.2\nvin o0 0 pulse(0 1.2 0.1n 0.05n 0.05n 0.4n 1n)\n", .{head});
+    for (1..21) |stage| try text.print(arena, "mn{0d} o{0d} o{1d} 0 0 n w=1u l=0.1u ad=1e-13 as=1e-13 pd=1.3u ps=1.3u\nmp{0d} o{0d} o{1d} v v p w=2u l=0.1u ad=2e-13 as=2e-13 pd=2.1u ps=2.1u\nc{0d} o{0d} 0 {{load*{0d}}}\n", .{ stage, stage - 1 });
+    try text.appendSlice(arena, cards);
+    return text.items;
+}
+
+/// A card that no computer here has, as `tools/spice.zig` asks for one that it chose by itself.
+const Absent = struct {
+    pub fn prepare(_: Absent, session: *run.Session) void {
+        session.overrides = .{ .evaluate = .hip, .linear = .held_factor };
+        session.otherwise = .{};
+    }
+};
+
+test "a card that is not to be had is told in one line where the program chose it, and ends the run where the deck did" {
+    // Oracle: the deck without a card, bit for bit, and docs/frontend/7-analyses.md: a warning with its reason, and by name a refusal.
+    if (exec.capability(.hip).available()) return;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const text = try cardDeck(arena.allocator(), "", ".tran 0.01n 1n\n");
+    const want = try asked.answerBy(arena.allocator(), &notes, 1, text);
+    const before = notes.rows.items.len;
+    const got = try asked.answerAs(arena.allocator(), &notes, 1, text, Absent{});
+    try testing.expectEqual(before + 1, notes.rows.items.len);
+    try testing.expectEqualStrings("the graphics card did not run this (none opens): the processor did", notes.rows.items[before].text);
+    try testing.expectEqual(.complete, got.statuses[0]);
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.results[0].data), std.mem.sliceAsBytes(got.results[0].data));
+    const named = try asked.answerBy(arena.allocator(), &notes, 1, try cardDeck(arena.allocator(), ".option evaluate=hip\n", ".tran 0.01n 1n\n"));
+    try testing.expectEqual(plan.Field.evaluate, named.refusal.?.pin.field);
+    try testing.expectEqual(0, named.results[0].npoints);
 }

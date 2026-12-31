@@ -102,8 +102,8 @@ pub const Run = struct {
 /// Entries `to ..` of a plane that are the slots `from ..` in the same order, `count` of them.
 pub const Stretch = struct { from: u32, to: u32, count: u32 };
 
-/// Runs `runs[0] .. runs[1]` and stretches `bare[0] .. bare[1]` of a table; `work` is about a cycle a unit.
-pub const Chunk = struct { runs: [2]u32, bare: [2]u32, work: u32 };
+/// Runs `runs[0] .. runs[1]` and stretches `bare[0] .. bare[1]` of a table; `work` is about a cycle a unit; its groups' laid values begin at `laid`.
+pub const Chunk = struct { runs: [2]u32, bare: [2]u32, work: u32, laid: u32 };
 
 /// One plane's destinations: destination `d` is written at entry `to[d]`
 /// over what the step-size plane holds at `from[d]`. No entry is named twice.
@@ -116,6 +116,9 @@ pub const Table = struct {
     runs: []const Run,
     bare: []const Stretch,
     chunks: []const Chunk,
+    /// Laid, the slots whose step-size values the groups read, eight after eight: of a residual each product's, and of a matrix, whose runs then have
+    /// one product or none, the base of every group that has one. No word names them. Empty where the tables name them as they do cells.
+    laid: []const u32,
     /// The first chunk past each cut the table was built with.
     chunk_ends: []const u32,
     /// The pull maps and the products it was built from, which outlive it: what `Run.listed` reads.
@@ -124,7 +127,7 @@ pub const Table = struct {
     products: ?Products = null,
 
     /// The table of no entry, for an order of a residual alone.
-    pub const empty: Table = .{ .to = &.{}, .from = &.{}, .words = &.{}, .rows = &.{}, .runs = &.{}, .bare = &.{}, .chunks = &.{}, .chunk_ends = &.{0}, .first = none, .second = none };
+    pub const empty: Table = .{ .to = &.{}, .from = &.{}, .words = &.{}, .rows = &.{}, .runs = &.{}, .bare = &.{}, .chunks = &.{}, .laid = &.{}, .chunk_ends = &.{0}, .first = none, .second = none };
 
     const none: PullMap = .{ .segment_starts = &.{0}, .terms = &.{} };
 };
@@ -146,7 +149,12 @@ pub const Order = struct {
 
 /// Whether a table's destinations are grouped, or only listed: summed one at
 /// a time from the pull maps, which costs next to nothing to build and two to three times as much to pull.
-pub const Laying = enum { grouped, listed };
+pub const Laying = enum {
+    grouped,
+    listed,
+    /// Grouped, and the step-size plane's values named apart from the terms, in the order the groups read them (`Table.laid`).
+    laid,
+};
 
 /// What a plane is built from. Entry `e` stands over slot `from[e]`; the
 /// segments of its lists in `first` and `second` are `segment_of[from[e]]`,
@@ -158,6 +166,8 @@ pub const Lists = struct {
     first: PullMap,
     second: PullMap,
     products: ?Products = null,
+    /// Of a matrix that is to be laid, whether the step-size plane ever holds more than zero at each slot.
+    stepped: []const bool = &.{},
     /// A cell of the staging plane that holds zero.
     zero: u32,
 
@@ -232,6 +242,8 @@ const Maker = struct {
     runs: std.ArrayList(Run) = .empty,
     bare: std.ArrayList(Stretch) = .empty,
     chunks: std.ArrayList(Chunk) = .empty,
+    /// The slots of `Table.laid`, or null where it stays empty.
+    laid: ?std.ArrayList(u32) = null,
 
     fn deinit(maker: *Maker) void {
         inline for (.{ &maker.rows, &maker.runs, &maker.bare, &maker.chunks }) |list| list.deinit(maker.gpa);
@@ -281,7 +293,8 @@ const Maker = struct {
         var shape: [3]u32 = .{ products, 0, 0 };
         for (slots, terms) |slot, own| {
             if (lists.productCount(slot) != products or @max(own[0].len, own[1].len) >= long_from) return false;
-            shape = .{ products, @max(shape[1], @as(u32, @intCast(own[0].len))), @max(shape[2], @as(u32, @intCast(own[1].len))) };
+            const has_base = lists.stepped.len > 0 and lists.stepped[slot];
+            shape = .{ @max(shape[0], @intFromBool(has_base)), @max(shape[1], @as(u32, @intCast(own[0].len))), @max(shape[2], @as(u32, @intCast(own[1].len))) };
         }
         const word = maker.words.items.len;
         const first_row = maker.rows.items.len;
@@ -289,10 +302,14 @@ const Maker = struct {
         try maker.words.ensureUnusedCapacity(maker.memory, row_count * Row.words(.scattered));
         try maker.rows.ensureUnusedCapacity(maker.gpa, row_count);
         var row: [group]Term = undefined;
-        for (0..products) |k| for ([2][]const u32{ lists.products.?.slots, lists.products.?.columns }) |names| {
-            for (&row, slots) |*name, slot| name.* = .{ .cell = @intCast(names[lists.products.?.starts[slot] + k]) };
-            maker.addRow(row);
+        if (lists.products) |by_row| for (0..products) |k| for ([2][]const u32{ by_row.slots, by_row.columns }, 0..) |names, which| {
+            for (&row, slots) |*name, slot| name.* = .{ .cell = @intCast(names[by_row.starts[slot] + k]) };
+            if (which == 0 and maker.laid != null) try maker.lay(@bitCast(row)) else maker.addRow(row);
         };
+        if (lists.products == null and shape[0] > 0) {
+            try maker.lay(slots);
+            maker.rows.appendAssumeCapacity(.straight);
+        }
         for (0..2) |list| for (0..shape[1 + list]) |k| {
             for (&row, terms) |*name, own| name.* = if (k < own[list].len) own[list][k] else .{ .cell = @intCast(lists.zero) };
             maker.addRow(row);
@@ -314,6 +331,12 @@ const Maker = struct {
         }
         try maker.runs.append(maker.gpa, .{ .counts = shape, .first = @intCast(maker.to.items.len - group), .count = group, .word = @intCast(word), .size = size, .rows = @intCast(first_row) });
         return true;
+    }
+
+    /// Adds the step-size values at `slots` to the laid ones, and a row that names none of them.
+    fn lay(maker: *Maker, slots: [group]u32) Allocator.Error!void {
+        try maker.laid.?.appendSlice(maker.memory, &slots);
+        maker.rows.appendAssumeCapacity(.straight);
     }
 
     /// Adds a row of a group: straight where its cells are neighbours of one sign.
@@ -356,13 +379,13 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, laying: Laying, cu
     assert(cuts.len >= 1 and cuts[cuts.len - 1] == lists.from.len);
     assert(lists.first.slotCount() == lists.second.slotCount());
     const chunk_ends = try memory.alloc(u32, cuts.len);
-    var maker: Maker = .{ .memory = memory, .gpa = gpa, .lists = lists };
+    var maker: Maker = .{ .memory = memory, .gpa = gpa, .lists = lists, .laid = if (laying == .laid) .empty else null };
     defer maker.deinit();
     const product_words = if (lists.products) |by_row| 2 * by_row.slots.len else 0;
     // Every entry may have a list; a scattered row takes nine words for eight, and some are padded.
     try maker.to.ensureTotalCapacityPrecise(memory, lists.from.len);
     try maker.from.ensureTotalCapacityPrecise(memory, lists.from.len);
-    if (laying == .grouped) try maker.words.ensureTotalCapacityPrecise(memory, (product_words + lists.first.terms.len + lists.second.terms.len) / 4 * 5);
+    if (laying != .listed) try maker.words.ensureTotalCapacityPrecise(memory, (product_words + lists.first.terms.len + lists.second.terms.len) / 4 * 5);
     const scratch = try gpa.alloc(u32, places_max);
     defer gpa.free(scratch);
     const keys = try gpa.alloc(u64, places_max);
@@ -373,6 +396,7 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, laying: Laying, cu
         while (entry < cut) {
             const first_run = maker.runs.items.len;
             const first_bare = maker.bare.items.len;
+            const first_laid = if (maker.laid) |laid| laid.items.len else 0;
             var expected: u64 = 0;
             var copied: u64 = 0;
             var places: u32 = 0;
@@ -401,6 +425,7 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, laying: Laying, cu
                 .runs = .{ @intCast(first_run), @intCast(maker.runs.items.len) },
                 .bare = .{ @intCast(first_bare), @intCast(maker.bare.items.len) },
                 .work = @intCast(work + copied / group + 1),
+                .laid = @intCast(first_laid),
             });
         }
         chunk_end.* = @intCast(maker.chunks.items.len);
@@ -413,6 +438,7 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, laying: Laying, cu
         .runs = try memory.dupe(Run, maker.runs.items),
         .bare = try memory.dupe(Stretch, maker.bare.items),
         .chunks = try memory.dupe(Chunk, maker.chunks.items),
+        .laid = if (maker.laid) |laid| laid.items else &.{},
         .chunk_ends = chunk_ends,
         .first = lists.first,
         .second = lists.second,
@@ -457,7 +483,7 @@ pub fn inOrder(memory: Allocator, matrix: Table, rows: Table) Allocator.Error!Or
 
 comptime {
     assert(@sizeOf(Run) == 32);
-    assert(@sizeOf(Chunk) == 20);
+    assert(@sizeOf(Chunk) == 24);
     assert(@sizeOf(Row) == 1);
     assert(@sizeOf(Order.Ref) == 4);
     assert(@sizeOf(Term) == @sizeOf(u32));

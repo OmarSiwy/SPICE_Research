@@ -1,0 +1,13 @@
+count.py on 1.6 ns of layout_rw, eight workers, main c08d824b. Mapping 0: as it is, a column an entry; 1: a record of 16 a transistor, the rows apart; 2: block, rows and lines together; 3: eight transistors side by side; 4: as 1 in single precision.
+READS cache 512 KB mapping 0: MB words 17.7 cells 37.7 base 20.0 out 8.9 vectors 10.2 to/from 7.3
+READS cache 512 KB mapping 1: MB words 17.7 cells 36.6 base 20.0 out 8.9 vectors 10.3 to/from 7.3
+READS cache 512 KB mapping 2: MB words 17.7 cells 43.1 base 20.1 out 8.9 vectors 10.3 to/from 7.3
+READS cache 512 KB mapping 3: MB words 17.7 cells 37.4 base 20.0 out 8.9 vectors 10.2 to/from 7.3
+READS cache 512 KB mapping 4: MB words 17.7 cells 26.1 base 19.9 out 8.9 vectors 10.2 to/from 7.3
+READS cache 4096 KB mapping 0: MB words 17.7 cells 34.6 base 17.3 out 8.9 vectors 8.7 to/from 7.3
+READS cache 4096 KB mapping 1: MB words 17.7 cells 36.4 base 17.2 out 8.9 vectors 8.7 to/from 7.3
+READS cache 4096 KB mapping 2: MB words 17.7 cells 42.7 base 17.3 out 8.9 vectors 8.8 to/from 7.3
+READS cache 4096 KB mapping 3: MB words 17.7 cells 34.5 base 17.3 out 8.9 vectors 8.7 to/from 7.3
+READS cache 4096 KB mapping 4: MB words 17.7 cells 25.8 base 17.1 out 8.9 vectors 8.6 to/from 7.3
+TERMS matrix 2566955 padded 38213; rows 631956 padded 16212
+TESTS sleepers 26160872 settled by one number 15886859 still within vntol 4371761 awake 27918608; lines of eight with one awake 4334515 of 6760516

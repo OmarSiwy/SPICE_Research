@@ -103,6 +103,8 @@ pub const Features = struct {
     linear: bool = false,
     /// z: structural nonzeros of that matrix.
     jacobian_nonzeros: u64,
+    /// The entries of its longest column, which for a node is its row's too: one thread of a card walks them one after another. Counted where a card knows the circuit, else 0.
+    longest_column: u32 = 0,
     /// z_LU, nnz(L+U): structural nonzeros of the factors.
     factor_nonzeros: u64,
     /// M: samples of an ensemble.

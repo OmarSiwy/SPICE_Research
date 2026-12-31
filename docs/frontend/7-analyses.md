@@ -372,13 +372,19 @@ A long transient of many transistors can run on an NVIDIA or AMD card. `circuit-
 on the RTX 3070, 40 s to 70 s; 8 threads: about 100 s
 ```
 
-It needs to know your card: run `circuit-core calibrate` once. Without that, on a computer without a card, and for a deck that takes a second or less, the processor runs everything, as before.
+**Run `circuit-core calibrate` once, or no card is ever considered.** It takes about a minute on an idle computer, measures the processor and the card, and keeps both in `~/.local/share/circuit-core`. Until then the processor runs everything, and a run that is told to last says how to change that:
+
+```text
+between 1.2 s and 4.1 min on 4 threads; for a closer time, and for a graphics card to be considered, run 'circuit-core calibrate' once
+```
+
+Calibrate again after a change of card or processor, and where the program may use another number of cores than it was calibrated with. A computer without a card, and a deck that takes a second or less, always use the processor.
 
 - **The last digits are other ones.** The card solves twelve time steps at once and the processor one, so the two agree within `reltol` and not to the last bit. Each gives the same file every time. To compare files between computers, write `.option evaluate=cpu` in the deck, or `evaluate=cpu` after the command.
 - `.option evaluate=cuda` asks for the card whatever it costs. Where the card cannot run the deck, that is an error with its reason; where the program had picked the card itself, the processor takes over and a warning says why, for instance that the card's memory is full. A card that another program is computing on is not picked.
 - A card runs transients of BSIM4 and BSIM-CMG transistors with wires, capacitors and sources from a node to ground. Other devices beside them are evaluated by the processor each round, which costs time. It does not run a circuit with coils, controlled voltage sources, sources between two nodes, lines, switches or digital parts, nor one under `method=gear` or one that measures a crossing while it runs.
 - A deck with `.step`, `.mc` or anything else that makes several runs stays on the processor unless you ask for the card. Then up to eight runs share it, as many as its memory holds and `threads=` allows; each gives the file it gives alone.
-- On a gaming card the processor usually wins. Such cards are slow in double precision; long transients of layouts are where they come out ahead.
+- On a gaming card the processor usually wins. Such cards are slow in double precision; long transients of layouts are where they come out ahead. Where hundreds of transistors share one node that is not held by an ideal source, such as a supply behind a resistor, the processor wins by far, and the program knows it.
 - `threads=` asks for the processor too.
 
 Next: [test benches](8-test-benches.md).

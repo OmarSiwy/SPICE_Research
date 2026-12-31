@@ -92,6 +92,7 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         .unknowns = factored.unknownCount(),
         .linear = circuit.isLinear(),
         .jacobian_nonzeros = factored.slotCount(),
+        .longest_column = if (analysis.on_card) longestColumn(factored) else 0,
         .factor_nonzeros = counts.nonzeros,
         .lanes = analysis.lanes,
         .samples = analysis.samples,
@@ -140,6 +141,13 @@ pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bo
 }
 
 // ---- private ----
+
+/// The most entries of a column of `pattern`.
+fn longestColumn(pattern: Pattern) u32 {
+    var longest: u32 = 0;
+    for (pattern.column_starts[1..], pattern.column_starts[0..pattern.unknownCount()]) |end, start| longest = @max(longest, end - start);
+    return longest;
+}
 
 /// The kernel name of a device batch: its model's name, the key of its machine-file rows.
 fn kernelName(batch: core.circuit.Batch) []const u8 {
