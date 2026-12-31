@@ -299,6 +299,9 @@ test "every inner node of every model starts at the terminal it lies behind, or 
         .{ .kind = "psp103t", .card = &psp, .geometry = &squares, .starts = "-1203333" },
         .{ .kind = "psp104", .card = &psp, .geometry = &squares, .starts = "-1203333" },
         .{ .kind = "psp104t", .card = &psp, .geometry = &squares, .starts = "-1203333" },
+        // Behind them the charge at nine points of the channel, which starts at none.
+        .{ .kind = "psp103_nqs", .card = &psp, .geometry = &squares, .starts = "-1203333" },
+        .{ .kind = "psp104_nqs", .card = &psp, .geometry = &squares, .starts = "-1203333" },
         .{ .kind = "l_utsoi", .card = &.{ .{ .name = "rg", .value = 10 }, .{ .name = "rse", .value = 70 }, .{ .name = "rde", .value = 70 }, .{ .name = "rwell", .value = 50 } }, .starts = "-2031" },
         .{ .kind = "jfet", .card = &ends, .starts = "02" },
         .{ .kind = "jfet2", .card = &ends, .starts = "02---" }, // the filters of its traps and of its heat, which hold their distance from rest
