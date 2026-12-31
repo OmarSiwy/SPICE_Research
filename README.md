@@ -25,4 +25,6 @@ probe call site compiles to nothing.
 
 Licensed under Apache-2.0. The two dependencies are pinned by commit and
 content hash in `build.zig.zon`: Gompute (MIT), the GPU layer, and VerA
-(Apache-2.0), which compiles the production models in `models/`.
+(Apache-2.0), which compiles the production models in `models/`. Another
+compiler does so in its place where `core-models` beside `build.zig` is its
+program or a link to it (`docs/MODEL_COMPILER.md`).

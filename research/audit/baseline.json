@@ -2,81 +2,81 @@
  "commit": "3dbc33f5b0d0755edb4c8c3ff28918be17e23e52",
  "lines": {
   "typed.small": {
-   "instructions": 109334620,
-   "memory": 16.47265625,
-   "faults": 2174,
+   "instructions": 98927313,
+   "memory": 17.20703125,
+   "faults": 2172,
    "counts": {
-    "prints": "88871d56a102",
+    "prints": "c6d0b0a68382",
     "exit": 0
    },
-   "answers": "f94e0db41559",
-   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "15b6dda1a251",
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.monte_carlo": {
-   "instructions": 7144036218,
-   "memory": 17.02734375,
-   "faults": 2269,
+   "instructions": 4969928698,
+   "memory": 17.09765625,
+   "faults": 2297,
    "counts": {
     "prints": "a03b9322a6b2",
     "exit": 0
    },
-   "answers": "77cb99d8e08b",
-   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the runs of a deck stand on the first one's tables (KR14), a period's transforms from packed tables (P16), the same answers, by batch-114; the runs of a Monte Carlo begin at the undrawn circuit's operating point (KR15): the answers move within 3e-11 V, by batch-116; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "bf2a7c95bd84",
+   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the runs of a deck stand on the first one's tables (KR14), a period's transforms from packed tables (P16), the same answers, by batch-114; the runs of a Monte Carlo begin at the undrawn circuit's operating point (KR15): the answers move within 3e-11 V, by batch-116; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.step": {
-   "instructions": 2454566970,
-   "memory": 16.89453125,
-   "faults": 2813,
+   "instructions": 2141800092,
+   "memory": 17.046875,
+   "faults": 2804,
    "counts": {
     "prints": "f032805014b5",
     "exit": 0
    },
-   "answers": "5f2620981fb5",
-   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "019d38edaaf7",
+   "expected": "by the cleanup's first merge (c8a36f95); by the cleanup's first merge (c8a36f95); how many runs go at a time is the machine's and no longer told; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.kit": {
-   "instructions": 154666890,
-   "memory": 26.3828125,
-   "faults": 6113,
+   "instructions": 142866709,
+   "memory": 25.47265625,
+   "faults": 6112,
    "counts": {
     "prints": "27035d22f21e",
     "exit": 0
    },
-   "answers": "445fd602d9e3",
-   "expected": "a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "1ae4aa121135",
+   "expected": "a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.rare": {
-   "instructions": 1961467,
-   "memory": 17.43359375,
-   "faults": 1916,
+   "instructions": 1935362,
+   "memory": 16.84765625,
+   "faults": 1911,
    "counts": {
     "prints": "6575b68e71ef",
     "exit": 0
    },
    "answers": "a1329a04ca73",
-   "expected": "by the cleanup's first merge (c8a36f95); ten analyses take their settings from one place, 199 lines less for 0.7% on the shortest line; the clock could not tell it on a full machine (0.999, its copy 0.957), by cleanup package 3a; a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a small deck's start pays for nothing it does not use (KM9), the same answers, by batch-115; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a plan walks only the rows it needs (VK19), by batch-126"
+   "expected": "by the cleanup's first merge (c8a36f95); ten analyses take their settings from one place, 199 lines less for 0.7% on the shortest line; the clock could not tell it on a full machine (0.999, its copy 0.957), by cleanup package 3a; a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a small deck's start pays for nothing it does not use (KM9), the same answers, by batch-115; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a plan walks only the rows it needs (VK19), by batch-126; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.periodic": {
-   "instructions": 9746364,
-   "memory": 16.9765625,
-   "faults": 1930,
+   "instructions": 9712327,
+   "memory": 16.79296875,
+   "faults": 1936,
    "counts": {
     "prints": "498283fde3bd",
     "exit": 0
    },
-   "answers": "b3975ec72ea4",
-   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a small deck's start pays for nothing it does not use (KM9), the same answers, by batch-115; a shooting update from products, the march in harmonic balance (P17, P18): the answers move by 2e-10 of a column at most, or nearer to the solved equations, by batch-116; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "0490c1f02b32",
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a small deck's start pays for nothing it does not use (KM9), the same answers, by batch-115; a shooting update from products, the march in harmonic balance (P17, P18): the answers move by 2e-10 of a column at most, or nearer to the solved equations, by batch-116; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.balance": {
-   "instructions": 213458976,
-   "memory": 17.66015625,
-   "faults": 2337,
+   "instructions": 213408009,
+   "memory": 16.25390625,
+   "faults": 2338,
    "counts": {
     "prints": "8295be029fa1",
     "exit": 0
    },
-   "answers": "9bfa839b2e1c",
-   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the runs of a deck stand on the first one's tables (KR14), a period's transforms from packed tables (P16), the same answers, by batch-114; all frequencies about a period share what their solves find (P19): the answers within 2.2e-12 of the largest, by batch-117; the passes of a step cost this deck 1.1% (SC25), which takes 0.5 to 13% off fifty others, by batch-123; the check of a balance foretells its steps (P22 to P24), by batch-125"
+   "answers": "c0c0d2ed996c",
+   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the runs of a deck stand on the first one's tables (KR14), a period's transforms from packed tables (P16), the same answers, by batch-114; all frequencies about a period share what their solves find (P19): the answers within 2.2e-12 of the largest, by batch-117; the passes of a step cost this deck 1.1% (SC25), which takes 0.5 to 13% off fifty others, by batch-123; the check of a balance foretells its steps (P22 to P24), by batch-125; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.poles": {
    "instructions": 515471130,
@@ -90,15 +90,15 @@
    "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; every pole and zero is found and counted, where the 40 nearest were, so the answers are more (PZ1), by batch-127"
   },
   "typed.instants": {
-   "instructions": 3521857121,
-   "memory": 16.8515625,
-   "faults": 2004,
+   "instructions": 3406813614,
+   "memory": 16.91015625,
+   "faults": 1984,
    "counts": {
     "prints": "92bf88a28fd8",
     "exit": 0
    },
-   "answers": "35b7df3150b9",
-   "expected": "a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; half a per cent more instructions, the sum of small ones: 0.42% by dc8d92ba, 0.48% by 4ce5d068, 0.03% with version 14 of the interface; the same answers"
+   "answers": "fc4c1b206362",
+   "expected": "a supply node leaves the matrix before anybody asks for the torn solver, and the reader is of one language: 0.5% fewer, the answers are the same; by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; half a per cent more instructions, the sum of small ones: 0.42% by dc8d92ba, 0.48% by 4ce5d068, 0.03% with version 14 of the interface; the same answers; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.measured": {
    "instructions": 6500663525,
@@ -112,15 +112,15 @@
    "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a vector of a measurement carries its part and what is taken from it, so that vdb(a,b) is right (NL30), by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "typed.cards": {
-   "instructions": 505309983,
-   "memory": 17.79296875,
-   "faults": 3264,
+   "instructions": 328481164,
+   "memory": 16.93359375,
+   "faults": 3111,
    "counts": {
     "prints": "0860be17de15",
     "exit": 0
    },
    "answers": "74e35c2904e9",
-   "expected": "by the cleanup's first merge (c8a36f95); a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors"
+   "expected": "by the cleanup's first merge (c8a36f95); a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.coils": {
    "instructions": 65534665,
@@ -145,15 +145,15 @@
    "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a table that is not printed says how many values there are; the answers are the same (PZ1), by batch-127"
   },
   "typed.switches": {
-   "instructions": 3284543847,
-   "memory": 143.078125,
-   "faults": 36967,
+   "instructions": 3199837305,
+   "memory": 143.15625,
+   "faults": 36970,
    "counts": {
     "prints": "52cd62403685",
     "exit": 0
    },
    "answers": "9507460ab0f8",
-   "expected": "by the cleanup's first merge (c8a36f95); the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "expected": "by the cleanup's first merge (c8a36f95); the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.lines": {
    "instructions": 980890649,
@@ -211,15 +211,15 @@
    "expected": "by the cleanup's first merge (c8a36f95); 0.15 M instructions of 20 to 112, in reading cards: HiSIM2 stands among the models and a refused word of PSpice says where it is read, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the reader notes what a draw may reach (KR16), the same answers, by batch-120"
   },
   "typed.names": {
-   "instructions": 22943477,
-   "memory": 17.4453125,
-   "faults": 2280,
+   "instructions": 18185953,
+   "memory": 16.59375,
+   "faults": 2264,
    "counts": {
     "prints": "b679c1f57ba8",
     "exit": 0
    },
    "answers": "fa83b8bd6741",
-   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "expected": "by the cleanup's first merge (c8a36f95); the device interface without what nobody reads (clean-values): a card is prepared with less; a supply node leaves the matrix before anybody asks for the torn solver; the answers move by 5e-19 A of a current at the most (mesh-asked), by batch-111; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.found": {
    "instructions": 6305278207,
@@ -244,26 +244,26 @@
    "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a vector of a measurement carries its part and what is taken from it, so that vdb(a,b) is right (NL30), by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "typed.logic_10k_awake.tran": {
-   "instructions": 4263805003,
-   "memory": 42.06640625,
-   "faults": 11070,
+   "instructions": 4083102447,
+   "memory": 41.2734375,
+   "faults": 11073,
    "counts": {
     "prints": "33300b66dc69",
     "exit": 0
    },
-   "answers": "e4c1b3520c43",
-   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "answers": "fe4dfff2c975",
+   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.logic_1k.tran": {
-   "instructions": 1485896618,
-   "memory": 19.421875,
-   "faults": 4814,
+   "instructions": 1453135806,
+   "memory": 18.58984375,
+   "faults": 4790,
    "counts": {
     "prints": "73b638b68949",
     "exit": 0
    },
-   "answers": "fb91b3549a90",
-   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "34d4a641e490",
+   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.grid_1m.op": {
    "instructions": 63257014230,
@@ -277,57 +277,59 @@
    "expected": "no forecast is told before an operating point (KR12); the answers are the same, the counts are of one line less printed, by batch-111; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a table that is not printed says how many values there are; the answers are the same (PZ1), by batch-127"
   },
   "typed.opamp_two_stage.op": {
-   "instructions": 1061938,
-   "memory": 16.91015625,
-   "faults": 1948,
+   "instructions": 1103279,
+   "memory": 16.671875,
+   "faults": 1928,
    "counts": {
     "prints": "55cc9dda8df9",
     "exit": 0
    },
-   "answers": "3975f6faa652",
-   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a small deck's start pays for nothing it does not use (KM9), the same answers, by batch-115; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a plan walks only the rows it needs (VK19), by batch-126"
+   "answers": "ea512036f62d",
+   "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a small deck's start pays for nothing it does not use (KM9), the same answers, by batch-115; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a plan walks only the rows it needs (VK19), by batch-126; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "typed.filter_bank_1k.noise": {
-   "instructions": 268201791,
-   "memory": 36.8515625,
-   "faults": 9138,
+   "instructions": 270671473,
+   "memory": 35.2734375,
+   "faults": 9120,
    "counts": {
     "prints": "ddc49fd74468",
     "exit": 0
    },
-   "answers": "c4ed7440c089",
-   "expected": "by the cleanup's first merge (c8a36f95); a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a noise is named by its nodes, and its name kept from the column before; the same answers"
+   "answers": "7483fe8dc85a",
+   "expected": "by the cleanup's first merge (c8a36f95); a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a noise is named by its nodes, and its name kept from the column before; the same answers; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "typed.sense_amp_column.tran": {
-   "instructions": 3990709209,
-   "memory": 65.35546875,
-   "faults": 17292,
+   "instructions": 3911510005,
+   "memory": 66.12109375,
+   "faults": 17306,
    "counts": {
     "prints": "11eef720422b",
     "exit": 0
    },
-   "answers": "3db4276d3610",
-   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "7125765fe857",
+   "expected": "a pack that rests is replayed whole (rested): 0.80, 0.94 and 0.90 of the user cycles on one core of a full machine, the copies 1.046, 0.999 and 1.005; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "digital_pll, 4 workers": {
    "instructions": null,
-   "memory": 36.9765625,
+   "memory": 35.48046875,
+   "faults": 10100,
    "counts": {
     "unknowns": "4163,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "495",
     "steps": "accepted 168 rejected 0 iterations 495 factors 495 rounds 495 moves 0",
-    "krylov": "solves=495 iterations=4334 fallbacks=0 refused=0 pairs=668543638 held_factors=7 own_factors=0 chosen_exact=0",
+    "krylov": "solves=495 iterations=4329 fallbacks=0 refused=0 pairs=667883743 held_factors=7 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 4343 bsim4va_bench",
     "exit": 0
    },
-   "answers": "b2f7cf65969c"
+   "answers": "46c950586799",
+   "expected": "the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_10k, 4 workers": {
    "instructions": null,
-   "memory": 46.80859375,
-   "faults": 12760,
+   "memory": 44.15625,
+   "faults": 12605,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -338,30 +340,30 @@
     "evaluation": "bsim4va kernel 10444 bsim4va_bench",
     "exit": 0
    },
-   "answers": "bcd650227f1f",
-   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "answers": "dff7e637205b",
+   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_1k, 4 workers": {
    "instructions": null,
-   "memory": 17.80859375,
-   "faults": 3478,
+   "memory": 16.78515625,
+   "faults": 3481,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "1180",
     "steps": "accepted 422 rejected 0 iterations 1180 factors 1180 rounds 1180 moves 0",
-    "krylov": "solves=1180 iterations=7343 fallbacks=0 refused=0 pairs=124387249 held_factors=13 own_factors=0 chosen_exact=0",
+    "krylov": "solves=1180 iterations=7344 fallbacks=0 refused=0 pairs=124404154 held_factors=13 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "85c892cf4b13",
-   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "answers": "f26520ed1aaa",
+   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "tran_chain_10k, 4 workers": {
    "instructions": null,
-   "memory": 25.18359375,
-   "faults": 7190,
+   "memory": 23.66796875,
+   "faults": 7046,
    "counts": {
     "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -371,27 +373,30 @@
     "evaluation": "bsim4va kernel 10000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "099f521a792c",
-   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "answers": "8d600a0f0138",
+   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "mesh_600, 4 workers": {
    "instructions": null,
-   "memory": 19.2890625,
+   "memory": 17.41015625,
+   "faults": 5441,
    "counts": {
     "unknowns": "2200,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "269",
     "steps": "accepted 119 rejected 0 iterations 269 factors 269 rounds 269 moves 0",
-    "krylov": "solves=269 iterations=1446 fallbacks=0 refused=0 pairs=121370806 held_factors=6 own_factors=0 chosen_exact=0",
+    "krylov": "solves=269 iterations=1443 fallbacks=0 refused=0 pairs=121118210 held_factors=6 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 648 bsim4va_bench",
     "exit": 0
    },
-   "answers": "d5cd22f8fe44"
+   "answers": "61a99a284884",
+   "expected": "the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "dc_sweep_1024.dc, 4 workers": {
    "instructions": null,
-   "memory": 17.35546875,
+   "memory": 16.85546875,
+   "faults": 2607,
    "counts": {
     "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -401,12 +406,13 @@
     "evaluation": "bsim4va kernel 100 bsim4va_bench",
     "exit": 0
    },
-   "answers": "36abf47ab4fb"
+   "answers": "c7144d3d20b3",
+   "expected": "the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_10k, 16 workers": {
    "instructions": null,
-   "memory": 49.796875,
-   "faults": 14104,
+   "memory": 49.15234375,
+   "faults": 14014,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -417,13 +423,13 @@
     "evaluation": "bsim4va kernel 10444 bsim4va_bench",
     "exit": 0
    },
-   "answers": "bcd650227f1f",
-   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "answers": "dff7e637205b",
+   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_1k_flipflop.tran": {
-   "instructions": 1366897352,
-   "memory": 17.44140625,
-   "faults": 3125,
+   "instructions": 1334106601,
+   "memory": 16.80859375,
+   "faults": 3117,
    "counts": {
     "unknowns": "542,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -434,12 +440,13 @@
     "evaluation": "toggle hand_written 1 toggle, bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "bc2b1fb71e3c",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "abab2e091148",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_1k, window": {
    "instructions": null,
-   "memory": 30.38671875,
+   "memory": 29.66015625,
+   "faults": 8177,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -449,11 +456,13 @@
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "77084b5cd877"
+   "answers": "7595b54fa317",
+   "expected": "the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "ring_1k, window": {
    "instructions": null,
-   "memory": 20.02734375,
+   "memory": 18.65625,
+   "faults": 5443,
    "counts": {
     "unknowns": "490,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -463,12 +472,13 @@
     "evaluation": "bsim4va kernel 972 bsim4va_bench",
     "exit": 0
    },
-   "answers": "cd698f6ae38e"
+   "answers": "45a79261f5bd",
+   "expected": "the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_1k, window on one": {
-   "instructions": 5020936956,
-   "memory": 27.96875,
-   "faults": 7823,
+   "instructions": 4804044580,
+   "memory": 28.41015625,
+   "faults": 7822,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -478,12 +488,13 @@
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "77084b5cd877",
-   "expected": "the loops of a direction behind a held factor in lanes (HF18), by batch-125"
+   "answers": "7595b54fa317",
+   "expected": "the loops of a direction behind a held factor in lanes (HF18), by batch-125; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "ring_1k, window on one": {
-   "instructions": 1267289784,
-   "memory": 19.40234375,
+   "instructions": 1199803083,
+   "memory": 18.53515625,
+   "faults": 5214,
    "counts": {
     "unknowns": "490,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -493,12 +504,13 @@
     "evaluation": "bsim4va kernel 972 bsim4va_bench",
     "exit": 0
    },
-   "answers": "cd698f6ae38e"
+   "answers": "45a79261f5bd",
+   "expected": "the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "mesh_600, torn": {
-   "instructions": 1697389405,
-   "memory": 17.640625,
-   "faults": 3961,
+   "instructions": 1689492246,
+   "memory": 17.0546875,
+   "faults": 3953,
    "counts": {
     "unknowns": "2200,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -509,12 +521,13 @@
     "evaluation": "bsim4va kernel 648 bsim4va_bench",
     "exit": 0
    },
-   "answers": "9f708cea2561",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114"
+   "answers": "6135d2dc3694",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "mesh_100, dense": {
-   "instructions": 45931420284,
-   "memory": 17.53515625,
+   "instructions": 45928625971,
+   "memory": 15.8671875,
+   "faults": 2616,
    "counts": {
     "unknowns": "420,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -524,11 +537,13 @@
     "evaluation": "bsim4va kernel 128 bsim4va_bench",
     "exit": 0
    },
-   "answers": "7464f38ba82e"
+   "answers": "e5ff3f5aa239",
+   "expected": "the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "dc_sweep_1024.dc, cold": {
-   "instructions": 233740482,
-   "memory": 36.58984375,
+   "instructions": 204980862,
+   "memory": 35.58984375,
+   "faults": 9627,
    "counts": {
     "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -538,12 +553,13 @@
     "evaluation": "bsim4va kernel 100 bsim4va_bench",
     "exit": 0
    },
-   "answers": "0719d4ad5158"
+   "answers": "805dbecee69c",
+   "expected": "the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "op_chain_1k.op, waves": {
-   "instructions": 12525695,
-   "memory": 17.2734375,
-   "faults": 2141,
+   "instructions": 12039209,
+   "memory": 17.0,
+   "faults": 2139,
    "counts": {
     "unknowns": "504,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -553,12 +569,12 @@
     "evaluation": "bsim4va kernel 1000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "27fe0d8ff871",
-   "expected": "by the cleanup's first merge (c8a36f95); a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the graph of the start asked without the named nodes (ST16), by batch-130"
+   "answers": "81ba85ae8d29",
+   "expected": "by the cleanup's first merge (c8a36f95); a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the graph of the start asked without the named nodes (ST16), by batch-130; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_1k, torn": {
-   "instructions": 1975563497,
-   "memory": 17.5390625,
+   "instructions": 1942493816,
+   "memory": 16.5,
    "faults": 2853,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
@@ -570,13 +586,13 @@
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "459984a0d30f",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "4af88fd07991",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "ecl_chain_1k.tran": {
-   "instructions": 6099949485,
-   "memory": 17.5546875,
-   "faults": 3688,
+   "instructions": 5902119090,
+   "memory": 16.60546875,
+   "faults": 3696,
    "counts": {
     "unknowns": "4348,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -586,30 +602,30 @@
     "evaluation": "gummel_poon kernel 1002 gummel_poon_npn_plain",
     "exit": 0
    },
-   "answers": "d0e83b53d2be",
-   "expected": "the closing over inner nodes is cut over all batches together, no search a batch (UC1's rule): 1% on bipolars in one batch, a quarter to a fifth of SkyWater's unlike transistors; the same answers, by batch-120; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "407e04653001",
+   "expected": "the closing over inner nodes is cut over all batches together, no search a batch (UC1's rule): 1% on bipolars in one batch, a quarter to a fifth of SkyWater's unlike transistors; the same answers, by batch-120; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_10k_mos1.tran": {
-   "instructions": 16733327856,
-   "memory": 67.66015625,
-   "faults": 18100,
+   "instructions": 15932768258,
+   "memory": 66.97265625,
+   "faults": 18097,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "558",
     "steps": "accepted 114 rejected 4 iterations 558 factors 558 rounds 558 moves 0",
-    "krylov": "solves=558 iterations=5876 fallbacks=0 refused=0 pairs=970970356 held_factors=8 own_factors=54 chosen_exact=0",
+    "krylov": "solves=558 iterations=5885 fallbacks=0 refused=0 pairs=972480325 held_factors=8 own_factors=54 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "mos1 kernel 10444 mos1_oxide",
     "exit": 0
    },
-   "answers": "5a712a720c6c",
-   "expected": "the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it"
+   "answers": "b105c7e81722",
+   "expected": "the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "jge.tran": {
-   "instructions": 8326153117,
-   "memory": 17.51171875,
-   "faults": 3244,
+   "instructions": 8169517826,
+   "memory": 17.23828125,
+   "faults": 3266,
    "counts": {
     "unknowns": "243,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -619,46 +635,46 @@
     "evaluation": "mos3 kernel 348 mos3_bare",
     "exit": 0
    },
-   "answers": "7192048e8e8f",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "f5f2a95a3a50",
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "charge_pump.tran": {
-   "instructions": 1373858441,
-   "memory": 16.79296875,
-   "faults": 2496,
+   "instructions": 1408081533,
+   "memory": 16.65234375,
+   "faults": 2499,
    "counts": {
     "unknowns": "28,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "65535",
-    "steps": "accepted 30817 rejected 1745 iterations 84867 factors 84867 rounds 84867 moves 0",
+    "steps": "accepted 30813 rejected 1745 iterations 84853 factors 84853 rounds 84853 moves 0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "diode kernel 11 diode_plain",
     "exit": 0
    },
-   "answers": "0e58d66de0fb",
-   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "18f88cd1a525",
+   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "digital_pll": {
-   "instructions": 4646271769,
-   "memory": 34.26171875,
-   "faults": 9264,
+   "instructions": 4573541828,
+   "memory": 32.71484375,
+   "faults": 9271,
    "counts": {
     "unknowns": "4163,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "495",
     "steps": "accepted 168 rejected 0 iterations 495 factors 495 rounds 495 moves 0",
-    "krylov": "solves=495 iterations=4334 fallbacks=0 refused=0 pairs=668543638 held_factors=7 own_factors=0 chosen_exact=0",
+    "krylov": "solves=495 iterations=4329 fallbacks=0 refused=0 pairs=667883743 held_factors=7 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 4343 bsim4va_bench",
     "exit": 0
    },
-   "answers": "b2f7cf65969c",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "46c950586799",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "sram_10k.tran": {
-   "instructions": 3996532358,
-   "memory": 30.84765625,
-   "faults": 8774,
+   "instructions": 3859651227,
+   "memory": 30.60546875,
+   "faults": 8776,
    "counts": {
     "unknowns": "3454,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -669,30 +685,30 @@
     "evaluation": "bsim4va kernel 10216 bsim4va_bench",
     "exit": 0
    },
-   "answers": "7f89ece12e2f",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "86e0e4e576c6",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_1k.tran": {
-   "instructions": 1368067294,
-   "memory": 16.94921875,
-   "faults": 3114,
+   "instructions": 1335246569,
+   "memory": 17.11328125,
+   "faults": 3109,
    "counts": {
     "unknowns": "541,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "1180",
     "steps": "accepted 422 rejected 0 iterations 1180 factors 1180 rounds 1180 moves 0",
-    "krylov": "solves=1180 iterations=7344 fallbacks=0 refused=0 pairs=124404154 held_factors=13 own_factors=0 chosen_exact=0",
+    "krylov": "solves=1180 iterations=7343 fallbacks=0 refused=0 pairs=124387249 held_factors=13 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "5a3a97750d54",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "1392f6437bb0",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_10k.tran": {
-   "instructions": 2739528802,
-   "memory": 42.1640625,
-   "faults": 11651,
+   "instructions": 2704077271,
+   "memory": 42.1796875,
+   "faults": 11650,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -703,13 +719,13 @@
     "evaluation": "bsim4va kernel 10444 bsim4va_bench",
     "exit": 0
    },
-   "answers": "022579bafc6e",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "60de9f052b3b",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "tran_chain_10k.tran": {
-   "instructions": 2072363589,
-   "memory": 23.5390625,
-   "faults": 6734,
+   "instructions": 2065392675,
+   "memory": 22.8046875,
+   "faults": 6736,
    "counts": {
     "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -719,13 +735,13 @@
     "evaluation": "bsim4va kernel 10000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "03b488ebaa8b",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "c33a5c46b607",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "tran_chain_10k, rail": {
-   "instructions": 3816668736,
-   "memory": 26.10546875,
-   "faults": 7259,
+   "instructions": 3752576987,
+   "memory": 24.9140625,
+   "faults": 7255,
    "counts": {
     "unknowns": "5005,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -735,13 +751,13 @@
     "evaluation": "bsim4va kernel 10000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "71eeeea1a589",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "043970592a4a",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "dc_sweep_1024.dc": {
-   "instructions": 240372205,
-   "memory": 17.3125,
-   "faults": 2313,
+   "instructions": 213757238,
+   "memory": 16.40625,
+   "faults": 2301,
    "counts": {
     "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -751,24 +767,24 @@
     "evaluation": "bsim4va kernel 100 bsim4va_bench",
     "exit": 0
    },
-   "answers": "36abf47ab4fb",
-   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "c7144d3d20b3",
+   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "schmitfast.dc": {
-   "instructions": 98812575,
-   "memory": 17.43359375,
-   "faults": 2150,
+   "instructions": 111233011,
+   "memory": 16.4296875,
+   "faults": 2163,
    "counts": {
     "unknowns": "19,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
-    "iterations": "4217",
+    "iterations": "4225",
     "steps": "accepted 0 rejected 0 iterations 0 factors 0 rounds 0 moves 0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "mos2 kernel 6 mos2_series",
     "exit": 0
    },
-   "answers": "1185723d2026",
-   "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "9d496d30b92d",
+   "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "ladder_20.tran": {
    "instructions": 2106471,
@@ -802,8 +818,8 @@
    "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117"
   },
   "dc_sweep_64.dc": {
-   "instructions": 22977047,
-   "memory": 16.42578125,
+   "instructions": 20598415,
+   "memory": 17.12109375,
    "faults": 1982,
    "counts": {
     "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
@@ -814,8 +830,8 @@
     "evaluation": "bsim4va kernel 100 bsim4va_bench",
     "exit": 0
    },
-   "answers": "9f1ea5421192",
-   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "ef49811bd1b0",
+   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "rlc.tran": {
    "instructions": 1348699,
@@ -834,9 +850,9 @@
    "expected": "by the cleanup's first merge (c8a36f95); the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "op_mesh_1k_shuffled.op": {
-   "instructions": 141807239,
-   "memory": 16.26953125,
-   "faults": 3738,
+   "instructions": 140408501,
+   "memory": 17.30078125,
+   "faults": 3752,
    "counts": {
     "unknowns": "3940,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -847,13 +863,13 @@
     "evaluation": "bsim4va kernel 1152 bsim4va_bench",
     "exit": 0
    },
-   "answers": "581842615e92",
-   "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "9f82234d2110",
+   "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "opamp_two_stage.op": {
-   "instructions": 1252290,
-   "memory": 16.8046875,
-   "faults": 1958,
+   "instructions": 1287268,
+   "memory": 17.32421875,
+   "faults": 1956,
    "counts": {
     "unknowns": "10,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -863,13 +879,13 @@
     "evaluation": "bsim4va kernel 8 bsim4va_bench",
     "exit": 0
    },
-   "answers": "ccc275c48024",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "761468bfa9ed",
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "ac_cs_1001.ac": {
-   "instructions": 3633439,
-   "memory": 16.3984375,
-   "faults": 1991,
+   "instructions": 3637968,
+   "memory": 17.015625,
+   "faults": 1982,
    "counts": {
     "unknowns": "5,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -879,13 +895,13 @@
     "evaluation": "bsim4va kernel 1 bsim4va_bench",
     "exit": 0
    },
-   "answers": "c9196f054e75",
-   "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
+   "answers": "a77258743ede",
+   "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "op_chain_100.op": {
-   "instructions": 1811521,
-   "memory": 17.3046875,
-   "faults": 1954,
+   "instructions": 1774130,
+   "memory": 17.05078125,
+   "faults": 1947,
    "counts": {
     "unknowns": "54,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -895,13 +911,13 @@
     "evaluation": "bsim4va kernel 100 bsim4va_bench",
     "exit": 0
    },
-   "answers": "e7922f9109f0",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "2a0a55b8e51d",
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "jfet_preamp.op": {
-   "instructions": 694567,
-   "memory": 16.87109375,
-   "faults": 1884,
+   "instructions": 659771,
+   "memory": 16.796875,
+   "faults": 1889,
    "counts": {
     "unknowns": "16,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -912,12 +928,12 @@
     "exit": 0
    },
    "answers": "eb245f9a389e",
-   "expected": "by the cleanup's first merge (c8a36f95); the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "expected": "by the cleanup's first merge (c8a36f95); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "ldo_load_step.op": {
-   "instructions": 969469,
-   "memory": 17.50390625,
-   "faults": 1896,
+   "instructions": 984140,
+   "memory": 16.87890625,
+   "faults": 1899,
    "counts": {
     "unknowns": "13,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -927,30 +943,30 @@
     "evaluation": "vccs vera 1 vccs, mos1 kernel 7 mos1_oxide",
     "exit": 0
    },
-   "answers": "ffc6ab884440",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "d0072aed7c43",
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "mesh_100.tran": {
-   "instructions": 166939313,
-   "memory": 17.01171875,
-   "faults": 2499,
+   "instructions": 163098031,
+   "memory": 17.08984375,
+   "faults": 2500,
    "counts": {
     "unknowns": "420,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "266",
     "steps": "accepted 119 rejected 0 iterations 266 factors 266 rounds 266 moves 0",
-    "krylov": "solves=266 iterations=1314 fallbacks=0 refused=0 pairs=19356926 held_factors=7 own_factors=0 chosen_exact=0",
+    "krylov": "solves=266 iterations=1315 fallbacks=0 refused=0 pairs=19371608 held_factors=7 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 128 bsim4va_bench",
     "exit": 0
    },
-   "answers": "ee602386e13e",
-   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the loops of a direction behind a held factor in lanes (HF18), by batch-125"
+   "answers": "775039bb03bc",
+   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "sampler_100_t50.tran": {
-   "instructions": 73621367,
-   "memory": 17.6328125,
-   "faults": 2094,
+   "instructions": 69448577,
+   "memory": 17.37890625,
+   "faults": 2093,
    "counts": {
     "unknowns": "66,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -960,13 +976,13 @@
     "evaluation": "bsim4va kernel 104 bsim4va_bench",
     "exit": 0
    },
-   "answers": "9747b7dcda5b",
-   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "c106fc74c6b6",
+   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "gilbert_mixer.noise": {
-   "instructions": 1723089,
-   "memory": 16.64453125,
-   "faults": 1988,
+   "instructions": 1685113,
+   "memory": 16.828125,
+   "faults": 1985,
    "counts": {
     "unknowns": "37,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -976,13 +992,13 @@
     "evaluation": "lrs hand_written 2 lrs, gummel_poon kernel 6 gummel_poon_npn_plain",
     "exit": 0
    },
-   "answers": "4c188257a868",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
+   "answers": "eca36454f23b",
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "opamp_two_stage.noise": {
-   "instructions": 1724568,
-   "memory": 16.87890625,
-   "faults": 1998,
+   "instructions": 1759059,
+   "memory": 16.62109375,
+   "faults": 2000,
    "counts": {
     "unknowns": "10,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -992,30 +1008,30 @@
     "evaluation": "bsim4va kernel 8 bsim4va_bench",
     "exit": 0
    },
-   "answers": "e15799e38824",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "1d9d15da2e2e",
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "mesh_16.tran": {
-   "instructions": 37959910,
-   "memory": 17.6328125,
-   "faults": 2047,
+   "instructions": 36947498,
+   "memory": 16.3359375,
+   "faults": 2049,
    "counts": {
     "unknowns": "76,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "279",
     "steps": "accepted 119 rejected 0 iterations 279 factors 279 rounds 279 moves 0",
-    "krylov": "solves=279 iterations=1255 fallbacks=0 refused=0 pairs=2787802 held_factors=6 own_factors=0 chosen_exact=0",
+    "krylov": "solves=279 iterations=1256 fallbacks=0 refused=0 pairs=2790020 held_factors=6 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 32 bsim4va_bench",
     "exit": 0
    },
-   "answers": "c5e0a25d9df2",
-   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the loops of a direction behind a held factor in lanes (HF18), by batch-125"
+   "answers": "69a9a8a3b972",
+   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "op_mesh_1k.op": {
-   "instructions": 121951418,
-   "memory": 17.7890625,
-   "faults": 3744,
+   "instructions": 121019154,
+   "memory": 17.1015625,
+   "faults": 3747,
    "counts": {
     "unknowns": "3940,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1026,8 +1042,8 @@
     "evaluation": "bsim4va kernel 1152 bsim4va_bench",
     "exit": 0
    },
-   "answers": "020fa03be137",
-   "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114"
+   "answers": "81b5a0aabfe0",
+   "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "rc.tran": {
    "instructions": 1156689,
@@ -1045,9 +1061,9 @@
    "expected": "by the cleanup's first merge (c8a36f95); the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "lna_sige.op": {
-   "instructions": 1477200,
-   "memory": 16.41796875,
-   "faults": 1903,
+   "instructions": 1188463,
+   "memory": 17.40625,
+   "faults": 1909,
    "counts": {
     "unknowns": "36,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1057,13 +1073,13 @@
     "evaluation": "lrs hand_written 3 lrs, vbic13_4t vera 2 vbic13_4t",
     "exit": 0
    },
-   "answers": "e39f6e583b72",
-   "expected": "by the cleanup's first merge (c8a36f95); a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "c588925754c3",
+   "expected": "by the cleanup's first merge (c8a36f95); a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "ldo_load_step.ac": {
-   "instructions": 2791054,
-   "memory": 16.55859375,
-   "faults": 1990,
+   "instructions": 2779162,
+   "memory": 16.90625,
+   "faults": 1987,
    "counts": {
     "unknowns": "13,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -1073,13 +1089,13 @@
     "evaluation": "vccs vera 1 vccs, mos1 kernel 7 mos1_oxide",
     "exit": 0
    },
-   "answers": "0ad65b27c91d",
-   "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119"
+   "answers": "9a226aa44358",
+   "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "mcnc_rca.tran": {
-   "instructions": 16837166,
-   "memory": 17.37109375,
-   "faults": 1925,
+   "instructions": 16950852,
+   "memory": 17.25390625,
+   "faults": 1933,
    "counts": {
     "unknowns": "32,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1089,13 +1105,13 @@
     "evaluation": "gummel_poon kernel 11 gummel_poon_npn_base",
     "exit": 0
    },
-   "answers": "d46ebb81be99",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the closing over inner nodes is cut over all batches together, no search a batch (UC1's rule): 1% on bipolars in one batch, a quarter to a fifth of SkyWater's unlike transistors; the same answers, by batch-120; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "312ce99a012d",
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the closing over inner nodes is cut over all batches together, no search a batch (UC1's rule): 1% on bipolars in one batch, a quarter to a fifth of SkyWater's unlike transistors; the same answers, by batch-120; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "gm17.tran": {
-   "instructions": 33147602,
-   "memory": 17.08203125,
-   "faults": 2027,
+   "instructions": 31872322,
+   "memory": 17.1328125,
+   "faults": 2029,
    "counts": {
     "unknowns": "148,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1105,13 +1121,13 @@
     "evaluation": "mos3 kernel 56 mos3_plain",
     "exit": 0
    },
-   "answers": "3326c6441d41",
-   "expected": "by the cleanup's first merge (c8a36f95); the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "c8c03df237da",
+   "expected": "by the cleanup's first merge (c8a36f95); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "grid_ac_1k.ac": {
-   "instructions": 203016607,
-   "memory": 17.453125,
-   "faults": 4641,
+   "instructions": 201968413,
+   "memory": 17.4375,
+   "faults": 4362,
    "counts": {
     "unknowns": "1060,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -1121,13 +1137,13 @@
     "evaluation": "lrs hand_written 16 lrs, bsim4va kernel 512 bsim4va_bench",
     "exit": 0
    },
-   "answers": "0b3b40797abf",
-   "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114"
+   "answers": "c9c90e578d73",
+   "expected": "off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "tran_post_200_shuffled.tran": {
-   "instructions": 276514914,
-   "memory": 17.6484375,
-   "faults": 2475,
+   "instructions": 266568073,
+   "memory": 16.75,
+   "faults": 2477,
    "counts": {
     "unknowns": "1094,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1137,12 +1153,13 @@
     "evaluation": "bsim4va kernel 200 bsim4va_bench",
     "exit": 0
    },
-   "answers": "a3581cf43be6",
-   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "41938d1118ae",
+   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "sense_amp_column.op": {
-   "instructions": 315264047,
+   "instructions": 292760856,
    "memory": 17.2421875,
+   "faults": 4611,
    "counts": {
     "unknowns": "4782,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1152,13 +1169,13 @@
     "evaluation": "bsim4va kernel 12360 bsim4va_bench",
     "exit": 0
    },
-   "answers": "e59f063cb701",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "answers": "cc1a17d01d37",
+   "expected": "by the cleanup's first merge (c8a36f95); the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "jfet_preamp.noise": {
-   "instructions": 1084001,
-   "memory": 16.80859375,
-   "faults": 1918,
+   "instructions": 1045845,
+   "memory": 16.66015625,
+   "faults": 1921,
    "counts": {
     "unknowns": "16,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -1169,12 +1186,12 @@
     "exit": 0
    },
    "answers": "60d8410f7387",
-   "expected": "by the cleanup's first merge (c8a36f95); the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "expected": "by the cleanup's first merge (c8a36f95); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "ldo_load_step.noise": {
-   "instructions": 1473649,
-   "memory": 17.30078125,
-   "faults": 1937,
+   "instructions": 1473459,
+   "memory": 17.08203125,
+   "faults": 1939,
    "counts": {
     "unknowns": "13,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -1184,13 +1201,13 @@
     "evaluation": "vccs vera 1 vccs, mos1 kernel 7 mos1_oxide",
     "exit": 0
    },
-   "answers": "ca2e406013af",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "97bab9f44b18",
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "jfet_preamp.ac": {
-   "instructions": 1905153,
-   "memory": 17.20703125,
-   "faults": 1949,
+   "instructions": 1858183,
+   "memory": 16.296875,
+   "faults": 1959,
    "counts": {
     "unknowns": "16,       whole                        exact      an analysis of the session reads the whole matrix",
     "status": "complete",
@@ -1201,12 +1218,12 @@
     "exit": 0
    },
    "answers": "9d6c9dc754c3",
-   "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117"
+   "expected": "by the cleanup's first merge (c8a36f95); a stretch of frequencies asks for no memory of its own (SS16), the same answers, by batch-117; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "one_transistor.tran": {
-   "instructions": 3096929,
-   "memory": 17.109375,
-   "faults": 1923,
+   "instructions": 3181756,
+   "memory": 17.28125,
+   "faults": 1922,
    "counts": {
     "unknowns": "6,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1216,13 +1233,13 @@
     "evaluation": "bsim4va kernel 1 bsim4va_bench",
     "exit": 0
    },
-   "answers": "1c72d389ebdd",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "23cacb2d57b5",
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "adder_monte_carlo.op": {
-   "instructions": 4463613,
-   "memory": 17.109375,
-   "faults": 2022,
+   "instructions": 4382557,
+   "memory": 17.03125,
+   "faults": 2024,
    "counts": {
     "unknowns": "116,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1232,13 +1249,13 @@
     "evaluation": "bsim4va kernel 224 bsim4va_bench",
     "exit": 0
    },
-   "answers": "6aedd78867c5",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "454a287936e7",
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "bandgap.dc": {
-   "instructions": 10235272,
-   "memory": 17.1875,
-   "faults": 1937,
+   "instructions": 9857400,
+   "memory": 16.8828125,
+   "faults": 1933,
    "counts": {
     "unknowns": "13,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1248,13 +1265,13 @@
     "evaluation": "mos1 kernel 3 mos1_oxide, gummel_poon kernel 2 gummel_poon_npn_plain",
     "exit": 0
    },
-   "answers": "c8fafff32d76",
-   "expected": "by the cleanup's first merge (c8a36f95); the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "065816637ef6",
+   "expected": "by the cleanup's first merge (c8a36f95); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "snap.tran": {
-   "instructions": 13805056,
-   "memory": 17.4296875,
-   "faults": 1953,
+   "instructions": 14213269,
+   "memory": 17.18359375,
+   "faults": 1952,
    "counts": {
     "unknowns": "10,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1264,30 +1281,30 @@
     "evaluation": "bsim4va kernel 12 bsim4va_bench",
     "exit": 0
    },
-   "answers": "6ef08574c971",
-   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "2bb95b9d6248",
+   "expected": "by the cleanup's first merge (c8a36f95); transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "mesh_16_stiff.tran": {
-   "instructions": 37686403,
-   "memory": 17.5859375,
-   "faults": 2057,
+   "instructions": 36655248,
+   "memory": 16.4609375,
+   "faults": 2049,
    "counts": {
     "unknowns": "76,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "278",
     "steps": "accepted 119 rejected 0 iterations 278 factors 278 rounds 278 moves 0",
-    "krylov": "solves=278 iterations=1232 fallbacks=0 refused=0 pairs=2735548 held_factors=6 own_factors=0 chosen_exact=0",
+    "krylov": "solves=278 iterations=1231 fallbacks=0 refused=0 pairs=2733314 held_factors=6 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 32 bsim4va_bench",
     "exit": 0
    },
-   "answers": "667a46a1fdec",
-   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the loops of a direction behind a held factor in lanes (HF18), by batch-125"
+   "answers": "a3d9c149d632",
+   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_100_t50.tran": {
-   "instructions": 169789052,
-   "memory": 17.44140625,
-   "faults": 2162,
+   "instructions": 162298074,
+   "memory": 17.15234375,
+   "faults": 2161,
    "counts": {
     "unknowns": "67,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1297,13 +1314,13 @@
     "evaluation": "bsim4va kernel 98 bsim4va_bench",
     "exit": 0
    },
-   "answers": "276dbe19f564",
-   "expected": "transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "4b124b2a8b6b",
+   "expected": "transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "tran_post_200.tran": {
-   "instructions": 269024846,
-   "memory": 17.58203125,
-   "faults": 2474,
+   "instructions": 259254395,
+   "memory": 16.765625,
+   "faults": 2470,
    "counts": {
     "unknowns": "1094,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1313,13 +1330,13 @@
     "evaluation": "bsim4va kernel 200 bsim4va_bench",
     "exit": 0
    },
-   "answers": "477dc2e870d2",
-   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "aab66c487a23",
+   "expected": "the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_1k_ammeter.tran": {
-   "instructions": 1393885991,
-   "memory": 16.953125,
-   "faults": 3136,
+   "instructions": 1361099676,
+   "memory": 16.6171875,
+   "faults": 3130,
    "counts": {
     "unknowns": "543,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1330,13 +1347,13 @@
     "evaluation": "bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "56ee19c6ed6f",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "7fcfdaa42743",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_1k_resistive.tran": {
-   "instructions": 2576542067,
-   "memory": 17.51953125,
-   "faults": 3822,
+   "instructions": 2456314139,
+   "memory": 17.4140625,
+   "faults": 3742,
    "counts": {
     "unknowns": "2633,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1347,30 +1364,30 @@
     "evaluation": "bsim4va kernel 1046 bsim4va_ends_flags",
     "exit": 0
    },
-   "answers": "f622066d6dda",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "9d13d8830f4b",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "mesh_600.tran": {
-   "instructions": 861766168,
-   "memory": 16.875,
-   "faults": 4720,
+   "instructions": 851071984,
+   "memory": 16.82421875,
+   "faults": 4724,
    "counts": {
     "unknowns": "2200,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
     "iterations": "269",
     "steps": "accepted 119 rejected 0 iterations 269 factors 269 rounds 269 moves 0",
-    "krylov": "solves=269 iterations=1446 fallbacks=0 refused=0 pairs=121370806 held_factors=6 own_factors=0 chosen_exact=0",
+    "krylov": "solves=269 iterations=1443 fallbacks=0 refused=0 pairs=121118210 held_factors=6 own_factors=0 chosen_exact=0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "bsim4va kernel 648 bsim4va_bench",
     "exit": 0
    },
-   "answers": "cf1bf5c4f346",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125"
+   "answers": "292fa26be80f",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_1k_coil.tran": {
-   "instructions": 2053294458,
-   "memory": 17.1015625,
-   "faults": 3482,
+   "instructions": 2004381598,
+   "memory": 16.69921875,
+   "faults": 3483,
    "counts": {
     "unknowns": "544,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1381,13 +1398,13 @@
     "evaluation": "lrs hand_written 1 lrs, bsim4va kernel 1046 bsim4va_bench",
     "exit": 0
    },
-   "answers": "65d8bf5f24dd",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "f10b493f5ebd",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_10k_asleep.tran": {
-   "instructions": 1864928441,
-   "memory": 42.7265625,
-   "faults": 11459,
+   "instructions": 1849367998,
+   "memory": 41.34765625,
+   "faults": 11455,
    "counts": {
     "unknowns": "5240,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1398,13 +1415,13 @@
     "evaluation": "bsim4va kernel 10444 bsim4va_bench",
     "exit": 0
    },
-   "answers": "f6292da8e4cd",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "7d68ac203c9a",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "logic_10k_awake.tran": {
-   "instructions": 4008711161,
-   "memory": 24.859375,
-   "faults": 6957,
+   "instructions": 3823809069,
+   "memory": 23.3515625,
+   "faults": 6814,
    "counts": {
     "unknowns": "5004,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1414,8 +1431,8 @@
     "evaluation": "bsim4va kernel 10000 bsim4va_bench",
     "exit": 0
    },
-   "answers": "d04e5c00161b",
-   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "answers": "6c588bf3fe78",
+   "expected": "a pack that rests is replayed whole (rested, 0.85 and 0.89 of the time on logic_10k_awake and sram_10k in the second window), one body of the assembly for two (clean-assembly, 0.998 at one worker and 0.976 at four in the third window), the device interface without what nobody reads (clean-values); a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "power_grid_ibm.op": {
    "instructions": 38852487232,
@@ -1432,18 +1449,20 @@
    "answers": "05338c951595"
   },
   "buck_converter.tran": {
-   "instructions": 771780664,
-   "memory": 17.4765625,
+   "instructions": 607454494,
+   "memory": 16.7890625,
+   "faults": 2181,
    "counts": {
     "unknowns": "15,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
-    "iterations": "56482",
-    "steps": "accepted 13753 rejected 2924 iterations 56482 factors 56482 rounds 56482 moves 0",
+    "iterations": "56187",
+    "steps": "accepted 13694 rejected 2903 iterations 56187 factors 56187 rounds 56187 moves 0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "lrs hand_written 1 lrs, vdmos vera 1 vdmos, diode kernel 1 diode_plain",
     "exit": 0
    },
-   "answers": "d5601ccd0d37"
+   "answers": "20324adabed6",
+   "expected": "the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "active_filter.tran": {
    "instructions": 26782926,
@@ -1476,8 +1495,9 @@
    "expected": "by the cleanup's first merge (c8a36f95)"
   },
   "mosrect.tran": {
-   "instructions": 43154230,
-   "memory": 17.875,
+   "instructions": 40718037,
+   "memory": 16.96875,
+   "faults": 1964,
    "counts": {
     "unknowns": "22,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1487,12 +1507,13 @@
     "evaluation": "lrs hand_written 2 lrs, cccs vera 1 cccs, vcvs vera 1 vcvs, mos2 kernel 4 mos2_ends",
     "exit": 0
    },
-   "answers": "556af5750721",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "answers": "4d32a26f3940",
+   "expected": "by the cleanup's first merge (c8a36f95); the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "pump.tran": {
-   "instructions": 18900671,
-   "memory": 17.66796875,
+   "instructions": 17859716,
+   "memory": 17.03515625,
+   "faults": 1920,
    "counts": {
     "unknowns": "6,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1502,27 +1523,29 @@
     "evaluation": "mos2 kernel 1 mos2_ends",
     "exit": 0
    },
-   "answers": "132a971e2d23",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "answers": "48baae89537b",
+   "expected": "by the cleanup's first merge (c8a36f95); the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "ring.tran": {
-   "instructions": 331636432,
-   "memory": 17.703125,
+   "instructions": 316665837,
+   "memory": 17.19921875,
+   "faults": 2007,
    "counts": {
     "unknowns": "87,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
-    "iterations": "3634",
-    "steps": "accepted 1035 rejected 15 iterations 3634 factors 3634 rounds 3634 moves 0",
+    "iterations": "3672",
+    "steps": "accepted 1045 rejected 22 iterations 3672 factors 3672 rounds 3672 moves 0",
     "continuation": "null plain=0 gmin=0 device_gmin=0 source=0 transient=0",
     "evaluation": "mos2 kernel 34 mos2_ends",
     "exit": 0
    },
-   "answers": "4b9571a68dcf",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "answers": "0e7364e86359",
+   "expected": "by the cleanup's first merge (c8a36f95); the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "cram.tran": {
-   "instructions": 421575662,
-   "memory": 17.8046875,
+   "instructions": 411882669,
+   "memory": 16.72265625,
+   "faults": 2082,
    "counts": {
     "unknowns": "164,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1532,12 +1555,13 @@
     "evaluation": "mos2 kernel 60 mos2_ends",
     "exit": 0
    },
-   "answers": "6bd2d9220ceb",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "answers": "749067fac986",
+   "expected": "by the cleanup's first merge (c8a36f95); the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "toronto.tran": {
-   "instructions": 231111074,
-   "memory": 17.6640625,
+   "instructions": 162131908,
+   "memory": 16.76953125,
+   "faults": 2055,
    "counts": {
     "unknowns": "152,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1547,12 +1571,13 @@
     "evaluation": "mos3 vera 58 mos3",
     "exit": 0
    },
-   "answers": "ce035d9f4679",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "answers": "04232ba7f2e2",
+   "expected": "by the cleanup's first merge (c8a36f95); the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "pll_with_loop.tran": {
-   "instructions": 17951896895,
-   "memory": 17.53125,
+   "instructions": 17175790484,
+   "memory": 17.48046875,
+   "faults": 2649,
    "counts": {
     "unknowns": "76,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1562,11 +1587,13 @@
     "evaluation": "bsim4va kernel 113 bsim4va_bench",
     "exit": 0
    },
-   "answers": "21b2b40112f6"
+   "answers": "cc6c0fff1698",
+   "expected": "the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "e1480.tran": {
-   "instructions": 98450778,
-   "memory": 17.9375,
+   "instructions": 75555195,
+   "memory": 16.6640625,
+   "faults": 2122,
    "counts": {
     "unknowns": "204,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1576,13 +1603,13 @@
     "evaluation": "diode vera 49 diode, mos2 vera 28 mos2",
     "exit": 0
    },
-   "answers": "af784165a80f",
-   "expected": "by the cleanup's first merge (c8a36f95)"
+   "answers": "1961516993e0",
+   "expected": "by the cleanup's first merge (c8a36f95); the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "clock_tree.tran": {
-   "instructions": 2125524003,
-   "memory": 16.828125,
-   "faults": 3450,
+   "instructions": 2041568574,
+   "memory": 16.5859375,
+   "faults": 3447,
    "counts": {
     "unknowns": "2554,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1592,8 +1619,8 @@
     "evaluation": "bsim4va kernel 1020 bsim4va_bench",
     "exit": 0
    },
-   "answers": "5f6c4214a288",
-   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "answers": "c067bace0e0c",
+   "expected": "a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "digital_pll_use, card": {
    "instructions": null,
@@ -1649,20 +1676,20 @@
    "expected": "a plain column of a .meas is read in the pass's own loop and an expression's table goes by pointer (typed.columns: new, it guards that), by the merge of clean-output; a run without a ledger reads no clock (SI2), by the merge of quiet-probe; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
   },
   "typed.saved": {
-   "instructions": 54774329,
-   "memory": 17.37109375,
-   "faults": 3223,
+   "instructions": 55624925,
+   "memory": 16.02734375,
+   "faults": 3266,
    "counts": {
     "prints": "26a51363f721",
     "exit": 0
    },
-   "answers": "a80787a3aee0",
-   "expected": "by the cleanup's first merge (c8a36f95); half a per cent more instructions beside the optimize call, answers the same, the cause not looked for, by batch-112; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a table that is not printed says how many values there are; the answers are the same (PZ1), by batch-127"
+   "answers": "c5e900dcadce",
+   "expected": "by the cleanup's first merge (c8a36f95); half a per cent more instructions beside the optimize call, answers the same, the cause not looked for, by batch-112; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a table that is not printed says how many values there are; the answers are the same (PZ1), by batch-127; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "mesh_sweep_cube": {
-   "instructions": 435902535,
-   "memory": 17.5859375,
-   "faults": 4185,
+   "instructions": 429457397,
+   "memory": 16.859375,
+   "faults": 4193,
    "counts": {
     "unknowns": "1538,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1672,13 +1699,13 @@
     "evaluation": "bsim4va kernel 1024 bsim4va_bench",
     "exit": 0
    },
-   "answers": "54f76b56939f",
-   "expected": "sweeps of a supply on drawn meshes: new, they guard the torn solver (N2, rule 9); the flat one of 48 a side is refused by its trial today and falls to about half when that is mended; off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114"
+   "answers": "f007f87845b1",
+   "expected": "sweeps of a supply on drawn meshes: new, they guard the torn solver (N2, rule 9); the flat one of 48 a side is refused by its trial today and falls to about half when that is mended; off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "mesh_sweep_flat": {
-   "instructions": 1763976729,
-   "memory": 40.0390625,
-   "faults": 10798,
+   "instructions": 1735883152,
+   "memory": 38.76953125,
+   "faults": 10795,
    "counts": {
     "unknowns": "6914,       reduced                      rounding   ideal sources fix nodes, which leave the factor",
     "status": "complete",
@@ -1688,107 +1715,107 @@
     "evaluation": "bsim4va kernel 4608 bsim4va_bench",
     "exit": 0
    },
-   "answers": "a9b5b20c8989",
-   "expected": "sweeps of a supply on drawn meshes: new, they guard the torn solver (N2, rule 9); the flat one of 48 a side is refused by its trial today and falls to about half when that is mended; off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114"
+   "answers": "53c8180144ef",
+   "expected": "sweeps of a supply on drawn meshes: new, they guard the torn solver (N2, rule 9); the flat one of 48 a side is refused by its trial today and falls to about half when that is mended; off on main since the merges of 27 December (a supply mesh is reduced before the torn solver is asked, gates that capacitors hold), found by two branches against builds of main, whose answers these are; the cause of schmitfast.dc's 1.4% was not looked for; by batch-114; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.unlike": {
-   "instructions": 1803013978,
-   "memory": 52.91796875,
-   "faults": 13443,
+   "instructions": 1821909917,
+   "memory": 51.89453125,
+   "faults": 13043,
    "counts": {
     "prints": "e19502313d65",
     "exit": 0
    },
-   "answers": "ad159680173e",
-   "expected": "a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; cards whose transistors have nodes inside share a batch (UC3): the last digits of the answers differ, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "5270efac289b",
+   "expected": "a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; each prepared card is held once and without the room of a larger kernel's table (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise gives a single source's share only where asked (NO6): the answers have fewer columns, those that stay have their bits, by batch-116; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; cards whose transistors have nodes inside share a batch (UC3): the last digits of the answers differ, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "typed.unlike.dc": {
-   "instructions": 688374583,
-   "memory": 24.3203125,
-   "faults": 5912,
+   "instructions": 743292117,
+   "memory": 23.27734375,
+   "faults": 5891,
    "counts": {
     "prints": "ef7cef3da2ed",
     "exit": 0
    },
-   "answers": "93e1429be61a",
-   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "c58196ab773b",
+   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "typed.unlike.sp": {
-   "instructions": 347413259,
-   "memory": 35.00390625,
-   "faults": 8690,
+   "instructions": 368976450,
+   "memory": 33.265625,
+   "faults": 8639,
    "counts": {
     "prints": "fc1614b18fff",
     "exit": 0
    },
-   "answers": "b21bf2fac4b7",
-   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the look for equal parts before a run (FO1), the same answers, by batch-121; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "a6119d7cc5ad",
+   "expected": "the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; the look for equal parts before a run (FO1), the same answers, by batch-121; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "typed.digital_pll.tran": {
-   "instructions": 9575065398,
-   "memory": 70.01171875,
-   "faults": 18101,
+   "instructions": 9401087013,
+   "memory": 70.20703125,
+   "faults": 18391,
    "counts": {
     "prints": "af01d8e54486",
     "exit": 0
    },
-   "answers": "17a1e5dc1d1d",
-   "expected": "a layout's operating point begun without its wires (C21): the line is new with it, its answers the right ones, by batch-114; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it"
+   "answers": "2915581d9ac3",
+   "expected": "a layout's operating point begun without its wires (C21): the line is new with it, its answers the right ones, by batch-114; the loops of a direction behind a held factor in lanes (HF18), by batch-125; the last own factor's places kept and rows sorted inside 1,024 (HF19, HF20), by batch-126; the answers of a run with an own factor move with it; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.monte_carlo_kit": {
-   "instructions": 145603716,
-   "memory": 27.0625,
-   "faults": 6343,
+   "instructions": 144724215,
+   "memory": 27.8203125,
+   "faults": 6364,
    "counts": {
     "prints": "b1684bb73cd2",
     "exit": 0
    },
-   "answers": "8e389489cbb4",
-   "expected": "new with batch-120: a Monte Carlo at rest on SkyWater's kit, a run made of what its draws reach (KR16); a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; a plan walks only the rows it needs (VK19), by batch-126"
+   "answers": "688f5675871b",
+   "expected": "new with batch-120: a Monte Carlo at rest on SkyWater's kit, a run made of what its draws reach (KR16); a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; a plan walks only the rows it needs (VK19), by batch-126; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.unlike.kit": {
-   "instructions": 1977216676,
-   "memory": 33.44140625,
-   "faults": 8063,
+   "instructions": 2073033328,
+   "memory": 31.1484375,
+   "faults": 7910,
    "counts": {
     "prints": "f29ecc5d4551",
     "exit": 0
    },
-   "answers": "4af13caae9e9",
-   "expected": "new with batch-120: transistors of SkyWater's kit with a size each, no loop grows with the pairs of cards (UC1); cards whose transistors have nodes inside share a batch (UC3): the last digits of the answers differ, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given"
+   "answers": "eeb59f928aed",
+   "expected": "new with batch-120: transistors of SkyWater's kit with a size each, no loop grows with the pairs of cards (UC1); cards whose transistors have nodes inside share a batch (UC3): the last digits of the answers differ, by batch-123; a row at ground has no budget (RB12), by batch-131; the answers move within the share of the error that replay is given; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   },
   "typed.logic_10k_awake.tran, folded": {
-   "instructions": 341126508,
-   "memory": 27.69140625,
-   "faults": 6752,
+   "instructions": 341063097,
+   "memory": 26.33984375,
+   "faults": 6747,
    "counts": {
     "prints": "a518f84953ba",
     "exit": 0
    },
-   "answers": "973e57a88749",
-   "expected": "new with batch-121: equal parts run once (FO1); the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "answers": "0d7f407cda70",
+   "expected": "new with batch-121: equal parts run once (FO1); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.finfet": {
-   "instructions": 504963637,
-   "memory": 17.12890625,
-   "faults": 2622,
+   "instructions": 505538929,
+   "memory": 16.66015625,
+   "faults": 2616,
    "counts": {
     "prints": "5d0d772fabbe",
     "exit": 0
    },
-   "answers": "d6d5b95153a9",
-   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "6755007e51f5",
+   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.finfet.unlike": {
-   "instructions": 650943253,
-   "memory": 35.3671875,
-   "faults": 8604,
+   "instructions": 670935168,
+   "memory": 31.08203125,
+   "faults": 7090,
    "counts": {
     "prints": "5d0d772fabbe",
     "exit": 0
    },
-   "answers": "ea03daf2eb4b",
-   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes"
+   "answers": "2fea1d049ead",
+   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
   }
  }
 }

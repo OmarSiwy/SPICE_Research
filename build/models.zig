@@ -12,24 +12,29 @@
 //! VerA itself is a Debug build for the baseline processor: 6 s to compile
 //! where ReleaseFast takes 4 minutes, 1.7 s to generate BSIM4 where that
 //! takes 0.2, and one binary, so one set of models, on every machine.
-//! With `-Dcore-models=<folder>` a model whose file stands there as LLVM IR
-//! text (`docs/MODEL_COMPILER.md`), `<name of its .va file>.ll`, is that text,
-//! which Zig's own LLVM compiles, in place of VerA's, and its kernels are
-//! `kernels/<shape>.ll` there, made of that very text: none of VerA's reads its
-//! cards. The values it names of itself are `values/<name of its .va file>.ll`,
-//! or it names none. A kernel's image for a card is
-//! `card/<shape>_window.ll` there for NVIDIA's and `card-amdgcn/<shape>_window.ll`
-//! for AMD's, taken once it had the bits of that kernel on this machine
-//! (`build/image_check.zig`): one that is of another making ends the build.
+//! With another compiler, a program that writes a model as LLVM IR text
+//! (`docs/MODEL_COMPILER.md`), the build runs it here on the same sources and
+//! shapes, a run a model, a kernel, a model's own values and a kernel's image
+//! for a card, and Zig's own LLVM compiles what it wrote; VerA makes nothing.
+//! `core-models` beside `build.zig`, which git does not know, is that program
+//! or a link to it (docs/DECISIONS.md ML18), `-Dcore-models` names another. It
+//! may also name a folder of such texts made elsewhere: `<name of its .va
+//! file>.ll` a model, the rest VerA's, `kernels/<shape>.ll`, `values/<name of
+//! its .va file>.ll`, `card/<shape>_window.ll` for NVIDIA's cards and
+//! `card-amdgcn/<shape>_window.ll` for AMD's. An image is taken once it had
+//! the bits of its kernel on this machine (`build/image_check.zig`): one that
+//! is of another making ends the build.
 //! Cites: ESpice main 9578555 `build.zig` (`discoverModels`, the VerA run
 //! per model with its `--allow` flags, `model_variants`, `upstream_models`,
 //! `escape_models`), through docs/PROVENANCE.md; docs/DECISIONS.md M1 to M4,
-//! ML1 to ML5, ML11, ML14 and ML17.
+//! ML1 to ML5, ML11, ML14, ML17 and ML18.
 //!
 //! Contents:
 //! - `pub const Production = struct`: the library and the names in it.
 //! - `pub const Image = struct`: a kernel a card gets an image of.
-//! - `pub fn add(b: *std.Build, target: std.Build.ResolvedTarget, choice: []const u8, folder: ?[]const u8) Production`
+//! - `pub const Origin = union(enum)`: who makes the models.
+//! - `pub fn originOf(b: *std.Build, asked: ?[]const u8, choice: []const u8) Origin`
+//! - `pub fn add(b: *std.Build, target: std.Build.ResolvedTarget, choice: []const u8, origin: Origin) Production`
 //! - `pub fn ptxOf(b: *std.Build, text: std.Build.LazyPath, processor: []const u8) std.Build.LazyPath`: an image's text as NVIDIA's driver reads it.
 //! - `pub fn hsacoOf(b: *std.Build, text: std.Build.LazyPath, processor: []const u8) std.Build.LazyPath`: and as AMD's does.
 //! - `pub fn noKernels(b: *std.Build, comptime list: []const u8) std.Build.LazyPath`: the names of a build whose models have no kernel.
@@ -52,6 +57,16 @@ pub const Image = struct {
         /// The root of the image and VerA's file, its bodies inlined, a source of its own.
         vera: struct { root: Build.LazyPath, kernel: Build.LazyPath, contract: Build.LazyPath },
     },
+};
+
+/// Who makes the models of a build.
+pub const Origin = union(enum) {
+    /// VerA, from the sources.
+    vera,
+    /// Another compiler, from the same sources: the place of its program.
+    compiler: []const u8,
+    /// Another compiler elsewhere: the folder of its texts. A model that has none there is VerA's.
+    folder: []const u8,
 };
 
 /// The models `-Dmodels=default` builds (docs/DECISIONS.md M2), and the four
@@ -83,6 +98,8 @@ const Model = struct {
     keywords: ?[]const u8 = null,
     /// A file of `models/` the source includes, which its run reads.
     include: ?[]const u8 = null,
+    /// The macro that makes a variant of `include`.
+    define: ?[]const u8 = null,
 
     /// The name another compiler's text of it has: that of its file, a variant's own where it is none.
     fn stem(model: Model) []const u8 {
@@ -91,11 +108,11 @@ const Model = struct {
     }
 };
 
-/// Variants of one source, compiled as `defines` then `include "base"`
+/// Variants of one source, compiled as `define` then `include "base"`
 /// (ESpice `model_variants`).
-const variants = [_]struct { name: []const u8, base: []const u8, defines: []const u8 }{
-    .{ .name = "bsource_i", .base = "bsource.va", .defines = "`define BSRC_CURRENT\n" },
-    .{ .name = "bsource_q", .base = "bsource.va", .defines = "`define BSRC_CHARGE\n" },
+const variants = [_]struct { name: []const u8, base: []const u8, define: []const u8 }{
+    .{ .name = "bsource_i", .base = "bsource.va", .define = "BSRC_CURRENT" },
+    .{ .name = "bsource_q", .base = "bsource.va", .define = "BSRC_CHARGE" },
 };
 
 /// Third-party releases, whose module names and keyword sets differ from
@@ -159,6 +176,12 @@ const unjudged = [_][]const u8{
 /// `abi.Inside` asks for, or the straight-line kernel of a card shape.
 const Product = union(enum) { device, inside, kernel: Build.LazyPath };
 
+/// What another compiler is asked for: a model, the values it names of itself, a shape's kernel, or that one's image for a card.
+const Text = union(enum) { device, values, kernel: shapes.Shape, nvptx: shapes.Shape, amdgcn: shapes.Shape };
+
+/// Where the program stands when nobody names one: beside `build.zig`, in no commit.
+const beside = "core-models";
+
 /// Between the models' names and the kernels' in the root of `production`.
 const kernel_names = " };\npub const Kernel = struct { name: [:0]const u8, model: [:0]const u8 };\npub const kernels = [_]Kernel{";
 
@@ -183,11 +206,11 @@ const Objects = struct {
         objects.library.root_module.addObject(b.addObject(.{ .name = file, .root_module = objects.module(root, imports) }));
     }
 
-    /// Archives the object of `model` from its LLVM IR, `text`, whose symbols and record have its file's name.
-    fn addText(objects: Objects, model: Model, text: Build.LazyPath) void {
+    /// Archives the object of `model` from its LLVM IR, `text`, whose symbols and record have its file's name where it came in a folder.
+    fn addText(objects: Objects, model: Model, text: Build.LazyPath, origin: Origin) void {
         const b = objects.b;
         const stem = model.stem();
-        const named = if (std.mem.eql(u8, stem, model.name)) text else renamed: {
+        const named = if (origin == .compiler or std.mem.eql(u8, stem, model.name)) text else renamed: {
             const run = b.addSystemCommand(&.{ "sed", "-e", b.fmt("s/@vera_v\\([0-9]*\\)_{s}__/@vera_v\\1_{s}__/g", .{ stem, model.name }), "-e" });
             run.addArg(b.fmt("s/\\[{d} x i8\\] c\"{s}\\\\00\"/[{d} x i8] c\"{s}\\\\00\"/", .{ stem.len + 1, escaped(b, stem), model.name.len + 1, escaped(b, model.name) }));
             run.addFileArg(text);
@@ -209,11 +232,36 @@ const Objects = struct {
     }
 };
 
+/// Who makes the models `choice` names: `asked` is `vera`, a program or a folder of texts; null is `core-models` beside `build.zig`, and VerA, which is said,
+/// where nothing stands there. Ends the build where `asked` names nothing, for it would be VerA's in silence, and warns of each model a folder lacks.
+pub fn originOf(b: *Build, asked: ?[]const u8, choice: []const u8) Origin {
+    const io = b.graph.io;
+    // Whether it stands there; a file that does not cannot be waited for by its name.
+    if (asked == null) b.dependOnDirectoryContents(b.path("."));
+    const place = asked orelse b.root.joinString(b.allocator, beside) catch @panic("OOM");
+    if (std.mem.eql(u8, place, "vera")) return .vera;
+    const found = std.Io.Dir.cwd().statFile(io, place, .{}) catch {
+        // A link that leads nowhere was meant for something.
+        const meant = if (std.Io.Dir.cwd().statFile(io, place, .{ .follow_symlinks = false })) |_| true else |_| false;
+        if (asked != null or meant) std.process.fatal("nothing stands at '{s}', from where the models are to come: a program that writes them as LLVM IR text, a folder of such texts, or -Dcore-models=vera (docs/MODEL_COMPILER.md)", .{place});
+        std.log.info("VerA makes the models: no '{s}' beside build.zig names another compiler (docs/MODEL_COMPILER.md)", .{beside});
+        return .vera;
+    };
+    if (found.kind != .directory) return .{ .compiler = place };
+    // One that every set has, for an empty folder is as wrong as none.
+    if (textOf(b, place, "resistor") == null) std.process.fatal("no models at '{s}': a set of texts has resistor.ll (docs/MODEL_COMPILER.md, section 1)", .{place});
+    var missing: std.ArrayList(u8) = .empty;
+    for (choose(b, discover(b), choice, .{ .folder = place })) |model| {
+        if (textOf(b, place, model.stem()) == null) missing.print(b.allocator, " {s}", .{model.name}) catch @panic("OOM");
+    }
+    if (missing.items.len > 0) std.log.warn("no text of{s} in '{s}': VerA makes these from their sources", .{ missing.items, place });
+    return .{ .folder = place };
+}
+
 /// Generates the models `choice` names, `default`, `all` (every model but
 /// the `unjudged`) or a comma list of names, and declares the library.
-/// `folder` holds models as LLVM IR text: one that has its file there is
-/// made of that and not by VerA. Panics, naming it, on a name that is no model.
-pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: ?[]const u8) Production {
+/// `origin` makes them. Panics, naming it, on a name that is no model.
+pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, origin: Origin) Production {
     const vera = b.dependency("vera", .{ .target = b.resolveTargetQuery(.{ .cpu_model = .baseline }), .optimize = .debug });
     const catalog = discover(b);
     for (properties.rows) |row| {
@@ -221,11 +269,11 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
             if (std.mem.eql(u8, model.name, row.name)) break;
         } else std.debug.panic("build/properties.zig names '{s}', which is no model of models/", .{row.name});
     }
-    const models = choose(b, catalog, choice, folder);
+    const models = choose(b, catalog, choice, origin);
     const contract_files = contractFiles(b, vera);
     const generated = b.allocator.alloc(Build.LazyPath, models.len) catch @panic("OOM");
     const texts = b.allocator.alloc(?Build.LazyPath, models.len) catch @panic("OOM");
-    for (models, texts) |model, *text| text.* = textOf(b, folder, model.stem());
+    for (models, texts) |model, *text| text.* = writtenBy(b, origin, model, .device);
     for (models, generated, texts) |model, *source, text| source.* = if (text != null) undefined else generate(b, vera, contract_files, model, .device);
     var kernels: std.ArrayList(Kernel) = .empty;
     var images: std.ArrayList(Image) = .empty;
@@ -233,17 +281,16 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
     for (shapes.all) |shape| for (models, generated, 0..) |model, device, index| {
         if (!std.mem.eql(u8, shape.model, model.name)) continue;
         if (texts[index] != null) {
-            const text = textOf(b, b.pathJoin(&.{ folder.?, "kernels" }), shape.name) orelse continue;
+            const text = writtenBy(b, origin, model, .{ .kernel = shape }) orelse continue;
             kernels.append(b.allocator, .{ .name = shape.name, .model = index, .made = .{ .text = text } }) catch @panic("OOM");
-            const file = b.fmt("{s}_window", .{shape.name});
-            const nvptx = textOf(b, b.pathJoin(&.{ folder.?, "card" }), file) orelse continue;
-            image_texts.append(b.allocator, .{ .kernel = shape.name, .model = model.name, .nvptx = nvptx, .amdgcn = textOf(b, b.pathJoin(&.{ folder.?, "card-amdgcn" }), file) }) catch @panic("OOM");
+            const nvptx = writtenBy(b, origin, model, .{ .nvptx = shape }) orelse continue;
+            image_texts.append(b.allocator, .{ .kernel = shape.name, .model = model.name, .nvptx = nvptx, .amdgcn = writtenBy(b, origin, model, .{ .amdgcn = shape }) }) catch @panic("OOM");
             continue;
         }
         const cards = shapes.cardsModule(b, shape);
         const file = generate(b, vera, contract_files, model, .{ .kernel = shapes.file(b, vera, shape, cards, device) });
         kernels.append(b.allocator, .{ .name = shape.name, .model = index, .made = .{ .vera = .{ .shape = cards, .generated = file } } }) catch @panic("OOM");
-        if (shape.on_card) images.append(b.allocator, imageOf(b, vera, shape.name, file)) catch @panic("OOM");
+        if (shape.on_card == .every) images.append(b.allocator, imageOf(b, vera, shape.name, file)) catch @panic("OOM");
     };
 
     const contract = b.createModule(.{ .root_source_file = vera.path("lib/contract.zig"), .target = target, .optimize = .fast });
@@ -256,7 +303,7 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
     });
     // The values a text names of itself are a text of their own; of one without, the library's own object says there are none.
     const values = b.allocator.alloc(?Build.LazyPath, models.len) catch @panic("OOM");
-    for (models, texts, values) |model, text, *own| own.* = if (text != null) textOf(b, b.pathJoin(&.{ folder.?, "values" }), model.stem()) else null;
+    for (models, texts, values) |model, text, *own| own.* = if (text != null) writtenBy(b, origin, model, .values) else null;
     var absent: std.ArrayList(u8) = .empty;
     for (models, texts, values) |model, text, own| if (text != null and own == null) absent.print(b.allocator, "comptime {{\n    @import(\"absent\").exportNames(\"{s}\");\n}}\n", .{model.name}) catch @panic("OOM");
     const objects: Objects = .{ .b = b, .target = target, .library = b.addLibrary(.{
@@ -272,8 +319,8 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
     for (models, generated, devices, texts, values) |model, file, *device, text, named| {
         names.print(b.allocator, " \"{s}\",", .{model.name}) catch @panic("OOM");
         if (text) |own| {
-            objects.addText(model, own);
-            if (named) |list| objects.addText(model, list);
+            objects.addText(model, own, origin);
+            if (named) |list| objects.addText(model, list, origin);
             continue;
         }
         device.* = objects.module(file, &.{.{ .name = "contract", .module = contract }});
@@ -395,8 +442,8 @@ fn discover(b: *Build) []const Model {
     }
     for (variants) |variant| {
         directory.access(io, variant.base, .{}) catch continue;
-        const wrapper = b.addWriteFiles().add(b.fmt("{s}.va", .{variant.name}), b.fmt("{s}`include \"{s}\"\n", .{ variant.defines, variant.base }));
-        found.append(b.allocator, .{ .name = variant.name, .source = wrapper, .module = variant.name, .include = variant.base }) catch @panic("OOM");
+        const wrapper = b.addWriteFiles().add(b.fmt("{s}.va", .{variant.name}), b.fmt("`define {s}\n`include \"{s}\"\n", .{ variant.define, variant.base }));
+        found.append(b.allocator, .{ .name = variant.name, .source = wrapper, .module = variant.name, .include = variant.base, .define = variant.define }) catch @panic("OOM");
     }
     for (upstream) |release| {
         directory.access(io, release.file, .{}) catch continue;
@@ -423,13 +470,13 @@ fn isRelease(file: []const u8) bool {
     return false;
 }
 
-/// The models of `catalog` that `choice` names, sorted by name. `all` has the delayed channels where `folder` has their texts.
-fn choose(b: *Build, catalog: []const Model, choice: []const u8, folder: ?[]const u8) []const Model {
+/// The models of `catalog` that `choice` names, sorted by name. `all` has the delayed channels where they are texts.
+fn choose(b: *Build, catalog: []const Model, choice: []const u8, origin: Origin) []const Model {
     var names: std.ArrayList([]const u8) = .empty;
     if (std.mem.eql(u8, choice, "all")) {
         for (catalog) |model| {
             for (unjudged) |name| {
-                if (std.mem.eql(u8, model.name, name) and !(std.mem.endsWith(u8, name, "_nqs") and textOf(b, folder, name) != null)) break;
+                if (std.mem.eql(u8, model.name, name) and !(std.mem.endsWith(u8, name, "_nqs") and hasText(b, origin, model))) break;
             } else names.append(b.allocator, model.name) catch @panic("OOM");
         }
     } else if (std.mem.eql(u8, choice, "default")) {
@@ -450,11 +497,62 @@ fn choose(b: *Build, catalog: []const Model, choice: []const u8, folder: ?[]cons
     return chosen.items;
 }
 
-/// `<name>.ll` in `folder`; null where it does not stand there, or no folder is given or found: a set may be without `kernels` or `values`.
-fn textOf(b: *Build, folder: ?[]const u8, name: []const u8) ?Build.LazyPath {
-    std.Io.Dir.cwd().access(b.graph.io, folder orelse return null, .{}) catch return null;
-    const path = b.pathJoin(&.{ folder.?, b.fmt("{s}.ll", .{name}) });
-    b.dependOnDirectoryContents(.{ .cwd_relative = folder.? });
+fn hasText(b: *Build, origin: Origin, model: Model) bool {
+    return switch (origin) {
+        .vera => false,
+        .compiler => true,
+        .folder => |folder| textOf(b, folder, model.stem()) != null,
+    };
+}
+
+/// The LLVM IR of `text` for `model`: a run of the compiler of `origin`, or the file in its folder; null where that has none, and from VerA. A run is made again
+/// when the program, the source, a file it includes or the shape changes.
+fn writtenBy(b: *Build, origin: Origin, model: Model, text: Text) ?Build.LazyPath {
+    const program = switch (origin) {
+        .vera => return null,
+        .folder => |folder| return switch (text) {
+            .device => textOf(b, folder, model.stem()),
+            .values => textOf(b, b.pathJoin(&.{ folder, "values" }), model.stem()),
+            .kernel => |shape| textOf(b, b.pathJoin(&.{ folder, "kernels" }), shape.name),
+            .nvptx => |shape| textOf(b, b.pathJoin(&.{ folder, "card" }), b.fmt("{s}_window", .{shape.name})),
+            .amdgcn => |shape| textOf(b, b.pathJoin(&.{ folder, "card-amdgcn" }), b.fmt("{s}_window", .{shape.name})),
+        },
+        .compiler => |program| program,
+    };
+    const run = Build.Step.Run.create(b, b.fmt("model {s}", .{model.name}));
+    run.addFileArg(.{ .cwd_relative = program });
+    run.addArgs(&.{ "-w", "--emit=core" });
+    const name = switch (text) {
+        .device => b.fmt("{s}.ll", .{model.name}),
+        .values => b.fmt("{s}_values.ll", .{model.name}),
+        .kernel => |shape| b.fmt("{s}.ll", .{shape.name}),
+        .nvptx => |shape| if (shape.on_card == .no) return null else b.fmt("{s}_window.ll", .{shape.name}),
+        .amdgcn => |shape| if (shape.on_card == .no) return null else b.fmt("{s}_window_amdgcn.ll", .{shape.name}),
+    };
+    switch (text) {
+        .device => run.addArg(b.fmt("--name={s}", .{model.name})),
+        .values => run.addArgs(&.{ "--values", "-DINSIDE", b.fmt("--name={s}", .{model.name}) }),
+        .kernel => {},
+        .nvptx => run.addArg("--gpu=nvptx64"),
+        .amdgcn => run.addArg("--gpu=amdgcn"),
+    }
+    switch (text) {
+        .device, .values => {},
+        .kernel, .nvptx, .amdgcn => |shape| run.addPrefixedFileArg("--shape=", shapes.textOf(b, shape)),
+    }
+    if (model.define) |define| run.addArg(b.fmt("-D{s}", .{define}));
+    _ = run.addPrefixedDepFileOutputArg("--depfile=", "read.d");
+    run.addArg("-o");
+    const written = run.addOutputFileArg(name);
+    run.addFileArg(if (model.define != null) b.path(b.fmt("models/{s}", .{model.include.?})) else model.source);
+    return written;
+}
+
+/// `<name>.ll` in `folder`; null where it does not stand there, or no such folder does: a set may be without `kernels` or `values`.
+fn textOf(b: *Build, folder: []const u8, name: []const u8) ?Build.LazyPath {
+    std.Io.Dir.cwd().access(b.graph.io, folder, .{}) catch return null;
+    const path = b.pathJoin(&.{ folder, b.fmt("{s}.ll", .{name}) });
+    b.dependOnDirectoryContents(.{ .cwd_relative = folder });
     std.Io.Dir.cwd().access(b.graph.io, path, .{}) catch return null;
     return .{ .cwd_relative = path };
 }

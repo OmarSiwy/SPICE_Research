@@ -1,6 +1,7 @@
 .zig-cache
 zig-out
 zig-pkg
+/core-models
 .foundation-done
 __pycache__/
 *.whl

@@ -2,11 +2,20 @@
 
 The core compiles nothing for a model. It links a library that exports, for each model and for each kernel of it, the C symbols of `src/device/vera/abi.zig`; `docs/model_abi.h` is the same in C. A compiler that writes those symbols itself replaces VerA and the 1,560 lines of `src/device/vera/` beside `abi.zig` that map VerA's output onto them. Nothing else of the core changes.
 
-**To try one:** `zig build ... -Dcore-models=<folder>`. A model whose text stands there as `<name of its .va file>.ll` is taken from it, compiled by Zig's own LLVM into the same library, once; every other stays VerA's (docs/DECISIONS.md ML14). Its kernels are `kernels/<kernel>.ll` there and their images for a card `card/<kernel>_window.ll` (section 4, ML17). `research/abi-14/` judges one beside the other.
+**The build runs such a compiler itself** (docs/DECISIONS.md ML18): `core-models` beside `build.zig`, which git does not know, is its program or a link to it. **To try another:** `zig build ... -Dcore-models=<program>`; `-Dcore-models=vera` for VerA's models, which are also those of a build where no such program stands. A folder of texts made elsewhere is taken as well: a model whose text stands there as `<name of its .va file>.ll`, its kernels `kernels/<kernel>.ll`, its values `values/<name of its .va file>.ll`, their images for a card `card/<kernel>_window.ll` (section 4, ML17); every other model is then VerA's (ML14). `research/abi-14/` judges one beside the other.
 
 ## 1. What is delivered
 
-One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim4va.ll models/bsim4va.va`:
+A program that the build runs so (`build/models.zig`, `writtenBy`), every run with `-w`, `--emit=core` and `--depfile=<file>`, the rule of make that names what it read, and `-o <text>`:
+
+| What | Its arguments |
+|---|---|
+| a model | `--name=<model> <source>`; a variant of a source also `-D<macro>` |
+| the values it names of itself | `--values -DINSIDE --name=<model> <source>`; one that names none has an empty list |
+| a kernel | `--shape=<shape> <source>` |
+| its image for a card | `--gpu=nvptx64 --shape=<shape> <source>`, and `--gpu=amdgcn` |
+
+A shape is text: `model`, `kernel`, `reference` and `units` or `flags`, then its cards, each `card`, a line for each number that the simulator says (`gmin`, `temperature`, `tnom`, `reltol`) and `p <parameter> <value>` for each of the card's own.
 
 1. **LLVM IR as text, whose object has these symbols alone:** `vera_v14_<model>__<entry>`, `<model>` the name of the file. Hidden is everything else. No `malloc`, no thread, no file, no global that is written, no constructor, no library beside `libm`, and rather not even that (point 4 of section 3). Every entry may be called by many threads at once.
 2. **The object of a model's own values apart** (`names`, `values`), so that no entry of a run carries them.
@@ -32,6 +41,7 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 | `linearize`, `linearize_static` | A range of elements over columns (`Chunk`): inputs are the unknowns, the instance fields, the committed state; outputs those of the layout, times the instance's `mfactor`. With `iterate`: `f + g (iterate - x)`. `linearize_static` is right in `f` and `g` |
 | `limit` | The limited point, one value an unknown, from the iterate and the point before (`$limit`: `pnjlim`, `fetlim`, `limvds`, `steplim`, and the pairs that a MOS transistor limits by its mode, `fetlimds` and `pnjlimds`); may write over its own input. The limits of one device have to give one point: those of a MOS transistor run as one ladder from the source, the gate and bulk by the leg that conducts, `limvds` on the channel, the other leg following. Two limits that no point meets: the first in the source holds, and the compiler names the other. Only what the `$limit` calls read is worked out: it runs before every evaluation |
 | `seed` | The point a cold start begins at, for the unknowns of `seeds` |
+| `constant` of the layout | 1 where, for any fixed values of the card and of the instance fields, every output is its value at zero plus the partials times the unknowns, nothing is remembered and no returned flag hangs on the unknowns. The core evaluates such a model once and again when it writes a field, and takes a circuit of such models alone for linear. So time may enter, as in a source's waveform; a jump of a current at a voltage, or a `$fatal` there, may not. A 0 too many costs: a power grid of 2.5 million nodes took 39 s for 3.8, for its sources did not say it |
 | `return_row` of the layout | The unknown that most of the source's `ddt` contributions name second, before any merge; 255 where none does or two are named as often. A MOS model's inner source: its charge is minus the others' sum, and ngspice bounds the step by the others alone. A charge that is staged as its node's sum does not say it. A kernel has it by its own numbers |
 | `bounding_states` of the layout | The states that are themselves the argument of a `ddt`, where there are three: Meyer's charges of the old MOS levels, of a model and of its kernels. The time step is bounded by each of them, which a row's sum hides |
 | `accept` | The state after an accepted point. State moves here and nowhere else: a rejected step leaves no trace |
