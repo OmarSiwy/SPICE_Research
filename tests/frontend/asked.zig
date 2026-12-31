@@ -9,6 +9,7 @@
 //! - `pub fn answer(arena: Allocator, text: []const u8) !frontend.Simulated`
 //! - `pub fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated`
 //! - `pub fn answerBy(arena: Allocator, notes: *frontend.Notes, workers: u32, text: []const u8) !frontend.Simulated`
+//! - `pub fn answerAs(arena: Allocator, notes: *frontend.Notes, workers: u32, text: []const u8, setup: anytype) !frontend.Simulated`
 //! - `pub fn columnOf(result: core.Result, name: []const u8) !usize`
 //! - `pub fn at(result: core.Result, name: []const u8, point: usize) !std.math.Complex(f64)`
 
@@ -44,6 +45,11 @@ pub fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !f
 
 /// `answerWith` on `workers` workers.
 pub fn answerBy(arena: Allocator, notes: *frontend.Notes, workers: u32, text: []const u8) !frontend.Simulated {
+    return answerAs(arena, notes, workers, text, Unpinned{});
+}
+
+/// `answerBy` for a caller who has every session prepared by `setup`.
+pub fn answerAs(arena: Allocator, notes: *frontend.Notes, workers: u32, text: []const u8, setup: anytype) !frontend.Simulated {
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, workers);
     defer pool.deinit(gpa);
@@ -51,7 +57,7 @@ pub fn answerBy(arena: Allocator, notes: *frontend.Notes, workers: u32, text: []
     defer deck.deinit();
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
+    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, setup);
 }
 
 /// Column `name` of `result` at `point`; a real result has no second part.
