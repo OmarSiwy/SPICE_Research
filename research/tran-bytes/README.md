@@ -17,4 +17,6 @@
 2. Judge by function (`by.sh`, `group.py`), not by the sum: the solver's bytes move by 20 of 50 GB with what other programs leave of the L3. On a group of cores of its own (`timed.sh`) the sum tells the same.
 3. The ledger found what ten decks had not: 2.4% on unlike transistors, 0.9% on circuits of a few nodes. Run it before the records.
 4. The largest gain left is forbidden: sums of slots that nobody woke (O-BA). Every sleeper's 16 entries, 128 bytes, are read in every system.
-5. Next by gain over lines: the blocks in single precision (`tran-single`, some 90 GB, other bytes); then 6 GB each for the signs of terms, which no block has, and for the charges' tables in reading order; 4 GB for the charges' multipliers, nearly all one.
+5. Turn GB into seconds before you build: 33.5 GB are one second at eight cores. The two parts here are 3 to 3.6 s of some 90 by that rate, and no quiet clock has shown them yet.
+6. Nothing left is worth its lines. `tran-single`, the blocks in single precision, is a no: 90 GB, 3 s in 100, for other bytes in every answer that replays. The signs of terms, the charges' tables in reading order and the charges' multipliers are 4 to 6 GB each, under 0.2 s.
+7. A count says how many workers and how much L3 they had: main brings 1,824 GB on one worker, 1,477 on eight that share two caches, 1,150 to 1,280 on eight with four ([KILL.md](KILL.md#which-count-is-of-how-many-workers)).

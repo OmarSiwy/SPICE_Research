@@ -634,7 +634,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **How to count.** First touches. What a system reads twice it finds in L3 at eight workers, which lie over 64 MB of it here; the first estimate counted those too and was wrong by all of its 75 GB (tran-at-once). And by function: the solver's own bytes move by 20 of 50 GB with what other programs leave of the L3.
 - **What stays, and why.** A sleeper is read for its test (72 bytes), its line and slopes (96), and its block's 16 entries (128). Its entries are read in every system by the owner's rule O-BA; keeping the sums of slots that nobody woke would be the largest gain left and is forbidden. A single number that says "asleep for sure" settles 61% of the sleepers, so hardly a whole line of eight.
 - **What in it is independent.** The transistors and the slots: lanes, cores.
-- **What would improve or reopen it.** The blocks in single precision (tran-single). The sign of a term, which no block's entry has, is a word in nine of the tables: 6 GB. The charges' tables in reading order: 6 GB. The charges' multipliers, nearly all one: 4 GB.
+- **In seconds.** By arithmetic 3.0 to 3.6 of some 90, at 33.5 GB/s; four pairs in slots of the whole machine were all disturbed and show nothing.
+- **What would improve or reopen it.** Nothing that is worth its lines today: single precision is a no (tran-single), and three finds of 4 to 6 GB stand in the [log](../16-log.md).
 - **Evidence.** [Lines and what came](../../../research/tran-bytes/KILL.md), [bytes by function](../../../research/tran-bytes/logs/functions.txt), the count itself `research/tran-bytes/count.py`.
 
 ### tran-at-once The awake evaluated in the block that tested them: DISCARDED
@@ -645,11 +646,12 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would reopen it.** Less L3 a worker, or a layout several times as large. The [patch](../../../research/tran-bytes/at-once.patch) is 75 lines, with its test; the shares of blocks cut by the awake of the last system.
 - **Evidence.** [KILL.md](../../../research/tran-bytes/KILL.md).
 
-### tran-single A sleeping transistor's block in single precision: OPEN
+### tran-single A sleeping transistor's block in single precision: DISCARDED
 
 - **What it is.** The matrix is pulled from 16 doubles a transistor, 21 MB a system on `layout_rw`, though the solver reads it in single precision. As `f32` a block is one line of memory.
 - **What to watch.** The row entries are the line and the slopes times the volts, and they are the residual: the line has to go through the point the transistor was evaluated at with the rounded slopes, or a volt times 6e-8 of the slope is an error that stays. Then the slopes only steer Newton.
-- **Bound.** Some 27 MB a system, 90 GB of the run, with the writes of the awake (from the sizes, not run). Other bytes: the error in pairs decides.
+- **Bound.** Some 27 MB a system, 90 GB of the run, with the writes of the awake (from the sizes, not run): at 33.5 GB/s some 3 s of the run, 3 in 100.
+- **Why not.** For those 3 in 100 every answer of every circuit that replays would move, with charges among what is rounded. The lead's no, 30 December 2026.
 - **What in it is independent.** The transistors: lanes, cores.
-- **What would close it.** Added error over 1.01 of today's in pairs, or fewer than 60 GB.
+- **What would reopen it.** A machine or a layout where these 90 GB are a tenth of the run. Then the error in pairs, at most 1.01 of today's.
 - **Evidence.** The count in [KILL.md](../../../research/tran-bytes/KILL.md).

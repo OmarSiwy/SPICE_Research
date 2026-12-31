@@ -643,7 +643,7 @@ held-half	closed, argued: 3 of 99 s for other bytes	closed, argued: held inverse
 own-cut	closed, counted	closed there: an inverse is cut at 1e-5 because a direction is cheap
 tran-bytes	taken: 87 of 664 GB from memory on `layout_rw` at eight workers, the same bytes	open: a card evaluates all and reads all, 18 s of `layout_rw` on an RTX 3070 (card-asleep); values in reading order would spare its assembly the same zeros and names
 tran-at-once	closed, measured: what a system reads twice is in L3 at eight workers	closed, argued: a card evaluates every transistor in one launch, there is no second pass
-tran-single	open: some 90 GB of a run as counted from the sizes	open: the card's blocks are doubles too, and its memory is as much the limit
+tran-single	closed, argued: 3 in 100 of the time as counted from the sizes, for other bytes in every answer that replays	open: the card's blocks are doubles too, and its memory is as much the limit
 gate-leak	built: 0.54 of the instructions on the paper's chains	nothing: the start is the host's, and a card's run begins sooner by as much
 step-bound	closed, measured: other states, and 1.1 to 1.6 times where it fails	closed: the same states, whatever runs it
 block-halving	closed, measured: BSIM4's rings 9 iterations to 48	closed: the start is the host's
