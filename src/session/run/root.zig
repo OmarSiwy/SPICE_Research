@@ -98,6 +98,8 @@ pub const Session = struct {
     /// Where a card is among `overrides` by a program's choice and no user's: the pins of the run that takes this one's place when none is to be
     /// had (`Report.gave_way`). Null where a card that does not run it is a refusal.
     otherwise: ?plan.Overrides = null,
+    /// Both sides' prices, by which a run on such a card goes on or gives way (`exec.Worth`); null where it never does.
+    worth: ?exec.Worth = null,
     /// Where the results are written, in query order; a null path writes none.
     destination: output.Selection = .{},
     /// The title of every plot written.
@@ -454,7 +456,7 @@ const Spine = struct {
                     .width = placed.where.lane_width,
                     .site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = first },
                 };
-                if (@hasField(@TypeOf(context), "window")) context.window, context.backend = .{ placed.where.window, placed.where.evaluate };
+                if (@hasField(@TypeOf(context), "window")) context.window, context.backend, context.worth = .{ placed.where.window, placed.where.evaluate, spine.session.worth };
                 // A periodic steady state runs the solver the plan names.
                 if (@hasField(@TypeOf(context), "steady")) context.steady = switch (placed.what.steady) {
                     .none => unreachable, // a periodic plan always names one
@@ -636,8 +638,8 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     if (spine.out_of_memory) return error.OutOfMemory;
     if (session.keep) |kept| try kept.take(session, spine.solutions[0..if (kept.wants_points and remembered == 0) row_count * n else 0], spine.rows.items(.alone), spine.structurally_singular);
 
-    // A failure is told of the circuit as it is, and so is a point between two states, which equal parts leave together and one of many may leave alone.
-    if (folded != null and planning == null and !folding.isPlain(outcomes, spine.rows.items(.continuation))) {
+    // A failure is told of the circuit as it is, but for a card that did not run it, and so is a point between two states, which equal parts leave together and one of many may leave alone.
+    if (folded != null and planning == null and Refusal.ofCard(spine.rows.items(.refusal)) == null and !folding.isPlain(outcomes, spine.rows.items(.continuation))) {
         var whole = told;
         whole.folds = false;
         return runSession(gpa, arena, io, pool, ledger, whole, null);

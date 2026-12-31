@@ -9,6 +9,7 @@
 //!     - `pub fn once(card: Card, features: *const plan.Features) f64`
 //!     - `pub fn round(card: Card, features: *const plan.Features, window: u32) f64`
 //!     - `pub fn transistors(card: Card, host: *const plan.machine.Host, features: *const plan.Features, window: u32, threads: u32) f64`
+//!     - `pub fn worth(card: Card, features: *const plan.Features, window: u32, here: *const Forecast, there: *const Forecast) exec.Worth`
 //!     - `pub fn rounds(iterations: Range, window: u32) Range`
 //!     - `pub fn solveOf(features: *const plan.Features) f64`: what one iteration's solve costs the host.
 
@@ -16,6 +17,7 @@ const std = @import("std");
 const exec = @import("exec");
 const plan = @import("plan");
 const Range = @import("rounds.zig").Range;
+const Forecast = @import("forecast.zig").Forecast;
 
 /// One card's prices, in nanoseconds.
 pub const Card = struct {
@@ -63,6 +65,20 @@ pub const Card = struct {
         return 1e3 * microseconds * @as(f64, @floatFromInt(window));
     }
 
+    /// The prices of a transient told `here`, on the card, and `there`, on the host, by which the card's loop asks whether it is still worth it.
+    pub fn worth(card: Card, features: *const plan.Features, window: u32, here: *const Forecast, there: *const Forecast) exec.Worth {
+        const solve = card.solve * solveOf(features) * @as(f64, @floatFromInt(window));
+        var told: exec.Worth = .{ .round = -solve, .direction = solve / usual_directions, .iteration = 0, .step = 0 };
+        for (here.terms) |term| if (term.count == .iteration or term.count == .pass) if (term.price) |price| {
+            told.round += price.nanoseconds;
+        };
+        for (there.terms) |term| if (term.price) |price| {
+            if (term.count == .iteration or term.count == .pass) told.iteration += price.nanoseconds;
+            if (term.count == .step or term.count == .pass) told.step += price.nanoseconds;
+        };
+        return told;
+    }
+
     /// The rounds that a loop of `iterations` becomes with `window` steps at once: 8.6 to 11.4 iterations a round at 12 steps, 10 on the median of
     /// eighteen circuits. The host's window has more rounds (`inWindow`), for its steps are not each solved by their own measure.
     pub fn rounds(iterations: Range, window: u32) Range {
@@ -75,6 +91,9 @@ pub const Card = struct {
         return plan.holding.directionsNanoseconds(features, features.held_entries orelse features.factor_nonzeros);
     }
 };
+
+/// The directions a round that the price of a solve stands for: 5.8 to 7.0 on the layouts and meshes, 5.6 on the chains it is read from.
+const usual_directions = 7;
 
 /// The entries of a row that the price of a solve holds already: the layouts it was held against have 26 and 32 in their longest.
 const usual_row = 32;

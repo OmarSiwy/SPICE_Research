@@ -180,6 +180,8 @@ pub fn Context(comptime T: type) type {
         window: u32 = 1,
         /// Where such a window's rounds run: what a card is asked for runs there or not at all.
         backend: exec.Backend = .cpu,
+        /// Where it leaves such a card; null for one that was asked for by name.
+        worth: ?exec.Worth = null,
     };
 }
 
@@ -199,8 +201,7 @@ pub fn run(
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
     const T = technique;
-    const site = context.site;
-    const count = lanes.count();
+    const site, const count = .{ context.site, lanes.count() };
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
     assert(outcome.steps.len == outcome.converged.len);

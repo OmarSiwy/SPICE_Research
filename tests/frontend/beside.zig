@@ -478,7 +478,7 @@ test "a card that is not to be had is told in one line where the program chose i
     const before = notes.rows.items.len;
     const got = try asked.answerAs(arena.allocator(), &notes, 1, text, Absent{});
     try testing.expectEqual(before + 1, notes.rows.items.len);
-    try testing.expectEqualStrings("the graphics card did not run this (none opens): the processor did", notes.rows.items[before].text);
+    try testing.expectEqualStrings("the processor ran this: no graphics card opens", notes.rows.items[before].text);
     try testing.expectEqual(.complete, got.statuses[0]);
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.results[0].data), std.mem.sliceAsBytes(got.results[0].data));
     const named = try asked.answerBy(arena.allocator(), &notes, 1, try cardDeck(arena.allocator(), ".option evaluate=hip\n", ".tran 0.01n 1n\n"));

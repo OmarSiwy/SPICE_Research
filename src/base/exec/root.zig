@@ -12,12 +12,14 @@
 //! - the team (`pool.zig`): `Pool`, `Block`, `blockOf`; its point-to-point flags (`flag.zig`): `Flag`, `line_pair`, `coresAllowed`, `nearHere`
 //! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`, `mapRange`, `copy`
 //! - a queue of group kernels, on a card or the host (`queue.zig`): `Queue`, `Fault`, `Room`, `host_room`
+//! - whether a card is worth its run (`worth.zig`): `Worth`, `Counted`
 
 const backend = @import("backend.zig");
 const pool = @import("pool.zig");
 const flag = @import("flag.zig");
 const run = @import("run.zig");
 const queue = @import("queue.zig");
+const worth = @import("worth.zig");
 
 /// The names a hand-written GPU entry needs.
 pub const device = @import("device.zig");
@@ -53,11 +55,14 @@ pub const mapRange = run.mapRange;
 
 pub const Queue = queue.Queue;
 pub const Fault = queue.Fault;
+pub const Worth = worth.Worth;
+pub const Counted = worth.Counted;
 pub const Room = queue.Room;
 pub const host_room = &queue.host_room;
 // ---- tests ----
 
 test {
+    _ = worth;
     _ = backend;
     _ = pool;
     _ = flag;

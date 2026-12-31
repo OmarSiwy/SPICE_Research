@@ -212,7 +212,7 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     try writer.flush();
 
     // A card that the answer picked, and no pin: the processor stands behind it.
-    if (pick.onCard() and session.overrides.evaluate == null) session.otherwise = session.overrides;
+    if (pick.onCard() and session.overrides.evaluate == null) session.otherwise, session.worth = .{ session.overrides, pick.worth };
     session.overrides = pick.pins;
     if (arguments.out) |out| session.destination = .{ .format = .csv, .path = out };
     var pool: exec.Pool = try .init(gpa, io, pick.threads);

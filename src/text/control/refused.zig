@@ -20,9 +20,9 @@ const Error = Notes.Error;
 
 /// Says that the card which was to run `job` did not, and the processor did.
 pub fn sayCard(deck: *const Deck, notes: *Notes, job: *const Job, why: run.Refusal) Allocator.Error!void {
-    const room: exec.Room = if (why == .card) why.card else .{};
-    const words = if (room.asked > 0) try notes.arena.allocator().print("it asked for {d} MB, and {d} were free", .{ room.asked >> 20, room.free >> 20 }) else if (why == .pin) "none opens" else "it stopped";
-    try notes.warn(&deck.outline.files, .ignored, deck.outline.controls.items[job.asks[0].control].card, "the graphics card did not run this ({s}): the processor did", .{words});
+    const card = deck.outline.controls.items[job.asks[0].control].card;
+    if (why == .card) return notes.warn(&deck.outline.files, .ignored, card, "the processor ran this: the graphics card {f}", .{why.card});
+    try notes.warn(&deck.outline.files, .ignored, card, "the processor ran this: {s}", .{if (why == .pin) "no graphics card opens" else "no graphics card can"});
 }
 
 /// Refuses the deck where its `.ic` has a node at volts that it cannot have.
