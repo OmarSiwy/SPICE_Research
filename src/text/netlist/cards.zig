@@ -31,14 +31,14 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
 const exec = @import("exec");
-const cursors = @import("../reader/cursor.zig");
-const elsewhere = @import("../reader/builtin.zig").elsewhere;
-const expression = @import("../reader/expression.zig");
+const cursors = @import("reader").cursor;
+const elsewhere = @import("reader").builtin.elsewhere;
+const expression = @import("reader").expression;
 const models = @import("models.zig");
-const names = @import("../reader/names.zig");
-const outlines = @import("../reader/outline.zig");
+const names = @import("reader").names;
+const outlines = @import("reader").outline;
 const passive = @import("passive.zig");
-const Notes = @import("../reader/notes.zig").Notes;
+const Notes = @import("reader").notes.Notes;
 const Moved = core.circuit.Moved;
 const held_words_max = core.circuit.held_words_max;
 const Evaluator = expression.Evaluator;
@@ -46,6 +46,7 @@ const Frame = expression.Frame;
 const Key = names.Key;
 const Place = cursors.Place;
 const Error = Notes.Error;
+const Reached = @import("reached.zig").Reached;
 
 /// A `.model` card evaluated: its letter, the engine's model for it (null for
 /// a resistor's, a capacitor's or a coil's, which the reader computes with), its values
@@ -236,7 +237,7 @@ pub const Cards = struct {
             // Which release of ngspice's own code to run: BSIM3's card asks, and `inUnits`. `3.2.4` is 3.24.
             if (item.key == comptime names.of("version")) {
                 var at = cursor.at;
-                version = @import("../reader/number.zig").read(cursor.text, &at) orelse version;
+                version = @import("reader").number.read(cursor.text, &at) orelse version;
                 if (cursor.text[at] == '.' and std.ascii.isDigit(cursor.text[at + 1])) version += @as(f64, @floatFromInt(cursor.text[at + 1] - '0')) / 100;
                 released = true;
                 cursor.skipUnbroken();
@@ -302,7 +303,7 @@ pub const Cards = struct {
             if (std.mem.eql(u8, name, "bsim4va")) if (made.unlikeVersion(version)) |what| try evaluator.notes.once(&outline.files, .ignored, card, what);
             if (released and std.mem.eql(u8, name, "bsim3")) made.parameters = try ofRelease(cards, evaluator, &outline.files, card, made.parameters, version);
         } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card);
-        if (evaluator.reached) |reached| if (made.kind != null) try reached.toModel(from, made, version);
+        if (Reached.behind(evaluator)) |reached| if (made.kind != null) try reached.toModel(from, made, version);
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
         // A model that moves is no other of the same values: its first entry is its own.
         if (made.is_moved) made.hash ^= from + 1;

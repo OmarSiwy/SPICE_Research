@@ -12,7 +12,7 @@ const plan = @import("plan");
 const probe = @import("probe");
 const run = @import("run");
 const sched = @import("sched");
-const integrate = @import("solver").integrate;
+const integrate = @import("integrate");
 const Circuit = core.circuit.Circuit;
 const lined = @import("fixtures/lined.zig").lined;
 

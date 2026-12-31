@@ -21,7 +21,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const exec = @import("exec");
-const groups = @import("../groups.zig");
+const groups = @import("matrix").groups;
 const elements = @import("elements.zig");
 const laneIndex = core.lanes.laneIndex;
 

@@ -19,12 +19,13 @@ const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
 const run = @import("run");
-const solver = @import("solver");
+const held = @import("held");
+const sparse_lu = @import("sparse_lu");
 const assembly = @import("assembly");
 const bottleneck = @import("bottleneck");
 const description = @import("description");
 const Technique = @import("technique");
-const Structure = solver.linear.held.Structure;
+const Structure = @import("held").Structure;
 
 /// The step's weight `run/admission.zig` cuts the tree at (`trial_weight`).
 const trial_weight = 2e12;
@@ -71,7 +72,7 @@ fn parts(gpa: Allocator, arena: Allocator, io: std.Io, circuit: *const core.circ
     var system = try Technique.systemOf(gpa, circuit, layout, .{ .charges = true, .reduced = true, .laying = .grouped });
     defer system.deinit();
     const pattern = if (system.reduced) |*reduced| reduced.split.pattern else system.conductance.pattern;
-    var sparse: solver.linear.sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
+    var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
     defer sparse.deinit(gpa);
     var structure = try Structure.init(gpa, pattern, sparse.column_of_step) orelse return error.NoDiagonal;
     defer structure.deinit();
@@ -116,6 +117,6 @@ fn cut(gpa: Allocator, circuit: *const core.circuit.Circuit, layout: assembly.La
     const values = try gpa.alloc(f64, structure.slot_count);
     defer gpa.free(values);
     try passive.fill(passive.context, gpa, pool, 0, trial_weight, values);
-    _ = try solver.linear.held.fit(gpa, pattern, structure, values) orelse return error.NoHeldFactor;
+    _ = try held.fit(gpa, pattern, structure, values) orelse return error.NoHeldFactor;
     assert(structure.tree.parts >= 1);
 }

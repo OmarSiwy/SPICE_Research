@@ -27,7 +27,7 @@ export ZIG_LOCAL_CACHE_DIR=$(git rev-parse --path-format=absolute --git-common-d
 | You want | Run | Takes (16 cores, warm) |
 |---|---|---|
 | Does it compile, everywhere, research programs too | `zig build` (that is `check`), or `zig build check --watch -fincremental` left running | 4 s; 0.6 s |
-| One module's tests | `zig build test-solver` (`zig build -l` lists them) | 2 s |
+| One module's tests | `zig build test-sparse_lu` (`zig build -l` lists them) | 2 s |
 | The tests of one feature | `zig build test-suites -Dtest-filter=replay.` : any part of `<file>.test.<name>`, repeatable | 6 s after an edit, 1 s for another filter |
 | Everything before a commit | `zig build test` | 28 s after a core edit, 1 s with none |
 

@@ -276,6 +276,24 @@ test "a card is taken where it is told to be a fifth quicker, and the host runs 
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
     const want = try run.run(gpa, arena.allocator(), testing.io, &pool, null, session);
+    // Under 0.8 of the host's time it is taken and over it not, by what is simulated: the set-up beside it was timed by a clock. A round's price for just so much
+    // comes from the times told at nothing a round and at a second, for the operating point that the host finds is in both.
+    calibration.card = .{ .name = "fixture", .backend = .hip, .start = 0, .run = 0, .made = 0, .round_least = 0, .solve = 0, .evaluation = 0 };
+    const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
+    var told: [2]f64 = undefined;
+    var host: f64 = undefined;
+    for (&told, [_]f64{ 0, 1e9 }) |*seconds, price| {
+        calibration.card.?.round_least = price;
+        const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
+        seconds.*, host = .{ answer.best(true).?.simulated(), answer.best(false).?.simulated() };
+    }
+    for ([_]f64{ 0.79, 0.81 }) |share| {
+        const price = 1e9 * (share * host - told[0]) / (told[1] - told[0]);
+        calibration.card.?.round_least = price;
+        const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
+        try testing.expectEqual(share < advise.card_under, answer.pick().?.onCard());
+        try testing.expectApproxEqRel(price, answer.best(true).?.worth.?.round, 1e-9);
+    }
     for ([_]f64{ 3e16, 0 }) |price| {
         calibration.card = .{ .name = "fixture", .backend = .hip, .start = 0, .run = 0, .made = 0, .round_least = price, .solve = 0, .evaluation = 0 };
         const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });

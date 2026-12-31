@@ -4,7 +4,7 @@
 //! ngspice's test and its grid rule; the rounds a window saves; what a
 //! window refuses, and memory running out inside one.
 //! Cites: docs/DECISIONS.md TW1 to TW10; round 5 `window`; ngspice `niconv.c`,
-//! `cktterr.c` and `dctran.c` through `solver.integrate`.
+//! `cktterr.c` and `dctran.c` through `integrate`.
 //!
 //! Contents: tests only.
 
@@ -14,7 +14,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
-const solver = @import("solver");
+const integrate = @import("integrate");
 const assembly = @import("assembly");
 const registry = @import("registry");
 const plan = @import("plan");
@@ -191,7 +191,7 @@ test "a window of one lane is the loop that solves one step at a time, bit for b
     defer circuit.deinit();
     const start = try circuits.kicked(gpa, ring, circuits.supply_volts);
     defer gpa.free(start);
-    for ([_]solver.integrate.coefficients.Method{ .trapezoid, .gear2 }) |method| {
+    for ([_]integrate.coefficients.Method{ .trapezoid, .gear2 }) |method| {
         for ([_][]const tran.Crossing{ &.{}, &ring_watched }) |watched| {
             var params = ringParams(start, watched);
             params.method = method;

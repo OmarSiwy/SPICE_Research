@@ -48,15 +48,16 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const take = core.take;
-const solver = @import("solver");
+const matrix = @import("matrix");
+const direct = @import("linear");
+const nonlinear = @import("nonlinear");
 const probe = @import("probe");
 const assembly = @import("assembly");
 const laneIndex = core.lanes.laneIndex;
-const direct = solver.linear.direct;
-const sparse_lu = solver.linear.sparse_lu;
-const newton = solver.nonlinear.newton;
-const companion = solver.integrate.companion;
-const published = solver.integrate.published;
+const sparse_lu = @import("sparse_lu");
+const newton = @import("nonlinear").newton;
+const companion = @import("integrate").companion;
+const published = @import("integrate").published;
 const waveform = core.circuit.waveform;
 const ahead = @import("ahead.zig");
 const lasting = @import("lasting.zig");
@@ -179,7 +180,7 @@ pub fn Flow(comptime T: type) type {
             errdefer gpa.free(flow.volts);
             flow.jacobian_step = try gpa.alloc(f64, @as(usize, system.conductance.pattern.slotCount()) * lane_count);
             errdefer gpa.free(flow.jacobian_step);
-            flow.room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
+            flow.room = try gpa.alloc(f64, nonlinear.balance.roomOf(context));
             errdefer gpa.free(flow.room);
             flow.stage = try .init(gpa, context.circuit, context.layout, lane_count, .none);
             errdefer flow.stage.deinit(gpa);
@@ -309,8 +310,8 @@ pub fn Flow(comptime T: type) type {
             const site = context.site;
             const carried = probe.begin(site.io, site.ledger);
             // The start: the charge `C by` and the rate `-G by` on the charge rows.
-            solver.linear.apply(capacitance, map.capacitances[0..c_plane], by, flow.charges[0], lanes, context.pool, context.width);
-            solver.linear.apply(context.system.conductance.pattern, map.conductance, by, flow.rate, lanes, context.pool, context.width);
+            matrix.apply(capacitance, map.capacitances[0..c_plane], by, flow.charges[0], lanes, context.pool, context.width);
+            matrix.apply(context.system.conductance.pattern, map.conductance, by, flow.rate, lanes, context.pool, context.width);
             for (flow.charge_rows, 0..) |has, row| for (flow.rate[row * lanes ..][0..lanes]) |*rate| {
                 rate.* = if (has) -rate.* else 0;
             };
@@ -325,7 +326,7 @@ pub fn Flow(comptime T: type) type {
                 const change = map.changes[at * plane ..][0..plane];
                 companion.history(context.pool, context.width, .{ map.pulls[0], map.pulls[1], map.pulls[2] }, .{ flow.charges[0], change, flow.rate }, flow.history);
                 flow.solveAt(place);
-                solver.linear.apply(capacitance, map.capacitances[(place + 1) * c_plane ..][0..c_plane], flow.rhs, flow.charges[1], lanes, context.pool, context.width);
+                matrix.apply(capacitance, map.capacitances[(place + 1) * c_plane ..][0..c_plane], flow.rhs, flow.charges[1], lanes, context.pool, context.width);
                 if (at == 0) {
                     for (flow.rate, flow.charges[1], flow.charges[0], change, 0..) |*rate, new, old, moved, index| rate.* = opening_share * flow.weights[index % lanes] * (new - old - stretch[index % lanes] * moved);
                 } else companion.rate(context.pool, context.width, flow.weights, flow.charges[1], flow.history, flow.rate);
@@ -535,7 +536,7 @@ pub fn Flow(comptime T: type) type {
             const lanes = flow.lane_count;
             for (flow.state.verdicts, flow.state.iterations, 0..) |verdict, taken, lane| {
                 if (verdict != .converged or taken != iteration) continue;
-                solver.nonlinear.balance.refuse(flow.room, context, .{ .lanes = lanes, .x = flow.x, .planes = &flow.planes, .cells = flow.stage.cells, .residual = flow.planes.residual }, &flow.state, flow.rhs, lane);
+                nonlinear.balance.refuse(flow.room, context, .{ .lanes = lanes, .x = flow.x, .planes = &flow.planes, .cells = flow.stage.cells, .residual = flow.planes.residual }, &flow.state, flow.rhs, lane);
             }
         }
     };

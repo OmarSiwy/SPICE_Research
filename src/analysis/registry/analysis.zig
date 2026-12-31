@@ -20,7 +20,7 @@
 //!     - `pub fn remember(outcome: Outcome, stage: *const assembly.Stage, lane: usize, row: core.QueryId) void`
 //!     - `pub fn remind(outcome: Outcome, stage: *assembly.Stage, lane: usize, row: core.QueryId) void`
 //!     - `pub fn tellSolves(outcome: Outcome, row: core.QueryId, iterations: u64, krylov: Krylov, small_pivot: ?u32) void`
-//! - `pub const Krylov`: what N2's solves of a batch did (`solver.linear.torn_krylov.Totals`).
+//! - `pub const Krylov`: what N2's solves of a batch did (`torn_krylov.Totals`).
 //! - `pub fn Entry(comptime Linked: type) type`: the registry's row of one analysis.
 //! - `pub fn entry(comptime M: type, comptime path: []const u8, comptime Linked: type) Entry(Linked)`
 
@@ -28,7 +28,9 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const exec = @import("exec");
-const solver = @import("solver");
+const torn_krylov = @import("torn_krylov");
+const integrate = @import("integrate");
+const nonlinear = @import("nonlinear");
 const assembly = @import("assembly");
 const conform = @import("conform.zig");
 
@@ -123,7 +125,7 @@ pub const Waveform = struct {
 pub const Steps = struct {
     accepted: u32 = 0,
     rejected: u32 = 0,
-    unresolved: solver.integrate.clock.Unresolved = .{},
+    unresolved: integrate.clock.Unresolved = .{},
     /// Of a run that failed, the row's crossing whose turns undid themselves then, by its place among them; null for none (DECISIONS SC22).
     restless: ?u32 = null,
     /// Of a run that failed, the node that moved most over its last two steps and that no source gives its volts; null where none moved, and of a window of steps.
@@ -193,7 +195,7 @@ pub const Outcome = struct {
     /// How row `r`'s operating point was reached: the rung of the
     /// continuation ladder it converged on and the Newton iterations each
     /// rung took.
-    continuation: []solver.nonlinear.continuation.Record,
+    continuation: []nonlinear.continuation.Record,
     /// Row `r`'s points over time, for an analysis that publishes a waveform.
     waveforms: []Waveform = &.{},
     /// What row `r`'s time loop did, for an analysis that steps in time.
@@ -243,7 +245,7 @@ pub const Outcome = struct {
 };
 
 /// What N2's solves of one lane batch did: Krylov steps, solves, direct fallbacks, multiply-adds.
-pub const Krylov = solver.linear.torn_krylov.Totals;
+pub const Krylov = torn_krylov.Totals;
 
 /// The declarations every analysis file has. Every function's type is fixed
 /// here, from the file's own `Params`; the type of `run`'s context alone is

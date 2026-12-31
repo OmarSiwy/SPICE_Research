@@ -32,7 +32,7 @@ const exec = @import("exec");
 const dense_eigen = @import("dense_eigen.zig");
 const sparse_eigen = @import("sparse_eigen.zig");
 const held = @import("sparse_eigen/held.zig");
-const sparse_lu = @import("sparse_lu/root.zig");
+const sparse_lu = @import("sparse_lu");
 const Pattern = core.pattern.Pattern;
 const Root = dense_eigen.Root;
 

@@ -5,7 +5,7 @@
 //! step rule allows when no truncation test ever cuts one. No bound exists
 //! at the other end (a step may shrink 1e11 times), so the high end is what
 //! past runs did, never a promise.
-//! Cites: out of ngspice `dctran.c` through `solver.integrate.policy` (the
+//! Cites: out of ngspice `dctran.c` through `integrate.policy` (the
 //! first step, the doubling, the restart after a corner); docs/DECISIONS.md FC1, FC2, FC10;
 //! docs/BENCH.md section 29 (the counts of a window of steps).
 //!
@@ -28,7 +28,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const events = @import("events");
-const policy = @import("solver").integrate.policy;
+const policy = @import("integrate").policy;
 
 /// A quantity known within bounds. `low <= middle <= high`.
 pub const Range = struct {

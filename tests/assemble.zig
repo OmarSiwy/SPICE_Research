@@ -12,7 +12,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
-const solver = @import("solver");
+const matrix = @import("matrix");
 const assembly = @import("assembly");
 const technique = @import("technique");
 const circuits = @import("circuits");
@@ -194,8 +194,8 @@ test "the Newton matrix and residual pulled at the slots devices touch are bitwi
         defer pool_one.deinit(gpa);
         const products = try gpa.alloc(f64, 2 * n * lanes);
         defer gpa.free(products);
-        solver.linear.apply(g_pattern, planes.conductance_step, x, products[0 .. n * lanes], lanes, &pool_one, .w1);
-        solver.linear.apply(g_pattern, jacobian_step, x, products[n * lanes ..], lanes, &pool_one, .w1);
+        matrix.apply(g_pattern, planes.conductance_step, x, products[0 .. n * lanes], lanes, &pool_one, .w1);
+        matrix.apply(g_pattern, jacobian_step, x, products[n * lanes ..], lanes, &pool_one, .w1);
         for (0..n) |row| for (0..lanes) |lane| {
             const at = laneIndex(row, lane, lanes);
             const currents = termSum(segment(system.currents.iteration, row), stage.cells, lane, lanes);
@@ -254,7 +254,7 @@ test "the reduced matrix holds the whole one's bits, and a standing source's col
     // Oracle: the whole assembly at the same iterate, entry for entry through `from`, DC and
     // in a step. In turn each source, and then none, stands off its value in one lane of
     // three: its column is written, the others keep the NaN they held, unless the caller asks
-    // for every column. The solve on such planes is `linear/reduction.zig`'s own test.
+    // for every column. The solve on such planes is `linear/matrix/reduction.zig`'s own test.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xa1f);
     const random = prng.random();

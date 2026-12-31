@@ -27,7 +27,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
-const solver = @import("solver");
+const linear = @import("linear");
 const assembly = @import("assembly");
 const registry = @import("registry");
 const laneIndex = core.lanes.laneIndex;
@@ -39,7 +39,7 @@ pub fn Context(comptime T: type) type {
         circuit: *const Circuit,
         layout: assembly.Layout,
         system: *const T.System,
-        linear: solver.linear.direct.Symbolic,
+        linear: linear.Symbolic,
         accuracy: core.Accuracy,
         pool: *exec.Pool,
         width: exec.Width,

@@ -30,4 +30,4 @@ out/bin/circuit-spice check amplifier.sp           # read and build, run nothing
 
 The build has a few models by default: BSIM4, PSP 103, MOS level 1, the diode and the linear controlled sources. Bipolar transistors, JFETs and the other MOS levels are built with `-Dmodels=all`, or by name: `-Dmodels=bsim4va,diode,gummel_poon`. The first build with a new model takes a while; later ones do not.
 
-From a program of your own, `src/text/root.zig` is the same reader as a library: `frontend.read`, then `deck.simulate`, or `deck.build` for the circuit alone.
+From a program of your own, `src/text/control/root.zig` is the same reader as a library: `frontend.read`, then `deck.simulate`, or `deck.build` for the circuit alone.

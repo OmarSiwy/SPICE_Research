@@ -15,8 +15,8 @@ const Circuit = core.circuit.Circuit;
 const device = @import("device");
 const exec = @import("exec");
 const plan = @import("plan");
-const solver = @import("solver");
-const Published = solver.integrate.published.Published;
+const nonlinear = @import("nonlinear");
+const Published = @import("integrate").published.Published;
 const Fault = @import("small_signal").changed.Fault;
 const operating_point = @import("operating_point");
 const registry = @import("registry");
@@ -93,4 +93,4 @@ pub const Refusal = union(enum) {
 
 /// What a cancelled query waited for: the one that failed, which may be none
 /// of the session's, and of an operating point the row that misses most where its climb gave up and the device whose model stops there (`Record.stopped`).
-pub const Unmet = struct { query: core.Query, unbalanced: ?solver.nonlinear.balance.Missing, stopped: u32 };
+pub const Unmet = struct { query: core.Query, unbalanced: ?nonlinear.balance.Missing, stopped: u32 };

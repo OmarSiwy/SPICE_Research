@@ -27,12 +27,11 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const solver = @import("solver");
 const linearized = @import("linearized.zig");
 const noise_sources = @import("noise_sources.zig");
 const take = core.take;
 const laneIndex = core.lanes.laneIndex;
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 
 /// The recorded points of one transient: each its time, then every unknown.
 pub const Run = struct {

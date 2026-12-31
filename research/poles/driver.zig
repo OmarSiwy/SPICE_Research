@@ -11,7 +11,7 @@
 const std = @import("std");
 const core = @import("core");
 const exec = @import("exec");
-const pencil = @import("solver").linear.pencil;
+const pencil = @import("eigen").pencil;
 const Allocator = std.mem.Allocator;
 
 pub fn main(init: std.process.Init) !void {

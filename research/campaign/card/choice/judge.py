@@ -27,7 +27,7 @@ def ran(folder, deck, arm):
         done = subprocess.run([*program, *words, "out=" + os.path.join(room, "o")], capture_output=True, text=True, errors="replace", cwd=os.path.dirname(deck))
         took = time.perf_counter() - began
     said = " ".join((done.stdout + " " + done.stderr).split())
-    refused = done.returncode != 0 or "refused:" in said or "did not run this" in said or "The processor ran it" in said
+    refused = done.returncode != 0 or "refused:" in said or "the processor ran this" in said or "The processor ran it" in said
     span = SPAN.search(said)
     told = [float(span[1]) * UNITS[span[2]], float(span[3]) * UNITS[span[4]]] if span else [0, 0]
     # `circuit-core` has its pick on the line "Runs ..." and the runner-up on "Next: ...": the pick alone counts. `circuit-spice` begins with "on the <card>, ".

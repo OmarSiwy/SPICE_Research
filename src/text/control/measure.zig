@@ -17,13 +17,13 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const plots = @import("plots.zig");
-const names = @import("../reader/names.zig");
-const Control = @import("../reader/outline.zig").Control;
-const Cursor = @import("../reader/cursor.zig").Cursor;
-const Evaluator = @import("../reader/expression.zig").Evaluator;
-const sign_note = @import("../reader/expression.zig").sign_note;
-const Notes = @import("../reader/notes.zig").Notes;
-const Place = @import("../reader/cursor.zig").Place;
+const names = @import("reader").names;
+const Control = @import("reader").outline.Control;
+const Cursor = @import("reader").cursor.Cursor;
+const Evaluator = @import("reader").expression.Evaluator;
+const sign_note = @import("reader").expression.sign_note;
+const Notes = @import("reader").notes.Notes;
+const Place = @import("reader").cursor.Place;
 const Clause = core.MeasureClause;
 const Measure = core.Measure;
 const Op = core.MeasureOp;
@@ -377,7 +377,7 @@ const Reader = struct {
         const value = if (word.len > 0 and std.ascii.isAlphabetic(word[0])) value: {
             cursor.at += @intCast(word.len);
             break :value try reader.evaluator.parameter(names.of(word), place);
-        } else @import("../reader/number.zig").read(cursor.text, &cursor.at) orelse return reader.refuse(place, "a value is missing", .{});
+        } else @import("reader").number.read(cursor.text, &cursor.at) orelse return reader.refuse(place, "a value is missing", .{});
         return ops.append(reader.arena, .{ .num = value });
     }
 

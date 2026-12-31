@@ -15,8 +15,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const assembly = @import("assembly");
-const solver = @import("solver");
-const homotopy = solver.nonlinear.homotopy;
+const homotopy = @import("nonlinear").homotopy;
 const laneIndex = core.lanes.laneIndex;
 
 /// The share of a point's volts, from the lowest to the highest, that a node may stand from its nodeset and keep it: a guess need only be near.

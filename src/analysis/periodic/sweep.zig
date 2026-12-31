@@ -27,7 +27,6 @@ const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
 const take = core.take;
-const solver = @import("solver");
 const small_signal = @import("small_signal");
 const conversions = @import("conversion.zig");
 const Conversion = conversions.Conversion;
@@ -372,7 +371,7 @@ fn levelOf(index: u32, count: u32, widest: u32) u32 {
 /// `a^H b` of two real equivalents.
 fn product(a: []const f64, b: []const f64) Complex {
     const n = a.len / 2;
-    const dot = solver.linear.gmres.dot;
+    const dot = @import("matrix").gmres.dot;
     return .init(dot(Lone, a[0..n], b[0..n], n, 1, 0) + dot(Lone, a[n..], b[n..], n, 1, 0), dot(Lone, a[0..n], b[n..], n, 1, 0) - dot(Lone, a[n..], b[0..n], n, 1, 0));
 }
 

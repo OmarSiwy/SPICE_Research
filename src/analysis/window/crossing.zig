@@ -18,11 +18,12 @@ const std = @import("std");
 const assert = std.debug.assert;
 const events = @import("events");
 const probe = @import("probe");
-const solver = @import("solver");
+const integrate = @import("integrate");
+const matrix = @import("matrix");
 const assembly = @import("assembly");
 const Turn = @import("lane.zig").Turn;
-const companion = solver.integrate.companion;
-const dense_output = solver.integrate.dense_output;
+const companion = @import("integrate").companion;
+const dense_output = @import("integrate").dense_output;
 
 /// The unknowns' rates at `turn`'s converged end, then the earliest watched
 /// crossing inside its step, checked. With one found, the lane's scratch
@@ -54,9 +55,9 @@ pub fn locate(window: anytype, context: anytype, lane: anytype, turn: *Turn) eve
     assembly.linearize(.iteration, context.circuit, context.layout, &lane.stage, at, context.pool, context.width, site);
     T.assemble(context.system, lane.stage, &lane.planes, at[0..n], context.pool, context.width, site);
     T.capacitance(context.system, &lane.stage, &lane.planes, context.pool, context.width);
-    solver.linear.apply(context.system.capacitance.pattern, lane.planes.capacitance, lane.moved, lane.dx[0..n], 1, context.pool, context.width);
+    matrix.apply(context.system.capacitance.pattern, lane.planes.capacitance, lane.moved, lane.dx[0..n], 1, context.pool, context.width);
     T.charges(context.system, &lane.stage, &lane.planes, at[0..n], lane.history, context.pool, context.width);
-    return events.locate.decide(theta, solver.integrate.watch.passes(lane.planes.residual, lane.dx[0..n], context.system.voltage, context.accuracy, 0));
+    return events.locate.decide(theta, integrate.watch.passes(lane.planes.residual, lane.dx[0..n], context.system.voltage, context.accuracy, 0));
 }
 
 /// Makes the crossing `locate` found at `theta` the end of `turn`'s step:

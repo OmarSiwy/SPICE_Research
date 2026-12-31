@@ -12,7 +12,7 @@
 
 const std = @import("std");
 const abi = @import("vera_abi");
-const clock = @import("solver").integrate.clock;
+const clock = @import("integrate").clock;
 const grid = @import("../grid.zig");
 const grading = @import("../grade.zig");
 const sweep = @import("../sweep.zig");

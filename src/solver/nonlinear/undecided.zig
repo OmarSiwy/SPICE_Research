@@ -22,8 +22,8 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const transversal = @import("../linear/sparse_lu/root.zig").transversal;
-const solveDense = @import("../linear/dense_lu.zig").solveDense;
+const transversal = @import("sparse_lu").transversal;
+const solveDense = @import("matrix").dense_lu.solveDense;
 
 /// The cells of one operating point that stand between two states, and the first node of one of them.
 pub const Undecided = struct { cells: u32 = 0, node: u32 = std.math.maxInt(u32) };

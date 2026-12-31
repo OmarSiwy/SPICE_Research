@@ -33,7 +33,8 @@ const exec = @import("exec");
 const device = @import("device");
 const kernel = @import("kernel");
 const exponential = @import("fixtures/exponential.zig");
-const solver = @import("solver");
+const matrix = @import("matrix");
+const sparse_lu = @import("sparse_lu");
 
 /// Four `f64` lanes: the hand side of every width-4 pair.
 const V4 = @Vector(4, f64);
@@ -199,7 +200,7 @@ export fn hand_sum3_w4(a: [*]const f64, b: [*]const f64, c: [*]const f64, total:
 }
 
 export fn gen_multiply_w4(column_starts: [*]const u32, row_of: [*]const u32, values: [*]const f64, x: [*]const f64, y: [*]f64, n: usize, lane_count: usize, first: usize) void {
-    solver.linear.multiply(core.lanes.Lanes(f64, 4), column_starts[0 .. n + 1], row_of, values, x, y, lane_count, first);
+    matrix.multiply(core.lanes.Lanes(f64, 4), column_starts[0 .. n + 1], row_of, values, x, y, lane_count, first);
 }
 
 export fn hand_multiply_w4(column_starts: [*]const u32, row_of: [*]const u32, values: [*]const f64, x: [*]const f64, y: [*]f64, n: usize, lane_count: usize, first: usize) void {
@@ -214,7 +215,7 @@ export fn hand_multiply_w4(column_starts: [*]const u32, row_of: [*]const u32, va
 }
 
 export fn gen_dense_solve_w4(factors: [*]const f64, pivots: [*]const u32, rhs: [*]f64, n: usize, lane_count: usize, first: usize) void {
-    solver.linear.dense_lu.solveLanes(core.lanes.Lanes(f64, 4), factors, pivots, rhs, n, lane_count, first);
+    matrix.dense_lu.solveLanes(core.lanes.Lanes(f64, 4), factors, pivots, rhs, n, lane_count, first);
 }
 
 export fn hand_dense_solve_w4(factors: [*]const f64, pivots: [*]const u32, rhs: [*]f64, n: usize, lane_count: usize, first: usize) void {
@@ -241,7 +242,7 @@ export fn hand_dense_solve_w4(factors: [*]const f64, pivots: [*]const u32, rhs: 
 }
 
 export fn gen_replay_solve_w4(tables: *const ReplayTables, planes: *const ReplayPlanes, rhs: [*]f64, n: usize, lane_count: usize, first: usize) void {
-    solver.linear.sparse_lu.solveLanes(core.lanes.Lanes(f64, 4), tables.*, planes.*, rhs, n, lane_count, first);
+    sparse_lu.solveLanes(core.lanes.Lanes(f64, 4), tables.*, planes.*, rhs, n, lane_count, first);
 }
 
 export fn hand_replay_solve_w4(tables: *const ReplayTables, planes: *const ReplayPlanes, rhs: [*]f64, n: usize, lane_count: usize, first: usize) void {

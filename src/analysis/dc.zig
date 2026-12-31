@@ -51,7 +51,7 @@ const probe = @import("probe");
 const technique = @import("technique");
 const registry = @import("registry");
 const exec = @import("exec");
-const solver = @import("solver");
+const nonlinear = @import("nonlinear");
 const operating_point = @import("operating_point");
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
@@ -406,7 +406,7 @@ fn runWarm(
 fn oneSolution(voltage: []const bool, accuracy: core.Accuracy, a: []const f64, b: []const f64) bool {
     for (voltage, a, b) |is_voltage, one, other| {
         const floor = if (is_voltage) accuracy.vntol else accuracy.abstol;
-        if (!solver.nonlinear.newton.rowWithin(core.lanes.Lanes(f64, 1), one, other, 2 * floor, 2 * accuracy.reltol)) return false;
+        if (!nonlinear.newton.rowWithin(core.lanes.Lanes(f64, 1), one, other, 2 * floor, 2 * accuracy.reltol)) return false;
     }
     return true;
 }

@@ -28,7 +28,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
-const sparse_lu = @import("../sparse_lu/root.zig");
+const sparse_lu = @import("sparse_lu");
 const window = @import("window.zig");
 const laneIndex = core.lanes.laneIndex;
 

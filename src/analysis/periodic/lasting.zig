@@ -11,11 +11,13 @@
 //! - `pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: bool) Allocator.Error!registry.analysis.Push`
 
 const std = @import("std");
+const eigen = @import("eigen");
+const gmres = @import("matrix").gmres;
+const sparse_lu = @import("sparse_lu");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const linear = @import("solver").linear;
 const registry = @import("registry");
 const oneway = @import("oneway.zig");
 const take = core.take;
@@ -58,7 +60,7 @@ const Walk = struct {
     stride: usize,
     pattern: core.pattern.Pattern,
     /// The points' factors, a batch of one each, and `C`, all of one point in a row.
-    points: []linear.sparse_lu.Numeric,
+    points: []sparse_lu.Numeric,
     farads: []f64,
     /// The rows whose `b` the next point hangs on.
     kept: []bool,
@@ -84,7 +86,7 @@ const Walk = struct {
             for (pushes, walk.sides[0..pushes.len], walk.charges[0..pushes.len]) |push, side, charge| {
                 const x = side[if (side.len > n) point * n else 0..][0..n];
                 @memcpy(x, push);
-                linear.sparse_lu.solveLane(.direct, factors, 0, x);
+                sparse_lu.solveLane(.direct, factors, 0, x);
                 @memset(charge, 0);
                 for (x, 0..) |volts, column| for (walk.pattern.column_starts[column]..walk.pattern.column_starts[column + 1]) |slot| {
                     charge[walk.pattern.row_of[slot].index()] += walk.farads[point * slots + slot] * volts;
@@ -154,7 +156,7 @@ const Walk = struct {
             var small: [m * m]f64 = undefined;
             var values: [2][m]f64 = undefined;
             for (0..size) |row| @memcpy(small[row * size ..][0..size], h[row * m ..][0..size]);
-            linear.dense_eigen.ofHessenberg(small[0 .. size * size], size, values[0][0..size], values[1][0..size]) catch return null;
+            eigen.dense_eigen.ofHessenberg(small[0 .. size * size], size, values[0][0..size], values[1][0..size]) catch return null;
             var phase = size;
             if (autonomous) for (0..size) |place| {
                 if (phase == size or std.math.hypot(values[0][place] - 1, values[1][place]) < std.math.hypot(values[0][phase] - 1, values[1][phase])) phase = place;
@@ -245,7 +247,7 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
     // The mean of the points first, then the matrix of one after the other.
     const matrix, const mean = .{ take(&rest, pattern.slotCount()), take(&rest, slots) };
     const pushes = [2][]f64{ take(&rest, n), take(&rest, n) };
-    const points = try room.alloc(linear.sparse_lu.Numeric, count);
+    const points = try room.alloc(sparse_lu.Numeric, count);
     defer room.free(points);
     // One piece for the factors, however many points there are.
     const symbolic = context.linear.member.sparse_lu.symbolic;
@@ -298,7 +300,7 @@ pub fn growing(gpa: Allocator, context: anytype, period: Period, autonomous: boo
             };
             // On the pivots that the first point chose, where they hold.
             const ordered = if (point == 0) symbolic else points[0].structure().?;
-            _ = try linear.sparse_lu.factor(ordered, factors, matrix, .of(context.accuracy), pieces.allocator(), context.pool, context.width);
+            _ = try sparse_lu.factor(ordered, factors, matrix, .of(context.accuracy), pieces.allocator(), context.pool, context.width);
             if (factors.singular[0]) return .{};
         }
         keep(system, kept);
@@ -347,5 +349,5 @@ fn at(plane: Plane, entry: usize, sample: usize) f64 {
 }
 
 fn inner(a: []const f64, b: []const f64) f64 {
-    return linear.gmres.dot(core.lanes.Lanes(f64, 1), a, b, a.len, 1, 0);
+    return gmres.dot(core.lanes.Lanes(f64, 1), a, b, a.len, 1, 0);
 }

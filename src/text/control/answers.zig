@@ -33,20 +33,20 @@ const device = @import("device");
 const measure = @import("measure.zig");
 const output = @import("output");
 const run = @import("run");
-const outlines = @import("../reader/outline.zig");
-const passes = @import("../reader/passes.zig");
+const outlines = @import("reader").outline;
+const passes = @import("reader").passes;
 const periodic = @import("periodic.zig");
-const naming = @import("../netlist/naming.zig");
-const Evaluator = @import("../reader/expression.zig").Evaluator;
-const Files = @import("../reader/files.zig").Files;
-const Job = @import("../root.zig").Job;
-const Built = @import("../netlist/place.zig").Built;
-const Notes = @import("../reader/notes.zig").Notes;
+const shown = @import("shown.zig").shown;
+const Evaluator = @import("reader").expression.Evaluator;
+const Files = @import("reader").files.Files;
+const Job = @import("root.zig").Job;
+const Built = @import("netlist").place.Built;
+const Notes = @import("reader").notes.Notes;
 const spectra = @import("spectra.zig");
 const plots = @import("plots.zig");
 const savings = @import("saved.zig");
 const session = @import("session.zig");
-const ports = @import("../netlist/ports.zig");
+const ports = @import("netlist").ports;
 const Result = core.Result;
 const Error = Notes.Error;
 
@@ -141,7 +141,7 @@ pub const Answers = struct {
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
             // The runs of one card's ports follow each other, and the last has them all behind it.
             if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
-            var named = try naming.shown(arena, &job.built.names, if (ask.held) |held| try plots.begun(arena, result, job.session.parameters.tran[job.session.queries[query].params].kept, held) else result, ask.without, ask.parts);
+            var named = try shown(arena, &job.built.names, if (ask.held) |held| try plots.begun(arena, result, job.session.parameters.tran[job.session.queries[query].params].kept, held) else result, ask.without, ask.parts);
             if (ask.ports.len > 0) {
                 const parameters = try ports.withParameters(arena, ask.ports, report.results[query + 1 - ask.ports.len ..][0..ask.ports.len], named);
                 const ohms = try arena.alloc(f64, ask.ports.len);

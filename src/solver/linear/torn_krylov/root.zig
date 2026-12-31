@@ -67,13 +67,13 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
-const sparse_lu = @import("../sparse_lu/root.zig");
-const apply = @import("../apply.zig");
-const cache = @import("../cache.zig");
-const digits = @import("../digits.zig");
-const gmres = @import("../gmres.zig");
-const system = @import("../system.zig");
-const Reduction = @import("../reduction.zig").Reduction;
+const sparse_lu = @import("sparse_lu");
+const apply = @import("matrix").apply;
+const cache = @import("matrix").cache;
+const digits = @import("matrix").digits;
+const gmres = @import("matrix").gmres;
+const system = @import("matrix").system;
+const Reduction = @import("matrix").reduction.Reduction;
 const tear = @import("tear.zig");
 const mesh_factor = @import("mesh.zig");
 const Pattern = core.pattern.Pattern;
@@ -432,7 +432,7 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
     // leaves as much of a supply's step as there was, and every later vector of the space would have a share of that step, and its rounding, again.
     @memcpy(numeric.first, rhs);
     precondition(symbolic, numeric, numeric.first, pool, width);
-    apply.apply(symbolic.pattern, numeric.matrix, numeric.first, numeric.image, numeric.lane_count, pool, width);
+    apply(symbolic.pattern, numeric.matrix, numeric.first, numeric.image, numeric.lane_count, pool, width);
     for (numeric.image, rhs, numeric.tolerance) |*entry, value, tolerance| entry.* = (value - entry.*) / tolerance;
     const space = &numeric.space;
     space.start(numeric.image, pool, width);
@@ -443,7 +443,7 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
         const direction = space.direction(step);
         for (direction, space.vector(step), numeric.tolerance) |*entry, v, tolerance| entry.* = v * tolerance;
         precondition(symbolic, numeric, direction, pool, width);
-        apply.apply(symbolic.pattern, numeric.matrix, direction, numeric.image, numeric.lane_count, pool, width);
+        apply(symbolic.pattern, numeric.matrix, direction, numeric.image, numeric.lane_count, pool, width);
         for (numeric.image, numeric.tolerance) |*entry, tolerance| entry.* /= tolerance;
         space.arnoldi(step, numeric.image, pool, width);
     }
@@ -451,7 +451,7 @@ pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allo
     for (numeric.solution, numeric.first) |*value, first| value.* += first;
 
     // The certificate: each lane's residual from the exact Jacobian, over its tolerances.
-    apply.apply(symbolic.pattern, numeric.matrix, numeric.solution, numeric.image, numeric.lane_count, pool, width);
+    apply(symbolic.pattern, numeric.matrix, numeric.solution, numeric.image, numeric.lane_count, pool, width);
     const per_step = symbolic.pattern.slotCount() + symbolic.cell.counts.nonzeros + symbolic.tearing.bridge_slots.len + if (symbolic.mesh) |mesh| mesh.counts.nonzeros else 0;
     for (0..lanes) |lane| {
         var sum: f64 = 0;

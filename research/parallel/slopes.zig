@@ -24,10 +24,9 @@ const exec = @import("exec");
 const frontend = @import("frontend");
 const run = @import("run");
 const small_signal = @import("small_signal");
-const solver = @import("solver");
 const technique = @import("technique");
 const laneIndex = core.lanes.laneIndex;
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 const Circuit = core.circuit.Circuit;
 const Plane = sparse_lu.Split([]f64);
 

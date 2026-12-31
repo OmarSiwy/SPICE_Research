@@ -11,14 +11,13 @@
 //!
 //! Contents:
 //! - `pub const Points = struct`: `G` and `C` at the operating points, and their slot map.
-//! - `pub fn fill(points: Points, point_of_lane: []const u32, omega: []const f64, out: solver.linear.sparse_lu.Split([]f64)) void`
+//! - `pub fn fill(points: Points, point_of_lane: []const u32, omega: []const f64, out: sparse_lu.Split([]f64)) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
-const solver = @import("solver");
 const laneIndex = core.lanes.laneIndex;
-const Split = solver.linear.sparse_lu.Split;
+const Split = @import("sparse_lu").Split;
 
 /// `G` and `C` at `point_count` operating points: `conductance[slot *
 /// point_count + point]` on `G`'s pattern of `conductance_slots` slots,

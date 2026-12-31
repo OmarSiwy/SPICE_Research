@@ -39,7 +39,7 @@ and EPYCs with 1 to 2 MB of L2 and AVX-512: do not mix their times with ours.
 
 | When | Run | Not |
 |---|---|---|
-| While you edit | `zig build check`; one module (`test-solver`); one feature (`test-suites -Dtest-filter=<word>`) | the whole of `test`, any `-Dmodels=all` |
+| While you edit | `zig build check`; one module (`test-sparse_lu`); one feature (`test-suites -Dtest-filter=<word>`) | the whole of `test`, any `-Dmodels=all` |
 | A program to time or try | the one driver you need (`vs-driver`), into one folder that you use again | `programs`, which is five; a new folder a trial |
 | Before an offer, here, seconds | `zig build check`, `check_style.py`, `docs/research/check.py`, your own tests by filter, seen red first | |
 | Before an offer, on GitHub | `../build/ci.sh start <branch>`, then go on with other work; `ci.sh show <branch>` after some 27 minutes: check, test, `-Dprobe`, ReleaseFast, bench, style | the same here beside it |

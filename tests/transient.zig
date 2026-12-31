@@ -21,7 +21,7 @@ const device = @import("device");
 const sched = @import("sched");
 const plan = @import("plan");
 const run = @import("run");
-const solver = @import("solver");
+const integrate = @import("integrate");
 const analyses = @import("analyses");
 const shared_example = @import("shared_example.zig");
 const fixture = @import("fixtures/transient.zon");
@@ -314,7 +314,7 @@ test "observed order inside the loop: 1 for backward Euler, 2 for the trapezoid 
     const end = 4e-6;
     const exact = (@sin(omega * end) - @cos(omega * end) + @exp(-end / tau)) / 2;
     const tight: core.Accuracy = .{ .reltol = 1e-11, .vntol = 1e-14, .abstol = 1e-17, .itl4 = 50 };
-    for ([_]struct { method: solver.integrate.coefficients.Method, order: f64 }{
+    for ([_]struct { method: integrate.coefficients.Method, order: f64 }{
         .{ .method = .backward_euler, .order = 1 },
         .{ .method = .trapezoid, .order = 2 },
         .{ .method = .gear2, .order = 2 },
@@ -449,7 +449,7 @@ test "every breakpoint of a pulse train is an accepted time, bit for bit" {
 test "a step looks for its next breakpoint from the last one passed, and lands on every one" {
     // Oracle: the definition, by a count over the whole list: `passed` is the place of the last breakpoint at or before the
     // time, 0 for none. Two hundred breakpoints at drawn distances, steps that stand, that Newton refuses and that the error does.
-    const clock = solver.integrate.clock;
+    const clock = @import("integrate").clock;
     var prng: std.Random.DefaultPrng = .init(0xb4ea);
     const random = prng.random();
     var breakpoints: [200]f64 = undefined;

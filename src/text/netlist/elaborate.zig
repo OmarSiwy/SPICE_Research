@@ -30,33 +30,33 @@ const Allocator = std.mem.Allocator;
 const device = @import("device");
 const exec = @import("exec");
 const cards_module = @import("cards.zig");
-const cursors = @import("../reader/cursor.zig");
+const cursors = @import("reader").cursor;
 const behaviour = @import("behaviour.zig");
 const calls = @import("calls.zig");
 const coupling = @import("coupling.zig");
-const expression = @import("../reader/expression.zig");
-const Formula = @import("../reader/formula.zig").Formula;
-const isFollowing = @import("../reader/formula.zig").isFollowing;
+const expression = @import("reader").expression;
+const formulas = @import("reader").formula;
 const ladder = @import("ladder.zig");
 const line = @import("line.zig");
 const models = @import("models.zig");
-const names = @import("../reader/names.zig");
-const outlines = @import("../reader/outline.zig");
-const passes = @import("../reader/passes.zig");
+const names = @import("reader").names;
+const outlines = @import("reader").outline;
+const passes = @import("reader").passes;
 const passive = @import("passive.zig");
 const source = @import("source.zig");
 const starts_module = @import("starts.zig");
-const templates = @import("../reader/template.zig");
+const templates = @import("reader").template;
 const Cards = cards_module.Cards;
 const Cursor = cursors.Cursor;
 const Evaluator = expression.Evaluator;
 const Frame = expression.Frame;
 const Key = names.Key;
-const Notes = @import("../reader/notes.zig").Notes;
-const Code = @import("../reader/notes.zig").Code;
-const unlessRefused = @import("../reader/notes.zig").unlessRefused;
+const Notes = @import("reader").notes.Notes;
+const Code = @import("reader").notes.Code;
+const unlessRefused = @import("reader").notes.unlessRefused;
 const Outline = outlines.Outline;
 const Place = cursors.Place;
+const Reached = @import("reached.zig").Reached;
 const Template = templates.Template;
 const Error = Notes.Error;
 
@@ -239,7 +239,7 @@ pub const Elaborator = struct {
         while (candidate != outlines.none) : (candidate = elaborator.variants.items[candidate].next) {
             const variant = &elaborator.variants.items[candidate];
             if (!try elaborator.serves(variant, caller, place)) continue;
-            if (evaluator.reached) |reached| try reached.toCall(evaluator, variant, frame, place);
+            if (Reached.behind(evaluator)) |reached| try reached.toCall(evaluator, variant, frame, place);
             return candidate;
         }
         if (elaborator.depth == depth_max) return evaluator.refuse(.structure, place, "calls are inside each other more than {d} deep", .{depth_max});
@@ -355,7 +355,7 @@ pub const Elaborator = struct {
         @memset(of_cards, 1);
         if (of_cards.len > 0) beside.shares.* = of_cards;
         for (values, rows.place, 0..) |*value, place, row| {
-            var formula: Formula = .{};
+            var formula: formulas.Formula = .{};
             const name = if (moved.len > 0 or are_astray or std.math.isNan(value.*)) names.of(elaborator.outline.files.wordAt(place)) else 0;
             const before = elaborator.evaluator.drawFor(.element, name);
             defer elaborator.evaluator.giveBack(before);
@@ -367,7 +367,7 @@ pub const Elaborator = struct {
             // Inlined here, where every element passes, though a run by the list calls it too: 0.5% of reading a deck of calls.
             if (moved_to != null or std.math.isNan(value.*)) if (@call(.always_inline, passive.read, .{ &elaborator.evaluator, &elaborator.cards, letter, place, passive.Surroundings{ .settings = &elaborator.settings, .moved_to = moved_to }, &formula })) |read| {
                 if (read.start) |start| try beside.starts.append(elaborator.arena, .{ .letter = letter, .row = @intCast(row), .value = start });
-                if (read.is_charge or isFollowing(read.amount)) {
+                if (read.is_charge or formulas.isFollowing(read.amount)) {
                     if (beside.carried.len == 0) beside.carried.* = try behaviour.places(elaborator.arena, values.len);
                     beside.carried.*[row] = try unlessRefused(behaviour.passiveAt(elaborator, template, letter, place, read, &formula, parallel, from), beside.carried.*[row]);
                     value.* = 1;
@@ -386,7 +386,7 @@ pub const Elaborator = struct {
             const alone = value.*;
             if (are_astray) value.* = try elaborator.astray(value.*, from);
             // One that a sweep moves has its value from there.
-            if (elaborator.evaluator.reached) |reached| if (moved_to == null) try reached.toElement(from, @intFromPtr(value), if (letter == 'c') alone * parallel else alone / parallel);
+            if (Reached.behind(&elaborator.evaluator)) |reached| if (moved_to == null) try reached.toElement(from, @intFromPtr(value), if (letter == 'c') alone * parallel else alone / parallel);
             value.* = if (letter == 'c') value.* * parallel else value.* / parallel;
             if (of_cards.len > 0 and alone != 0) of_cards[row] *= value.* / alone;
         }
@@ -402,7 +402,7 @@ pub const Elaborator = struct {
     /// `value`, of the element that is drawn for and read since `from` were noted, by as much as it strays.
     fn astray(elaborator: *Elaborator, value: f64, from: usize) Error!f64 {
         const dice = elaborator.evaluator.dice.?;
-        if (elaborator.evaluator.reached) |reached| try reached.toStrayed(from, elaborator.evaluator.frame, value, dice.owner);
+        if (Reached.behind(&elaborator.evaluator)) |reached| try reached.toStrayed(from, elaborator.evaluator.frame, value, dice.owner);
         return value * (1 + dice.draw.sigma * dice.normal());
     }
 
@@ -421,7 +421,7 @@ pub const Elaborator = struct {
             const rest = into.constant orelse continue;
             if (elaborator.strays()) into.constant = try elaborator.astray(rest, from);
             // One with a shape stands at rest where that says.
-            if (elaborator.evaluator.reached) |reached| if (into.shape == null) try reached.toElement(from, @intFromPtr(into), rest);
+            if (Reached.behind(&elaborator.evaluator)) |reached| if (into.shape == null) try reached.toElement(from, @intFromPtr(into), rest);
         }
         return made;
     }
@@ -598,7 +598,7 @@ pub const Elaborator = struct {
         placed.parallel = if (counts) 1 else together;
         if (letter == 'n') placed.nodes = @intCast(nodes);
         placed.card = try elaborator.cards.add(model, geometry.items, place);
-        const reached = evaluator.reached orelse return placed;
+        const reached = Reached.behind(evaluator) orelse return placed;
         // Another size may be another bin's.
         if (size_moves and elaborator.outline.scopes.items[found.frame.scope].models.get(name).?.exact != found.row) reached.is_whole = false;
         reached.toCard(from, placed.card, geometry.items);

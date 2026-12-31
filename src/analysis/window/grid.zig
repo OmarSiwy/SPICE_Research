@@ -17,7 +17,7 @@
 
 const std = @import("std");
 const assert = std.debug.assert;
-const integrate = @import("solver").integrate;
+const integrate = @import("integrate");
 const clock = integrate.clock;
 const State = clock.State;
 

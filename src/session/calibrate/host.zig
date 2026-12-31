@@ -19,7 +19,6 @@ const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
 const device = @import("device");
-const solver = @import("solver");
 const assembly = @import("assembly");
 const plan = @import("plan");
 const timing = @import("timing.zig");
@@ -29,7 +28,7 @@ const hardware = @import("hardware.zig");
 const machine = plan.machine;
 const Host = machine.Host;
 const Known = machine.Known;
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 
 /// What the host part times, and how often.
 pub const Sizes = struct {

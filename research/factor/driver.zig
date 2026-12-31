@@ -12,12 +12,11 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const solver = @import("solver");
 const exec = @import("exec");
 const assembly = @import("assembly");
 const circuits = @import("circuits");
 const cards = @import("bench_cards");
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 const Lanes = core.lanes.Lanes;
 const technique = @import("technique");
 

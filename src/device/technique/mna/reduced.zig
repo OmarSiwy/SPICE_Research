@@ -21,7 +21,6 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const kernel = @import("kernel");
-const solver = @import("solver");
 const assembly = @import("assembly");
 const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
@@ -32,9 +31,9 @@ const Laying = grouping.Laying;
 const pulled = @import("pulled.zig");
 const Jacobian = pulled.Jacobian;
 const Tables = pulled.Tables;
-const Reduction = solver.linear.reduction.Reduction;
-const Held = solver.linear.reduction.Held;
-const Own = solver.linear.reduction.Own;
+const Reduction = @import("matrix").reduction.Reduction;
+const Held = @import("matrix").reduction.Held;
+const Own = @import("matrix").reduction.Own;
 
 /// A reduction and what its plane and the residual are pulled by.
 pub const Reduced = struct {

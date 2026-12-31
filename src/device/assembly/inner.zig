@@ -538,7 +538,7 @@ fn dense(comptime n: usize, system: *[n][n + 1]f64) [n]f64 {
 }
 
 test "a batch a device is closed as one batch of them is, in eight times the time for eight times the batches" {
-    // Oracle: one batch of all of them, whose records lie where theirs do; and arithmetic, as for the nodes' way back (`solver/linear/reduction.zig`).
+    // Oracle: one batch of all of them, whose records lie where theirs do; and arithmetic, as for the nodes' way back (`solver/linear/matrix/reduction.zig`).
     const gpa = testing.allocator;
     const least = 1000;
     const n = 8 * least;

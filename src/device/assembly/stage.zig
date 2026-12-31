@@ -25,7 +25,7 @@
 //!     - `pub fn deinit(stage: *Stage, gpa: Allocator) void`
 //!     - `pub fn padded(stage: Stage) []f64`
 //!     - `pub fn expect(stage: *Stage, weights: []const f64, history: []const f64) void`
-//!     - `pub fn replay(stage: *Stage, gpa: Allocator, circuit: *const Circuit, layout: Layout, rule: solver.nonlinear.budget.Rule, worker_count: u32) Allocator.Error!void`
+//!     - `pub fn replay(stage: *Stage, gpa: Allocator, circuit: *const Circuit, layout: Layout, rule: nonlinear.budget.Rule, worker_count: u32) Allocator.Error!void`
 //!     - `pub fn outputOf(stage: *const Stage, layout: Layout, index: usize, output: usize) struct { plane: []const f64, first: usize, step: usize }`
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
 //!     - `pub fn setField(stage: *Stage, offsets: Offsets, index: u8, element: usize, value: f64) void`
@@ -40,7 +40,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const events = @import("events");
 const device = @import("device");
-const solver = @import("solver");
+const nonlinear = @import("nonlinear");
 const exec = @import("exec");
 const kernel = @import("kernel");
 const Foretold = @import("foretold.zig").Foretold;
@@ -459,7 +459,7 @@ pub const Stage = struct {
     /// wakes (`replay.zig`), for a run on a pool of `worker_count` workers.
     /// `circuit` and `layout` are the stage's. The planes are freed with the
     /// stage. Asserts that it has none yet.
-    pub fn replay(stage: *Stage, gpa: Allocator, circuit: *const Circuit, layout: Layout, rule: solver.nonlinear.budget.Rule, worker_count: u32) Allocator.Error!void {
+    pub fn replay(stage: *Stage, gpa: Allocator, circuit: *const Circuit, layout: Layout, rule: nonlinear.budget.Rule, worker_count: u32) Allocator.Error!void {
         assert(stage.kept == null);
         stage.kept = try .init(gpa, circuit, layout, stage.lane_count, worker_count);
         stage.kept.?.rule = rule;

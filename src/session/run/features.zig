@@ -17,13 +17,12 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
-const solver = @import("solver");
 const device = @import("device");
 const plan = @import("plan");
 const assembly = @import("assembly");
 const window = @import("window");
 const admission = @import("admission.zig");
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
 

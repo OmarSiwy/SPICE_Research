@@ -87,11 +87,12 @@ const Chosen = struct {
     /// Where its transients run, as asked or as chosen; and, for a card that nobody asked for, that the processor stands behind it.
     evaluate: ?exec.Backend = null,
     otherwise: ?plan.Overrides = null,
+    worth: ?exec.Worth = null,
 
     /// Nothing else is pinned: how many threads a run wakes is the engine's own rule.
     pub fn prepare(chosen: Chosen, session: *run.Session) void {
         session.overrides = .{ .evaluate = chosen.evaluate, .linear = if ((chosen.evaluate orelse .cpu) != .cpu) .held_factor else null };
-        session.otherwise = chosen.otherwise;
+        session.otherwise, session.worth = .{ chosen.otherwise, chosen.worth };
     }
 };
 
@@ -257,8 +258,8 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                         if (option.standing == .in_use) break true;
                     } else false;
                     const named = (chosen.evaluate orelse .cpu) != .cpu;
-                    if (beside != null and (named or beside.?.middle < advise.card_under * seconds.middle)) {
-                        if (!named) chosen.evaluate, chosen.otherwise = .{ calibration.card.?.backend, .{} };
+                    if (beside != null and (named or advice.pick().?.onCard())) {
+                        if (!named) chosen.evaluate, chosen.otherwise, chosen.worth = .{ calibration.card.?.backend, .{}, advice.pick().?.worth };
                         try writer.print("on the {s}, {f} to {f}; {d} thread{s}: about {f}\n", .{ calibration.card.?.name, said(beside.?.low), said(beside.?.high), pick.threads, plural(pick.threads), said(seconds.middle) });
                     } else if (!named and (seconds.middle > told_from or in_use)) {
                         try writer.print("between {f} and {f} on {d} thread{s}{s}", .{ said(seconds.low), said(seconds.high), pick.threads, plural(pick.threads), if (known.measuredHere()) "" else "; for a closer time, and for a graphics card to be considered, run 'circuit-core calibrate' once" });

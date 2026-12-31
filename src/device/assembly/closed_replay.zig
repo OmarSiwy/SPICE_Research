@@ -24,7 +24,6 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
-const solver = @import("solver");
 const inner = @import("inner.zig");
 const state = @import("replayed.zig");
 const Blocked = @import("blocks.zig").Blocked;
@@ -34,7 +33,7 @@ const sides_max = @import("kept_shape.zig").sides_max;
 const Stage = @import("stage.zig").Stage;
 const learned = @import("made.zig").learned;
 const Volts = @import("replay.zig").Volts;
-const budget = solver.nonlinear.budget;
+const budget = @import("nonlinear").budget;
 const directions = budget.directions;
 const rows = budget.rows;
 const Four = inner.Four;

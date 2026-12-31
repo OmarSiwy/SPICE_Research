@@ -1,4 +1,4 @@
-//! The unknowns of one topology cut into parts that never meet in the held
+//! The unknowns of one topology cut into parts that never meet in the
 //! factor, and above every two of them the few that both lead to, up to one
 //! top: a thinned factor's pattern in, a tree of row ranges and an
 //! elimination order that keeps every node of it together out. A worker owns
@@ -31,7 +31,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
-const etree = @import("../sparse_lu/etree.zig");
+const etree = @import("etree.zig");
 const Heap = @import("heap.zig").Heap;
 const none = etree.none;
 

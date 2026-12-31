@@ -7,10 +7,10 @@
 //! - `pub fn main(init: std.process.Init) !void`
 
 const std = @import("std");
+const dense_lu = @import("matrix").dense_lu;
 const core = @import("core");
 const exec = @import("exec");
-const linear = @import("solver").linear;
-const sparse_lu = linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 const Allocator = std.mem.Allocator;
 const LanePlan = sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width);
 
@@ -145,9 +145,9 @@ fn dense(gpa: Allocator, arena: Allocator, io: std.Io) !void {
         const rows = try arena.alloc(core.UnknownId, values.len);
         for (starts, 0..) |*start, column| start.* = @intCast(column * n);
         for (rows, 0..) |*row, slot| row.* = .from(slot % n);
-        var symbolic: linear.dense_lu.Symbolic = try .init(gpa, .{ .column_starts = starts, .row_of = rows });
+        var symbolic: dense_lu.Symbolic = try .init(gpa, .{ .column_starts = starts, .row_of = rows });
         defer symbolic.deinit(gpa);
-        var numeric: linear.dense_lu.Numeric = try .init(gpa, symbolic, 1);
+        var numeric: dense_lu.Numeric = try .init(gpa, symbolic, 1);
         defer numeric.deinit(gpa);
         const x = try arena.alloc(f64, n);
         const rounds: usize = std.math.clamp(200_000_000 / values.len / n, 5, rounds_max);
@@ -156,9 +156,9 @@ fn dense(gpa: Allocator, arena: Allocator, io: std.Io) !void {
         for (factors, solves) |*factoring, *solving| {
             @memset(x, 1);
             const t0 = now(io);
-            linear.dense_lu.factor(symbolic, &numeric, values, 1e-13, &pool, .w4);
+            dense_lu.factor(symbolic, &numeric, values, 1e-13, &pool, .w4);
             const t1 = now(io);
-            linear.dense_lu.solve(&numeric, x, &pool, .w4);
+            dense_lu.solve(&numeric, x, &pool, .w4);
             solving.* = @intCast(now(io) - t1);
             factoring.* = @intCast(t1 - t0);
         }
@@ -169,7 +169,7 @@ fn dense(gpa: Allocator, arena: Allocator, io: std.Io) !void {
             @memcpy(matrix, values);
             @memset(x, 1);
             const t0 = now(io);
-            _ = try linear.dense_lu.solveDense(n, matrix, x);
+            _ = try dense_lu.solveDense(n, matrix, x);
             time.* = @intCast(now(io) - t0);
         }
         std.debug.print("dense{d} once 1 refactor {d}\n", .{ n, median(factors) });
@@ -184,7 +184,7 @@ fn measure(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, name:
     if (way == .lanes and symbolic.counts.pairs > 100 * @as(u64, symbolic.n)) return;
     var plan: ?LanePlan = if (way == .lanes) try .init(gpa, systems.pattern) else null;
     defer if (plan) |*made| made.deinit();
-    const part: linear.exact.Exact = .{ .symbolic = &symbolic, .lanes = if (plan) |*made| made else null };
+    const part: sparse_lu.exact.Exact = .{ .symbolic = &symbolic, .lanes = if (plan) |*made| made else null };
 
     // A matrix whose first pivot no replay takes: the pivoted factor runs from the first step on.
     const refusing = try arena.dupe(f64, systems.values(0));
@@ -210,14 +210,14 @@ fn measure(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, name:
         a.* = @intCast(now(io) - t0);
         for ([_]*u64{ b, c }, [_][]const f64{ systems.values(0), refusing }) |time, values| {
             const t1 = now(io);
-            var numeric: linear.exact.Numeric = try .init(gpa, part, 1);
+            var numeric: sparse_lu.exact.Numeric = try .init(gpa, part, 1);
             _ = try numeric.refactor(part, values, .{}, gpa, pool, .w4);
             time.* = @intCast(now(io) - t1);
             numeric.deinit(gpa);
         }
     }
 
-    var numeric: linear.exact.Numeric = try .init(gpa, part, 1);
+    var numeric: sparse_lu.exact.Numeric = try .init(gpa, part, 1);
     defer numeric.deinit(gpa);
     _ = try numeric.refactor(part, systems.values(0), .{}, gpa, pool, .w4);
     const x = try arena.alloc(f64, symbolic.n);

@@ -32,13 +32,12 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
-const solver = @import("solver");
 const assembly = @import("assembly");
 const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const periodic = @import("periodic");
-const spectral = solver.steady.spectral;
+const spectral = @import("steady").spectral;
 const Circuit = core.circuit.Circuit;
 
 /// The name a user asks for.
