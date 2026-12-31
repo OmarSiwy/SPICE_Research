@@ -3,7 +3,7 @@
 Maps of 3 to 8 states with one value over one by 0.01 to 10, the others under it, half of them near nothing, in a basis that is a little askew; and half as many without
 that one, for the products they take. It may end once a share of the distance from one is open of the largest value found; or once a value over one, of which the
 start held a share of what it holds of a state on the average, would have been seen: the start sent through the polynomial of the values found has the length of all
-remainders multiplied, and such a value would have been stretched by the product of its distances from them. `src/periodic/lasting.zig` does the second, with 1e-4
+remainders multiplied, and such a value would have been stretched by the product of its distances from them. `src/analysis/periodic/lasting.zig` does the second, with 1e-4
 (DECISIONS P25). Needs numpy."""
 import sys
 

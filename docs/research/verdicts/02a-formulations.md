@@ -9,7 +9,7 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Assumed; does it still hold?** The reasons are structural and hold at any cost. What was judged on one core's arithmetic is only the comparison with its rivals, below.
 - **Lesson.** It is the hub because the device contract is formulation-free: a technique maps device rows into its own unknowns, so another formulation can be tried without touching a model.
 - **Improve or reopen.** A formulation that cuts the unknowns coupling one time step to the next would beat it inside a window; see [cF08](02a-formulations.md#cf08-state-space-the-k-method-and-nodal-dk-open-re-judge).
-- **Evidence.** measured (toy circuit, synthetic matrices), built and matched to ngspice's grid in the core. [F03 3. Why charge](../sources/collection/formulations/03-charge-flux-mna-hub.md#3-why-charge-and-not-capacitance-a-by-hand-demonstration); [r3 formulations 2.1 Same circuit](../sources/r3/formulations/REPORT.md#21-same-circuit-four-formulations-f1_formspy); [build brief 2.1](../sources/lead/circuit-core-build-prompt.md#21-the-formulation-and-analysis-collection-circuit-sim-by-hand); [DECISIONS T2](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2). Code: `src/technique/charge_flux_mna.zig`; example `charge_conservation.py`.
+- **Evidence.** measured (toy circuit, synthetic matrices), built and matched to ngspice's grid in the core. [F03 3. Why charge](../sources/collection/formulations/03-charge-flux-mna-hub.md#3-why-charge-and-not-capacitance-a-by-hand-demonstration); [r3 formulations 2.1 Same circuit](../sources/r3/formulations/REPORT.md#21-same-circuit-four-formulations-f1_formspy); [build brief 2.1](../sources/lead/circuit-core-build-prompt.md#21-the-formulation-and-analysis-collection-circuit-sim-by-hand); [DECISIONS T2](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2). Code: `src/device/technique/charge_flux_mna.zig`; example `charge_conservation.py`.
 
 ### cF01 Nodal analysis: OPEN: re-judge
 
@@ -27,7 +27,7 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Reasoning.** It is F03 without the charge split. Its price is zero diagonals (row "KCL g" and every source row), which force pivoting; round 5 found that the matching this triggers made the mesh's cost depend on the order of node names, 0.7 s against 32 to 39 s.
 - **Assumed; does it still hold?** Holds. The zero diagonals are why source elimination matters beyond its flops: it removes the need to match at all.
 - **Improve or reopen.** None beyond S3.
-- **Evidence.** measured counts. [F02 3. The full system](../sources/collection/formulations/02-modified-nodal-analysis.md#3-the-full-system-for-the-shared-circuit); [r5 check 1. Corrections](../sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan); [r3 formulations 2.1 Same circuit](../sources/r3/formulations/REPORT.md#21-same-circuit-four-formulations-f1_formspy). Code: `src/technique/charge_flux_mna.zig`.
+- **Evidence.** measured counts. [F02 3. The full system](../sources/collection/formulations/02-modified-nodal-analysis.md#3-the-full-system-for-the-shared-circuit); [r5 check 1. Corrections](../sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan); [r3 formulations 2.1 Same circuit](../sources/r3/formulations/REPORT.md#21-same-circuit-four-formulations-f1_formspy). Code: `src/device/technique/charge_flux_mna.zig`.
 
 ### cF04 Sparse tableau: DISCARDED
 

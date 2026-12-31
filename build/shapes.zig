@@ -2,7 +2,7 @@
 //! model, its cards with their geometry, the terminal the others'
 //! potentials are taken against, and its tier; and the step that runs the
 //! device's own set-up code on those cards and writes the shape file
-//! (`src/vera/shape.zig`). A card is offered to its model's kernels in the
+//! (`src/device/vera/shape.zig`). A card is offered to its model's kernels in the
 //! order of `all`: first those that also fold the card's zeros and ones
 //! (`units`), then those that serve every card with the same flags. A card
 //! none admits keeps VerA's evaluation.
@@ -11,7 +11,7 @@
 //! Contents:
 //! - `pub const Shape = struct`
 //! - `pub const all`: every shape, in the order a card is offered to them.
-//! - `pub fn cardsModule(b: *Build, shape: Shape) *Build.Module`: the shape as the module `src/vera/` reads.
+//! - `pub fn cardsModule(b: *Build, shape: Shape) *Build.Module`: the shape as the module `src/device/vera/` reads.
 //! - `pub fn file(b: *Build, vera: *Build.Dependency, shape: Shape, cards: *Build.Module, device: Build.LazyPath) Build.LazyPath`
 
 const std = @import("std");
@@ -25,7 +25,7 @@ pub const Shape = struct {
     /// Whether card values that are 0, 1 or -1 on every card are folded.
     units: bool,
     cards: []const Card,
-    /// Whether it is also compiled for a card (`src/vera/window.zig`): a transistor without a node inside.
+    /// Whether it is also compiled for a card (`src/device/vera/window.zig`): a transistor without a node inside.
     on_card: bool = false,
 
     /// A card: its ZON file (`bench/cards`, `models/cards`; none for the
@@ -263,11 +263,11 @@ pub fn cardsModule(b: *Build, shape: Shape) *Build.Module {
 pub fn file(b: *Build, vera: *Build.Dependency, shape: Shape, cards: *Build.Module, device: Build.LazyPath) Build.LazyPath {
     const host = b.graph.host;
     const contract = b.createModule(.{ .root_source_file = vera.path("lib/contract.zig"), .target = host, .optimize = .debug });
-    const abi = b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = host, .optimize = .debug });
+    const abi = b.createModule(.{ .root_source_file = b.path("src/device/vera/abi.zig"), .target = host, .optimize = .debug });
     const dump = b.addExecutable(.{
         .name = b.fmt("shape_{s}", .{shape.name}),
         .root_module = b.createModule(.{
-            .root_source_file = b.path("src/vera/shape.zig"),
+            .root_source_file = b.path("src/device/vera/shape.zig"),
             .target = host,
             .optimize = .debug,
             .imports = &.{

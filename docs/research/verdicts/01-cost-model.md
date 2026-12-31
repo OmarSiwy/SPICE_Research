@@ -26,7 +26,7 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Assumed; does it still hold?** Stronger now. With evaluation at a tenth of its old cost the fixed part is most of what is left, and `op_chain_100` is the one case under 3x in the low estimate.
 - **Lesson.** `small` first credited ordering with this time; the sampler and the check both corrected it. Attribute by samples before choosing a lever.
 - **Improve or reopen.** Kill line: symbolic over 0.2 ms on `op_chain_100`. Branch `start` measured the case at 1.03 ms against ngspice's 2.15 on one worker.
-- **Evidence.** prototype, plus core measurements on branch `start`. [r5 small S5](../sources/r5/small/REPORT.md#s5-the-fixed-costs-of-op_chain_100); [r5 check 1. Corrections](../sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan). Code: PLAN step 2 "Set-up"; `src/kernel/library.zig` (`shift`), `src/technique/charge_flux_mna.zig`.
+- **Evidence.** prototype, plus core measurements on branch `start`. [r5 small S5](../sources/r5/small/REPORT.md#s5-the-fixed-costs-of-op_chain_100); [r5 check 1. Corrections](../sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan). Code: PLAN step 2 "Set-up"; `src/device/kernel/library.zig` (`shift`), `src/device/technique/charge_flux_mna.zig`.
 
 **2026-12-22, campaign (machine).** Take. Unchanged. Of `op_chain_10k`'s cold run the symbolic step is 55%. [report](../../../research/campaign/machine/REPORT.md)
 
@@ -125,7 +125,7 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Assumed; does it still hold?** The test holds; the last line of the ranking is what the window study questions. A window makes time steps a batch dimension of the nonlinear transient.
 - **Lesson.** The file states "Newton iterations cannot be parallelised" and "a GPU accelerates the inside of a step, not the sequence" as facts. They are true of one formulation of the loop.
 - **Improve or reopen.** Re-rank after r5/window reports.
-- **Evidence.** argued. [collection complexity 2.1 Principles](../sources/collection/complexity/01-cpu-and-gpu-complexity.md#21-principles); [collection complexity 2.4 Ranking](../sources/collection/complexity/01-cpu-and-gpu-complexity.md#24-ranking). Code: `src/sched/` forms the batches.
+- **Evidence.** argued. [collection complexity 2.1 Principles](../sources/collection/complexity/01-cpu-and-gpu-complexity.md#21-principles); [collection complexity 2.4 Ranking](../sources/collection/complexity/01-cpu-and-gpu-complexity.md#24-ranking). Code: `src/session/sched/` forms the batches.
 
 ### fid-W The work list of the fidelity audit (W0 to W14): TAKEN
 

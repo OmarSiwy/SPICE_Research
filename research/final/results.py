@@ -1,7 +1,7 @@
-"""results.py page | rows | again   docs/paper's numbers, made from final.jsonl: none of them passes through a hand.
+"""results.py page | rows | again   the published numbers, made from final.jsonl: none of them passes through a hand.
 
-    python3 results.py page     docs/paper/results.md, to stdout: every number in its text and its tables is worked out here
-    python3 results.py rows     the lines of docs/paper/numbers.tsv, to stdout, in that file's columns
+    python3 results.py page     research/final/results.md, to stdout: every number in its text and its tables is worked out here
+    python3 results.py rows     the lines of research/final/numbers.tsv, to stdout, in that file's columns
     python3 results.py again    the headline rows whose last run is not decided or not whole, one a line: to be run once more, whatever their number says
 `check.py` works the same numbers out by code of its own and holds both files against them.
 A row counts by its last run, by its quiet turns alone, as `final.py table` has it; the run before it stands beside it as the first pass. DECIDED: no way of ours failed or gave other bytes, and both copies (`c1`, `c4`) lie within a hundredth of `t1` and `t4`.
@@ -158,15 +158,15 @@ def rows(passes, every):
             remark = ", ".join(x for x in ("as typed" if w == "typed" else "", f"pass {k} of {last}" if headline else "", say, "copies " + " and ".join(f"{1 + a:.3f}" for a in apart.values()), "held out" if name.split(".")[0] in HELD else "") if x)
             lacks = ", ".join(x for x, no in (("waveforms", not seen), ("ALONE", alone == "first pass"), ("the share that switches", kind == "tran" and not share)) if no)
             yield [row, kind, f"ngspice 47 {NAMES[best]}", {"t1": "1", "t4": "4"}.get(w) or ("4" if final.few(path) else "8"), str(count_of(best)), f"{middle[w]:.4g}", f"{middle[best]:.4g}", f"{gain:.3g}", ENGINE, "yes" if seen else "no",
-                   "research/final/final.py" + (", look.py" if headline else ""), alone, "docs/paper/results.md", share, remark, lacks, spread(of[w]), spread(of[best])]
+                   "research/final/final.py" + (", look.py" if headline else ""), alone, "research/final/results.md", share, remark, lacks, spread(of[w]), spread(of[best])]
     of, night = passes["layout_rw"][-1], json.load(open(HERE + "/night/n1.json"))["wall"]
     ours = final.measured(of)[0]["t1"]
-    yield ["layout_rw", "tran", "ngspice 47 KLU", "1", "1", f"{ours:.4g}", f"{night:.4g}", f"{night / ours:.3g}", ENGINE, "yes", "research/final/look.py", "beside other work", "docs/paper/results.md", SWITCH["layout_rw"],
+    yield ["layout_rw", "tran", "ngspice 47 KLU", "1", "1", f"{ours:.4g}", f"{night:.4g}", f"{night / ours:.3g}", ENGINE, "yes", "research/final/look.py", "beside other work", "research/final/results.md", SWITCH["layout_rw"],
            "ngspice's side is one whole run, research/final/night, not in turns with ours: ours took 279.8 s just before it and 204.0 just after: likely too high, by how much is not known; no careful run", "ALONE", spread(of["t1"]), "1 run"]
 
 
 def page(passes, every):
-    """docs/paper/results.md. What is said of the waveforms is looks.txt's."""
+    """research/final/results.md. What is said of the waveforms is looks.txt's."""
     old, looks = final.records(), open(HERE + "/looks.txt").read()
     night, by_day, night_b = (json.load(open(f"{HERE}/night/{n}.json")) for n in ("n1", "n1-by-day", "n1b"))
     before, after = (json.loads(line)["seconds"] for line in open(HERE + "/night/ours.jsonl"))

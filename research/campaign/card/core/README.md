@@ -10,7 +10,7 @@ Measured: RTX 3070 and Ryzen 9 3950X, `timed.sh`; counts: the testbed. **Estimat
 
 One transient, one lane: BSIM4 on a straight-line kernel, R, C and grounded sources; everything else is refused and runs on the CPU as today. Pinned by `evaluate=cuda window=12`. The planner prices it and answers `oracle_pending` until the line below holds. The one seam is `tran.runWindow`, which calls `window.run` or `window.card.run` with the same `Problem` and `Outcome`.
 
-**Reused:** the clock and the grid run ahead (`integrate.clock`, `window/grid.zig`, the rule in `grade.zig`); the reduced system without source nodes; the pull maps; the held solver's thinned factor (4 to 6 a run, 4 to 7 ms each on one core); the straight-line kernel with its limiter and card tables; `exec` columns and launches; the oracle. `src/device/contract.zig` does not change.
+**Reused:** the clock and the grid run ahead (`integrate.clock`, `window/grid.zig`, the rule in `grade.zig`); the reduced system without source nodes; the pull maps; the held solver's thinned factor (4 to 6 a run, 4 to 7 ms each on one core); the straight-line kernel with its limiter and card tables; `exec` columns and launches; the oracle. `src/device/model/contract.zig` does not change.
 **Not reused:** the 31 exported entries; they belong to the hand-written models and to other solvers.
 
 New kernels, with the bytes of `digital_pll_use` at width 12 (4,343 transistors, 4,091 rows, 29,961 entries):
@@ -91,8 +91,8 @@ One setting for the three circuits. It may be chosen on them; `sram_10k`, `tran_
 | File | Lines (estimate) |
 |---|---|
 | `src/window/card/root.zig`: rounds, GMRES's small part, acceptance, what is refused | 270 |
-| `src/window/card/kernels.zig`: the kernels above, one body for host and card | 340 |
-| `src/window/card/tables.zig`: tables up, the inverse from the thinned factor | 170 |
+| `src/analysis/window/card/kernels.zig`: the kernels above, one body for host and card | 340 |
+| `src/analysis/window/card/tables.zig`: tables up, the inverse from the thinned factor | 170 |
 | `src/vera/card_entry.zig`: the transistor's entry | 70 |
 | `src/exec/launch.zig`, `device.zig`: stream, graph, pinned copy; barrier, shared memory | 110 |
 | `tran.zig`, `grade.zig`, `run/unbuilt.zig`, `plan/place.zig` | 40 |
@@ -521,7 +521,7 @@ The down product still takes 413 us where the one up takes 275. The H100 has not
 
 ## 12. For the cleanup: what may go, and the traps
 
-`src/window/card` is 1,701 code lines (25 December 2026). By a search for names no declaration in it is unused, so what can go is said twice, not dead. By reading, not tried; lines are estimates.
+`src/analysis/window/card` is 1,701 code lines (25 December 2026). By a search for names no declaration in it is unused, so what can go is said twice, not dead. By reading, not tried; lines are estimates.
 
 | What | Where | Lines |
 |---|---|---|

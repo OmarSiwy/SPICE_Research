@@ -55,8 +55,8 @@ analog bridge), each a body generic over the lane family and checked
 against a finite difference; the production models compiled from
 Verilog-A by VerA 0.23.0 into one static library, `bsim4va`, `diode`,
 `mos1` and `psp103` by default and 48 with `-Dmodels=all`, reached through
-a per-chunk C ABI (`src/vera/abi.zig`) and the temporary mapping
-`src/device/vera_map.zig`; BSIM4's and PSP103's operating points against
+a per-chunk C ABI (`src/device/vera/abi.zig`) and the temporary mapping
+`src/device/model/vera_map.zig`; BSIM4's and PSP103's operating points against
 ngspice through OSDI on the decks of `tests/fixtures/models/`.
 
 **By hardware path**: the host CPU, every kernel body at widths 1, 2, 4
@@ -219,18 +219,18 @@ By who could close them (docs/REQUESTS.md):
 declares `name: []const u8`, `Params: type`, `schema(circuit: *const
 core.circuit.Circuit) core.QuerySchema`, `requires:
 core.requirements.Set`, `default_technique` (an enum literal naming a file
-of `src/technique/`), `forms_lane_batches: bool`, `family` (a tag of
+of `src/device/technique/`), `forms_lane_batches: bool`, `family` (a tag of
 `plan.Family`), `iterations_estimate: u32`, `depends(params: Params)
 registry.analysis.Prerequisites`, `evaluations(params: Params, circuit:
 *const core.circuit.Circuit) u64`, and `run(comptime technique:
 techniques.Tag, gpa: Allocator, context: Context(technique), lanes:
 registry.analysis.Lanes, table: []const Params, outcome:
 registry.analysis.Outcome) Allocator.Error!void`. A missing or mistyped
-declaration fails the build naming the file (`src/registry/analysis.zig`);
+declaration fails the build naming the file (`src/analysis/registry/analysis.zig`);
 an unmet requirement code is a compile error naming the codes.
 `src/analysis/op.zig` is the example.
 
-**A technique**: one file in `src/technique/`. It declares `name`,
+**A technique**: one file in `src/device/technique/`. It declares `name`,
 `provides: core.requirements.Set`, `System: type`, `Planes: type`,
 `unknowns(gpa: Allocator, circuit: *const core.circuit.Circuit, layout:
 assembly.Layout) Allocator.Error!System`, `stampLinear(system: *const
@@ -241,10 +241,10 @@ assembly.Stage, planes: *Planes, x: []const f64, pool: *exec.Pool, width:
 exec.Width, site: assembly.Site) void` (`src/registry/technique.zig`).
 The transient and the periodic analyses also call `stampCompanion`,
 `assembleTransient`, `stampSources`, `capacitance`, `deviceCharges` and
-`charges`, with the signatures of `src/technique/charge_flux_mna.zig`,
+`charges`, with the signatures of `src/device/technique/charge_flux_mna.zig`,
 the example; the registry does not check those yet (docs/REVIEW.md R29).
 
-**A device model**: one file in `src/device/models/` declaring `name`,
+**A device model**: one file in `src/device/model/models/` declaring `name`,
 `Unknown = enum(u8)` (terminals first), `terminal_count`, `Model = extern
 struct`, `Instance = extern struct` (every field `f64`), `jac_rows`,
 `jac_pattern: [unknown_count]contract.Mask`, and `pub inline fn eval(comptime
@@ -252,9 +252,9 @@ S: type, x: [unknown_count]S.V, model: Model, instance:
 contract.Lanes(Instance, S.V)) contract.Rows(@This(), S)`, plus any of the
 optional declarations of DEVICE_INTERFACE.md section 2; `contract.validate`
 refuses anything else at compile time. Then one entry in `hand_written`
-(`src/device/models.zig`) and the model's two GPU entries in
+(`src/device/model/models.zig`) and the model's two GPU entries in
 `src/kernel/evaluate/entries.zig` (`<name>_linearize`, `<name>_residual`).
-`src/device/models/sql.zig` is the example. A production model is one
+`src/device/model/models/sql.zig` is the example. A production model is one
 `.va` file in `models/`, named in `-Dmodels`; nothing in the core changes.
 
 **A bench case**: one file in `bench/`, whose stem is its `name`. It
@@ -264,5 +264,5 @@ Allocator.Error!core.circuit.Circuit`, `analysis` (an enum literal naming
 a file of `src/analysis/`), `points(arena: Allocator, size: Size)
 Allocator.Error![]const <analysis>.Params`, `expected_binding:
 probe.Region`, `evidence: []const u8` and `status: registry.case.Status`
-(`.runnable` or `.{ .gap = "..." }`); `src/registry/case.zig` checks it.
+(`.runnable` or `.{ .gap = "..." }`); `src/analysis/registry/case.zig` checks it.
 `bench/postlayout_thick_dc.zig` is the example.

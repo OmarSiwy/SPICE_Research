@@ -1,6 +1,6 @@
 # The netlist reader, checked and timed
 
-What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan and verdicts are in
+What `tests/frontend/` is too small for. The reader is `src/text/`; its plan and verdicts are in
 [docs/FRONTEND.md](../../docs/FRONTEND.md), its language in [docs/frontend/](../../docs/frontend/README.md).
 
 | File | What it does |
@@ -17,7 +17,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `monte-carlo.md` | the plan of Monte Carlo and mismatch: what the kits draw per device and per run, the card, what comes out, prices |
 | `forms.py`, `forms.md` | counts the forms of the values that follow a voltage or a current, in the decks the reader refuses and in the devices of both kits it refuses for them |
 | `missing.py` | holds the reader's list of refused parameters against ngspice's model tables and the engine's models; ends with 1 where they differ |
-| `expressions.py` | asks ngspice for every expression of the test in `src/frontend/expression.zig`; three differ, on purpose |
+| `expressions.py` | asks ngspice for every expression of the test in `src/text/reader/expression.zig`; three differ, on purpose |
 | `drawn.py`, `drawn.tsv` | 200 formulas, 200 constants inside sources, 200 whole decks and 100 transients drawn at random, always the same ones: Python judges the formulas, ngspice the constants, the decks, these written flat for it by the script, and the transients, by its run of fine steps; `drawn.tsv` keeps its answers |
 | `poly_noise.py` | gf180mcuD's resistors with their 1/f noise, six of them in four sizes and temperatures, against ngspice 47 |
 | `spellings.py`, `spellings.tsv` | 41 cards in 1,548 spellings, their words swapped, left out, doubled, in braces, with commas for blanks: ngspice's answers are kept, and where both answer otherwise and nobody is told it ends with 1, but for the eight that have their reason beside them. Three seconds |

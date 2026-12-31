@@ -334,7 +334,7 @@ def check_named(root):
     models = registered(root)
     out = []
     for d, _, files in os.walk(os.path.join(root, "src")):
-        if os.path.relpath(d, root).split(os.sep)[:2] == ["src", "frontend"]:
+        if os.path.relpath(d, root).split(os.sep)[:2] == ["src", "text"] and "output" not in d.split(os.sep):
             continue
         for f in sorted(files):
             if not f.endswith(".zig"):
@@ -519,7 +519,7 @@ fn assertSame(a: []const u8) void {
         write("graph/build/models.zig", '.{ .name = "mextram", .file = "bjt505.va" },')
         write("graph/models/mos1.va", "")
         write("graph/src/named.zig", 'const a = "mos1"; // "mextram"\nconst b = "mextram_npn";\nconst c = "mos";\nconst d = "mosaic";\n// "mos1"\n// ---- tests ----\nconst e = "mos1";\n')
-        write("graph/src/frontend/names.zig", 'const a = "mos1";\n')
+        write("graph/src/text/reader/names.zig", 'const a = "mos1";\n')
         assert [(os.path.basename(p), n) for p, n, _, _ in check_named(os.path.join(t, "graph"))] == [("named.zig", 1), ("named.zig", 2), ("named.zig", 3)]
         big = "//! Big.\n" + "".join(f"pub const c{i} = {i};\n" for i in range(MAX_CODE_LINES + 1))
         assert "size" in {r for _, r, _ in check_file(write("big.zig", big))}

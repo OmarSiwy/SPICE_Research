@@ -256,7 +256,7 @@ What each path promised, what came of it, and what fell on the way. A row is wri
 
 ## What was never settled
 
-The plan to settle all of it, and how one idea is tested: [CAMPAIGN.md](CAMPAIGN.md). It ends in a paper: [../paper/OUTLINE.md](../paper/OUTLINE.md).
+The plan to settle all of it, and how one idea is tested: [CAMPAIGN.md](CAMPAIGN.md).
 
 `find.py` alone counts every idea by class. `find.py -s "waits for hardware"` (each names the run that decides it), `-s feature` (what the core must offer first), `-s "never tested"` (new ideas only), `-s hook` (the code holds a place, nothing is tested) and `-s "closed: argued"`. Verdicts headed `OPEN: re-judge` were discarded or shelved under costs or a question that has changed (evaluation 900 to 76 ns; waking threads 11-29 to 0.9 us; arithmetic then, independence now): `grep -h "^### .*re-judge" verdicts/*.md`.
 

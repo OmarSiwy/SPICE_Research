@@ -163,7 +163,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Reasoning.** It is what lets a stage point, a rejected step or a located event exist without corrupting a flip-flop, and what stopped TR-BDF2 in ESpice.
 - **Assumed; does it still hold?** Holds, and a window needs it more: several uncommitted steps are alive at once. **A device with memory (a latch bit) makes step n+1 depend on a commit at n**, so a window must either end at such an event or carry proposed states.
 - **Improve or reopen.** State in the window study how many busy cases have devices whose committed state matters.
-- **Evidence.** built. [round 1 A9](../sources/lead/RESEARCH-challengers.md#a9-restart-free-one-step-integration-with-a-commitrollback-device-state-protocol); [build brief 4.4](../sources/lead/circuit-core-build-prompt.md#44-device-contract); [DECISIONS T16](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2). Code: `src/events/state.zig`.
+- **Evidence.** built. [round 1 A9](../sources/lead/RESEARCH-challengers.md#a9-restart-free-one-step-integration-with-a-commitrollback-device-state-protocol); [build brief 4.4](../sources/lead/circuit-core-build-prompt.md#44-device-contract); [DECISIONS T16](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2). Code: `src/base/events/state.zig`.
 
 ### r2-event Events located on the dense output: TAKEN
 
@@ -171,7 +171,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Reasoning.** No rejected step and no extra solve. Conventional practice spends 2 to 4 solves a crossing. All 51 of 51 crossings were found on a toy, to 1.3 to 5% of a step. Locating is the small part: an incumbent's event rejections are 1.8 to 2.6% of attempts; not restarting afterwards is what saves steps.
 - **Assumed; does it still hold?** Holds. **Owner rule O-TI: never solve jointly for the state and the crossing time** (US 8,437,988). If the check fails, reject and take the step again clipped to the located time.
 - **Improve or reopen.** None.
-- **Evidence.** measured, toy; built and tested. [round 2 B5](../sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction); [DECISIONS O-TI](../../DECISIONS.md#the-registered-items-and-the-time-loop); [DECISIONS T8](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [r3 timescales 4.4 Cost model](../sources/r3/timescales/REPORT.md#44-cost-model-of-the-boundary-from-the-counts-above); [r3 literature 1.5 Defect](../sources/r3/literature/REPORT.md#15-defect-control-dense-output-event-location-bears-on-b5). Code: `src/events/locate.zig`, `src/solver/integrate/dense_output.zig`.
+- **Evidence.** measured, toy; built and tested. [round 2 B5](../sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction); [DECISIONS O-TI](../../DECISIONS.md#the-registered-items-and-the-time-loop); [DECISIONS T8](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [r3 timescales 4.4 Cost model](../sources/r3/timescales/REPORT.md#44-cost-model-of-the-boundary-from-the-counts-above); [r3 literature 1.5 Defect](../sources/r3/literature/REPORT.md#15-defect-control-dense-output-event-location-bears-on-b5). Code: `src/base/events/locate.zig`, `src/solver/integrate/dense_output.zig`.
 
 ### r2-defect Defect audit with a charge ledger: DISCARDED
 

@@ -2,7 +2,7 @@
 
     python3 -B first_block.py <turns> <program> <deck folder> <pages,pages,...> <name>...
 
-The program is a trial build: `Memory.cut` of src/run/memory.zig reads the pages of its first block from the word SMALL of the surroundings, and `cover` leaves a block under 2 MB alone. Out (docs/DECISIONS.md KM9)."""
+The program is a trial build: `Memory.cut` of src/session/run/memory.zig reads the pages of its first block from the word SMALL of the surroundings, and `cover` leaves a block under 2 MB alone. Out (docs/DECISIONS.md KM9)."""
 import os, shutil, statistics as st, sys, tempfile
 sys.argv, asked = sys.argv[:1], sys.argv[1:]
 import race

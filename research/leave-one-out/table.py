@@ -151,7 +151,7 @@ PRIVATE = {
     "publish": (("src/solver/integrate/published.zig", None), ("src/analysis/tran.zig", "update")),
     "budget": (("src/solver/nonlinear/budget.zig", None), ("src/device/assembly/made.zig", "learned"), ("src/device/assembly/turned.zig", None)),
     "guess": (("src/solver/integrate/past.zig", "predict"), ("src/solver/integrate/past.zig", "predictEntries")),
-    "torn": tuple((f"src/solver/linear/torn_krylov/{name}.zig", None) for name in ("root", "mesh", "tear")) + (("src/run/admission.zig", "trial"),),
+    "torn": tuple((f"src/solver/linear/torn_krylov/{name}.zig", None) for name in ("root", "mesh", "tear")) + (("src/session/run/admission.zig", "trial"),),
 }
 
 

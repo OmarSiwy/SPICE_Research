@@ -28,7 +28,7 @@ Ratio = ngspice's analysis time / the core's build + run, as `compare.py` define
 
 ## 2. What was built and how it ran
 
-- **The core:** 8e39dfe, `zig build -Drelease` (ReleaseFast, production models inline, native CPU) of `research/vs-ngspice/driver.zig`, unchanged; the four production models are ESpice 9578555's, fetched and checked against `models.sha256`. Two builds of the driver: on the archive's machine file (`src/bench/machine.zon`, the 2-vCPU bench host's: r2) and on this host's calibrated file (`runs/run-4/machine.zon`: r4; section 5).
+- **The core:** 8e39dfe, `zig build -Drelease` (ReleaseFast, production models inline, native CPU) of `research/vs-ngspice/driver.zig`, unchanged; the four production models are ESpice 9578555's, fetched and checked against `models.sha256`. Two builds of the driver: on the archive's machine file (`bench/bottleneck/machine.zon`, the 2-vCPU bench host's: r2) and on this host's calibrated file (`runs/run-4/machine.zon`: r4; section 5).
 - **ngspice:** 45.2 at 724dc77, the round-4 commit, fetched clean from upstream with its hash checked (the local tree at /home/claude/work/r4 carries a timing patch), configured as round 4 was except for OpenMP:
   - OMP: `--disable-debug --without-x --with-readline=no --enable-klu --disable-xspice --disable-cider --disable-osdi`, giving `#define USE_OMP 1` with libgomp linked.
   - serial: the same plus `--disable-openmp`; no `USE_OMP`, no libgomp.
@@ -179,7 +179,7 @@ Serial ngspice's time over OMP ngspice's at k threads (r2), and the largest diff
 
 ## 5. The core on this host's machine file (r4)
 
-`driver.zig` plans "on this host's machine file", and the archive's file is the bench host's. In r4 the drivers were built again with `src/bench/machine.zon` replaced by r4's own calibration (in the container only; `remote.sh` phase `machine`). The plan then reads `threads 32` ("from the measured row of the binding kernel") and `lane_width w8` (no measured row; the build's default) on every case, where r2 read `threads 1` and `w1`, `w4` or `w8` "from the measured row of the binding kernel".
+`driver.zig` plans "on this host's machine file", and the archive's file is the bench host's. In r4 the drivers were built again with `bench/bottleneck/machine.zon` replaced by r4's own calibration (in the container only; `remote.sh` phase `machine`). The plan then reads `threads 32` ("from the measured row of the binding kernel") and `lane_width w8` (no measured row; the build's default) on every case, where r2 read `threads 1` and `w1`, `w4` or `w8` "from the measured row of the binding kernel".
 
 | Case | Serial ngspice ms: first; second | Best count: first; second | Ratio vs serial at best: first; second | vs OMP same count | vs best OMP | Lane width; threads in the plan: first / second |
 |---|---|---|---|---|---|---|
@@ -219,7 +219,7 @@ r4's container was slower for both programs (serial ngspice 1.5x on most cases),
 
 ## 6. The pool
 
-`pool_probe.zig` runs `src/exec/pool.zig`'s `Pool.run` with one empty chunk per worker, 2,001 times per point, pinned to the first k cores: the whole run (fork and join), the time from entering `run` to the first and the last helper starting its chunk (wake), and from the last chunk's end to `run` returning (join). "Gap" is serial work on the caller between runs, long enough for helpers to sleep deeper. Medians in microseconds, r2; r4.
+`pool_probe.zig` runs `src/base/exec/pool.zig`'s `Pool.run` with one empty chunk per worker, 2,001 times per point, pinned to the first k cores: the whole run (fork and join), the time from entering `run` to the first and the last helper starting its chunk (wake), and from the last chunk's end to `run` returning (join). "Gap" is serial work on the caller between runs, long enough for helpers to sleep deeper. Medians in microseconds, r2; r4.
 
 | Workers | Run, back to back | Wake, first helper | Wake, last helper (p90) | Join | Run after a 1 ms gap |
 |---|---|---|---|---|---|

@@ -80,7 +80,7 @@ def main():
             open(options, "w").write(f'pub const name = "{name}";\n')
             start = time.monotonic()
             lib = subprocess.run([zig, "build-lib", "-ODebug", "--dep", "vera=contract", "--dep", "object", "--dep", "generated",
-                                  "-Mroot=src/device/vera_map.zig", f"-Mcontract={contract}", f"-Mobject={options}",
+                                  "-Mroot=src/device/model/vera_map.zig", f"-Mcontract={contract}", f"-Mobject={options}",
                                   "--dep", "contract", f"-Mgenerated={out}", "--cache-dir", os.path.join(work, "cache"),
                                   "--name", f"vera_{name}", "-static", f"-femit-bin={os.path.join(work, 'lib.a')}"],
                                  capture_output=True, text=True)

@@ -35,20 +35,20 @@ def edit(path, *pairs, own=STAMPS):
 
 
 since = lambda k, indent=8: " " * indent + f"stamps.since({k}, &last);\n"
-edit("src/core/pattern.zig", own="/// Ticks of the symbolic step's parts (research/campaign/last/stamp.py).\npub export var split_ticks: [16]u64 = @splat(0);\n")
-edit("src/run/topology.zig",
+edit("src/base/core/pattern.zig", own="/// Ticks of the symbolic step's parts (research/campaign/last/stamp.py).\npub export var split_ticks: [16]u64 = @splat(0);\n")
+edit("src/session/run/topology.zig",
      ("        var layout: assembly.Layout = try .init(gpa, session.circuit);\n", since(0), "        var last = stamps.tick();\n        defer stamps.since(9, &last);\n"),
      ("        errdefer system.deinit();\n", since(1)),
      ("        const pattern = factoredOf(&system);\n", since(2)),
      ("        errdefer sparse.deinit(gpa);\n", since(3)),
      ("        errdefer if (dissected) |*made| made.deinit(gpa);\n", since(4)),
      ("        try topology.hold(gpa, session);\n", since(8), "        var last = stamps.tick();\n"))
-edit("src/run/root.zig",
+edit("src/session/run/root.zig",
      ("        if (topology.held) |*held| held.entries = admission.heldEntries(", "", "        var last = stamps.tick();\n        defer stamps.since(15, &last);\n"))
 edit("src/solver/linear/sparse_lu/symbolic.zig",
      ("    try transversal.match(gpa, column_starts, rows, row_of_column);\n", since(5, 4), "    var last = stamps.tick();\n"),
      ("    // The same fill, with each subtree", "", since(6, 4) + "    defer stamps.since(7, &last);\n"))
-path = "src/technique/charge_flux_mna.zig"
+path = "src/device/technique/charge_flux_mna.zig"
 edit(path,
      ("    var g_list = try contributed.of(gpa, circuit, layout, .g);\n", "", "    var last = stamps.tick();\n"),
      ("    const g_count = g_list.rows.len;\n", since(10, 4)),

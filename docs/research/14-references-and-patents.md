@@ -13,7 +13,7 @@
 
 | Rule | Patent | What the code may do | Where it is held |
 |---|---|---|---|
-| **O-TI** | US 8,437,988 B2 (Texas Instruments): detect a crossing, then solve for state and time step together | locate the root on the accepted step's own curve, check by one evaluation, cut there or reject and clip | [DECISIONS O-TI](../DECISIONS.md#the-registered-items-and-the-time-loop); test in `src/events/locate.zig` |
+| **O-TI** | US 8,437,988 B2 (Texas Instruments): detect a crossing, then solve for state and time step together | locate the root on the accepted step's own curve, check by one evaluation, cut there or reject and clip | [DECISIONS O-TI](../DECISIONS.md#the-registered-items-and-the-time-loop); test in `src/base/events/locate.zig` |
 | **O-BA** | US 10,002,217 | read each skipped device's own cells; never keep one summed conductance or capacitance matrix for them | [DECISIONS O-BA](../DECISIONS.md#the-linear-solver-plan-step-4); **binds first-order replay, PLAN 1C** |
 | **O-NV** | US 9,170,836 | pass values through a per-worker buffer, store finished ones only | [DECISIONS O-NV](../DECISIONS.md#the-linear-solver-plan-step-4); replay, tiles and lane factor |
 

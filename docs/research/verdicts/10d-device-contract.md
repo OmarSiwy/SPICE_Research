@@ -11,7 +11,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it assumed.** Holds.
 - **What would improve or reopen it.** MOS1's charges need VerA's side.
 - **Evidence.** [device interface, 1. What](../../DEVICE_INTERFACE.md#1-what-the-solver-wants-from-a-device), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera), [device interface, 9. VerA](../../DEVICE_INTERFACE.md#9-vera-generated-devices-the-temporary-mapping).
-- **Best number.** none. **Where:** `src/device/contract.zig`.
+- **Best number.** none. **Where:** `src/device/model/contract.zig`.
 
 ### V2 Instance and card as plain f64 columns (V2, V3): TAKEN
 
@@ -20,7 +20,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it assumed.** VerA's geometry sits on the card, so there is one batch a geometry (r5-eval-K2).
 - **What would improve or reopen it.** 18 of ESpice's 86 models remember an array or a 64-bit integer and do not map.
 - **Evidence.** [device interface, 2. Declarations](../../DEVICE_INTERFACE.md#2-declarations), [ESpice 01, Facts](../sources/espice/01-hot-path.md#facts-a-change-must-respect).
-- **Best number.** none. **Where:** `src/device/contract.zig`.
+- **Best number.** none. **Where:** `src/device/model/contract.zig`.
 
 ### V4 Exact Jacobian pattern, checked by the compiler: TAKEN
 
@@ -29,7 +29,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it assumed.** Hand-written devices. Kernels give their pattern as data.
 - **What would improve or reopen it.** Nothing known.
 - **Evidence.** [device interface, 2. Declarations](../../DEVICE_INTERFACE.md#2-declarations), [device interface, 7. Requests](../../DEVICE_INTERFACE.md#7-requests-to-vera).
-- **Best number.** none. **Where:** `src/device/family.zig`.
+- **Best number.** none. **Where:** `src/device/model/family.zig`.
 
 ### V7 Classes of charge sites (V7): OPEN
 
@@ -60,7 +60,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it assumed.** Holds.
 - **What would improve or reopen it.** Nothing known.
 - **Evidence.** [device interface, 6. State](../../DEVICE_INTERFACE.md#6-state-time-events-and-digital-blocks), [r1, A9.](../sources/lead/RESEARCH-challengers.md#a9-restart-free-one-step-integration-with-a-commitrollback-device-state-protocol).
-- **Best number.** none. **Where:** `src/events/state.zig`.
+- **Best number.** none. **Where:** `src/base/events/state.zig`.
 
 ### V11 Breakpoints, crossings, response delay (V11, V12, V13): DISCARDED
 
@@ -176,7 +176,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it assumed.** Nothing the new prices touch.
 - **What would improve or reopen it.** See V11.
 - **Evidence.** [device interface, 6. State](../../DEVICE_INTERFACE.md#6-state-time-events-and-digital-blocks).
-- **Best number.** none. **Where:** `src/device/models/toggle.zig`, `nand.zig`.
+- **Best number.** none. **Where:** `src/device/model/models/toggle.zig`, `nand.zig`.
 
 ### SH-diode Self-heating diode as a compiled variant: OPEN
 

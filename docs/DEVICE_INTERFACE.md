@@ -3,9 +3,9 @@
 What a device is to this core, written from the solver's side, and every
 place it differs from VerA 0.23.0's contract (`lib/contract.zig`,
 `docs/host/`), each written as a request to VerA with its reason. The code
-is `src/device/contract.zig` (the contract), `family.zig` (the scalar
+is `src/device/model/contract.zig` (the contract), `family.zig` (the scalar
 family), `validate.zig` (the compile-time check), `models/` (the nine
-hand-written devices) and `src/kernel/evaluate.zig` (the batched kernel). When
+hand-written devices) and `src/device/kernel/evaluate.zig` (the batched kernel). When
 this file and the code disagree, the code is right and this file is the bug.
 
 Status words: **built** (in the code, with a test that was seen red),
@@ -74,7 +74,7 @@ looser pattern widens the value explicitly with `.to(mask)`.
 declaration, so a misspelled hook is an error and not an ignored one
 (`tests/compile_fail/device_unknown_declaration.zig`). An optional function
 is checked for presence and kind; its signature is the one below, which its
-first caller checks (docs/DECISIONS.md D7). `src/device/validate.zig`
+first caller checks (docs/DECISIONS.md D7). `src/device/model/validate.zig`
 holds a device that makes every declaration in the shape given here, and a
 test fails if a tag of `Declaration` is missing from it.
 
@@ -252,7 +252,7 @@ device's `accept`, a production model's library runs VerA's state update
 through its `accept` entry (section 9), and `assembly.accept` writes the
 result to the pending plane; `Planes.settle` commits the accepted lanes and
 sets the others back (`tests/models.zig`). Of the hand-written models,
-`toggle` and `nand` (`src/device/models/`) hold state; the production
+`toggle` and `nand` (`src/device/model/models/`) hold state; the production
 models carry VerA's remembered fields (section 9).
 
 **The digital primitives, built (DECISIONS P9).** `toggle` (a toggle
@@ -335,7 +335,7 @@ reshaping the contract (brief 4.4):
 
 A device `vera --emit-zig` generated reaches this contract through a
 mapping in two halves (docs/DECISIONS.md ML1 and ML2). The VerA-facing
-half is the model library's sources, `src/vera/`: it translates VerA's
+half is the model library's sources, `src/device/vera/`: it translates VerA's
 tables into a layout record (the rows, sites, patterns and staging order
 of section 4, the charge stamps, the generators, the instance and state
 fields with their defaults) and runs VerA's entry points per element over
@@ -343,9 +343,9 @@ one chunk of a batch, writing the outputs of `linearize` in
 the staging order of section 4, `accept` as section 6 defines it and
 `limit` as section 2 does; it is compiled once per model, ReleaseFast, into
 the model library, which every build links (ML11). The core's half,
-`src/device/vera_map.zig`, is the one file of the core that touches the
+`src/device/model/vera_map.zig`, is the one file of the core that touches the
 mapping and holds no VerA type: it declares the library's entries from the
-ABI's one description (`src/vera/abi.zig`), checks the layout record at
+ABI's one description (`src/device/vera/abi.zig`), checks the layout record at
 start, and prepares cards; the device stage reads the record and calls the
 entries once per chunk. So a production model meets this contract's
 meanings (the staging order, the state

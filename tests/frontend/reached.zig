@@ -1,4 +1,4 @@
-//! Suite: a run of a Monte Carlo made of the values that its numbers reach (`src/frontend/reached.zig`) against its deck read
+//! Suite: a run of a Monte Carlo made of the values that its numbers reach (`src/text/netlist/reached.zig`) against its deck read
 //! whole, number by number: what a draw may stand in, what cannot be made so and is read whole, and calls and cards that are one
 //! in the circuit noted and two in a run; and runs of transistors that share vectors, each with its own cards.
 //! Cites: docs/DECISIONS.md KR16.

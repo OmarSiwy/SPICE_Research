@@ -6,7 +6,7 @@
 - **Reasoning.** One lane family serves f32 and f64, so a preconditioner in single precision is a type argument and not a second copy of a kernel. The torn mesh factor (N2) and the f32 replay bodies use it. Refusing it would have meant widening every kernel body later.
 - **What it assumed.** That single precision is wanted only inside preconditioners. Still true: round 5 closed f32 iterates.
 - **What would improve or reopen it.** None.
-- **Evidence.** Compile-time fact; f32 path exercised by the torn mesh factor and the f32 replay tests. Best number: no number. [DECISIONS F2](../../DECISIONS.md#foundation). Code: `src/core/lanes.zig`.
+- **Evidence.** Compile-time fact; f32 path exercised by the torn mesh factor and the f32 replay tests. Best number: no number. [DECISIONS F2](../../DECISIONS.md#foundation). Code: `src/base/core/lanes.zig`.
 
 ### D-F4 GPU kernel parameters as one by-value block (T1): OPEN
 
@@ -37,14 +37,14 @@
 - **Reasoning.** The output layer is ESpice's, unchanged, with six of its core files cut out as the boundary. Stubs would have been new code with no oracle; taking all fifteen files would have made ESpice's request format part of this core. A round-trip suite was seen red on eight mutated writers before it was trusted.
 - **What would improve or reopen it.** Nothing to win here; output is outside the hot path.
 - **Since 26 December 2026** it is cut to what a deck can reach, 1,874 code lines fewer ([DECISIONS O10](../../DECISIONS.md#output)); the bytes are the same.
-- **Evidence.** Round-trip suite red on eight mutated writers. Best number: no number. [DECISIONS O1](../../DECISIONS.md#output), [DECISIONS O7](../../DECISIONS.md#output). Code: `src/output/`.
+- **Evidence.** Round-trip suite red on eight mutated writers. Best number: no number. [DECISIONS O1](../../DECISIONS.md#output), [DECISIONS O7](../../DECISIONS.md#output). Code: `src/text/output/`.
 
 ### D-B8 Bench checks 1 against N workers on every run: TAKEN
 
 - **What it is.** Counts and items must match or the bench stops.
 - **Reasoning.** Counts of calls and items are exact, so they are compared and never timed. A count that moves between 1 and N workers is a bug found without a clock.
 - **What would improve or reopen it.** None.
-- **Evidence.** `error.CountsMoved`. Best number: no number. [DECISIONS B8](../../DECISIONS.md#the-bench). Code: `src/bench/measure.zig`.
+- **Evidence.** `error.CountsMoved`. Best number: no number. [DECISIONS B8](../../DECISIONS.md#the-bench). Code: `bench/bottleneck/measure.zig`.
 
 ### mach-copies A timed program is copied afresh every turn: TAKEN
 
@@ -63,7 +63,7 @@
 - **What it assumed.** Ceilings were another machine's (0.4 ns a pair, a laptop), and most regions have none. BSIM4's evaluation had no ceiling, so the bench printed it as large and never as wrong.
 - **Lesson.** A bench without a ceiling for its largest region cannot say it is 12x too slow. ngspice's own time per evaluation (466 to 695 ns) was the missing ceiling, and the 76 ns kernel is the next one.
 - **What would improve or reopen it.** Write the kernel's rate into the machine file as the ceiling of `evaluate`.
-- **Evidence.** Ceilings come from another machine's rates (B5). Best number: no number. [DECISIONS B4](../../DECISIONS.md#the-bench), [DECISIONS B5](../../DECISIONS.md#the-bench). Code: `src/bench/report.zig`.
+- **Evidence.** Ceilings come from another machine's rates (B5). Best number: no number. [DECISIONS B4](../../DECISIONS.md#the-bench), [DECISIONS B5](../../DECISIONS.md#the-bench). Code: `bench/bottleneck/report.zig`.
 
 ### D-F7 Closed set of lane widths: TAKEN
 
@@ -71,7 +71,7 @@
 - **Reasoning.** Width is chosen per kernel at run time from a closed list, so bodies compile once a width and the width-1 body checks the others. Round 4 refused width 8 as a default because a body with a scalar `log1p` lost at 8.
 - **What it assumed.** Kernels that call math functions lane by lane.
 - **What would improve or reopen it.** The new model kernels are branch-free with table-free `exp` and `log` and run 8 wide. Re-measure the default width per kernel after they land; keep 4 where 8 gains under 5%.
-- **Evidence.** Width 8 against 4: 1.24x on arithmetic, 1.04x with `exp`, 0.81 to 0.91x with scalar `log1p` (r4). Best number: 1.24x (measured). [DECISIONS F7](../../DECISIONS.md#foundation), [build brief, 3. Decisions taken](../sources/lead/circuit-core-build-prompt.md#3-decisions-taken). Code: `src/exec/run.zig`.
+- **Evidence.** Width 8 against 4: 1.24x on arithmetic, 1.04x with `exp`, 0.81 to 0.91x with scalar `log1p` (r4). Best number: 1.24x (measured). [DECISIONS F7](../../DECISIONS.md#foundation), [build brief, 3. Decisions taken](../sources/lead/circuit-core-build-prompt.md#3-decisions-taken). Code: `src/base/exec/run.zig`.
 
 ### D-HG Hot-path gate: TAKEN
 
@@ -152,7 +152,7 @@
 - **What it is.** Charge each worker's own time to its stage.
 - **Reasoning.** "One region per stage, opened by the spine" works while all workers do the same stage together. With one parallel region an analysis, worker 3 may assemble while worker 5 evaluates, and there is no spine between them to open anything. The rule "a stage no region names means the architecture is wrong" then condemns the faster design.
 - **What would improve or reopen it.** Let each worker keep its own row of nanoseconds a stage (the ledger already has a block per worker) and add a region for waiting at a barrier. Counts stay exact. Test: worker times plus waiting add up to workers times wall within 3%.
-- **Evidence.** Regions are opened by the spine around a stage every worker runs together; PLAN 1B fuses evaluate and assemble inside one parallel region. Best number: about 33 ns a region call today (core). [ARCHITECTURE, 3](../../ARCHITECTURE.md#3-the-spine-of-one-query), [PLAN, Step 1](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: `src/probe/`.
+- **Evidence.** Regions are opened by the spine around a stage every worker runs together; PLAN 1B fuses evaluate and assemble inside one parallel region. Best number: about 33 ns a region call today (core). [ARCHITECTURE, 3](../../ARCHITECTURE.md#3-the-spine-of-one-query), [PLAN, Step 1](../sources/lead/PLAN.md#step-1-the-three-that-move-everything). Code: `src/base/probe/`.
 
 **2026-12-22, campaign (machine).** Take. Needed as soon as workers stop meeting between stages, which is what every design now in the race does. A row of nanoseconds a worker and stage, and one for waiting; they must add up to workers times wall within 3%. [report](../../../research/campaign/machine/REPORT.md)
 

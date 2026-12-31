@@ -123,7 +123,7 @@ The last row is the warning: real grids take the largest step that accuracy allo
 | Loop, clocks, policy | `src/analysis/tran.zig`, `src/solver/integrate/` | built |
 | Device-charge bound | `src/device/assembly/step_charges.zig` | built |
 | Step machine, dense output, defect | `step_machine.zig`, `dense_output.zig`, `defect.zig` | built, admitted by a digital share |
-| Events, state | `src/events/` | built |
+| Events, state | `src/base/events/` | built |
 | Replay | `src/solver/nonlinear/bypass.zig` holds the bit-equal form | PLAN 1C |
 | No evaluation at acceptance, rotated planes | `assembly.acceptStep`, `past.zig` | PLAN step 2, planes landed |
 | Windows, relaxation, multirate | none | window building (branch `window`); others hooks |
