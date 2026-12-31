@@ -71,7 +71,8 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - lintnoi, which was not here: the channel of the flicker noise is Leff - 2 lintnoi (b4noi.c), but under the threshold's term;
 // - id, gm, gds, gmbs, cgso and cgdo as operating-point variables, behind INSIDE: only the object that is asked for them has them (NL14);
 // - the fatal tests are b4check.c's: phin is not one, fprout, pdits and pditsl are asked whatever paramchk says, those of a gate
-//   current only where there is one; Fatal_Flag is an operating-point variable, by which the host refuses the card.
+//   current only where there is one; a card that fails one meets `$fatal` (31 December 2026), or, with FATAL_BY_VARIABLE defined, leaves it to the
+//   host to ask the operating-point variable Fatal_Flag: VerA makes no kernel of a model whose stop it cannot tell from the voltages.
 // And in the ranges of its parameters, which were tighter than BSIM4 (binunit 0 to 1, ua, k3 and lpeb from 0 up) and refused every
 // transistor card of SkyWater's 130 nm process: C has none, so none is left but where this file cannot do what C does (tnoimod 2) or
 // needs it to be computed at all (l, w, nf, tnom, type). Written by research/kernels/ranges.py.
@@ -6217,6 +6218,10 @@ module bsim4va(d, g, s, b);
             end // if (BSIM4paramChk ==1)
             else
                 $strobe("Warning: (instance X*) Can't open log file; parameter checking skipped.\n");
+`ifndef FATAL_BY_VARIABLE
+            if (Fatal_Flag != 0)
+                $fatal(0, "BSIM4: a parameter is out of what the model takes.");
+`endif
 
         end // initial_step
 

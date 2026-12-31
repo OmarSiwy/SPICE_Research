@@ -166,7 +166,7 @@ pub const Layout = extern struct {
     /// and column, `q` per site, `c` per site and column.
     linearize_count: u32,
     q_stamp_count: u32,
-    /// The words of a card after `Cards.prepare`: `word_count`, then those it fills. Zero for a model that prepares nothing.
+    /// The words of a card after `Cards.prepare`: `word_count`, one that is the core's, and those it fills. Zero for a model that prepares nothing.
     prepared_words: u32 = 0,
     outputs: [*]const Output,
     q_stamps: [*]const QStamp,
