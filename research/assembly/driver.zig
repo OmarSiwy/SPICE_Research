@@ -158,6 +158,8 @@ fn timeParts(init: std.process.Init, name: []const u8, circuit: *const Circuit, 
     for (memory) |*value| value.* = random.random().float(f64);
     const weights = [1]f64{1e10};
     const width = exec.width_suggested;
+    // The plane is zero, and so is what is laid out of it.
+    const laid: kernel.pull.Laid = .{ .values = .{ planes.laid[0].ptr, planes.laid[1].ptr }, .stands = false };
     var transistors: u64 = 0;
     for (layout.blocked) |each| transistors += each.instance_count;
     const both = [2]*const @TypeOf(system.whole){ if (system.reduced) |*reduced| &reduced.tables else &system.whole, &system.replayed.? };
@@ -173,7 +175,7 @@ fn timeParts(init: std.process.Init, name: []const u8, circuit: *const Circuit, 
                 const matrix: kernel.pull.Matrix = .{ .table = &tables.matrix, .base = planes.conductance_step, .out = planes.jacobian };
                 const residual: kernel.pull.Residual = .{ .table = &tables.rows, .values = planes.conductance_step, .x = memory[0..n], .offset = planes.offset, .charges = .{ .offset = planes.charge_offset, .history = memory[n..], .out = planes.charge }, .out = planes.residual };
                 const end = if (which % 2 == 0) tables.matrix.chunk_ends[0] else tables.rows.chunks.len;
-                kernel.pull.system(&pool, width, .step, orders[which].stretch(0, end), stage.padded(), &weights, if (which % 2 == 0) matrix else null, if (which % 2 == 0) null else residual, 1);
+                kernel.pull.system(&pool, width, .step, orders[which].stretch(0, end), stage.padded(), &weights, if (which % 2 == 0) matrix else null, if (which % 2 == 0) null else residual, if (which / 2 == 1) &laid else null, 1);
             repeats += 1;
             const ns = started.durationTo(.now(init.io, .awake)).nanoseconds;
             if (ns >= stretch_ns) break ns;
