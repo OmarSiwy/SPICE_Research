@@ -65,4 +65,6 @@ One worker's instructions over main's: `layout_rw` 0.973, the whole of it; `digi
 Main's bytes of every answer: those ten and the whole of `layout_rw` at 1, 4, 8 and 16 workers, logic with a line with loss and one without at 1 and 8, every line of the ledger, the corpus.
 Bytes from memory of the whole `layout_rw` on one worker 1,709 GB for 1,824. On four cores with an L3 of their own, 1.6 ns in five turns, the median 220.9 for 231.5 GB (one turn of the five beside another program, both arms the same).
 Lines in `src/` without tests: 134 together, where the two lines above allow 40 and 80. 44 are no-copies as first mended, the other 90 laid and what the tiny circuits asked for.
+Seven whole runs in alternating order, by function (`logs/functions.txt`): evaluation, assembly and steps 670, 681 and 678 GB on main and 568, 583, 579 and 580 on the branch, 99 fewer in the mean; the solver 558, 597 and 569 there and 517, 576, 568 and 554 here, so it does not pay for it; the sums 1,251 and 1,131 GB.
+Three earlier runs had shown the solver 50 GB dearer with the change than two of main's. They were taken at other times, and it was the load.
 Not run: the clock in a quiet slot.

@@ -86,3 +86,13 @@ main 79.1 45.8, 79.2 47.7, 82.5 65.6; no-copies 74.9 46.2, 74.9 49.2, 74.7 51.8;
 the same, sums of six turns, sorted: main 120.51 121.28 122.44 124.43 125.05 132.89; no-copies 115.67 116.18 116.84 117.46 118.45 119.69; laid 117.79 118.20 119.99 123.16 124.65 125.29
 the same on four workers in a group of cores of their own (timed.sh; its clocks void), five turns:
 main 233.81 229.00 231.91 229.64 227.97; no-copies 226.10 224.94 226.17 223.43 224.56; laid 220.46 224.11 219.55 223.04 218.27
+
+The offered code (now) against main c08d824b (base), whole deck, eight workers, by function, alternating; run 2 was halted by a quiet slot and is void
+pr.1.now.by: evaluation, assembly, steps 567.8 GB, the rest 516.7 load 10.48 to 12.27 84.4 s
+pr.2.base.by: evaluation, assembly, steps 362.7 GB, the rest 324.3 load 12.27 to 8.91 335.6 s
+pr.3.base.by: evaluation, assembly, steps 670.0 GB, the rest 557.9 load 8.91 to 33.84 102.7 s
+pr.4.now.by: evaluation, assembly, steps 582.7 GB, the rest 575.5 load 33.84 to 33.06 106.5 s
+pr.5.now.by: evaluation, assembly, steps 579.1 GB, the rest 568.1 load 33.06 to 19.15 100.1 s
+pr.6.base.by: evaluation, assembly, steps 680.8 GB, the rest 597.2 load 19.15 to 21.88 137.2 s
+pr.7.base.by: evaluation, assembly, steps 677.5 GB, the rest 568.7 load 21.88 to 15.13 96.1 s
+pr.8.now.by: evaluation, assembly, steps 579.6 GB, the rest 553.8 load 15.13 to 13.30 92.0 s
