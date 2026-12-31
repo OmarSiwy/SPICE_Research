@@ -2882,11 +2882,13 @@ With `-Dcore-models=<folder>` a kernel whose `card/<kernel>_window.ll` is there 
 
 **ML18. The models are another compiler's texts by default; where they come from is one line of `build.zig.zon`.** (31 December 2026)
 A build takes every model of the default, and of `-Dmodels=all`, from the package `core_models`: a folder `core-models` beside the file today, which git does not know, or a URL with its hash. `build.zig` asks the package for its place and reads the same files either way. `-Dcore-models=<folder>` takes another set and `-Dcore-models=vera` VerA's models, which
-stay whole and tested until VerA goes. A folder that is not there stops the build by its name: a model without a text would else be VerA's in silence.
+stay whole and tested until VerA goes.
+*Where that place is empty,* as in a fresh clone today, the build ends before it compiles anything and says what is missing (the models as text, which the repository does not hold), where they come from (this line of `build.zig.zon`), and the way without them (`-Dcore-models=vera`). It ends as well where the package lacks one model that the build has, by its name.
+It never takes another library in silence: a folder that somebody names may lack models, which are then VerA's, and a warning lists them.
 *Which stay VerA's:* none of the default's 13 and none of the 55 of `all`. VerA is built for one test's model alone (`tests/models/stops.va`), which no set has. By the rule a kernel over 1.02 of VerA's cycles stays VerA's: the bipolar's plain one, at 1.06, does not, for a card's model and its kernels are of one compiler, and that model's others take 0.88 to 1.01 and it itself 0.74.
 *Judged* on the fifteenth set (`research/abi-14/differences.md`): the corpus 0 worse and 0 moved; the default's models 0.51 to 0.89 of the cycles; eight large circuits 0.81 to 1.00; a cold build 437 s of a processor for 963. The ledger, VerA's program against this one: 75 lines take fewer instructions, 2% in the middle, and 16 over 0.5% more: five in which many unlike
 cards are read (`admit`, 1 to 8%), seven whose cards have fewer devices than fill a vector of four (1 to 4%, at most 1.03 in cycles once the run repeats but for one of 1 M instructions), a sweep of level 2 (12%, 1.03 in cycles), and three under 1.5%.
-*What it waits for:* the owner's word on how the texts reach a build. Until then a fresh clone has no folder and stops at this line.
+*What it waits for:* the owner's word on how the texts reach a build.
 
 ## Straight-line kernels (round-5 plan, item 1A)
 
@@ -5108,7 +5110,7 @@ OSDI's models hold the scaled charge. The table is the core's
 BSIM3 wrote its four against ground, so that its two junctions alone returned anywhere, one to each end; the first of equals was the drain, and every step was bounded by the source's charge in its place. Its gate's, drain's and bulk's charges are now written against the source, whose own is what they leave.
 *Which node that is stands in the model's record* (`abi.Layout.return_row`, 31 December 2026), written from the source by who compiles it; a model whose rule needs it and that names none is refused at the start. Until then the core counted the returns among the charge stamps. Another compiler's texts stage one charge a node and no return:
 nothing was counted, the first unknown was taken, and a BSIM4 or BSIM3 that no kernel serves again had its step bounded by the source's charge in place of the drain's, as on 25 December. *How far it reached:* of 120 drawn transients with such transistors 19 took other steps and 34 stood over 0.1 mV from VerA's, one 0.37 V at an edge;
-now none does (`research/abi-14/unserved.py`). *Why no deck of the comparison showed it:* 326 of them are transients, four have such a card, and in all four another charge bounds the step. And `test-suites`, which was run in place of `test`, leaves the modules' own tests out, three of which were red.
+now none does. `research/abi-14/unserved.py` draws such circuits for all eight models that have kernels and cards without one, 480 in all: the steps are VerA's in every one, and the volts to 0.02 mV. *Why no deck of the comparison showed it:* 326 of them are transients, four have such a card, and in all four another charge bounds the step. And `test-suites`, which was run in place of `test`, leaves the modules' own tests out, three of which were red.
 ngspice leaves the source out of BSIM1, BSIM2, both BSIM3SOI models and BSIMSOI 4 too (`b1trunc.c`, `b2trunc.c`, `b3soifdtrunc.c`, `b3soiddtrunc.c`, `b4soitrunc.c`: qb, qg, qd). Here these run by the rule of every node, the source's among them: a bound more, none missing.
 *BSIM3 on its own steps, before and after*, against ngspice 47 on its own; the errors are against a careful run of ngspice, a print step so wide that the bound sets the steps:
 

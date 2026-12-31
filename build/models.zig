@@ -29,6 +29,7 @@
 //! Contents:
 //! - `pub const Production = struct`: the library and the names in it.
 //! - `pub const Image = struct`: a kernel a card gets an image of.
+//! - `pub fn placeOf(b: *std.Build, asked: ?[]const u8, choice: []const u8) ?[]const u8`
 //! - `pub fn add(b: *std.Build, target: std.Build.ResolvedTarget, choice: []const u8, folder: ?[]const u8) Production`
 //! - `pub fn ptxOf(b: *std.Build, text: std.Build.LazyPath, processor: []const u8) std.Build.LazyPath`: an image's text as NVIDIA's driver reads it.
 //! - `pub fn hsacoOf(b: *std.Build, text: std.Build.LazyPath, processor: []const u8) std.Build.LazyPath`: and as AMD's does.
@@ -209,14 +210,43 @@ const Objects = struct {
     }
 };
 
+/// The folder a build has its models as text from: the one `asked` for, else the package `core_models` of `build.zig.zon`; null for `vera`, whose models VerA
+/// makes of their sources. Ends the build where no text stands there, for each model without one would be VerA's in silence; and where the package lacks one
+/// that `choice` names. In a folder that was asked for a model may be missing, and is then VerA's, which is said.
+pub fn placeOf(b: *Build, asked: ?[]const u8, choice: []const u8) ?[]const u8 {
+    const packages = @import("root").dependencies.packages;
+    const place = asked orelse place: {
+        const hash = for (b.available_deps) |known| {
+            if (std.mem.eql(u8, known[0], "core_models")) break known[1];
+        } else std.process.fatal("build.zig.zon names no package core_models", .{});
+        inline for (@typeInfo(packages).@"struct".decl_names) |name| {
+            if (std.mem.eql(u8, name, hash) and @hasDecl(@field(packages, name), "build_root")) break :place @field(packages, name).build_root;
+        }
+        std.process.fatal("the package core_models of build.zig.zon has not been fetched", .{});
+    };
+    if (std.mem.eql(u8, place, "vera")) return null;
+    // One that every set has, for an empty folder is as wrong as none.
+    std.Io.Dir.cwd().access(b.graph.io, b.pathJoin(&.{ place, "resistor.ll" }), .{}) catch std.process.fatal(
+        \\no models at '{s}'
+        \\  What is missing: the production models of models/ as LLVM IR text, a file a model, which this repository does not hold.
+        \\  Where they come from: {s}. What such a set holds: docs/MODEL_COMPILER.md, section 1.
+        \\  To build without them: -Dcore-models=vera makes the models from their sources, slower to build and to run.
+    , .{ place, if (asked == null) "the package core_models of build.zig.zon, a line that names this folder" else "the folder that -Dcore-models names" });
+    var missing: std.ArrayList(u8) = .empty;
+    for (choose(b, discover(b), choice, place)) |model| {
+        if (textOf(b, place, model.stem()) == null) missing.print(b.allocator, " {s}", .{model.name}) catch @panic("OOM");
+    }
+    if (missing.items.len > 0 and asked == null) std.process.fatal("no text of{s} in '{s}', the package core_models of build.zig.zon: -Dcore-models=vera makes them, and every other, from their sources", .{ missing.items, place });
+    if (missing.items.len > 0) std.log.warn("no text of{s} in '{s}': VerA makes these from their sources", .{ missing.items, place });
+    return place;
+}
+
 /// Generates the models `choice` names, `default`, `all` (every model but
 /// the `unjudged`) or a comma list of names, and declares the library.
 /// `folder` holds models as LLVM IR text: one that has its file there is
 /// made of that and not by VerA. Panics, naming it, on a name that is no model.
 pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: ?[]const u8) Production {
     const vera = b.dependency("vera", .{ .target = b.resolveTargetQuery(.{ .cpu_model = .baseline }), .optimize = .debug });
-    // A model without a text is VerA's; a folder that is not there is a mistake, and would make all of them so in silence.
-    if (folder) |place| std.Io.Dir.cwd().access(b.graph.io, place, .{}) catch |err| std.debug.panic("no folder of models at '{s}': {t}", .{ place, err });
     const catalog = discover(b);
     for (properties.rows) |row| {
         for (catalog) |model| {
