@@ -57,7 +57,7 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 - **To beat, by our own bench on one core of a Ryzen 9 3950X:** BSIM4's kernel at width 8, BSIM-CMG's on ASAP7's cards at 2,645 operations, 27 exponentials and 24 logarithms a point. At most 1.00 of today's time to be taken in; a FinFET run spends a half to two thirds of its time there, so 0.8 would be felt.
 - **For a card:** `window`, one transistor at one step: limit, evaluate, carry back, for `nvptx64` and `amdgcn`, from the same text as the host's kernel and with its bits; partials in single precision. The image is a text of its own, `card/<kernel>_window.ll`: a whole module for `nvptx64` with one entry, `<kernel>_window`, that takes `Window` by value and computes element `ctaid.x * 128 + tid.x`; everything inlined, for a call goes through memory; no contraction that is not written. It names no processor: `-Dcuda-arch` does.
 - **The build believes no image:** it runs each on the host first, thread by thread, beside the `window` of its kernel, and stops where a bit differs (`build/image_check.zig`). So a model, a kernel and an image of different makings never meet in a program: a kernel does not link with a model that it was not made of, and an image without its kernel's bits is none.
-- **For AMD's cards** the same as `card/<kernel>_window_amdgcn.ll`, for `amdgcn-amd-amdhsa`, the entry an `amdgpu_kernel`, the element from the work group's number and the item's in it. Asked for, and not there yet: until then a build with an image from a text has none for AMD, says so, and takes no AMD card. Its place is where `build.zig` gives Gompute the images.
+- **For AMD's cards** the same as `card-amdgcn/<kernel>_window.ll`: an `amdgpu_kernel` for `amdgcn-amd-amdhsa` with `Window` as its one parameter, a struct, the element from the work group's number and the item's in it. The build makes a code object of it for `-Dhip-arch` and holds it to the same bits on the host; none has run on such a card. A folder that lacks one of them gives a build without AMD's images, which says so and takes no AMD card.
 
 ## 5. Version 14, which the core speaks since 30 December 2026
 
@@ -73,6 +73,6 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 | 1 | `resistor`, `diode`, the controlled sources, `ideal_switch`, `mos1` | they link in place of VerA's; `zig build test` passes; 200 random cards and biases within 1e-12 of VerA's, slopes included |
 | 2 | `bsim4va`, `psp103`, `bsimcmg`, then all 59 | the 1,097 decks of the corpus, 0 worse, and the noise and operating values |
 | 3 | kernels of `build/shapes.zig` | `admit` refuses what VerA's refuses or serves it with the model's bits; at most 1.00 of the time |
-| 4 | `window` for a card | the bits of the host's kernel on an RTX 3070: done for NVIDIA's, 17 kernels (ML17); AMD's open |
+| 4 | `window` for a card | the bits of the host's kernel on an RTX 3070: done for NVIDIA's, 17 kernels (ML17); AMD's have the bits on a processor and have run on no card |
 
 The core stays able to link VerA's library until step 3 is through: both export the same symbols, so a build takes one or the other a model.

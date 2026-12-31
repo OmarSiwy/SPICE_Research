@@ -17,8 +17,9 @@
 //! which Zig's own LLVM compiles, in place of VerA's, and its kernels are
 //! `kernels/<shape>.ll` there, made of that very text: none of VerA's reads its
 //! cards. It names no values of itself. A kernel's image for a card is
-//! `card/<shape>_window.ll` there, taken once it had the bits of that kernel on
-//! this machine (`build/image_check.zig`): one that is of another making ends the build.
+//! `card/<shape>_window.ll` there for NVIDIA's and `card-amdgcn/<shape>_window.ll`
+//! for AMD's, taken once it had the bits of that kernel on this machine
+//! (`build/image_check.zig`): one that is of another making ends the build.
 //! Cites: ESpice main 9578555 `build.zig` (`discoverModels`, the VerA run
 //! per model with its `--allow` flags, `model_variants`, `upstream_models`,
 //! `escape_models`), through docs/PROVENANCE.md; docs/DECISIONS.md M1 to M4,
@@ -28,7 +29,8 @@
 //! - `pub const Production = struct`: the library and the names in it.
 //! - `pub const Image = struct`: a kernel a card gets an image of.
 //! - `pub fn add(b: *std.Build, target: std.Build.ResolvedTarget, choice: []const u8, folder: ?[]const u8) Production`
-//! - `pub fn ptxOf(b: *std.Build, text: std.Build.LazyPath, processor: []const u8) std.Build.LazyPath`: an image's text as what a driver reads.
+//! - `pub fn ptxOf(b: *std.Build, text: std.Build.LazyPath, processor: []const u8) std.Build.LazyPath`: an image's text as NVIDIA's driver reads it.
+//! - `pub fn hsacoOf(b: *std.Build, text: std.Build.LazyPath, processor: []const u8) std.Build.LazyPath`: and as AMD's does.
 //! - `pub fn noKernels(b: *std.Build, comptime list: []const u8) std.Build.LazyPath`: the names of a build whose models have no kernel.
 
 const std = @import("std");
@@ -44,8 +46,8 @@ pub const Production = struct { names: Build.LazyPath, library: *Build.Step.Comp
 pub const Image = struct {
     name: []const u8,
     made: union(enum) {
-        /// NVIDIA's LLVM IR and the table of its one entry, which is written where the check of the text passes.
-        text: struct { nvptx: Build.LazyPath, names: Build.LazyPath },
+        /// NVIDIA's LLVM IR, AMD's where it came, and the table of their one entry, which is written where the check of both passes.
+        text: struct { nvptx: Build.LazyPath, amdgcn: ?Build.LazyPath, names: Build.LazyPath },
         /// The root of the image and VerA's file, its bodies inlined, a source of its own.
         vera: struct { root: Build.LazyPath, kernel: Build.LazyPath, contract: Build.LazyPath },
     },
@@ -67,8 +69,8 @@ const Kernel = struct {
     },
 };
 
-/// An image that came as text: its kernel, whose model has the name `model`.
-const ImageText = struct { kernel: []const u8, model: []const u8, text: Build.LazyPath };
+/// An image that came as text, for NVIDIA's cards and maybe for AMD's: its kernel, whose model has the name `model`.
+const ImageText = struct { kernel: []const u8, model: []const u8, nvptx: Build.LazyPath, amdgcn: ?Build.LazyPath };
 
 /// One Verilog-A model ESpice main builds: its name (a Zig identifier), its
 /// source, its module name and, for a release written for an older keyword
@@ -226,8 +228,9 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
         if (texts[index] != null) {
             const text = textOf(b, b.pathJoin(&.{ folder.?, "kernels" }), shape.name) orelse continue;
             kernels.append(b.allocator, .{ .name = shape.name, .model = index, .made = .{ .text = text } }) catch @panic("OOM");
-            const image = textOf(b, b.pathJoin(&.{ folder.?, "card" }), b.fmt("{s}_window", .{shape.name})) orelse continue;
-            image_texts.append(b.allocator, .{ .kernel = shape.name, .model = model.name, .text = image }) catch @panic("OOM");
+            const file = b.fmt("{s}_window", .{shape.name});
+            const nvptx = textOf(b, b.pathJoin(&.{ folder.?, "card" }), file) orelse continue;
+            image_texts.append(b.allocator, .{ .kernel = shape.name, .model = model.name, .nvptx = nvptx, .amdgcn = textOf(b, b.pathJoin(&.{ folder.?, "card-amdgcn" }), file) }) catch @panic("OOM");
             continue;
         }
         const cards = shapes.cardsModule(b, shape);
@@ -296,7 +299,7 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
         for (image_texts.items) |image| {
             const run = b.addRunArtifact(check);
             run.addArg(image.kernel);
-            images.append(b.allocator, .{ .name = image.kernel, .made = .{ .text = .{ .nvptx = image.text, .names = run.captureStdOut(.{ .basename = "names.zig" }) } } }) catch @panic("OOM");
+            images.append(b.allocator, .{ .name = image.kernel, .made = .{ .text = .{ .nvptx = image.nvptx, .amdgcn = image.amdgcn, .names = run.captureStdOut(.{ .basename = "names.zig" }) } } }) catch @panic("OOM");
         }
     }
     names.appendSlice(b.allocator, on_card_names) catch @panic("OOM");
@@ -320,6 +323,17 @@ pub fn ptxOf(b: *Build, text: Build.LazyPath, processor: []const u8) Build.LazyP
     return ptx;
 }
 
+/// The image's `text` as a code object for `processor`, by Zig's own Clang and linker: `zig cc` names two sizes of a wave at once for AMD's.
+pub fn hsacoOf(b: *Build, text: Build.LazyPath, processor: []const u8) Build.LazyPath {
+    const compile = b.addSystemCommand(&.{ b.graph.zig_exe, "clang", "--target=amdgcn-amd-amdhsa", b.fmt("-mcpu={s}", .{processor}), "-nogpulib", "-O3", "-w", "-c", "-o" });
+    const object = compile.addOutputFileArg("window.o");
+    compile.addFileArg(text);
+    const link = b.addSystemCommand(&.{ b.graph.zig_exe, "ld.lld", "-shared", "-o" });
+    const image = link.addOutputFileArg("window.hsaco");
+    link.addFileArg(object);
+    return image;
+}
+
 /// The names of a build whose models, `list`, have no kernel. None for a GPU image and the codegen probe, whose devices are the hand-written ones.
 pub fn noKernels(b: *Build, comptime list: []const u8) Build.LazyPath {
     return b.addWriteFiles().add("production.zig", "pub const names = [_][:0]const u8{" ++ list ++ kernel_names ++ on_card_names ++ " };\n");
@@ -328,17 +342,20 @@ pub fn noKernels(b: *Build, comptime list: []const u8) Build.LazyPath {
 // ---- private ----
 
 /// The program that holds each of `images` against its kernel in `library`. It has the texts as this machine's functions, a thread's
-/// place asked of the program, and runs where the build does.
+/// place asked of the program and AMD's under a name of its own, and runs where the build does.
 // ponytail: a build for another machine that has such a folder fails at this run; judge there with the models of this one if anybody needs it.
 fn imageCheck(b: *Build, target: Build.ResolvedTarget, library: *Build.Step.Compile, abi: *Build.Module, images: []const ImageText) *Build.Step.Compile {
     const module = b.createModule(.{ .root_source_file = b.path("build/image_check.zig"), .target = target, .optimize = .debug, .link_libc = true, .imports = &.{.{ .name = "vera_abi", .module = abi }} });
     var list: std.ArrayList(u8) = .empty;
-    list.appendSlice(b.allocator, "pub const images = [_]struct { kernel: []const u8, model: []const u8 }{") catch @panic("OOM");
+    list.appendSlice(b.allocator, "pub const images = [_]struct { kernel: []const u8, model: []const u8, amdgcn: bool }{") catch @panic("OOM");
     for (images) |image| {
-        list.print(b.allocator, " .{{ .kernel = \"{s}\", .model = \"{s}\" }},", .{ image.kernel, image.model }) catch @panic("OOM");
-        const here = b.addSystemCommand(&.{ "sed", "-e", "/^target /d", "-e", "s/ addrspace(1)//g", "-e", "s/ ptx_kernel//", "-e", "s/ byval([^)]*)//", "-e", "s/@llvm\\.nvvm\\.read\\.ptx\\.sreg\\.tid\\.x/@card_thread/", "-e", "s/@llvm\\.nvvm\\.read\\.ptx\\.sreg\\.ctaid\\.x/@card_group/" });
-        here.addFileArg(image.text);
-        module.addCSourceFile(.{ .file = here.captureStdOut(.{ .basename = b.fmt("{s}_window.ll", .{image.kernel}) }), .flags = &.{ "-O0", "-Wno-override-module" } });
+        for ([_]?Build.LazyPath{ image.nvptx, image.amdgcn }, [_][]const u8{ "", "_amdgcn" }) |given, end| if (given) |text| {
+            list.print(b.allocator, " .{{ .kernel = \"{s}\", .model = \"{s}\", .amdgcn = {} }},", .{ image.kernel, image.model, end.len > 0 }) catch @panic("OOM");
+            const here = b.addSystemCommand(&.{ "sed", "-e", "/^target /d", "-e", "s/ addrspace(1)//g", "-e", "s/ byval([^)]*)//", "-e", "s/@llvm\\.\\(nvvm\\.read\\.ptx\\.sreg\\.tid\\|amdgcn\\.workitem\\.id\\)\\.x/@card_thread/", "-e", "s/@llvm\\.\\(nvvm\\.read\\.ptx\\.sreg\\.ctaid\\|amdgcn\\.workgroup\\.id\\)\\.x/@card_group/", "-e" });
+            here.addArg(b.fmt("s/ \\(ptx\\|amdgpu\\)_kernel void @\\([a-z0-9_]*\\)(/ void @\\2{s}(/", .{end}));
+            here.addFileArg(text);
+            module.addCSourceFile(.{ .file = here.captureStdOut(.{ .basename = b.fmt("{s}_window{s}.ll", .{ image.kernel, end }) }), .flags = &.{ "-O0", "-Wno-override-module" } });
+        };
     }
     list.appendSlice(b.allocator, " };\n") catch @panic("OOM");
     module.addAnonymousImport("images", .{ .root_source_file = b.addWriteFiles().add("images.zig", list.items) });

@@ -116,7 +116,7 @@ pub fn build(b: *std.Build) void {
     const models = production_models.add(b, target, chosen, core_models);
     // An image a root: an edit of the core compiles no transistor again.
     const roots = b.graph.arena.alloc(gompute_build.KernelRoot, models.images.len) catch @panic("OOM");
-    // AMD's images of a text would be a text of their own (docs/MODEL_COMPILER.md, section 4), and none has come yet: with one missing no AMD card is taken.
+    // Gompute has a card's images all or none: with one missing among the texts for AMD's no such card is taken.
     var amd = true;
     for (roots, models.images) |*root, *image| switch (image.made) {
         .vera => |*made| {
@@ -126,11 +126,11 @@ pub fn build(b: *std.Build) void {
         },
         // Its place in the list alone: what stands there is put in below.
         .text => |made| {
-            amd = false;
+            amd = amd and made.amdgcn != null;
             root.* = .{ .name = image.name, .root = made.names };
         },
     };
-    if (!amd) std.log.info("the models' texts have no image for an AMD card, so this build takes none", .{});
+    if (!amd) std.log.info("the folder of -Dcore-models has not every image for an AMD card, so this build takes none", .{});
     const kernels = gompute_build.addKernels(b, gompute, .{
         .kernel_roots = roots,
         .root_source_file = b.path("src/analysis/window/card/kernels.zig"),
@@ -144,8 +144,12 @@ pub fn build(b: *std.Build) void {
     for (models.images, 1..) |image, blob| switch (image.made) {
         .vera => {},
         .text => |made| {
+            const names_of = b.createModule(.{ .root_source_file = made.names });
             kernels.addAnonymousImport(b.fmt("cuda_blob_{d}", .{blob}), .{ .root_source_file = production_models.ptxOf(b, made.nvptx, cuda_arch) });
-            kernels.addAnonymousImport(b.fmt("cuda_names_{d}", .{blob}), .{ .root_source_file = made.names });
+            kernels.addImport(b.fmt("cuda_names_{d}", .{blob}), names_of);
+            if (!amd) continue;
+            kernels.addAnonymousImport(b.fmt("hip_blob_{d}", .{blob}), .{ .root_source_file = production_models.hsacoOf(b, made.amdgcn.?, hip_arch) });
+            kernels.addImport(b.fmt("hip_names_{d}", .{blob}), names_of);
         },
     };
     const shared: Shared = .{ .b = b, .gompute = gompute, .kernels = kernels, .models = models };
