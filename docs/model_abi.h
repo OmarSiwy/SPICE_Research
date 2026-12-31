@@ -35,6 +35,7 @@ typedef struct {
     uint32_t word_count, state_count;
     uint8_t bounding_states[3];
     uint32_t linearize_count, q_stamp_count;
+    uint32_t prepared_words;         /* of a card after `prepare`, or 0: those beyond word_count begin at card[word_count + 1] */
     const model_output *outputs;
     const model_q_stamp *q_stamps;
     const model_generator *generators;
@@ -59,6 +60,7 @@ typedef struct {
 typedef void model_initialize(double *card);
 typedef model_status model_set(double *card, const char *name, size_t name_len, double value); /* and set_simparam: $temperature (K), gmin, tnom (C), reltol; 1: the model does not ask */
 typedef model_status model_finish(double *card);
+typedef void model_prepare(double *card);    /* after finish: what the card decides of the model's own evaluations */
 typedef model_status model_value(const double *card, const char *name, size_t name_len, double *into);
 typedef bool model_same(const double *a, const double *b);
 typedef model_status model_instance(double *fields, const char *name, size_t name_len, double value);

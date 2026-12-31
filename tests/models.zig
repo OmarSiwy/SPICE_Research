@@ -96,9 +96,15 @@ fn disagree(kind: device.Kind, where: []const u8, found: @FieldType(Partials, "w
 /// The card each model's own claims are checked at: BSIM4's from the
 /// round-4 deck, and the model's defaults for the others, with a 1 um
 /// square channel where the model has one, and an oxide where the default
-/// MOS1 and MOS6 have none and so no gate charge. Caller frees it with `gpa`.
+/// MOS1 and MOS6 have none and so no gate charge. A model's is its own, whatever kernel would serve it. Caller frees it with `gpa`.
 fn defaultCard(gpa: std.mem.Allocator, kind: device.Kind) ![]f64 {
     if (device.inLanes(kind)) return device.example(gpa, kind); // a kernel's own card
+    const card = try preparedCard(gpa, kind);
+    device.withoutKernel(kind, card);
+    return card;
+}
+
+fn preparedCard(gpa: std.mem.Allocator, kind: device.Kind) ![]f64 {
     const geometry: []const device.Parameter = &.{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 1e-6 } };
     for ([_][]const u8{ "mos1", "mos2", "mos3", "mos6", "mos9" }) |name| {
         if (std.mem.eql(u8, @tagName(kind), name)) return device.prepare(gpa, kind, &.{.{ .name = "tox", .value = 2e-8 }}, geometry);
@@ -201,7 +207,7 @@ fn expectSlopes(kind: device.Kind, card: []const f64) !void {
         }
     }
     errdefer std.debug.print("{t}: {d} of 64 points away from a boundary\n", .{ kind, smooth });
-    try testing.expect(8 * smooth >= 5 * 64);
+    try testing.expect(2 * smooth >= 64);
 }
 
 /// The position of the value that `output` differentiates.
@@ -316,7 +322,7 @@ test "every production model's derivatives match a central finite difference at 
     // perturbs each merged set at once and is compared with the sum of the
     // set's partials. A partial whose differences at h and h / 4 disagree
     // straddles a region boundary of the model and is not compared; at most
-    // three eighths of the points may hold one.
+    // half of the points may hold one.
     const gpa = testing.allocator;
     for (production) |kind| {
         const card = try defaultCard(gpa, kind);

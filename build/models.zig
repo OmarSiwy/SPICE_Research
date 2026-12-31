@@ -230,7 +230,6 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
     // What a text does not have, the library's own object says there is none of.
     var absent: std.ArrayList(u8) = .empty;
     for (models, texts) |model, text| if (text != null) absent.print(b.allocator, "comptime {{\n    @import(\"absent\").exportNames(\"{s}\");\n}}\n", .{model.name}) catch @panic("OOM");
-    for (kernels.items) |kernel| if (kernel.made == .text) absent.print(b.allocator, "comptime {{\n    @import(\"absent\").exportWindow(\"{s}\");\n}}\n", .{kernel.name}) catch @panic("OOM");
     const objects: Objects = .{ .b = b, .target = target, .library = b.addLibrary(.{
         .name = "vera_models",
         .linkage = .static,

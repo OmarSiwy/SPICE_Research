@@ -159,13 +159,15 @@ pub const Layout = extern struct {
     word_count: u32,
     /// Committed state fields: one column each, defaults in `state_defaults`.
     state_count: u32,
-    /// For a kernel, whose charges are its nodes' sums: the state fields its model keeps the charges in that
+    /// Where charges are their nodes' sums, as a kernel's are: the state fields the model keeps the charges in that
     /// ngspice bounds a step by, the gate's three of the old MOS levels. `no_row` where there are none.
     bounding_states: [3]u8 = @splat(no_row),
     /// Outputs of `linearize`, in staging order: `f` per row, `g` per row
     /// and column, `q` per site, `c` per site and column.
     linearize_count: u32,
     q_stamp_count: u32,
+    /// The words of a card after `Cards.prepare`: `word_count`, then those it fills. Zero for a model that prepares nothing.
+    prepared_words: u32 = 0,
     outputs: [*]const Output,
     q_stamps: [*]const QStamp,
     generators: [*]const Generator,
@@ -256,6 +258,10 @@ pub const Cards = struct {
     /// Derives, checks and sets up a card whose parameters are all set.
     /// Finishing a finished card again leaves every word as it is.
     finish: *const fn (card: [*]f64) callconv(.c) Status,
+    /// What a finished card decides of the model's own evaluations, into the words from `word_count + 1` on: before
+    /// `linearize`, `linearize_static`, `limit` and `accept` of the model, and again after every `finish`. A card that only a kernel
+    /// evaluates needs neither the call nor the words, and has its table there.
+    prepare: *const fn (card: [*]f64) callconv(.c) void,
     /// Reads the parameter named `name` (any case) of a finished card, as set
     /// or as derived: `not_real` for an integer one.
     value: *const fn (card: [*]const f64, name: [*]const u8, name_len: usize, into: *f64) callconv(.c) Status,

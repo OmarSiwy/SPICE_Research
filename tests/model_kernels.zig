@@ -110,9 +110,18 @@ fn gathered(record: *const abi.Layout, out: *const Columns, element: usize, plac
     return planes;
 }
 
+/// `card`, which a kernel of `model` evaluates, as the model itself reads it. Caller frees it with `gpa`.
+fn modelsOwn(gpa: std.mem.Allocator, model: device.Kind, card: []const f64) ![]f64 {
+    const own = try gpa.dupe(f64, card);
+    device.withoutKernel(model, own);
+    return own;
+}
+
 /// Expects kernel `kind` to give what its model gives on `card`, at `elements` random points.
 fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, elements: usize, random: std.Random) !void {
     const model = device.modelOfKernel(kind);
+    const own = try modelsOwn(gpa, model, card);
+    defer gpa.free(own);
     const record = device.layoutOf(kind);
     const whole = device.layoutOf(model);
     const n: usize = record.unknown_count;
@@ -147,7 +156,7 @@ fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, ele
         kept.run(device.entriesOf(kind).accept, card, &in, 8, 0, elements);
         var kept_whole: Columns = try .init(gpa, whole.state_count);
         defer kept_whole.deinit(gpa);
-        kept_whole.run(device.entriesOf(model).accept, card, &in_whole, 1, 0, elements);
+        kept_whole.run(device.entriesOf(model).accept, own, &in_whole, 1, 0, elements);
         points(record, &in, random, span);
         for (in.values[n + 1 ..], kept.values) |*into, column| into.* = column;
         for (in_whole.values[0..whole.unknown_count], place[0..whole.unknown_count]) |*into, unknown| {
@@ -160,7 +169,7 @@ fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, ele
     out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, elements);
     var out_whole: Columns = try .init(gpa, whole.linearize_count);
     defer out_whole.deinit(gpa);
-    out_whole.run(device.entriesOf(model).linearize, card, &in_whole, 1, 0, elements);
+    out_whole.run(device.entriesOf(model).linearize, own, &in_whole, 1, 0, elements);
 
     // Both densities are the model's one function at one point: the same bits.
     var loud: Columns = try .init(gpa, 2 * record.generator_count);
@@ -168,7 +177,7 @@ fn expectModel(gpa: std.mem.Allocator, kind: device.Kind, card: []const f64, ele
     loud.run(device.entriesOf(kind).noise, card, &in, 1, 0, elements);
     var loud_whole: Columns = try .init(gpa, 2 * whole.generator_count);
     defer loud_whole.deinit(gpa);
-    loud_whole.run(device.entriesOf(model).noise, card, &in_whole, 1, 0, elements);
+    loud_whole.run(device.entriesOf(model).noise, own, &in_whole, 1, 0, elements);
     for (loud_whole.values, loud.values, 0..) |*want, *have, column| {
         errdefer std.debug.print("{t}: noise column {d}\n", .{ kind, column });
         try testing.expectEqualSlices(u64, @ptrCast(want[0..elements]), @ptrCast(have[0..elements]));
@@ -471,7 +480,9 @@ test "a kernel limits a point where its model does" {
         out.run(device.entriesOf(kind).limit, card, &in, 4, 0, count);
         var out_whole: Columns = try .init(gpa, m);
         defer out_whole.deinit(gpa);
-        out_whole.run(device.entriesOf(model).limit, card, &in_whole, 1, 0, count);
+        const own = try modelsOwn(gpa, model, card);
+        defer gpa.free(own);
+        out_whole.run(device.entriesOf(model).limit, own, &in_whole, 1, 0, count);
         for (0..count) |element| for (0..n) |unknown| {
             var want = in.values[unknown][element];
             for (0..m) |member| {
