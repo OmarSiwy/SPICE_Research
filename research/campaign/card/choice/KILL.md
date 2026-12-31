@@ -93,3 +93,21 @@ Five of the six would have been given to the card.
 | `caravel_well16_x10` | 16 | 0.88 |
 | `caravel_well24_x10` | 24 | 0.76, takes the card |
 | `logic_5k_rail1_x30` | one supply | 6.81 |
+
+**What came of the rails: the line holds, 7 of 7.** One to four turns; the processor's cores DISTURBED throughout, the card free but where it is said.
+
+| Circuit | Card, s | Processor, s | Card over processor | Told | Taken by |
+|---|---|---|---|---|---|
+| `pll_well1_x10` | 53.8 | 15.8 | 3.4 | 5.93 | processor |
+| `logic_5k_rail1_x30` | 32.7 | 11.1 | 3.0 | 6.81 | processor |
+| `pll_well8_x10` | 17.5 | 13.3 | 1.32 | 1.21 | processor |
+| `pll_well16_x10` | 12.6 | 11.8 | 1.07 | 0.90 | processor |
+| `caravel_well16_x10` | 18.0 | 18.0 | 1.00 | 0.88 | processor |
+| `pll_well24_x10` | 11.4 | 12.0 | 0.94 | 0.74 | **card** |
+| `caravel_well24_x10` | 17.1 | 18.1 | 0.94 | 0.76 | **card** |
+
+`caravel_well24_x10` is the nearest: in its other turns another program was on the card, and the processor took 16.1 and 16.6 s, against which the card's one clean time is 1.06 and 1.03. The first two processor times stand beside turns of 6.1 and 21.2 s of the same run chosen by the program: the disturbance is that large.
+
+- **Who gains keeps the card:** `digital_pll_use` 9.8 s for 11.5, `caravel_clocking_use` 14.3 for 17.3, the FinFET layout 10.9 for 14.7; of the five that are no rails two were run on a free card, `pll_rail32` 9.6 for 11.8 and `caravel_rail16` 14.2 for 15.7. The other three ran only beside another program and went to the processor, as they should then.
+- **The two old rails after cc551c71:** 41.6 s for 5.9 and 58.0 for 5.0, 7.0 and 11.7 times, told 7.00 and 11.95. Its mend of the solve moved neither.
+- **Not mended:** a PLL at coarse steps (`pll_1k`, 10.8 times, told 1.04) has no long row; its window gets 1.7 steps a round for the 4 to 6 of the others.

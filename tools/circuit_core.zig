@@ -26,7 +26,9 @@ const help =
     \\circuit-core run <dump> [out=<file.csv>] [pins]
     \\  runs it that way, and logs the time it took
     \\circuit-core calibrate
-    \\  measures this machine once; estimates rest on it
+    \\  measures this machine and its graphics card, once;
+    \\  estimates rest on it, and without it no card is
+    \\  ever chosen
     \\
     \\Pins choose for the planner: threads=1,
     \\  evaluate=cpu, linear=dense_lu, lane_width=w4,
@@ -168,7 +170,7 @@ fn calibrate(init: std.process.Init, arguments: Arguments, store: []const u8, wr
     defer folder.close(io);
     try folder.writeFile(io, .{ .sub_path = calibration_name, .data = text.written() });
     try writer.print("Done in {f}.\n{s}, {d} cores", .{ advise.Duration{ .seconds = since(io, started) }, measured.hardware.cpu, measured.hardware.cores });
-    if (measured.card) |card| try writer.print("\n{s}: {f} to start, {d:.2} ms a round", .{ card.name, advise.Duration{ .seconds = 1e-9 * (card.start + card.run) }, 1e-6 * card.round_least }) else try writer.writeAll("\nNo graphics card that runs a transient: none is ever chosen");
+    if (measured.card) |card| try writer.print("\n{s}: {f} to start, {d:.2} ms a round. A long transient now runs on it where it is told to end first", .{ card.name, advise.Duration{ .seconds = 1e-9 * (card.start + card.run) }, 1e-6 * card.round_least }) else try writer.writeAll("\nNo graphics card that runs a transient: none is ever chosen");
     try writer.print("\nSaved in {s}\n", .{store});
 }
 
