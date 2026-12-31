@@ -8,6 +8,7 @@
 //! - `pub const Error`: every error a GPU call returns.
 //! - `pub const Capability = struct`: what one backend offers on this machine.
 //!     - `pub fn available(capability: Capability) bool`
+//! - `pub fn hasImages(comptime backend: Backend) bool`: whether this build can launch on it.
 //! - `pub fn capability(backend: Backend) Capability`
 //! - `pub fn cardName(backend: Backend, arena: std.mem.Allocator) std.mem.Allocator.Error!?[]const u8`: what a card's driver calls the first one.
 //! - `pub fn inUse(backend: Backend) bool`: whether another program computes on it.
@@ -37,14 +38,23 @@ pub const Capability = struct {
     }
 };
 
+/// Whether this build has its kernels for `backend`: one whose models came as texts may have none for AMD's.
+pub fn hasImages(comptime backend: Backend) bool {
+    return switch (backend) {
+        .cpu => true,
+        .cuda => g.AutoKernel(void).Cuda.available,
+        .hip => g.AutoKernel(void).Hip.available,
+    };
+}
+
 /// Asks the driver of `backend` how many devices it lists. Never fails: a
-/// missing driver or a failed query is a count of 0. Loads the driver
+/// missing driver, a failed query or a build without images for it is a count of 0. Loads the driver
 /// library on the first call for a GPU backend.
 pub fn capability(backend: Backend) Capability {
     const device_count: u32 = switch (backend) {
         .cpu => 1,
         .cuda => g.runtime.cuda.deviceCount() catch 0,
-        .hip => g.runtime.hip.deviceCount() catch 0,
+        .hip => if (comptime hasImages(.hip)) g.runtime.hip.deviceCount() catch 0 else 0,
     };
     if (backend == .cpu) assert(device_count == 1);
     return .{ .device_count = device_count };

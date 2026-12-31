@@ -170,7 +170,7 @@ fn calibrate(init: std.process.Init, arguments: Arguments, store: []const u8, wr
     defer folder.close(io);
     try folder.writeFile(io, .{ .sub_path = calibration_name, .data = text.written() });
     try writer.print("Done in {f}.\n{s}, {d} cores", .{ advise.Duration{ .seconds = since(io, started) }, measured.hardware.cpu, measured.hardware.cores });
-    if (measured.card) |card| try writer.print("\n{s}: {f} to start, {d:.2} ms a round. A long transient now runs on it where it is told to end first", .{ card.name, advise.Duration{ .seconds = 1e-9 * (card.start + card.run) }, 1e-6 * card.round_least }) else try writer.writeAll("\nNo graphics card that runs a transient: none is ever chosen");
+    if (measured.card) |card| try writer.print("\n{s}: {f} to start, {d:.2} ms a round. {s}", .{ card.name, advise.Duration{ .seconds = 1e-9 * (card.start + card.run) }, 1e-6 * card.round_least, if (card.backend == advise.untried) "No run is placed on it by itself, for nobody has checked one on an AMD card yet: evaluate=hip asks for it" else "A long transient now runs on it where it is told to end first" }) else try writer.writeAll("\nNo graphics card that runs a transient: none is ever chosen");
     try writer.print("\nSaved in {s}\n", .{store});
 }
 

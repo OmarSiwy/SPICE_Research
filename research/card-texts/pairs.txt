@@ -1,0 +1,17 @@
+RTX 3070, driver 620.73, beside cores 4 to 7 of a Ryzen 9 3950X, 31 December 2026: pairs.py, five turns a deck, today's images and those of the
+fourteenth set of texts. A group of runs a deck, the first quiet one; under it what others did on those cores. The twelfth set, whose images are the same files, gave 0.956, 0.977, 0.985, 0.985, 0.881, 0.946 and 0.988 in this order.
+
+logic_10k: today 105+0 steps 37 rounds, texts 105+0 steps 37 rounds; 106 and 106 points, their times 0.0e+00 apart, at most 3.03e-06 tenths of the tolerance apart; 208.1 ms today, texts 0.994 of it, the copy 1.011; first runs 358 ms, 0.974; 5 turns
+  ALONE on 4-7 (others: 33% of a core)
+sram_10k: today 140+2 steps 41 rounds, texts 140+2 steps 41 rounds; 141 and 141 points, their times 1.1e-12 apart, at most 6.7e-05 tenths of the tolerance apart; 216.2 ms today, texts 0.978 of it, the copy 1.000; first runs 360 ms, 0.987; 5 turns
+  ALONE on 4-7 (others: 2% of a core)
+digital_pll_use: today 1017+0 steps 317 rounds, texts 1017+0 steps 317 rounds; 1018 and 1018 points, their times 0.0e+00 apart, at most 1.13e-05 tenths of the tolerance apart; 791.9 ms today, texts 0.989 of it, the copy 1.000; first runs 935 ms, 0.989; 5 turns
+  ALONE on 4-7 (others: 1% of a core)
+caravel_clocking_use: today 1401+0 steps 398 rounds, texts 1401+0 steps 398 rounds; 1402 and 1402 points, their times 0.0e+00 apart, at most 0.000321 tenths of the tolerance apart; 1010.1 ms today, texts 0.987 of it, the copy 1.000; first runs 1147 ms, 0.990; 5 turns
+  ALONE on 4-7 (others: -1% of a core)
+fin_digital_pll_use: today 2017+0 steps 803 rounds, texts 2017+0 steps 802 rounds; 2018 and 2018 points, their times 0.0e+00 apart, at most 0.0685 tenths of the tolerance apart; 2819.8 ms today, texts 0.879 of it, the copy 0.999; first runs 2973 ms, 0.885; 5 turns
+  ALONE on 4-7 (others: 3% of a core)
+asap7_2000: today 219+0 steps 148 rounds, texts 219+0 steps 148 rounds; 220 and 220 points, their times 0.0e+00 apart, at most 2.98e-06 tenths of the tolerance apart; 361.3 ms today, texts 0.946 of it, the copy 0.999; first runs 504 ms, 0.953; 5 turns
+  ALONE on 4-7 (others: 9% of a core)
+tran_chain_10k: today 231+0 steps 58 rounds, texts 231+0 steps 58 rounds; 232 and 232 points, their times 0.0e+00 apart, at most 9.5e-09 tenths of the tolerance apart; 254.1 ms today, texts 0.987 of it, the copy 1.004; first runs 396 ms, 0.982; 5 turns
+  ALONE on 4-7 (others: 0% of a core)

@@ -25,7 +25,7 @@ pub const Shape = struct {
     /// Whether card values that are 0, 1 or -1 on every card are folded.
     units: bool,
     cards: []const Card,
-    /// Whether it is also compiled for a card (`src/device/vera/window.zig`): a transistor without a node inside.
+    /// Whether VerA's is also compiled for a card (`src/device/vera/window.zig`): a transistor without a node inside. One that is another compiler's text has an image where it came with one.
     on_card: bool = false,
 
     /// A card: its ZON file (`bench/cards`, `models/cards`; none for the
