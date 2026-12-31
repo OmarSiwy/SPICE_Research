@@ -81,3 +81,15 @@ The owner: the program picks the card or the processor itself, by default, by th
 | `logic_5k_rail1_x30` | 1 | 0.88 |
 
 Five of the six would have been given to the card.
+
+**Before their runs (19:45): five of those six are no rails.** Their longest rows have 26 to 32 entries: a layout's transistors hang on the supply nets drawn from it and not on one node, so a resistor before `vdd` changes nothing. They stay in as layouts that should keep the card. **Six real rails are named beside `logic_5k_rail1_x30`:** the same layouts with the body of every p-channel transistor on one of so many well nodes, each behind 10 ohm. All were told 0.72 to 0.76 before this change. Told now, and none has run:
+
+| Circuit | Wells | Told now |
+|---|---|---|
+| `pll_well1_x10` | 1 | 5.93 |
+| `pll_well8_x10` | 8 | 1.21 |
+| `pll_well16_x10` | 16 | 0.90 |
+| `pll_well24_x10` | 24 | 0.74, takes the card |
+| `caravel_well16_x10` | 16 | 0.88 |
+| `caravel_well24_x10` | 24 | 0.76, takes the card |
+| `logic_5k_rail1_x30` | one supply | 6.81 |
