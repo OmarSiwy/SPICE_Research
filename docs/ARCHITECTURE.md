@@ -532,14 +532,14 @@ the file at fault.
 | `zig build safe` | installs `circuit-spice` with its assertions on |
 | `zig build vs-driver` and the other `.drivers` of `build/modules.zon` | installs one program of `research/`, at `-Doptimize` and `-Dprobe` |
 
-Options: `-Dprobe` (compile the ledger in), `-Dmodels=default|all|<list>`, `-Dcore-models=<folder>|vera`, `-Dtest-filter=<text>`,
+Options: `-Dprobe` (compile the ledger in), `-Dmodels=default|all|<list>`, `-Dcore-models=<program>|<folder>|vera`, `-Dtest-filter=<text>`,
 `-Dcuda-arch=<sm_NN>`, `-Dhip-arch=<gfxNNNN>`.
 
 **The production models' boundary** (DECISIONS ML1 to ML4, ML11). Three halves,
 each a fixed place:
 
 ```
-core_models/<model>.ll --Zig's LLVM--> object            once per model and kernel, -O3, the build's target (ML18); or, with -Dcore-models=vera:
+models/*.va --core-models--> <model>.ll --Zig's LLVM--> object   once per model and kernel, -O3, the build's target, where that program stands (ML18); else:
 models/*.va --vera--> <model>.zig (generated)          once per .va and VerA commit
 src/device/vera/ (VerA-facing) + <model>.zig --> object        once per model, ReleaseFast, the build's target
 objects --> libvera_models.a                            the model library
