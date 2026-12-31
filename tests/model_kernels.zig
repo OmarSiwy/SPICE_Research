@@ -228,15 +228,18 @@ test "every kernel gives an element the width-1 bits at every width and wherever
             .{ .entry = entries.linearize_static, .inputs = evaluated, .outputs = staticCount(record), .carried = true },
             .{ .entry = entries.linearize_static, .inputs = evaluated, .outputs = staticCount(record) },
             .{ .entry = entries.accept, .inputs = evaluated, .outputs = record.state_count },
-            .{ .entry = entries.limit, .inputs = 2 * n, .outputs = if (record.limits) n else 0 },
+            .{ .entry = entries.limit, .inputs = 2 * n + record.field_count, .outputs = if (record.limits) n else 0 },
         }) |case| {
             if (case.outputs == 0) continue;
             var in: Columns = try .init(gpa, case.inputs);
             defer in.deinit(gpa);
             points(record, &in, prng.random(), span);
-            if (case.inputs == 2 * n) for (in.values[n..]) |*column| for (column) |*value| {
-                value.* = span * (2 * prng.random().float(f64) - 1);
-            };
+            if (case.entry == entries.limit) {
+                for (in.values[n .. 2 * n]) |*column| for (column) |*value| {
+                    value.* = span * (2 * prng.random().float(f64) - 1);
+                };
+                for (in.values[2 * n ..], record.field_defaults[0..record.field_count]) |*column, value| @memset(column, value);
+            }
             var to: Columns = try .init(gpa, n);
             defer to.deinit(gpa);
             for (to.values) |*column| for (column) |*value| {

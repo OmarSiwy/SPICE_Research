@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """A model of two compilers in whole decks: the same deck by two builds of `circuit-spice`, one of them with `-Dcore-models=<folder>`.
 
-    python3 -I research/abi-14/judge.py <circuit-spice of VerA's models> <the other's> <into> [threads=1,8] [<part of a deck's name>...]
+    python3 -I research/abi-14/judge.py <circuit-spice of VerA's models> <the other's> <into> [threads=1,8] [decks=<file of paths>] [<part of a deck's name>...]
 
-Every deck of `CIRCUITS`, once an analysis of its line, is written into <into> as `<model>.<circuit>.<analysis>.cir`, which anybody can run. A line a deck:
+Every deck of `CIRCUITS`, once an analysis of its line, is written into <into> as `<model>.<circuit>.<analysis>.cir`, which anybody can run; with `decks`
+those of the file are judged in their place. A line a deck:
 `same` (the bytes of every plot), `near` (rows equal, every value within a tenth of Newton's tolerance, 1e-4 of itself and 1e-7 V or 1e-13 A), `far` with
 the worst column in tenths of the tolerance, `steps` for a transient of another number of points, with the change in per cent and the worst column where the
 later run is read at the first one's times, `refused` or `failed` with the first sentence. Exit 1 where one is `far`, refused by one side alone, over 2% off
@@ -84,6 +85,29 @@ CIRCUITS = {
     "r2_cmc.divider": driven("vin a 0 dc 1 ac 1 sin(0 1 1g)\nn1 a b m w=1u l=10u\nr1 b 0 1k\nc1 b 0 1p\n.model m r2_cmc rsh=100 tc1=1e-3 p3=0.1 q3=0.2 kfn=1e-12\n.temp 50", dict(SMALL, dc=".dc vin -1 1 .1")),
     "r3_cmc.divider": driven("vin a 0 dc 1 ac 1 sin(0 1 1g)\nn1 a b 0 t r w=1u l=10u a1=4p a2=4p p1=8u p2=8u c1=1 c2=1\nr1 b 0 1k\nc1 b 0 1p\n.model r r3_cmc " + R3 + "\n.temp 85", dict(SMALL, dc=".dc vin -3 3 .2")),
     "asmesd.clamp": stage(1, 0, 1, "1k", "n1 d g 0 t m", ".model m asmesd"),
+    # the models that limit
+    "diode.clamp": driven("vin a 0 dc .7 ac 1 pulse(-1 1 0.2n 0.05n 0.05n 1n 2.5n)\nr1 a b 1k\nd1 b 0 m\n.model m d(is=1e-14 rs=10 cjo=0.1p tt=10p bv=20 kf=1e-14 af=1)", dict(SMALL, dc=".dc vin -2 1 .1")),
+    "diode.zener": driven("vin a 0 dc -8 ac 1 sin(0 8 500meg)\nr1 a b 1k\nd1 b 0 m\n.model m d(is=1e-14 n=1.1 cjo=0.1p bv=5 ibv=1m)", dict(SMALL, dc=".dc vin -8 1 .1")),
+    "diode.bridge": driven("vin a c sin(0 5 100meg) dc 2 ac 1\nd1 a b m\nd2 c b m\nd3 0 a m\nd4 0 c m\nr1 b 0 1k\nc1 b 0 5p\n.model m d(is=1e-12 rs=1 cjo=1p tt=1n)", {"op": ".op", "ac": ".ac dec 4 1k 1g", "tran": ".tran 50p 40n"}),
+    **{f"{name}.stage": stage(3, 0, 3, "2k", MOS + "w=10u l=1u ad=20p as=20p pd=24u ps=24u", f".model m nmos level={level} {card}") for name, level, card in (
+        ("mos1", 1, "vto=0.7 kp=100u gamma=0.4 lambda=0.05 tox=20n cgso=0.2n cgdo=0.2n cj=0.3m cjsw=0.3n kf=1e-25"), ("mos2", 2, "vto=0.7 uo=600 tox=20n nsub=5e16 xj=0.2u cj=0.3m cgso=0.2n cgdo=0.2n kf=1e-25"),
+        ("mos3", 3, "vto=0.7 uo=600 tox=20n nsub=5e16 xj=0.2u eta=0.1 theta=0.1 kappa=0.2 cj=0.3m cgso=0.2n cgdo=0.2n kf=1e-25"), ("mos6", 6, "vto=0.7 tox=20n nsub=5e16 cj=0.3m cgso=0.2n cgdo=0.2n"),
+        ("mos9", 9, "vto=0.7 uo=600 tox=20n nsub=5e16 xj=0.2u eta=0.1 theta=0.1 kappa=0.2 cj=0.3m"), ("bsim1", 4, "vfb=-0.8 phi=0.7 k1=0.6 muz=500 tox=0.03 vdd=5 dl=0.1 dw=0.1 cgdo=1e-10 cgso=1e-10"),
+        ("bsim2", 5, "vfb=-0.8 phi=0.7 k1=0.6 mu0=500 tox=0.03 vdd=5 cgdo=1e-10 cgso=1e-10"), ("bsim3", 49, "tox=9n vth0=0.6 cgso=0.2n cgdo=0.2n"))},
+    "mos1.ring": ring(3, 5, "mn{n} {o} {i} 0 0 mn w=2u l=1u\nmp{n} {o} {i} s s mp w=4u l=1u\n", ".model mn nmos level=1 vto=0.7 kp=100u tox=20n cgso=0.2n cgdo=0.2n\n.model mp pmos level=1 vto=-0.7 kp=40u tox=20n cgso=0.2n cgdo=0.2n"),
+    "bsim4va.stage": stage(1.2, 0, 1.2, "2k", MOS + "w=2u l=0.1u ad=0.4p as=0.4p pd=4.4u ps=4.4u", ".model m nmos level=54 version=4.8.2 toxe=1.8n vth0=0.35 u0=0.045 k1=0.5 cgso=0.1n cgdo=0.1n"),
+    "bsim4va.resistive": stage(1.2, 0, 1.2, "2k", MOS + "w=2u l=0.1u ad=0.4p as=0.4p pd=4.4u ps=4.4u nrd=1 nrs=1", ".model m nmos level=54 version=4.8.2 toxe=1.8n vth0=0.35 rdsmod=1 rsh=5 rgatemod=1 rbodymod=1 trnqsmod=0"),
+    "bsim4va.ring": ring(1.2, 5, "mn{n} {o} {i} 0 0 mn w=1u l=0.1u ad=0.2p as=0.2p pd=2.4u ps=2.4u\nmp{n} {o} {i} s s mp w=2u l=0.1u ad=0.4p as=0.4p pd=4.4u ps=4.4u\n", ".model mn nmos level=54 version=4.8.2 toxe=1.8n vth0=0.35 u0=0.045\n.model mp pmos level=54 version=4.8.2 toxe=1.8n vth0=-0.35 u0=0.01"),
+    "gummel_poon.stage": stage(3, 0.5, 0.9, "1k", "q1 d g 0 m", ".model m npn(is=1e-16 bf=100 rb=100 re=1 rc=20 cje=0.1p cjc=0.1p tf=10p tr=1n vaf=50 ikf=10m kf=1e-14 af=1)"),
+    "gummel_poon.mirror": driven("vd s 0 3\nvin in 0 dc 2 ac 1 pulse(1 3 0.2n 0.05n 0.05n 1n 2.5n)\nr1 in b 1k\nq1 b b 0 m\nq2 d b 0 m 2\nr2 s d 500\n.model m npn(is=1e-16 bf=100 cje=0.1p cjc=0.1p tf=10p)", dict(SMALL, dc=".dc vin 0 3 .1")),
+    "jfet.stage": stage(5, -2, 0, "1k", "j1 d g 0 m", ".model m njf(vto=-2 beta=1m lambda=0.02 cgs=0.2p cgd=0.1p rd=5 rs=5 kf=1e-16)"),
+    "jfet2.stage": stage(5, -2, 0, "1k", "j1 d g 0 m", ".model m njf(level=2 vto=-2 beta=1m lambda=0.02 cgs=0.2p cgd=0.1p)"),
+    "mes.stage": stage(3, -2, 0, "1k", "z1 d g 0 m", ".model m nmf(vto=-2 beta=1m alpha=2 cgs=0.2p cgd=0.1p rd=5 rs=5)"),
+    "mesa.stage": stage(3, -2, 0, "1k", "z1 d g 0 m l=1u w=20u", ".model m nmf(level=2 rd=20 rs=20)"),
+    "hfet1.stage": stage(1, 0, 0.6, "1k", "z1 d g 0 m l=1u w=20u", ".model m nmf(level=5)"),
+    "hfet2.stage": stage(1, 0, 0.6, "1k", "z1 d g 0 m l=1u w=20u", ".model m nmf(level=6)"),
+    "vdmos.stage": stage(12, 0, 5, "100", "m1 d g 0 m", ".model m vdmos(vto=2 kp=5 rd=0.05 rs=0.02 rg=5 cgdmin=5p cgdmax=50p cgs=50p cjo=50p is=1e-12 rb=0.1)"),
+    "bsource.shaper": driven("vin a 0 dc .3 ac 1 sin(0 1 500meg)\nr1 a b 1k\nc1 b 0 .2p\nb1 c 0 v=tanh(3*v(b))+0.1*v(a)*v(b)\nr2 c 0 1k\nb2 0 d i=1m*v(c)^2\nr3 d 0 1k\nc2 d 0 c='1p*(1+0.1*v(d))'", dict(SMALL, dc=".dc vin -1 1 .1")),
     "asmesd_dio.clamp": driven("vin a 0 dc .7 ac 1 pulse(-1 1 0.2n 0.05n 0.05n 1n 2.5n)\nr1 a b 1k\nn1 b 0 t m\n.model m asmesd_dio", dict(SMALL, dc=".dc vin -1 1 .1")),
 }
 
@@ -157,23 +181,30 @@ def compare(one, two):
     return ("steps" if steps else "near" if worst[0] <= 1 else "far"), worst[0], worst[1], steps
 
 
+def written(into):
+    """The decks of `CIRCUITS`, written."""
+    for name, (text, analyses) in CIRCUITS.items():
+        for analysis, line in analyses.items():
+            stem = f"{name}.{analysis}"
+            deck = os.path.join(into, stem + ".cir")
+            with open(deck, "w") as file:
+                file.write(f"{stem}\n{text}{line}\n.end\n")
+            yield deck
+
+
 def main():
     words = sys.argv[1:]
     threads = [1, 8]
     for word in [w for w in words if w.startswith("threads=")]:
         threads = [int(n) for n in word[8:].split(",")]
         words.remove(word)
-    first, second, into, *parts = words
+    listed = next((word[6:] for word in words if word.startswith("decks=")), None)
+    first, second, into, *parts = [word for word in words if not word.startswith("decks=")]
     os.makedirs(into, exist_ok=True)
     bad = 0
-    for name, (text, analyses) in CIRCUITS.items():
-        for analysis, line in analyses.items():
-            stem = f"{name}.{analysis}"
-            if parts and not any(part in stem for part in parts):
-                continue
-            deck = os.path.join(into, stem + ".cir")
-            with open(deck, "w") as file:
-                file.write(f"{stem}\n{text}{line}\n.end\n")
+    for deck in open(listed).read().splitlines() if listed else written(into):
+        stem = os.path.basename(deck).rsplit(".", 1)[0]
+        if not parts or any(part in deck for part in parts):
             answers = [[run(program, deck, os.path.join(into, f"{stem}.{which}.raw"), n) for n in threads] for which, program in (("a", first), ("b", second))]
             torn = [which for which, runs in zip(("VerA's", "the other's"), answers) if any(one[2] != runs[0][2] for one in runs)]
             (code_a, said_a, bytes_a), (code_b, said_b, bytes_b) = answers[0][0], answers[1][0]
@@ -190,7 +221,10 @@ def main():
             if torn:
                 verdict += f"; {' and '.join(torn)} differ with the threads"
                 bad += 1
-            print(stem, verdict, flush=True)
+            print(deck if listed else stem, verdict, flush=True)
+            for name in (os.path.join(into, f"{stem}.{which}.raw") for which in "ab"):
+                if os.path.exists(name):
+                    os.remove(name)
     sys.exit(bad > 0)
 
 
