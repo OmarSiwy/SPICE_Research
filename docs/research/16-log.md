@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault, mended: a long run on a card stopped without a word | `pll_1k` at a hundred times its length, 7.4 us into 30: solves over twelve steps that did not end, steps cut to 1e-20 s, more lengths than the sixteen inverses there is room for. Now half the steps where a solve does not end, a shelf that begins again, and a sentence for every end: 321,014 steps for the host's 321,011 | TW13; `src/window/card/solve.zig` |
 | in: the host evaluates beside a card what has no image there | diodes, PSP103, any model of the build; 104 diodes in `logic_10k` 2 to 6% of its time on an RTX 3070 (disturbed clocks), answers at 0.0003 of Newton's tolerance from the host's window | TW13; `research/campaign/card/core/README.md`, section 13 |
 | in: a step that began on guesses begins again at the front before it is cut | the host's window of 12 with a diode that conducts: 83 steps for the loop's 83, where it took 90 and rejected 3; the card's with it | TW13 |
 | fault, mended: a card's solve read lost digits as solved | a direction's length is a difference of squares; with devices of 1e23 siemens in far steps it was zero or less, the solve ended with the front's whole residual left, and a small wrong update passed Newton's test. A second pass, and no step on a solve that did not end. No deck of BSIM4 or FinFETs moved a byte | TW13 |
