@@ -277,6 +277,7 @@ test "every inner node of every model starts at the terminal it lies behind, or 
     const squares = [_]P{ .{ .name = "nrd", .value = 1 }, .{ .name = "nrs", .value = 1 } };
     const psp = [_]P{ .{ .name = "rgo", .value = 10 }, .{ .name = "rsh", .value = 70 }, .{ .name = "rbulko", .value = 50 }, .{ .name = "rwello", .value = 50 }, .{ .name = "rjunso", .value = 50 }, .{ .name = "rjundo", .value = 50 } };
     // Per inner node, in the order of the model's unknowns and without its branch currents, the terminal's number, or `-` for one that starts at zero.
+    // Those at the end are no nodes of the model but what its compiler solves for beside them, a charge's rate for one: how many is the compiler's to say.
     const Case = struct { kind: []const u8, card: []const P, geometry: []const P = &.{}, starts: []const u8 };
     const cases = [_]Case{
         .{ .kind = "mos1", .card = &ends, .starts = "02" },
@@ -298,6 +299,9 @@ test "every inner node of every model starts at the terminal it lies behind, or 
         .{ .kind = "psp103t", .card = &psp, .geometry = &squares, .starts = "-1203333" },
         .{ .kind = "psp104", .card = &psp, .geometry = &squares, .starts = "-1203333" },
         .{ .kind = "psp104t", .card = &psp, .geometry = &squares, .starts = "-1203333" },
+        // Behind them the charge at nine points of the channel, which starts at none.
+        .{ .kind = "psp103_nqs", .card = &psp, .geometry = &squares, .starts = "-1203333" },
+        .{ .kind = "psp104_nqs", .card = &psp, .geometry = &squares, .starts = "-1203333" },
         .{ .kind = "l_utsoi", .card = &.{ .{ .name = "rg", .value = 10 }, .{ .name = "rse", .value = 70 }, .{ .name = "rde", .value = 70 }, .{ .name = "rwell", .value = 50 } }, .starts = "-2031" },
         .{ .kind = "jfet", .card = &ends, .starts = "02" },
         .{ .kind = "jfet2", .card = &ends, .starts = "02---" }, // the filters of its traps and of its heat, which hold their distance from rest
@@ -386,7 +390,7 @@ test "every inner node of every model starts at the terminal it lies behind, or 
             }
             count += 1;
         };
-        if (!std.mem.eql(u8, case.starts, starts[0..count])) {
+        if (!std.mem.eql(u8, std.mem.trimEnd(u8, case.starts, "-"), std.mem.trimEnd(u8, starts[0..count], "-"))) {
             std.debug.print("{t}: starts {s}, expected {s}\n", .{ kind, starts[0..count], case.starts });
             wrong += 1;
         }
@@ -459,5 +463,44 @@ test "a step is bound by the charges ngspice tests, whether the source stands be
         var charges: assembly.StepCharges = try .init(gpa, &circuit, layout, 1);
         defer charges.deinit(gpa);
         try testing.expectEqual(2 * 5, charges.device_count);
+    }
+}
+
+test "the charges of a gate that bound a step have the overlaps in them, at every level of Meyer's transistor" {
+    // Oracle: `mos1load.c`, `mos2load.c`, `mos3load.c`, `mos6load.c` and `mos9load.c`, which add the overlaps to Meyer's capacitances before they sum
+    // `qgs` and `qgd`, and `mos1trun.c` and its like, which test those. By hand: at a gate 1 V under its source and 1.5 V under its drain the channel is
+    // off and Meyer's two are none, so C W V is all: 1 nF/m on 10 um is 10 fF, at the drain twice that.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    for ([_][]const u8{ "mos1", "mos2", "mos3", "mos6", "mos9" }) |name| {
+        const kind = std.meta.stringToEnum(device.Kind, name) orelse continue;
+        errdefer std.debug.print("{s}\n", .{name});
+        const card = try device.prepare(gpa, kind, &.{ .{ .name = "vto", .value = 1 }, .{ .name = "tox", .value = 1e-7 }, .{ .name = "cgso", .value = 1e-9 }, .{ .name = "cgdo", .value = 2e-9 } }, &.{ .{ .name = "w", .value = 1e-5 }, .{ .name = "l", .value = 1e-6 } });
+        defer gpa.free(card);
+        var circuit = built: {
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .batches = 1 });
+            errdefer b.deinit();
+            const batch = try device.productionCard(&b, kind, card, 1);
+            try batch.instance(&b, &.{ b.node("d"), b.node("g"), b.node("s"), b.node("b") }, &.{});
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        var layout: assembly.Layout = try .init(gpa, &circuit);
+        defer layout.deinit(gpa);
+        var stage: assembly.Stage = try .init(gpa, &circuit, layout, 1, .none);
+        defer stage.deinit(gpa);
+        var charges: assembly.StepCharges = try .init(gpa, &circuit, layout, 1);
+        defer charges.deinit(gpa);
+        const x = [_]f64{ 0.5, -1, 0, 0, 0 };
+        const site: assembly.Site = .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) };
+        assembly.seedLimits(&circuit, layout, &stage, &x, &pool);
+        assembly.linearize(.iteration, &circuit, layout, &stage, &x, &pool, .w1, site);
+        assembly.look(&circuit, layout, &stage, &x, &pool, .w1, site);
+        charges.start(&circuit, &stage, &x, &pool, .w1);
+        try testing.expectApproxEqRel(-1e-14, charges.past.at[1][0], 1e-9);
+        try testing.expectApproxEqRel(-3e-14, charges.past.at[1][1], 1e-9);
     }
 }

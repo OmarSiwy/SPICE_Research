@@ -853,7 +853,10 @@ No optimization, or one that nobody can reach. The cleanup starts best here. Eac
 ## Built ideas without a row
 
 - `BN-Print`: no optimization: ngspice's longest step (`policy.stepMax`) adds steps for accuracy and saves none.
+- `cF02`: the equations the whole core is written in, no piece of it that could go.
+- `cF03`: as `cF02`, with charges and fluxes.
 - `cF12-comp`: the generated models themselves, VerA's; what this repository does with them stands under Evaluation.
+- `D-F5`: given up: helpers spin a while before they sleep (`src/base/exec/flag.zig`).
 - `D-F20`: a check and no optimization: tests/codegen.zig with tools/asm_probe.py.
 - `D-K3`: no optimization: the replay's pivot test at `pivrel` is ngspice's rule and holds the error bound; it costs fresh factors (16 to 22 on one case) and saves none.
 - `D-L4`: no optimization: the acceptance test, ngspice's, kept for its answers.
@@ -864,6 +867,7 @@ No optimization, or one that nobody can reach. The cleanup starts best here. Eac
 - `es12-hoist`: in VerA's kernel generator: what hangs on the card alone is done at set-up.
 - `es12-M1`: in VerA's kernel generator, a dependency pinned in build.zig.zon; no line of it in this repository, and the .va sites are unchanged.
 - `fid-W11`: A method, how the model compiler is changed: the pin in build.zig.zon.
+- `r4-M2`: in VerA, the model compiler: a model that uses `ddx()` keeps its vector form.
 - `hb-twice`: no optimization: it solves a period again and again for the answer's sake, 2.30 times the instructions on the median.
 - `mem-lines`: A count made in a study, no code.
 - `NG-FirstPrint`: there for a right answer: a corner where ngspice has one (`corner` of the clock's lane). It lies in src/analysis/tran.zig and src/solver/integrate; the window only passes it on.

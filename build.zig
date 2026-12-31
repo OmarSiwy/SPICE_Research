@@ -38,6 +38,7 @@ const Graph = struct {
     modules: []const Spec,
     programs: []const []const u8,
     drivers: []const Driver,
+    bare: Driver,
     suites: []const Suite,
     assert_cases: []const []const u8,
     codegen_pairs: []const []const u8,
@@ -104,7 +105,8 @@ pub fn build(b: *std.Build) void {
     const probe = b.option(bool, "probe", "Record calls, items and nanoseconds per region") orelse false;
     const chosen = b.option([]const u8, "models", "Production models: default, all, or a comma list") orelse "default";
     const core_models = b.option([]const u8, "core-models", "A folder of models as LLVM IR text (docs/MODEL_COMPILER.md): each is taken in place of VerA's");
-    const every_model = std.mem.eql(u8, chosen, "all");
+    // Then a test that skips fails, but where the models are texts, which bring no image for a card.
+    const every_model = std.mem.eql(u8, chosen, "all") and core_models == null;
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this text (repeatable); compiles nothing again") orelse &.{};
     const cuda_arch = b.option([]const u8, "cuda-arch", "NVPTX processor of the kernels (default: sm_75)") orelse "sm_75";
     const hip_arch = b.option([]const u8, "hip-arch", "AMDGCN processor of the kernels (default: gfx1100)") orelse "gfx1100";
@@ -171,10 +173,11 @@ pub fn build(b: *std.Build) void {
         b.step(driver.name, b.fmt("Install {s}", .{driver.path})).dependOn(&program.step);
     }
 
-    // The command line of a build whose models have no kernel: only there is the table of kernels empty.
+    // The command line of a build whose models have no kernel: only there is the table of kernels empty. Its one model stops a run, which none of the others does.
     var bare = shared;
-    bare.models.names = production_models.noKernels(b, "\"diode\"");
+    bare.models = production_models.add(b, target, "stops", null);
     const plain = bare.instance(target, optimize, probe);
+    addTests(b, check, tests, filters, false, graph.bare.name, consumer(b, &plain, b.path(graph.bare.path), target, optimize), 1);
     for ([_][]const u8{ "circuit_core", "spice" }) |name| {
         check.dependOn(&b.addExecutable(.{ .name = b.fmt("{s}-no-kernels", .{name}), .root_module = consumer(b, &plain, b.path(b.fmt("tools/{s}.zig", .{name})), target, optimize) }).step);
     }

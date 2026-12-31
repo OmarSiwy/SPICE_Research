@@ -44,6 +44,7 @@
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, unknown: u8, by: f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub const stopped`: the device whose model stops where a lane failed (`run.zig`).
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void`
 //! - `pub const canReplay`: whether replay on a budget takes a batch (`replay.zig`).
 //! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, lane: usize, iterations: u32) u64`
@@ -118,6 +119,8 @@ pub const Bypass = planes.Bypass;
 pub const Kept = replay.Kept;
 /// Whether replay on a budget takes a batch.
 pub const canReplay = replay.canReplay;
+/// The device whose model stops where a lane failed.
+pub const stopped = run.stopped;
 /// The committed state fields of one instance of a batch.
 pub const stateCount = planes.stateCount;
 

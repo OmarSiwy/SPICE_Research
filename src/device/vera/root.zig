@@ -110,13 +110,13 @@ pub fn Model(comptime V: type, comptime name: [:0]const u8) type {
 /// Exports `M`'s declaration of every field of `Entries`.
 fn exportEntries(comptime Entries: type, comptime M: type, comptime name: []const u8, comptime prefix: []const u8) void {
     inline for (@typeInfo(Entries).@"struct".field_names) |entry| {
-        const exported = if (@typeInfo(@FieldType(Entries, entry)).pointer.child == fn (*const abi.Chunk) callconv(.c) abi.Flags) &silent(@field(M, entry)) else &@field(M, entry);
+        const exported = if (@TypeOf(@field(M, entry)) == fn (*const abi.Chunk) callconv(.c) void and Entries == abi.Evaluations) &silent(@field(M, entry)) else &@field(M, entry);
         comptime std.debug.assert(@TypeOf(exported) == @FieldType(Entries, entry));
         @export(exported, .{ .name = abi.symbol(prefix, name, entry) });
     }
 }
 
-/// `entry` as the ABI has it: VerA's says nothing of what it met.
+/// `entry` as the ABI has it: only a model's own `linearize` says what it met.
 fn silent(comptime entry: fn (*const abi.Chunk) callconv(.c) void) fn (*const abi.Chunk) callconv(.c) abi.Flags {
     return struct {
         fn call(chunk: *const abi.Chunk) callconv(.c) abi.Flags {

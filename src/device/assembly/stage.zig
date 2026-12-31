@@ -29,6 +29,7 @@
 //!     - `pub fn outputOf(stage: *const Stage, layout: Layout, index: usize, output: usize) struct { plane: []const f64, first: usize, step: usize }`
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
 //!     - `pub fn setField(stage: *Stage, offsets: Offsets, index: u8, element: usize, value: f64) void`
+//!     - `pub fn leaveRest(stage: *Stage, circuit: *const Circuit, layout: Layout) void`
 //!     - `pub fn stateColumn(stage: Stage, plane: []f64, offsets: Offsets, index: u32) []f64`
 //! - `pub const Bypass = enum`: whether a lane batch's `linearize` evaluates every instance.
 //! - `pub fn stateCount(batch: Batch) u32`: the committed state fields of one instance of a batch.
@@ -493,6 +494,17 @@ pub const Stage = struct {
         assert(element < column.len);
         assert(stage.kept == null); // a kept model is of the fields it was made with
         column[element] = value;
+    }
+
+    /// From the next evaluation on time moves for the models that ask whether it does (a field `$static`, 1 from the start): an `idt(x, ic)`
+    /// of theirs is `ic` at rest, and integrates `x` in a transient, a small signal and a period. The other models have no such field.
+    pub fn leaveRest(stage: *Stage, circuit: *const Circuit, layout: Layout) void {
+        for (circuit.batches, layout.offsets) |batch, offsets| {
+            const record = device.layoutOf(device.kindOf(batch));
+            for (record.field_names[0..record.field_count], 0..) |name, index| {
+                if (std.mem.eql(u8, std.mem.span(name), "$static")) @memset(stage.field(offsets, @intCast(index)), 0);
+            }
+        }
     }
 
     /// State field `index` of the batch at `offsets` in `plane`, the

@@ -16,7 +16,8 @@
 //! text (`docs/MODEL_COMPILER.md`), `<name of its .va file>.ll`, is that text,
 //! which Zig's own LLVM compiles, in place of VerA's, and its kernels are
 //! `kernels/<shape>.ll` there, made of that very text: none of VerA's reads its
-//! cards. It names no values of itself. A kernel's image for a card is
+//! cards. The values it names of itself are `values/<name of its .va file>.ll`,
+//! or it names none. A kernel's image for a card is
 //! `card/<shape>_window.ll` there for NVIDIA's and `card-amdgcn/<shape>_window.ll`
 //! for AMD's, taken once it had the bits of that kernel on this machine
 //! (`build/image_check.zig`): one that is of another making ends the build.
@@ -133,10 +134,15 @@ const escape_models = [_][]const u8{ "hisim2_va", "hisimsotb" };
 /// Sources with a part only `INSIDE` reads: the slopes of a value they name of themselves.
 const inside_models = [_][]const u8{"bsim4va"};
 
+/// Sources that say a fatal card by `$fatal`, and by a variable that `src/device/vera/card.zig` asks where FATAL_BY_VARIABLE is
+/// defined: VerA takes three of BSIM4's 57 tests for hanging on a voltage, and would refuse it a kernel.
+const fatal_models = [_][]const u8{"bsim4va"};
+
 /// The models `all` leaves out: they compile, and naming one builds it, but
 /// nobody has judged what they answer (docs/DECISIONS.md M2). No deck
 /// reaches `bsimbulk`, `bsimimg`, `bsimsoi_va` and `hisimhv_va`, whose five or
-/// six terminals are more than an `M` line gives.
+/// six terminals are more than an `M` line gives. `stops` is for one test. The two PSP models whose channel follows with a delay do so as
+/// another compiler's texts alone, which ask whether time moves (docs/DECISIONS.md ML16): VerA's have none in time, in silence.
 const unjudged = [_][]const u8{
     "bsimbulk",
     "bsimimg",
@@ -146,6 +152,7 @@ const unjudged = [_][]const u8{
     "hisimsotb",
     "psp103_nqs",
     "psp104_nqs",
+    "stops",
 };
 
 /// What VerA makes of a model: its device, the device with the slopes only
@@ -214,7 +221,7 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
             if (std.mem.eql(u8, model.name, row.name)) break;
         } else std.debug.panic("build/properties.zig names '{s}', which is no model of models/", .{row.name});
     }
-    const models = choose(b, catalog, choice);
+    const models = choose(b, catalog, choice, folder);
     const contract_files = contractFiles(b, vera);
     const generated = b.allocator.alloc(Build.LazyPath, models.len) catch @panic("OOM");
     const texts = b.allocator.alloc(?Build.LazyPath, models.len) catch @panic("OOM");
@@ -247,9 +254,11 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
         .optimize = .fast,
         .imports = &.{ .{ .name = "contract", .module = contract }, .{ .name = "vera_abi", .module = abi } },
     });
-    // What a text does not have, the library's own object says there is none of.
+    // The values a text names of itself are a text of their own; of one without, the library's own object says there are none.
+    const values = b.allocator.alloc(?Build.LazyPath, models.len) catch @panic("OOM");
+    for (models, texts, values) |model, text, *own| own.* = if (text != null) textOf(b, b.pathJoin(&.{ folder.?, "values" }), model.stem()) else null;
     var absent: std.ArrayList(u8) = .empty;
-    for (models, texts) |model, text| if (text != null) absent.print(b.allocator, "comptime {{\n    @import(\"absent\").exportNames(\"{s}\");\n}}\n", .{model.name}) catch @panic("OOM");
+    for (models, texts, values) |model, text, own| if (text != null and own == null) absent.print(b.allocator, "comptime {{\n    @import(\"absent\").exportNames(\"{s}\");\n}}\n", .{model.name}) catch @panic("OOM");
     const objects: Objects = .{ .b = b, .target = target, .library = b.addLibrary(.{
         .name = "vera_models",
         .linkage = .static,
@@ -260,10 +269,11 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
     const devices = b.allocator.alloc(*Build.Module, models.len) catch @panic("OOM");
     var names: std.ArrayList(u8) = .empty;
     names.appendSlice(b.allocator, "pub const names = [_][:0]const u8{") catch @panic("OOM");
-    for (models, generated, devices, texts) |model, file, *device, text| {
+    for (models, generated, devices, texts, values) |model, file, *device, text, named| {
         names.print(b.allocator, " \"{s}\",", .{model.name}) catch @panic("OOM");
         if (text) |own| {
             objects.addText(model, own);
+            if (named) |list| objects.addText(model, list);
             continue;
         }
         device.* = objects.module(file, &.{.{ .name = "contract", .module = contract }});
@@ -304,13 +314,8 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
     }
     names.appendSlice(b.allocator, on_card_names) catch @panic("OOM");
     for (images.items) |image| names.print(b.allocator, " \"{s}\",", .{image.name}) catch @panic("OOM");
-    names.appendSlice(b.allocator, " };\n/// The models that are another compiler's text and came without a kernel.\npub const bare = [_][:0]const u8{") catch @panic("OOM");
-    for (models, texts, 0..) |model, text, index| {
-        const is_served = for (kernels.items) |kernel| {
-            if (kernel.model == index) break true;
-        } else false;
-        if (text != null and !is_served) names.print(b.allocator, " \"{s}\",", .{model.name}) catch @panic("OOM");
-    }
+    names.appendSlice(b.allocator, " };\n/// The models that are another compiler's text.\npub const texts = [_][:0]const u8{") catch @panic("OOM");
+    for (models, texts) |model, text| if (text != null) names.print(b.allocator, " \"{s}\",", .{model.name}) catch @panic("OOM");
     names.appendSlice(b.allocator, " };\n") catch @panic("OOM");
     return .{ .names = b.addWriteFiles().add("production.zig", names.items), .library = objects.library, .images = images.items };
 }
@@ -403,6 +408,8 @@ fn discover(b: *Build) []const Model {
             .include = release.file,
         }) catch @panic("OOM");
     }
+    // The tests' own.
+    found.append(b.allocator, .{ .name = "stops", .source = b.path("tests/models/stops.va"), .module = "stops" }) catch @panic("OOM");
     std.mem.sort(Model, found.items, {}, struct {
         fn lessThan(_: void, a: Model, c: Model) bool {
             return std.mem.lessThan(u8, a.name, c.name);
@@ -416,13 +423,13 @@ fn isRelease(file: []const u8) bool {
     return false;
 }
 
-/// The models of `catalog` that `choice` names, sorted by name.
-fn choose(b: *Build, catalog: []const Model, choice: []const u8) []const Model {
+/// The models of `catalog` that `choice` names, sorted by name. `all` has the delayed channels where `folder` has their texts.
+fn choose(b: *Build, catalog: []const Model, choice: []const u8, folder: ?[]const u8) []const Model {
     var names: std.ArrayList([]const u8) = .empty;
     if (std.mem.eql(u8, choice, "all")) {
         for (catalog) |model| {
             for (unjudged) |name| {
-                if (std.mem.eql(u8, model.name, name)) break;
+                if (std.mem.eql(u8, model.name, name) and !(std.mem.endsWith(u8, name, "_nqs") and textOf(b, folder, name) != null)) break;
             } else names.append(b.allocator, model.name) catch @panic("OOM");
         }
     } else if (std.mem.eql(u8, choice, "default")) {
@@ -483,6 +490,7 @@ fn generate(b: *Build, vera: *Build.Dependency, contract_files: []const Build.La
         // No check of its own: VerA names the file it checks by the model alone, so this one would write over the device's.
         .inside => run.addArg("-DINSIDE"),
     }
+    for (fatal_models) |name| if (std.mem.eql(u8, name, model.name)) run.addArg("-DFATAL_BY_VARIABLE");
     for (escape_models) |name| if (std.mem.eql(u8, name, model.name)) run.addArg("--allow=W0149");
     run.addArgs(&.{ "--zig", b.graph.zig_exe, "--contract" });
     run.addFileArg(vera.path("lib/contract.zig"));

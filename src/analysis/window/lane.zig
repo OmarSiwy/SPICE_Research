@@ -240,6 +240,7 @@ pub fn Lane(comptime T: type) type {
             lane.numeric = try .init(gpa, context.linear, 1);
             errdefer lane.numeric.deinit(gpa);
             lane.stage = try .init(memory, context.circuit, context.layout, 1, .none);
+            lane.stage.leaveRest(context.circuit, context.layout);
             lane.planes = try .init(memory, context.system, 1);
             lane.volts = try memory.alloc(f64, context.circuit.voltage_sources.volts.len);
             lane.jacobian_step = try memory.alloc(f64, context.system.conductance.pattern.slotCount());

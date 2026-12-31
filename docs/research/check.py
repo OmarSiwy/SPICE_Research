@@ -142,6 +142,14 @@ def decisions():
     """A number is one decision's: two branches that meet took M18 twice on 25 December. P1 to P13 were taken twice in the first week and are cited so."""
     numbers = collections.Counter(re.findall(r"(?m)^(?:[-*] )?\*\*([A-Z]+\d+[a-z]?)[.:]", read(f"{ROOT}/docs/DECISIONS.md")))
     bad.extend(f"DECISIONS.md: {n} decisions are numbered {number}" for number, n in numbers.items() if n > 1 and not re.fullmatch(r"P([1-9]|1[0-3])", number))
+    # What is decided anew is named by a row, a verdict or the log. Three gates stopped on that alone, after every check of the branch was green (LY1, ML15).
+    for remote in ("github", "origin"):
+        main = subprocess.run(["git", "-C", ROOT, "show", f"{remote}/main:docs/DECISIONS.md"], capture_output=True, text=True)
+        if main.returncode == 0:
+            record = "\n".join(read(path) for path in glob.glob(f"{HERE}/**/*", recursive=True) if path.endswith((".md", ".tsv")) and "/sources/" not in path)
+            bad.extend(f"DECISIONS.md: {number} is new and named nowhere in docs/research (a line of 16-log.md)" for number in numbers
+                       if f"**{number}." not in main.stdout and not re.search(rf"\b{number}\b", record))
+            break
     # .gitattributes joins both sides of the log, so a line that one branch changed comes back beside its old form.
     subjects = collections.defaultdict(list)
     for n, line in enumerate(read(f"{HERE}/16-log.md").splitlines(), 1):

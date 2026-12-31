@@ -109,6 +109,8 @@
 
     // The programs under research/ that time and compare the core, each a step that installs it, built as `-Doptimize` and
     // `-Dprobe` say. `check` type-checks them all, so that a rename in the core cannot break one unseen.
+    // The tests of a build whose only model, without a kernel, is `tests/models/stops.va`.
+    .bare = .{ .name = "stops", .path = "tests/stops.zig" },
     .drivers = .{
         .{ .name = "vs-driver", .path = "research/vs-ngspice/driver.zig" },
         .{ .name = "vs-planes", .path = "research/vs-ngspice/planes.zig" },

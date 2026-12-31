@@ -226,3 +226,31 @@ test "the start cards of a subcircuit are of each of its calls, with that call's
         try testing.expect(said);
     }
 }
+
+test "the channel of a PSP with nine points inside follows its gate late, in time and in a small signal, and a period has the same delay" {
+    // Oracle: ngspice 47 with the same two files through OSDI (VerA's `--emit-osdi`), at `reltol=1e-7`: a transistor of 10 um by 5 um whose gate rises in 50 ps, the
+    // drain's current while the channel fills; without the delay it is -0.656 and -0.362 mA from 1.1 ns on. And at 10 GHz, where without it the current's
+    // imaginary part is 25 and 12 times as large. Of the period: the settled transient. VerA's own models have no delay in time, and no build has them.
+    if (!@hasField(@import("device").Kind, "psp103_nqs")) return;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const Case = struct { []const u8, [4]f64, [2]f64 };
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    for ([_]Case{
+        .{ "pspnqs103va", .{ 3.88608e-4, 3.61926e-5, -6.24197e-4, -6.55527e-4 }, .{ 1.021988034132e-4, 4.267108842713e-4 } },
+        .{ "pspnqs104va", .{ 6.93287e-4, 7.23649e-6, -1.852651e-4, -3.549402e-4 }, .{ 2.166057824119e-5, 9.26684233916e-4 } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const card = try arena.allocator().print("late\n.model n {s} type=1 swnqs=9\nn1 d g 0 0 n w=10u l=5u\n", .{case[0]});
+        const stepped = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ card, "vg g 0 pulse(0.2 1.5 1n 50p 50p 8n 20n)\nvd d 0 1\n.options reltol=1e-6\n.tran 10p 2.1n\n" }));
+        for ([_]f64{ 1.05e-9, 1.2e-9, 1.5e-9, 2e-9 }, case[1]) |moment, want| try testing.expectApproxEqAbs(want, try at(stepped, "i(vd)", moment), 5e-7);
+        const small = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ card, "vg g 0 dc 1 ac 1\nvd d 0 1\n.ac lin 1 10g 10g\n" }));
+        const current = try asks.at(small, "i(vd)", 0);
+        for ([_]f64{ current.re, current.im }, case[2]) |got, want| try testing.expectApproxEqAbs(want, got, 1e-9);
+        const swung = try std.mem.concat(arena.allocator(), u8, &.{ card, "vg g 0 sin(0.8 0.6 500meg)\nvs s 0 1\nrd s d 1k\n.options reltol=1e-6\n" });
+        const settled = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ swung, ".tran 5p 40n 37n 5p\n" }));
+        const period = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ swung, ".pss 500meg 400\n" }));
+        for ([_]f64{ 0.3e-9, 0.9e-9, 1.6e-9 }) |moment| try testing.expectApproxEqAbs(try at(settled, "v(d)", 38e-9 + moment), try at(period, "v(d)", moment), 2e-3);
+    }
+}

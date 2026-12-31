@@ -11,7 +11,9 @@
 //! - `pub const Example = struct`: one circuit of the fixture.
 //! - `pub const fixture`: `models.zon`.
 //! - `pub const tight: core.Accuracy`: the core's accuracy in the comparison.
-//! - `pub fn isBare(comptime name: []const u8) bool`
+//! - `pub const has_images`: whether any kernel of this build has an image for a card.
+//! - `pub fn isText(name: []const u8) bool`
+//! - `pub fn isBare(name: []const u8) bool`
 //! - `pub fn exampleNamed(name: []const u8, oracle: []const u8) Example`
 //! - `pub fn expectOperatingPoint(gpa: Allocator, pool: *exec.Pool, example: Example) anyerror!void`
 //! - `pub fn build(gpa: Allocator, example: Example) !Circuit`
@@ -32,6 +34,9 @@ const continuation = @import("nonlinear").continuation;
 const Circuit = core.circuit.Circuit;
 const Builder = core.circuit.Builder;
 const ground = core.circuit.ground;
+
+/// Whether any kernel of this build has an image for a card. A folder of texts (`-Dcore-models`) may bring none, and then nothing here runs on a card or in its rounds on the host.
+pub const has_images = @import("production").on_card.len > 0;
 
 /// A card of `tests/cards/`, as `tools/cards.py` writes it.
 pub const Card = struct {
@@ -114,10 +119,17 @@ const Names = struct {
     }
 };
 
-/// Whether model `name` is another compiler's text in this build (`-Dcore-models`) and came without a kernel, so that a test of its kernels has none to ask.
-pub fn isBare(comptime name: []const u8) bool {
-    for (@import("production").bare) |text| if (std.mem.eql(u8, text, name)) return true;
+/// Whether model `name` is another compiler's text in this build (`-Dcore-models`), so that what VerA alone does is not to be asked of it.
+pub fn isText(name: []const u8) bool {
+    for (@import("production").texts) |text| if (std.mem.eql(u8, text, name)) return true;
     return false;
+}
+
+/// Whether such a model came without a kernel, so that a test of its kernels has none to ask.
+pub fn isBare(name: []const u8) bool {
+    @setEvalBranchQuota(20_000);
+    for (@import("production").kernels) |kernel| if (std.mem.eql(u8, kernel.model, name)) return false;
+    return isText(name);
 }
 
 /// The fixture circuit named `name` under `oracle`.

@@ -12,7 +12,7 @@
 #define MODEL_SYMBOL(model, entry) vera_v14_##model##__##entry
 
 typedef uint8_t model_status;        /* 0 ok, 1 unknown parameter, 2 not an integer, 4 out of range or a card the model stops at, 5 not real, 6 structure: another library */
-typedef uint32_t model_flags;        /* of all elements: 1 an output not finite, 2 $fatal or a failed evaluation (outputs NaN), 4 limited, 8 $finish or $stop */
+typedef uint32_t model_flags;        /* of all elements: 1 nothing, 2 $fatal or a failed evaluation (outputs NaN), 4 limited, 8 $finish or $stop */
 typedef uint8_t model_plane;         /* 0 f: current leaving a row, 1 g: its partial, 2 q: a site's charge, 3 c: its partial */
 typedef uint8_t model_noise_kind;    /* 0 white, 1 flicker */
 
@@ -35,7 +35,7 @@ typedef struct {
     uint32_t word_count, state_count;
     uint8_t bounding_states[3];
     uint32_t linearize_count, q_stamp_count;
-    uint32_t prepared_words;         /* of a card after `prepare`, or 0: those beyond word_count begin at card[word_count + 1] */
+    uint32_t prepared_words;         /* of a card after `prepare`: word_count, one that is the core's, and those it fills; or 0 */
     const model_output *outputs;
     const model_q_stamp *q_stamps;
     const model_generator *generators;

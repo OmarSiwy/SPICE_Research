@@ -408,7 +408,7 @@ pub fn inside(index: u16, card: []const f64, inputs: []const [*]const f64, outpu
 
 /// The words that model `index` prepares for its own evaluations.
 fn ownRoom(index: u16) u32 {
-    return layout(index).prepared_words -| layout(index).word_count;
+    return layout(index).prepared_words -| (layout(index).word_count + 1);
 }
 
 /// Kernel `index`. A build may have none, and an empty table is not indexed.

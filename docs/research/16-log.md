@@ -3,10 +3,19 @@
 One line a trial, taken or not, with where its numbers stand; the reasons are in the verdicts. It is for the question "did we ever try that, and when", and for what has no row of its own. Newest first. Whoever ends a trial adds its line in the same commit; a decision made in a message is one too, and whoever makes it writes the line that day.
 The words: **in** (built, in `main`), **out** (measured and not taken), **fault** (something of ours or of another program was wrong), **open** (a lead with a number, not built), **measured** (a number worth finding again). A branch is named where `main` has not the thing yet.
 
+## 31 December 2026
+
+| What | Result | Where |
+|---|---|---|
+| card-texts: a card's images from another compiler's texts (ML17) | in: the bits of their kernel, asked at the build on the host; the same steps on seven circuits, 0.98 to 0.99 of the time of a run with BSIM4, 0.88 and 0.95 with FinFETs; a bare diode's and two bare bipolars' besides, 0.87 and 0.50 of a run of `digital_pll_use` with them at every drain; AMD's have the bits on a processor and have run on no card | DECISIONS ML17, research/card-texts |
+| a chain of 5,000 bipolars alone, pinned to a card | 41 s for the processor's 1.9; the program, asked, takes the processor. The guide says so | DECISIONS ML17, docs/frontend/7-analyses.md |
+
 ## 30 December 2026
 
 | What | Result | Where |
 |---|---|---|
+| abi-14: a model may ask whether time stands still (`$static`, ML16) | 1 in `.op`, `.dc`, `.tf`, `.sens`, 0 where time moves and in small signals; the two PSP models with a delayed channel are ngspice 47's to 5 nA in 1 mA, the same steps | DECISIONS ML16, research/abi-14 |
+| abi-14: a model that stops a run is named, and `$finish` ends nothing (ML15) | after a point has failed one evaluation a device says which model called `$fatal` or has no value; nothing in the loop | DECISIONS ML15, research/abi-14 |
 | src-modules: the solver nine modules, the netlist reader three (LY2) | the circle of the sparse and the held factor cut where the thin factor's workers came from; every ledger line within 0.02%; the tests of one module 6 to 19 s for 20 to 56, all tests 2.1% more instructions | DECISIONS LY2, ARCHITECTURE, research/src-layers |
 | src-layers: the folders of src/ (LY1) | six folders, each on those below it alone; 279 files moved by one script, the machine code of the programs unchanged | DECISIONS LY1, ARCHITECTURE, research/src-layers |
 | fault, mended: a long run on a card stopped without a word | `pll_1k` at a hundred times its length, 7.4 us into 30: solves over twelve steps that did not end, steps cut to 1e-20 s, more lengths than the sixteen inverses there is room for. Now half the steps where a solve does not end, a shelf that begins again, and a sentence for every end: 321,014 steps for the host's 321,011 | TW13; `src/analysis/window/card/solve.zig` |
