@@ -468,6 +468,7 @@ const Absent = struct {
 
 test "a card that is not to be had is told in one line where the program chose it, and ends the run where the deck did" {
     // Oracle: the deck without a card, bit for bit, and docs/frontend/7-analyses.md: a warning with its reason, and by name a refusal.
+    if (comptime !@import("../fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     if (exec.capability(.hip).available()) return;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
