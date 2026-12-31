@@ -10,7 +10,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const matrix = @import("matrix");
+const matrix_module = @import("matrix");
 const Lanes = core.lanes.Lanes;
 const V = @Vector(8, f64);
 
@@ -29,7 +29,7 @@ pub fn run(gpa: Allocator, bench: anytype, pattern: core.pattern.Pattern) !void 
                 fn body(c: *const Context) void {
                     @memcpy(c.work, c.from);
                     @memcpy(c.rhs, c.right);
-                    (if (wide) solveDense(n, c.work, c.rhs) else matrix.dense_lu.solveDense(n, c.work, c.rhs)) catch unreachable;
+                    (if (wide) solveDense(n, c.work, c.rhs) else matrix_module.dense_lu.solveDense(n, c.work, c.rhs)) catch unreachable;
                 }
             }.body);
         }
@@ -89,8 +89,8 @@ fn product(comptime lanes: usize, gpa: Allocator, bench: anytype, pattern: core.
     bench.time(std.fmt.comptimePrint("fix/apply/L{d}/source", .{lanes}), flops, &Context{ .starts = pattern.column_starts, .rows = rows, .values = memory[0..slots], .x = memory[slots..][0 .. n * lanes], .y = y[0] }, struct {
         fn body(c: *const Context) void {
             var first: usize = 0;
-            while (first + 8 <= lanes) : (first += 8) matrix.multiply(Lanes(f64, 8), c.starts, c.rows, c.values.ptr, c.x.ptr, c.y.ptr, lanes, first);
-            while (first < lanes) : (first += 1) matrix.multiply(Lanes(f64, 1), c.starts, c.rows, c.values.ptr, c.x.ptr, c.y.ptr, lanes, first);
+            while (first + 8 <= lanes) : (first += 8) matrix_module.multiply(Lanes(f64, 8), c.starts, c.rows, c.values.ptr, c.x.ptr, c.y.ptr, lanes, first);
+            while (first < lanes) : (first += 1) matrix_module.multiply(Lanes(f64, 1), c.starts, c.rows, c.values.ptr, c.x.ptr, c.y.ptr, lanes, first);
         }
     }.body);
     bench.time(std.fmt.comptimePrint("fix/apply/L{d}/packed", .{lanes}), flops, &Context{ .starts = pattern.column_starts, .rows = rows, .values = memory[0..slots], .x = memory[slots..][0 .. n * lanes], .y = y[1] }, struct {

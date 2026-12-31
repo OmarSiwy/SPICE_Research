@@ -53,6 +53,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "core", .module = table.get("core").? },
             .{ .name = "exec", .module = table.get("exec").? },
+            .{ .name = "matrix", .module = table.get("matrix").? },
             .{ .name = "sparse_lu", .module = sparse_lu },
         },
     });

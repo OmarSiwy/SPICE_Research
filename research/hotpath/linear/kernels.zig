@@ -17,7 +17,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const eigen = @import("eigen");
-const matrix = @import("matrix");
+const matrix_module = @import("matrix");
 const assembly = @import("assembly");
 const small_signal = @import("small_signal");
 const Circuit = core.circuit.Circuit;
@@ -396,8 +396,8 @@ fn products(gpa: Allocator, io: std.Io, bench: Bench, pattern: core.pattern.Patt
         bench.time(std.fmt.comptimePrint("apply/L{d}/W{d}", .{ lanes, W }), 2 * @as(f64, @floatFromInt(pattern.slotCount())) * lanes, &context, struct {
             fn body(c: *const Context) void {
                 var first: usize = 0;
-                while (first + W <= lanes) : (first += W) matrix.multiply(Lanes(f64, W), c.starts, c.rows, c.values.ptr, c.x.ptr, c.y.ptr, lanes, first);
-                while (first < lanes) : (first += 1) matrix.multiply(Lanes(f64, 1), c.starts, c.rows, c.values.ptr, c.x.ptr, c.y.ptr, lanes, first);
+                while (first + W <= lanes) : (first += W) matrix_module.multiply(Lanes(f64, W), c.starts, c.rows, c.values.ptr, c.x.ptr, c.y.ptr, lanes, first);
+                while (first < lanes) : (first += 1) matrix_module.multiply(Lanes(f64, 1), c.starts, c.rows, c.values.ptr, c.x.ptr, c.y.ptr, lanes, first);
             }
         }.body);
     };
@@ -405,7 +405,7 @@ fn products(gpa: Allocator, io: std.Io, bench: Bench, pattern: core.pattern.Patt
     defer pool.deinit(gpa);
     // One Arnoldi step at basis size 20: 20 dots, 20 updates, a norm, a scaling.
     inline for (.{ 1, 8 }) |lanes| if (bench.wanted("gmres")) {
-        var space: matrix.gmres.Space = try .init(gpa, @intCast(n), 21, lanes);
+        var space: matrix_module.gmres.Space = try .init(gpa, @intCast(n), 21, lanes);
         defer space.deinit(gpa);
         const image = try gpa.alloc(f64, n * lanes);
         defer gpa.free(image);
@@ -413,7 +413,7 @@ fn products(gpa: Allocator, io: std.Io, bench: Bench, pattern: core.pattern.Patt
         for (0..21) |k| for (space.vector(k), 0..) |*entry, at| {
             entry.* = 1e-3 * @as(f64, @floatFromInt((at + k) % 7));
         };
-        const Step = struct { space: *matrix.gmres.Space, image: []f64, pool: *exec.Pool, width: exec.Width };
+        const Step = struct { space: *matrix_module.gmres.Space, image: []f64, pool: *exec.Pool, width: exec.Width };
         bench.time(std.fmt.comptimePrint("gmres/arnoldi19/L{d}", .{lanes}), @as(f64, @floatFromInt(n)) * lanes * (20 * 4 + 3), &Step{ .space = &space, .image = image, .pool = &pool, .width = if (lanes == 1) .w1 else .w8 }, struct {
             fn body(c: *const Step) void {
                 @memset(c.image, 0.5);
@@ -460,7 +460,7 @@ fn dense(gpa: Allocator, bench: Bench) !void {
                 @memcpy(work, c.matrix[0 .. n * n]);
                 const rhs = c.matrix[2 * n * n ..][0..n];
                 @memcpy(rhs, c.matrix[2 * n * n + n ..][0..n]);
-                matrix.dense_lu.solveDense(n, work, rhs) catch unreachable;
+                matrix_module.dense_lu.solveDense(n, work, rhs) catch unreachable;
             }
         }.body);
     }
@@ -493,7 +493,7 @@ fn dense(gpa: Allocator, bench: Bench) !void {
         const Context = struct { values: []f64, factors: []f64, entries: []u32, pivots: *[n * lanes]u32, estimates: *[2 * lanes]f64 };
         bench.time(std.fmt.comptimePrint("dense/factorLanes/n{d}/L{d}", .{ n, lanes }), 2.0 / 3.0 * @as(f64, n) * n * n * lanes, &Context{ .values = values, .factors = factors, .entries = entries, .pivots = &pivots, .estimates = &estimates }, struct {
             fn body(c: *const Context) void {
-                std.mem.doNotOptimizeAway(matrix.dense_lu.factorLanes(Lanes(f64, shape[2]), c.values.ptr, c.entries, c.factors.ptr, c.pivots, c.estimates[0..lanes].ptr, c.estimates[lanes..].ptr, n, lanes, 0, 0));
+                std.mem.doNotOptimizeAway(matrix_module.dense_lu.factorLanes(Lanes(f64, shape[2]), c.values.ptr, c.entries, c.factors.ptr, c.pivots, c.estimates[0..lanes].ptr, c.estimates[lanes..].ptr, n, lanes, 0, 0));
             }
         }.body);
     }
