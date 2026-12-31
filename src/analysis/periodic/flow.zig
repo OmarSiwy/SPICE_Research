@@ -184,6 +184,7 @@ pub fn Flow(comptime T: type) type {
             errdefer gpa.free(flow.room);
             flow.stage = try .init(gpa, context.circuit, context.layout, lane_count, .none);
             errdefer flow.stage.deinit(gpa);
+            flow.stage.leaveRest(context.circuit, context.layout);
             flow.planes = try .init(gpa, system, lane_count);
             errdefer flow.planes.deinit(gpa);
             flow.numeric = try .init(gpa, context.linear, lane_count);

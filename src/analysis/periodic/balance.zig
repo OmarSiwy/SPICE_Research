@@ -175,6 +175,7 @@ pub fn Balance(comptime T: type) type {
             errdefer balance.stage.deinit(gpa);
             balance.one = try .init(gpa, context.circuit, context.layout, 1, .none);
             errdefer balance.one.deinit(gpa);
+            inline for (.{ "stage", "one" }) |field| @field(balance, field).leaveRest(context.circuit, context.layout);
             balance.planes = try .init(gpa, system, samples);
             errdefer balance.planes.deinit(gpa);
             balance.krylov = try .init(gpa, @intCast(length), @intCast(@min(length, depth)), 1);

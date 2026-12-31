@@ -2922,7 +2922,6 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf v(b,) v1\n", .form, 5 },
         .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tran 1n 9n\n.meas tran x max v(b,)\n", .form, 6 },
         .{ "t\nv1 a 0 1\nr1 a b 1\nr2 b 0 1\n.tf i(nobody) v1\n", .unknown, 5 },
-        .{ "t\nv1 a 0 1\nn1 a a 0 0 n w=1u l=1u\n.model n pspnqs103va type=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nn1 a a 0 n w=1u l=1u\n.model n psp103va type=1\n.op\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nn1 a a 0 0 none w=1u l=1u\n.op\n", .unknown, 3 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 h w=1u l=1u\n.model h nmos level=54 pmos=1\n.op\n", .unsupported, 4 },
@@ -2983,6 +2982,8 @@ test "what cannot run is refused by name and line" {
         // One name twice in a body, which ngspice 47 stops at too.
         .{ "t\nv1 a 0 1\nr1 a b 1k\nR1 b 0 1k\n.op\n", .structure, 4 },
         .{ "t\nv1 a 0 1\nx1 a s\n.subckt s p\nc_a_name_of_some_length p 0 1p\nr1 p 0 1\nC_a_name_of_some_Length p 0 1p\n.ends\n.op\n", .structure, 7 },
+    } ++ if (@hasField(device.Kind, "psp103_nqs")) [0]Case{} else [_]Case{
+        .{ "t\nv1 a 0 1\nn1 a a 0 0 n w=1u l=1u\n.model n pspnqs103va type=1\n.op\n", .unsupported, 4 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);

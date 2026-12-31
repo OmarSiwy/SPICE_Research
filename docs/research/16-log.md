@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| abi-14: a model may ask whether time stands still (`$static`, ML16) | 1 in `.op`, `.dc`, `.tf`, `.sens`, 0 where time moves and in small signals; the two PSP models with a delayed channel are ngspice 47's to 5 nA in 1 mA, the same steps | DECISIONS ML16, research/abi-14 |
 | abi-14: a model that stops a run is named, and `$finish` ends nothing (ML15) | after a point has failed one evaluation a device says which model called `$fatal` or has no value; nothing in the loop | DECISIONS ML15, research/abi-14 |
 | src-modules: the solver nine modules, the netlist reader three (LY2) | the circle of the sparse and the held factor cut where the thin factor's workers came from; every ledger line within 0.02%; the tests of one module 6 to 19 s for 20 to 56, all tests 2.1% more instructions | DECISIONS LY2, ARCHITECTURE, research/src-layers |
 | src-layers: the folders of src/ (LY1) | six folders, each on those below it alone; 279 files moved by one script, the machine code of the programs unchanged | DECISIONS LY1, ARCHITECTURE, research/src-layers |

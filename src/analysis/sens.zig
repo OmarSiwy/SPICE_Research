@@ -262,6 +262,7 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
     const moved_count: u32 = 1 + 2 * exact;
     var moved: small_signal.Linearized(T) = try .init(gpa, circuit, context.layout, system, moved_count);
     defer moved.deinit(gpa);
+    moved.stage.leaveRest(circuit, context.layout);
     const steps = try gpa.alloc(f64, exact);
     defer gpa.free(steps);
     const shifted = try gpa.alloc(f64, n);

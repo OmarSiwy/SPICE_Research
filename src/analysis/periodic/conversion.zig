@@ -113,6 +113,7 @@ pub fn Conversion(comptime T: type) type {
             conversion.omega_pump = 2 * std.math.pi / period;
             conversion.linearized = try .init(gpa, context.circuit, context.layout, system, samples);
             errdefer conversion.linearized.deinit(gpa);
+            conversion.linearized.stage.leaveRest(context.circuit, context.layout);
             for (0..samples) |sample| conversion.linearized.set(sample, points[sample * (n + 1) + 1 ..][0..n]);
             conversion.linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, context.site);
             conversion.memory = try gpa.alignedAlloc(f64, .@"64", spectral.Roots.size(samples) + spectral.lagsOf(samples) + g_slots + c_slots);

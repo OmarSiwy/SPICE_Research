@@ -28,6 +28,27 @@ took 2.1 times VerA's, 280 apart 0.95. What stood here before of single kernels 
 
 **The build,** `programs` with an empty cache, seconds of a processor, library, `circuit-spice`, cache: the default models 494 s, 17 MB, 52 MB, 454 MB for VerA's 1,125 s, 161 MB, 138 MB, 2,074 MB; `-Dmodels=all` 890 s, 51 MB, 74 MB, 677 MB for 2,389 s, 479 MB, 348 MB, 4,918 MB. Nothing of VerA is built then.
 
+## The thirteenth set (31 December)
+
+Its suites are green, `-Dmodels=all` among them, but for the one test of the overlaps in mos6's and mos9's bounding charges, which waits for texts of the changed sources; the corpus has 0 worse and that inverter moved. Values by name are there (`values/`), and finding 1 is gone.
+
+**Cycles,** as above. Whole models with `limit`, 53: 0.81 in the mean; over 1.02 `vbic13_4t` 1.25, `asmesd` 1.21, `hfet1`, `mextram_t` and `juncap200` 1.09, `hfet2` 1.07, `r2_cmc` 1.05. Kernels, 50: 0.89, none over 1.03. Three circuits of 2,000 formulas, whole runs: 0.94, 0.81, 0.89.
+
+**Cards that no kernel serves,** by `causes.py`: 744 of 3,178 of the corpus and the coverage decks, without `stress/sweep_opamp_wl_5000.sp`, whose 3,104 are one card in many widths.
+
+| Model | Cards | Decks | Devices | Cause |
+|---|---|---|---|---|
+| `mos1` | 470 | 46 | 14,850 | no junction capacitance, all; 463 for that alone |
+| `mos2` | 65, 51 | 2, 10 | 4,244, 101 | `nfs=0` with `vmax`; without it, and others |
+| `diode` | 54, 25 | 6, 20 | 99, 41 | `rs=0`; no `cjo`; and five others |
+| `bsim4va` | 33 | 21 | 49 | no `ad` and `as` on a card with resistances or a body network |
+| `mos3` | 28 | 10 | 75 | `xj=0`, 24 of them |
+| `gummel_poon` | 7 | 3 | 8 | `nk`, a temperature of its own |
+| `psp103` | 6 | 2 | 2,046 | the default card, whose gate overlaps nothing |
+
+**Reading 100,000 unlike transistors** (21,156 different cards) takes 1.32 of the instructions. A card is finished once and asked of two kernels once each; `collapse` and `prepare` are not called. By card: `finish` 5,600 instructions (VerA's 13,200), `admit` 11,300 for a no and 10,500 for a yes (VerA's 2,800 for both): it works the
+model's set-up out again before it looks at a parameter.
+
 ## What differs
 
 | # | Models | What | Whose |
