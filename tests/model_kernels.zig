@@ -19,7 +19,7 @@ const probe = @import("probe");
 const run = @import("run");
 const sched = @import("sched");
 const cards = @import("fixtures/models/circuits.zig").cards;
-const isText = @import("fixtures/models/circuits.zig").isText;
+const isBare = @import("fixtures/models/circuits.zig").isBare;
 const abi = device.abi;
 const model_cards = @import("model_cards");
 
@@ -388,7 +388,7 @@ test "BSIM-CMG's kernels agree with VerA's evaluation of 200 random cards of eac
     // length, the fins and the temperature over what the kit is used at; the points have the drain on either side of the
     // source. A value the kernel took for another card's, or for one read before the set-up changed it, shows here. A one
     // stays in every other card, so that the shapes which fold it serve as well as those behind them (`units`).
-    if (!@hasField(device.Kind, "bsimcmg") or comptime isText("bsimcmg")) return error.SkipZigTest;
+    if (!@hasField(device.Kind, "bsimcmg") or comptime isBare("bsimcmg")) return error.SkipZigTest;
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xf1f);
     const random = prng.random();
@@ -554,7 +554,7 @@ test "a card is evaluated by the first kernel whose shape it has, else by its mo
         device.withoutKernel(.bsim4va, card);
         try testing.expectEqual(device.Kind.bsim4va, (try device.productionCard(&builder, .bsim4va, card, 1)).kind);
     }
-    if (comptime isText("psp103")) return;
+    if (comptime isBare("psp103")) return;
     for ([_][3]f64{ .{ 1, 2e-8, 1.3e-7 }, .{ -1, 2e-8, 1.3e-7 }, .{ 1, 0, 1.3e-7 }, .{ 1, 2e-8, 2e-7 } }, [_]device.Kind{ .psp103_n, .psp103_p, .psp103, .psp103 }) |given, kind| {
         const card = try device.prepare(gpa, .psp103, &.{ .{ .name = "type", .value = given[0] }, .{ .name = "lov", .value = given[1] } }, &.{ .{ .name = "w", .value = 5e-7 }, .{ .name = "l", .value = given[2] } });
         defer gpa.free(card);
@@ -576,7 +576,7 @@ test "a build with the diode, the bipolar, an old level or BSIMSOI has its shape
         .{ "b3soidd", &.{ "b3soidd_n", "b3soidd_p" } },
         .{ "gummel_poon", &.{ "gummel_poon_npn_plain", "gummel_poon_npn", "gummel_poon_npn_graded", "gummel_poon_pnp_graded", "gummel_poon_npn_flat", "gummel_poon_npn_base", "gummel_poon_npn_bare", "gummel_poon_pnp_bare" } },
     }) |model| {
-        if (@hasField(device.Kind, model[0]) and !comptime isText(model[0])) inline for (model[1]) |shape| {
+        if (@hasField(device.Kind, model[0]) and !comptime isBare(model[0])) inline for (model[1]) |shape| {
             errdefer std.debug.print("{s}\n", .{shape});
             const kind = std.meta.stringToEnum(device.Kind, shape) orelse return error.ShapeIsGone;
             const card = try device.example(gpa, kind);
@@ -591,7 +591,7 @@ test "a build with the diode, the bipolar, an old level or BSIMSOI has its shape
 test "a ring of FinFETs swings the same by BSIM-CMG's kernels and by VerA's evaluation, step for step" {
     // Oracle: VerA's own evaluation of the same circuit: the steps, the iterations, and every voltage at every point within
     // a microvolt. Five inverters in a ring, pushed once, so each channel conducts both ways at every edge.
-    if (!@hasField(device.Kind, "bsimcmg") or comptime isText("bsimcmg")) return error.SkipZigTest;
+    if (!@hasField(device.Kind, "bsimcmg") or comptime isBare("bsimcmg")) return error.SkipZigTest;
     const gpa = testing.allocator;
     const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
     const stages = 5;
