@@ -95,7 +95,7 @@ const Shared = struct {
 };
 
 /// What a transistor's image is made of.
-const ImageContext = struct { gompute: *std.Build.Dependency, image: *const production_models.Image };
+const ImageContext = struct { gompute: *std.Build.Dependency, image: *const @FieldType(@FieldType(production_models.Image, "made"), "vera") };
 
 /// Declares every step from `build/modules.zon`.
 pub fn build(b: *std.Build) void {
@@ -116,11 +116,21 @@ pub fn build(b: *std.Build) void {
     const models = production_models.add(b, target, chosen, core_models);
     // An image a root: an edit of the core compiles no transistor again.
     const roots = b.graph.arena.alloc(gompute_build.KernelRoot, models.images.len) catch @panic("OOM");
-    for (roots, models.images) |*root, *image| {
-        const context = b.graph.arena.create(ImageContext) catch @panic("OOM");
-        context.* = .{ .gompute = gompute, .image = image };
-        root.* = .{ .name = image.name, .root = image.root, .imports = &imageImports, .imports_ctx = context };
-    }
+    // AMD's images of a text would be a text of their own (docs/MODEL_COMPILER.md, section 4), and none has come yet: with one missing no AMD card is taken.
+    var amd = true;
+    for (roots, models.images) |*root, *image| switch (image.made) {
+        .vera => |*made| {
+            const context = b.graph.arena.create(ImageContext) catch @panic("OOM");
+            context.* = .{ .gompute = gompute, .image = made };
+            root.* = .{ .name = image.name, .root = made.root, .imports = &imageImports, .imports_ctx = context };
+        },
+        // Its place in the list alone: what stands there is put in below.
+        .text => |made| {
+            amd = false;
+            root.* = .{ .name = image.name, .root = made.names };
+        },
+    };
+    if (!amd) std.log.info("the models' texts have no image for an AMD card, so this build takes none", .{});
     const kernels = gompute_build.addKernels(b, gompute, .{
         .kernel_roots = roots,
         .root_source_file = b.path("src/analysis/window/card/kernels.zig"),
@@ -129,8 +139,15 @@ pub fn build(b: *std.Build) void {
         .imports = &deviceImports,
         .imports_ctx = gompute,
         .cuda = .{ .gpu = .{ .name = cuda_arch }, .sass = false },
-        .hip = .{ .gpu = .{ .name = hip_arch } },
+        .hip = .{ .enabled = amd, .gpu = .{ .name = hip_arch } },
     }).kernels;
+    for (models.images, 1..) |image, blob| switch (image.made) {
+        .vera => {},
+        .text => |made| {
+            kernels.addAnonymousImport(b.fmt("cuda_blob_{d}", .{blob}), .{ .root_source_file = production_models.ptxOf(b, made.nvptx, cuda_arch) });
+            kernels.addAnonymousImport(b.fmt("cuda_names_{d}", .{blob}), .{ .root_source_file = made.names });
+        },
+    };
     const shared: Shared = .{ .b = b, .gompute = gompute, .kernels = kernels, .models = models };
 
     const own = shared.instance(target, optimize, probe);
