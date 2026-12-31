@@ -8,7 +8,7 @@
 //   modified BSD license.
 // Changed here, 25 December 2026, against mesload.c:236: gmin counts once a device and does not grow with AREA. And with mesload.c:350: the
 // gate's charge is C's, taken from point to point; the file had its capacitances times the voltages' rates, and a gate took 622 fC and
-// gave back 544 where both are 579.5.
+// gave back 544 where both are 579.5. 31 December 2026: the flicker noise of M devices is that of as many side by side (mesnoise.c:97).
 //
 // Topology as in mesload.c: D--RD--di, S--RS--si, gate junctions g--di and
 // g--si, channel current di--si with the normal/inverse swap on sign(vds).
@@ -147,10 +147,10 @@ module mes(d, g, s);
         I(di, si) <+ ztype * scale * mode * ids;
 
         // ---- noise (mesnoise.c): RD/RS thermal, channel thermal 2/3|gm|,
-        // flicker KF|Id|^AF/f; m rides in via `scale`.
+        // flicker KF|Id|^AF/f, M times one device's.
         I(di, si) <+ white_noise(fourkt * (2.0 / 3.0) * abs(gm) * scale, "channel");
         if (kf > 0.0)
-            I(di, si) <+ flicker_noise(m * kf * pow(abs(scale * ids), af), 1.0, "flicker");
+            I(di, si) <+ flicker_noise(m * kf * pow(abs(area * ids), af), 1.0, "flicker");
 
         // ---- series resistances; zero collapses to a short, as ngspice
         // builds no internal node for it
