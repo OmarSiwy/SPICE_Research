@@ -16,9 +16,45 @@
         "type": "github"
       }
     },
+    "nixpkgs_2": {
+      "locked": {
+        "lastModified": 1798585937,
+        "narHash": "sha256-cFFBlN1oB3vUYCTO5xXnLITRXejvLt/Nu7qx63hJFRs=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "0a961f2ba865a8881a7689536f72d7a37a9b0c9b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "vera": "vera"
+      }
+    },
+    "vera": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_2"
+      },
+      "locked": {
+        "lastModified": 1798726316,
+        "narHash": "sha256-f0XEA76wt2v7p5Q28Wu41ZtTtnK1BybRgXE8InqjbPE=",
+        "owner": "Scouren",
+        "repo": "VerA",
+        "rev": "cd8d945aaf920db5f2dcbf13ce01e9b3b21cd41a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Scouren",
+        "repo": "VerA",
+        "rev": "cd8d945aaf920db5f2dcbf13ce01e9b3b21cd41a",
+        "type": "github"
       }
     }
   },

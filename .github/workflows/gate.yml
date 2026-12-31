@@ -29,6 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m pip install --quiet --break-system-packages ziglang==0.17.1
+      - uses: ./.github/actions/core-models
       - id: cache
         uses: actions/cache/restore@v4
         with:
@@ -36,8 +37,8 @@ jobs:
             .zig-cache
             zig-pkg
             ~/.cache/zig
-          key: &key models-v4-${{ hashFiles('build.zig.zon', 'build/**', 'src/device/model/abi.zig', 'src/device/model/contract.zig', 'models/**') }}
-          restore-keys: models-v4-
+          key: &key models-v5-${{ hashFiles('flake.lock', 'build.zig.zon', 'build/**', 'src/device/model/abi.zig', 'models/**') }}
+          restore-keys: models-v5-
       - name: build
         if: steps.cache.outputs.cache-hit != 'true'
         run: bash tools/gate_step.sh $ZIG
@@ -58,11 +59,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m pip install --quiet --break-system-packages ziglang==0.17.1
+      - uses: ./.github/actions/core-models
       - uses: actions/cache/restore@v4
         with:
           path: *paths
           key: *key
-          restore-keys: models-v4-
+          restore-keys: models-v5-
       - name: gate
         run: bash tools/gate_step.sh $ZIG ${{ matrix.args }}
   style:

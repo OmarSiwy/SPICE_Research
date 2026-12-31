@@ -163,7 +163,8 @@ for this repository.
   at run time is declared.
 - Every dependency is pinned by commit and content hash in `build.zig.zon`
   (Gompute, docs/DECISIONS.md V1). VerA, which writes the production models,
-  is a program beside `build.zig`, `core-models` (ML18, ML19).
+  is a program beside `build.zig`, `core-models`, pinned in `flake.nix`: `nix
+  develop` links it there (ML18, ML19).
 
 ## Skills
 

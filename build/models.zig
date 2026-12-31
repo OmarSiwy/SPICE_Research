@@ -94,7 +94,8 @@ pub fn compilerOf(b: *Build, asked: ?[]const u8) []const u8 {
     if (found == null or found.?.kind == .directory) std.process.fatal(
         \\no model compiler at '{s}'
         \\  It makes the production models from models/*.va: VerA, the branch vera-cpp of https://github.com/Scouren/VerA.
-        \\  Build it by its README, then: ln -s <its program> core-models, beside build.zig; or name it with -Dcore-models=<its program>.
+        \\  With Nix: nix build .#core-models -o core-models, or work in `nix develop`, which has linked it.
+        \\  Without: build it by its README, then ln -s <its program> core-models, beside build.zig; or name it with -Dcore-models=<its program>.
     , .{place});
     return place;
 }
