@@ -20,6 +20,7 @@
 //!     - `pub fn init(queue: *Self, gpa: Allocator, ordinal: u32) (Error || Allocator.Error)!void`
 //!     - `pub fn deinit(queue: *Self) void`
 //!     - `pub fn column(queue: *Self, comptime T: type, len: usize) (Error || Allocator.Error)![*]T`
+//!     - `pub fn room(queue: *Self) Error!Room`
 //!     - `pub fn staging(queue: *Self, comptime T: type, len: usize) (Error || Allocator.Error)![]T`
 //!     - `pub fn release(queue: *Self, kept: usize) Error!void`
 //!     - `pub fn upload(queue: *Self, comptime T: type, to: [*]T, from: []const T) Error!void`
@@ -41,7 +42,7 @@ const Error = @import("backend.zig").Error;
 pub const Fault = Error || Allocator.Error || error{ InverseTooLarge, Stopped };
 
 /// The bytes a run asked a card for, up to the column there was no room for, and those that were free for it; zeros where that is not why it stopped. Then why it did, and the last second of the
-/// simulated time that it had reached.
+/// simulated time that it had reached. Of a run that ended, what it took of what there was.
 pub const Room = struct {
     asked: u64 = 0,
     free: u64 = 0,
@@ -139,13 +140,19 @@ pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
             }
             try queue.buffers.ensureUnusedCapacity(queue.gpa, 1);
             var buffer = queue.context.alloc(bytes) catch |err| {
-                queue.lacked = .{ .asked = queue.taken + bytes, .free = queue.taken + (try queue.context.info()).mem_free };
+                queue.lacked = try queue.room();
+                queue.lacked.asked += bytes;
                 return err;
             };
             queue.taken += bytes;
             queue.buffers.appendAssumeCapacity(buffer);
             try buffer.fillAsync(0, bytes, &queue.stream);
             return if (backend == .hip) @ptrCast(@alignCast(buffer.handle)) else @ptrFromInt(buffer.handle);
+        }
+
+        /// The bytes of its columns, and those a card has for them: its own and what is free now.
+        pub fn room(queue: *Self) Error!Room {
+            return .{ .asked = queue.taken, .free = if (on_host) host_room else queue.taken + (try queue.context.info()).mem_free };
         }
 
         /// `len` elements of the host's that copies read and write.
