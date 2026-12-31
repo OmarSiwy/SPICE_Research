@@ -92,5 +92,5 @@ pub const Refusal = union(enum) {
 };
 
 /// What a cancelled query waited for: the one that failed, which may be none
-/// of the session's, and of an operating point the row that misses most where its climb gave up.
-pub const Unmet = struct { query: core.Query, unbalanced: ?solver.nonlinear.balance.Missing };
+/// of the session's, and of an operating point the row that misses most where its climb gave up and the device whose model stops there (`Record.stopped`).
+pub const Unmet = struct { query: core.Query, unbalanced: ?solver.nonlinear.balance.Missing, stopped: u32 };

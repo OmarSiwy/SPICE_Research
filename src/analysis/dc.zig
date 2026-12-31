@@ -217,6 +217,7 @@ pub fn run(
             if (batch.ladder.records[point].adrift) outcome.continuation[row.index()].adrift = true;
             if (batch.ladder.records[point].stray) |node| outcome.continuation[row.index()].stray = node;
             if (batch.state.verdicts[point] != .converged) outcome.continuation[row.index()].unbalanced = batch.ladder.records[point].unbalanced;
+            if (batch.state.verdicts[point] != .converged) outcome.continuation[row.index()].stopped = batch.ladder.records[point].stopped;
         }
         outcome.converged[row.index()] = converged;
         outcome.tellSolves(row, iterations, batch.numeric.totals(), small_pivot);
@@ -388,6 +389,7 @@ fn runWarm(
             if (last.adrift) outcome.continuation[row.index()].adrift = true;
             if (last.stray) |node| outcome.continuation[row.index()].stray = node;
             if (last.converged_on == null) outcome.continuation[row.index()].unbalanced = last.unbalanced;
+            if (last.converged_on == null) outcome.continuation[row.index()].stopped = last.stopped;
         }
         outcome.converged[row.index()] = std.mem.allEqual(bool, settled[first..][0..sweep.count()], true);
         outcome.tellSolves(row, sum, .{}, small_pivot);

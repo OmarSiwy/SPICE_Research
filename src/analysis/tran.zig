@@ -236,6 +236,7 @@ pub fn run(
             .unresolved = batch.clock.column(.unresolved)[lane],
             .restless = if (batch.clock.column(.status)[lane] == .failed) batch.watch.restless(lane) else null,
             .moved = if (batch.clock.column(.status)[lane] == .failed) batch.mover(context.circuit, lane) else null,
+            .stopped = if (batch.clock.column(.status)[lane] == .failed) assembly.stopped(context.circuit, context.layout, &batch.stage, lane) else std.math.maxInt(u32),
             .iterations = batch.iterations[lane],
             .rounds = batch.iterations[lane],
             .factors = if (context.circuit.isLinear()) batch.cache.refreshes[lane] else batch.iterations[lane],
@@ -722,8 +723,7 @@ fn Batch(comptime T: type) type {
 
         /// The node that moved most from one to the next of the three points lane `lane`'s past still has; not one that a source ties to ground, which moves and has its value.
         fn mover(self: *const Self, circuit: *const Circuit, lane: usize) ?core.UnknownId {
-            const at = self.unknowns.at;
-            const sources = circuit.voltage_sources;
+            const at, const sources = .{ self.unknowns.at, circuit.voltage_sources };
             var most: f64 = 0;
             var found: ?core.UnknownId = null;
             for (0..circuit.nodeCount()) |node| {

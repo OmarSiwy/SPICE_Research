@@ -670,7 +670,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     for (told.circuit.voltage_sources.volts) |volts| sources_on += @intFromBool(volts != 0);
     if (sources_on > 1) report.adrift_by_path = try operating_point.adrift.atDevice(gpa, told.circuit, report.adrift, .path);
     const failed = try held.alloc(?Unmet, row_count);
-    for (failed, spine.row_queries, 0..) |*one, query, row| one.* = if (outcomes[schedule.laneOf(.from(@intCast(row)))] == .failed) .{ .query = query, .unbalanced = spine.rows.items(.continuation)[row].unbalanced } else null;
+    for (failed, spine.row_queries, 0..) |*one, query, row| one.* = if (outcomes[schedule.laneOf(.from(@intCast(row)))] == .failed) .{ .query = query, .unbalanced = spine.rows.items(.continuation)[row].unbalanced, .stopped = spine.rows.items(.continuation)[row].stopped } else null;
     for (rows, 0..) |row, query| {
         const lane = schedule.laneOf(row);
         report.statuses[query] = outcomes[lane];

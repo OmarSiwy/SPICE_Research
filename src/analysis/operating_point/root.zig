@@ -401,6 +401,10 @@ pub fn Batch(comptime T: type) type {
                 defer gpa.free(nodes);
                 kept.adrift = nodes.len > 0;
             };
+            // Its last point is where a model stopped, before a rung moves it: a device that has no value there leaves none in a row.
+            for (batch.numeric.singular(), batch.ladder.records, 0..) |fails, *kept, lane| if (fails and !hasValue(batch.planes.residual, lanes, lane)) {
+                kept.stopped = assembly.stopped(context.circuit, context.layout, &batch.stage, lane);
+            };
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
             const solved = probe.begin(site.io, site.ledger);
@@ -734,6 +738,16 @@ pub fn Batch(comptime T: type) type {
             }
         }
     };
+}
+
+// ---- private ----
+
+/// Whether every row of `lane` has a number in `residual`, `lanes` side by side.
+fn hasValue(residual: []const f64, lanes: usize, lane: usize) bool {
+    var at = lane;
+    return while (at < residual.len) : (at += lanes) {
+        if (!std.math.isFinite(residual[at])) break false;
+    } else true;
 }
 
 // ---- tests ----

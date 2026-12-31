@@ -429,10 +429,10 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
             else
                 try notes.warn(files, .unsettled, control.card, "no period was found with {d} harmonics, the most there are: ask for a '.pss'", .{given});
         }
-        if (status == .failed and !looped and (control.kind == .op or control.kind == .dc)) try notes.warn(files, .unsettled, control.card, "no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, climb.unbalanced)});
+        if (status == .failed and !looped and (control.kind == .op or control.kind == .dc)) try notes.warn(files, .unsettled, control.card, "no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, climb)});
         const needed = waited orelse continue;
         if (needed.query.analysis == comptime run.tagOf("op")) {
-            if (!looped) try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}{s}", .{ try missedAt(notes.arena.allocator(), job, needed.unbalanced), if (control.kind == .tran) ". With 'uic' on this card it starts without one, from the volts of the .ic cards and 0 V elsewhere" else "" });
+            if (!looped) try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}{s}", .{ try missedAt(notes.arena.allocator(), job, needed), if (control.kind == .tran) ". With 'uic' on this card it starts without one, from the volts of the .ic cards and 0 V elsewhere" else "" });
         } else if (needed.query.analysis == comptime run.tagOf("pss")) switch (control.kind) {
             .pac, .pnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
             else => try notes.warn(files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
@@ -440,9 +440,10 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
     }
 }
 
-/// Where a climb that found no operating point gave up, for the end of a sentence; empty where every row balances there.
-fn missedAt(arena: Allocator, job: *const Job, unbalanced: anytype) Allocator.Error![]const u8 {
-    const missing = unbalanced orelse return "";
+/// Where a climb that found no operating point gave up (its `stopped` and `unbalanced`), for the end of a sentence; empty where every row balances there.
+fn missedAt(arena: Allocator, job: *const Job, climb: anytype) Allocator.Error![]const u8 {
+    if (try refused.stopOf(arena, job, climb.stopped)) |stop| return arena.print(": {s} at a point on the way", .{stop});
+    const missing = climb.unbalanced orelse return "";
     if (missing.unknown >= job.built.circuit.nodeCount()) return ": the last point tried does not balance inside a device or at a source";
     const name = job.built.circuit.nodeName(.from(missing.unknown));
     if (!std.math.isFinite(missing.amount)) return std.fmt.allocPrint(arena, ": the last point tried has no number at {s}", .{name});
@@ -539,6 +540,11 @@ fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const control = deck.outline.controls.items[asked.control];
         const columns = result.varnames.len;
         if (control.kind != .tran or status != .failed or refusal != null) continue;
+        if (try refused.stopOf(notes.arena.allocator(), job, steps.stopped)) |stop| {
+            const reached = if (result.npoints == 0) 0 else result.data[(result.npoints - 1) * columns];
+            try notes.warn(&deck.outline.files, .unsettled, control.card, "{s} behind {e:.6} s: the run ends there", .{ stop, reached });
+            continue;
+        }
         if (result.npoints < 2) {
             try notes.warn(&deck.outline.files, .unsettled, control.card, "its first step is not solved, however short: the circuit may not say what some node or current is there", .{});
             continue;

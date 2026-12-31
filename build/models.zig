@@ -124,7 +124,7 @@ const fatal_models = [_][]const u8{"bsim4va"};
 /// The models `all` leaves out: they compile, and naming one builds it, but
 /// nobody has judged what they answer (docs/DECISIONS.md M2). No deck
 /// reaches `bsimbulk`, `bsimimg`, `bsimsoi_va` and `hisimhv_va`, whose five or
-/// six terminals are more than an `M` line gives.
+/// six terminals are more than an `M` line gives. `stops` is for one test.
 const unjudged = [_][]const u8{
     "bsimbulk",
     "bsimimg",
@@ -134,6 +134,7 @@ const unjudged = [_][]const u8{
     "hisimsotb",
     "psp103_nqs",
     "psp104_nqs",
+    "stops",
 };
 
 /// What VerA makes of a model: its device, the device with the slopes only
@@ -338,6 +339,8 @@ fn discover(b: *Build) []const Model {
             .include = release.file,
         }) catch @panic("OOM");
     }
+    // The tests' own.
+    found.append(b.allocator, .{ .name = "stops", .source = b.path("tests/models/stops.va"), .module = "stops" }) catch @panic("OOM");
     std.mem.sort(Model, found.items, {}, struct {
         fn lessThan(_: void, a: Model, c: Model) bool {
             return std.mem.lessThan(u8, a.name, c.name);
