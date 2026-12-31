@@ -27,7 +27,7 @@ const mixture_file = @import("mixture.zig");
 const Mixture = mixture_file.Mixture;
 
 /// A chunk entry of the library.
-pub const Entry = *const fn (*const abi.Chunk) callconv(.c) void;
+pub const Entry = *const fn (*const abi.Chunk) callconv(.c) abi.Flags;
 
 /// One library entry and the columns of its chunk.
 pub const Call = struct { call: Entry, inputs: [*]const [*]const f64, outputs: [*]const [*]f64 };
@@ -135,11 +135,11 @@ pub inline fn chunk(batch: *const Run, first: usize, end: usize) void {
     assert(first < end);
     if (batch.mixed.mixture != null) return chunkMixed(batch, first, end);
     const width: u32 = batch.width.lanes();
-    if (batch.limit) |limit| limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = batch.card, .first = first, .end = end, .width = width });
+    if (batch.limit) |limit| _ = limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = batch.card, .first = first, .end = end, .width = width });
     const evaluate = batch.evaluate;
     // An evaluation's first inputs are the point's unknowns.
     if (batch.moved) |flags| moved.mark(flags, batch.iterate.?, evaluate.inputs, first, end);
-    evaluate.call(&.{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = batch.card, .first = first, .end = end, .width = width, .iterate = batch.iterate, .places = batch.places });
+    _ = evaluate.call(&.{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = batch.card, .first = first, .end = end, .width = width, .iterate = batch.iterate, .places = batch.places });
 }
 
 /// Elements of one library call for a model writing `outputs` staged values
@@ -204,9 +204,9 @@ inline fn vectors(batch: *const Run, first: usize, end: usize, table: ?*mixture_
             point.inputs = limit.inputs;
             point.outputs = limit.outputs;
             point.iterate = null;
-            limit.call(&point);
+            _ = limit.call(&point);
         };
-        evaluate.call(&chunk_of);
+        _ = evaluate.call(&chunk_of);
     }
 }
 
@@ -215,7 +215,7 @@ fn limitByCard(batch: *const Run, first: usize, end: usize) void {
     const limit = batch.limit orelse return;
     const mixed = &batch.mixed;
     for (first..end) |element| {
-        limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = mixed.mixture.?.parts[mixed.partOf(element)].card.ptr, .first = element, .end = element + 1 });
+        _ = limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = mixed.mixture.?.parts[mixed.partOf(element)].card.ptr, .first = element, .end = element + 1 });
     }
 }
 
@@ -228,9 +228,10 @@ test "run computes every element of every batch once, at whole vectors, for any 
     // batch, so a gap leaves a zero, an overlap a two; and a call that starts
     // inside a vector would leave elements over in the middle of a batch.
     const Count = struct {
-        fn call(chunk_of: *const abi.Chunk) callconv(.c) void {
+        fn call(chunk_of: *const abi.Chunk) callconv(.c) abi.Flags {
             assert(chunk_of.first % widest == 0);
             for (chunk_of.outputs[0][chunk_of.first..chunk_of.end]) |*seen| seen.* += 1;
+            return .{};
         }
     };
     const none = [0][*]const f64{};

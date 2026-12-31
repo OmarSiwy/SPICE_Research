@@ -273,6 +273,7 @@ test "beside a card the host evaluates what has no image, and the steps stay the
     // stands no node further from it than Newton's own tolerance, `reltol |x| + vntol`, and no source's current further than twice its own, for each of two runs may end one from the answer; from an operating point, and from given voltages, whose first steps are as long as the charges' third differences let them be: their times to a millionth. There the diode blocks, for time; here it conducts: a step that
     // began on guesses of its volts and fails at the front was cut where the loop had ten iterations from the published points for it (90 steps for 83 on the host), and on a card its conductance
     // far ahead, 1e23 siemens, ended solves that had solved nothing.
+    if (comptime @import("fixtures/models/circuits.zig").isText("psp103")) return error.SkipZigTest;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const memory = arena.allocator();

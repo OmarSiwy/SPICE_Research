@@ -124,7 +124,7 @@ fn inputs(record: *const abi.Layout, points: [][columns_max]f64, random: std.Ran
 
 /// Runs `entry` on `points` as one chunk: input column `c` holds element
 /// `p` at `points[p][c]`, and output column `k` writes `out[p][k]`.
-fn call(entry: *const fn (*const abi.Chunk) callconv(.c) void, card: []const f64, points: []const [columns_max]f64, input_count: usize, out: [][columns_max]f64, output_count: usize) void {
+fn call(entry: *const fn (*const abi.Chunk) callconv(.c) abi.Flags, card: []const f64, points: []const [columns_max]f64, input_count: usize, out: [][columns_max]f64, output_count: usize) void {
     std.debug.assert(points.len == out.len);
     std.debug.assert(points.len <= 8);
     std.debug.assert(input_count <= columns_max);
@@ -138,7 +138,7 @@ fn call(entry: *const fn (*const abi.Chunk) callconv(.c) void, card: []const f64
         in_pointers[column] = &in_columns[column];
     }
     for (0..output_count) |column| out_pointers[column] = &out_columns[column];
-    entry(&.{ .inputs = &in_pointers, .outputs = &out_pointers, .card = card.ptr, .first = 0, .end = points.len });
+    _ = entry(&.{ .inputs = &in_pointers, .outputs = &out_pointers, .card = card.ptr, .first = 0, .end = points.len });
     for (out, 0..) |*row, element| for (0..output_count) |column| {
         row[column] = out_columns[column][element];
     };
@@ -430,7 +430,7 @@ test "a chunk of points equals each point alone, bitwise, in every entry" {
     // neighbours, so where the core cuts a batch cannot move a bit.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0x1a4e);
-    const Case = struct { entry: *const fn (*const abi.Chunk) callconv(.c) void, input_count: usize, output_count: usize, limit: bool = false };
+    const Case = struct { entry: *const fn (*const abi.Chunk) callconv(.c) abi.Flags, input_count: usize, output_count: usize, limit: bool = false };
     for (production) |kind| {
         const record = device.layoutOf(kind);
         const entries = device.entriesOf(kind);
@@ -591,7 +591,7 @@ test "BSIM4's cold start is ngspice's MODEINITJCT in each card's polarity" {
             column[0] = std.math.nan(f64);
             pointer.* = column;
         }
-        device.entriesOf(.bsim4va).seed(&.{ .inputs = &field_pointers, .outputs = &point_pointers, .card = card.ptr, .first = 0, .end = 1 });
+        _ = device.entriesOf(.bsim4va).seed(&.{ .inputs = &field_pointers, .outputs = &point_pointers, .card = card.ptr, .first = 0, .end = 1 });
         const drain = point[4][0];
         const source = point[5][0];
         try testing.expectApproxEqAbs(0.1 * case.sign, drain - source, 1e-15);

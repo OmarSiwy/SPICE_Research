@@ -164,10 +164,10 @@ fn judge(kind: device.Kind, record: *const abi.Layout, card: []const f64, in: *[
 }
 
 /// Runs `entry` on one element: input `c` is `in[c]`, output `k` is written to `out[k]`.
-fn call(entry: *const fn (*const abi.Chunk) callconv(.c) void, card: []const f64, in: *const [columns_max]f64, out: *[columns_max]f64, output_count: usize) void {
+fn call(entry: *const fn (*const abi.Chunk) callconv(.c) abi.Flags, card: []const f64, in: *const [columns_max]f64, out: *[columns_max]f64, output_count: usize) void {
     var inputs: [columns_max][*]const f64 = undefined;
     var outputs: [columns_max][*]f64 = undefined;
     for (&inputs, in) |*pointer, *value| pointer.* = @ptrCast(value);
     for (outputs[0..output_count], out[0..output_count]) |*pointer, *value| pointer.* = @ptrCast(value);
-    entry(&.{ .inputs = &inputs, .outputs = &outputs, .card = card.ptr, .first = 0, .end = 1 });
+    _ = entry(&.{ .inputs = &inputs, .outputs = &outputs, .card = card.ptr, .first = 0, .end = 1 });
 }
