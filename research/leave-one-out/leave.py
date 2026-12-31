@@ -29,7 +29,7 @@ CIRCUITS = ("logic_10k", "drawn_10k_2ns", "logic_10k_awake", "asap7_1000", "pll_
             "filter_bank_1k.tran", "ring_10k.tran", "ecl_chain_1k.tran", "grid_ac_1k.ac", "sram_10k.tran", "tran_chain_10k.tran")
 CORES = (1, 4)
 ASIDE = {"grid_ac_1k.ac": ("torn",)}  # no piece of the list, and in no pair: the trial that says whether to tear the supply mesh out, which this circuit alone meets
-# Seconds of the full design on one core and on four, `docs/paper/results.md`: with the instructions of a variant they foretell its time, which the untimed pass, on a crowded machine, does not.
+# Seconds of the full design on one core and on four, `research/final/results.md`: with the instructions of a variant they foretell its time, which the untimed pass, on a crowded machine, does not.
 TOOK = dict(zip(CIRCUITS, ((0.333, 0.155), (5.6, 2.44), (0.52, 0.162), (0.432, 0.139), (0.526, 0.231), (11.3, 7.95), (0.211, 0.111), (0.302, 0.11), (0.606, 0.311), (0.0224, 0.0182), (0.493, 0.178), (0.224, 0.104))))
 CONTROL, CONTROL_TURNS = ("logic_10k", "sram_10k.tran"), 15
 QUICK = 0.9  # seconds

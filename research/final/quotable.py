@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Every speed we publish against another simulator, and what each stands on. Exit 1 where a row says it lacks something it has, or the other way round.
 
-    python3 docs/paper/numbers.py            counts, by what is lacking and by page
-    python3 docs/paper/numbers.py marked     the rows that lack something
-    python3 docs/paper/numbers.py <words>    the rows that hold every word
+    python3 research/final/quotable.py            counts, by what is lacking and by page
+    python3 research/final/quotable.py marked     the rows that lack something
+    python3 research/final/quotable.py <words>    the rows that hold every word
 
 A number whose `alone` says "range" may be quoted too, and only as a range: its two passes with the spread of each, for two runs of the same thing in it lay over 1% apart (the final measurement of 28 December 2026, the lead's word).
 A number may be quoted when it has all of these: its circuit, both waveforms looked at by a named script, a machine that `timed.sh` called ALONE, the
@@ -33,8 +33,8 @@ def lacks(row):
 
 
 def coverage():
-    head, lines = table("../../research/coverage/table.tsv")
-    share = {deck[0]: "none" if deck[2] == "no transistor" else deck[1] for deck in table("../../research/vs-ngspice/logs/switching.tsv")[1]}
+    head, lines = table("../coverage/table.tsv")
+    share = {deck[0]: "none" if deck[2] == "no transistor" else deck[1] for deck in table("../vs-ngspice/logs/switching.tsv")[1]}
     at = {name: k for k, name in enumerate(head)}  # `by` stands three times: of the gains and the judge none does
     for line in lines:
         seen = all(line[at[f"{side} error"]] for side in ("ngspice", "core")) or all(line[at[f"{side} {what}"]] for side in ("ngspice", "core") for what in ("swing",))
