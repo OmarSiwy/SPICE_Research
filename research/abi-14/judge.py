@@ -222,6 +222,9 @@ def main():
                 verdict += f"; {' and '.join(torn)} differ with the threads"
                 bad += 1
             print(deck if listed else stem, verdict, flush=True)
+            for name in (os.path.join(into, f"{stem}.{which}.raw") for which in "ab"):
+                if os.path.exists(name):
+                    os.remove(name)
     sys.exit(bad > 0)
 
 

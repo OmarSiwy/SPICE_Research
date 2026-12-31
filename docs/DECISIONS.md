@@ -2852,6 +2852,9 @@ VerA's kernels read VerA's cards. `src/vera/absent.zig` answers for what a text 
 *Measured:* without the option 1,287 decks (the corpus, the reader's, `research/abi-14/judge.py`'s) have main's bytes. With it a linear model compiles in 0.1 s to 7 to 16 KB; `resistor`, `capacitor`, `kinduc`, `vccs` and
 `ideal_switch` give VerA's bytes on all of them. `vcvs`, `cccs`, `ccvs` and `inductor` differ in the last places and lose the held factor, for they declare a partial that is always zero; without it they have VerA's bytes too
 (`research/abi-14/differences.md`). *Held* by `zig build test -Dcore-models=<folder>`: every test of the models and of whole runs is then about the texts.
+*The whole set, 56 models and 50 kernels:* `research/abi-14/differences.md`. Their answers are VerA's, their kernels take 0.62 to 0.99 of VerA's cycles but for two of the bipolar's; none of it is taken in yet, for the kernels refuse cards that
+VerA's serve, whole models take 1.2 to 5.6 times as long, and there are neither values by name nor windows for a card. A model's record may name the states that bound its step, as a kernel's does (`step_charges.zig`, `ruleOf`), and `vera_map.check` refuses one
+whose charge sites are fewer than `build/properties.zig` counts on.
 
 ## Straight-line kernels (round-5 plan, item 1A)
 

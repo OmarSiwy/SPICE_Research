@@ -5,7 +5,7 @@
 //!        `model-clock clock [<model>]...`: ns an element of `linearize`, `linearize_static`, `limit` and `accept`, the best of nine, at widths of
 //!        4 and 8, over 256 points of its default card (a kernel's own), its merged unknowns at one value.
 //!        `model-clock states [<model>]...`: what `accept` leaves at the first of those points, and the charges there.
-//!        `model-clock run <entries' calls> <model>`: that many calls of `linearize` over the 256 points and nothing else, for `perf stat`.
+//!        `model-clock run <calls> <model>...`: that many calls of `linearize` over the 256 points at a width of 8, for `perf stat`.
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
@@ -50,6 +50,7 @@ pub fn main(init: std.process.Init) !void {
         var chunk = chunkOf(card);
         const entries = device.entriesOf(kind);
         if (is_run) {
+            chunk.width = 8;
             for (0..try std.fmt.parseInt(usize, arguments[2], 10)) |_| _ = entries.linearize(&chunk);
             continue;
         }

@@ -22,16 +22,17 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 |---|---|
 | `layout` | Counts and lists as constant data. Terminals first, then internal unknowns, at most 64. `outputs` is the order that `linearize` writes in: `f` a row, `g` a row and column, `q` a charge site, `c` a site and column. Only entries that can be nonzero |
 | `initialize`, `set`, `instance` | A card is `word_count` doubles and no pointer: it is copied by `memcpy`, compared, kept in files. Names in any case |
-| `finish` | Defaults that depend on others, ranges, checks, everything that hangs on the card and temperature alone. A finished card finished again is the same words |
-| `value`, `same` | A parameter as set or derived; whether two cards are one |
+| `finish` | Defaults that depend on others, ranges, checks, everything that hangs on the card and temperature alone. A finished card finished again is the same words. A card at which the model calls `$fatal`, `$error` or `$finish` with every unknown at 0 is out of range |
+| `value`, `same` | A parameter as the model uses it; whether two finished cards hold the same values, whichever of them were given: what the set-up has read of the flags is in the values |
 | `set_simparam` | What the simulator says of itself, before `finish`, also on a finished card: `$temperature`, `gmin`, `tnom`, `reltol` and what else a model asks by `$simparam`; status 1 where it does not ask |
 | `collapse` | For each unknown the one that it merges into by this card, a bit for each that is held at ground. Structure is never fixed when the library is built: a card that switches a resistance off merges, and does not ask for another library |
 | `dc_pattern` | For each row the unknowns that its current depends on at DC with this card. A gate without leakage has an empty row: the core finds gates by it |
 | `linearize`, `linearize_static` | A range of elements over columns (`Chunk`): inputs are the unknowns, the instance fields, the committed state; outputs those of the layout, times the instance's `mfactor`. With `iterate`: `f + g (iterate - x)`. `linearize_static` is right in `f` and `g` |
-| `limit` | The limited point, one value an unknown, from the iterate and the point before (`$limit`: `pnjlim`, `fetlim`, `limvds`, `steplim`, and the pairs that a MOS transistor limits by its mode, `fetlimds` and `pnjlimds`); may write over its own input. The limits of one device have to give one point: those of a MOS transistor run as one ladder from the source, the gate and bulk by the leg that conducts, `limvds` on the channel, the other leg following. Two limits that no point meets: the first in the source holds, and the compiler names the other |
+| `limit` | The limited point, one value an unknown, from the iterate and the point before (`$limit`: `pnjlim`, `fetlim`, `limvds`, `steplim`, and the pairs that a MOS transistor limits by its mode, `fetlimds` and `pnjlimds`); may write over its own input. The limits of one device have to give one point: those of a MOS transistor run as one ladder from the source, the gate and bulk by the leg that conducts, `limvds` on the channel, the other leg following. Two limits that no point meets: the first in the source holds, and the compiler names the other. Only what the `$limit` calls read is worked out: it runs before every evaluation |
 | `seed` | The point a cold start begins at, for the unknowns of `seeds` |
+| `bounding_states` of the layout | The states that are themselves the argument of a `ddt`, where there are three: Meyer's charges of the old MOS levels, of a model and of its kernels. The time step is bounded by each of them, which a row's sum hides |
 | `accept` | The state after an accepted point. State moves here and nowhere else: a rejected step leaves no trace |
-| `noise` | A density a generator, a flicker one's at 1 Hz, then the exponents. One source in several rows keeps its signs (`first`). A table over frequency is listed in `omitted` |
+| `noise` | The generators in the order of the source: those of one name are told apart by it. A density a generator, a flicker one's at 1 Hz, then the exponents. One source in several rows keeps its signs (`first`). A table over frequency is listed in `omitted` |
 | `names`, `values` | Operating-point values by name, currents and charges of all `mfactor` devices together. A text has none yet: the build gives such a model an empty list, and a deck that asks for one of its values is told that there is none |
 
 ## 3. What must hold
@@ -40,7 +41,7 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 2. **One element, one set of bits:** the same at every `width`, wherever a range is cut, on any number of threads. A last piece of a vector is filled, not computed another way.
 3. **IEEE and nothing faster:** no fast-math, no contraction that is not written; the same bits on any x86-64 with the same instruction set asked for.
 4. **`exp`, `log`, `pow`, `sinh`, `tanh`, `atan` are the library's own,** within 1.1 ulp, in vectors of 2, 4 and 8 with the bits of one alone. The machine's `libm` differs from machine to machine, and so would our answers.
-5. **No NaN and no overflow** for unknowns up to 1e3 V in either sense: the exponentials go on as straight lines, and so do their slopes.
+5. **No NaN and no overflow** for unknowns up to 1e3 V in either sense: the exponentials go on as straight lines, and so do their slopes. A root at 0 has the slope 0, for every circuit begins at 0 V.
 6. **No time in a model:** `ddt` is a charge or a flux handed out, the core integrates. `idt`, `absdelay`, `laplace_*`, `transition` and events are refused by name for now; `$abstime` is an input if a model reads it.
 
 ## 4. Kernels: the speed
@@ -48,7 +49,7 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 `linearize` of a whole model is right and slow. What a run spends its time in is a **kernel**: the model as one straight line for a *shape*, a few finished cards that agree on their switches.
 
 - **In:** the source and the shape's cards as text (`build/shapes.zig`). **Out:** the entries that evaluate, over the unknowns that the shape leaves free, and `example` and `admit`.
-- **`admit(card, table)`** takes every decision and every folded number anew for the card it is given, and answers no where one differs. A kernel may refuse a card it could serve; it may never serve one it was not made for.
+- **`admit(card, table)`** takes every decision and every folded number anew for the card it is given, and answers no where one differs. A kernel may refuse a card it could serve; it may never serve one it was not made for. **A decision is what changes the arithmetic that the bias meets.** What the set-up chooses between two numbers (a clamp of a binned parameter, `exp` or its limit, a value given or by default) goes into the table: a shape of one card serves every width.
 - **`table`** holds what depends on the card alone. `mixed` gives it by lane, so that four transistors of four cards share a vector.
 - **The reference** (`reference`, `floating`): the source terminal has no column and no row where the others' sum gives it.
 - **With `units`,** zeros and ones of the cards are folded as well.
