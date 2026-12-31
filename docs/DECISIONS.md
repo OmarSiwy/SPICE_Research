@@ -2367,7 +2367,7 @@ on a stage of 200 ohm in the first 30 ps, complete and silent. The reader now se
 **M14. `bsim4va.va` refuses what Berkeley's C calls fatal, by the C's own tests, and four of its equations are the C's again.**
 M13's rule on one file, for SkyWater's 130 nm cards. *Refusal.* The file's ranges were tighter than BSIM4 (`binunit` 0 to 1 where it has 1 and 2, `ua`, `k3`, `lpeb` from 0 up) and refused every card of the kit. C has no ranges: `b4check.c` tests 58
 conditions, some on the number after binning, some on what the model works out (`phi`, `u0` and `vsat` at temperature, `lpe0` against Leff, `w0` against Weff, `xgl` against L), some only under a selector, and no range can say those. The port
-carries the same tests and nothing listened. Now `Fatal_Flag` is an operating-point variable, `src/device/vera/card.zig` asks it once when a card is finished, and the ranges are open but for six the file cannot do without (`research/kernels/ranges.py` writes
+carries the same tests and nothing listened. Now `Fatal_Flag` is an operating-point variable, `src/device/vera/card.zig` asks it once when a card is finished (since 31 December 2026 the file calls `$fatal` by itself, for any other compiler, and leaves the variable to VerA under `FATAL_BY_VARIABLE`), and the ranges are open but for six the file cannot do without (`research/kernels/ranges.py` writes
 them; its list is `research/kernels/logs/bsim4va-ranges.txt`). The tests were brought to C's: a gate current's only where there is one, `phin` none, `tempeot` one. The units of a card stay the reader's (NL10). *Held* by `tests/fixtures/ngspice_fatals.zon`:
 60 cards that ngspice 47 refuses and 21 beside them that it runs. Not in it: `m`, an element's here.
 *Equations*, found by comparing the kit's 918 BSIM4 cards by value (`research/kernels/values.py`, 24 biases, currents, conductances, capacitances): `rsh` with `nrd`, `nrs` or `rgeomod` at `rdsmod = 0` is a resistance and not a short (ESpice 0830f89f); the
@@ -2846,16 +2846,24 @@ many of pending: 6.5 of the 9.4 GB of a grid of a million such sources. `src/dev
 **ML14. Version 14 of the interface, and models taken from a folder of LLVM IR text.** (30 December 2026)
 The owner wants VerA replaced by a compiler that writes our symbols itself (docs/MODEL_COMPILER.md, section 5). The core speaks version 14 and nothing else, and VerA's exports adapt: carrying both versions would have cost a branch at
 each of nine calls and two descriptions of one table; adapting VerA cost one wrapper (`src/device/vera/root.zig`, `silent`), which goes with it. The evaluating entries return a word of flags, `set_simparam` takes the place of `set_gmin` and of the
-`$` names that `set` took, and a card's refusal for its structure has a status of its own. Nothing reads the flags yet, and VerA's entries raise none.
+`$` names that `set` took, and a card's refusal for its structure has a status of its own. What reads the flags is ML15.
 `-Dcore-models=<folder>` takes a model whose `<name of its .va file>.ll` stands there in place of VerA's, compiled by Zig's own LLVM into the same library, once (`build/models.zig`); its kernels are `kernels/<shape>.ll` beside it, or it has none, for
 VerA's kernels read VerA's cards. `src/device/vera/absent.zig` answers for what a text does not have: names of its own values, and a window for a card.
 *Measured:* without the option 1,287 decks (the corpus, the reader's, `research/abi-14/judge.py`'s) have main's bytes. With it a linear model compiles in 0.1 s to 7 to 16 KB; `resistor`, `capacitor`, `kinduc`, `vccs` and
 `ideal_switch` give VerA's bytes on all of them. `vcvs`, `cccs`, `ccvs` and `inductor` differ in the last places and lose the held factor, for they declare a partial that is always zero; without it they have VerA's bytes too
 (`research/abi-14/differences.md`). *Held* by `zig build test -Dcore-models=<folder>`: every test of the models and of whole runs is then about the texts.
-*The whole set, 56 models and 50 kernels:* `research/abi-14/differences.md`. Their answers are VerA's, most of their kernels take 0.78 to 0.97 of VerA's cycles, three of the bipolar's 1.05 to 1.13, and logic, memory and FinFETs run with 0.96 to 0.99 of the instructions. None of it is taken in yet: PSP103's kernels refuse cards that
-VerA's serve, some whole models take up to twice as long, and there are neither values by name nor windows on a card.
+*The whole set, 56 models and 50 kernels:* `research/abi-14/differences.md`. Their answers are VerA's, on the same steps. Whole runs take 0.81 to 1.02 of the time on one worker, the kernels 0.90 of the cycles in the mean, and a build of the default models 494 s of a processor and 17 MB for 1,125 s and
+161 MB. VerA's stay the default: the texts name no values of their own (`@m1[id]`), have no image for a graphics card, and the bipolar's plain kernel takes 1.35 of the cycles.
 `Cards.prepare` works out once what a finished card decides of the model's own evaluations, behind the word that says which kernel serves the card, where a kernel's table stands otherwise; VerA's does nothing, for its set-up is in `finish`. A model's record may name the states that bound its step, as a kernel's does (`step_charges.zig`, `ruleOf`), and `vera_map.check` refuses one
 whose charge sites are fewer than `build/properties.zig` counts on.
+
+**ML15. A model that stops a run is named; `$finish` ends nothing.** (31 December 2026)
+A `$fatal` at a voltage leaves outputs that are no numbers, which end a solve by themselves, and the user read that a point does not balance or that a step is too small. Now the message has the device, its model and the time. Nothing in the loop asks for it:
+where a point has failed, `assembly.stopped` evaluates each device once more, alone, and takes the first whose flags say `fatal`. In an operating point that is at the lane whose factor failed on a row without a number, before the ladder moves it: the climb's own end is its last good point, where no model stops.
+In a transient it is the last step that was tried. A device is named by its nodes where no analysis asked for names, for a run without one does not keep them.
+`models/bsim4va.va` stops by `$fatal` where C's `BSIM4checkModel` does, no longer by a variable that a simulator has to know; VerA still gets the variable (`fatal_models` in `build/models.zig`), for it takes three of the 57 checks to hang on a voltage and would then make no kernel.
+`$finish` and `$stop` do nothing, with VerA's models and with texts alike: `r2_cmc` calls `$finish` for a card it does not like, and ends as `NOT COMPLETE` with either.
+*Held* by `tests/stops.zig` (a model of the tests' own that takes 1 V), and what a rung of the devices' `gmin` leaves in a card of a model without a kernel by `tests/late_rungs.zig`, red where `move` does not call `prepare`.
 
 ## Straight-line kernels (round-5 plan, item 1A)
 

@@ -288,15 +288,15 @@
    "expected": "by the cleanup's first merge (c8a36f95); a run without a ledger reads no clock (SI2), by the merge of quiet-probe; a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a small deck's start pays for nothing it does not use (KM9), the same answers, by batch-115; transistors of unlike cards share a vector, a card is set up once by a table of names (UC2), the same answers, by batch-119; a card is set up without asking for its fields at run time, a run keeps the words that move (KR17), the same answers, by batch-122; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a plan walks only the rows it needs (VK19), by batch-126"
   },
   "typed.filter_bank_1k.noise": {
-   "instructions": 272139080,
-   "memory": 36.62890625,
-   "faults": 9141,
+   "instructions": 268201791,
+   "memory": 36.8515625,
+   "faults": 9138,
    "counts": {
     "prints": "ddc49fd74468",
     "exit": 0
    },
    "answers": "c4ed7440c089",
-   "expected": "by the cleanup's first merge (c8a36f95); a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; the passes of a step in fewer instructions (SC25), the same answers, by batch-123"
+   "expected": "by the cleanup's first merge (c8a36f95); a model's parameters looked up once for all its sizes and noise names in one walk (UC1), by the merge of unlike-transistors; the circuit built for the question of threads is the one that runs (KR13), and faults are counted from here on, by the merge of unlike-transistors; a noise's integrals add up in another order (SS16): the answers move by 3.7e-14 at most, by batch-117; the passes of a step in fewer instructions (SC25), the same answers, by batch-123; a noise is named by its nodes, and its name kept from the column before; the same answers"
   },
   "typed.sense_amp_column.tran": {
    "instructions": 3990709209,

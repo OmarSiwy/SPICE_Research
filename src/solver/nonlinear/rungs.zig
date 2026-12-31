@@ -44,6 +44,8 @@ pub const Rung = enum(u8) {
 pub const Record = struct {
     /// The row that kept the lane from its last refused point, or that misses most where it gave up; null where none was.
     unbalanced: ?balance.Missing = null,
+    /// The first device whose model stopped at the last point where one did, counted through the batches in their order, or `maxInt`.
+    stopped: u32 = std.math.maxInt(u32),
     /// Whether the circuit has nodes without a DC path, whose charge alone
     /// says where they stand, or nothing where the lane failed (DECISIONS C13).
     adrift: bool = false,

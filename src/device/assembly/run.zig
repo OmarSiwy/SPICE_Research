@@ -22,6 +22,7 @@
 //! - `pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn shareOf(scratch: [][*]f64, batch: Batch, own: *const Part, offsets: Offsets, stage: *Stage, range: Range, report: Report, width: exec.Width) kernel.library.Run`
 //! - `pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn stopped(circuit: *const core.circuit.Circuit, layout: Layout, stage: *const Stage, lane: usize) u32`
 //! - `pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void`
 
 const std = @import("std");
@@ -56,6 +57,9 @@ pub const Range = struct {
 
 /// Whether a `linearize` says which lanes its limited points left the iterate in.
 pub const Report = enum { nothing, moved };
+
+/// The most columns one evaluation of a model takes or writes.
+const columns_max = 1024;
 
 /// The column pointers of one production batch's calls, in the stage's
 /// scratch: the iterate (`stage.unknowns`), the point the batch is
@@ -196,6 +200,31 @@ pub fn shareOf(scratch: [][*]f64, batch: Batch, own: *const Part, offsets: Offse
         .width = width,
         .outputs = record.linearize_count,
     };
+}
+
+/// The first device, counted through the batches in their order, whose model stops at the point where `stage` evaluated it last in `lane`: it calls
+/// `$fatal` there or cannot be evaluated (`abi.Flags`). `maxInt` where none does. For a lane that failed: each device is evaluated once more, alone.
+pub fn stopped(circuit: *const core.circuit.Circuit, layout: Layout, stage: *const Stage, lane: usize) u32 {
+    var pointers: [columns_max][*]f64 = undefined;
+    var room: [core.circuit.held_words_max]f64 = undefined;
+    var values: [columns_max]f64 = undefined;
+    var outputs: [columns_max][*]f64 = undefined;
+    for (&outputs, &values) |*pointer, *value| pointer.* = value[0..1];
+    assert(lane < stage.lane_count);
+    var before: u32 = 0;
+    for (circuit.batches, layout.offsets) |batch, offsets| {
+        defer before += batch.instance_count;
+        const kind = device.kindOf(batch);
+        if (device.productionOf(kind) == null) continue;
+        const record = device.layoutOf(kind);
+        assert(record.linearize_count <= columns_max);
+        for (0..batch.instance_count) |instance| {
+            const columns: Pointers = .fill(&pointers, record, stage.*, offsets, instance * stage.lane_count + lane, if (record.limits) stage.limited else stage.unknowns, stage.state.committed, 0);
+            const flags = device.entriesOf(kind).linearize(&.{ .inputs = columns.evaluation(), .outputs = &outputs, .card = batch.cardOf(@intCast(instance), &room).ptr, .first = 0, .end = 1 });
+            if (flags.fatal) return before + @as(u32, @intCast(instance));
+        }
+    }
+    return std.math.maxInt(u32);
 }
 
 /// Writes the cold-start point of the batch at `offsets` into its columns

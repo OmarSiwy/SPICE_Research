@@ -685,7 +685,7 @@ const Start = enum(u8) {
 };
 
 comptime {
-    assert(@sizeOf(Record) <= 64);
+    assert(@sizeOf(Record) <= 72); // read when a lane has ended, never in an iteration
     assert(@sizeOf(Phase) == 1);
     assert(@sizeOf(Start) == 1);
     // A failure leaves at most `rungs.source_raise_max`; each further failure divides the raise by

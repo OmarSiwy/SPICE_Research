@@ -22,6 +22,7 @@ const run = @import("run");
 const tran = @import("analyses").Module(.tran);
 const windowed = @import("window");
 const certify = @import("fixtures/time_window.zig").certify;
+const has_images = @import("fixtures/models/circuits.zig").has_images;
 
 const cards = @embedFile("fixtures/frontend/asap7_rvt.pm");
 const Pair = [2]f64;
@@ -283,10 +284,15 @@ test "a kernel serves every transistor of the published cards at eight lanes, fr
         defer deck.deinit();
         var job = try deck.build(gpa, &pool, &notes, &machine, .{});
         defer job.deinit();
-        try testing.expectEqualStrings(case[2], @tagName(device.kindOf(job.built.circuit.batches[0])));
+        const kernel = @tagName(device.kindOf(job.built.circuit.batches[0]));
+        // Another compiler's kernels of the warm n card and the short p card take the cold and the long one too: they do not count on their zeros.
+        const wanted = if (has_images) case[2] else for ([_][]const u8{ "_cold", "_long" }) |end| {
+            if (std.mem.cutSuffix(u8, case[2], end)) |wider| break wider;
+        } else case[2];
+        try testing.expectEqualStrings(wanted, kernel);
         if (std.mem.eql(u8, case[2], "bsimcmg")) continue;
         const width = for (@import("bottleneck").machine.host.models) |row| {
-            if (std.mem.eql(u8, row.kernel, case[2])) break row.width;
+            if (std.mem.eql(u8, row.kernel, kernel)) break row.width;
         } else null;
         try testing.expectEqual(.w8, width.?.value);
     }
@@ -427,6 +433,7 @@ test "many steps of FinFETs at once are the steps of one at a time, on a card to
             } else false);
         }
         for ([_]bool{ false, true }) |on_card| {
+            if (on_card and !has_images) continue;
             windowed.card_on_host = if (on_card) std.math.maxInt(u32) else null;
             defer windowed.card_on_host = null;
             const got = try asked(memory, job.session, params, .{ .linear = .held_factor, .window = 12, .bypass = .none }, 1);

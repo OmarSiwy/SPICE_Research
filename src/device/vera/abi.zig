@@ -59,8 +59,8 @@ pub const Status = enum(u8) {
     structure,
 };
 
-/// What an entry that evaluates met in any of its elements. VerA's library
-/// raises none: there a NaN in the outputs is all that says it.
+/// What an entry that evaluates met in any of its elements. Nobody reads it while a run goes on, for an output that is no number ends a
+/// solve by itself: `assembly.stopped` asks once more where a point failed. VerA's library raises `fatal` alone, of a model's own `linearize`.
 pub const Flags = packed struct(u32) {
     /// An output is a NaN or infinite.
     not_finite: bool = false,
@@ -166,7 +166,7 @@ pub const Layout = extern struct {
     /// and column, `q` per site, `c` per site and column.
     linearize_count: u32,
     q_stamp_count: u32,
-    /// The words of a card after `Cards.prepare`: `word_count`, then those it fills. Zero for a model that prepares nothing.
+    /// The words of a card after `Cards.prepare`: `word_count`, one that is the core's, and those it fills. Zero for a model that prepares nothing.
     prepared_words: u32 = 0,
     outputs: [*]const Output,
     q_stamps: [*]const QStamp,

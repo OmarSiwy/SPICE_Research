@@ -1,0 +1,15 @@
+// A resistor of 1 kohm beside 1 fF that stops the run where more than `most` volts lie across it: for the tests of what a run says of a model that calls `$fatal`,
+// which none of models/ does but for its card. In no build but the tests' own (build/models.zig, `unjudged`).
+`include "disciplines.vams"
+
+module stops(p, n);
+    inout p, n;
+    electrical p, n;
+    parameter real most = 1.0;
+
+    analog begin
+        if (V(p, n) > most)
+            $fatal(0, "more volts than it takes");
+        I(p, n) <+ 1e-3 * V(p, n) + ddt(1e-15 * V(p, n));
+    end
+endmodule

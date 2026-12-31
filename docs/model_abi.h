@@ -35,7 +35,7 @@ typedef struct {
     uint32_t word_count, state_count;
     uint8_t bounding_states[3];
     uint32_t linearize_count, q_stamp_count;
-    uint32_t prepared_words;         /* of a card after `prepare`, or 0: those beyond word_count begin at card[word_count + 1] */
+    uint32_t prepared_words;         /* of a card after `prepare`: word_count, one that is the core's, and those it fills; or 0 */
     const model_output *outputs;
     const model_q_stamp *q_stamps;
     const model_generator *generators;
