@@ -4029,3 +4029,53 @@ tran_chain_10k.tran	0.0057	Lists gathered and pruned without a branch
 tran_chain_10k.tran	0.0056	No test of a refused lane
 tran_chain_10k.tran	0.0051	Replay compiled apart with and without blocks
 tran_chain_10k.tran	0.0051	Growing lists in one pool
+read.called	0.2281	Call nodes placed by offset
+read.called	0.2281	All coil couplings one batch
+read.called	0.0668	Body evaluated once per value set
+read.called	0.0576	Plain numbers read with the nodes
+read.called	0.0553	Short names as their own keys
+read.called	0.0484	Words of text by bit masks
+read.called	0.0461	Cards counted, then filled in parallel
+read.called	0.0415	Conductances stored, not resistances
+read.called	0.0346	Expressions computed while they are read
+read.called	0.0300	Capacitors in two classes
+read.called	0.0253	Keys made at compile time
+read.called	0.0207	Text places of eight bytes
+read.called	0.0207	A call's path folded once
+read.called	0.0207	Flat deck skips untouched-node search
+read.called	0.0207	Offsets written eight at a time
+read.called	0.0207	New name as a select
+read.called	0.0207	Node numbers that carry their kind
+read.called	0.0207	Name table grows with the names
+read.called	0.0207	Equal card endings ranked
+read.called	0.0115	Powers of ten from a table
+read.called	0.0115	Digits gathered in an integer
+read.called	0.0069	Parameters worked out when asked
+read.plain	0.2211	Equal card endings ranked
+read.plain	0.2209	New name as a select
+read.plain	0.2209	Name table grows with the names
+read.plain	0.2125	Cards counted, then filled in parallel
+read.plain	0.1393	Words of text by bit masks
+read.plain	0.0792	Offsets written eight at a time
+read.plain	0.0613	Powers of ten from a table
+read.plain	0.0613	Digits gathered in an integer
+read.plain	0.0559	Short names as their own keys
+read.plain	0.0515	Plain numbers read with the nodes
+read.plain	0.0380	Call nodes placed by offset
+read.plain	0.0380	All coil couplings one batch
+read.plain	0.0328	Text places of eight bytes
+read.plain	0.0308	Only what is named is read
+read.plain	0.0308	Body evaluated once per value set
+read.plain	0.0308	Each body read once
+read.plain	0.0233	Cards' first letters in a column
+read.plain	0.0218	Everything counted before it is built
+read.plain	0.0218	Equal device cards share one batch
+read.plain	0.0199	Flat deck skips untouched-node search
+read.plain	0.0183	A call's path folded once
+read.plain	0.0116	Text in pieces of 256 KB
+read.plain	0.0116	Each file read once
+read.plain	0.0116	Text on a cache line
+read.plain	0.0116	Newlines behind every text
+read.plain	0.0116	A search for one byte, not for two
+read.plain	0.0097	Conductances stored, not resistances
+read.plain	0.0060	Capacitors in two classes

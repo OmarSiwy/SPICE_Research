@@ -131,7 +131,7 @@ pub const Layout = extern struct {
     omitted_count: u8 = 0,
     /// Whether `limit` moves a point; when false the core never calls it.
     limits: bool,
-    /// Whether a kernel's `limit` is its model's, which reads the card and no table: it then takes elements of one card alone.
+    /// False: a kernel's `limit` reads its table, as the rest of it does. The byte goes with version 15.
     limits_by_card: bool = false,
     /// Whether no partial depends on the unknowns and nothing is remembered: every
     /// output is then its value at zero plus the partials times the unknowns, and is
@@ -187,7 +187,7 @@ pub const Layout = extern struct {
 /// (limiting writes the previous point over itself): each element reads
 /// all its inputs before it writes. A kernel computes `width` elements at
 /// once (1, 2, 4 or 8), with the same bits for each at every width; a
-/// model's own entries compute one at a time. With `iterate`, one column
+/// model's own entries compute four at a time, with the bits of one alone. With `iterate`, one column
 /// per unknown, an evaluation at a limited point carries its currents
 /// back there along its conductances: `f + g (iterate - x)`.
 pub const Chunk = extern struct {

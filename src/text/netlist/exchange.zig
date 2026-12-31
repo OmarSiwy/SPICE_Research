@@ -25,7 +25,7 @@ const Part = core.circuit.Part;
 const held_words_max = core.circuit.held_words_max;
 
 /// The card of a part: the words of `card`, but for those that are `moved`. An empty `card` is of one that has to stay whole: a
-/// batch's only one, which kernels read where it lies, and one of a model that limits by its card.
+/// batch's only one, which kernels read where it lies.
 pub const Like = struct {
     card: []const f64 = &.{},
     moved: Moved = .{},
@@ -35,7 +35,7 @@ pub const Like = struct {
     pub fn of(arena: Allocator, circuit: *const Circuit, row: u32, first: *?[]const f64) Allocator.Error!Like {
         const part = &circuit.parts[row];
         const batch = circuit.batches[part.batch];
-        if (batch.parts.len == 1 or part.card.len > held_words_max or device.layoutOf(device.kindOf(batch)).limits_by_card) return .{};
+        if (batch.parts.len == 1 or part.card.len > held_words_max) return .{};
         if (part.moved.which.len > 0) return .{ .card = part.card, .moved = part.moved };
         if (first.* == null or first.*.?.len != part.card.len) first.* = part.card;
         var room: [held_words_max]u16 = undefined;

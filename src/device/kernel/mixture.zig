@@ -12,7 +12,7 @@
 //! - `pub const width`: the elements of one table.
 //! - `pub const Table`: one table, a constant's lanes together.
 //! - `pub const Mixture = struct`: what a batch's cards differ in.
-//!     - `pub fn init(arena: Allocator, batch: Batch, first_word: usize, constants: usize, limits_by_card: bool) Allocator.Error!Mixture`
+//!     - `pub fn init(arena: Allocator, batch: Batch, first_word: usize, constants: usize) Allocator.Error!Mixture`
 //!     - `pub fn serves(mixture: *const Mixture, batch: Batch) bool`
 //!     - `pub fn spread(mixture: *const Mixture, table: *Table) void`
 //!     - `pub fn kept(mixture: *const Mixture, element: usize) ?[*]const @Vector(width, f64)`
@@ -49,13 +49,11 @@ pub const Mixture = struct {
     ready: []const @Vector(width, f64),
     /// Whether some card is held as another's (`core.circuit.Moved`), so that no kernel can read it behind its `card`.
     has_held: bool,
-    /// Whether the model limits a point by its card's words, which no table holds, an element at a time.
-    limits_by_card: bool,
 
     /// What the cards of `batch` differ in among their `constants` words from `first_word` on. Slices live in `arena`
     /// or are the batch's. One thread walks over all cards: with the rest of `Layout.init` 0.6% of a run of 9,732 of them.
-    /// Asserts several cards, and that a model which limits by its card's words has them whole.
-    pub fn init(arena: Allocator, batch: Batch, first_word: usize, constants: usize, limits_by_card: bool) Allocator.Error!Mixture {
+    /// Asserts several cards.
+    pub fn init(arena: Allocator, batch: Batch, first_word: usize, constants: usize) Allocator.Error!Mixture {
         assert(batch.parts.len > 1 and batch.part_of.len == batch.instance_count);
         assert(constants <= constants_max);
         const base = batch.card[first_word..][0..constants];
@@ -99,9 +97,7 @@ pub const Mixture = struct {
             .values = values,
             .ready = &.{},
             .has_held = has_held,
-            .limits_by_card = limits_by_card,
         };
-        assert(!(has_held and limits_by_card));
         const vectors = @divCeil(batch.instance_count, width);
         if (count == 0 or vectors * constants * @sizeOf(@Vector(width, f64)) > ready_max) return mixture;
         const ready = try arena.alloc(@Vector(width, f64), vectors * constants);
@@ -215,7 +211,7 @@ test "a table holds in every lane the constants of its own card, whichever cards
         }
         for ([2][]const Part{ &parts, &held }) |of| {
             batch.parts = of;
-            const mixture: Mixture = try .init(arena.allocator(), batch, first_word, constants, false);
+            const mixture: Mixture = try .init(arena.allocator(), batch, first_word, constants);
             try testing.expectEqual(std.mem.alignForward(usize, differing, width), mixture.which.len);
             var table: Table = undefined;
             mixture.spread(&table);

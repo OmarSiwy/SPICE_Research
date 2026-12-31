@@ -18,7 +18,7 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   # The branch vera-cpp, by commit, with the nixpkgs of its own lock: the program that was judged, bit for bit (docs/DECISIONS.md ML18).
-  inputs.vera.url = "github:Scouren/VerA/c824d34e9ccd9a5d490cee2df1a402cccd45cf2c";
+  inputs.vera.url = "github:Scouren/VerA/dd5cf04f10cd7812c874d9a2c13def083eb80044";
 
   outputs =
     { self, nixpkgs, vera }:
@@ -44,7 +44,7 @@
       zig = pkgs.writeShellScriptBin "zig" ''exec ${python}/bin/python3 -m ziglang "$@"'';
 
       # A link to VerA's program, which `core-models` beside build.zig is to be.
-      core-models = pkgs.runCommand "core-models" { } "ln -s ${pkgs.lib.getExe vera.packages.${system}.default} $out";
+      core-models = pkgs.runCommand "core-models" { } "ln -s ${pkgs.lib.getExe vera.packages.${system}.core} $out";
 
       # The rival, at the tag ngspice-47 with the flags of research/testbed/remote/setup.sh: serial (ng) and OpenMP
       # (ng-omp), and what the testbed's Makefile reads of the two trees. Nix's hardening flags would slow it: off.
