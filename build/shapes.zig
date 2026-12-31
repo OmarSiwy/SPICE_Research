@@ -26,9 +26,8 @@ pub const Shape = struct {
     /// Whether card values that are 0, 1 or -1 on every card are folded.
     units: bool,
     cards: []const Card,
-    /// Whose kernel is also compiled for a card (`src/device/vera/window.zig`), a device without a node inside: everybody's, or another compiler's alone, whose
-    /// images are written in a second where VerA's would move every build (docs/DECISIONS.md ML17).
-    on_card: enum { no, texts, every } = .no,
+    /// Whether its kernel is also compiled for a card: a device without a node inside.
+    on_card: bool = false,
 
     /// A card: its ZON file (`bench/cards`, `models/cards`; none for the
     /// model's defaults) and what the shape adds, as `.{ .name, .value }` text.
@@ -37,8 +36,8 @@ pub const Shape = struct {
 
 /// Every shape, in the order a card is offered to them.
 pub const all = [_]Shape{
-    .{ .name = "bsim4va_bench", .model = "bsim4va", .reference = "s", .units = true, .cards = &bench, .on_card = .every },
-    .{ .name = "bsim4va_bare", .model = "bsim4va", .reference = "s", .units = true, .cards = &bare, .on_card = .every },
+    .{ .name = "bsim4va_bench", .model = "bsim4va", .reference = "s", .units = true, .cards = &bench, .on_card = true },
+    .{ .name = "bsim4va_bare", .model = "bsim4va", .reference = "s", .units = true, .cards = &bare, .on_card = true },
     .{ .name = "bsim4va_ptm45", .model = "bsim4va", .reference = "s", .units = true, .cards = &ptm45 },
     .{ .name = "bsim4va_sky130_n", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_n },
     .{ .name = "bsim4va_sky130_p", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_p },
@@ -49,24 +48,24 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_sky130_p_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_p },
     .{ .name = "bsim4va_sky130_n_ends_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_n_ends },
     .{ .name = "bsim4va_sky130_p_ends_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_p_ends },
-    .{ .name = "bsim4va_bench_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bench, .on_card = .every },
-    .{ .name = "bsim4va_bare_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bare, .on_card = .every },
+    .{ .name = "bsim4va_bench_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bench, .on_card = true },
+    .{ .name = "bsim4va_bare_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bare, .on_card = true },
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
     .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n },
     .{ .name = "psp103_p", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p },
-    .{ .name = "bsimcmg_asap7_n", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n, .on_card = .every },
-    .{ .name = "bsimcmg_asap7_n_cold", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_cold, .on_card = .every },
-    .{ .name = "bsimcmg_asap7_n_nominal", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_nominal, .on_card = .every },
-    .{ .name = "bsimcmg_asap7_p", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p, .on_card = .every },
-    .{ .name = "bsimcmg_asap7_p_long", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p_long, .on_card = .every },
-    .{ .name = "bsimcmg_asap7_n_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n, .on_card = .every },
-    .{ .name = "bsimcmg_asap7_n_cold_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_cold, .on_card = .every },
-    .{ .name = "bsimcmg_asap7_n_nominal_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_nominal, .on_card = .every },
-    .{ .name = "bsimcmg_asap7_p_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p, .on_card = .every },
-    .{ .name = "bsimcmg_asap7_p_long_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p_long, .on_card = .every },
+    .{ .name = "bsimcmg_asap7_n", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n, .on_card = true },
+    .{ .name = "bsimcmg_asap7_n_cold", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_cold, .on_card = true },
+    .{ .name = "bsimcmg_asap7_n_nominal", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_nominal, .on_card = true },
+    .{ .name = "bsimcmg_asap7_p", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p, .on_card = true },
+    .{ .name = "bsimcmg_asap7_p_long", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p_long, .on_card = true },
+    .{ .name = "bsimcmg_asap7_n_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n, .on_card = true },
+    .{ .name = "bsimcmg_asap7_n_cold_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_cold, .on_card = true },
+    .{ .name = "bsimcmg_asap7_n_nominal_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_nominal, .on_card = true },
+    .{ .name = "bsimcmg_asap7_p_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p, .on_card = true },
+    .{ .name = "bsimcmg_asap7_p_long_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p_long, .on_card = true },
     .{ .name = "diode_plain", .model = "diode", .reference = "c", .units = false, .cards = &diode_plain },
     .{ .name = "diode_stored", .model = "diode", .reference = "c", .units = false, .cards = &diode_stored },
-    .{ .name = "diode_bare", .model = "diode", .reference = "c", .units = false, .cards = &diode_bare, .on_card = .texts },
+    .{ .name = "diode_bare", .model = "diode", .reference = "c", .units = false, .cards = &diode_bare, .on_card = true },
     .{ .name = "diode_zener", .model = "diode", .reference = "c", .units = false, .cards = &diode_zener },
     .{ .name = "diode_power", .model = "diode", .reference = "c", .units = false, .cards = &diode_power },
     .{ .name = "mos1_oxide", .model = "mos1", .reference = "s", .units = false, .cards = &mos1_oxide },
@@ -85,8 +84,8 @@ pub const all = [_]Shape{
     .{ .name = "gummel_poon_pnp_graded", .model = "gummel_poon", .reference = "e", .units = false, .cards = &pnp_graded },
     .{ .name = "gummel_poon_npn_flat", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_flat },
     .{ .name = "gummel_poon_npn_base", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_base },
-    .{ .name = "gummel_poon_npn_bare", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_bare, .on_card = .texts },
-    .{ .name = "gummel_poon_pnp_bare", .model = "gummel_poon", .reference = "e", .units = false, .cards = &pnp_bare, .on_card = .texts },
+    .{ .name = "gummel_poon_npn_bare", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_bare, .on_card = true },
+    .{ .name = "gummel_poon_pnp_bare", .model = "gummel_poon", .reference = "e", .units = false, .cards = &pnp_bare, .on_card = true },
 };
 
 const Parameter = struct { name: []const u8, value: f64 };
@@ -269,52 +268,6 @@ pub fn textOf(b: *Build, shape: Shape) Build.LazyPath {
         }
     }
     return b.addWriteFiles().add(b.fmt("{s}.shape", .{shape.name}), out.items);
-}
-
-/// The shape as Zig: `units`, `reference` and `cards`, each card its
-/// file's `parameters` and the `geometry` the shape adds.
-pub fn cardsModule(b: *Build, shape: Shape) *Build.Module {
-    const written = b.addWriteFiles();
-    var source: std.ArrayList(u8) = .empty;
-    source.print(b.allocator, "//! Generated by build/shapes.zig: shape `{s}`.\n\npub const units = {};\npub const reference = \"{s}\";\npub const cards = .{{\n", .{ shape.name, shape.units, shape.reference }) catch @panic("OOM");
-    for (shape.cards, 0..) |card, index| {
-        const from = if (card.path) |path| given: {
-            const name = b.fmt("card{d}.zon", .{index});
-            _ = written.addCopyFile(b.path(path), name);
-            break :given b.fmt("@import(\"{s}\").parameters", .{name});
-        } else ".{}";
-        source.print(b.allocator, "    .{{ .parameters = {s}, .geometry = .{{ {s} }} }},\n", .{ from, card.parameters }) catch @panic("OOM");
-    }
-    source.appendSlice(b.allocator, "};\n") catch @panic("OOM");
-    return b.createModule(.{ .root_source_file = written.add("shape.zig", source.items) });
-}
-
-/// The shape file of `shape`, whose module is `cards`: one run, on the
-/// build host, of the set-up code of the model's generated `device` on them.
-pub fn file(b: *Build, vera: *Build.Dependency, shape: Shape, cards: *Build.Module, device: Build.LazyPath) Build.LazyPath {
-    const host = b.graph.host;
-    const contract = b.createModule(.{ .root_source_file = vera.path("lib/contract.zig"), .target = host, .optimize = .debug });
-    const abi = b.createModule(.{ .root_source_file = b.path("src/device/vera/abi.zig"), .target = host, .optimize = .debug });
-    const dump = b.addExecutable(.{
-        .name = b.fmt("shape_{s}", .{shape.name}),
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/device/vera/shape.zig"),
-            .target = host,
-            .optimize = .debug,
-            .imports = &.{
-                .{ .name = "contract", .module = contract },
-                .{ .name = "vera_abi", .module = abi },
-                .{ .name = "shape", .module = cards },
-                .{ .name = "generated", .module = b.createModule(.{
-                    .root_source_file = device,
-                    .target = host,
-                    .optimize = .debug,
-                    .imports = &.{.{ .name = "contract", .module = contract }},
-                }) },
-            },
-        }),
-    });
-    return b.addRunArtifact(dump).captureStdOut(.{ .basename = b.fmt("{s}.shape", .{shape.name}) });
 }
 
 // ---- private ----

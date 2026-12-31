@@ -3,7 +3,7 @@
 //
 // An import is a module name, or `alias=module` to import a module under
 // another name. Besides the modules below `build.zig` makes `gompute`,
-// `vera_abi` (the model library's ABI), `production` (the names of the
+// `model_abi` (the model library's ABI), `production` (the names of the
 // models `-Dmodels` chose) and `probe_options`.
 .{
     // The module DAG, leaves first. An entry may import only entries above
@@ -35,9 +35,9 @@
         // What the production models promise the core, a line a model.
         .{ .name = "model_properties", .path = "build/properties.zig", .tested = false },
         // What a device is, and the hand-written models. Above `kernel`, whose root exports their GPU entries.
-        // `vera_abi` and `production` are made by build.zig: the model library's ABI and the
+        // `model_abi` and `production` are made by build.zig: the model library's ABI and the
         // production models' names (build/models.zig, docs/DECISIONS.md ML1).
-        .{ .name = "device", .path = "src/device/model/root.zig", .imports = .{ "core", "exec", "vera_abi", "production", "model_properties" } },
+        .{ .name = "device", .path = "src/device/model/root.zig", .imports = .{ "core", "exec", "model_abi", "production", "model_properties" } },
         .{ .name = "kernel", .path = "src/device/kernel/root.zig", .imports = .{ "core", "exec", "device" } },
         // The device stage of the spine: where the device kernels are driven and their regions open.
         .{ .name = "assembly", .path = "src/device/assembly/root.zig", .imports = .{ "core", "probe", "exec", "events", "integrate", "nonlinear", "device", "kernel" } },
@@ -49,7 +49,7 @@
         // What the periodic analyses share: the shooting flow, harmonic balance, the conversion matrix of PAC and PNOISE.
         .{ .name = "periodic", .path = "src/analysis/periodic/root.zig", .imports = .{ "core", "probe", "exec", "matrix", "sparse_lu", "eigen", "linear", "integrate", "nonlinear", "steady", "device", "assembly", "registry", "operating_point", "small_signal" }, .tested = false },
         // Many consecutive time steps of one transient iterated together, one a worker.
-        .{ .name = "window", .path = "src/analysis/window/root.zig", .imports = .{ "core", "probe", "exec", "events", "matrix", "held", "linear", "integrate", "nonlinear", "device", "assembly", "registry", "vera_abi", "production" } },
+        .{ .name = "window", .path = "src/analysis/window/root.zig", .imports = .{ "core", "probe", "exec", "events", "matrix", "held", "linear", "integrate", "nonlinear", "device", "assembly", "registry", "model_abi", "production" } },
         // The output layer, once ESpice's (docs/OUTPUT.md). One `measure`
         // test checks its digits against C's snprintf, so `measure` links libc.
         .{ .name = "measure", .path = "src/text/output/measure/root.zig", .imports = .{"core"}, .link_libc = true },

@@ -17,7 +17,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Circuit = @import("core").circuit.Circuit;
-const abi = @import("vera_abi");
+const abi = @import("model_abi");
 const batches = @import("batch.zig");
 const models = @import("models.zig");
 

@@ -11,7 +11,7 @@
 //! - `pub fn join(loop: anytype, from: clock.State) void`
 
 const std = @import("std");
-const abi = @import("vera_abi");
+const abi = @import("model_abi");
 const clock = @import("integrate").clock;
 const grid = @import("../grid.zig");
 const grading = @import("../grade.zig");

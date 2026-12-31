@@ -134,7 +134,8 @@ fn memoryOf(arena: Allocator) ![]const u8 {
 
 /// Two inverters that hold each other, thrown over by a gate on either side, one after the other, over 300 ps.
 fn latchOf(arena: Allocator) ![]const u8 {
-    return try std.fmt.allocPrint(arena, "latch\n{s}{s}", .{ cards,
+    return try std.fmt.allocPrint(arena, "latch\n{s}{s}", .{
+        cards,
         \\vdd vdd 0 0.7
         \\vs s 0 pulse(0 0.7 30p 10p 10p 30p 1n)
         \\vr r 0 pulse(0 0.7 160p 10p 10p 30p 1n)
@@ -263,10 +264,10 @@ test "a kernel serves every transistor of the published cards at eight lanes, fr
         .{ "nmos_rvt l=20n nfin=3", ".temp 27", "bsimcmg_asap7_n" },
         .{ "nmos_rvt l=100n nfin=20", ".temp 125", "bsimcmg_asap7_n" },
         .{ "nmos_rvt l=20n nfin=3", ".temp 25", "bsimcmg_asap7_n_nominal" },
-        .{ "nmos_rvt l=24n nfin=1", ".temp -40", "bsimcmg_asap7_n_cold" },
+        .{ "nmos_rvt l=24n nfin=1", ".temp -40", "bsimcmg_asap7_n" },
         .{ "pmos_rvt l=20n nfin=3", ".temp -40", "bsimcmg_asap7_p" },
         .{ "pmos_rvt l=20n nfin=3", ".temp 25", "bsimcmg_asap7_p" },
-        .{ "pmos_rvt l=100n nfin=3", ".temp 125", "bsimcmg_asap7_p_long" },
+        .{ "pmos_rvt l=100n nfin=3", ".temp 125", "bsimcmg_asap7_p" },
         // The kit's fastest n card, one with mismatch, and one with traps, which are zero in the kit and break the pattern.
         .{ "nmos_rvt l=20n nfin=3 u0=0.0303", ".temp 27", "bsimcmg_asap7_n" },
         .{ "pmos_rvt l=20n nfin=3 delvtrand=5m u0mult=0.98 ids0mult=1.02", ".temp 27", "bsimcmg_asap7_p" },
@@ -285,11 +286,7 @@ test "a kernel serves every transistor of the published cards at eight lanes, fr
         var job = try deck.build(gpa, &pool, &notes, &machine, .{});
         defer job.deinit();
         const kernel = @tagName(device.kindOf(job.built.circuit.batches[0]));
-        // Another compiler's kernels of the warm n card and the short p card take the cold and the long one too: they do not count on their zeros.
-        const wanted = if (comptime !@import("fixtures/models/circuits.zig").isText("bsimcmg")) case[2] else for ([_][]const u8{ "_cold", "_long" }) |end| {
-            if (std.mem.cutSuffix(u8, case[2], end)) |wider| break wider;
-        } else case[2];
-        try testing.expectEqualStrings(wanted, kernel);
+        try testing.expectEqualStrings(case[2], kernel);
         if (std.mem.eql(u8, case[2], "bsimcmg")) continue;
         const width = for (@import("bottleneck").machine.host.models) |row| {
             if (std.mem.eql(u8, row.kernel, kernel)) break row.width;

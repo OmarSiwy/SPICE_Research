@@ -5,9 +5,9 @@
 //! gate and the line without loss) and the production models of the build behind one closed tag,
 //! each model's layout record, the batches of a circuit, and the staging
 //! layout with its pull map. A production model is its layout record and
-//! the entries of the model library (`vera_map.zig`, over the ABI of
-//! `vera_abi`): nothing here is compiled per production model. Imports
-//! `core`, `exec` (for the device-safe math), `vera_abi` and `production`
+//! the entries of the model library (`library.zig`, over the ABI of
+//! `model_abi`): nothing here is compiled per production model. Imports
+//! `core`, `exec` (for the device-safe math), `model_abi` and `production`
 //! (the names of the build's production models). Everything a hand-written
 //! model's kernel body reaches from here compiles for a GPU: no allocation,
 //! no thread, no file; a production model runs on the CPU only.
@@ -18,7 +18,7 @@
 //!   `staging` (staging cells and the pull map), `abi` (the model library's ABI)
 //! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `handWrittenOf`,
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `propertiesOf`, `Properties`, `Sites`, `entriesOf`; from the VerA mapping
-//!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
+//!   (`library.zig`): `Parameter`, `CardError`, `checkLayout`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `cardWords`, `begin`, `finish`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `changeCardAll`, `setGmin`, `sameCard`, `ProductionCard`,
 //!   `productionCard`, `productionCardAmong`, `Among`, `joins`, `kindOf`, `sumsCharge`, `chargeOfPath`, `hasHysteresis`, `holdsPosition`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`,
 //!   `insideOf`, `Points`, `inside`, `plane`
@@ -26,7 +26,7 @@
 
 const models = @import("models.zig");
 const batch = @import("batch.zig");
-const vera_map = @import("vera_map.zig");
+const library = @import("library.zig");
 const model_properties = @import("model_properties");
 const omitted_noise = @import("omitted_noise.zig");
 
@@ -38,7 +38,7 @@ pub const physics = @import("physics.zig");
 /// Where evaluation outputs are staged and which of them each slot sums.
 pub const staging = @import("staging.zig");
 /// The ABI of the production model library: its layout record and chunk.
-pub const abi = @import("vera_abi");
+pub const abi = @import("model_abi");
 
 /// One tag per shipped model: what a circuit batch stores.
 pub const Kind = models.Kind;
@@ -71,11 +71,11 @@ pub const omittedNoise = omitted_noise.omittedNoise;
 /// A production model's library entries.
 pub const entriesOf = models.entriesOf;
 /// One named value of a production model's card or instance.
-pub const Parameter = vera_map.Parameter;
+pub const Parameter = library.Parameter;
 /// Why a production model's card or instance value is refused.
-pub const CardError = vera_map.CardError;
+pub const CardError = library.CardError;
 /// Checks a production model's layout record against this core.
-pub const checkLayout = vera_map.check;
+pub const checkLayout = library.check;
 
 /// A batch of a hand-written model being filled, typed by its model.
 pub const Card = batch.Card;

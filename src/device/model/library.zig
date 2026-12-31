@@ -1,7 +1,7 @@
 //! The temporary mapping of the production models onto this core's device
 //! contract, the core's half: the model names of the build (`production`)
 //! in; per model its entries in the model library, declared from the ABI's
-//! one description (`vera_abi`), its layout checked once at start, and the
+//! one description (`model_abi`), its layout checked once at start, and the
 //! calls the device module makes through them out (a card, an instance's
 //! values, the collapse, one chunk of a batch). TEMPORARY: it exists until
 //! VerA's generated devices conform to this core's interface
@@ -55,7 +55,7 @@
 
 const std = @import("std");
 const assert = std.debug.assert;
-const abi = @import("vera_abi");
+const abi = @import("model_abi");
 const production = @import("production");
 const model_properties = @import("model_properties");
 const Properties = model_properties.Properties;
