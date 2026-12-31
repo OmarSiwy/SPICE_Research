@@ -85,7 +85,7 @@ pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io
         if (next.unpriced().count() == 0) try writer.print(", {f}\n", .{said(next.seconds.middle)}) else try writer.writeAll(", no price\n");
         if (next.standing != .runs) try writer.print("  {s}\n", .{next.standing.text()});
     }
-    if (best.queries[0].plan.reasonOf(.evaluate) == .card_by_pin) try writer.writeAll("On a graphics card with evaluate=cuda\n");
+    if (best.queries[0].plan.reasonOf(.evaluate) == .card_by_pin) try writer.print("On a graphics card with evaluate={t}\n", .{if (known.calibration.card) |card| card.backend else .cuda});
 
     try writer.writeAll("\nRests on\n");
     try printBasis(best, known, writer);
@@ -184,7 +184,10 @@ fn reasonOf(answer: *const Answer, best: *const Option) []const u8 {
     for (answer.options) |option| running += @intFromBool(option.standing == .runs);
     if (running == 1) return "the one way it can run here";
     // The second is quicker by less than another thread must earn (`ask.better`).
-    if (answer.options[1].seconds.middle < best.seconds.middle) return "as quick as on more threads, near enough";
+    for (answer.options[1..]) |*next| if (next.standing == .runs) {
+        if (next.seconds.middle < best.seconds.middle) return "as quick as on more threads, near enough";
+        break;
+    };
     return "the quicker of the ways it can run here";
 }
 

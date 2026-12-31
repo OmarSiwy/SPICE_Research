@@ -254,17 +254,17 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                     const seconds = waited(&advice, pick, io, passes.len, groups, deck.searches() or passes[0].draw != null, building);
                     const beside = if (advice.best(true)) |card| card.seconds else null;
                     // No run of a deck is logged, so the middle rests on what other circuits did: the range alone is told of what runs.
-                    const in_use = for (advice.options) |*option| {
-                        if (option.standing == .in_use) break true;
-                    } else false;
+                    const barred: ?advise.Standing = for (advice.options) |*option| {
+                        if (option.onCard() and option.standing != .runs) break option.standing;
+                    } else null;
                     const named = (chosen.evaluate orelse .cpu) != .cpu;
                     if (beside != null and (named or advice.pick().?.onCard())) {
                         if (!named) chosen.evaluate, chosen.otherwise, chosen.worth = .{ calibration.card.?.backend, .{}, advice.pick().?.worth };
                         try writer.print("on the {s}, {f} to {f}; {d} thread{s}: about {f}\n", .{ calibration.card.?.name, said(beside.?.low), said(beside.?.high), pick.threads, plural(pick.threads), said(seconds.middle) });
-                    } else if (!named and (seconds.middle > told_from or in_use)) {
+                    } else if (!named and (seconds.middle > told_from or barred == .in_use)) {
                         try writer.print("between {f} and {f} on {d} thread{s}{s}", .{ said(seconds.low), said(seconds.high), pick.threads, plural(pick.threads), if (known.measuredHere()) "" else "; for a closer time, and for a graphics card to be considered, run 'circuit-core calibrate' once" });
                         if (beside) |card| try writer.print("; the {s}: about {f}", .{ calibration.card.?.name, said(card.middle) });
-                        if (in_use) try writer.print("; another program is using the {s}", .{calibration.card.?.name});
+                        if (barred) |why| try writer.print("; the {s}: {s}", .{ calibration.card.?.name, why.text() });
                         try writer.writeByte('\n');
                     }
                     try writer.flush();

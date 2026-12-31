@@ -286,7 +286,7 @@ test "a kernel serves every transistor of the published cards at eight lanes, fr
         defer job.deinit();
         const kernel = @tagName(device.kindOf(job.built.circuit.batches[0]));
         // Another compiler's kernels of the warm n card and the short p card take the cold and the long one too: they do not count on their zeros.
-        const wanted = if (has_images) case[2] else for ([_][]const u8{ "_cold", "_long" }) |end| {
+        const wanted = if (comptime !@import("fixtures/models/circuits.zig").isText("bsimcmg")) case[2] else for ([_][]const u8{ "_cold", "_long" }) |end| {
             if (std.mem.cutSuffix(u8, case[2], end)) |wider| break wider;
         } else case[2];
         try testing.expectEqualStrings(wanted, kernel);
