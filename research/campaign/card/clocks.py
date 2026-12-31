@@ -104,7 +104,7 @@ def side_by_side(program, folder, names, turns, runs):
                     began = time.perf_counter()
                     done = subprocess.run([program, netlist(folder, name, runs), "out=" + os.path.join(room, "o"), *words], capture_output=True, text=True)
                     took.setdefault(side, []).append(time.perf_counter() - began)
-                    if done.returncode or "did not run" in done.stdout + done.stderr:
+                    if done.returncode or "the processor ran this" in done.stdout + done.stderr:
                         sys.exit(f"{name}, {side}: {(done.stdout + done.stderr)[-300:]}")
                     files = sorted(os.listdir(room), key=lambda file: (len(file), file))
                     assert len(files) == runs, files
