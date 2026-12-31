@@ -48,21 +48,21 @@ START_CALLS = 58
 PR_SET_THP_DISABLE = 41
 # An analysis whose length `scale` moves; the others go through one unit.
 SCALED = {"tran", "dc", "ac", "sp", "noise", "sens_ac", "pss", "pac", "pnoise"}
-# The per-entry and per-lane bodies the audits named: the source function of each, as `loops.py` prints it.
+# The per-entry and per-lane bodies the audits named: the source function of each, as `loops.py` prints it: its file in its module, then its name.
 WIDE = {
-    "tile_replay": "linear.sparse_lu.front.tileRectangle",
-    "supernode_update": "linear.sparse_lu.front.subtract",
-    "lane_replay": "linear.sparse_lu.replay.refactorLanes",
-    "lane_solve": "linear.sparse_lu.replay.solveLanes",
-    "matrix_apply": "linear.apply.multiply",
-    "charge_history": "integrate.companion.history",
-    "step_bounds": "integrate.policy.bounds.group",
-    "Newton_acceptance": "nonlinear.newton.accept.group",
-    "krylov_dot": "linear.gmres.dot",
-    "dense_solve": "linear.dense_lu.solveDense",
-    "dense_eigenvalues": "linear.dense_eigen.qr",
+    "tile_replay": "front.tileRectangle",
+    "supernode_update": "front.subtract",
+    "lane_replay": "replay.refactorLanes",
+    "lane_solve": "replay.solveLanes",
+    "matrix_apply": "apply.multiply",
+    "charge_history": "companion.history",
+    "step_bounds": "policy.bounds.group",
+    "Newton_acceptance": "newton.accept.group",
+    "krylov_dot": "gmres.dot",
+    "dense_solve": "dense_lu.solveDense",
+    "dense_eigenvalues": "dense_eigen.qr",
     "noise_output": "noise.Heard.sum",
-    "spectral_transform": "steady.spectral.transform.stretch",
+    "spectral_transform": "spectral.transform.stretch",
     "shooting_carry": "flow.Flow(charge_flux_mna).carry",
 }
 
