@@ -94,20 +94,33 @@ Five of the six would have been given to the card.
 | `caravel_well24_x10` | 24 | 0.76, takes the card |
 | `logic_5k_rail1_x30` | one supply | 6.81 |
 
-**What came of the rails: the line holds, 7 of 7.** One to four turns; the processor's cores DISTURBED throughout, the card free but where it is said.
+**What came of these seven: the line was missed by one, 1.07 for 1.05.** Seconds, the card free; the processor's cores DISTURBED throughout.
 
-| Circuit | Card, s | Processor, s | Card over processor | Told | Taken by |
-|---|---|---|---|---|---|
-| `pll_well1_x10` | 53.8 | 15.8 | 3.4 | 5.93 | processor |
-| `logic_5k_rail1_x30` | 32.7 | 11.1 | 3.0 | 6.81 | processor |
-| `pll_well8_x10` | 17.5 | 13.3 | 1.32 | 1.21 | processor |
-| `pll_well16_x10` | 12.6 | 11.8 | 1.07 | 0.90 | processor |
-| `caravel_well16_x10` | 18.0 | 18.0 | 1.00 | 0.88 | processor |
-| `pll_well24_x10` | 11.4 | 12.0 | 0.94 | 0.74 | **card** |
-| `caravel_well24_x10` | 17.1 | 18.1 | 0.94 | 0.76 | **card** |
+| Circuit | Longest row | Card | Processor | Card over processor | Told | Taken by |
+|---|---|---|---|---|---|---|
+| `pll_well1_x10` | 2,192 | 53.8 | 15.8 | 3.4 | 5.93 | processor |
+| `logic_5k_rail1_x30` | 1,818 | 32.7 | 11.1, and 6.1 as chosen | 3.0 to 5.4 | 6.81 | processor |
+| `pll_well8_x10` | 314 | 17.5 | 13.3 | 1.32 | 1.21 | processor |
+| `pll_well16_x10` | 191 | 12.6 | 11.8 | 1.07 | 0.90 | processor |
+| `caravel_well16_x10` | 234 | 18.0 | 18.0 | 1.00 | 0.88 | processor |
+| `pll_well24_x10` | 130 | 11.4 | 12.0 | 0.94 | 0.74 | card |
+| `caravel_well24_x10`, four quiet turns | 179 | 17.2 | 16.1 | **1.07** | 0.76 | **card** |
 
-`caravel_well24_x10` is the nearest: in its other turns another program was on the card, and the processor took 16.1 and 16.6 s, against which the card's one clean time is 1.06 and 1.03. The first two processor times stand beside turns of 6.1 and 21.2 s of the same run chosen by the program: the disturbance is that large.
+**The longest row comes on top of the rest of the solve and not beside it.** Against the layout without wells a round takes longer by 5 to 9 us for each entry beyond 32, on all six. So the price is the share of the host's solve as it was, and 8 us for each entry of the longest column beyond 32, the most in a layout that the share was held against (26 and 32). The seven are told 1.13, 0.98, 1.15 and 1.03 in place of 0.90, 0.74, 0.88 and 0.76, and every row up to 32 its old price.
+
+**They were looked at for this, so eight others judge it, named before their runs (20:35),** four within 0.02 of the line:
+
+| Circuit | Told |
+|---|---|
+| `pll_well64_x10` | 0.79, takes the card |
+| `caravel_well80_x10` | 0.78, takes the card |
+| `caravel_well64_x10` | 0.81 |
+| `fin_well64_x4`, the FinFET layout | 0.81 |
+| `pll_well48_x10` | 0.83 |
+| `fin_well4_x4` | 1.98 |
+| `ring_10k_rail6_x10`, a supply in six parts | 2.82 |
+| `logic_2k_rail2_x50`, a supply in two | 3.70 |
 
 - **Who gains keeps the card:** `digital_pll_use` 9.8 s for 11.5, `caravel_clocking_use` 14.3 for 17.3, the FinFET layout 10.9 for 14.7; of the five that are no rails two were run on a free card, `pll_rail32` 9.6 for 11.8 and `caravel_rail16` 14.2 for 15.7. The other three ran only beside another program and went to the processor, as they should then.
-- **The two old rails after cc551c71:** 41.6 s for 5.9 and 58.0 for 5.0, 7.0 and 11.7 times, told 7.00 and 11.95. Its mend of the solve moved neither.
-- **Not mended:** a PLL at coarse steps (`pll_1k`, 10.8 times, told 1.04) has no long row; its window gets 1.7 steps a round for the 4 to 6 of the others.
+- **The two old rails after cc551c71:** 41.6 s for 5.9 and 58.0 for 5.0, 7.0 and 11.7 times, told 7.15 and 12.07. Its mend of the solve moved neither.
+- **Not mended:** a PLL at coarse steps (`pll_1k`, 10.8 times, told 1.04) has no long row; its window gets 1.7 steps a round for the 2.8 to 4.6 of the others.
