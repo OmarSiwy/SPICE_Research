@@ -29,6 +29,7 @@ typedef struct {
     uint8_t unknown_count, terminal_count, row_count, site_count, field_count, generator_count, omitted_count;
     bool limits, limits_by_card, constant;
     uint8_t reference;
+    uint8_t return_row;              /* the unknown that most `ddt` contributions name second, before any merge: a MOS model's inner source; or MODEL_NO_ROW */
     uint64_t floating;
     model_coupling conductive, capacitive;
     uint64_t flows, seeds;

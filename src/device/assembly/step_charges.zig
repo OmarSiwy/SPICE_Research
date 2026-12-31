@@ -109,7 +109,7 @@ pub const StepCharges = struct {
                     next += batch.instance_count;
                 },
                 .nodes, .nodes_but_return => |_, rule| {
-                    const skipped = if (rule == .nodes_but_return) returnNode(batch, record) else null;
+                    const skipped = if (rule == .nodes_but_return) rootOf(batch, record.return_row) else null;
                     for (0..record.unknown_count) |node| {
                         if (rootOf(batch, node) != node or node == skipped) continue;
                         const before = columns.items.len;
@@ -386,45 +386,33 @@ fn rootOf(batch: core.circuit.Batch, unknown: usize) usize {
     return if (batch.merges.len == 0) unknown else batch.merges[unknown];
 }
 
-/// The node the most charge sites return to: a MOS model's source. A kernel whose source stands behind a resistance
-/// writes no return, for the charge there is a site of its own: the source is the one node that the reference reaches.
-fn returnNode(batch: core.circuit.Batch, record: *const device.abi.Layout) usize {
-    var returns: [64]u8 = @splat(0);
-    for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
-        if (stamp.minus) returns[rootOf(batch, stamp.row)] += 1;
-    }
-    const most = std.mem.findMax(u8, returns[0..record.unknown_count]);
-    if (returns[most] > 0 or record.reference == device.abi.no_row) return most;
-    const reached = record.conductive.rows & ~(@as(u64, 1) << @intCast(record.reference));
-    assert(@popCount(reached) == 1);
-    return @ctz(reached);
-}
-
 // ---- tests ----
 
 const testing = std.testing;
 
 test "each model lists ngspice's charges, and a capacitor and a coil theirs" {
-    // Oracle: ngspice's sources, read by hand. `b4trunc.c` without gate or body networks
-    // tests qb, qg and qd: three charges an instance, `qg = qgate`, `qd = qdrn - qbd` and
-    // `qb = qbulk + qbd + qbs` (`b4ld.c`); at `rgatemod` 3 also qgmid, the model's sixth charge,
-    // which without a middle node is the gate's and zero: 2, 2 and 3 staged columns. `captrunc.c` tests
+    // Oracle: ngspice's sources, read by hand. `b4trunc.c` tests every node's charge but the source's (the tests below). `captrunc.c` tests
     // C v of each capacitor, `indtrunc.c` L i of each coil. A coil of 2 uH at 3 A holds
     // 6e-6 Wb; 5 pF from 2 V to 0.5 V hold 7.5e-12 C.
     const gpa = testing.allocator;
-    const record = device.layoutOf(.bsim4va);
-    try testing.expectEqual(@as(u8, 6), record.site_count);
     try testing.expectEqual(Rule.nodes_but_return, ruleOf(.bsim4va));
 
     // `mos1trun.c` tests qgs, qgd and qgb: `mos1.va`'s third to fifth charges, each from the
-    // gate (unknown 1), and so do `mos2trun.c`, 3, 6 and 9 of models that are in the build;
+    // gate (unknown 1), and so do `mos2trun.c`, 3, 6 and 9 of models that are in the build; a library whose sites are the nodes' names the states that hold them;
     // `diotrunc.c` one charge; PSP103 has no built-in, so every node.
     var meyer: u32 = 0;
     for (std.enums.values(device.Kind)) |kind| {
         if (!std.mem.startsWith(u8, @tagName(kind), "mos") or @tagName(kind).len != 4) continue;
         meyer += 1;
         const mos = device.layoutOf(kind);
-        const range = ruleOf(kind).sites;
+        const range = switch (ruleOf(kind)) {
+            .sites => |sites| sites,
+            .states => |kept| {
+                for (kept, 0..) |state, at| try testing.expect(state < mos.state_count and std.mem.findScalar(u8, kept[0..at], state) == null);
+                continue;
+            },
+            .nodes, .nodes_but_return => return error.NotMeyer,
+        };
         try testing.expectEqual(@as(u8, 3), range.count);
         try testing.expectEqual(mos.site_count, range.first + range.count);
         for (range.first..range.first + range.count) |site| {
@@ -466,30 +454,29 @@ test "each model lists ngspice's charges, and a capacitor and a coil theirs" {
     for ([_]f64{ 6e-6, 2e-12, 7.5e-12 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
 }
 
-test "the one node whose charge bounds no step is the source" {
-    // Oracle: `b3trunc.c` and `b4trunc.c`, which test qb, qg and qd. Without resistances the ends are the terminals: drain, gate, source, bulk.
+test "the one node whose charge bounds no step is the source, of a kernel and of the model itself" {
+    // Oracle: `b3trunc.c` and `b4trunc.c`, which test qb, qg and qd. By hand from `bsim3.va` and `bsim4va.va`: drain, gate, source and bulk, then the inner drain and,
+    // the sixth, the inner source, which without a resistance is the source; a kernel that keeps both has them at the same places.
     const gpa = testing.allocator;
+    var seen: u32 = 0;
     for (std.enums.values(device.Kind)) |kind| {
-        if (device.handWrittenOf(kind) != null or device.modelOfKernel(kind) != kind or ruleOf(kind) != .nodes_but_return) continue;
-        const words = try device.prepare(gpa, kind, &.{}, &.{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 1e-6 } });
+        if (device.handWrittenOf(kind) != null or ruleOf(kind) != .nodes_but_return) continue;
+        const words = try device.example(gpa, kind);
         defer gpa.free(words);
-        var circuit = built: {
-            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .batches = 1 });
-            errdefer b.deinit();
-            const batch = try device.productionCard(&b, kind, words, 1);
-            try batch.instance(&b, &.{ b.node("d"), b.node("g"), b.node("s"), b.node("b") }, &.{});
-            break :built try b.finish();
-        };
-        defer circuit.deinit();
+        const model = device.modelOfKernel(kind);
         errdefer std.debug.print("{t}\n", .{kind});
-        // By the kernel's layout where one serves the card.
-        try testing.expectEqual(2, returnNode(circuit.batches[0], device.layoutOf(device.kindOf(circuit.batches[0]))));
+        try testing.expectEqual(5, device.layoutOf(model).return_row);
+        var roots: [device.contract.unknowns_max]u8 = undefined;
+        const inner = device.mergesOf(model, words, roots[0..device.layoutOf(model).unknown_count]).roots[5];
+        if (kind != model) try testing.expectEqual(inner, device.layoutOf(kind).return_row);
+        seen += 1;
     }
+    try testing.expect(seen >= 2);
 }
 
 test "a diode-connected transistor and one whose bulk is its source keep each terminal's charge apart" {
     // Oracle: `b4trunc.c`, which tests qg, qd and qb of an instance wherever its terminals
-    // are wired. The staged charges are typed, not evaluated: qgate 1, qdrn 10, qbulk 100,
+    // are wired. The branches' charges are typed, not evaluated: qgate 1, qdrn 10, qbulk 100,
     // qbs 1000, qbd 10000 and qgmid 100000 for the first instance, ten times as much for the
     // second, of four parallel devices. By `b4ld.c`: qd = qdrn - qbd = -9990 and qb = qbulk +
     // qbs + qbd = 11100 for one; the gate, merged with its middle node, holds qgate + qgmid =
@@ -519,11 +506,24 @@ test "a diode-connected transistor and one whose bulk is its source keep each te
     defer charges.deinit(gpa);
     try testing.expectEqual(@as(usize, 6), charges.past.at[0].len);
 
+    // By the unknown that a branch's charge enters: the inner drain 4, gate 6, its middle 7, bulk 8 and the two ends of the body 9 and 10. A library
+    // stages the branches, each with its return, or one sum a node, where qbd leaves the drain and all the others leave the source.
+    const branches = [11]f64{ 0, 0, 0, 0, 10, 0, 1, 100_000, 100, 1000, 10_000 };
+    var nodes = branches;
+    nodes[4] -= branches[10];
+    nodes[5] = -(branches[4] + branches[6] + branches[7] + branches[8] + branches[9]);
+    const record = device.layoutOf(.bsim4va);
     @memset(stage.cells, std.math.nan(f64));
     for (layout.staged[0].outputs, 0..) |output, index| {
         if (output.plane != .q) continue;
+        var enters: ?u8 = null;
+        var returns = false;
+        for (record.q_stamps[0..record.q_stamp_count]) |stamp| if (stamp.site == output.row) {
+            if (stamp.minus) returns = true else enters = stamp.row;
+        };
         for (0..2) |instance| {
-            stage.cells[layout.cell(.from(0), @intCast(index), @intCast(instance))] = std.math.pow(f64, 10, @floatFromInt(output.row + instance));
+            const typed = if (returns) branches[enters.?] else nodes[enters.?];
+            stage.cells[layout.cell(.from(0), @intCast(index), @intCast(instance))] = if (instance == 0) typed else 10 * typed;
         }
     }
     const x = try gpa.alloc(f64, circuit.unknown_count + 1);
@@ -535,7 +535,7 @@ test "a diode-connected transistor and one whose bulk is its source keep each te
 }
 
 test "a kernel gives the step bound its model's charges, tied terminals and parallel devices included" {
-    // Oracle: the same three transistors through VerA's own evaluation, whose charges the
+    // Oracle: the same three transistors through the model's own evaluation, whose charges the
     // test above holds to `b4trunc.c`: one with its gate tied to its drain, one whose bulk
     // is its source, one of four parallel devices.
     const gpa = testing.allocator;

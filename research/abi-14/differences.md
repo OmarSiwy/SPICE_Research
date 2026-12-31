@@ -1,40 +1,32 @@
 # Models from another compiler beside VerA's: what differs
 
-One line a finding: whose it is, and a deck or a test that shows it. Of 31 December 2026, the eleventh set (56 models, 50 kernels), both compilers at one commit, the set as it came. How it is judged: `judge.py` (whole decks by both, at 1 and 8 threads),
-`six.py` (the models no netlist reaches), the corpus, `driver.zig` (`model-clock`), `refusal.py` (why a kernel refuses a card), the suites with `-Dmodels=all -Dcore-models=<folder>`.
+Of 31 December 2026, the fourteenth set (61 models, 32 with `values/`, 50 kernels), both compilers at one commit, the set as it came. How it is judged: `judge.py` (whole decks by both, at 1 and 8 threads), `six.py` (the models no netlist reaches), the corpus, `driver.zig` (`model-clock`), `refusal.py` and
+`causes.py` (why a kernel refuses a card), the suites with `-Dmodels=all -Dcore-models=<folder>`. Clocks are user cycles by `perf` in turns on one core of a Ryzen 9 3950X, whose other cores had work.
 
-**Answers.** Partials: `card-slopes` on 5,503 cards, none wrong. Of the 261 decks of `judge.py` that have an answer all but two (finding 4) and of the 1,097 of the corpus all but two (findings 1 and 2) have VerA's, within a hundredth of Newton's tolerance, on the same steps, with
-the same bytes at 1 and 8 threads. `device_mesa_oscillator.sp` ends 4.9e-5 V from VerA's; one capacitor 1e-14 off moves VerA's own by 6.8e-5 V. Of 1,462 cards of the nine models with kernels no kernel serves 748 by VerA's and 747 by the texts.
+**Answers.** All suites are green, with the default models and with all. The corpus, 1,097 decks: 0 worse, 0 moved. Beside VerA's own run at 1 and 8 threads, of 1,070 decks of the corpus and the ledger 710 have an answer: 708 are within a hundredth of Newton's tolerance on the same steps; one has its columns in another order
+(`ledger/instants.cir`), and `device_mesa_oscillator.sp` ends 4.9e-5 V away, where one capacitor 1e-14 off moves VerA's own by 6.8e-5 V. Of the 261 decks of `judge.py` all but two (finding 2). BSIM4's fatal cards are refused by name before the first step. The bytes are the same at 1 and 8 threads.
 
-**Whole runs,** one worker, instructions, cycles and time over VerA's, the same steps, iterations and kernels, at most 2.9e-7 V apart:
+**Whole runs** over VerA's, the same steps, iterations and kernels, at most 2.9e-7 V apart:
 
-| Circuit | Instructions | Cycles | Time | Time, eight workers |
-|---|---|---|---|---|
-| c6288, 10,112 PSP103 | 0.895 | 0.833 | 0.814 | 0.836 |
-| logic, 10,000 BSIM4 | 0.987 | 0.962 | 0.964 | 0.981 |
-| memory, 1,000 | 0.968 | 0.926 | 0.927 | 0.846 |
-| logic, 10,444 MOS1 | 0.956 | 0.931 | 0.923 | 1.012 |
-| 4,000 FinFETs | 0.960 | 0.890 | 0.890 | 0.891 |
-| ring of BSIMSOI | 0.983 | 1.019 | 1.021 | |
+| Circuit | Instructions | Cycles | Cycles, eight workers |
+|---|---|---|---|
+| c6288, 10,112 PSP103 | 0.89 | 0.81 | 0.92 |
+| logic, 100, 1,000 and 10,000 BSIM4 | 0.95, 0.98, 0.99 | 0.91, 0.95, 0.97 | , 0.99, 1.03 |
+| memory, 1,000 | 0.96 | 0.93 | 1.00 |
+| logic, 10,444 MOS1 | 0.95 | 0.95 | 1.00 |
+| 4,000 FinFETs | 0.96 | 0.89 | 0.89 |
+| ring of BSIMSOI | 0.98 | 1.00 | |
 
-**The kernels' clock,** width 8, 256 points of a kernel's own card, one core of a Ryzen 9 3950X, `perf stat` in turns, the least over five layouts of the columns: 0.90 in the mean of 50 in cycles, 0.95 in instructions. BSIM-CMG 0.66 to 0.83, PSP103 0.86, BSIM4 0.79 to 1.03, diodes 0.83 to 0.95,
-MOS1 to 3 0.85 to 1.01, `b3soidd` 0.95, bipolar 0.89 to 1.35. Over 1.02: `gummel_poon_npn_plain` 1.35 (1.15 in instructions), `gummel_poon_npn` and `_pnp_graded` 1.10 (1.07), `_npn_graded` 1.03, `bsim4va_bare` 1.03. **Where the columns lie decides up to half of such a time:** 256 doubles apart `mos1_oxide`
-took 2.1 times VerA's, 280 apart 0.95. What stood here before of single kernels and models was not better than 10%, some of it wrong.
+**An evaluation,** `limit` and `linearize`, width 8, 256 points, the least over five layouts of the columns. Kernels: 0.87 in the mean of 50; over 1.02 `gummel_poon_npn_plain` 1.06. BSIM-CMG 0.74 to 0.84, PSP103 0.85 and 0.93, BSIM4 0.74 to 0.96, diodes 0.78 to 0.86, MOS1 to 3 0.82 to 0.98, `b3soidd` 0.87 and 0.95, bipolar 0.88 to 1.06.
+Whole models: 0.77 in the mean of 53; over 1.02 `vbic13_4t` 1.07, `juncap200` 1.05, `r2_cmc` 1.04, `hfet1` 1.02. **The default's 13 are all under 1:** `bsim4va` 0.89, `mos1` 0.85, `vcvs` 0.84, `bsource` 0.79, 0.77 and 0.74, `diode` 0.76, `psp103` 0.68, the others 0.51 to 0.63.
+**Where the columns lie decides up to half of such a time:** 256 doubles apart `mos1_oxide` took 2.1 times VerA's, 280 apart 0.95, and no circuit shows it.
 
-**Whole models,** `limit` and `linearize` over VerA's, the same five layouts, two runs within 0.03: median 0.94, 37 of 53 within 1.02; `hisim2_va` 0.23, `psp103t` 0.62, `mos6` 0.63. Over: `jfet` and `r2_cmc` 1.41, `mesa` 1.38, `vbic13_4t` 1.34, `isource` 1.30, `asmesd` 1.24, `hfet1` 1.17, `bsim3` 1.16,
-`hfet2` and `mextram_t` 1.14, `juncap200` 1.13, `bsim2` 1.09, `bsim4va` 1.08, `capacitor` 1.06, `asmesd_dio` and `gummel_poon` 1.05.
+**The build,** `programs` with an empty cache, a pair: the default models 437 s of a processor, library 18 MB, `circuit-spice` 53 MB, cache 461 MB for VerA's 963 s, 161 MB, 138 MB, 2,074 MB. All models (the eleventh set): 890 s, 51 MB, 74 MB, 677 MB for 2,389 s, 479 MB, 348 MB, 4,918 MB. Nothing of VerA is built then.
 
-**Set-up,** transistors that are all unlike (BSIM4): reading and building 1.27 of the instructions at 10,000 devices and 1.26 at 100,000; to the first step 1.03 and 0.85; peak memory 51 MB for 51 and 229 for 224.
+**Reading 100,000 unlike transistors** (BSIM4, 21,156 different cards) takes 1.26 of the instructions; to the first step 0.85, in 276 MB for 279. A card is finished once and asked of two kernels once each; `collapse` and `prepare` are not called. A third of the reading is `admit`, which works the model's set-up out again before it looks
+at a parameter; `finish` with its checks is under half of VerA's.
 
-**The build,** `programs` with an empty cache, seconds of a processor, library, `circuit-spice`, cache: the default models 494 s, 17 MB, 52 MB, 454 MB for VerA's 1,125 s, 161 MB, 138 MB, 2,074 MB; `-Dmodels=all` 890 s, 51 MB, 74 MB, 677 MB for 2,389 s, 479 MB, 348 MB, 4,918 MB. Nothing of VerA is built then.
-
-## The thirteenth set (31 December)
-
-Its suites are green, `-Dmodels=all` among them, but for the one test of the overlaps in mos6's and mos9's bounding charges, which waits for texts of the changed sources; the corpus has 0 worse and that inverter moved. Values by name are there (`values/`), and finding 1 is gone.
-
-**Cycles,** as above. Whole models with `limit`, 53: 0.81 in the mean; over 1.02 `vbic13_4t` 1.25, `asmesd` 1.21, `hfet1`, `mextram_t` and `juncap200` 1.09, `hfet2` 1.07, `r2_cmc` 1.05. Kernels, 50: 0.89, none over 1.03. Three circuits of 2,000 formulas, whole runs: 0.94, 0.81, 0.89.
-
-**Cards that no kernel serves,** by `causes.py`: 744 of 3,178 of the corpus and the coverage decks, without `stress/sweep_opamp_wl_5000.sp`, whose 3,104 are one card in many widths.
+**Cards that no kernel serves,** by `causes.py`: 744 of 3,178 (the thirteenth set) of the corpus and the coverage decks, without `stress/sweep_opamp_wl_5000.sp`, whose 3,104 are one card in many widths.
 
 | Model | Cards | Decks | Devices | Cause |
 |---|---|---|---|---|
@@ -46,23 +38,21 @@ Its suites are green, `-Dmodels=all` among them, but for the one test of the ove
 | `gummel_poon` | 7 | 3 | 8 | `nk`, a temperature of its own |
 | `psp103` | 6 | 2 | 2,046 | the default card, whose gate overlaps nothing |
 
-**Reading 100,000 unlike transistors** (21,156 different cards) takes 1.32 of the instructions. A card is finished once and asked of two kernels once each; `collapse` and `prepare` are not called. By card: `finish` 5,600 instructions (VerA's 13,200), `admit` 11,300 for a no and 10,500 for a yes (VerA's 2,800 for both): it works the
-model's set-up out again before it looks at a parameter.
+**The fifteenth set** is the fourteenth with one byte more in each record, `return_row`. With it `zig build test` is green with the default models and with all as texts, module tests included; the fourteenth has three red in `step_charges.zig`: a transient of a BSIM4 or BSIM3 that no kernel serves was bounded by the wrong charges (DECISIONS SC2), which
+four transients in 326 could have shown and none did. `unserved.py` draws 120 that do: 34 were off, now none.
 
 ## What differs
 
 | # | Models | What | Whose |
 |---|---|---|---|
-| 1 | all | No `names` and `values`: a deck that asks for `@m1[gm]` is refused (`op/sky130_opvars.sp`). Nine tests | the compiler's: a text of its own a model, asked for |
-| 2 | `mos6`, `mos9`, `bsim4va` | The set was made before these three sources changed: the overlaps in the gate's sums, without which an inverter is off by 5 tolerances (`tran/device_mos6_inverter.sp`), and `$fatal` in place of a variable (`models.zig` "a BSIM4 card is refused ...") | ours: to be made anew |
-| 3 | all | No image for a graphics card in the build. Eleven tests skip | ours, a later part |
-| 4 | `hicumL0`, `mextram_t` with self-heating | A transient stands up to 0.75 and 4.8 of Newton's tolerance from VerA's. The unknown of `I_cth = ddt(cth * V)` is a flow in the texts and held to `abstol`; VerA calls it a potential and holds it to `vntol`. With `vntol=1e-13`, or `reltol=1e-5`, both agree to 1e-5 of the tolerance | VerA's: the text is right |
-| 5 | `r2_cmc` | A card with `p2=-1` is refused as out of range: `[0, 1 - p3)`. VerA does not check a range that hangs on another parameter | VerA's: the text is right |
-| 6 | `diode` | `js` is an alias of `is` (`aliasparam`): in the text both are one parameter, with VerA a second one that wins, and a sensitivity to the other is refused | VerA's |
-| 7 | `bsimcmg` | The kernels of the warm n card and the short p card take the cold and the long one too, with VerA's answers | neither's |
-| 8 | the kernels and models named above | time over VerA's | the compiler's |
+| 1 | all | No image for a graphics card in the build. Twelve tests skip | ours, a part of its own |
+| 2 | `hicumL0`, `mextram_t` with self-heating | A transient stands up to 0.75 and 4.8 of Newton's tolerance from VerA's. The unknown of `I_cth = ddt(cth * V)` is a flow in the texts and held to `abstol`; VerA calls it a potential and holds it to `vntol`. With `vntol=1e-13`, or `reltol=1e-5`, both agree to 1e-5 of the tolerance | VerA's: the text is right |
+| 3 | `r2_cmc` | A card with `p2=-1` is refused as out of range: `[0, 1 - p3)`. VerA does not check a range that hangs on another parameter | VerA's: the text is right |
+| 4 | `diode` | `js` is an alias of `is` (`aliasparam`): in the text both are one parameter, with VerA a second one that wins, and a sensitivity to the other is refused | VerA's |
+| 5 | `psp103_nqs`, `psp104_nqs` | The channel's delay: the texts have ngspice's (DECISIONS ML16), VerA's none | VerA's |
+| 6 | `bsimcmg` | The kernels of the warm n card and the short p card take the cold and the long one too, with VerA's answers | neither's |
 
 ## Mended since the fourth set
 
 `admit` took numbers of the card's set-up for decisions; `limit` ran the whole model; a branch current's zero partial by itself; `bounding_states`; the reference's rows; the slope of a root at 0; the row of BSIM4's gate in `dc_pattern`; the window on the host; the words of `prepare` began at the core's; `kernel.window` was one symbol
-in 17 objects; PSP103's kernels refused `cf` above 0; the bipolar's refused 21 of 59 cards; numbers that are 0 or 1 by chance were folded. A noise source is named by its two nodes now, for the order of the generators is no compiler's promise.
+in 17 objects; PSP103's kernels refused `cf` above 0; the bipolar's refused 21 of 59 cards; numbers that are 0 or 1 by chance were folded. A noise source is named by its two nodes now, for the order of the generators is no compiler's promise. Of the eleventh to the thirteenth: values by name; the overlaps in the bounding charges of `mos6` and `mos9` and BSIM4's `$fatal`, ours; whole models that took up to 1.4 of the time.

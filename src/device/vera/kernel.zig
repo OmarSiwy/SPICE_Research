@@ -77,6 +77,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             record.row_count = K.currents.len;
             record.site_count = K.charges.len;
             record.reference = K.reference;
+            if (record.return_row != abi.no_row) record.return_row = place[record.return_row];
             record.floating = K.floating;
             record.conductive = coupled(.g);
             record.capacitive = coupled(.c);
