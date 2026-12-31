@@ -16,7 +16,8 @@
 //! text (`docs/MODEL_COMPILER.md`), `<name of its .va file>.ll`, is that text,
 //! which Zig's own LLVM compiles, in place of VerA's, and its kernels are
 //! `kernels/<shape>.ll` there, made of that very text: none of VerA's reads its
-//! cards. It names no values of itself and has no kernel for a card.
+//! cards. The values it names of itself are `values/<name of its .va file>.ll`,
+//! or it names none; it has no kernel for a card.
 //! Cites: ESpice main 9578555 `build.zig` (`discoverModels`, the VerA run
 //! per model with its `--allow` flags, `model_variants`, `upstream_models`,
 //! `escape_models`), through docs/PROVENANCE.md; docs/DECISIONS.md M1 to M4,
@@ -232,9 +233,11 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
         .optimize = .fast,
         .imports = &.{ .{ .name = "contract", .module = contract }, .{ .name = "vera_abi", .module = abi } },
     });
-    // What a text does not have, the library's own object says there is none of.
+    // The values a text names of itself are a text of their own; of one without, the library's own object says there are none.
+    const values = b.allocator.alloc(?Build.LazyPath, models.len) catch @panic("OOM");
+    for (models, texts, values) |model, text, *own| own.* = if (text != null) textOf(b, b.pathJoin(&.{ folder.?, "values" }), model.stem()) else null;
     var absent: std.ArrayList(u8) = .empty;
-    for (models, texts) |model, text| if (text != null) absent.print(b.allocator, "comptime {{\n    @import(\"absent\").exportNames(\"{s}\");\n}}\n", .{model.name}) catch @panic("OOM");
+    for (models, texts, values) |model, text, own| if (text != null and own == null) absent.print(b.allocator, "comptime {{\n    @import(\"absent\").exportNames(\"{s}\");\n}}\n", .{model.name}) catch @panic("OOM");
     const objects: Objects = .{ .b = b, .target = target, .library = b.addLibrary(.{
         .name = "vera_models",
         .linkage = .static,
@@ -245,10 +248,11 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
     const devices = b.allocator.alloc(*Build.Module, models.len) catch @panic("OOM");
     var names: std.ArrayList(u8) = .empty;
     names.appendSlice(b.allocator, "pub const names = [_][:0]const u8{") catch @panic("OOM");
-    for (models, generated, devices, texts) |model, file, *device, text| {
+    for (models, generated, devices, texts, values) |model, file, *device, text, named| {
         names.print(b.allocator, " \"{s}\",", .{model.name}) catch @panic("OOM");
         if (text) |own| {
             objects.addText(model, own);
+            if (named) |list| objects.addText(model, list);
             continue;
         }
         device.* = objects.module(file, &.{.{ .name = "contract", .module = contract }});
