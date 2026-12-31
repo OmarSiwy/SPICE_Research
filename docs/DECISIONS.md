@@ -2846,7 +2846,7 @@ many of pending: 6.5 of the 9.4 GB of a grid of a million such sources. `src/dev
 **ML14. Version 14 of the interface, and models taken from a folder of LLVM IR text.** (30 December 2026)
 The owner wants VerA replaced by a compiler that writes our symbols itself (docs/MODEL_COMPILER.md, section 5). The core speaks version 14 and nothing else, and VerA's exports adapt: carrying both versions would have cost a branch at
 each of nine calls and two descriptions of one table; adapting VerA cost one wrapper (`src/device/vera/root.zig`, `silent`), which goes with it. The evaluating entries return a word of flags, `set_simparam` takes the place of `set_gmin` and of the
-`$` names that `set` took, and a card's refusal for its structure has a status of its own. Nothing reads the flags yet, and VerA's entries raise none.
+`$` names that `set` took, and a card's refusal for its structure has a status of its own. What reads the flags is ML15.
 `-Dcore-models=<folder>` takes a model whose `<name of its .va file>.ll` stands there in place of VerA's, compiled by Zig's own LLVM into the same library, once (`build/models.zig`); its kernels are `kernels/<shape>.ll` beside it, or it has none, for
 VerA's kernels read VerA's cards. `src/device/vera/absent.zig` answers for what a text does not have: names of its own values, and a window for a card.
 *Measured:* without the option 1,287 decks (the corpus, the reader's, `research/abi-14/judge.py`'s) have main's bytes. With it a linear model compiles in 0.1 s to 7 to 16 KB; `resistor`, `capacitor`, `kinduc`, `vccs` and
@@ -2856,6 +2856,14 @@ VerA's kernels read VerA's cards. `src/device/vera/absent.zig` answers for what 
 VerA's serve, some whole models take up to twice as long, and there are neither values by name nor windows on a card.
 `Cards.prepare` works out once what a finished card decides of the model's own evaluations, behind the word that says which kernel serves the card, where a kernel's table stands otherwise; VerA's does nothing, for its set-up is in `finish`. A model's record may name the states that bound its step, as a kernel's does (`step_charges.zig`, `ruleOf`), and `vera_map.check` refuses one
 whose charge sites are fewer than `build/properties.zig` counts on.
+
+**ML15. A model that stops a run is named; `$finish` ends nothing.** (31 December 2026)
+A `$fatal` at a voltage leaves outputs that are no numbers, which end a solve by themselves, and the user read that a point does not balance or that a step is too small. Now the message has the device, its model and the time. Nothing in the loop asks for it:
+where a point has failed, `assembly.stopped` evaluates each device once more, alone, and takes the first whose flags say `fatal`. In an operating point that is at the lane whose factor failed on a row without a number, before the ladder moves it: the climb's own end is its last good point, where no model stops.
+In a transient it is the last step that was tried. A device is named by its nodes where no analysis asked for names, for a run without one does not keep them.
+`models/bsim4va.va` stops by `$fatal` where C's `BSIM4checkModel` does, no longer by a variable that a simulator has to know; VerA still gets the variable (`fatal_models` in `build/models.zig`), for it takes three of the 57 checks to hang on a voltage and would then make no kernel.
+`$finish` and `$stop` do nothing, with VerA's models and with texts alike: `r2_cmc` calls `$finish` for a card it does not like, and ends as `NOT COMPLETE` with either.
+*Held* by `tests/stops.zig` (a model of the tests' own that takes 1 V), and what a rung of the devices' `gmin` leaves in a card of a model without a kernel by `tests/late_rungs.zig`, red where `move` does not call `prepare`.
 
 ## Straight-line kernels (round-5 plan, item 1A)
 
