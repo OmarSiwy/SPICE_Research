@@ -1,0 +1,21 @@
+The clock, 30 December 2026: layout_rw whole, eight workers, timed.sh all, one pair a slot, the order turned from slot to slot; base is main c08d824b, now is 33b3861f. All four pairs DISTURBED: void, nothing is claimed from them.
+== slot 1, 19:21:04
+base 124.08 s rows 88ea1532 load 22.42
+now 127.60 s rows 88ea1532 load 17.40
+DISTURBED on 0-15 (others: 1162% of a core): void; work of another project: 888%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 3%
+== slot 2, 19:25:29
+now 89.17 s rows 88ea1532 load 9.87
+base 105.60 s rows 88ea1532 load 10.60
+DISTURBED on 0-15 (others: 425% of a core): void; work of another project: 368%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 1%
+== slot 3, 19:28:55
+base 113.69 s rows 88ea1532 load 20.40
+now 100.43 s rows 88ea1532 load 12.19
+DISTURBED on 0-15 (others: 760% of a core): void; work of another project: 634%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 4%
+== slot 4, 19:32:32
+now 122.38 s rows 88ea1532 load 18.30
+base 112.28 s rows 88ea1532 load 16.07
+DISTURBED on 0-15 (others: 1045% of a core): void; work of another project: 750%; .claude-unwrapp in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 2%; zsh in /home/omare/Documents/Projects/Ongoing/SPICE_Research: 0%
+
+How much L3 eight workers have: main c08d824b, layout_rw whole, by function, one run each, beside other work
+cores 8-15: evaluation, assembly, steps 707.1 GB, the rest 770.2 load 15.10 to 15.44
+cores 0-15: evaluation, assembly, steps 674.3 GB, the rest 592.7 load 15.44 to 12.95

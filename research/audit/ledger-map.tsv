@@ -3194,91 +3194,6 @@ typed.step	0.0073	No test of a refused lane
 typed.step	0.0062	A step's past summed once
 typed.step	0.0057	Fewer workers for little work
 typed.step	0.0056	Charges as sums of whole columns
-logic_10k.tran	0.1400	Values laid out once a solve
-logic_10k.tran	0.1400	Flags in place of pool barriers
-logic_10k.tran	0.1400	Solve resumed behind new factor
-logic_10k.tran	0.1225	Indexed loads instead of gathers
-logic_10k.tran	0.1225	Row indices of two bytes
-logic_10k.tran	0.1183	Matrix and residual in one run, cut by work
-logic_10k.tran	0.1136	Sweeps by levels in slices
-logic_10k.tran	0.1133	Empty rows skipped in place
-logic_10k.tran	0.1049	Eight slots of one shape summed side by side
-logic_10k.tran	0.0940	Product with the step plane inside the row sums
-logic_10k.tran	0.0938	Running sums held in a local
-logic_10k.tran	0.0889	The awake collected and dealt in packs
-logic_10k.tran	0.0727	Neighbouring cells named by one word
-logic_10k.tran	0.0674	Lane batches in vectors
-logic_10k.tran	0.0667	One lane's own way in replay and closing
-logic_10k.tran	0.0667	One run over blocks of every card
-logic_10k.tran	0.0648	Matrix product by slices of sixteen
-logic_10k.tran	0.0640	A sleeper closed once a step
-logic_10k.tran	0.0606	A sleeper's rows off one line
-logic_10k.tran	0.0559	Sign turned by its bit
-logic_10k.tran	0.0497	Lane family with scalars at width one
-logic_10k.tran	0.0489	Transistor's block before the slots
-logic_10k.tran	0.0445	Replay compiled apart with and without blocks
-logic_10k.tran	0.0444	A pack of neighbours that are all awake carried whole
-logic_10k.tran	0.0437	What an evaluation teaches worked out in columns at fixed places
-logic_10k.tran	0.0398	Tiles on up to four workers
-logic_10k.tran	0.0390	Curvature table turned four by eight
-logic_10k.tran	0.0390	Curvature in f32, an element's own together
-logic_10k.tran	0.0372	Pivots kept as reciprocals
-logic_10k.tran	0.0370	Tiles alone without flags
-logic_10k.tran	0.0369	Tiles of several target columns
-logic_10k.tran	0.0352	One worker touches no flag
-logic_10k.tran	0.0350	Sleepers' points set by eights
-logic_10k.tran	0.0350	A block that is all awake not carried along its old lines
-logic_10k.tran	0.0340	Tables only listed for short sessions
-logic_10k.tran	0.0338	Run values staged by chunks
-logic_10k.tran	0.0335	Full tiles skip the mask
-logic_10k.tran	0.0335	Waits by stages of a run
-logic_10k.tran	0.0329	Passive matrix filled by the pool
-logic_10k.tran	0.0288	Bound without divisions
-logic_10k.tran	0.0280	Replay on a budget
-logic_10k.tran	0.0266	Pool of one runs in place
-logic_10k.tran	0.0266	Caller takes the block of a helper that is late
-logic_10k.tran	0.0246	Absent outputs read a column of zeros
-logic_10k.tran	0.0242	Rows taken 1,024 at a time
-logic_10k.tran	0.0228	Blocks stand while the step's weight stands
-logic_10k.tran	0.0222	Solve rows in vectors of sixteen
-logic_10k.tran	0.0215	Three weights a sleeper's test
-logic_10k.tran	0.0194	Long sums walked two at once
-logic_10k.tran	0.0191	Earlier products two at a time
-logic_10k.tran	0.0189	Columns wait at next row
-logic_10k.tran	0.0189	Thinned factor of the held matrix
-logic_10k.tran	0.0179	Terminals gathered by fours
-logic_10k.tran	0.0171	Inner nodes read as one stretch
-logic_10k.tran	0.0160	Stamps in place of cleared marks
-logic_10k.tran	0.0155	Scratch tables cut from one allocation
-logic_10k.tran	0.0146	Masked product, plain store
-logic_10k.tran	0.0129	Table lists grown where they stay
-logic_10k.tran	0.0126	Vectors in elimination order
-logic_10k.tran	0.0113	Lone lane's test in vectors
-logic_10k.tran	0.0113	16,384 unknowns before a second worker
-logic_10k.tran	0.0110	Sort key packed into one number
-logic_10k.tran	0.0108	One pass of sums a direction
-logic_10k.tran	0.0107	Fill-reducing order by minimum degree
-logic_10k.tran	0.0100	Lists gathered and pruned without a branch
-logic_10k.tran	0.0100	Two value planes
-logic_10k.tran	0.0098	Cost read off the ordering's fronts
-logic_10k.tran	0.0098	Mirrored entry found by walking along
-logic_10k.tran	0.0098	Matrix of branches without device state
-logic_10k.tran	0.0092	One lane gathered by a plain loop
-logic_10k.tran	0.0092	One pool run a gather
-logic_10k.tran	0.0092	Ground as one more entry held at zero
-logic_10k.tran	0.0091	Growing lists in one pool
-logic_10k.tran	0.0091	Merged columns, elements and bounded degrees
-logic_10k.tran	0.0091	Dense rows kept out of the graph
-logic_10k.tran	0.0089	Nodes above parts by thinned inverse
-logic_10k.tran	0.0086	Passes over entries in vectors
-logic_10k.tran	0.0082	Four transistors closed side by side
-logic_10k.tran	0.0078	Reach searched on pruned columns
-logic_10k.tran	0.0072	Update reach read twice only
-logic_10k.tran	0.0069	One division for three quotients
-logic_10k.tran	0.0069	Held solve in single precision
-logic_10k.tran	0.0062	One lane's companion cut among the workers
-logic_10k.tran	0.0059	Column rows by byte flags
-logic_10k.tran	0.0059	A coil taken for a wire
 logic_10k_awake.tran	0.2060	The awake collected and dealt in packs
 logic_10k_awake.tran	0.1182	Replay compiled apart with and without blocks
 logic_10k_awake.tran	0.1174	What an evaluation teaches worked out in columns at fixed places
@@ -3378,67 +3293,6 @@ sram_10k.tran	0.0066	Passes over entries in vectors
 sram_10k.tran	0.0064	Charges moved without an evaluation
 sram_10k.tran	0.0057	Earlier products two at a time
 sram_10k.tran	0.0056	Two value planes
-tran_chain_10k.tran	0.3085	Matrix and residual in one run, cut by work
-tran_chain_10k.tran	0.1790	Eight slots of one shape summed side by side
-tran_chain_10k.tran	0.1724	Running sums held in a local
-tran_chain_10k.tran	0.1724	Product with the step plane inside the row sums
-tran_chain_10k.tran	0.1613	One circuit's slices by value
-tran_chain_10k.tran	0.1554	One lane's own way in replay and closing
-tran_chain_10k.tran	0.1554	One run over blocks of every card
-tran_chain_10k.tran	0.1483	Lane batches in vectors
-tran_chain_10k.tran	0.1444	Alike rows eliminated side by side
-tran_chain_10k.tran	0.1406	A sleeper closed once a step
-tran_chain_10k.tran	0.1316	Sign turned by its bit
-tran_chain_10k.tran	0.1298	Lane family with scalars at width one
-tran_chain_10k.tran	0.1285	Tables only listed for short sessions
-tran_chain_10k.tran	0.1251	Pivot's inverse stored
-tran_chain_10k.tran	0.1196	Long sums walked two at once
-tran_chain_10k.tran	0.0918	Bound without divisions
-tran_chain_10k.tran	0.0917	Neighbouring cells named by one word
-tran_chain_10k.tran	0.0664	Sleepers' points set by eights
-tran_chain_10k.tran	0.0664	A block that is all awake not carried along its old lines
-tran_chain_10k.tran	0.0654	Terminals gathered by fours
-tran_chain_10k.tran	0.0640	Pool of one runs in place
-tran_chain_10k.tran	0.0640	Caller takes the block of a helper that is late
-tran_chain_10k.tran	0.0625	Absent outputs read a column of zeros
-tran_chain_10k.tran	0.0539	Replay on a budget
-tran_chain_10k.tran	0.0526	One worker touches no flag
-tran_chain_10k.tran	0.0526	Flags in place of pool barriers
-tran_chain_10k.tran	0.0496	Inner nodes read as one stretch
-tran_chain_10k.tran	0.0279	One lane gathered by a plain loop
-tran_chain_10k.tran	0.0279	One pool run a gather
-tran_chain_10k.tran	0.0279	Ground as one more entry held at zero
-tran_chain_10k.tran	0.0277	Lone lane's test in vectors
-tran_chain_10k.tran	0.0276	16,384 unknowns before a second worker
-tran_chain_10k.tran	0.0257	Step solved where it lies
-tran_chain_10k.tran	0.0232	Three weights a sleeper's test
-tran_chain_10k.tran	0.0218	Passes over entries in vectors
-tran_chain_10k.tran	0.0207	Four transistors closed side by side
-tran_chain_10k.tran	0.0181	Charges moved without an evaluation
-tran_chain_10k.tran	0.0175	Two value planes
-tran_chain_10k.tran	0.0139	Fixed nodes out of the matrix
-tran_chain_10k.tran	0.0139	Held columns only for moving sources
-tran_chain_10k.tran	0.0120	A step's past summed once
-tran_chain_10k.tran	0.0101	Unknowns' rates only where watched
-tran_chain_10k.tran	0.0101	First iterate on a line
-tran_chain_10k.tran	0.0082	The awake collected and dealt in packs
-tran_chain_10k.tran	0.0074	One lane's companion cut among the workers
-tran_chain_10k.tran	0.0073	Stamps in place of cleared marks
-tran_chain_10k.tran	0.0072	Scratch tables cut from one allocation
-tran_chain_10k.tran	0.0072	Lists gathered and pruned without a branch
-tran_chain_10k.tran	0.0072	Fill-reducing order by minimum degree
-tran_chain_10k.tran	0.0069	Table lists grown where they stay
-tran_chain_10k.tran	0.0067	Factor kept while step holds
-tran_chain_10k.tran	0.0067	One solve a linear step
-tran_chain_10k.tran	0.0067	No confirming solve behind held factor
-tran_chain_10k.tran	0.0060	Sort key packed into one number
-tran_chain_10k.tran	0.0060	No test of a refused lane
-tran_chain_10k.tran	0.0058	Terms counted, then written
-tran_chain_10k.tran	0.0057	Negated residual only where a split solve reads it
-tran_chain_10k.tran	0.0055	Growing lists in one pool
-tran_chain_10k.tran	0.0055	Pattern dealt, not sorted
-tran_chain_10k.tran	0.0053	Host kernel run in SIMD lanes
-tran_chain_10k.tran	0.0051	Replay compiled apart with and without blocks
 typed.logic_10k_awake.tran	0.1821	The awake collected and dealt in packs
 typed.logic_10k_awake.tran	0.1260	Replay compiled apart with and without blocks
 typed.logic_10k_awake.tran	0.1236	What an evaluation teaches worked out in columns at fixed places
@@ -4025,3 +3879,153 @@ typed.finfet.unlike	0.0058	Lone lane's test in vectors
 typed.finfet.unlike	0.0057	16,384 unknowns before a second worker
 typed.finfet.unlike	0.0057	A pass reads a copy of its context
 typed.finfet.unlike	0.0052	Two value planes
+logic_10k.tran	0.1425	Linear values in reading order
+logic_10k.tran	0.1336	Matrix and residual in one run, cut by work
+logic_10k.tran	0.1300	Indexed loads instead of gathers
+logic_10k.tran	0.1300	Row indices of two bytes
+logic_10k.tran	0.1249	Sweeps by levels in slices
+logic_10k.tran	0.1247	Empty rows skipped in place
+logic_10k.tran	0.1238	Solve resumed behind new factor
+logic_10k.tran	0.1236	Values laid out once a solve
+logic_10k.tran	0.1236	Flags in place of pool barriers
+logic_10k.tran	0.1236	Rows shared behind a solve's own factor
+logic_10k.tran	0.1182	Eight slots of one shape summed side by side
+logic_10k.tran	0.1065	Product with the step plane inside the row sums
+logic_10k.tran	0.1064	Running sums held in a local
+logic_10k.tran	0.0913	The awake collected and dealt in packs
+logic_10k.tran	0.0759	A sleeper's rows off one line
+logic_10k.tran	0.0725	Lane batches in vectors
+logic_10k.tran	0.0707	One lane's own way in replay and closing
+logic_10k.tran	0.0707	One run over blocks of every card
+logic_10k.tran	0.0693	A sleeper closed once a step
+logic_10k.tran	0.0682	Neighbouring cells named by one word
+logic_10k.tran	0.0681	Matrix product by slices of sixteen
+logic_10k.tran	0.0669	Sign turned by its bit
+logic_10k.tran	0.0625	No copies of the unknowns for a sleeper
+logic_10k.tran	0.0560	Transistor's block before the slots
+logic_10k.tran	0.0498	Replay compiled apart with and without blocks
+logic_10k.tran	0.0455	What an evaluation teaches worked out in columns at fixed places
+logic_10k.tran	0.0419	Curvature in f32, an element's own together
+logic_10k.tran	0.0414	A pack of neighbours that are all awake carried whole
+logic_10k.tran	0.0398	Absent outputs read a column of zeros
+logic_10k.tran	0.0382	Lane family with scalars at width one
+logic_10k.tran	0.0368	Tables only listed for short sessions
+logic_10k.tran	0.0367	Bound without divisions
+logic_10k.tran	0.0360	Passive matrix filled by the pool
+logic_10k.tran	0.0344	Blocks stand while the step's weight stands
+logic_10k.tran	0.0340	Curvature table turned four by eight
+logic_10k.tran	0.0340	No budget for a row at ground
+logic_10k.tran	0.0339	Sleepers' points set by eights
+logic_10k.tran	0.0339	A block that is all awake not carried along its old lines
+logic_10k.tran	0.0329	Replay on a budget
+logic_10k.tran	0.0299	Tiles on up to four workers
+logic_10k.tran	0.0276	Tiles alone without flags
+logic_10k.tran	0.0276	Tiles of several target columns
+logic_10k.tran	0.0261	Rows taken 1,024 at a time
+logic_10k.tran	0.0255	Pivots kept as reciprocals
+logic_10k.tran	0.0245	Solve rows in vectors of sixteen
+logic_10k.tran	0.0234	Run values staged by chunks
+logic_10k.tran	0.0234	Full tiles skip the mask
+logic_10k.tran	0.0234	Waits by stages of a run
+logic_10k.tran	0.0214	Three weights a sleeper's test
+logic_10k.tran	0.0213	Long sums walked two at once
+logic_10k.tran	0.0194	Columns wait at next row
+logic_10k.tran	0.0194	Thinned factor of the held matrix
+logic_10k.tran	0.0191	Earlier products two at a time
+logic_10k.tran	0.0176	Pool of one runs in place
+logic_10k.tran	0.0176	Caller takes the block of a helper that is late
+logic_10k.tran	0.0160	Vectors in elimination order
+logic_10k.tran	0.0140	One worker touches no flag
+logic_10k.tran	0.0135	Two value planes
+logic_10k.tran	0.0134	Stamps in place of cleared marks
+logic_10k.tran	0.0130	Table lists grown where they stay
+logic_10k.tran	0.0130	Scratch tables cut from one allocation
+logic_10k.tran	0.0122	Terminals gathered by fours
+logic_10k.tran	0.0121	Inner nodes read as one stretch
+logic_10k.tran	0.0116	Sort key packed into one number
+logic_10k.tran	0.0114	One pass of sums a direction
+logic_10k.tran	0.0102	Mirrored entry found by walking along
+logic_10k.tran	0.0102	Matrix of branches without device state
+logic_10k.tran	0.0101	Nodes above parts by thinned inverse
+logic_10k.tran	0.0096	Masked product, plain store
+logic_10k.tran	0.0086	Four transistors closed side by side
+logic_10k.tran	0.0086	Fill-reducing order by minimum degree
+logic_10k.tran	0.0085	Lists gathered and pruned without a branch
+logic_10k.tran	0.0085	One lane's companion cut among the workers
+logic_10k.tran	0.0081	One division for three quotients
+logic_10k.tran	0.0081	Residual and pivots multiplied in lanes
+logic_10k.tran	0.0081	Held solve in single precision
+logic_10k.tran	0.0077	Cost read off the ordering's fronts
+logic_10k.tran	0.0076	Reach searched on pruned columns
+logic_10k.tran	0.0071	Growing lists in one pool
+logic_10k.tran	0.0071	Merged columns, elements and bounded degrees
+logic_10k.tran	0.0071	Dense rows kept out of the graph
+logic_10k.tran	0.0067	Lone lane's test in vectors
+logic_10k.tran	0.0065	16,384 unknowns before a second worker
+logic_10k.tran	0.0065	A pass reads a copy of its context
+logic_10k.tran	0.0057	Update reach read twice only
+logic_10k.tran	0.0056	Column rows by byte flags
+logic_10k.tran	0.0051	Fixed nodes out of the matrix
+logic_10k.tran	0.0050	Terms counted, then written
+logic_10k.tran	0.0050	Columns sorted by two dealing passes
+tran_chain_10k.tran	0.3247	Linear values in reading order
+tran_chain_10k.tran	0.3159	Matrix and residual in one run, cut by work
+tran_chain_10k.tran	0.1879	Eight slots of one shape summed side by side
+tran_chain_10k.tran	0.1795	Product with the step plane inside the row sums
+tran_chain_10k.tran	0.1794	Running sums held in a local
+tran_chain_10k.tran	0.1674	One circuit's slices by value
+tran_chain_10k.tran	0.1641	Lane batches in vectors
+tran_chain_10k.tran	0.1479	Alike rows eliminated side by side
+tran_chain_10k.tran	0.1312	Sign turned by its bit
+tran_chain_10k.tran	0.1305	Tables only listed for short sessions
+tran_chain_10k.tran	0.1291	Pivot's inverse stored
+tran_chain_10k.tran	0.1193	Long sums walked two at once
+tran_chain_10k.tran	0.1126	Bound without divisions
+tran_chain_10k.tran	0.1046	One lane's own way in replay and closing
+tran_chain_10k.tran	0.1046	One run over blocks of every card
+tran_chain_10k.tran	0.0967	Absent outputs read a column of zeros
+tran_chain_10k.tran	0.0872	A sleeper closed once a step
+tran_chain_10k.tran	0.0804	Neighbouring cells named by one word
+tran_chain_10k.tran	0.0782	Lane family with scalars at width one
+tran_chain_10k.tran	0.0614	Terminals gathered by fours
+tran_chain_10k.tran	0.0571	Replay on a budget
+tran_chain_10k.tran	0.0548	No copies of the unknowns for a sleeper
+tran_chain_10k.tran	0.0517	Flags in place of pool barriers
+tran_chain_10k.tran	0.0516	One worker touches no flag
+tran_chain_10k.tran	0.0484	Inner nodes read as one stretch
+tran_chain_10k.tran	0.0287	Three weights a sleeper's test
+tran_chain_10k.tran	0.0277	Step solved where it lies
+tran_chain_10k.tran	0.0266	Four transistors closed side by side
+tran_chain_10k.tran	0.0264	Pool of one runs in place
+tran_chain_10k.tran	0.0264	Caller takes the block of a helper that is late
+tran_chain_10k.tran	0.0208	Charges moved without an evaluation
+tran_chain_10k.tran	0.0191	Two value planes
+tran_chain_10k.tran	0.0155	Lone lane's test in vectors
+tran_chain_10k.tran	0.0155	16,384 unknowns before a second worker
+tran_chain_10k.tran	0.0155	A pass reads a copy of its context
+tran_chain_10k.tran	0.0131	Fixed nodes out of the matrix
+tran_chain_10k.tran	0.0126	Held columns only for moving sources
+tran_chain_10k.tran	0.0112	Sleepers' points set by eights
+tran_chain_10k.tran	0.0112	A block that is all awake not carried along its old lines
+tran_chain_10k.tran	0.0107	Unknowns' rates only where watched
+tran_chain_10k.tran	0.0107	First iterate on a line
+tran_chain_10k.tran	0.0103	Passes over entries in vectors
+tran_chain_10k.tran	0.0096	The awake collected and dealt in packs
+tran_chain_10k.tran	0.0089	Table lists grown where they stay
+tran_chain_10k.tran	0.0085	New device state evaluated once
+tran_chain_10k.tran	0.0084	Sort key packed into one number
+tran_chain_10k.tran	0.0084	Charges pulled once under replay
+tran_chain_10k.tran	0.0084	Negated residual only where a split solve reads it
+tran_chain_10k.tran	0.0084	One lane's companion cut among the workers
+tran_chain_10k.tran	0.0079	Scratch tables cut from one allocation
+tran_chain_10k.tran	0.0075	Rate of the devices' charges in one pass
+tran_chain_10k.tran	0.0075	Pattern dealt, not sorted
+tran_chain_10k.tran	0.0075	A step's past summed once
+tran_chain_10k.tran	0.0074	Fill-reducing order by minimum degree
+tran_chain_10k.tran	0.0068	Stamps in place of cleared marks
+tran_chain_10k.tran	0.0061	A coil taken for a wire
+tran_chain_10k.tran	0.0059	Terms counted, then written
+tran_chain_10k.tran	0.0057	Lists gathered and pruned without a branch
+tran_chain_10k.tran	0.0056	No test of a refused lane
+tran_chain_10k.tran	0.0051	Replay compiled apart with and without blocks
+tran_chain_10k.tran	0.0051	Growing lists in one pool

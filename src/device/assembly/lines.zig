@@ -15,7 +15,7 @@
 //! - `pub const Lines = struct`: one lane batch's.
 //!     - `pub fn init(arena: Allocator, circuit: *const Circuit, layout: root.Layout, stage: *root.Stage, pattern: core.pattern.Pattern, accuracy: core.Accuracy) Allocator.Error!Lines`
 //!     - `pub fn start(lines: *Lines, arena: Allocator, x: []const f64, given: []const bool) Allocator.Error!void`
-//!     - `pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64, jacobian_step: []f64) void`
+//!     - `pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64, jacobian_step: []f64) bool`
 //!     - `pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void`
 //! - `pub fn setMoving(circuit: *const Circuit, layout: root.Layout, stage: *root.Stage) void`
 //! - `pub fn longestStep(circuit: *const Circuit, row: anytype) struct { f64, ?[2]u32 }`
@@ -116,14 +116,18 @@ pub const Lines = struct {
         }
     }
 
-    /// Writes the constant part of each end's equation into `offset`: what `base` has, less its `E` at `times[lane]`; and with loss its `Z` into `jacobian_step`.
-    pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64, jacobian_step: []f64) void {
+    /// Writes the constant part of each end's equation into `offset`: what `base` has, less its `E` at `times[lane]`; and with loss its `Z` into `jacobian_step`: returns whether there was one.
+    pub fn arrive(lines: *const Lines, times: []const f64, base: []const f64, offset: []f64, jacobian_step: []f64) bool {
+        var sloped = false;
         for (0..lines.times.len) |lane| for (lines.all, 0..) |line, index| for (0..2) |end| {
             const impedance, const volts = lines.over(line, index, end, lane, times[lane], null);
             const row = laneIndex(line.unknowns[4 + end], lane, lines.lane_count);
             offset[row] = base[row] - volts;
-            if (line.terms.len > 0) jacobian_step[laneIndex(line.diagonals[end], lane, lines.lane_count)] = -line.card.ohms * impedance;
+            if (line.terms.len == 0) continue;
+            sloped = true;
+            jacobian_step[laneIndex(line.diagonals[end], lane, lines.lane_count)] = -line.card.ohms * impedance;
         };
+        return sloped;
     }
 
     /// Keeps the point `x` of every lane that `clock` has just accepted, and bounds its next step by what arrives.

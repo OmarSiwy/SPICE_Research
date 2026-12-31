@@ -521,7 +521,7 @@ fn Batch(comptime T: type) type {
             const sources = context.circuit.voltage_sources;
             waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, times, self.held, self.held_volts, self.volts);
             T.stampSources(context.system, &self.planes, self.base, self.volts);
-            self.lines.arrive(times, self.base, self.planes.offset, self.jacobian_step);
+            if (self.lines.arrive(times, self.base, self.planes.offset, self.jacobian_step)) self.planes.laid_stands = false;
         }
 
         /// Newton on every running lane of the attempt, each limited to

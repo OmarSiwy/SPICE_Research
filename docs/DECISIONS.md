@@ -6604,6 +6604,13 @@ is tolerance already. Any width, worker and lane count give the same bytes (`tes
 *Tried and dropped* (BENCH 37): a transistor's 20 numbers side by side instead of
 in columns, and forming a whole range where a quarter of it woke.
 
+**GA5. Under replay the linear elements' values lie in the order the tables read them.** (30 December 2026; `tran-bytes`.)
+A slot of the matrix starts from what the linear elements give it at the step's length. Of 1.11 M slots of `layout_rw` 412 thousand have such a share; the others read a zero, each by a list of where; 355 thousand have no device, and were copied into the matrix at every Newton system; and the rows' products read the 412 thousand again, each by its name.
+`Laying.laid` puts these values side by side, eight for each group, in the order of the groups (`Table.laid`, `Planes.laid`); a group without any reads none; and slots without a device are written with them. Both happen when `jacobian_step` changes or another assembly has written the matrix (`Planes.laid_stands`), about once in three systems.
+Only for the tables of a stage that replays (GA4): they alone are pulled several times at one length. The groups keep their order: sorted by who has a share, neighbours that one word names came apart, and circuits that repeat took 1.012 of the instructions. The pull is compiled apart for them.
+*Bits:* the same. A sum of terms begins at a positive zero and is never a negative one, so leaving out a zero before it changes nothing (GA1). *O-BA:* no device's number is in what is kept; every transistor's own entries are read at every system.
+*Gives,* on `layout_rw` with eight workers: 48 GB fewer from memory, of the 625 that RB13 left, with it 3 to 3.6 s of a run of some 90 by arithmetic and not yet by a quiet clock; one worker's instructions 0.973 of before both there, 0.95 to 1.0004 on ten others and at most 1.003 on circuits of a few nodes.
+
 ## The held factor (candidate A's linear part)
 
 **HF1. One factor steers many solves; the assembled matrix is what is solved.**
@@ -7121,6 +7128,12 @@ The core's own count of undecided cells (C15), which knows nothing of replay, pa
 **RB12. A BSIM4 transistor's row at ground has no budget.** (30 December 2026; the owner's word, "I agree with you", on a part that had missed two of its lines by little.)
 Replay gives a row the share of ngspice's tolerance at its node, and at 0 V that is `vntol` alone; no current moves ground, so the budget protected nothing and asked for half of an amplifier's evaluations. The weight of a row whose terminal the circuit ties to ground is zero, by the wiring and not by its volts.
 *Gives:* 0.930 of the instructions on 44 unseen circuits of nine kinds, none over 1.000; 0.824 on amplifiers, 0.80 asked. *Error:* the total within 1.012 of today's in pairs; the added at most 0.20 of its limit where it was small, and 0.12 of the limit more on current mirrors, 0.10 asked, which is 0.69 uV. *Not for FinFETs:* a chain of them with its wires takes 0.40 to 0.58 of the limit (`Shape.sparesGround`).
+
+**RB13. A sleeping transistor has no copy of the unknowns.** (30 December 2026; `tran-bytes`.)
+Replay kept the iterate of every transistor's terminals in columns, and once more as the point its limiter would start from: 64 bytes a transistor and Newton system, 80 more a step, all of them copies of `x`. Now a block of 256 gathers into columns of the worker's own; the last iterate stands once, as a plane of the unknowns (`Kept.last`);
+and `Stage.limited` holds a transistor's point only where a limiter moved it from that iterate, a bit each (`Kept.moved`), hardly ever after a step's first iterations. `kernel.moved.mark` says so on the way, for it compares the two anyway.
+*Gives,* on `layout_rw` with eight workers: 39 GB fewer from memory of the 664 that evaluation, assembly and step control bring; one worker's instructions 0.95 to 1.002 on eleven circuits. The same bytes. *Lost:* the safety build's walk over all points no longer looks at transistors that replay (`limitedLanes`); `tests/replay.zig` holds their points to a stage that evaluates all.
+*Tried and dropped:* the awake evaluated in the block that tested them (`tran-at-once`).
 
 **KR21. A search ends later by itself: `itropt=400 relin=1e-4 relout=1e-4`.** (30 December 2026; the owner's yes.) HSPICE's 20, 1e-3 and 1e-3 stopped searches of many sizes on the way: a mean score of 0.263, 0.109 and 1.594 at 5, 12 and 22 sizes becomes 0.263, 0.077 and 0.418 for 1.06, 1.85 and 3.5 times the runs (`research/parallel/README.md`, 9). A deck that types them gets what it types.
 
