@@ -556,7 +556,7 @@ const Task = struct {
         // The first of the model stands since `prepareFirst`, unless it was refused.
         const first: []f64 = if (task.holds) task.rows[begun.first].words else &.{};
         const may_hold = row != begun.first and first.len == made.len and made.len <= held_words_max;
-        if (may_hold) if (card.joins) |kernel| if (!device.layoutOf(kernel).limits_by_card and task.hold(card, first, made)) return;
+        if (may_hold) if (card.joins != null and task.hold(card, first, made)) return;
         const kept = task.words[task.taken.fetchAdd(made.len, .monotonic)..][0..made.len];
         @memcpy(kept, made);
         card.words = kept;

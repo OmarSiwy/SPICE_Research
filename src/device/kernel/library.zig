@@ -163,11 +163,9 @@ pub fn elementsPerChunk(outputs: u32) usize {
 noinline fn chunkMixed(batch: *const Run, first: usize, end: usize) void {
     const mixed = &batch.mixed;
     const mixture = mixed.mixture.?;
-    if (mixture.limits_by_card) limitByCard(batch, first, end);
     if (mixture.which.len == 0) {
         var alike = batch.*;
         alike.mixed = .{};
-        if (mixture.limits_by_card) alike.limit = null;
         return chunk(&alike, first, end);
     }
     if (mixed.kept(first) != null) vectors(batch, first, end, null) else filled(batch, first, end);
@@ -199,23 +197,14 @@ inline fn vectors(batch: *const Run, first: usize, end: usize, table: ?*mixture_
         } else mixed.kept(at);
         const card = if (is_alone) mixture.parts[mixed.partOf(at)].card.ptr else batch.card;
         const chunk_of: abi.Chunk = .{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = card, .first = at, .end = until, .width = mixture_file.width, .iterate = batch.iterate, .places = batch.places, .mixed = constants };
-        if (batch.limit) |limit| if (!mixture.limits_by_card) {
+        if (batch.limit) |limit| {
             var point = chunk_of;
             point.inputs = limit.inputs;
             point.outputs = limit.outputs;
             point.iterate = null;
             _ = limit.call(&point);
-        };
+        }
         _ = evaluate.call(&chunk_of);
-    }
-}
-
-/// The limit of elements `first .. end` by a model that reads its card: an element at a time, as the model takes them anyway.
-fn limitByCard(batch: *const Run, first: usize, end: usize) void {
-    const limit = batch.limit orelse return;
-    const mixed = &batch.mixed;
-    for (first..end) |element| {
-        _ = limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = mixed.mixture.?.parts[mixed.partOf(element)].card.ptr, .first = element, .end = element + 1 });
     }
 }
 
