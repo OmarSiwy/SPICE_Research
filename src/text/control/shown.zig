@@ -36,6 +36,9 @@ const noises = [_]struct { []const u8, []const u8, []const struct { ?[2]u8, []co
     .{ "", "channel", &.{.{ null, "id" }} },
 };
 
+/// The noise of the column before and what it is called: columns that differ in the device alone stand together, and a look into the tables costs more than all else here.
+const Last = struct { model: []const u8 = "", label: []const u8 = "", nth: usize = 0, name: []const u8 = "" };
+
 /// The models whose noises ngspice parts by points, `onoise.m1.id`, and not by `_`.
 const dotted = [_][]const u8{ "bsim3", "bsim4va", "b3soi" };
 
@@ -78,12 +81,20 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
 
 // ---- private ----
 
+/// `noiseOf`, or what it said of the column before where that was the same noise of another device.
+fn noiseAfter(arena: Allocator, last: *Last, model: []const u8, label: []const u8, nth: usize) Allocator.Error![]const u8 {
+    if (nth != last.nth or !std.mem.eql(u8, label, last.label) or !std.mem.eql(u8, model, last.model))
+        last.* = .{ .model = model, .label = label, .nth = nth, .name = try noiseOf(arena, model, label, nth) };
+    return last.name;
+}
+
 /// What ngspice calls noise `label` of `model`, the `nth` of that label: from the table, else the label in small letters, without
 /// the words "shot noise" and "thermal noise" and with `_` for what ends a name in a file.
 fn noiseOf(arena: Allocator, model: []const u8, label: []const u8, nth: usize) Allocator.Error![]const u8 {
     for (noises) |row| if (std.mem.startsWith(u8, model, row[0]) and std.mem.eql(u8, label, row[1])) {
+        if (row[2][0][0] == null) return row[2][0][1];
         const ends = endsOf(model, label, nth);
-        for (row[2]) |own| if (own[0] == null or std.mem.eql(u8, &own[0].?, &ends)) return own[1];
+        for (row[2]) |own| if (std.mem.eql(u8, &own[0].?, &ends)) return own[1];
     };
     const named = std.mem.cutSuffix(u8, label, " shot noise") orelse std.mem.cutSuffix(u8, label, " thermal noise") orelse label;
     const own = try std.ascii.allocLowerString(arena, named);
@@ -95,8 +106,7 @@ fn noiseOf(arena: Allocator, model: []const u8, label: []const u8, nth: usize) A
 
 /// The unknowns between which the `nth` generator called `label` of `model` lies, the lower first; of a kernel's its model's, which lists them as it does.
 fn endsOf(model: []const u8, label: []const u8, nth: usize) [2]u8 {
-    const kind = device.modelOfKernel(std.meta.stringToEnum(device.Kind, model).?);
-    const record = device.layoutOf(kind);
+    const record = device.layoutOf(device.modelOfKernel(std.meta.stringToEnum(device.Kind, model).?));
     var left = nth;
     for (record.generators[0..record.generator_count]) |generator| if (std.mem.eql(u8, std.mem.span(generator.name), label)) {
         if (left == 0) return .{ @min(generator.row, generator.return_row), @max(generator.row, generator.return_row) };
@@ -117,6 +127,7 @@ fn parted(arena: Allocator, names: *const Names, result: Result, wanted: ?Asked)
     var wholes: std.StringArrayHashMapUnmanaged(void) = .empty;
     var seen: std.StringHashMapUnmanaged(usize) = .empty;
     var varnames: std.ArrayList([]const u8) = .empty;
+    var last: Last = .{};
     for (result.varnames, into, owners) |column, *at, *owner| {
         at.*, owner.* = .{ varnames.items.len, 0 };
         const own = std.mem.cutPrefix(u8, column, "onoise.") orelse column;
@@ -130,7 +141,7 @@ fn parted(arena: Allocator, names: *const Names, result: Result, wanted: ?Asked)
             if (std.mem.startsWith(u8, model, known)) break '.';
         } else '_';
         const count = try seen.getOrPutValue(arena, column, 0);
-        const name = try noiseOf(arena, model, found.part, count.value_ptr.*);
+        const name = try noiseAfter(arena, &last, model, found.part, count.value_ptr.*);
         count.value_ptr.* += 1;
         const entry = try parts.getOrPutValue(arena, try arena.print("onoise{c}{s}{c}{s}", .{ between, found.name, between, name }), varnames.items.len);
         at.* = entry.value_ptr.*;

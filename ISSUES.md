@@ -46,6 +46,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **`.sens` at such a gate is the slope from the point, as `.ac` is, and no difference of two operating points:** those are two slow rises, 0.823 for 0.855 in one drawn circuit. The guide does not say so.
 - **`.ac` beside a floating gate of level 2 or 3** is 1 to 13% from ngspice 47's in 5 of 200 drawn circuits, before the mend of C14 as after it. Nobody has looked.
 - **`pc_frame.op` is no line of the ledger,** though it alone shows whether the rise of C14 arrives: once it did not, at twice the instructions, and no test was red.
+- **Six more rows of the ledger look stale:** `r5-run-R9` (spin, then yield: `src/base/exec/flag.zig`), `r5-pending` (`src/device/assembly/replay.zig`), `WIN`, `ES-G5` and `ES-M5` (the card's window, TW12) say `planned`; `D-F5` says `built` and is given up. Found by name, not read through; three others were mended on 28 December.
 - **HiSIM2:** the charge of the overlap, and the drain's behind a series resistance, are up to 1.4 and 6% from ngspice's older release.
 - **An array of LC oscillators, or of any cells with a coil, does not fold:** a coil has no multiplier, so each stays apart and its nodes with it (FO1). It would take a coil of its value over the number of equal ones, and each one's share of the current told back. Nobody builds it now.
 - **`inoise_spectrum` is `inf` and `inoise_total` `inf` or `-nan` where the output does not feel the source;** ngspice takes a gain of 1e-20 at the least and gives a large number.
