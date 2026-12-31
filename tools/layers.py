@@ -32,10 +32,12 @@ TEXT = {
     "control/": "answers climb crew groups measure nominal options periodic plots refused runs saved search session settle spectra",
 }
 PLACE = {stem: folder for folder, stems in TEXT.items() for stem in stems.split()}
-# Code that names a folder of the reader otherwise than by its path.
+# What names a folder otherwise than by its path.
 BESIDE = {
     "tools/check_style.py": [('os.path.relpath(d, root).split(os.sep)[:2] == ["src", "frontend"]', 'os.path.relpath(d, root).split(os.sep)[:2] == ["src", "text"] and "output" not in d.split(os.sep)')],
     "research/frontend/expressions.py": [('"src", "frontend", "expression.zig"', '"src", "text", "reader", "expression.zig"')],
+    "research/audit/trial.py": [('("src/text/", "src/text/output/")', '"src/text/"')],
+    "docs/research/12-planner-scheduler-and-tests.md": [("#13-scheduler-srcsched", "#13-scheduler-srcsessionsched"), ("#14-planner-srcplan", "#14-planner-srcsessionplan")],
 }
 RECORDS = (".patch", ".diff", ".log", ".txt")
 MENTION = re.compile(r"(?<![\w-])src/(?:[\w./*-]|\{[^{}\s]*\})*")
@@ -81,8 +83,9 @@ def rewritten(path, text, there, left):
         new = renamed(old, there)
         if new == old:
             return old
-        if re.search(r"\b[0-9a-f]{7,40}:$|\b9578555 \(`$", text[max(0, match.start() - 42):match.start()]):
-            left.append((path, old, "at a commit"))
+        before = text[text.rfind("\n", 0, match.start()) + 1:match.start()]
+        if re.search(r"\b[0-9a-f]{7,40}:$|\b9578555 \(`$", before) or before in (f"| `{old}` | `", f"| `{new}` | `"):  # a row of PROVENANCE.md: ours beside ESpice's
+            left.append((path, old, "at a commit, or ESpice's"))
             return old
         return new
 
@@ -95,6 +98,7 @@ def rewritten(path, text, there, left):
             return match[0]
         return new.removeprefix("src/")
 
+    text = re.sub(r"git diff ([0-9a-f]{7,40}) HEAD -- (src/[\w./]+)", r"git diff \1:\2 HEAD:\2", text)
     text = MENTION.sub(one, text)
     return text if path == "build/modules.zon" else SHORT.sub(short, text)
 
