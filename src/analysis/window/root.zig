@@ -96,6 +96,8 @@ pub const Problem = struct {
     held_volts: f64,
     /// The start point, one value an unknown; the caller owns it for the run.
     start: []const f64,
+    /// How far beside it the run begins (`assembly.loosen`).
+    trace: f64 = assembly.loosen.trace,
     /// Whether the caller gave the start, and no operating point stands behind it.
     given: bool = false,
     /// Levels whose crossing by a node is an event of the run (`integrate.watch`).
@@ -210,11 +212,14 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
     defer window.deinit();
     probe.end(making, site.io, site.ledger, site.worker, site.query, .schedule, problem.lanes);
 
-    if (!try window.start(problem.start)) return .{ .refused = .device_state };
+    const begun = try gpa.dupe(f64, problem.start);
+    defer gpa.free(begun);
+    assembly.loosen.loosen(context.circuit, problem.start, begun, 0, 1, problem.trace);
+    if (!try window.start(begun)) return .{ .refused = .device_state };
     try waveform.append(gpa, 0, problem.start, 0, 1);
     switch (context.backend) {
-        .cpu => if (builtin.is_test and card_on_host != null) return onCard(.cpu, &window, context.pool, problem.lanes, context.worth, problem.start, last) else context.pool.run(window.owners, &window, Window(T).own),
-        inline else => |backend| return onCard(backend, &window, context.pool, problem.lanes, context.worth, problem.start, last),
+        .cpu => if (builtin.is_test and card_on_host != null) return onCard(.cpu, &window, context.pool, problem.lanes, context.worth, begun, last) else context.pool.run(window.owners, &window, Window(T).own),
+        inline else => |backend| return onCard(backend, &window, context.pool, problem.lanes, context.worth, begun, last),
     }
     if (window.out_of_memory.load(.acquire)) return error.OutOfMemory;
     @memcpy(last, window.last.updated[0..n]);
