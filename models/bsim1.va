@@ -9,6 +9,8 @@
 // everywhere; a junction's charge follows its power law in reverse and its current there is a conductance; the leak beside it
 // is the circuit's GMIN, counted twice as ngspice does, not 1e-12.
 // 26 December 2026: at rest the channel has its conductance, which a max() with 0 and an abs() had taken.
+// 31 December 2026: with bulk and source level the threshold has the slope of its law, as b1eval.c has it, which a min() with 0 had taken;
+// both noises of the channel are those of M devices side by side.
 //
 // Laid out like models/mos1.va (same sections, same local names); the channel
 // core is b1eval.c's. Channel between d' and s', bulk diodes b-d'/b-s',
@@ -240,7 +242,9 @@ module bsim1(d, g, s, b);
         ty  = type;
         vtx = vfbe + phie + k1e * sqrt(phie) - k2e * phie;  // zero-bias von
         // The argument after the frame sign is the MODEINITJCT seed: vgs =
-        // type*vt0, vds = 0, vbs = -1. ponytail: fetlim's threshold is the
+        // type*vt0, vds = 0, vbs = -1. vt0 has the sign of its frame already, so
+        // a p channel begins off, as in ngspice (b1ld.c:156); from its threshold it
+        // takes more iterations (M22). ponytail: fetlim's threshold is the
         // zero-bias von, where b1ld.c uses the previous load's von; porting the
         // von chain ahead of the limits (as mos1.va does) is the upgrade.
         vgs = ty * $limit(V(g, si), "fetlimds", vtx, ty, ty * vtx);
@@ -275,7 +279,8 @@ module bsim1(d, g, s, b);
         etac = min(max(etae + x2ee * vbx + x3ee * (vdsx - vdd), 0.0), 1.0);
 
         // threshold
-        vpb   = phie - min(vbx, 0.0);
+        // Not by min(): the two sides are level at 0, and the slope there is the law's.
+        vpb   = phie - (vbx <= 0.0 ? vbx : 0.0);
         sqvpb = sqrt(max(vpb, 0.001));
         von   = vfbe + phie + k1e * sqvpb - k2e * vpb - etac * vdsx;
         vgst  = vgsx - von;
@@ -414,12 +419,12 @@ module bsim1(d, g, s, b);
         end
 
         // ============ noise (mos1noi.c form) ==============================
-        // Cox'^2 in the flicker denominator.
-        I(di, si) <+ white_noise(4.0 * 1.38064852e-23 * $temperature * (2.0 / 3.0) * abs(gmnoi),
+        // Cox'^2 in the flicker denominator. gmnoi and id are one device's.
+        I(di, si) <+ white_noise(4.0 * 1.38064852e-23 * $temperature * (2.0 / 3.0) * m * abs(gmnoi),
                                  "channel");
         if (kf > 0.0) begin
-            I(di, si) <+ flicker_noise(kf * pow(abs(id), af)
-                                       / (wm * m * leff * coxp * coxp), 1.0, "flicker");
+            I(di, si) <+ flicker_noise(m * kf * pow(abs(id), af)
+                                       / (wm * leff * coxp * coxp), 1.0, "flicker");
         end
     end
 endmodule

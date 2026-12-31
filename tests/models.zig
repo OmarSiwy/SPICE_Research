@@ -386,6 +386,26 @@ test "the old MOS levels' derivatives are their values' slopes with a body effec
     if (left_out) return error.SkipZigTest;
 }
 
+test "BSIM1's derivatives with a body effect and a hot power MOS's with THETA are their values' slopes" {
+    // Oracle: as above. Neither shows on a default card; where the two laws bend is held in `tests/model_defaults.zig`.
+    const gpa = testing.allocator;
+    const P = device.Parameter;
+    var left_out = false;
+    for ([_]struct { []const u8, []const P }{
+        .{ "bsim1", &.{ .{ .name = "vfb", .value = -0.9 }, .{ .name = "phi", .value = 0.77 }, .{ .name = "k1", .value = 0.8 }, .{ .name = "muz", .value = 400 }, .{ .name = "mus", .value = 650 }, .{ .name = "u0", .value = 0.05 }, .{ .name = "u1", .value = 0.1 }, .{ .name = "tox", .value = 0.04 }, .{ .name = "vdd", .value = 5 }, .{ .name = "n0", .value = 1.4 } } },
+        .{ "vdmos", &.{ .{ .name = "vto", .value = 0.5 }, .{ .name = "kp", .value = 1 }, .{ .name = "theta", .value = 0.8 }, .{ .name = "subshift", .value = 0.2 }, .{ .name = "lambda", .value = 0.05 }, .{ .name = "tcvth", .value = -6.5e-3 }, .{ .name = "temp", .value = 60 }, .{ .name = "is", .value = 1e-30 } } },
+    }) |case| {
+        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse {
+            left_out = true;
+            continue;
+        };
+        const card = try device.prepare(gpa, kind, case[1], &.{});
+        defer gpa.free(card);
+        try expectSlopes(kind, card);
+    }
+    if (left_out) return error.SkipZigTest;
+}
+
 test "a SOI transistor's slopes with both ends of its channel at one voltage are those a nanovolt beside" {
     // Oracle: the charges are smooth in vds on the forward side, so their slopes are continuous there. A drain-source voltage
     // that rounding left at -1e-17 V met a clamp at 0, which kept the value and dropped its slope (DECISIONS M13).

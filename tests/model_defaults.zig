@@ -350,3 +350,83 @@ test "a bipolar's gain is the slope of its own curve, where its base resistance 
         try testing.expectApproxEqRel(case[1], gain, 1e-5);
     }
 }
+
+test "a BSIM1 transistor whose bulk stands at its source's volts has its body effect in a small signal" {
+    // Oracle: ngspice 47's `.ac` on this common gate stage, n and p, and the difference of the core's own curve as the source goes away from the
+    // bulk, where the threshold has a law; to the other side it is held flat and the gain is 3.342 (DECISIONS M22).
+    const kind = std.meta.stringToEnum(device.Kind, "bsim1") orelse return error.SkipZigTest;
+    const gpa = testing.allocator;
+    const common = [_]device.Parameter{ .{ .name = "vfb", .value = -0.93 }, .{ .name = "phi", .value = 0.77 }, .{ .name = "k1", .value = 0.83 }, .{ .name = "muz", .value = 400 }, .{ .name = "mus", .value = 650 }, .{ .name = "u0", .value = 0.05 }, .{ .name = "u1", .value = 0.13 }, .{ .name = "tox", .value = 0.04 }, .{ .name = "vdd", .value = 5 }, .{ .name = "n0", .value = 1.4 }, .{ .name = "w", .value = 2e-5 }, .{ .name = "l", .value = 2e-6 } };
+    for ([_]f64{ 1, -1 }) |polarity| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const card = try device.prepare(gpa, kind, &common, &.{.{ .name = "type", .value = polarity }});
+        defer gpa.free(card);
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .voltage_sources = 3, .resistors = 1, .batches = 1 });
+        errdefer b.deinit();
+        const supply, const gate, const source, const drain = .{ b.node("v"), b.node("g"), b.node("s"), b.node("d") };
+        b.voltageSource(supply, ground, 5 * polarity);
+        b.voltageSource(gate, ground, 2 * polarity);
+        b.voltageSource(source, ground, 0);
+        b.resistor(supply, drain, 10e3);
+        const batch = try device.productionCard(&b, kind, card, 1);
+        try batch.instance(&b, &.{ drain, gate, source, ground }, &.{});
+        var circuit = try b.finish();
+        defer circuit.deinit();
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 2);
+        defer ledger.deinit(gpa);
+        const step = 1e-5 * polarity;
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{ .{ .analysis = run.tagOf("ac"), .params = 0 }, .{ .analysis = run.tagOf("dc"), .params = 0 } },
+            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(2), .sweep = .{ .scale = .linear, .points = 1, .start = 1, .stop = 1 } }}, .dc = &.{.{ .swept = .{ .source = .from(2) }, .start = 0, .stop = step, .step = step }} },
+            .accuracy = solved,
+            .machine = &machine,
+        });
+        for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
+        const gain = report.results[0].data[2 * columnOf(report.results[0], "v(d)")];
+        const curve = report.results[1];
+        const at = columnOf(curve, "v(d)");
+        try testing.expectApproxEqRel(4.600630007554, gain, 1e-6);
+        try testing.expectApproxEqRel((curve.data[curve.varnames.len + at] - curve.data[at]) / step, gain, 1e-4);
+    }
+}
+
+test "a BSIM1 transistor at rest has the capacitances of a drain over its source and a source over its bulk" {
+    // Oracle: ngspice 47 with the small signal at the source, 1 GHz, every terminal but the gate at 0 V; and the core's own with the source a
+    // nanovolt over the bulk and the drain another over the source, the one of the four sides that meet there which b1eval.c takes.
+    const kind = std.meta.stringToEnum(device.Kind, "bsim1") orelse return error.SkipZigTest;
+    const gpa = testing.allocator;
+    const card = try device.prepare(gpa, kind, &.{ .{ .name = "vfb", .value = -1.5 }, .{ .name = "phi", .value = 0.7 }, .{ .name = "k1", .value = 0.5 }, .{ .name = "muz", .value = 600 }, .{ .name = "mus", .value = 650 }, .{ .name = "tox", .value = 0.02 }, .{ .name = "vdd", .value = 5 }, .{ .name = "n0", .value = 200 }, .{ .name = "w", .value = 2e-5 }, .{ .name = "l", .value = 1e-6 } }, &.{});
+    defer gpa.free(card);
+    for ([_]f64{ 0, 1e-9 }) |apart| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .voltage_sources = 4, .batches = 1 });
+        errdefer b.deinit();
+        const ends = [_]NodeId{ b.node("d"), b.node("g"), b.node("s"), b.node("b") };
+        for (ends, [_]f64{ 2 * apart, 1.5, apart, 0 }) |end, volts| b.voltageSource(end, ground, volts);
+        const batch = try device.productionCard(&b, kind, card, 1);
+        try batch.instance(&b, &ends, &.{});
+        var circuit = try b.finish();
+        defer circuit.deinit();
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 1);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = run.tagOf("ac"), .params = 0 }},
+            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(2), .sweep = .{ .scale = .linear, .points = 1, .start = 1e9, .stop = 1e9 } }} },
+            .accuracy = solved,
+            .machine = &machine,
+        });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        const first = columnOf(report.results[0], "i(v0)");
+        for ([_]f64{ -5.62410828789e-05, 1.084791943285e-04, -9.85673181760e-05, 4.632920672648e-05 }, 0..) |theirs, terminal| {
+            try testing.expectApproxEqRel(theirs, report.results[0].data[2 * (first + terminal) + 1], 1e-6);
+        }
+    }
+}
