@@ -250,6 +250,10 @@ What each path promised, what came of it, and what fell on the way. A row is wri
 | time per evaluation | `find.py -f "ns per evaluation"` | 10 |
 | assembly, factor, solve | `find.py -f assembly`, `-f factor`, `-f solve` | 02, 06, 07 |
 | set-up, memory | `find.py -f set-up`, `-f memory` | 11, 12 |
+| the workers and where a run goes | `find.py -f workers`, `-f placement` | 11, 12 |
+
+**Which rows count as ideas on the run time** (28 December 2026): a row whose idea was judged for what it does to the time of a run, whether it won or lost. Its `factor` then names a term of the time. `none`, `feature`, `reach`, `evidence`, `upkeep`,
+`accuracy`, `error`, `robustness`, `runs that stop`, `device`, `memory held` and the tellings of the forecast name none. An idea that stands in two rows counts once: `same.tsv`.
 
 **The bottleneck depends on the circuit.** Small and pre-layout: evaluation today, then the serial chain. Extracted layouts: the matrix, 10 to 100 times the evaluation once kernels land (counted, not timed; topic 07).
 
@@ -267,6 +271,7 @@ The plan to settle all of it, and how one idea is tested: [CAMPAIGN.md](CAMPAIGN
 |---|---|
 | `NN-*.md` | one topic each: the answer, what to do, measurements, closed, open, code, references |
 | `ideas.tsv`, `find.py` | every idea on one row; the search |
+| `same.tsv` | rows that hold an idea a second time, and the row it is counted with |
 | `paths.tsv` | each closed idea's verdict on the CPU and on a card; `find.py --half` lists what is open on one of them |
 | `verdicts/` | each idea TAKEN, DISCARDED or OPEN, with reasoning, assumptions, lesson, and what would reopen it |
 | [LESSONS.md](LESSONS.md), `lessons-*.md` | our mistakes and the rule each one gave |
