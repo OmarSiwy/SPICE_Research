@@ -1,4 +1,4 @@
-# For the cleanup: `src/solver` but `integrate`, and `src/operating_point`
+# For the cleanup: `src/solver` but `integrate`, and `src/analysis/operating_point`
 
 By reading, by searching for callers in `src`, `tests`, `tools`, `bench`, `research` and `build`, and by asking the planner, 25 December 2026, on `main` f48cf572. **No line was taken out; lines are estimates**, code lines without comments and tests, of 15,981 here. `solver/integrate` is in [run.md](run.md). Not read whole: `minimum_degree`, `pivot`, `lane_order`, `independent_sets`, the inside of `nested_dissection` and `torn_krylov`, `dense_eigen`.
 
@@ -84,7 +84,7 @@ Instructions of a whole run over those of a program without it (`linear=sparse_l
 
 So a sweep gains 1.4 to 3 times by the clock too, an operating point at one worker a little and at four nothing. All of this is before the mend.
 
-**The fault: what a refusal cost, until 27 December.** Its trial solves Newton's first step from zero volts with every source on. GMRES calls itself done after 2 steps of at most 45, but the residual worked out anew, summed over all rows against an `abstol` of 1 pA, is 7 to 39 times too large, by rounding alone: ten times the `abstol` gives a tenth of the excess. So the outcome is `exhausted`, `trial` returns null (`src/run/admission.zig`, "if (numeric.outcomes[0] != .converged) return null") and throws the count of 2 away. The steps that Newton really takes start near the answer and pass: pinned, 48 a side needs 2 solves, 6 steps and no direct factor.
+**The fault: what a refusal cost, until 27 December.** Its trial solves Newton's first step from zero volts with every source on. GMRES calls itself done after 2 steps of at most 45, but the residual worked out anew, summed over all rows against an `abstol` of 1 pA, is 7 to 39 times too large, by rounding alone: ten times the `abstol` gives a tenth of the excess. So the outcome is `exhausted`, `trial` returns null (`src/session/run/admission.zig`, "if (numeric.outcomes[0] != .converged) return null") and throws the count of 2 away. The steps that Newton really takes start near the answer and pass: pinned, 48 a side needs 2 solves, 6 steps and no direct factor.
 What it costs then, in shares of a run without the solver:
 
 | | The trial, its tearing, and the direct factor it falls back on | The fixed nodes kept in for it (`fixedNodes`, `.mesh_may_tear`) |

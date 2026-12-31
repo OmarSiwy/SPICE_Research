@@ -9,7 +9,7 @@ Plain Newton has nothing to start from. The wave-order start (P4) solves compone
 
 ## 1. `gate-leak`: what an insulated gate lets through does not order the start (29 December 2026)
 
-**The change** (`src/operating_point/wave_graph.zig`): at the two probes, the current and the partials of a gated transistor's terminal whose current is nowhere in its batch over 2e-3 of the batch's greatest are left out of the graph. Newton judges the whole circuit as before. Where a node has nothing else to hold it, the graph is made with them.
+**The change** (`src/analysis/operating_point/wave_graph.zig`): at the two probes, the current and the partials of a gated transistor's terminal whose current is nowhere in its batch over 2e-3 of the batch's greatest are left out of the graph. Newton judges the whole circuit as before. Where a node has nothing else to hold it, the graph is made with them.
 *Dropped on the way, `ties.patch`:* entries under 1e-8, 1e-7 and 1e-6 of their row left out of a component that is too large. It does the same for ASAP7, but a planar gate under 1.8 nm lets 4e-4 of the current through and stays tied, and at 1e-6 it cuts stacks that matter (`logic_1k` with wires: 178 iterations for 2).
 
 **Looked at while it was made,** so that they decide nothing by themselves: the coverage table's 157 decks, the 79 of them with BSIM4 alone as FinFETs, on PSP103's defaults and with BSIM4's tunnelling on (`kinds.py`), the paper's two chains.
@@ -93,7 +93,7 @@ By the clock, a disturbed run and so void: the paper's chains 0.51 and 0.53 of t
 
 **The form of section 4 is withdrawn: line 1 in the sense it was meant.** With no nodeset, no cell that main leaves in the middle was decided by it (line 2). But cells that main *decides* came to stand in the middle: 60 latches of `latches_finfet`, seed 8, where main tells of none and the new build of 33; 160 and 18 cells of `sram_1k` and `sampler_1k` with tunnelling (`logs/cells-*-before.tsv`).
 Section 4 could not see it: its memories and comparators have a nodeset on every cell, its latches on every second.
-**The new form** (`src/operating_point/ties.zig`). (a) Where two nodes of one component steer each other's current by their gates, and the deck names volts for neither, the order stays as it is. (b) What that does not see, a latch closed through a transmission gate, is seen at the point: where the start without the ties ends with a cell between two states (C15), the lane is solved again with them. Either way the circuit has main's bits.
+**The new form** (`src/analysis/operating_point/ties.zig`). (a) Where two nodes of one component steer each other's current by their gates, and the deck names volts for neither, the order stays as it is. (b) What that does not see, a latch closed through a transmission gate, is seen at the point: where the start without the ties ends with a cell between two states (C15), the lane is solved again with them. Either way the circuit has main's bits.
 (c) The look asks the one component alone and stops where it is found to hold together.
 
 *What of section 5 holds with it, counted before the line below was written, so that it decides nothing:* lines 1, 2, 3 and 5 on the 102 circuits. ***Line 4 does not:*** `sram_1k` with tunnelling and no nodeset, its halves equal, has all 160 cells on one side in main, in ngspice 47 and so here, and nobody is told; that is today's fault and no work of the start.
@@ -137,7 +137,7 @@ So the rest of line 3 was not asked of it.
 
 ## 8. The narrow form, as it is built (29 December 2026, committed before its runs on seeds that nobody has seen; it decides)
 
-**The form** (`src/operating_point/ties.zig`): the gates' own ties go only where, without them, no transistor's gate stands in one component with another of its terminals, unless the two are one node; of a device of three terminals or more that has no gate, no two of its terminals. No nodeset is asked and no point looked at, for such a circuit has no cell.
+**The form** (`src/analysis/operating_point/ties.zig`): the gates' own ties go only where, without them, no transistor's gate stands in one component with another of its terminals, unless the two are one node; of a device of three terminals or more that has no gate, no two of its terminals. No nodeset is asked and no point looked at, for such a circuit has no cell.
 *A first draft of it* read the question off the matrix, where the slope by the source's volt holds the gate's as a part, and took every NAND for a loop: on section 6's circuits it kept chains and lost logic.
 **The circuits:** `unseen.py` with `seed=13`, `14` and `15`, 240; `cells=named` and `cells=bare` with `seed=24`, `25` and `26`, 120; and the known ones for what they show of gains.
 **The line,** over main d2595eaf:

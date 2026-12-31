@@ -1,0 +1,63 @@
+//! What a report's refusals say of the deck: a run and the job it was of in; notes at the card, the source or the line that they come
+//! from out, or the deck refused.
+//! Cites: docs/frontend/README.md; docs/DECISIONS.md CH1.
+//!
+//! Contents:
+//! - `pub fn sayCard(deck: *const Deck, notes: *Notes, job: *const Job, why: run.Refusal) Allocator.Error!void`
+//! - `pub fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void`
+//! - `pub fn sayDelay(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void`
+//! - `pub fn saySteps(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const exec = @import("exec");
+const run = @import("run");
+const hidden = @import("../netlist/place.zig").hidden;
+const Deck = @import("../root.zig").Deck;
+const Job = @import("../root.zig").Job;
+const Notes = @import("../reader/notes.zig").Notes;
+const Error = Notes.Error;
+
+/// Says that the card which was to run `job` did not, and the processor did.
+pub fn sayCard(deck: *const Deck, notes: *Notes, job: *const Job, why: run.Refusal) Allocator.Error!void {
+    const card = deck.outline.controls.items[job.asks[0].control].card;
+    if (why == .card) return notes.warn(&deck.outline.files, .ignored, card, "the processor ran this: the graphics card {f}", .{why.card});
+    try notes.warn(&deck.outline.files, .ignored, card, "the processor ran this: {s}", .{if (why == .pin) "no graphics card opens" else "no graphics card can"});
+}
+
+/// Refuses the deck where its `.ic` has a node at volts that it cannot have.
+pub fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void {
+    for (report.refusals) |refusal| if (refusal) |why| if (why == .held) {
+        const card = for (deck.outline.controls.items) |control| {
+            if (control.kind == .initial) break control.card;
+        } else unreachable; // nothing else asks for a node to be held
+        const name = job.built.circuit.nodeName(.from(why.held.node.index()));
+        if (std.math.isNan(why.held.stands)) return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a controlled source gives it its volts: leave it out, or start with 'uic'", .{ name, why.held.asked });
+        return notes.refuse(&deck.outline.files, .value, card, "the .ic has v({s}) at {d:.4} V, and a source, or a node of the .ic behind a coil or a line, has it at {d:.4} V when the transient starts", .{ name, why.held.asked, why.held.stands });
+    };
+}
+
+/// Names the deck's lines on the card of an analysis that cannot have any.
+pub fn sayDelay(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.refusals, job.asks) |refusal, asked| if (refusal) |why| if (why == .delay) {
+        const lines = job.built.names.devices[why.delay.index()];
+        const arena = notes.arena.allocator();
+        var named: std.ArrayList(u8) = .empty;
+        for (lines[0..@min(lines.len, 8)]) |name| try named.print(arena, " {s}", .{name});
+        if (lines.len > 8) try named.print(arena, " and {d} more", .{lines.len - 8});
+        try notes.warn(&deck.outline.files, .unsupported, deck.outline.controls.items[asked.control].card, "this analysis has no way to say a delay, and the deck has lines:{s}", .{named.items});
+    };
+}
+
+/// Refuses the deck where a transient's steps cannot be numbers beside its end: by the line whose delay asks for them, else by its card.
+pub fn saySteps(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void {
+    for (report.refusals, job.asks) |refusal, asked| if (refusal) |why| if (why == .steps) {
+        const card = deck.outline.controls.items[asked.control].card;
+        const steps = why.steps;
+        if (steps.line) |line| {
+            const name = std.mem.trimStart(u8, job.built.names.devices[line[0]][line[1]], &.{hidden});
+            return notes.refuse(&deck.outline.files, .value, card, "{s} has a delay of {e} s, and a run takes steps of half the shortest: added to {e} s, where this one ends, they are no numbers", .{ name, 2 * steps.longest, steps.end });
+        }
+        return notes.refuse(&deck.outline.files, .value, card, "steps of {e} s at the longest cannot be taken to {e} s: added to it they change nothing, or the shortest that goes with them is no number", .{ steps.longest, steps.end });
+    };
+}

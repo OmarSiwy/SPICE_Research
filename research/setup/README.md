@@ -1,6 +1,6 @@
 # The set-up of a run: the symbolic step (branch `setup`)
 
-What the core does once a topology before the first iteration (`src/run/topology.zig`, region `symbolic`), on one thread. Main
+What the core does once a topology before the first iteration (`src/session/run/topology.zig`, region `symbolic`), on one thread. Main
 111de12b, one worker, replay pinned, medians of 7, a clock around each part on a lab branch (`parts.py`, `logs/parts-111de12b-disturbed.txt`:
 others used 40% of a core, so shares and not times), ms:
 

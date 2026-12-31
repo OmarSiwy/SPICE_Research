@@ -14,7 +14,7 @@ build)      # build [<commit>]: this one, or another
   python3 "$here/stamp.py" /tmp/stamped
   (cd /tmp/stamped/research/vs-ngspice && $Z build --cache-dir "$root/.zig-cache" -Drelease -Dprobe=true --prefix /tmp/stamped/out) 2>&1 | tail -20 ;;
 compile)
-  $Z build-exe -OReleaseFast --dep core --dep symbolic "-Mroot=$here/ordering.zig" -Mcore=src/core/root.zig --dep core -Msymbolic=src/solver/linear/sparse_lu/symbolic.zig -femit-bin=/tmp/ordering ;;
+  $Z build-exe -OReleaseFast --dep core --dep symbolic "-Mroot=$here/ordering.zig" -Mcore=src/base/core/root.zig --dep core -Msymbolic=src/solver/linear/sparse_lu/symbolic.zig -femit-bin=/tmp/ordering ;;
 parts) shift; cd research/vs-ngspice; LABEL=${LABEL:-} python3 "$here/setup.py" /tmp/stamped/out/bin/vs-driver "$@" ;;
 ordering) for r in 1 2; do taskset -c 0 /tmp/ordering; taskset -c 0 /tmp/ordering reduced; taskset -c 0 /tmp/ordering rail; done ;;
 against)    # the driver of this commit against that of <commit>, run by run in turn on one core: ms of the whole run, and equal answers

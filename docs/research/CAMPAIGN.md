@@ -70,4 +70,4 @@ So an idea is judged there by how many dependent rounds and levels it leaves, an
 
 ## Order
 
-1. Testbed (done: `research/testbed/`, equal to ngspice with every switch off). 2. Batches: steps and iterations first (they decide the architecture), then factor and solve on real layouts, then the rest. 3. Round 7, invention, starting from what the campaign showed. 4. The final trial. 5. The paper (`docs/paper/OUTLINE.md`).
+1. Testbed (done: `research/testbed/`, equal to ngspice with every switch off). 2. Batches: steps and iterations first (they decide the architecture), then factor and solve on real layouts, then the rest. 3. Round 7, invention, starting from what the campaign showed. 4. The final trial. 5. The paper, let go on 30 December 2026 by the owner's word; its numbers live on in `research/final/`.

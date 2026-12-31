@@ -40,7 +40,7 @@ jobs:
           path: &tools |
             /home/claude/work/r4/oracle
             /home/claude/work/testbed-data/model
-          key: &tools_key testbed-tools-v1-${{ hashFiles('research/testbed/remote/setup.sh', 'research/testbed/model/**', 'src/vera/**', 'models/bsim4va.va', 'build.zig.zon') }}
+          key: &tools_key testbed-tools-v1-${{ hashFiles('research/testbed/remote/setup.sh', 'research/testbed/model/**', 'src/device/vera/**', 'models/bsim4va.va', 'build.zig.zon') }}
       - if: steps.tools.outputs.cache-hit != 'true'
         run: bash remote/setup.sh tools
       - if: steps.tools.outputs.cache-hit != 'true'

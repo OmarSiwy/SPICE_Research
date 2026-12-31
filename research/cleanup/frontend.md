@@ -1,4 +1,4 @@
-# For the cleanup: `src/frontend`, `research/frontend`
+# For the cleanup: `src/text`, `research/frontend`
 
 By reading and by searching for callers in `src`, `tests`, `tools`, `bench`, `research` and `build`, 25 December 2026, on batch-74 with `coils-held`. **Nothing was tried; lines are estimates**, code lines without comments and tests. The ground has 7,926 of them in 37 files. A helper read all of them; the rows of sections 1 and 2 and most of the traps were looked at again here, and (r) marks what only the helper read.
 
@@ -28,7 +28,7 @@ The last two are not in the sum.
 
 *Not code of the library: 362 lines.* `research/frontend/prototype.zig` is the first form of the reader. No build and no script knows it; `docs/FRONTEND.md`, its verdict (15a), two rows of `ideas.tsv` and a README name it, and quote its times. **Recommendation: yes**, the times stay where they are quoted.
 
-**Done, 26 December 2026** (`clean-reader`): the rows marked yes, and the prototype: 102 of the 9,216 code lines of `src/frontend`, tests not counted. The four settings, the chain of frames and the two unread fields had gone already, with other branches; what `spectra` and `measure` make of `v(x)` goes with the one reader of an output, section 4. `measure.list` keeps its `catch`: what stands behind it must be passed over.
+**Done, 26 December 2026** (`clean-reader`): the rows marked yes, and the prototype: 102 of the 9,216 code lines of `src/text`, tests not counted. The four settings, the chain of frames and the two unread fields had gone already, with other branches; what `spectra` and `measure` make of `v(x)` goes with the one reader of an output, section 4. `measure.list` keeps its `catch`: what stands behind it must be passed over.
 
 ## 2. What needs the owner's word
 

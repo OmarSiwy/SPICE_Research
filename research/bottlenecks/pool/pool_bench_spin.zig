@@ -1,10 +1,10 @@
-//! The thread pool's fixed cost with a spin before sleeping: `src/exec/pool.zig`
+//! The thread pool's fixed cost with a spin before sleeping: `src/base/exec/pool.zig`
 //! (copied beside this file by build_spin.sh) and a spin in nanoseconds (the
 //! first argument) in; the wall time of one `Pool.run` with a given chunk
 //! count, per-chunk work and serial work on the caller between runs (the
 //! gap), on 1 and 2 workers, out, as TSV rows on standard output. Work and
 //! gaps are dependent chains of multiply-adds, 1,000 steps about 1.5 us.
-//! Cites: src/exec/pool.zig; docs/DECISIONS.md A2.
+//! Cites: src/base/exec/pool.zig; docs/DECISIONS.md A2.
 
 const std = @import("std");
 const Pool = @import("pool.zig").Pool;

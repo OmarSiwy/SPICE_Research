@@ -57,7 +57,7 @@ The chain at eight 334.3 to 291.2 G, 1.15 times; over one core of its own 3.02, 
 
 ## own-awake, 29 December 2026, 15:55, before its code
 
-**Why a millisecond.** `flag.Patience` pauses for 32 polls, then yields between polls, then sleeps after 1 ms: "past the longest serial stretch between two parallel ones of a time step, and far under a wasted second" (`src/exec/flag.zig`; D-A2, D-F5; OPTIMIZATIONS "Awake team with patience"). The yields are for a host whose cores have other work: round 5 measured 8 to 40 ms a barrier for a spin that never yields where threads outnumber cores.
+**Why a millisecond.** `flag.Patience` pauses for 32 polls, then yields between polls, then sleeps after 1 ms: "past the longest serial stretch between two parallel ones of a time step, and far under a wasted second" (`src/base/exec/flag.zig`; D-A2, D-F5; OPTIMIZATIONS "Awake team with patience"). The yields are for a host whose cores have other work: round 5 measured 8 to 40 ms a barrier for a spin that never yields where threads outnumber cores.
 More workers than the process may use sleep at once (`Pool.awake`). The sleep after 1 ms is for a pool with nothing to do. None of this is touched: only a wait inside a held solve, where the other is at work, goes on yielding for 20 ms before it sleeps. Worker 0's sweeps are 1.5 to 3 ms on `layout_rw`; twenty hold for a circuit ten times as large.
 
 **The line** (the lead's).

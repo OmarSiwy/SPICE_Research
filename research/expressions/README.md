@@ -9,9 +9,9 @@ Times: Ryzen 9 3950X, one core, alone on it. Line counts marked "est." are my es
 |---|---|---|---|
 | 1. A product with a zero is a constant | the reader | 30, and tests | 15 of gf180's 29 rows, tried: all `same`, to 3e-14 of the curve. Four more then stop at `mulu0` |
 | 2. The reader writes a tape, and `models/bsource.va`, which is here, runs it | the reader; three names in the default build | 300, and tests | the other 10 rows of gf180, 13 of SkyWater's 14 (step 1 has the last), B, E and G by value |
-| 3. A hand-written device for the same tape, over lanes | `src/device/models/` | 250 with tests | nothing new: the evaluation in some 5 ns for 181 |
+| 3. A hand-written device for the same tape, over lanes | `src/device/model/models/` | 250 with tests | nothing new: the evaluation in some 5 ns for 181 |
 
-**I would build 1 and 2, and 3 only when a circuit asks for it.** No step needs a line in `src/device/contract.zig`.
+**I would build 1 and 2, and 3 only when a circuit asks for it.** No step needs a line in `src/device/model/contract.zig`.
 "Opens" means that this refusal is gone. What a deck meets next is not known before it runs, as `mulu0` shows.
 
 ## 1. What the kits really ask
@@ -53,7 +53,7 @@ A resistor `v / (r (1 + a |v| + b v^2))`, 16 operations, in a chain of 1,000 wit
 - **Why `bsource.va` is slow:** 74 ns for 3 operations, then some 8 ns for each more. It carries ten derivatives, and its constants are the card's, so each geometry is a card of its own.
   SkyWater's largest, 57 operations, would take some 500 ns (extrapolated). It holds 64 operations, 32 constants and 8 voltages: both kits fit.
 
-What of the reader is shared: `src/frontend/expression.zig` computes while it reads and keeps no tree (NL3). Its grammar, names, `.func` calls and scopes serve both. What
+What of the reader is shared: `src/text/reader/expression.zig` computes while it reads and keeps no tree (NL3). Its grammar, names, `.func` calls and scopes serve both. What
 changes is what a value is: a number, or a place in the tape. Two numbers still give a number, so step 1 is the first part of step 2.
 Not shared is the arithmetic, for ngspice has two: in a source's formula `a/b` is `a/(b + 1e-32)` and `ln(0)` is -1e99, and it has `u`, `uramp`, `pwl` and `ddt`, which a parameter has not.
 `ddt` stays refused by name. `time` works in `bsource.va`; the contract gives a hand-written device no time, so such a formula would stay with `bsource.va` after step 3.
@@ -126,4 +126,4 @@ A card: no production model has an entry there (request 46), `bsource.va` neithe
 
 ## What came of it, 24 December 2026
 
-Steps 1 and 2 are built (DECISIONS NL15, NL19; `src/frontend/formula.zig`, `behaviour.zig`, `tests/formulas.zig`). The trials' numbers are in the [log](../../docs/research/16-log.md).
+Steps 1 and 2 are built (DECISIONS NL15, NL19; `src/text/reader/formula.zig`, `behaviour.zig`, `tests/formulas.zig`). The trials' numbers are in the [log](../../docs/research/16-log.md).

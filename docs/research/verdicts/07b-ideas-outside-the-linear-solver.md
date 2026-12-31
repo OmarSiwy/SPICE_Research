@@ -310,7 +310,7 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **What it is.** Block the transposition of results into columns.
 - **Reasoning.** 142 columns written one element at a time cost half the evaluation.
 - **What would improve or reopen it.** Gone with 24 columns.
-- **Evidence.** [bottlenecks §2](../../../research/bottlenecks/REPORT.md#2-ranked-fixes). Code: `src/vera/evaluate.zig`.
+- **Evidence.** [bottlenecks §2](../../../research/bottlenecks/REPORT.md#2-ranked-fixes). Code: `src/device/vera/evaluate.zig`.
 
 ### bott-4 Assemble only the slots devices touch: pointer to bott-4
 

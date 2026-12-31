@@ -1,10 +1,10 @@
 # The final measurement: how to run it, and what it holds
 
-`final.py` runs and judges, `final.sh` holds the cores and calls it, `before.py` makes what needs no clock. `look.py` lays both programs' waveforms over each other at every node, `results.py` writes `docs/paper/results.md` and the lines of `docs/paper/numbers.tsv`, `check.py` works their numbers out again by code of its own, `test.py` checks the first two and `before.py` without a simulator.
+`final.py` runs and judges, `final.sh` holds the cores and calls it, `before.py` makes what needs no clock. `look.py` lays both programs' waveforms over each other at every node, `results.py` writes `research/final/results.md` and the lines of `research/final/numbers.tsv`, `check.py` works their numbers out again by code of its own, `test.py` checks the first two and `before.py` without a simulator.
 
-**It ran on 28 December 2026, 00:47 to 06:41,** by the programs of 7040abab: every row once, then once more each headline that was not decided or not compared. The record is `final.jsonl.xz` here (`$W/final/final.jsonl`), what the eye saw is `looks.txt`, the pictures are `$W/final/look/*.png`. The results are on `docs/paper/results.md` and nowhere else.
+**It ran on 28 December 2026, 00:47 to 06:41,** by the programs of 7040abab: every row once, then once more each headline that was not decided or not compared. The record is `final.jsonl.xz` here (`$W/final/final.jsonl`), what the eye saw is `looks.txt`, the pictures are `$W/final/look/*.png`. The results are on `research/final/results.md` and nowhere else.
 
-    python3 -B results.py page > ../../docs/paper/results.md;  python3 -B check.py     # after any change of the record: exit 0, or it names the number
+    python3 -B results.py page > results.md;  python3 -B check.py     # after any change of the record: exit 0, or it names the number
 
 **Two things to know.** Piece 3 of `all` ended with exit 1 at 04:37: `final.py` wrote the program's copy over the file of the turn before, which the kernel still held as running. That is mended (`fresh`), and the piece ran whole at 07:14 (`$W/final/piece3.sh`).
 `layout_rw` had its run of ngspice at night on 29 December (`night/n1.json`, 5,171 s; the afternoon's is `night/n1-by-day.json`, 7,795 s). Other projects still held 1.9 cores on average, and our own runs before and after it (`night/ours.jsonl`) took 279.8 and 204.0 s for 195.5: "beside other work" stays in `results.py`.

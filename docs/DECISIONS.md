@@ -32,7 +32,7 @@ today: the `f32` preconditioner of the registered torn-Krylov solver.
 Alternative: `f64` only, widened later at the cost of every kernel body.
 
 **F3. Transcendental functions reach a kernel as `exec.math`, not through `F`.**
-Only `src/exec/` may name Gompute, and `core.lanes` is in `core`. Chosen:
+Only `src/base/exec/` may name Gompute, and `core.lanes` is in `core`. Chosen:
 `exec.math` re-exports Gompute's device-safe libm (one line), and a kernel
 file imports `exec` for it and for the GPU vocabulary. Alternative: wrap the
 lane family in `exec` and add the functions as members, which repeats every
@@ -76,7 +76,7 @@ on `ptxas` being on PATH; the K4 census hook can turn it on. Not verified on
 any card.
 
 **F9. The result boundary is one hand-over file.**
-`src/core/root.zig` aliases the sixteen names `src/output/` reads into
+`src/base/core/root.zig` aliases the sixteen names `src/text/output/` reads into
 `src/core/boundary.zig`, which is empty until the output builder fills it.
 Zig resolves an alias only on use, and a missing `@import` is an error even
 when unused, so the file must exist and the names can wait. Alternative: the
@@ -91,7 +91,7 @@ which Zig requires of an empty enum) and each directory is kept by a
 **F11. Contracts check function declarations for presence and kind only.**
 The signatures of `run`, `depends`, `evaluations`, `unknowns`, `assemble`
 and `build` belong to the builders of their callers. Tightening one is one
-row of the contract table in `src/registry/`.
+row of the contract table in `src/analysis/registry/`.
 
 **F12. The probe needs an `std.Io` for its clock.**
 Zig 0.17 has no clock outside `std.Io`. `probe.begin(io)` and `probe.end`
@@ -123,7 +123,7 @@ builders.
 separate tables keyed by `QueryId`, each with its own owner.
 
 **F17. Two directories the brief's layout does not list.**
-`src/registry/` holds the contracts of the globbed files (it needs
+`src/analysis/registry/` holds the contracts of the globbed files (it needs
 `probe.Region`, so it cannot live in `core`). `tools/` holds the two checking
 scripts and the bench entry. `tools/bench.zig` is handed to the bench builder
 the way `boundary.zig` is handed to the output builder.
@@ -162,7 +162,7 @@ upgrade that moves a verdict fails the test step until someone looks.
 ## Output
 
 **O1. The result boundary is six files cut from ESpice's core, not the fifteen it reaches unchanged.**
-The names `src/output/` reads sit in five ESpice files that import ten more
+The names `src/text/output/` reads sit in five ESpice files that import ten more
 (docs/PROVENANCE.md lists them). Chosen: `result.zig`, `measure_card.zig`
 and `normal.zig` byte-identical, `sss.zig` with one import line changed,
 `query.zig` cut to `Kind`, and `Variants` cut out of `deck.zig` into
@@ -190,7 +190,7 @@ the root reserves both names. `sss.zig` came whole, `fit` included, because
 its tests are the oracle of `Estimate`. Alternative: stubs with the same
 names, which would be new code with no oracle.
 
-**O4. One line was added to `src/core/root.zig`: `_ = boundary;` in its test block.**
+**O4. One line was added to `src/base/core/root.zig`: `_ = boundary;` in its test block.**
 ARCHITECTURE.md section 7 says the `output` builder never edits `root.zig`.
 Without the line the 14 tests of the boundary files are not compiled into
 the `core` test root at all (measured: 1 test ran in place of 16 in the
@@ -215,7 +215,7 @@ place that still lets `analyses`, `circuit_core` and `cases` import
 since an entry may import only entries above it. No existing entry moved.
 
 **O7. The round trip is a suite of its own, `tests/output_round_trip.zig`.**
-`src/output/` holds only ESpice's files, so the diff against ESpice stays
+`src/text/output/` holds only ESpice's files, so the diff against ESpice stays
 empty. The test reads both files back with readers written from RFC 4180 and
 the ngspice manual. It was seen red against eight mutated writers in a
 scratch copy (a rounded number, a mislabelled column, a dropped column, a
@@ -225,7 +225,7 @@ dropped sample) before it was trusted green.
 **O8. Zig 0.17.1 forced no change, so no 0.17.1 idiom replaces a 0.18 one here.**
 ESpice targets 0.18.0-dev. The copied layer uses `@fromBackingInt`,
 `@typeInfo(T).@"enum".field_names`, `std.Io` files and `gpa.print`, all of
-which 0.17.1 has. No loop in `src/output/` relies on the loop vectorizer:
+which 0.17.1 has. No loop in `src/text/output/` relies on the loop vectorizer:
 the binary writers hand the sample bytes to the writer with no arithmetic,
 the text writers are bound by number formatting, and the `.meas` passes are
 sequential state machines.
@@ -238,7 +238,7 @@ asks the foundation how the gate should treat them. Alternative: restyle
 the copy, which ends its byte identity with ESpice.
 
 **O10. The output layer holds what a deck can reach; it is ESpice's copy no longer.** (The owner's yes, 26 December 2026.)
-Gone, 1,513 code lines of 2,767 in `src/output` and 361 of 1,795 in `src/core`: `.meas` row by row (`Stream`, `Scan`, `rule`, `Result.measured`); the functions of
+Gone, 1,513 code lines of 2,767 in `src/text/output` and 361 of 1,795 in `src/base/core`: `.meas` row by row (`Stream`, `Scan`, `rule`, `Result.measured`); the functions of
 `.meas` that the reader has no word for (the ERR family, the FFT figures, jitter, EM_AVG, the checks, `_CONT`, goals, `soa_count`); streams and side files of a session, and
 a batch behind its `finish`; JSON, sweep points, trial statistics and scaled sigma (O3's `sss`, `normal`, `variants`); the check before a run with `QuerySchema` and `Schema`; and
 33 of `Kind`'s 36 tags (O2), which is `MeasureAnalysis` now. None had a caller but its tests. What is left gives the same bytes. `boundary.zig` (F9, O4), which only named ten
@@ -297,8 +297,8 @@ entry be generated; no driver was run with a block that size.
 **D7. An optional hook with no caller is checked for presence and kind only.**
 As F11 does for the registry: `breakpoint`, `crossing`, `accept`, `limit`,
 `region`, `q_unlatched` and `min_response_delay` have their signatures in
-DEVICE_INTERFACE.md section 2, a mock in `src/device/validate.zig` declares
-each in that shape, and the first caller (`src/events/`, the Newton
+DEVICE_INTERFACE.md section 2, a mock in `src/device/model/validate.zig` declares
+each in that shape, and the first caller (`src/base/events/`, the Newton
 builder, P2) checks the signature it calls. Alternative: check full
 signatures now, for functions nothing calls.
 *Gone since 26 December 2026,* for no caller came: `breakpoint`, `crossing`,
@@ -338,7 +338,7 @@ RT pair to be pinned.
 **D10. The circuit knows no device model.**
 `core.circuit` stores a batch as a tag, counts, the card and `f64` columns;
 the typed doors (`device.card`, `Card(kind).instance`, `device.modelOf`) are
-in `src/device/batch.zig`. `core` sits below `device` in the module DAG, so a
+in `src/device/model/batch.zig`. `core` sits below `device` in the module DAG, so a
 typed circuit would need `core` to import every model. Alternative: one
 circuit type per device set, generated.
 
@@ -364,7 +364,7 @@ per element, or per-instance output masks.
 **D14. The device stage is a module of its own, `assembly`, rooted at `src/device/assembly.zig`.**
 It drives the kernels, so it imports `kernel`, which imports `device`; inside
 `device` it would be a cycle. It stays in `src/device/` because brief 4.1
-puts "staging and assembly" there. Alternative: `src/kernel/`, whose files
+puts "staging and assembly" there. Alternative: `src/device/kernel/`, whose files
 are element functions and their entries.
 
 **D15. Region items are instances times lanes for `evaluate` and slots times lanes for `assemble`.**
@@ -567,8 +567,8 @@ test in `tests/spine.zig`); the slice's callers pin `.linear = .dense_lu`,
 which `place` admits as rounding class, so a `reference` contract refuses
 it. Alternative: let the planner pick dense LU while the sparse factor is
 missing, which would put build state into a pure function and print a plan
-that names a solver nobody chose. One edit each in `src/plan/plan.zig`
-(the tag) and `src/plan/place.zig` (the pin's class).
+that names a solver nobody chose. One edit each in `src/session/plan/plan.zig`
+(the tag) and `src/session/plan/place.zig` (the pin's class).
 
 **L2. Newton in delta form; a transient publishes the linearisation point, an operating point the one after the last update (SC8).**
 `J dx = -r` with `r = G_step x + offset + f_iteration`, so the acceptance
@@ -634,7 +634,7 @@ no junction seeding. A row may also carry nodesets (C5); a lane that plain
 Newton does not settle within `itl1` climbs the ladder (C1).
 
 **L9. The spine is a module of its own, `run`, below everything it drives.**
-`src/run/root.zig` takes a circuit, a query table and one parameter table
+`src/session/run/root.zig` takes a circuit, a query table and one parameter table
 per analysis (`run.Parameters`, a struct generated from the analyses
 registry with `@Struct`) and returns a report in the caller's arena. Lane
 batches are planned inside the scheduler's batch step, from features of the
@@ -661,7 +661,7 @@ default technique with the dense LU, over the analysis's codes minus R3 and
 R7, which the models would have to declare (request 13).
 
 **L13. The style gate exempts the globbed registry directories from the one-file folder rule.**
-`src/analysis` and `src/technique` hold one file each today; the build reads
+`src/analysis` and `src/device/technique` hold one file each today; the build reads
 them, so they are tool-mandated as the skill's exemption names. One tuple
 in `tools/check_style.py`.
 
@@ -715,7 +715,7 @@ the ceilings are another machine's. A failed run names none. Alternative:
 the largest region, which brief 4.11 rules out.
 
 **B5. The bench's machine file is the brief's laptop host-LU rate.**
-No calibration tool exists. `src/bench/machine.zon` holds 0.4 ns per pair
+No calibration tool exists. `bench/bottleneck/machine.zon` holds 0.4 ns per pair
 (brief 2.2, ESpice-measured, the faster end) and no model row and no card.
 The runner reads each model's host rows for `evaluate` when a file has them.
 Alternative: rates measured by the bench itself, which would make a region's
@@ -808,11 +808,11 @@ decision and draws no legal conclusion.
 The owner's rule: the core does not implement the approach of US 8,437,988
 (event detection followed by a joint solve for the state and the crossing
 time). A located event is handled only by the three outcomes of
-`src/events/locate.zig`: no crossing, cut the step on its dense output, or
+`src/base/events/locate.zig`: no crossing, cut the step on its dense output, or
 reject and take the step again clipped to the located time (decision 6.12).
 This holds for every analysis, every fallback and every registered item,
 B5 included, and is not a default to revisit. The test "owner rule O-TI" in
-`src/events/locate.zig` fails if a fourth outcome is added. This records the
+`src/base/events/locate.zig` fails if a fourth outcome is added. This records the
 owner's engineering choice and draws no legal conclusion.
 
 **R1. Every known gap is a row of one table, and its check is the test that will hold.**
@@ -1528,7 +1528,7 @@ passes; it now may hold others to the end, by the list that already holds the no
 *Result, 25 December 2026: held.* `Point.held` of an operating point names the nodes; `Batch.anchors` is the one list for them and for C14's. (3) The RC and the two cells, one written to either state (`tests/fixtures/ngspice_transient.py`, decks 8 and 9), take ngspice 47's 66 and 108 points at the same times, reject none as it does, iterate as often within 1%,
 and are within 1.0e-13 and 5.9e-12 V of it. (5) 50 lines, and 66 more for what follows.
 *Clause (7) as it was given afterwards:* half the decks people write say `.ic v(vdd)=1.8` beside a source of 1.8 V. So a node that a source holds, through sources and coils alone, is left out where it is asked for the volts it has, within 1 uV, and no bit of the point changes; where others are asked the row is refused with both (`Refusal.held`,
-`src/operating_point/held.zig`, on P4's table of supply nets). A coil that leads to no source is no obstacle: its two ends are one node, refused if they are asked for different volts. The node of a controlled source is refused without its volts, which nobody knows before the solve. *Not taken:* ngspice's `.ic` in the first iterate (`cktic.c`): the conductance puts the node there in the first step.
+`src/analysis/operating_point/held.zig`, on P4's table of supply nets). A coil that leads to no source is no obstacle: its two ends are one node, refused if they are asked for different volts. The node of a controlled source is refused without its volts, which nobody knows before the solve. *Not taken:* ngspice's `.ic` in the first iterate (`cktic.c`): the conductance puts the node there in the first step.
 Only a transient's own operating point is asked so: in ngspice an `.ic` says nothing to `.op`, `.dc` and `.ac`.
 
 **C17. Where nodes without a DC path make the matrix singular, no rung is climbed.** (The line, written before the code, 25 December 2026.)
@@ -1596,7 +1596,7 @@ delay is a breakpoint the loop lands on before the jump. Each lane's
 breakpoints are its sources' corners up to its end, without the source it
 holds, of those within ngspice's `10 delmin` the first, its end last
 (`events.breakpoints.gather`). The source table is the foundation's
-(`src/core/circuit.zig`); the shapes live in `core/waveform.zig`.
+(`src/base/core/circuit.zig`); the shapes live in `core/waveform.zig`.
 *Of corners too close to tell apart the first stays* (25 December 2026; the last stayed until then, for no reason on record). ngspice does so (`cktsetbk.c`,
 "very close together - take earlier point"). Such corners are an edge far shorter than a step, 1 ps in a run of 1 s: landed on where it ends, the step before it,
 17 ms long, saw its source ramp all the way, and an RC of 20 ms stood at 0.301 V where it is 0, with nothing said. Landed on where it begins, the edge is over
@@ -1753,14 +1753,14 @@ step's work is near the probe's clock reads, and the 25-stage ring
 measured 8.8% of wall outside every region (docs/BENCH.md section 12).
 
 **T15. Files outside the transient's own, edited for it.**
-`src/core/circuit.zig` (the waveform columns of the source table, T1);
-`src/technique/charge_flux_mna.zig` (the union pattern, `stampCompanion`,
+`src/base/core/circuit.zig` (the waveform columns of the source table, T1);
+`src/device/technique/charge_flux_mna.zig` (the union pattern, `stampCompanion`,
 `assembleTransient`, `stampSources`, the charges, T2 and T4);
-`src/registry/analysis.zig` (a lane's prerequisites, `Waveform`, `Steps`,
-the outcome's waveforms and steps); `src/run/root.zig` (the report's
+`src/analysis/registry/analysis.zig` (a lane's prerequisites, `Waveform`, `Steps`,
+the outcome's waveforms and steps); `src/session/run/root.zig` (the report's
 steps and events, the transient's rows with time first, T9, both
 integrators runnable); `tests/shared_example.zig` (`buildDriven`);
-`src/bench/circuits/ring.zig` (`kicked`, T14); `tests/bench.zig` (the
+`bench/circuits/ring.zig` (`kicked`, T14); `tests/bench.zig` (the
 transient cases); `build/modules.zon` (the suites). Each change adds;
 nothing an existing caller reads changed meaning.
 
@@ -1802,7 +1802,7 @@ the rejected-step snapshot test wait for the first stateful model (the
 *What went wrong* (found by `rivals`). C13 took for rest the first point of its settling that balances and stands still. Its first steps are 10 ns, and in those a slow node has not moved either: 4 V through 10 megohm onto 1 uF, with 1 ohm in series, stood at 4.3e-7 V as soon as some other node of the circuit hung on capacitors alone, exit 0 and no word.
 Of 1,500 drawn linear circuits (`research/stranger/transient/islands.py`, the truth by exact fractions) 55 of 628 with an island were wrong, 36 not found, and 108 of 258 without any point were told one.
 *Why not a longer step.* Over 1e6 s a picofarad is 1e-18 S; an island with an ohm inside sums two rows of 1 S, whose last digit is 1e-16. What decides the level is then noise.
-*The rule.* The currents of an island's rows sum to nothing whatever its volts, so one of them says nothing that the others do not. In its place stands that the island's charge is what it was with everything at 0 V, over the row's largest capacitance (`src/operating_point/charged.zig`). No time is in it, and the matrix is as good as the resting circuit's.
+*The rule.* The currents of an island's rows sum to nothing whatever its volts, so one of them says nothing that the others do not. In its place stands that the island's charge is what it was with everything at 0 V, over the row's largest capacitance (`src/analysis/operating_point/charged.zig`). No time is in it, and the matrix is as good as the resting circuit's.
 The row that gives way is the one with the largest conductance of its own. What it had said is asked at the end: what the sources and the rest of the circuit send into the island must be nothing within `abstol`, or there is no point.
 - *A linear circuit* is solved so from zero, and never settles: what this does not find has no point.
 - *An island that nobody feels*, a wire between two capacitors: the rest climbs with it held at 0 V, on the ordinary ladder, and stands where it would stand without the wire; then the level is found. **A node that only capacitors hold does not choose the state of the rest.** A latch is then told where plain Newton tells it without the wire, between its states if it is there; `.ic` and `.nodeset` choose as always.
@@ -1909,7 +1909,7 @@ width, 1 and 3 workers). Each lane's sweep is its own factor batch; lanes
 of different operating points are not mixed in one factor.
 
 **SS4. Small-signal analyses share one module and publish their own shape.**
-`src/small_signal/` (module `small_signal`, above the registries) holds what
+`src/analysis/small_signal/` (module `small_signal`, above the registries) holds what
 `ac`, `noise`, `sp`, `pz`, `tf` and `sens` share: `G` and `C` at a lane
 batch of operating points (`Linearized`: the step-size batches at zero as
 the operating point stamps them, the iteration batches at the point with
@@ -2003,17 +2003,17 @@ its 2.8666 uV to 1e-9, and a Monte Carlo of 8,000 lanes agreed. The transient ne
 the store (request 32). The analysis `tnoise` answers the same question on the published points.
 
 **SS12. Files edited outside the small-signal builder's own.**
-`src/run/root.zig` (the `publish` hook, the dense refusal of SS2),
-`src/analysis/op.zig` and three tests (SS6), `src/bench/measure.zig`,
-`src/bench/root.zig` and `tests/bench.zig` (a small-signal case's session
+`src/session/run/root.zig` (the `publish` hook, the dense refusal of SS2),
+`src/analysis/op.zig` and three tests (SS6), `bench/bottleneck/measure.zig`,
+`bench/bottleneck/root.zig` and `tests/bench.zig` (a small-signal case's session
 names row 0 of the op table, and a ledger has a row for every prerequisite:
-`ledgerRows`), `src/registry/case.zig` (the comptime branch quota for more
+`ledgerRows`), `src/analysis/registry/case.zig` (the comptime branch quota for more
 than 14 cases), `build/modules.zon` (the modules `operating_point` and
 `small_signal`, the suites `small_signal_suite` and `adjoint_noise`),
 `tests/known_gaps.zig`, `tests/known_gaps/time.zig` and the generated block
 of docs/TESTING.md (A6's row removed), `bench/noise_one_instant.zig`
 (plain noise at the operating point in place of the operating point; its
-gap now request 32), and `src/bench/report.zig` (a gap case's line says
+gap now request 32), and `bench/bottleneck/report.zig` (a gap case's line says
 "the regions above are what runs in its place", not "its operating
 point's", since a gap case may run more than its operating point).
 
@@ -2098,7 +2098,7 @@ but nothing in the suites or the bench uses it, and it would add a
 ReleaseFast library to every build (docs/BENCH.md section 11 has
 every model). `all` is the 48 models the core compiles, and `bsimcmg` since
 M15; `zig build check -Dmodels=all` passes.
-*Since 26 December 2026* 15 files that no build compiled are gone, 7,582 lines; they stand in 3dbc33f5. Named one by one, each stopped in `src/vera/tables.zig`,
+*Since 26 December 2026* 15 files that no build compiled are gone, 7,582 lines; they stand in 3dbc33f5. Named one by one, each stopped in `src/device/vera/tables.zig`,
 for VerA generates them all: the lines, delays, Laplace sources, S and W elements remember an array (`coupled_tlines`, `lossy_tline`, `sparam_1`, `tline`, `vccs_delay`,
 `vcvs_delay`, `vcvs_laplace`, `wline_1`), others an integer wider than 53 bits (`coupled_ltra`, `cswitch`, `txl`, `vswitch`), `ltra` has a `setupInstance`, and
 `asmhemt` and `mvsg` are past 64 charge sites. The core has a line, a switch and delayed sources of its own.
@@ -2112,7 +2112,7 @@ Alternative: always build every model, about 90 libraries.
 A generated model is about 24,000 lines; compiled inside the kernels, it
 would be analysed again in every test root that dispatches over
 `device.Kind` (about ten) and in each instance of the graph. Instead
-`build/models.zig` builds `src/device/vera_map.zig` as the root of one
+`build/models.zig` builds `src/device/model/vera_map.zig` as the root of one
 library per model, which instantiates the device in VerA's reference
 family and exports its calls over `f64` arrays; `device` reads only the
 model's tables (which unknowns, which patterns) and links the libraries.
@@ -2311,7 +2311,7 @@ sidewall's by its own `ikp`, which the file did not have: seven diodes of Global
 the thousand, over 53 parameters of the model and 7 of the instance, held against ngspice at rest and at 1 MHz at 15 biases (`research/models/diode_cards.py`). Four more faults: no recombination in reverse,
 where it can be all of the leakage; a sidewall without `ns` broke down with the bottom, which in ngspice it does not; a level-3 plate without its oxide had 1 um where ngspice's default, 1e4 taken as metres, leaves none;
 and a resistance under a nano-ohm was raised to one, which SkyWater's diodes have (`res_generic_nd` 9.8e-1 off, a third of the current at 1.8 V). *Now* 5 of 4,000 fresh cards are off by more than 2e-4, traced one by one: four where ngspice's own current is the last bit of the voltage across micro-ohms, and equal to every digit without them. The fifth was a fault: the breakdown voltage is
-solved to the run's `reltol` in ngspice, and no deck's tolerance reached a model here (`$reltol` in `src/vera/card.zig`), so that under a tight one the current was 0.9% off, where 1e-3 is right for both. Both kits' diodes are ngspice's to 1e-7.
+solved to the run's `reltol` in ngspice, and no deck's tolerance reached a model here (`$reltol` in `src/device/vera/card.zig`), so that under a tight one the current was 0.9% off, where 1e-3 is right for both. Both kits' diodes are ngspice's to 1e-7.
 *The bipolar* (25 December 2026), the same way over the 113 parameters of `bjt.c` that act on a current or a charge and the 6 of the instance, at 34 biases. Ours were wrong or missing: C2 and C4, which are second names
 of ISE and ISC, so that the later on a card holds, and all four a multiple of IS above 1e-4; the junctions' own currents IBE and IBC; the epitaxial layer RCO, VO, GAMMA, QCO with its three temperatures (Kull), refused by name until now.
 No card of the kits, the corpus or the coverage set asks for the last six, and none of the 27 values of ISE and ISC there is above 1e-4. *Now* 7 of 851 cards are off (seed 31). Five were looked at, and in each, the device alone,
@@ -2367,7 +2367,7 @@ on a stage of 200 ohm in the first 30 ps, complete and silent. The reader now se
 **M14. `bsim4va.va` refuses what Berkeley's C calls fatal, by the C's own tests, and four of its equations are the C's again.**
 M13's rule on one file, for SkyWater's 130 nm cards. *Refusal.* The file's ranges were tighter than BSIM4 (`binunit` 0 to 1 where it has 1 and 2, `ua`, `k3`, `lpeb` from 0 up) and refused every card of the kit. C has no ranges: `b4check.c` tests 58
 conditions, some on the number after binning, some on what the model works out (`phi`, `u0` and `vsat` at temperature, `lpe0` against Leff, `w0` against Weff, `xgl` against L), some only under a selector, and no range can say those. The port
-carries the same tests and nothing listened. Now `Fatal_Flag` is an operating-point variable, `src/vera/card.zig` asks it once when a card is finished, and the ranges are open but for six the file cannot do without (`research/kernels/ranges.py` writes
+carries the same tests and nothing listened. Now `Fatal_Flag` is an operating-point variable, `src/device/vera/card.zig` asks it once when a card is finished, and the ranges are open but for six the file cannot do without (`research/kernels/ranges.py` writes
 them; its list is `research/kernels/logs/bsim4va-ranges.txt`). The tests were brought to C's: a gate current's only where there is one, `phin` none, `tempeot` one. The units of a card stay the reader's (NL10). *Held* by `tests/fixtures/ngspice_fatals.zon`:
 60 cards that ngspice 47 refuses and 21 beside them that it runs. Not in it: `m`, an element's here.
 *Equations*, found by comparing the kit's 918 BSIM4 cards by value (`research/kernels/values.py`, 24 biases, currents, conductances, capacitances): `rsh` with `nrd`, `nrs` or `rgeomod` at `rdsmod = 0` is a resistance and not a short (ESpice 0830f89f); the
@@ -2451,7 +2451,7 @@ With `rgatemod=3` the same rounding in the gate. And the model's own, in both pr
 *The last one is a kind,* and `research/models/cancelling.py` searches the model files for it: a square root of x x + d with an exponential in x. In this file five more, all bounded: a size's power, or `Vgsteff`, whose exponential stands in a denominator. In BSIM3's charges, being written, the same line of the same `capmod=3`. In the other files none by reading, the quadratic roots of BSIM-SOI's and UTSOI's surface potentials not measured.
 *Not a fault of theirs:* the sign of `vddeot` looked as if it turned with every p transistor of one card; one, two, three and four of them draw the same to twelve digits (a local of that name).
 *A card under 4.8 is told what its version takes otherwise (25 December 2026).* Every card has the equations of 4.8 here; ngspice runs its 4.5, 4.6 and 4.7 by code of their own. One name at a time, 1,071 values over an empty card and gf180's 3.3 V one, 30 biases both ways, at rest and at 1 MHz, ngspice 47 against itself:
-a plain card of 4.7 or 4.6 is that of 4.8 to the last digit, and one of 4.5 within 0.4% under the threshold. What parts them is a table of 39 names (`before_4_8` in `src/frontend/models.zig`), among them `igcmod`, `gidlmod` and `dmcgt` under 4.7, `geomod`, `cvchargemod` and the source's own `agisl` to `egisl` under 4.6, `mtrlmod` and `rgeomod` over 1 at 4.7 too, and two oxides: `toxp` without `toxe`, and `epsrox` other than 3.9 under 4.6.
+a plain card of 4.7 or 4.6 is that of 4.8 to the last digit, and one of 4.5 within 0.4% under the threshold. What parts them is a table of 39 names (`before_4_8` in `src/text/netlist/models.zig`), among them `igcmod`, `gidlmod` and `dmcgt` under 4.7, `geomod`, `cvchargemod` and the source's own `agisl` to `egisl` under 4.6, `mtrlmod` and `rgeomod` over 1 at 4.7 too, and two oxides: `toxp` without `toxe`, and `epsrox` other than 3.9 under 4.6.
 The reader names the first of them a card gives at a value that acts, once a sentence. Kits write most of them out at the value that does nothing, so names alone would have spoken on every deck of SkyWater's.
 *Silent on the cards of two kits, and rightly:* ngspice's 4.5 beside its 4.8 on their own cards, 59 biases, the drain's current at rest: SkyWater's 1.8 V pair within 5e-4 and 5 V pair within 2e-5, gf180's 3.3 V pair within 1.5e-3 and its 6 V n within 6e-3, under the threshold; its 6 V p, of 4.6, the same. At 1 MHz the drain's within 3e-3 on SkyWater's.
 *Not told:* an element's own `rgeomod`, `geomod` and one perimeter without the other, which the card does not hold; a sidewall of the drain alone (`cjswd`) at 4.5; the length and width versions of a name whose base is not given; what acts in a noise alone (`rnoic`, `tnoic`).
@@ -2462,7 +2462,7 @@ The owner's two rules for this work: development builds link the
 production models from one precompiled ReleaseFast static library, so
 iterating never recompiles them, while a release build still compiles
 them inline with the core, both giving the same bits; and the core's
-device interface does not change, `src/device/vera_map.zig` staying the
+device interface does not change, `src/device/model/vera_map.zig` staying the
 one temporary mapping file on the core side. The lead added a third: the
 core's compile cost must not grow with the number of models.
 
@@ -2571,7 +2571,7 @@ The reader keeps its names; it is where a deck's words become models.
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
 `build/models.zig` compiles each chosen model as one object, rooted at a
 generated file whose only line calls `exportModel` of the library's
-sources (`src/vera/`) over the model's generated device, ReleaseFast for
+sources (`src/device/vera/`) over the model's generated device, ReleaseFast for
 the build's target whatever `-Doptimize` says, and archives the objects
 into `libvera_models.a`; every instance's `device` links it. A release
 build is defined in one place, `build.zig`: `-Drelease` is ReleaseFast
@@ -2599,7 +2599,7 @@ modes) instantiated per model in a release build, which is what made the
 `-Dmodels=all` ReleaseFast bench build run past 50 minutes.
 
 **ML2. One per-chunk C ABI, every symbol generated from one description.**
-`src/vera/abi.zig` (module `vera_abi`, no VerA and no core type) holds the
+`src/device/vera/abi.zig` (module `vera_abi`, no VerA and no core type) holds the
 layout record, the chunk (`inputs`, `outputs`, `card`, `first`, `end` over
 a batch's SoA columns) and `Entries`, a struct of the entry pointers:
 `layout`, `initialize`, `set` and `finish` (the card, with VerA's defaults,
@@ -2611,7 +2611,7 @@ only", "residual-only" and "charges" families are this one entry, which is
 all the contract's `residual` and `q` ask; gone with D20), `limit`, `accept` (state
 commit) and `noise`. The library exports each field of `Entries` under
 `symbol(prefix, model, field)` = `vera_v1_<model>__<field>` in one
-comptime loop (`src/vera/root.zig`), and the core declares each as an
+comptime loop (`src/device/vera/root.zig`), and the core declares each as an
 external in another (`abi.externs`), so a field added is a compile error
 on the side that lacks it, `-Dmodels=all` links 48 models without a clash,
 and a library built from another ABI version does not link. The record
@@ -2644,7 +2644,7 @@ entry on 64 seeded biases, bit for bit. The copy compiles each model a
 second time, so the check is its own step of the release tier and never
 part of `zig build test`, which compiles no production model. Seen
 red: a factor of one ulp applied only where the library's mode is
-ReleaseFast failed it on every model. Neither `src/vera/` nor a generated
+ReleaseFast failed it on every model. Neither `src/device/vera/` nor a generated
 device calls `@setFloatMode`, and Zig's ReleaseFast neither reassociates
 nor contracts unless asked; the one fused operation is VerA's own, its
 reference family's derivative lanes as `@mulAdd` where the target has FMA
@@ -2661,7 +2661,7 @@ its roots, and is not a gate.
 **ML4. GPU images of the model set: the seam, not built (plan phase 6).**
 The same model set will be compiled once to PTX and SASS per card. The
 seam is where ML1 put the CPU objects: `build/models.zig` already makes one
-module per model over `src/vera/`; a GPU image is the same module compiled
+module per model over `src/device/vera/`; a GPU image is the same module compiled
 for `nvptx64` with one exported kernel per chunk entry (one thread per
 element, the chunk's `first` from the thread index), embedded as machine
 code (round 4: 3 to 9 ms to load embedded SASS against 14.5 to 49.5 s from
@@ -2684,9 +2684,9 @@ above it.
 | `zig build test`, cold, after it | 68 s | 244 s (the model-link copies in Debug inside) |
 | `zig build test -Doptimize=ReleaseFast`, cold | not measured | 1,022 s (the copies inside); 1,007 s at the head, no model in it: LLVM on the 44 roots |
 | `zig build test`, warm, nothing changed | 2.3 s | 3.2 s |
-| `zig build test` after an edit to `src/core/root.zig` | not measured | 244 s; no model compiles |
-| `zig build test` after an edit to `src/device/vera_map.zig` | 99 s (the four libraries rebuilt) | 275 s; no model compiles |
-| `zig build test` after an edit to the library (`src/vera/`) | (no library) | 299 s (the four objects and the copies) |
+| `zig build test` after an edit to `src/base/core/root.zig` | not measured | 244 s; no model compiles |
+| `zig build test` after an edit to `src/device/model/vera_map.zig` | 99 s (the four libraries rebuilt) | 275 s; no model compiles |
+| `zig build test` after an edit to the library (`src/device/vera/`) | (no library) | 299 s (the four objects and the copies) |
 | `zig build test-release -Drelease` (the four copies, ReleaseFast) | (none) | 126 s |
 | `zig build bench -Dprobe` (most of it the run) | 35 s | 83 s |
 | `zig build bench -Drelease -Dprobe` (models inline) | (none) | 198 s |
@@ -2698,7 +2698,7 @@ together, and the rest is the tests running again, 180 s of it
 `bench_cases` (Debug, built with the probe in and out, 90 s each;
 request 35). The model objects cost about 63 s of one core, once per
 cache (`psp103` 40 s, `bsim4va` 21 s, `mos1` and `diode` 1 s each), and
-are rebuilt only by an edit to `src/vera/`, the generated models or VerA;
+are rebuilt only by an edit to `src/device/vera/`, the generated models or VerA;
 `tools/model_cache.py` checks that a core edit and another build mode
 reuse them. The core's compile does not grow with the model count (a
 model is one row of the externals' table), so `-Dmodels=all` costs the
@@ -2726,17 +2726,17 @@ nothing to link, and the bitwise check (ML3) is what makes it safe to
 ship the path the tests did not run.
 
 **ML6. Files outside the model library's own, edited for it.**
-`src/device/models.zig`, `batch.zig`, `root.zig`, `assembly.zig` (the
+`src/device/model/models.zig`, `batch.zig`, `root.zig`, `assembly.zig` (the
 production arm, the layout record read by every layout-only stage);
-`src/kernel/root.zig` and `library.zig`; `src/technique/charge_flux_mna.zig`
+`src/device/kernel/root.zig` and `library.zig`; `src/device/technique/charge_flux_mna.zig`
 (device contributions from the layout record), `src/operating_point.zig`
-(re-seeding a limiting batch), `src/small_signal/noise_sources.zig` and
-`parameters.zig` (ML10), `src/events/state.zig` and
-`src/analysis/tran.zig` (ML7), `src/run/features.zig` and
-`src/bench/measure.zig` (a batch's name from its tag); `src/bench/circuits/cmos.zig`,
+(re-seeding a limiting batch), `src/analysis/small_signal/noise_sources.zig` and
+`parameters.zig` (ML10), `src/base/events/state.zig` and
+`src/analysis/tran.zig` (ML7), `src/session/run/features.zig` and
+`bench/bottleneck/measure.zig` (a batch's name from its tag); `bench/circuits/cmos.zig`,
 `tests/fixtures/models/circuits.zig`, `tests/models.zig`,
 `tests/devices.zig`, `tests/assembly.zig` (the production doors and
-`HandWritten`); `src/registry/case.zig` (a branch quota the merged case
+`HandWritten`); `src/analysis/registry/case.zig` (a branch quota the merged case
 registry exceeded: every case's size text counts against one budget, and
 the merge of `main` brought it to eighteen cases); `build.zig` (the
 options `-Drelease` and `-Dmodel-link`, the `test-release` step, the
@@ -2841,14 +2841,14 @@ the program holds; a narrower wish runs at 4, since a width changes no result. S
 
 **ML13. A production model does not remember its timers.** (24 December 2026)
 VerA keeps the next firing, the start and the period of every `@(timer())` of a model, twice, to answer `pendingBreakpoint`. The core never asks: its corners are its own table's (`waveform.breakpoints`). A current source has 68 of them, for its possible waveform, so each carried 408 doubles of committed state and as
-many of pending: 6.5 of the 9.4 GB of a grid of a million such sources. `src/vera/tables.zig` leaves them out by the name VerA gives them; no `eval` of the three models with timers reads one. *Measured:* that grid 3.1 GB and its gathering 6.5 s to 0.01; no byte of any answer moves. *Held* by `tests/models.zig`.
+many of pending: 6.5 of the 9.4 GB of a grid of a million such sources. `src/device/vera/tables.zig` leaves them out by the name VerA gives them; no `eval` of the three models with timers reads one. *Measured:* that grid 3.1 GB and its gathering 6.5 s to 0.01; no byte of any answer moves. *Held* by `tests/models.zig`.
 
 **ML14. Version 14 of the interface, and models taken from a folder of LLVM IR text.** (30 December 2026)
 The owner wants VerA replaced by a compiler that writes our symbols itself (docs/MODEL_COMPILER.md, section 5). The core speaks version 14 and nothing else, and VerA's exports adapt: carrying both versions would have cost a branch at
-each of nine calls and two descriptions of one table; adapting VerA cost one wrapper (`src/vera/root.zig`, `silent`), which goes with it. The evaluating entries return a word of flags, `set_simparam` takes the place of `set_gmin` and of the
+each of nine calls and two descriptions of one table; adapting VerA cost one wrapper (`src/device/vera/root.zig`, `silent`), which goes with it. The evaluating entries return a word of flags, `set_simparam` takes the place of `set_gmin` and of the
 `$` names that `set` took, and a card's refusal for its structure has a status of its own. Nothing reads the flags yet, and VerA's entries raise none.
 `-Dcore-models=<folder>` takes a model whose `<name of its .va file>.ll` stands there in place of VerA's, compiled by Zig's own LLVM into the same library, once (`build/models.zig`); its kernels are `kernels/<shape>.ll` beside it, or it has none, for
-VerA's kernels read VerA's cards. `src/vera/absent.zig` answers for what a text does not have: names of its own values, and a window for a card.
+VerA's kernels read VerA's cards. `src/device/vera/absent.zig` answers for what a text does not have: names of its own values, and a window for a card.
 *Measured:* without the option 1,287 decks (the corpus, the reader's, `research/abi-14/judge.py`'s) have main's bytes. With it a linear model compiles in 0.1 s to 7 to 16 KB; `resistor`, `capacitor`, `kinduc`, `vccs` and
 `ideal_switch` give VerA's bytes on all of them. `vcvs`, `cccs`, `ccvs` and `inductor` differ in the last places and lose the held factor, for they declare a partial that is always zero; without it they have VerA's bytes too
 (`research/abi-14/differences.md`). *Held* by `zig build test -Dcore-models=<folder>`: every test of the models and of whole runs is then about the texts.
@@ -2887,7 +2887,7 @@ with it), the prototype itself (it reads generated text).
 
 **VK2. Which cards a kernel serves: checked at set-up, never assumed.**
 A shape is a model and a few cards (`build/shapes.zig`). The build runs
-the device's own set-up code on them (`src/vera/shape.zig`) and VerA folds
+the device's own set-up code on them (`src/device/vera/shape.zig`) and VerA folds
 what they agree on. Every folded value and every decision is recorded, and
 `admit` recomputes them for each card a circuit brings, so a card is
 served only where the straight line is its model's: a wrong answer from a
@@ -3004,7 +3004,7 @@ hash (M1), so every clone of the core has the kernels and the GitHub gate
 builds them. A card no built shape admits, and every card of a model
 without shapes (PSP103, VK7), still takes VerA's own evaluation, several
 times slower, and nothing else tells the two apart. So `Report.evaluations`
-(`src/run/evaluations.zig`) counts the instances per device kind and path,
+(`src/session/run/evaluations.zig`) counts the instances per device kind and path,
 `hand_written`, `kernel` or `vera`; the bench and the ngspice driver print
 them, and `compare.py` prints `SLOW PATH` with the count beside any time
 that had a transistor on VerA's evaluation. Alternative: a build option
@@ -3035,7 +3035,7 @@ the time, an event, the step before, `analysis()`, the temperature or
   changes, from an operating point and from given initial conditions, and
   with the window at 4, 8 and 16;
 - a circuit without state takes no acceptance pass, and the interface files
-  (`src/vera/abi.zig`, `src/device/contract.zig`) do not change.
+  (`src/device/vera/abi.zig`, `src/device/model/contract.zig`) do not change.
 A miss of any of these is a stop, not a wider line.
 
 *The result: missed on 2 of 164 pairs of runs, and landed by the lead's
@@ -3098,8 +3098,8 @@ and open, the charges differ by at most 2.4e-12 (IMG, 10 sites) and 1.0e-13
 mapping lacks for them: a chunk makes each instance anew from its columns, so
 what `setupInstance` clears is clear; there is no way out for what an
 evaluation writes into the instance (`mutable_eval`), a fatal status of the
-model, after which every row is silently zero. `src/vera` would evaluate once
-when a card is finished, and `src/device/vera_map.zig` refuse the card by
+model, after which every row is silently zero. `src/device/vera` would evaluate once
+when a card is finished, and `src/device/model/vera_map.zig` refuse the card by
 name; the device interface stays. Not built. The MOS levels 1 to 9 keep 24: real,
 their capacitances follow the voltage. VerA's `bsim4va` keeps one held
 variable (`VxNVt`), which is read only for a value of `igcmod` the model does
@@ -3563,7 +3563,7 @@ a search work out their next points on a worker each: one takes a millisecond wi
 *Judge:* 330 runs of 110 decks at 1, 4 and 16 threads, files and words as main's; `tests/frontend/beside.zig`: of six corners on two workers one waits for all the others.
 
 **KR19. A sweep by passes is cut along its points, and as many runs as fit begin at once.** (29 December 2026; rows 2 and 6 of `research/parallel/RULE.md`.) A `.dc` over a temperature, a resistor or the outer of two sources is a pass of the deck a point, and all of them were one group,
-one after the other on one worker, for only steps went side by side. A deck of one step is now cut into its first point and up to 64 stretches of the others (`src/frontend/groups.zig`); their points are put behind each other in the deck's order, and what the deck measures is read once they are all there.
+one after the other on one worker, for only steps went side by side. A deck of one step is now cut into its first point and up to 64 stretches of the others (`src/text/control/groups.zig`); their points are put behind each other in the deck's order, and what the deck measures is read once they are all there.
 A deck of several steps is not cut: its steps are what goes side by side. *And the first group no longer goes alone.* It did so for three reasons: others stand on its pattern (KR14), its memory says how many fit, and it may run on a card. Now a worker each begins with it and builds
 its own pattern, which costs nobody time, since they would only have waited; those after them stand on the first. How many fit is worked out from the first circuit, which the command has built by then: four times its bytes and those of a transient that takes the longest step all the way. A caller
 that does not say what one run is best given (`alone`) may pin a card, and keeps the old order; so do a Monte Carlo, whose runs start at the undrawn circuit, and a search. *Measured,* main 1cc14f34 over this, four cores of one L3, alone on them: with `threads=4` 166 temperatures of an op-amp 2.16, 100
@@ -3575,13 +3575,13 @@ had one thread, 2.96, 2.57, 2.75 and 1.65. One thread is as it was. *Judge:* 156
 point is run whole first and says which rows its measures read (`output.measureRows`); the points beside it are solved at those, and about a crossing at two rows before and one behind. An average, an extreme, an integral, a noise's integral and any crossing but the first read all, and then nothing is left out.
 *Where a crossing moves out of them.* It is then not found, or, worse, found: ngspice's way of counting, which is ours, draws a crossing between the first two rows from the stretch behind them, and between two rows that are no neighbours straight across the gap. So a slope's measures count only where the rows they were read at are neighbours in the whole sweep and
 the crossing does not lie in the first stretch; else that slope is run whole. The numbers are those of whole runs: no slope is a linear estimate, and what a search ends on is a whole run.
-*The workers of a search stay* (`src/frontend/crew.zig`): with two or three calls a generation, and four points on sixteen threads in teams of four, it took 1.2 times as long as before on sixteen threads; now 0.58.
+*The workers of a search stay* (`src/text/control/crew.zig`): with two or three calls a generation, and four points on sixteen threads in teams of four, it took 1.2 times as long as before on sixteen threads; now 0.58.
 *Judge:* `research/parallel/searches.py`: the op-amps with 5 and 12 sizes and the folded cascode with 22 end at the same score to seven digits, and so do 200 drawn beside them, 80 with 12 sizes and 20 with 22. Processor time on one thread 0.53, 0.43 and 0.55 of before.
 *Not taken, though it is better: slopes from the point's own operating point.* It saves 7 to 17% more, and its slopes are right: against runs at tolerances a millionth as large the worst of 352 on the folded cascode was off by 6e-7 of the value, where today's reach 0.31 for the bandwidth and 0.13 for the phase, for a point found from nothing at the usual tolerances differs from its neighbour by more
 than a thousandth of a size does. As a share of the largest slope of its measure that is 6% at the worst, at 11 of 69 points, and it costs no search a round (`research/parallel/README.md`, section 6). But a hard search then ends elsewhere: of the 100 drawn with 12 and 22 sizes 47 at the same score, 29 lower, 24 higher. That is chance, and a search that ended well today may end worse; it stands in the branch's history (42e73a36) for whoever may accept that.
 
 **KR17. A run holds a changed card by the words it has otherwise, and sets it up in one room.** (28 December 2026; the third part of `run-beside`.) KR16 copied every card that a draw moves whole, 12 KB of BSIM4 to change some hundred words: 8 MB a run of 666 transistors, which sixteen workers together fetch from memory. A card is told now by the first one of its `.model`
-in the noted circuit and the words in which it differs from that (`core.circuit.Moved`, UC2's form, which vectors of unlike cards read already), for the noted card and for the changed one alike. It is put together in a room that stays in a core's first cache, set up there, compared, and the room put back (`src/frontend/exchange.zig`). Whole stay the first card of a batch, which speaks for it,
+in the noted circuit and the words in which it differs from that (`core.circuit.Moved`, UC2's form, which vectors of unlike cards read already), for the noted card and for the changed one alike. It is put together in a room that stays in a core's first cache, set up there, compared, and the room put back (`src/text/netlist/exchange.zig`). Whole stay the first card of a batch, which speaks for it,
 the only card of a batch, which kernels read where it lies, and those of a model that limits by its card. *Counts did not show it:* the instructions were the same, 0.992, and the time a third. Against KR16, the least of three pairs on a shared machine, one thread and sixteen: 400 runs of 666 transistors 0.70 and 0.33 of the time, 200 runs of 1,100 unlike ones 0.87 and 0.97, 20,000 runs of the op-amp
 and 2,000 of SkyWater's kit within 2% of what they took.
 *And one word:* `Card(V).finish` asked at run time, by the names of a model's 911 fields, whether its `derive` keeps what is retained: 4,000 instructions a card, 13% of a run of 666 transistors, since the card patch of the same day. The question is the compiler's now.
@@ -3765,11 +3765,11 @@ field so a gap that is neither a registered item nor the incumbent's says so.
 
 **K20. Edits outside `src/solver/linear/`.**
 `src/analysis/tran.zig` (the factor cache: two counters and one condition,
-within its 500 code lines), `src/registry/analysis.zig` (`Steps.factors`,
-`Steps.restamps`), `src/small_signal/order.zig` (the seat's structure),
-`src/run/root.zig` and `src/run/features.zig` (nested dissection built,
-priced and chosen per batch), `src/plan/` (the features, the host rows and
-both choices), `src/bench/machine.zon` (one measured row), and
+within its 500 code lines), `src/analysis/registry/analysis.zig` (`Steps.factors`,
+`Steps.restamps`), `src/analysis/small_signal/order.zig` (the seat's structure),
+`src/session/run/root.zig` and `src/session/run/features.zig` (nested dissection built,
+priced and chosen per batch), `src/session/plan/` (the features, the host rows and
+both choices), `bench/bottleneck/machine.zon` (one measured row), and
 `tests/fixtures/gpio_control_block.pattern`, one real block's pattern (from
 caravel and the sky130 PDK, both Apache-2.0; no values, no names).
 
@@ -3867,12 +3867,12 @@ the problem, not the machine; not built.
 `src/solver/linear/direct.zig` (N2 and the sparse form as members; `Values`;
 `solve` takes `gpa` and can fail), `sparse_lu/root.zig` (`Applied`,
 `Inverse`, `invert`, `solveApplied`, and `solveWith`'s `applied`),
-`src/run/root.zig` (the tearing and schedules; `unbuilt` no longer refuses
+`src/session/run/root.zig` (the tearing and schedules; `unbuilt` no longer refuses
 N2 or a form; `Report.krylov`), `src/operating_point.zig`, `analysis/op.zig`,
 `tran.zig` (the new factor and solve calls, N2's totals), `ac.zig`,
 `noise.zig`, `sens.zig`, `sp.zig`, `tf.zig` (`linear.sparse_lu.symbolic`),
-`src/registry/analysis.zig` (`Outcome.krylov`), `src/plan/` (the mesh
-threshold, N2 proven), `src/bench/` (`cmosGrid`, the N2 line), `tools/bench.zig`
+`src/analysis/registry/analysis.zig` (`Outcome.krylov`), `src/session/plan/` (the mesh
+threshold, N2 proven), `bench/bottleneck/` (`cmosGrid`, the N2 line), `tools/bench.zig`
 (pins on the command line), `tests/continuation.zig`, `slice.zig`,
 `known_gaps*` and `placement/cases.zig` (the new interfaces; the gap row gone).
 
@@ -4029,7 +4029,7 @@ side from the cubic, which needs the located crossing's index out of
 **P11. The hand-written models are eight.**
 The cubic conductance (`cubic`, A08's `i = -g_a v + g_3 v^3`) for the
 collection's oscillator, and the two digital primitives, join the five of
-the shared example: one file each, a line in `device/models.zig`, two GPU
+the shared example: one file each, a line in `device/model/models.zig`, two GPU
 entries each. `tests/devices.zig` (the fixture covers the shared example's
 five; the generic derivative and width tests now cover eight),
 `tests/models.zig` (production kinds after the hand-written count, not 5)
@@ -4059,11 +4059,11 @@ step. The unwarped multi-time envelope (A10) is the same body with `w`
 fixed. Not started: phases 1 to 3 and 5 took the time.
 
 **P14. Files outside this phase's own, edited for it.**
-`src/run/root.zig` (P1), `src/analysis/tran.zig` and
-`src/solver/integrate/watch.zig` (P10), `src/device/models.zig`,
+`src/session/run/root.zig` (P1), `src/analysis/tran.zig` and
+`src/solver/integrate/watch.zig` (P10), `src/device/model/models.zig`,
 `src/kernel/evaluate/entries.zig`, `tests/devices.zig`, `tests/models.zig`,
-`src/small_signal/parameters.zig` (P11), `src/bench/measure.zig` (P12),
-`src/bench/circuits/root.zig` (the ripple counter and the driven ladder),
+`src/analysis/small_signal/parameters.zig` (P11), `bench/bottleneck/measure.zig` (P12),
+`bench/circuits/root.zig` (the ripple counter and the driven ladder),
 `src/solver/root.zig` (`steady`), `build/modules.zon` (the `periodic`
 module, the `steady` and `digital` suites), `tests/known_gaps.zig` (P9's
 row) and docs/TESTING.md's generated block.
@@ -4606,7 +4606,7 @@ section 5); it does not fit this phase's build budget (REQUESTS 46).
 *24 December 2026.* Out of `src/`: the 31 CUDA entries and `launch.zig`, the
 card's calibration, the machine file's cards, every price and verdict on them
 (rent or buy, the host's ceiling, lane rows), the plan's `factor` backend, the
-oracle, and, by the owner's word, the `.meas` passes a card's lanes would run (`src/output/`). `main` at 106e4978 is
+oracle, and, by the owner's word, the `.meas` passes a card's lanes would run (`src/text/output/`). `main` at 106e4978 is
 the last that holds them. Kept: `exec.Backend`, `exec.device`, the pin
 `evaluate=cuda` with its refusal, and the sample kernel's entry, so that the
 build still makes a PTX and an HSACO image.
@@ -4800,7 +4800,7 @@ breadth-first numbering alone spreads less (1.20x) but loses the layout's
 own order, which on the bench's mesh is the cheapest by a fifth;
 reverse Cuthill-McKee's degree sort bought nothing over plain breadth first.
 *Once where the factor is made once* (25 December 2026). The second order repays itself in some 15 factors, and a linear circuit at rest takes one, so there the pattern's own
-numbering is ordered alone (`.minimum_degree_once`; `src/run/topology.zig`: linear, and no query reads a charge). One core, alone, three pairs in turns: IBM's `ibmpg6` 5.53 to 4.61 s, the order 3.69 to 2.80; a grid of a million nodes 9.22 to 8.66 s, the order 3.65 to 3.14 and the factor no dearer (1.002). The lines were 0.85 and 1.00: 0.833 and 0.940. Expected were 0.70 and 0.87.
+numbering is ordered alone (`.minimum_degree_once`; `src/session/run/topology.zig`: linear, and no query reads a charge). One core, alone, three pairs in turns: IBM's `ibmpg6` 5.53 to 4.61 s, the order 3.69 to 2.80; a grid of a million nodes 9.22 to 8.66 s, the order 3.65 to 3.14 and the factor no dearer (1.002). The lines were 0.85 and 1.00: 0.833 and 0.940. Expected were 0.70 and 0.87.
 
 **SO3. The fresh pivoted factor: symmetric pruning, resumed after the steps its failed replay repeats.**
 Pruning (Eisenstat and Liu, as in KLU) cuts the search only: `reach`
@@ -5203,7 +5203,7 @@ lists every publisher and its point.
 time on one thread, outside any region: 3 to 4 ns a transistor, 30 to 41 us
 an iteration at 10,000 (the `machine` batch). Each chunk now compares its
 points with their iterates right after `limit`, eight elements at a time
-while both lie in cache (`src/kernel/moved.zig`), and sets its lanes' flags;
+while both lie in cache (`src/device/kernel/moved.zig`), and sets its lanes' flags;
 `limitedLanes` copies them. The meaning is SC6's to the bit: the same
 expression, on the few elements a comparison stops at. Three cases keep the
 walk: a stage that bypasses (an element not evaluated again keeps its last
@@ -5238,9 +5238,9 @@ by `Limit`; that is a change to VerA and to the library's ABI for what is
 left, one comparison an unknown.
 
 **SC10. A periodic solve keeps its last updates.** (Line written before anything was measured.)
-Harmonic balance (`src/periodic/balance.zig`) and shooting's outer loop
+Harmonic balance (`src/analysis/periodic/balance.zig`) and shooting's outer loop
 (`src/analysis/pss.zig`) stop at the iterate they linearised at, and so does
-every time step of shooting's period (`src/periodic/flow.zig`): SC8's cause.
+every time step of shooting's period (`src/analysis/periodic/flow.zig`): SC8's cause.
 *The line.* On every case of `tests/periodic_truth.zig`, for both solvers: no
 further from the truth than the code before it, worst over the unknowns and
 the period, but for the truth's own doubt; and as many iterations of either
@@ -5471,7 +5471,7 @@ The reference of 2 is our own run with a longest step of 0.25 ns: ngspice goes t
 *A fault found on the way, a wrong run called complete.* The watch for a switch's levels allowed a landing a millionth of `|vh|`, the switch itself a millionth of `|vt| + |vh|`. A step that ended between the two turned the switch unseen, and the level that turns it back was not looked for: in `driver` a coil's current ran to 1.68 A past a level of 0.4 A at the default tolerances. The watch now allows what the switch does. At the default tolerances only `driver` of the eleven circuits changes: 194 events of 194 for 130, 31 ns off where ngspice is 1,202.
 Tighter runs of three more had it too, 13 runs of 88: `ring` lost 76 of 783 events at 1e-5 with the fine tolerances (52 ns off, now 0.2), `two` was 131 ns off at 1e-4 (now 2.4). `relax` at 1e-4 has a little more error than before, 3.3 ns for 2.6.
 *The landing past its level: not taken.* Sent back once more it halves the error of the events' times on `driver` (31.5 to 17.3 ns) and raises it on three (`relax` 1.15 to 1.56 ns, `ring` 0.092 to 0.112, `two` 0.64 to 1.21); a short landing that restarts nothing raises four. `ripple` cannot be read this way, its runs do not have the same number of events.
-*Not covered:* the window (`src/window`) has a Newton of its own without the rule; no circuit that stops there is known.
+*Not covered:* the window (`src/analysis/window`) has a Newton of its own without the rule; no circuit that stops there is known.
 *The bound, in numbers.* 1e-12 is 9,007 times 2^-53; where a capacitor holds a node that is about 1e-12 of its own voltage. The rule is asked at
 iteration `itl4` alone and never where a device was limited, and in a first step C12 judges after it. *Not bounded:* a node held by almost nothing beside
 large terms that cancel. No such case is known and none is excluded.
@@ -5527,7 +5527,7 @@ complete, 9.5e5 times the limit away; of the healthy runs `rivals` looked for ne
 
 **C22. A nodeset that a climb forgot is heeded at the point it found; one that gives way is told.** (The lines were written before their runs: `research/cell-starts/KILL.md`, 30 December 2026.)
 Plain Newton holds the nodesets until it first passes (C5). The rungs behind it hold nothing here, and ngspice holds them in the first alone, whose 1 mS from every node to ground drowns every cell: of 6,384 cells that ten FinFET decks name main left 6,364 between their states and told the deck to give a `.nodeset`, which it had.
-*The rule* (`src/operating_point/heeded.zig`): of a lane that some rung behind plain Newton brought to its point, the nodes that stand over a quarter of the point's volts from their nodesets are held at them (1e10 S), Newton goes on from the point, a voltage moving by at most half of those volts an iteration, and lets them go. A node whose current without the hold would take it a quarter of the volts away is driven elsewhere, and goes back to where it was first.
+*The rule* (`src/analysis/operating_point/heeded.zig`): of a lane that some rung behind plain Newton brought to its point, the nodes that stand over a quarter of the point's volts from their nodesets are held at them (1e10 S), Newton goes on from the point, a voltage moving by at most half of those volts an iteration, and lets them go. A node whose current without the hold would take it a quarter of the volts away is driven elsewhere, and goes back to where it was first.
 The point that was found stands if this takes over a twentieth of the climb's iterations (ten at the least), keeps no more nodesets, or loses one. So no point can be lost, and what nobody names moves only behind a cell that turned. A point with nodes without a DC path is left. `Report.forsaken` is the first node of a nodeset that the point does not keep: one warning, and that of C15 then recommends `.ic`.
 *Found:* all 6,384 cells as asked, 1.05 to 1.11 of these operating points and 0.97 to 1.00 of the runs behind them. 480 unseen runs: without nodesets the same bits; with them no cell that stood as asked lost, no cell on another side but the named ones, 60 more as asked; 98 circuits that gain nothing 1.025 of the operating point on the mean, 1.106 at most (1.05 was asked, 12 are over it), 1.012 of a run of two clock periods.
 *Not covered:* where a deck asks many cells against what drives them, 20 to 100 iterations would turn some of the others, 474 of 2,082 for 1.08 on the mean and 1.36 at most: `climb_part`. A later point of a `.dc` that has to climb from zero has no nodesets, as before.
@@ -5818,7 +5818,7 @@ middle one's node is held at 0 V by the series rule where the old rule freed it;
 
 **ST15. Where a component is too large for the start and nothing is fed back through a gate, a gate's own current orders nothing.** (The lines were written before their runs: `research/quick-start/KILL.md`, 29 December 2026.)
 A gate that tunnels (`igcmod=1`, as ASAP7's FinFETs and thin planar oxides have it) reads its drain, by a millionth and less of what the drain reads it. The DC graph took any entry that is not zero for a tie, so a chain of such stages was one component,
-the start was refused or left it to Newton, and the ladder was climbed: 251 iterations on the paper's 4,000 FinFETs. *The rule* (`src/operating_point/ties.zig`): where the largest component is over `block_max`, the entries that come of gates' currents alone are left out of the order,
+the start was refused or left it to Newton, and the ladder was climbed: 251 iterations on the paper's 4,000 FinFETs. *The rule* (`src/analysis/operating_point/ties.zig`): where the largest component is over `block_max`, the entries that come of gates' currents alone are left out of the order,
 and of what the pass sums, if the largest is then at most half and no transistor's gate stands in one component with another of its terminals. The gate is found by the last probe: of a batch's terminals whose current is nowhere over 2e-3 of the greatest, the one whose volt moves the others most, so that a bulk's leak stays. Newton's test is unchanged.
 *Why no feedback.* A component's own Newton finds the middle of a latch as readily as a side, where the climb from zero may come to a side; a freer order could take a state away that the circuit has. Chains, trees and logic without feedback, on meshes and behind wires, have one state. One loop anywhere in the component keeps today's order, and so today's bits and warning.
 *Found:* 251 iterations to 2, the paper's chains 0.545 and 0.539 of the whole run's instructions, a sweep of their input over 41 points 0.052; 65 circuits as FinFETs 0.783 on the mean, 1.0006 at most. On 240 circuits that nobody had looked at chains 0.12 of the operating point, meshes 0.21, logic 0.27, logic behind wires 0.38, every other kind the same bits, none over 1.005; every point within 0.0002 of Newton's own bound of a careful one, two with a point that had none.
@@ -5829,7 +5829,7 @@ and of what the pass sums, if the largest is then at most half and no transistor
 *A bound on Newton's step where a model has no limiter is out as well:* it settles rings and supplies (2,681 iterations to 1,114), but puts circuits of two states into the other one.
 
 **ST16. Where every loop goes through a node that the deck names, the start's order is freed all the same, and the start holds the names.** (The lines were written before their runs: `research/cell-starts/KILL.md`, section 3, 30 December 2026.)
-ST15 left a circuit with one latch on the ladder, for a freed order could choose its state. Where a `.nodeset` or an `.ic` names a node of every loop the deck has chosen. *The rule* (`src/operating_point/ties.zig`): ST15's question, whether a transistor's gate stands in one component with another of its terminals, is asked of the graph without the entries of the named nodes. That sees a latch behind a transmission gate,
+ST15 left a circuit with one latch on the ladder, for a freed order could choose its state. Where a `.nodeset` or an `.ic` names a node of every loop the deck has chosen. *The rule* (`src/analysis/operating_point/ties.zig`): ST15's question, whether a transistor's gate stands in one component with another of its terminals, is asked of the graph without the entries of the named nodes. That sees a latch behind a transmission gate,
 and any loop however long, without a look at the point. The start then holds the named nodes at their volts, component by component; where all around one stands and its drive would move it by over a quarter of the greatest source, the name gives way there, and what stands behind follows the drive. Newton begins with nothing held, within `itl4`; if it does not arrive, the nodesets are held from zero as before (C5).
 Lanes with names are solved each by itself, so that a lane's order does not hang on its neighbours.
 *Found:* FinFET logic with named flip-flops 0.043 to 0.050 of the operating point at 1,000 transistors, 0.016 to 0.020 at 10,000, 2 iterations for 298 to 627, 0.39 to 0.97 of a run of two clock periods; `finfet_sram_1k` 0.10 of its point and 0.72 of its run. On 188 unseen decks, with their nodesets and without: the same bits in 228 runs without names, no named cell lost, 327 more as asked, none elsewhere.
@@ -6375,7 +6375,7 @@ With every transistor its own `four_amplifier_unlike_10000` takes 34 MB for 197.
 programs' memory together, some 5 ms each (one run with 215 refusals on the machine and not one page given: 1.39 s of the kernel's for 0.35 without asking), and has none in the end. It hangs on what else ran, so the same program took 0.05 s of the kernel's in one minute and 0.24 in the next, alike circuits as well as unlike ones: 40,000 alike transistors on main 230f9ee8,
 0.04 to 0.05 s of the kernel's when it had pages and 0.13 to 0.24 when it had few, beside 0.8 to 1.9 of ours. *The rule:* a block is asked for by stretches, each as long as all before it, as its pieces are cut; the first huge page of a stretch is tried by its two ends, which are one fault where it is huge and two where it is not, and after the first
 refusal the rest of the block does without. No clock is read (SI2). *Read:* where pages were short the unlike deck of 8,000 stages spent 0.17 s for 0.43 to 0.64, KR13 in it; alike ones 0.12 to 0.13 for 0.11 to 0.12, no gain in the three turns there were; where there were enough both are the same, 5% more peak. The state in which none is left did not come back while this was measured.
-*Held by* nothing that sees the halt: `src/run/memory.zig` tests that huge pages are asked for.
+*Held by* nothing that sees the halt: `src/session/run/memory.zig` tests that huge pages are asked for.
 
 **KM9. The start pays for nothing that a small deck does not use.** (In, 28 December 2026.) Three things every run did in vain. (1) Zig keeps 256 KB in each thread's own storage as a stack for signals, which the C library clears: 63 first touches a thread. It serves a trace that only
 a build with safety prints, so the programs do without (`tools/programs.zig`). (2) Zig's allocator for many threads maps and unmaps 64 KB for each length it meets, 38 calls for 16 lines of deck; the command takes the C library's. (3) The loader opened `libm`, 0.1 ms, for the one `pow` of the formulas; the first power opens it now.
@@ -6465,7 +6465,7 @@ Every line is met. Of the ledger's 112 lines 91 are counted and the largest is `
 *Once more where it went in* (f83efa92 over b9d5a341, 26 December 2026). The ledger's 111 lines: the eleven above are down by what the table says, within 0.001, the other 100 unmoved, counts and answers the same. User cycles, 41 turns, on a machine at work, so a line counts only
 where the old one's copy is within 0.01 of 1: `typed.columns` 0.678, `typed.measured, raw` 0.716, `typed.found` 0.724, `typed.measured` 0.751, `typed.small` 0.796, `typed.step` 0.869, `typed.lines` 0.870, `typed.monte_carlo` 0.933, and `read.plain`, which has no run, 1.001.
 `typed.kit` (0.958, 0.977) and `typed.periodic` (0.875, 0.864) were read twice with copies off by 1 to 4%, so they are not decided here; `typed.opamp_two_stage.op` is not told apart, as before.
-*Without a branch* there were two ways, and neither is one. A ledger type known when compiled makes the core generic, so it is compiled twice. A clock that stands still, handed in with `io`, is one line; but the workers who wait read the same clock to know when to stop polling (`src/exec/flag.zig`),
+*Without a branch* there were two ways, and neither is one. A ledger type known when compiled makes the core generic, so it is compiled twice. A clock that stands still, handed in with `io`, is one line; but the workers who wait read the same clock to know when to stop polling (`src/base/exec/flag.zig`),
 and would poll for ever. *Its test* (`tests/probe_counts.zig`) counts who asks the clock: a transient with one diode asked 7,346 times, now never, with the bytes of a timed run. Two mutants are red: a reader that hands in a ledger again (7,346, and 1.13 times the instructions of `typed.small`), and a `begin` that does not look at the pointer (3,673).
 *On a card* the regions around a launch are the host's, and few.
 
@@ -6545,7 +6545,7 @@ same lists.
 in a cell that holds zero (`Stage.padded`). In round-to-nearest a sum that
 begins at +0 is never -0: x + (-x) is +0, and +0 + -0 is +0. So adding +0 to it
 changes no bit, a NaN or an infinity included. The bytes are the old
-ones at every width, lane count and worker count (`src/kernel/pull.zig`,
+ones at every width, lane count and worker count (`src/device/kernel/pull.zig`,
 `tests/assemble.zig`).
 *Neighbours.* Within one shape the slots are sorted by the first cell they
 read. Where a circuit repeats, the eight cells of a term then lie side by
@@ -7018,7 +7018,7 @@ stretch (some 115 lines): on top of (1) and (2) it gave nothing on one worker (0
 *The line had failed:* a step's own rows take 0.74 to 0.80 of the old time where 0.55 was asked (`research/rest/README.md`).
 
 **TW12. A card runs a window's rounds, its steps solved all at once.**
-*24 December 2026.* `evaluate=cuda` gives a transient's window (TW1) to a card, `src/window/card/`: 12 steps
+*24 December 2026.* `evaluate=cuda` gives a transient's window (TW1) to a card, `src/analysis/window/card/`: 12 steps
 unless `window` says otherwise, 16 at most. A round assembles every step's system in one launch a kernel and solves
 them together, by GMRES behind held inverses (one a length of step, a factor 4 apart) and each row's own diagonal; a
 solve's launches are recorded once and replayed as a graph. The host decides by the window's own rules
@@ -7069,7 +7069,7 @@ one thread walked up to 3,300 entries in a chain. Shorter rows keep their bytes;
 **TW13. A card takes FinFETs, each model bounded and held by its own rules, and what it has no kernel for from the host beside it.** (30 December 2026; the owner on the card's limits: "We need to fix this".)
 *Images.* Every kernel of BSIM4 and BSIM-CMG without a node inside has one, 14 for the one there was; BSIM-CMG's ten are built only where that model is. A queue loads a kernel where it is first launched, so a circuit pays for its own models' images and not for the program's. The three more of BSIM4 cost a default build 8 s of one core, once, and 0.85 MB.
 *A step is bounded by the host window's own list of charges* (`assembly.StepCharges`, its scales with it). The card had its own copy of ngspice's rule for BSIM4: three nodes, the charge of one device of `m`. BSIM-CMG's rule is every node and all devices side by side, so with an image alone FinFETs would have taken other steps, without a word. A site of another form than one charge and three partials is a list of terms.
-*Where a device has no limiter the window holds Newton near its guesses,* on the host and on a card by one rule (`strideOf` in `src/window/root.zig`). A step of the window is a guess, and nothing in BSIM-CMG keeps Newton near one: nodes went to -1,500 V. No node moves by more than half of the sources' range in an iteration (ES-DV; a step so held has failed the test, so nothing is accepted by it), and one behind the first goes on within that range widened by its own width.
+*Where a device has no limiter the window holds Newton near its guesses,* on the host and on a card by one rule (`strideOf` in `src/analysis/window/root.zig`). A step of the window is a guess, and nothing in BSIM-CMG keeps Newton near one: nodes went to -1,500 V. No node moves by more than half of the sources' range in an iteration (ES-DV; a step so held has failed the test, so nothing is accepted by it), and one behind the first goes on within that range widened by its own width.
 Eight inverters of ASAP7 then take the loop's 80 steps in 29 rounds on the host's window and 30 on the card's, for 94 steps in 175 and 155 in 190, 28 of them rejected; a latch thrown over twice and a word written twice take the loop's steps and end in its states. It is no start of an operating point, where such a bound put circuits of two states into the other one: a transient's steps begin at a known one. Where every device limits itself there is no bound, and BSIM4 keeps its bytes.
 *What has no image the host evaluates, each round,* by its own assembly on a circuit of those batches alone, a lane a slot of the window, so that a step keeps the points its limiters start from as it moves: the iterates come up, currents, charges and partials go down, one more wait a round and the card idle meanwhile. Any model does, with nodes inside or without a kernel at all; one whose partials are constants, a controlled current for one, is part of the matrix once and costs nothing after.
 The run's list of evaluations says `card` beside what the card evaluated and the host's path beside the rest (`evaluation diode vera 104 diode`, `evaluation bsim4va card 10444 bsim4va_bench`). 104 diodes in `logic_10k` cost 2.0% where they block and 5.3% where they conduct (its line was 5); the answers stand at most 0.0003 of Newton's tolerance from the host's window.
@@ -7086,7 +7086,7 @@ And a step in which devices conduct over 1e6 siemens is no number (TW12): a far 
 *Alternatives:* a list of the rules on the card's side, which is how the fault came about; the bound for every model, which moves BSIM4 for nothing; an image for every kernel, 45 of them, most for a handful of devices; a node's own entry left out of the correction (`Correct`), which cancels less and moved the steps no more reliably.
 
 **CH1. The program picks the card or the processor, by the time each is told to take.** (The owner's word, 30 December 2026: "by default, by the hardware there, and the user is told how long it will take". The lines are `research/campaign/card/choice/KILL.md`, committed before the code.)
-*What changes with it: the bits of an answer hang on the hardware.* Until now no choice did: HF9 prices a solver by constants "and no machine's" (`src/plan/holding.zig`), so that a deck gave the same bytes on every computer. A card's steps are iterated twelve at a time behind other factors, so its last digits are its own. The owner's word covers this one choice and no other: on one machine with one calibration the bytes stay the same at every worker count and from run to run, no planner inside the library picks a card by itself, and the constants of HF9 stay constants. Both sides are held to the same accuracy (KILL.md, line 6), and the guide says it.
+*What changes with it: the bits of an answer hang on the hardware.* Until now no choice did: HF9 prices a solver by constants "and no machine's" (`src/session/plan/holding.zig`), so that a deck gave the same bytes on every computer. A card's steps are iterated twelve at a time behind other factors, so its last digits are its own. The owner's word covers this one choice and no other: on one machine with one calibration the bytes stay the same at every worker count and from run to run, no planner inside the library picks a card by itself, and the constants of HF9 stay constants. Both sides are held to the same accuracy (KILL.md, line 6), and the guide says it.
 *Who chooses.* The front ends that already tell a time: `circuit-spice` for a deck that is foretold at all (KR12), `circuit-core run`. `advise.ask` puts the card among the ways to run; it wins at under 0.8 of the processor's time (`advise.card_under`), for its price is the coarser and its bits are others. A session a library's caller builds, a test, the bench and the suites never meet it. `evaluate=cpu|cuda|hip` pins it, as a word of the command or an option of the deck, and `threads=` asks for the processor.
 *The price* (`forecast.Card`) is six numbers read off the card that is there by `circuit-core calibrate`: the driver's start; a run's, and what an unknown adds to it (the host's inverses); a round's launches and waits; and two shares of what one thread of the host is told for the same work, a transistor's evaluation and an iteration's solve behind a held factor. Beside them stands one constant, 8 us a round for each entry of the matrix's longest column beyond 32: one thread of the card walks a row, a wait for memory each, while the others are done. A supply behind one resistor makes a row of every transistor on it, 7 and 12 times the processor's time, as it is told; of fifteen such circuits named before their runs one took the card wrongly, at 1.07, by a first form of this price, and none of the eight that judged the second. They come from whole transients of three chains, each at two lengths: the lengths differ in rounds alone, the chains in transistors and in what they have to solve. A model without an image is priced as the host's, which evaluates it each round (TW13). A card's rounds are its own, ten iterations of the loop a round at twelve steps, and not the host's window's (FC10).
 *Judged* on 62 runs of 35 BSIM4 circuits and six of FinFETs, four cores and an RTX 3070 (KILL.md): the ten unseen right in 20 of 20, all of BSIM4 in 55 of 62, where always the processor has 53. The line asked for 0.9 and 1.2 and was missed; the lead took it, for no wrong one took the card and a user loses nothing against today: the dearest cost 1.33, of FinFETs 1.60. On this card the choice wins little, for the processor is nearly always the quicker; its worth is a card with full double precision, on which it has not run.
@@ -7355,7 +7355,7 @@ instructions as before. Where ngspice's noise has a fault the model's own
 equations are followed, and the file says so. One miss and that model's is not in.
 *What it found first: the library gave noise no slopes.* A density may read
 `ddx`, and a model may take it in a noise analysis alone (`analysis("noise")`);
-`src/vera/evaluate.zig` evaluated densities with no derivative lane and as a DC
+`src/device/vera/evaluate.zig` evaluated densities with no derivative lane and as a DC
 point, so both were 0 without a word. BSIM4's channel noise under `tnoimod` 1
 was missing whole; MOS2, MOS3, MOS9, JFET2, BSIM-CMG, the HiSIMs and the MVSG
 read slopes too. Now a density has the lanes its `ddx` reads and is asked for in
@@ -7434,7 +7434,7 @@ Everything else is arithmetic on it and on `Y`: the currents of shorted ports ar
 Four faults, all silent, and one rule that was missing. The first was found on 25 December by reading the generated code beside the model's text; each of the others while the one before was being proved.
 *1. A source under a condition lost it* (VerA). Its density and its factor were kept, not the `if` it stands under: where the density was worked out before the `if`, both arms were heard. The factor is a value of the analog block now, as the contributed current is: 0 on entry, added to where the `<+` runs, read at the end. The same form mends one source used in both arms (it had the sum of both factors, or stopped VerA in its own check), a flow that a `V() <+` discards, and a variable given another value.
 *2. A kernel worked its noise out by itself* (5c2477fe, 21 December), without the slopes a density may read; the ordinary entry had them since NO3 (33fc4caf, 23 December). So MOS2 and MOS3 on a kernel had no channel noise since a0bb6afc (24 December), and BSIM3SOI-DD none of its channel's under `noimod` 1 and 3 since 49b87d63 (25 December). Both entries call `evaluate.densities` now.
-*3. A source to ground was handed on as "in at n, out at n"* (`src/vera/tables.zig`, a3ebada8 and a46b0458, 20 December) and summed to 0: 18 model files.
+*3. A source to ground was handed on as "in at n, out at n"* (`src/device/vera/tables.zig`, a3ebada8 and a46b0458, 20 December) and summed to 0: 18 model files.
 *4. A source read back through its branch's current,* `I(di,si) <+ x * I(NOII)`, had no row in the current that reads it (VerA; `psp103*`, `psp104*`, `L_UTSOI_102`).
 *The rule* (LRM 4.6.4.6): a generator on several branches is one, and its rows add as signed amplitudes before anything is squared. A row names the first of its source (`abi.Generator.first`, ABI 11) and has its factor's sign on its density; `Sources.response` adds them up, and `noise`, `pnoise`, `port_noise` and `tnoise` give the first row the share of all and the others 0. A row alone takes the old expression, so a circuit without such a source keeps its bytes.
 *What each family lost.* Whole output noise of one transistor, its resistors silent, main 61622f92 against the judge below:
@@ -7575,11 +7575,11 @@ Read through the core for every place where the method, not a share of threads, 
 | torn mesh, a supply's block | 64 unknowns, by a trial solve | a solver that the trial must win (2g + 4) | by cost |
 | a cell between two states | up to 64 unknowns, larger ones cut again | the determinant is dense | a condition of a check, which moves no answer |
 | an update of `.pss` | as many products as unknowns to 2,000, then 4 million values | memory | a bound, no path |
-| `src/window` beside the loop of `.tran` | never by size: it is the card's loop, and a processor's by a pin alone | on processors 1.7 to 4.8 times the loop's work (r5w-W in the index) | **two loops, and it stays so** (the lead, 30 December 2026): one for a processor, one for a card |
+| `src/analysis/window` beside the loop of `.tran` | never by size: it is the card's loop, and a processor's by a pin alone | on processors 1.7 to 4.8 times the loop's work (r5w-W in the index) | **two loops, and it stays so** (the lead, 30 December 2026): one for a processor, one for a card |
 
 *`.pz` measured:* 133 analyses give the bytes of before, at 1, 4 and 16 threads alike: lines of 2 to 1,000 sections, coils, chains of 2 to 300 blocks, the coverage's amplifiers and filters. The lines are within 8e-11 of their closed forms. Instructions on one core 0.993 to 1.0008 of before, 1.0021 on 60 blocks of 8, each of which now has its own memory. No clock was taken, so what the blocks side by side bring on many cores is not known.
 Shares of threads by size (pieces, crews, stretches) change no method and no byte. In `.dc`, `.ac`, `.noise`, `.tf`, `.sp`, `.sens`, `.hb`, `.pac` and `.pnoise` themselves no comparison with a size of the circuit was found.
-*The window and the loop.* They share ngspice's grid, bounds and tests (`solver.integrate`, `newton`), and the front of a window makes the loop's own iteration, so a loop is a window of width one in what it computes. Not in what it can: the window refuses devices that read their committed state, delays, replay, another grid or method and batches of lanes, and has an exact factor a lane where the loop has the held one. One loop with a width would need a line of replay, a past and a shelf of factors a step in place of a run, and width one wherever a state is read. No processor has yet earned such a width, and the card's rounds are kernels of their own in any case. **So the window is the card's.** On a processor nothing chooses it (`window_proven` in `src/plan/place.zig` is false); the pin `window` stays there to hold a card's answers against a processor's, not to make a run faster.
+*The window and the loop.* They share ngspice's grid, bounds and tests (`solver.integrate`, `newton`), and the front of a window makes the loop's own iteration, so a loop is a window of width one in what it computes. Not in what it can: the window refuses devices that read their committed state, delays, replay, another grid or method and batches of lanes, and has an exact factor a lane where the loop has the held one. One loop with a width would need a line of replay, a past and a shelf of factors a step in place of a run, and width one wherever a state is read. No processor has yet earned such a width, and the card's rounds are kernels of their own in any case. **So the window is the card's.** On a processor nothing chooses it (`window_proven` in `src/session/plan/place.zig` is false); the pin `window` stays there to hold a card's answers against a processor's, not to make a run faster.
 
 **TN1. The noise of a transient at an instant: `tnoise`, a sweep back over the published run.** (In; the line was written before its first run.)
 A6's sweep (SS11) reads a store the transient never filled, under backward
@@ -7687,7 +7687,7 @@ in `ab.py`'s own setting makes the difference is not known.
 
 ## The netlist reader (23 December 2026)
 
-`src/frontend/`, on top of everything: the core does not know it, and it uses only what any front end may. Plan and measurements: [FRONTEND.md](FRONTEND.md).
+`src/text/`, on top of everything: the core does not know it, and it uses only what any front end may. Plan and measurements: [FRONTEND.md](FRONTEND.md).
 
 **NL1. The language is ngspice's as ESpice reads it; the arithmetic is ngspice's own.** A number is gathered in a
 double and multiplied by C's `pow`, as `INPevaluate` does, so that a deck gives ngspice's bits: two powers of ten
@@ -8071,7 +8071,7 @@ the sources of a noise, goes by the parts in the order in which the cards were o
 *The cards.* In a deck of more than 1,000 the first card of a `.model` is kept whole and each other as the words it has otherwise and their places; who reads all of one, a noise, a cold start, the ladder's `gmin`, puts it together on its stack. They are prepared by four workers where the command builds its first circuit (`Deck.crew`): of the 87 ms that
 `logic_10k` with 9,732 cards took to build, 51 are left on four and 47 on eight, and the whole run takes 0.42 s for 0.48 (read before the names had a table). One thread still walks over all cards to find in what a batch differs: with all the rest of `Layout.init` 0.6% of such a run (sampled).
 
-*Counted,* `threads=1`, instructions in M, peaks in MB without huge pages; before is `main` at 7cb4ef76, now with a card's names found by a table as well (`src/vera/card.zig`):
+*Counted,* `threads=1`, instructions in M, peaks in MB without huge pages; before is `main` at 7cb4ef76, now with a card's names found by a table as well (`src/device/vera/card.zig`):
 
 | deck | before | now | of the alike one | ngspice 47 | peak before | now |
 |---|---|---|---|---|---|---|
@@ -8104,7 +8104,7 @@ pile up on those four loads.
 *A run beside another* (KR14) stands on the other's layout, in which the table of what the cards differ in is the other's. Both branches were right alone; the merge would have read the other run's cards. `Layout.withCards` makes that table anew, and a kernel never reads a held card behind its `card` (an assertion of `partsOf`).
 *The set-up once, for every model.* VerA's `derive` runs `setup` itself in each of the 67 model files that have retained fields (read by a script over the generated code), and the raw files of the public suite's 1,097 decks, 740 of them with an answer, over 45 kinds and levels of model, are the same byte for byte as with the second `setup` (the lead, 28 December 2026).
 *Held by* `tests/frontend/beside.zig`, a run of 1,100 unlike transistors on another's layout; `tests/model_kernels.zig`, every entry of every kernel over unlike cards against each transistor alone at width 1, bit for bit; `tests/unlike_cards.zig`, a chain of inverters with every card a batch of its own against the same in two batches, at every width, on one worker and on three, by BSIM4 and by a level that limits by its card;
-`tests/frontend/unlike.zig`, 1,300 cards held by the first of their models against the same kept whole; `src/kernel/mixture.zig`; and the ledger's three lines of UC1, 0.78, 0.56 and 0.85 of what they counted.
+`tests/frontend/unlike.zig`, 1,300 cards held by the first of their models against the same kept whole; `src/device/kernel/mixture.zig`; and the ledger's three lines of UC1, 0.78, 0.56 and 0.85 of what they counted.
 
 **UC3. Cards whose transistors have nodes inside share a batch too, and last bits may move there.** (28 December 2026; the lead's yes on two terms.) UC2 numbered the inner nodes of a joint batch card by card, so that nothing moved, and left out the kernels whose nodes leave the matrix inside each device: seven places there take a batch's inner nodes as one run of
 numbers. Now they are one: a batch's nodes are numbered by batch, whatever its cards, and any two cards of one kernel may join. It took out more code than it brought, 34 lines for 15. *Counted,* SkyWater's two tt cards in our logic decks, instructions on one worker:
@@ -8127,7 +8127,7 @@ Apart stay: a card of eight transistors or more, which fills vectors of its own;
 What `logic_10k` with a width a transistor still pays above the alike one is 0.85 G of 3.5: some 0.25 to prepare 9,732 cards (`cards.Task`, VerA's set-up, `models.synonymOf`), 0.10 to fill the tables (`library.filled`), 0.08 in the held solve; the kernel itself 0.03.
 With SkyWater's cards it is 2.3 G of 8.7, and other things: 0.60 in the operating point's start in waves and its small dense solves (`startWaves`, `solveDense`), which cost the alike one nothing; why has not been looked at, and it is the first thing to look at. Then 0.45 to fill, for 112 to 156 constants of 306 to 339 differ, and 0.31 in the kernel, most of it static.
 Not tried: a prefetch of the next four cards' rows, on whose loads the samples pile up; eight lanes on 512 bits; the names of a `.model` looked up once for all its elements' own parameters.
-*Held by* the ledger's `typed.unlike.kit`, 10.4 G then and 2.0 now; `tests/unlike_cards.zig`; `src/core/circuit.zig`.
+*Held by* the ledger's `typed.unlike.kit`, 10.4 G then and 2.0 now; `tests/unlike_cards.zig`; `src/base/core/circuit.zig`.
 
 ## Equal parts of a circuit (branch `build-reduced`, 28 December 2026)
 
@@ -8183,3 +8183,12 @@ What is kept apart: the node that `.hb v(a0)` names, which is pushed and says wh
 goes on to 100. 17 had no end in 300 s, whole or both ways; none had an answer whole and none folded.
 `.pz` stays whole: the poles in which copies move against each other are no poles of the folded circuit; of 40 equal stages it had 2 of 41. `.sens` stays whole: a resistor's is the folded one over the square of the class's size, a device's parameter another power each, a table of its own.
 *Open.* An `.op` deck of a memory whose cells stand between their states runs twice, folded and whole, and so does a balance that finds no period, 1.1 to 1.6 times. Coils have no multiplier here and stay apart, and with them every LC oscillator of an array.
+
+## The folders of `src/` (branch `src-layers`, 30 December 2026)
+
+**LY1. `src/` has six folders, and a folder imports from those below it alone: text, session, analysis, device, solver, base.** (The owner, 30 December, on the tree: "Agreed, this is good. Do it after they are merged".)
+A reader finds a file by asking what it stands on. `build/modules.zon` said so already, module by module, and stays the judge; the folders repeat it where one looks first.
+*How:* by a script, `tools/layers.py`, and no line of logic: 278 files moved, 1,650 lines changed, each in a path alone. The machine code of `circuit-spice` and of the driver is byte for byte the one before, `.text`, `.rodata` and `.data`; what differs is the debugger's names of files.
+*What had two places:* the registry's contracts stand with the analyses, the lowest that every analysis and the bench can import; the mapping of the model library with `device/model`, whose module it is; of the reader's files `passes` is the reader's and `naming` and `ports` the netlist's, though a run asks for them, because `elaborate`, `walk` and `place` read them; the bench's runner is `bench/bottleneck/`, since a file in `bench/` itself is a case.
+*What the move costs once:* Zig keys a compilation by its files' paths, so the models are compiled again, once, 11 minutes of six processes for all 291; an edit of the core after it compiles none.
+*Records* of past runs keep the paths of their time: patches, logs, the sources in `docs/research/sources/`, and any path at a commit.

@@ -4,13 +4,13 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r5s-S2 Root staging: TAKEN
 
-**Settled 2026-12-22 (check): `building`.** Lanes disagreed (solve: planned, device: building; branch `vera` stages a kernel's outputs by root, `src/vera/kernel.zig`). Same idea, same evidence; the status above is the one the code and the sources support.
+**Settled 2026-12-22 (check): `building`.** Lanes disagreed (solve: planned, device: building; branch `vera` stages a kernel's outputs by root, `src/device/vera/kernel.zig`). Same idea, same evidence; the status above is the one the code and the sources support.
 
 - **What it is.** A transistor whose internal nodes collapse onto its terminals stamps its 4 terminals, not its 18 unknowns: 45 values instead of 142.
 - **Reasoning.** Assembly and factor-side bookkeeping are proportional to stamped values. With source elimination the prototype's assembly fell from 5.0 to 0.14 ms a run on `tran_chain_100` and 13.5 to 0.3 on `tran_post_200`. It must be done in the library entry, which adds the rows of one root before it stores.
 - **Assumed; does it still hold?** Holds. With the straight-line kernel the entry itself is replaced (24 output columns and 5 site charges), so only the pattern half is built.
 - **Improve or reopen.** Kill line: assembly over 1 us an iteration on `tran_chain_100`, or any step or iteration count that differs from ngspice's.
-- **Evidence.** prototype. [r5 small S2 and S3](../sources/r5/small/REPORT.md#s2-and-s3-root-staging-and-source-elimination); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); [PLAN Step 2](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model). Code: PLAN step 2; `src/vera/tables.zig`, `src/core/pattern.zig`.
+- **Evidence.** prototype. [r5 small S2 and S3](../sources/r5/small/REPORT.md#s2-and-s3-root-staging-and-source-elimination); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); [PLAN Step 2](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model). Code: PLAN step 2; `src/device/vera/tables.zig`, `src/base/core/pattern.zig`.
 
 **2026-12-22, campaign (machine).** Take. Built for the kernels: 19 outputs instead of 142. [report](../../../research/campaign/machine/REPORT.md)
 
@@ -31,7 +31,7 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Reasoning.** No atomics, no conflicts, the same bytes at any worker count and on a card. Its price, one indirection a contribution, shows only on one thread.
 - **Assumed; does it still hold?** Holds. It is what makes "one worker equals many" testable.
 - **Improve or reopen.** None. Index compression matters only on a card, where its index streams are the bytes that bind.
-- **Evidence.** built. [round 1 A13](../sources/lead/RESEARCH-challengers.md#a13-pull-style-assembly-from-a-contribution-map); [build brief 4.3](../sources/lead/circuit-core-build-prompt.md#43-kernels-and-the-execution-layer); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table). Code: `src/kernel/pull.zig`.
+- **Evidence.** built. [round 1 A13](../sources/lead/RESEARCH-challengers.md#a13-pull-style-assembly-from-a-contribution-map); [build brief 4.3](../sources/lead/circuit-core-build-prompt.md#43-kernels-and-the-execution-layer); [FIDELITY 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table). Code: `src/device/kernel/pull.zig`.
 
 ### br-planes Two value planes: TAKEN
 
@@ -47,7 +47,7 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Reasoning.** It saves a second symbolic step. Its cost appeared later: on a mesh the operating point carries every capacitor's fill, 695 against 216 ms.
 - **Assumed; does it still hold?** The exception was taken as [dec-ST7](02b-assembly-and-reductions.md#dec-st7-a-pattern-without-capacitors-where-nothing-needs-them-taken).
 - **Improve or reopen.** None.
-- **Evidence.** built. [DECISIONS T2](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2). Code: `src/technique/charge_flux_mna.zig`.
+- **Evidence.** built. [DECISIONS T2](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2). Code: `src/device/technique/charge_flux_mna.zig`.
 
 ### dec-ST7 A pattern without capacitors where nothing needs them: TAKEN
 
@@ -63,7 +63,7 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Reasoning.** The torn solver, the wave order, multirate and RC reduction all cut along these sets. Kept as sets, not baked into the ordering, so each can order as it likes.
 - **Assumed; does it still hold?** Holds. A sixth set is missing: the unknowns that carry state from step to step (see [cF05-hybrid](02a-formulations.md#cf05-hybrid-hybrid-analysis-that-lowers-the-dae-index-discarded)).
 - **Improve or reopen.** Add the state set when the window study needs it.
-- **Evidence.** built. [build brief 4.2 Data](../sources/lead/circuit-core-build-prompt.md#42-data); [round 1 C. Architecture hooks](../sources/lead/RESEARCH-challengers.md#c-architecture-hooks). Code: `src/core/classes.zig`.
+- **Evidence.** built. [build brief 4.2 Data](../sources/lead/circuit-core-build-prompt.md#42-data); [round 1 C. Architecture hooks](../sources/lead/RESEARCH-challengers.md#c-architecture-hooks). Code: `src/base/core/classes.zig`.
 
 ### r2-B8 Charge change since the last accepted point: OPEN
 

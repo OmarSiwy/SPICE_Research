@@ -50,7 +50,7 @@ work, so the size alone again). Both grids are headlines of the final measuremen
 
 ## Three ways
 
-**A. The second `ask` prices what the first one made.** The machine's prices enter at `plan.place` (`src/run/root.zig`, `runLanes`), behind the symbolic step, and `Situation.option` places every option anew from the features that the preview kept.
+**A. The second `ask` prices what the first one made.** The machine's prices enter at `plan.place` (`src/session/run/root.zig`, `runLanes`), behind the symbolic step, and `Situation.option` places every option anew from the features that the preview kept.
 Small; it takes nothing from anybody and halves the price where a machine is calibrated.
 
 **B. A short run is not asked about.** It takes the count of the engine's own rule (KR7, KR8), and the forecast is made only where the least steps, which `extentOf` knows without a set-up, times the transistors say that the run may be long; a circuit at rest has no steps and needs a rule of its own, by its size. It

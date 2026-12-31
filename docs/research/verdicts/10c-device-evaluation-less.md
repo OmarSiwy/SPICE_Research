@@ -188,7 +188,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Lesson.** Code size is not time.
 - **What would improve or reopen it.** Nothing known.
 - **Evidence.** [r4 models, 4.5 evalQ](../sources/r4/models/REPORT.md#45-evalq-against-eval-and-q), [r4 audit, 1. Rerun](../sources/lead/round4-AUDIT.md#1-rerun).
-- **Best number.** 1.64 to 1.96x (measured). **Where:** `src/vera/evaluate.zig`.
+- **Best number.** 1.64 to 1.96x (measured). **Where:** `src/device/vera/evaluate.zig`.
 
 ### r5sm-S2 Root staging: pointer to r5s-S2
 

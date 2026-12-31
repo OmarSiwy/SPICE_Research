@@ -11,7 +11,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it assumed.** One core, points spread over all regions, two bench cards and one PTM card. The core's own evaluate region had not been timed with it when this was written.
 - **Lesson.** Four rounds looked for a cheaper dual number, a sorted batch or a cheaper `exp`. The gain came from changing what is compiled. ESpice had even listed "branchless core on the host" and closed it by pricing the branch misses (2.5% of cycles) instead of what the branches prevent (es12-branchless).
 - **What would improve or reopen it.** `tran_chain_100`'s evaluate region above 10 ms on one worker, or an accepted grid that leaves ngspice's, kills it in the core. Improve it by counting how many shapes a foundry library needs (r5-eval-K6).
-- **Evidence.** [r5 evaluation, 1. Where](../sources/r5/evaluation/REPORT.md#1-where-the-nanoseconds-go), [r5 evaluation, 3. K1 to K5](../sources/r5/evaluation/REPORT.md#3-k1-to-k5-how-to-build-it), [r5 real-core batch, Kill lines](../sources/r5/modal-batch/REPORT.md#kill-lines), [r5 check, 6. Evaluation K1](../sources/r5/check/REPORT.md#6-evaluation-k1); example [`kernel_lanes.zig`](../examples/kernel_lanes.zig); code on branch `vera`: `src/vera/kernel.zig`, `build/shapes.zig`.
+- **Evidence.** [r5 evaluation, 1. Where](../sources/r5/evaluation/REPORT.md#1-where-the-nanoseconds-go), [r5 evaluation, 3. K1 to K5](../sources/r5/evaluation/REPORT.md#3-k1-to-k5-how-to-build-it), [r5 real-core batch, Kill lines](../sources/r5/modal-batch/REPORT.md#kill-lines), [r5 check, 6. Evaluation K1](../sources/r5/check/REPORT.md#6-evaluation-k1); example [`kernel_lanes.zig`](../examples/kernel_lanes.zig); code on branch `vera`: `src/device/vera/kernel.zig`, `build/shapes.zig`.
 - **Best number.** 76 to 87 ns against 900 to 1,111 (prototype; 80.5 on Zen 4); 84 against 892 in the VerA fork. **Where:** PLAN 1A; branch `vera`, not on `main` at 12c8d9b.
 
 **2026-12-22, campaign (machine).** Take. 86 to 91 ns a transistor in the core at width 8 with AVX-512, 164 on an AVX2 processor (runners). In the core, not only alone: the whole region is 96 to 102 ns a transistor at 10,000 on AVX-512 (runners, indicative). [report](../../../research/campaign/machine/REPORT.md)
@@ -47,7 +47,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Lesson.** The interface groups instances into one batch a card (geometry sits on VerA's card), so batching by shape has to be built above it.
 - **What would improve or reopen it.** Not decided in the sources: whether the core batches by shape today. On branch `vera` a run still takes one card pointer (`kernel.library.Run.card`), so mixed blocks look missing. Test: 50 n + 50 p in one batch, evaluate time against two batches; kill under 5%.
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates), [r5 evaluation, 3. K1 to K5](../sources/r5/evaluation/REPORT.md#3-k1-to-k5-how-to-build-it).
-- **Best number.** 78.8 against 78.0 ns (prototype). **Where:** PLAN 1A; per-lane tables not seen in `src/kernel/library.zig` on branch `vera`.
+- **Best number.** 78.8 against 78.0 ns (prototype). **Where:** PLAN 1A; per-lane tables not seen in `src/device/kernel/library.zig` on branch `vera`.
 
 **2026-12-22, campaign (machine).** Take. Lists of 4 to 8 transistors of two cards: x0.51 to 0.58; 16: x0.68 to 0.77; 64: x0.99 to 1.13 (timed). Taken for lists and small blocks. Two forms: a blend a constant (free on Ice Lake, 12% on Zen 3) or a table a lane (free, but filling it costs more than it saves past 16). Open for the core's whole batches: the bound is half a vector a card, 7% of evaluation at 100 transistors, 2% at 1,000, under 0.2% at 10,000 with four cards; about 12% for 30 geometries among 1,000. After branch `kernel-rows`. [report](../../../research/campaign/machine/REPORT.md)
 
@@ -227,14 +227,14 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### es-N5 Drop derivative lanes that are zero: TAKEN
 
-**Settled 2026-12-22 (check): `built`.** Lanes disagreed (linear: planned). Done in VerA and in `src/device/family.zig`; the straight-line kernels have no lanes to drop.
+**Settled 2026-12-22 (check): `built`.** Lanes disagreed (linear: planned). Done in VerA and in `src/device/model/family.zig`; the straight-line kernels have no lanes to drop.
 
 - **What it is.** Type each value by the unknowns it depends on. VerA's masks give BSIM4 11 lanes, never more than 5 a value.
 - **Reasoning.** Already done in VerA and in the core's `Family`. Its padding to powers of two makes three lanes cost what four do.
 - **What it assumed.** Forward mode.
 - **What would improve or reopen it.** None; vertex elimination needs no lanes.
 - **Evidence.** [ESpice 12, 3. The dual](../sources/espice/12-math-and-contract.md#3-the-dual-numbers), [device interface, 3. Scalar](../../DEVICE_INTERFACE.md#3-scalar-families).
-- **Best number.** none. **Where:** `src/device/family.zig`.
+- **Best number.** none. **Where:** `src/device/model/family.zig`.
 
 ### es12-hoist Hoist card-only loops and arithmetic to set-up: TAKEN
 

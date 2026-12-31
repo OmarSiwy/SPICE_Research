@@ -5,7 +5,7 @@ Shows: (1) the host-ceiling gate, which refuses a card with no card number;
 1.3 margin; (3) rent or buy, which moves a factor without knowing how long its
 pivot order lives and never pays more than 1 + margin times the best choice plus one refactor.
 Topic: docs/research/12-planner-scheduler-and-tests.md
-Source: src/plan/place.zig, src/plan/cost.zig; ESpice 15-design-sweeps.md
+Source: src/session/plan/place.zig, src/session/plan/cost.zig; ESpice 15-design-sweeps.md
 section 5 (F = 2.54 s, m = 0.844 ms, c = 1.78 ms, measured on an RTX 4060).
 Run: python3 -I place_by_price.py
 """

@@ -1,6 +1,6 @@
 // The Newton matrix and the residual pulled from the staged outputs, one lane, on a real deck:
 //   assemble_loop <rounds> <deck.txt>...
-//   as the core    src/kernel/pull.zig at one lane, line for line: each slot walks its own list of terms
+//   as the core    src/device/kernel/pull.zig at one lane, line for line: each slot walks its own list of terms
 //   groups         the slots sorted by how many terms they have; eight of one group at a time, their terms side by side, so
 //                  that no loop's length depends on the slot. Every sum keeps its order of terms: the bits are the same
 // each with the ideal sources' rows and columns in the matrix, as the core has them, and with them left out (r5s-S3).

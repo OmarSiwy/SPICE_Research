@@ -3,7 +3,7 @@ options a deck has, against 256 harmonics.
 
 Usage: python3 settled.py <circuit-spice> <the same with room for 256 harmonics> <circuit-spice before the change> [<part of a circuit's name>...]
 Each with every model. The second is a throw-away build: `samples_max` 1025 in `src/solver/steady/spectral.zig`, `harmonics_max` 256 in
-`src/frontend/periodic.zig`.
+`src/text/control/periodic.zig`.
 
 The program asks twice. It solves the first, the middle and the last frequency of the sweep (until 26 December 2026 the middle
 alone) with half of its 32 harmonics and with all of them, and doubles them from there until the answer moves by less than a thousandth, up to 100, the most there are; then the sweep runs

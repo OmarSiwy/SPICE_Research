@@ -8,8 +8,8 @@
 //! entry uses (`Full`), in the values-only family, and with no lanes but
 //! `ddx`'s (`Plain`). The difference between the entry and the direct call
 //! is what the mapping costs per element.
-//! Cites: src/vera/evaluate.zig (the entries, copied beside this file by
-//! build.sh), src/kernel/library.zig (the shift), round-4 `models` lane
+//! Cites: src/device/vera/evaluate.zig (the entries, copied beside this file by
+//! build.sh), src/device/kernel/library.zig (the shift), round-4 `models` lane
 //! (`bench.zig`: the direct host).
 
 const std = @import("std");
@@ -252,7 +252,7 @@ fn outputsOf(model: *const V.Model, both: anytype) [T.outputs.len]f64 {
 
 const deriv: u64 = if (@hasDecl(V, "deriv_reads")) V.deriv_reads else T.all;
 
-/// `src/vera/evaluate.zig`'s `partial`: the lane where the body differentiates
+/// `src/device/vera/evaluate.zig`'s `partial`: the lane where the body differentiates
 /// by the column, else the card's constant partial.
 fn partialOf(model: *const V.Model, value: anytype, comptime row: usize, comptime column: usize) f64 {
     if (comptime deriv & (@as(u64, 1) << column) != 0) return value.ddxAt(column);
@@ -265,7 +265,7 @@ fn partialOf(model: *const V.Model, value: anytype, comptime row: usize, comptim
     return sum;
 }
 
-/// `src/kernel/library.zig`'s shift over whole columns.
+/// `src/device/kernel/library.zig`'s shift over whole columns.
 fn shift(iterate: [][]f64, point: [][]f64, cells: [][]f64, count: usize) void {
     const rows = T.row_count;
     inline for (T.outputs[rows..], rows..) |output, index| {

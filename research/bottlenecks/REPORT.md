@@ -124,7 +124,7 @@ Gains are measured unless marked "argued". Bitwise is the class against main.
 | # | Change | Where | Expected gain (basis) | Bitwise | Phase | Prototype |
 |---|---|---|---|---|---|---|
 | 1 | Library chunks sized by cost: 8,192 / outputs elements (57 for BSIM4) | `kernel/library.zig` `run`, `elementsPerChunk` | BSIM4 cases at 2 workers, load 1.0: sweep 1.92×, 10k chain 1.73×, post-layout DC 1.46×, transients 1.15–1.20× wall. Scales with cores | exact (each element alone) | 1, 2 | c06f724 |
-| 2 | Library writes 16 elements' outputs at a time | `src/vera/evaluate.zig` `evaluate` | BSIM4 entry −30 to −34% (1,241 → 872 ns at 64 elements), PSP103 −21 to −24%; in situ evaluate −11 to −21% at one worker | exact (store order only) | 1 | 9d65a5d |
+| 2 | Library writes 16 elements' outputs at a time | `src/device/vera/evaluate.zig` `evaluate` | BSIM4 entry −30 to −34% (1,241 → 872 ns at 64 elements), PSP103 −21 to −24%; in situ evaluate −11 to −21% at one worker | exact (store order only) | 1 | 9d65a5d |
 | 3 | Lane batches keep SIMD after a re-pivot: when lanes fall back onto one common new sequence, re-key the planes to it; skip own-factor lanes in the planes' replay and solve; no allocation per fallback | `sparse_lu/root.zig` `factor`, `freshFactor`, `solveWith` | factor ÷5–10 on op sweeps and the ensemble (argued: the planes replay 64 lanes of 46 pairs at width 4 in a few µs; today 50–70 µs a call), so wall −30 to −45% on `prelayout_sweep`, `dc_sweep`, `ensemble_op` | exact if each lane's sequence is its own fresh choice (as K10) | 4 (depth's files) | ba1f821, 150ad9e (K22, K23): factor 3.7 to 3.9x, wall 1.8 to 2.1x on the op sweeps and the ensemble (docs/BENCH.md 18.1) |
 | 4 | Assembly by existence: the iteration pull over device-touched slots only (J = J_step + 0, then device slots), and the transient's 9 passes fused into one slot pass and one row pass | `technique/charge_flux_mna.zig` `assembleTransient`, `assemble`; pull maps | thin transient assemble (27.4% after depth, the binding region) −50 to −70% (argued from about 88% linear-only slots), so −14 to −19% wall; rings −10 to −15% wall | exact (adding +0 keeps signed zeros) | 2 | e4fbc26 (A1): thin transient assemble 2.08x, wall 1.25x (BENCH 18.2) |
 | 5 | The pool wakes a worker only for work worth 20 µs: chunk every map by cost, or spin about 20 µs before the futex | `exec/run.zig` `mapAt`, `exec/pool.zig` | lane sweeps at 2 workers back to 1-worker speed or better: today 0.54× (`tran_prelayout_sweep` 301 vs 560 ms) | exact | 1 | 9c2599b, reverted in 1f023be (A2): a spin before sleeping and bigger chunks measured, no gain on this host; items 3 and 4 took the 0.54x away (BENCH 18.3) |
@@ -220,7 +220,7 @@ them.
 
 ## 5. The machine file and the bench
 
-`src/bench/machine.zon` is now this host's file (9e2ce89):
+`bench/bottleneck/machine.zon` is now this host's file (9e2ce89):
 - the factor at 0.66 ns per pair, width 4, 2 cores, one thread's DRAM rate at 14.8 GB/s;
 - bsim4va evaluate rows at 16 / 64 / 512 / 4,096 elements: 18.3 / 65.6 / 523 / 4,518 µs;
 - psp103 rows: 89 / 731 / 6,476 µs at 64 / 512 / 4,096.

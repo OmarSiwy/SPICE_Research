@@ -1,4 +1,4 @@
-"""check.py   holds docs/paper/results.md and numbers.tsv against final.jsonl, by code of its own: nothing of final.py or results.py is used, so that a fault in them shows. Exit 1 names what differs.
+"""check.py   holds research/final/results.md and numbers.tsv against final.jsonl, by code of its own: nothing of final.py or results.py is used, so that a fault in them shows. Exit 1 names what differs.
 
 It reads the lines of the engine measured, takes a row's runs in the order of their start, counts a turn where others took under a tenth of a core (0.3 over 30 s), and works out the medians, ngspice's fastest right setting, every ratio in both tables,
 the medians over all circuits with those lost and under 3, the turns, and the numbers of the text that come from the record. `FINAL_JSONL` names another record than $FINAL_OUT's; the one in the repository is final.jsonl.xz."""
@@ -15,7 +15,7 @@ RECORD = os.environ.get("FINAL_JSONL", HERE + "/final.jsonl.xz")
 CORES = {"n1": 1, "n1b": 1, "s1": 1, "n4": 4, "n4b": 4, "s4": 4, "n8": 8}
 COLUMN = {"t1": 1, "t4": 4, "typed": 8}
 lines = [json.loads(line) for line in (lzma.open if RECORD.endswith("xz") else open)(RECORD, "rt")]
-text = open(HERE + "/../../docs/paper/results.md").read()
+text = open(HERE + "/results.md").read()
 runs, dead, bad, held = collections.defaultdict(dict), {}, [], 0
 for r in lines:
     if "verdict" in r:
@@ -122,8 +122,8 @@ expect("ngspice on one core alone", sorted(re.findall(r"`([\w.]+)`", re.search(r
 expect("logic_10k_mos1's place", re.search(r"the ([\w ]+?) gain on one core", text)[1], ("largest", "second largest", "third largest", "fourth largest")[sum(g > gains["t1"]["logic_10k_mos1.tran"] for g in gains["t1"].values())])
 expect("none slower that is right", min(g for by in gains.values() for g in by.values() if g) >= 1, "No circuit that we get right is slower" in text)
 # numbers.tsv: ours, ngspice's and the gain of every line that comes from here.
-head, *rows = (line.rstrip("\n").split("\t") for line in open(HERE + "/../../docs/paper/numbers.tsv") if not line.startswith("#"))
-mine = [r for r in (dict(zip(head, row)) for row in rows) if r["page"] == "docs/paper/results.md"]
+head, *rows = (line.rstrip("\n").split("\t") for line in open(HERE + "/numbers.tsv") if not line.startswith("#"))
+mine = [r for r in (dict(zip(head, row)) for row in rows) if r["page"] == "research/final/results.md"]
 seen = collections.Counter()
 for r in mine:
     if r["circuit"] == "layout_rw":

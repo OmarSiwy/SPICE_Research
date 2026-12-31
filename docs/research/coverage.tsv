@@ -6,7 +6,7 @@ solve	sources/collection/00-shared-example.md	Verilog-A sketches of the same mod
 solve	sources/collection/00-shared-example.md	3. The circuit equations in one line	cF03
 solve	sources/collection/00-shared-example.md	4. Reference results	examples newton_limiting.py and charge_conservation.py assert these values
 solve	sources/collection/00-shared-example.md	5. Stimuli and variants used later	variants used by cF05-hybrid, cA06, cA08-shoot, cA10
-solve	sources/collection/00-shared-example.md	6. The requirement vocabulary	02-formulations.md#what-to-do; the codes are in src/core/requirements.zig
+solve	sources/collection/00-shared-example.md	6. The requirement vocabulary	02-formulations.md#what-to-do; the codes are in src/base/core/requirements.zig
 solve	sources/collection/00-shared-example.md	7. Symbols used in the complexity sections	not relevant: symbols
 solve	sources/collection/README.md	Circuit simulation by hand	not relevant: title
 solve	sources/collection/README.md	Start here	not relevant: reading order of the collection
@@ -1674,7 +1674,7 @@ machine	../ARCHITECTURE.md	5. The lane axis	D-F2, D-F7
 machine	../ARCHITECTURE.md	6. Contracts	below
 machine	../ARCHITECTURE.md	6.1 Kernel body	D-F4
 machine	../ARCHITECTURE.md	6.2 Analysis (src/analysis/<name>.zig)	BN-Inner
-machine	../ARCHITECTURE.md	6.3 Technique (src/technique/<name>.zig)	F11 in 12h
+machine	../ARCHITECTURE.md	6.3 Technique (src/device/technique/<name>.zig)	F11 in 12h
 machine	../ARCHITECTURE.md	6.4 Bench case (bench/<name>.zig)	B2 in 12h
 machine	../ARCHITECTURE.md	6.5 Requirements	L6 in 12h
 machine	../ARCHITECTURE.md	6.6 Linear operator (the one solver contract)	D-K1 to D-K19, D-SS3
@@ -1685,10 +1685,10 @@ machine	../ARCHITECTURE.md	9. Build	D-ML1; D-HG
 machine	../ARCHITECTURE.md	10. Seams and their rungs	not relevant: seams list stays there
 machine	../ARCHITECTURE.md	11. What the foundation's tests prove	T-Red
 machine	../ARCHITECTURE.md	12. Known gaps	T-Gap; stale on N2 (12 topic, Contradictions)
-machine	../ARCHITECTURE.md	13. Scheduler (src/sched/)	D-S2, D-S3, D-S4, ES15-Lane
-machine	../ARCHITECTURE.md	14. Planner (src/plan/)	12 topic, What to do; D-P3 to D-P10
-machine	../ARCHITECTURE.md	15. The slice (src/run/, src/analysis/op.zig, src/technique/, src/solver/)	D-L2 to D-L5
-machine	../ARCHITECTURE.md	16. The bench (bench/, src/bench/, tools/bench.zig)	D-B4, D-B8
+machine	../ARCHITECTURE.md	13. Scheduler (src/session/sched/)	D-S2, D-S3, D-S4, ES15-Lane
+machine	../ARCHITECTURE.md	14. Planner (src/session/plan/)	12 topic, What to do; D-P3 to D-P10
+machine	../ARCHITECTURE.md	15. The slice (src/session/run/, src/analysis/op.zig, src/device/technique/, src/solver/)	D-L2 to D-L5
+machine	../ARCHITECTURE.md	16. The bench (bench/, bench/bottleneck/, tools/bench.zig)	D-B4, D-B8
 machine	../ARCHITECTURE.md	17. The time loop, events and the registered items	D-T3, D-T10, D-R5, D-R8, D-SS11
 machine	../ARCHITECTURE.md	18. The small-signal analyses	D-SS3, D-SS8 to D-SS10, D-PA6
 machine	../ARCHITECTURE.md	19. The periodic analyses	D-P2f to D-P13, D-BA1

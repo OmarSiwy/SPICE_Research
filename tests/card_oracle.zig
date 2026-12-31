@@ -1,5 +1,5 @@
 //! The oracle's part for a window of time steps on a card: its kernels
-//! (`src/window/card/kernels.zig`) and the transistor's image. One small view
+//! (`src/analysis/window/card/kernels.zig`) and the transistor's image. One small view
 //! of random planes and tables, the same on a queue of the host and on one
 //! of the card; one launch of the kernel under test on either; every plane
 //! must then hold the same bits. The host's run of the transistor is the

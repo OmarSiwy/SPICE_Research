@@ -42,7 +42,7 @@ the stage's own unit, so `ns/item` is the stage's cost per unit of work.
 | `step_control` | truncation error and step choice | steps (no transient: never opened) |
 | `events` | event location, restarts, digital engines | events (never opened) |
 | `commit_snapshot` | device state commit and restore | bytes (never opened) |
-| `output` | `op.run`: a batch's results into the session's rows, its planes freed; `run`: the names, the report, `run.publish` through `src/output/` (no file in the bench), the session's teardown | bytes |
+| `output` | `op.run`: a batch's results into the session's rows, its planes freed; `run`: the names, the report, `run.publish` through `src/text/output/` (no file in the bench), the session's teardown | bytes |
 
 The spine charges a lane batch's regions to its first query and the
 `schedule` and `output` regions to worker 0 and query 0 (request 14); the
@@ -119,12 +119,12 @@ warm-up, and its spread), then one line per region, largest first:
 | distance | the median over the ceiling: the rate times the items. 1 is at the ceiling |
 | unattributed | wall median minus the regions' medians: the regions and it add up to the wall median by construction. Negative when medians overlap |
 
-**Ceilings.** The machine file (`src/bench/machine.zon`) holds the one
+**Ceilings.** The machine file (`bench/bottleneck/machine.zon`) holds the one
 measured host rate the brief gives: ESpice's host LU on the reference
 laptop, 0.4 ns per multiply-add pair (brief 2.2). No calibration tool has
 run on any machine, so no model row exists and `evaluate` has no rate; the
 runner reads the models' rows when a file has them (`ratesOf` in
-`src/bench/measure.zig`). The runs below from before 26 December 2026 have
+`bench/bottleneck/measure.zig`). The runs below from before 26 December 2026 have
 two columns more, the plan's own estimate of a region and the actual over
 it; what a run takes is the forecast's to say (ARCHITECTURE section 20).
 
@@ -222,7 +222,7 @@ circuit. An evaluate share here is a lower bound.
 
 One file in `bench/`; nothing else changes (the registry globs the
 directory; `tests/bench.zig` compares the directory with the registry). The
-contract (`src/registry/case.zig`, checked at compile time; a non-conforming
+contract (`src/analysis/registry/case.zig`, checked at compile time; a non-conforming
 file fails with `bench/<file>.zig: missing declaration ...` or
 `... has type ..., expected ...`):
 
@@ -240,7 +240,7 @@ pub const status: registry.case.Status = .runnable; // or .{ .gap = "the missing
 ```
 
 The runner checks that `points` returns the parameter rows of `analysis`,
-naming the file. Build the circuit from `src/bench/circuits/` (`chain`,
+naming the file. Build the circuit from `bench/circuits/` (`chain`,
 `ring`, `sram`, `counter`, `ladder`, `mesh`) or from the builder directly;
 the same size must give the same circuit, bit for bit.
 
@@ -610,7 +610,7 @@ The cold `zig build` holds the one-time compile of the `vera` executable
 (about 290 s, ReleaseFast) and the four model libraries. Each library,
 ReleaseFast, alone: `diode` 1.0 s, `mos1` 1.3 s, `psp103` 33.5 s,
 `bsim4va` 18.2 s (and `gummel_poon`, not in the default, 1.4 s). An edit
-to `src/device/vera_map.zig` rebuilds all four: `zig build test` then took
+to `src/device/model/vera_map.zig` rebuilds all four: `zig build test` then took
 99 s. An edit anywhere else rebuilds none of them. `zig build check
 -Dmodels=all` (48 libraries) took 395 s from a cache holding the default
 four.
@@ -1078,7 +1078,7 @@ Solve time against replay (replay's time over the form's, without the inversion)
 With the inversion paid once per factor, only inverse products on the thin
 ring under nested dissection beat replay, from 64 right-hand sides (14.05
 ms against 11.47 + 1.06, 1.12x; at 16, 0.92x): the one host row of
-`src/bench/machine.zon`. Their gain is the reciprocal multiply in place of
+`bench/bottleneck/machine.zon`. Their gain is the reciprocal multiply in place of
 the backward sweep's division, not their depth (K17). Replay with one
 shared factor ran 47 ms for 64 right-hand sides on the thick array (0.73 ms
 each against 3.75 ms alone); the same factor copied into 64 lanes ran 485

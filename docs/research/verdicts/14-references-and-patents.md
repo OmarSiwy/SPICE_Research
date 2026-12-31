@@ -6,7 +6,7 @@
 - **Reasoning.** The owner ruled it out on 2026-12-20. US 8,437,988 claims event detection followed by a joint solve of the state and the crossing time; Google Patents showed it active with an adjusted expiry of 2031-12-10. Every located event therefore has three outcomes only: no crossing, cut the step on its dense output, or reject and clip.
 - **What it assumed.** Nothing about speed. The three outcomes cost one device evaluation an event and no solve.
 - **What would improve or reopen it.** Not to be reopened by us. The test "owner rule O-TI" fails if a fourth outcome appears.
-- **Evidence.** US 8,437,988, shown active to 2031-12-10. Best number: no number. [DECISIONS O-TI](../../DECISIONS.md#the-registered-items-and-the-time-loop). Code: test "owner rule O-TI" in `src/events/locate.zig`.
+- **Evidence.** US 8,437,988, shown active to 2031-12-10. Best number: no number. [DECISIONS O-TI](../../DECISIONS.md#the-registered-items-and-the-time-loop). Code: test "owner rule O-TI" in `src/base/events/locate.zig`.
 
 ### D-O-BA Pre-summed conductances of skipped devices: DISCARDED
 
@@ -31,7 +31,7 @@
 - **What it is.** See D-O-TI.
 - **Reasoning.** Element (d) of its independent claims is a joint solve with the step as an unknown. Our three outcomes contain no such system. The gap round 4 found, "what does B5 do when the check fails", was closed by rejecting and clipping.
 - **What would improve or reopen it.** Not ours to reopen.
-- **Evidence.** Shown active, adjusted expiry 2031-12-10. Best number: no number. [r4 references, 3.2](../sources/r4/references/REPORT.md#32-us-8437988-b2), [DECISIONS O-TI](../../DECISIONS.md#the-registered-items-and-the-time-loop). Code: test in `src/events/locate.zig`.
+- **Evidence.** Shown active, adjusted expiry 2031-12-10. Best number: no number. [r4 references, 3.2](../sources/r4/references/REPORT.md#32-us-8437988-b2), [DECISIONS O-TI](../../DECISIONS.md#the-registered-items-and-the-time-loop). Code: test in `src/base/events/locate.zig`.
 
 ### REF-P2 US 7,555,416 and the torn solver: TAKEN
 

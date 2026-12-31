@@ -3,7 +3,7 @@
 # build/build.sh). They were copied once into $TESTBED_DATA/model, so that a later change elsewhere cannot move a verdict:
 #   bsim4va.zig, kernel_folded.zig, kernel_flags.zig   checked against generated.sha256, which a runner's agree with
 #   contract/              VerA's host library at the same commit, lib/ of Scouren/VerA 591672b0
-#   abi.zig, vera/         the core's card code, from src/vera
+#   abi.zig, vera/         the core's card code, from src/device/vera
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 data=${TESTBED_DATA:-/home/claude/work/testbed-data}/model

@@ -8,8 +8,8 @@ COMMIT=$1; OUT=$2
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(git -C "$HERE" rev-parse --show-toplevel)
 rm -rf "$OUT" && mkdir -p "$OUT/tree" "$OUT/chunks"
-git -C "$REPO" archive "$COMMIT" --format=tar -- build.zig build.zig.zon build src/core src/probe src/exec \
-    src/events src/solver src/device src/vera src/kernel src/plan src/calibrate tests/gpu_oracle.zig \
+git -C "$REPO" archive "$COMMIT" --format=tar -- build.zig build.zig.zon build src/base/core src/base/probe src/base/exec \
+    src/base/events src/solver src/device src/device/vera src/device/kernel src/session/plan src/session/calibrate tests/gpu_oracle.zig \
     tools/calibrate.zig models/diode.va | tar -xf - -C "$OUT/tree"
 python3 -I "$HERE/strip.py" "$OUT/tree"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='2026-12-20 00:00Z' -C "$OUT/tree" -cf - . | xz -9e > "$OUT/core.tar.xz"

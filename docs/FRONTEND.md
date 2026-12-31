@@ -1,6 +1,6 @@
 # The netlist reader
 
-**Status: built, 24 December 2026**, in `src/frontend/`. To write netlists, read [the guide](frontend/README.md); this page is for who changes the reader.
+**Status: built, 24 December 2026**, in `src/text/`. To write netlists, read [the guide](frontend/README.md); this page is for who changes the reader.
 Read for it: ESpice `main` 9578555 (`src/frontend/`, `docs/using/`), its corpus (Scouren/Conformance-Suite 4877a5c), ngspice 47. "Measured" is on the
 Ryzen 9 3950X through `timed.sh`, undisturbed unless said; "prototype" is `research/frontend/prototype.zig` of 3dbc33f5, which read text into tables and built no circuit; it is gone since 26 December 2026.
 
