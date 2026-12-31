@@ -301,6 +301,15 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it is.** A compiler writes the symbols of our model interface itself, as LLVM IR text that Zig's own LLVM compiles; the build takes a model from a folder of such texts in place of VerA's (`-Dcore-models`). In the end VerA goes.
 - **Reasoning.** The interface was VerA's shape mapped by 1,560 lines; a compiler that writes it directly needs none of them, and brings its own kernels, partials and exponentials.
 - **What would improve or reopen it.** A model comes in when its answers are VerA's within a tenth of Newton's tolerance, its steps within 2%, and its kernel takes no more time than VerA's; one that fails stays VerA's.
-- **Best number.** All 56 models give VerA's answers on the same steps; whole runs take 0.81 to 1.00 of the cycles, the 50 kernels 0.87 in the mean, the plain bipolar's 1.06, the 53 whole models 0.77; a default build takes 437 s of a processor for 963 (measured). **Where:** [ML14](../../DECISIONS.md), [differences](../../../research/abi-14/differences.md).
+- **Best number.** All 61 models give VerA's answers on the same steps; whole runs take 0.81 to 1.00 of the cycles, the 50 kernels 0.87 in the mean, the plain bipolar's 1.06, the 53 whole models 0.77; a default build takes 437 s of a processor for 963 (measured). **Where:** [ML14](../../DECISIONS.md), [differences](../../../research/abi-14/differences.md).
 - **On a card.** Nothing yet: a text has no `window`, so its transistors are evaluated on the host.
 - **Lesson.** A partial that is always zero moves no answer and costs the planner its choice: what a model declares is read as structure, not as numbers. And a bench whose columns lie at one place of a page each says up to twice the time of a kernel, of either compiler: take the least over several layouts.
+
+### vdmos-ladder The power MOS transistor limited as MOS1 is: DISCARDED
+
+- **What it is.** `models/vdmos.va` limits both of its gate's voltages by themselves (`fetlim`); ngspice's `vdmosload.c`, and our MOS1 to 9, limit the one of the leg that conducts and derive the other (`fetlimds`).
+- **Reasoning.** Two limits of one device that no point meets may send Newton round; the ladder gives one point.
+- **What would improve or reopen it.** A circuit that finds its point, or a step, with the one form and not with the other.
+- **Best number.** Six circuits in which the channel turns round (a buck, a bridge, a class AB stage, a synchronous rectifier, an inrush, a sweep through zero): 21,682 iterations, 21,435 with the ladder. The corpus's 18 decks 11,222 and 11,237. Sixty drawn operating points 6,726 and 6,746, the same three without one (measured).
+- **On a card.** The same: no kernel serves this model.
+- **Lesson.** A model is changed where a deck is wrong, not where its text differs from C's.
