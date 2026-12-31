@@ -18,7 +18,7 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   # The branch vera-cpp, by commit, with the nixpkgs of its own lock: the program that was judged, bit for bit (docs/DECISIONS.md ML18).
-  inputs.vera.url = "github:Scouren/VerA/cd8d945aaf920db5f2dcbf13ce01e9b3b21cd41a";
+  inputs.vera.url = "github:Scouren/VerA/c824d34e9ccd9a5d490cee2df1a402cccd45cf2c";
 
   outputs =
     { self, nixpkgs, vera }:

@@ -137,15 +137,11 @@
             // Not here, measured in the same runs: SkyWater's (0.98 to 1.00), the bipolars
             // (0.96 on 1,002, 1.05 on six), SOI (0.99), MOS1 (1.01) and MOS3 (1.03).
             .{ .kernel = "bsimcmg_asap7_n", .width = .{ .value = .w8, .evidence = .measured } },
-            .{ .kernel = "bsimcmg_asap7_n_cold", .width = .{ .value = .w8, .evidence = .measured } },
             .{ .kernel = "bsimcmg_asap7_n_nominal", .width = .{ .value = .w8, .evidence = .measured } },
             .{ .kernel = "bsimcmg_asap7_p", .width = .{ .value = .w8, .evidence = .measured } },
-            .{ .kernel = "bsimcmg_asap7_p_long", .width = .{ .value = .w8, .evidence = .measured } },
             .{ .kernel = "bsimcmg_asap7_n_flags", .width = .{ .value = .w8, .evidence = .measured } },
-            .{ .kernel = "bsimcmg_asap7_n_cold_flags", .width = .{ .value = .w8, .evidence = .measured } },
             .{ .kernel = "bsimcmg_asap7_n_nominal_flags", .width = .{ .value = .w8, .evidence = .measured } },
             .{ .kernel = "bsimcmg_asap7_p_flags", .width = .{ .value = .w8, .evidence = .measured } },
-            .{ .kernel = "bsimcmg_asap7_p_long_flags", .width = .{ .value = .w8, .evidence = .measured } },
         },
     },
 }

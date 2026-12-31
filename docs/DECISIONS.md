@@ -2896,7 +2896,10 @@ VerA in Zig wrote a device, and 1,586 lines here made of it what the core asks f
 *What stays, under names that say it:* the interface, `src/device/model/abi.zig` (`model_abi`), and the model library as the core reads it, `src/device/model/library.zig`, which was `vera_map.zig` and maps nothing any more. The symbols are `vera_v14_*` still, for the compiler is VerA: the branch `vera-cpp`.
 *With it went* `FATAL_BY_VARIABLE` in `models/bsim4va.va`, for the stop is `$fatal` alone (ML15); `tools/survey_models.py`; trial 28 of `research/audit/trial.py`, whose row keeps its number; and one case of `tests/device_sensitivity.zig`, a parameter given by its alias, which is one parameter to this compiler. The testbed's model of 22 December has the old files beside it (`research/testbed/model/`), and the scripts of `research/bottlenecks/eval`,
 `research/campaign` and `research/kernels` that name them run at their own commits.
-*The FinFETs' kernels* for the cold n card and the long p card are offered last and serve nothing, since the warm and the short one take those cards too: to be taken out by a count of their own.
+
+**ML20. Four of the FinFETs' ten kernels are gone, for nothing met them.** (31 December 2026)
+VerA in C++ makes a kernel whose table takes what the older one folded, so the warm n shape serves the cold card and the short p shape the long one. Counted over 4,896 transistors of ASAP7's kit (17 temperatures from -60 to 150 degrees, twelve gates from 14 to 200 nm, 1, 3 and 20 fins, as published, fast, with mismatch and with traps):
+`asap7_n` 1,728, `asap7_n_flags` 576, `asap7_n_nominal` 108 and its `_flags` 36, all at 25 degrees, `asap7_p` 1,836, `asap7_p_flags` 612; `asap7_n_cold`, `asap7_p_long` and their `_flags` none. Out with them go four kernels, eight images for a card and their rows in the machine file. The 25 degrees keep their shape: there `ucs` is 1, and the other's table does not take it.
 
 ## Straight-line kernels (round-5 plan, item 1A)
 
