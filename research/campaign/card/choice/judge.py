@@ -21,6 +21,7 @@ def ran(folder, deck, arm):
     log = os.path.join(os.environ["XDG_DATA_HOME"], "circuit-core", "runs.log")
     if os.path.exists(log):
         os.remove(log)
+    time.sleep(1.5)  # or the driver's monitor still shows the run before, and the choice sees a card in use
     with tempfile.TemporaryDirectory(dir="/dev/shm") as room:
         began = time.perf_counter()
         done = subprocess.run([*program, *words, "out=" + os.path.join(room, "o")], capture_output=True, text=True, errors="replace", cwd=os.path.dirname(deck))
