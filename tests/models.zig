@@ -377,6 +377,8 @@ test "the old MOS levels' derivatives are their values' slopes with a body effec
         defer gpa.free(said);
         const card = try device.prepare(gpa, kind, said, &.{});
         defer gpa.free(card);
+        // The model's own evaluation is asked, whatever kernel serves the card.
+        device.withoutKernel(kind, card);
         expectSlopes(kind, card) catch |err| {
             if (err == error.OutOfMemory) return err;
             wrong += 1;

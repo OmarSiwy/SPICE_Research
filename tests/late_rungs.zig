@@ -59,7 +59,7 @@ test "a circuit that only a late rung carries stands where ngspice has it, and i
     for ([_]Case{
         .{ .name = "bsim4_inverter_050", .accuracy = short(3, 2, 1), .rung = .device_gmin },
         .{ .name = "bsim4_chain", .accuracy = short(8, 3, 1), .rung = .device_gmin },
-        // No kernel serves this one's cards: what the model itself makes of a card follows every step of `gmin` (docs/DECISIONS.md ML15).
+        // This one without its cards' kernels: what the model itself makes of a card follows every step of `gmin` (docs/DECISIONS.md ML15).
         .{ .name = "psp103_inverter_060", .accuracy = short(3, 3, 1), .rung = .device_gmin, .oracle = "osdi" },
         .{ .name = "bsim4_inverter_000", .accuracy = short(3, 2, 1), .rung = .transient },
         .{ .name = "bsim4_inverter_modes", .accuracy = short(3, 2, 0), .rung = .transient },
@@ -68,7 +68,7 @@ test "a circuit that only a late rung carries stands where ngspice has it, and i
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         const example = examples.exampleNamed(case.name, case.oracle);
-        var circuit = try examples.build(gpa, example);
+        var circuit = try if (std.mem.eql(u8, case.oracle, "builtin")) examples.build(gpa, example) else examples.buildBare(gpa, example);
         defer circuit.deinit();
         var rung: continuation.Rung = undefined;
         errdefer std.debug.print("{s}, gminsteps {d}\n", .{ case.name, case.accuracy.gminsteps });
