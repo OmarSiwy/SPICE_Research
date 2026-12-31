@@ -1796,26 +1796,26 @@
    "expected": "new with batch-121: equal parts run once (FO1); the passes of a step in fewer instructions (SC25), the same answers, by batch-123; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
   },
   "typed.finfet": {
-   "instructions": 505538929,
-   "memory": 16.66015625,
-   "faults": 2616,
+   "instructions": 497235826,
+   "memory": 16.6171875,
+   "faults": 2613,
    "counts": {
     "prints": "5d0d772fabbe",
     "exit": 0
    },
    "answers": "6755007e51f5",
-   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149"
+   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse, circuits that wander take other steps, by batch-149; four FinFET kernels fewer to ask (ML20), the answers unmoved, by batch-151"
   },
   "typed.finfet.unlike": {
-   "instructions": 670935168,
-   "memory": 31.08203125,
-   "faults": 7090,
+   "instructions": 655923436,
+   "memory": 30.0703125,
+   "faults": 7081,
    "counts": {
     "prints": "5d0d772fabbe",
     "exit": 0
    },
    "answers": "2fea1d049ead",
-   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149"
+   "expected": "the first record of the FinFET decks (cmg-replay, cmg-width, cmg-units), by batch-126; the start in the order of the waves without the gates' own currents (ST15), by batch-128; the answers begin at another point within Newton's bound; a replaying step keeps no copies of the unknowns for sleepers and reads the linear elements' values in its own order, without zeros (RB13, GA5); every answer keeps its bytes; the models are another compiler's (ML18): the answers move in their last digits, 0 of 1,097 decks of the corpus worse; what admit, a vector of four that is not full, and level 2 cost more is told there, by batch-149; four FinFET kernels fewer to ask (ML20), the answers unmoved, by batch-151"
   }
  }
 }
