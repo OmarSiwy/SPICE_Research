@@ -47,9 +47,9 @@ pub const Card = struct {
         return card.start + card.run + card.made * @as(f64, @floatFromInt(features.unknowns));
     }
 
-    /// A round of `window` steps without its transistors.
+    /// A round of `window` steps without its transistors. A solve ends no sooner than its longest row does.
     pub fn round(card: Card, features: *const plan.Features, window: u32) f64 {
-        return card.round_least + card.solve * solveOf(features) * @as(f64, @floatFromInt(window));
+        return card.round_least + @max(card.solve * solveOf(features) * @as(f64, @floatFromInt(window)), long_entry * @as(f64, @floatFromInt(features.longest_column)));
     }
 
     /// The devices of `window` steps: on the card where it has their kernel, else on `threads` threads of `host`, for which the card waits.
@@ -76,6 +76,10 @@ pub const Card = struct {
     }
 };
 
+/// What an entry of the longest row adds to a round, in nanoseconds: one wait for the card's memory a direction, for one thread walks the row. 8.1 and 8.8 us on
+/// two circuits of 3,861 and 5,001 transistors on one resistive supply, 4 on one of 420. A constant and no price read off the card: it is a latency.
+const long_entry = 8_000;
+
 // ---- tests ----
 
 test Card {
@@ -87,6 +91,9 @@ test Card {
     var features: plan.Features = .{ .family = .transient, .unknowns = 10, .jacobian_nonzeros = 10, .factor_nonzeros = 100, .factor_pairs = 1, .held_entries = 20, .models = &.{.{ .kernel = "device", .instances = 100, .on_card = true }} };
     try std.testing.expectApproxEqRel(@as(f64, 130), card.once(&features), 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 2282.8), card.round(&features, 12), 1e-12);
+    // A row of 1,000 entries at 8 us is longer than that solve.
+    features.longest_column = 1000;
+    try std.testing.expectApproxEqRel(@as(f64, 8_000_040), card.round(&features, 12), 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 100), Card.rounds(.exactly(996), 12).middle, 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 24_000), card.transistors(&host, &features, 12, 1), 1e-12);
     features.models = &.{.{ .kernel = "device", .instances = 100 }};
