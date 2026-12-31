@@ -429,6 +429,25 @@ test "a sweep that takes a pass a point is whole and in order, and measured whol
     }
 }
 
+test "runs of a deck side by side on a card have the bytes that each has one at a time" {
+    // Oracle: the same deck on one worker, whose runs follow one another. On five the first goes alone, for only a run says what it takes of the card's memory,
+    // and the four behind it at once.
+    if (!exec.capability(.cuda).available()) return;
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const text = try cardDeck(arena.allocator(), ".option evaluate=cuda\n", ".step param load list 1f 2f 3f 4f 5f\n.tran 0.01n 1n\n");
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const want = try asked.answerBy(arena.allocator(), &notes, 1, text);
+    const got = try asked.answerBy(arena.allocator(), &notes, 5, text);
+    try testing.expectEqual(5, want.results.len);
+    for (want.results, got.results, want.statuses, got.statuses) |one, beside, ended, status| {
+        try testing.expectEqual(.complete, ended);
+        try testing.expectEqual(ended, status);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(one.data), std.mem.sliceAsBytes(beside.data));
+    }
+}
+
 /// A chain of twenty inverters whose transistors have a kernel on a card, its loads by `load`, between `head` and `cards`.
 fn cardDeck(arena: Allocator, head: []const u8, cards: []const u8) ![]const u8 {
     var text: std.ArrayList(u8) = .empty;

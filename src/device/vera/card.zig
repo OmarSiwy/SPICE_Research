@@ -11,11 +11,11 @@
 //! Contents:
 //! - `pub fn Card(comptime V: type) type`: the card entries of device `V`.
 //!     - `pub fn initialize(card: [*]f64) callconv(.c) void`
+//!     - `pub fn setSimparam(card: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status`
 //!     - `pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status`
 //!     - `pub fn finish(card: [*]f64) callconv(.c) abi.Status`
 //!     - `pub fn value(card: [*]const f64, name: [*]const u8, name_len: usize, into: *f64) callconv(.c) abi.Status`
 //!     - `pub fn same(a: [*]const f64, b: [*]const f64) callconv(.c) bool`
-//!     - `pub fn setGmin(card: [*]f64, siemens: f64) callconv(.c) void`
 //!     - `pub fn fill(card: [*]f64, comptime given: anytype) abi.Status`: a shape's card.
 //!     - `pub fn as(comptime Own: type, given: *const V.Model) Own.Model`: a finished card for the device made of the same source for another use.
 //!     - `pub fn instance(fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status`
@@ -30,9 +30,8 @@ const tables = @import("tables.zig");
 /// What the simulator tells a device, by Verilog-A's names for it, and VerA's
 /// fields for them: the device's temperature in kelvin, the one the models
 /// were measured at in degrees Celsius, `gmin` in siemens, and the relative
-/// tolerance, to which a diode's file solves for its breakdown voltage. `setGmin`
-/// stays beside its name for the ladder, which steps the `gmin` of finished cards.
-const simulator = .{ .{ "$temperature", "temperature__" }, .{ "$tnom", "nom_temp__" }, .{ "$gmin", "gmin__" }, .{ "$reltol", "reltol__" } };
+/// tolerance, to which a diode's file solves for its breakdown voltage.
+const simulator = .{ .{ "$temperature", "temperature__" }, .{ "tnom", "nom_temp__" }, .{ "gmin", "gmin__" }, .{ "reltol", "reltol__" } };
 
 /// The card entries of device `V`. A card is `Tables(V).word_count` words
 /// holding VerA's `Model`.
@@ -60,17 +59,20 @@ pub fn Card(comptime V: type) type {
             modelOf(card).* = .{};
         }
 
+        /// Sets one of the simulator's own values by its name in `simulator`, `unknown_parameter` on a device that reads none.
+        pub fn setSimparam(card: [*]f64, name: [*]const u8, name_len: usize, to: f64) callconv(.c) abi.Status {
+            inline for (simulator) |pair| if (@hasField(V.Model, pair[1]) and std.mem.eql(u8, name[0..name_len], pair[0])) {
+                @field(modelOf(card), pair[1]) = to;
+                return .ok;
+            };
+            return .unknown_parameter;
+        }
+
         /// Sets the parameter `name` (any case) to `to`: an integer
-        /// parameter takes only an integral value that fits it. One of the
-        /// simulator's own values is set by its name in `simulator`, and is
-        /// no error on a device that reads none.
+        /// parameter takes only an integral value that fits it.
         pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, to: f64) callconv(.c) abi.Status {
             @setEvalBranchQuota(1_000_000);
             const model = modelOf(card);
-            inline for (simulator) |pair| if (std.mem.eql(u8, name[0..name_len], pair[0])) {
-                if (@hasField(V.Model, pair[1])) @field(model, pair[1]) = to;
-                return .ok;
-            };
             if (parameters.len == 0) return .unknown_parameter;
             switch (names.find(name[0..name_len]) orelse return .unknown_parameter) {
                 inline 0...parameters.len - 1 => |which| {
@@ -96,7 +98,7 @@ pub fn Card(comptime V: type) type {
         pub fn finish(card: [*]f64) callconv(.c) abi.Status {
             const model = modelOf(card);
             if (@hasDecl(V, "derive")) V.derive(Bare, model);
-            if (@hasDecl(V, "checkShape") and V.checkShape(model) != null) return .shape;
+            if (@hasDecl(V, "checkShape") and V.checkShape(model) != null) return .structure;
             if (@hasDecl(V, "checkCard") and V.checkCard(model) != null) return .out_of_range;
             if (@hasDecl(V, "checkRange") and V.checkRange(model) != null) return .out_of_range;
             // A `derive` that finds what is retained has set the card up for that already.
@@ -141,18 +143,13 @@ pub fn Card(comptime V: type) type {
             return true;
         }
 
-        /// Writes the simulator's `gmin`, which `finish` derives from.
-        pub fn setGmin(card: [*]f64, siemens: f64) callconv(.c) void {
-            if (@hasField(V.Model, "gmin__")) modelOf(card).gmin__ = siemens;
-        }
-
         /// The prepared card of `given`, one of a shape's cards
         /// (`build/shapes.zig`: `parameters`, then `geometry`), and what the
         /// first refusal says.
         pub fn fill(card: [*]f64, comptime given: anytype) abi.Status {
             initialize(card);
             inline for (.{ given.parameters, given.geometry }) |list| inline for (list) |parameter| {
-                const status = set(card, parameter.name.ptr, parameter.name.len, parameter.value);
+                const status = (if (parameter.name[0] == '$') setSimparam else set)(card, parameter.name.ptr, parameter.name.len, parameter.value);
                 if (status != .ok) return status;
             };
             return finish(card);

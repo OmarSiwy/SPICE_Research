@@ -1,4 +1,4 @@
-/* The C face of src/device/vera/abi.zig, version 13: what a model library exports and the core links. abi.zig is the source; docs/MODEL_COMPILER.md says what every
+/* The C face of src/device/vera/abi.zig, version 14: what a model library exports and the core links. abi.zig is the source; docs/MODEL_COMPILER.md says what every
  * entry promises. The numbers at its end are those of abi.zig on a 64-bit machine. */
 #ifndef MODEL_ABI_H
 #define MODEL_ABI_H
@@ -6,12 +6,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define MODEL_ABI_VERSION 13u
+#define MODEL_ABI_VERSION 14u
 #define MODEL_NO_ROW 255u            /* no reference, no return row, no bounding state */
-/* vera_v13_<model>__<entry>, for instance vera_v13_diode__linearize */
-#define MODEL_SYMBOL(model, entry) vera_v13_##model##__##entry
+/* vera_v14_<model>__<entry>, for instance vera_v14_diode__linearize */
+#define MODEL_SYMBOL(model, entry) vera_v14_##model##__##entry
 
-typedef uint8_t model_status;        /* 0 ok, 1 unknown parameter, 2 not an integer, 3 shape, 4 out of range, 5 not real */
+typedef uint8_t model_status;        /* 0 ok, 1 unknown parameter, 2 not an integer, 4 out of range or a card the model stops at, 5 not real, 6 structure: another library */
+typedef uint32_t model_flags;        /* of all elements: 1 an output not finite, 2 $fatal or a failed evaluation (outputs NaN), 4 limited, 8 $finish or $stop */
 typedef uint8_t model_plane;         /* 0 f: current leaving a row, 1 g: its partial, 2 q: a site's charge, 3 c: its partial */
 typedef uint8_t model_noise_kind;    /* 0 white, 1 flicker */
 
@@ -56,15 +57,15 @@ typedef struct {
 
 /* A model exports these, each under MODEL_SYMBOL(model, <name>); `layout` and `names` are data. */
 typedef void model_initialize(double *card);
-typedef model_status model_set(double *card, const char *name, size_t name_len, double value);
+typedef model_status model_set(double *card, const char *name, size_t name_len, double value); /* and set_simparam: $temperature (K), gmin, tnom (C), reltol; 1: the model does not ask */
 typedef model_status model_finish(double *card);
 typedef model_status model_value(const double *card, const char *name, size_t name_len, double *into);
 typedef bool model_same(const double *a, const double *b);
-typedef void model_set_gmin(double *card, double siemens);
 typedef model_status model_instance(double *fields, const char *name, size_t name_len, double value);
 typedef uint64_t model_collapse(const double *card, uint8_t *roots);
 typedef void model_dc_pattern(const double *card, uint64_t *rows);
-typedef void model_evaluate(const model_chunk *chunk);  /* linearize, linearize_static, seed, limit, accept, noise; and `values` of the object apart */
+typedef model_flags model_evaluate(const model_chunk *chunk);  /* linearize, linearize_static, seed, limit, accept, noise */
+typedef void model_values(const model_chunk *chunk);           /* `values`, of the object apart */
 /* A kernel beside those that evaluate: */
 typedef model_status model_example(double *card);
 typedef bool model_admit(const double *card, double *table);

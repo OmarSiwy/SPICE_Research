@@ -289,6 +289,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 ### run-card Many runs of one circuit as more lanes of the card's window: OPEN
 
+**2026-12-30.** First the least there is, before a run becomes a lane: each run keeps its queue, and up to eight go side by side on one card. No kernel, table or rule moves, so the bytes are those of a run alone. On an RTX 3070 beside four cores 0.72 and 0.68 of one at a time; what it wins is the time that launches, waits and long rows leave the card idle. An H100 decides whether that is enough (`research/campaign/card/side/KILL.md`).
+
 - **What.** The matrix without its devices, its held inverses and the time points are the same for every run, so a run is one more axis of the window that is in the core.
 - **Priced, 28 December 2026, from our record.** On `digital_pll_use` an H100 spends 363 of 416 ms on what does not grow with its width: some 53 ms a further run, for 150 to 300 on 16 desk cores. An RTX 3070 needs some 385, 265 of them in transistors in double precision, whose values may not be f32 (ES-H1). A small circuit has no use for it.
 - **Independent:** runs and steps, lanes of one launch. **Next.** Only for somebody with a layout and thousands of runs; a paid run is the owner's to allow. It replaces what ES-JG asks for. [Record](../../../research/parallel/README.md).

@@ -99,6 +99,7 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la
             try loop.wait();
             try loop.record();
         }
+        window.waveform.lacked = try loop.queue.room();
         return loop.totals;
     }
 }

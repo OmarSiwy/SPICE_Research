@@ -162,6 +162,8 @@ pub const Report = struct {
     refusals: []?Refusal,
     /// Why the card that `Session.otherwise` stood behind did not run it; null where one did, or none was asked.
     gave_way: ?Refusal = null,
+    /// What the last transient that ran on a card took of its memory; zeros without one.
+    on_card: exec.Room = .{},
     /// Per query that was cancelled the one it waited for that failed, which may be none of the session's; null for every other.
     waited: []?Unmet,
     /// The noise sources of the devices that each noise query leaves out:
@@ -684,6 +686,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
             unknown.* = folding.asTold(folded, unknown.*).?;
         };
         report.events[query] = try arena.dupe(f64, left.waveform.events.items);
+        if (left.waveform.lacked.asked != 0) report.on_card = left.waveform.lacked;
         report.published[query], report.plans[query] = .{ left.published, left.plan };
         report.refusals[query] = schedule.inherited(spine.rows.items(.refusal), row);
         report.waited[query] = if (outcomes[lane] == .cancelled) schedule.inherited(failed, row) else null;

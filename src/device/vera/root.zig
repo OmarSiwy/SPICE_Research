@@ -17,7 +17,7 @@
 //! - `pub fn exportKernel(comptime V: type, comptime K: type, comptime shape: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of kernel `K` of device `V`.
 //! - `pub fn Model(comptime V: type, comptime name: [:0]const u8) type`: the entries of device `V`, one declaration per field of `abi.Cards` and `abi.Evaluations`.
 //!     - `pub const layout: abi.Layout`
-//!     - `pub const initialize`, `set`, `finish`, `value`, `same`, `set_gmin`, `instance`, `collapse`, `dc_pattern`: the card entries (`card.zig`).
+//!     - `pub const initialize`, `set_simparam`, `set`, `finish`, `value`, `same`, `instance`, `collapse`, `dc_pattern`: the card entries (`card.zig`).
 //!     - `pub const linearize`, `linearize_static`, `seed`, `limit`, `accept`, `noise`: the chunk entries (`evaluate.zig`).
 
 const std = @import("std");
@@ -85,11 +85,11 @@ pub fn Model(comptime V: type, comptime name: [:0]const u8) type {
     return struct {
         pub const layout: abi.Layout = tables.layout(V, name);
         pub const initialize = C.initialize;
+        pub const set_simparam = C.setSimparam;
         pub const set = C.set;
         pub const finish = C.finish;
         pub const value = C.value;
         pub const same = C.same;
-        pub const set_gmin = C.setGmin;
         pub const instance = C.instance;
         pub const collapse = C.collapse;
         pub const dc_pattern = C.dcPattern;
@@ -108,8 +108,18 @@ pub fn Model(comptime V: type, comptime name: [:0]const u8) type {
 /// Exports `M`'s declaration of every field of `Entries`.
 fn exportEntries(comptime Entries: type, comptime M: type, comptime name: []const u8, comptime prefix: []const u8) void {
     inline for (@typeInfo(Entries).@"struct".field_names) |entry| {
-        const exported = &@field(M, entry);
+        const exported = if (@typeInfo(@FieldType(Entries, entry)).pointer.child == fn (*const abi.Chunk) callconv(.c) abi.Flags) &silent(@field(M, entry)) else &@field(M, entry);
         comptime std.debug.assert(@TypeOf(exported) == @FieldType(Entries, entry));
         @export(exported, .{ .name = abi.symbol(prefix, name, entry) });
     }
+}
+
+/// `entry` as the ABI has it: VerA's says nothing of what it met.
+fn silent(comptime entry: fn (*const abi.Chunk) callconv(.c) void) fn (*const abi.Chunk) callconv(.c) abi.Flags {
+    return struct {
+        fn call(chunk: *const abi.Chunk) callconv(.c) abi.Flags {
+            @call(.always_inline, entry, .{chunk});
+            return .{};
+        }
+    }.call;
 }

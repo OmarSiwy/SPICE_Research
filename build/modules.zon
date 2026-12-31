@@ -125,6 +125,7 @@
         .{ .name = "window-memory", .path = "research/window/memory.zig" },
         .{ .name = "card-slopes", .path = "research/partials/driver.zig" },
         .{ .name = "card-shorts", .path = "research/partials/shorts.zig" },
+        .{ .name = "model-clock", .path = "research/abi-14/driver.zig" },
         .{ .name = "run-slopes", .path = "research/parallel/slopes.zig" },
         .{ .name = "run-listed", .path = "research/parallel/listed.zig" },
         .{ .name = "poles-driver", .path = "research/poles/driver.zig" },

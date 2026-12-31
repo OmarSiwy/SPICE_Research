@@ -63,7 +63,8 @@ const Properties = model_properties.Properties;
 /// One value by name: a parameter as the model's source spells it, in any
 /// case as SPICE reads it. An integer parameter takes an integral value.
 /// `$temperature` (the device's, kelvin; 300.15 when not given), `$tnom`
-/// (degrees Celsius; 27) and `$gmin` (siemens; 1e-12) are the simulator's.
+/// (degrees Celsius; 27), `$gmin` (siemens; 1e-12) and `$reltol` (1e-3) are the simulator's,
+/// for `Cards.set_simparam`: any model takes them, whether it reads them or not.
 pub const Parameter = struct { name: []const u8, value: f64 };
 
 /// Why a card or an instance value is refused.
@@ -402,9 +403,17 @@ fn kernelAt(index: u16) *const Kernel {
     return &kernels[index - model_count];
 }
 
-/// Sets `parameters` of `card` in their order.
+/// Sets `parameters` of `card` in their order. A name with a `$` is the simulator's own, which a model need not ask for.
 fn set(index: u16, card: []f64, parameters: []const Parameter) CardError!void {
-    for (parameters) |parameter| try refused(cards[index].set(card.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
+    const model = &cards[index];
+    for (parameters) |parameter| {
+        const own = if (std.mem.eql(u8, parameter.name, "$temperature")) parameter.name else std.mem.cutPrefix(u8, parameter.name, "$") orelse {
+            try refused(model.set(card.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
+            continue;
+        };
+        const status = model.set_simparam(card.ptr, own.ptr, own.len, parameter.value);
+        if (status != .unknown_parameter) try refused(status);
+    }
 }
 
 /// Writes `parameters`, and `gmin` where it is given, into the prepared `card` and prepares it again for the same evaluation.
@@ -417,7 +426,7 @@ fn move(index: u16, card: []f64, parameters: []const Parameter, gmin: ?f64) Card
     const unknowns = layout(model).unknown_count;
     const was: ?Merges = if (index == model) merges(model, card, before[0..unknowns]) else null;
     try set(model, card, parameters);
-    if (gmin) |siemens| cards[model].set_gmin(card.ptr, siemens);
+    if (gmin) |siemens| try set(model, card, &.{.{ .name = "$gmin", .value = siemens }});
     try refused(cards[model].finish(card.ptr));
     for (parameters, 1..) |parameter, behind| {
         const is_last = for (parameters[behind..]) |later| {
@@ -446,8 +455,8 @@ fn refused(status: abi.Status) CardError!void {
         .ok => {},
         .unknown_parameter => error.UnknownParameter,
         .not_an_integer => error.NotAnInteger,
-        .shape => error.ShapeParameter,
         .out_of_range => error.OutOfRange,
         .not_real => error.NotReal,
+        .structure => error.ShapeParameter,
     };
 }

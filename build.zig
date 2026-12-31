@@ -103,6 +103,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const probe = b.option(bool, "probe", "Record calls, items and nanoseconds per region") orelse false;
     const chosen = b.option([]const u8, "models", "Production models: default, all, or a comma list") orelse "default";
+    const core_models = b.option([]const u8, "core-models", "A folder of models as LLVM IR text (docs/MODEL_COMPILER.md): each is taken in place of VerA's");
     const every_model = std.mem.eql(u8, chosen, "all");
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this text (repeatable); compiles nothing again") orelse &.{};
     const cuda_arch = b.option([]const u8, "cuda-arch", "NVPTX processor of the kernels (default: sm_75)") orelse "sm_75";
@@ -112,7 +113,7 @@ pub fn build(b: *std.Build) void {
     b.default_step = check;
 
     const gompute = b.dependency("gompute", .{ .target = target, .optimize = optimize });
-    const models = production_models.add(b, target, chosen);
+    const models = production_models.add(b, target, chosen, core_models);
     // An image a root: an edit of the core compiles no transistor again.
     const roots = b.graph.arena.alloc(gompute_build.KernelRoot, models.images.len) catch @panic("OOM");
     for (roots, models.images) |*root, *image| {

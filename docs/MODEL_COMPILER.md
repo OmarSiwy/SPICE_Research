@@ -2,11 +2,13 @@
 
 The core compiles nothing for a model. It links a library that exports, for each model and for each kernel of it, the C symbols of `src/device/vera/abi.zig`; `docs/model_abi.h` is the same in C. A compiler that writes those symbols itself replaces VerA and the 1,560 lines of `src/device/vera/` beside `abi.zig` that map VerA's output onto them. Nothing else of the core changes.
 
+**To try one:** `zig build ... -Dcore-models=<folder>`. A model whose text stands there as `<name of its .va file>.ll` is taken from it, compiled by Zig's own LLVM into the same library, once; every other stays VerA's (docs/DECISIONS.md ML14). `research/abi-14/` judges one beside the other.
+
 ## 1. What is delivered
 
 One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim4va.ll models/bsim4va.va`:
 
-1. **LLVM IR as text, whose object has these symbols alone:** `vera_v13_<model>__<entry>`. Hidden is everything else. No `malloc`, no thread, no file, no global that is written, no constructor, no library beside `libm`, and rather not even that (point 4 of section 3). Every entry may be called by many threads at once.
+1. **LLVM IR as text, whose object has these symbols alone:** `vera_v14_<model>__<entry>`, `<model>` the name of the file. Hidden is everything else. No `malloc`, no thread, no file, no global that is written, no constructor, no library beside `libm`, and rather not even that (point 4 of section 3). Every entry may be called by many threads at once.
 2. **The object of a model's own values apart** (`names`, `values`), so that no entry of a run carries them.
 3. **Zig's own LLVM compiles it.** A user of this project has `pip install ziglang` and nothing else, and that has an LLVM inside: `zig cc -target <any> -O3 -c model.ll` (Zig 0.17.1: LLVM 22.1.8). So the compiler writes IR that this LLVM reads, without a target triple or a data layout of its own, and Zig is pinned as it is today. Tried on 30 December 2026 with a toy of four lanes: x86-64 Linux from glibc 2.17, 64-bit ARM, Windows, and an NVIDIA card by `-target nvptx64-cuda-none -march=sm_80 -S`. AMD's cards are not tried. Vectors are `<2 x double>`, `<4 x double>`, `<8 x double>`, which every target splits as it must.
 4. **The same input gives the same bytes,** on any machine, in any folder: no path, no date. A file of dependencies (`-MD` or the like) names every include. Exit code 0 or not; what is not supported is refused by its name and line, never left out in silence.
@@ -21,7 +23,8 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 | `layout` | Counts and lists as constant data. Terminals first, then internal unknowns, at most 64. `outputs` is the order that `linearize` writes in: `f` a row, `g` a row and column, `q` a charge site, `c` a site and column. Only entries that can be nonzero |
 | `initialize`, `set`, `instance` | A card is `word_count` doubles and no pointer: it is copied by `memcpy`, compared, kept in files. Names in any case |
 | `finish` | Defaults that depend on others, ranges, checks, everything that hangs on the card and temperature alone. A finished card finished again is the same words |
-| `value`, `same`, `set_gmin` | A parameter as set or derived; whether two cards are one; the simulator's `gmin` |
+| `value`, `same` | A parameter as set or derived; whether two cards are one |
+| `set_simparam` | What the simulator says of itself, before `finish`, also on a finished card: `$temperature`, `gmin`, `tnom`, `reltol` and what else a model asks by `$simparam`; status 1 where it does not ask |
 | `collapse` | For each unknown the one that it merges into by this card, a bit for each that is held at ground. Structure is never fixed when the library is built: a card that switches a resistance off merges, and does not ask for another library |
 | `dc_pattern` | For each row the unknowns that its current depends on at DC with this card. A gate without leakage has an empty row: the core finds gates by it |
 | `linearize`, `linearize_static` | A range of elements over columns (`Chunk`): inputs are the unknowns, the instance fields, the committed state; outputs those of the layout, times the instance's `mfactor`. With `iterate`: `f + g (iterate - x)`. `linearize_static` is right in `f` and `g` |
@@ -29,7 +32,7 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 | `seed` | The point a cold start begins at, for the unknowns of `seeds` |
 | `accept` | The state after an accepted point. State moves here and nowhere else: a rejected step leaves no trace |
 | `noise` | A density a generator, a flicker one's at 1 Hz, then the exponents. One source in several rows keeps its signs (`first`). A table over frequency is listed in `omitted` |
-| `names`, `values` | Operating-point values by name, currents and charges of all `mfactor` devices together |
+| `names`, `values` | Operating-point values by name, currents and charges of all `mfactor` devices together. A text has none yet: the build gives such a model an empty list, and a deck that asks for one of its values is told that there is none |
 
 ## 3. What must hold
 
@@ -52,9 +55,9 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 - **To beat, by our own bench on one core of a Ryzen 9 3950X:** BSIM4's kernel at width 8, BSIM-CMG's on ASAP7's cards at 2,645 operations, 27 exponentials and 24 logarithms a point. At most 1.00 of today's time to be taken in; a FinFET run spends a half to two thirds of its time there, so 0.8 would be felt.
 - **For a card:** `window`, one transistor at one step: limit, evaluate, carry back, for `nvptx64` and `amdgcn`, from the same text as the host's kernel and with its bits; partials in single precision.
 
-## 5. Version 14, which a new compiler may begin with
+## 5. Version 14, which the core speaks since 30 December 2026
 
-1. **The evaluating entries return a word of flags:** an output is not finite; a `$fatal` or `$finish` was met; a point was limited. A model that fails is then told by name and not by the step that never converges.
+1. **The evaluating entries return a word of flags** (nothing reads it yet, and VerA's entries raise none): an output is not finite; a `$fatal` or `$finish` was met; a point was limited. A model that fails is then told by name and not by the step that never converges.
 2. **`set_simparam(card, name, name_len, value)`** in place of `set_gmin`: `gmin`, `tnom`, `temp`, `reltol` and what else a model asks by `$simparam`. A parameter whose default is a `$simparam` (31 lines of `models/`) is filled by `finish` where nobody set it, and set by the simulator before.
 3. **A status `structure`** from `finish`, beside `out of range`: the card asks for a structure that this library does not hold. It is a way to tell the truth on the road; the aim stays that no card of a real kit meets it.
 4. **What the compiler can prove** and `build/properties.zig` says by hand today: whether `mfactor` copies side by side are the same as `mfactor` devices; whether a state remembers a charge or something else.

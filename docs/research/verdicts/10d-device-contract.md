@@ -296,3 +296,11 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **On a card.** A smaller pattern helps there too; no card path takes these models.
 - **Lesson.** Count the unknowns by what they are before asking why a factor is slow.
 
+### model-text Models as LLVM IR text from another compiler: OPEN
+
+- **What it is.** A compiler writes the symbols of our model interface itself, as LLVM IR text that Zig's own LLVM compiles; the build takes a model from a folder of such texts in place of VerA's (`-Dcore-models`). In the end VerA goes.
+- **Reasoning.** The interface was VerA's shape mapped by 1,560 lines; a compiler that writes it directly needs none of them, and brings its own kernels, partials and exponentials.
+- **What would improve or reopen it.** A model comes in when its answers are VerA's within a tenth of Newton's tolerance, its steps within 2%, and its kernel takes no more time than VerA's; one that fails stays VerA's.
+- **Best number.** The first five linear models give VerA's bytes on 1,287 decks; four more do once an entry that is always zero is out of their lists (measured). **Where:** [ML14](../../DECISIONS.md), [differences](../../../research/abi-14/differences.md).
+- **On a card.** Nothing yet: a text has no `window`, so its transistors are evaluated on the host.
+- **Lesson.** A partial that is always zero moves no answer and costs the planner its choice: what a model declares is read as structure, not as numbers.

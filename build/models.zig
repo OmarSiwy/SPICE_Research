@@ -12,15 +12,20 @@
 //! VerA itself is a Debug build for the baseline processor: 6 s to compile
 //! where ReleaseFast takes 4 minutes, 1.7 s to generate BSIM4 where that
 //! takes 0.2, and one binary, so one set of models, on every machine.
+//! With `-Dcore-models=<folder>` a model whose file stands there as LLVM IR
+//! text (`docs/MODEL_COMPILER.md`), `<name of its .va file>.ll`, is that text,
+//! which Zig's own LLVM compiles, in place of VerA's, and its kernels are
+//! `kernels/<shape>.ll` there, made of that very text: none of VerA's reads its
+//! cards. It names no values of itself and has no kernel for a card.
 //! Cites: ESpice main 9578555 `build.zig` (`discoverModels`, the VerA run
 //! per model with its `--allow` flags, `model_variants`, `upstream_models`,
 //! `escape_models`), through docs/PROVENANCE.md; docs/DECISIONS.md M1 to M4,
-//! ML1 to ML5 and ML11.
+//! ML1 to ML5, ML11 and ML14.
 //!
 //! Contents:
 //! - `pub const Production = struct`: the library and the names in it.
 //! - `pub const Image = struct`: a kernel a card gets an image of.
-//! - `pub fn add(b: *std.Build, target: std.Build.ResolvedTarget, choice: []const u8) Production`
+//! - `pub fn add(b: *std.Build, target: std.Build.ResolvedTarget, choice: []const u8, folder: ?[]const u8) Production`
 //! - `pub fn noKernels(b: *std.Build, comptime list: []const u8) std.Build.LazyPath`: the names of a build whose models have no kernel.
 
 const std = @import("std");
@@ -39,8 +44,17 @@ pub const Image = struct { name: []const u8, root: Build.LazyPath, kernel: Build
 /// linear controlled sources, which a netlist's E, F, G, H and I are, and formulas (`bsource`, NL19).
 const default_choice = [_][]const u8{ "bsim4va", "bsource", "bsource_i", "bsource_q", "cccs", "ccvs", "diode", "ideal_switch", "mos1", "psp103", "resistor", "vccs", "vcvs" };
 
-/// One straight-line kernel: its name, its model's position, its shape's cards, and the Zig file VerA wrote.
-const Kernel = struct { name: []const u8, model: usize, shape: *Build.Module, generated: Build.LazyPath };
+/// One straight-line kernel: its name, its model's position, and what it is made of.
+const Kernel = struct {
+    name: []const u8,
+    model: usize,
+    made: union(enum) {
+        /// Its LLVM IR.
+        text: Build.LazyPath,
+        /// The Zig file VerA wrote and its shape's cards.
+        vera: struct { shape: *Build.Module, generated: Build.LazyPath },
+    },
+};
 
 /// One Verilog-A model ESpice main builds: its name (a Zig identifier), its
 /// source, its module name and, for a release written for an older keyword
@@ -52,6 +66,12 @@ const Model = struct {
     keywords: ?[]const u8 = null,
     /// A file of `models/` the source includes, which its run reads.
     include: ?[]const u8 = null,
+
+    /// The name another compiler's text of it has: that of its file, a variant's own where it is none.
+    fn stem(model: Model) []const u8 {
+        for (upstream) |release| if (std.mem.eql(u8, release.name, model.name)) return std.fs.path.stem(release.file);
+        return model.name;
+    }
 };
 
 /// Variants of one source, compiled as `defines` then `include "base"`
@@ -139,12 +159,38 @@ const Objects = struct {
         const root = b.addWriteFiles().add(b.fmt("{s}.zig", .{file}), b.fmt("comptime {{\n    {s}\n}}\n", .{exports}));
         objects.library.root_module.addObject(b.addObject(.{ .name = file, .root_module = objects.module(root, imports) }));
     }
+
+    /// Archives the object of `model` from its LLVM IR, `text`, whose symbols and record have its file's name.
+    fn addText(objects: Objects, model: Model, text: Build.LazyPath) void {
+        const b = objects.b;
+        const stem = model.stem();
+        const named = if (std.mem.eql(u8, stem, model.name)) text else renamed: {
+            const run = b.addSystemCommand(&.{ "sed", "-e", b.fmt("s/@vera_v\\([0-9]*\\)_{s}__/@vera_v\\1_{s}__/g", .{ stem, model.name }), "-e" });
+            run.addArg(b.fmt("s/\\[{d} x i8\\] c\"{s}\\\\00\"/[{d} x i8] c\"{s}\\\\00\"/", .{ stem.len + 1, escaped(b, stem), model.name.len + 1, escaped(b, model.name) }));
+            run.addFileArg(text);
+            break :renamed run.captureStdOut(.{ .basename = b.fmt("{s}.ll", .{model.name}) });
+        };
+        objects.compile(named);
+    }
+
+    /// Archives the object of the LLVM IR in `text`.
+    fn compile(objects: Objects, text: Build.LazyPath) void {
+        objects.library.root_module.addCSourceFile(.{ .file = text, .flags = &.{ "-O3", "-Wno-override-module" } });
+    }
+
+    /// `text` as the IR writes a constant's bytes, `\62\6A`, for sed.
+    fn escaped(b: *Build, text: []const u8) []const u8 {
+        var list: std.ArrayList(u8) = .empty;
+        for (text) |byte| list.print(b.allocator, "\\\\{X:0>2}", .{byte}) catch @panic("OOM");
+        return list.items;
+    }
 };
 
 /// Generates the models `choice` names, `default`, `all` (every model but
 /// the `unjudged`) or a comma list of names, and declares the library.
-/// Panics, naming it, on a name that is no model.
-pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Production {
+/// `folder` holds models as LLVM IR text: one that has its file there is
+/// made of that and not by VerA. Panics, naming it, on a name that is no model.
+pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: ?[]const u8) Production {
     const vera = b.dependency("vera", .{ .target = b.resolveTargetQuery(.{ .cpu_model = .baseline }), .optimize = .debug });
     const catalog = discover(b);
     for (properties.rows) |row| {
@@ -155,19 +201,22 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Producti
     const models = choose(b, catalog, choice);
     const contract_files = contractFiles(b, vera);
     const generated = b.allocator.alloc(Build.LazyPath, models.len) catch @panic("OOM");
-    for (models, generated) |model, *source| source.* = generate(b, vera, contract_files, model, .device);
+    const texts = b.allocator.alloc(?Build.LazyPath, models.len) catch @panic("OOM");
+    for (models, texts) |model, *text| text.* = textOf(b, folder, model.stem());
+    for (models, generated, texts) |model, *source, text| source.* = if (text != null) undefined else generate(b, vera, contract_files, model, .device);
     var kernels: std.ArrayList(Kernel) = .empty;
     var images: std.ArrayList(Image) = .empty;
     for (shapes.all) |shape| for (models, generated, 0..) |model, device, index| {
         if (!std.mem.eql(u8, shape.model, model.name)) continue;
+        if (texts[index] != null) {
+            const text = textOf(b, b.pathJoin(&.{ folder.?, "kernels" }), shape.name) orelse continue;
+            kernels.append(b.allocator, .{ .name = shape.name, .model = index, .made = .{ .text = text } }) catch @panic("OOM");
+            continue;
+        }
         const cards = shapes.cardsModule(b, shape);
-        kernels.append(b.allocator, .{
-            .name = shape.name,
-            .model = index,
-            .shape = cards,
-            .generated = generate(b, vera, contract_files, model, .{ .kernel = shapes.file(b, vera, shape, cards, device) }),
-        }) catch @panic("OOM");
-        if (shape.on_card) images.append(b.allocator, imageOf(b, vera, shape.name, kernels.items[kernels.items.len - 1].generated)) catch @panic("OOM");
+        const file = generate(b, vera, contract_files, model, .{ .kernel = shapes.file(b, vera, shape, cards, device) });
+        kernels.append(b.allocator, .{ .name = shape.name, .model = index, .made = .{ .vera = .{ .shape = cards, .generated = file } } }) catch @panic("OOM");
+        if (shape.on_card) images.append(b.allocator, imageOf(b, vera, shape.name, file)) catch @panic("OOM");
     };
 
     const contract = b.createModule(.{ .root_source_file = vera.path("lib/contract.zig"), .target = target, .optimize = .fast });
@@ -178,16 +227,26 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Producti
         .optimize = .fast,
         .imports = &.{ .{ .name = "contract", .module = contract }, .{ .name = "vera_abi", .module = abi } },
     });
+    // What a text does not have, the library's own object says there is none of.
+    var absent: std.ArrayList(u8) = .empty;
+    for (models, texts) |model, text| if (text != null) absent.print(b.allocator, "comptime {{\n    @import(\"absent\").exportNames(\"{s}\");\n}}\n", .{model.name}) catch @panic("OOM");
+    for (kernels.items) |kernel| if (kernel.made == .text) absent.print(b.allocator, "comptime {{\n    @import(\"absent\").exportWindow(\"{s}\");\n}}\n", .{kernel.name}) catch @panic("OOM");
     const objects: Objects = .{ .b = b, .target = target, .library = b.addLibrary(.{
         .name = "vera_models",
         .linkage = .static,
-        .root_module = b.createModule(.{ .root_source_file = b.addWriteFiles().add("vera_models.zig", ""), .target = target, .optimize = .fast }),
+        .root_module = b.createModule(.{ .root_source_file = b.addWriteFiles().add("vera_models.zig", absent.items), .target = target, .optimize = .fast }),
     }) };
+    if (absent.items.len > 0) objects.library.root_module.addImport("absent", objects.module(b.path("src/device/vera/absent.zig"), &.{.{ .name = "vera_abi", .module = abi }}));
     // A model's device is one module, which its kernels import beside it: a file belongs to one module.
     const devices = b.allocator.alloc(*Build.Module, models.len) catch @panic("OOM");
     var names: std.ArrayList(u8) = .empty;
     names.appendSlice(b.allocator, "pub const names = [_][:0]const u8{") catch @panic("OOM");
-    for (models, generated, devices) |model, file, *device| {
+    for (models, generated, devices, texts) |model, file, *device, text| {
+        names.print(b.allocator, " \"{s}\",", .{model.name}) catch @panic("OOM");
+        if (text) |own| {
+            objects.addText(model, own);
+            continue;
+        }
         device.* = objects.module(file, &.{.{ .name = "contract", .module = contract }});
         objects.add(model.name, b.fmt("@import(\"vera\").exportModel(@import(\"generated\"), \"{s}\", \"\");", .{model.name}), &.{
             .{ .name = "vera", .module = entries },
@@ -202,20 +261,29 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Producti
             .{ .name = "generated", .module = device.* },
             .{ .name = "own", .module = own },
         });
-        names.print(b.allocator, " \"{s}\",", .{model.name}) catch @panic("OOM");
     }
     names.appendSlice(b.allocator, kernel_names) catch @panic("OOM");
     for (kernels.items) |kernel| {
-        objects.add(kernel.name, b.fmt("@import(\"vera\").exportKernel(@import(\"generated\"), @import(\"kernel\"), @import(\"shape\"), \"{s}\", \"\");", .{kernel.name}), &.{
-            .{ .name = "vera", .module = entries },
-            .{ .name = "generated", .module = devices[kernel.model] },
-            .{ .name = "shape", .module = kernel.shape },
-            .{ .name = "kernel", .module = objects.module(kernel.generated, &.{.{ .name = "contract", .module = contract }}) },
-        });
+        switch (kernel.made) {
+            .text => |text| objects.compile(text),
+            .vera => |made| objects.add(kernel.name, b.fmt("@import(\"vera\").exportKernel(@import(\"generated\"), @import(\"kernel\"), @import(\"shape\"), \"{s}\", \"\");", .{kernel.name}), &.{
+                .{ .name = "vera", .module = entries },
+                .{ .name = "generated", .module = devices[kernel.model] },
+                .{ .name = "shape", .module = made.shape },
+                .{ .name = "kernel", .module = objects.module(made.generated, &.{.{ .name = "contract", .module = contract }}) },
+            }),
+        }
         names.print(b.allocator, " .{{ .name = \"{s}\", .model = \"{s}\" }},", .{ kernel.name, models[kernel.model].name }) catch @panic("OOM");
     }
     names.appendSlice(b.allocator, on_card_names) catch @panic("OOM");
     for (images.items) |image| names.print(b.allocator, " \"{s}\",", .{image.name}) catch @panic("OOM");
+    names.appendSlice(b.allocator, " };\n/// The models that are another compiler's text and came without a kernel.\npub const bare = [_][:0]const u8{") catch @panic("OOM");
+    for (models, texts, 0..) |model, text, index| {
+        const is_served = for (kernels.items) |kernel| {
+            if (kernel.model == index) break true;
+        } else false;
+        if (text != null and !is_served) names.print(b.allocator, " \"{s}\",", .{model.name}) catch @panic("OOM");
+    }
     names.appendSlice(b.allocator, " };\n") catch @panic("OOM");
     return .{ .names = b.addWriteFiles().add("production.zig", names.items), .library = objects.library, .images = images.items };
 }
@@ -305,6 +373,14 @@ fn choose(b: *Build, catalog: []const Model, choice: []const u8) []const Model {
         } else std.debug.panic("-Dmodels names '{s}', which is no model of models/", .{name});
     }
     return chosen.items;
+}
+
+/// `<name>.ll` in `folder`; null where it does not stand there, or no folder is given.
+fn textOf(b: *Build, folder: ?[]const u8, name: []const u8) ?Build.LazyPath {
+    const path = b.pathJoin(&.{ folder orelse return null, b.fmt("{s}.ll", .{name}) });
+    b.dependOnDirectoryContents(.{ .cwd_relative = folder.? });
+    std.Io.Dir.cwd().access(b.graph.io, path, .{}) catch return null;
+    return .{ .cwd_relative = path };
 }
 
 /// Every file under VerA's `lib/contract/`, which `lib/contract.zig`

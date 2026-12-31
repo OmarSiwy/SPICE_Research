@@ -17,6 +17,7 @@
 //! Contents:
 //! - `pub const version: u32`: the ABI's version, part of every symbol.
 //! - `pub const Status = enum(u8)`: what a card or instance entry answers.
+//! - `pub const Flags = packed struct(u32)`: what an entry that evaluates met.
 //! - `pub const Plane = enum(u8)`, `pub const Output = extern struct`: one staged output.
 //! - `pub const QStamp = extern struct`: a charge site entering a row.
 //! - `pub const Generator = extern struct`: a noise source's rows.
@@ -40,7 +41,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 13;
+pub const version: u32 = 14;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -49,13 +50,27 @@ pub const Status = enum(u8) {
     unknown_parameter,
     /// A fraction, or a value out of its field's range, for an integer parameter.
     not_an_integer,
-    /// A parameter that sizes the model or picks one of its arms, which the
-    /// library was generated for another value of.
-    shape,
-    /// A parameter outside its declared range.
-    out_of_range,
+    /// A parameter outside its declared range, or a card the model itself stops at (`$fatal`, `$error`).
+    out_of_range = 4,
     /// A parameter that is no real number, asked for as one.
     not_real,
+    /// A parameter that sizes the model or picks one of its arms, which the
+    /// library was generated for another value of.
+    structure,
+};
+
+/// What an entry that evaluates met in any of its elements. VerA's library
+/// raises none: there a NaN in the outputs is all that says it.
+pub const Flags = packed struct(u32) {
+    /// An output is a NaN or infinite.
+    not_finite: bool = false,
+    /// `$fatal`, or an evaluation that could not be completed: its outputs are NaN.
+    fatal: bool = false,
+    /// A point was limited.
+    limited: bool = false,
+    /// `$finish` or `$stop`.
+    finish: bool = false,
+    _: u28 = 0,
 };
 
 /// The plane one output belongs to: `f` the current leaving a row, `g`
@@ -232,6 +247,10 @@ pub const no_seed: u32 = std.math.maxInt(u32);
 pub const Cards = struct {
     /// Writes VerA's defaults into a card of `word_count` words.
     initialize: *const fn (card: [*]f64) callconv(.c) void,
+    /// Sets what the simulator says of itself, read by `finish`: `$temperature` in kelvin (300.15 when not given), and by the
+    /// name `$simparam` asks for it, `gmin` in siemens (1e-12), `tnom` in degrees Celsius (27), `reltol` (1e-3).
+    /// `unknown_parameter` says only that the model asks for no such value.
+    set_simparam: *const fn (card: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) Status,
     /// Sets the parameter named `name` (any case) of a card.
     set: *const fn (card: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) Status,
     /// Derives, checks and sets up a card whose parameters are all set.
@@ -243,8 +262,6 @@ pub const Cards = struct {
     /// Whether two finished cards of the model hold the same values, whichever
     /// of them were set and whichever derived.
     same: *const fn (a: [*]const f64, b: [*]const f64) callconv(.c) bool,
-    /// Gives a card the simulator's `gmin`, in siemens; `finish` then derives from it.
-    set_gmin: *const fn (card: [*]f64, siemens: f64) callconv(.c) void,
     /// Sets the instance field named `name` (any case) of `field_count` values.
     instance: *const fn (fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) Status,
     /// Per unknown of a prepared card, the unknown it merges into: itself for none. A bit per unknown the card holds at
@@ -297,12 +314,12 @@ pub const Evaluations = struct {
     layout: *const Layout,
     /// Per row, the unknowns its current depends on at DC with a prepared card.
     dc_pattern: *const fn (card: [*]const f64, rows: [*]u64) callconv(.c) void,
-    linearize: *const fn (chunk: *const Chunk) callconv(.c) void,
-    linearize_static: *const fn (chunk: *const Chunk) callconv(.c) void,
-    seed: *const fn (chunk: *const Chunk) callconv(.c) void,
-    limit: *const fn (chunk: *const Chunk) callconv(.c) void,
-    accept: *const fn (chunk: *const Chunk) callconv(.c) void,
-    noise: *const fn (chunk: *const Chunk) callconv(.c) void,
+    linearize: *const fn (chunk: *const Chunk) callconv(.c) Flags,
+    linearize_static: *const fn (chunk: *const Chunk) callconv(.c) Flags,
+    seed: *const fn (chunk: *const Chunk) callconv(.c) Flags,
+    limit: *const fn (chunk: *const Chunk) callconv(.c) Flags,
+    accept: *const fn (chunk: *const Chunk) callconv(.c) Flags,
+    noise: *const fn (chunk: *const Chunk) callconv(.c) Flags,
 };
 
 /// A column as a kernel names it: device memory in a GPU image.
