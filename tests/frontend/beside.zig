@@ -446,6 +446,7 @@ test "runs of a deck side by side on a card have the bytes that each has one at 
         try testing.expectEqual(ended, status);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(one.data), std.mem.sliceAsBytes(beside.data));
     }
+}
 
 /// A chain of twenty inverters whose transistors have a kernel on a card, its loads by `load`, between `head` and `cards`.
 fn cardDeck(arena: Allocator, head: []const u8, cards: []const u8) ![]const u8 {
