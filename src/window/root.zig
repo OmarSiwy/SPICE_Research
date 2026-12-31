@@ -213,8 +213,8 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
     if (!try window.start(problem.start)) return .{ .refused = .device_state };
     try waveform.append(gpa, 0, problem.start, 0, 1);
     switch (context.backend) {
-        .cpu => if (builtin.is_test and card_on_host != null) return onCard(.cpu, &window, context.pool, problem.lanes, problem.start, last) else context.pool.run(window.owners, &window, Window(T).own),
-        inline else => |backend| return onCard(backend, &window, context.pool, problem.lanes, problem.start, last),
+        .cpu => if (builtin.is_test and card_on_host != null) return onCard(.cpu, &window, context.pool, problem.lanes, context.worth, problem.start, last) else context.pool.run(window.owners, &window, Window(T).own),
+        inline else => |backend| return onCard(backend, &window, context.pool, problem.lanes, context.worth, problem.start, last),
     }
     if (window.out_of_memory.load(.acquire)) return error.OutOfMemory;
     @memcpy(last, window.last.updated[0..n]);
@@ -224,8 +224,8 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
 // ---- private ----
 
 /// The rounds of `window`, started, on a card; no point if it stopped.
-fn onCard(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64, last: []f64) Outcome {
-    const totals = card.loop.run(backend, window, team, lanes, start, last) catch |fault| {
+fn onCard(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, worth: ?exec.Worth, start: []const f64, last: []f64) Outcome {
+    const totals = card.loop.run(backend, window, team, lanes, worth, start, last) catch |fault| {
         window.waveform.lacked.fault = fault;
         window.waveform.points.clearRetainingCapacity();
         return .{ .refused = .card };

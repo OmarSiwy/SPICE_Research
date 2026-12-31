@@ -482,6 +482,37 @@ test "a card that a program chose gives way to the host where it has no room, or
     }
 }
 
+test "a chosen card whose steps are more work than told gives way by count, and one that is worth it has the bytes of one nobody asks" {
+    // Oracle: the host's run bit for bit, and the card's without a question. At a second a round the first look, at sixteen, ends it; at nothing none does.
+    var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+    defer pool.deinit(testing.allocator);
+    const host = try reported(arena.allocator(), &circuit, paramsOf(null), .{}, 1, false);
+    windowed.card_on_host = std.math.maxInt(u32);
+    defer windowed.card_on_host = null;
+    const card = try reported(arena.allocator(), &circuit, paramsOf(null), as_a_card, 1, false);
+    try testing.expect(card.steps[0].rounds > exec.Worth.first_look);
+    for ([_]f64{ 1e9, 0 }, [_]run.Report{ host, card }) |price, want| {
+        const report = try run.run(testing.allocator, arena.allocator(), testing.io, &pool, null, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+            .parameters = .{ .op = &.{.{}}, .tran = &.{paramsOf(null)} },
+            .machine = &machine,
+            .overrides = as_a_card,
+            .otherwise = .{},
+            .worth = .{ .round = price, .direction = 0, .iteration = 1, .step = 1 },
+            .folds = false,
+        });
+        try testing.expectEqual(price > 0, report.gave_way != null);
+        if (report.gave_way) |why| try testing.expect(why.card.fault.? == error.Dearer and why.card.at > 0);
+        try testing.expectEqual(.complete, report.statuses[0]);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.results[0].data), std.mem.sliceAsBytes(report.results[0].data));
+    }
+}
+
 test "a pinned card is the way a front end is told to run, its window with it" {
     // Oracle: the pin is the caller's own choice, so what it brings is picked. Where no card opens the refusal names it.
     const gpa = testing.allocator;

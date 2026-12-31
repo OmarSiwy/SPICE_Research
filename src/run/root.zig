@@ -97,6 +97,8 @@ pub const Session = struct {
     /// Where a card is among `overrides` by a program's choice and no user's: the pins of the run that takes this one's place when none is to be
     /// had (`Report.gave_way`). Null where a card that does not run it is a refusal.
     otherwise: ?plan.Overrides = null,
+    /// Both sides' prices, by which a run on such a card goes on or gives way (`exec.Worth`); null where it never does.
+    worth: ?exec.Worth = null,
     /// Where the results are written, in query order; a null path writes none.
     destination: output.Selection = .{},
     /// The title of every plot written.
@@ -453,7 +455,7 @@ const Spine = struct {
                     .width = placed.where.lane_width,
                     .site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = first },
                 };
-                if (@hasField(@TypeOf(context), "window")) context.window, context.backend = .{ placed.where.window, placed.where.evaluate };
+                if (@hasField(@TypeOf(context), "window")) context.window, context.backend, context.worth = .{ placed.where.window, placed.where.evaluate, spine.session.worth };
                 // A periodic steady state runs the solver the plan names.
                 if (@hasField(@TypeOf(context), "steady")) context.steady = switch (placed.what.steady) {
                     .none => unreachable, // a periodic plan always names one
