@@ -113,8 +113,9 @@ def command(line, build, folder):
 
 
 def seen(line):
-    """The surroundings of a run, the same whoever calls: a program walks through its environment at the start, three instructions a byte, 0.4% of a small line. A card's driver is found by its path."""
-    return {"HOME": os.path.expanduser("~"), "PATH": "/usr/bin"} | ({"LD_LIBRARY_PATH": "/run/opengl-driver/lib", "CUDA_VISIBLE_DEVICES": "0"} if line["card"] else {})
+    """The surroundings of a run, the same whoever calls: a program walks through its environment at the start, three instructions a byte, 0.4% of a small line. A card's driver is found by its path.
+    Nobody's calibration is in that home, or a typed deck would run on the card that its owner measured (DECISIONS CH1); it is as long as the baseline's."""
+    return {"HOME": "/dev/null/x", "PATH": "/usr/bin"} | ({"LD_LIBRARY_PATH": "/run/opengl-driver/lib", "CUDA_VISIBLE_DEVICES": "0"} if line["card"] else {})
 
 
 def has(build, line):

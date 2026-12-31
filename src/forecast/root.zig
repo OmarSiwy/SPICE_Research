@@ -2,7 +2,7 @@
 //! A plan, a problem's features, a machine's rows and the log of earlier
 //! runs in; a range of seconds with its terms and their evidence out. Pure
 //! functions over plain data; `advise` runs them on a circuit. Imports
-//! `probe`, `plan`, `events` and `solver` (the step rule). Re-exports only.
+//! `probe`, `exec`, `plan`, `events` and `solver` (the step rule). Re-exports only.
 //! Cites: docs/ARCHITECTURE.md section 20; docs/DECISIONS.md FC1 to FC6, FC14.
 //!
 //! Contents:
@@ -10,11 +10,13 @@
 //! - rounds (`rounds.zig`): `Range`, `Kind`, `Span`, `Extent`, `Habits`, `Rounds`, `leastSteps`, `least`, `inWindow`
 //! - the machine's stage rows (`stages.zig`): `Stages`, `Row`, `Awake`, `Wire`, `Count`, `Basis`,
 //!   `Price`, `run_regions`, `countOf`, `sizeOf`, `wiresOf`
+//! - `pub const Card`: a graphics card's prices (`card.zig`).
 //! - the forecast (`forecast.zig`): `Asked`, `Term`, `Forecast`, `RegionSet`, `of`
 
 const rounds = @import("rounds.zig");
 const stages = @import("stages.zig");
 const forecast = @import("forecast.zig");
+const card = @import("card.zig");
 
 /// The log of runs: `Record`, `write`, `parse`, and the habits and pace read from it.
 pub const history = @import("history.zig");
@@ -40,6 +42,8 @@ pub const run_regions = stages.run_regions;
 pub const countOf = stages.countOf;
 pub const sizeOf = stages.sizeOf;
 pub const wiresOf = stages.wiresOf;
+
+pub const Card = card.Card;
 
 pub const Asked = forecast.Asked;
 pub const Term = forecast.Term;

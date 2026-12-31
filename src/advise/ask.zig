@@ -13,11 +13,14 @@
 //!     - `pub fn text(standing: Standing) []const u8`
 //! - `pub const Told = struct`: one query of an option.
 //! - `pub const Option = struct`: one way to run the session.
+//!     - `pub fn onCard(option: *const Option) bool`
 //!     - `pub fn basis(option: *const Option) Basis`
 //!     - `pub fn unpriced(option: *const Option) forecast.RegionSet`
 //! - `pub const Answer = struct`: every way, and what a run will need.
 //!     - `pub fn pick(answer: *const Answer) ?*const Option`
+//!     - `pub fn best(answer: *const Answer, on_card: bool) ?*const Option`
 //!     - `pub fn runnerUp(answer: *const Answer) ?*const Option`
+//! - `pub const card_under`: how much quicker a card must be told to be taken.
 //! - `pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, known: Known) run.Error!Answer`
 //! - `pub fn record(answer: *const Answer, option: *const Option, session: run.Session, known: Known, report: *const run.Report, ledger: *const probe.Ledger, seconds: f64) ?forecast.history.Record`
 
@@ -62,12 +65,15 @@ pub const Standing = enum(u8) {
     runs,
     /// Its time rests on a model: shown, never picked.
     not_measured,
+    /// Another program computes on the card, beside which its price is not true.
+    in_use,
 
     /// The standing as a clause a person can read; empty for one that runs.
     pub fn text(standing: Standing) []const u8 {
         return switch (standing) {
             .runs => "",
             .not_measured => "its time was not measured, so it is not picked",
+            .in_use => "another program is using the card",
         };
     }
 };
@@ -95,6 +101,11 @@ pub const Option = struct {
     /// option: the caller's setting (`tran.Params.published`), or what the run
     /// takes where it left it open. Shown, never chosen here. Null without a transient.
     published: ?Published,
+
+    /// Whether a graphics card runs it.
+    pub fn onCard(option: *const Option) bool {
+        return option.pins.evaluate != null and option.pins.evaluate != .cpu;
+    }
 
     /// What the time rests on: the weakest basis among the queries that make
     /// up all but a twentieth of it. The set-up is left out: it was timed just now.
@@ -141,11 +152,24 @@ pub const Answer = struct {
         return &answer.options[0];
     }
 
+    /// The quickest that runs and has a price, on the card or off it; null for none.
+    pub fn best(answer: *const Answer, on_card: bool) ?*const Option {
+        return for (answer.options) |*option| {
+            if (option.standing == .runs and option.onCard() == on_card and option.unpriced().count() == 0) break option;
+        } else null;
+    }
+
     /// The next best option, runnable or not. Null when there is one way only.
     pub fn runnerUp(answer: *const Answer) ?*const Option {
         return if (answer.options.len > 1) &answer.options[1] else null;
     }
 };
+
+/// A card is taken where its time is under this share of the host's: its bits are not the host's, and its price is the coarser.
+pub const card_under = 0.8;
+
+/// What more than one thread is charged beside its time.
+const threads_price = 1.05;
 
 /// What every option of one session shares.
 const Situation = struct {
@@ -214,6 +238,7 @@ const Situation = struct {
                 .rows_here = here,
                 .habits = habits,
                 .pace = forecast.history.pace(known.log, kind, known.hardware.hash(), habits),
+                .card = if (here) known.calibration.card else null,
             });
             seconds = seconds.plus(told.forecast.?.seconds);
         }
@@ -247,7 +272,8 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
     var options: std.ArrayList(Option) = .empty;
     // A borrowed calibration may be of a larger machine.
     const cores = @min(if (machine.host.cores) |count| count.value else 1, known.hardware.cores);
-    if (session.overrides.threads) |pin| {
+    // A card by name leaves its host every core: what they do beside it has no price of its own.
+    if (session.overrides.threads orelse if ((session.overrides.evaluate orelse .cpu) != .cpu) cores else null) |pin| {
         if (try situation.option(arena, asked.overrides, pin)) |made| try options.append(arena, made);
     } else for ([_]u32{ 1, cores }, 0..) |threads, index| {
         if (index > 0 and (cores == 1 or !situation.timedAt(threads))) continue;
@@ -267,7 +293,22 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
         if (try situation.option(arena, pins, cores)) |made| try options.append(arena, made);
         break;
     };
+    // Its matrix may be one that the host factors: the features behind a held factor are another preview's. One that a card does not know is refused there.
+    if (known.calibration.card) |card| if (known.measuredHere() and situation.moves() and std.meta.eql(session.overrides, plan.Overrides{ .steady = session.overrides.steady })) {
+        asked.overrides.evaluate, asked.overrides.linear, asked.otherwise = .{ card.backend, .held_factor, session.overrides };
+        const planned = try run.preview(gpa, arena, io, asked);
+        if (planned.refusal == null) {
+            var beside = situation;
+            beside.preview, beside.session = .{ &planned, asked };
+            if (try beside.option(arena, asked.overrides, cores)) |made| try options.append(arena, made);
+        }
+    };
     std.mem.sort(Option, options.items, {}, better);
+    // Only a card that would be taken, and by nobody's word, is worth the question.
+    if (asked.otherwise != null and options.items[0].onCard() and exec.inUse(options.items[0].pins.evaluate.?)) {
+        options.items[0].standing = .in_use;
+        std.mem.sort(Option, options.items, {}, better);
+    }
     answer.options = options.items;
     for (wanted) |extent| answer.uncovered = answer.uncovered or extent == null;
     answer.bytes = bytesOf(&answer.options[0]);
@@ -329,12 +370,13 @@ pub fn record(answer: *const Answer, option: *const Option, session: run.Session
 /// Options that run before those that do not, then the quicker by its middle.
 fn better(_: void, a: Option, b: Option) bool {
     if (a.standing != b.standing) return @backingInt(a.standing) < @backingInt(b.standing);
-    return a.seconds.middle * priceOfThreads(a) < b.seconds.middle * priceOfThreads(b);
+    return a.seconds.middle * priceOf(a) < b.seconds.middle * priceOf(b);
 }
 
-/// A second thread must earn its core: more than one costs a twentieth.
-fn priceOfThreads(option: Option) f64 {
-    return if (option.threads > 1) 1.05 else 1;
+/// A second thread must earn its core: more than one costs a twentieth. A card, whose host has all of them, must be under `card_under` of that.
+fn priceOf(option: Option) f64 {
+    if (option.onCard()) return threads_price / card_under;
+    return if (option.threads > 1) threads_price else 1;
 }
 
 /// The bytes a run of `option` holds, in doubles: per query two copies of its factor
@@ -353,4 +395,19 @@ fn bytesOf(option: *const Option) u64 {
         doubles += matrices + 30 * unknowns + staged + 2 * parts * points * (unknowns + 1);
     }
     return @intFromFloat(doubles * @sizeOf(f64));
+}
+
+// ---- tests ----
+
+test better {
+    // Oracle: DECISIONS CH1. A card goes first under 0.8 of the host's time and not over it, also where the host has more than one thread and pays for them.
+    var host: Option = .{ .pins = .{}, .threads = 4, .queries = &.{}, .seconds = .exactly(1), .standing = .runs, .published = null };
+    for ([_]f64{ 0.79, 0.81 }) |told| {
+        const card: Option = .{ .pins = .{ .evaluate = .cuda }, .threads = 4, .queries = &.{}, .seconds = .exactly(told), .standing = .runs, .published = null };
+        try std.testing.expectEqual(told < card_under, better({}, card, host));
+    }
+    // One that another program uses goes behind, whatever it is told.
+    try std.testing.expect(better({}, host, .{ .pins = .{ .evaluate = .cuda }, .threads = 4, .queries = &.{}, .seconds = .exactly(0.1), .standing = .in_use, .published = null }));
+    host.threads = 1;
+    try std.testing.expect(!better({}, .{ .pins = .{ .evaluate = .cuda }, .threads = 4, .queries = &.{}, .seconds = .exactly(0.85), .standing = .runs, .published = null }, host));
 }

@@ -9,8 +9,10 @@
 //! - `pub const Capability = struct`: what one backend offers on this machine.
 //!     - `pub fn available(capability: Capability) bool`
 //! - `pub fn capability(backend: Backend) Capability`
-//!     - `pub fn name(description: *const Description) []const u8`
+//! - `pub fn cardName(backend: Backend, arena: std.mem.Allocator) std.mem.Allocator.Error!?[]const u8`: what a card's driver calls the first one.
+//! - `pub fn inUse(backend: Backend) bool`: whether another program computes on it.
 
+const builtin = @import("builtin");
 const std = @import("std");
 const assert = std.debug.assert;
 const g = @import("gompute");
@@ -46,6 +48,43 @@ pub fn capability(backend: Backend) Capability {
     };
     if (backend == .cpu) assert(device_count == 1);
     return .{ .device_count = device_count };
+}
+
+/// The name of the first device of `backend`, in `arena`; null where none opens. It opens the device, which takes a tenth of a second or more.
+pub fn cardName(backend: Backend, arena: std.mem.Allocator) std.mem.Allocator.Error!?[]const u8 {
+    switch (backend) {
+        .cpu => return null,
+        inline else => |card| {
+            var context = @field(g.runtime, @tagName(card)).Context.init(0) catch return null;
+            defer context.deinit();
+            const info = context.info() catch return null;
+            var name: []const u8 = info.name();
+            for ([_][]const u8{ "NVIDIA ", "GeForce " }) |maker| name = std.mem.cutPrefix(u8, name, maker) orelse name;
+            return try arena.dupe(u8, name);
+        },
+    }
+}
+
+/// Whether another program computes on the first NVIDIA card and has half of its time or more, by the driver's monitor; false where nobody can say, and for
+/// AMD's. A desktop alone draws and computes nothing. Ask before this process opens the card, or it finds itself.
+pub fn inUse(backend: Backend) bool {
+    if (backend != .cuda or builtin.os.tag == .windows) return false; // where `std` opens no library
+    var monitor = std.DynLib.open("libnvidia-ml.so.1") catch return false;
+    defer monitor.close();
+    const start = monitor.lookup(*const fn () callconv(.c) c_int, "nvmlInit_v2") orelse return false;
+    const stop = monitor.lookup(*const fn () callconv(.c) c_int, "nvmlShutdown") orelse return false;
+    const cardAt = monitor.lookup(*const fn (c_uint, *?*anyopaque) callconv(.c) c_int, "nvmlDeviceGetHandleByIndex_v2") orelse return false;
+    const programs = monitor.lookup(*const fn (?*anyopaque, *c_uint, ?*anyopaque) callconv(.c) c_int, "nvmlDeviceGetComputeRunningProcesses_v3") orelse return false;
+    const shares = monitor.lookup(*const fn (?*anyopaque, *[2]c_uint) callconv(.c) c_int, "nvmlDeviceGetUtilizationRates") orelse return false;
+    if (start() != 0) return false;
+    defer _ = stop();
+    var card: ?*anyopaque = null;
+    var count: c_uint = 0;
+    var busy: [2]c_uint = .{ 0, 0 };
+    if (cardAt(0, &card) != 0) return false;
+    // With no room for their names it gives their number, and says that there was no room.
+    _ = programs(card, &count, null);
+    return count > 0 and shares(card, &busy) == 0 and busy[0] >= 50;
 }
 
 // ---- tests ----

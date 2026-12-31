@@ -27,6 +27,7 @@ const probe = @import("probe");
 const rounds_file = @import("rounds.zig");
 const stages_file = @import("stages.zig");
 const Pace = @import("history.zig").Pace;
+const Card = @import("card.zig").Card;
 const Range = rounds_file.Range;
 const Rounds = rounds_file.Rounds;
 const Basis = stages_file.Basis;
@@ -52,6 +53,8 @@ pub const Asked = struct {
     habits: rounds_file.Habits,
     /// Where runs here landed around their middle; null when too few are recorded.
     pace: ?Pace = null,
+    /// The prices of the card a plan names; without them its time has no price.
+    card: ?Card = null,
 };
 
 /// One stage of the time.
@@ -131,6 +134,9 @@ pub const Forecast = struct {
     }
 };
 
+/// What a held factor's solve takes several workers, of its price: 0.24 to 0.54 on nine circuits with four of them, 0.42 on the median.
+const held_shared = 0.42;
+
 /// Forecasts one query. Where runs here have shown a pace, the range is
 /// where they landed around the middle; without one it is the product of
 /// two worst cases, the rounds and each stage's price within its basis's band.
@@ -191,12 +197,7 @@ fn ofWindow(asked: Asked) Forecast {
     loop.threads = 1;
     loop.pace = null;
     var forecast = of(loop);
-    // Nobody has timed a card: what is known of its time is that it is not the host's.
-    if (asked.plan.where.evaluate != .cpu) {
-        for (&forecast.terms) |*term| term.price = if (term.region == .evaluate) null else .{ .nanoseconds = 0, .basis = .measured };
-        forecast.seconds = .exactly(0);
-        return forecast;
-    }
+    if (asked.plan.where.evaluate != .cpu) return ofCard(asked, forecast);
     const owned: Range = .exactly(@floatFromInt(@divCeil(asked.window, asked.threads)));
     const rounds = rounds_file.inWindow(forecast.rounds.iterations, asked.window);
     forecast.seconds = .exactly(0);
@@ -207,6 +208,32 @@ fn ofWindow(asked: Asked) Forecast {
         const band = term.price.?.basis.band();
         const each: Range = .{ .low = known.nanoseconds * 1e-9 / band, .middle = known.nanoseconds * 1e-9, .high = known.nanoseconds * 1e-9 * band };
         forecast.seconds = forecast.seconds.plus(term.rounds.times(each));
+    }
+    return forecast;
+}
+
+/// A transient on a card, of which `loop` is the host's one step at a time: the rounds of its window, and what a run pays before the first. The prices
+/// were read on chains, whose solves take another number of directions than this circuit's.
+fn ofCard(asked: Asked, loop: Forecast) Forecast {
+    var forecast = loop;
+    forecast.seconds = .exactly(0);
+    const rounds = Card.rounds(loop.rounds.iterations, asked.window);
+    const basis: Basis = if (asked.rows_here) .stretched else .borrowed;
+    for (&forecast.terms) |*term| {
+        if (term.count == .iteration or term.count == .pass) term.rounds = rounds;
+        const card = asked.card orelse {
+            // What is known of its time is that it is not the host's.
+            term.price = if (term.region == .evaluate) null else .{ .nanoseconds = 0, .basis = .measured };
+            continue;
+        };
+        const each = switch (term.region) {
+            .evaluate => card.transistors(&asked.machine.host, asked.features, asked.window, asked.threads),
+            .solve => card.round(asked.features, asked.window),
+            .schedule => card.once(asked.features),
+            else => 0,
+        };
+        term.price = .{ .nanoseconds = each, .basis = basis };
+        forecast.seconds = forecast.seconds.plus(term.rounds.times(.{ .low = each * 1e-9 / basis.band(), .middle = each * 1e-9, .high = each * 1e-9 * basis.band() }));
     }
     return forecast;
 }
@@ -257,8 +284,8 @@ fn stageOf(asked: Asked, region: Region) ?Price {
     };
     if (each_wire) |nanoseconds| found.nanoseconds += nanoseconds * @as(f64, @floatFromInt(wires));
     if (asked.plan.what.linear == .held_factor) if (features.held_entries) |entries| {
-        // The linear part is the held factor's own, by the prices it was chosen by.
-        const solve = plan.holding.directionsNanoseconds(features, entries);
+        // The linear part is the held factor's own, by the prices it was chosen by, which are one thread's.
+        const solve = plan.holding.directionsNanoseconds(features, entries) * @as(f64, if (asked.threads > 1) held_shared else 1);
         switch (region) {
             .solve => return .{ .nanoseconds = solve, .basis = .borrowed },
             .factor => return .{ .nanoseconds = 0, .basis = .borrowed },
