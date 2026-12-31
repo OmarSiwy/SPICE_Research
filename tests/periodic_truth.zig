@@ -16,7 +16,6 @@ const exec = @import("exec");
 const probe = @import("probe");
 const plan = @import("plan");
 const run = @import("run");
-const solver = @import("solver");
 const analyses = @import("analyses");
 const bench = @import("fixtures/periodic.zig");
 const Circuit = core.circuit.Circuit;

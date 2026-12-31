@@ -49,7 +49,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const transversal = @import("../linear/sparse_lu/root.zig").transversal;
+const transversal = @import("sparse_lu").transversal;
 const Pattern = core.pattern.Pattern;
 
 /// The planner's tag for this item (`plan.Item`).

@@ -14,7 +14,7 @@ const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
 const device = @import("device");
-const solver = @import("solver");
+const sparse_lu = @import("sparse_lu");
 const assembly = @import("assembly");
 const operating_point = @import("operating_point");
 const sched = @import("sched");
@@ -141,7 +141,7 @@ test "every row of that operating point balances to a millionth of its own curre
     var system = try technique.unknowns(gpa, &circuit, layout);
     defer system.deinit();
     const pattern = system.conductance.pattern;
-    var symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
+    var symbolic: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
     defer symbolic.deinit(gpa);
     const context: operating_point.Context(technique) = .{
         .circuit = &circuit,

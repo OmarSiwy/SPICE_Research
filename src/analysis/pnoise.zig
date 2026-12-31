@@ -42,7 +42,7 @@ const core = @import("core");
 const device = @import("device");
 const probe = @import("probe");
 const exec = @import("exec");
-const solver = @import("solver");
+const steady = @import("steady");
 const assembly = @import("assembly");
 const technique = @import("technique");
 const registry = @import("registry");
@@ -157,7 +157,7 @@ pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const P
     _ = table;
     for (0..lanes.count()) |lane| {
         const samples = periodic.samplesOf(outcome.waveforms[lanes.prerequisite(lane, 0).index()].points.items, context.system.unknown_count);
-        if (samples > solver.steady.spectral.samples_max) return .{ .what = .samples, .asked = samples, .most = solver.steady.spectral.samples_max };
+        if (samples > steady.spectral.samples_max) return .{ .what = .samples, .asked = samples, .most = steady.spectral.samples_max };
     }
     return null;
 }

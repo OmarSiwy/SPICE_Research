@@ -15,7 +15,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
-const sparse_lu = @import("solver").linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 const operating_point = @import("operating_point");
 const none = operating_point.adrift.no_island;
 

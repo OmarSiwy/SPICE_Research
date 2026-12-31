@@ -14,7 +14,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
-const solver = @import("solver");
+const nonlinear = @import("nonlinear");
 const root = @import("root.zig");
 const Supplies = @import("supplies.zig").Supplies;
 const Circuit = core.circuit.Circuit;
@@ -70,7 +70,7 @@ pub fn of(gpa: Allocator, context: anytype, point: root.Point) Allocator.Error!H
         const node = Circuit.unknownOf(hold.node);
         const stands = &volts[joined[node.index()]];
         const wired = supplies.origin[joined[node.index()]] == joined[node.index()];
-        if (@abs(stands.* - hold.volts) > same or !wired and solver.nonlinear.homotopy.carriesCurrent(context.system.conductance.pattern, voltage, node.index())) {
+        if (@abs(stands.* - hold.volts) > same or !wired and nonlinear.homotopy.carriesCurrent(context.system.conductance.pattern, voltage, node.index())) {
             free.deinit(gpa);
             return .{ .clash = .{ .node = node, .asked = hold.volts, .stands = stands.* } };
         }

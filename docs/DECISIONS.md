@@ -3854,7 +3854,7 @@ and one GMRES solve), which the planner's purity allows since it measures
 the problem, not the machine; not built.
 
 **TK9. Edits outside the owned files.**
-`src/solver/linear/direct.zig` (N2 and the sparse form as members; `Values`;
+`src/solver/linear/root.zig` (N2 and the sparse form as members; `Values`;
 `solve` takes `gpa` and can fail), `sparse_lu/root.zig` (`Applied`,
 `Inverse`, `invert`, `solveApplied`, and `solveWith`'s `applied`),
 `src/session/run/root.zig` (the tearing and schedules; `unbuilt` no longer refuses
@@ -4639,7 +4639,7 @@ what the carve serves.
 update and the wave-order pass each had Gaussian elimination with partial
 pivoting on a small row-major system. Shooting's (in place, `Singular` on
 a zero or non-finite pivot or solution, skipping zero multipliers) moved
-to `solver/linear/dense_lu.zig`, the linear solvers' owner; the wave pass
+to `solver/linear/matrix/dense_lu.zig`, the linear solvers' owner; the wave pass
 now solves in place on its residual. `dense_eigen.zig` keeps LINPACK's
 factor-and-solve pair: it factors once and solves many with a relative
 pivot floor, a different granularity. Alternative: one LINPACK pair for
@@ -7524,7 +7524,7 @@ program before and after: the same bytes in 976, and the other eight, of 4,000 u
 *The fault.* SS8 took every root a million times beyond the shift for infinity's and said nothing: of an RC of 1 ms beside one of 1 ns
 the fast pole was lost, and an amplifier gave three of its seven poles. A circuit's poles span fifteen decades, so no size tells them from infinity.
 *What does* is the pencil: a row of `B` that is nothing is an equation of `A` alone, which gives one unknown by the others. It is
-taken out, and again until `B` is regular (`linear/deflation.zig`); what is left has finite roots only, as many as its order. Whether an entry
+taken out, and again until `B` is regular (`linear/eigen/deflation.zig`); what is left has finite roots only, as many as its order. Whether an entry
 is nothing is asked of a bound on the rounding of its own computation, kept beside each. Then the roots come in windows of 1e5
 about shifts that go outwards, for one QR gives only the near ones their digits. Where a pivot was mostly its own rounding the farthest
 root may be rounding's: it is given, and the plot's name calls it in doubt.
@@ -8041,7 +8041,7 @@ holding them once a `.model` needs a field in `abi.Chunk`, and with it every mod
 
 Thirteen kinds of element, at rest, in time, in `.ac` and in `.noise`, 2,000 cards against 1,000: at most 2.02 times; seven of them in time, 12,000 against 6,000: at most 2.00. *Bytes:* the same on the ledger's 30 typed and read lines; its driver's lines have not run. *What was left,* 9.4 times the alike clock tree, a transistor of its own card evaluated alone and a batch a transistor in every loop over batches, is UC2's; so are more than 65,535 cards, which were refused by name.
 *Not mended:* a sensitivity is a solve a parameter, by its nature.
-*Two loops had been missed,* for no deck of the check had nodes inside its transistors: the inner nodes' way back after a solve (`Giving`, `solver/linear/reduction.zig`) and their closing where the held matrix is made (`Closing`, `assembly/inner.zig`) went out in pieces of 256 elements, and each piece looked for its batch from the first one on. `logic_10k` with
+*Two loops had been missed,* for no deck of the check had nodes inside its transistors: the inner nodes' way back after a solve (`Giving`, `solver/linear/matrix/reduction.zig`) and their closing where the held matrix is made (`Closing`, `assembly/inner.zig`) went out in pieces of 256 elements, and each piece looked for its batch from the first one on. `logic_10k` with
 SkyWater's two cards, each transistor of its own width, took 135.8 G instructions, 106.5 in the one loop and 4.9 in the other, where the alike one takes 7.0. Now a worker walks the batches once: 26.5 G, with areas of their own too 29.9 for 227.3, `logic_1k` 18.9 for 26.1; twice the cards count 2.00 to 2.02 times. The same bytes. ngspice 47 takes 242.1 and 14.4 G on the two of unlike
 widths. *Who has such cards:* SkyWater's cells give a width and a length alone, so its drawn logic has 10 to 13 cards for up to 162,890 transistors and pays nothing; extracted areas and the kit's mismatch give a card a transistor. Without `ad`, `as`, `pd` and `ps` no kernel serves its cards. *Held by* a test beside each loop, a batch a device against one batch, eight times the batches in under sixteen times the thread's time (57 and 50 before, 7.9 and 8.1 now), and by the ledger's `typed.unlike.kit`. The same check on a whole deck stayed green: in a test build all else is so slow that the square drowns.
 *Held by* `tests/frontend/unlike.zig`, eight times the cards in at most sixteen times the thread's own time (52 before), and the ledger's `typed.unlike`, 4,500 cards of seven kinds, 0.06 of the instructions and 0.57 of the memory of before, `typed.unlike.dc` and `typed.unlike.sp`. The ledger counts the faults of a run since then, and goes red at 5% more of them or of memory; the test asks for at most sixteen times the faults as well, and asks for no huge page.

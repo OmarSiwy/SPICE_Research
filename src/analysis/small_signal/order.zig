@@ -24,9 +24,8 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
-const solver = @import("solver");
 const laneIndex = core.lanes.laneIndex;
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 const Symbolic = sparse_lu.Symbolic;
 
 /// The pivot order of one operating point.

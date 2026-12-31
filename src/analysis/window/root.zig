@@ -27,8 +27,8 @@
 //! step cannot be evaluated before the one before it is accepted. Where no
 //! evaluation depends on it, nothing commits.
 //! Cites: round 5 `window` (REPORT.md sections 2 to 8, `win.cpp`); ngspice
-//! `dctran.c`, `cktterr.c`, `niconv.c` through `solver.integrate` and
-//! `solver.nonlinear.newton`; Saleh, White, Newton and
+//! `dctran.c`, `cktterr.c`, `niconv.c` through `integrate` and
+//! `nonlinear.newton`; Saleh, White, Newton and
 //! Sangiovanni-Vincentelli, MIT VLSI memo 88-481 (the time points factored
 //! in parallel, the solves in series); docs/DECISIONS.md TW1 to TW10.
 //!
@@ -56,7 +56,7 @@ const core = @import("core");
 const probe = @import("probe");
 const events = @import("events");
 const exec = @import("exec");
-const solver = @import("solver");
+const nonlinear = @import("nonlinear");
 const device = @import("device");
 const assembly = @import("assembly");
 const registry = @import("registry");
@@ -65,8 +65,8 @@ const enter = @import("enter.zig");
 const passing = @import("pass.zig");
 const grading = @import("grade.zig");
 const lane_file = @import("lane.zig");
-const direct = solver.linear.direct;
-const integrate = solver.integrate;
+const linear = @import("linear");
+const integrate = @import("integrate");
 const clock = integrate.clock;
 const Turn = lane_file.Turn;
 const Point = lane_file.Point;
@@ -241,7 +241,7 @@ fn Context(comptime T: type) type {
         circuit: *const core.circuit.Circuit,
         layout: assembly.Layout,
         system: *const T.System,
-        linear: direct.Symbolic,
+        linear: linear.Symbolic,
         accuracy: core.Accuracy,
         pool: *exec.Pool,
         width: exec.Width,
@@ -341,7 +341,7 @@ fn Window(comptime T: type) type {
             window.floors = try gpa.alloc(f64, n);
             errdefer gpa.free(window.floors);
             for (window.floors, context.system.voltage) |*floor, is_voltage| floor.* = if (is_voltage) context.accuracy.vntol else context.accuracy.abstol;
-            window.room = try gpa.alloc(f64, if (problem.given) n + solver.nonlinear.balance.roomOf(context) else 0);
+            window.room = try gpa.alloc(f64, if (problem.given) n + nonlinear.balance.roomOf(context) else 0);
             errdefer gpa.free(window.room);
             window.band = bandOf(&context.circuit.voltage_sources, problem.held_volts);
             window.stride = strideOf(context.circuit, window.band);

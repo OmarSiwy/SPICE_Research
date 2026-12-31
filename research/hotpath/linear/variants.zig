@@ -11,8 +11,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const solver = @import("solver");
-const Symbolic = solver.linear.sparse_lu.Symbolic;
+const Symbolic = @import("sparse_lu").Symbolic;
 
 /// What a variant prefetches: target entries this many ahead, source columns this many ahead.
 const Ahead = struct { targets: comptime_int = 0, columns: comptime_int = 0 };

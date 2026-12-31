@@ -18,8 +18,20 @@
         // Committed device state, breakpoints, located events: what the time loop does between solves.
         .{ .name = "events", .path = "src/base/events/root.zig", .imports = .{"core"} },
         // The estimator layer: point sets, levels, the combiner and B4's driver, as plain data.
-        // The solvers by purpose. Above `kernel`, whose root exports their GPU entries.
-        .{ .name = "solver", .path = "src/solver/root.zig", .imports = .{ "core", "exec", "events" } },
+        // The solvers, a module a purpose; a folder of them imports from those above it here.
+        // What needs no sparse factor of a matrix, and what every member that factors one shares.
+        .{ .name = "matrix", .path = "src/solver/linear/matrix/root.zig", .imports = .{ "core", "exec" } },
+        .{ .name = "sparse_lu", .path = "src/solver/linear/sparse_lu/root.zig", .imports = .{ "core", "exec", "matrix" } },
+        // One factor kept for many matrices, with an iteration on the assembled one.
+        .{ .name = "held", .path = "src/solver/linear/held/root.zig", .imports = .{ "core", "exec", "matrix", "sparse_lu" } },
+        .{ .name = "torn_krylov", .path = "src/solver/linear/torn_krylov/root.zig", .imports = .{ "core", "exec", "matrix", "sparse_lu" } },
+        // Poles and zeros.
+        .{ .name = "eigen", .path = "src/solver/linear/eigen/root.zig", .imports = .{ "core", "exec", "sparse_lu" } },
+        // The members behind one enum, as a lane batch calls them.
+        .{ .name = "linear", .path = "src/solver/linear/root.zig", .imports = .{ "core", "exec", "matrix", "sparse_lu", "held", "torn_krylov" } },
+        .{ .name = "integrate", .path = "src/solver/integrate/root.zig", .imports = .{ "core", "exec", "events", "matrix" } },
+        .{ .name = "nonlinear", .path = "src/solver/nonlinear/root.zig", .imports = .{ "core", "exec", "matrix", "sparse_lu", "integrate" } },
+        .{ .name = "steady", .path = "src/solver/steady/root.zig", .imports = .{ "core", "exec", "matrix", "sparse_lu" } },
         // What the production models promise the core, a line a model.
         .{ .name = "model_properties", .path = "build/properties.zig", .tested = false },
         // What a device is, and the hand-written models. Above `kernel`, whose root exports their GPU entries.
@@ -28,22 +40,22 @@
         .{ .name = "device", .path = "src/device/model/root.zig", .imports = .{ "core", "exec", "vera_abi", "production", "model_properties" } },
         .{ .name = "kernel", .path = "src/device/kernel/root.zig", .imports = .{ "core", "exec", "device" } },
         // The device stage of the spine: where the device kernels are driven and their regions open.
-        .{ .name = "assembly", .path = "src/device/assembly/root.zig", .imports = .{ "core", "probe", "exec", "events", "device", "kernel", "solver" } },
-        .{ .name = "registry", .path = "src/analysis/registry/root.zig", .imports = .{ "core", "probe", "exec", "solver", "assembly" } },
+        .{ .name = "assembly", .path = "src/device/assembly/root.zig", .imports = .{ "core", "probe", "exec", "events", "integrate", "nonlinear", "device", "kernel" } },
+        .{ .name = "registry", .path = "src/analysis/registry/root.zig", .imports = .{ "core", "probe", "exec", "torn_krylov", "integrate", "nonlinear", "assembly" } },
         // The operating point of a lane batch: Newton with limiting and the continuation ladder, as op and dc run it.
-        .{ .name = "operating_point", .path = "src/analysis/operating_point/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly" } },
+        .{ .name = "operating_point", .path = "src/analysis/operating_point/root.zig", .imports = .{ "core", "probe", "exec", "matrix", "sparse_lu", "linear", "nonlinear", "device", "assembly" } },
         // What the small-signal analyses share: G and C at operating points, G + jwC of frequency lanes, sweeps, noise sources, parameter derivatives.
-        .{ .name = "small_signal", .path = "src/analysis/small_signal/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry" } },
+        .{ .name = "small_signal", .path = "src/analysis/small_signal/root.zig", .imports = .{ "core", "probe", "exec", "sparse_lu", "linear", "device", "assembly", "registry" } },
         // What the periodic analyses share: the shooting flow, harmonic balance, the conversion matrix of PAC and PNOISE.
-        .{ .name = "periodic", .path = "src/analysis/periodic/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "operating_point", "small_signal" }, .tested = false },
+        .{ .name = "periodic", .path = "src/analysis/periodic/root.zig", .imports = .{ "core", "probe", "exec", "matrix", "sparse_lu", "eigen", "linear", "integrate", "nonlinear", "steady", "device", "assembly", "registry", "operating_point", "small_signal" }, .tested = false },
         // Many consecutive time steps of one transient iterated together, one a worker.
-        .{ .name = "window", .path = "src/analysis/window/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "assembly", "registry", "vera_abi", "production" } },
+        .{ .name = "window", .path = "src/analysis/window/root.zig", .imports = .{ "core", "probe", "exec", "events", "matrix", "held", "linear", "integrate", "nonlinear", "device", "assembly", "registry", "vera_abi", "production" } },
         // The output layer, once ESpice's (docs/OUTPUT.md). One `measure`
         // test checks its digits against C's snprintf, so `measure` links libc.
         .{ .name = "measure", .path = "src/text/output/measure/root.zig", .imports = .{"core"}, .link_libc = true },
         .{ .name = "output", .path = "src/text/output/root.zig", .imports = .{ "core", "measure" } },
-        .{ .name = "technique", .path = "src/device/technique/charge_flux_mna.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "kernel", "assembly" } },
-        .{ .name = "analyses", .glob = "src/analysis", .contract = "analysis", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "kernel", "assembly", "registry", "operating_point", "small_signal", "periodic", "window", "technique" } },
+        .{ .name = "technique", .path = "src/device/technique/charge_flux_mna.zig", .imports = .{ "core", "probe", "exec", "matrix", "held", "integrate", "device", "kernel", "assembly" } },
+        .{ .name = "analyses", .glob = "src/analysis", .contract = "analysis", .imports = .{ "core", "probe", "exec", "events", "matrix", "sparse_lu", "eigen", "linear", "integrate", "nonlinear", "steady", "device", "kernel", "assembly", "registry", "operating_point", "small_signal", "periodic", "window", "technique" } },
         .{ .name = "circuit_core", .path = "src/root.zig", .imports = .{ "core", "probe", "exec", "kernel", "analyses", "technique" } },
         // The bench's circuit generators, which the case files build their circuits with.
         .{ .name = "circuits", .path = "bench/circuits/root.zig", .imports = .{ "core", "device" } },
@@ -58,24 +70,24 @@
         .{ .name = "sched", .path = "src/session/sched/root.zig", .imports = .{ "core", "exec" } },
         .{ .name = "plan", .path = "src/session/plan/root.zig", .imports = .{ "core", "exec" } },
         // How long a run will take: rounds, the machine's stage rows, the log of earlier runs. Pure, on the planner's data.
-        .{ .name = "forecast", .path = "src/session/forecast/root.zig", .imports = .{ "probe", "exec", "plan", "events", "solver" } },
+        .{ .name = "forecast", .path = "src/session/forecast/root.zig", .imports = .{ "probe", "exec", "events", "integrate", "plan" } },
         // The calibration: this host measured through the core's own kernels, as a machine file.
-        .{ .name = "calibrate", .path = "src/session/calibrate/root.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver", "assembly", "plan" } },
+        .{ .name = "calibrate", .path = "src/session/calibrate/root.zig", .imports = .{ "core", "probe", "exec", "sparse_lu", "device", "kernel", "assembly", "plan" } },
         // The spine of a session: below every module it drives.
-        .{ .name = "run", .path = "src/session/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "operating_point", "small_signal", "technique", "analyses", "window", "sched", "plan" } },
+        .{ .name = "run", .path = "src/session/run/root.zig", .imports = .{ "core", "probe", "exec", "matrix", "sparse_lu", "held", "torn_krylov", "linear", "integrate", "nonlinear", "device", "assembly", "registry", "operating_point", "small_signal", "window", "output", "technique", "analyses", "sched", "plan" } },
         // A plain dump of one circuit and one analysis, for tests and tools: never a netlist.
         .{ .name = "description", .path = "src/description.zig", .imports = .{ "core", "device", "plan", "run" } },
         // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.
-        .{ .name = "advise", .path = "src/session/advise/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "assembly", "registry", "circuits", "bench_cards", "plan", "forecast", "calibrate", "run" } },
+        .{ .name = "advise", .path = "src/session/advise/root.zig", .imports = .{ "core", "probe", "exec", "events", "integrate", "device", "assembly", "registry", "circuits", "bench_cards", "plan", "forecast", "calibrate", "run" } },
         // The netlist reader: a front end like any other, which nothing above it is. It asks the modules it imports for what any front end may.
-        .{ .name = "frontend", .path = "src/text/root.zig", .imports = .{ "core", "exec", "solver", "device", "small_signal", "plan", "run", "output" }, .link_libc = true },
+        .{ .name = "frontend", .path = "src/text/root.zig", .imports = .{ "core", "exec", "steady", "device", "small_signal", "output", "plan", "run" }, .link_libc = true },
         // The documents a suite checks, embedded so that an edit to one reruns it.
         .{ .name = "documents", .path = "docs/documents.zig", .tested = false },
         // The bench beside the spine: runs a case of bench/, records its regions and names the weakest.
         .{ .name = "bottleneck", .path = "bench/bottleneck/root.zig", .imports = .{ "core", "probe", "exec", "device", "registry", "plan", "run", "analyses" } },
 
         // The time windows' circuits, which tests/window.zig and research/window share.
-        .{ .name = "fixture", .path = "tests/fixtures/time_window.zig", .imports = .{ "core", "device", "exec", "probe", "solver", "assembly", "events", "technique", "analyses", "run" }, .tested = false },
+        .{ .name = "fixture", .path = "tests/fixtures/time_window.zig", .imports = .{ "core", "probe", "exec", "events", "sparse_lu", "linear", "integrate", "nonlinear", "device", "assembly", "technique", "analyses", "run" }, .tested = false },
 
         // Registries over tests/registry/: one that conforms and two that must not compile, whose files are a conforming one's but for one declaration.
         .{ .name = "fixture_analyses", .glob = "tests/registry/analyses", .contract = "analysis", .imports = .{ "core", "registry" } },

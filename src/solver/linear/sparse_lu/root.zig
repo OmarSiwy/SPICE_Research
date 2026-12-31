@@ -28,6 +28,8 @@
 //! - `pub const nested_dissection`: registered item 1, one of the symbolic step's orderings.
 //! - `pub const transversal`: the zero-free diagonal, which P4's waves match equations by (`transversal.zig`).
 //! - `pub const tree`, `pub const team`, `pub const heap`: the unknowns cut into parts, the workers that walk them, a heap (`tree.zig`, `team.zig`, `heap.zig`).
+//! - `pub const exact`: the factor of the matrix itself, by columns and tiles or on a thin matrix's lane plan (`exact.zig`, `thin.zig`).
+//! - `pub const replay`: the replay of a frozen pivot sequence (`replay.zig`).
 //! - `pub const front`: the dense-front kernel, its implementations named by `front.Kernel` (`front.zig`).
 //! - `pub const tile`: the supernode-panel update, a structure's tiles and the replay by them (`tile.zig`).
 //! - `pub const row_lanes`: the thin factor of one circuit, its alike rows in lanes (`lanes.zig`).
@@ -57,14 +59,13 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
-const groups = @import("../../groups.zig");
+const groups = @import("matrix").groups;
 const symbolic_step = @import("symbolic.zig");
 const pivot = @import("pivot.zig");
 const resuming = @import("resume.zig");
-const replay = @import("replay.zig");
 const element = @import("element.zig");
 const lengthOf = element.lengthOf;
-const digits = @import("../digits.zig");
+const digits = @import("matrix").digits;
 const strained = @import("strained.zig");
 const epoch_states = @import("epoch.zig");
 const crew = @import("crew.zig");
@@ -87,6 +88,10 @@ pub const tree = @import("tree.zig");
 pub const team = @import("team.zig");
 /// The least of the numbers put in.
 pub const heap = @import("heap.zig");
+/// The sparse factor of the matrix itself, as the plan has it factored and solved.
+pub const exact = @import("exact.zig");
+/// The replay of a frozen pivot sequence.
+pub const replay = @import("replay.zig");
 /// The dense-front kernel and its implementations.
 pub const front = @import("front.zig");
 /// The supernode-panel update: a structure's tiles and the replay by them.
@@ -734,13 +739,15 @@ test {
     _ = tree;
     _ = team;
     _ = heap;
+    _ = exact;
+    _ = @import("thin.zig");
     _ = epoch_states;
     _ = row_lanes;
     _ = lane_batch;
 }
 
 const testing = std.testing;
-const dense_lu = @import("../dense_lu.zig");
+const dense_lu = @import("matrix").dense_lu;
 const UnknownId = core.UnknownId;
 
 /// A random system shaped as modified nodal analysis, with a dense copy

@@ -41,7 +41,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const exec = @import("exec");
-const Split = @import("../linear/sparse_lu/root.zig").Split;
+const Split = @import("sparse_lu").Split;
 
 /// The most samples one period holds: 2K + 1 for K = 200 harmonics, or a
 /// shooting orbit of 401 steps.

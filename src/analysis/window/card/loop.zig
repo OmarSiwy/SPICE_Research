@@ -24,7 +24,8 @@ const std = @import("std");
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
-const solver = @import("solver");
+const integrate = @import("integrate");
+const matrix = @import("matrix");
 const grid = @import("../grid.zig");
 const passing = @import("../pass.zig");
 const judging = @import("judge.zig");
@@ -38,8 +39,8 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Round = layout.Round;
 const View = layout.View;
-const clock = solver.integrate.clock;
-const held = solver.linear.held;
+const clock = @import("integrate").clock;
+const held = @import("held");
 const lanes_max = layout.lanes_max;
 const slots_max = layout.slots_max;
 const parts = layout.parts;
@@ -60,7 +61,7 @@ const rounds_max = 1 << 24;
 const every = kernels.all ++ tables.production_kernels;
 
 /// What keeps `circuit` off a card (`tables.barOf`), a matrix of more unknowns than a held inverse can number among it; null for nothing.
-pub fn barOf(circuit: *const core.circuit.Circuit, structure: *const held.Structure, split: *const solver.linear.reduction.Reduction) ?tables.Bar {
+pub fn barOf(circuit: *const core.circuit.Circuit, structure: *const held.Structure, split: *const matrix.reduction.Reduction) ?tables.Bar {
     return if (structure.n >= inverse.unknowns_max) .matrix else tables.barOf(circuit, split);
 }
 
@@ -463,7 +464,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.write(turn.point.x[0..loop.made.row_of.len], 0);
             lane.sourcesAt(window.context, turn.attempt.target);
             const origin = &window.origin_point;
-            solver.integrate.companion.history(window.context.pool, window.context.width, turn.onPast(), .{ origin.carried, origin.carried, origin.rate }, lane.history);
+            integrate.companion.history(window.context.pool, window.context.width, turn.onPast(), .{ origin.carried, origin.carried, origin.rate }, lane.history);
             lane.assemble(window.context, &window.charges, turn);
             return passing.balanced(window, window.context, lane, turn);
         }
@@ -473,7 +474,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         }
 
         /// The sources taken out of the system.
-        fn split(loop: *const Self) *const solver.linear.reduction.Reduction {
+        fn split(loop: *const Self) *const matrix.reduction.Reduction {
             return loop.window.context.linear.split.?;
         }
 

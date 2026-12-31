@@ -13,7 +13,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
-const sparse_lu = @import("../sparse_lu/root.zig");
+const sparse_lu = @import("sparse_lu");
 const torn = @import("root.zig");
 
 // ---- tests ----

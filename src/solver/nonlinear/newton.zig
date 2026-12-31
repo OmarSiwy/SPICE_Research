@@ -43,8 +43,8 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
-const groups = @import("../groups.zig");
-const elements = @import("../integrate/elements.zig");
+const groups = @import("matrix").groups;
+const elements = @import("integrate").elements;
 
 /// What one Newton solve is tested with: SPICE's tolerances and the step
 /// scale. The iteration limit is each lane's own (`State.limits`).

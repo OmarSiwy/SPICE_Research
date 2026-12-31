@@ -309,7 +309,7 @@ fn addChecks(shared: Shared, tests: *std.Build.Step, own: *const Modules, target
     // One processor and mode whatever the build's, so that a verdict is the source's.
     const fixed = b.resolveTargetQuery(.{ .cpu_arch = .x86_64, .os_tag = .linux, .cpu_model = .{ .explicit = &std.Target.x86.cpu.x86_64_v3 } });
     var made = shared.outside(fixed, .fast, false, production_models.noKernels(b, ""));
-    const probed = b.createModule(.{ .root_source_file = b.path("tests/codegen.zig"), .target = fixed, .optimize = .fast, .imports = resolve(b, &made, &.{ "core", "probe", "exec", "device", "kernel", "solver" }, .make, fixed, .fast) });
+    const probed = b.createModule(.{ .root_source_file = b.path("tests/codegen.zig"), .target = fixed, .optimize = .fast, .imports = resolve(b, &made, &.{ "core", "probe", "exec", "device", "kernel", "matrix", "sparse_lu" }, .make, fixed, .fast) });
     const residue = b.addSystemCommand(&.{ "python3", "tools/asm_probe.py" });
     residue.addFileArg(b.addObject(.{ .name = "codegen-probe", .root_module = probed }).getEmittedAsm());
     residue.addArgs(graph.codegen_pairs);

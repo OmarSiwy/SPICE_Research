@@ -33,7 +33,7 @@
 //! Cites: build brief 2.5 item 7; round 3 `prelayout/p3_op.py` and
 //! `bench.py` (`wave_init`: Newton per level, 30 iterations at most, a step
 //! clamp of 0.3 V); round 5 `small/REPORT.md` S4 (the memo); ngspice's
-//! acceptance through `solver.nonlinear.newton`.
+//! acceptance through `nonlinear.newton`.
 //!
 //! Contents:
 //! - `pub const Pass`, `pub const Graph`: what the pass reads and writes, and what it knows of the circuit.
@@ -47,13 +47,13 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const take = core.take;
 const probe = @import("probe");
-const solver = @import("solver");
+const matrix = @import("matrix");
 const device = @import("device");
 const assembly = @import("assembly");
 const describing = @import("wave_graph.zig");
-const Waves = solver.nonlinear.wave_order.Waves;
+const Waves = @import("nonlinear").wave_order.Waves;
 const laneIndex = core.lanes.laneIndex;
-const rowWithin = solver.nonlinear.newton.rowWithin;
+const rowWithin = @import("nonlinear").newton.rowWithin;
 const block_max = describing.block_max;
 const none = describing.none;
 
@@ -373,7 +373,7 @@ fn newtonStep(comptime T: type, pass: Pass(T), graph: *const Graph, scratch: *Sc
             jacobian[i * s + own] = 1;
             step[i] = 0;
         };
-        _ = solver.linear.dense_lu.solveDense(s, jacobian, step) catch continue;
+        _ = matrix.dense_lu.solveDense(s, jacobian, step) catch continue;
         var settled = true;
         for (unknowns, step) |unknown, change| {
             const at = laneIndex(unknown, lane, lanes);

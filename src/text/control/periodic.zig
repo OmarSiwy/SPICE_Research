@@ -35,7 +35,7 @@ const core = @import("core");
 const device = @import("device");
 const exec = @import("exec");
 const run = @import("run");
-const solver = @import("solver");
+const spectral = @import("steady").spectral;
 const names = @import("../reader/names.zig");
 const session = @import("session.zig");
 const Asker = session.Asker;
@@ -50,7 +50,7 @@ const Row = session.Row;
 const Error = Notes.Error;
 
 /// The most harmonics a card may ask for, in its own number: the core, which refuses more by the ones it solves with, has room for so many samples of one, and a harmonic given out takes four.
-pub const harmonics_max: u16 = (solver.steady.spectral.samples_max - 1) / 4;
+pub const harmonics_max: u16 = (spectral.samples_max - 1) / 4;
 
 /// What a result of the core becomes on its way to the deck's writer, and what it is called then.
 pub const Shape = union(enum) {

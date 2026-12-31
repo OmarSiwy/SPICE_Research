@@ -19,7 +19,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
-const solver = @import("solver");
+const HeldStructure = @import("held").Structure;
 const device = @import("device");
 const assembly = @import("assembly");
 const technique = @import("technique");
@@ -29,15 +29,15 @@ const admission = @import("admission.zig");
 const root = @import("root.zig");
 const Session = root.Session;
 const Pattern = core.pattern.Pattern;
-const sparse_lu = solver.linear.sparse_lu;
-const dense_lu = solver.linear.dense_lu;
-const torn_krylov = solver.linear.torn_krylov;
-const Taken = solver.linear.held.taken.Taken;
+const sparse_lu = @import("sparse_lu");
+const dense_lu = @import("matrix").dense_lu;
+const torn_krylov = @import("torn_krylov");
+const Taken = @import("held").taken.Taken;
 
 /// What a held factor is made on, the currents taken out of the matrix for
 /// it, and the entries its sweeps read once the trial has made one; null where the matrix has none.
 pub const Held = struct {
-    structure: solver.linear.held.Structure,
+    structure: HeldStructure,
     currents: ?Taken,
     entries: ?u64 = null,
 
@@ -110,7 +110,7 @@ pub const Topology = struct {
         }
         // A model's current without a diagonal is a source's too: a controlled one's, or its ammeter's.
         switch (try Taken.init(gpa, pattern, unknowns, topology.system.voltage, session.circuit.unknown_count, silent)) {
-            .nothing => if (try solver.linear.held.Structure.init(gpa, pattern, order)) |structure| {
+            .nothing => if (try HeldStructure.init(gpa, pattern, order)) |structure| {
                 topology.held = .{ .structure = structure, .currents = null };
             },
             .refused => |current| topology.held_refused = .from(current),
@@ -120,7 +120,7 @@ pub const Topology = struct {
                 const nodes = try taken.order(gpa, order);
                 defer gpa.free(nodes);
                 // Every node that stays has a diagonal: a coil's too, which its conductance gave it.
-                topology.held = .{ .structure = (try solver.linear.held.Structure.init(gpa, taken.pattern, nodes)) orelse return taken.deinit(), .currents = taken };
+                topology.held = .{ .structure = (try HeldStructure.init(gpa, taken.pattern, nodes)) orelse return taken.deinit(), .currents = taken };
             },
         }
     }

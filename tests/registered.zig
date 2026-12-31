@@ -13,18 +13,21 @@
 const std = @import("std");
 const testing = std.testing;
 const core = @import("core");
-const solver = @import("solver");
+const held = @import("held");
+const nonlinear = @import("nonlinear");
+const sparse_lu = @import("sparse_lu");
+const torn_krylov = @import("torn_krylov");
 const plan = @import("plan");
 
 /// The file of each registered item, in the brief's order. The host-ceiling
 /// gate has none: it is a rule of `plan.place`; nor has `multilevel_monte_carlo`,
 /// whose pin runs `operating_point.Batch.chord`.
 const files = .{
-    solver.linear.nested_dissection,
-    solver.linear.torn_krylov,
-    solver.nonlinear.wave_order,
-    solver.linear.held,
-    solver.nonlinear.budget,
+    sparse_lu.nested_dissection,
+    torn_krylov,
+    nonlinear.wave_order,
+    held,
+    nonlinear.budget,
 };
 
 test "each registered item's file declares the planner's tag and class, and every item but the shared factor has one" {

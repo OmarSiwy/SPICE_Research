@@ -539,7 +539,7 @@ another worktree on the same cache rebuild no model (DECISIONS ML11).
 | graph instance | optimize mode and probe setting a module is built for | the build's, the probe flipped, the bench's | a function over `build/modules.zon` | `build.zig`, `Shared.instance` |
 | pool task | the function a run executes | every kernel, a window's owner for a whole transient | 7 function pointer, one call per worker per run | `exec/pool.zig` |
 | device model | which physics a batch evaluates | nine hand-written models | 4 closed enum `device.HandWritten`, one `inline else` per batch | `src/device/model/models.zig`; compile-fail cases |
-| linear solver | which factor a Newton iteration uses | sparse LU, a held factor (HF1), torn Krylov (N2), dense LU (a pin) | 4 closed union `direct.Numeric`, one switch per factor and solve | `src/solver/linear/direct.zig` |
+| linear solver | which factor a Newton iteration uses | sparse LU, a held factor (HF1), torn Krylov (N2), dense LU (a pin) | 4 closed union `direct.Numeric`, one switch per factor and solve | `src/solver/linear/root.zig` |
 | plane element | real or complex values in the sparse LU | real (operating point, transient), complex (AC, PAC, noise) | 5 comptime `element.Of(F, P)` | `replay_solve_w4` NEGATIVE through `element.Real` |
 | integrator | which step a transient takes | the trapezoid and Gear-2 on ngspice's grid | 1 concrete (DECISIONS SC15) | `tests/transient.zig` |
 | steady solver | how a periodic steady state is found | shooting, harmonic balance | 4 closed enum `plan.Steady`, one choice per query | `tests/steady.zig` |
@@ -611,7 +611,7 @@ against a deliberate break of the code it guards.
 | The operating point of the shared example and its variants is right | `tests/slice.zig` | `fixtures/operating_points.zon`, generated from the collection's scripts; the acceptance test's own bound |
 | G and C at the operating point are right | `tests/slice.zig` | `fixtures/devices.zon` (`G`, `Cm` of models.py) |
 | The Newton point is a solution | `tests/slice.zig`, the KCL test | section 3's equations written with `@exp`, no kernel or plane |
-| Every linear solve is right | `tests/slice.zig`; `src/solver/linear/dense_lu.zig`; `sparse_lu/root.zig` | `J dx + r` from the slots, Higham's backward-error bound with threshold pivoting's multipliers; dense LU's solution within the condition number times both backward errors; hand-worked systems |
+| Every linear solve is right | `tests/slice.zig`; `src/solver/linear/matrix/dense_lu.zig`; `sparse_lu/root.zig` | `J dx + r` from the slots, Higham's backward-error bound with threshold pivoting's multipliers; dense LU's solution within the condition number times both backward errors; hand-worked systems |
 | The sparse factor's structure and counts are right | `sparse_lu/symbolic.zig` | closed forms on a grid and an arrow; a dense boolean elimination |
 | A replay is the fresh factor where the pivots agree; the pivot check falls back | `sparse_lu/root.zig`, `pivot.zig` | `pivot.factor`'s own elimination, bitwise; a matrix built to need a pivot change, worked by hand |
 | The default solver gives dense LU's operating point | `tests/slice.zig` | the dense-LU pinned run, within twice the solve tolerance |

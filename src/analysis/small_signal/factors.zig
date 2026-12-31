@@ -14,11 +14,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const probe = @import("probe");
-const solver = @import("solver");
 const admittance = @import("admittance.zig");
 const Order = @import("order.zig").Order;
 const Sweep = @import("sweep.zig").Sweep;
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 
 /// One lane's complex factors, lane `f` of `numeric` at `hertz[f]`.
 pub const Factors = struct {

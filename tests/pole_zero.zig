@@ -4,7 +4,7 @@
 //! pole is as many; of pencils made of the roots they have, sixteen decades
 //! of them; and the same bytes for every number of workers.
 //! Cites: the tridiagonal Toeplitz matrix with one end fixed and one free,
-//! `2 - 2 cos((2k - 1) pi / (2N + 1))`; `src/solver/linear/dense_eigen.zig`.
+//! `2 - 2 cos((2k - 1) pi / (2N + 1))`; `src/solver/linear/eigen/dense_eigen.zig`.
 //!
 //! Contents: tests only.
 
@@ -20,7 +20,7 @@ const plan = @import("plan");
 const run = @import("run");
 const analyses = @import("analyses");
 const stages_of = @import("stages.zig");
-const pencil = @import("solver").linear.pencil;
+const pencil = @import("eigen").pencil;
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
 const ground = core.circuit.ground;

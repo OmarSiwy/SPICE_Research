@@ -19,7 +19,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
-const sparse_lu = @import("sparse_lu/root.zig");
+const sparse_lu = @import("root.zig");
 const thin = @import("thin.zig");
 
 /// The sparse factor's symbolic step and how a thin one is laid out.
