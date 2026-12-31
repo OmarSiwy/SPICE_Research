@@ -8172,3 +8172,12 @@ What is kept apart: the node that `.hb v(a0)` names, which is pushed and says wh
 goes on to 100. 17 had no end in 300 s, whole or both ways; none had an answer whole and none folded.
 `.pz` stays whole: the poles in which copies move against each other are no poles of the folded circuit; of 40 equal stages it had 2 of 41. `.sens` stays whole: a resistor's is the folded one over the square of the class's size, a device's parameter another power each, a table of its own.
 *Open.* An `.op` deck of a memory whose cells stand between their states runs twice, folded and whole, and so does a balance that finds no period, 1.1 to 1.6 times. Coils have no multiplier here and stay apart, and with them every LC oscillator of an array.
+
+## The folders of `src/` (branch `src-layers`, 30 December 2026)
+
+**LY1. `src/` has six folders, and a folder imports from those below it alone: text, session, analysis, device, solver, base.** (The owner, 30 December, on the tree: "Agreed, this is good. Do it after they are merged".)
+A reader finds a file by asking what it stands on. `build/modules.zon` said so already, module by module, and stays the judge; the folders repeat it where one looks first.
+*How:* by a script, `tools/layers.py`, and no line of logic: 278 files moved, 1,650 lines changed, each in a path alone. The machine code of `circuit-spice` and of the driver is byte for byte the one before, `.text`, `.rodata` and `.data`; what differs is the debugger's names of files.
+*What had two places:* the registry's contracts stand with the analyses, the lowest that every analysis and the bench can import; the mapping of the model library with `device/model`, whose module it is; of the reader's files `passes` is the reader's and `naming` and `ports` the netlist's, though a run asks for them, because `elaborate`, `walk` and `place` read them; the bench's runner is `bench/bottleneck/`, since a file in `bench/` itself is a case.
+*What the move costs once:* Zig keys a compilation by its files' paths, so the models are compiled again, once, 11 minutes of six processes for all 291; an edit of the core after it compiles none.
+*Records* of past runs keep the paths of their time: patches, logs, the sources in `docs/research/sources/`, and any path at a commit.

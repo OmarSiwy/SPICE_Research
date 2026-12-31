@@ -23,7 +23,7 @@ Where a new thing goes, what it must define, and what must not change. One page;
 | A linear solver | a member of the closed union in `src/solver/linear/direct.zig` | its switches; the compiler lists them | the shared residual tests |
 | An integrator | there is one, `src/solver/integrate/coefficients.zig`; a second needs a case it wins at equal error (DECISIONS SC15) | the clock's grid | observed order on RC and RLC |
 | A method the planner may choose | a tag of `plan.Item` with its row: class, proof and admission rule | `row`, `combine` | its own oracle, and a session that reaches it **without a pin** |
-| A module | one entry in `build/modules.zon` | none | the build refuses an import that points up |
+| A module | a folder under the one of `src/` that it stands in (ARCHITECTURE, section 2: a folder imports from those below it alone), and one entry in `build/modules.zon` | none | the build refuses an import that points up |
 
 ## What a file must define
 
