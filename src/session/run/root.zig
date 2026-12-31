@@ -65,7 +65,6 @@ const request = @import("request.zig").request;
 const sparse_lu = @import("sparse_lu");
 const dense_lu = @import("matrix").dense_lu;
 const linear = @import("linear");
-const publishing = @import("integrate").published;
 const torn_krylov = @import("torn_krylov");
 const Circuit = core.circuit.Circuit;
 
@@ -156,7 +155,7 @@ pub const Report = struct {
     events: [][]const f64,
     /// The point of its converged steps each transient published
     /// (`tran.Params.published`); null where none was planned.
-    published: []?publishing.Published,
+    published: []?integrate.published.Published,
     /// The plan of each query's lane batch, or null for a query that was
     /// never planned: cancelled, or refused before its plan.
     plans: []?plan.Plan,
@@ -226,7 +225,7 @@ const Row = struct {
     krylov: registry.analysis.Krylov = .{},
     small_pivot: ?core.UnknownId = null,
     strayed: ?registry.analysis.Strayed = null,
-    published: ?publishing.Published = null,
+    published: ?integrate.published.Published = null,
     plan: ?plan.Plan = null,
     refusal: ?Refusal = null,
 };
@@ -394,7 +393,7 @@ const Spine = struct {
                 layout.widths = widths[0..models.len];
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
-                    spine.rows.items(.published)[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
+                    spine.rows.items(.published)[lane.index()] = integrate.published.publishedBy(asked, placed.where.window, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
                 };
                 // A derivative by a parameter that cannot move is refused by name.
                 if (@hasField(A.Params, "devices")) for (view.lanes) |lane| {
@@ -661,7 +660,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .undecided = for (spine.rows.items(.continuation)) |record| (if (record.undecided.cells > 0) break record.undecided) else .{},
         .forsaken = for (spine.rows.items(.continuation)) |record| (if (record.forsaken != std.math.maxInt(u32)) break folding.asTold(folded, .from(record.forsaken))) else null,
         .events = try arena.alloc([]const f64, query_count),
-        .published = try arena.alloc(?publishing.Published, query_count),
+        .published = try arena.alloc(?integrate.published.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
         .waited = try arena.alloc(?Unmet, query_count),
