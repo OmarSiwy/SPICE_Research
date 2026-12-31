@@ -6,14 +6,14 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const dependency = b.dependency("core", .{ .target = target, .optimize = optimize });
-    const solver = testRoot(dependency, "solver");
+    const sparse_lu = testRoot(dependency, "sparse_lu");
     const root = b.createModule(.{
         .root_source_file = b.path("driver.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "solver", .module = solver },
-            .{ .name = "core", .module = solver.import_table.get("core").? },
+            .{ .name = "sparse_lu", .module = sparse_lu },
+            .{ .name = "core", .module = sparse_lu.import_table.get("core").? },
         },
     });
     b.installArtifact(b.addExecutable(.{ .name = "core-tiles", .root_module = root }));
