@@ -2,7 +2,7 @@
 
 The core compiles nothing for a model. It links a library that exports, for each model and for each kernel of it, the C symbols of `src/device/vera/abi.zig`; `docs/model_abi.h` is the same in C. A compiler that writes those symbols itself replaces VerA and the 1,560 lines of `src/device/vera/` beside `abi.zig` that map VerA's output onto them. Nothing else of the core changes.
 
-**To try one:** `zig build ... -Dcore-models=<folder>`. A model whose text stands there as `<name of its .va file>.ll` is taken from it, compiled by Zig's own LLVM into the same library, once; every other stays VerA's (docs/DECISIONS.md ML14). Its kernels are `kernels/<kernel>.ll` there and their images for a card `card/<kernel>_window.ll` (section 4, ML16). `research/abi-14/` judges one beside the other.
+**To try one:** `zig build ... -Dcore-models=<folder>`. A model whose text stands there as `<name of its .va file>.ll` is taken from it, compiled by Zig's own LLVM into the same library, once; every other stays VerA's (docs/DECISIONS.md ML14). Its kernels are `kernels/<kernel>.ll` there and their images for a card `card/<kernel>_window.ll` (section 4, ML17). `research/abi-14/` judges one beside the other.
 
 ## 1. What is delivered
 
@@ -73,6 +73,6 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 | 1 | `resistor`, `diode`, the controlled sources, `ideal_switch`, `mos1` | they link in place of VerA's; `zig build test` passes; 200 random cards and biases within 1e-12 of VerA's, slopes included |
 | 2 | `bsim4va`, `psp103`, `bsimcmg`, then all 59 | the 1,097 decks of the corpus, 0 worse, and the noise and operating values |
 | 3 | kernels of `build/shapes.zig` | `admit` refuses what VerA's refuses or serves it with the model's bits; at most 1.00 of the time |
-| 4 | `window` for a card | the bits of the host's kernel on an RTX 3070: done for NVIDIA's, 17 kernels (ML16); AMD's open |
+| 4 | `window` for a card | the bits of the host's kernel on an RTX 3070: done for NVIDIA's, 17 kernels (ML17); AMD's open |
 
 The core stays able to link VerA's library until step 3 is through: both export the same symbols, so a build takes one or the other a model.

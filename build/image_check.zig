@@ -5,7 +5,7 @@
 //! are not of one making so ends the build and never becomes a number.
 //! The kernel's name in; the image's table of entries, as Gompute reads it, out.
 //! Cites: `tests/card_oracle.zig` (the same windows on a card); Gompute
-//! `tools/kernel_ir_tool.zig` at abd75e4 (the table); docs/DECISIONS.md ML16.
+//! `tools/kernel_ir_tool.zig` at abd75e4 (the table); docs/DECISIONS.md ML17.
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`

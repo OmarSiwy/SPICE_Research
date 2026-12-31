@@ -22,7 +22,7 @@
 //! Cites: ESpice main 9578555 `build.zig` (`discoverModels`, the VerA run
 //! per model with its `--allow` flags, `model_variants`, `upstream_models`,
 //! `escape_models`), through docs/PROVENANCE.md; docs/DECISIONS.md M1 to M4,
-//! ML1 to ML5, ML11, ML14 and ML16.
+//! ML1 to ML5, ML11, ML14 and ML17.
 //!
 //! Contents:
 //! - `pub const Production = struct`: the library and the names in it.
