@@ -2,11 +2,20 @@
 
 The core compiles nothing for a model. It links a library that exports, for each model and for each kernel of it, the C symbols of `src/device/vera/abi.zig`; `docs/model_abi.h` is the same in C. A compiler that writes those symbols itself replaces VerA and the 1,560 lines of `src/device/vera/` beside `abi.zig` that map VerA's output onto them. Nothing else of the core changes.
 
-**To try one:** `zig build ... -Dcore-models=<folder>`. A model whose text stands there as `<name of its .va file>.ll` is taken from it, compiled by Zig's own LLVM into the same library, once; every other stays VerA's (docs/DECISIONS.md ML14). Its kernels are `kernels/<kernel>.ll` there and their images for a card `card/<kernel>_window.ll` (section 4, ML17). `research/abi-14/` judges one beside the other.
+**The build runs such a compiler itself** (docs/DECISIONS.md ML18): `core-models` beside `build.zig`, which git does not know, is its program or a link to it. **To try another:** `zig build ... -Dcore-models=<program>`; `-Dcore-models=vera` for VerA's models, which are also those of a build where no such program stands. A folder of texts made elsewhere is taken as well: a model whose text stands there as `<name of its .va file>.ll`, its kernels `kernels/<kernel>.ll`, its values `values/<name of its .va file>.ll`, their images for a card `card/<kernel>_window.ll` (section 4, ML17); every other model is then VerA's (ML14). `research/abi-14/` judges one beside the other.
 
 ## 1. What is delivered
 
-One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim4va.ll models/bsim4va.va`:
+A program that the build runs so (`build/models.zig`, `writtenBy`), every run with `-w`, `--emit=core` and `--depfile=<file>`, the rule of make that names what it read, and `-o <text>`:
+
+| What | Its arguments |
+|---|---|
+| a model | `--name=<model> <source>`; a variant of a source also `-D<macro>` |
+| the values it names of itself | `--values -DINSIDE --name=<model> <source>`; one that names none has an empty list |
+| a kernel | `--shape=<shape> <source>` |
+| its image for a card | `--gpu=nvptx64 --shape=<shape> <source>`, and `--gpu=amdgcn` |
+
+A shape is text: `model`, `kernel`, `reference` and `units` or `flags`, then its cards, each `card`, a line for each number that the simulator says (`gmin`, `temperature`, `tnom`, `reltol`) and `p <parameter> <value>` for each of the card's own.
 
 1. **LLVM IR as text, whose object has these symbols alone:** `vera_v14_<model>__<entry>`, `<model>` the name of the file. Hidden is everything else. No `malloc`, no thread, no file, no global that is written, no constructor, no library beside `libm`, and rather not even that (point 4 of section 3). Every entry may be called by many threads at once.
 2. **The object of a model's own values apart** (`names`, `values`), so that no entry of a run carries them.

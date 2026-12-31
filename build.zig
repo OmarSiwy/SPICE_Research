@@ -104,9 +104,9 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const probe = b.option(bool, "probe", "Record calls, items and nanoseconds per region") orelse false;
     const chosen = b.option([]const u8, "models", "Production models: default, all, or a comma list") orelse "default";
-    const core_models = b.option([]const u8, "core-models", "A folder of models as LLVM IR text (docs/MODEL_COMPILER.md): each is taken in place of VerA's");
-    // Then a test that skips fails, but where the models are texts, which bring no image for a card.
-    const every_model = std.mem.eql(u8, chosen, "all") and core_models == null;
+    const origin = production_models.originOf(b, b.option([]const u8, "core-models", "Who makes the models: a program that writes them as LLVM IR text (docs/MODEL_COMPILER.md; default: `core-models` beside build.zig, if it stands there), a folder of such texts, or `vera`"), chosen);
+    // Then a test that skips fails.
+    const every_model = std.mem.eql(u8, chosen, "all");
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this text (repeatable); compiles nothing again") orelse &.{};
     const cuda_arch = b.option([]const u8, "cuda-arch", "NVPTX processor of the kernels (default: sm_75)") orelse "sm_75";
     const hip_arch = b.option([]const u8, "hip-arch", "AMDGCN processor of the kernels (default: gfx1100)") orelse "gfx1100";
@@ -115,7 +115,7 @@ pub fn build(b: *std.Build) void {
     b.default_step = check;
 
     const gompute = b.dependency("gompute", .{ .target = target, .optimize = optimize });
-    const models = production_models.add(b, target, chosen, core_models);
+    const models = production_models.add(b, target, chosen, origin);
     // An image a root: an edit of the core compiles no transistor again.
     const roots = b.graph.arena.alloc(gompute_build.KernelRoot, models.images.len) catch @panic("OOM");
     // Gompute has a card's images all or none: with one missing among the texts for AMD's no such card is taken.
@@ -175,7 +175,7 @@ pub fn build(b: *std.Build) void {
 
     // The command line of a build whose models have no kernel: only there is the table of kernels empty. Its one model stops a run, which none of the others does.
     var bare = shared;
-    bare.models = production_models.add(b, target, "stops", null);
+    bare.models = production_models.add(b, target, "stops", if (origin == .folder) .vera else origin);
     const plain = bare.instance(target, optimize, probe);
     addTests(b, check, tests, filters, false, graph.bare.name, consumer(b, &plain, b.path(graph.bare.path), target, optimize), 1);
     for ([_][]const u8{ "circuit_core", "spice" }) |name| {

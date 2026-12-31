@@ -39,7 +39,10 @@ at a parameter; `finish` with its checks is under half of VerA's.
 | `psp103` | 6 | 2 | 2,046 | the default card, whose gate overlaps nothing |
 
 **The fifteenth set** is the fourteenth with one byte more in each record, `return_row`. With it `zig build test` is green with the default models and with all as texts, module tests included; the fourteenth has three red in `step_charges.zig`: a transient of a BSIM4 or BSIM3 that no kernel serves was bounded by the wrong charges (DECISIONS SC2), which
-four transients in 326 could have shown and none did. `unserved.py` draws 120 that do: 34 were off, now none.
+four transients in 326 could have shown and none did. `unserved.py` draws 120 that do: 34 were off, now none. Over all eight models that have kernels and cards without one it draws 480: VerA's steps in each, at most 0.02 mV apart.
+
+**The sixteen stress decks,** the last not run until then: fifteen have VerA's points, at most 1.4e-6 V in 20 apart, and the same time. `vacask_ring.sp`, nine PSP103 inverters for 290 periods, takes 20,626 steps for 20,843, its period 1.3e-4 longer: VerA's own takes 20,489 to 20,843 and moves by up to 2.0e-4 when its supply
+is pushed by 1e-15 to 1e-13 of itself, and with `reltol=1e-6` both take the same 305,638 steps and the same period to nine digits.
 
 ## What differs
 
