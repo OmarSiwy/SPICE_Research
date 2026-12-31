@@ -65,7 +65,7 @@ pub const Refusal = union(enum) {
     structurally_singular,
     /// The session pins a card, and this of the circuit or of what is asked keeps it off one.
     off_card: window.card.Bar,
-    /// The plan names a card, and no point came from it: the bytes it asked for and those there were, or zeros where it stopped for another reason.
+    /// The plan names a card, and no point came from it: why, and how far it had come. It says so itself (`{f}`).
     card: exec.Room,
     /// Memory ran out inside the batch.
     out_of_memory,
