@@ -125,7 +125,8 @@ const fatal_models = [_][]const u8{"bsim4va"};
 /// The models `all` leaves out: they compile, and naming one builds it, but
 /// nobody has judged what they answer (docs/DECISIONS.md M2). No deck
 /// reaches `bsimbulk`, `bsimimg`, `bsimsoi_va` and `hisimhv_va`, whose five or
-/// six terminals are more than an `M` line gives. `stops` is for one test.
+/// six terminals are more than an `M` line gives. `stops` is for one test. The two PSP models whose channel follows with a delay do so as
+/// another compiler's texts alone, which ask whether time moves (docs/DECISIONS.md ML16): VerA's have none in time, in silence.
 const unjudged = [_][]const u8{
     "bsimbulk",
     "bsimimg",
@@ -204,7 +205,7 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8, folder: 
             if (std.mem.eql(u8, model.name, row.name)) break;
         } else std.debug.panic("build/properties.zig names '{s}', which is no model of models/", .{row.name});
     }
-    const models = choose(b, catalog, choice);
+    const models = choose(b, catalog, choice, folder);
     const contract_files = contractFiles(b, vera);
     const generated = b.allocator.alloc(Build.LazyPath, models.len) catch @panic("OOM");
     const texts = b.allocator.alloc(?Build.LazyPath, models.len) catch @panic("OOM");
@@ -358,13 +359,13 @@ fn isRelease(file: []const u8) bool {
     return false;
 }
 
-/// The models of `catalog` that `choice` names, sorted by name.
-fn choose(b: *Build, catalog: []const Model, choice: []const u8) []const Model {
+/// The models of `catalog` that `choice` names, sorted by name. `all` has the delayed channels where `folder` has their texts.
+fn choose(b: *Build, catalog: []const Model, choice: []const u8, folder: ?[]const u8) []const Model {
     var names: std.ArrayList([]const u8) = .empty;
     if (std.mem.eql(u8, choice, "all")) {
         for (catalog) |model| {
             for (unjudged) |name| {
-                if (std.mem.eql(u8, model.name, name)) break;
+                if (std.mem.eql(u8, model.name, name) and !(std.mem.endsWith(u8, name, "_nqs") and textOf(b, folder, name) != null)) break;
             } else names.append(b.allocator, model.name) catch @panic("OOM");
         }
     } else if (std.mem.eql(u8, choice, "default")) {

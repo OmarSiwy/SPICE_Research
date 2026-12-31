@@ -25,6 +25,7 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 | `finish` | Defaults that depend on others, ranges, checks, everything that hangs on the card and temperature alone. A finished card finished again is the same words. A card at which the model calls `$fatal`, `$error` or `$finish` with every unknown at 0 is out of range |
 | `prepare` | What a finished card decides of the model's own `linearize`, `linearize_static`, `limit` and `accept`, once, into `card[word_count + 1 ..]`; `prepared_words` counts the card, the word between and what it fills. The word between is the core's: it says which kernel serves the card, and a kernel's table stands in the same place. The core calls it after every `finish` of a card that no kernel serves |
 | `value`, `same` | A parameter as the model uses it; whether two finished cards hold the same values, whichever of them were given: what the set-up has read of the flags is in the values |
+| fields `$abstime`, `$static` | Instance fields of a model that asks for either, behind `mfactor`. `$static` is 1 by default, and there an `idt(x, ic)` is `ic`; the core writes 0 where time moves: in a transient, `.ac`, `.noise`, `.sp`, `.pz` and every period, not in `.op`, `.dc`, `.tf` and `.sens`. `$abstime` it never writes yet, for no deck can ask for it |
 | `set_simparam` | What the simulator says of itself, before `finish`, also on a finished card: `$temperature`, `gmin`, `tnom`, `reltol` and what else a model asks by `$simparam`; status 1 where it does not ask |
 | `collapse` | For each unknown the one that it merges into by this card, a bit for each that is held at ground. Structure is never fixed when the library is built: a card that switches a resistance off merges, and does not ask for another library |
 | `dc_pattern` | For each row the unknowns that its current depends on at DC with this card. A gate without leakage has an empty row: the core finds gates by it |
@@ -74,3 +75,5 @@ One command a model, for instance `<compiler> --emit=core --name=bsim4va -o bsim
 | 4 | `window` for a card | the bits of the host's kernel on an RTX 3070 |
 
 The core stays able to link VerA's library until step 3 is through: both export the same symbols, so a build takes one or the other a model.
+
+**What goes on the day VerA goes:** `fatal_models` in `build/models.zig` with its `FATAL_BY_VARIABLE`, the `` `ifndef `` around `$fatal` in `models/bsim4va.va`, and the lookup of `Fatal_Flag` in `src/device/vera/card.zig`: the text of BSIM4 stops by `$fatal` alone (DECISIONS ML15). And all of `src/device/vera/` but `abi.zig` and `absent.zig`.

@@ -120,6 +120,7 @@ const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "mosvar", Type{ .letter = 'n', .name = "mosvar" } },
     // Known by name, and in no build: a card of one says so.
     .{ "stops", Type{ .letter = 'n', .name = "stops" } },                 .{ "pspnqs103va", Type{ .letter = 'n', .name = "psp103_nqs" } },
+    .{ "pspnqs104va", Type{ .letter = 'n', .name = "psp104_nqs" } },
     .{ "r3_cmc", Type{ .letter = 'n', .name = "r3_cmc" } },               .{ "psp104va", Type{ .letter = 'm', .name = "psp104" } },
     .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },           .{ "bsim4va", Type{ .letter = 'm', .name = "bsim4va" } },
     .{ "juncap200", Type{ .letter = 'd', .name = "juncap200" } },         .{ "l_utsoi", Type{ .letter = 'm', .name = "l_utsoi" } },
