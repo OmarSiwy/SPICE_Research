@@ -11,6 +11,7 @@
 //! Contents:
 //! - `pub const Shape = struct`
 //! - `pub const all`: every shape, in the order a card is offered to them.
+//! - `pub fn textOf(b: *Build, shape: Shape) Build.LazyPath`: the shape as another compiler reads it.
 //! - `pub fn cardsModule(b: *Build, shape: Shape) *Build.Module`: the shape as the module `src/device/vera/` reads.
 //! - `pub fn file(b: *Build, vera: *Build.Dependency, shape: Shape, cards: *Build.Module, device: Build.LazyPath) Build.LazyPath`
 
@@ -25,8 +26,9 @@ pub const Shape = struct {
     /// Whether card values that are 0, 1 or -1 on every card are folded.
     units: bool,
     cards: []const Card,
-    /// Whether VerA's is also compiled for a card (`src/device/vera/window.zig`): a transistor without a node inside. One that is another compiler's text has an image where it came with one.
-    on_card: bool = false,
+    /// Whose kernel is also compiled for a card (`src/device/vera/window.zig`), a device without a node inside: everybody's, or another compiler's alone, whose
+    /// images are written in a second where VerA's would move every build (docs/DECISIONS.md ML17).
+    on_card: enum { no, texts, every } = .no,
 
     /// A card: its ZON file (`bench/cards`, `models/cards`; none for the
     /// model's defaults) and what the shape adds, as `.{ .name, .value }` text.
@@ -35,8 +37,8 @@ pub const Shape = struct {
 
 /// Every shape, in the order a card is offered to them.
 pub const all = [_]Shape{
-    .{ .name = "bsim4va_bench", .model = "bsim4va", .reference = "s", .units = true, .cards = &bench, .on_card = true },
-    .{ .name = "bsim4va_bare", .model = "bsim4va", .reference = "s", .units = true, .cards = &bare, .on_card = true },
+    .{ .name = "bsim4va_bench", .model = "bsim4va", .reference = "s", .units = true, .cards = &bench, .on_card = .every },
+    .{ .name = "bsim4va_bare", .model = "bsim4va", .reference = "s", .units = true, .cards = &bare, .on_card = .every },
     .{ .name = "bsim4va_ptm45", .model = "bsim4va", .reference = "s", .units = true, .cards = &ptm45 },
     .{ .name = "bsim4va_sky130_n", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_n },
     .{ .name = "bsim4va_sky130_p", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_p },
@@ -47,24 +49,24 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_sky130_p_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_p },
     .{ .name = "bsim4va_sky130_n_ends_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_n_ends },
     .{ .name = "bsim4va_sky130_p_ends_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_p_ends },
-    .{ .name = "bsim4va_bench_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bench, .on_card = true },
-    .{ .name = "bsim4va_bare_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bare, .on_card = true },
+    .{ .name = "bsim4va_bench_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bench, .on_card = .every },
+    .{ .name = "bsim4va_bare_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bare, .on_card = .every },
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
     .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n },
     .{ .name = "psp103_p", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p },
-    .{ .name = "bsimcmg_asap7_n", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n, .on_card = true },
-    .{ .name = "bsimcmg_asap7_n_cold", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_cold, .on_card = true },
-    .{ .name = "bsimcmg_asap7_n_nominal", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_nominal, .on_card = true },
-    .{ .name = "bsimcmg_asap7_p", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p, .on_card = true },
-    .{ .name = "bsimcmg_asap7_p_long", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p_long, .on_card = true },
-    .{ .name = "bsimcmg_asap7_n_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n, .on_card = true },
-    .{ .name = "bsimcmg_asap7_n_cold_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_cold, .on_card = true },
-    .{ .name = "bsimcmg_asap7_n_nominal_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_nominal, .on_card = true },
-    .{ .name = "bsimcmg_asap7_p_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p, .on_card = true },
-    .{ .name = "bsimcmg_asap7_p_long_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p_long, .on_card = true },
+    .{ .name = "bsimcmg_asap7_n", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n, .on_card = .every },
+    .{ .name = "bsimcmg_asap7_n_cold", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_cold, .on_card = .every },
+    .{ .name = "bsimcmg_asap7_n_nominal", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_n_nominal, .on_card = .every },
+    .{ .name = "bsimcmg_asap7_p", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p, .on_card = .every },
+    .{ .name = "bsimcmg_asap7_p_long", .model = "bsimcmg", .reference = "s", .units = true, .cards = &asap7_p_long, .on_card = .every },
+    .{ .name = "bsimcmg_asap7_n_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n, .on_card = .every },
+    .{ .name = "bsimcmg_asap7_n_cold_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_cold, .on_card = .every },
+    .{ .name = "bsimcmg_asap7_n_nominal_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_n_nominal, .on_card = .every },
+    .{ .name = "bsimcmg_asap7_p_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p, .on_card = .every },
+    .{ .name = "bsimcmg_asap7_p_long_flags", .model = "bsimcmg", .reference = "s", .units = false, .cards = &asap7_p_long, .on_card = .every },
     .{ .name = "diode_plain", .model = "diode", .reference = "c", .units = false, .cards = &diode_plain },
     .{ .name = "diode_stored", .model = "diode", .reference = "c", .units = false, .cards = &diode_stored },
-    .{ .name = "diode_bare", .model = "diode", .reference = "c", .units = false, .cards = &diode_bare },
+    .{ .name = "diode_bare", .model = "diode", .reference = "c", .units = false, .cards = &diode_bare, .on_card = .texts },
     .{ .name = "diode_zener", .model = "diode", .reference = "c", .units = false, .cards = &diode_zener },
     .{ .name = "diode_power", .model = "diode", .reference = "c", .units = false, .cards = &diode_power },
     .{ .name = "mos1_oxide", .model = "mos1", .reference = "s", .units = false, .cards = &mos1_oxide },
@@ -83,9 +85,14 @@ pub const all = [_]Shape{
     .{ .name = "gummel_poon_pnp_graded", .model = "gummel_poon", .reference = "e", .units = false, .cards = &pnp_graded },
     .{ .name = "gummel_poon_npn_flat", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_flat },
     .{ .name = "gummel_poon_npn_base", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_base },
-    .{ .name = "gummel_poon_npn_bare", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_bare },
-    .{ .name = "gummel_poon_pnp_bare", .model = "gummel_poon", .reference = "e", .units = false, .cards = &pnp_bare },
+    .{ .name = "gummel_poon_npn_bare", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_bare, .on_card = .texts },
+    .{ .name = "gummel_poon_pnp_bare", .model = "gummel_poon", .reference = "e", .units = false, .cards = &pnp_bare, .on_card = .texts },
 };
+
+const Parameter = struct { name: []const u8, value: f64 };
+
+/// What the simulator says of itself where the shape does not, the first lines of a card: by `$`, for a card may have a `tnom` of its own.
+const simulator = [_]Parameter{ .{ .name = "$gmin", .value = 1e-12 }, .{ .name = "$temperature", .value = 300.15 }, .{ .name = "$tnom", .value = 27 }, .{ .name = "$reltol", .value = 1e-3 } };
 
 /// The round-4 bench cards with their junctions, as the decks give them:
 /// no gate leakage, no parasitic resistance.
@@ -240,6 +247,30 @@ const mos2_sharp = [_]Shape.Card{
     .{ .parameters = ".{ .name = \"ad\", .value = 2.855e-11 }, .{ .name = \"as\", .value = 6.218e-11 }, .{ .name = \"l\", .value = 1.1e-06 }, .{ .name = \"nrd\", .value = 0.05 }, .{ .name = \"nrs\", .value = 0.12 }, .{ .name = \"pd\", .value = 1.1e-06 }, .{ .name = \"ps\", .value = 3.712e-05 }, .{ .name = \"w\", .value = 2.28e-05 }, .{ .name = \"cgdo\", .value = 3.54e-10 }, .{ .name = \"cgso\", .value = 3.54e-10 }, .{ .name = \"cj\", .value = 0.000363 }, .{ .name = \"cjsw\", .value = 1.83e-10 }, .{ .name = \"delta\", .value = 2.72869 }, .{ .name = \"gamma\", .value = 0.399818 }, .{ .name = \"kp\", .value = 4.769e-05 }, .{ .name = \"ld\", .value = 0.0 }, .{ .name = \"mj\", .value = 0.916 }, .{ .name = \"mjsw\", .value = 0.195 }, .{ .name = \"neff\", .value = 2.18502 }, .{ .name = \"nfs\", .value = 0.0 }, .{ .name = \"nss\", .value = 30000000000.0 }, .{ .name = \"nsub\", .value = 1.79246e+16 }, .{ .name = \"phi\", .value = 0.85 }, .{ .name = \"rsh\", .value = 70.0 }, .{ .name = \"tox\", .value = 2.15e-08 }, .{ .name = \"tpg\", .value = 1.0 }, .{ .name = \"type\", .value = 1.0 }, .{ .name = \"ucrit\", .value = 200.0 }, .{ .name = \"uexp\", .value = 0.0177713 }, .{ .name = \"uo\", .value = 683.594 }, .{ .name = \"vmax\", .value = 81459.2 }, .{ .name = \"vto\", .value = 0.688434 }, .{ .name = \"xj\", .value = 9e-07 }," },
 };
 
+/// The shape as text (docs/MODEL_COMPILER.md, section 4): its tier, its reference and its cards, each with what the simulator says of itself and every
+/// parameter by name, which the compiler sets up itself.
+pub fn textOf(b: *Build, shape: Shape) Build.LazyPath {
+    var out: std.ArrayList(u8) = .empty;
+    out.print(b.allocator, "model {s}\nkernel {s}\nreference {s}\n{s}\n", .{ shape.model, shape.name, shape.reference, if (shape.units) "units" else "flags" }) catch @panic("OOM");
+    for (shape.cards) |card| {
+        var lines: std.StringArrayHashMapUnmanaged(f64) = .empty;
+        for (simulator) |said| put(b, &lines, said);
+        if (card.path) |path| {
+            b.dependOnFileContents(b.path(path));
+            const given = std.Io.Dir.cwd().readFileAllocOptions(b.graph.io, b.root.joinString(b.allocator, path) catch @panic("OOM"), b.allocator, .limited(1 << 20), .of(u8), 0) catch |err| std.process.fatal("{s}: {t}", .{ path, err });
+            for (parse(struct { parameters: []const Parameter }, b, path, given).parameters) |parameter| put(b, &lines, parameter);
+        }
+        const added = std.fmt.allocPrintSentinel(b.allocator, ".{{ {s} }}", .{card.parameters}, 0) catch @panic("OOM");
+        for (parse([]const Parameter, b, shape.name, added)) |parameter| put(b, &lines, parameter);
+        out.appendSlice(b.allocator, "\ncard\n") catch @panic("OOM");
+        for (lines.keys(), lines.values()) |name, value| {
+            const parts: [2][]const u8 = if (name[0] == '$') .{ "", name[1..] } else .{ "p ", name };
+            out.print(b.allocator, "{s}{s} {e}\n", .{ parts[0], parts[1], value }) catch @panic("OOM");
+        }
+    }
+    return b.addWriteFiles().add(b.fmt("{s}.shape", .{shape.name}), out.items);
+}
+
 /// The shape as Zig: `units`, `reference` and `cards`, each card its
 /// file's `parameters` and the `geometry` the shape adds.
 pub fn cardsModule(b: *Build, shape: Shape) *Build.Module {
@@ -287,6 +318,18 @@ pub fn file(b: *Build, vera: *Build.Dependency, shape: Shape, cards: *Build.Modu
 }
 
 // ---- private ----
+
+/// `source`, ZON, as a `T`; ends the build on what is none, naming `place`.
+fn parse(comptime T: type, b: *Build, place: []const u8, source: [:0]const u8) T {
+    var wrong: std.zon.parse.Diagnostics = undefined;
+    return std.zon.parse.fromSlice(T, .{ .gpa = b.allocator, .arena = b.allocator, .source = source, .diagnostics = &wrong, .ignore_unknown_fields = true }) catch |err|
+        std.process.fatal("a card of {s}: {t}", .{ place, err });
+}
+
+/// Among `lines`; in the place of an earlier one of its name.
+fn put(b: *Build, lines: *std.StringArrayHashMapUnmanaged(f64), parameter: Parameter) void {
+    lines.put(b.allocator, parameter.name, parameter.value) catch @panic("OOM");
+}
 
 /// `more` parameters, then a channel's `width` and `length` in metres, as ZON text.
 fn mos(comptime width: []const u8, comptime length: []const u8, comptime more: []const u8) []const u8 {
