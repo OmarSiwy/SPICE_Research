@@ -183,6 +183,14 @@ A held factor would touch 8% of an amplifier's run. From 4 to 8 threads 10,000 d
 | [lin-contour](verdicts/07b-ideas-outside-the-linear-solver.md#lin-contour-contour-integral-eigensolvers-for-pole-zero-discarded): integrals about regions | 16 factors a region, where a window has one | nothing | 200 lines | the points of a contour: cores | **not worth it** |
 | [pz-equal](verdicts/05a-small-signal-periodic-envelope.md#pz-equal-the-poles-of-equal-parts-from-one-of-them-discarded): one copy of equal parts for all | nothing over the count, which costs two factors a distinct root | 1,401 poles of 700 cells without it | a fold told apart by symmetry | copies | **not worth it** |
 
+**What is left on a card** (30 December 2026; branch `card-inner`, whose tables take a transistor with nodes inside as they are). A circuit all of whose transistors have none of the 14 images runs on the processor today; beside others the host evaluates them.
+
+| Path | The bound | Measured | Cost and risk | Verdict |
+|---|---|---|---|---|
+| [CORE-46](verdicts/08a-gpu-runtime-and-evaluation.md#core-46-production-models-on-a-card-taken-one-model-measured-on-two-cards), SkyWater: images for the eight kernels of its BSIM4, two nodes inside each | a layout as those that ran, 0.78 and 0.79 of four cores on an RTX 3070, 0.4 on an H100 (estimate), less what two unknowns more a transistor cost, which the host closes and the window does not | the images build: 22 s of one core, once | 2.4 MB in every program (its share of 3.4); eight lines of `build/shapes.zig` | **measure first**: one SkyWater layout, in if under 0.8 of four cores |
+| [CORE-46](verdicts/08a-gpu-runtime-and-evaluation.md#core-46-production-models-on-a-card-taken-one-model-measured-on-two-cards), PSP103: two images | the same; its evaluation is dearer on the host, so the card's share is larger | the kernels, run on the host, give the host's window's steps (GitHub, 30 December); 9 s of one core | 1 MB; two lines | **after SkyWater**, by the same line |
+| [CORE-46](verdicts/08a-gpu-runtime-and-evaluation.md#core-46-production-models-on-a-card-taken-one-model-measured-on-two-cards), solves over fewer steps from the start on a PLL or a resistive rail | at most the directions of the solves that do not end: 780 of 1,985 rounds of `pll_1k` before TW13, none of the campaign's layouts | half the steps where one does not end: 1,274 rounds for 1,985, and still over ten times the processor's time | none more is known | **not worth it**: such a circuit stays on the processor |
+
 ## Built from these paths
 
 What each path promised, what came of it, and what fell on the way. A row is written in the merge that brings the code, and `check.py` asks for it; what is still being built stands in [NEXT](../NEXT.md).
