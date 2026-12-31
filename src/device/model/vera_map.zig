@@ -179,11 +179,11 @@ pub fn propertiesOf(index: u16) *const Properties {
 
 /// The words of a prepared card of model `index`: the library's own, one
 /// that says which kernel serves the card, and room for the largest table
-/// among the model's kernels.
+/// among the model's kernels or what the model prepares for itself.
 /// Asserts that `index` is a model.
 pub fn cardWords(index: u16) usize {
     assert(index < model_count);
-    var room: u32 = 0;
+    var room = ownRoom(index);
     for (kernels, model_count..) |kernel, at| {
         if (kernel.model == index) room = @max(room, layout(@intCast(at)).word_count);
     }
@@ -191,11 +191,11 @@ pub fn cardWords(index: u16) usize {
 }
 
 /// How many words a circuit has to hold of the prepared `card` of model `index`: its table is that of the
-/// kernel that serves it, and the room for a larger one is left out.
+/// kernel that serves it, or the model's own, and the room for a larger one is left out.
 /// Asserts that `card` is a card `prepare` made.
 pub fn keptWords(index: u16, card: []const f64) usize {
     const by = served(index, card);
-    return @as(usize, layout(index).word_count) + 1 + if (by == index) 0 else layout(by).word_count;
+    return @as(usize, layout(index).word_count) + 1 + if (by == index) ownRoom(index) else layout(by).word_count;
 }
 
 /// What evaluates the prepared `card` of model `index`: the kernel that
@@ -287,11 +287,14 @@ pub fn finish(index: u16, card: []f64, geometry: []const Parameter) CardError!vo
 }
 
 /// Writes into `card` a prepared card that `index` evaluates: for a kernel
-/// one it was generated on, for a model its defaults, whatever serves them.
+/// one it was generated on, for a model its defaults, though a kernel would serve them.
 /// Asserts that `card` holds the model's `cardWords`.
 pub fn example(index: u16, card: []f64) CardError!void {
     const model = baseOf(index);
-    if (model == index) return prepare(index, card, &.{}, &.{});
+    if (model == index) {
+        try prepare(index, card, &.{}, &.{});
+        return withoutKernel(index, card);
+    }
     assert(card.len == cardWords(model));
     @memset(card, 0);
     try refused(kernelAt(index).admission.example(card.ptr));
@@ -343,10 +346,11 @@ pub fn setGmin(index: u16, card: []f64, siemens: f64) CardError!void {
 
 /// Makes the model itself evaluate the prepared `card`, whatever kernel
 /// admitted it: the path every kernel is held against.
-/// Asserts that `card` is a card `prepare` made for model `index`.
+/// Asserts that `card` is a card `prepare` made for model `index`, with room for what that prepares.
 pub fn withoutKernel(index: u16, card: []f64) void {
-    assert(card.len > layout(index).word_count);
+    assert(card.len > @as(usize, layout(index).word_count) + ownRoom(index));
     @memset(card[layout(index).word_count..], 0);
+    cards[index].prepare(card.ptr);
 }
 
 /// Writes into `fields` the instance values of model or kernel `index`:
@@ -402,6 +406,11 @@ pub fn inside(index: u16, card: []const f64, inputs: []const [*]const f64, outpu
 
 // ---- private ----
 
+/// The words that model `index` prepares for its own evaluations.
+fn ownRoom(index: u16) u32 {
+    return layout(index).prepared_words -| layout(index).word_count;
+}
+
 /// Kernel `index`. A build may have none, and an empty table is not indexed.
 fn kernelAt(index: u16) *const Kernel {
     if (kernels.len == 0) unreachable;
@@ -440,6 +449,7 @@ fn move(index: u16, card: []f64, parameters: []const Parameter, gmin: ?f64) Card
         if (is_last and try value(index, card, parameter.name) != parameter.value) return error.Overridden;
     }
     if (was) |given| {
+        cards[model].prepare(card.ptr);
         if (!given.eql(merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
     } else if (!try admits(index, card)) return error.ShapeParameter;
 }

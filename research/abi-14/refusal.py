@@ -4,8 +4,8 @@
     python3 -I research/abi-14/refusal.py <folder of texts> <model> <kernel> <name>=<value>...
 
 The card is the model's defaults with those values, set in that order and finished; `$` names go to `set_simparam`. The model's and the kernel's texts are
-compiled by `python3 -m ziglang cc` into a folder of the system's for temporary files. A condition is shown as the instructions behind it, down to what they load
-of the card: `getelementptr double, ptr %0, i64 <word>`, or `i8` and a byte, which behind the model's numbers are the flags of the parameters that were given.
+compiled by `python3 -m ziglang cc` into a folder of the system's for temporary files. A condition is shown as the instructions behind it, ten deep, and by the
+parameters it hangs on: the words of the card that it loads at any depth, by their names in the model's text, `given(...)` where it asks whether one was given.
 """
 import os
 import re
@@ -49,13 +49,32 @@ if which < 0:
     sys.exit(print("admitted"))
 
 
+whole = open(f"{folder}/{model}.ll").read()
+texts = {name: bytes.fromhex(value.replace("\\", ""))[:-1].decode() for name, value in re.findall(r'^(@core\.text\d+) = .*? c"([^"]*)"', whole, re.M)}
+listed = re.search(r"^@core\.names = .*$", whole, re.M)[0]
+names = {int(slot): texts[text] for text, slot in re.findall(r"ptr (@core\.text\d+), i64 \d+, i32 (\d+)", listed)}
+count = max(names) + 1
+
+
 def show(name, depth):
     print("  " * depth + f"{name} = {made.get(name, '?')}")
-    if depth < 8:
+    if depth < 10:
         for part in re.findall(r"%\d+", made.get(name, "")):
             if part not in ("%0", "%1"):
                 show(part, depth + 1)
 
 
+def loads(name, seen):
+    if name in seen or name not in made:
+        return
+    seen.add(name)
+    for part in re.findall(r"%\d+", made[name]):
+        loads(part, seen)
+
+
 print(f"refused by condition {which} of {len(conditions)}:")
 show(conditions[which], 1)
+behind = set()
+loads(conditions[which], behind)
+words = [re.fullmatch(r"getelementptr (double|i8), ptr %0, i64 (\d+)", made[name]) for name in behind]
+print("hangs on", " ".join(sorted({names.get(int(w[2]), f"word {w[2]}") if w[1] == "double" else f"given(byte {w[2]})" for w in words if w})))

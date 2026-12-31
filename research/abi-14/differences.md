@@ -1,44 +1,48 @@
 # Models from another compiler beside VerA's: what differs
 
-One line a finding: whose it is, what shows it, a deck or a test anybody can run. Made on 30 December 2026 with the set of commit `45130f38` (56 models, 50 kernels). How it is judged: `judge.py` (whole decks by both, at 1 and 8
-threads), the corpus, `driver.zig` (`model-clock`), `refusal.py` (why a kernel refuses a card), the suites with `-Dcore-models=<folder>`.
+One line a finding: whose it is, what shows it, a deck or a test anybody can run. Made on 31 December 2026 with the ninth set, commit `4e9e5d71` (56 models, 50 kernels); what stood here of the fourth set (`45130f38`) and is mended is at
+the end. How it is judged: `judge.py` (whole decks by both, at 1 and 8 threads), `six.py` (the models no netlist reaches), the corpus, `driver.zig` (`model-clock`), `refusal.py` (why a kernel refuses a card, by the names of its
+parameters), the suites with `-Dmodels=all -Dcore-models=<folder>`. Two things of the set were shifted by `sed` in a copy before it could run: findings 1 and 2.
 
-**What holds.** Partials: `card-slopes` on 2,606 cards of 1,439 decks, none wrong. Whole decks, with findings 1, 4 and 5 mended in copies of the texts: of the 261 of `judge.py` that have an answer and of the 1,097 of the corpus (`corpus.py`:
-1 worse, 1 moved; 703 of them held against VerA's run by `judge.py` too) all but five have VerA's answer (findings 9, 10, 12 and 15) within a hundredth of Newton's tolerance, on the same steps, with the same bytes at 1 and 8 threads. The six models that no netlist
-reaches (`six.py`: `bsimbulk`, `bsimimg`, `bsimsoi_va`, `hisimhv_va`, `hisimsoi`, `hisimsotb`; `.op`, `.dc`, `.ac`, `.noise`, `.tran`, plain and with nodes inside) do as well, but `hisimsotb`'s transient, 0.37 of the tolerance off with 1,309 iterations for 1,316.
-Large circuits (`vs-driver`, one worker): a chain of 4,000 FinFETs, c6288 of 10,112 PSP103 transistors, 10,444 of MOS1, a ring of 1,002 BSIMSOI: the same counts of steps and iterations.
+**What holds.** Partials: `card-slopes` on 5,797 cards of 1,439 decks, none wrong. Whole decks: of the 261 of `judge.py` that have an answer all but two (finding 11) and of the 1,097 of the corpus all but two (findings 5 and 6) have VerA's answer, on the same
+steps, with the same bytes at 1 and 8 threads. Large circuits (`vs-driver`, one worker): logic of 100 to 10,000 BSIM4 transistors, memory of 1,000, 10,444 of MOS1, 4,000 FinFETs, a ring of BSIMSOI, c6288 of 10,112 PSP103: the same counts of
+steps and iterations, at most 3e-7 V apart.
 
-**The kernels' clock.** At a width of 8, 256 points of a kernel's own card, one core of a Ryzen 9 3950X, `perf stat` in pairs, the least of five (no time by `timed.sh` was undisturbed yet; its disturbed ones agree within 5%). Instructions and cycles over VerA's:
-BSIM-CMG 0.86 to 0.88 and 0.78 to 0.99 (eight of ten under 0.85), PSP103 0.77 and 0.77 to 0.86, BSIM4 0.84 to 0.98 and 0.62 to 0.95, `diode` 0.82 to 0.97 and 0.68 to 0.93, `mos1` to `mos3` 0.88 to 1.08 and 0.63 to 0.99, `b3soidd` 0.97 and 0.95,
-`gummel_poon` 0.87 to 1.15 and 0.80 to 1.15. **Over 1.00: `gummel_poon_npn_plain` 1.15 (1.15), `gummel_poon_npn` 1.01 (1.04).** Whole runs whose cards are taken, instructions: FinFETs 0.96, MOS1 0.96, a ring of BSIM4 0.93 to 0.96, BSIMSOI 0.97.
+**Whole runs,** instructions over VerA's, one worker: logic 0.96 to 0.99, memory 0.97, MOS1 0.96, FinFETs 0.96, BSIMSOI 0.98, c6288 3.43 (finding 3).
+
+**The kernels' clock.** At a width of 8, 256 points of a kernel's own card, one core of a Ryzen 9 3950X, `perf stat` in pairs, the least of five. **No time by `timed.sh` was undisturbed in some twenty tries, so these are cycles on a shared machine, a few per cent
+uncertain.** Cycles over VerA's: BSIM-CMG 0.78 to 0.88, PSP103 0.78 and 0.79, BSIM4 0.82 to 0.97, `diode` 0.82 to 0.89, `mos1` 0.94, `mos2` and `mos3` 0.84 to 1.01 but for `mos2_series` 1.28 (0.98 on the fourth set: disturbed, by its 1.09 of instructions),
+`b3soidd` 0.95 and 1.04, `gummel_poon` 0.79 to 1.13. Over 1.00 in instructions as well: **`gummel_poon_npn_plain` 1.13 (1.15), `gummel_poon_npn` 1.05 (1.09), `gummel_poon_pnp_graded` 1.05 (1.07)**, `mos3_ends` 1.01 (1.07).
+
+**Whole models,** `limit` and `linearize` over VerA's (disturbed, within a few per cent): 31 of 50 within 1.13, 20 within 1.02; `hisim2_va` 0.26, `mos6` 0.74, `l_utsoi` 0.74, `resistor` 0.75, `psp103t` and `psp104t` 0.85 and 0.79. Over: `asmesd` 2.0, `hicumL2_va` 1.8, `gummel_poon`,
+`mextram_t` 1.6, `mextram`, `hicumL0`, `r2_cmc`, `jfet` 1.5, `bsim4va`, `mesa`, `vdmos` 1.4, `bsim2`, `bsim3`, `hfet1`, `ccvs`, `mos1`, `hfet2` 1.2 to 1.3.
 
 ## Of the compiler
 
-| # | Models | What | Numbers | Shown by |
-|---|---|---|---|---|
-| 1 | `vcvs`, `cccs`, `ccvs`, `inductor` | The partial of a branch current's row by that very current is declared and always zero (`g4,4`; `ccvs` also `g5,5`; `inductor` `g2,2`). The matrix has a diagonal where there is none: another order of elimination, and no held factor | 15 of 1,287 decks differ in the last places; without the entry all have VerA's bytes | `tests/held.zig`, "a voltage and a current that others control ..."; `inductor.tank`, `sources.loop` |
-| 2 | every kernel with a shape of one or two cards | **`admit` refuses cards that VerA's kernel serves, and the model then runs 4 to 14 times slower. The gravest.** What the card's set-up decides between two *numbers* (`if (x < 34) y = exp(x) else y = ...`, `if (vaf > 0) 1/vaf else 0`, a clamp at 0 of a number that hangs on the width) is taken as a decision of the shape. It should be worked out into the table; a decision is only what changes which arithmetic the bias meets. So is whether a parameter was given | `logic_100`: 14 of 98 transistors refused (p, 1.6 um instead of 0.8), the run 4.4 times as long, `logic_1k` 9.5, `logic_10k` 9.8; c6288: both PSP103 kernels refuse, 5.9 times; SkyWater's cards refused at any width but 1 and 2 um; in the corpus 72 of 328 BSIM4 and 26 of 70 Gummel-Poon cards | `refusal.py <folder> bsim4va bsim4va_bench type=-1 w=1.6e-6 l=1e-7 ...` (card `c2` of `logic_100`): condition 206, `x / y < 34`; `psp103 psp103_p` with c6288's `k0`: condition 66, word 255 `> 0`; `bsim4va_sky130_n` with `w=6e-7`: condition 330; `bsim4va_bare w=1e-6 l=1e-7`: condition 1, a flag that a parameter was given; `gummel_poon_npn_bare is=1e-16 bf=100`: condition 16 |
-| 3 | every model that limits | `limit` runs the whole model: BSIM4 2,208 ns where VerA takes 51, `mos1` 248 for 14, `diode` 125 for 3.6. Only what the `$limit` calls read is needed | with `linearize` 2.5 to 5.6 times VerA's time | `model-clock clock` |
-| 4 | `mos1`, `mos2`, `mos3`, `mos9` and their kernels | `bounding_states` is empty: the three states that hold Meyer's gate charges (`qmgs`, `qmgd`, `qmgb`, here 0, 1, 2), each of which stands alone in a `ddt`. The step is bounded by them as in ngspice; a node's sum hides them. The core now takes them of a model as of a kernel, and refuses a model that gives neither them nor its sites | steps off by 0.5 to 0.8%, currents by 1,000 tolerances; with 0, 1, 2 written in, VerA's answers | `mos1.stage.tran`, `mos3.stage.tran` |
-| 5 | kernels of `bsim4va`, `mos2`, `mos3`, `psp103`, `diode`, `gummel_poon`, `b3soidd` | `conductive.rows` and `capacitive.rows` name rows in which the model itself has no entry by the reference (`bsim4va_bench`: `f,d` for VerA's `f,f`; `mos2_ends` `24,3d` for `24,24`): a gate's row, a node behind a resistance. A sum that is zero by the structure is then stored, and the source of a transistor is no longer told from it | entries in the matrix; an assertion in `step_charges.zig` | `inner_nodes`, "a step is bound by the charges ngspice tests" |
-| 6 | `bsource` and whatever takes a root | `sqrt` at 0 gives a slope that is no number. A circuit begins at 0 V, so a deck with a root of a voltage has no operating point. VerA's slope is 0 there | `b1 o 0 v=sqrt(v(a))` with `v(a)` = 0.4: fails, VerA 0.632 V | `tests/formulas.zig`, `frontend/root.zig` "a minus is of the power behind it" |
-| 7 | `bsim4va` | `dc_pattern` gives the gate's row of a card without leakage the unknowns 1, 6 and 7: it is to be empty (docs/MODEL_COMPILER.md, section 2). The core so takes a floating gate for a held one | a latch beside such a gate ends at 0.787 V, not 1.8 | `models.zig` "a production model's DC pattern ..."; `frontend/islands.zig` "a gate that is let go ..." |
-| 8 | all | `same` compares the flags of what was given, so a card with a parameter at its own value is another card. Two cards are one when every value is, "whichever of them were set" | no derivative by a parameter that was not given | `device_sensitivity.zig` |
-| 9 | all | The generators are not in the order of the source (`bsim4va`: the body's five resistances come as 8-9, 8-10, 3-8, 9-3, 3-10, the source has 8-9, 3-9, 3-8, 3-10, 8-10); generators of one name are told apart by it | `onoise.m1.rbpd` is another resistance's | `frontend/periodic.zig` "the noises inside a device ..." |
-| 10 | all | No `names` and `values` | a deck that asks for `@m1[gm]` is refused; the one deck of the corpus that is worse | `op/sky130_opvars.sp` |
-| 11 | kernels | No `window`: no transistor on a card | the tests of `card_window.zig` | |
-| 12 | `mos6` | Its gate charges stand in `ddt` with the overlap added (`ddt(qmgs + cgso * ...)`), so no state is the charge that bounds the step. Either each `ddt` keeps a charge site of its own, in the order of the source, as VerA's do, or `mos6.va` keeps the sum | `v(...)` of an inverter off by 5 tolerances | `tran/device_mos6_inverter.sp` |
-| 13 | whole models | one element at a time, all partials: 1.2 to 3 times VerA's time (median 1.9), `resistor` 3.9, `r2_cmc` 10; only `hisim2_va` 0.42 and `l_utsoi` 0.74 are faster | the line is 1.02 | `model-clock clock` |
-| 21 | `r2_cmc` | A card at which the model calls `$finish` (its `ERROR`: `rsh=100 xl=-20` at `l=10u`) is taken by `finish`, and the run then has no operating point. It is to be `out_of_range` as with `$fatal` | with VerA the same | |
+| # | Models | What | Shown by |
+|---|---|---|---|
+| 1 | all | `prepare` begins its words at `card[word_count]`. That word is the core's: it says which kernel serves the card, and is why a kernel's table begins one behind it. They are to begin at `word_count + 1` | without the shift a card is taken for a kernel's |
+| 2 | 17 kernels | `kernel.window` is a symbol of each object and not its own (`internal`), so two kernels do not link: "duplicate symbol definition" | any build with two of them |
+| 3 | `psp103_n`, `psp103_p` | A card with `cf` above 0 is refused, for the shape's card has it at 0. VerA's kernel serves both. Where the arm that is left out is a product with the parameter it may stay in the line | c6288: 3.4 times the instructions. `refusal.py <folder> psp103 psp103_p` with the parameters of card `k0` |
+| 4 | `gummel_poon` | 21 of 59 cards of the corpus are refused that VerA's kernels take | `refusal.py <folder> gummel_poon gummel_poon_npn_bare is=1e-16 bf=100`; `dc/bench_bjt_diff_amp.sp`, `inner_nodes.zig` "one bipolar and two ..." |
+| 5 | all | No `names` and `values`: a deck that asks for `@m1[gm]` is refused. Nine tests, and the one deck of the corpus that is worse | `op/sky130_opvars.sp` |
+| 7 | `bsim4va` | The generators are not in the order of the source (the body's five resistances come as 8-9, 8-10, 3-8, 9-3, 3-10; the source has 8-9, 3-9, 3-8, 3-10, 8-10); generators of one name are told apart by it | `frontend/periodic.zig` "the noises inside a device ..." |
+| 8 | kernels with `units` | A number that is 0 or 1 by chance is folded: `0.5 * (1 + (clc / Leff)^cle)` is 1 on both cards of `bsim4va_bench`, for both have `l=0.1u`, and a transistor of 0.2 um goes to the kernel behind it, `bsim4va_bench_flags`, at 1.4 times the cycles. Fold what is one by the parameters alone, or ask for shapes of two lengths (ours) | `refusal.py <folder> bsim4va bsim4va_bench ... l=2e-7`; 16 cards of the corpus; `device_sensitivity.zig`, by `l` |
+| 9 | the kernels and models named above | time over VerA's | `model-clock` |
 
 ## Ours, or VerA's
 
 | # | Models | What | Whose |
 |---|---|---|---|
-| 14 | `bsim4va` | A card that ngspice calls fatal is taken: the model says so in the variable `Fatal_Flag`, which VerA's mapping reads by its name, and not by `$fatal` | ours: `bsim4va.va` should call `$fatal`; until then the compiler may read the variable |
-| 15 | `hicumL0`, `mextram_t` with self-heating | A transient stands up to 0.75 and 4.8 of Newton's tolerance from VerA's. The unknown of `I_cth = ddt(cth * V)` is a flow in the texts and held to `abstol`; VerA calls it a potential and holds it to `vntol`. With `vntol=1e-13`, or `reltol=1e-5`, both agree to 1e-5 of the tolerance | VerA's: the text is right |
-| 16 | `r2_cmc` | A card with `p2=-1` is refused as out of range: `[0, 1 - p3)`. VerA does not check a range that hangs on another parameter | VerA's: the text is right |
-| 17 | `diode` | `js` is an alias of `is` (`aliasparam`): in the text both are one parameter, with VerA a second one that wins | VerA's |
-| 18 | tests | The letters of `inner_nodes.zig` for unknowns that the texts do not have count on VerA's numbers | ours |
-| 19 | tests | `model_kernels.zig` gave a kernel's limiter no column for the fields, which the interface promises it and the core gives | ours, mended |
-| 20 | shapes | Those of SkyWater, PSP103 and others are of one card each; the compiler asks for two that differ | see 2 |
+| 6 | `mos6` | Its gate charges stand in `ddt` with the overlap added (`ddt(qmgs + cgso * ...)`), so the states 0, 1, 2 lack it, and the step is bounded by less than ngspice bounds it by: an inverter is off by 5 tolerances (`tran/device_mos6_inverter.sp`) | ours: `mos6.va` can keep the sum, as `mos1.va` does |
+| 10 | `bsim4va` | A card that ngspice calls fatal is taken: the model says so in the variable `Fatal_Flag`, which VerA's mapping reads by its name, and not by `$fatal` | ours: `bsim4va.va` can call `$fatal` |
+| 11 | `hicumL0`, `mextram_t` with self-heating | A transient stands up to 0.75 and 4.8 of Newton's tolerance from VerA's. The unknown of `I_cth = ddt(cth * V)` is a flow in the texts and held to `abstol`; VerA calls it a potential and holds it to `vntol`. With `vntol=1e-13`, or `reltol=1e-5`, both agree to 1e-5 of the tolerance | VerA's: the text is right |
+| 12 | `r2_cmc` | A card with `p2=-1` is refused as out of range: `[0, 1 - p3)`. VerA does not check a range that hangs on another parameter | VerA's: the text is right |
+| 13 | `diode` | `js` is an alias of `is` (`aliasparam`): in the text both are one parameter, with VerA a second one that wins | VerA's |
+| 14 | tests | `inner_nodes.zig` has letters for unknowns that the texts do not have, `spine.zig` states (`asmesd`), `finfet.zig` the kernel that takes a cold card, where a text's first one does; `periodic.zig` wants a harmonic balance to fail that a text's rounding lets through | ours |
+| 15 | images | The set brings 17 for a card (`card/`); the build takes none yet, so nothing of a text runs on a card. Nine tests | ours, a later part |
+
+## Mended since the fourth set
+
+`admit` took numbers of the card's set-up for decisions (`logic_10k` 9.8 times as long, now 0.99); `limit` ran the whole model (BSIM4 2,208 ns, now 24); a branch current's zero partial by itself; `bounding_states`; the reference's rows; the slope of a root at 0; the row of BSIM4's
+gate in `dc_pattern`; no `window` on the host. What was said here of `same` was wrong: finding 8 was behind it.

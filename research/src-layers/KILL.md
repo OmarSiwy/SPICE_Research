@@ -36,7 +36,7 @@ A line that misses is recorded as missed, and the cut that caused it is taken ba
 | Line | Came |
 |---|---|
 | 1, answers and counts | 4,424 pairs of runs, none differs, 2,956 with an answer; corpus 0 worse, 0 moved; the bench's calls and items equal; the loops of the hot-path gate as wide as before. Ledger: 0 red of 122, every line within 0.02%. `.text` of `vs-driver` is as long as before to the byte, that of `circuit-spice` 432 bytes shorter of 48.6 million |
-| 2, `zig build test` after an edit in the core | instructions of the whole build, two runs each: 3,419 and 3,421 G before, 3,490 and 3,490 after, 2.1% more, for ten more test programs. By the clock not decided: three pairs on four cores of their own, all disturbed by another project: 214 s before and 185 after; 202 s before and 201 after; 213 s before and 201 after |
+| 2, `zig build test` after an edit in the core | instructions of the whole build, two runs each: 3,419 and 3,421 G before, 3,490 and 3,490 after, 2.1% more, for ten more test programs. By the clock not decided: three pairs on four cores of their own, all disturbed by another project: 214 s before and 185 after; 202 s before and 201 after; 213 s before and 201 after. Four turns before them on the shared machine, on no cores of their own, lay the other way: 153, 172, 185, 145 s before and 167, 187, 183, 199 after, 12% more on the mean |
 | 3, the graph | `build.zig` refuses an import that points up; no `.zig` of `src/` imports a file of another module by path; `solver/root.zig`, which only named others, is gone |
 
 The tests of one module after an edit in it, seconds of the wall on a shared machine, two turns each, before and after:
