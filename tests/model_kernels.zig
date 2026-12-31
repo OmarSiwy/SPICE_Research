@@ -569,7 +569,7 @@ test "a card is evaluated by the first kernel whose shape it has, else by its mo
         try testing.expectEqual(device.Kind.bsim4va, (try device.productionCard(&builder, .bsim4va, card, 1)).kind);
     }
     if (comptime isBare("psp103")) return;
-    for ([_][3]f64{ .{ 1, 2e-8, 1.3e-7 }, .{ -1, 2e-8, 1.3e-7 }, .{ 1, 0, 1.3e-7 }, .{ 1, 2e-8, 2e-7 } }, [_]device.Kind{ .psp103_n, .psp103_p, .psp103, .psp103 }) |given, kind| {
+    for ([_][3]f64{ .{ 1, 2e-8, 1.3e-7 }, .{ -1, 2e-8, 1.3e-7 }, .{ 1, 0, 1.3e-7 }, .{ 1, 2e-8, 2e-7 } }, [_]device.Kind{ .psp103_n, .psp103_p, .psp103_n_default, .psp103 }) |given, kind| {
         const card = try device.prepare(gpa, .psp103, &.{ .{ .name = "type", .value = given[0] }, .{ .name = "lov", .value = given[1] } }, &.{ .{ .name = "w", .value = 5e-7 }, .{ .name = "l", .value = given[2] } });
         defer gpa.free(card);
         var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 2 });
@@ -584,8 +584,8 @@ test "a build with the diode, the bipolar, an old level or BSIMSOI has its shape
     const gpa = testing.allocator;
     inline for ([_]struct { []const u8, []const []const u8 }{
         .{ "diode", &.{ "diode_plain", "diode_stored", "diode_bare", "diode_zener", "diode_power" } },
-        .{ "mos1", &.{ "mos1_oxide" } },
-        .{ "mos2", &.{ "mos2_ends", "mos2_sharp", "mos2_square", "mos2_series" } },
+        .{ "mos1", &.{ "mos1_oxide", "mos1_bare" } },
+        .{ "mos2", &.{ "mos2_ends", "mos2_sharp", "mos2_square", "mos2_series", "mos2_limited" } },
         .{ "mos3", &.{ "mos3_ends", "mos3_bare", "mos3_plain" } },
         .{ "b3soidd", &.{ "b3soidd_n", "b3soidd_p" } },
         .{ "gummel_poon", &.{ "gummel_poon_npn_plain", "gummel_poon_npn", "gummel_poon_npn_graded", "gummel_poon_pnp_graded", "gummel_poon_npn_flat", "gummel_poon_npn_base", "gummel_poon_npn_bare", "gummel_poon_pnp_bare" } },

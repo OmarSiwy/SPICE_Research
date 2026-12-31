@@ -15,7 +15,7 @@
 //! - `pub fn isBare(name: []const u8) bool`
 //! - `pub fn exampleNamed(name: []const u8, oracle: []const u8) Example`
 //! - `pub fn expectOperatingPoint(gpa: Allocator, pool: *exec.Pool, example: Example) anyerror!void`
-//! - `pub fn build(gpa: Allocator, example: Example) !Circuit`
+//! - `pub fn build(gpa: Allocator, example: Example) !Circuit`, `pub fn buildBare(gpa: Allocator, example: Example) !Circuit`
 //! - `pub fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy, pool: *exec.Pool) !core.Result`
 //! - `pub fn operatingPointOn(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy, pool: *exec.Pool, rung: *continuation.Rung) !core.Result`
 //! - `pub fn voltageOf(result: core.Result, name: []const u8) f64`
@@ -164,33 +164,12 @@ pub fn expectOperatingPoint(gpa: Allocator, pool: *exec.Pool, example: Example) 
 /// The circuit `example` describes: its supplies, resistors and devices,
 /// each device a batch of its own card and geometry. Caller owns it.
 pub fn build(gpa: Allocator, example: Example) !Circuit {
-    var names: Names = .{};
-    for (example.supplies) |supply| names.add(&.{ supply.plus, supply.minus });
-    for (example.resistors) |resistor| names.add(&.{ resistor.a, resistor.b });
-    for (example.devices) |part| names.add(part.terminals);
-    var builder: Builder = try .init(gpa, .{
-        .nodes = names.count,
-        .name_bytes = names.bytes,
-        .voltage_sources = @intCast(example.supplies.len),
-        .resistors = @intCast(example.resistors.len),
-        .batches = @intCast(example.devices.len),
-    });
-    errdefer builder.deinit();
-    var nodes: [Names.capacity]core.circuit.NodeId = undefined;
-    for (names.list[0..names.count], nodes[0..names.count]) |name, *id| id.* = builder.node(name);
-    for (example.supplies) |supply| builder.voltageSource(names.find(&nodes, supply.plus), names.find(&nodes, supply.minus), supply.volts);
-    for (example.resistors) |resistor| builder.resistor(names.find(&nodes, resistor.a), names.find(&nodes, resistor.b), resistor.ohms);
-    for (example.devices) |part| {
-        const card = cardNamed(part.card);
-        const kind = std.meta.stringToEnum(device.Kind, card.model).?;
-        const words = try device.prepare(gpa, kind, card.parameters, part.geometry);
-        defer gpa.free(words);
-        const batch = try device.productionCard(&builder, kind, words, 1);
-        var terminals: [4]core.circuit.NodeId = undefined;
-        for (&terminals, part.terminals) |*terminal, name| terminal.* = names.find(&nodes, name);
-        try batch.instance(&builder, &terminals, &.{.{ .name = "mfactor", .value = part.mfactor }});
-    }
-    return builder.finish();
+    return buildAs(gpa, example, false);
+}
+
+/// `build`, each device by its model's own evaluation, whatever kernel serves its card.
+pub fn buildBare(gpa: Allocator, example: Example) !Circuit {
+    return buildAs(gpa, example, true);
 }
 
 /// Runs one operating point of `circuit` through the spine on `pool` and
@@ -230,6 +209,38 @@ pub fn voltageOf(result: core.Result, name: []const u8) f64 {
 }
 
 // ---- private ----
+
+/// `build` and `buildBare`.
+fn buildAs(gpa: Allocator, example: Example, bare: bool) !Circuit {
+    var names: Names = .{};
+    for (example.supplies) |supply| names.add(&.{ supply.plus, supply.minus });
+    for (example.resistors) |resistor| names.add(&.{ resistor.a, resistor.b });
+    for (example.devices) |part| names.add(part.terminals);
+    var builder: Builder = try .init(gpa, .{
+        .nodes = names.count,
+        .name_bytes = names.bytes,
+        .voltage_sources = @intCast(example.supplies.len),
+        .resistors = @intCast(example.resistors.len),
+        .batches = @intCast(example.devices.len),
+    });
+    errdefer builder.deinit();
+    var nodes: [Names.capacity]core.circuit.NodeId = undefined;
+    for (names.list[0..names.count], nodes[0..names.count]) |name, *id| id.* = builder.node(name);
+    for (example.supplies) |supply| builder.voltageSource(names.find(&nodes, supply.plus), names.find(&nodes, supply.minus), supply.volts);
+    for (example.resistors) |resistor| builder.resistor(names.find(&nodes, resistor.a), names.find(&nodes, resistor.b), resistor.ohms);
+    for (example.devices) |part| {
+        const card = cardNamed(part.card);
+        const kind = std.meta.stringToEnum(device.Kind, card.model).?;
+        const words = try device.prepare(gpa, kind, card.parameters, part.geometry);
+        defer gpa.free(words);
+        if (bare) device.withoutKernel(kind, words);
+        const batch = try device.productionCard(&builder, kind, words, 1);
+        var terminals: [4]core.circuit.NodeId = undefined;
+        for (&terminals, part.terminals) |*terminal, name| terminal.* = names.find(&nodes, name);
+        try batch.instance(&builder, &terminals, &.{.{ .name = "mfactor", .value = part.mfactor }});
+    }
+    return builder.finish();
+}
 
 /// The card `tests/cards/<name>.zon`.
 fn cardNamed(name: []const u8) Card {

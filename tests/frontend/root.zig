@@ -135,10 +135,10 @@ fn plain(source: std.Random) f64 {
 }
 
 /// One random circuit, as a deck and as the core's dump: each node is named
-/// first in the same order in both.
+/// first in the same order in both. No kernel serves its cards, for the reader puts those that one serves into one batch, and a dump does not.
 fn writeBoth(arena: Allocator, source: std.Random, deck: *std.ArrayList(u8), dump: *std.ArrayList(u8)) !void {
     const node_count = 2 + source.uintLessThan(u32, 40);
-    try deck.appendSlice(arena, "* both\n.model Nch NMOS (level=1 vto=0.5 kp=2 lambda=0.5)\n.model PCH pmos level=1 vto=-0.5\n+ kp=1\n");
+    try deck.appendSlice(arena, "* both\n.model Nch NMOS (level=1 vto=0.5 kp=2 lambda=0.5 rd=1)\n.model PCH pmos level=1 vto=-0.5\n+ kp=1 rd=2\n");
     var elements: std.ArrayList(u8) = .empty;
     const widths = [_]f64{ 1, 2, 4 };
     var used: [2 * widths.len]u32 = @splat(0);
@@ -179,7 +179,7 @@ fn writeBoth(arena: Allocator, source: std.Random, deck: *std.ArrayList(u8), dum
     try deck.appendSlice(arena, ".op\n.end\n");
     for (0..node_count) |k| try dump.print(arena, "node n{d}\n", .{k});
     for (order.items) |card| try dump.print(arena, "card {d} mos1 {d} geometry w={d} l=2 parameters {s}\n", .{
-        card, used[card], widths[card % widths.len], @as([]const u8, if (card < widths.len) "type=1 vto=0.5 kp=2 lambda=0.5" else "type=-1 vto=-0.5 kp=1"),
+        card, used[card], widths[card % widths.len], @as([]const u8, if (card < widths.len) "type=1 vto=0.5 kp=2 lambda=0.5 rd=1" else "type=-1 vto=-0.5 kp=1 rd=2"),
     });
     try dump.appendSlice(arena, elements.items);
 }
