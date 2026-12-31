@@ -33,6 +33,7 @@ const nodes_max = @import("kept_shape.zig").nodes_max;
 const sides_max = @import("kept_shape.zig").sides_max;
 const Stage = @import("stage.zig").Stage;
 const learned = @import("made.zig").learned;
+const Volts = @import("replay.zig").Volts;
 const budget = solver.nonlinear.budget;
 const directions = budget.directions;
 const rows = budget.rows;
@@ -58,29 +59,29 @@ pub const Transistors = struct {
         }
     }
 
-    /// The row entries of elements `from .. end` at their terminals' iterate, off each one's block and line.
-    pub fn alongRows(own: *const Transistors, from: usize, end: usize) void {
+    /// The row entries of elements `from .. end` at their unknowns' `potentials`, off each one's block and line.
+    pub fn alongRows(own: *const Transistors, potentials: *const Volts, from: usize, end: usize) void {
         const lanes = own.stage.lane_count;
         var volts: [rows][]const f64 = undefined;
-        for (&volts, own.blocked.shape.unknown[0..rows]) |*potentials, unknown| potentials.* = own.iterateOf(unknown);
-        for (from..end) |element| {
+        for (&volts, own.blocked.shape.unknown[0..rows]) |*of, unknown| of.* = &potentials[unknown];
+        for (from..end, 0..) |element, at| {
             const same: [4]u32 = @splat(@intCast(element));
             const record: inner.Records = .of(own.blocked, own.stage.pulled, lanes, &same);
             var entries = record.load(0, inner.lines_at);
-            inline for (0..directions) |k| entries += record.load(0, rows * k) * Four.splat(volts[k][element] - volts[directions][element]);
+            inline for (0..directions) |k| entries += record.load(0, rows * k) * Four.splat(volts[k][at] - volts[directions][at]);
             if (lanes == 1) record.at[0][inner.rows_at..][0..rows].* = entries else for (0..rows, @as([rows]f64, entries)) |r, entry| {
                 record.at[0][(inner.rows_at + r) * lanes] = entry;
             }
         }
     }
 
-    /// The staged charges of elements `from .. end` at the iterate, off each one's own line.
-    pub fn charges(own: *const Transistors, from: usize, end: usize) void {
+    /// The staged charges of elements `from .. end` at their unknowns' `volts_at`, off each one's own line.
+    pub fn charges(own: *const Transistors, volts_at: *const Volts, from: usize, end: usize) void {
         const shape = &own.blocked.shape;
         const sides = shape.sides();
         var potentials: [sides_max][]const f64 = undefined;
-        for (potentials[0..sides], 0..) |*of, side| of.* = own.iterateOf(shape.unknown[side + @intFromBool(side >= directions)]);
-        const reference = own.iterateOf(shape.unknown[directions]);
+        for (potentials[0..sides], 0..) |*of, side| of.* = &volts_at[shape.unknown[side + @intFromBool(side >= directions)]];
+        const reference: []const f64 = &volts_at[shape.unknown[directions]];
         // A row's charge after the other, each with its partials: one pass over a record.
         var sites: [sides_max]struct { charge: u8, out: []f64, first: u8, end: u8 } = undefined;
         var partials: [sides_max * sides_max]struct { output: u8, side: u8 } = undefined;
@@ -101,9 +102,10 @@ pub const Transistors = struct {
             const four = own.fourFrom(element);
             var records: [4][*]const f64 = undefined;
             for (&records, four) |*record, at| record.* = own.recordOf(at).ptr;
-            const against = inner.gathered(reference, &four);
+            const places: [4]u32 = @as(@Vector(4, u32), four) - @as(@Vector(4, u32), @splat(@intCast(from)));
+            const against = inner.gathered(reference, &places);
             var volts: [sides_max]Four.V = undefined;
-            for (volts[0..sides], potentials[0..sides]) |*volt, of| volt.* = inner.gathered(of, &four) - against;
+            for (volts[0..sides], potentials[0..sides]) |*volt, of| volt.* = inner.gathered(of, &places) - against;
             for (sites[0..site_count]) |site| {
                 var charge = placeOf(&records, site.charge);
                 for (partials[site.first..site.end]) |partial| charge += placeOf(&records, partial.output) * volts[partial.side];
@@ -141,10 +143,6 @@ pub const Transistors = struct {
 
     fn column(own: *const Transistors, of: state.Column) []f64 {
         return own.kept.column(of)[own.first..][0..own.elements];
-    }
-
-    fn iterateOf(own: *const Transistors, unknown: usize) []const f64 {
-        return own.stage.unknowns[(own.blocked.first_unknown + unknown * own.blocked.instance_count) * own.stage.lane_count ..][0..own.elements];
     }
 
     /// The staged column of output `output`; null for an absent one.
