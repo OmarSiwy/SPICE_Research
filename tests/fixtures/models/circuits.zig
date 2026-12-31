@@ -34,6 +34,9 @@ const Circuit = core.circuit.Circuit;
 const Builder = core.circuit.Builder;
 const ground = core.circuit.ground;
 
+/// Whether any kernel of this build has an image for a card. Another compiler's texts bring none (`-Dcore-models`), and then nothing here runs on a card or in its rounds on the host.
+pub const has_images = @import("production").on_card.len > 0;
+
 /// A card of `tests/cards/`, as `tools/cards.py` writes it.
 pub const Card = struct {
     model: []const u8,
@@ -114,9 +117,6 @@ const Names = struct {
         return if (std.mem.eql(u8, name, "0")) ground else nodes[names.index(name).?];
     }
 };
-
-/// Whether any kernel of this build has an image for a card. Another compiler's texts bring none (`-Dcore-models`), and then nothing here runs on a card or in its rounds on the host.
-pub const has_images = @import("production").on_card.len > 0;
 
 /// Whether model `name` is another compiler's text in this build (`-Dcore-models`) and came without a kernel, so that a test of its kernels has none to ask.
 pub fn isBare(comptime name: []const u8) bool {
