@@ -121,6 +121,19 @@ Five of the six would have been given to the card.
 | `ring_10k_rail6_x10`, a supply in six parts | 2.82 |
 | `logic_2k_rail2_x50`, a supply in two | 3.70 |
 
-- **Who gains keeps the card:** `digital_pll_use` 9.8 s for 11.5, `caravel_clocking_use` 14.3 for 17.3, the FinFET layout 10.9 for 14.7; of the five that are no rails two were run on a free card, `pll_rail32` 9.6 for 11.8 and `caravel_rail16` 14.2 for 15.7. The other three ran only beside another program and went to the processor, as they should then.
+**What came of the eight: the line holds.** None that the processor wins took the card. The two near ones that take it had three turns, the last two ALONE; the others one or two.
+
+| Circuit | Card, s | Processor, s | Card over processor | Told | Taken by |
+|---|---|---|---|---|---|
+| `pll_well64_x10` | 10.0 | 11.3 | 0.88 | 0.79 | **card** |
+| `caravel_well80_x10` | 14.0 | 15.8 | 0.89 | 0.78 | **card** |
+| `caravel_well64_x10` | 17.4 | 16.2 | 1.07 | 0.81 | processor |
+| `pll_well48_x10` | 10.2 | 11.2 | 0.91 | 0.83 | processor, which costs 1.10 |
+| `fin_well64_x4` | 14.9 | 22.7, and 20.9 as chosen | 0.65 to 0.71 | 0.81 | processor, which costs 1.4 to 1.53 |
+| `fin_well4_x4` | 28.5 | 17.0 | 1.68 | 1.98 | processor |
+| `ring_10k_rail6_x10` | 3.4 | 1.3 | 2.6 | 2.82 | processor |
+| `logic_2k_rail2_x50` | 20.8 | 7.5 | 2.8 | 3.70 | processor |
+
+- **Who gains keeps the card,** two turns on the same program, the host DISTURBED: `digital_pll_use` 9.4 s for 11.0, `caravel_clocking_use` 13.2 as chosen for 19.2, the FinFET layout 11.1 for 13.7; of the five first named that are no rails `pll_rail32` 9.6 for 11.8 and `caravel_rail16` 14.2 for 15.7, with the first form, which told them the same. The other three were run only beside another program on the card, and went to the processor as they then should.
 - **The two old rails after cc551c71:** 41.6 s for 5.9 and 58.0 for 5.0, 7.0 and 11.7 times, told 7.15 and 12.07. Its mend of the solve moved neither.
 - **Not mended:** a PLL at coarse steps (`pll_1k`, 10.8 times, told 1.04) has no long row; its window gets 1.7 steps a round for the 2.8 to 4.6 of the others.
