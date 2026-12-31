@@ -105,7 +105,8 @@ pub fn build(b: *std.Build) void {
     const probe = b.option(bool, "probe", "Record calls, items and nanoseconds per region") orelse false;
     const chosen = b.option([]const u8, "models", "Production models: default, all, or a comma list") orelse "default";
     const core_models = b.option([]const u8, "core-models", "A folder of models as LLVM IR text (docs/MODEL_COMPILER.md): each is taken in place of VerA's");
-    const every_model = std.mem.eql(u8, chosen, "all");
+    // Then a test that skips fails, but where the models are texts, which bring no image for a card.
+    const every_model = std.mem.eql(u8, chosen, "all") and core_models == null;
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this text (repeatable); compiles nothing again") orelse &.{};
     const cuda_arch = b.option([]const u8, "cuda-arch", "NVPTX processor of the kernels (default: sm_75)") orelse "sm_75";
     const hip_arch = b.option([]const u8, "hip-arch", "AMDGCN processor of the kernels (default: gfx1100)") orelse "gfx1100";
