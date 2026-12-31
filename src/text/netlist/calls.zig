@@ -7,17 +7,17 @@
 //! - `pub fn of(elaborator: *Elaborator, template: *const Template, parallel: f64) Error![]const u32`
 
 const std = @import("std");
-const expression = @import("../reader/expression.zig");
-const names = @import("../reader/names.zig");
-const outlines = @import("../reader/outline.zig");
-const walk = @import("../reader/walk.zig");
-const pathOf = @import("../reader/dice.zig").pathOf;
+const expression = @import("reader").expression;
+const names = @import("reader").names;
+const outlines = @import("reader").outline;
+const walk = @import("reader").walk;
+const pathOf = @import("reader").dice.pathOf;
 const Elaborator = @import("elaborate.zig").Elaborator;
 const Frame = expression.Frame;
-const Notes = @import("../reader/notes.zig").Notes;
-const unlessRefused = @import("../reader/notes.zig").unlessRefused;
-const Place = @import("../reader/cursor.zig").Place;
-const Template = @import("../reader/template.zig").Template;
+const Notes = @import("reader").notes.Notes;
+const unlessRefused = @import("reader").notes.unlessRefused;
+const Place = @import("reader").cursor.Place;
+const Template = @import("reader").template.Template;
 const Error = Notes.Error;
 
 /// Per different text of a call the variant it calls, `none` for one that is refused.

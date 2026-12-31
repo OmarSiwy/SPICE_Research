@@ -37,7 +37,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const take = core.take;
 const exec = @import("exec");
-const groups = @import("../groups.zig");
+const groups = @import("groups.zig");
 const laneIndex = core.lanes.laneIndex;
 
 /// The Krylov workspace of one lane batch: per lane `depth + 1` basis

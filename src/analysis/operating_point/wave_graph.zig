@@ -37,12 +37,11 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
-const solver = @import("solver");
 const device = @import("device");
 const assembly = @import("assembly");
 const Supplies = @import("supplies.zig").Supplies;
 const ties = @import("ties.zig");
-const Waves = solver.nonlinear.wave_order.Waves;
+const Waves = @import("nonlinear").wave_order.Waves;
 const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
 

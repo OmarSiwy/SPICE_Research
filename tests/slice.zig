@@ -17,14 +17,14 @@ const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
 const device = @import("device");
-const solver = @import("solver");
+const nonlinear = @import("nonlinear");
 const assembly = @import("assembly");
 const plan = @import("plan");
 const run = @import("run");
 const op = @import("analyses").Module(.op);
 const technique = @import("technique");
 const shared_example = @import("shared_example.zig");
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
 const ground = core.circuit.ground;
@@ -183,7 +183,7 @@ fn solveStepping(gpa: Allocator, accuracy: core.Accuracy, check: anytype) !void 
         try batch.iterate(gpa, context);
         try check.after(&circuit, &topology, &batch, &pool);
     }
-    try testing.expectEqual(solver.nonlinear.newton.Verdict.converged, batch.state.verdicts[0]);
+    try testing.expectEqual(nonlinear.newton.Verdict.converged, batch.state.verdicts[0]);
 }
 
 /// The shared example of section 1 built as `variation` says: the same

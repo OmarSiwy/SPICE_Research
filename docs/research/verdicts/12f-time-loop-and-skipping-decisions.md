@@ -165,7 +165,7 @@
 - **What it assumed.** That linear circuits matter. The 13 cases and the busy set have none, so nobody would notice. Extracted grids and package models are linear.
 - **Lesson.** Read from ESpice's list as part of "one-solve linear tier, unsound", which was a different item; round 3's audit already corrected that confusion once.
 - **What would improve or reopen it.** Publish the first solve when the circuit has no device batch; check the bytes against today's run. Exact, small. Kill if bytes differ.
-- **Evidence.** In ESpice every step of three linear decks repeated an identical solve; est. 1.37 to 2x. Best number: 2x (argued). [06-open-issues, Order](../sources/espice/06-open-issues.md#order), [03-rspice, Mechanisms that transfer](../sources/espice/03-rspice.md#mechanisms-that-transfer). Code: missing; `src/solver/linear/cache.zig` is half of it.
+- **Evidence.** In ESpice every step of three linear decks repeated an identical solve; est. 1.37 to 2x. Best number: 2x (argued). [06-open-issues, Order](../sources/espice/06-open-issues.md#order), [03-rspice, Mechanisms that transfer](../sources/espice/03-rspice.md#mechanisms-that-transfer). Code: missing; `src/solver/linear/matrix/cache.zig` is half of it.
 
 ### ES-C2 Confirming solve on the held factor: pointer to ES-C2
 

@@ -6,7 +6,7 @@
 //! by the source's branch and the output, `[G + sC, -e_b; e_out^T, 0]`,
 //! where the input is free and the output held at zero. Both are solved
 //! block by block of the pencil, a small block dense and a large one by a
-//! sparse factor (`solver.linear.pencil`). Every root is given, of any
+//! sparse factor (`eigen.pencil`). Every root is given, of any
 //! circuit; a row that asks is given the `Params.nearest` poles and zeros
 //! nearest `Params.around`, and its result's name says so, as it does where
 //! the determinant counts a root that was not found. The infinite eigenvalues a singular `C` leaves (the algebraic
@@ -33,14 +33,13 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const solver = @import("solver");
 const assembly = @import("assembly");
 const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
-const dense_eigen = solver.linear.dense_eigen;
-const pencil = solver.linear.pencil;
+const dense_eigen = @import("eigen").dense_eigen;
+const pencil = @import("eigen").pencil;
 const Circuit = core.circuit.Circuit;
 
 /// The name a user asks for.
@@ -180,7 +179,7 @@ pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points
 
 /// The poles and the zeros of lane `lane`, all or those nearest
 /// `row.around`, appended to `points` as `run` writes them; whether both were found.
-/// Small or large, one way: `solver.linear.pencil` cuts both pencils into blocks and hands each to the solver its size asks for.
+/// Small or large, one way: `eigen.pencil` cuts both pencils into blocks and hands each to the solver its size asks for.
 fn rootsOf(comptime T: type, gpa: Allocator, context: Context(T), linearized: *const small_signal.Linearized(T), lane: usize, count: usize, row: Params, points: *std.ArrayList(f64)) Allocator.Error!bool {
     var memory: std.heap.ArenaAllocator = .init(gpa);
     defer memory.deinit();

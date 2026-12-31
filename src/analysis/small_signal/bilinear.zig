@@ -21,7 +21,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
-const solver = @import("solver");
+const sparse_lu = @import("sparse_lu");
 const assembly = @import("assembly");
 const changed = @import("changed.zig");
 const At = changed.At;
@@ -30,7 +30,7 @@ const laneIndex = core.lanes.laneIndex;
 
 /// The response `X` and the adjoint `Y` per frequency, `omega` in radians a
 /// second, each at `laneIndex(unknown, frequency, omega.len)`.
-pub const Phasors = struct { omega: []const f64, response: solver.linear.sparse_lu.Split([]const f64), adjoint: solver.linear.sparse_lu.Split([]const f64) };
+pub const Phasors = struct { omega: []const f64, response: sparse_lu.Split([]const f64), adjoint: sparse_lu.Split([]const f64) };
 
 /// How far an unknown is moved: 0.1 mV, 1/250 of `kT/q`, whose fourth power
 /// is under 1e-9.

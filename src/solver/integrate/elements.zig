@@ -1,6 +1,6 @@
 //! The passes of a step over every entry of a lane batch, in vectors
 //! whatever the batch holds: with several lanes a vector is the lanes of one
-//! entry (`solver/groups.zig`), with one lane it is adjacent entries of that
+//! entry (`solver/linear/matrix/groups.zig`), with one lane it is adjacent entries of that
 //! lane, whose per-lane values are then the same in every element. The body
 //! is written once against `Group`, and an element's result does not depend
 //! on its neighbours, so both axes and every width give the same bytes.
@@ -20,7 +20,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const exec = @import("exec");
-const groups = @import("../groups.zig");
+const groups = @import("matrix").groups;
 const Lanes = core.lanes.Lanes;
 
 /// What the elements of one vector are.

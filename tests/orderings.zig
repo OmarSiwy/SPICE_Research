@@ -15,10 +15,9 @@ const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const solver = @import("solver");
 const assembly = @import("assembly");
 const circuits = @import("circuits");
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 const technique = @import("technique");
 
 /// What the dense elimination counts.

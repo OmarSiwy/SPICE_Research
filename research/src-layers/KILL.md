@@ -28,3 +28,25 @@ A line that misses is recorded as missed, and the cut that caused it is taken ba
 | 5, programs | `.text`, `.rodata` and `.data` of `circuit-spice` and of `vs-driver` are the same bytes; the debugger's sections name other files. So lines 1 and 2 could not have come otherwise |
 | 6, branches | the second run moves nothing. On the tips of `card-auto`, `abi-14` and `card-guard`: no conflict once the move is merged by `-s ours` after the script has run; merged as any other commit it conflicts where a branch wrote beside a line that names a path. `zig build check` on the first two exits 0 |
 | 7, pages | all three end with 0 |
+
+*Said too much above, line 1:* of the core programs `circuit-core` was run on 132 dumps at four thread counts, and 522 of the 528 runs gave no output from either program: it does not read these dumps. All five programs are copies of one executable, so its machine code is the comparison.
+
+## What came: part 2, 30 December 2026, b4b7b07b against 17b7d1b5, built as above
+
+| Line | Came |
+|---|---|
+| 1, answers and counts | 4,424 pairs of runs, none differs, 2,956 with an answer; corpus 0 worse, 0 moved; the bench's calls and items equal; the loops of the hot-path gate as wide as before. Ledger: 0 red of 122, every line within 0.02%. `.text` of `vs-driver` is as long as before to the byte, that of `circuit-spice` 432 bytes shorter of 48.6 million |
+| 2, `zig build test` after an edit in the core | instructions of the whole build, two runs each: 3,419 and 3,421 G before, 3,490 and 3,490 after, 2.1% more, for ten more test programs. By the clock not decided: three pairs on four cores of their own, all disturbed by another project: 214 s before and 185 after; 202 s before and 201 after; 213 s before and 201 after |
+| 3, the graph | `build.zig` refuses an import that points up; no `.zig` of `src/` imports a file of another module by path; `solver/root.zig`, which only named others, is gone |
+
+The tests of one module after an edit in it, seconds of the wall on a shared machine, two turns each, before and after:
+
+| Edit in | Before | After |
+|---|---|---|
+| `gmres.zig` | `test-solver` 29.6, 20.8 | `test-matrix` 6.9, 6.8 |
+| `sparse_lu/pivot.zig` | `test-solver` 21.0, 21.3 | `test-sparse_lu` 15.6, 15.7 |
+| `held/gcr.zig` | `test-solver` 20.5, 22.0 | `test-held` 8.4, 11.0 |
+| `nonlinear/newton.zig` | `test-solver` 20.5, 27.1 | `test-nonlinear` 6.4, 8.2 |
+| `reader/number.zig` | `test-frontend` 22.0, 55.6 | `test-reader` 18.5, 18.9 |
+| `netlist/line.zig` | `test-frontend` 21.3, 21.1 | `test-netlist` 15.6, 14.5 |
+| `control/runs.zig` | `test-frontend` 22.9, 23.8 | `test-frontend` 17.4, 18.6 |

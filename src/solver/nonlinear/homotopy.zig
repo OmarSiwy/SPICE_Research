@@ -37,7 +37,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
-const groups = @import("../groups.zig");
+const groups = @import("matrix").groups;
 const Ladder = @import("continuation.zig").Ladder;
 
 /// The conductance a nodeset is held with, in siemens: ngspice's.

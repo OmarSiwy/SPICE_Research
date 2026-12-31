@@ -8,7 +8,7 @@
 //! `w + k w0`. Forward solves give PAC (one input to every sideband);
 //! transposed solves, `J^T y = c`, give PNOISE's transfers from every
 //! source at every sideband to one output (the adjoint, R5). Each solve is
-//! GMRES (`solver.linear.gmres`) on the real equivalent `[Re J, -Im J; Im J, Re J]`
+//! GMRES (`matrix.gmres`) on the real equivalent `[Re J, -Im J; Im J, Re J]`
 //! seen through two preconditioners, one after the other: by harmonics, the
 //! orbit's mean `G + j(w + k w0) C`, the `S` harmonics the lanes of one complex
 //! factor; then, on what that leaves, one march of backward Euler through the
@@ -45,11 +45,11 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
 const take = core.take;
-const solver = @import("solver");
+const matrix = @import("matrix");
 const probe = @import("probe");
 const small_signal = @import("small_signal");
-const steady = solver.steady;
-const sparse_lu = solver.linear.sparse_lu;
+const steady = @import("steady");
+const sparse_lu = @import("sparse_lu");
 const spectral = steady.spectral;
 const Split = sparse_lu.Split;
 const Pattern = core.pattern.Pattern;
@@ -153,8 +153,8 @@ pub fn Conversion(comptime T: type) type {
                 const v, const into, const q, const slope = .{ in[first..][0..plane], rest[first..][0..plane], charge[first..][0..plane], scratch[first..][0..plane] };
                 switch (direction) {
                     .forward => {
-                        solver.linear.apply(system.conductance.pattern, g, v, into, samples, context.pool, context.width);
-                        solver.linear.apply(system.capacitance.pattern, c, v, q, samples, context.pool, context.width);
+                        matrix.apply(system.conductance.pattern, g, v, into, samples, context.pool, context.width);
+                        matrix.apply(system.capacitance.pattern, c, v, q, samples, context.pool, context.width);
                         spectral.derive(context.pool, conversion.d, samples, q, into, 1);
                     },
                     .transposed => {
@@ -311,7 +311,7 @@ pub fn Solve(comptime T: type) type {
         rhs: []f64,
         image: []f64,
         result: []f64,
-        krylov: solver.linear.gmres.Space,
+        krylov: matrix.gmres.Space,
         /// How far off the start of the last solve was, over its size, as the preconditioners read it.
         off: f64,
 

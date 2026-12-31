@@ -95,7 +95,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Reasoning.** The only sound exact reuse found. It serves circuits without devices and N2's mesh block. ESpice's time grid moves the step often, and snapping steps to a ladder was refused because it moves the grid.
 - **What it assumed.** One step size at a time. A batch with several steps keeps one entry a lane.
 - **What would improve or reopen it.** Keep the last two or three keys: a rejected step returns to an old alpha. Count hits first.
-- **Evidence.** [DECISIONS K15](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected). Code: `linear/cache.zig`.
+- **Evidence.** [DECISIONS K15](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected). Code: `linear/matrix/cache.zig`.
 
 ### ES-C5 Triangular solve over supernodes and threads: DISCARDED
 
@@ -221,7 +221,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Reasoning.** Every Krylov step of a batch calls it. Not named in the plan's step 4, which lists the replay only.
 - **Lesson.** Found beside the replay fault, then not carried into the plan.
 - **What would improve or reopen it.** Do it with `lin-w64`.
-- **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost). Code: `linear/apply.zig`.
+- **Evidence.** [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost). Code: `linear/matrix/apply.zig`.
 
 ### r5-S15 Software prefetch in factor and solve: DISCARDED
 

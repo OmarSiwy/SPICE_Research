@@ -25,7 +25,7 @@ const core = @import("core");
 const exec = @import("exec");
 const device = @import("device");
 const assembly = @import("assembly");
-const solver = @import("solver");
+const held = @import("held");
 const production = @import("production");
 const abi = @import("vera_abi");
 const layout = @import("view.zig");
@@ -38,7 +38,7 @@ const Circuit = core.circuit.Circuit;
 const Making = matrix.Making;
 const Placed = matrix.Placed;
 const entriesOf = matrix.entriesOf;
-const Reduction = solver.linear.reduction.Reduction;
+const Reduction = @import("matrix").reduction.Reduction;
 
 /// No row.
 pub const none = layout.none;
@@ -68,7 +68,7 @@ pub const Bar = union(enum) {
 pub const Asked = struct {
     circuit: *const Circuit,
     split: *const Reduction,
-    structure: *const solver.linear.held.Structure,
+    structure: *const held.Structure,
     layout: assembly.Layout,
     /// Of one lane, started; and what it staged of the devices whose partials are constants.
     charges: *const assembly.StepCharges,

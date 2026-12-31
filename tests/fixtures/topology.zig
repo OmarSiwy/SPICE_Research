@@ -13,7 +13,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
-const solver = @import("solver");
+const sparse_lu = @import("sparse_lu");
 const assembly = @import("assembly");
 const op = @import("analyses").Module(.op);
 const technique = @import("technique");
@@ -24,7 +24,7 @@ const Circuit = core.circuit.Circuit;
 pub const Topology = struct {
     layout: assembly.Layout,
     system: technique.System,
-    symbolic: solver.linear.sparse_lu.Symbolic,
+    symbolic: sparse_lu.Symbolic,
 
     /// Lays out, assembles and orders `circuit`; the caller must `deinit` it.
     pub fn init(gpa: Allocator, circuit: *const Circuit) !Topology {
@@ -32,7 +32,7 @@ pub const Topology = struct {
         errdefer layout.deinit(gpa);
         var system = try technique.unknowns(gpa, circuit, layout);
         errdefer system.deinit();
-        const symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
+        const symbolic: sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
         return .{ .layout = layout, .system = system, .symbolic = symbolic };
     }
 

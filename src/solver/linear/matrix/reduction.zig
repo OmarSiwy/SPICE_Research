@@ -47,7 +47,7 @@ const core = @import("core");
 const exec = @import("exec");
 const laneIndex = core.lanes.laneIndex;
 const Pattern = core.pattern.Pattern;
-const groups = @import("../groups.zig");
+const groups = @import("groups.zig");
 
 /// One ideal source against ground that alone holds its node.
 pub const Held = struct {

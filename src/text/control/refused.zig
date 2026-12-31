@@ -12,10 +12,10 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const exec = @import("exec");
 const run = @import("run");
-const hidden = @import("../netlist/place.zig").hidden;
-const Deck = @import("../root.zig").Deck;
-const Job = @import("../root.zig").Job;
-const Notes = @import("../reader/notes.zig").Notes;
+const hidden = @import("netlist").place.hidden;
+const Deck = @import("root.zig").Deck;
+const Job = @import("root.zig").Job;
+const Notes = @import("reader").notes.Notes;
 const Error = Notes.Error;
 
 /// Says that the card which was to run `job` did not, and the processor did.

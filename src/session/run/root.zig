@@ -43,7 +43,8 @@ const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
 const device = @import("device");
-const solver = @import("solver");
+const integrate = @import("integrate");
+const nonlinear = @import("nonlinear");
 const assembly = @import("assembly");
 const output = @import("output");
 const registry = @import("registry");
@@ -61,11 +62,11 @@ const names = @import("names.zig").names;
 const Planning = @import("planning.zig").Planning;
 const publish = @import("publish.zig").publish;
 const request = @import("request.zig").request;
-const sparse_lu = solver.linear.sparse_lu;
-const dense_lu = solver.linear.dense_lu;
-const direct = solver.linear.direct;
-const publishing = solver.integrate.published;
-const torn_krylov = solver.linear.torn_krylov;
+const sparse_lu = @import("sparse_lu");
+const dense_lu = @import("matrix").dense_lu;
+const linear = @import("linear");
+const publishing = @import("integrate").published;
+const torn_krylov = @import("torn_krylov");
 const Circuit = core.circuit.Circuit;
 
 pub const Sizes = @import("folded.zig").Sizes;
@@ -122,7 +123,7 @@ pub const Report = struct {
     iterations: []u16,
     /// How each query's operating point was reached: the rung it converged
     /// on and the iterations each rung took.
-    continuation: []solver.nonlinear.continuation.Record,
+    continuation: []nonlinear.continuation.Record,
     /// What each transient query's time loop did; zero counts elsewhere.
     steps: []registry.analysis.Steps,
     /// What N2's solves did for each query's lane batch; zero where it did not run.
@@ -146,7 +147,7 @@ pub const Report = struct {
     adrift_by_path: ?core.UnknownId = null,
     /// The cells of the first operating point that has some between two states: Newton's point is
     /// right and time would not hold it, so a transient falls either way (DECISIONS C15).
-    undecided: solver.nonlinear.undecided.Undecided,
+    undecided: nonlinear.undecided.Undecided,
     /// The first node of a nodeset that the operating point does not keep, or null: the circuit has no such state, or none was found (DECISIONS C22).
     forsaken: ?core.UnknownId = null,
     /// The times of the events each transient query settled.
@@ -214,7 +215,7 @@ const Row = struct {
     alone: bool = false,
     iterations: u16 = 0,
     /// How its operating point was reached.
-    continuation: solver.nonlinear.continuation.Record = .{},
+    continuation: nonlinear.continuation.Record = .{},
     /// Its waveform, when its analysis publishes one; freed with the spine.
     waveform: registry.analysis.Waveform = .{},
     /// What its time loop did.
@@ -402,7 +403,7 @@ const Spine = struct {
                 if (@hasField(A.Params, "step_max")) for (view.lanes) |lane| {
                     const row = rows[spine.row_queries[lane.index()].params];
                     const longest, const line = assembly.longestStep(spine.session.circuit, row);
-                    if (!solver.integrate.policy.isSteppable(longest, row.end)) return .{ .steps = .{ .longest = longest, .end = row.end, .line = line } };
+                    if (!integrate.policy.isSteppable(longest, row.end)) return .{ .steps = .{ .longest = longest, .end = row.end, .line = line } };
                 };
                 // So is a node to be held at other volts than a source gives it.
                 if (@hasField(A.Params, "held")) for (view.lanes) |lane| switch (operating_point.held.of(spine.gpa, .{ .circuit = spine.session.circuit, .system = &topology.system }, rows[spine.row_queries[lane.index()].params]) catch return .out_of_memory) {
@@ -422,17 +423,17 @@ const Spine = struct {
                 if (placed.where.evaluate != .cpu and !prices and !exec.capability(placed.where.evaluate).available()) return .{ .pin = .{ .field = .evaluate, .cause = error.PinUnavailable } };
                 if (placed.what.linear == .dense_lu and unmet(A, dense_lu.provides)) return .{ .not_built = .linear };
                 if (placed.what.linear == .torn_krylov and unmet(A, torn_krylov.provides)) return .{ .not_built = .linear };
-                if (placed.what.linear == .held_factor and unmet(A, solver.linear.held.provides)) return .{ .not_built = .linear };
+                if (placed.what.linear == .held_factor and unmet(A, @import("held").provides)) return .{ .not_built = .linear };
                 // N2 is torn where the session pins it or its trial ran; a plan that chose it otherwise is refused.
                 if (placed.what.linear == .torn_krylov and topology.torn == null) return .{ .not_built = .linear };
-                const exact: solver.linear.exact.Exact = .{
+                const exact: sparse_lu.exact.Exact = .{
                     .symbolic = switch (placed.where.ordering) {
                         .minimum_degree, .independent_sets => &topology.sparse,
                         .nested_dissection => &topology.dissected.?,
                     },
                     .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
                 };
-                const member: direct.Member = switch (placed.what.linear) {
+                const member: linear.Member = switch (placed.what.linear) {
                     .sparse_lu => .{ .sparse_lu = exact },
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
                     .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
@@ -648,7 +649,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .results = try arena.alloc(core.Result, query_count),
         .statuses = try arena.alloc(sched.Status, query_count),
         .iterations = try arena.alloc(u16, query_count),
-        .continuation = try arena.alloc(solver.nonlinear.continuation.Record, query_count),
+        .continuation = try arena.alloc(nonlinear.continuation.Record, query_count),
         .steps = try arena.alloc(registry.analysis.Steps, query_count),
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),

@@ -23,7 +23,10 @@ pub fn build(b: *std.Build) void {
             .{ .name = "device", .module = table.get("device").? },
             .{ .name = "exec", .module = table.get("exec").? },
             .{ .name = "probe", .module = table.get("probe").? },
-            .{ .name = "solver", .module = table.get("solver").? },
+            .{ .name = "matrix", .module = table.get("matrix").? },
+            .{ .name = "sparse_lu", .module = table.get("sparse_lu").? },
+            .{ .name = "eigen", .module = testRoot(dependency, "eigen") },
+            .{ .name = "steady", .module = testRoot(dependency, "steady") },
             .{ .name = "assembly", .module = table.get("assembly").? },
             .{ .name = "technique", .module = table.get("technique").? },
             .{ .name = "small_signal", .module = testRoot(dependency, "small_signal") },
@@ -33,14 +36,14 @@ pub fn build(b: *std.Build) void {
         b.installArtifact(b.addExecutable(.{ .name = "hotpath-linear", .root_module = root }));
         return;
     }
-    const solver = b.createModule(.{
-        .root_source_file = b.path("copies/solver/root.zig"),
+    const sparse_lu = b.createModule(.{
+        .root_source_file = b.path("copies/solver/linear/sparse_lu/root.zig"),
         .target = target,
         .optimize = .fast,
         .imports = &.{
             .{ .name = "core", .module = table.get("core").? },
             .{ .name = "exec", .module = table.get("exec").? },
-            .{ .name = "events", .module = table.get("solver").?.import_table.get("events").? },
+            .{ .name = "matrix", .module = table.get("matrix").? },
         },
     });
     const variants = b.createModule(.{
@@ -50,7 +53,8 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "core", .module = table.get("core").? },
             .{ .name = "exec", .module = table.get("exec").? },
-            .{ .name = "solver", .module = solver },
+            .{ .name = "matrix", .module = table.get("matrix").? },
+            .{ .name = "sparse_lu", .module = sparse_lu },
         },
     });
     b.installArtifact(b.addExecutable(.{ .name = "hotpath-variants", .root_module = variants }));

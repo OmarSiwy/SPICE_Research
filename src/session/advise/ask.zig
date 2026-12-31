@@ -41,7 +41,7 @@ const taken_file = @import("taken.zig");
 const Basis = forecast.Basis;
 const Range = forecast.Range;
 const Record = forecast.history.Record;
-const published = @import("solver").integrate.published;
+const published = @import("integrate").published;
 const Published = published.Published;
 
 /// What is known of the machine and its runs. The caller owns all of it for

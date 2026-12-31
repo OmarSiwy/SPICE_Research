@@ -10,8 +10,6 @@
 //! `src/core/lm.zig`, a point that brings its slopes along.
 //!
 //! Contents:
-//! - `pub const Range = struct`: where one parameter may go.
-//!     - `pub fn within(range: Range, x: f64) f64`
 //! - `pub const Aim = struct`: what is searched, and when it is good enough.
 //!     - `pub fn scoreOf(aim: *const Aim, values: []const f64) f64`
 //! - `pub const Stop = enum`: why a search ended.
@@ -26,41 +24,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Goal = @import("measure.zig").Goal;
-
-/// Where one parameter may go. A range above zero is walked by shares of the value, `x e^by`, for sizes go by factors; one
-/// with a zero in it by shares of its width.
-pub const Range = struct {
-    guess: f64,
-    least: f64,
-    most: f64,
-    /// How far beside a point its slope is taken; 0 for a thousandth of its value.
-    step: f64,
-    /// What every value tried is a multiple of; 0 for none.
-    grid: f64,
-
-    /// `x` put onto the grid and into the range.
-    pub fn within(range: Range, x: f64) f64 {
-        const there = if (range.grid > 0) range.grid * @round(x / range.grid) else x;
-        return std.math.clamp(there, range.least, range.most);
-    }
-
-    fn moved(range: Range, x: f64, by: f64) f64 {
-        return range.within(if (range.least > 0) x * @exp(by) else x + by * (range.most - range.least));
-    }
-
-    /// What `moved` takes to come from `from` to `to`.
-    fn between(range: Range, from: f64, to: f64) f64 {
-        return if (range.least > 0) @log(to / from) else (to - from) / (range.most - range.least);
-    }
-
-    /// The point beside `x` its slope is taken with: above it, or below where the range ends.
-    fn beside(range: Range, x: f64) f64 {
-        const step = @max(range.step, range.grid);
-        const above = if (step > 0) range.within(x + step) else range.moved(x, 1e-3);
-        if (above != x) return above;
-        return if (step > 0) range.within(x - step) else range.moved(x, -1e-3);
-    }
-};
+const Range = @import("reader").range.Range;
 
 /// What is searched: values in `ranges` whose results are nearest to `goals`. A way ends with a step shorter than `relin`,
 /// or with one that takes less than `relout` off the score.

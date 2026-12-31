@@ -1,4 +1,4 @@
-//! Suite: transients behind a held factor (`solver.linear.held`), end to
+//! Suite: transients behind a held factor (`held`), end to
 //! end, against the same run with an exact factor every iteration: the same
 //! steps and iterations, the answers within the linear stop, on production
 //! transistors, on supply meshes with coupled wires, on models without a

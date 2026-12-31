@@ -148,4 +148,4 @@ With `own-tree` half the step would lose: a chain of some 297 G for 164, and 3.4
 6. No cure on numbers from a DISTURBED slot: the patience was built on one, and taken back.
 7. Not explained: some 10 s at eight workers that the model lacks. Not tried: workers kept on their cores, sixteen workers by the clock, huge pages for the factors.
 8. A making is still one worker's, 53 G instructions a run. The rows of a level of L are independent there too.
-9. `parts_max` is 16 (`held/tree.zig`): on more cores than that the held solve stops gaining.
+9. `parts_max` is 16 (`sparse_lu/tree.zig`): on more cores than that the held solve stops gaining.

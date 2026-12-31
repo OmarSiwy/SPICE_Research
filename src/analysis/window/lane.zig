@@ -40,10 +40,9 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
-const solver = @import("solver");
 const assembly = @import("assembly");
-const direct = solver.linear.direct;
-const clock = solver.integrate.clock;
+const linear = @import("linear");
+const clock = @import("integrate").clock;
 const waveform = core.circuit.waveform;
 const LineAligned = @import("aligned.zig").LineAligned;
 
@@ -193,7 +192,7 @@ pub fn Lane(comptime T: type) type {
 
         stage: assembly.Stage,
         planes: T.Planes,
-        numeric: direct.Numeric,
+        numeric: linear.Numeric,
         /// The offset with every source at zero.
         base: []f64,
         volts: []f64,
@@ -313,7 +312,7 @@ pub fn Lane(comptime T: type) type {
             const factored = probe.begin(site.io, site.ledger);
             lane.singular = true;
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &lane.stage, .planes = &lane.planes };
-            const pairs = try direct.factor(context.linear, &lane.numeric, .{ .jacobian = lane.planes.jacobian, .jacobian_step = lane.jacobian_step, .weights = &.{turn.weights.current}, .iterate = turn.point.x[0..context.system.unknown_count], .passive = linearised.passive() }, context.accuracy, gpa, context.pool, context.width);
+            const pairs = try linear.factor(context.linear, &lane.numeric, .{ .jacobian = lane.planes.jacobian, .jacobian_step = lane.jacobian_step, .weights = &.{turn.weights.current}, .iterate = turn.point.x[0..context.system.unknown_count], .passive = linearised.passive() }, context.accuracy, gpa, context.pool, context.width);
             lane.singular = lane.numeric.singular()[0];
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
             lane.iterates += 1;

@@ -41,11 +41,11 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const exec = @import("exec");
-const crews = @import("crew.zig");
+const crews = @import("sparse_lu").team;
 const slices = @import("slices.zig");
 const Crew = crews.Crew;
 const Worker = crews.Worker;
-const Span = @import("tree.zig").Span;
+const Span = @import("sparse_lu").tree.Span;
 const Structure = @import("structure.zig").Structure;
 const Layout = @import("sweeps.zig").Layout;
 

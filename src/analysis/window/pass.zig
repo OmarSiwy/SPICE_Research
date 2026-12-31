@@ -9,7 +9,7 @@
 //! the grid that one gives, bit for bit.
 //! Cites: round 5 `window`, sections 3 and 4 (the test, the walking sweep);
 //! ngspice `niiter.c`, `niconv.c`, `cktterr.c`, `dctran.c` through
-//! `solver.integrate` and `solver.nonlinear.newton`.
+//! `integrate` and `nonlinear.newton`.
 //!
 //! Contents:
 //! - `pub fn pass(window: anytype, context: anytype, lane: anytype, round: u32) void`
@@ -19,15 +19,16 @@ const std = @import("std");
 const assert = std.debug.assert;
 const probe = @import("probe");
 const assembly = @import("assembly");
-const solver = @import("solver");
+const matrix = @import("matrix");
+const nonlinear = @import("nonlinear");
 const crossing = @import("crossing.zig");
 const grade = @import("grade.zig");
 const grid = @import("grid.zig");
 const sweep = @import("sweep.zig");
 const Turn = @import("lane.zig").Turn;
-const direct = solver.linear.direct;
-const clock = solver.integrate.clock;
-const companion = solver.integrate.companion;
+const linear = @import("linear");
+const clock = @import("integrate").clock;
+const companion = @import("integrate").companion;
 
 /// The sweep's pass over one lane: its Newton update with what the
 /// steps before it changed, handed on; or, for a step whose
@@ -72,7 +73,7 @@ pub fn balanced(window: anytype, context: anytype, lane: anytype, turn: *const T
     const residual = window.room[0..n];
     sweep.rightSide(context.pool, context.width, lane.planes.residual, turn.weights.current, lane.planes.charge, lane.history, residual);
     for (residual) |*sum| sum.* = -sum.*;
-    return solver.nonlinear.balance.missing(window.room[n..], context, .{ .lanes = 1, .x = turn.point.x, .planes = &lane.planes, .cells = lane.stage.cells, .residual = residual }, 0) == null;
+    return nonlinear.balance.missing(window.room[n..], context, .{ .lanes = 1, .x = turn.point.x, .planes = &lane.planes, .cells = lane.stage.cells, .residual = residual }, 0) == null;
 }
 
 // ---- private ----
@@ -91,7 +92,7 @@ fn update(window: anytype, context: anytype, lane: anytype, turn: *Turn) sweep.M
     sweep.rightSide(context.pool, context.width, lane.planes.residual, turn.weights.current, lane.planes.charge, lane.history, dx);
     var moved: sweep.Moved = .{ .within = false, .near = false, .finite = false };
     if (!lane.singular) {
-        direct.solve(context.linear, &lane.numeric, dx, window.gpa, context.pool, context.width) catch {
+        linear.solve(context.linear, &lane.numeric, dx, window.gpa, context.pool, context.width) catch {
             window.out_of_memory.store(true, .release);
             @memset(dx, std.math.nan(f64));
         };
@@ -198,7 +199,7 @@ fn handOn(context: anytype, lane: anytype, turn: *Turn, moved: sweep.Moved) void
     const site = context.site;
     const point = turn.point;
     const handed = probe.begin(site.io, site.ledger);
-    if (moved.finite) solver.linear.apply(context.system.capacitance.pattern, lane.planes.capacitance, lane.dx[0..lane.moved.len], lane.moved, 1, context.pool, context.width) else @memset(lane.moved, 0);
+    if (moved.finite) matrix.apply(context.system.capacitance.pattern, lane.planes.capacitance, lane.dx[0..lane.moved.len], lane.moved, 1, context.pool, context.width) else @memset(lane.moved, 0);
     sweep.handOn(context.pool, context.width, point.charge, lane.moved, turn.weights.current, lane.history, point.carried, point.rate);
     probe.end(handed, site.io, site.ledger, site.worker, site.query, .converge, 1);
 }

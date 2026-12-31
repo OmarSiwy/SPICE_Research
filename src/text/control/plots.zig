@@ -20,11 +20,11 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const Result = core.Result;
 const session = @import("session.zig");
-const Called = @import("../reader/cursor.zig").Called;
-const Cursor = @import("../reader/cursor.zig").Cursor;
-const Place = @import("../reader/cursor.zig").Place;
-const Error = @import("../reader/notes.zig").Notes.Error;
-const Evaluator = @import("../reader/expression.zig").Evaluator;
+const Called = @import("reader").cursor.Called;
+const Cursor = @import("reader").cursor.Cursor;
+const Place = @import("reader").cursor.Place;
+const Error = @import("reader").notes.Notes.Error;
+const Evaluator = @import("reader").expression.Evaluator;
 
 /// What ngspice calls the plot of a noise's totals.
 pub const totals_plot = "Integrated Noise";

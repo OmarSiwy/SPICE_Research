@@ -1,6 +1,6 @@
-//! A result of the core as the deck's writer knows it: the core numbers its sources and elements, the deck names them.
-//! What is the reader's own, a node or a source it made, is not in it; the parts of a noise are in ngspice's unit.
-//! Cites: ngspice 47 `frontend/outitf.c` and `spicelib/analysis/noisean.c` (what the vectors are called).
+//! What the deck calls the elements that the core numbers: a name of the core's in; the element, with the path of its call, and the
+//! part of it that is meant, out. `control/shown.zig` writes a result in these names.
+//! Cites: ngspice 47 `frontend/outitf.c` (what the vectors are called).
 //!
 //! Contents:
 //! - `pub const Named = struct`: a source in its place.
@@ -10,15 +10,11 @@
 //! - `pub const Names = struct`: what the deck calls the elements the core numbers.
 //!     - `pub fn of(all: *const Names, called: []const u8) ?Part`
 //!     - `pub fn find(all: *const Names, arena: Allocator, asked: []const []const u8) Allocator.Error![]const ?[2]u32`
-//! - `pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8, parts: ?Asked) Allocator.Error!Result`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const Result = @import("core").Result;
-const lines = @import("line.zig");
-const plots = @import("../control/plots.zig");
 const hidden = @import("place.zig").hidden;
-const Place = @import("../reader/cursor.zig").Place;
+const Place = @import("reader").cursor.Place;
 
 /// A source: its name with the path of its call, in small letters, and its
 /// card. `drives`: a current source, whose row of the circuit's table is the
@@ -117,192 +113,3 @@ pub const Names = struct {
         return found;
     }
 };
-
-/// ngspice's names for the noises our models call otherwise: the model, whose kernels begin with its name, or any; our label;
-/// and for each source of that label, in the core's order, ngspice's (`b4noi.c`, `vbicnoise.c`, `hicum2noise.c`, `jfetnoi.c`).
-const noises = [_]struct { []const u8, []const u8, []const []const u8 }{
-    .{ "bsim4va", "Rbulk", &.{ "rbps", "rbsb", "rbpb", "rbdb", "rbpd" } },
-    .{ "bsim4va", "shot", &.{ "igs", "igs", "igd", "igd", "igb" } },
-    .{ "bsim4va", "thermal", &.{"id"} },
-    .{ "vbic", "Ibei shot noise", &.{"ib"} },
-    .{ "vbic", "Ibei flicker noise", &.{"1overfbe"} },
-    .{ "vbic", "Ibex flicker noise", &.{"1overfbex"} },
-    .{ "vbic", "Ibep flicker noise", &.{"1overfbep"} },
-    .{ "vbic", "transport current shot noise", &.{"ic"} },
-    .{ "vbic", "parasitic transport current shot noise", &.{"iccp"} },
-    .{ "vbic", "rcx thermal noise", &.{"rc"} },
-    .{ "vbic", "rbx thermal noise", &.{"rb"} },
-    .{ "hicumL2", "flicker", &.{"1overfbe"} },
-    .{ "hicumL2", "flicker_re", &.{"1overfre"} },
-    .{ "", "flicker", &.{"1overf"} },
-    .{ "", "channel", &.{"id"} },
-};
-
-/// The models whose noises ngspice parts by points, `onoise.m1.id`, and not by `_`.
-const dotted = [_][]const u8{ "bsim3", "bsim4va", "b3soi" };
-
-/// A copy of `result` with the deck's names in place of the core's numbers
-/// and without the columns that are the reader's own or start with `without`;
-/// of a noise's parts those in `parts`, all of them for null.
-pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8, parts: ?Asked) Allocator.Error!Result {
-    var columns: std.ArrayList(usize) = .empty;
-    for (result.varnames, 0..) |column, at| {
-        if (std.mem.findScalar(u8, column, hidden) != null) continue;
-        if (names.has_shunts) if (names.of(column)) |found| if (found.name.len == 0) continue;
-        if (without.len > 0 and std.mem.startsWith(u8, column, without)) continue;
-        // A coil is its inductance: what else the core's has, its deck did not write.
-        if (std.mem.startsWith(u8, column, "lrs.") and !std.mem.endsWith(u8, column, ".l")) continue;
-        const inside = std.mem.cutSuffix(u8, std.mem.cutPrefix(u8, column, "i(") orelse "", ")") orelse "";
-        if (inside.len == 0 or isCurrent(names.of(inside), result.varnames, at)) try columns.append(arena, at);
-    }
-    // A pole-zero asked for one kind of roots that has the other alone.
-    if (columns.items.len == 0 and without.len > 0) {
-        const first = if (std.mem.eql(u8, without, "pole(")) "zero(1)" else "pole(1)";
-        return .{ .plotname = try arena.dupe(u8, result.plotname), .varnames = try arena.dupe([]const u8, &.{first}), .is_complex = true, .npoints = 0, .data = &.{} };
-    }
-    var copy = try plots.picked(arena, result, columns.items);
-    if (std.mem.find(u8, result.plotname, "oise") != null or std.mem.find(u8, result.plotname, "NOISE") != null) copy = try parted(arena, names, copy, parts);
-    if (std.mem.startsWith(u8, result.plotname, "Sensitivity")) {
-        // By the ohms a card says, where the core has it by those the resistor has.
-        const data = try arena.dupe(f64, copy.data);
-        // No value where the query did not get to its end.
-        for (data, 0..) |*value, at| {
-            const column = copy.varnames[at % copy.varnames.len];
-            const row = std.fmt.parseInt(u32, std.mem.cutPrefix(u8, column, "r") orelse continue, 10) catch continue;
-            if (row < names.shares.len) value.* *= names.shares[row];
-        }
-        copy.data = data;
-    }
-    copy.varnames = try rename(arena, names, copy.varnames);
-    copy.plotname = try arena.dupe(u8, result.plotname);
-    return copy;
-}
-
-// ---- private ----
-
-/// What ngspice calls noise `label` of `model`, the `nth` of that label: from the table, else the label in small letters, without
-/// the words "shot noise" and "thermal noise" and with `_` for what ends a name in a file.
-fn noiseOf(arena: Allocator, model: []const u8, label: []const u8, nth: usize) Allocator.Error![]const u8 {
-    for (noises) |row| if (std.mem.startsWith(u8, model, row[0]) and std.mem.eql(u8, label, row[1])) return row[2][@min(nth, row[2].len - 1)];
-    const named = std.mem.cutSuffix(u8, label, " shot noise") orelse std.mem.cutSuffix(u8, label, " thermal noise") orelse label;
-    const own = try std.ascii.allocLowerString(arena, named);
-    for (own) |*byte| if (std.mem.findScalar(u8, " \t,=()", byte.*) != null) {
-        byte.* = '_';
-    };
-    return own;
-}
-
-/// A noise with its parts as ngspice has them: under its names, those of one name in one element summed; the core's are squares,
-/// ngspice's in the unit of the whole; and behind them per element the whole of its parts, `onoise_d1`. Of all these only
-/// what is in `wanted`, where that is given.
-fn parted(arena: Allocator, names: *const Names, result: Result, wanted: ?Asked) Allocator.Error!Result {
-    const stride = result.varnames.len;
-    // Per column where it goes, and the whole it is a part of, counted from one.
-    const into = try arena.alloc(usize, stride);
-    const owners = try arena.alloc(usize, stride);
-    var parts: std.StringArrayHashMapUnmanaged(usize) = .empty;
-    var wholes: std.StringArrayHashMapUnmanaged(void) = .empty;
-    var seen: std.StringHashMapUnmanaged(usize) = .empty;
-    var varnames: std.ArrayList([]const u8) = .empty;
-    for (result.varnames, into, owners) |column, *at, *owner| {
-        at.*, owner.* = .{ varnames.items.len, 0 };
-        const own = std.mem.cutPrefix(u8, column, "onoise.") orelse column;
-        const found = names.of(own) orelse Names.Part{ .name = "", .part = "" };
-        if (found.part.len == 0) {
-            try varnames.append(arena, column);
-            continue;
-        }
-        const model = own[0..std.mem.findScalar(u8, own, '.').?];
-        const between: u8 = for (dotted) |known| {
-            if (std.mem.startsWith(u8, model, known)) break '.';
-        } else '_';
-        const count = try seen.getOrPutValue(arena, column, 0);
-        const name = try noiseOf(arena, model, found.part, count.value_ptr.*);
-        count.value_ptr.* += 1;
-        const entry = try parts.getOrPutValue(arena, try arena.print("onoise{c}{s}{c}{s}", .{ between, found.name, between, name }), varnames.items.len);
-        at.* = entry.value_ptr.*;
-        if (at.* == varnames.items.len) try varnames.append(arena, entry.key_ptr.*);
-        owner.* = (try wholes.getOrPut(arena, try arena.print("onoise{c}{s}", .{ between, found.name }))).index + 1;
-    }
-    const wide = varnames.items.len + wholes.count();
-    const data = try arena.alloc(f64, result.npoints * wide);
-    @memset(data, 0);
-    for (0..result.npoints) |point| {
-        const row = data[point * wide ..][0..wide];
-        for (result.data[point * stride ..][0..stride], into, owners) |square, at, owner| {
-            row[at] += square;
-            if (owner > 0) row[varnames.items.len + owner - 1] += square;
-        }
-        for (parts.values()) |at| row[at] = @sqrt(row[at]);
-        for (row[varnames.items.len..]) |*whole| whole.* = @sqrt(whole.*);
-    }
-    try varnames.appendSlice(arena, wholes.keys());
-    var copy = result;
-    copy.varnames = varnames.items;
-    copy.data = data;
-    const few = wanted orelse return copy;
-    var columns: std.ArrayList(usize) = .empty;
-    for (varnames.items, 0..) |name, at| {
-        if (few.get(name) != null or !(parts.contains(name) or wholes.contains(name))) try columns.append(arena, at);
-    }
-    return plots.picked(arena, copy, columns.items);
-}
-
-/// Whether an unknown of `element` is a current its deck can ask for: that
-/// of a voltage source, of a coil, of an E, of a B that gives volts or of an H's output. What else a
-/// device solves for inside is its own.
-fn isCurrent(element: ?Names.Part, columns: []const []const u8, at: usize) bool {
-    const found = element orelse return false;
-    if (found.drives or found.is_aside) return false;
-    return switch (leafOf(found.name)) {
-        'v', 'e', 'b', 't', 'o', 'y' => true,
-        // Its own, or that of the wire before a coupled one, whose second is the wire's volts'.
-        'l' => std.mem.eql(u8, found.part, "0"),
-        // A linear one's first unknown is the current it follows; a source by formula has its own alone.
-        'h' => std.mem.eql(u8, found.part, "1") or isAlone(columns, at, found.batch),
-        else => false,
-    };
-}
-
-/// Whether the device of column `at`, its first unknown, has no second. The core writes the first unknown of every device
-/// of a batch and then their second ones (`Batch.internal`), so that one stands a `batch` further on.
-fn isAlone(columns: []const []const u8, at: usize, batch: usize) bool {
-    const own = columns[at];
-    std.debug.assert(batch > 0 and std.mem.endsWith(u8, own, ".0)"));
-    if (at + batch >= columns.len) return true;
-    const other = columns[at + batch];
-    return other.len != own.len or !std.mem.eql(u8, own[0 .. own.len - "0)".len], other[0 .. own.len - "0)".len]);
-}
-
-/// The letter of the element `name`, its path before it left out.
-fn leafOf(name: []const u8) u8 {
-    return name[if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0];
-}
-
-/// The columns of a result with the deck's names in place of the core's numbers.
-fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Allocator.Error![]const []const u8 {
-    const renamed = try arena.alloc([]const u8, columns.len);
-    for (renamed, columns) |*into, column| {
-        into.* = if (std.mem.cutPrefix(u8, column, "output_impedance_at_")) |output|
-            try arena.print("output_impedance_at_{s}", .{(try rename(arena, names, &.{output}))[0]})
-        else if (std.mem.cutPrefix(u8, column, "i(")) |rest|
-            if (names.of(std.mem.cutSuffix(u8, rest, ")") orelse rest)) |found|
-                // A line has a current at either end: ngspice's names for them, whose files say `v(t1#i1)`.
-                if (std.mem.findScalar(u8, lines.letters, leafOf(found.name)) == null)
-                    try arena.print("i({s})", .{found.name})
-                else if (leafOf(found.name) == 'y')
-                    try arena.print("{s}#branch{s}", .{ found.name, if (found.part[0] == '0') "1" else "2" })
-                else
-                    try arena.print("v({s}#i{s})", .{ found.name, if (found.part[0] == '0') "1" else "2" })
-            else
-                try arena.dupe(u8, column)
-        else if (std.mem.cutSuffix(u8, column, "#input_impedance")) |source|
-            try arena.print("{s}#input_impedance", .{if (names.of(source)) |found| found.name else source})
-        else if (names.of(column)) |found|
-            // A sensitivity: the element, or one of its values.
-            if (found.part.len == 0 or std.mem.startsWith(u8, column, "lrs.")) try arena.dupe(u8, found.name) else try arena.print("{s}_{s}", .{ found.name, found.part })
-        else
-            try arena.dupe(u8, column);
-    }
-    return renamed;
-}

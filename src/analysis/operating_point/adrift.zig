@@ -32,7 +32,7 @@ const device = @import("device");
 const exec = @import("exec");
 const assembly = @import("assembly");
 const Circuit = core.circuit.Circuit;
-const Record = @import("solver").nonlinear.continuation.Record;
+const Record = @import("nonlinear").continuation.Record;
 
 /// What a device is asked for by the nodes at its terminals: whether it is evaluated anew in every iteration, remembers something from point to
 /// point, or sums a charge along its path by its card (`device.chargeOfPath`), so that a node's level can depend on how the sources came on.

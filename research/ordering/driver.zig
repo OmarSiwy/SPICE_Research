@@ -21,8 +21,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const solver = @import("solver");
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 
 /// What one order gives a symmetric factor.
 const Counts = struct { pairs: u64, nonzeros: u64, depth: u32, widest_front: u32 };

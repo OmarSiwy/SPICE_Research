@@ -31,7 +31,6 @@ const core = @import("core");
 const device = @import("device");
 const probe = @import("probe");
 const exec = @import("exec");
-const solver = @import("solver");
 const assembly = @import("assembly");
 const technique = @import("technique");
 const registry = @import("registry");

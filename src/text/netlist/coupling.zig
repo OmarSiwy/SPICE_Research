@@ -17,15 +17,15 @@ const std = @import("std");
 const ground = @import("core").circuit.ground;
 const NodeId = @import("core").circuit.NodeId;
 const hidden = @import("place.zig").hidden;
-const names = @import("../reader/names.zig");
-const outlines = @import("../reader/outline.zig");
+const names = @import("reader").names;
+const outlines = @import("reader").outline;
 const Elaborator = @import("elaborate.zig").Elaborator;
-const Notes = @import("../reader/notes.zig").Notes;
-const unlessRefused = @import("../reader/notes.zig").unlessRefused;
-const Place = @import("../reader/cursor.zig").Place;
+const Notes = @import("reader").notes.Notes;
+const unlessRefused = @import("reader").notes.unlessRefused;
+const Place = @import("reader").cursor.Place;
 const Placer = @import("place.zig").Placer;
 const Wire = @import("place.zig").Wire;
-const Template = @import("../reader/template.zig").Template;
+const Template = @import("reader").template.Template;
 const Error = Notes.Error;
 
 /// One ampere of `other` makes `coil` carry `amount` more, `M` over its own inductance. Both by rank among the coupled.

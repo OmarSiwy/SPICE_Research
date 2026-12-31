@@ -12,8 +12,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const exec = @import("exec");
 const run = @import("run");
-const Deck = @import("../root.zig").Deck;
-const Template = @import("../reader/template.zig").Template;
+const Deck = @import("root.zig").Deck;
+const Template = @import("reader").template.Template;
 
 /// What a worker keeps from group to group. The deck is a view of the one all read, with a list of bodies of its own.
 pub const Worker = struct { deck: Deck, memory: run.Memory, pool: exec.Pool, scratch: std.heap.ArenaAllocator };

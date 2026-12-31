@@ -21,11 +21,10 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const device = @import("device");
-const solver = @import("solver");
 const staged = @import("staged.zig");
 const Batch = core.circuit.Batch;
-const directions = solver.nonlinear.budget.directions;
-const rows = solver.nonlinear.budget.rows;
+const directions = @import("nonlinear").budget.directions;
+const rows = @import("nonlinear").budget.rows;
 
 /// The most inner nodes of a shape: BSIM4's gate, or its drain, its source and three of its body.
 pub const nodes_max = 5;

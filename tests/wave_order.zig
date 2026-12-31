@@ -17,7 +17,8 @@ const exec = @import("exec");
 const probe = @import("probe");
 const plan = @import("plan");
 const run = @import("run");
-const solver = @import("solver");
+const nonlinear = @import("nonlinear");
+const sparse_lu = @import("sparse_lu");
 const assembly = @import("assembly");
 const device = @import("device");
 const op = @import("analyses").Module(.op);
@@ -132,7 +133,7 @@ fn censusOf(gpa: Allocator, circuit: *const Circuit) !op.Census {
     defer layout.deinit(gpa);
     var system = try technique.unknowns(gpa, circuit, layout);
     defer system.deinit();
-    var symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
+    var symbolic: sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
     defer symbolic.deinit(gpa);
     const context: op.Context(technique) = .{
         .circuit = circuit,
@@ -150,7 +151,7 @@ fn censusOf(gpa: Allocator, circuit: *const Circuit) !op.Census {
     try batch.prepare(gpa, context, &.{.{}});
     batch.stampStepSize(context);
     try batch.solve(gpa, context);
-    try testing.expectEqual(solver.nonlinear.newton.Verdict.converged, batch.state.verdicts[0]);
+    try testing.expectEqual(nonlinear.newton.Verdict.converged, batch.state.verdicts[0]);
     return batch.census;
 }
 

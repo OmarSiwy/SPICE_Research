@@ -60,7 +60,7 @@ pub const Error = error{
 pub const Refusal = struct { field: Field, cause: Error };
 
 /// The most unknowns dense LU takes: each of its n^2 positions is a `u32`
-/// (`solver.linear.dense_lu.unknowns_max`, which the planner cannot import).
+/// (`matrix.dense_lu.unknowns_max`, which the planner cannot import).
 const dense_unknowns_max = 65535;
 
 /// The widest window (`window.lanes_max`, which the planner cannot import),

@@ -57,11 +57,11 @@ fn compare(gpa: std.mem.Allocator, io: std.Io, pool: *exec.Pool, machine: anytyp
     if (passes[0].draw == null) return error.NoMonteCarlo;
     var still = passes[0];
     still.draw.?.run, still.draw.?.is_still = .{ 0, true };
-    var reached: frontend.Reached = .{ .arena = .init(gpa) };
-    defer reached.arena.deinit();
+    var reached: frontend.Reached = .{ .noted = .{ .arena = .init(gpa) } };
+    defer reached.noted.arena.deinit();
     var noted = try deck.buildNoting(&reached, gpa, pool, &notes, machine, still);
     defer noted.deinit();
-    if (!reached.is_whole) for (reached.entries.items) |entry| switch (entry.into) {
+    if (!reached.is_whole) for (reached.noted.entries.items) |entry| switch (entry.into) {
         .nothing, .argument, .card, .model, .element => {}, // an element without a spot is told by no line
         else => {
             const cursor = deck.outline.files.at(entry.place orelse continue);

@@ -25,7 +25,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
-const sparse_lu = @import("solver").linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 const Pattern = core.pattern.Pattern;
 
 /// A forward solve or a transposed one.

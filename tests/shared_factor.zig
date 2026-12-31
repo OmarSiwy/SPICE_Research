@@ -13,13 +13,13 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
-const solver = @import("solver");
+const sparse_lu = @import("sparse_lu");
 const assembly = @import("assembly");
 const op = @import("analyses").Module(.op);
 const technique = @import("technique");
 const circuits = @import("circuits");
 const Circuit = core.circuit.Circuit;
-const newton = solver.nonlinear.newton;
+const newton = @import("nonlinear").newton;
 
 /// The input source of `circuits.chain` and the node read: the last stage's output.
 const input_source = 1;
@@ -38,7 +38,7 @@ const Run = struct {
     ledger: probe.Ledger,
     layout: assembly.Layout,
     system: technique.System,
-    symbolic: solver.linear.sparse_lu.Symbolic,
+    symbolic: sparse_lu.Symbolic,
 
     fn init(gpa: Allocator) !Run {
         var circuit = try circuits.chain(gpa, .{ .stages = stages, .input_volts = input_volts });
@@ -51,7 +51,7 @@ const Run = struct {
         errdefer layout.deinit(gpa);
         var system = try technique.unknowns(gpa, &circuit, layout);
         errdefer system.deinit();
-        const symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
+        const symbolic: sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
         return .{ .circuit = circuit, .pool = pool, .ledger = ledger, .layout = layout, .system = system, .symbolic = symbolic };
     }
 

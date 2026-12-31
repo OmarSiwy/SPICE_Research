@@ -81,8 +81,8 @@ const exec = @import("exec");
 const device = @import("device");
 const kernel = @import("kernel");
 const assembly = @import("assembly");
-const solver = @import("solver");
-const companion = solver.integrate.companion;
+const matrix = @import("matrix");
+const companion = @import("integrate").companion;
 const Circuit = core.circuit.Circuit;
 const Term = device.staging.Term;
 const PullMap = device.staging.PullMap;
@@ -294,7 +294,7 @@ pub const Begun = struct {
     /// The slot of `C`'s pattern of each entry that `C` stamps, and that pattern.
     charged: []u32,
     inner: core.pattern.Subset,
-    split: ?solver.linear.reduction.Reduction,
+    split: ?matrix.reduction.Reduction,
     wanted: Wanted,
 
     /// The pattern the linear solver factors. Valid until `deinit`, and after `finish` as long as the system.
@@ -514,7 +514,7 @@ pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.L
         return charges(system, stage, planes, x, charge, pool, width);
     }
     capacitance(system, stage, planes, pool, width);
-    solver.linear.apply(system.capacitance.pattern, planes.capacitance, step[0..entries], moved, planes.lane_count, pool, width);
+    matrix.apply(system.capacitance.pattern, planes.capacitance, step[0..entries], moved, planes.lane_count, pool, width);
     exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ x, step[0..entries] }, .outputs = .{x}, .params = .{} });
     exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ charge, moved }, .outputs = .{charge}, .params = .{} });
     assembly.moveCharges(circuit, layout, stage, step, pool, width);

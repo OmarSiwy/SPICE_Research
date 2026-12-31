@@ -18,10 +18,9 @@ const Allocator = std.mem.Allocator;
 const assembly = @import("assembly");
 const exec = @import("exec");
 const probe = @import("probe");
-const solver = @import("solver");
 const admittance = @import("admittance.zig");
 const Order = @import("order.zig").Order;
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 
 /// Some adjacent frequencies of a sweep, and what works on them: one worker, in whose cache their factors are.
 pub const Stretch = struct {

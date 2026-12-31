@@ -14,7 +14,7 @@ const assembly = @import("assembly");
 const core = @import("core");
 const events = @import("events");
 const forecast = @import("forecast");
-const policy = @import("solver").integrate.policy;
+const policy = @import("integrate").policy;
 const run = @import("run");
 const Circuit = core.circuit.Circuit;
 

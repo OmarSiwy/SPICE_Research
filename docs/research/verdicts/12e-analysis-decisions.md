@@ -97,7 +97,7 @@
 - **What it is.** GMRES on `M - I`.
 - **Reasoning.** The start's correction needs `(M - I) dx = r`, with M the period's sensitivity. Building M costs one extra solve per unknown per step. Matrix-free GMRES needs one a Krylov step. The dense form was built because the planner had no field for the choice.
 - **Lesson.** A missing enum value decided an algorithm.
-- **What would improve or reopen it.** PLAN step 5; `linear/gmres.zig` exists. All columns of M use the same step factor, so the shared-factor solve (D-K16s, 7 to 15x) also speeds up the dense form; nobody has connected the two.
+- **What would improve or reopen it.** PLAN step 5; `linear/matrix/gmres.zig` exists. All columns of M use the same step factor, so the shared-factor solve (D-K16s, 7 to 15x) also speeds up the dense form; nobody has connected the two.
 - **Evidence.** Dense update up to 2,000 unknowns, one sensitivity column an unknown. Best number: no number in core. [DECISIONS P3](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/solver/steady/shooting.zig`.
 
 ### D-P4b Precondition the oscillator border in harmonic balance: TAKEN

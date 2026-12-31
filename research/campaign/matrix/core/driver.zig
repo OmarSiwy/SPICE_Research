@@ -3,8 +3,7 @@
 
 const std = @import("std");
 const core = @import("core");
-const solver = @import("solver");
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;

@@ -25,7 +25,7 @@ const description = @import("description");
 const exec = @import("exec");
 const kernel = @import("kernel");
 const probe = @import("probe");
-const solver = @import("solver");
+const integrate = @import("integrate");
 const assembly = @import("assembly");
 const technique = @import("technique");
 const Circuit = core.circuit.Circuit;
@@ -233,9 +233,9 @@ fn timePasses(init: std.process.Init, name: []const u8, circuit: *const Circuit,
                 .seed_limits => assembly.seedLimits(circuit, layout, &stage, x, &pool),
                 .row_charges => technique.charges(system, &stage, &planes, x[0..n], memory[n + 1 ..], &pool, width),
                 .read => charges.read(circuit, &stage, x, past.at[0], &pool, width),
-                .history => solver.integrate.companion.history(&pool, width, read, past.reads(), charges.history),
+                .history => integrate.companion.history(&pool, width, read, past.reads(), charges.history),
                 .rate => past.rate(&weights, charges.history, &pool, width),
-                .bounds => solver.integrate.policy.bounds(.trapezoid, &.{2}, .{ .charges = &past.at, .rates = &past.rates, .steps = .{ &step, &step, &step }, .lane_count = 1 }, .{}, &bound, &pool, width),
+                .bounds => integrate.policy.bounds(.trapezoid, &.{2}, .{ .charges = &past.at, .rates = &past.rates, .steps = .{ &step, &step, &step }, .lane_count = 1 }, .{}, &bound, &pool, width),
             }
             std.mem.doNotOptimizeAway(&bound);
             repeats += 1;

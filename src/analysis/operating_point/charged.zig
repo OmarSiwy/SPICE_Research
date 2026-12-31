@@ -20,8 +20,8 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const assembly = @import("assembly");
-const newton = @import("solver").nonlinear.newton;
-const sparse_lu = @import("solver").linear.sparse_lu;
+const newton = @import("nonlinear").newton;
+const sparse_lu = @import("sparse_lu");
 const knownOf = @import("adrift.zig").knownOf;
 
 /// An unknown of no island.
