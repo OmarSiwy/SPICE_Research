@@ -80,8 +80,9 @@ pub fn mixtureOf(arena: Allocator, batch: Batch) Allocator.Error!?*const Mixture
     const model = device.modelOfKernel(kind);
     if (model == kind) return null;
     const record = device.layoutOf(kind);
+    assert(!record.limits_by_card);
     const mixture = try arena.create(Mixture);
-    mixture.* = try .init(arena, batch, device.layoutOf(model).word_count + 1, record.word_count, record.limits_by_card);
+    mixture.* = try .init(arena, batch, device.layoutOf(model).word_count + 1, record.word_count);
     return mixture;
 }
 

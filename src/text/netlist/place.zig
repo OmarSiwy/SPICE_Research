@@ -107,10 +107,8 @@ pub const Placer = struct {
     touched: []const bool,
     /// The nodes handed to the calls that are open, the innermost last.
     ports: std.ArrayList(NodeId) = .empty,
-    /// The path of the call at hand, a point after each name.
+    /// The path of the call at hand in small letters, a point after each name; behind it the name `inPath` made last.
     path: std.ArrayList(u8) = .empty,
-    /// The name `inPath` made last.
-    spelled: std.ArrayList(u8) = .empty,
     sources: std.ArrayList(naming.Named) = .empty,
     signals: std.ArrayList(Source) = .empty,
     /// The names of the passive elements, where the settings ask for them.
@@ -233,7 +231,7 @@ pub const Placer = struct {
             const held = placer.ports.items.len;
             for (placer.extents[called].ports, 0..) |_, port| try placer.ports.append(placer.arena, nodes.of(@intCast(at + port)));
             const above = placer.path.items.len;
-            try placer.path.appendSlice(placer.arena, files.wordAt(place));
+            placer.path.items.len = (try placer.inPath(files.wordAt(place))).len;
             try placer.path.append(placer.arena, '.');
             try placer.put(called, held);
             placer.path.shrinkRetainingCapacity(above);
@@ -417,11 +415,13 @@ pub const Placer = struct {
 
     /// `name` after the path of the call, in small letters. Valid until the next.
     pub fn inPath(placer: *Placer, name: []const u8) Allocator.Error![]const u8 {
-        placer.spelled.clearRetainingCapacity();
-        try placer.spelled.appendSlice(placer.arena, placer.path.items);
-        try placer.spelled.appendSlice(placer.arena, name);
-        _ = std.ascii.lowerString(placer.spelled.items, placer.spelled.items);
-        return placer.spelled.items;
+        const above = placer.path.items.len;
+        try placer.path.appendSlice(placer.arena, name);
+        const whole = placer.path.items;
+        _ = std.ascii.lowerString(whole[above..], whole[above..]);
+        // Not `shrinkRetainingCapacity`, which writes over the name in a checked build.
+        placer.path.items.len = above;
+        return whole;
     }
 
     /// The name of the element at `place`, its path before it, kept.
