@@ -96,9 +96,9 @@ Which unknowns and which equations. Verdicts in depth: [02a formulations](verdic
 
 | Piece | Module | State |
 |---|---|---|
-| The technique, both planes, union pattern | `src/technique/charge_flux_mna.zig` | built |
-| Pull maps | `src/core/pattern.zig`, `src/kernel/pull.zig` | built |
-| Classes | `src/core/classes.zig` | built |
+| The technique, both planes, union pattern | `src/device/technique/charge_flux_mna.zig` | built |
+| Pull maps | `src/base/core/pattern.zig`, `src/device/kernel/pull.zig` | built |
+| Classes | `src/base/core/classes.zig` | built |
 | Root staging, source elimination | PLAN step 2 | planned |
 | Pattern without capacitors | branch `start` | building |
 | Condensation, state set | none | not in the plan |

@@ -137,7 +137,7 @@ for this repository.
   operating error returns to the caller that can decide; a bug hits an
   assertion. Two or more assertions per non-trivial function and a bound on
   every loop.
-- Only `src/exec/` names Gompute. Only the spine opens a probe region, once
+- Only `src/base/exec/` names Gompute. Only the spine opens a probe region, once
   per batch.
 - Files stay under 500 code lines. Every file opens with a `//!` header (in
   to out, what it cites, Contents). Every `pub` item has a doc comment that
@@ -189,7 +189,7 @@ governs.
 
 - An analysis or a bench case is one new file in `src/analysis/` or
   `bench/`. `build.zig` globs the directory; nothing else is edited. The contract each file meets is in
-  `src/registry/`.
+  `src/analysis/registry/`.
 - A module, a suite under `tests/`, a program under `research/` or a compile-fail case is one entry in
   `build/modules.zon`, placed below everything it imports. `build.zig` is
   not edited for it.
@@ -211,10 +211,10 @@ governs.
   small as it can be, named at the head of the file and in
   `docs/PROVENANCE.md`, and held by a test against ngspice that was red
   before; a file's licence stays as it is. Everything that names VerA
-  is the model library's (`src/vera/`), compiled once per model,
+  is the model library's (`src/device/vera/`), compiled once per model,
   ReleaseFast, into `libvera_models.a`, which every build links (ML1, ML11). The core reaches a
-  model only through the ABI (`src/vera/abi.zig`) and
-  `src/device/vera_map.zig`, and compiles nothing per model; never edit
+  model only through the ABI (`src/device/vera/abi.zig`) and
+  `src/device/model/vera_map.zig`, and compiles nothing per model; never edit
   the generated code. Its operating-point fixtures come from ngspice
   through OSDI: `python3 -I tests/fixtures/models/generate.py NGSPICE VERA
   ZIG` rewrites `tests/fixtures/models.zon` and the decks beside the script;

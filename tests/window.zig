@@ -1,4 +1,4 @@
-//! Suite: a window of time steps (`src/window/`). A window of one lane
+//! Suite: a window of time steps (`src/analysis/window/`). A window of one lane
 //! against the loop that solves one step at a time; every width on one
 //! worker and on several; each accepted point checked again on its own, by
 //! ngspice's test and its grid rule; the rounds a window saves; what a

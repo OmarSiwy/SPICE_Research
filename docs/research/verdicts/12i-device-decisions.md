@@ -9,7 +9,7 @@
 - **What it is.** Device-side crossings, region id, latch-free charge and response delay exist in the contract only.
 - **Reasoning.** Seven optional hooks are declared, checked for presence and called by nobody. Two matter: `crossing` (a device names the voltage at which it changes, so the loop need not be told by hand) and `min_response_delay` (a digital block promises not to answer sooner, so its events can be looked ahead).
 - **What would improve or reopen it.** Mixed-signal work of PLAN step 5. `region` is dead: sorting by region was closed.
-- **Evidence.** Checked for presence and kind; nothing calls them. Best number: no number. [DECISIONS D7](../../DECISIONS.md#devices). Code: `src/device/contract.zig`.
+- **Evidence.** Checked for presence and kind; nothing calls them. Best number: no number. [DECISIONS D7](../../DECISIONS.md#devices). Code: `src/device/model/contract.zig`.
 
 ### D-D8 VerA's lead protocol for wide models: DISCARDED
 
@@ -31,7 +31,7 @@
 - **What it is.** Store pattern and slot map with the circuit (build brief 4.2).
 - **Reasoning.** The slot map depends on which rows a formulation gives a device's terminals, so it belongs to the technique.
 - **What would improve or reopen it.** None.
-- **Evidence.** Depends on the technique's unknowns. Best number: no number. [DECISIONS D11](../../DECISIONS.md#devices). Code: `src/technique/`.
+- **Evidence.** Depends on the technique's unknowns. Best number: no number. [DECISIONS D11](../../DECISIONS.md#devices). Code: `src/device/technique/`.
 
 **2026-12-22, campaign (machine).** Discard.  [report](../../../research/campaign/machine/REPORT.md)
 
@@ -48,7 +48,7 @@
 - **Reasoning.** A cell written by one core and summed by another travels between their caches. ESpice lost 18% of its cycles to it at 8 threads. The core kept "same worker each time" but not "same worker for both", waiting for the bench to show it. The bench had two threads on one core, sharing the cache, so it could not.
 - **Lesson.** A cost that only separate cores have was deferred to a machine without separate cores.
 - **What would improve or reopen it.** PLAN 1B: each worker owns its devices and its rows. Measure the share of cells that cross workers and `assemble` at 16 cores.
-- **Evidence.** Left until the bench showed the cost; ESpice lost 18% of cycles at 8 lanes moving staging lines between cores. Best number: 18% of cycles (measured, ESpice, 8 lanes). [DECISIONS D22](../../DECISIONS.md#devices). Code: `src/kernel/pull.zig`; PLAN 1B.
+- **Evidence.** Left until the bench showed the cost; ESpice lost 18% of cycles at 8 lanes moving staging lines between cores. Best number: 18% of cycles (measured, ESpice, 8 lanes). [DECISIONS D22](../../DECISIONS.md#devices). Code: `src/device/kernel/pull.zig`; PLAN 1B.
 
 **2026-12-22, campaign (machine).** Take. Follows from who owns a block; needs real cores. [report](../../../research/campaign/machine/REPORT.md)
 
@@ -77,7 +77,7 @@
 - **Reasoning.** A generated model is about 24,000 lines. Compiled in every test program it made builds run past 50 minutes. One object a model behind a table of functions, called once a chunk, costs nothing at run time (-2.4 to +4.6%, inside the noise) and is bitwise the inline build.
 - **Lesson.** Calling per chunk in place of per device also gave 18 to 27%.
 - **What would improve or reopen it.** None.
-- **Evidence.** Same bits as inline; run time within the spread. Best number: per-chunk call 18 to 27% faster than per point (core). [DECISIONS ML1](../../DECISIONS.md#the-model-library-production-models-precompiled), [DECISIONS ML5](../../DECISIONS.md#the-model-library-production-models-precompiled). Code: `src/vera/`.
+- **Evidence.** Same bits as inline; run time within the spread. Best number: per-chunk call 18 to 27% faster than per point (core). [DECISIONS ML1](../../DECISIONS.md#the-model-library-production-models-precompiled), [DECISIONS ML5](../../DECISIONS.md#the-model-library-production-models-precompiled). Code: `src/device/vera/`.
 
 ### D-ML4 Production models on a card: OPEN (not testable here)
 
@@ -95,7 +95,7 @@
 - **What it is.** The row reads "about 1" because one lane's replay is serial.
 - **Reasoning.** The row "gain of every core on one lane's replay" reads 1 because one replay is serial. See D-K6b.
 - **What would improve or reopen it.** See D-K6b.
-- **Evidence.** See D-K6b. Best number: 1 (core). [DECISIONS G4](../../DECISIONS.md#gpu-the-bitwise-oracle-on-cards-the-calibration-tool-measured-machine-files-plan-phase-6). Code: `src/calibrate/host.zig`.
+- **Evidence.** See D-K6b. Best number: 1 (core). [DECISIONS G4](../../DECISIONS.md#gpu-the-bitwise-oracle-on-cards-the-calibration-tool-measured-machine-files-plan-phase-6). Code: `src/session/calibrate/host.zig`.
 
 ### D-D3 Declared pattern must be exact: TAKEN
 
@@ -103,7 +103,7 @@
 - **Reasoning.** A declared dependency must be exactly what the code computes, so no structural zero is stamped and a model change cannot hide a new dependency.
 - **Lesson.** Exact against the code is not minimal for the circuit. BSIM4 staged 142 outputs, most of them zero, constant or collapsed for a given card; the prototype kernel needs 24 columns. The check answered the wrong question for the largest cost in the simulator.
 - **What would improve or reopen it.** PLAN step 2: the pattern from the kernel's columns.
-- **Evidence.** An over-wide pattern stamps zeros every iteration. Best number: BSIM4 still staged 142 outputs where a kernel needs 24 (PLAN 1A). [DECISIONS D3](../../DECISIONS.md#devices). Code: `src/device/contract.zig`; PLAN 2.
+- **Evidence.** An over-wide pattern stamps zeros every iteration. Best number: BSIM4 still staged 142 outputs where a kernel needs 24 (PLAN 1A). [DECISIONS D3](../../DECISIONS.md#devices). Code: `src/device/model/contract.zig`; PLAN 2.
 
 ### ES06-4 `sqrt` in place of `pow` when the grading is one half: TAKEN
 

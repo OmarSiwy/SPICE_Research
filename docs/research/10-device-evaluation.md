@@ -115,9 +115,9 @@ Ordered by what I would test first.
 
 | Part | Module | State |
 |---|---|---|
-| Contract, families, five hand-written models | `src/device/contract.zig`, `family.zig`, `models/` | built |
-| VerA mapping | `src/vera/`, `src/device/vera_map.zig` | built |
-| Straight-line kernels, DC body, seed, DC pattern | branch `vera`: `src/vera/kernel.zig`, `build/shapes.zig`; `../vera-fork` | building, PLAN 1A |
+| Contract, families, five hand-written models | `src/device/model/contract.zig`, `family.zig`, `models/` | built |
+| VerA mapping | `src/device/vera/`, `src/device/model/vera_map.zig` | built |
+| Straight-line kernels, DC body, seed, DC pattern | branch `vera`: `src/device/vera/kernel.zig`, `build/shapes.zig`; `../vera-fork` | building, PLAN 1A |
 | Root staging | branch `vera`: `src/device/assembly/staged.zig` | building, PLAN step 2 |
 | Replay | none; `src/solver/nonlinear/bypass.zig` holds the bit-equal bypass | PLAN 1C |
 | No evaluation at acceptance | `src/device/assembly/root.zig` `acceptStep` still evaluates | PLAN step 2 |

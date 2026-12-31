@@ -1,4 +1,4 @@
-//! Whether a run made of the values noted (`src/frontend/reached.zig`) is the circuit that its deck read whole gives: decks of
+//! Whether a run made of the values noted (`src/text/netlist/reached.zig`) is the circuit that its deck read whole gives: decks of
 //! a Monte Carlo in; a line a deck, out: how many runs were made of the list and how many had to be read whole, how many of the
 //! first have the same bits in every number of the circuit, the largest share by which a number differs, and what a run costs both ways.
 //!

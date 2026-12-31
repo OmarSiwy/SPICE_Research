@@ -138,7 +138,7 @@ def rates(S, w):
 
 
 class Balance:
-    """Harmonic balance as src/periodic/balance.zig: collocation, GMRES, the period's mean as preconditioner."""
+    """Harmonic balance as src/analysis/periodic/balance.zig: collocation, GMRES, the period's mean as preconditioner."""
     def __init__(self, c, x, period, pinned=None, slow=None, border=False):
         self.c, self.x, self.w, self.pinned, self.slow, self.border = c, x.copy(), 2 * np.pi / period, pinned, slow, border
         self.newton, self.krylov = 0, 0

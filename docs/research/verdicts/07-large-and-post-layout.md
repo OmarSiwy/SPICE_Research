@@ -116,7 +116,7 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Accuracy.** 160 pairs at moved tolerances on `digital_pll@30`: held less exact +0.016% of ngspice's rms error (standard error 0.030), where 0.5 was allowed.
 - **Lesson.** A price is part of the code it prices: whoever speeds a sweep up must read the prices again. And one price for two questions (is it worth starting, is it worth going on) is wrong for one of them.
 - **What would improve or reopen it.** An unknown of an exact factor at a price of its own (23 ns fits better), which would close the 4.0%.
-- **Best number.** 1.87x (measured in core, `u_wired_mesh`). **Where:** `src/plan/holding.zig`; [BENCH 38](../../BENCH.md), [zen2-in-run.txt](../../../research/held/logs/zen2-in-run.txt).
+- **Best number.** 1.87x (measured in core, `u_wired_mesh`). **Where:** `src/session/plan/holding.zig`; [BENCH 38](../../BENCH.md), [zen2-in-run.txt](../../../research/held/logs/zen2-in-run.txt).
 
 ### Y5b Fixed passes with a device-free factor (splitting, IMEX): DISCARDED
 

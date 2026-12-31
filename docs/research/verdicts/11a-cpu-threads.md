@@ -14,7 +14,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Lesson.** An emulator must reproduce today's measurement before its predictions count. It did not, and the rule was honoured.
 - **What would improve or reopen it.** Rerun K2 in one container with the real kernel's cost and with fewer meetings (r5-S6). Kill: 1 and N workers differ in a byte, or under 3x on 1,000 awake devices at 16.
 - **Evidence.** [r5 runtime, 4. How](../sources/r5/runtime/REPORT.md#4-how-to-build-the-survivors), [r5 real-core batch, Kill lines](../sources/r5/modal-batch/REPORT.md#kill-lines), [r5 real-core batch, The BSIM4 kernel](../sources/r5/modal-batch/REPORT.md#the-bsim4-kernel-us-an-iterate-epyc-median), [r5 check, 9. What](../sources/r5/check/REPORT.md#9-what-the-plan-should-not-rely-on); example [`phased_spmd.c`](../examples/phased_spmd.c).
-- **Best number.** 4.7 to 6.2x at 16 cores (prototype, check failed). **Where:** PLAN 1B; `src/exec/pool.zig` still forks.
+- **Best number.** 4.7 to 6.2x at 16 cores (prototype, check failed). **Where:** PLAN 1B; `src/base/exec/pool.zig` still forks.
 
 **2026-12-22, campaign (machine).** Take. Needs 16 cores: modal-wanted.tsv. [report](../../../research/campaign/machine/REPORT.md)
 
@@ -43,7 +43,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What it assumed.** Two eras' constants multiply: outputs a chunk, and a sleeping pool.
 - **Lesson.** A constant derived from the slow kernel and the slow pool survived both. `FIDELITY` W1 and the loop audit F6 both asked for microseconds.
 - **What would improve or reopen it.** Fix with 1B. Test: chunk count for 1,000 BSIM4 at least the worker count.
-- **Evidence.** [r5 runtime, 2. Candidates](../sources/r5/runtime/REPORT.md#2-candidates), [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F6), [multicore, 3. The core](../../../research/multicore/REPORT.md#3-the-core-as-built-from-the-archive-r2); code: `src/kernel/library.zig` `elementsPerChunk`.
+- **Evidence.** [r5 runtime, 2. Candidates](../sources/r5/runtime/REPORT.md#2-candidates), [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F6), [multicore, 3. The core](../../../research/multicore/REPORT.md#3-the-core-as-built-from-the-archive-r2); code: `src/device/kernel/library.zig` `elementsPerChunk`.
 - **Best number.** ceiling 1x, 2x and 9x by the 57-element chunk (count). **Where:** PLAN 1B; not changed on branch `vera`.
 
 **2026-12-22, campaign (machine).** Take. A library chunk is 424 transistors, so 1,000 still give at most 3 chunks. [report](../../../research/campaign/machine/REPORT.md)
@@ -96,7 +96,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Lesson.** More workers made it slower, and the cause sat in 20 lines of the pool.
 - **What would improve or reopen it.** None after 1B.
 - **Evidence.** [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F7), [multicore, 6. The pool](../../../research/multicore/REPORT.md#6-the-pool).
-- **Best number.** 21.5 to 10.9 µs a run (measured). **Where:** PLAN 1B; `src/exec/pool.zig` unchanged.
+- **Best number.** 21.5 to 10.9 µs a run (measured). **Where:** PLAN 1B; `src/base/exec/pool.zig` unchanged.
 
 **2026-12-22, campaign (machine).** Take. Only until 1B replaces the pool. If 1B is not in the trial, it is 20 lines and pays 10 us a run. [report](../../../research/campaign/machine/REPORT.md)
 
@@ -256,7 +256,7 @@ The record from before, when only guests were at hand:
 - **What it assumed.** Nothing the new prices touch.
 - **What would improve or reopen it.** Nothing known.
 - **Evidence.** [ESpice 01, Facts](../sources/espice/01-hot-path.md#facts-a-change-must-respect), [r1, A13.](../sources/lead/RESEARCH-challengers.md#a13-pull-style-assembly-from-a-contribution-map), [device interface, 4. The evaluation](../../DEVICE_INTERFACE.md#4-the-evaluation-kernel).
-- **Best number.** none. **Where:** `src/kernel/pull.zig`.
+- **Best number.** none. **Where:** `src/device/kernel/pull.zig`.
 
 ### es-cap8 Stop at eight threads: TAKEN (for a transient nobody counted for)
 

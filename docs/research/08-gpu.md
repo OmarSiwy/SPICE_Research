@@ -17,7 +17,7 @@ State: 2026-12-25. Reasoning per idea: [runtime and evaluation](verdicts/08a-gpu
 | Piece | State | Basis |
 |---|---|---|
 | 31 CUDA entries: the hand-written models, limiting, gather, reduce, dense and sparse factor and solve, `y = A x`, the Newton update | out of the core ([CORE-CUT](verdicts/08c-gpu-placement.md#core-cut-the-first-card-path-out-of-the-core-taken)); their bits equalled the host's scalar run on an L4, two A100 models and an H100, release build | measured in core, [core gpu](../../research/gpu/REPORT.md#2-the-bitwise-oracle-on-cards) |
-| Typed launches, columns, card description | in another form: `src/exec/queue.zig`, `group.zig` | [core gpu](../../research/gpu/REPORT.md#7-what-remains) |
+| Typed launches, columns, card description | in another form: `src/base/exec/queue.zig`, `group.zig` | [core gpu](../../research/gpu/REPORT.md#7-what-remains) |
 | Calibration of a card and three card files | out | measured in core, [core gpu](../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s) |
 | Planner gates and prices | out; placed all 25 bench cases on the host | measured in core, [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
 | **A device stage that runs a batch on a card** | a transient's window of steps (TW12); lanes of a sweep **missing** (ES-JG) | [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
@@ -120,12 +120,12 @@ These verdicts move when the batch grows or evaluation gets cheap: [ES-G5](verdi
 
 | Module | Holds | State |
 |---|---|---|
-| `src/exec/` | backends, launches, columns, driver description | built |
-| `src/kernel/root.zig` `exported` | the list of card entries | built, hand-written models only |
+| `src/base/exec/` | backends, launches, columns, driver description | built |
+| `src/device/kernel/root.zig` `exported` | the list of card entries | built, hand-written models only |
 | `src/solver/linear/sparse_lu/replay.zig` | `lu_replay`, `lu_replay_solve`, one thread per lane | built; wrong shape for thick matrices |
-| `src/calibrate/card*` | measured rows | built |
-| `src/plan/place.zig`, `cost.zig` | gates and prices | built |
-| `src/run/root.zig` `unbuilt` | the refusal | to be removed by request 45 |
+| `src/session/calibrate/card*` | measured rows | built |
+| `src/session/plan/place.zig`, `cost.zig` | gates and prices | built |
+| `src/session/run/root.zig` `unbuilt` | the refusal | to be removed by request 45 |
 | `tests/gpu_oracle.zig` | bits, and a test per entry | built |
 
 Examples: [break-even and window arithmetic](examples/card_batch_break_even.py), [level-scheduled lane factor](examples/card_lane_factor.c), [inverted blocks](examples/card_solve_inverted_blocks.py), [window starts](examples/card_window_starts.py), [one body as host lanes and PTX](examples/card_entry.zig).

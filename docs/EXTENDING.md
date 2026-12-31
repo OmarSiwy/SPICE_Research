@@ -8,17 +8,17 @@ Where a new thing goes, what it must define, and what must not change. One page;
 - **Solver**: how those equations are solved: linear, nonlinear, time integration, steady state. Swappable only within one purpose.
 - **Analysis**: what the user asks for (op, dc, tran, ac, noise, pss).
 - **Lane**: one independent point of a batch: a sweep value, a frequency, a sample, and, with the window, a time step.
-- **Window**: the time loop of a card, some 12 steps iterated together (`src/window/`). A processor has the loop of `src/analysis/tran.zig`; the pin `window` runs a window there too, only to hold a card's answers against it (DECISIONS OW1).
+- **Window**: the time loop of a card, some 12 steps iterated together (`src/analysis/window/`). A processor has the loop of `src/analysis/tran.zig`; the pin `window` runs a window there too, only to hold a card's answers against it (DECISIONS OW1).
 
 ## Where to add what
 
 | To add | Do | Existing code edited | Checked by |
 |---|---|---|---|
 | An analysis | one file, `src/analysis/<name>.zig` | none | the build |
-| A technique | there is one, `src/technique/charge_flux_mna.zig`, which everybody names; a second is a change of code | every reader of its `System` | the tests of the analyses |
+| A technique | there is one, `src/device/technique/charge_flux_mna.zig`, which everybody names; a second is a change of code | every reader of its `System` | the tests of the analyses |
 | A bench case | one file, `bench/<name>.zig` | none | the build |
-| A device written by hand | one file in `src/device/models/` and one entry of `hand_written` in `src/device/models.zig` | that list | `device.validate` |
-| A production model | one `.va` file in `models/`; a line of `upstream` in `build/models.zig` where its module is not named as its file; `-Dmodels=` with its name, or `all` | none in the core; for a deck to reach it, a row in the tables of `src/frontend/models.zig`; to run at full speed, its line in `build/properties.zig` (below) | the model library's checks |
+| A device written by hand | one file in `src/device/model/models/` and one entry of `hand_written` in `src/device/model/models.zig` | that list | `device.validate` |
+| A production model | one `.va` file in `models/`; a line of `upstream` in `build/models.zig` where its module is not named as its file; `-Dmodels=` with its name, or `all` | none in the core; for a deck to reach it, a row in the tables of `src/text/netlist/models.zig`; to run at full speed, its line in `build/properties.zig` (below) | the model library's checks |
 | A transistor kernel for a card | `.on_card = true` on its shape in `build/shapes.zig`: a straight-line kernel without state or inner nodes | none | `tests/card_oracle.zig` |
 | A linear solver | a member of the closed union in `src/solver/linear/direct.zig` | its switches; the compiler lists them | the shared residual tests |
 | An integrator | there is one, `src/solver/integrate/coefficients.zig`; a second needs a case it wins at equal error (DECISIONS SC15) | the clock's grid | observed order on RC and RLC |
@@ -38,7 +38,7 @@ Where a new thing goes, what it must define, and what must not change. One page;
 | `depends(params)` | the queries that must run first |
 | `run(gpa, context, lanes, table, outcome)` | solves one batch and writes each lane's row |
 
-The exact signatures are in `src/registry/analysis.zig`; a file that misses one does not compile, and the message names it.
+The exact signatures are in `src/analysis/registry/analysis.zig`; a file that misses one does not compile, and the message names it.
 
 ### A device
 
@@ -53,7 +53,7 @@ The core names no model (`tools/check_style.py` refuses one in a string). It ask
 | `replays` | every transistor is evaluated at every iteration | the error of whole transients against a careful run, on many kinds of circuit (DECISIONS RB5, RB11) |
 | `spares_ground` | what a replayed one adds at ground has a budget | the same, with chains in wires (RB12) |
 | `gate` | each card is asked for its pattern at DC, 20 us | `tests/model_kernels.zig`, "a MOS transistor has a gate" |
-| `copies` | equal parts of a circuit that hold it do not fold by its multiplier | the test in `src/run/folded.zig`, and that no equation or mismatch of the model reads `$mfactor` for itself |
+| `copies` | equal parts of a circuit that hold it do not fold by its multiplier | the test in `src/session/run/folded.zig`, and that no equation or mismatch of the model reads `$mfactor` for itself |
 | `remembers`, `remembers_by` | a model with a state is refused by the analyses that walk no path | a periodic analysis against a settled transient (M20) |
 | `bounded_by` | each of its nodes bounds the step, as ngspice does through OSDI | ngspice's own `*trunc.c`, if it holds the model itself (SC1) |
 
@@ -61,21 +61,21 @@ The core names no model (`tools/check_style.py` refuses one in a string). It ask
 
 | Rule | Why | Guard |
 |---|---|---|
-| The device interface, except by the owner's decision | VerA and every model depend on it; mismatches go through the mapping in `src/device/vera_map.zig` | `device.validate`, compile-fail tests |
-| The bytes `src/output/` writes and the digits `.meas` prints | ESpice's, C's and ngspice's (docs/OUTPUT.md) | the layer's own tests, `tests/output_round_trip.zig`, the corpus |
+| The device interface, except by the owner's decision | VerA and every model depend on it; mismatches go through the mapping in `src/device/model/vera_map.zig` | `device.validate`, compile-fail tests |
+| The bytes `src/text/output/` writes and the digits `.meas` prints | ESpice's, C's and ngspice's (docs/OUTPUT.md) | the layer's own tests, `tests/output_round_trip.zig`, the corpus |
 | One worker and N workers give the same bytes; every SIMD width gives width 1's bytes; a lane equals its run alone | results must not depend on the machine | the determinism suites |
 | The planner's choice of method never depends on the machine | a price may cost time, never change an answer | `tests/placement/purity.zig` |
 | Lane values are reached through `laneIndex` | one definition of the layout | the lane suite |
-| Only `src/exec/` names Gompute | upgrades stay in one folder | the build's import table |
+| Only `src/base/exec/` names Gompute | upgrades stay in one folder | the build's import table |
 | No allocation in a hot loop; no per-element dispatch | speed, on a card too | `zig build hotpath` |
-| No joint solve for the state and an event's time (O-TI) | the owner's decision | a test in `src/events/locate.zig` |
+| No joint solve for the state and an event's time (O-TI) | the owner's decision | a test in `src/base/events/locate.zig` |
 | Every accepted step passes ngspice's acceptance and truncation tests | comparability | the ngspice fixtures and `research/vs-ngspice/compare.py` |
 
 Everything else may change if research shows a better architecture. A change to a rule above is the owner's decision, recorded in [DECISIONS.md](DECISIONS.md).
 
 ## A front end
 
-The core reads no netlist and never will: a front end of any dialect reads its own, builds a `Circuit` through the public builder, and asks the library. One comes with it, `src/frontend/`, for ngspice's language ([the guide](frontend/README.md)); it stands on the same calls as yours would, and nothing in the core knows it. This is a whole one, compiled and run by `tests/advise.zig`:
+The core reads no netlist and never will: a front end of any dialect reads its own, builds a `Circuit` through the public builder, and asks the library. One comes with it, `src/text/`, for ngspice's language ([the guide](frontend/README.md)); it stands on the same calls as yours would, and nothing in the core knows it. This is a whole one, compiled and run by `tests/advise.zig`:
 
 ```zig
 // Its own circuit, from its own netlist.

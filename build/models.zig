@@ -6,7 +6,7 @@
 //! model an object of the values it names of itself (`abi.Inside`), apart, for
 //! compiled with a model's entries it cost them a fifth of their time.
 //! An object is made again when its `.va` file, an include of it, VerA's
-//! commit, the library's sources (`src/vera/`) or the target changes. No
+//! commit, the library's sources (`src/device/vera/`) or the target changes. No
 //! source of the core, no optimize mode and no worktree is an input, so
 //! builds that share a cache share the models.
 //! VerA itself is a Debug build for the baseline processor: 6 s to compile
@@ -171,9 +171,9 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Producti
     };
 
     const contract = b.createModule(.{ .root_source_file = vera.path("lib/contract.zig"), .target = target, .optimize = .fast });
-    const abi = b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = .fast });
+    const abi = b.createModule(.{ .root_source_file = b.path("src/device/vera/abi.zig"), .target = target, .optimize = .fast });
     const entries = b.createModule(.{
-        .root_source_file = b.path("src/vera/root.zig"),
+        .root_source_file = b.path("src/device/vera/root.zig"),
         .target = target,
         .optimize = .fast,
         .imports = &.{ .{ .name = "contract", .module = contract }, .{ .name = "vera_abi", .module = abi } },

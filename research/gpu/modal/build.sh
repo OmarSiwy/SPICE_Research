@@ -23,7 +23,7 @@ for patch in "$@"; do
 done
 # The globbed registries' directories, which this archive leaves out: their
 # modules are not compiled by the steps below, but the build lists them.
-mkdir -p src/analysis src/technique bench tests/registry/techniques tests/registry/analyses \
+mkdir -p src/analysis src/device/technique bench tests/registry/techniques tests/registry/analyses \
     tests/registry/technique_missing tests/registry/analysis_wrong tests/registry/analysis_signature \
     tests/registry/analysis_unlinked tests/registry/case_missing tests/registry/case_signature
 export ZIG_GLOBAL_CACHE_DIR=/tmp/zg ZIG_LOCAL_CACHE_DIR=/tmp/zc

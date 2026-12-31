@@ -1,19 +1,19 @@
 # The output layer and the result boundary
 
-`src/output/` writes plots to files and prints `.meas` listings. It began as a copy of ESpice's (`main` at 9578555, docs/PROVENANCE.md); since 26 December 2026 it holds what a deck can reach and nothing else (docs/DECISIONS.md O10). What is left keeps ESpice's bytes and, for `.meas`, ngspice's and C's digits: a change of a digit is a fault.
+`src/text/output/` writes plots to files and prints `.meas` listings. It began as a copy of ESpice's (`main` at 9578555, docs/PROVENANCE.md); since 26 December 2026 it holds what a deck can reach and nothing else (docs/DECISIONS.md O10). What is left keeps ESpice's bytes and, for `.meas`, ngspice's and C's digits: a change of a digit is a fault.
 
 It reads an analysis only through plain data in `core`. That data is the result boundary: fill it and every writer below works on your analysis.
 
 ## What an analysis fills
 
-One type, `core.Result` (`src/core/result.zig`): `plotname`, `varnames`, `is_complex`, `npoints`, `data`.
+One type, `core.Result` (`src/base/core/result.zig`): `plotname`, `varnames`, `is_complex`, `npoints`, `data`.
 
 - `data` is point-major: `npoints * varnames.len` samples, and a complex variable takes two adjacent f64s (real, imaginary). A length that disagrees with the shape is refused (`error.DataLengthMismatch`) before a byte is written.
 - Column 0 is the scale: `time`, `frequency`, or the swept name. PSF writes it as the sweep, and every `.meas` pass reads it as x.
 - Names carry meaning. The raw writers type a variable from its name (`time`, `frequency`, `i(...)` or `...#branch` is a current, anything else a voltage), `.meas` cards find vectors by label (`v(out)`, `i(v1)`), and Touchstone and CITI need `frequency` followed by `S(m,n)` columns.
 - Every slice is borrowed. The analysis (or whoever owns its arena) keeps the result alive until `write` or `Session.publish` returns.
 
-A `.meas` card is a `core.Measure` (`src/core/measure_card.zig`, with `MeasureAnalysis`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`): it measures a `.tran`, an `.ac` or a `.dc`. The netlist reader makes them (`src/frontend/measure.zig`).
+A `.meas` card is a `core.Measure` (`src/base/core/measure_card.zig`, with `MeasureAnalysis`, `MeasureClause`, `MeasureFunc`, `MeasureOp`, `MeasureRef`): it measures a `.tran`, an `.ac` or a `.dc`. The netlist reader makes them (`src/text/control/measure.zig`).
 
 ## Writers
 
@@ -31,7 +31,7 @@ Every writer is `encode(w: *std.Io.Writer, plot)` behind one entry, `output.writ
 | `.sst2` | `sst2`, `hspice` | HSPICE SST2-style records | one | at most 64 variables |
 | `.fsdb` | `fsdb` | a minimal FSDB-style container, not Synopsys FSDB | one | u32 counts, u16 string lengths |
 
-Touchstone and CITI hold port parameters alone: `circuit-spice` gives them the whole matrix of every `.sp`, whatever the deck saves (`frontend/ports.zig`, `Network`), and ends with `NotSParameterData` where a deck has no `.sp`.
+Touchstone and CITI hold port parameters alone: `circuit-spice` gives them the whole matrix of every `.sp`, whatever the deck saves (`text/netlist/ports.zig`, `Network`), and ends with `NotSParameterData` where a deck has no `.sp`.
 
 Plots: `output.Session` delivers several plots to one selection in publish order. Formats that hold many plots go into one replacement file renamed once at `finish`, its last call; the others write plot 0 to `path` and plot `n` to `path.<n + 1>`.
 
@@ -55,7 +55,7 @@ try session.finish(io);
 
 ## Build wiring
 
-Three modules, each an entry of `build/modules.zon`: `core`, `measure` (root `src/output/measure/root.zig`, imports `core`) and `output` (root `src/output/root.zig`, imports `core` and `measure`). `run` and `frontend` import `output`.
+Three modules, each an entry of `build/modules.zon`: `core`, `measure` (root `src/text/output/measure/root.zig`, imports `core`) and `output` (root `src/text/output/root.zig`, imports `core` and `measure`). `run` and `frontend` import `output`.
 
 `measure` links libc because one of its tests checks number formatting against C's `snprintf`. The library code calls no libc function.
 

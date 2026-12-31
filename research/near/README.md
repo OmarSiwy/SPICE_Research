@@ -16,7 +16,7 @@ After layout no two cells are equal: a wire's drop, a percent of width, a load o
 | `merged.py` | whether a layout folds again once its small wires are merged, and what that costs in volts |
 | `samples.py`, `order.py` | Monte Carlo samples as first-order deviations from the nominal run; whether that first order is one, or noise of the time grid |
 
-**Built the same day:** the start is `src/operating_point/unwired.zig`, and what made the point hang on the order of the elements was a fault of the settling by itself (DECISIONS C21).
+**Built the same day:** the start is `src/analysis/operating_point/unwired.zig`, and what made the point hang on the order of the elements was a fault of the settling by itself (DECISIONS C21).
 
 ## The lines, committed before the runs they judge
 

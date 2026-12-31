@@ -1,6 +1,6 @@
 # What this core asks of a Verilog-A compiler
 
-The core compiles nothing for a model. It links a library that exports, for each model and for each kernel of it, the C symbols of `src/vera/abi.zig`; `docs/model_abi.h` is the same in C. A compiler that writes those symbols itself replaces VerA and the 1,560 lines of `src/vera/` beside `abi.zig` that map VerA's output onto them. Nothing else of the core changes.
+The core compiles nothing for a model. It links a library that exports, for each model and for each kernel of it, the C symbols of `src/device/vera/abi.zig`; `docs/model_abi.h` is the same in C. A compiler that writes those symbols itself replaces VerA and the 1,560 lines of `src/device/vera/` beside `abi.zig` that map VerA's output onto them. Nothing else of the core changes.
 
 ## 1. What is delivered
 

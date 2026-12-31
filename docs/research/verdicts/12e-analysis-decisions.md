@@ -15,7 +15,7 @@
 - **What it is.** Frequencies are lanes that replay on trial.
 - **Reasoning.** At low frequency `G + jwC` is close to G, so G's own pivots serve every frequency and all replay together: 73.5 to 12.0 ms for 101 frequencies.
 - **What would improve or reopen it.** D-K23c for frequencies that still deviate.
-- **Evidence.** 73.5 to 12.0 ms on 101 frequencies (core). Best number: 6.1x (core). [DECISIONS SS3](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: `src/small_signal/order.zig`.
+- **Evidence.** 73.5 to 12.0 ms on 101 frequencies (core). Best number: 6.1x (core). [DECISIONS SS3](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: `src/analysis/small_signal/order.zig`.
 
 ### D-K23c Deviation test inside the replay kernel: OPEN: re-judge
 
@@ -86,7 +86,7 @@
 - **Reasoning.** Shooting asks "which start returns to itself after a period". With error-controlled steps the grid changes with the start, so the map jumps and Newton fails. A fixed uniform grid was chosen.
 - **What it assumed.** That the only alternative to a uniform grid is an adaptive one.
 - **What would improve or reopen it.** Take the grid of one ordinary transient period and freeze it. Steps gather at the edges, and the map stays smooth. Test on the ring oscillator case: kill under 2x fewer steps at equal waveform error.
-- **Evidence.** An error-controlled grid makes the period map discontinuous. Best number: no number. [DECISIONS P2](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/periodic/flow.zig`.
+- **Evidence.** An error-controlled grid makes the period map discontinuous. Best number: no number. [DECISIONS P2](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/analysis/periodic/flow.zig`.
 
 ### D-P3s Matrix-free shooting: TAKEN
 
@@ -107,7 +107,7 @@
 - **What it is.** Include the frequency column and phase row.
 - **Reasoning.** For an oscillator the frequency is one more unknown. Its row and column are left out of the preconditioner. No reason recorded.
 - **What would improve or reopen it.** Count GMRES steps with and without a bordered preconditioner (one more solve, stored). Kill under 1.3x.
-- **Evidence.** "the border is not preconditioned". Best number: no number. [DECISIONS P4](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/periodic/balance.zig`.
+- **Evidence.** "the border is not preconditioned". Best number: no number. [DECISIONS P4](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/analysis/periodic/balance.zig`.
 
 ### D-P6c Complex GMRES for periodic small signal: TAKEN
 
@@ -138,7 +138,7 @@
 - **Reasoning.** Digital blocks run on state and thresholds. Three things need an interface change and are requests 40 and 41: a time in `accept`, so a block can schedule a delayed edge and a clock can exist; and device-declared crossings.
 - **What it assumed.** Hand-named crossings in the analysis parameters, enough for a counter.
 - **What would improve or reopen it.** PLAN rule: the interface gains `seed` and the DC pattern, nothing else. So this waits for the owner.
-- **Evidence.** Requests 40 and 41 open; crossings are listed by hand in `Params.crossings`. Best number: no number. [DECISIONS P9](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/device/models/toggle.zig`.
+- **Evidence.** Requests 40 and 41 open; crossings are listed by hand in `Params.crossings`. Best number: no number. [DECISIONS P9](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/device/model/models/toggle.zig`.
 
 ### D-P9p Digital state in a periodic steady state: OPEN
 
@@ -147,7 +147,7 @@
 - **What it is.** Carry bits across the period.
 - **Reasoning.** A divider's bits must return after a period, not be restored. `pss` refuses such circuits.
 - **What would improve or reopen it.** Two periods of a divide-by-two is a period; let the user give the ratio and check the bits at the end.
-- **Evidence.** Known gap `periodic_digital_state`; `pss` refuses. Best number: no number. [DECISIONS P9](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/periodic/flow.zig`.
+- **Evidence.** Known gap `periodic_digital_state`; `pss` refuses. Best number: no number. [DECISIONS P9](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/analysis/periodic/flow.zig`.
 
 **2026-12-22, campaign (machine).** Not now. Refused loudly today. [report](../../../research/campaign/machine/REPORT.md)
 
@@ -168,7 +168,7 @@
 - **What it assumed.** The BSIM4 gain is mostly the good start (every lane begins at the nominal answer: 2 iterations against 61), not the shared factor. The wave start has since made a cold lane cheap, so the 19.7x must be measured again.
 - **Lesson.** It was refused as a default for lack of one bit ("these lanes are samples, not a sweep") that no table carries. That is a one-field change. It also accepts on the plain step test, which round 1 measured up to 65 times further from the root.
 - **What would improve or reopen it.** Both measured ensembles moved the supply, never the devices (B11), so the claim about mismatch is untested. Add the bit, the rate-aware test (R1-A4r), stop at `itl4` and not `itl1`, and run 256 lanes of device mismatch on a mesh circuit. Kill if over 10% of lanes leave.
-- **Evidence.** A sweep's far points leave after `itl1`. Best number: 3.4x wall on `ensemble_op`, 19.7x on 64 BSIM4 lanes against the ladder (core). [DECISIONS RM8](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/operating_point/root.zig`; PLAN 5 B4.
+- **Evidence.** A sweep's far points leave after `itl1`. Best number: 3.4x wall on `ensemble_op`, 19.7x on 64 BSIM4 lanes against the ladder (core). [DECISIONS RM8](../../DECISIONS.md#the-remaining-items-plan-phase-7). Code: `src/analysis/operating_point/root.zig`; PLAN 5 B4.
 
 ### D-BA1 One TR-BDF2 step opens a shooting period: TAKEN
 
@@ -176,14 +176,14 @@
 - **Reasoning.** The trapezoid turns a very fast mode's sign each step and never damps it, so after an even number of steps the start error returns unchanged and the shooting system is singular. One TR-BDF2 step at the start of the period forgets it, at the trapezoid's accuracy and one more solve a period. Backward Euler for the first step cost six times the error.
 - **Lesson.** Odd step counts worked, so the fault showed only when someone asked for an even one. Sweep parity and size in tests of periodic code.
 - **What would improve or reopen it.** None.
-- **Evidence.** Condition of M - I falls from infinite to 1.0. Best number: error 1.60e-4 at 100 steps against 1.57e-4 for the trapezoid at 101 (core). [DECISIONS BA1](../../DECISIONS.md#round-5-step-0-a-clean-base). Code: `src/periodic/flow.zig`.
+- **Evidence.** Condition of M - I falls from infinite to 1.0. Best number: error 1.60e-4 at 100 steps against 1.57e-4 for the trapezoid at 101 (core). [DECISIONS BA1](../../DECISIONS.md#round-5-step-0-a-clean-base). Code: `src/analysis/periodic/flow.zig`.
 
 ### D-PA6 AC frequencies in segments of 64, width from the factor: TAKEN
 
 - **What it is.** Fill, factor and solve one segment in cache on one worker.
 - **Reasoning.** Frequencies are independent, so they go in blocks of 64 to the workers; fill, factor and solve of one block stay in one cache. An AC run evaluates once, so the lane width must come from the factor and not the model.
 - **What would improve or reopen it.** PLAN step 4: the same driver for noise, S-parameters and sensitivity. They still run the old way.
-- **Evidence.** Commit e39b476; decision never written. Best number: `ac_cs_1001` 3.1x ngspice (PLAN table). [PLAN, What it should reach](../sources/lead/PLAN.md#what-it-should-reach). Code: `src/analysis/ac.zig`, `src/plan/cost.zig`.
+- **Evidence.** Commit e39b476; decision never written. Best number: `ac_cs_1001` 3.1x ngspice (PLAN table). [PLAN, What it should reach](../sources/lead/PLAN.md#what-it-should-reach). Code: `src/analysis/ac.zig`, `src/session/plan/cost.zig`.
 
 ### D-B11 An ensemble with device mismatch: TAKEN
 
@@ -261,4 +261,4 @@
 - **Reasoning.** The language says so (LRM 4.6.4.6), and PSP's induced gate noise is written that way. Three ways were weighed: the core sums (taken: 192 lines in `src` with all four faults, nothing where no noise is asked); one line in seven model files that takes the current from the noise node's voltage (every evaluation of a PSP transistor would pay for it); as powers (7 to 16% high above ft/10).
 - **What it assumed.** That a source is the same or another, never partly the same. A model that wants part writes two generators, as BSIM-BULK and BSIM-CMG do.
 - **What would improve or reopen it.** A model that gives a correlation matrix; none does.
-- **Evidence.** openvaf-r's library of our text in ngspice 45: within 0.001% on seven transistors from 1 kHz to ft. [DECISIONS NO5](../../DECISIONS.md). Code: `src/small_signal/noise_sources.zig`.
+- **Evidence.** openvaf-r's library of our text in ngspice 45: within 0.001% on seven transistors from 1 kHz to ft. [DECISIONS NO5](../../DECISIONS.md). Code: `src/analysis/small_signal/noise_sources.zig`.

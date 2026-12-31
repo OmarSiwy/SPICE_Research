@@ -31,7 +31,7 @@ Clause 3 missed: it is out. Another: one correction, judged on circuits nobody h
 | the same, a step at most half the point's volts, as long as it takes | 4,350 | 1,400 | 0, 0 | 1.057, 1.082; 1.36 |
 | **the same within a twentieth of the climb's iterations, ten at the least** | 4,350 | 980 | 0, 0 | 1.057, 1.036; 1.10 |
 
-*The first two change the way to the point, so they put cells that nobody names on other sides; out.* The last is built (`src/operating_point/heeded.zig`). Nodesets that agree with the circuit take 3 to 11 iterations, also inside logic; those against it take 20 to 100, and the twentieth is what they may cost.
+*The first two change the way to the point, so they put cells that nobody names on other sides; out.* The last is built (`src/analysis/operating_point/heeded.zig`). Nodesets that agree with the circuit take 3 to 11 iterations, also inside logic; those against it take 20 to 100, and the twentieth is what they may cost.
 *Known beforehand to be missed:* the second half of clause 3 where decks ask cells against their drive (470 cells that would hold one by one are not turned), and of clause 6 the 1.05 on climbs under 200 iterations (1.10 at most).
 
 **The line for the unseen run,** `unseen.py` seeds 16 to 18, and `cells=named` seeds 31 to 33, each with its nodesets and without:

@@ -1,4 +1,4 @@
-/* The C face of src/vera/abi.zig, version 13: what a model library exports and the core links. abi.zig is the source; docs/MODEL_COMPILER.md says what every
+/* The C face of src/device/vera/abi.zig, version 13: what a model library exports and the core links. abi.zig is the source; docs/MODEL_COMPILER.md says what every
  * entry promises. The numbers at its end are those of abi.zig on a 64-bit machine. */
 #ifndef MODEL_ABI_H
 #define MODEL_ABI_H

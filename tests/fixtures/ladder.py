@@ -6,7 +6,7 @@ Usage:
     python3 -I tests/fixtures/ladder.py <ngspice> > tests/fixtures/ladder.zon
 
 The circuits are the bench's resistor-load nMOS cells (the element values
-of src/bench/circuits/cells.zig, typed below once): a 20 kohm load from a
+of bench/circuits/cells.zig, typed below once): a 20 kohm load from a
 1.8 V supply, a square-law transistor with k = 1e-3 A/V^2, vth = 0.5 V and
 lambda = 0.05 /V (the hand-written SQL model), and a capacitor that carries
 nothing at DC.
