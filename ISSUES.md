@@ -37,8 +37,8 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 ## Ours: open questions
 
-- **A transient behind an ideal transmission line takes too few steps, by the look of the record:** `logic_1k_line` (coverage deck) is 0.53% rms off for ngspice's 0.09%, in 423 points for 5,723; at tight tolerances the two agree. It makes the circuit count as lost in `docs/paper/results.md`. That the steps are the cause is not proved.
-- **`buck_converter`, held out: one node's swing is 36% off** the careful run's, ngspice's 8%, though its rms is 10.0% for our 2.7. Lost in `docs/paper/results.md`; the deck was not opened.
+- **A transient behind an ideal transmission line takes too few steps, by the look of the record:** `logic_1k_line` (coverage deck) is 0.53% rms off for ngspice's 0.09%, in 423 points for 5,723; at tight tolerances the two agree. It makes the circuit count as lost in `research/final/results.md`. That the steps are the cause is not proved.
+- **`buck_converter`, held out: one node's swing is 36% off** the careful run's, ngspice's 8%, though its rms is 10.0% for our 2.7. Lost in `research/final/results.md`; the deck was not opened.
 - **The command as typed is slower than with `threads=4`** on `logic_10k` (0.185 s for 0.155), `drawn_10k`, `drawn_10k_2ns`, `pll_settled` and `pll` (final measurement, 28 December). Nobody has looked why.
 - **`.sens` at such a gate is the slope from the point, as `.ac` is, and no difference of two operating points:** those are two slow rises, 0.823 for 0.855 in one drawn circuit. The guide does not say so.
 - **`.ac` beside a floating gate of level 2 or 3** is 1 to 13% from ngspice 47's in 5 of 200 drawn circuits, before the mend of C14 as after it. Nobody has looked.

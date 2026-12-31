@@ -3,7 +3,7 @@
 
     python3 -B switching.py driver=<vs-driver> [workers=4] [folder=/dev/shm] [after=<seconds>,...] <deck.txt>...
 
-A speed at which we skip what rests says little without this share beside it (docs/paper/numbers.tsv, `switching`). The supply is the largest
+A speed at which we skip what rests says little without this share beside it (research/final/numbers.tsv, `switching`). The supply is the largest
 level of any voltage source, so of several supplies the highest; without a source, the largest swing. (Half of the largest swing, tried first, hangs on one node:
 gates kick `logic_10k`'s to 2.25 V over 1.2 V, which made 7% of 10.) It is a measure for logic of full swing: an amplifier at work, or current-mode logic that moves by a tenth
 of its supply (`ecl_chain_1k`), has a share of 0 and does not rest. `after=` counts again from later moments on: a run that starts from zero comes up once, which is no activity.
