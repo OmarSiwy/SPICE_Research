@@ -11,6 +11,7 @@
 //!     - `pub fn holds(kept: *const Kept, session: Session) bool`
 //!     - `pub fn take(kept: *Kept, session: Session, points: []const f64, alone: []const bool, is_singular: bool) Allocator.Error!void`
 //!     - `pub fn topologyOf(kept: *const Kept, memory: Allocator, circuit: *const Circuit) Allocator.Error!Topology`
+//!     - `pub fn instead(session: Session) ?Session`
 //! - `pub const Beside = struct`: what a run beside another takes from it.
 
 const std = @import("std");
@@ -81,6 +82,20 @@ pub const Kept = struct {
         topology.layout = try topology.layout.withCards(memory, circuit);
         topology.system = try technique.withValues(&kept.topology.?.system, memory, circuit, topology.layout);
         return topology;
+    }
+
+    /// The run that takes the place of one of `session` that no card ran: with the pins it has for that, null without. It stands on no run of the
+    /// card's, and nothing of the first is kept.
+    pub fn instead(session: Session) ?Session {
+        var host = session;
+        host.overrides = session.otherwise orelse return null;
+        host.otherwise, host.beside = .{ null, null };
+        if (session.keep) |kept| {
+            const fresh: Kept = .{ .gpa = kept.gpa, .wants_points = kept.wants_points };
+            kept.deinit();
+            kept.* = fresh;
+        }
+        return host;
     }
 
     // ---- private ----

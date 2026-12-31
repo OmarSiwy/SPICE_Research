@@ -4,6 +4,7 @@
 //!
 //! Contents:
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
+//!     - `pub fn ofCard(refusals: []const ?Refusal) ?Refusal`
 //!     - `pub fn ofPath(gpa: Allocator, circuit: *const Circuit, path: Path) Allocator.Error!?Refusal`
 //! - `pub const Path = struct`: what an analysis does not have of a transient's.
 //! - `pub const Unmet = struct`: what a cancelled query waited for.
@@ -64,10 +65,18 @@ pub const Refusal = union(enum) {
     structurally_singular,
     /// The session pins a card, and this of the circuit or of what is asked keeps it off one.
     off_card: window.card.Bar,
-    /// The plan names a card, and no point came from it: the bytes it asked for and those there were, or zeros where it stopped for another reason.
+    /// The plan names a card, and no point came from it: why, and how far it had come. It says so itself (`{f}`).
     card: exec.Room,
     /// Memory ran out inside the batch.
     out_of_memory,
+
+    /// The first of `refusals` that is a card's, which the host might run; null for none.
+    pub fn ofCard(refusals: []const ?Refusal) ?Refusal {
+        return for (refusals) |refusal| {
+            const why = refusal orelse continue;
+            if (why == .card or why == .off_card or (why == .pin and why.pin.field == .evaluate)) break why;
+        } else null;
+    }
 
     /// The first model of `circuit` that an analysis without a path would
     /// get wrong; null for none. `gpa` holds a card meanwhile.

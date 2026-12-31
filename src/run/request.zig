@@ -3,10 +3,13 @@
 //!
 //! Contents:
 //! - `pub fn request(requests: *sched.Requests, session: Session, query: core.Query) core.QueryId`
+//! - `pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission`: per query, the noise sources it leaves out.
 
 const std = @import("std");
 const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
 const core = @import("core");
+const device = @import("device");
 const analyses = @import("analyses");
 const sched = @import("sched");
 const Session = @import("root.zig").Session;
@@ -30,6 +33,21 @@ pub fn request(requests: *sched.Requests, session: Session, query: core.Query) c
             return row;
         },
     }
+}
+
+/// Per query of `session`, the noise sources of its circuit's devices that it
+/// leaves out: none for an analysis that reads no noise. `run` reports them,
+/// and a front end can ask before it runs. Lives in `arena`.
+pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission {
+    const lists = try arena.alloc([]const device.Omission, session.queries.len);
+    for (lists, session.queries) |*list, query| list.* = switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        // What an analysis that reads noise carries, it declares.
+        inline else => |tag| if (comptime analyses.Module(tag).requires.contains(.noise_definitions))
+            try device.omittedNoise(arena, session.circuit, analyses.Module(tag).carried_noise)
+        else
+            &.{},
+    };
+    return lists;
 }
 
 // ---- private ----

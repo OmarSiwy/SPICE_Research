@@ -111,6 +111,8 @@ pub fn judge(loop: anytype) !?clock.State {
         turn.onward = grid.forecast(track, turn.next, if (turn.move == .keep and !turn.rejected) boundsOf(loop, k) else null, loop.last_promoted);
     }
 
+    // Those past what a solve was found to take start over when there is room for them again.
+    alive = @min(alive, loop.published + loop.wide);
     // The published steps go into the past, the others to the front, new ones behind.
     for (steps[0..loop.published]) |step| {
         const gone = loop.past[2].slot;
@@ -148,7 +150,7 @@ pub fn judge(loop: anytype) !?clock.State {
 pub fn join(loop: anytype, from: clock.State) void {
     const track = loop.window.track;
     var state = from;
-    while (loop.count < loop.view.lanes and state.status == .running) {
+    while (loop.count < loop.wide and state.status == .running) {
         const step = &loop.steps[loop.count];
         step.turn = undefined;
         step.turn.live = true;

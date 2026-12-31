@@ -14,11 +14,11 @@
 //! Contents:
 //! - `pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64) Error!Totals`
 //! - `pub fn barOf(circuit: *const Circuit, structure: *const Structure, split: *const Reduction) ?Bar`: what keeps it off a card.
-//! - `pub const Error`: a card's, the allocator's, or its own.
+//! - `pub const Error`: a card's, the allocator's, or its own (`exec.Fault`).
 //! - `pub const Totals = struct`: what the rounds did.
 //!
-//! `Loop` shows `judge.zig` its fields, and `branches`, `know` and `balances`: what a step's sources carry, are
-//! kept as, and whether the first step's currents balance.
+//! `Loop` shows `solve.zig` and `judge.zig` its fields; the first `launch`, `wait` and `record`, which writes down the points that came; the other `branches`, `know` and `balances`: what a step's
+//! sources carry, are kept as, and whether the first step's currents balance.
 
 const std = @import("std");
 const core = @import("core");
@@ -28,6 +28,7 @@ const solver = @import("solver");
 const grid = @import("../grid.zig");
 const passing = @import("../pass.zig");
 const judging = @import("judge.zig");
+const solving = @import("solve.zig");
 const tables = @import("tables.zig");
 const kernels = @import("kernels.zig");
 const layout = @import("view.zig");
@@ -42,20 +43,17 @@ const held = solver.linear.held;
 const lanes_max = layout.lanes_max;
 const slots_max = layout.slots_max;
 const parts = layout.parts;
+const groupsOf = layout.groupsOf;
 const basis_max = layout.basis_max;
 
-/// Why the rounds stopped: the card, memory, or, `Stopped`, more lengths of step than there are inverses for.
-pub const Error = exec.Error || Allocator.Error || error{Stopped};
+/// Why the rounds stopped.
+pub const Error = exec.Fault;
 /// What the rounds did, and where the clock ended.
 pub const Totals = struct { end: clock.State, rounds: u32 = 0, iterations: u32 = 0, moves: u32 = 0 };
 
-/// The residual a solve stops at, as a share of its first (`research/campaign/card/core/inverse.sh`).
-const stop = 1e-3;
 /// What making the inverses counts for, in applications: by the held solver's rule (`held/shelf.zig`) they are worn when a
 /// solve costs more than the mean, their making in it. From 200 to 400 the count is flat (`research/campaign/card/core/README.md`, section 10).
 const price = 200;
-/// The share of a vector's square under which what is left of it beside the basis is mostly rounding: read as zero it ended a solve that had solved nothing.
-const digits_lost = 1e-12;
 /// The most rounds before a bug is assumed.
 const rounds_max = 1 << 24;
 /// The kernels of a queue.
@@ -78,7 +76,7 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la
     defer arena.deinit();
     try loop.init(arena.allocator(), window, team, lanes);
     defer loop.deinit();
-    errdefer window.waveform.lacked = loop.queue.lacked;
+    errdefer window.waveform.lacked = .{ .asked = loop.queue.lacked.asked, .free = loop.queue.lacked.free, .at = loop.past[0].time };
     probe.end(making, site.io, site.ledger, site.worker, site.query, .schedule, lanes);
     @memcpy(last, start);
     loop.last = last;
@@ -88,11 +86,10 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la
         assert(loop.totals.rounds < rounds_max);
         if (backend == .cpu and loop.totals.rounds == @import("../root.zig").card_on_host.?) return error.Stopped;
         try loop.send();
-        const used = try loop.solve();
+        const used = try solving.solve(&loop);
         try loop.close(used);
         loop.solves += 1;
-        loop.spent += used;
-        if (used > window.context.linear.member.held_factor.options.renew and used * loop.solves > loop.spent) loop.renew();
+        if (loop.unsolved or used > window.context.linear.member.held_factor.options.renew and used * loop.solves > loop.spent) loop.renew();
         loop.totals.rounds += 1;
         loop.totals.end = try judging.judge(&loop) orelse continue;
         // The last points are still on the card.
@@ -140,6 +137,9 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         /// The window, oldest step first; the last three published steps, newest first; the slots nobody reads.
         steps: [lanes_max]judging.Step,
         count: usize,
+        /// How many steps it may hold now, and the rounds since that last changed.
+        wide: u32,
+        calm: u32,
         past: [3]judging.Kept,
         free: std.ArrayList(u32),
         last_promoted: f64,
@@ -170,6 +170,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.recorded_live = 0;
             loop.solves, loop.spent = .{ 0, price };
             loop.count = 0;
+            loop.wide, loop.calm = .{ lanes, 0 };
             loop.past = @splat(.{ .time = 0, .slot = 0 });
             loop.last_promoted = std.math.inf(f64);
             loop.published = 0;
@@ -259,6 +260,11 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             round.live = @intCast(loop.count);
             round.settled = loop.past[0].slot;
             loop.clear();
+            // A long run meets more lengths of step than there is room for: the shelf begins again, with this round's.
+            if (!try loop.hold()) {
+                loop.renew();
+                if (!try loop.hold()) return error.InverseTooLarge;
+            }
             for (loop.steps[0..loop.count], 0..) |*step, k| {
                 const turn = &step.turn;
                 round.slot[k] = step.slot;
@@ -272,7 +278,6 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
                 for ([6]f64{ h[0], h[1], h[2], h[0] + h[1], h[1] + h[2], h[0] + h[1] + h[2] }, 0..) |over, q| round.per[q][k] = 1 / over;
                 round.moves[k] = if (step.moves) 1 else if (k > 0 and std.math.isFinite(round.stride)) 2 else 0;
                 round.weights[k] = step.weights;
-                round.held[k] = try loop.inverses.of(loop.window, loop.team, turn.weights.current);
                 lane.sourcesAt(loop.window.context, turn.attempt.target);
                 for (loop.split().sources, 0..) |source, s| {
                     const volts = lane.volts[source.branch - loop.window.context.circuit.nodeCount()];
@@ -300,6 +305,17 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
                 try loop.evaluate();
             }
             try loop.queue.replay(&loop.opening, loop, open);
+        }
+
+        /// Gives every step the inverse of its length, made where there is none; false where the shelf has no room for one.
+        fn hold(loop: *Self) Error!bool {
+            for (loop.steps[0..loop.count], loop.round.held[0..loop.count]) |*step, *index| {
+                index.* = loop.inverses.of(loop.window, loop.team, step.turn.weights.current) catch |err| switch (err) {
+                    error.Full => return false,
+                    else => |stopped| return stopped,
+                };
+            }
+            return true;
         }
 
         /// Every iterate placed, and what the host's devices read of them on its way up.
@@ -353,7 +369,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         }
 
         /// Appends the published points, now here.
-        fn record(loop: *Self) Error!void {
+        pub fn record(loop: *Self) Error!void {
             for (0..loop.published) |step| {
                 loop.write(loop.last, step);
                 try loop.window.waveform.append(loop.gpa, loop.times[step], loop.last, 0, 1);
@@ -381,131 +397,6 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             }
             try loop.launch(kernels.Rows, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
             try loop.launch(kernels.Entries, groupsOf(view.entries, lanes_max), .{ .view = view.* });
-        }
-
-        /// GMRES over all steps; leaves the solution in the round and returns its directions. The points published
-        /// came with the round's first wait: the card works while they are written down.
-        fn solve(loop: *Self) Error!u32 {
-            const site = loop.window.context.site;
-            const solving = probe.begin(site.io, site.ledger);
-            try loop.wait();
-            var first = @sqrt(sumOf(loop.sums[0..parts]));
-            if (!std.math.isFinite(first)) {
-                try loop.cut();
-                first = @sqrt(sumOf(loop.sums[0..parts]));
-            }
-            var h: [basis_max][basis_max + 1]f64 = undefined;
-            var turns: [basis_max][2]f64 = undefined;
-            var g: [basis_max + 1]f64 = undefined;
-            g[0] = first;
-            var used: u32 = 0;
-            while (first > 0 and @abs(g[used]) > stop * first and used < basis_max) : (used += 1) {
-                const Applied = struct {
-                    loop: *Self,
-                    j: u32,
-
-                    fn apply(of: @This()) exec.Error!void {
-                        try of.loop.apply(of.j);
-                    }
-                };
-                const j = used;
-                try loop.queue.replay(&loop.records[j], Applied{ .loop = loop, .j = j }, Applied.apply);
-                try loop.record();
-                try loop.wait();
-                const column = &h[j];
-                column.* = @splat(0);
-                var left = loop.along(j, column);
-                if (left <= digits_lost * sumOf(loop.sums[(j + 1) * parts ..][0..parts])) {
-                    try loop.again(j);
-                    left = loop.along(j, column);
-                }
-                column[j + 1] = @sqrt(@max(left, 0));
-                for (turns[0..j], 0..) |turn, k| {
-                    const old = column[k];
-                    column[k] = turn[0] * old + turn[1] * column[k + 1];
-                    column[k + 1] = turn[0] * column[k + 1] - turn[1] * old;
-                }
-                const length = std.math.hypot(column[j], column[j + 1]);
-                turns[j] = .{ column[j] / length, column[j + 1] / length };
-                column[j] = length;
-                g[j + 1] = -turns[j][1] * g[j];
-                g[j] *= turns[j][0];
-            }
-            try loop.record();
-            loop.unsolved = @abs(g[used]) > 0.1 * first;
-            var j = used;
-            while (j > 0) {
-                j -= 1;
-                for (j + 1..used) |i| g[j] -= h[i][j] * g[i];
-                g[j] /= h[j][j];
-                loop.round.solution[j] = g[j];
-            }
-            probe.end(solving, site.io, site.ledger, site.worker, site.query, .solve, used);
-            return used;
-        }
-
-        /// Adds to `column` what the vector in the making has along the first `j + 1` of the basis, as summed; the square of the rest of it.
-        fn along(loop: *const Self, j: usize, column: []f64) f64 {
-            var left = sumOf(loop.sums[(j + 1) * parts ..][0..parts]);
-            for (column[0 .. j + 1], 0..) |*value, k| {
-                const share = sumOf(loop.sums[k * parts ..][0..parts]);
-                value.* += share;
-                left -= share * share;
-            }
-            return left;
-        }
-
-        /// The vector in the making taken out of the first `j + 1` of the basis once more: so little was left that its length had no digits.
-        fn again(loop: *Self, j: u32) Error!void {
-            const view = &loop.view;
-            const update_groups = groupsOf(view.unknowns * view.lanes, 1);
-            try loop.launch(kernels.Update, update_groups, .{ .view = view.*, .index = j + 1, .stage = 1 });
-            try loop.launch(kernels.Dots, parts * (j + 2), .{ .view = view.*, .index = j + 1 });
-            try loop.launch(kernels.Update, update_groups, .{ .view = view.*, .index = j + 1 });
-            try loop.queue.download(f64, loop.sums[0 .. parts * (j + 2)], view.sums);
-            try loop.wait();
-        }
-
-        /// Takes the first step that is no number, and those behind it, out of the round, so that they do not take the steps before
-        /// along: a guess far ahead can lie where a model's exponentials end. The judge has them lost, as the host's window has.
-        fn cut(loop: *Self) Error!void {
-            const view = &loop.view;
-            const far = &view.round[0];
-            try loop.queue.download(f64, &loop.round.worst, &far.worst);
-            try loop.wait();
-            loop.round.live = for (loop.round.worst[0..loop.round.live], 0..) |worst, k| {
-                if (worst != 0) break @intCast(k);
-            } else 0;
-            loop.round.worst = @splat(0);
-            try loop.queue.upload(u32, (&far.live)[0..1], (&loop.round.live)[0..1]);
-            try loop.queue.upload(f64, &far.worst, &loop.round.worst);
-            try loop.queue.upload(f32, &far.size, &loop.round.size);
-            try loop.launch(kernels.System, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
-            try loop.launch(kernels.Weigh, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
-            try loop.launch(kernels.Dots, parts, .{ .view = view.* });
-            try loop.launch(kernels.Update, groupsOf(view.unknowns * view.lanes, 1), .{ .view = view.* });
-            try loop.queue.download(f64, loop.sums[0..parts], view.sums);
-            try loop.wait();
-        }
-
-        /// What one application of the window's matrix behind the held inverses launches, its sums on their way up.
-        fn apply(loop: *Self, j: u32) exec.Error!void {
-            const view = &loop.view;
-            const stage_groups = groupsOf(view.unknowns, layout.piece_lanes);
-            for (0..2) |stage| {
-                const at: u32 = @intCast(stage);
-                try loop.launch(kernels.Right, stage_groups, .{ .view = view.*, .index = j, .stage = at });
-                for ([_]u32{ 0, 2, 1 }) |product| for (0..loop.inverses.count) |index| {
-                    if (loop.in_use >> @intCast(index) & 1 == 0) continue;
-                    const first, const end = loop.inverses.groups[index][product];
-                    if (end > first) try loop.launch(kernels.Held, end - first, .{ .view = view.*, .index = product, .stage = at, .held = @intCast(index), .first = first });
-                };
-                try loop.launch(kernels.Correct, stage_groups, .{ .view = view.*, .index = j, .stage = at });
-            }
-            try loop.launch(kernels.Apply, groupsOf(view.unknowns, lanes_max), .{ .view = view.*, .index = j });
-            try loop.launch(kernels.Dots, parts * (j + 2), .{ .view = view.*, .index = j + 1 });
-            try loop.launch(kernels.Update, groupsOf(view.unknowns * view.lanes, 1), .{ .view = view.*, .index = j + 1 });
-            try loop.queue.download(f64, loop.sums[0 .. parts * (j + 2)], view.sums);
         }
 
         /// The iterates after the update of `directions`, and what the host judges them by.
@@ -577,7 +468,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             return passing.balanced(window, window.context, lane, turn);
         }
 
-        fn launch(loop: *Self, comptime K: type, groups: u32, args: K.Args) exec.Error!void {
+        pub fn launch(loop: *Self, comptime K: type, groups: u32, args: K.Args) exec.Error!void {
             try loop.queue.launch(K, groups, args);
         }
 
@@ -586,22 +477,11 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             return loop.window.context.linear.split.?;
         }
 
-        fn wait(loop: *Self) exec.Error!void {
+        pub fn wait(loop: *Self) exec.Error!void {
             const site = loop.window.context.site;
             const waiting = probe.begin(site.io, site.ledger);
             try loop.queue.wait();
             probe.end(waiting, site.io, site.ledger, site.worker, site.query, .launch_sync, 1);
         }
     };
-}
-
-/// Groups for `rows` rows of `threads` threads each.
-fn groupsOf(rows: usize, threads: usize) u32 {
-    return @intCast(@divCeil(rows * threads, exec.group.size));
-}
-
-fn sumOf(values: []const f64) f64 {
-    var sum: f64 = 0;
-    for (values) |value| sum += value;
-    return sum;
 }

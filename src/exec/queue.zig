@@ -12,7 +12,9 @@
 //! Cites: Gompute `src/runtime/cuda.zig` and `hip.zig` at abd75e4 (streams, captures, graphs, pinned memory).
 //!
 //! Contents:
-//! - `pub const Room = struct`: what a card had no room for.
+//! - `pub const Fault`: why a run on a card stops.
+//! - `pub const Room = struct`: what a card had no room for, and why and when a run on it stopped.
+//!     - `pub fn format(room: Room, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //! - `pub var host_room`: in a test, the host's.
 //! - `pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type`
 //!     - `pub fn init(queue: *Self, gpa: Allocator, ordinal: u32) (Error || Allocator.Error)!void`
@@ -35,8 +37,30 @@ const group = @import("group.zig");
 const Backend = @import("backend.zig").Backend;
 const Error = @import("backend.zig").Error;
 
-/// The bytes a run asked a card for, up to the column there was no room for, and those that were free for it; zeros where that is not why it stopped.
-pub const Room = struct { asked: u64 = 0, free: u64 = 0 };
+/// Why a run on a card stops: what its driver says, no memory on the host, an inverse larger than the room that the first of its run gave it, or, in a test, a limit.
+pub const Fault = Error || Allocator.Error || error{ InverseTooLarge, Stopped };
+
+/// The bytes a run asked a card for, up to the column there was no room for, and those that were free for it; zeros where that is not why it stopped. Then why it did, and the last second of the
+/// simulated time that it had reached.
+pub const Room = struct {
+    asked: u64 = 0,
+    free: u64 = 0,
+    fault: ?Fault = null,
+    at: f64 = 0,
+
+    /// Says it as a user reads it, behind "the card": when, why, and what to do.
+    pub fn format(room: Room, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        if (room.at > 0) try writer.print("stopped at {e:.3} s of the run: ", .{room.at}) else try writer.writeAll("did not begin: ");
+        const megabytes = 1 << 20;
+        if (room.asked > 0) try writer.print("{d} MB were asked of its memory and {d} were free, so end what else uses it", .{ room.asked / megabytes, room.free / megabytes }) else if (room.fault) |fault| switch (fault) {
+            error.OutOfMemory => try writer.writeAll("the computer has no memory left for what the run keeps, so keep fewer nodes with .save"),
+            error.InverseTooLarge => try writer.writeAll("the matrix of a longer step has far more in it than that of the first"),
+            error.Stopped => try writer.writeAll("it was told to"),
+            else => try writer.print("its driver says {t}", .{fault}),
+        } else try writer.writeAll("no driver answers");
+        try writer.writeAll("; evaluate=cpu runs it on the processor");
+    }
+};
 
 /// In a test, the bytes the host has for a queue's columns.
 pub var host_room: u64 = std.math.maxInt(u64);

@@ -11,6 +11,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const names = @import("names.zig");
+const exec = @import("exec");
 const periodic = @import("periodic.zig");
 const Code = @import("notes.zig").Code;
 const Control = @import("outline.zig").Control;
@@ -34,6 +35,8 @@ pub const Asked = struct {
     siemens: f64 = 0,
     /// Whether equal parts of the circuit are run once.
     folds: bool = true,
+    /// Where its transients run; null leaves it to whoever runs the deck.
+    evaluate: ?exec.Backend = null,
     /// Whether a `.save` names what is kept, and whether any card may name a source's current, or everything.
     saves: bool = false,
     currents: bool = false,
@@ -115,6 +118,11 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             if (item.key != 0 and std.mem.eql(u8, name, "method")) {
                 const word = cursor.word();
                 if (std.ascii.startsWithIgnoreCase(word, "gear")) asked.method = .gear2 else if (!std.ascii.startsWithIgnoreCase(word, "trap")) return evaluator.refuse(.unsupported, item.place, "no method is called '{s}'", .{word});
+                continue;
+            }
+            if (item.key != 0 and std.mem.eql(u8, name, "evaluate")) {
+                const word = cursor.word();
+                asked.evaluate = std.meta.stringToEnum(exec.Backend, word) orelse return evaluator.refuse(.unsupported, item.place, "a transient runs on 'cpu', 'cuda' or 'hip', and not on '{s}'", .{word});
                 continue;
             }
             const settings = &asked.settings;

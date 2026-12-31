@@ -137,8 +137,8 @@ fn paramsOf(given: ?[]const f64) tran.Params {
     return params;
 }
 
-/// Two inverters, and a capacitor to the first's output from a source that steps to `high` volts 0.8 ns on.
-fn struck(gpa: std.mem.Allocator, high: f64) !core.circuit.Circuit {
+/// Two inverters, and a capacitor to the first's output from a source of its own.
+fn struckBy(gpa: std.mem.Allocator, pulse: anytype) !core.circuit.Circuit {
     const ground = core.circuit.ground;
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 5, .name_bytes = 32, .voltage_sources = 3, .waveform_values = 14, .resistors = 0, .capacitors = 1, .batches = 2 });
     errdefer b.deinit();
@@ -147,7 +147,7 @@ fn struck(gpa: std.mem.Allocator, high: f64) !core.circuit.Circuit {
     const strikes = b.node("strikes");
     b.voltageSource(vdd, ground, 1.2);
     b.voltageWaveform(input, ground, .{ .pulse = .{ .low = 0, .high = 1.2, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
-    b.voltageWaveform(strikes, ground, .{ .pulse = .{ .low = 0, .high = high, .delay = 0.8e-9, .rise = 50e-12, .fall = 50e-12, .width = 1, .period = 2 } });
+    b.voltageWaveform(strikes, ground, .{ .pulse = .{ .low = pulse.low, .high = pulse.high, .delay = pulse.delay, .rise = pulse.rise, .fall = pulse.fall, .width = pulse.width, .period = pulse.period } });
     const outputs = [2]core.circuit.NodeId{ b.node("a"), b.node("b") };
     b.capacitor(strikes, outputs[0], 1e-15);
     for ([_][]const device.Parameter{ shape.n, shape.p }, [_]f64{ 0.4e-6, 0.8e-6 }, [_]core.circuit.NodeId{ ground, vdd }) |parameters, width, rail| {
@@ -387,9 +387,34 @@ test "a card has the bytes of its kernels on the host" {
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.data), std.mem.sliceAsBytes(got.data));
 }
 
+test "a card's solve that does not end is made again over fewer steps, and the shelf of its inverses begins again when it is full" {
+    // Oracle: the host's loop: its steps, and every unknown within a hundredth of reltol. A solve of five directions does not find twelve steps of this chain: taken as it was it cost eight steps more and two rejected (a PLL of 1,073
+    // transistors did so with all forty). A rise of 1e-21 s has steps of over sixteen lengths behind it, a factor of four apart, and there is room for sixteen inverses: the run ended there.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    for ([_]bool{ true, false }) |few| {
+        var circuit = if (few) try circuits.cmosChain(testing.allocator, .bsim4va, shape) else try struckBy(testing.allocator, .{ .low = 0, .high = 1.2, .delay = 0.1e-9, .rise = 1e-21, .fall = 50e-12, .width = 1, .period = 2 });
+        defer circuit.deinit();
+        var params = paramsOf(null);
+        params.published = .updated;
+        const want = try ranWith(memory, &circuit, params, .{ .window = 1, .bypass = .none }, 1);
+        windowed.card_on_host = std.math.maxInt(u32);
+        defer windowed.card_on_host = null;
+        if (few) windowed.card_directions = 5;
+        defer windowed.card_directions = null;
+        const got = try ranWith(memory, &circuit, params, as_a_card, 1);
+        try testing.expectEqual(want.steps.accepted, got.steps.accepted);
+        try testing.expectEqual(want.steps.rejected, got.steps.rejected);
+        for (want.data, got.data, 0..) |a, b, at| {
+            if (at % (circuit.unknown_count + 1) == 0) try testing.expectApproxEqRel(a, b, 1e-6) else try testing.expectApproxEqAbs(a, b, 1e-5 * @max(@abs(a), 1));
+        }
+    }
+}
+
 test "a card that cannot run it, or stops, refuses by its cause and publishes nothing" {
     // Oracle: the caller's own limits. 100,000 bytes hold the first tables of this chain and not its planes; five rounds are not its end;
-    // no card has 2^50 bytes. The host's rounds stand in for a card's.
+    // no card has 2^50 bytes. The host's rounds stand in for a card's. Every end has its sentence: when, why, and what to do.
     var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -404,7 +429,16 @@ test "a card that cannot run it, or stops, refuses by its cause and publishes no
         if (room == 100_000) {
             try testing.expectEqual(room, lacked.free);
             try testing.expect(lacked.asked > room);
-        } else try testing.expectEqual(exec.Room{}, lacked);
+            try testing.expectEqual(error.OutOfMemory, lacked.fault.?);
+        } else {
+            try testing.expectEqual(error.Stopped, lacked.fault.?);
+            try testing.expect(lacked.at > 0 and lacked.at < 1.2e-9);
+        }
+        const said = try std.fmt.allocPrint(arena.allocator(), "{f}", .{lacked});
+        for (if (room == 100_000) [3][]const u8{ "did not begin", "0 were free", "evaluate=cpu" } else [3][]const u8{ "stopped at ", "it was told to", "evaluate=cpu" }) |part| {
+            errdefer std.debug.print("{s}\n", .{said});
+            try testing.expect(std.mem.find(u8, said, part) != null);
+        }
         try testing.expectEqual(.failed, report.statuses[0]);
         try testing.expectEqual(0, report.results[0].npoints);
     }
@@ -416,6 +450,36 @@ test "a card that cannot run it, or stops, refuses by its cause and publishes no
     if (queue.column(u8, 1 << 50)) |_| return error.TestUnexpectedResult else |_| {}
     try testing.expectEqual((1 << 50) + 4096, queue.lacked.asked);
     try testing.expect(queue.lacked.free > 4096 and queue.lacked.free < 1 << 50);
+}
+
+test "a card that a program chose gives way to the host where it has no room, or stops" {
+    // Oracle: the run that never heard of a card, bit for bit. The limits are those of the test above, where the same card is asked for by name and refuses.
+    var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const want = try reported(arena.allocator(), &circuit, paramsOf(null), .{}, 1, false);
+    var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+    defer pool.deinit(testing.allocator);
+    windowed.card_on_host = 5;
+    defer windowed.card_on_host = null;
+    for ([_]u64{ 100_000, std.math.maxInt(u64) }) |room| {
+        exec.host_room.* = room;
+        defer exec.host_room.* = std.math.maxInt(u64);
+        const report = try run.run(testing.allocator, arena.allocator(), testing.io, &pool, null, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+            .parameters = .{ .op = &.{.{}}, .tran = &.{paramsOf(null)} },
+            .machine = &machine,
+            .overrides = as_a_card,
+            .otherwise = .{},
+            .folds = false,
+        });
+        try testing.expectEqual(room == 100_000, report.gave_way.?.card.asked > room);
+        try testing.expectEqual(null, report.refusals[0]);
+        try testing.expectEqual(.complete, report.statuses[0]);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.results[0].data), std.mem.sliceAsBytes(report.results[0].data));
+    }
 }
 
 test "a pinned card is the way a front end is told to run, its window with it" {
@@ -446,7 +510,7 @@ test "a pinned card is the way a front end is told to run, its window with it" {
 test "a step that is no number takes none of those before it along" {
     // Oracle: the loop of one step at a time, which knows nothing of the strike before it comes. A source steps to 1e200 V, and from the round on in which the window first reaches it
     // its far steps are no numbers. They made every step of the card's window none, the solve ended before it began, and steps were published by an update of zero: 1.9 V off, and complete.
-    var circuit = try struck(testing.allocator, 1e200);
+    var circuit = try struckBy(testing.allocator, .{ .low = 0, .high = 1e200, .delay = 0.8e-9, .rise = 50e-12, .fall = 50e-12, .width = 1, .period = 2 });
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
