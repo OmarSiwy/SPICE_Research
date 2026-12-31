@@ -10,7 +10,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const assembly = @import("assembly");
-const newton = @import("solver").nonlinear.newton;
+const newton = @import("nonlinear").newton;
 const laneIndex = core.lanes.laneIndex;
 
 /// B4's level on a shared factor (request 19): solves the nominal

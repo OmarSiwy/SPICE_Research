@@ -31,7 +31,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
-const gmres = @import("../linear/gmres.zig");
+const gmres = @import("matrix").gmres;
 const laneIndex = core.lanes.laneIndex;
 const cut = core.take;
 

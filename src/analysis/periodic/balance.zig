@@ -6,7 +6,7 @@
 //! own at each sample plus the spectral derivative of the charges,
 //! `R_n = f(x_n) - b(t_n) + sum_m D_nm q(x_m)`. Newton's matrix
 //! `J = diag(G_n) + (D x I) diag(C_m)` is never formed: each Newton step
-//! solves `J dx = -R` by flexible GMRES (`solver.linear.gmres`), applying `J` from the stage's
+//! solves `J dx = -R` by flexible GMRES (`matrix.gmres`), applying `J` from the stage's
 //! `G_n` and `C_n`, preconditioned block-diagonally in harmonics by the
 //! period's mean `G + jkwC` for `k = 0 .. K`, a complex factor for each
 //! eight of them (`eights.zig`). A round that takes more than `smooth_steps` steps
@@ -42,12 +42,13 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const take = core.take;
-const solver = @import("solver");
-const rowWithin = solver.nonlinear.newton.rowWithin;
+const matrix = @import("matrix");
+const nonlinear = @import("nonlinear");
+const rowWithin = @import("nonlinear").newton.rowWithin;
 const probe = @import("probe");
 const assembly = @import("assembly");
 const small_signal = @import("small_signal");
-const steady = solver.steady;
+const steady = @import("steady");
 const spectral = steady.spectral;
 const Eights = @import("eights.zig").Eights;
 const Islands = @import("islands.zig").Islands;
@@ -120,7 +121,7 @@ pub fn Balance(comptime T: type) type {
         planes: T.Planes,
         /// The Krylov workspace of one system, and its scaled right-hand
         /// side, the operator's scaled image and the solution.
-        krylov: solver.linear.gmres.Space,
+        krylov: matrix.gmres.Space,
         scaled: []f64,
         image: []f64,
         step: []f64,
@@ -463,13 +464,13 @@ pub fn Balance(comptime T: type) type {
 
         /// Whether every row balances at every sample, the charges' rates counted (DECISIONS C12), by the last residual.
         fn balanced(balance: *Self, gpa: Allocator, context: anytype) Allocator.Error!bool {
-            const room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
+            const room = try gpa.alloc(f64, nonlinear.balance.roomOf(context));
             defer gpa.free(room);
             // The solve is over, and its scaled right-hand side with it.
             const plane = balance.derived.len;
             for (balance.scaled[0..plane], if (balance.islands) |islands| islands.kept else balance.rhs[0..plane]) |*residual, side| residual.* = -side;
             for (0..balance.sample_count) |sample| {
-                if (solver.nonlinear.balance.missing(room, context, .{ .lanes = balance.sample_count, .x = balance.x, .planes = &balance.planes, .cells = balance.stage.cells, .residual = balance.scaled }, sample) != null) return false;
+                if (nonlinear.balance.missing(room, context, .{ .lanes = balance.sample_count, .x = balance.x, .planes = &balance.planes, .cells = balance.stage.cells, .residual = balance.scaled }, sample) != null) return false;
             }
             return true;
         }

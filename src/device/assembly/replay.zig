@@ -1,5 +1,5 @@
 //! Replay on a budget applied to one batch of a Newton iteration
-//! (`solver.nonlinear.budget`): a batch whose iterate is gathered in; its
+//! (`nonlinear.budget`): a batch whose iterate is gathered in; its
 //! staged currents and charges at that iterate and its partials out, with
 //! only the transistors evaluated whose terminals left their budget. An
 //! element is an instance in one lane.
@@ -41,12 +41,11 @@ const core = @import("core");
 const exec = @import("exec");
 const device = @import("device");
 const kernel = @import("kernel");
-const solver = @import("solver");
 const planes = @import("stage.zig");
 const run = @import("run.zig");
 const Shape = @import("kept_shape.zig").Shape;
 const state = @import("replayed.zig");
-const budget = solver.nonlinear.budget;
+const budget = @import("nonlinear").budget;
 const blocks = @import("blocks.zig");
 const inner = @import("inner.zig");
 const Four = inner.Four;

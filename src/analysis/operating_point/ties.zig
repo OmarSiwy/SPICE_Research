@@ -17,11 +17,10 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const solver = @import("solver");
 const device = @import("device");
 const assembly = @import("assembly");
 const block_max = @import("wave_graph.zig").block_max;
-const Waves = solver.nonlinear.wave_order.Waves;
+const Waves = @import("nonlinear").wave_order.Waves;
 
 /// Which slots of the DC graph stay when the gates' own ties go.
 pub const Free = struct {

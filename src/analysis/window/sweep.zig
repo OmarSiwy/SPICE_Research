@@ -26,10 +26,9 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const exec = @import("exec");
-const solver = @import("solver");
 const Lanes = core.lanes.Lanes;
-const elements = solver.integrate.elements;
-const rowWithin = solver.nonlinear.newton.rowWithin;
+const elements = @import("integrate").elements;
+const rowWithin = @import("nonlinear").newton.rowWithin;
 
 /// How far a Newton update moved a lane.
 pub const Moved = struct {

@@ -7,7 +7,7 @@
 //! time, step, order, convergence and rejection, so a lane's bytes equal
 //! its run alone. Integration is in charge form (`f(x) + dq(x)/dt = 0`,
 //! never `C dv/dt` with a frozen `C`), by the trapezoid or Gear-2 with
-//! backward Euler at order 1, on ngspice's grid (`solver.integrate.policy`)
+//! backward Euler at order 1, on ngspice's grid (`integrate.policy`)
 //! or on fixed steps; source edges are landed by clipping.
 //! A watched crossing is located on each accepted step's
 //! dense output and settled by decision 6.12 after one device evaluation
@@ -51,14 +51,14 @@ const core = @import("core");
 const take = core.take;
 const probe = @import("probe");
 const exec = @import("exec");
-const solver = @import("solver");
+const matrix = @import("matrix");
+const direct = @import("linear");
+const nonlinear = @import("nonlinear");
 const assembly = @import("assembly");
 const technique = @import("technique");
 const registry = @import("registry");
 const laneIndex = core.lanes.laneIndex;
-const direct = solver.linear.direct;
-const newton = solver.nonlinear.newton;
-const integrate = solver.integrate;
+const integrate = @import("integrate");
 const clock = integrate.clock;
 const Past = integrate.past.Past;
 const events = @import("events");
@@ -180,6 +180,8 @@ pub fn Context(comptime T: type) type {
         window: u32 = 1,
         /// Where such a window's rounds run: what a card is asked for runs there or not at all.
         backend: exec.Backend = .cpu,
+        /// Where it leaves such a card; null for one that was asked for by name.
+        worth: ?exec.Worth = null,
     };
 }
 
@@ -199,8 +201,7 @@ pub fn run(
     outcome: registry.analysis.Outcome,
 ) Allocator.Error!void {
     const T = technique;
-    const site = context.site;
-    const count = lanes.count();
+    const site, const count = .{ context.site, lanes.count() };
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
     assert(outcome.steps.len == outcome.converged.len);
@@ -333,7 +334,7 @@ fn Batch(comptime T: type) type {
         room: []f64,
         /// The key of the batch's factor, which stands while no lane's step
         /// weight moves (no device), and each lane's restamps.
-        cache: solver.linear.cache.Cache,
+        cache: matrix.cache.Cache,
         lanes: []clock.Lane,
         /// Which point of its converged steps each lane publishes.
         published: []Published,
@@ -355,7 +356,7 @@ fn Batch(comptime T: type) type {
         stage: assembly.Stage,
         planes: T.Planes,
         numeric: direct.Numeric,
-        state: newton.State,
+        state: nonlinear.newton.State,
 
         const Self = @This();
 
@@ -419,7 +420,7 @@ fn Batch(comptime T: type) type {
             self.cache = try .init(own, count);
             // Last, and from `gpa`: a factor may allocate as the loop runs.
             self.numeric = try .init(gpa, context.linear, count);
-            self.room = if (std.mem.findScalar(bool, self.given, true) == null) &.{} else try own.alloc(f64, solver.nonlinear.balance.roomOf(context));
+            self.room = if (std.mem.findScalar(bool, self.given, true) == null) &.{} else try own.alloc(f64, nonlinear.balance.roomOf(context));
             @memset(self.iterations, 0);
             @memset(self.stamped, std.math.nan(f64));
             @memset(unknown_planes[0 .. 2 * (plane + count)], 0);
@@ -541,7 +542,7 @@ fn Batch(comptime T: type) type {
             const renewed = !linear or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] });
             // The updated point is moved by the last iteration, so both run where it is published. And in the first step from given
             // voltages, whose balance is read from the residual of an iteration's start (`refuseUnbalanced`): alone it is those voltages'.
-            const options: newton.Options = if ((self.room.len == 0 or std.mem.min(u32, self.clock.column(.accepted)) > 0) and (if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
+            const options: nonlinear.newton.Options = if ((self.room.len == 0 or std.mem.min(u32, self.clock.column(.accepted)) > 0) and (if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
             for (0..if (self.room.len > 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4) |iteration| {
                 if (!self.state.running()) break;
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
@@ -560,7 +561,7 @@ fn Batch(comptime T: type) type {
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, self.lane_count);
 
                 const converged = probe.begin(site.io, site.ledger);
-                const iterating: u64 = std.mem.countScalar(newton.Verdict, self.state.verdicts, .active);
+                const iterating: u64 = std.mem.countScalar(nonlinear.newton.Verdict, self.state.verdicts, .active);
                 assembly.limitedLanes(context.circuit, context.layout, &self.stage, self.state.limited);
                 if (iteration + 2 == context.accuracy.itl4) try self.stage.foretold.keep(self.arena.allocator(), &self.stage, self.x);
                 // The last iteration allowed: a lane whose devices stand where they were foretold and that is left with rounding alone stands where it was
@@ -570,11 +571,11 @@ fn Batch(comptime T: type) type {
                     verdict.* = .converged;
                     self.state.iterations[lane] += 1;
                 };
-                newton.accept(&self.state, unknowns, self.dx, context.system.voltage, options, context.pool, context.width);
+                nonlinear.newton.accept(&self.state, unknowns, self.dx, context.system.voltage, options, context.pool, context.width);
                 if (self.room.len > 0) self.refuseUnbalanced(context, @intCast(iteration + 1));
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
             }
-            if (renewed) self.cache.confirmed = std.mem.max(u16, self.state.iterations) <= 2 and std.mem.findScalar(newton.Verdict, self.state.verdicts, .failed) == null;
+            if (renewed) self.cache.confirmed = std.mem.max(u16, self.state.iterations) <= 2 and std.mem.findScalar(nonlinear.newton.Verdict, self.state.verdicts, .failed) == null;
             for (self.iterations, self.state.iterations, self.clock.column(.status)) |*total, taken, status| total.* += if (status == .running) taken else 0;
         }
 
@@ -588,7 +589,7 @@ fn Batch(comptime T: type) type {
             for (self.state.verdicts, self.state.iterations, self.given, self.clock.column(.accepted), 0..) |verdict, taken, given, accepted, lane| {
                 if (!given or accepted > 0 or verdict != .converged or taken != iteration) continue;
                 self.state.limits[lane] = @max(context.accuracy.itl1, context.accuracy.itl4);
-                solver.nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.padded(), .residual = self.planes.residual }, &self.state, self.dx, lane);
+                nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.padded(), .residual = self.planes.residual }, &self.state, self.dx, lane);
             }
         }
 
@@ -689,7 +690,7 @@ fn Batch(comptime T: type) type {
             T.assemble(context.system, self.stage, &self.planes, at, context.pool, context.width, site);
             const charged = probe.begin(site.io, site.ledger);
             T.capacitance(context.system, &self.stage, &self.planes, context.pool, context.width);
-            solver.linear.apply(context.system.capacitance.pattern, self.planes.capacitance, self.slope, self.dx, count, context.pool, context.width);
+            matrix.apply(context.system.capacitance.pattern, self.planes.capacitance, self.slope, self.dx, count, context.pool, context.width);
             T.charges(context.system, &self.stage, &self.planes, at, self.defects[0], context.pool, context.width);
             probe.end(charged, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, context.system.capacitance.pattern.slotCount()) * count);
         }

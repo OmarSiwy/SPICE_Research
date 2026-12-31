@@ -9,7 +9,7 @@
 - **What it assumed.** One block a session: the key's block and epoch are constant 0.
 - **Lesson.** The cache was designed for blocks and wired for whole circuits.
 - **What would improve or reopen it.** Post-layout: factor the pure wire part once a step size and only the device part each iteration (partial refactor). ESpice found the changed columns reach 99% of the work under a fill-reducing order; an order that puts wires first changes that count. Nobody has counted it with the wires forced first. Kill if the device part still holds over 60% of the pairs.
-- **Evidence.** Compared bit for bit; epoch and block keys are 0 today. Best number: mesh factor refresh 0.15% of a full factor (round 4). [DECISIONS K15](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [DECISIONS TK3](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b). Code: `src/solver/linear/cache.zig`.
+- **Evidence.** Compared bit for bit; epoch and block keys are 0 today. Best number: mesh factor refresh 0.15% of a full factor (round 4). [DECISIONS K15](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [DECISIONS TK3](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b). Code: `src/solver/linear/matrix/cache.zig`.
 
 ### D-K16 Inverted blocks and partitioned inverse: pointer to core-K16
 

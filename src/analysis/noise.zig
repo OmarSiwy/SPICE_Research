@@ -43,13 +43,13 @@ const core = @import("core");
 const device = @import("device");
 const probe = @import("probe");
 const exec = @import("exec");
-const solver = @import("solver");
+const matrix = @import("matrix");
 const assembly = @import("assembly");
 const technique = @import("technique");
 const registry = @import("registry");
 const small_signal = @import("small_signal");
 const laneIndex = core.lanes.laneIndex;
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 const noise_sources = small_signal.noise_sources;
 const Circuit = core.circuit.Circuit;
 
@@ -131,7 +131,7 @@ const Heard = struct {
         probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
 
         const summed = probe.begin(site.io, site.ledger);
-        solver.groups.run(stretch.pool, stretch.width, lanes, &Part{ .heard = heard, .adjoint = .{ adjoint.re, adjoint.im }, .first = stretch.first, .count = lanes }, sum);
+        matrix.groups.run(stretch.pool, stretch.width, lanes, &Part{ .heard = heard, .adjoint = .{ adjoint.re, adjoint.im }, .first = stretch.first, .count = lanes }, sum);
         probe.end(summed, site.io, site.ledger, site.worker, site.query, .output, 0);
     }
 

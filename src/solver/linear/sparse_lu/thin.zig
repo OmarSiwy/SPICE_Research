@@ -23,8 +23,8 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const laneIndex = core.lanes.laneIndex;
-const digits = @import("digits.zig");
-const sparse_lu = @import("sparse_lu/root.zig");
+const digits = @import("matrix").digits;
+const sparse_lu = @import("root.zig");
 const row_lanes = sparse_lu.row_lanes;
 
 /// The lane plan at this host's width.

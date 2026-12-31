@@ -47,6 +47,18 @@ Topic: [08-gpu](../08-gpu.md). Two costs changed under these ideas after they we
 
 **2026-12-30.** The owner: by default, by the hardware there, and the user told how long. Six prices are read off the card once; two of them are shares of what the host is told for the same work, for its rows know every model and its price of a held solve knows entries and unknowns. A price an entry, the first form, spread five times over eighteen circuits; the share spreads 0.13 to 0.21 on fourteen of them. The line of 0.8 was given, and the runs bear it out: at 0.9 one circuit of 62 would have cost 6.8 times. Every wrong choice kept the processor. A circuit on a resistive rail takes a card 7 to 12 times the processor's time, and not by more directions, as first written: one thread walks the matrix's longest row. At 8 us a round for each entry beyond 32 it is told so (7.15 for 7.0, 12.07 for 11.7). The row comes on top of the rest of the solve: taken as the longer of the two it let one of seven rails through at 1.07; on eight more, named before their runs, none took the card wrongly. A PLL at coarse steps still takes ten times the processor's time and is told 1.04: its window gets 1.7 steps a round (DECISIONS CH1; `research/campaign/card/choice/KILL.md`).
 
+### card-guard A chosen card left again by count: TAKEN
+
+**2026-12-30.** Counts and no clock, or a deck would change its bytes from run to run. Steps a round alone do not tell: the PLL has 2.5 and so has the FinFET layout, which gains, for its steps take 3.5 iterations on the processor as well. Told again for both sides they part: the layouts 0.65 to 0.93, the PLL 2.3, `crowd` 5.5, a rail 8. What is behind a run counts for the card, for the processor begins from nothing (DECISIONS CH1; `research/campaign/card/guard/KILL.md`).
+
+### card-go-on The processor goes on from a card's last published point: OPEN
+
+**2026-12-30.** Priced in a line and not built: `Batch.start` begins at rest from one point, and would need the last three points' unknowns and charges, the clock's state with step and order, the replay's and the limiters' states, and the waveform so far, which the host holds already. Some 100 lines by estimate for 0.4 to 1.2 s at a first look; it pays where a circuit turns hard late, and none has been met.
+
+### card-long-row A long row of the matrix cut over a card's threads: OPEN
+
+**2026-12-30.** One thread walks a row, a wait for memory an entry, while the others are done: 5 to 9 us an entry a round on fifteen circuits. Cut into pieces of 32 the row would cost next to nothing, and what is left is the bound: the processor still wins on logic and chains behind a resistor (1.3 and 1.8 for 7.0 and 11.7), the card on a layout whose wells share a node (0.85 for 3.4). Nobody builds it now.
+
 ### CORE-46 Production models on a card: TAKEN (one model measured on two cards)
 
 **2026-12-30.** In, for FinFETs: 14 kernels have an image, four of BSIM4 and ten of BSIM-CMG, in a build that has it. A word in `build/shapes.zig` was not enough, as the entry below says: the card bounded a step by BSIM4's own rule. On an RTX 3070 0.78 of four cores' time on a layout, 1.9 to 3.5 times on chains, whose transistors mostly sleep on the host (DECISIONS TW13).

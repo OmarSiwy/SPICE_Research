@@ -19,7 +19,7 @@
 //! committed state plane while it is evaluated; `accept` writes the pending
 //! plane from a point, and `acceptStep` ends the step for both.
 //! Root of the `assembly` module: imports `core`, `probe`, `exec`, `events`,
-//! `device`, `kernel` and `solver`. It sits above `kernel`, which is why it
+//! `device`, `kernel`, `integrate` and `nonlinear`. It sits above `kernel`, which is why it
 //! is not part of the `device` module beside it.
 //! Cites: build brief 4.2, 4.3 and 4.11; docs/ARCHITECTURE.md section 3
 //! (stages 7 and 8); ngspice `niiter.c` (limiting inside the load) through

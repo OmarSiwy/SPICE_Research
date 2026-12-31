@@ -12,7 +12,7 @@
 //! (GMRES); docs/DECISIONS.md TW12.
 //!
 //! Contents:
-//! - `pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64) Error!Totals`
+//! - `pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, worth: ?exec.Worth, start: []const f64, last: []f64) Error!Totals`
 //! - `pub fn barOf(circuit: *const Circuit, structure: *const Structure, split: *const Reduction) ?Bar`: what keeps it off a card.
 //! - `pub const Error`: a card's, the allocator's, or its own (`exec.Fault`).
 //! - `pub const Totals = struct`: what the rounds did.
@@ -24,7 +24,8 @@ const std = @import("std");
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
-const solver = @import("solver");
+const integrate = @import("integrate");
+const matrix = @import("matrix");
 const grid = @import("../grid.zig");
 const passing = @import("../pass.zig");
 const judging = @import("judge.zig");
@@ -38,8 +39,8 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Round = layout.Round;
 const View = layout.View;
-const clock = solver.integrate.clock;
-const held = solver.linear.held;
+const clock = @import("integrate").clock;
+const held = @import("held");
 const lanes_max = layout.lanes_max;
 const slots_max = layout.slots_max;
 const parts = layout.parts;
@@ -60,14 +61,14 @@ const rounds_max = 1 << 24;
 const every = kernels.all ++ tables.production_kernels;
 
 /// What keeps `circuit` off a card (`tables.barOf`), a matrix of more unknowns than a held inverse can number among it; null for nothing.
-pub fn barOf(circuit: *const core.circuit.Circuit, structure: *const held.Structure, split: *const solver.linear.reduction.Reduction) ?tables.Bar {
+pub fn barOf(circuit: *const core.circuit.Circuit, structure: *const held.Structure, split: *const matrix.reduction.Reduction) ?tables.Bar {
     return if (structure.n >= inverse.unknowns_max) .matrix else tables.barOf(circuit, split);
 }
 
 /// Runs the transient of `window`, started and of one lane, `lanes` steps at a time on `backend`, from `start`.
 /// Appends each accepted point to its waveform, and leaves the last one whole in `last`; where a column has no room it says so in `lacked`. Allocates what it needs before the first round, but for a held
-/// inverse where a length of step asks for one. `team` makes the inverses.
-pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64, last: []f64) Error!Totals {
+/// inverse where a length of step asks for one. `team` makes the inverses. With a `worth` it stops where the processor would be done sooner.
+pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, worth: ?exec.Worth, start: []const f64, last: []f64) Error!Totals {
     assert(lanes >= 1 and lanes <= lanes_max);
     const site = window.context.site;
     const making = probe.begin(site.io, site.ledger);
@@ -82,6 +83,8 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la
     loop.last = last;
     try loop.begin(start);
     judging.join(&loop, .init(window.track.lane, window.track.breakpoints[0]));
+    var counted: exec.Counted = .{};
+    var look: u32 = exec.Worth.first_look;
     while (true) {
         assert(loop.totals.rounds < rounds_max);
         if (backend == .cpu and loop.totals.rounds == @import("../root.zig").card_on_host.?) return error.Stopped;
@@ -91,7 +94,13 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la
         loop.solves += 1;
         if (loop.unsolved or used > window.context.linear.member.held_factor.options.renew and used * loop.solves > loop.spent) loop.renew();
         loop.totals.rounds += 1;
-        loop.totals.end = try judging.judge(&loop) orelse continue;
+        const end = try judging.judge(&loop);
+        counted = .{ .rounds = counted.rounds + 1, .directions = counted.directions + @as(f64, @floatFromInt(used)), .steps = counted.steps + @as(f64, @floatFromInt(loop.published)) };
+        if (loop.totals.rounds == look and end == null) {
+            if (worth) |told| if (!told.holds(counted, lanes, loop.past[0].time / window.track.lane.end)) return error.Dearer;
+            look, counted = .{ 2 * look, .{} };
+        }
+        loop.totals.end = end orelse continue;
         // The last points are still on the card.
         if (loop.published > 0) {
             try loop.fetch();
@@ -464,7 +473,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.write(turn.point.x[0..loop.made.row_of.len], 0);
             lane.sourcesAt(window.context, turn.attempt.target);
             const origin = &window.origin_point;
-            solver.integrate.companion.history(window.context.pool, window.context.width, turn.onPast(), .{ origin.carried, origin.carried, origin.rate }, lane.history);
+            integrate.companion.history(window.context.pool, window.context.width, turn.onPast(), .{ origin.carried, origin.carried, origin.rate }, lane.history);
             lane.assemble(window.context, &window.charges, turn);
             return passing.balanced(window, window.context, lane, turn);
         }
@@ -474,7 +483,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         }
 
         /// The sources taken out of the system.
-        fn split(loop: *const Self) *const solver.linear.reduction.Reduction {
+        fn split(loop: *const Self) *const matrix.reduction.Reduction {
             return loop.window.context.linear.split.?;
         }
 

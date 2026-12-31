@@ -32,7 +32,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const builtin = @import("builtin");
-const Span = @import("tree.zig").Span;
+const Span = @import("sparse_lu").tree.Span;
 
 /// The rows of one slice.
 pub const lanes_wide = 16;

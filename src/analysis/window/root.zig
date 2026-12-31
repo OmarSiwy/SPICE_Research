@@ -27,8 +27,8 @@
 //! step cannot be evaluated before the one before it is accepted. Where no
 //! evaluation depends on it, nothing commits.
 //! Cites: round 5 `window` (REPORT.md sections 2 to 8, `win.cpp`); ngspice
-//! `dctran.c`, `cktterr.c`, `niconv.c` through `solver.integrate` and
-//! `solver.nonlinear.newton`; Saleh, White, Newton and
+//! `dctran.c`, `cktterr.c`, `niconv.c` through `integrate` and
+//! `nonlinear.newton`; Saleh, White, Newton and
 //! Sangiovanni-Vincentelli, MIT VLSI memo 88-481 (the time points factored
 //! in parallel, the solves in series); docs/DECISIONS.md TW1 to TW10.
 //!
@@ -56,7 +56,7 @@ const core = @import("core");
 const probe = @import("probe");
 const events = @import("events");
 const exec = @import("exec");
-const solver = @import("solver");
+const nonlinear = @import("nonlinear");
 const device = @import("device");
 const assembly = @import("assembly");
 const registry = @import("registry");
@@ -65,8 +65,8 @@ const enter = @import("enter.zig");
 const passing = @import("pass.zig");
 const grading = @import("grade.zig");
 const lane_file = @import("lane.zig");
-const direct = solver.linear.direct;
-const integrate = solver.integrate;
+const linear = @import("linear");
+const integrate = @import("integrate");
 const clock = integrate.clock;
 const Turn = lane_file.Turn;
 const Point = lane_file.Point;
@@ -213,8 +213,8 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
     if (!try window.start(problem.start)) return .{ .refused = .device_state };
     try waveform.append(gpa, 0, problem.start, 0, 1);
     switch (context.backend) {
-        .cpu => if (builtin.is_test and card_on_host != null) return onCard(.cpu, &window, context.pool, problem.lanes, problem.start, last) else context.pool.run(window.owners, &window, Window(T).own),
-        inline else => |backend| return onCard(backend, &window, context.pool, problem.lanes, problem.start, last),
+        .cpu => if (builtin.is_test and card_on_host != null) return onCard(.cpu, &window, context.pool, problem.lanes, context.worth, problem.start, last) else context.pool.run(window.owners, &window, Window(T).own),
+        inline else => |backend| return onCard(backend, &window, context.pool, problem.lanes, context.worth, problem.start, last),
     }
     if (window.out_of_memory.load(.acquire)) return error.OutOfMemory;
     @memcpy(last, window.last.updated[0..n]);
@@ -224,8 +224,8 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
 // ---- private ----
 
 /// The rounds of `window`, started, on a card; no point if it stopped.
-fn onCard(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64, last: []f64) Outcome {
-    const totals = card.loop.run(backend, window, team, lanes, start, last) catch |fault| {
+fn onCard(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, worth: ?exec.Worth, start: []const f64, last: []f64) Outcome {
+    const totals = card.loop.run(backend, window, team, lanes, worth, start, last) catch |fault| {
         window.waveform.lacked.fault = fault;
         window.waveform.points.clearRetainingCapacity();
         return .{ .refused = .card };
@@ -241,7 +241,7 @@ fn Context(comptime T: type) type {
         circuit: *const core.circuit.Circuit,
         layout: assembly.Layout,
         system: *const T.System,
-        linear: direct.Symbolic,
+        linear: linear.Symbolic,
         accuracy: core.Accuracy,
         pool: *exec.Pool,
         width: exec.Width,
@@ -341,7 +341,7 @@ fn Window(comptime T: type) type {
             window.floors = try gpa.alloc(f64, n);
             errdefer gpa.free(window.floors);
             for (window.floors, context.system.voltage) |*floor, is_voltage| floor.* = if (is_voltage) context.accuracy.vntol else context.accuracy.abstol;
-            window.room = try gpa.alloc(f64, if (problem.given) n + solver.nonlinear.balance.roomOf(context) else 0);
+            window.room = try gpa.alloc(f64, if (problem.given) n + nonlinear.balance.roomOf(context) else 0);
             errdefer gpa.free(window.room);
             window.band = bandOf(&context.circuit.voltage_sources, problem.held_volts);
             window.stride = strideOf(context.circuit, window.band);

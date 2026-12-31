@@ -21,7 +21,7 @@
 //! Cites: circuit-sim-by-hand `analyses/01-dc-operating-point.md` (the
 //! requirements R2 and R3, Newton from zero with junction limiting);
 //! ngspice `niiter.c` through the `spice-engine` skill, step 3, and
-//! `cktop.c` (the ladder, `solver.nonlinear.continuation`); build brief
+//! `cktop.c` (the ladder, `nonlinear.continuation`); build brief
 //! 4.5 (the analysis contract), 4.6 (nodeset handling costs O(nodesets)),
 //! 4.11 (converge holds limiting and the acceptance test; schedule holds
 //! lane gathering) and build order step 5; docs/ARCHITECTURE.md sections 3

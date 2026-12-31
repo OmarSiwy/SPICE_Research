@@ -15,11 +15,11 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
-const solver = @import("solver");
+const digits = @import("matrix").digits;
 const run = @import("run");
-const sparse_lu = solver.linear.sparse_lu;
-const dense_lu = solver.linear.dense_lu;
-const direct = solver.linear.direct;
+const sparse_lu = @import("sparse_lu");
+const dense_lu = @import("matrix").dense_lu;
+const linear = @import("linear");
 const laneIndex = core.lanes.laneIndex;
 const ground = core.circuit.ground;
 
@@ -96,7 +96,7 @@ fn judge(gpa: Allocator, matrix: Matrix) !Verdict {
     var numeric: sparse_lu.Numeric = try .init(gpa, 1);
     defer numeric.deinit(gpa);
     _ = try sparse_lu.factor(&symbolic, &numeric, matrix.values, thresholds, gpa, &pool, .w1);
-    return .{ .before = numeric.singular[0] or numeric.small_unknown[0] != solver.linear.digits.none, .now = numeric.singular[0] };
+    return .{ .before = numeric.singular[0] or numeric.small_unknown[0] != digits.none, .now = numeric.singular[0] };
 }
 
 /// An island of `n` nodes that no resistor ties to ground, its conductances
@@ -224,10 +224,10 @@ test "rows of tiny conductances are solved as if they were not tiny, by both fac
     const scaled = core.take(&rest, slots * lanes);
     const want = core.take(&rest, n * lanes);
     const got = core.take(&rest, n * lanes);
-    for ([_]direct.Symbolic{ .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic } } }, .{ .member = .{ .dense_lu = &dense } } }) |member| {
-        var reference: direct.Numeric = try .init(gpa, member, lanes);
+    for ([_]linear.Symbolic{ .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic } } }, .{ .member = .{ .dense_lu = &dense } } }) |member| {
+        var reference: linear.Numeric = try .init(gpa, member, lanes);
         defer reference.deinit(gpa);
-        var numeric: direct.Numeric = try .init(gpa, member, lanes);
+        var numeric: linear.Numeric = try .init(gpa, member, lanes);
         defer numeric.deinit(gpa);
         // Newton's iterations: the values move, the pivots stay; in round 3 the rows are large again.
         for (0..5) |round| {
@@ -245,10 +245,10 @@ test "rows of tiny conductances are solved as if they were not tiny, by both fac
                 want[laneIndex(row, lane, lanes)] = current;
                 got[laneIndex(row, lane, lanes)] = current * scaleOf(small, lane, row);
             };
-            _ = try direct.factor(member, &reference, .{ .jacobian = plain, .jacobian_step = plain }, .{}, gpa, &pool, .w4);
-            _ = try direct.factor(member, &numeric, .{ .jacobian = scaled, .jacobian_step = scaled }, .{}, gpa, &pool, .w4);
-            try direct.solve(member, &reference, want, gpa, &pool, .w4);
-            try direct.solve(member, &numeric, got, gpa, &pool, .w4);
+            _ = try linear.factor(member, &reference, .{ .jacobian = plain, .jacobian_step = plain }, .{}, gpa, &pool, .w4);
+            _ = try linear.factor(member, &numeric, .{ .jacobian = scaled, .jacobian_step = scaled }, .{}, gpa, &pool, .w4);
+            try linear.solve(member, &reference, want, gpa, &pool, .w4);
+            try linear.solve(member, &numeric, got, gpa, &pool, .w4);
             for (0..lanes) |lane| {
                 errdefer std.debug.print("{t}, round {d}, lane {d}\n", .{ member.member, round, lane });
                 try testing.expect(!numeric.singular()[lane]);

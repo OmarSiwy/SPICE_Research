@@ -22,7 +22,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
-const digits = @import("../digits.zig");
+const digits = @import("matrix").digits;
 const element = @import("element.zig");
 const Symbolic = @import("symbolic.zig").Symbolic;
 

@@ -76,8 +76,8 @@ test "a run made of the values it reaches is its deck read whole" {
         try testing.expectEqual(case.runs, passes.len);
         var still = passes[0];
         still.draw.?.run, still.draw.?.is_still = .{ 0, true };
-        var reached: frontend.Reached = .{ .arena = .init(gpa) };
-        defer reached.arena.deinit();
+        var reached: frontend.Reached = .{ .noted = .{ .arena = .init(gpa) } };
+        defer reached.noted.arena.deinit();
         var noted = try deck.buildNoting(&reached, gpa, &pool, &notes, &machine, still);
         defer noted.deinit();
         var listed: usize = 0;

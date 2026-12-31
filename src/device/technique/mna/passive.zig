@@ -16,20 +16,20 @@
 //!
 //! Contents:
 //! - `pub fn Linearised(comptime System: type, comptime Planes: type) type`: a batch to be asked.
-//!     - `pub fn passive(self: *const Self) solver.linear.system.Passive`
+//!     - `pub fn passive(self: *const Self) matrix.system.Passive`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
-const solver = @import("solver");
+const matrix = @import("matrix");
 const device = @import("device");
 const assembly = @import("assembly");
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
 const PullMap = device.staging.PullMap;
-const branches = solver.linear.held.branches;
+const branches = @import("held").branches;
 
 /// The slots one chunk of the pull fills, some tens of microseconds.
 const segments_a_chunk = 1024;
@@ -46,7 +46,7 @@ pub fn Linearised(comptime System: type, comptime Planes: type) type {
         planes: *const Planes,
 
         /// The batch as the linear purpose asks it. Borrows `self`.
-        pub fn passive(self: *const Self) solver.linear.system.Passive {
+        pub fn passive(self: *const Self) matrix.system.Passive {
             return .{ .context = self, .fill = fill };
         }
 

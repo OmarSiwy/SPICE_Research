@@ -531,7 +531,7 @@ The down product still takes 413 us where the one up takes 275. The H100 has not
 | A struct around `apply` that only carries the direction's number, which could be a field as the round's is | `loop.zig` `solve` | 6 |
 | Which chain a chain is, asked by comparing the name of its count | `kernels.zig` `Chain` | 2 |
 
-*Looks double and is not:* the GMRES in `solve` and `solver/linear/gmres.zig` (that one is over lanes on the host and owns its basis); `L^-1` by rows and by columns (each product reads its own); `card_on_host` and `host_room`, which only tests set, and without which no test can have a card refuse or stop.
+*Looks double and is not:* the GMRES in `solve` and `solver/linear/matrix/gmres.zig` (that one is over lanes on the host and owns its basis); `L^-1` by rows and by columns (each product reads its own); `card_on_host` and `host_room`, which only tests set, and without which no test can have a card refuse or stop.
 
 **The traps.** The first one happened; the others are what the code leans on without saying it twice:
 

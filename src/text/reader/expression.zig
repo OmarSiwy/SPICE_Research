@@ -58,9 +58,9 @@ const unwritten = formulas.unwritten;
 const Cursor = cursors.Cursor;
 const Dice = @import("dice.zig").Dice;
 const Owner = @import("dice.zig").Owner;
-const Into = @import("../netlist/reached.zig").Into;
-const Reached = @import("../netlist/reached.zig").Reached;
-const rangeOf = @import("../control/search.zig").rangeOf;
+const Into = @import("noted.zig").Into;
+const Noted = @import("noted.zig").Noted;
+const rangeOf = @import("range.zig").rangeOf;
 const What = @import("dice.zig").What;
 const Place = cursors.Place;
 const Key = names.Key;
@@ -86,7 +86,7 @@ pub const Frame = struct {
     up: ?*Frame,
     values: []f64 = &.{},
     states: []State = &.{},
-    /// Per parameter whether its value hangs on a number that is drawn or on a step (`reached.zig`); empty where nobody asks.
+    /// Per parameter whether its value hangs on a number that is drawn or on a step (`noted.zig`); empty where nobody asks.
     moved: []bool = &.{},
     arguments: []const Argument = &.{},
     /// The path of the call, for what is drawn in it (`dice.zig`).
@@ -135,7 +135,7 @@ pub const Evaluator = struct {
     /// Whether the value read last hangs on a number that is drawn or on a step, and where such values are noted; null where nobody
     /// asks, and `moves` then says nothing.
     moves: bool = false,
-    reached: ?*Reached = null,
+    reached: ?*Noted = null,
     /// `Dice.zeros` where the parameter that is worked out began.
     silent: u32 = 0,
 
@@ -168,7 +168,7 @@ pub const Evaluator = struct {
     }
 
     /// `read`, noted where it moves.
-    fn noted(evaluator: *Evaluator, reached: *Reached, cursor: *Cursor, into: ?*Formula, closed: bool) Error!f64 {
+    fn noted(evaluator: *Evaluator, reached: *Noted, cursor: *Cursor, into: ?*Formula, closed: bool) Error!f64 {
         evaluator.moves = false;
         _ = cursor.peek();
         const place = cursor.place();

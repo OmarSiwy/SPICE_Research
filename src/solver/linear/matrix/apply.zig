@@ -14,7 +14,7 @@ const assert = std.debug.assert;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
-const groups = @import("../groups.zig");
+const groups = @import("groups.zig");
 const Pattern = core.pattern.Pattern;
 
 /// Writes `y = A x` for every lane, where `A` is `pattern` with the slot

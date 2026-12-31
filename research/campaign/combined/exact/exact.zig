@@ -6,8 +6,7 @@
 //! 0), entries of L + U, levels, share of the products in tiles, 1 for nested dissection.
 const std = @import("std");
 const core = @import("core");
-const solver = @import("solver");
-const sparse_lu = solver.linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 const Lanes = core.lanes.Lanes;
 const lanes = sparse_lu.row_lanes;
 const gpa = std.heap.c_allocator;

@@ -12,11 +12,10 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const probe = @import("probe");
-const solver = @import("solver");
 const grid = @import("grid.zig");
 const Turn = @import("lane.zig").Turn;
-const clock = solver.integrate.clock;
-const policy = solver.integrate.policy;
+const clock = @import("integrate").clock;
+const policy = @import("integrate").policy;
 
 /// The grid of a lane's next round, from its own bounds and the
 /// grid of the step before it. Lanes grade in step order, each after

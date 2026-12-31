@@ -328,8 +328,13 @@ def registered(root):
     return rows | {name[:-3] for name in os.listdir(os.path.join(root, "models")) if name.endswith(".va")}
 
 
+# Linear elements of a circuit of the core (`core.circuit`), whose names two registered models share.
+ELEMENTS = {"resistor", "capacitor", "inductor"}
+
+
 def check_named(root):
-    """Strings of the core that are a registered model's name, a kernel's of one or the start of either. What a model is stands
+    """Strings of the core that are a registered model's name, a kernel's of one or the start of either, and enum literals that are
+    the first two, `.name` or `Kind.name`; a field read of a value is not one, and neither are the elements that the core has itself (`ELEMENTS`). What a model is stands
     in `build/properties.zig`, and the core asks for that. The reader knows names by its nature; tests may."""
     models = registered(root)
     out = []
@@ -348,6 +353,10 @@ def check_named(root):
                         break
                     if text in models or any(text.startswith(m + "_") or (len(text) > 2 and m.startswith(text)) for m in models):
                         out.append((path, n, "named", f'"{text}" names a model: ask for a property of `build/properties.zig`'))
+                code = re.sub(r'"(?:[^"\\]|\\.)*"|(?://|\\\\).*', "", line)
+                for text in re.findall(r"(?:(?<![\w)\]}?*.])|\bKind)\.(\w+)\b", code):
+                    if text in models - ELEMENTS or any(text.startswith(m + "_") for m in models - ELEMENTS):
+                        out.append((path, n, "named", f"`.{text}` names a model: ask for a property of `build/properties.zig`"))
     return out
 
 
@@ -519,8 +528,10 @@ fn assertSame(a: []const u8) void {
         write("graph/build/models.zig", '.{ .name = "mextram", .file = "bjt505.va" },')
         write("graph/models/mos1.va", "")
         write("graph/src/named.zig", 'const a = "mos1"; // "mextram"\nconst b = "mextram_npn";\nconst c = "mos";\nconst d = "mosaic";\n// "mos1"\n// ---- tests ----\nconst e = "mos1";\n')
+        write("graph/models/resistor.va", "")
+        write("graph/src/literal.zig", 'const a: Kind = .mos1; // .mos1\nconst b = Kind.mextram_npn;\nconst c = card.mos1;\nconst d = .mos1_like;\nconst e = .resistor;\nconst f = .mosaic;\nconst g = Set.init(.{ .mos1 = true });\n')
         write("graph/src/text/reader/names.zig", 'const a = "mos1";\n')
-        assert [(os.path.basename(p), n) for p, n, _, _ in check_named(os.path.join(t, "graph"))] == [("named.zig", 1), ("named.zig", 2), ("named.zig", 3)]
+        assert [(os.path.basename(p), n) for p, n, _, _ in check_named(os.path.join(t, "graph"))] == [("literal.zig", 1), ("literal.zig", 2), ("literal.zig", 4), ("literal.zig", 7), ("named.zig", 1), ("named.zig", 2), ("named.zig", 3)]
         big = "//! Big.\n" + "".join(f"pub const c{i} = {i};\n" for i in range(MAX_CODE_LINES + 1))
         assert "size" in {r for _, r, _ in check_file(write("big.zig", big))}
 

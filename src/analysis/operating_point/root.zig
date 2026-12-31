@@ -46,7 +46,7 @@
 //!     - `pub fn solve(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
 //!     - `pub fn solveNext(batch: *Self, gpa: Allocator, context: Context(T), next: Point, last: []const f64) Allocator.Error!void`
 //!     - `pub fn judge(batch: *Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!void`
-//!     - `pub fn missing(batch: *const Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!?solver.nonlinear.balance.Missing`
+//!     - `pub fn missing(batch: *const Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!?nonlinear.balance.Missing`
 //!     - `pub fn nameSmallPivots(batch: *Self, context: Context(T)) void`
 //!     - `pub fn waveGraph(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!?Graph`
 //!     - `pub fn chord(batch: *Self, gpa: Allocator, context: Context(T), nominal: *const Self, chords: *newton.State) Allocator.Error!bool`
@@ -57,14 +57,14 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
-const solver = @import("solver");
+const nonlinear = @import("nonlinear");
 const device = @import("device");
 const assembly = @import("assembly");
 const laneIndex = core.lanes.laneIndex;
-const direct = solver.linear.direct;
-const newton = solver.nonlinear.newton;
-const continuation = solver.nonlinear.continuation;
-const homotopy = solver.nonlinear.homotopy;
+const linear = @import("linear");
+const newton = @import("nonlinear").newton;
+const continuation = @import("nonlinear").continuation;
+const homotopy = @import("nonlinear").homotopy;
 const waves = @import("waves.zig");
 const late = @import("late.zig");
 const heeded = @import("heeded.zig");
@@ -137,7 +137,7 @@ pub const Anchor = struct {
 /// choice, and `none` is its tag for a batch that solves no operating point.
 pub const Initialiser = enum { none, continuation, wave_order };
 
-/// How a lane's point was reached, or what kept it from one (`solver.nonlinear.continuation`).
+/// How a lane's point was reached, or what kept it from one (`nonlinear.continuation`).
 pub const Record = continuation.Record;
 
 /// What P4's pass did on a batch (`waves.zig`).
@@ -169,7 +169,7 @@ pub fn Context(comptime T: type) type {
         circuit: *const Circuit,
         layout: assembly.Layout,
         system: *const T.System,
-        linear: direct.Symbolic,
+        linear: linear.Symbolic,
         accuracy: core.Accuracy,
         pool: *exec.Pool,
         width: exec.Width,
@@ -199,7 +199,7 @@ pub fn Batch(comptime T: type) type {
         volts: []f64,
         stage: assembly.Stage,
         planes: T.Planes,
-        numeric: direct.Numeric,
+        numeric: linear.Numeric,
         state: newton.State,
         ladder: continuation.Ladder,
         /// Whether `numeric` holds the one matrix a linear circuit has while no rung loads it.
@@ -242,7 +242,7 @@ pub fn Batch(comptime T: type) type {
             stage.static = true; // an operating point reads no charge
             var planes: T.Planes = try .init(gpa, context.system, lane_count);
             errdefer planes.deinit(gpa);
-            var numeric: direct.Numeric = try .init(gpa, context.linear, lane_count);
+            var numeric: linear.Numeric = try .init(gpa, context.linear, lane_count);
             errdefer numeric.deinit(gpa);
             var state: newton.State = try .init(gpa, lane_count, context.accuracy.itl1);
             errdefer state.deinit(gpa);
@@ -390,9 +390,9 @@ pub fn Batch(comptime T: type) type {
             }
 
             const factored = probe.begin(site.io, site.ledger);
-            const values: direct.Values = .{ .jacobian = batch.planes.jacobian, .jacobian_step = batch.planes.conductance_step, .iterate = unknowns, .devices = batch.stage.padded() };
+            const values: linear.Values = .{ .jacobian = batch.planes.jacobian, .jacobian_step = batch.planes.conductance_step, .iterate = unknowns, .devices = batch.stage.padded() };
             const constant = context.circuit.isLinear() and !batch.ladder.loading();
-            const pairs = if (constant and batch.stands) 0 else try direct.factor(context.linear, &batch.numeric, values, context.accuracy, gpa, context.pool, context.width);
+            const pairs = if (constant and batch.stands) 0 else try linear.factor(context.linear, &batch.numeric, values, context.accuracy, gpa, context.pool, context.width);
             batch.stands = constant;
             batch.state.fail(batch.numeric.singular());
             // Without a DC path no rung has an equation for a node either: the lane goes where time finds one (DECISIONS C17).
@@ -404,7 +404,7 @@ pub fn Batch(comptime T: type) type {
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
             const solved = probe.begin(site.io, site.ledger);
-            try direct.step(context.linear, &batch.numeric, batch.planes.residual, batch.step, gpa, context.pool, context.width);
+            try linear.step(context.linear, &batch.numeric, batch.planes.residual, batch.step, gpa, context.pool, context.width);
             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
 
             const converged = probe.begin(site.io, site.ledger);
@@ -502,13 +502,13 @@ pub fn Batch(comptime T: type) type {
             batch.nameSmallPivots(context);
         }
 
-        /// The row of `lane` that does not balance where the last assembly stood (`solver.nonlinear.balance`).
-        pub fn missing(batch: *const Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!?solver.nonlinear.balance.Missing {
+        /// The row of `lane` that does not balance where the last assembly stood (`nonlinear.balance`).
+        pub fn missing(batch: *const Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!?nonlinear.balance.Missing {
             const point = .{ .lanes = batch.lane_count, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.padded(), .residual = batch.planes.residual, .anchors = batch.anchors.items };
-            if (solver.nonlinear.balance.holds(context, point, lane)) return null;
-            const room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
+            if (nonlinear.balance.holds(context, point, lane)) return null;
+            const room = try gpa.alloc(f64, nonlinear.balance.roomOf(context));
             defer gpa.free(room);
-            return solver.nonlinear.balance.missing(room, context, point, lane);
+            return nonlinear.balance.missing(room, context, point, lane);
         }
 
         /// Notes in every lane's record the unknown its factors took under `pivtol`, if any.
@@ -553,7 +553,7 @@ pub fn Batch(comptime T: type) type {
                 T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
                 const solved = probe.begin(site.io, site.ledger);
                 for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
-                const shared = solver.linear.sparse_lu.solveShared(factor, batch.step, work, lanes, context.pool, context.width);
+                const shared = @import("sparse_lu").solveShared(factor, batch.step, work, lanes, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
                 if (!shared) return false;
                 const converged = probe.begin(site.io, site.ledger);
@@ -631,14 +631,14 @@ pub fn Batch(comptime T: type) type {
         /// states, from the conductances the last assembly left.
         pub fn judge(batch: *Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!void {
             if (context.circuit.isLinear()) return;
-            var matrix: solver.nonlinear.undecided.Matrix = .{ .pattern = context.system.conductance.pattern, .values = batch.planes.jacobian, .lane_count = batch.lane_count, .node_count = context.circuit.nodeCount() };
+            var matrix: nonlinear.undecided.Matrix = .{ .pattern = context.system.conductance.pattern, .values = batch.planes.jacobian, .lane_count = batch.lane_count, .node_count = context.circuit.nodeCount() };
             // A node that a source holds is in no loop: a split's own pattern, whose entries come first, has all that matters.
             if (context.linear.split) |part| {
                 matrix.pattern = part.pattern;
                 matrix.node_count -= @intCast(part.sources.len);
             }
             const found = &batch.ladder.records[lane].undecided;
-            found.* = try solver.nonlinear.undecided.find(gpa, matrix, lane);
+            found.* = try nonlinear.undecided.find(gpa, matrix, lane);
             if (context.linear.split) |part| if (found.node < part.unknowns.len) {
                 found.node = part.unknowns[found.node];
             };

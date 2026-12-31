@@ -23,13 +23,13 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
-const Set = @import("crew.zig").Set;
+const Set = @import("sparse_lu").team.Set;
 const slices = @import("slices.zig");
 const Side = slices.Side;
 const Direction = slices.Direction;
 const Rows = @import("rows.zig").Rows;
 const Lists = @import("sweeps.zig").Lists;
-const Tree = @import("tree.zig").Tree;
+const Tree = @import("sparse_lu").tree.Tree;
 
 /// The two sweeps of one set, in an arena of their own.
 pub const Sides = struct {

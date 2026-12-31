@@ -10,18 +10,18 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
-const names = @import("../reader/names.zig");
+const names = @import("reader").names;
 const exec = @import("exec");
 const periodic = @import("periodic.zig");
-const Code = @import("../reader/notes.zig").Code;
-const Control = @import("../reader/outline.zig").Control;
-const Cursor = @import("../reader/cursor.zig").Cursor;
-const Evaluator = @import("../reader/expression.zig").Evaluator;
-const Notes = @import("../reader/notes.zig").Notes;
-const unlessRefused = @import("../reader/notes.zig").unlessRefused;
-const Place = @import("../reader/cursor.zig").Place;
+const Code = @import("reader").notes.Code;
+const Control = @import("reader").outline.Control;
+const Cursor = @import("reader").cursor.Cursor;
+const Evaluator = @import("reader").expression.Evaluator;
+const Notes = @import("reader").notes.Notes;
+const unlessRefused = @import("reader").notes.unlessRefused;
+const Place = @import("reader").cursor.Place;
 const Row = @import("session.zig").Row;
-const Settings = @import("../netlist/elaborate.zig").Settings;
+const Settings = @import("netlist").elaborate.Settings;
 const Error = Notes.Error;
 
 /// What the options say, before there is a circuit.

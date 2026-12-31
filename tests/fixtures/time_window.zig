@@ -2,7 +2,7 @@
 //! circuit's session without the spine, and the certificate of a transient
 //! from its published points alone.
 //! Cites: ngspice `niconv.c`, `cktterr.c` and `dctran.c` through
-//! `solver.integrate`; docs/DECISIONS.md TW2 and TW10.
+//! `integrate`; docs/DECISIONS.md TW2 and TW10.
 //!
 //! Contents:
 //! - `pub const Bench = struct`: the parts of a session.
@@ -20,15 +20,17 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
-const solver = @import("solver");
+const integrate = @import("integrate");
+const linear = @import("linear");
+const sparse_lu = @import("sparse_lu");
 const assembly = @import("assembly");
 const events = @import("events");
 const technique = @import("technique");
 const tran = @import("analyses").Module(.tran);
 const Circuit = core.circuit.Circuit;
-const newton = solver.nonlinear.newton;
-const clock = solver.integrate.clock;
-const Past = solver.integrate.past.Past;
+const newton = @import("nonlinear").newton;
+const clock = @import("integrate").clock;
+const Past = @import("integrate").past.Past;
 
 /// The parts of a session the certificate and the bare window run on.
 pub const Bench = struct {
@@ -36,7 +38,7 @@ pub const Bench = struct {
     ledger: probe.Ledger,
     layout: assembly.Layout,
     system: technique.System,
-    symbolic: solver.linear.sparse_lu.Symbolic,
+    symbolic: sparse_lu.Symbolic,
 
     pub fn init(gpa: Allocator, io: std.Io, circuit: *const Circuit) !Bench {
         var bench: Bench = undefined;
@@ -97,7 +99,7 @@ const System = struct {
     circuit: *const Circuit,
     stage: assembly.Stage,
     planes: technique.Planes,
-    numeric: solver.linear.direct.Numeric,
+    numeric: linear.Numeric,
     jacobian_step: []f64,
     volts: []f64,
     /// The offset with every source at zero.
@@ -148,9 +150,9 @@ const System = struct {
         const context = bench.context(system.circuit);
         system.evaluate(x);
         technique.assembleTransient(&bench.system, &system.stage, &system.planes, x[0..dx.len], .{ .weights = weight, .jacobian_step = system.jacobian_step, .history = history }, &bench.pool, .w4, context.site);
-        _ = try solver.linear.direct.factor(context.linear, &system.numeric, .{ .jacobian = system.planes.jacobian, .jacobian_step = system.jacobian_step, .weights = weight }, .{}, gpa, &bench.pool, .w4);
+        _ = try linear.factor(context.linear, &system.numeric, .{ .jacobian = system.planes.jacobian, .jacobian_step = system.jacobian_step, .weights = weight }, .{}, gpa, &bench.pool, .w4);
         for (dx, system.planes.residual) |*entry, residual| entry.* = -residual;
-        try solver.linear.direct.solve(context.linear, &system.numeric, dx, gpa, &bench.pool, .w4);
+        try linear.solve(context.linear, &system.numeric, dx, gpa, &bench.pool, .w4);
     }
 };
 
@@ -166,7 +168,7 @@ const rounding_volts = 1e-9;
 
 /// The lane of a transient that takes ngspice's grid.
 pub fn laneOf(params: tran.Params) clock.Lane {
-    return .{ .end = params.end, .print_step = params.print_step, .grid = .of(solver.integrate.policy.stepMax(params.step_max, params.print_step, params.end)), .kind = .ngspice, .method = params.method, .corner = params.corner() };
+    return .{ .end = params.end, .print_step = params.print_step, .grid = .of(integrate.policy.stepMax(params.step_max, params.print_step, params.end)), .kind = .ngspice, .method = params.method, .corner = params.corner() };
 }
 
 /// Solves the grid of `data` (time, then the unknowns) again, every step to
@@ -222,7 +224,7 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
         const columns: [3][]const f64 = .{ &.{weights.previous}, &.{weights.before}, &.{weights.slope} };
         system.standAt(at, &weight);
 
-        solver.integrate.companion.history(pool, .w4, columns, rows.reads(), history);
+        integrate.companion.history(pool, .w4, columns, rows.reads(), history);
         try system.iterate(gpa, x, &weight, history, dx);
         state.verdicts[0] = .active;
         state.iterations[0] = 1;
@@ -233,7 +235,7 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
         rows.rate(&weight, history, pool, .w4);
         bounding.measure(circuit, &system.stage, x, columns, &weight, pool, .w4);
         var bound: [2][1]f64 = undefined;
-        for (&bound, [_]u8{ attempt.order, 2 }) |*out, order| solver.integrate.policy.bounds(lane.method, &.{order}, .{
+        for (&bound, [_]u8{ attempt.order, 2 }) |*out, order| integrate.policy.bounds(lane.method, &.{order}, .{
             .charges = &bounding.past.at,
             .rates = &bounding.past.rates,
             .steps = .{ &.{attempt.step}, &.{attempt.taken}, &.{attempt.taken_before} },
@@ -244,7 +246,7 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
         rows.accept(&.{true});
         bounding.past.accept(&.{true});
 
-        solver.integrate.companion.history(pool, .w4, columns, exact.reads(), history);
+        integrate.companion.history(pool, .w4, columns, exact.reads(), history);
         var least = std.math.inf(f64);
         for (0..converge_max) |_| {
             try system.iterate(gpa, x, &weight, history, dx);

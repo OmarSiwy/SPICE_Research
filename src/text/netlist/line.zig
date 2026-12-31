@@ -11,14 +11,14 @@
 
 const std = @import("std");
 const device = @import("device");
-const names = @import("../reader/names.zig");
-const Code = @import("../reader/notes.zig").Code;
+const names = @import("reader").names;
+const Code = @import("reader").notes.Code;
 const Elaborator = @import("elaborate.zig").Elaborator;
-const Evaluator = @import("../reader/expression.zig").Evaluator;
-const Notes = @import("../reader/notes.zig").Notes;
-const unlessRefused = @import("../reader/notes.zig").unlessRefused;
-const Place = @import("../reader/cursor.zig").Place;
-const Template = @import("../reader/template.zig").Template;
+const Evaluator = @import("reader").expression.Evaluator;
+const Notes = @import("reader").notes.Notes;
+const unlessRefused = @import("reader").notes.unlessRefused;
+const Place = @import("reader").cursor.Place;
+const Template = @import("reader").template.Template;
 const Error = Notes.Error;
 
 /// The core's own: what an instance of its model `line` has.
@@ -132,7 +132,7 @@ fn lossy(elaborator: *Elaborator, letter: u8, place: Place) Error!Line {
 }
 
 /// Where a line starts out under `uic`: one value of it, or the four from `value` on.
-fn start(evaluator: *Evaluator, cursor: *@import("../reader/cursor.zig").Cursor, key: Key, value: f64, line: *Line) Error!void {
+fn start(evaluator: *Evaluator, cursor: *@import("reader").cursor.Cursor, key: Key, value: f64, line: *Line) Error!void {
     switch (key) {
         .v1 => line.volts_1 = value,
         .i1 => line.amperes_1 = value,
@@ -156,9 +156,9 @@ fn saySteps(evaluator: *Evaluator, place: Place) Error!void {
 
 const testing = std.testing;
 const exec = @import("exec");
-const Frame = @import("../reader/expression.zig").Frame;
-const outlines = @import("../reader/outline.zig");
-const walk = @import("../reader/walk.zig").walk;
+const Frame = @import("reader").expression.Frame;
+const outlines = @import("reader").outline;
+const walk = @import("reader").walk.walk;
 
 /// Reads the line whose card ends in `card`.
 fn readCard(arena: std.mem.Allocator, card: []const u8, notes: *Notes) !Line {

@@ -18,7 +18,7 @@ const core = @import("core");
 const device = @import("device");
 const Card = @import("cards.zig").Card;
 const Model = @import("cards.zig").Model;
-const none = @import("../reader/outline.zig").none;
+const none = @import("reader").outline.none;
 
 /// Cards of one kernel in one batch, and their devices together. `joint`: the batch, once the first of them opened it.
 pub const Group = struct { instances: u32 = 0, joint: ?core.circuit.BatchId = null };

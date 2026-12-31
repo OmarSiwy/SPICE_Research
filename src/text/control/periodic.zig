@@ -35,22 +35,22 @@ const core = @import("core");
 const device = @import("device");
 const exec = @import("exec");
 const run = @import("run");
-const solver = @import("solver");
-const names = @import("../reader/names.zig");
+const spectral = @import("steady").spectral;
+const names = @import("reader").names;
 const session = @import("session.zig");
 const Asker = session.Asker;
-const Control = @import("../reader/outline.zig").Control;
-const Cursor = @import("../reader/cursor.zig").Cursor;
-const Evaluator = @import("../reader/expression.zig").Evaluator;
-const Notes = @import("../reader/notes.zig").Notes;
-const Place = @import("../reader/cursor.zig").Place;
+const Control = @import("reader").outline.Control;
+const Cursor = @import("reader").cursor.Cursor;
+const Evaluator = @import("reader").expression.Evaluator;
+const Notes = @import("reader").notes.Notes;
+const Place = @import("reader").cursor.Place;
 const Result = core.Result;
 const Nodeset = session.Nodeset;
 const Row = session.Row;
 const Error = Notes.Error;
 
 /// The most harmonics a card may ask for, in its own number: the core, which refuses more by the ones it solves with, has room for so many samples of one, and a harmonic given out takes four.
-pub const harmonics_max: u16 = (solver.steady.spectral.samples_max - 1) / 4;
+pub const harmonics_max: u16 = (spectral.samples_max - 1) / 4;
 
 /// What a result of the core becomes on its way to the deck's writer, and what it is called then.
 pub const Shape = union(enum) {

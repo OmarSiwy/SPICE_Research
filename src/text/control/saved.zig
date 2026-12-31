@@ -6,7 +6,7 @@
 //! Contents:
 //! - `pub const Saved = struct`
 //! - `pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, bool }`
-//! - `pub fn parts(evaluator: *Evaluator, arena: Allocator) Allocator.Error!naming.Asked`
+//! - `pub fn parts(evaluator: *Evaluator, arena: Allocator) Allocator.Error!Asked`
 //! - `pub fn withInside(arena: Allocator, saved: []Saved, built: *const Built, solved: Result, named: Result) Allocator.Error!Result`
 //! - `pub fn kept(arena: Allocator, result: Result, saved: []Saved, all: bool) Allocator.Error!Result`
 //! - `pub fn sayMissing(evaluator: *Evaluator, arena: Allocator, saved: []const Saved) Allocator.Error!void`
@@ -15,18 +15,18 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const device = @import("device");
 const Result = @import("core").Result;
-const names = @import("../reader/names.zig");
-const naming = @import("../netlist/naming.zig");
-const passive = @import("../netlist/passive.zig");
+const names = @import("reader").names;
+const Asked = @import("netlist").naming.Asked;
+const passive = @import("netlist").passive;
 const plots = @import("plots.zig");
-const Cursor = @import("../reader/cursor.zig").Cursor;
-const Evaluator = @import("../reader/expression.zig").Evaluator;
-const Built = @import("../netlist/place.zig").Built;
-const Error = @import("../reader/notes.zig").Notes.Error;
+const Cursor = @import("reader").cursor.Cursor;
+const Evaluator = @import("reader").expression.Evaluator;
+const Built = @import("netlist").place.Built;
+const Error = @import("reader").notes.Notes.Error;
 
 /// A name of a `.save` card as a column, where it stands, and whether a plot
 /// has it. For a value inside a device that is there, what its model names.
-pub const Saved = struct { column: []const u8, place: @import("../reader/cursor.zig").Place, is_probe: bool = false, found: bool = false, offers: ?[]const [*:0]const u8 = null };
+pub const Saved = struct { column: []const u8, place: @import("reader").cursor.Place, is_probe: bool = false, found: bool = false, offers: ?[]const [*:0]const u8 = null };
 
 /// What the `.save` cards name, and whether every column is kept: where they
 /// name nothing, or `all`. Of a `.print` and a `.meas` only what is inside a
@@ -91,8 +91,8 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
 }
 
 /// The parts of a noise that the cards name, `onoise_m1`, in small letters: a noise gives no other, unless it is asked for all.
-pub fn parts(evaluator: *Evaluator, arena: Allocator) Allocator.Error!naming.Asked {
-    var asked: naming.Asked = .{};
+pub fn parts(evaluator: *Evaluator, arena: Allocator) Allocator.Error!Asked {
+    var asked: Asked = .{};
     for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .probe or control.kind == .print or control.kind == .measure) {
         var cursor = evaluator.outline.files.at(control.rest);
         while (cursor.peek() != 0) : (cursor.at += 1) {
@@ -162,7 +162,7 @@ pub fn kept(arena: Allocator, result: Result, saved: []Saved, all: bool) Allocat
     if (all and for (saved) |one| {
         if (one.is_probe) break false;
     } else true) return result;
-    var asked: naming.Asked = .{};
+    var asked: Asked = .{};
     const firsts = try arena.alloc(u32, saved.len);
     for (saved, firsts, 0..) |one, *first, row| first.* = try asked.put(arena, one.column, @intCast(row));
     // Of each column every row that asks for it, the row first: they stand in the order they are asked for.
@@ -259,7 +259,7 @@ fn isEarlier(_: void, a: [2]u32, b: [2]u32) bool {
 
 /// Warns of each `.print` and `.plot` that names an output no `.save` keeps: a run without one has every output in its file.
 fn sayUnkept(evaluator: *Evaluator, arena: Allocator, saved: []const Saved) Allocator.Error!void {
-    var asked: naming.Asked = .{};
+    var asked: Asked = .{};
     const files = &evaluator.outline.files;
     for (evaluator.outline.controls.items) |control| if (control.kind == .print) {
         // Filled at the first of them: most decks have none, and may save thousands of names.

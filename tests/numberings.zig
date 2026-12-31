@@ -20,7 +20,6 @@ const exec = @import("exec");
 const probe = @import("probe");
 const plan = @import("plan");
 const run = @import("run");
-const solver = @import("solver");
 const assembly = @import("assembly");
 const analyses = @import("analyses");
 const technique = @import("technique");
@@ -28,8 +27,8 @@ const circuits = @import("circuits");
 const cards = @import("bench_cards");
 const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
-const sparse_lu = solver.linear.sparse_lu;
-const direct = solver.linear.direct;
+const sparse_lu = @import("sparse_lu");
+const linear = @import("linear");
 const laneIndex = core.lanes.laneIndex;
 
 /// Random numberings each circuit is tried under, beside its own.
@@ -337,7 +336,7 @@ test "a lane of a batch on the matrix of RC wires has the bits of its run alone,
     defer symbolic.deinit(gpa);
     var laid: sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width) = try .init(gpa, system.pattern);
     defer laid.deinit();
-    const member: direct.Symbolic = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic, .lanes = &laid } } };
+    const member: linear.Symbolic = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic, .lanes = &laid } } };
     const accuracy: core.Accuracy = .{};
 
     var trial: sparse_lu.row_lanes.Numeric(sparse_lu.row_lanes.host_width) = try .init(gpa, &laid);
@@ -355,9 +354,9 @@ test "a lane of a batch on the matrix of RC wires has the bits of its run alone,
     for ([_]u32{ 4, 11 }) |lane_count| for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
         var pool: exec.Pool = try .init(gpa, testing.io, workers);
         defer pool.deinit(gpa);
-        var many: direct.Numeric = try .init(gpa, member, lane_count);
+        var many: linear.Numeric = try .init(gpa, member, lane_count);
         defer many.deinit(gpa);
-        const alone = try arena.alloc(direct.Numeric, lane_count);
+        const alone = try arena.alloc(linear.Numeric, lane_count);
         for (alone) |*one| one.* = try .init(gpa, member, 1);
         defer for (alone) |*one| one.deinit(gpa);
         const values = try arena.alloc(f64, slots * lane_count);
@@ -372,14 +371,14 @@ test "a lane of a batch on the matrix of RC wires has the bits of its run alone,
             }
             values[laneIndex(gone, 2, lane_count)] = 0;
             const sides = try arena.dupe(f64, rhs);
-            _ = try direct.factor(member, &many, .{ .jacobian = values, .jacobian_step = &.{} }, accuracy, gpa, &pool, width);
-            try direct.solve(member, &many, rhs, gpa, &pool, width);
+            _ = try linear.factor(member, &many, .{ .jacobian = values, .jacobian_step = &.{} }, accuracy, gpa, &pool, width);
+            try linear.solve(member, &many, rhs, gpa, &pool, width);
             for (alone, 0..) |*one, lane| {
                 for (own, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lane_count)];
                 for (x, 0..) |*value, row| value.* = sides[laneIndex(row, lane, lane_count)];
                 const side = try arena.dupe(f64, x);
-                _ = try direct.factor(member, one, .{ .jacobian = own, .jacobian_step = &.{} }, accuracy, gpa, &pool, .w1);
-                try direct.solve(member, one, x, gpa, &pool, .w1);
+                _ = try linear.factor(member, one, .{ .jacobian = own, .jacobian_step = &.{} }, accuracy, gpa, &pool, .w1);
+                try linear.solve(member, one, x, gpa, &pool, .w1);
                 try testing.expectEqual(lane == 2, one.member.sparse_lu.lanes.?.refused[0]);
                 try testing.expectEqual(lane == 2, many.member.sparse_lu.lanes.?.refused[lane]);
                 try testing.expect(!many.singular()[lane] and !one.singular()[0]);

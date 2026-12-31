@@ -17,7 +17,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
-const sparse_lu = @import("solver").linear.sparse_lu;
+const sparse_lu = @import("sparse_lu");
 const lanes = sparse_lu.row_lanes;
 const width = lanes.host_width;
 

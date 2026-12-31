@@ -20,9 +20,9 @@ const device = @import("device");
 const plan = @import("plan");
 const periodic = @import("periodic");
 const small_signal = @import("small_signal");
-const solver = @import("solver");
-const sparse_lu = solver.linear.sparse_lu;
-const spectral = solver.steady.spectral;
+const apply = @import("matrix").apply;
+const sparse_lu = @import("sparse_lu");
+const spectral = @import("steady").spectral;
 const technique = @import("technique");
 const Topology = @import("fixtures/topology.zig").Topology;
 const run = @import("run");
@@ -376,7 +376,7 @@ test "harmonic balance on the shared circuit is the collection's, and the settle
 }
 
 test "harmonics in eights have the bytes of one factor of them all, keep their planes while the pivots stay, and go to the workers" {
-    // Oracle: `sparse_lu` on all 21 harmonics as the lanes of one factor, made anew for each matrix, and `solver.linear.apply` for the
+    // Oracle: `sparse_lu` on all 21 harmonics as the lanes of one factor, made anew for each matrix, and `apply` for the
     // product by rows. Four matrices are drawn: the second and the fourth are the ones before but for up to 0.3 of an entry, and in the last two the entries
     // lie ten decades apart, so that harmonics leave the order for pivots of their own. A round of the pool is counted where the three factors are made and where they solve.
     const gpa = testing.allocator;
@@ -460,7 +460,7 @@ test "harmonics in eights have the bytes of one factor of them all, keep their p
         var rows: periodic.Rows = try .init(gpa, pattern);
         defer rows.deinit(gpa);
         const slots = values[0 .. pattern.slotCount() * samples];
-        solver.linear.apply(pattern, slots, in, want, samples, &alone, .w1);
+        apply(pattern, slots, in, want, samples, &alone, .w1);
         for (0..n) |row| rows.times(row, slots, in, got[row * samples ..][0..samples]);
         try testing.expectEqualSlices(u64, @ptrCast(want), @ptrCast(got));
     }

@@ -16,8 +16,8 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const engine = @import("device");
 const elaborate = @import("elaborate.zig");
-const outlines = @import("../reader/outline.zig");
-const templates = @import("../reader/template.zig");
+const outlines = @import("reader").outline;
+const templates = @import("reader").template;
 const Elaborator = elaborate.Elaborator;
 const Variant = elaborate.Variant;
 

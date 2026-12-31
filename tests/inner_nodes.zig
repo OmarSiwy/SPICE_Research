@@ -12,7 +12,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
-const solver = @import("solver");
+const sparse_lu = @import("sparse_lu");
 const device = @import("device");
 const assembly = @import("assembly");
 const technique = @import("technique");
@@ -22,7 +22,7 @@ const chain = sky130.chain;
 const plan = @import("plan");
 const run = @import("run");
 const tran = @import("analyses").Module(.tran);
-const direct = solver.linear.direct;
+const linear = @import("linear");
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
 
@@ -128,10 +128,10 @@ test "a Newton step with the inner nodes taken out inside each transistor is the
             defer system.deinit();
             const split = &system.reduced.?.split;
             try testing.expectEqual(n - 4 - if (!closing) 0 else @as(usize, if (drawn_out) 50 else 30), split.unknowns.len);
-            var symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, split.pattern, .minimum_degree);
+            var symbolic: sparse_lu.Symbolic = try .init(gpa, split.pattern, .minimum_degree);
             defer symbolic.deinit(gpa);
-            const member: direct.Symbolic = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic } }, .split = split };
-            var numeric: direct.Numeric = try .init(gpa, member, lanes);
+            const member: linear.Symbolic = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic } }, .split = split };
+            var numeric: linear.Numeric = try .init(gpa, member, lanes);
             defer numeric.deinit(gpa);
             var stage: assembly.Stage = try .init(gpa, &circuit, layout, lanes, .none);
             defer stage.deinit(gpa);
@@ -158,8 +158,8 @@ test "a Newton step with the inner nodes taken out inside each transistor is the
                     if (moving) {
                         technique.assembleTransient(&system, &stage, &planes, x[0 .. n * lanes], .{ .weights = &weights, .jacobian_step = jacobian_step, .history = drawn[n * lanes ..] }, &pool, .w4, site);
                     } else technique.assemble(&system, stage, &planes, x[0 .. n * lanes], &pool, .w4, site);
-                    _ = try direct.factor(member, &numeric, .{ .jacobian = planes.jacobian, .jacobian_step = if (moving) jacobian_step else planes.conductance_step, .iterate = x[0 .. n * lanes], .devices = stage.padded() }, .{}, gpa, &pool, .w4);
-                    try direct.step(member, &numeric, planes.residual, step.*[0 .. n * lanes], gpa, &pool, .w4);
+                    _ = try linear.factor(member, &numeric, .{ .jacobian = planes.jacobian, .jacobian_step = if (moving) jacobian_step else planes.conductance_step, .iterate = x[0 .. n * lanes], .devices = stage.padded() }, .{}, gpa, &pool, .w4);
+                    try linear.step(member, &numeric, planes.residual, step.*[0 .. n * lanes], gpa, &pool, .w4);
                 }
             }
         }

@@ -32,16 +32,16 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const solver = @import("solver");
+const nonlinear = @import("nonlinear");
 const device = @import("device");
 const exec = @import("exec");
 const adrift = @import("adrift.zig");
 const charged = @import("charged.zig");
 const unwired = @import("unwired.zig");
 const assembly = @import("assembly");
-const direct = solver.linear.direct;
-const newton = solver.nonlinear.newton;
-const sparse_lu = solver.linear.sparse_lu;
+const linear = @import("linear");
+const newton = @import("nonlinear").newton;
+const sparse_lu = @import("sparse_lu");
 const Batch = core.circuit.Batch;
 const Circuit = core.circuit.Circuit;
 const laneIndex = core.lanes.laneIndex;
@@ -416,9 +416,9 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
             // The resting currents alone: the step's residual without what its charges moved.
             for (step, planes.residual, history, charge) |*rest, residual, past, q| rest.* = residual - (weight[0] * q + past);
             const point = .{ .circuit = circuit, .layout = layout, .system = &system, .accuracy = context.accuracy };
-            const scratch = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(point));
+            const scratch = try gpa.alloc(f64, nonlinear.balance.roomOf(point));
             defer gpa.free(scratch);
-            break :balances solver.nonlinear.balance.missing(scratch, point, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true }, 0) == null;
+            break :balances nonlinear.balance.missing(scratch, point, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true }, 0) == null;
         };
         if (islands.always) {
             // No current reaches it, so its charge is for good what it began with. What a step makes of it is off by the rounding of its currents times the step's length, soon more than all it has.

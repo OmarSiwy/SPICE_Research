@@ -42,16 +42,16 @@ const core = @import("core");
 const take = core.take;
 const probe = @import("probe");
 const exec = @import("exec");
-const solver = @import("solver");
-const rowWithin = solver.nonlinear.newton.rowWithin;
+const steady = @import("steady");
+const rowWithin = @import("nonlinear").newton.rowWithin;
 const device = @import("device");
 const assembly = @import("assembly");
 const technique = @import("technique");
 const registry = @import("registry");
 const periodic = @import("periodic");
 const laneIndex = core.lanes.laneIndex;
-const direct = solver.linear.direct;
-const shooting = solver.steady.shooting;
+const linear = @import("linear");
+const shooting = @import("steady").shooting;
 const Circuit = core.circuit.Circuit;
 
 /// The name a user asks for.
@@ -161,7 +161,7 @@ pub fn Context(comptime T: type) type {
         circuit: *const Circuit,
         layout: assembly.Layout,
         system: *const T.System,
-        linear: direct.Symbolic,
+        linear: linear.Symbolic,
         accuracy: core.Accuracy,
         pool: *exec.Pool,
         width: exec.Width,
@@ -219,7 +219,7 @@ pub fn run(
 pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess {
     _ = outcome;
     if (context.steady != .harmonic_balance) return null;
-    const most = (solver.steady.spectral.samples_max - 1) / 2;
+    const most = (steady.spectral.samples_max - 1) / 2;
     for (0..lanes.count()) |lane| {
         const asked = table[lanes.parameterRow(lane)].harmonics;
         if (asked > most) return .{ .what = .harmonics, .asked = asked, .most = most };

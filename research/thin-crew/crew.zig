@@ -18,10 +18,9 @@ const core = @import("core");
 const exec = @import("exec");
 const assembly = @import("assembly");
 const description = @import("description");
-const solver = @import("solver");
 const technique = @import("technique");
-const direct = solver.linear.direct;
-const sparse_lu = solver.linear.sparse_lu;
+const linear = @import("linear");
+const sparse_lu = @import("sparse_lu");
 const lanes = sparse_lu.row_lanes;
 const Plan = lanes.Plan(lanes.host_width);
 
@@ -61,8 +60,8 @@ const Sharing = struct {
 const Way = struct {
     workers: u32,
     plan: Plan,
-    member: direct.Symbolic,
-    numeric: direct.Numeric,
+    member: linear.Symbolic,
+    numeric: linear.Numeric,
     factor: [block_count]f64 = undefined,
     step: [block_count]f64 = undefined,
     answer: u64 = 0,
@@ -120,9 +119,9 @@ pub fn main(init: std.process.Init) !void {
         for (0..rounds) |_| {
             team.run(way.workers, &sharing, Sharing.write);
             const start: std.Io.Timestamp = .now(io, .awake);
-            _ = try direct.factor(way.member, &way.numeric, .{ .jacobian = plane, .jacobian_step = &.{} }, .{}, gpa, &team, .w4);
+            _ = try linear.factor(way.member, &way.numeric, .{ .jacobian = plane, .jacobian_step = &.{} }, .{}, gpa, &team, .w4);
             const factored: std.Io.Timestamp = .now(io, .awake);
-            try direct.step(way.member, &way.numeric, residual, x, gpa, &team, .w4);
+            try linear.step(way.member, &way.numeric, residual, x, gpa, &team, .w4);
             const stepped: std.Io.Timestamp = .now(io, .awake);
             team.run(way.workers, &sharing, Sharing.read);
             spent[0] += start.durationTo(factored).nanoseconds;

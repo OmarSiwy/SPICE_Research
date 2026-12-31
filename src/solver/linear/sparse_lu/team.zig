@@ -1,4 +1,4 @@
-//! The workers of one held solve and how they wait for each other: a tree
+//! The workers of one factor or solve and how they wait for each other: a tree
 //! of parts and a number of workers in; which rows and which nodes each has,
 //! a meeting of all, and a walk over the tree out. A meeting is a barrier in
 //! which worker 0 alone does something with what the others left; a walk
