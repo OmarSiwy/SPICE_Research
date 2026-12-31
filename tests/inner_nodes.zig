@@ -462,3 +462,42 @@ test "a step is bound by the charges ngspice tests, whether the source stands be
         try testing.expectEqual(2 * 5, charges.device_count);
     }
 }
+
+test "the charges of a gate that bound a step have the overlaps in them, at every level of Meyer's transistor" {
+    // Oracle: `mos1load.c`, `mos2load.c`, `mos3load.c`, `mos6load.c` and `mos9load.c`, which add the overlaps to Meyer's capacitances before they sum
+    // `qgs` and `qgd`, and `mos1trun.c` and its like, which test those. By hand: at a gate 1 V under its source and 1.5 V under its drain the channel is
+    // off and Meyer's two are none, so C W V is all: 1 nF/m on 10 um is 10 fF, at the drain twice that.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    for ([_][]const u8{ "mos1", "mos2", "mos3", "mos6", "mos9" }) |name| {
+        const kind = std.meta.stringToEnum(device.Kind, name) orelse continue;
+        errdefer std.debug.print("{s}\n", .{name});
+        const card = try device.prepare(gpa, kind, &.{ .{ .name = "vto", .value = 1 }, .{ .name = "tox", .value = 1e-7 }, .{ .name = "cgso", .value = 1e-9 }, .{ .name = "cgdo", .value = 2e-9 } }, &.{ .{ .name = "w", .value = 1e-5 }, .{ .name = "l", .value = 1e-6 } });
+        defer gpa.free(card);
+        var circuit = built: {
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .batches = 1 });
+            errdefer b.deinit();
+            const batch = try device.productionCard(&b, kind, card, 1);
+            try batch.instance(&b, &.{ b.node("d"), b.node("g"), b.node("s"), b.node("b") }, &.{});
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        var layout: assembly.Layout = try .init(gpa, &circuit);
+        defer layout.deinit(gpa);
+        var stage: assembly.Stage = try .init(gpa, &circuit, layout, 1, .none);
+        defer stage.deinit(gpa);
+        var charges: assembly.StepCharges = try .init(gpa, &circuit, layout, 1);
+        defer charges.deinit(gpa);
+        const x = [_]f64{ 0.5, -1, 0, 0, 0 };
+        const site: assembly.Site = .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) };
+        assembly.seedLimits(&circuit, layout, &stage, &x, &pool);
+        assembly.linearize(.iteration, &circuit, layout, &stage, &x, &pool, .w1, site);
+        assembly.look(&circuit, layout, &stage, &x, &pool, .w1, site);
+        charges.start(&circuit, &stage, &x, &pool, .w1);
+        try testing.expectApproxEqRel(-1e-14, charges.past.at[1][0], 1e-9);
+        try testing.expectApproxEqRel(-3e-14, charges.past.at[1][1], 1e-9);
+    }
+}
