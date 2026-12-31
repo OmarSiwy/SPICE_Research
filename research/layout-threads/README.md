@@ -77,6 +77,9 @@ There is no operating point to speak of: the deck starts from given voltages. Re
 
 A direction behind the held factor, whose sweeps are shared too: 37.2, 35.5, 26.6 and 20.2, for each group of cores keeps its own part in its own cache. The rest of the run, a Newton system: evaluation 86 MB, assembly 95; a step 129 for its control. That is 0.73 of the 1.77 TB.
 
+*Added on 30 December (`tran-bytes`):* these 1.77 TB are eight workers on a very full machine. The day after, main c08d824b brought 1.15 to 1.28 TB with eight workers free over the four L3 caches, 1.48 held to two of them, and 1.82 on one worker, where this page has 1.94. What differs is the solver; evaluation, assembly and step control are the same within a tenth.
+The caches explain some 210 GB of it; the rest is not known. Where this page says that 51 of 100 s are memory's, it is some 36 with all four caches. [Both counts side by side](../tran-bytes/KILL.md#which-count-is-of-how-many-workers).
+
 **The rate** (`rate.c`, 1 GB, the lead's slot, evening of 29 December): 24.7 GB/s read on one core, 33.2 on four, 33.5 on eight. Eight cores have 1.36 of one core's memory. That is the ceiling of everything that reads.
 
 **The clocks** (`logs/clocks.txt`), `layout_rw` on eight workers, all our jobs halted, one to one and a half cores of other work beside it, so DISTURBED but alike:

@@ -22,6 +22,12 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| measured, void: RB13 and GA5 by the clock | four pairs on `layout_rw` at eight workers, each disturbed by 4 to 12 cores of other work: 0.84 to 1.09 of main's time; no speed is claimed, it goes to the quiet measurement | [tran-bytes](../../research/tran-bytes/KILL.md) |
+| measured: `layout_rw` brings 1,150 to 1,280 GB at eight workers, not 1,700 | on one worker 1,824 for the 1,940 of 29 December; held to two L3 caches 1,477, free over four 1,267; the solver makes the difference, 200 to 300 GB of it unexplained | [tran-bytes](../../research/tran-bytes/KILL.md) |
+| out: a sleeping transistor's block in single precision | the lead's no: 90 GB, 3 s of some 90, for other bytes in every answer that replays | [tran-bytes](../../research/tran-bytes/KILL.md) |
+| open: the word of signs that the assembly's tables hold for every eight terms | no entry of a transistor's block is ever negated; some 6 GB of a run of `layout_rw`, 0.2 s | [tran-bytes](../../research/tran-bytes/KILL.md) |
+| open: the charges' tables in the order they are read, as GA5 has it for the assembly's | the plane of capacitances never changes in a run; some 6 GB, 0.2 s | [tran-bytes](../../research/tran-bytes/KILL.md) |
+| open: the multipliers of the charges that bound a step | nearly all are one and are read at every step; some 4 GB, 0.1 s | [tran-bytes](../../research/tran-bytes/KILL.md) |
 | in: a sleeping transistor's iterate and previous point are read from the unknowns (RB13) | `layout_rw`, eight workers: 39 GB fewer from memory by function, 664 to 625; instructions 0.95 to 1.002; the same bytes; missed its line of 30 GB by the sums of two runs with 29.2 | [tran-bytes](../../research/tran-bytes/KILL.md) |
 | in: the linear elements' values laid in the order the assembly reads them (GA5) | 48 GB fewer by function, 625 to 577; the sums of six short turns say 4.4 GB more of 117, the solver's bytes move by more than that | [tran-bytes](../../research/tran-bytes/KILL.md) |
 | out: the awake evaluated in the block that tested them | 1,224 GB for 1,220 on `layout_rw` at eight workers; 22 MB a system fewer where four cores share one L3 | [tran-bytes](../../research/tran-bytes/KILL.md) |

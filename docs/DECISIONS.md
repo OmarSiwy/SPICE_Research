@@ -6609,7 +6609,7 @@ A slot of the matrix starts from what the linear elements give it at the step's 
 `Laying.laid` puts these values side by side, eight for each group, in the order of the groups (`Table.laid`, `Planes.laid`); a group without any reads none; and slots without a device are written with them. Both happen when `jacobian_step` changes or another assembly has written the matrix (`Planes.laid_stands`), about once in three systems.
 Only for the tables of a stage that replays (GA4): they alone are pulled several times at one length. The groups keep their order: sorted by who has a share, neighbours that one word names came apart, and circuits that repeat took 1.012 of the instructions. The pull is compiled apart for them.
 *Bits:* the same. A sum of terms begins at a positive zero and is never a negative one, so leaving out a zero before it changes nothing (GA1). *O-BA:* no device's number is in what is kept; every transistor's own entries are read at every system.
-*Gives,* on `layout_rw` with eight workers: 48 GB fewer from memory, of the 625 that RB13 left; one worker's instructions 0.973 of before both there, 0.95 to 1.0004 on ten others and at most 1.003 on circuits of a few nodes.
+*Gives,* on `layout_rw` with eight workers: 48 GB fewer from memory, of the 625 that RB13 left, with it 3 to 3.6 s of a run of some 90 by arithmetic and not yet by a quiet clock; one worker's instructions 0.973 of before both there, 0.95 to 1.0004 on ten others and at most 1.003 on circuits of a few nodes.
 
 ## The held factor (candidate A's linear part)
 
