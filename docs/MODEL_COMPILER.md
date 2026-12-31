@@ -55,7 +55,8 @@ A shape is text: `model`, `kernel`, `reference` and `units` or `flags`, then its
 3. **IEEE and nothing faster:** no fast-math, no contraction that is not written; the same bits on any x86-64 with the same instruction set asked for.
 4. **`exp`, `log`, `pow`, `sinh`, `tanh`, `atan` are the library's own,** within 1.1 ulp, in vectors of 2, 4 and 8 with the bits of one alone. The machine's `libm` differs from machine to machine, and so would our answers.
 5. **No NaN and no overflow** for unknowns up to 1e3 V in either sense: the exponentials go on as straight lines, and so do their slopes. A root at 0 has the slope 0, for every circuit begins at 0 V.
-6. **No time in a model:** `ddt` is a charge or a flux handed out, the core integrates. `idt`, `absdelay`, `laplace_*`, `transition` and events are refused by name for now; `$abstime` is an input if a model reads it.
+6. **What the card decides is decided once for all elements of a call:** a branch, a loop's end or an index that hangs on the card, on constants and on counters made of them stays a branch, an end, an index, also where several elements are computed at once. A model may be a program that stands in its card (`models/bsource.va`), and masks then work out every operation for each (ML21: 2.7 times the instructions).
+7. **No time in a model:** `ddt` is a charge or a flux handed out, the core integrates. `idt`, `absdelay`, `laplace_*`, `transition` and events are refused by name for now; `$abstime` is an input if a model reads it.
 
 ## 4. Kernels: the speed
 
