@@ -117,10 +117,14 @@ const escape_models = [_][]const u8{ "hisim2_va", "hisimsotb" };
 /// Sources with a part only `INSIDE` reads: the slopes of a value they name of themselves.
 const inside_models = [_][]const u8{"bsim4va"};
 
+/// Sources that say a fatal card by `$fatal`, and by a variable that `src/device/vera/card.zig` asks where FATAL_BY_VARIABLE is
+/// defined: VerA takes three of BSIM4's 57 tests for hanging on a voltage, and would refuse it a kernel.
+const fatal_models = [_][]const u8{"bsim4va"};
+
 /// The models `all` leaves out: they compile, and naming one builds it, but
 /// nobody has judged what they answer (docs/DECISIONS.md M2). No deck
 /// reaches `bsimbulk`, `bsimimg`, `bsimsoi_va` and `hisimhv_va`, whose five or
-/// six terminals are more than an `M` line gives.
+/// six terminals are more than an `M` line gives. `stops` is for one test.
 const unjudged = [_][]const u8{
     "bsimbulk",
     "bsimimg",
@@ -130,6 +134,7 @@ const unjudged = [_][]const u8{
     "hisimsotb",
     "psp103_nqs",
     "psp104_nqs",
+    "stops",
 };
 
 /// What VerA makes of a model: its device, the device with the slopes only
@@ -334,6 +339,8 @@ fn discover(b: *Build) []const Model {
             .include = release.file,
         }) catch @panic("OOM");
     }
+    // The tests' own.
+    found.append(b.allocator, .{ .name = "stops", .source = b.path("tests/models/stops.va"), .module = "stops" }) catch @panic("OOM");
     std.mem.sort(Model, found.items, {}, struct {
         fn lessThan(_: void, a: Model, c: Model) bool {
             return std.mem.lessThan(u8, a.name, c.name);
@@ -413,6 +420,7 @@ fn generate(b: *Build, vera: *Build.Dependency, contract_files: []const Build.La
         // No check of its own: VerA names the file it checks by the model alone, so this one would write over the device's.
         .inside => run.addArg("-DINSIDE"),
     }
+    for (fatal_models) |name| if (std.mem.eql(u8, name, model.name)) run.addArg("-DFATAL_BY_VARIABLE");
     for (escape_models) |name| if (std.mem.eql(u8, name, model.name)) run.addArg("--allow=W0149");
     run.addArgs(&.{ "--zig", b.graph.zig_exe, "--contract" });
     run.addFileArg(vera.path("lib/contract.zig"));

@@ -14,7 +14,7 @@
 //!
 //! Contents:
 //! - `pub fn Evaluation(comptime V: type) type`: the chunk entries of device `V`.
-//!     - `pub fn linearize(chunk: *const abi.Chunk) callconv(.c) void`
+//!     - `pub fn linearize(chunk: *const abi.Chunk) callconv(.c) abi.Flags`
 //!     - `pub fn seed(chunk: *const abi.Chunk) callconv(.c) void`
 //!     - `pub fn limit(chunk: *const abi.Chunk) callconv(.c) void`
 //!     - `pub fn accept(chunk: *const abi.Chunk) callconv(.c) void`
@@ -61,10 +61,11 @@ pub fn Evaluation(comptime V: type) type {
         /// stream per output and block rather than per element. On BSIM4's
         /// 142 outputs the per-element streams were about a third of the
         /// entry's time.
-        pub fn linearize(chunk: *const abi.Chunk) callconv(.c) void {
+        pub fn linearize(chunk: *const abi.Chunk) callconv(.c) abi.Flags {
             @setEvalBranchQuota(1_000_000);
             const model = modelOf(chunk.card);
             assert(chunk.first <= chunk.end);
+            var flags: abi.Flags = .{};
             var rows: [block][T.outputs.len]f64 = undefined;
             var first = chunk.first;
             while (first < chunk.end) : (first += block) {
@@ -75,7 +76,9 @@ pub fn Evaluation(comptime V: type) type {
                     var instance = instanceOf(V, &values);
                     const both = if (@hasDecl(V, "evalQ")) V.evalQ(Full, &x, model, &instance, sim) else .{ .res = V.eval(Full, &x, model, &instance, sim), .q = .{} };
                     // A `$fatal` or `$error` of the model's: it returns zeros from then on, and no solve may take those.
-                    const m = if (@hasField(V.Instance, "vera_status__") and instance.vera_status__ != 0) std.math.nan(f64) else multiplier(V, instance);
+                    const stops = @hasField(V.Instance, "vera_status__") and instance.vera_status__ != 0;
+                    if (stops) flags.fatal = true;
+                    const m = if (stops) std.math.nan(f64) else multiplier(V, instance);
                     inline for (T.outputs, 0..) |output, index| {
                         row[index] = m * switch (output.plane) {
                             .f => both.res[output.row].val(),
@@ -97,6 +100,7 @@ pub fn Evaluation(comptime V: type) type {
                     } else for (values, rows[0..count]) |*value, *row| value.* += row[index];
                 }
             }
+            return flags;
         }
 
         /// Inputs: the instance fields. Outputs: VerA's cold-start point

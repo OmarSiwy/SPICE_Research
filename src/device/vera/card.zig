@@ -103,11 +103,11 @@ pub fn Card(comptime V: type) type {
             if (@hasDecl(V, "checkRange") and V.checkRange(model) != null) return .out_of_range;
             // A `derive` that finds what is retained has set the card up for that already.
             if (comptime @hasDecl(V, "setup") and !derivesRetained(V)) V.setup(Bare, model);
-            // A model that tests its card itself says so in a variable of this name, zero bias or any.
+            // BSIM4 for VerA says so in a variable of this name, zero bias or any (`build/models.zig`, `fatal_models`).
             inline for (if (@hasDecl(V, "op_vars")) V.op_vars else .{}, 0..) |name, index| if (comptime std.mem.eql(u8, name, "Fatal_Flag")) {
                 if (V.opVars(Bare, @splat(0), model, &V.Instance{}, .{})[index] != 0) return .out_of_range;
             };
-            // Another stops by `$fatal` or `$error` at its first evaluation, whatever the bias, for such calls read the card.
+            // Any other stops by `$fatal` or `$error` at its first evaluation, whatever the bias, for such calls read the card.
             if (@hasField(V.Instance, "vera_status__")) {
                 var asked: V.Instance = .{};
                 _ = V.eval(Bare, &@as([n]f64, @splat(0)), model, &asked, .{});

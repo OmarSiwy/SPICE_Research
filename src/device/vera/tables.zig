@@ -252,10 +252,10 @@ fn ofModel(comptime field: []const u8) bool {
 
 /// VerA's `constant`, over the Jacobians `V` has: a device without a charge
 /// site says nothing of `c`, and one whose currents depend on no unknown,
-/// a source, may say nothing at all.
+/// a source, may say nothing at all. A model that may stop the run is evaluated where it stands.
 fn isConstant(comptime V: type) bool {
     const said = if (@hasDecl(V, "constant")) V.constant else .{ .g = std.mem.allEqual(u64, &V.jac_pattern, 0), .c = false };
-    return said.g and (said.c or chargeSites(V).len == 0) and !@hasDecl(V, "limit") and remembered(V).len == 0;
+    return said.g and (said.c or chargeSites(V).len == 0) and !@hasDecl(V, "limit") and remembered(V).len == 0 and !@hasField(V.Instance, "vera_status__");
 }
 
 /// Whether VerA made `field` for an `@(timer())`, by the name it gives them.

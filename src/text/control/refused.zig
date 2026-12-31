@@ -7,10 +7,13 @@
 //! - `pub fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void`
 //! - `pub fn sayDelay(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void`
 //! - `pub fn saySteps(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void`
+//! - `pub fn stopOf(arena: Allocator, job: *const Job, at: u32) Allocator.Error!?[]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const core = @import("core");
 const exec = @import("exec");
+const device = @import("device");
 const run = @import("run");
 const hidden = @import("netlist").place.hidden;
 const Deck = @import("root.zig").Deck;
@@ -60,4 +63,24 @@ pub fn saySteps(deck: *const Deck, notes: *Notes, job: *const Job, report: *cons
         }
         return notes.refuse(&deck.outline.files, .value, card, "steps of {e} s at the longest cannot be taken to {e} s: added to it they change nothing, or the shortest that goes with them is no number", .{ steps.longest, steps.end });
     };
+}
+
+/// That the model of a device, `at` counted through the batches in their order, stops: by its name, or by its nodes where no analysis asked for names; null
+/// past the last one.
+pub fn stopOf(arena: Allocator, job: *const Job, at: u32) Allocator.Error!?[]const u8 {
+    const circuit = &job.built.circuit;
+    var left = at;
+    const batch, const names = for (circuit.batches, job.built.names.devices) |batch, names| {
+        if (left < batch.instance_count) break .{ batch, names };
+        left -= batch.instance_count;
+    } else return null;
+    var who: std.ArrayList(u8) = .empty;
+    if (names.len > 0) try who.appendSlice(arena, std.mem.trimStart(u8, names[left], &.{hidden})) else {
+        try who.appendSlice(arena, "the device at");
+        for (0..batch.terminal_count) |terminal| {
+            const node = batch.terminal(@intCast(terminal))[left];
+            try who.print(arena, " {s}", .{if (node == core.circuit.ground) "0" else circuit.nodeName(node)});
+        }
+    }
+    return try arena.print("the model of {s}, {t}, calls '$fatal' or has no value", .{ who.items, device.modelOfKernel(device.kindOf(batch)) });
 }

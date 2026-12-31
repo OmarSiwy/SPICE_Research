@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const device = @import("device");
 const Result = @import("core").Result;
 const lines = @import("netlist").line;
 const plots = @import("plots.zig");
@@ -15,23 +16,24 @@ const Names = @import("netlist").naming.Names;
 const hidden = @import("netlist").place.hidden;
 
 /// ngspice's names for the noises our models call otherwise: the model, whose kernels begin with its name, or any; our label;
-/// and for each source of that label, in the core's order, ngspice's (`b4noi.c`, `vbicnoise.c`, `hicum2noise.c`, `jfetnoi.c`).
-const noises = [_]struct { []const u8, []const u8, []const []const u8 }{
-    .{ "bsim4va", "Rbulk", &.{ "rbps", "rbsb", "rbpb", "rbdb", "rbpd" } },
-    .{ "bsim4va", "shot", &.{ "igs", "igs", "igd", "igd", "igb" } },
-    .{ "bsim4va", "thermal", &.{"id"} },
-    .{ "vbic", "Ibei shot noise", &.{"ib"} },
-    .{ "vbic", "Ibei flicker noise", &.{"1overfbe"} },
-    .{ "vbic", "Ibex flicker noise", &.{"1overfbex"} },
-    .{ "vbic", "Ibep flicker noise", &.{"1overfbep"} },
-    .{ "vbic", "transport current shot noise", &.{"ic"} },
-    .{ "vbic", "parasitic transport current shot noise", &.{"iccp"} },
-    .{ "vbic", "rcx thermal noise", &.{"rc"} },
-    .{ "vbic", "rbx thermal noise", &.{"rb"} },
-    .{ "hicumL2", "flicker", &.{"1overfbe"} },
-    .{ "hicumL2", "flicker_re", &.{"1overfre"} },
-    .{ "", "flicker", &.{"1overf"} },
-    .{ "", "channel", &.{"id"} },
+/// and ngspice's (`b4noi.c`, `vbicnoise.c`, `hicum2noise.c`, `jfetnoi.c`). Where a label has several sources each is told by the two
+/// unknowns of its model it lies between, in the order the source declares them, for no library promises an order of its generators.
+const noises = [_]struct { []const u8, []const u8, []const struct { ?[2]u8, []const u8 } }{
+    .{ "bsim4va", "Rbulk", &.{ .{ .{ 8, 9 }, "rbps" }, .{ .{ 8, 10 }, "rbpd" }, .{ .{ 3, 8 }, "rbpb" }, .{ .{ 3, 9 }, "rbsb" }, .{ .{ 3, 10 }, "rbdb" } } },
+    .{ "bsim4va", "shot", &.{ .{ .{ 5, 6 }, "igs" }, .{ .{ 4, 6 }, "igd" }, .{ .{ 6, 8 }, "igb" } } },
+    .{ "bsim4va", "thermal", &.{.{ null, "id" }} },
+    .{ "vbic", "Ibei shot noise", &.{.{ null, "ib" }} },
+    .{ "vbic", "Ibei flicker noise", &.{.{ null, "1overfbe" }} },
+    .{ "vbic", "Ibex flicker noise", &.{.{ null, "1overfbex" }} },
+    .{ "vbic", "Ibep flicker noise", &.{.{ null, "1overfbep" }} },
+    .{ "vbic", "transport current shot noise", &.{.{ null, "ic" }} },
+    .{ "vbic", "parasitic transport current shot noise", &.{.{ null, "iccp" }} },
+    .{ "vbic", "rcx thermal noise", &.{.{ null, "rc" }} },
+    .{ "vbic", "rbx thermal noise", &.{.{ null, "rb" }} },
+    .{ "hicumL2", "flicker", &.{.{ null, "1overfbe" }} },
+    .{ "hicumL2", "flicker_re", &.{.{ null, "1overfre" }} },
+    .{ "", "flicker", &.{.{ null, "1overf" }} },
+    .{ "", "channel", &.{.{ null, "id" }} },
 };
 
 /// The models whose noises ngspice parts by points, `onoise.m1.id`, and not by `_`.
@@ -79,13 +81,28 @@ pub fn shown(arena: Allocator, names: *const Names, result: Result, without: []c
 /// What ngspice calls noise `label` of `model`, the `nth` of that label: from the table, else the label in small letters, without
 /// the words "shot noise" and "thermal noise" and with `_` for what ends a name in a file.
 fn noiseOf(arena: Allocator, model: []const u8, label: []const u8, nth: usize) Allocator.Error![]const u8 {
-    for (noises) |row| if (std.mem.startsWith(u8, model, row[0]) and std.mem.eql(u8, label, row[1])) return row[2][@min(nth, row[2].len - 1)];
+    for (noises) |row| if (std.mem.startsWith(u8, model, row[0]) and std.mem.eql(u8, label, row[1])) {
+        const ends = endsOf(model, label, nth);
+        for (row[2]) |own| if (own[0] == null or std.mem.eql(u8, &own[0].?, &ends)) return own[1];
+    };
     const named = std.mem.cutSuffix(u8, label, " shot noise") orelse std.mem.cutSuffix(u8, label, " thermal noise") orelse label;
     const own = try std.ascii.allocLowerString(arena, named);
     for (own) |*byte| if (std.mem.findScalar(u8, " \t,=()", byte.*) != null) {
         byte.* = '_';
     };
     return own;
+}
+
+/// The unknowns between which the `nth` generator called `label` of `model` lies, the lower first; of a kernel's its model's, which lists them as it does.
+fn endsOf(model: []const u8, label: []const u8, nth: usize) [2]u8 {
+    const kind = device.modelOfKernel(std.meta.stringToEnum(device.Kind, model).?);
+    const record = device.layoutOf(kind);
+    var left = nth;
+    for (record.generators[0..record.generator_count]) |generator| if (std.mem.eql(u8, std.mem.span(generator.name), label)) {
+        if (left == 0) return .{ @min(generator.row, generator.return_row), @max(generator.row, generator.return_row) };
+        left -= 1;
+    };
+    unreachable; // the column is one of these generators'
 }
 
 /// A noise with its parts as ngspice has them: under its names, those of one name in one element summed; the core's are squares,

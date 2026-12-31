@@ -627,14 +627,15 @@ test "each of four oscillator cards of one deck is the one it is alone" {
 }
 
 test "too few harmonics for sharp edges are told, with how many to ask for, and what stands on the period says so" {
-    // Oracle: the program itself, asked as it says: this inverter fails with 1 and with 32 harmonics and is solved with 64.
+    // Oracle: the program itself, asked as it says: this inverter fails with 1 and with 16 harmonics and is solved with 64. Between 24 and 32 the
+    // last bits of its models decide.
     // The lines are counted by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const inverter = "inverter\n.model n nmos level=1 vto=0.4 kp=300u\n.model p pmos level=1 vto=-0.4 kp=120u\nvdd vdd 0 1.8\n" ++
         "v1 a 0 pulse(0 1.8 0 20p 20p 480p 1n) ac 1\nmn b a 0 0 n w=2u l=0.2u\nmp b a vdd vdd p w=5u l=0.2u\nc1 b 0 1f\n";
     for ([_]struct { []const u8, []const []const u8 }{
-        .{ ".hb 1g 32\n.hbac lin 1 1meg 1meg\n.hbnoise v(b) v1 lin 1 1meg 1meg\n", &.{ "ask for 64", "'.hb' this stands on", "'.hb' this stands on" } },
+        .{ ".hb 1g 16\n.hbac lin 1 1meg 1meg\n.hbnoise v(b) v1 lin 1 1meg 1meg\n", &.{ "ask for 32", "'.hb' this stands on", "'.hb' this stands on" } },
     }) |case| {
         var notes: frontend.Notes = .init(testing.allocator);
         defer notes.deinit();

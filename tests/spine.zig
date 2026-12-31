@@ -26,6 +26,7 @@ const op = @import("analyses").Module(.op);
 const sens = @import("analyses").Module(.sens);
 const technique = @import("technique");
 const shared_example = @import("shared_example.zig");
+const isBare = @import("fixtures/models/circuits.zig").isBare;
 const Circuit = core.circuit.Circuit;
 
 /// A host with no card: every plan runs on the CPU.
@@ -561,7 +562,7 @@ test "an AC sensitivity evaluates the circuit at two moved points per exact para
 }
 
 test "every model that sums a charge along the path is known, by itself and by its kernels, and a card without the charge is not refused" {
-    // Oracle: the state VerA generates (`Layout.state_count`), model by model, and for each kind of it ngspice 47's settled transient at 1 GHz against
+    // Oracle: the state a compiler generates (`Layout.state_count`; another than VerA may need none for a model, which then sums nothing), model by model, and for each kind of it ngspice 47's settled transient at 1 GHz against
     // harmonic balance, which holds what a device remembers: 0.1127 V at a MESFET's gate for 0.1279, 0.0943 at a HEMT's for 0.0698, 0.1010 at a level 2
     // JFET's for 0.0534; HICUM, VBIC, BSIM4, BSIM3 and the JFET of level 1 the same in both to five digits (docs/DECISIONS.md M20).
     const summing = [_][]const u8{ "asmesd", "asmesd_dio", "hfet1", "hfet2", "jfet2", "mes", "mesa", "mextram_t", "mos1", "mos2", "mos3", "mos6", "mos9" };
@@ -571,7 +572,7 @@ test "every model that sums a charge along the path is known, by itself and by i
         const known = for (summing) |name| {
             if (std.mem.eql(u8, name, model)) break true;
         } else false;
-        try testing.expectEqual(known, device.sumsCharge(kind));
+        try testing.expectEqual(known and (!isBare(model) or device.layoutOf(kind).state_count > 0), device.sumsCharge(kind));
     }
     const gpa = testing.allocator;
     for ([_][]const u8{ "mes", "mes", "jfet2", "jfet2", "mesa", "hfet1", "hfet2", "jfet" }, [_]f64{ 1e-12, 0, 1e-12, 0, 0, 0, 0, 1e-12 }, [_]bool{ true, false, true, false, true, true, true, false }) |name, farads, of_path| {

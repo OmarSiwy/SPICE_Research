@@ -277,6 +277,7 @@ test "every inner node of every model starts at the terminal it lies behind, or 
     const squares = [_]P{ .{ .name = "nrd", .value = 1 }, .{ .name = "nrs", .value = 1 } };
     const psp = [_]P{ .{ .name = "rgo", .value = 10 }, .{ .name = "rsh", .value = 70 }, .{ .name = "rbulko", .value = 50 }, .{ .name = "rwello", .value = 50 }, .{ .name = "rjunso", .value = 50 }, .{ .name = "rjundo", .value = 50 } };
     // Per inner node, in the order of the model's unknowns and without its branch currents, the terminal's number, or `-` for one that starts at zero.
+    // Those at the end are no nodes of the model but what its compiler solves for beside them, a charge's rate for one: how many is the compiler's to say.
     const Case = struct { kind: []const u8, card: []const P, geometry: []const P = &.{}, starts: []const u8 };
     const cases = [_]Case{
         .{ .kind = "mos1", .card = &ends, .starts = "02" },
@@ -386,7 +387,7 @@ test "every inner node of every model starts at the terminal it lies behind, or 
             }
             count += 1;
         };
-        if (!std.mem.eql(u8, case.starts, starts[0..count])) {
+        if (!std.mem.eql(u8, std.mem.trimEnd(u8, case.starts, "-"), std.mem.trimEnd(u8, starts[0..count], "-"))) {
             std.debug.print("{t}: starts {s}, expected {s}\n", .{ kind, starts[0..count], case.starts });
             wrong += 1;
         }
