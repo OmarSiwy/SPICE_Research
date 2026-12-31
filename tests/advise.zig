@@ -263,6 +263,7 @@ test "a card is no way to run unless pinned, and a pin a card cannot take is ref
 test "a card is taken where it is told to be a fifth quicker, and the host runs what no card takes" {
     // Oracle: DECISIONS CH1. A card at no price is picked and one at a year a round is not, with nobody asking for either; the one that is not there
     // gives way to the host, whose bytes are then those of a run that never heard of a card. No computer here has an AMD card.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();

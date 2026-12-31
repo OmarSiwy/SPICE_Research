@@ -239,6 +239,7 @@ test "a card's rounds take the steps of the host's window, and every unknown sta
     // Oracle: the host's own window of the same width, whose every step passes ngspice's test (`tests/window.zig`):
     // the same steps, their times but for the rounding of the bounds they come from, its values within a hundredth of reltol. From an operating point, and from
     // given voltages, whose first step must balance its currents. The bytes are the same on one worker and on three.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -273,7 +274,7 @@ test "beside a card the host evaluates what has no image, and the steps stay the
     // stands no node further from it than Newton's own tolerance, `reltol |x| + vntol`, and no source's current further than twice its own, for each of two runs may end one from the answer; from an operating point, and from given voltages, whose first steps are as long as the charges' third differences let them be: their times to a millionth. There the diode blocks, for time; here it conducts: a step that
     // began on guesses of its volts and fails at the front was cut where the loop had ten iterations from the published points for it (90 steps for 83 on the host), and on a card its conductance
     // far ahead, 1e23 siemens, ended solves that had solved nothing.
-    if (comptime @import("fixtures/models/circuits.zig").isBare("psp103")) return error.SkipZigTest;
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const memory = arena.allocator();
@@ -342,6 +343,7 @@ test "what keeps a circuit off a card is named" {
 test "a card runs a circuit with equal parts once, and tells it whole" {
     // Oracle: every element of it, on the host's window and on the card's rounds: the same steps, whose bounds weigh a charge as one device's, and no unknown further off than Newton's own
     // tolerance, `reltol |x|` and `vntol` or `abstol`. Nine rows of three inverters behind wires; the first has no wire before its first gate, so two kinds of row are left: how many elements, by hand.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 27, .row = 3, .segments = 2, .pulse = true, .n = shape.n, .p = shape.p });
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -373,6 +375,7 @@ test "a card runs a circuit with equal parts once, and tells it whole" {
 
 test "a card has the bytes of its kernels on the host" {
     // Oracle: the host's run of the same rounds, bitwise. Where no CUDA device opens the pin is refused by its cause.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -391,6 +394,7 @@ test "a card has the bytes of its kernels on the host" {
 test "a card's solve that does not end is made again over fewer steps, and the shelf of its inverses begins again when it is full" {
     // Oracle: the host's loop: its steps, and every unknown within a hundredth of reltol. A solve of five directions does not find twelve steps of this chain: taken as it was it cost eight steps more and two rejected (a PLL of 1,073
     // transistors did so with all forty). A rise of 1e-21 s has steps of over sixteen lengths behind it, a factor of four apart, and there is room for sixteen inverses: the run ended there.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const memory = arena.allocator();
@@ -416,6 +420,7 @@ test "a card's solve that does not end is made again over fewer steps, and the s
 test "a card that cannot run it, or stops, refuses by its cause and publishes nothing" {
     // Oracle: the caller's own limits. 100,000 bytes hold the first tables of this chain and not its planes; five rounds are not its end;
     // no card has 2^50 bytes. The host's rounds stand in for a card's. Every end has its sentence: when, why, and what to do.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -455,6 +460,7 @@ test "a card that cannot run it, or stops, refuses by its cause and publishes no
 
 test "a card that a program chose gives way to the host where it has no room, or stops" {
     // Oracle: the run that never heard of a card, bit for bit. The limits are those of the test above, where the same card is asked for by name and refuses.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -485,6 +491,7 @@ test "a card that a program chose gives way to the host where it has no room, or
 
 test "a pinned card is the way a front end is told to run, its window with it" {
     // Oracle: the pin is the caller's own choice, so what it brings is picked. Where no card opens the refusal names it.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
     defer circuit.deinit();
@@ -511,6 +518,7 @@ test "a pinned card is the way a front end is told to run, its window with it" {
 test "a step that is no number takes none of those before it along" {
     // Oracle: the loop of one step at a time, which knows nothing of the strike before it comes. A source steps to 1e200 V, and from the round on in which the window first reaches it
     // its far steps are no numbers. They made every step of the card's window none, the solve ended before it began, and steps were published by an update of zero: 1.9 V off, and complete.
+    if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
     var circuit = try struckBy(testing.allocator, .{ .low = 0, .high = 1e200, .delay = 0.8e-9, .rise = 50e-12, .fall = 50e-12, .width = 1, .period = 2 });
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

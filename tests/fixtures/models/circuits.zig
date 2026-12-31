@@ -11,6 +11,7 @@
 //! - `pub const Example = struct`: one circuit of the fixture.
 //! - `pub const fixture`: `models.zon`.
 //! - `pub const tight: core.Accuracy`: the core's accuracy in the comparison.
+//! - `pub const has_images`: whether any kernel of this build has an image for a card.
 //! - `pub fn isBare(comptime name: []const u8) bool`
 //! - `pub fn exampleNamed(name: []const u8, oracle: []const u8) Example`
 //! - `pub fn expectOperatingPoint(gpa: Allocator, pool: *exec.Pool, example: Example) anyerror!void`
@@ -113,6 +114,9 @@ const Names = struct {
         return if (std.mem.eql(u8, name, "0")) ground else nodes[names.index(name).?];
     }
 };
+
+/// Whether any kernel of this build has an image for a card. Another compiler's texts bring none (`-Dcore-models`), and then nothing here runs on a card or in its rounds on the host.
+pub const has_images = @import("production").on_card.len > 0;
 
 /// Whether model `name` is another compiler's text in this build (`-Dcore-models`) and came without a kernel, so that a test of its kernels has none to ask.
 pub fn isBare(comptime name: []const u8) bool {
