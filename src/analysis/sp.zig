@@ -108,7 +108,7 @@ pub fn run(
     const T = technique;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);
+    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome, .moves);
     defer linearized.deinit(gpa);
     for (lanes.rows, 0..) |session_row, lane| {
         const row = table[lanes.parameterRow(lane)];

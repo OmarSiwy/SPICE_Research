@@ -12,10 +12,11 @@
 //! for `G` and `C`; the step-size devices linearised at zero).
 //!
 //! Contents:
+//! - `pub const Time = enum`: whether it moves at the points.
 //! - `pub fn Context(comptime T: type) type`: what a lane batch of small-signal rows runs on.
 //! - `pub fn Linearized(comptime T: type) type`: `G` and `C` of a lane batch of operating points.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const T.System, lane_count: u32) Allocator.Error!Self`
-//!     - `pub fn at(gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, outcome: registry.analysis.Outcome) Allocator.Error!Self`
+//!     - `pub fn at(gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, outcome: registry.analysis.Outcome, time: Time) Allocator.Error!Self`
 //!     - `pub fn deinit(linearized: *Self, gpa: Allocator) void`
 //!     - `pub fn set(linearized: *Self, lane: usize, unknowns: []const f64) void`
 //!     - `pub fn evaluate(linearized: *Self, circuit: *const Circuit, layout: assembly.Layout, system: *const T.System, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
@@ -32,6 +33,10 @@ const assembly = @import("assembly");
 const registry = @import("registry");
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
+
+/// Whether time moves at a linearised point: an integral of a model is its value at rest where it stands, as in an operating point, and follows what it
+/// integrates where it moves.
+pub const Time = enum { stands, moves };
 
 /// What a lane batch of small-signal rows runs on, as an operating point's.
 pub fn Context(comptime T: type) type {
@@ -82,11 +87,12 @@ pub fn Linearized(comptime T: type) type {
 
         /// `G` and `C` at the operating points of `lanes`, whose rows need theirs first: read from `outcome`, with the positions
         /// their devices hold there. Caller owns the result and must `deinit` it with `gpa`.
-        pub fn at(gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, outcome: registry.analysis.Outcome) Allocator.Error!Self {
+        pub fn at(gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, outcome: registry.analysis.Outcome, time: Time) Allocator.Error!Self {
             const site = context.site;
             const n: usize = context.system.unknown_count;
             const gathered = probe.begin(site.io, site.ledger);
             var linearized = try init(gpa, context.circuit, context.layout, context.system, lanes.count());
+            if (time == .moves) linearized.stage.leaveRest(context.circuit, context.layout);
             for (0..lanes.count()) |lane| {
                 const rested = lanes.prerequisite(lane, 0);
                 linearized.set(lane, outcome.values[rested.index() * n ..][0..n]);

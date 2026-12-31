@@ -120,7 +120,7 @@ pub fn run(
     const n: usize = system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);
+    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome, .moves);
     defer linearized.deinit(gpa);
 
     const solved = probe.begin(site.io, site.ledger);

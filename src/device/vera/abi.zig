@@ -62,8 +62,8 @@ pub const Status = enum(u8) {
 /// What an entry that evaluates met in any of its elements. Nobody reads it while a run goes on, for an output that is no number ends a
 /// solve by itself: `assembly.stopped` asks once more where a point failed. VerA's library raises `fatal` alone, of a model's own `linearize`.
 pub const Flags = packed struct(u32) {
-    /// An output is a NaN or infinite.
-    not_finite: bool = false,
+    /// Nothing: an output that is no number is found by the solve that reads it, and to look for one here cost a kernel up to a fifth of its time.
+    _nothing: u1 = 0,
     /// `$fatal`, or an evaluation that could not be completed: its outputs are NaN.
     fatal: bool = false,
     /// A point was limited.

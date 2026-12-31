@@ -191,6 +191,7 @@ fn Sweep(comptime T: type) type {
             const slots: usize = system.conductance.pattern.slotCount();
             var points: linearized.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, lanes);
             errdefer points.deinit(gpa);
+            points.stage.leaveRest(context.circuit, context.layout);
             var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, lanes, .white);
             errdefer sources.deinit(gpa);
             var numeric: sparse_lu.Numeric = try .init(gpa, lanes);

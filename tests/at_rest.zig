@@ -59,7 +59,7 @@ const shares = [_]struct { []const u8, usize, f64 }{
     .{ "bsimcmg", 0, 1.0094 }, .{ "cccs", 0, 2.4286 },       .{ "diode", 5, 0.7549 },   .{ "gummel_poon", 6, 0.6226 }, .{ "hfet1", 0, 0.9672 },
     .{ "hfet2", 0, 0.9672 },   .{ "jfet", 0, 0.6656 },       .{ "jfet2", 0, 0.6656 },   .{ "mes", 0, 0.8314 },         .{ "mesa", 0, 0.9624 },
     .{ "mos1", 0, 0.6656 },    .{ "mos2", 0, 0.6632 },       .{ "mos3", 0, 0.6632 },    .{ "mos6", 0, 0.6588 },        .{ "mos9", 0, 0.6632 },
-    .{ "psp103", 0, 1.0030 },  .{ "psp103t", 0, 1.0030 },    .{ "psp104", 0, 1.0036 },  .{ "psp104t", 0, 1.0036 },     .{ "vbic13_4t", 7, 0.7694 },
+    .{ "psp103", 0, 1.0030 },  .{ "psp103t", 0, 1.0030 },    .{ "psp104", 0, 1.0036 },  .{ "psp104t", 0, 1.0036 }, .{ "psp103_nqs", 0, 1.0030 }, .{ "psp104_nqs", 0, 1.0036 },     .{ "vbic13_4t", 7, 0.7694 },
     .{ "vdmos", 0, 0.9940 },
     // HiSIM2 has its channel's thermal noise only where a card says `cothrml=1`; ngspice 47's own C gives the same noise at rest to six digits.
       .{ "hisim2_va", 0, 0.6616 },

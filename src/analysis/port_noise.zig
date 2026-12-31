@@ -107,7 +107,7 @@ pub fn run(
     const count = lanes.count();
     assert(outcome.waveforms.len == outcome.converged.len);
 
-    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome);
+    var linearized: small_signal.Linearized(T) = try .at(gpa, context, lanes, outcome, .moves);
     defer linearized.deinit(gpa);
     const densities = probe.begin(site.io, site.ledger);
     var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, count, carried_noise);

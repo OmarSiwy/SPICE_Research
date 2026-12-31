@@ -6,7 +6,7 @@
 //!        4 and 8, over 256 points of its default card (a kernel's own), its merged unknowns at one value.
 //!        `model-clock states [<model>]...`: what `accept` leaves at the first of those points, and the charges there.
 //!        `stride=<n>` lays the columns so many doubles apart.
-//!        `model-clock run <calls> <model>...`: that many calls of `linearize` over the 256 points at a width of 8, for `perf stat`.
+//!        `model-clock run <calls> <model>...`: that many calls of `linearize` over the 256 points at a width of 8, for `perf stat`; `limit` for `run` calls that.
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
@@ -51,7 +51,8 @@ pub fn main(init: std.process.Init) !void {
     var stdout = std.Io.File.stdout().writerStreaming(init.io, &buffer);
     const writer = &stdout.interface;
     defer writer.flush() catch {};
-    const is_run = std.mem.eql(u8, arguments[1], "run");
+    const is_limit = std.mem.eql(u8, arguments[1], "limit");
+    const is_run = is_limit or std.mem.eql(u8, arguments[1], "run");
     const named = arguments[if (is_run) 3 else 2..];
     for (std.enums.values(device.Kind)[std.enums.values(device.HandWritten).len..]) |kind| {
         const wanted = named.len == 0 or for (named) |name| {
@@ -73,7 +74,13 @@ pub fn main(init: std.process.Init) !void {
         const entries = device.entriesOf(kind);
         if (is_run) {
             chunk.width = 8;
-            for (0..try std.fmt.parseInt(usize, arguments[2], 10)) |_| _ = entries.linearize(&chunk);
+            const calls = try std.fmt.parseInt(usize, arguments[2], 10);
+            if (is_limit and record.limits) {
+                limitColumns(record);
+                for (0..calls) |_| _ = entries.limit(&chunk);
+            } else if (!is_limit) for (0..calls) |_| {
+                _ = entries.linearize(&chunk);
+            };
             continue;
         }
         if (std.mem.eql(u8, arguments[1], "states")) {
@@ -95,10 +102,8 @@ pub fn main(init: std.process.Init) !void {
         for ([_]u32{ 4, 8 }) |width| {
             chunk.width = width;
             try writer.print(" linearize{d} {d:.1} static{d} {d:.1}", .{ width, best(init.io, entries.linearize, &chunk), width, best(init.io, entries.linearize_static, &chunk) });
-            // The iterate, the point before and the fields, into the same columns as the other outputs.
             if (record.limits) {
-                for (in_pointers[0..record.unknown_count], in_pointers[record.unknown_count..][0..record.unknown_count]) |own, *before| before.* = own;
-                for (0..record.field_count) |field| in_pointers[2 * @as(usize, record.unknown_count) + field] = in(record.unknown_count + field);
+                limitColumns(record);
                 try writer.print(" limit{d} {d:.1}", .{ width, best(init.io, entries.limit, &chunk) });
                 for (&in_pointers, 0..) |*pointer, column| pointer.* = in(column);
             }
@@ -118,6 +123,12 @@ fn chunkOf(card: []const f64) abi.Chunk {
     for (&in_pointers, 0..) |*pointer, column| pointer.* = in(column);
     for (&out_pointers, 0..) |*pointer, column| pointer.* = out(column);
     return .{ .inputs = &in_pointers, .outputs = &out_pointers, .card = card.ptr, .first = 0, .end = elements, .width = 4 };
+}
+
+/// The columns of `limit`: the iterate, the point before and the fields, into the same ones as the other outputs.
+fn limitColumns(record: *const abi.Layout) void {
+    for (in_pointers[0..record.unknown_count], in_pointers[record.unknown_count..][0..record.unknown_count]) |own, *before| before.* = own;
+    for (0..record.field_count) |field| in_pointers[2 * @as(usize, record.unknown_count) + field] = in(record.unknown_count + field);
 }
 
 /// Points up to 1.2 V apart, a merged unknown at its root's, one at ground at zero; fields and state at their defaults.
