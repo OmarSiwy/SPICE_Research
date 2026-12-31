@@ -17,7 +17,7 @@
 //! - `pub fn exportKernel(comptime V: type, comptime K: type, comptime shape: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of kernel `K` of device `V`.
 //! - `pub fn Model(comptime V: type, comptime name: [:0]const u8) type`: the entries of device `V`, one declaration per field of `abi.Cards` and `abi.Evaluations`.
 //!     - `pub const layout: abi.Layout`
-//!     - `pub const initialize`, `set_simparam`, `set`, `finish`, `value`, `same`, `instance`, `collapse`, `dc_pattern`: the card entries (`card.zig`).
+//!     - `pub const initialize`, `set_simparam`, `set`, `finish`, `prepare`, `value`, `same`, `instance`, `collapse`, `dc_pattern`: the card entries (`card.zig`).
 //!     - `pub const linearize`, `linearize_static`, `seed`, `limit`, `accept`, `noise`: the chunk entries (`evaluate.zig`).
 
 const std = @import("std");
@@ -88,6 +88,8 @@ pub fn Model(comptime V: type, comptime name: [:0]const u8) type {
         pub const set_simparam = C.setSimparam;
         pub const set = C.set;
         pub const finish = C.finish;
+        /// VerA's set-up is in `finish`.
+        pub fn prepare(_: [*]f64) callconv(.c) void {}
         pub const value = C.value;
         pub const same = C.same;
         pub const instance = C.instance;
