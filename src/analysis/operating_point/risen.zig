@@ -1,0 +1,147 @@
+//! The state that a thyristor of two transistors is in when its supply has come up and nobody has triggered it: a batch whose lanes have their points in; a lane
+//! on which such a pair conducts at the point that source stepping reaches from zero, where that is another, out. Two bipolars of which each
+//! collector feeds the other's base hold each other open once they conduct and stay shut until something makes them. Both are operating points, with one between them
+//! that holds for no time. Plain Newton begins with every junction at its edge and finds the pair on. A supply that rises from nothing leaves it off, and so
+//! do its sources stepped in Newton's place, for each solve begins at the one before.
+//! A pair is told by the point: one transistor with its base over its emitter as an npn's is, one with its base under it, each collector on the other's base or
+//! one resistor from it. Not where another transistor lies on such a base with its own base and collector joined: that is a mirror, and the pair the loop of a
+//! current reference, which its maker wants on. Nor where the deck names one of their nodes, by a `.nodeset` or an `.ic`.
+//! Cites: ngspice 47 `cktop.c` (`gillespie_src`, through `continuation.zig`); docs/DECISIONS.md C25.
+//!
+//! Contents:
+//! - `pub fn settle(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const device = @import("device");
+const assembly = @import("assembly");
+const newton = @import("nonlinear").newton;
+const adrift = @import("adrift.zig");
+const heeded = @import("heeded.zig");
+const late = @import("late.zig");
+const Circuit = core.circuit.Circuit;
+const laneIndex = core.lanes.laneIndex;
+
+/// The volts from emitter to base beyond which a transistor is taken to conduct, and those beyond which no junction stands forward.
+const conducts = 0.3;
+const forward_most = 1.5;
+
+/// A bipolar by its nodes, ground last.
+const Transistor = struct { collector: u32, base: u32 };
+
+/// No node, edge or transistor.
+const none = std.math.maxInt(u32);
+
+/// Solves every lane of `batch` (`operating_point.Batch`) on whose point such a pair conducts once more, from zero by source stepping alone, and gives it that
+/// point where it is another state and no cell of it stands between two. Nothing is allocated for a circuit without bipolars. Errors: `OutOfMemory`. Asserts
+/// that no lane runs.
+pub fn settle(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void {
+    assert(!batch.state.running());
+    const circuit = context.circuit;
+    for (circuit.batches) |given| {
+        if (device.propertiesOf(device.kindOf(given)).bipolar) break;
+    } else return;
+    const lanes = batch.lane_count;
+    for (0..lanes) |lane| {
+        if (batch.state.verdicts[lane] != .converged or !try isLatched(gpa, circuit, batch, lane)) continue;
+        var alone = try heeded.loneOf(gpa, context, batch, lane);
+        defer alone.deinit(gpa);
+        alone.stampStepSize(context);
+        alone.ladder.copyLane(0, &batch.ladder, lane);
+        alone.state.verdicts[0] = .failed;
+        alone.state.restart(0, alone.ladder.steppedStart(0) orelse continue);
+        assembly.seedLimits(circuit, context.layout, &alone.stage, alone.x, context.pool);
+        while (alone.state.running()) try alone.iterate(gpa, context);
+        if (alone.state.verdicts[0] == .converged and alone.loops.len > 0) try late.goRound(T, gpa, context, &alone, 0);
+        const record = &batch.ladder.records[lane];
+        if (alone.state.verdicts[0] == .converged) try alone.judge(gpa, context, 0);
+        const tried = alone.ladder.records[0];
+        const is_other = tried.undecided.cells == 0 and alone.state.verdicts[0] == .converged and for (0..circuit.nodeCount()) |node| {
+            const here = batch.x[laneIndex(node, lane, lanes)];
+            if (@abs(here - alone.x[node]) > 10 * (context.accuracy.vntol + context.accuracy.reltol * @max(@abs(here), @abs(alone.x[node])))) break true;
+        } else false;
+        if (!is_other) {
+            record.iterations.getPtr(.source).* += @intCast(tried.total());
+            continue;
+        }
+        alone.ladder.records[0].iterations.getPtr(.plain).* += @intCast(record.total());
+        batch.ladder.copyLane(lane, &alone.ladder, 0);
+        for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
+        for (alone.stage.state.committed, 0..) |value, entry| batch.stage.state.committed[laneIndex(entry, lane, lanes)] = value;
+    }
+}
+
+// ---- private ----
+
+/// Whether a pair of transistors conducts at the point of `lane` that holds itself on, by the head of this file.
+fn isLatched(gpa: Allocator, circuit: *const Circuit, batch: anytype, lane: usize) Allocator.Error!bool {
+    const last = circuit.nodeCount();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    // Those whose base stands over their emitter, and under it. What is known, named or on a mirror's base belongs to no pair.
+    var sides: [2]std.ArrayList(Transistor) = @splat(.empty);
+    const shut = try adrift.knownOf(arena, circuit);
+    shut[last] = true;
+    for (batch.holds.rows[0..batch.holds.len], batch.holds.lanes[0..batch.holds.len]) |row, of| {
+        if (of == lane) shut[row] = true;
+    }
+    for (batch.anchors.items) |anchor| if (anchor.lane == lane) {
+        shut[anchor.node.index()] = true;
+    };
+    for (circuit.batches) |given| if (device.propertiesOf(device.kindOf(given)).bipolar) for (given.terminal(0), given.terminal(1), given.terminal(2)) |collector, base, emitter| {
+        if (collector == base and base != core.circuit.ground) shut[base.index()] = true;
+        const volts = voltsOf(batch, base, lane) - voltsOf(batch, emitter, lane);
+        if (@abs(volts) < conducts or @abs(volts) > forward_most or collector == core.circuit.ground or base == core.circuit.ground) continue;
+        try sides[@intFromBool(volts < 0)].append(arena, .{ .collector = collector.index(), .base = base.index() });
+    };
+    if (sides[0].items.len == 0 or sides[1].items.len == 0) return false;
+
+    // The resistors at each node, listed at both ends: one's next at its first end, then at its second. And the transistors of the lower side by their base.
+    const resistors = circuit.resistors;
+    const words = try arena.alloc(u32, 2 * last + 2 * resistors.a.len + sides[1].items.len);
+    @memset(words, none);
+    const first_at, const next_at = .{ words[0..last], words[2 * last ..][0 .. 2 * resistors.a.len] };
+    for (resistors.a, resistors.b, 0..) |a, b, at| for ([_]core.circuit.NodeId{ a, b }, 0..) |node, end| if (node != core.circuit.ground) {
+        next_at[2 * at + end] = first_at[node.index()];
+        first_at[node.index()] = @intCast(2 * at + end);
+    };
+    const by_base, const next_by = .{ words[last..][0..last], words[2 * last + 2 * resistors.a.len ..] };
+    for (sides[1].items, next_by, 0..) |one, *next, at| next.*, by_base[one.base] = .{ by_base[one.base], @intCast(at) };
+    const ends = [2][]const core.circuit.NodeId{ resistors.a, resistors.b };
+    for (sides[0].items) |one| {
+        if (shut[one.base] or shut[one.collector]) continue;
+        // From the collector, then from the far end of each resistor there.
+        var edge = first_at[one.collector];
+        var node = one.collector;
+        while (true) {
+            var at = if (shut[node]) none else by_base[node];
+            while (at != none) : (at = next_by[at]) {
+                const other = sides[1].items[at].collector;
+                if (!shut[other] and areNear(one.base, other, first_at, next_at, ends)) return true;
+            }
+            if (edge == none) break;
+            const far = ends[1 - edge % 2][edge / 2];
+            node = if (far == core.circuit.ground) last else far.index();
+            edge = next_at[edge];
+            if (node == last) node = one.collector;
+        }
+    }
+    return false;
+}
+
+/// Whether `a` and `b` are one node or a resistor lies between them.
+fn areNear(a: u32, b: u32, first_at: []const u32, next_at: []const u32, ends: [2][]const core.circuit.NodeId) bool {
+    if (a == b) return true;
+    var edge = first_at[a];
+    return while (edge != none) : (edge = next_at[edge]) {
+        const far = ends[1 - edge % 2][edge / 2];
+        if (far != core.circuit.ground and far.index() == b) break true;
+    } else false;
+}
+
+fn voltsOf(batch: anytype, node: core.circuit.NodeId, lane: usize) f64 {
+    return if (node == core.circuit.ground) 0 else batch.x[laneIndex(node.index(), lane, batch.lane_count)];
+}
