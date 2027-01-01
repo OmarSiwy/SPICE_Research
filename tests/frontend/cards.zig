@@ -1,6 +1,6 @@
-//! Suite: options and cards of ngspice and ESpice that ask for a thing in their own way, each against a closed form: the order and the
-//! damping of a transient.
-//! Cites: ngspice 47 `nicomcof.c`, `dctran.c`; docs/DECISIONS.md SC26.
+//! Suite: options and cards of ngspice and ESpice that ask for a thing in their own way, each against a closed form or the card it stands for: the order
+//! and the damping of a transient, `.matex`, an `.op` at times, a `.noise` over the `.ac`.
+//! Cites: ngspice 47 `nicomcof.c`, `dctran.c`; docs/DECISIONS.md SC26, NL45.
 //!
 //! Contents:
 //! - `Window.prepare(window: Window, session: *run.Session) void`: pins a window of steps.
@@ -104,6 +104,89 @@ test "an order or a damping that there is none of is refused" {
         defer notes.deinit();
         const text = try arena.allocator().print("rc\nr1 a 0 1k\nc1 a 0 1u ic=1\n.options {s}\n.tran 10u 5m uic\n", .{case[0]});
         try testing.expectError(error.Refused, asks.answerWith(arena.allocator(), &notes, text));
+        try testing.expect(std.mem.find(u8, notes.rows.items[0].text, case[1]) != null);
+    }
+}
+
+test "a .matex is the .tran of its step and end, under ESpice's name, and told" {
+    // Oracle: the same deck with `.tran`, every point to the bit; and by hand 1 - exp(-1) at one time constant, where a `.meas` and a `.four` find the wave as a transient's.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "rc\nv1 a 0 pulse(0 1 0 1n 1n 1 2)\nr1 a b 1k\nc1 b 0 1n\n.{s} 10n 4u\n.meas tran x find v(b) at=1u\n.four 1meg v(b)\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const made = try asks.answerWith(arena.allocator(), &notes, try arena.allocator().print(deck, .{"matex"}));
+    const due = try asks.answer(arena.allocator(), try arena.allocator().print(deck, .{"tran"}));
+    try testing.expectEqualStrings("MATEX Transient Analysis", made.results[0].plotname);
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(due.results[0].data), std.mem.sliceAsBytes(made.results[0].data));
+    try testing.expectEqual(due.results.len, made.results.len);
+    try testing.expectApproxEqRel(1 - @exp(-1.0), measured(&made), 2e-3);
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "'.matex' runs as the '.tran'") != null);
+}
+
+test "an .op at times gives the wave there, each step's its own, to the last bit of a .meas" {
+    // Oracle: a `.meas find at=` on the same wave, whose rule is ngspice's line between two points; and 1 - exp(-t / RC), by hand.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try asks.answer(arena.allocator(), "rc\nv1 a 0 pulse(0 1 0 1p 1p 1 2)\nr1 a b {ohms}\nc1 b 0 5p\n.param ohms=1k\n.step param ohms list 1k 2k\n.tran 0.1n 20n\n.op 1n 12n\n.meas tran x find v(b) at=1n\n.meas tran y find v(b) at=12n\n");
+    try testing.expectEqual(6, told.results.len);
+    for ([_][]const u8{ "ohms=1000", "ohms=2000" }, [_]f64{ 5e-9, 10e-9 }, 0..) |step, constant, which| {
+        var values: [2]f64 = undefined;
+        output.measureValues(told.measures[3 * which], .tran, told.results[3 * which], &values);
+        for ([_]f64{ 1e-9, 12e-9 }, [_][]const u8{ "1e-9", "1.2e-8" }, values, 1..) |time, written, value, place| {
+            const result = told.results[3 * which + place];
+            try testing.expectEqualStrings(try arena.allocator().print("Operating Point ({s}, time={s})", .{ step, written }), result.plotname);
+            try testing.expectEqual(1, result.npoints);
+            try testing.expectEqual(value, result.data[try columnOf(result, "v(b)")]);
+            try testing.expectApproxEqAbs(1 - @exp(-time / constant), value, 1e-3);
+            try testing.expectError(error.NoColumn, std.mem.find(u8, result.varnames[0], "time") orelse error.NoColumn);
+        }
+    }
+    // A name that is saved, and an `.op` above its transient; alone it is the point at rest still.
+    const saved = try asks.answer(arena.allocator(), "rc\nv1 a 0 1\nr1 a b 1k\nc1 b 0 5p\n.op 1n\n.op\n.save v(b)\n.tran 0.1n 10n\n");
+    try testing.expectEqualStrings("Operating Point (time=1e-9)", saved.results[0].plotname);
+    try testing.expectEqualStrings("Operating Point", saved.results[1].plotname);
+    for (saved.results[0..2]) |result| {
+        try testing.expectEqual(1, result.varnames.len);
+        try testing.expectApproxEqRel(1, result.data[0], 1e-9);
+    }
+}
+
+test "a .noise without a sweep goes by the .ac's" {
+    // Oracle: the same card with the sweep written out, to the bit, the parts of each element too where a number asks for them.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "rc\nv1 a 0 1 ac 1\nr1 a b 1k\nr2 b 0 3k\nc1 b 0 1n\n.ac dec 2 1k 100k\n.noise v(b) v1 {s}\n";
+    for ([_][2][]const u8{ .{ "", "dec 2 1k 100k" }, .{ "1", "dec 2 1k 100k 1" } }) |case| {
+        const short = try asks.answer(arena.allocator(), try arena.allocator().print(deck, .{case[0]}));
+        const long = try asks.answer(arena.allocator(), try arena.allocator().print(deck, .{case[1]}));
+        try testing.expectEqual(long.results.len, short.results.len);
+        for (long.results, short.results) |due, made| {
+            try testing.expectEqual(due.varnames.len, made.varnames.len);
+            try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(due.data), std.mem.sliceAsBytes(made.data));
+        }
+    }
+}
+
+test "what such a card cannot be is refused with its reason" {
+    // Oracle: none needed: there is no transient, no such moment, no sweep.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, []const u8 }{
+        .{ ".op 1n", "the deck has no .tran" },
+        .{ ".tran 1n 10n\n.op 12n", "1.2000e-8 s is not in it" },
+        .{ ".tran 1n 10n 5n uic\n.op 1n", "gives out 5.0000e-9 to 1.0000e-8 s" },
+        .{ ".tran 1n 10n\n.op -1n", "is not in it" },
+        .{ ".tran 1n 10n\n.op all 1n", "behind an '.op' stand moments" },
+        .{ ".noise v(b) v1 1", "goes by the '.ac' of the deck, and there is none" },
+        .{ ".noise v(b) v1", "goes by the '.ac' of the deck, and there is none" },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        try testing.expectError(error.Refused, asks.answerWith(arena.allocator(), &notes, try arena.allocator().print("rc\nv1 a 0 1\nr1 a b 1k\nc1 b 0 1p\n{s}\n", .{case[0]})));
+        errdefer std.debug.print("{s}\n", .{notes.rows.items[0].text});
         try testing.expect(std.mem.find(u8, notes.rows.items[0].text, case[1]) != null);
     }
 }

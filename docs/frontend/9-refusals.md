@@ -24,7 +24,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | an analysis or option card in an .if that a step turns | such cards are the whole deck's: outside the `.if`, or two decks |
 | the values of this .step go by what a .step behind it moves | put that `.step` first |
 | diode has no 'jtun' here, which ngspice's model has | the build's model does less than ngspice's, and its answer would be another's; a parameter ngspice does not know either is only named in a warning |
-| what stands from here on this card is not read | more words than the card takes: HSPICE's `sweep`, a time after `.op` |
+| what stands from here on this card is not read | more words than the card takes: HSPICE's `sweep` |
 | more nodes than this element has here | a missing model name, or a blank inside an expression without braces |
 
 If the first element is missing, it stood on the first line, which is the title.
@@ -58,6 +58,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | more than one tone in `.hb`; `.pss` beside `.hb`; small signals and noise about an oscillator | two decks; none yet |
 | 1/f noise in `.hbnoise`, `.pnoise` and `.trannoise` | `.noise`, which has it; a warning says where it is missing |
 | `.disto`, `.dcmatch`, `.phasenoise`, `.stb` and other cards of ESpice | none yet |
+| `.tran_noise`, `.acphasenoise`: second words for a card | `.trannoise`; `.noise`, whose `onoise_spectrum` in radians is a phase noise of `10 log10(onoise^2 / 2)` dBc/Hz |
 | `.control` blocks | the cards of the deck; the block is set aside with a warning |
 | Verilog-A at run time (`.hdl`, `.va` files) | build the model in |
 

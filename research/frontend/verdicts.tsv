@@ -412,9 +412,9 @@ refused	hspice/net_tpad_y.sp	'.net' is no card this reader knows
 refused	hspice/net_tpad_y_ngspice.sp	'.net' is no card this reader knows
 refused	hspice/net_tpad_z.sp	'.net' is no card this reader knows
 refused	hspice/net_tpad_z_ngspice.sp	'.net' is no card this reader knows
-refused	hspice/noise_ac_sweep.sp	a value is missing
-refused	hspice/op_times.sp	what stands from here on this card is not read
-refused	hspice/op_times_ngspice.sp	what stands from here on this card is not read
+wrong	hspice/noise_ac_sweep.sp	Integrated Noise: v(onoise_total_d1_rs)[0] = 1.06435582e-07, not 1.0641544002413643e-07, 189.281 tolerances off; kept: ngspice's totals at 2 points a decade, 2e-4 from ours; every spectrum is within its tolerance, and at 1,000 points both programs give 3.5534e-7 V, from which ours is 1.7e-4 and ngspice's 3.6e-4 (docs/DECISIONS.md NL44)
+pass	hspice/op_times.sp	
+pass	hspice/op_times_ngspice.sp	
 pass	hspice/param_distributions.sp	
 pass	hspice/param_distributions_ngspice.sp	
 refused	hspice/pattern_source.sp	'.pat' is no card this reader knows
@@ -507,11 +507,11 @@ pass	layout/coupled_ac.sp
 pass	layout/fanout_tran.sp	
 pass	layout/mesh_op.sp	
 pass	layout/metal_island_tran.sp	
-refused	matex/dc.sp	'.matex' is no card this reader knows
-refused	matex/linear_ramp.sp	'.matex' is no card this reader knows
-refused	matex/purely_algebraic.sp	'.matex' is no card this reader knows
-refused	matex/rc_ladder_stiff.sp	'.matex' is no card this reader knows
-refused	matex/sine.sp	'.matex' is no card this reader knows
+pass	matex/dc.sp	
+pass	matex/linear_ramp.sp	
+pass	matex/purely_algebraic.sp	
+pass	matex/rc_ladder_stiff.sp	
+pass	matex/sine.sp	
 pass	mc/gaussian_source.sp	
 refused	mc/sky130_mismatch_monte.sp	'monte' is no source, no parameter and no 'temp'
 pass	mc/zero_variation_1.sp	
@@ -1081,8 +1081,8 @@ refused	variants/monte_dev_lot.sp	'monte' is no source, no parameter and no 'tem
 refused	variants/monte_dev_lot_ngspice.sp	'monte' is no source, no parameter and no 'temp'
 refused	variants/monte_divider.sp	'monte' is no source, no parameter and no 'temp'
 refused	variants/monte_divider_ngspice.sp	'monte' is no source, no parameter and no 'temp'
-refused	variants/monte_list.sp	what stands from here on this card is not read
-refused	variants/monte_list_ngspice.sp	what stands from here on this card is not read
+refused	variants/monte_list.sp	behind an '.op' stand moments of the transient and nothing else: '.op 1n 5n'
+refused	variants/monte_list_ngspice.sp	behind an '.op' stand moments of the transient and nothing else: '.op 1n 5n'
 refused	variants/monte_tran_meas.sp	'.variation' is no card this reader knows
 refused	variants/monte_tran_meas_ngspice.sp	'.variation' is no card this reader knows
 refused	variants/step_alter_keeps_steps.sp	'.alter' is no card this reader knows

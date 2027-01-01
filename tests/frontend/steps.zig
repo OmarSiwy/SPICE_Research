@@ -54,6 +54,7 @@ fn deckOf(kind: Kind) []const u8 {
         .dc => filter ++ "r2 b 0 1k\n.dc v1 0 {p} 0.5\n.dc r2 1k {p*2k} 1k\n",
         .ac => filter ++ ".ac dec {p*2} 1k {p*1meg}\n",
         .tran => filter ++ ".tran 10n {p*0.5u}\n",
+        .moments => filter ++ ".tran 10n 0.5u\n.op {p*0.1u}\n",
         .noise => filter ++ ".noise v(b) v1 dec {p*2} 1k 1meg\n",
         .tf => filter ++ "r2 b 0 {p*1k}\n.tf v(b) v1\n",
         .sens => filter ++ "r2 b 0 {p*1k}\n.sens v(b)\n",

@@ -16,6 +16,7 @@
 //! - `pub const Control = struct`, `Control.Kind = enum`: a dot card the later stages read.
 //! - `pub const Outline = struct`
 //!     - `pub fn copied(outline: *const Outline, arena: std.mem.Allocator) std.mem.Allocator.Error!*Outline`
+//!     - `pub fn about(outline: *const Outline, kind: Control.Kind, row: u32) ?u32`
 //!     - `pub fn subcircuit(outline: *const Outline, scope: u32, name: Key) ?u32`
 
 const std = @import("std");
@@ -73,7 +74,7 @@ pub const Control = struct {
     card: Place,
     rest: Place,
 
-    pub const Kind = enum { option, temperature, initial, nodeset, save, probe, print, measure, step, op, dc, ac, tran, noise, tf, sens, pz, sp, pss, hb, pac, hbac, pnoise, hbnoise, trannoise, four, fft, scatter, optimize };
+    pub const Kind = enum { option, temperature, initial, nodeset, save, probe, print, measure, step, op, dc, ac, tran, noise, tf, sens, pz, sp, pss, hb, pac, hbac, pnoise, hbnoise, trannoise, four, fft, moments, scatter, optimize };
 };
 
 /// The structure of one deck. Lives in the deck's arena.
@@ -99,6 +100,15 @@ pub const Outline = struct {
         own.models = try outline.models.clone(arena);
         for (own.scopes.items) |*scope| scope.sets = try scope.sets.clone(arena);
         return own;
+    }
+
+    /// The card of `kind` that the one in row `row` of `controls` is about: the last above it, else the first; null where there is none.
+    pub fn about(outline: *const Outline, kind: Control.Kind, row: u32) ?u32 {
+        var found: ?u32 = null;
+        for (outline.controls.items, 0..) |one, at| if (one.kind == kind and (found == null or at < row)) {
+            found = @intCast(at);
+        };
+        return found;
     }
 
     /// The body `name` calls from inside `scope`: the nearest one out that defines it.

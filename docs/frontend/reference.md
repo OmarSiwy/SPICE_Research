@@ -64,11 +64,11 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 
 | Card | |
 |---|---|
-| `.op` | |
+| `.op [time ...]` | with times, the state of the `.tran` at them |
 | `.dc name start stop step [name start stop step]` | a source, R, C, L, a parameter or `temp` |
 | `.ac dec\|oct\|lin points from to` | |
-| `.tran step stop [start [longest]] [uic]` | |
-| `.noise v(out) source dec\|oct\|lin points from to [1]` | with the number behind it also the part of every element |
+| `.tran step stop [start [longest]] [uic]` | `.matex step stop` is read as one, and told |
+| `.noise v(out) source [dec\|oct\|lin points from to] [1]` | with the number behind it also the part of every element; without a sweep the `.ac`'s |
 | `.tf v(out)\|i(source) source` | |
 | `.sens v(out)\|v(a,b)\|i(source)` | an output between two nodes in `.tf`, `.noise`, `.pz`, `.pnoise`, `.hbnoise` and `.trannoise` too |
 | `.pz` | the circuit's poles |

@@ -177,7 +177,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
                 }
             }
         },
-        .initial, .nodeset, .step, .optimize => {},
+        .initial, .nodeset, .step, .moments, .optimize => {},
         .scatter => rests.* = true,
     }
 }

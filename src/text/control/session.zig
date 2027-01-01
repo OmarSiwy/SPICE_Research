@@ -35,6 +35,8 @@ const place = @import("netlist").place;
 const ports_module = @import("netlist").ports;
 const search = @import("search.zig");
 const spectra = @import("spectra.zig");
+const moments = @import("moments.zig");
+const plots = @import("plots.zig");
 const starts = @import("netlist").starts;
 const varied = @import("varied.zig");
 const Built = place.Built;
@@ -137,7 +139,12 @@ pub const Asker = struct {
             .noise => {
                 const output, const against = try asker.quantity(cursor);
                 const from = try asker.source(cursor);
-                const sweep = try asker.sweepOf(control, cursor);
+                // HSPICE's, without one of its own: that of the `.ac`.
+                const sweep = if (std.ascii.isAlphabetic(cursor.peek())) try asker.sweepOf(control, cursor) else sweep: {
+                    const other = evaluator.outline.about(.ac, asker.control) orelse return asker.refuse(.form, control.card, "a '.noise' without a sweep goes by the '.ac' of the deck, and there is none: '.noise v(out) source dec 20 1 1g'", .{});
+                    var there = evaluator.outline.files.at(evaluator.outline.controls.items[other].rest);
+                    break :sweep try asker.sweepOf(control, &there);
+                };
                 // ngspice's points a summary, whose own rule this is: with a number there every part is given, here at every frequency.
                 const all = std.ascii.isDigit(cursor.peek()) and try evaluator.value(cursor) != 0;
                 const parts = try @import("saved.zig").parts(evaluator, arena);
@@ -181,13 +188,14 @@ pub const Asker = struct {
             .trannoise => try asker.noiseInTime(control, cursor),
             // `Answers` works them out; what is wrong with one is said before anything runs.
             .four, .fft => _ = try spectra.read(evaluator, arena, asker.control),
+            .moments => _ = try moments.read(evaluator, arena, asker.control),
             .optimize => _ = try search.read(evaluator, arena, asker.control),
             .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .scatter => {},
         }
         const reads_all = switch (control.kind) {
             .op, .ac, .noise, .tf, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => false,
             // They look at the rest of their card themselves, or in a place of their own.
-            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter, .optimize => true,
+            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .moments, .scatter, .optimize => true,
         };
         if (reads_all or cursor.peek() == 0) return;
         return asker.refuse(.unsupported, cursor.place(), "what stands from here on this card is not read", .{});
@@ -303,6 +311,10 @@ pub const Asker = struct {
         row.crossings = crossings;
         try asker.tran.append(asker.arena, row);
         try asker.query("tran", asker.tran.items.len - 1);
+        if (std.ascii.eqlIgnoreCase(evaluator.outline.files.wordAt(control.card), ".matex")) {
+            asker.last().shape = .{ .named = plots.exponential_plot };
+            try evaluator.notes.once(&evaluator.outline.files, .ignored, control.card, "'.matex' runs as the '.tran' of its step and end, by steps and not by a matrix exponential");
+        }
         asker.last().from = from;
         asker.last().starts_given = given;
     }
@@ -320,6 +332,7 @@ pub const Asker = struct {
         for (saved) |one| if (!try wants(&asked, arena, one.column)) return &.{};
         for (evaluator.outline.controls.items, 0..) |control, row| switch (control.kind) {
             .trannoise => return &.{}, // it goes by the whole circuit at every point
+            .moments => if (all) return &.{}, // it gives out what there is
             .four, .fft => for ((try spectra.read(evaluator, arena, @intCast(row))).outputs) |output| for (output.columns) |column| {
                 if (!try wants(&asked, arena, column)) return &.{};
             },
@@ -427,7 +440,7 @@ pub const Asker = struct {
         const at = cursor.nextPlace();
         const word = cursor.word();
         const letter = if (word.len == 1) std.ascii.toLower(word[0]) else 0;
-        const one, const other = try @import("plots.zig").outputNames(asker.evaluator, cursor, at, letter);
+        const one, const other = try plots.outputNames(asker.evaluator, cursor, at, letter);
         if (letter == 'i') {
             if (other.word.len != 0) return asker.refuse(.form, at, "an output 'i(source)' names one source", .{});
             const row = (try asker.sourceCalled(one)).index();
@@ -590,7 +603,7 @@ fn isOf(batch: core.circuit.Batch, model: []const u8) bool {
 /// Whether a card of this kind asks for an analysis; one of a Monte Carlo's scatter asks of its runs alone.
 fn asks(kind: Control.Kind) bool {
     return switch (kind) {
-        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise => true,
+        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp, .pss, .hb, .pac, .hbac, .pnoise, .hbnoise, .trannoise, .moments => true,
         .option, .temperature, .initial, .nodeset, .save, .probe, .print, .measure, .step, .four, .fft, .scatter, .optimize => false,
     };
 }

@@ -5,6 +5,7 @@ A deck may ask for as many as it likes. They run in the order of the cards, each
 | Card | Asks |
 |---|---|
 | `.op` | the operating point |
+| `.op 1n 5n` | the state at these moments of the `.tran` |
 | `.dc v1 0 1.8 10m` | the operating point at every value of a sweep |
 | `.ac dec 20 1 1g` | the response to small signals |
 | `.tran 10p 10n` | the waveforms over time |
@@ -40,6 +41,8 @@ If no operating point is found, tell the solver where you expect one:
 ```
 
 A nodeset only starts the search there. It cannot change the answer of a circuit that has one, but it chooses between the two of a latch.
+
+**At moments of a transient.** `.op 1n 5n` gives the state of the deck's `.tran` at 1 ns and at 5 ns, each as a plot of one point, `Operating Point (time=1e-9)`. Nothing is solved for it: it is the wave between its two nearest points, as `.meas tran x find v(out) at=1n` reads it.
 
 A latch has a third answer, halfway between its states, where any push makes it fall. ngspice gives it without a word; here a warning counts such cells and names a node of one, and a `.nodeset` or `.ic` chooses. A `.nodeset` counts however the point was found (ngspice forgets it once it has to step `gmin`); where the circuit does not keep it a warning names the node. In large FinFET designs it also saves time: where every latch has a node with a `.nodeset` or an `.ic`, the operating point is found stage by stage and not by stepping `gmin`. An `.ic` holds a node until a transient begins. A latch built of ideal sources by formula is not seen.
 
@@ -106,6 +109,8 @@ Each capacitor starts with the charge of its own `ic`, 0 V where its card says n
 
 `.op`, `.dc` and `.ac` do not use an `.ic`.
 
+`.matex 1u 5m`, ESpice's transient by a matrix exponential, is run as `.tran 1u 5m` and a warning says so. Its plot is called `MATEX Transient Analysis`, and what measures a `.tran` measures it.
+
 **An oscillator needs no push.** Its operating point is a balance that does not hold, and a run begins a ten-trillionth of a volt beside it, in transistors and formulas alike: it swings once that has grown, after some thirty of its time constants. An `.ic` on one node spares you the wait. A formula that stands at the edge of where it has a value, a root at 0 V or a comparison of two equal volts, is left where it is.
 
 ## .noise
@@ -115,6 +120,8 @@ Each capacitor starts with the charge of its own `ic`, 0 V where its card says n
 **Where it comes from.** A number behind the card, `.noise v(out) vin dec 20 1 1g 1`, puts the part of every resistor and device beside the two, in the same unit: `onoise_m1` for all of a transistor, `onoise_m1_id` for one of its sources. What each comes to over the whole band stands in `Integrated Noise`: `onoise_total_m1` at the output and `inoise_total_m1` at the input. That is ngspice's `pts_per_summary`; there the number also thins out the frequencies, here every one stays. If you want a few, name them, or their totals: a part that stands in a `.save`, a `.print`, a `.probe v(onoise_m1)` or a `.meas` is given without the number. A `.meas` reads the curves and the two totals of the whole, not those of a part. `.save all` does not ask for them, as in ngspice. In a circuit of 10,000 devices all the parts are 40,000 columns and take longer than the rest of the noise. The names are ngspice's, so those of a BSIM3, a BSIM4 and a B3SOI have points: `onoise.m1.id`, `onoise.m1.1overf`. A model ngspice has not keeps its author's names, in small letters. Parts add up by their squares, and so do their totals, to `onoise_total`.
 
 **A transistor used as a switch: its noise depends on the model.** A channel without a voltage across it has the noise of its resistance, `4kT/r`, which on a sampling capacitor of 1 pF adds up to `sqrt(kT/C)`, 6.4e-5 V. BSIM4 gives that, and BSIM3 with `noimod=2` or `4`; its default, `noimod=1`, has two thirds of the power, 5.3e-5 V. MOS levels 1, 2, 3, 6 and 9, the power MOS, the JFETs and the MESFETs take their noise from `gm`, which is nothing there: 4.3e-9 V or less on that capacitor. All of it is as in ngspice.
+
+**Without a sweep,** `.noise v(out) vin` or `.noise v(out) vin 1`, the card goes by the frequencies of the deck's `.ac`, as in HSPICE.
 
 A total from few points a decade is rough in every simulator: it adds up what lies between the points by a rule. With 3 points a decade the `inoise_total` of a one-transistor stage was 4 % off here and 14 % in ngspice; with 1,000 the two agree to 0.05 %. Ask for 20 or more where the total matters.
 

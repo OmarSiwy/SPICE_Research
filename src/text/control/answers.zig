@@ -19,6 +19,7 @@
 //!     - `pub fn read(answers: *const Answers, cards: []const core.Measure, into: []f64) Allocator.Error!void`
 //!     - `pub fn rowsRead(answers: *const Answers, arena: Allocator, cards: []const core.Measure, values: []const f64, of: []const []const u32, into: ?[][]const u32) Allocator.Error!bool`
 //!     - `pub fn addSpectra(answers: *Answers, files: *const Files, notes: *Notes, card: *const spectra.Card) Allocator.Error!void`
+//!     - `pub fn addMoments(answers: *Answers, card: *const moments.Card) Allocator.Error!void`
 //!     - `pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]core.Result`
 //!     - `pub fn networks(answers: *const Answers, arena: Allocator, results: []const Result) Allocator.Error![]const ports.Network`
 //!     - `pub fn measures(answers: *const Answers, arena: Allocator) Allocator.Error![]const []const core.Measure`
@@ -43,6 +44,7 @@ const Job = @import("root.zig").Job;
 const Built = @import("netlist").place.Built;
 const Notes = @import("reader").notes.Notes;
 const spectra = @import("spectra.zig");
+const moments = @import("moments.zig");
 const plots = @import("plots.zig");
 const savings = @import("saved.zig");
 const session = @import("session.zig");
@@ -288,6 +290,21 @@ pub const Answers = struct {
             const made = try spectra.plots(answers.arena, card, row.result);
             for (made) |plot| try answers.rows.append(answers.arena, .{ .step = row.step, .control = card.control, .label = row.label, .status = row.status, .result = plot });
             if (made.len == 0) try notes.warn(files, .unknown, card.place, "no spectrum: the transient has no such output, or begins after the stretch does", .{});
+        }
+    }
+
+    /// The states of its transient that `card` asks for, a plot a moment. A run that broke off has none, and says so itself.
+    pub fn addMoments(answers: *Answers, card: *const moments.Card) Allocator.Error!void {
+        for (0..answers.rows.items.len) |at| {
+            var row = answers.rows.items[at];
+            if (row.control != card.over or row.status != .complete) continue;
+            const label = row.label;
+            row.control = card.control;
+            for (card.times) |time| {
+                row.result = try moments.at(answers.arena, answers.rows.items[at].result, time) orelse continue;
+                row.label = try std.mem.concat(answers.arena, u8, &.{ label, if (label.len == 0) "" else ", ", try moments.nameOf(answers.arena, time) });
+                try answers.rows.append(answers.arena, row);
+            }
         }
     }
 
