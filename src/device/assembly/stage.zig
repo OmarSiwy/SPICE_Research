@@ -94,6 +94,8 @@ pub const Layout = struct {
     closed: bool = false,
     /// The entries of all blocks together.
     block_cell_count: u32,
+    /// Cells behind those, which whoever pulls a stage fills: what devices with several nodes on a wire give it (`technique`, `mna/wires.zig`). Of a layout without blocks.
+    share_cell_count: u32 = 0,
     /// The SIMD width each batch is evaluated at, in batch order, where a
     /// plan gives them; empty, and every batch takes the width of the call.
     /// The cells do not depend on it.
@@ -373,11 +375,12 @@ pub const Stage = struct {
     pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, bypass: Bypass) Allocator.Error!Stage {
         assert(lane_count >= 1);
         assert(layout.offsets.len == circuit.batches.len);
+        assert(layout.share_cell_count == 0 or bypass == .none and layout.block_cell_count == 0);
         const unknowns = try gpa.alloc(f64, layout.entries.len * lane_count);
         errdefer gpa.free(unknowns);
         const fields = try gpa.alloc(f64, @as(usize, layout.field_count) * lane_count);
         errdefer gpa.free(fields);
-        const every_cell = try gpa.alloc(f64, (@as(usize, layout.cell_count) + 1 + if (bypass == .budget or layout.closed) layout.block_cell_count else 0) * lane_count);
+        const every_cell = try gpa.alloc(f64, (@as(usize, layout.cell_count) + 1 + if (bypass == .budget or layout.closed) layout.block_cell_count else layout.share_cell_count) * lane_count);
         errdefer gpa.free(every_cell);
         const cells = every_cell[0 .. @as(usize, layout.cell_count) * lane_count];
         @memset(every_cell[cells.len..][0..lane_count], 0);

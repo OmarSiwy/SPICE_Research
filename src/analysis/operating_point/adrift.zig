@@ -19,7 +19,6 @@
 //! - `pub const no_island`: an unknown that belongs to none.
 //! - `pub fn islandsOf(gpa: Allocator, circuit: *const Circuit, voltage: []const bool, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error![]u32`
 //! - `pub fn areFelt(gpa: Allocator, circuit: *const Circuit, islands: []const u32, pool: *exec.Pool, site: assembly.Site, at: ?[]const f64) Allocator.Error!bool`
-//! - `pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool`: the nodes that ideal sources alone hold.
 //! - `pub fn told(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: assembly.Site, records: []const Record, asked: bool) Allocator.Error![]const core.UnknownId`
 //! - `pub fn atDevice(gpa: Allocator, circuit: *const Circuit, nodes: []const core.UnknownId, trait: Trait) Allocator.Error!?core.UnknownId`
 //! - `pub fn byOrder(gpa: Allocator, circuit: *const Circuit, nodes: []const core.UnknownId) Allocator.Error!?core.UnknownId`
@@ -96,7 +95,7 @@ const Slopes = struct {
             var largest: f64 = 0;
             for (0..nodes.len) |node| largest = @max(largest, @abs(slopes.at(side, node, other, probe)));
             if (largest == 0) continue;
-            const share = (1 + fractionOf(probe_count * other + probe)) / largest;
+            const share = (1 + assembly.drawn.fractionOf(probe_count * other + probe)) / largest;
             for (weights[0..nodes.len], 0..) |*weight, node| weight.* += share * slopes.at(side, node, other, probe);
         };
         // Every set without ground: the rest of a device's nodes, ground with it, sums to nothing where it does.
@@ -253,20 +252,6 @@ pub fn areFelt(gpa: Allocator, circuit: *const Circuit, islands: []const u32, po
     } else false;
 }
 
-/// Per unknown of `circuit`, then ground, whether ideal sources alone hold it against ground: its volts are known whatever the rest does. What a linear device makes of
-/// them is then a known current and no path: a current source is such a pair. The caller owns it. Errors: `OutOfMemory`.
-pub fn knownOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool {
-    const n = circuit.unknown_count;
-    const parent = try gpa.alloc(u32, n + 1);
-    defer gpa.free(parent);
-    for (parent, 0..) |*of_one, index| of_one.* = @intCast(index);
-    const sources = circuit.voltage_sources;
-    for (sources.plus, sources.minus) |a, b| join(parent, if (a == .none) n else a.index(), if (b == .none) n else b.index());
-    const known = try gpa.alloc(bool, n + 1);
-    for (known, 0..) |*is, unknown| is.* = rootOf(parent, @intCast(unknown)) == rootOf(parent, n);
-    return known;
-}
-
 /// The nodes the user of `records` is told of: those `of` finds whatever the
 /// volts where one of them needed it, or it is `asked`; else the first that
 /// strayed at its point. The caller owns them. Errors: `OutOfMemory`.
@@ -338,16 +323,13 @@ fn graphsOf(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: ass
     defer stage.deinit(gpa);
     const points = try gpa.alloc(f64, probe_count * @as(usize, layout.entry_count));
     defer gpa.free(points);
-    var span: f64 = 1;
-    for (circuit.voltage_sources.volts) |volts| span = @max(span, @abs(volts));
-    for (points, 0..) |*volts, place| {
-        const spread = fractionOf(place / probe_count);
-        volts.* = if (at) |point| point[place / probe_count] else if (place / probe_count == n) 0 else span * if (place % probe_count == 0) spread else 1 - spread;
-    }
+    if (at) |point| {
+        for (points, 0..) |*volts, place| volts.* = point[place / probe_count];
+    } else assembly.drawn.volts(circuit, probe_count, points);
     assembly.seedLimits(circuit, layout, &stage, points, pool);
     for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| assembly.linearize(plane, circuit, layout, &stage, points, pool, .w1, site);
 
-    const known = try knownOf(gpa, circuit);
+    const known = try core.classes.knownOf(gpa, circuit);
     defer gpa.free(known);
     var choices: Choices = .{};
     defer choices.deinit(gpa);
@@ -378,14 +360,6 @@ fn graphsOf(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: ass
     }
     choices.settle(&graphs, n);
     return parents;
-}
-
-/// A fraction in [0, 1) that spreads the unknowns of a probe point: splitmix64's finaliser of `index`.
-fn fractionOf(index: usize) f64 {
-    var bits: u64 = (@as(u64, index) + 1) *% 0x9e37_79b9_7f4a_7c15;
-    bits = (bits ^ (bits >> 30)) *% 0xbf58_476d_1ce4_e5b9;
-    bits = (bits ^ (bits >> 27)) *% 0x94d0_49bb_1331_11eb;
-    return @as(f64, @floatFromInt((bits ^ (bits >> 31)) >> 11)) / (1 << 53);
 }
 
 fn join(parent: []u32, one: u32, other: u32) void {

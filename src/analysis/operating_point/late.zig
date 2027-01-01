@@ -41,6 +41,7 @@ const charged = @import("charged.zig");
 const heeded = @import("heeded.zig");
 const loops = @import("loops.zig");
 const unwired = @import("unwired.zig");
+const wires = @import("wires.zig");
 const assembly = @import("assembly");
 const linear = @import("linear");
 const newton = @import("nonlinear").newton;
@@ -130,6 +131,8 @@ const step_first = 1e-8;
 /// The step at which a circuit is at rest: any charge a circuit of volts and
 /// farads holds then drives under a millionth of a gmin's current a volt.
 const step_last = 1e6;
+/// And where no rounding grows with the step: a leak that is nothing at 0 V, as a thin oxide's is, has then come to its end too.
+const step_last_summed = 1e30;
 /// The most a step raises the sources by, of their value: what the path of a gate charge is resolved to.
 const rise_max = 1.0 / 16.0;
 /// The parts such a step's path is walked in once it is solved: a sum along the path is a trapezoid's in each, and that costs no solve.
@@ -159,14 +162,16 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
     const is_step = for (batch.anchors.items) |anchor| {
         if (!anchor.isHeld()) break true;
     } else false;
-    const nodes = if (stand or is_step) &.{} else try adrift.of(gpa, context.circuit, context.pool, context.site, null);
+    // One with the sums of its wires in it has no node that its rows do not know.
+    const is_summed = context.system.summed != null;
+    const nodes = if (stand or is_step or is_summed) &.{} else try adrift.of(gpa, context.circuit, context.pool, context.site, null);
     defer gpa.free(nodes);
     for (0..lanes) |lane| {
         const converged = batch.state.verdicts[lane] == .converged;
         // Beside a loop of coils and sources the matrix is singular on every rung: nothing is tried without the loop's flux.
-        if (!converged and !is_step and try climbRound(gpa, context, batch, lane, false)) continue;
+        if (!converged and !is_step and !is_summed and try climbRound(gpa, context, batch, lane, false)) continue;
         if (converged and (nodes.len == 0 or !isRounded(batch, lane))) {
-            if (batch.loops.len > 0) try goRound(T, gpa, context, batch, lane);
+            if (batch.loops.len > 0) try goRound(T, gpa, context, batch, lane) else if (!is_step and !is_summed and batch.numeric.isRounded(lane)) try wires.solve(T, gpa, context, batch, lane, nodes);
             continue;
         }
         var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
@@ -245,7 +250,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 }
             }
             // What holds a node elsewhere may be nothing here, and then its charge says where it stands (DECISIONS C18).
-            if (alone.state.verdicts[0] != .converged and !is_step) {
+            if (alone.state.verdicts[0] != .converged and !is_step and !is_summed) {
                 strays = try adrift.of(gpa, context.circuit, context.pool, context.site, alone.x);
                 if (strays.len > 0) island_of = try adrift.islandsOf(gpa, context.circuit, context.system.voltage, context.pool, context.site, alone.x);
                 felt = strays.len > 0 and try adrift.areFelt(gpa, context.circuit, island_of, context.pool, context.site, alone.x);
@@ -308,7 +313,8 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
         for (alone.stage.state.committed, 0..) |value, entry| batch.stage.state.committed[laneIndex(entry, lane, lanes)] = value;
         // A source that something steers may leave the matrix of a loop regular: asked last, so no circuit that has its point without this gets another.
-        if (batch.state.verdicts[lane] != .converged and !is_step) _ = try climbRound(gpa, context, batch, lane, true);
+        if (batch.state.verdicts[lane] != .converged and !is_step and !is_summed) _ = try climbRound(gpa, context, batch, lane, true);
+        if (!is_step and !is_summed and batch.loops.len == 0) try wires.solve(T, gpa, context, batch, lane, islands);
     }
 }
 
@@ -332,8 +338,11 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     const island_of = islands.of;
     const n: usize = circuit.unknown_count;
     assert(x.len == n + 1 and x[n] == 0);
-    var system = try T.unknowns(gpa, circuit, layout);
-    defer system.deinit();
+    // That of the climb where it has the sums of wires, which keep their charges whatever the step.
+    const summed: ?*const T.System = if (@hasField(@TypeOf(context), "system") and context.system.summed != null) context.system else null;
+    var own_system: ?T.System = if (summed == null) try T.unknowns(gpa, circuit, layout) else null;
+    defer if (own_system) |*made| made.deinit();
+    const system = summed orelse &own_system.?;
     const pattern = system.conductance.pattern;
     var symbolic = sparse_lu.Symbolic.init(gpa, pattern, .minimum_degree) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
@@ -346,7 +355,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     defer stage.deinit(gpa);
     assert(stage.fields.len == own.fields.len and stage.state.committed.len == own.state.committed.len);
     @memcpy(stage.fields, own.fields);
-    var planes: T.Planes = try .init(gpa, &system, 1);
+    var planes: T.Planes = try .init(gpa, system, 1);
     defer planes.deinit(gpa);
     var state: newton.State = try .init(gpa, 1, context.accuracy.itl4);
     defer state.deinit(gpa);
@@ -364,13 +373,13 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     // The step-size planes at zero; then the charges at the start.
     @memset(next, 0);
     assembly.linearize(.step_size, circuit, layout, &stage, next, pool, width, site);
-    T.stampLinear(&system, circuit, stage, &planes, volts, pool, width, site);
+    T.stampLinear(system, circuit, stage, &planes, volts, pool, width, site);
     // Nodes without a DC path keep the charge they have with everything at 0 V.
     for ([_][]f64{ next, x }, [_][]f64{ step, charge }) |at, held| {
         assembly.seedLimits(circuit, layout, &stage, at, pool);
         assembly.acceptStep(circuit, layout, &stage, at, &.{true}, pool, width, site);
         assembly.linearize(.iteration, circuit, layout, &stage, at, pool, width, site);
-        T.charges(&system, &stage, &planes, at[0..n], held, pool, width);
+        T.charges(system, &stage, &planes, at[0..n], held, pool, width);
     }
     for (island_of, 0..) |island, row| if (island != adrift.no_island) {
         charge[row] = step[row];
@@ -379,7 +388,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     defer gpa.free(began);
 
     // Without time where it can be: a linear circuit has one point with these charges and fluxes, or none.
-    const resting: charged.Own(T) = .{ .layout = layout, .system = &system, .stage = &stage, .planes = &planes };
+    const resting: charged.Own(T) = .{ .layout = layout, .system = system, .stage = &stage, .planes = &planes };
     if (islands.nodes.len + islands.loops.len > 0 and (circuit.isLinear() or begins == .at_rest)) {
         return try charged.rest(T, gpa, context, resting, islands, charge, x) == .rests and !turns(circuit, layout, &stage, x, pool, width, site) and remembered(circuit, layout, own, stage);
     }
@@ -397,16 +406,16 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
         const height = @min(1, share + rise);
         if (height != share) {
             for (lifted, volts) |*now, full| now.* = height * full;
-            T.stampLinear(&system, circuit, stage, &planes, lifted, pool, width, site);
+            T.stampLinear(system, circuit, stage, &planes, lifted, pool, width, site);
         }
-        T.stampCompanion(&system, &planes, &weight, jacobian_step, pool, width);
+        T.stampCompanion(system, &planes, &weight, jacobian_step, pool, width);
         for (history, charge) |*past, q| past.* = -weight[0] * q;
         @memcpy(next, x);
         assembly.seedLimits(circuit, layout, &stage, next, pool);
         if (state.verdicts[0] != .active) state.restart(0, context.accuracy.itl4);
         while (state.running()) {
             assembly.linearize(.iteration, circuit, layout, &stage, next, pool, width, site);
-            T.assembleTransient(&system, &stage, &planes, next[0..n], .{ .weights = &weight, .jacobian_step = jacobian_step, .history = history }, pool, width, site);
+            T.assembleTransient(system, &stage, &planes, next[0..n], .{ .weights = &weight, .jacobian_step = jacobian_step, .history = history }, pool, width, site);
             for (islands.held) |anchor| anchor.load(pattern, null, .{ .lane_count = 1, .jacobian = planes.jacobian, .residual = planes.residual, .x = next[0..n], .volts = &.{} }, height);
             const factored = probe.begin(site.io, site.ledger);
             const pairs = try sparse_lu.factor(&symbolic, &numeric, planes.jacobian, .of(context.accuracy), gpa, pool, width);
@@ -437,13 +446,13 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
         }
         @memcpy(came, x);
         @memcpy(x, next);
-        T.charges(&system, &stage, &planes, x[0..n], charge, pool, width);
+        T.charges(system, &stage, &planes, x[0..n], charge, pool, width);
         // Where a position turns nothing rests, however still the volts are.
         const turned = turns(circuit, layout, &stage, x, pool, width, site);
         const balances = still and !turned and h >= asked_from and balances: {
             // The resting currents alone: the step's residual without what its charges moved.
             for (step, planes.residual, history, charge) |*rest, residual, past, q| rest.* = residual - (weight[0] * q + past);
-            const point = .{ .circuit = circuit, .layout = layout, .system = &system, .accuracy = context.accuracy };
+            const point = .{ .circuit = circuit, .layout = layout, .system = system, .accuracy = context.accuracy };
             const scratch = try gpa.alloc(f64, nonlinear.balance.roomOf(point));
             defer gpa.free(scratch);
             break :balances nonlinear.balance.missing(scratch, point, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true, .anchors = islands.held }, 0) == null;
@@ -488,12 +497,12 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
         if (rose) {
             // The parts sum to another charge than the step did. The next step starts from it, or their difference would be a current; an island makes it up in volts.
             assembly.linearize(.iteration, circuit, layout, &stage, x, pool, width, site);
-            T.charges(&system, &stage, &planes, x[0..n], step, pool, width);
+            T.charges(system, &stage, &planes, x[0..n], step, pool, width);
             for (charge, step, island_of) |*q, now, island| if (island == adrift.no_island) {
                 q.* = now;
             };
         }
-        if (h >= step_last) return islands.nodes.len == 0 and (turned or remembered(circuit, layout, own, stage));
+        if (h >= if (summed == null) @as(f64, step_last) else step_last_summed) return islands.nodes.len == 0 and (turned or remembered(circuit, layout, own, stage));
         h *= 2;
     }
     return false;
@@ -539,6 +548,7 @@ fn assembleAt(comptime T: type, context: anytype, alone: anytype) void {
     assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
     assembly.linearize(.iteration, context.circuit, context.layout, &alone.stage, alone.x, context.pool, context.width, context.site);
     T.assemble(context.system, alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.pool, context.width, context.site);
+    T.hold(context.system, &alone.stage, &alone.planes, alone.x[0..context.system.unknown_count], context.accuracy);
 }
 
 /// Whether no cell stands between two states where the one lane of `alone` came to rest. Without its wires a circuit may not have had what chooses one.

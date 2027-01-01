@@ -17,6 +17,7 @@
 //! (docs/DECISIONS.md C12).
 //! A lane is loose where some node stands so far from ground that Newton's test lets a junction pass on its way (T23): a time step is asked for its
 //! balance there, and a linear element counts by the volts across it.
+//! A row that speaks for a whole wire says by itself what it misses of its own, tighter measure (`System.summed`, docs/DECISIONS.md C27).
 //! Cites: Nagel 1975 section 3.2 (Kirchhoff's current law is what is solved);
 //! ngspice 47 `niconv.c` (its devices' own currents, tested each iteration).
 //!
@@ -84,7 +85,7 @@ pub fn hasValue(residual: []const f64, lanes: usize, lane: usize) bool {
 /// no number is in the residual, and not within it; an unknown may have become one since. Of a loose lane the
 /// linear elements are left out, which the sheet counts otherwise there.
 pub fn holds(context: anytype, point: anytype, lane: usize) bool {
-    if (context.layout.closed) return false;
+    if (context.layout.closed or context.system.summed != null) return false;
     const loose = isLoose(context, point.x, lane, point.lanes);
     const system = context.system;
     const currents = system.currents.iteration;
@@ -253,6 +254,13 @@ fn sheet(comptime loose: bool, room: []f64, context: anytype, point: anytype, la
         while (closed.len > 0 and row >= closed[0].first_node + @as(usize, closed[0].shape.node_count) * closed[0].instance_count) closed = closed[1..];
         const solved_within = closed.len > 0 and row >= closed[0].first_node;
         if (solved_within and !resting) continue;
+        if (resting) if (system.summed) |*wires| if (wires.shareOf(point.planes, row)) |share| {
+            // `<=` is false on NaN.
+            if (share <= 1 or share * slack <= worst) continue;
+            worst = if (std.math.isNan(share)) std.math.inf(f64) else share * slack;
+            found = .{ .unknown = @intCast(row), .amount = @floatCast(wires.missedBy(point.planes, row)) };
+            continue;
+        };
         const residual = if (solved_within) sum else point.residual[laneIndex(row, lane, lanes)];
         const by_volts = accuracy.vntol * @abs(conductance);
         const floor = if (system.voltage[row]) accuracy.abstol + if (loose) by_volts / slack else by_volts else accuracy.vntol;

@@ -6,12 +6,13 @@
 //! are what the pattern is made from, the places only choose among them.
 //! A pull map keeps the order every sum of the system has: card by card (`Circuit.parts`), output
 //! by output, instance by instance, place by place.
+//! Where wires are given (`wires.zig`) a row that gave way to a wire's sum has none of its own entries, and what enters the wire is entered there, last.
 //! Cites: build brief 4.3; Nagel 1975 eq. 3.28 (the source's incidences).
 //!
 //! Contents:
 //! - `pub const none`: a contribution to ground.
 //! - `pub const Entries = struct`: the entries, and which of them each output stamps.
-//!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charges: bool) Allocator.Error!Entries`
+//!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charges: bool, wires: ?*const Wires) Allocator.Error!Entries`
 //!     - `pub fn deinit(entries: *Entries) void`
 //!     - `pub fn ends(entries: *const Entries) core.pattern.Ends`
 //!     - `pub fn charged(entries: *const Entries, gpa: Allocator, slots: []const u32) Allocator.Error![]u32`
@@ -21,7 +22,7 @@
 //!     - `pub fn closedColumn(entries: *const Entries, batch: usize, row: usize, line: usize, slots: []const u32) []const u32`
 //!     - `pub fn column(entries: *const Entries, batch: usize, source: assembly.Source, slots: []const u32) []const u32`
 //! - `pub fn linearValues(gpa: Allocator, circuit: *const Circuit, conductance: []f64, capacitance: []f64) Allocator.Error!void`
-//! - `pub fn rowPull(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane) Allocator.Error!PullMap`
+//! - `pub fn rowPull(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane, wires: ?*const Wires) Allocator.Error!PullMap`
 //! - `pub const Making = struct`: a pull map in the making, counted first and then filled.
 //!     - `pub fn init(memory: Allocator, gpa: Allocator, slot_count: u32) Allocator.Error!Making`
 //!     - `pub fn deinit(making: *Making, gpa: Allocator) void`
@@ -30,6 +31,7 @@
 //!     - `pub inline fn give(making: *Making, slot: u32, term: Term) void`
 //!     - `pub fn made(making: *const Making) PullMap`
 //!     - `pub fn addRows(making: *Making, comptime pass: Pass, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane, left_out: ?[]const bool) void`
+//!     - `pub fn addSums(making: *Making, comptime pass: Pass, cells: *const Cells, slots: []const u32) void`
 //! - `pub const Pass = enum`: whether a map is counted or filled.
 
 const std = @import("std");
@@ -38,6 +40,8 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
 const assembly = @import("assembly");
+const Wires = @import("wires.zig").Wires;
+const Cells = @import("wires.zig").Cells;
 const Circuit = core.circuit.Circuit;
 const ValuePlane = core.circuit.ValuePlane;
 const UnknownId = core.UnknownId;
@@ -57,6 +61,8 @@ pub const Making = struct {
     starts: []u32,
     cursors: []u32,
     terms: []Term = &.{},
+    /// Per unknown the wire whose sum stands in its row, where there are any: `addRows` gives such a row nothing.
+    wire_of: []const u32 = &.{},
 
     /// A map of `slot_count` slots, its starts in `memory`, scratch in `gpa`.
     pub fn init(memory: Allocator, gpa: Allocator, slot_count: u32) Allocator.Error!Making {
@@ -117,21 +123,35 @@ pub const Making = struct {
                 const places = assembly.placesOf(record, output, &buffer);
                 switch (pass) {
                     .count => for (places) |place| for (rowsOf(batch, layout, offsets, place.row)[part.first..][0..part.count]) |row| {
-                        if (row != circuit.unknown_count) making.starts[row + 1] += 1;
+                        if (row != circuit.unknown_count and making.isOwn(row)) making.starts[row + 1] += 1;
                     },
                     .fill => for (0..part.count) |instance| for (places) |place| {
                         const row = rowsOf(batch, layout, offsets, place.row)[part.first..][instance];
-                        if (row == circuit.unknown_count) continue;
+                        if (row == circuit.unknown_count or !making.isOwn(row)) continue;
                         making.give(row, .{ .cell = @intCast(layout.cell(.from(at), @intCast(index), @intCast(part.first + instance))), .negate = place.minus });
                     },
                 }
             }
         }
     }
+
+    /// What devices give the wires: `cells` by their `slots`, or of a row's output by their rows.
+    pub fn addSums(making: *Making, comptime pass: Pass, cells: *const Cells, slots: []const u32) void {
+        assert(slots.len == cells.terms.items.len);
+        switch (pass) {
+            .count => making.count(slots, 1),
+            .fill => for (slots, cells.terms.items) |slot, term| making.give(slot, term),
+        }
+    }
+
+    /// Whether the row of `unknown` is its own, and no wire's.
+    fn isOwn(making: *const Making, unknown: u32) bool {
+        return making.wire_of.len == 0 or making.wire_of[unknown] == none;
+    }
 };
 
 /// The entries of the matrix: the devices', batch by batch, then each linear
-/// element's stamps of `G`, then of `C`, in table order.
+/// element's stamps of `G`, then of `C`, in table order, and last what devices give wires: of `G` and then of `C`, each by value plane.
 pub const Entries = struct {
     arena: std.heap.ArenaAllocator,
     rows: []const UnknownId,
@@ -140,12 +160,15 @@ pub const Entries = struct {
     device_count: u32,
     /// How many of the linear stamps are `G`'s.
     conductance_count: u32,
-    /// The linear stamps' values.
+    /// The linear stamps' values, the wires' behind the circuit's own of either matrix.
     values: []const f64,
+    /// Null for a circuit whose every row is a node's own.
+    wires: ?*const Wires,
 
-    /// The entries of `circuit`; without `charges` those of `G` alone.
+    /// The entries of `circuit`; without `charges` those of `G` alone, for which no wire is summed.
     /// Caller owns the result and must `deinit` it.
-    pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charges: bool) Allocator.Error!Entries {
+    pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charges: bool, wires: ?*const Wires) Allocator.Error!Entries {
+        assert(wires == null or charges);
         var arena: std.heap.ArenaAllocator = .init(gpa);
         errdefer arena.deinit();
         const memory = arena.allocator();
@@ -198,9 +221,12 @@ pub const Entries = struct {
             stencil.* = .{ .first = device_count, .instance_count = batch.instance_count, .place_starts = starts, .places = places, .hits = hits.items, .closed = closed };
             device_count += @intCast(pairs.items.len * batch.instance_count);
         }
-        const conductance_count = linear(circuit, .g, null, 0);
-        const linear_count = conductance_count + if (charges) linear(circuit, .c, null, 0) else 0;
-        const both = try memory.alloc(UnknownId, 2 * (@as(usize, device_count) + linear_count));
+        const own_conductances = linear(circuit, .g, null, 0);
+        const conductance_count = own_conductances + if (wires) |sums| @as(u32, @intCast(sums.stamps[0].values.items.len)) else 0;
+        const own_count = conductance_count + if (charges) linear(circuit, .c, null, 0) else 0;
+        const linear_count = own_count + if (wires) |sums| @as(u32, @intCast(sums.stamps[1].values.items.len)) else 0;
+        const sum_count = if (wires) |sums| cellCount(sums, .g) + cellCount(sums, .c) else 0;
+        const both = try memory.alloc(UnknownId, 2 * (@as(usize, device_count) + linear_count + sum_count));
         const rows = both[0 .. both.len / 2];
         const columns = both[both.len / 2 ..];
         for (stencils, pairs_of, layout.offsets) |stencil, pairs, offsets| for (pairs.items, 0..) |pair, at| {
@@ -212,11 +238,32 @@ pub const Entries = struct {
             }
         };
         const values = try memory.alloc(f64, linear_count);
-        const stamps: Stamps = .{ .rows = rows[device_count..], .columns = columns[device_count..], .values = values };
+        const stamps: Stamps = .{ .rows = rows[device_count..][0..linear_count], .columns = columns[device_count..][0..linear_count], .values = values };
         const written = linear(circuit, .g, stamps, 0);
-        assert(written == conductance_count);
-        if (charges) assert(written + linear(circuit, .c, stamps, written) == linear_count);
-        return .{ .arena = arena, .rows = rows, .columns = columns, .stencils = stencils, .device_count = device_count, .conductance_count = conductance_count, .values = values };
+        assert(written == own_conductances);
+        if (charges) assert(conductance_count + linear(circuit, .c, stamps, conductance_count) == own_count);
+        if (wires) |sums| {
+            for ([_][2]u32{ .{ 0, device_count + own_conductances }, .{ device_count + conductance_count, own_count - conductance_count } }) |part| for (rows[part[0]..][0..part[1]]) |*row| {
+                if (row.* != .none and sums.wire_of[row.index()] != none) row.* = .none;
+            };
+            for (&sums.stamps, [_]u32{ own_conductances, own_count }) |*given, first| {
+                const count = given.values.items.len;
+                @memcpy(stamps.rows[first..][0..count], given.rows.items);
+                @memcpy(stamps.columns[first..][0..count], given.columns.items);
+                @memcpy(stamps.values[first..][0..count], given.values.items);
+            }
+            var next: usize = device_count + linear_count;
+            for ([_]Plane{ .g, .c }) |plane| for (std.enums.values(ValuePlane)) |kind| {
+                const cells = sums.cells.getPtrConst(plane).getPtrConst(kind);
+                for (cells.rows.items, cells.columns.items) |row, across| {
+                    rows[next] = .from(row);
+                    columns[next] = .from(across);
+                    next += 1;
+                }
+            };
+            assert(next == rows.len);
+        }
+        return .{ .arena = arena, .rows = rows, .columns = columns, .stencils = stencils, .device_count = device_count, .conductance_count = conductance_count, .values = values, .wires = wires };
     }
 
     /// Frees everything the entries hold.
@@ -232,13 +279,15 @@ pub const Entries = struct {
 
     /// The slots that `C` stamps: of `slots`, one an entry, those of the
     /// devices' (`none` where no capacitance does), then those of the linear
-    /// capacitors. From `gpa`, for the caller to free.
+    /// capacitors, then what devices' capacitances give wires. From `gpa`, for the caller to free.
     pub fn charged(entries: *const Entries, gpa: Allocator, slots: []const u32) Allocator.Error![]u32 {
         assert(slots.len == entries.rows.len);
-        const linear_slots = slots[entries.device_count + entries.conductance_count ..];
-        const own = try gpa.alloc(u32, entries.device_count + linear_slots.len);
+        const linear_slots = slots[entries.device_count + entries.conductance_count ..][0 .. entries.values.len - entries.conductance_count];
+        const sums = slots[slots.len - if (entries.wires) |wires| cellCount(wires, .c) else 0 ..];
+        const own = try gpa.alloc(u32, entries.device_count + linear_slots.len + sums.len);
         @memcpy(own[0..entries.device_count], slots[0..entries.device_count]);
-        @memcpy(own[entries.device_count..], linear_slots);
+        @memcpy(own[entries.device_count..][0..linear_slots.len], linear_slots);
+        @memcpy(own[entries.device_count + linear_slots.len ..], sums);
         for (entries.stencils) |stencil| {
             for (stencil.hits, 0..) |hits, pair| {
                 if (hits[1] == 0) @memset(own[stencil.first + pair * stencil.instance_count ..][0..stencil.instance_count], none);
@@ -248,14 +297,16 @@ pub const Entries = struct {
     }
 
     /// The pull map of the devices of value plane `kind` in `plane`, `G` or
-    /// `C`, whose entry `e` lies at slot `slots[e]` of `slot_count`. Its terms
+    /// `C`, whose entry `e` lies at slot `slots[e]` of `slot_count`: of `C` as `charged` lists them. Its terms
     /// live in `memory`, its starts in `starts_in`, scratch in `gpa`.
     pub fn pull(entries: *const Entries, memory: Allocator, starts_in: Allocator, gpa: Allocator, layout: assembly.Layout, circuit: *const Circuit, plane: Plane, kind: ValuePlane, slots: []const u32, slot_count: u32) Allocator.Error!PullMap {
         var making: Making = try .init(starts_in, gpa, slot_count);
         defer making.deinit(gpa);
         for (circuit.parts) |part| if (circuit.batches[part.batch].plane == kind) entries.countFrom(&making, part, plane, slots);
+        if (entries.wires) |wires| making.addSums(.count, wires.cells.getPtrConst(plane).getPtrConst(kind), entries.sumsOf(wires, plane, kind, slots));
         try making.counted(memory);
         for (circuit.parts) |part| if (circuit.batches[part.batch].plane == kind) entries.fillFrom(&making, layout, part, plane, slots);
+        if (entries.wires) |wires| making.addSums(.fill, wires.cells.getPtrConst(plane).getPtrConst(kind), entries.sumsOf(wires, plane, kind, slots));
         return making.made();
     }
 
@@ -297,6 +348,15 @@ pub const Entries = struct {
         const placed = stencil.places[stencil.place_starts[source.output] + source.place];
         return slots[stencil.first + @as(usize, placed.pair) * stencil.instance_count ..][0..stencil.instance_count];
     }
+
+    /// The slots, among `slots`, of what devices of `kind` give wires in `plane`: they end the list, `C`'s behind `G`'s where both are in it.
+    fn sumsOf(entries: *const Entries, wires: *const Wires, plane: Plane, kind: ValuePlane, slots: []const u32) []const u32 {
+        const of_c = cellCount(wires, .c);
+        const end = slots.len - if (plane == .g) of_c else 0;
+        assert(plane == .c or slots.len == entries.rows.len);
+        const counts = [2]usize{ wires.cells.getPtrConst(plane).getPtrConst(.step_size).terms.items.len, wires.cells.getPtrConst(plane).getPtrConst(.iteration).terms.items.len };
+        return if (kind == .iteration) slots[end - counts[1] .. end] else slots[end - counts[1] - counts[0] .. end - counts[1]];
+    }
 };
 
 /// What one batch stamps: its entries are a column of `instance_count` for
@@ -324,12 +384,18 @@ const Stamps = struct { rows: []UnknownId, columns: []UnknownId, values: []f64 }
 
 /// The pull map of the devices of value plane `kind` in `plane`, `f` or `q`,
 /// over the unknowns. In `memory`, scratch in `gpa`.
-pub fn rowPull(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane) Allocator.Error!PullMap {
+pub fn rowPull(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane, wires: ?*const Wires) Allocator.Error!PullMap {
     var making: Making = try .init(memory, gpa, circuit.unknown_count);
     defer making.deinit(gpa);
-    making.addRows(.count, circuit, layout, plane, kind, null);
-    try making.counted(memory);
-    making.addRows(.fill, circuit, layout, plane, kind, null);
+    if (wires) |sums| making.wire_of = sums.wire_of;
+    inline for ([_]Pass{ .count, .fill }) |pass| {
+        if (pass == .fill) try making.counted(memory);
+        making.addRows(pass, circuit, layout, plane, kind, null);
+        if (wires) |sums| {
+            const cells = sums.cells.getPtrConst(plane).getPtrConst(kind);
+            making.addSums(pass, cells, cells.rows.items);
+        }
+    }
     return making.made();
 }
 
@@ -354,6 +420,13 @@ pub fn linearValues(gpa: Allocator, circuit: *const Circuit, conductance: []f64,
 }
 
 // ---- private ----
+
+/// How many cells of `plane` devices give the wires.
+fn cellCount(wires: *const Wires, plane: Plane) u32 {
+    var count: usize = 0;
+    for (std.enums.values(ValuePlane)) |kind| count += wires.cells.getPtrConst(plane).getPtrConst(kind).terms.items.len;
+    return @intCast(count);
+}
 
 /// The unknown that unknown `unknown` of `batch` merges into, itself for most.
 fn rootOf(batch: core.circuit.Batch, unknown: u8) u8 {
