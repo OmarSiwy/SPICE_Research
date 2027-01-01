@@ -25,9 +25,9 @@ const Notes = @import("reader").notes.Notes;
 const Row = @import("session.zig").Row;
 const Setting = @import("runs.zig").Setting;
 
-/// A circuit of more unknowns is not asked: the look keeps each of them at every point of a run that may be `longer` than the card's.
-/// ponytail: the ends of each turn, gathered as the run goes, if a large one ever asks.
-const unknowns_max = 1000;
+/// The most numbers a look may keep, every node at every point at the longest steps: a gigabyte. One that would keep more is not made.
+/// ponytail: the ends of each part, gathered as the run goes, if a large circuit ever asks.
+const kept_max = 1 << 27;
 /// How many times as long as the card says a run may have to be before it shows enough turns.
 const longer = 8;
 /// The parts of a run whose last three are compared. Each has a whole turn in it where the run has as many; else it is run `longer`.
@@ -85,7 +85,7 @@ pub fn startOf(deck: *Deck, setting: Setting, job: *const Job, report: *const ru
     } else return null;
     var passing: std.heap.ArenaAllocator = .init(gpa);
     defer passing.deinit();
-    if (job.pass.starts_given or job.built.circuit.unknown_count > unknowns_max or try starts.loopOf(passing.allocator(), job.built) != null) return null;
+    if (job.pass.starts_given or try starts.loopOf(passing.allocator(), job.built) != null) return null;
     // What the cards have to say they have said.
     var unheard: Notes = .init(gpa);
     defer unheard.deinit();
@@ -129,13 +129,16 @@ fn goesRound(gpa: Allocator, io: std.Io, pool: *exec.Pool, asked: run.Session, r
     alone.overrides.evaluate = null;
     var transient: Row("tran") = asked.parameters.tran[row];
     assert(transient.start == .initial);
-    transient.kept = &.{};
+    const nodes = try arena.alloc(core.UnknownId, circuit.nodeCount());
+    for (nodes, 0..) |*node, at| node.* = .from(at);
+    transient.kept = nodes;
     if (transient.step_max == 0) transient.step_max = @min(transient.print_step, transient.end / 50);
     for (0..2) |_| {
+        if (!(transient.end / transient.step_max * @as(f64, @floatFromInt(nodes.len)) <= kept_max)) return false;
         alone.parameters.tran = &.{transient};
         var folded: ?run.Sizes = null;
         const wave = try periodic.runAlone(gpa, arena, io, pool, &alone, "tran", &folded) orelse return false;
-        switch (judge(wave, circuit.nodeCount())) {
+        switch (judge(wave)) {
             .returns => return true,
             .rests => return false,
             .unsaid => transient.end *= longer,
@@ -144,8 +147,8 @@ fn goesRound(gpa: Allocator, io: std.Io, pool: *exec.Pool, asked: run.Session, r
     return false;
 }
 
-/// What the first `nodes` columns behind the time do in the last three of `parts` of `wave`: go between the same volts again and again, rest, or neither yet.
-fn judge(wave: core.Result, nodes: usize) enum { returns, rests, unsaid } {
+/// What the columns behind the time do in the last three of `parts` of `wave`: go between the same volts again and again, rest, or neither yet.
+fn judge(wave: core.Result) enum { returns, rests, unsaid } {
     const stride = wave.varnames.len;
     const end = wave.data[(wave.npoints - 1) * stride];
     var begins: [4]usize = undefined;
@@ -155,7 +158,7 @@ fn judge(wave: core.Result, nodes: usize) enum { returns, rests, unsaid } {
     var returns = true;
     var turns = false;
     var most: [3]f64 = @splat(0);
-    for (1..nodes + 1) |column| {
+    for (1..stride) |column| {
         var of: [3]Part = undefined;
         for (&of, begins[0..3], begins[1..]) |*part, first, last| part.* = .in(wave, column, first, last + 1);
         // The node that goes furthest comes back within the part, or the part has no whole turn.
@@ -184,10 +187,10 @@ test judge {
         }
     };
     var data: [3000]f64 = undefined;
-    try std.testing.expectEqual(.returns, judge(Wave.of(&data, 20, 0, 0, 0), 2));
-    try std.testing.expectEqual(.unsaid, judge(Wave.of(&data, 20, 0, 1e-3, 0), 2));
-    try std.testing.expectEqual(.returns, judge(Wave.of(&data, 20, 0, 0, 1), 2));
-    try std.testing.expectEqual(.unsaid, judge(Wave.of(&data, 20, parts * @log(2.0), 0, 0), 2));
-    try std.testing.expectEqual(.rests, judge(Wave.of(&data, 0, 0, 0, 0), 2));
-    try std.testing.expectEqual(.unsaid, judge(Wave.of(&data, 2, 0, 0, 0), 2));
+    try std.testing.expectEqual(.returns, judge(Wave.of(&data, 20, 0, 0, 0)));
+    try std.testing.expectEqual(.unsaid, judge(Wave.of(&data, 20, 0, 1e-3, 0)));
+    try std.testing.expectEqual(.returns, judge(Wave.of(&data, 20, 0, 0, 1)));
+    try std.testing.expectEqual(.unsaid, judge(Wave.of(&data, 20, parts * @log(2.0), 0, 0)));
+    try std.testing.expectEqual(.rests, judge(Wave.of(&data, 0, 0, 0, 0)));
+    try std.testing.expectEqual(.unsaid, judge(Wave.of(&data, 2, 0, 0, 0)));
 }
