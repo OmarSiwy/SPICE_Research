@@ -66,7 +66,8 @@ pub fn pass(window: anytype, context: anytype, lane: anytype, round: u32) void {
 }
 
 /// Whether the currents balance at the lane's iterate, `lane.history` being what its past gives of the rows' rates. Asked of the
-/// first step from given voltages (DECISIONS C12), for the devices are limited from those there and no solve made them, and of every
+/// first step from given voltages (DECISIONS C12), for the devices are limited from those there and no solve made them, of those that are
+/// judged in one round with it, which began on guesses from the same volts (TW14), and of every
 /// step beside volts at which Newton's test lets a junction pass on its way (T23), as `tran.zig` does.
 pub fn balanced(window: anytype, context: anytype, lane: anytype, turn: *const Turn) bool {
     const n: usize = context.system.unknown_count;
@@ -122,7 +123,7 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
     const site = context.site;
     const passed = moved.within and !lane.limited[0] and lane.iterates >= 2;
     const begins = window.given and turn.attempt.accepted == 0;
-    const converged = passed and (!(begins or nonlinear.balance.isLoose(context, turn.point.x, 0, 1)) or balanced(window, context, lane, turn));
+    const converged = passed and (!(window.given and turn.first == 1 or nonlinear.balance.isLoose(context, turn.point.x, 0, 1)) or balanced(window, context, lane, turn));
     // A first step that passed and does not balance goes on: a shorter one would start from the same voltages.
     const limit = clock.iterations(turn.attempt.patient or (passed and begins), context.accuracy);
     if (!converged and !lane.singular and lane.led < limit) return false;

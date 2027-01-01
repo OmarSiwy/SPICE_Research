@@ -9,7 +9,7 @@
 //! Contents:
 //! - `pub const Which = enum`: the charges that hold a current, or all.
 //! - `pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, which: Which, lanes: []const bool) void`
-//! - `pub fn startCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, charged: []const bool, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn startCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, charged: []const bool, pool: *exec.Pool, width: exec.Width) bool`
 //! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
 
 const std = @import("std");
@@ -86,11 +86,12 @@ pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, whic
 /// Behind the `linearize` at the start: in the lanes `charged`, which start at volts that capacitors alone were given (`tran.Params.charged`), gives every device that conducts
 /// more than `siemens_most` there the stored charges of its first iteration from zero volts, where its limiter leaves it. A free node starts at 0 V beside a charged
 /// capacitor, and a diode between them would begin with the transit time of 1e24 A and take the run to let go of it; ngspice has every device at 0 V there. What its
-/// capacitance holds on a line to those volts it keeps, and every gate all it has (docs/DECISIONS.md NL32, T21). Allocates nothing. Asserts one flag a lane.
-pub fn startCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, charged: []const bool, pool: *exec.Pool, width: exec.Width) void {
+/// capacitance holds on a line to those volts it keeps, and every gate all it has (docs/DECISIONS.md NL32, T21). Returns whether there was one. Allocates nothing. Asserts one flag a lane.
+pub fn startCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, charged: []const bool, pool: *exec.Pool, width: exec.Width) bool {
     const lanes: usize = stage.lane_count;
     assert(charged.len == lanes);
-    if (std.mem.findScalar(bool, charged, true) == null) return;
+    if (std.mem.findScalar(bool, charged, true) == null) return false;
+    var some = false;
     for (circuit.batches, layout.offsets, layout.staged, 0..) |batch, offsets, staged, index| {
         const sites = storesOf(device.kindOf(batch));
         if (sites.count == 0) continue;
@@ -108,10 +109,12 @@ pub fn startCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, char
             for (0..batch.terminal_count + batch.internal_count) |unknown| stage.limited[columnOf(offsets, unknown) * lanes + element] = 0;
         }
         if (!found) continue;
+        some = true;
         // The others stand where they stood.
         run.linearize(batch, offsets, stage, .{ .first = 0, .end = elements }, .nothing, pool, layout.widthOf(index, width));
         for (charged, 0..) |is_charged, lane| if (is_charged) moveLane(circuit, layout, stage, index, lane, .{ .iterate = stage.unknowns, .point = stage.limited, .sites = sites });
     }
+    return some;
 }
 
 /// Moves the staged charges of every batch along their staged capacitances

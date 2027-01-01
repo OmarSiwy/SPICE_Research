@@ -19,7 +19,6 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 - **A diode with a transit time that an `.ic` puts far forward under `uic`** (31 December): it starts with the charge of its current there. 10 V over `tt=40n` beside a coil say 7.91 V for 9.39 after 0.2 us, complete; ngspice stops. With `ic=10` on the capacitor in place of the `.ic` it is right since T21, which leaves
   named nodes alone for the sake of latches that are given on.
-- **A start given in volts, in a window of steps** (pinned alone, or on a card): the inner nodes of devices start at 0 V there and not behind their terminals, for `seed_inner` (DN5) is asked by the loop alone.
 
 ## Ours: no answer, and said so
 
@@ -31,7 +30,6 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **A buck converter has no periodic state here:** `BUCK` of `research/balance/decks.py`, a BSIM4 switch, a diode, a coil at 1 MHz. `.hb 1meg 32` gives up after 100 rounds, `.pss 1meg 256` in its second period, both aloud; `.tran` runs it.
 - **`.pss`, an `.sens` at a frequency and a sweep by `.dc` beside a node that only capacitors hold** may end without an answer. `.tf`, `.sens` at rest and `.hb` have theirs since 27 December (C20).
 
-- **A junction given 1.6 V forward or more on a card** (`evaluate=cuda`, `uic`): no first step, in single precision.
 - **HICUM, Mextram and `diode_cmc` with a transit time and next to no capacitance, switched on:** they have no limiter of their own, so T20 does nothing for them. Not tried.
 
 ## Ours: slow, and by much

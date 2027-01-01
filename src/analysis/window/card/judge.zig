@@ -38,6 +38,8 @@ pub const Kept = struct { time: f64, slot: u32 };
 
 /// Tolerances from its answer at which a step's bounds are trusted (`sweep.zig`).
 const near_tolerances = 30;
+/// The slot under every other in `loop.free`, which holds two more than a window takes: until a step stands nobody has written it, and every node is at 0 V there.
+const untaken = 1;
 
 /// ngspice's verdict on the steps in front (`pass.zig`), the grid ahead of them (`grade.zig`) and where
 /// every step goes next (`enter.zig`). The clock's last state once the run ended.
@@ -49,6 +51,8 @@ pub fn judge(loop: anytype) !?clock.State {
     // The window as this round had it, for the steps that follow its trajectory.
     var path: [3 + lanes_max]Kept = undefined;
     for (0..3) |back| path[back] = loop.past[2 - back];
+    // Whether the first step from given volts is in front, and with it guesses off those volts alone.
+    const first = loop.window.given and steps[0].turn.attempt.accepted == 0;
     loop.published = 0;
     for (steps, 0..) |*step, k| {
         const turn = &step.turn;
@@ -71,8 +75,8 @@ pub fn judge(loop: anytype) !?clock.State {
         turn.lost = !std.math.isFinite(worst);
         if (!leads) continue;
         const passed = worst <= 1 and loop.round.limited[k] == 0 and step.iterates >= 2;
-        const begins = loop.window.given and turn.attempt.accepted == 0;
-        const converged = passed and (!(begins or loop.round.loose[k] != 0) or try loop.balances(step, k));
+        const begins = first and k == 0;
+        const converged = passed and (!(first or loop.round.loose[k] != 0) or try loop.balances(step, k));
         const limit = clock.iterations(turn.attempt.patient or (passed and begins), accuracy);
         if (!converged and !turn.lost and step.led < limit) continue;
         turn.over = !converged and step.iterates > step.led;
@@ -105,6 +109,7 @@ pub fn judge(loop: anytype) !?clock.State {
         turn.changed = false;
         grading.regrid(track, turn, if (k == 0) null else &steps[k - 1].turn);
         if (turn.move == .keep and (turn.over or turn.lost and k > 0)) turn.move = .enter;
+        if (first and loop.published > 0 and turn.move != .idle) turn.move = .enter;
         if (turn.move == .idle) {
             alive = k;
             break;
@@ -171,7 +176,9 @@ fn enter(loop: anytype, k: usize) void {
     const last = if (k == 0) unit(loop.past[0].slot) else loop.steps[k - 1].weights;
     const second = if (k == 0) unit(loop.past[1].slot) else if (k == 1) unit(loop.past[0].slot) else loop.steps[k - 2].weights;
     for (&step.weights, last, second) |*weight, a, b| weight.* = a + step.turn.weights.predict * (a - b);
-    step.seed = if (k == 0) loop.past[0].slot else loop.steps[k - 1].slot;
+    // A first step from given voltages that begins anew has its devices come up from zero volts, as in the loop (`tran.zig`, `attempt`).
+    const anew = loop.window.given and step.turn.attempt.patient and step.turn.attempt.accepted == 0;
+    step.seed = if (anew) untaken else if (k == 0) loop.past[0].slot else loop.steps[k - 1].slot;
     step.moves = true;
     step.iterates = 0;
     step.led = 0;

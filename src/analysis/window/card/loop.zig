@@ -324,12 +324,26 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         /// Gives every step the inverse of its length, made where there is none; false where the shelf has no room for one.
         fn hold(loop: *Self) Error!bool {
             for (loop.steps[0..loop.count], loop.round.held[0..loop.count]) |*step, *index| {
-                index.* = loop.inverses.of(loop.window, loop.team, step.turn.weights.current) catch |err| switch (err) {
+                index.* = loop.inverseOf(step.turn.weights.current) catch |err| switch (err) {
                     error.Full => return false,
                     else => |stopped| return stopped,
                 };
             }
             return true;
+        }
+
+        /// The inverse of a step of weight `weight`. At voltages the caller gave a junction far forward may tie its nodes too tightly for one: it is then of the devices
+        /// as they come up from zero volts, where the first step finds them that stands (`judge.zig`, `enter`).
+        fn inverseOf(loop: *Self, weight: f64) !u32 {
+            const window = loop.window;
+            return loop.inverses.of(window, loop.team, weight) catch |err| {
+                if (err != error.Inseparable or !window.given or loop.past[0].time > 0) return err;
+                const context = &window.context;
+                const lane = &window.lanes[0];
+                assembly.zeroLimits(&lane.stage, 0);
+                assembly.linearize(.iteration, context.circuit, context.layout, &lane.stage, window.origin_point.x, context.pool, context.width, context.site);
+                return loop.inverses.of(window, loop.team, weight);
+            };
         }
 
         /// Every iterate placed, and what the host's devices read of them on its way up.

@@ -275,10 +275,12 @@ test "a card's rounds take the steps of the host's window, and every unknown sta
     @memset(start, 0);
     var moves: u32 = 0;
     for ([_]?[]const f64{ null, start }) |given| {
-        const want = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
+        var params = paramsOf(given);
+        params.print_step = 40e-12; // long enough that steps move
+        const want = try ranWith(memory, &circuit, params, as_a_card, 1);
         windowed.card_on_host = std.math.maxInt(u32);
         defer windowed.card_on_host = null;
-        const got = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
+        const got = try ranWith(memory, &circuit, params, as_a_card, 1);
         try testing.expect(want.steps.accepted > 50);
         moves += got.steps.moves;
         try testing.expectEqual(want.steps.accepted, got.steps.accepted);
@@ -288,7 +290,7 @@ test "a card's rounds take the steps of the host's window, and every unknown sta
         for (want.data, got.data, 0..) |a, b, at| {
             if (at % row == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, 1e-5 * @max(@abs(a), 1));
         }
-        const wide = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 3);
+        const wide = try ranWith(memory, &circuit, params, as_a_card, 3);
         try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(wide.data));
     }
     // Some step was moved in time while under iteration.
@@ -345,7 +347,7 @@ test "beside a card the host evaluates what has no image, and the steps stay the
     }
 }
 
-test "a junction given far forward starts without the charge of its current, in the loop and in a window; a card says that it finds no first step" {
+test "a junction given far forward starts without the charge of its current, in the loop and in a window; a card leaves it to the processor" {
     // Oracle: by hand. A rectifier of 5 us given 2.4 V would hold the coulombs of a million amperes, and with them the node there. Without them it has what its 25 pF hold on a line, 60 pC,
     // and some twice that of the same line over its current's foot; and conducting it stands where so much is its current's: 1.8 Vt ln(q / (5 us 7 nA)), 0.35 to 0.41 V. The inverter beside it brings 2 pC in the whole run.
     if (comptime !@import("fixtures/models/circuits.zig").has_images) return error.SkipZigTest;
@@ -358,10 +360,6 @@ test "a junction given far forward starts without the charge of its current, in 
     @memset(start, 0);
     const held = 2;
     start[held] = 2.4;
-    // And its inner node, which the loop alone sets behind its terminal (DN5).
-    for (circuit.batches) |batch| if (device.kindOf(batch) == .diode_stored) {
-        start[batch.internal(0, 0).index()] = 2.4;
-    };
     const row = circuit.unknown_count + 1;
     for ([_]plan.Overrides{ .{ .window = 1, .bypass = .none }, as_a_card, as_a_card }, 0..) |pins, way| {
         errdefer std.debug.print("way {d}\n", .{way});
@@ -370,8 +368,12 @@ test "a junction given far forward starts without the charge of its current, in 
         var params = paramsOf(start);
         params.charged = true;
         const report = try reported(memory, &circuit, params, pins, 1, false);
-        // A card, which solves in single precision, found none from 1.6 V on before this rule either.
-        if (way < 2) try testing.expectEqual(.complete, report.statuses[0]);
+        // A card's kernels find the charges of its start, and would have that of the current.
+        if (way == 2) {
+            try testing.expectEqual(error.Inseparable, report.refusals[0].?.card.fault.?);
+            continue;
+        }
+        try testing.expectEqual(.complete, report.statuses[0]);
         const data = report.results[0].data;
         for (1..data.len / row) |point| {
             const volts = data[point * row + 1 + held];

@@ -300,7 +300,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
 
 /// What the clock is asked for by `row` on `circuit`.
 fn laneOf(row: Params, circuit: *const Circuit) clock.Lane {
-    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(assembly.longestStep(circuit, row)[0]), .kind = row.grid, .method = row.method, .corner = row.corner() };
+    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(assembly.longestStep(circuit, row)[0]), .kind = row.grid, .method = row.method, .given = row.start == .initial, .corner = row.corner() };
 }
 
 /// The source row `row` holds constant, `maxInt` for none.
@@ -419,7 +419,7 @@ fn Batch(comptime T: type) type {
                 held.* = heldRow(row);
                 held_volts.*, watched.* = .{ row.volts, row.crossings };
                 longest = @max(longest, row.end);
-                self.given[index], lane.given = .{ row.start == .initial, row.start == .initial };
+                self.given[index] = lane.given;
                 // The spine refused a row that asks for a point the run does not publish.
                 self.published[index] = integrate.published.publishedBy(row.published, context.window, context.bypass == .budget).?;
                 run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.*, .corner = lane.corner };
@@ -484,7 +484,7 @@ fn Batch(comptime T: type) type {
             assembly.acceptStep(context.circuit, context.layout, &self.stage, begun, self.flags[0], context.pool, context.width, site);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, begun, context.pool, context.width, site);
             for (self.flags[0], 0..) |*charged, lane| charged.* = table[lanes.parameterRow(lane)].charged;
-            assembly.startCharges(context.circuit, context.layout, &self.stage, self.flags[0], context.pool, context.width);
+            _ = assembly.startCharges(context.circuit, context.layout, &self.stage, self.flags[0], context.pool, context.width);
             T.charges(context.system, &self.stage, &self.planes, begun[0..self.dx.len], self.dx, context.pool, context.width);
             self.charges.start(self.dx);
             self.unknowns.start(begun[0..self.dx.len]);
