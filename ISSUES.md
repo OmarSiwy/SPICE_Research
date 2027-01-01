@@ -5,14 +5,8 @@ What is found from 27 December 2026 on comes here and starts no work before the 
 
 ## Ours: a wrong voltage without a warning
 
-All of them at a gate or a wire that nothing but capacitors holds. The commonest, a plain BSIM4 stage told at 0 V, is mended since 27 December: 1,221 of 3,077 were over 1 mV off, now 8, by 3 mV at the most.
-- **A wire that only shut devices or capacitors hold, with unequal resistances in it,** may be told at 0 V or off its charge: of 952 drawn circuits 448 are right, 167 wrong and 337 find no point, which is said. `digital_pll`'s was another fault and is mended (C21); neither that mend nor the start without wires reaches these, for the climb ends before anything settles: 200 draws, the same 30 wrong. Branch `let-go` mends it and is not ready: `HANDOFF.md`.
-
-- **Two resistances in a row inside one gate** (`rgatemod=1 nqsmod=1` of BSIM-CMG): 0 V for 1.137 V. Deck: `research/stranger/operating_point/decks/11-finfet-gate-told-at-0.cir`.
-- **A weak leak, 1e8 to 1e12 ohm, on a wire with a loop in it:** 6 mV to 0.23 V off, 3 of 5,000.
-- **A `.tran` whose sources stand still leaves its right point** where a very small resistance ends on a very small capacitor: 1.3 V at 100 micro-ohm on 1 fF, 8 mV at 10 milliohm. The general "may drift" is said.
-- **A node that only the leak of a shut diode holds, beside a coil with 1 nano-ohm and a resistor side by side** (1 January 2027): `l2 s y 30u`, `r2 y t 1n`, `r3 s t 6`, `c1 t 0 9n`, `d1 s k dd`, `vk k 0 5.3`, `is=1e-12`, `.op`: 5.656 V for 5.300, complete. The nano-ohm's last digit is a microampere, a million times the leak. The coil alone, without the nano-ohm, is right (C23).
-- **`.option pivtol=1e-20 reltol=1e-9`** puts a floating gate at 0.428 V for 0.273 V.
+A plain BSIM4 stage told at 0 V is mended since 27 December, and a wire that a leak, a shut device or a capacitor holds since 1 January 2027 (C27).
+- **A floating node that Newton brings to the threshold of a transistor and not past it,** one node as well as a wire (1 January 2027): steps there halve, the last is under `reltol`, and what the transistor still gives is under `abstol`. `.nodeset v(w)=2.14` on the source of a shut pass gate: 1.771 V for 0.755; in a `.dc` downwards -0.105 V for 0.052 at the point where the transistor shuts. 5 of 600 drawn circuits with such a node, one more where it is a wire of 16 micro-ohm (`held_wires.py`, seeds 410, 481, 522, 540, 561 and 421).
 - **A floating gate of level 1, 2, 3, 6 or 9 with an oxide, where the slow rise of the sources comes nowhere:** its charge is then summed in one leap, 4.24 V for 4.38 beside a stage without any time (`b9 o 0 v=1.65-1.65*tanh(100*(v(x)-1.2))`). The general "no DC current reaches" is said (C14).
 - **A `.hb` or `.pss` on a period that does not last, where what grows is much faster than a step and decays longer than it grows** (P25): 3 mS below zero for half a period and 1 mS above for the other, on 1 pF at 1 MHz: `vl lo 0 sin(0 1 1meg)`, `ik 0 x sin(0 1n 1meg)`, `c1 x 0 1p`, `b1 x 0 i='v(x)*1m*(-1+2*tanh(20*v(lo)))'`. A push grows by exp(1000) a period and nothing is said; on 500 pF it is told. None met among the 463 drawn answers that the check of P15 passes.
 - **A `.hb` or `.pss` on a period that does not last, where many parts leave it and no two are alike** (P25): four rings at rest with sizes of their own, twelve tanks, 120 cells. Their factors lie so close that no one of them is settled, and nothing is said; three rings are told, and any number that are alike. `python3 research/hb-lasting/price.py <program> <program> unlike=0.01 name=rings` makes 120 such rings, each of which grows 1.24 times a period.
@@ -23,8 +17,6 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 
 ## Ours: no answer, and said so
 
-- **Hard circuits beside two bare capacitors** find no operating point: 74 of 192 drawn.
-- **A battery or an E source floating inside such a wire, and leaking BSIM4 gates on it:** 34 of 2,700 are refused.
 - **`.hb` with a delayed PSP channel (`pspnqs103va`, `pspnqs104va`) of fewer than nine points inside** (31 December): no period, and a warning. The points that are not used integrate zero, which has any mean, so the matrix at zero frequency is singular. With nine and a gate swing of 0.2 V it has the period, at 0.6 V it does not end either; `.pss` has them all.
 - **A formula cannot read `time`, nor `hertz`** (31 December): "no parameter is called 'time'". ngspice 44.2 reads both in a `B` and an `E`: `b1 a 0 v=time*1e9` is a ramp of 1 V a ns. A source `pwl(0 0 1 1)` beside it, read as `v(t)`, does what `time` would.
 - **`.pss` on eight equal stages in a row, each of which hears the one before alone,** 1 kohm and 100 nF with a gain of 100, at 1 MHz: "failed", aloud; `.hb` has it. The updates' GMRES meets a map far from normal (P17).

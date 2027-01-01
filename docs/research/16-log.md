@@ -7,6 +7,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault, mended (floating-wires; found by `bugs-floating`): a wire that only a leak, a shut device or a capacitor holds stood where rounding left it, or nowhere | one row says what enters the whole wire, term by term, with its charge: 2,000 of 2,000 drawn wires right for 1,046, 0 of 384 hard circuits lost beside two bare capacitors for 92, all 546 with batteries and coils for 341; BSIM-CMG with `nqsmod=2` on a floating gate 0.837 V for none | DECISIONS C27 |
+| out (floating-wires): that row given to every wire from the start | the trial's way: another state on `caravel_clocking_use`, 11 to 25 times the instructions of a layout's operating point. The climb stays as it was, and the row confirms it | DECISIONS C27 |
+| open: Newton ends at the threshold of a transistor, where its steps halve | 5 of 600 drawn circuits, one node as well as a wire: 1.771 V for 0.755 behind a `.nodeset` | ISSUES, `held_wires.py` seed 481 |
 | in (period-cards): `.pxf` and `.hbxf`, what reaches an output from every node, source and sideband, by one transposed solve a frequency of `.pac`'s matrix | a mixer's 15 transfers are `.hbac`'s, one source at a time, within 1e-9 of the largest; 5 decks more pass | DECISIONS P28 |
 | in (period-cards): `.ptdnoise`, the noise at a moment of the period, by one transposed solve a frequency where a solve a sideband was ESpice's way | a pumped diode within 2e-4 of the closed form, a clocked capacitor kT/C within 1e-4 at five moments in a fine sweep; 2 decks more pass | DECISIONS P27 |
 | in (period-cards): a solver a period in place of one a run, so that `.pss` stands beside `.hb`, `.pac` and `.pnoise` | each card's answer is that of a deck of its own to the bit | DECISIONS P26 |

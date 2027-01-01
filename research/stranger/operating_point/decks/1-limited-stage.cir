@@ -1,6 +1,5 @@
 * A limited stage with a capacitor back to an input that floats: no point from a loop gain of about 3 up, with the current source or without it
 * rest: g=1.22552 o=1.23778
-* known: not found, loud, on every program so far. .nodeset v(g)=1.2 does not help; found when linear, with a resistor back, or of MOS1. The same with atan, limit(), min and max, a logistic
 * By hand: 1n (g - o) + 10p g = 0 and o = 1.65 - 1.65 tanh(10 (g - 1.2)). A = 1 in place of 10 is found, 2 is not
 B1 o 0 V=1.65-1.65*tanh(10*(v(g)-1.2))
 Cf o g 1n

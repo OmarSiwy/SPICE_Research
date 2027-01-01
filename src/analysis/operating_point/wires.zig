@@ -110,7 +110,7 @@ pub fn solve(comptime T: type, gpa: Allocator, context: anytype, batch: anytype,
         found = true;
         @memcpy(x, alone.x);
         try alone.judge(gpa, other, 0);
-        keep(batch, lane, &alone, wires, &system, nodes);
+        keep(batch, lane, &alone, wires, &system);
         if (stays) break;
     }
 }
@@ -118,15 +118,16 @@ pub fn solve(comptime T: type, gpa: Allocator, context: anytype, batch: anytype,
 // ---- private ----
 
 /// Gives `lane` of `batch` the point of `alone`, and says in its record what stands there by its charge.
-fn keep(batch: anytype, lane: usize, alone: anytype, wires: anytype, system: anytype, nodes: []const core.UnknownId) void {
+fn keep(batch: anytype, lane: usize, alone: anytype, wires: anytype, system: anytype) void {
     const lanes = batch.lane_count;
-    const before = batch.ladder.records[lane].iterations;
+    const before = batch.ladder.records[lane];
     batch.ladder.copyLane(lane, &alone.ladder, 0);
     const record = &batch.ladder.records[lane];
-    for (&record.iterations.values, before.values) |*count, earlier| count.* += earlier;
+    for (&record.iterations.values, before.iterations.values) |*count, earlier| count.* += earlier;
     record.summed = true;
-    record.adrift = nodes.len > 0;
-    if (nodes.len == 0) for (wires.list, 0..) |wire, index| if (!system.summed.?.isHeld(&alone.planes, index)) {
+    // The climb has seen which nodes no current reaches whatever the volts; of the others the first that none reaches here is told.
+    record.adrift = before.adrift;
+    if (!record.adrift) for (wires.list, 0..) |wire, index| if (!system.summed.?.isHeld(&alone.planes, index)) {
         record.stray = wire.row;
         break;
     };
