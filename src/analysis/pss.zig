@@ -335,11 +335,8 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
 /// Newton's rounds on the steps of `flow`: from `starts`, a plane of the batch's lanes, and `periods`, which become what was found, every active lane's
 /// update by products with the last period's map, until every lane is settled or failed or `rounds_max` periods have run.
 fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, flow: *periodic.Flow(T), starts: []f64, periods: []f64, patient: bool, rounds_max: u16) Allocator.Error!void {
-    const site = context.site;
-    const count = lanes.count();
-    const n: usize = context.system.unknown_count;
+    const site, const count, const n: usize, const steps = .{ context.site, lanes.count(), context.system.unknown_count, flow.steps };
     const plane = n * count;
-    const steps = flow.steps;
     const gathered = probe.begin(site.io, site.ledger);
     const memory = try gpa.alloc(f64, 2 * plane + 2 * @as(usize, count));
     defer gpa.free(memory);
@@ -434,10 +431,7 @@ fn search(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
 
 /// Publishes every lane's orbit on `flow`, `periods[lane]` seconds long: its start as the row's values, and its points, of a row that names samples those.
 fn give(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome, flow: *const periodic.Flow(T), periods: []const f64) Allocator.Error!void {
-    const site = context.site;
-    const count = lanes.count();
-    const n: usize = context.system.unknown_count;
-    const steps = flow.steps;
+    const site, const count, const n: usize, const steps = .{ context.site, lanes.count(), context.system.unknown_count, flow.steps };
     const published = probe.begin(site.io, site.ledger);
     for (lanes.rows, 0..) |session_row, lane| {
         const row_index = session_row.index();
