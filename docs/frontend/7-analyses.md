@@ -286,7 +286,7 @@ Oscillation Frequency: 1 point
 
 It is let go from rest with that node pushed aside, or from the deck's `.ic`, and runs for forty of the guessed periods before the exact search. A ring of five of SkyWater's transistors was found from a fifth of its frequency to five times it. If the node does not swing by then, the card is refused.
 
-A deck has either `.pss` or `.hb`, not both, and one tone.
+A deck may have both, beside each other and with different tones; each card has one tone.
 
 ## .hbac, .pac, .hbnoise, .pnoise
 

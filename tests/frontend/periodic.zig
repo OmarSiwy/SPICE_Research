@@ -676,6 +676,27 @@ test "two shooting cards of one deck take each its own steps" {
     try testing.expectEqualSlices(f64, alone.results[0].data, both.results[1].data);
 }
 
+test "a period in time, one by harmonics and what stands on a period are in one deck what each is alone" {
+    // Oracle: the same card in a deck of its own, bit for bit, on one worker and on four.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cards = [_][]const u8{ ".pss 1k 64\n", ".hb 1k 3\n", ".hbac dec 2 10 100\n", ".pnoise v(out) v1 lin 1 100 100 1k\n", ".pss 1k 50\n", ".pac 1k lin 1 100 100\n" };
+    for ([_]u32{ 1, 4 }) |workers| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const together = try asks.answerBy(arena.allocator(), &notes, workers, "clipper\n" ++ clipper ++ cards[0] ++ cards[1] ++ cards[2] ++ cards[3] ++ cards[4] ++ cards[5]);
+        try testing.expectEqual(cards.len, together.results.len);
+        inline for (cards, 0..) |card, at_card| {
+            const deck = if (at_card == 2) cards[1] ++ card else card;
+            const alone = try answer(arena.allocator(), "clipper\n" ++ clipper ++ deck);
+            const own = alone.results[alone.results.len - 1];
+            try testing.expectEqual(.complete, together.statuses[at_card]);
+            try testing.expectEqualStrings(own.plotname, together.results[at_card].plotname);
+            try testing.expectEqualSlices(f64, own.data, together.results[at_card].data);
+        }
+    }
+}
+
 test "what waits for an operating point that is not found says so, whatever it is" {
     // Oracle: by hand. With the clock at zero the node hangs on a conductance of zero, so there is no point; a quarter of
     // a turn on there is one, and everything runs.
@@ -710,7 +731,6 @@ test "what a circuit that repeats is not asked is refused by name" {
         .{ ".hb tones=1k 1.3k nharms=3 3\n", "one tone" },
         .{ ".hb tones=1k nharms=3 subharms=2\n", "subharms" },
         .{ ".hbac dec 3 1 10\n", ".hb" },
-        .{ ".pss 1k\n.hb 1k\n", "deck of its own" },
         .{ "r2 b 0 1k\nc2 b 0 1n\n.pss v(b) 1k\n", "swing" },
         .{ ".op\n.trannoise v(a)\n", ".tran" },
         .{ "vx b 0 sin(0 1 1.5k)\nr2 b 0 1k\n.hb 1k\n", "vx" },

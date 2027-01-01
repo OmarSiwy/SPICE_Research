@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in (period-cards): a solver a period in place of one a run, so that `.pss` stands beside `.hb`, `.pac` and `.pnoise` | each card's answer is that of a deck of its own to the bit | DECISIONS P26 |
 | fault, mended (switch-land): a switch that empties its capacitor within a step let go under its level, silently (T25's "open") | a step sent to a level and past it by over a hundredth of itself goes half of the way and looks anew: 892 of 900 drawn oscillators within 1% for 756, none lost; 0 of 1,097 decks moved, `typed.switches` +0.24% | DECISIONS T26, research/events/landed.py |
 | the same, sent once more to the level where its dense output has it (SC18's second half) | out: 5 of 300 stay wrong for 1, one more is lost | DECISIONS T26 |
 | the same step at the order of the one it replaces | out: without the mend 61 of 300 wrong for 45; with it no better on them, edges 5 times nearer on a chain of 1 fF, one converter of 100 further | DECISIONS T26 |

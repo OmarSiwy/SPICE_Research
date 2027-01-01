@@ -95,8 +95,7 @@ pub const Asker = struct {
     pac: std.ArrayList(Row("pac")) = .empty,
     pnoise: std.ArrayList(Row("pnoise")) = .empty,
     tnoise: std.ArrayList(Row("tnoise")) = .empty,
-    /// The solver of the periods, once a card asked for one, and the last `.hb`.
-    steady: ?plan.Steady = null,
+    /// The period of the last `.hb`.
     balance: ?periodic.Orbit = null,
 
     fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
@@ -545,7 +544,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
     inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| {
         @field(parameters, field) = if (@hasField(Asker, field)) @field(asker, field).items else &.{};
     }
-    return .{ .{ .circuit = &built.circuit, .queries = asker.queries.items, .parameters = parameters, .accuracy = asked.accuracy, .machine = machine, .overrides = .{ .steady = asker.steady, .evaluate = asked.evaluate, .linear = if ((asked.evaluate orelse .cpu) != .cpu) .held_factor else null }, .title = evaluator.outline.title, .folds = asked.folds, .shows_currents = !asked.saves or asked.currents }, asker.asks.items, asker.initial.items };
+    return .{ .{ .circuit = &built.circuit, .queries = asker.queries.items, .parameters = parameters, .accuracy = asked.accuracy, .machine = machine, .overrides = .{ .evaluate = asked.evaluate, .linear = if ((asked.evaluate orelse .cpu) != .cpu) .held_factor else null }, .title = evaluator.outline.title, .folds = asked.folds, .shows_currents = !asked.saves or asked.currents }, asker.asks.items, asker.initial.items };
 }
 
 /// Whether any card asks for an analysis; refused where none does.

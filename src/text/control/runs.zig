@@ -345,10 +345,7 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
 /// Runs the session of `job`; what it took of a card's memory, zeros where none did any of it.
 fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job, answers: *Answers) Error!exec.Room {
     const gpa = setting.memory.allocator();
-    // How a card's periods are found is the card's to say.
-    const steady = job.session.overrides.steady;
     setup.prepare(&job.session);
-    job.session.overrides.steady = steady;
     if (try periodic.findStarts(gpa, job.arena.allocator(), setting.io, setting.pool, &job.session, job.initial, &answers.folded)) |still| {
         const card = deck.outline.controls.items[job.asks[still].control].card;
         return notes.refuse(&deck.outline.files, .value, card, "the node this card names does not swing: let go from rest it stays there, or it takes far longer than the frequency given says", .{});

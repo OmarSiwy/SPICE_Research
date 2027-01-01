@@ -97,7 +97,7 @@ const Trial = struct {
             };
         }
         var alone = asked;
-        alone.overrides = .{ .steady = asked.overrides.steady };
+        alone.overrides = .{};
         alone.queries = queries.items;
         alone.parameters.pss = asked.parameters.pss[orbit..][0..1];
         alone.parameters.pac = signals.items;

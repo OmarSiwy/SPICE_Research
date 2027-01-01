@@ -55,7 +55,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | `ic=` on a transistor or a diode, under `uic` | `.ic` with its nodes |
 | a negative resistance | `G` with its own nodes as control |
 | a MOS of level 1, 2, 3, 6 or 9 with `tox`, a MESFET or a JFET of level 2 with `cgs` or `cgd`, or a HEMT in `.pss`, `.hb` or the `.sens` of an `.ac`: their gate charge is a sum along a transient's path | a long `.tran`; a BSIM or a JFET of level 1 |
-| more than one tone in `.hb`; `.pss` beside `.hb`; small signals and noise about an oscillator | two decks; none yet |
+| more than one tone in `.hb`; small signals and noise about an oscillator | none yet |
 | 1/f noise in `.hbnoise`, `.pnoise` and `.trannoise` | `.noise`, which has it; a warning says where it is missing |
 | `.disto`, `.dcmatch`, `.phasenoise`, `.stb` and other cards of ESpice | none yet |
 | `.control` blocks | the cards of the deck; the block is set aside with a warning |

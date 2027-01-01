@@ -8,7 +8,7 @@
 //! above the last harmonic solved for folds onto the others, so a period is
 //! solved with twice the harmonics that are given out, and no fewer than 32:
 //! a rectifier asked for four was 6% off in its first when solved with
-//! eight. A run has one solver, so a deck asks for one of the two.
+//! eight. Each period names its solver, so a deck may ask for both.
 //! An oscillator has no source that says when a period is over: its card
 //! names a node, and the frequency is a guess. It is let go from rest with
 //! that node pushed aside, and the last period of a transient of forty is
@@ -135,13 +135,10 @@ pub fn toneOf(evaluator: *Evaluator, control: Control) Error!?f64 {
 /// Puts the rows and queries of `control`, a card `is` knows, into `asker`; `cursor` stands behind its keyword.
 pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
     const evaluator = asker.evaluator;
-    const steady: @TypeOf(asker.steady) = if (control.kind == .pss) .shooting else .harmonic_balance;
-    if (asker.steady != null and asker.steady != steady) return evaluator.refuse(.unsupported, control.card, "a '.pss' and a card solved by harmonics ('.hb', '.pac', '.pnoise') each want a deck of its own", .{});
-    asker.steady = steady;
     const tone = try toneOf(evaluator, control);
     switch (control.kind) {
         .pss, .hb => {
-            var row: Row("pss") = .{ .period = 1 / tone.?, .steps = steps_default, .harmonics = harmonics_default };
+            var row: Row("pss") = .{ .period = 1 / tone.?, .solver = if (control.kind == .pss) .shooting else .harmonic_balance, .steps = steps_default, .harmonics = harmonics_default };
             var ahead = cursor.*;
             _ = ahead.word();
             if (ahead.peek() == '(') {
@@ -154,7 +151,7 @@ pub fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
             const given = row.harmonics;
             row.harmonics = solvedWith(given);
             try mustRepeat(asker, control, if (row.oscillator == null) tone.? else null, if (control.kind == .hb) 2 * @as(u32, row.harmonics) + 1 else row.steps);
-            asker.balance = .{ .row = @intCast(asker.pss.items.len), .given = given };
+            if (control.kind == .hb) asker.balance = .{ .row = @intCast(asker.pss.items.len), .given = given };
             try asker.pss.append(asker.arena, row);
             try asker.query("pss", asker.pss.items.len - 1);
             if (control.kind == .hb) asker.last().shape = .{ .harmonics = given };
@@ -362,7 +359,7 @@ fn orbitOf(asker: *Asker, control: Control, tone: ?f64, cursor: *Cursor) Error!O
     if ((control.kind == .hbac or control.kind == .hbnoise) and cursor.peek() != 0) harmonics = try count(u16, asker.evaluator, cursor, "harmonics", 1, harmonics_max);
     // A `.pac` and a `.pnoise` have no word for a number of their own.
     try mustRepeat(asker, control, own, if (control.kind == .hbac or control.kind == .hbnoise) 2 * @as(u32, solvedWith(harmonics)) + 1 else null);
-    try asker.pss.append(asker.arena, .{ .period = 1 / own, .harmonics = solvedWith(harmonics) });
+    try asker.pss.append(asker.arena, .{ .period = 1 / own, .solver = .harmonic_balance, .harmonics = solvedWith(harmonics) });
     return .{ .row = @intCast(asker.pss.items.len - 1), .given = harmonics };
 }
 
