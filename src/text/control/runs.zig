@@ -478,7 +478,7 @@ fn sayStrayed(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const text = if (control.kind == .pss)
             try arena.print("with steps half as long this period moves by {d:.1}% of its swing at {s}: what is given is theirs, and may still be off by as much. Ask for four times as many", .{ percent, place })
         else if (asked.shape == .harmonics)
-            try arena.print("run once more in time from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. {d} harmonics are too few here: ask for a '.pss' of 1024 steps", .{ place, percent, asked.shape.harmonics })
+            try arena.print("run once more in time from its own start, this period is not kept: {s} is off by {d:.1}% of its swing, and a slow node may be by more. {d} harmonics are too few here: ask for a '.pss'", .{ place, percent, asked.shape.harmonics })
         else
             try arena.print("this is about a period that is not kept when it is run once more in time: {s} is off by {d:.1}% of its swing", .{ place, percent });
         try notes.once(&deck.outline.files, .unsettled, control.card, text);

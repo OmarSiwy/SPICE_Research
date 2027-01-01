@@ -684,7 +684,7 @@ test "a period that its own transient does not keep is told where it was asked f
     const held = "held\ni1 0 x 1n\nr1 x 0 1g\nc1 x 0 1f\nb1 x 0 i='v(x)*1m*max(0,v(lo))'\nvl lo 0 sin(0 1 1meg) ac 1\n";
     // A deck, how many cards say that the period is not kept, and what is said.
     const cases = [_]struct { []const u8, usize, []const []const u8 }{
-        .{ held ++ ".hb 1meg 8\n.hbac lin 1 1k 1k\n", 2, &.{ "v(x) is off by", "ask for a '.pss' of 1024 steps", "this is about a period that is not kept" } },
+        .{ held ++ ".hb 1meg 8\n.hbac lin 1 1k 1k\n", 2, &.{ "v(x) is off by", "ask for a '.pss'", "this is about a period that is not kept" } },
         .{ "short\nv1 a 0 pulse(0 1 100n 1n 1n 3n 1u)\nr1 a b 1k\nr2 b 0 1k\n.hb 1meg 8\n", 1, &.{"is off by"} },
         .{ "filter\nv1 a 0 pulse(0 1 100n 1n 1n 499n 1u)\nr1 a b 10k\nc1 b 0 1n\n.hb 1meg 8\n", 1, &.{"v(a) is off by"} },
         .{ "aliased\nv1 a 0 sin(0 1 65meg 0 0 90)\nr1 a 0 1k\n.hb 1meg 8\n", 1, &.{ "is off by 50.0%", "'v1' has 65000000 Hz, 65 times the card's" } },
