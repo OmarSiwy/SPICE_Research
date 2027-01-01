@@ -155,6 +155,27 @@ test "each lane has the bytes of its run alone, whatever steps the others leave"
     try testing.expectEqual(0, try apart);
 }
 
+test "a junction that an .ic puts far forward is named with its volts, and one that does not is not" {
+    // Oracle: by hand. 10 V over 1e-13 A are 1e154 A by the diode's law, and 1.7 V over 1e-14 A with 1 ns hold a microcoulomb on a node of 10 fF: each starts with a charge that nobody has. 0.7 V are 6 mA, and with the capacitor's own `ic` the charge is not there (T21).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const far = "forward\nd1 out x dm\n.model dm d is=1e-13 tt=40n rs=0.3\nl1 x 0 1m\n.tran 0.1u 20u uic\n";
+    for ([_]struct { []const u8, ?[]const u8 }{
+        .{ far ++ "c1 out 0 1u\n.ic v(out)=10\n", "the device at out x begins far forward, with v(out) at 10.0000 V, v(x) at 0.0000 V" },
+        .{ "small\nr1 a 0 1k\nc2 a 0 10f\nc1 out 0 5f\nr2 out 0 1k\nd1 a out dm\n.model dm d is=1e-14 tt=1n cjo=1f\n.ic v(a)=1.7 v(out)=0\n.tran 5p 1n uic\n", "the device at a out begins far forward, with v(a) at 1.7000 V, v(out) at 0.0000 V" },
+        .{ far ++ "c1 out 0 1u ic=10\n", null },
+        .{ far ++ "c1 out 0 1u\n.ic v(out)=0.7\n", null },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        _ = try asks.answerWith(arena.allocator(), &notes, case[0]);
+        var said: u32 = 0;
+        for (notes.rows.items) |note| said += @intFromBool(std.mem.find(u8, note.text, case[1] orelse "far forward") != null);
+        try testing.expectEqual(@intFromBool(case[1] != null), said);
+    }
+}
+
 test "a junction with a small emission coefficient is not let pass on its way at a few volts" {
     // Oracle: this program and ngspice 47 at reltol=1e-6 and a hundredth of the step, -17.63 V at the ring's least. The junction comes back by 2.6 mV an iteration where Newton's test allows
     // the 3.3 V beside it that much and more: the ring went to -33.9 V, and over a coil driven for a microsecond to -61.5, complete. A card, which takes no coil, is asked in `tests/card_window.zig`.

@@ -9,7 +9,7 @@
 //! Contents:
 //! - `pub const Which = enum`: the charges that hold a current, or all.
 //! - `pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, which: Which, lanes: []const bool) void`
-//! - `pub fn startCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, charged: []const bool, pool: *exec.Pool, width: exec.Width) bool`
+//! - `pub fn startCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, charged: []const bool, forward: []u32, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
 
 const std = @import("std");
@@ -86,35 +86,37 @@ pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, whic
 /// Behind the `linearize` at the start: in the lanes `charged`, which start at volts that capacitors alone were given (`tran.Params.charged`), gives every device that conducts
 /// more than `siemens_most` there the stored charges of its first iteration from zero volts, where its limiter leaves it. A free node starts at 0 V beside a charged
 /// capacitor, and a diode between them would begin with the transit time of 1e24 A and take the run to let go of it; ngspice has every device at 0 V there. What its
-/// capacitance holds on a line to those volts it keeps, and every gate all it has (docs/DECISIONS.md NL32, T21). Returns whether there was one. Allocates nothing. Asserts one flag a lane.
-pub fn startCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, charged: []const bool, pool: *exec.Pool, width: exec.Width) bool {
+/// capacitance holds on a line to those volts it keeps, and every gate all it has (docs/DECISIONS.md NL32, T21). In the other lanes such a device keeps it, for volts given to a node by name
+/// may be the state of a latch. Writes into `forward` each lane's first such device, counted through the batches in their order, `maxInt` for none (T29). Allocates nothing. Asserts one flag and one place a lane.
+pub fn startCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, charged: []const bool, forward: []u32, pool: *exec.Pool, width: exec.Width) void {
     const lanes: usize = stage.lane_count;
-    assert(charged.len == lanes);
-    if (std.mem.findScalar(bool, charged, true) == null) return false;
-    var some = false;
+    assert(charged.len == lanes and forward.len == lanes);
+    @memset(forward, std.math.maxInt(u32));
+    var before: u32 = 0;
     for (circuit.batches, layout.offsets, layout.staged, 0..) |batch, offsets, staged, index| {
+        defer before += batch.instance_count;
         const sites = storesOf(device.kindOf(batch));
         if (sites.count == 0) continue;
         const elements = @as(usize, offsets.instance_count) * lanes;
         var found = false;
         // Scalar: once a run.
         for (0..elements) |element| {
-            if (!charged[element % lanes]) continue;
             var most: f64 = 0;
             for (staged.outputs, 0..) |output, number| if (output.plane == .g) {
                 most = @max(most, @abs(staging.column(f64, stage.cells, offsets.first_cell, offsets.instance_count, @intCast(number), stage.lane_count)[element]));
             };
             if (most <= siemens_most) continue;
+            const lane = element % lanes;
+            forward[lane] = @min(forward[lane], before + @as(u32, @intCast(element / lanes)));
+            if (!charged[lane]) continue;
             found = true;
             for (0..batch.terminal_count + batch.internal_count) |unknown| stage.limited[columnOf(offsets, unknown) * lanes + element] = 0;
         }
         if (!found) continue;
-        some = true;
         // The others stand where they stood.
         run.linearize(batch, offsets, stage, .{ .first = 0, .end = elements }, .nothing, pool, layout.widthOf(index, width));
         for (charged, 0..) |is_charged, lane| if (is_charged) moveLane(circuit, layout, stage, index, lane, .{ .iterate = stage.unknowns, .point = stage.limited, .sites = sites });
     }
-    return some;
 }
 
 /// Moves the staged charges of every batch along their staged capacitances

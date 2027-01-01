@@ -18,7 +18,7 @@ All of them at a gate or a wire that nothing but capacitors holds. The commonest
 - **`psp103_nqs` and `psp104_nqs` of VerA's library** have no delay in a transient or a small signal, in silence: their `idt(x, ic)` is `ic` at every step. Only who names one in `-Dmodels` without its text meets it; as texts both are ngspice's (ML16).
 
 - **A diode with a transit time that an `.ic` puts far forward under `uic`** (31 December): it starts with the charge of its current there. 10 V over `tt=40n` beside a coil say 7.91 V for 9.39 after 0.2 us, complete; ngspice stops. With `ic=10` on the capacitor in place of the `.ic` it is right since T21, which leaves
-  named nodes alone for the sake of latches that are given on.
+  named nodes alone for the sake of latches that are given on. A warning names the device since T29.
 
 ## Ours: no answer, and said so
 

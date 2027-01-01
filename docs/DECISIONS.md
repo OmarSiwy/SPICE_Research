@@ -1828,7 +1828,7 @@ instructions, `buck_converter` 2% fewer iterations; no other line moves by over 
 *The rule* (`assembly.startCharges`): where some of the volts that a run starts from are of capacitors alone (`tran.Params.charged`), a device that conducts more than 1e6 S there, more than any part has, takes its stored charges (T20) from its first iteration from zero volts, where its limiter leaves it, on the line to the given volts. A junction of 1e-14 A conducts so much from
 1.1 V on. Every other charge is NL32's, a gate's above all. One function for the loop and the window.
 *Not where an `.ic` names the node.* The first form asked every given start, from the critical voltage on, and lost the state of latches: two bipolars that hold each other at 0.8 V went off, and a latch of diodes of which an `.ic` puts one 5 V forward came up in the other state (19 faults of `latches.py`, 3 to 10 of `states.py`). Whoever names a node's volts means
-them, and ngspice reads the devices there as well. So with `.ic v(out)=10` in place of the `ic` that diode still starts with its 1e24 A; ngspice stops there.
+them, and ngspice reads the devices there as well. So with `.ic v(out)=10` in place of the `ic` that diode still starts with its 1e24 A, and is named for it (T29); ngspice stops there.
 *Not on a card:* it leaves such a deck to the processor and says so (TW14).
 *Held by* the two judges of NL32's kind, `research/stranger/transient/states.py` and `latches.py`, 0 faults of 380 and 2,761 runs, and every state of the 380 as before; `tests/frontend/hard_steps.zig` and `tests/card_window.zig`.
 
@@ -1894,7 +1894,7 @@ So it begins somewhere on the way, now and then outside of the swing (a lamp at 
 *Told apart from a fault, and from a point that is hard to find* (`src/text/control/restless.zig`). The search's own end says nothing: a row that does not balance looks alike in all three. Time does. The circuit is let go from that beginning with every source held where it stands at time zero, for as long as the card says, and looked at in the last three eighths. It never rests where every node goes between the same volts in each of them, within a quarter of how far it goes, or comes nearer to that
 (what settles slowly), and the node that goes furthest turns back within one. A circuit that has a point comes to rest there, hard to find or not, unless the point does not hold, and then it swings and is right to run. A node that nothing holds rises by as much in each, two sources across one another give no first step, and a ring that dies away gets smaller. If nothing of this can be said yet, the run is made eight times as long, once.
 *Where it cannot be told the deck is refused as before, by the same words:* where that run does not end; where a turn is longer than the card's whole run; a look that would keep over a gigabyte, every node of every point; a loop of coils and sources, which has words of its own; an `.ic` that a source contradicts. And a circuit without a switch or a formula: where every current follows the volts without a jump there is a point, and not to have found it is the search's own fault. The first form asked those too, and began a crystal beside an `.ic`,
-which has a point and rings for ten thousand turns, from 0 V. What comes to rest is refused though it has a point: to begin there would be another rung of the ladder, and is left to those who have it.
+which has a point and rings for ten thousand turns, from 0 V. What comes to rest is refused though it has a point: to begin there would be another rung of the ladder, and is left to those who have it. (Until T28.)
 *Costs:* nothing where a point is found. Else the run a second time, or where nothing could be said the first time ten times; a circuit that comes to rest is done in few steps.
 | The line | What came | |
 |---|---|---|
@@ -1954,6 +1954,13 @@ What is left to the careful run is the step's own error (`trtol`). The last colu
 *Where it sat:* in the simulator, in its search and not in a model: the formula is right at every volt.
 *Costs* nothing where a point is found. The look keeps every unknown and not the nodes alone, so the largest circuit it is made of is smaller by its branches and inner nodes.
 *Held by* `tests/frontend/starts.zig` (the pulse, and the same with an `.ic` refused). 240 drawn faults are refused in the same words as before (`restless.py fault`), and no deck of the corpus moves.
+
+**T29. A junction that volts given by name put far forward is named.** (1 January 2027; T21's "So with `.ic`".)
+*What goes wrong, and stays.* `.ic v(out)=10` over a diode with `tt=40n` beside a coil starts it with the charge of 1e24 A: 7.91 V for 9.39 after 0.2 us, complete; on a small node there is no first step. ngspice stops, or drops to 0 V. T21 takes that charge away where capacitors alone gave the volts, and tried to here: 19 latches came up in their other state, for a latch is given by its nodes, and nothing tells the two apart.
+*The rule.* The scan of T21 (`assembly.startCharges`) says of every start which device conducts more than 1e6 S there, and where the volts were given by name a warning names it, its volts, and the capacitor's own `ic=` as the way to give them without that charge.
+*Where:* in the simulator, by what the deck asks for; the diode's law is ngspice's.
+*Held by* `tests/frontend/hard_steps.zig`. The 3,188 runs of `states.py` and `latches.py` keep their bytes. 66 of them are named: 38 of the 53 that stop, which now say why, and 28 that end in the state they were given, two circuits that stand 4 and 5 V forward by what was typed.
+*Missed by those 28:* the line was no word more on any run that ends right. What is said of them is true, for they hold the false charge through the whole of their short runs; to be silent where a run is long beside it would take the transit time and the run's length into the rule.
 
 **C19. The level of an island is its charge, found without time; and what nobody feels does not move the rest.** (26 December 2026.)
 *What went wrong* (found by `rivals`). C13 took for rest the first point of its settling that balances and stands still. Its first steps are 10 ns, and in those a slow node has not moved either: 4 V through 10 megohm onto 1 uF, with 1 ohm in series, stood at 4.3e-7 V as soon as some other node of the circuit hung on capacitors alone, exit 0 and no word.
