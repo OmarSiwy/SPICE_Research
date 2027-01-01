@@ -23,6 +23,7 @@ const std = @import("std");
 const cursor = @import("cursor.zig");
 const Files = @import("files.zig").Files;
 const Key = @import("names.zig").Key;
+const Module = @import("brought.zig").Module;
 const Place = cursor.Place;
 
 /// No row of whatever table is asked.
@@ -34,8 +35,9 @@ pub const Stretch = struct { piece: u32, first: u32, last: u32 };
 /// A `.func`: its arguments and where its body stands.
 pub const Function = struct { arguments: []const Key, body: Place };
 
-/// A `.model`: its name, where its type stands and the next bin of its name.
-pub const Model = struct { name: Key, place: Place, scope: u32, next: u32 = none };
+/// A `.model`: its name, where its type stands and the next bin of its name. `is_module`: no card of the deck, but one that a module it brings has
+/// by itself, until a card of the same name is read.
+pub const Model = struct { name: Key, place: Place, scope: u32, next: u32 = none, is_module: bool = false };
 
 /// The model named exactly, and the first and last of its bins; rows of `Outline.models`.
 pub const Bins = struct { exact: u32 = none, first: u32 = none, last: u32 = none };
@@ -85,6 +87,12 @@ pub const Outline = struct {
     models: std.ArrayList(Model) = .empty,
     controls: std.ArrayList(Control) = .empty,
     globals: std.ArrayList(Key) = .empty,
+    /// Whether every node and current is kept whatever the deck's own `.save` cards name: one stands in a body.
+    keeps_all: bool = false,
+    /// The modules that the deck brings (`.hdl`), by their names: a `.model` whose type is one of them is of it, whatever else is called so.
+    modules: std.AutoHashMapUnmanaged(Key, Module) = .empty,
+    /// The most nodes an N names: of the built-in models, or of a module that has more.
+    widest: u32 = 5,
     /// How the condition of each `.if` and `.elseif` that was asked turned out, in the deck's order: two walks of one deck with
     /// the same answers are the same outline.
     turns: std.ArrayList(bool) = .empty,

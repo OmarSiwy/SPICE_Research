@@ -14,6 +14,7 @@
 //!     - `pub fn device(placer: *Placer, placed: elaborate.Placed, terminals: []const NodeId, place: Place, named: bool) Error!void`
 //!     - `pub fn own(placer: *Placer, place: Place) Allocator.Error!NodeId`, `pub fn inPath(placer: *Placer, name: []const u8) Allocator.Error![]const u8`
 //!     - `pub fn nameAt(placer: *Placer, place: Place) Allocator.Error![]const u8`
+//!     - `pub fn marked(placer: *Placer, place: Place, nth: usize) Allocator.Error!NodeId`, `pub fn hide(placer: *Placer, card: u32) Allocator.Error!void`, `fault`
 //! - `pub const Wire = struct`: what stands before a coupled coil.
 //! - `pub fn build(gpa: Allocator, elaborator: *Elaborator) Notes.Error!Built`
 
@@ -38,6 +39,7 @@ const Circuit = core.circuit.Circuit;
 const Elaborator = elaborate.Elaborator;
 const NodeId = core.circuit.NodeId;
 const Code = @import("reader").notes.Code;
+const inside = @import("inside.zig");
 const joins = @import("joining.zig");
 const ladders_module = @import("ladder.zig");
 const naming = @import("naming.zig");
@@ -127,6 +129,8 @@ pub const Placer = struct {
     impedances: std.ArrayList(Port) = .empty,
     /// Of the body at hand, the node of each row of `Variant.inner`.
     inner: std.ArrayList(NodeId) = .empty,
+    /// The elements inside the calls that are open whose current a formula outside of them follows.
+    watched: std.ArrayList(inside.Watched) = .empty,
 
     /// Places variant `row`, its ports at `base` of `placer.ports`. It calls
     /// itself once a level, and the elaborator bounds the levels.
@@ -143,9 +147,17 @@ pub const Placer = struct {
         if (base == 0 and placer.path.items.len == 0) try placer.putGlobals();
         const nodes: Nodes = .{ .placer = placer, .template = template, .ranks = extent.ranks, .first = first, .base = base };
 
+        // What a formula follows inside a call has its number once the call stands.
+        const looks_in = inside.isAsked(variant);
+        const watched = placer.watched.items.len;
+        if (looks_in) {
+            try inside.watch(placer, variant);
+            try placer.putCalls(variant, nodes);
+        }
         try placer.inner.resize(placer.arena, variant.inner.len);
-        for (placer.inner.items, variant.inner, 0..) |*node, one, nth| node.* = try placer.marked(one.place, nth);
-        for (placer.inner.items, variant.inner) |node, one| if (one.letter == 0) {
+        for (placer.inner.items, variant.inner, 0..) |*node, one, nth| node.* = if (one.inside == 0) try placer.marked(one.place, nth) else try inside.nodeOf(placer, one, first, placer.watched.items[watched..]);
+        placer.watched.shrinkRetainingCapacity(watched);
+        for (placer.inner.items, variant.inner) |node, one| if (one.letter == 0 and one.inside == 0) {
             try placer.putFormula(one.placed, .{ node, core.circuit.ground }, nodes, one.place);
             try placer.hide(one.placed.card);
         };
@@ -225,19 +237,23 @@ pub const Placer = struct {
         try placer.putSources(variant, nodes);
         for (elaborate.device_letters) |letter| if (template.of(letter).place.len != 0) try placer.putDevices(variant, letter, nodes);
 
-        const calls = template.of('x');
+        if (!looks_in) try placer.putCalls(variant, nodes);
+        try starts_module.stand(placer, variant, nodes);
+    }
+
+    fn putCalls(placer: *Placer, variant: *const Variant, nodes: Nodes) Error!void {
+        const calls = variant.template.of('x');
         for (calls.node, calls.tail, calls.place) |at, tail, place| {
             const called = variant.calls[tail];
             const held = placer.ports.items.len;
             for (placer.extents[called].ports, 0..) |_, port| try placer.ports.append(placer.arena, nodes.of(@intCast(at + port)));
             const above = placer.path.items.len;
-            placer.path.items.len = (try placer.inPath(files.wordAt(place))).len;
+            placer.path.items.len = (try placer.inPath(placer.elaborator.outline.files.wordAt(place))).len;
             try placer.path.append(placer.arena, '.');
             try placer.put(called, held);
             placer.path.shrinkRetainingCapacity(above);
             placer.ports.shrinkRetainingCapacity(held);
         }
-        try starts_module.stand(placer, variant, nodes);
     }
 
     fn putGlobals(placer: *Placer) Error!void {
@@ -325,19 +341,19 @@ pub const Placer = struct {
                 continue;
             }
             // A card's nodes past the terminals of its model are ground; a terminal past those of its card is a temperature,
-            // ground too where the card does not heat itself.
+            // ground too where the card does not heat itself, or a port of a deck's own module that nothing else is at.
             const count = extents_of.terminalsOf(placer.elaborator, placed);
-            var terminals: [5]NodeId = undefined;
-            const written = @min(count, extents_of.writtenOf(letter, placed));
+            var terminals: [engine.contract.unknowns_max]NodeId = undefined;
+            const written = @min(count, extents_of.writtenOf(placer.elaborator, letter, placed));
             for (terminals[0..written], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
             if (letter == 'e') terminals[1] = try placer.metered(variant, letter, row, terminals[1]);
-            if (count > written) terminals[written] = if (placer.cards[placed.card].grounded >> @intCast(written) & 1 == 1) core.circuit.ground else try placer.own(place);
+            for (terminals[written..count], written..) |*terminal, nth| terminal.* = if (placer.cards[placed.card].grounded >> @intCast(nth) & 1 == 1) core.circuit.ground else if (nth == written) try placer.own(place) else try placer.marked(place, nth);
             // An N may name it all the same: ngspice leaves such a node to the others on it.
             if (letter == 'n') {
-                const card = &placer.cards[placed.card];
+                try @import("modules.zig").refuseTied(placer, placed, terminals[0..count], place);
                 const is_named = terminals[count - 1] != core.circuit.ground;
-                card.tie(terminals[0..count]);
-                if (is_named and terminals[count - 1] == core.circuit.ground) for (models.cold_readers) |kind| if (std.mem.eql(u8, kind, @tagName(card.kind)))
+                placer.cards[placed.card].tie(terminals[0..count]);
+                if (is_named and terminals[count - 1] == core.circuit.ground) for (models.cold_readers) |kind| if (std.mem.eql(u8, kind, engine.nameOf(placer.cards[placed.card].kind)))
                     try placer.fault(.unsupported, place, "a card of {s} without self-heating takes its temperature from the node it names in ngspice, and here it cannot: write 0 for that node, or heat the card by 'shmod' and 'rth0'", .{kind});
             }
             if (letter == 's') try placer.putSwitch(placed, terminals[0..2].*, terminals[2..4].*, place) else try placer.device(placed, terminals[0..count], place, letter == 'e');
@@ -407,23 +423,24 @@ pub const Placer = struct {
             try placer.hide(one.placed.card);
             return felt;
         };
-        return minus;
+        return if (placer.watched.items.len == 0) minus else inside.metered(placer, variant.template.of(letter).place[row], minus);
     }
 
     /// The `nth` of the nodes of the reader's own that formulas want in a body, for the element at `place`.
-    fn marked(placer: *Placer, place: Place, nth: usize) Allocator.Error!NodeId {
+    pub fn marked(placer: *Placer, place: Place, nth: usize) Allocator.Error!NodeId {
         return placer.builder.node(try placer.arena.print("{c}{s}#{d:0>5}", .{ hidden, try placer.inPath(placer.elaborator.outline.files.wordAt(place)), nth }));
     }
 
     /// Marks the last element of card `card` as the reader's own: no result names it.
-    fn hide(placer: *Placer, card: u32) Allocator.Error!void {
+    pub fn hide(placer: *Placer, card: u32) Allocator.Error!void {
         const name = &placer.lists[card].items[placer.lists[card].items.len - 1];
         name.* = try placer.elaborator.kept.print("{c}{s}", .{ hidden, name.* });
     }
 
     /// One element of a card; `named`: a result names a current of it.
     pub fn device(placer: *Placer, placed: elaborate.Placed, terminals: []const NodeId, place: Place, named: bool) Error!void {
-        if (named or placer.elaborator.settings.names) try placer.lists[placed.card].append(placer.elaborator.kept, try placer.nameAt(place));
+        // A module of the deck's own that stops a run is told by its element.
+        if (named or placer.elaborator.settings.names or engine.isBrought(placer.cards[placed.card].kind)) try placer.lists[placed.card].append(placer.elaborator.kept, try placer.nameAt(place));
         // The number of devices is the one value an element has beside its card.
         const several = [1]engine.Parameter{.{ .name = "mfactor", .value = placed.parallel }};
         placer.cards[placed.card].instance(placer.builder, terminals, several[0..@intFromBool(placed.parallel != 1)]) catch |err|
@@ -446,7 +463,7 @@ pub const Placer = struct {
         return placer.elaborator.kept.dupe(u8, try placer.inPath(placer.elaborator.outline.files.wordAt(place)));
     }
 
-    fn fault(placer: *Placer, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void {
+    pub fn fault(placer: *Placer, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void {
         return placer.elaborator.evaluator.notes.fault(&placer.elaborator.outline.files, code, place, format, arguments);
     }
 };
@@ -456,8 +473,6 @@ pub const Wire = struct { behind: NodeId, volts: NodeId, minus: NodeId, place: P
 
 /// `Flow` before the circuit stands: instance `instance` of list `list`.
 const Begun = struct { list: u32, instance: u32, amperes: f64 };
-
-const Sizes = struct { resistors: u64 = 0, capacitors: u64 = 0, coils: u64 = 0, lines: u64 = 0, sources: u64 = 0, waveforms: u64 = 0 };
 
 /// The most bytes of a global node's name.
 const global_bytes = 16;
@@ -482,46 +497,11 @@ pub fn build(gpa: Allocator, elaborator: *Elaborator) Error!Built {
 
     // How often each body is placed, and so how many elements each card and each table takes.
     const top = order[order.len - 1];
-    extents[top].times = 1;
     const settings = &elaborator.settings;
     const counts = try gpa.alloc(u64, elaborator.cards.rows.items.len);
     defer gpa.free(counts);
     @memset(counts, 0);
-    var sizes: Sizes = .{};
-    for (0..order.len) |back| {
-        const row = order[order.len - 1 - back];
-        const variant = &variants[row];
-        const times = extents[row].times;
-        for (variant.template.of('x').tail) |tail| extents[variant.calls[tail]].times += times;
-        for (elaborate.device_letters) |letter| {
-            for (variant.template.of(letter).tail) |tail| {
-                const placed = variant.devices[letter - 'a'][tail];
-                counts[placed.card] += times;
-                if (placed.lead != outlines.none) counts[placed.lead] += times;
-            }
-        }
-        for (variant.inner) |one| counts[one.placed.card] += times;
-        if (variant.coupled.count > 0) {
-            counts[variant.coupled.wire] += times * variant.coupled.count;
-            counts[variant.coupled.source] += times * (variant.coupled.shares.len + if (variant.coupled.is_tight) 0 else variant.coupled.count);
-        }
-        for (variant.template.of('u').tail) |tail| {
-            const line = &variant.ladders[tail];
-            sizes.resistors += times * 2 * line.steps;
-            if (line.diodes.len == 0) sizes.capacitors += times * line.nodes();
-            for (line.diodes, 1..) |card, step| counts[card] += times * @as(u64, if (step == line.steps) 1 else 2);
-        }
-        // A current source is a voltage source and what it drives.
-        sizes.sources += times * variant.currents.len;
-        for (variant.drivers) |driver| counts[driver.card] += times;
-        for (variant.carried) |list| for (list) |placed| if (placed.card != outlines.none) {
-            counts[placed.card] += times;
-        };
-        for (variant.currents) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
-        for (line_module.letters) |letter| sizes.lines += times * variant.template.of(letter).place.len;
-        for ("rclv", [_]*u64{ &sizes.resistors, &sizes.capacitors, &sizes.coils, &sizes.sources }) |letter, size| size.* += times * variant.template.of(letter).place.len;
-        for (variant.sources) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
-    }
+    const sizes = extents_of.sizesOf(elaborator, extents, counts);
     var name_bytes = extents[top].bytes;
     var node_count = extents[top].nodes;
     for (touched) |is| {

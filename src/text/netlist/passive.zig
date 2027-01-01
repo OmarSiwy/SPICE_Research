@@ -60,6 +60,9 @@ const models = [_]struct { u8, []const []const u8, []const []const u8 }{
     .{ 'y', &.{ "type", "level", "r", "l", "g", "c", "length" }, &.{} },
 };
 
+/// The resistance of one whose model says none (`restemp.c`), in ESpice too.
+const ohms_untold = 1e-3;
+
 const Key = enum { r, resistance, q, c, cap, capacitance, inductance, l, w, tc, tc1, tc2, tce, m, scale, temp, dtemp, ic, noisy, noise, bv_max, nt, ac };
 
 /// What the card says beside a value.
@@ -140,7 +143,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
                 _ = cursor.name();
                 continue;
             }
-            if (value != null) return evaluator.refuse(.form, item.place, "a second value", .{});
+            if (value != null) return evaluator.refuse(.form, item.place, "a second value{s}", .{if (start > 0 and std.ascii.isAlphabetic(cursor.text[start - 1])) ": '4k7' is 4k and a 7 to ngspice and 4.7k to others, so write which" else ""});
             value = try evaluator.formulaOf(&cursor, formula, false);
             evaluator.becomes(.value, 0);
             continue;
@@ -205,7 +208,11 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
         if (is_charge or isFollowing(value orelse 0)) return evaluator.refuse(.unsupported, place, "a sweep of an element whose value follows the circuit is not built", .{});
         value = around.moved_to;
     }
-    const at_nominal = value orelse given.ofModel(letter, model) orelse return evaluator.refuse(.value, place, "neither this element nor a model gives it a value", .{});
+    const at_nominal = value orelse given.ofModel(letter, model) orelse given: {
+        if (letter != 'r' or model == null) return evaluator.refuse(.value, place, "neither this element nor a model gives it a value", .{});
+        try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "this resistor has neither a value nor a sheet resistance: 1 milliohm, as in ngspice", .{});
+        break :given ohms_untold;
+    };
     const nominal = worthOf(model, &.{"tnom"}) orelse around.settings.nominal;
     // A temperature of its own leaves no room for a difference.
     const own = given.own orelse worthOf(model, &.{"temp"});
