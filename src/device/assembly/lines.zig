@@ -134,7 +134,7 @@ pub const Lines = struct {
     pub fn accept(lines: *Lines, arena: Allocator, x: []const f64, clock: *Clock, results: []const integrate.clock.Result) Allocator.Error!void {
         for (lines.times, lines.waves, results[0..lines.times.len], 0..) |*times, *waves, result, lane| {
             const time = clock.column(.time)[lane];
-            const merge = clock.lanes[lane].grid.merge;
+            const merge = @min(clock.lanes[lane].grid.merge, digits * time);
             if (result != .accepted or time - times.items[times.items.len - 1] <= merge) continue;
             for (lines.all, 0..) |line, index| if (line.terms.len > 0) for (0..2) |end| {
                 _ = lines.over(line, index, end, lane, time, lines.endOf(line, end, x, lane)[0]);
@@ -234,6 +234,8 @@ pub const Lines = struct {
         const waves = lines.waves[lane].items[2 * index + 1 - end ..];
         const stride = 2 * lines.all.len;
         const last = @min(@max(2, std.sort.partitionPoint(f64, known, then, reached)), known.len - 1);
+        // One rounding past a corner is the corner: what has begun there would stand for the whole step that ends here, and behind a long rest that step is long.
+        if (then >= known[last - 1] and then - known[last - 1] <= digits * (then + lines.longest)) return waves[(last - 1) * stride];
         var slopes: [3]f64 = undefined;
         for (&slopes, last - 1..) |*slope, at| slope.* = if (at < known.len) (waves[at * stride] - waves[(at - 1) * stride]) / (known[at] - known[at - 1]) else 0;
         const before = (slopes[1] - slopes[0]) / (known[last] - known[last - 2]);
@@ -244,6 +246,9 @@ pub const Lines = struct {
 };
 
 const Instance = device.Device(.line).Instance;
+
+/// Two times are one where they differ by this much of themselves or less, some two to four spacings of numbers: nearer no step fits between two points, and a delay taken off a time rounds by as much (docs/DECISIONS.md SC23, SC26).
+const digits = 4e-16;
 
 /// One line: its unknowns in the model's order, ground after the last, and what its card says; with loss its terms, where
 /// what it keeps begins in a lane's, and the slots by which its ends read their own currents.

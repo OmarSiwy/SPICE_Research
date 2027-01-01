@@ -66,6 +66,9 @@ pub const Properties = struct {
     bipolar: bool = false,
     /// The charges its step is tested by (SC1; the tests in `src/device/assembly/step_charges.zig`).
     bounded_by: Bound = .nodes,
+    /// The parameters that are emission coefficients of its junctions: one that stands too far on comes back by so many times kT/q an iteration, and where
+    /// that is under what Newton's test allows the volts beside it a step is asked for its balance (T23, T27). None named: 1.
+    emits_by: []const []const u8 = &.{},
     /// The charge sites, all of its kernels', that hold a current by its transit time: where a limiter moved the device, they go back to the iterate
     /// with the current they follow (T20). Not a gate's, whose slope is no guide over volts (`mos1.va`, Meyer).
     stores: Sites = .{ .first = 0, .count = 0 },
@@ -74,8 +77,8 @@ pub const Properties = struct {
 /// The models that promise something. The diode leaks its `gmin` once and heats one resistance whatever its multiplier, and two resistors
 /// draw their mismatch by it: these three are no copies.
 pub const rows = [_]Properties{
-    .{ .name = "asmesd", .copies = true },
-    .{ .name = "asmesd_dio", .copies = true },
+    .{ .name = "asmesd", .copies = true, .emits_by = &.{ "nf", "ne", "nr" } },
+    .{ .name = "asmesd_dio", .copies = true, .emits_by = &.{ "nf", "ne", "nr" } },
     .{ .name = "b3soidd", .copies = true },
     .{ .name = "b3soifd", .copies = true },
     .{ .name = "bsim1", .copies = true },
@@ -89,9 +92,9 @@ pub const rows = [_]Properties{
     .{ .name = "capacitor", .copies = true },
     .{ .name = "cccs", .copies = true },
     .{ .name = "ccvs", .copies = true },
-    .{ .name = "diode", .bounded_by = .{ .sites = .{ .first = 0, .count = 1 } }, .stores = .{ .first = 0, .count = 1 } },
+    .{ .name = "diode", .bounded_by = .{ .sites = .{ .first = 0, .count = 1 } }, .stores = .{ .first = 0, .count = 1 }, .emits_by = &.{ "n", "ns", "nr", "nbv" } },
     .{ .name = "diode_cmc", .copies = true },
-    .{ .name = "gummel_poon", .copies = true, .bipolar = true, .stores = .{ .first = 0, .count = 8 } },
+    .{ .name = "gummel_poon", .copies = true, .bipolar = true, .stores = .{ .first = 0, .count = 8 }, .emits_by = &.{ "nf", "nr", "ne", "nc", "ns" } },
     .{ .name = "hfet1", .copies = true },
     .{ .name = "hfet2", .copies = true },
     .{ .name = "hicumL0", .copies = true, .bipolar = true },
@@ -100,13 +103,13 @@ pub const rows = [_]Properties{
     .{ .name = "ideal_switch", .copies = true, .remembers = .position, .remembers_by = &.{"vh"} },
     .{ .name = "inductor", .copies = true },
     .{ .name = "isource", .copies = true, .remembers = .aside },
-    .{ .name = "jfet", .copies = true },
+    .{ .name = "jfet", .copies = true, .emits_by = &.{"n"} },
     .{ .name = "jfet2", .copies = true, .remembers_by = &.{ "cgs", "cgd" } },
     .{ .name = "juncap200", .copies = true },
     .{ .name = "kinduc", .copies = true },
     .{ .name = "l_utsoi", .copies = true },
     .{ .name = "mes", .copies = true, .remembers_by = &.{ "cgs", "cgd" } },
-    .{ .name = "mesa", .copies = true },
+    .{ .name = "mesa", .copies = true, .emits_by = &.{"n"} },
     .{ .name = "mextram", .copies = true, .bipolar = true, .remembers = .aside },
     .{ .name = "mextram_t", .copies = true, .bipolar = true },
     .{ .name = "mos1", .copies = true, .remembers_by = &.{"tox"}, .bounded_by = .meyer },
@@ -120,10 +123,10 @@ pub const rows = [_]Properties{
     .{ .name = "psp104", .copies = true, .remembers = .aside },
     .{ .name = "psp104t", .copies = true, .remembers = .aside },
     .{ .name = "resistor", .copies = true },
-    .{ .name = "vbic13_4t", .copies = true, .bipolar = true, .remembers = .aside, .stores = .{ .first = 0, .count = 13 } },
+    .{ .name = "vbic13_4t", .copies = true, .bipolar = true, .remembers = .aside, .stores = .{ .first = 0, .count = 13 }, .emits_by = &.{ "nf", "nr", "nfp", "nei", "nen", "nci", "ncn", "ncip", "ncnp", "nbbe" } },
     .{ .name = "vccs", .copies = true },
     .{ .name = "vcvs", .copies = true },
-    .{ .name = "vdmos", .copies = true, .stores = .{ .first = 0, .count = 1 } },
+    .{ .name = "vdmos", .copies = true, .stores = .{ .first = 0, .count = 1 }, .emits_by = &.{ "n", "nbv" } },
     .{ .name = "vsource", .copies = true, .remembers = .aside },
 };
 

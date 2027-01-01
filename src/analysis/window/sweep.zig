@@ -17,6 +17,7 @@
 //! - `pub const Moved = struct`: how far a Newton update moved a lane.
 //! - `pub fn advance(width: exec.Width, x: []const f64, step: []const f64, floors: []const f64, reltol: f64, out: []f64) Moved`
 //! - `pub fn extrapolate(pool: *exec.Pool, width: exec.Width, last: []const f64, before: []const f64, factor: f64, out: []f64) void`
+//! - `pub fn leaps(width: exec.Width, x: []const f64, last: []const f64, before: []const f64) bool`
 //! - `pub const points_max`: the points a trajectory is read through.
 //! - `pub const Trajectory = struct`: a window's points in time, for a lane that moved.
 //!     - `pub fn append(trajectory: *Trajectory, time: f64, values: []const f64) void`
@@ -26,6 +27,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const exec = @import("exec");
+const layout = @import("card/view.zig");
 const Lanes = core.lanes.Lanes;
 const elements = @import("integrate").elements;
 const rowWithin = @import("nonlinear").newton.rowWithin;
@@ -164,7 +166,32 @@ pub fn extrapolate(pool: *exec.Pool, width: exec.Width, last: []const f64, befor
     }.pass);
 }
 
+/// Whether some unknown of `x` stands half a volt from `last`, the published point before it, and that is over four times as far as `last` stands from the one `before` (`card.view.leap`,
+/// `sharper`). Nothing foretold that: it is an edge, or another solution of the step's equations (docs/DECISIONS.md TW15). Allocates nothing. Asserts planes of one length.
+pub fn leaps(width: exec.Width, x: []const f64, last: []const f64, before: []const f64) bool {
+    assert(last.len == x.len and before.len == x.len);
+    return switch (width.built()) {
+        inline else => |w| {
+            const W = comptime w.lanes();
+            const wide_end = x.len / W * W;
+            return leapsRows(Lanes(f64, W), x, last, before, 0, wide_end) or leapsRows(Lanes(f64, 1), x, last, before, wide_end, x.len);
+        },
+    };
+}
+
 // ---- private ----
+
+/// `leaps` over the rows `first .. end`, `F.width` at a time.
+fn leapsRows(comptime F: type, x: []const f64, last: []const f64, before: []const f64, first: usize, end: usize) bool {
+    var any = F.none;
+    var row = first;
+    while (row < end) : (row += F.width) {
+        const from = F.load(last, row);
+        const way = @abs(F.load(x, row) - from);
+        any = F.either(any, F.cmp(.gt, way, @max(F.splat(layout.leap), F.splat(layout.sharper) * @abs(from - F.load(before, row)))));
+    }
+    return F.any(any);
+}
 
 /// `advance` at width `W`, one at a time past the last full vector.
 fn advanceAt(comptime W: usize, x: []const f64, step: []const f64, floors: []const f64, reltol: f64, out: []f64) Moved {

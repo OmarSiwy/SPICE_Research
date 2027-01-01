@@ -78,7 +78,8 @@ const meanings: std.StaticStringMap(Meaning) = .initComptime(.{
     .{ ".hb", Meaning{ .ask = .hb } },                       .{ ".pac", Meaning{ .ask = .pac } },
     .{ ".hbac", Meaning{ .ask = .hbac } },                   .{ ".pnoise", Meaning{ .ask = .pnoise } },
     .{ ".hbnoise", Meaning{ .ask = .hbnoise } },             .{ ".trannoise", Meaning{ .ask = .trannoise } },
-    .{ ".mc", Meaning{ .ask = .scatter } },
+    .{ ".mc", Meaning{ .ask = .scatter } },                  .{ ".ptdnoise", Meaning{ .ask = .ptdnoise } },
+    .{ ".pxf", Meaning{ .ask = .pxf } },                     .{ ".hbxf", Meaning{ .ask = .hbxf } },
 });
 
 /// One `.if` still open: whether its branch at hand is read, and whether one was.

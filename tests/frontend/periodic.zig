@@ -676,6 +676,131 @@ test "two shooting cards of one deck take each its own steps" {
     try testing.expectEqualSlices(f64, alone.results[0].data, both.results[1].data);
 }
 
+test "what reaches an output from each node and source, by hand, and which columns a name keeps" {
+    // Oracle: by hand. At the corner of 1 kilohm and 1 uF an ampere into the output makes 1000 / (1 + j) volts, one into the input's node nothing,
+    // for a source holds it, and a volt more in that source 1 / (1 + j). Nothing bends, so no other sideband hears any.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "rc\nvin in 0 ac 1 sin(0 1 1k)\nr1 in out 1k\nc1 out 0 1u\n";
+    const corner = " lin 1 159.1549430918953 159.1549430918953";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try answerWith(arena.allocator(), &notes, deck ++ ".pxf 1k" ++ corner ++ "\n.hb 1k 2\n.hbxf v(out)" ++ corner ++ "\n.pxf i(vin) 1k" ++ corner ++ "\n");
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "it is v(out)") != null);
+    try testing.expectEqualStrings("Periodic Transfer Function Analysis", told.results[0].plotname);
+    try testing.expectEqualStrings("Harmonic Balance Transfer Function Analysis", told.results[2].plotname);
+    for ([_]core.Result{ told.results[0], told.results[2] }) |result| {
+        try expectNear(.init(500, -500), try at(result, "pxf_h0(out)", 0), 1e-8);
+        try expectNear(.init(0, 0), try at(result, "pxf_h0(in)", 0), 1e-9);
+        try expectNear(.init(0.5, -0.5), try at(result, "pxf_h0(vin#branch)", 0), 1e-11);
+        for ([_][]const u8{ "pxf_h-2(out)", "pxf_h-1(out)", "pxf_h1(vin#branch)", "pxf_h2(out)" }) |name| try expectNear(.init(0, 0), try at(result, name, 0), 1e-9);
+    }
+    // Into the source's own current: an ampere at the output drives 1 / (1 + j) of it back through the source.
+    try expectNear(.init(0.5, -0.5), try at(told.results[3], "pxf_h0(out)", 0), 1e-11);
+    // An inner node of a subcircuit comes behind them all and is none of the deck's own.
+    const called = try answerWith(arena.allocator(), &notes, deck ++ "x1 out 0 s\n.subckt s p q\nr1 p m 1meg\nr2 m q 1meg\n.ends\n.pxf 1k" ++ corner ++ "\n");
+    try testing.expectApproxEqRel(500 * @sqrt(2.0), (try at(called.results[0], "pxf_h0(out)", 0)).magnitude(), 1e-3);
+    const kept = (try answer(arena.allocator(), deck ++ ".pxf v(out) 1k" ++ corner ++ "\n.save v(out) i(vin)\n")).results[0];
+    // The frequency, and seven sidebands from two places.
+    try testing.expectEqual(1 + 2 * 7, kept.varnames.len);
+    for ([_][]const u8{ "frequency", "pxf_h-3(out)", "pxf_h3(vin#branch)" }) |name| _ = try at(kept, name, 0);
+}
+
+test "each transfer of a mixer is what a small signal there alone makes of its output" {
+    // Oracle: the other way round, `.hbac` with one source at a time at the frequency the transfer comes from. From below it is the one from the clock less
+    // the output's frequency, which comes out at minus that, so its conjugate. The same period, and 1e-9 of the largest: both solves end at 1e-12.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const mixer = "mixer\n.model d d is=1e-14 cjo=2p tt=10p\nvlo lo 0 sin(0.3 0.6 100meg)\nvs s 0 0{s}\nrs s x 1k\nd1 lo x d\nd2 x out d\nrl out 0 2k\ncl out 0 3p\n{s}.hb 100meg 24\n";
+    const into = (try answer(arena.allocator(), try arena.allocator().print(mixer ++ ".hbxf v(out) lin 1 7meg 7meg\n", .{ "", "" }))).results[1];
+    for ([_][3][]const u8{
+        .{ "x", "", "ix 0 x ac 1\n" }, .{ "out", "", "ix 0 out ac 1\n" }, .{ "vs#branch", " ac 1", "" },
+    }) |case| {
+        const alone = try answer(arena.allocator(), try arena.allocator().print(mixer ++ ".hbac lin 3 7meg 207meg\n.hbac lin 2 93meg 193meg\n", .{ case[1], case[2] }));
+        var made: [5]Complex = undefined;
+        var largest: f64 = 0;
+        for (&made, 0..) |*volts, band| {
+            const k = @as(i32, @intCast(band)) - 2;
+            const name = try arena.allocator().print("v(out)_h{d}", .{-@as(i32, @intCast(@abs(k)))});
+            volts.* = if (k >= 0) try at(alone.results[1], name, @intCast(k)) else (try at(alone.results[2], name, @intCast(-k - 1))).conjugate();
+            largest = @max(largest, volts.magnitude());
+        }
+        for (made, 0..) |volts, band| {
+            const name = try arena.allocator().print("pxf_h{d}({s})", .{ @as(i32, @intCast(band)) - 2, case[0] });
+            errdefer std.debug.print("{s}\n", .{name});
+            // A mixer: no sideband of these is small.
+            try testing.expect(volts.magnitude() > 1e-3 * largest);
+            try expectNear(volts, try at(into, name, 0), 1e-9 * largest);
+        }
+    }
+}
+
+test "the noise of a pumped diode at a moment is that of its current then" {
+    // Oracle: by hand. Shot noise 2 q I through the diode's own V_t / I: 2 q V_t^2 / I(t), at every frequency far below its picofarad's;
+    // halfway, where the current changes fastest, that is felt by 2e-4. The moments of a sweep are those of cards of their own, and a period on is the same.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const pumped = "pumped\n.options tnom=25 temp=25\ni1 0 d sin(1m 0.5m 1meg)\nd1 d 0 dm\n.model dm d is=1e-14 cjo=1p\n.pss 1meg 100\n";
+    const swept = try answer(arena.allocator(), pumped ++ ".ptdnoise v(d) time=lin 3 250n 750n tdelta=1n dec 1 1k 100k\n");
+    const typed = try answer(arena.allocator(), pumped ++ ".ptdnoise v(d) time=250n dec 1 1k 100k\n.ptdnoise v(d) time=0.5u dec 1 1k 100k\n.ptdnoise v(d) time=750n dec 1 1k 100k\n.ptdnoise v(d) time=1.75u lin 1 1k 1k\n");
+    try testing.expectEqual(4, swept.results.len);
+    try testing.expect(std.mem.startsWith(u8, swept.results[1].plotname, "Periodic Time-Dependent Noise Analysis (time=2.5"));
+    const thermal = 1.380649e-23 * 298.15 / 1.602176634e-19;
+    for (swept.results[1..], typed.results[1..4], [_]f64{ 1.5e-3, 1e-3, 0.5e-3 }) |one, alone, amperes| {
+        try testing.expectEqual(3, one.npoints);
+        for (0..3) |point| {
+            const density = (try at(one, "ptdnoise_density", point)).re;
+            try testing.expectApproxEqRel(2 * 1.602176634e-19 * thermal * thermal / amperes, density, 5e-4);
+            try testing.expectApproxEqRel(density, (try at(alone, "ptdnoise_density", point)).re, 1e-9);
+        }
+    }
+    try testing.expectApproxEqRel((try at(typed.results[3], "ptdnoise_density", 0)).re, (try at(typed.results[4], "ptdnoise_density", 0)).re, 1e-9);
+}
+
+test "the noise behind a clocked switch is kT/C on its capacitor at every moment" {
+    // Oracle: by hand. A conductance with the noise that belongs to it, 4 k T g, leaves k T / C on a capacitor, whatever it does in time: the
+    // integral of the density over the frequency, by trapezoids in its logarithm, flat below the first. The switch goes from a millisiemens to 15 pS;
+    // as a formula makes no noise, its own is that of 1 kilohm beside it times the root of its share.
+    // The trapezoids are 4e-4 off in this sweep, and under 1e-7 in one of four times the points.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "sampler\nvc ck 0 sin(0 1 50meg)\nr1 n 0 1k\nc1 h 0 1p\nb1 h 0 i='1m*exp(9*(v(ck)-1))*v(h)-1m*exp(4.5*(v(ck)-1))*v(n)'\n" ++
+        ".pss 50meg 200\n.ptdnoise v(h) time=lin 2 10n 15n dec 20 1meg 1t\n");
+    for (told.results[1..]) |one| {
+        var sum: f64 = 0;
+        var before: [2]f64 = undefined;
+        for (0..one.npoints) |point| {
+            const hertz, const density = .{ (try at(one, "frequency", point)).re, (try at(one, "ptdnoise_density", point)).re };
+            sum += if (point == 0) hertz * density else (hertz * density + before[0] * before[1]) / 2 * @log(hertz / before[0]);
+            before = .{ hertz, density };
+        }
+        errdefer std.debug.print("{s}: {e}\n", .{ one.plotname, sum });
+        try testing.expectApproxEqRel(1.380649e-23 * 300.15 / 1e-12, sum, 1e-3);
+    }
+}
+
+test "a period in time, one by harmonics and what stands on a period are in one deck what each is alone" {
+    // Oracle: the same card in a deck of its own, bit for bit, on one worker and on four.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cards = [_][]const u8{ ".pss 1k 64\n", ".hb 1k 3\n", ".hbac dec 2 10 100\n", ".pnoise v(out) v1 lin 1 100 100 1k\n", ".pss 1k 50\n", ".pac 1k lin 1 100 100\n" };
+    for ([_]u32{ 1, 4 }) |workers| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const together = try asks.answerBy(arena.allocator(), &notes, workers, "clipper\n" ++ clipper ++ cards[0] ++ cards[1] ++ cards[2] ++ cards[3] ++ cards[4] ++ cards[5]);
+        try testing.expectEqual(cards.len, together.results.len);
+        inline for (cards, 0..) |card, at_card| {
+            const deck = if (at_card == 2) cards[1] ++ card else card;
+            const alone = try answer(arena.allocator(), "clipper\n" ++ clipper ++ deck);
+            const own = alone.results[alone.results.len - 1];
+            try testing.expectEqual(.complete, together.statuses[at_card]);
+            try testing.expectEqualStrings(own.plotname, together.results[at_card].plotname);
+            try testing.expectEqualSlices(f64, own.data, together.results[at_card].data);
+        }
+    }
+}
+
 test "what waits for an operating point that is not found says so, whatever it is" {
     // Oracle: by hand. With the clock at zero the node hangs on a conductance of zero, so there is no point; a quarter of
     // a turn on there is one, and everything runs.
@@ -710,10 +835,14 @@ test "what a circuit that repeats is not asked is refused by name" {
         .{ ".hb tones=1k 1.3k nharms=3 3\n", "one tone" },
         .{ ".hb tones=1k nharms=3 subharms=2\n", "subharms" },
         .{ ".hbac dec 3 1 10\n", ".hb" },
-        .{ ".pss 1k\n.hb 1k\n", "deck of its own" },
         .{ "r2 b 0 1k\nc2 b 0 1n\n.pss v(b) 1k\n", "swing" },
         .{ ".op\n.trannoise v(a)\n", ".tran" },
         .{ "vx b 0 sin(0 1 1.5k)\nr2 b 0 1k\n.hb 1k\n", "vx" },
+        .{ ".ptdnoise v(a) time=1u lin 1 1k 1k\n", "'.pss'" },
+        .{ ".pss 1k\n.ptdnoise v(a) lin 1 1k 1k\n", "'time=250n'" },
+        .{ ".pss 1k\n.ptdnoise v(a) time=-1u lin 1 1k 1k\n", "zero or later" },
+        .{ ".pss 1k\n.hb 2k\n.ptdnoise v(a) time=1u lin 1 1k 1k\n", "different tones" },
+        .{ "r2 b 0 1k\nc2 b 0 1n\n.hb v(b) 1k\n.ptdnoise v(b) time=1u lin 1 1k 1k\n", "oscillator" },
         .{ "vx b 0 sin(0 1 1k 0 500)\nr2 b 0 1k\n.pss 1k\n", "vx" },
         .{ "vx b 0 exp(0 1 0.1m 0.1m 0.5m 0.1m)\nr2 b 0 1k\n.pss 1k\n", "vx" },
         .{ "ix 0 b pulse(0 1m 0 1u 1u 0.9m 2m)\nr2 b 0 1k\n.pnoise v(b) v1 lin 1 1k 1k 1k\n", "ix" },

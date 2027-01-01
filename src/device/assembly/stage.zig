@@ -105,6 +105,8 @@ pub const Layout = struct {
     state_count: u32,
     /// Staging cells of all batches together.
     cell_count: u32,
+    /// The least emission coefficient of any junction, 1 at the most (`device.leastEmission`).
+    emission: f64,
 
     /// A batch without blocks.
     pub const unblocked = std.math.maxInt(u32);
@@ -123,8 +125,10 @@ pub const Layout = struct {
         var fields: u64 = 0;
         var states: u64 = 0;
         var cells: u64 = 0;
+        var emission: f64 = 1;
         for (circuit.batches, offsets, staged, 0..) |batch, *row, *stages, index| {
             stages.* = try staged_file.of(arena.allocator(), batch);
+            emission = @min(emission, device.leastEmission(batch));
             row.* = .{
                 .first_unknown = @intCast(unknowns),
                 .first_field = @intCast(fields),
@@ -191,6 +195,7 @@ pub const Layout = struct {
             .field_count = @intCast(fields),
             .state_count = @intCast(states),
             .cell_count = @intCast(cells),
+            .emission = emission,
         };
     }
 

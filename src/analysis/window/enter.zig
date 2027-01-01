@@ -110,6 +110,8 @@ fn place(window: anytype, context: anytype, lane: anytype, round: u32, next: *Tu
             // Limited against the step before it, as a step solved alone is: a corner between
             // the last published point and here would limit every step past it.
             assembly.seedLimits(context.circuit, context.layout, &lane.stage, last, context.pool);
+            // A first step from given voltages that begins anew has its devices come up from zero volts, as in the loop (`tran.zig`, `attempt`).
+            if (window.given and next.attempt.patient and next.attempt.accepted == 0) assembly.zeroLimits(&lane.stage, 0);
             lane.iterates = 0;
             lane.led = 0;
         },
