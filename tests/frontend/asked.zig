@@ -12,6 +12,7 @@
 //! - `pub fn answerAs(arena: Allocator, notes: *frontend.Notes, workers: u32, text: []const u8, setup: anytype) !frontend.Simulated`
 //! - `pub fn columnOf(result: core.Result, name: []const u8) !usize`
 //! - `pub fn at(result: core.Result, name: []const u8, point: usize) !std.math.Complex(f64)`
+//! - `pub fn valueAt(wave: core.Result, name: []const u8, time: f64) !f64`
 
 const std = @import("std");
 const testing = std.testing;
@@ -73,4 +74,14 @@ pub fn columnOf(result: core.Result, name: []const u8) !usize {
     for (result.varnames) |column| std.debug.print(" {s}", .{column});
     std.debug.print("\n", .{});
     return error.NoColumn;
+}
+
+/// `name` at `time`, on the straight line between the points around it.
+pub fn valueAt(wave: core.Result, name: []const u8, time: f64) !f64 {
+    const width, const column = .{ wave.varnames.len, try columnOf(wave, name) };
+    for (1..wave.npoints) |point| {
+        const before, const here = .{ wave.data[(point - 1) * width ..][0..width], wave.data[point * width ..][0..width] };
+        if (here[0] >= time) return before[column] + (here[column] - before[column]) * (time - before[0]) / (here[0] - before[0]);
+    }
+    return error.TooShort;
 }

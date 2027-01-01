@@ -188,6 +188,9 @@ pub const State = struct {
     event_time: f64 = std.math.nan(f64),
     /// Whether the run began once more, its first steps having failed: its first solve then forgets where the devices were given to stand.
     anew: bool = false,
+    /// The longest step that Newton left unsolved, until one as long stands; 0 for none. In an attempt no longer than it Newton has the stored charges of
+    /// limited devices at its iterate (`assembly.carryCharges`).
+    unsolved: f64 = 0,
     /// The step the next attempt starts from, before any clip; the attempt keeps it until its verdict.
     proposed: f64,
     /// The last accepted step, and the one before it (ngspice's `CKTdeltaOld`).
@@ -406,19 +409,21 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
     next.order = judged.order;
     if (!judged.accept) {
         next.rejected += 1;
+        if (!outcome.converged) next.unsolved = @max(state.unsolved, step);
         // An event may have sent back a step that stood.
         const refused = gridAt(lane.*, breakpoints[state.passed..], state.time, !outcome.converged);
         if (first and lane.given and !state.anew and judged.next < room * refused.step_min) {
-            const rejected = next.rejected;
+            const rejected, const unsolved = .{ next.rejected, next.unsolved };
             next.* = .init(lane.*, breakpoints[0]);
             next.anew = true;
-            next.rejected = rejected;
+            next.rejected, next.unsolved = .{ rejected, unsolved };
         } else if (policy.floor(judged.next, step, refused)) |shorter| {
             next.proposed = shorter;
         } else next.status = .failed;
         return .rejected;
     }
     next.time = next.target;
+    if (next.step >= state.unsolved) next.unsolved = 0;
     next.accepted += 1;
     next.taken_before = state.taken;
     next.taken = next.step;
@@ -464,6 +469,19 @@ fn gridAt(lane: Lane, breakpoints: []const f64, time: f64, failed: bool) policy.
 // ---- tests ----
 
 const testing = std.testing;
+
+test "a step is no longer than one that Newton left until one as long stands" {
+    // Oracle: by hand. ngspice's first step of a run to 10 s is 1 ms, a cut is an eighth and a step that stands is doubled: left at 1 ms, the next are 1/8, 1/4 and 1/2 of it, and the fourth, as long again, ends it.
+    const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .trapezoid };
+    var state: State = .init(lane, 10);
+    state.accepted = 1;
+    for ([_]bool{ false, true, true, true, true, true }, [_]f64{ 1e-3, 1.25e-4, 2.5e-4, 5e-4, 1e-3, 2e-3 }, [_]f64{ 0, 1e-3, 1e-3, 1e-3, 1e-3, 0 }) |solved, wanted, before| {
+        state, _ = propose(lane, &.{10}, state);
+        try testing.expectApproxEqRel(wanted, state.step, 1e-12);
+        try testing.expectEqual(before, state.unsolved);
+        state, _ = verdict(lane, &.{10}, state, .{ .converged = solved, .bound = 1, .promoted = 1 });
+    }
+}
 
 test "a lane lands on each breakpoint exactly, restarts at order 1 a tenth short, and ends on its end" {
     // Oracle: dctran.c's rules worked by hand. One lane to 10 s with a breakpoint at

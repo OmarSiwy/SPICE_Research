@@ -7,6 +7,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| hard_steps: a run stopped where a junction with a transit time and no capacitance was switched on (T20) | mended: a limited one's stored charge goes back to the iterate with its current, in the steps after one that Newton left; 450 of 464 drawn converters end for 415, 400 of 400 bipolars for 367, none lost, none newly wrong | DECISIONS T20, research/hard_steps/judge.py |
+| the same in every step | out: 5% fewer points, and a junction that is switched off rings as in ngspice, 1.48e-2 of a swing off for 1.29e-2; the step that failed there was an error control of ours | DECISIONS T20 |
+| the same for every limited device | out: Meyer's charge over tens of volts sends Newton to and fro, `digital_pll` +14% instructions | DECISIONS T20 |
 | card-texts: a card's images from another compiler's texts (ML17) | in: the bits of their kernel, asked at the build on the host; the same steps on seven circuits, 0.98 to 0.99 of the time of a run with BSIM4, 0.88 and 0.95 with FinFETs; a bare diode's and two bare bipolars' besides, 0.87 and 0.50 of a run of `digital_pll_use` with them at every drain; AMD's have the bits on a processor and have run on no card | DECISIONS ML17, research/card-texts |
 | fault, mended: the program could pick an AMD card by itself, on which no image of ours has ever run | calibrated, told of and taken by name alone, as R3-HIP asks; whose cards are left out is one line, `advise.untried` | DECISIONS CH1, `tests/advise.zig` |
 | a chain of 5,000 bipolars alone, pinned to a card | 41 s for the processor's 1.9; the program, asked, takes the processor. The guide says so | DECISIONS ML17, docs/frontend/7-analyses.md |
