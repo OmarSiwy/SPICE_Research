@@ -114,6 +114,8 @@ pub const Params = struct {
     /// The longest step; 0 takes ngspice's `min(print_step, end / 50)`.
     step_max: f64 = 0,
     start: Start = .{ .operating_point = 0 },
+    /// Whether some of `start`'s volts are what capacitors alone were given, by an `ic` of their own (DECISIONS NL32): a junction beside them was given none.
+    charged: bool = false,
     /// How far beside its start the run begins, so that it leaves a point that does not hold (`assembly.loosen`); 0 for a caller who has pushed the circuit.
     trace: f64 = assembly.loosen.trace,
     grid: clock.Grid = .ngspice,
@@ -195,18 +197,35 @@ pub fn Context(comptime T: type) type {
 /// converge is cancelled by the scheduler before this runs. Allocates its
 /// working planes from `gpa` and frees them before it returns. Errors:
 /// `OutOfMemory`. Asserts that `outcome` holds waveforms and step counts.
-pub fn run(
-    gpa: Allocator,
-    context: Context(technique),
-    lanes: registry.analysis.Lanes,
-    table: []const Params,
-    outcome: registry.analysis.Outcome,
-) Allocator.Error!void {
-    const T = technique;
-    const site, const count = .{ context.site, lanes.count() };
-    const n: usize = context.system.unknown_count;
+pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
     assert(outcome.waveforms.len == outcome.converged.len and outcome.steps.len == outcome.converged.len);
     for (lanes.rows, 0..) |row, lane| outcome.waveforms[row.index()].kept = table[lanes.parameterRow(lane)].kept;
+    try once(technique, gpa, context, lanes, table, outcome);
+    if (context.circuit.isLinear()) return; // has no trace (`loosen`)
+    // What the trace moved may bring a node that only resistors tie to it where a formula has no value, and no step leads on from there: a run that ends
+    // before anything has left its start begins once more at that start itself.
+    for (lanes.rows, 0..) |*row, lane| {
+        const index, const id, const n: usize = .{ lanes.parameterRow(lane), row.index(), context.system.unknown_count };
+        if (outcome.converged[id] or table[index].trace == 0 or outcome.waveforms[id].points.items.len == 0) continue;
+        for (outcome.values[id * n ..][0..context.circuit.nodeCount()], startOf(n, lanes, lane, table[index], outcome)[0..context.circuit.nodeCount()]) |ended, began| {
+            if (!(@abs(ended - began) <= context.accuracy.vntol)) break;
+        } else {
+            const again = try gpa.dupe(Params, table);
+            defer gpa.free(again);
+            again[index].trace = 0;
+            outcome.waveforms[id].points.clearRetainingCapacity();
+            var alone = lanes;
+            alone.rows = row[0..1];
+            try once(technique, gpa, context, alone, again, outcome);
+        }
+    }
+}
+
+// ---- private ----
+
+/// `run`, each row from where its `trace` lets it begin.
+fn once(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
+    const site, const count, const n: usize = .{ context.site, lanes.count(), context.system.unknown_count };
     if (try runWindow(T, gpa, context, lanes, table, outcome) or context.backend != .cpu) return;
 
     const gathered = probe.begin(site.io, site.ledger);
@@ -214,7 +233,7 @@ pub fn run(
     defer batch.deinit(gpa);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
-    batch.start(context, lanes, table, outcome);
+    try batch.start(context, lanes, table, outcome);
     try batch.lines.start(batch.arena.allocator(), batch.x, batch.given);
     try batch.record(gpa, lanes, outcome, &.{}, site);
     // Every attempt moves a lane forward or shrinks its step; ngspice's
@@ -237,7 +256,7 @@ pub fn run(
             .rejected = batch.clock.column(.rejected)[lane],
             .unresolved = batch.clock.column(.unresolved)[lane],
             .restless = if (batch.clock.column(.status)[lane] == .failed) batch.watch.restless(lane) else null,
-            .moved = if (batch.clock.column(.status)[lane] == .failed) batch.mover(context.circuit, lane) else null,
+            .moved = if (batch.clock.column(.status)[lane] == .failed) batch.unknowns.mover(context.circuit, lane) else null,
             .stopped = if (batch.clock.column(.status)[lane] == .failed) assembly.stopped(context.circuit, context.layout, &batch.stage, lane) else std.math.maxInt(u32),
             .iterations = batch.iterations[lane],
             .rounds = batch.iterations[lane],
@@ -249,8 +268,6 @@ pub fn run(
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * n * @sizeOf(f64));
 }
-
-// ---- private ----
 
 /// Runs a batch of one transient with `context.window` steps iterated
 /// together, if it is over one or a card's, and says whether it did: a window takes ngspice's grid and no
@@ -267,6 +284,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
         .held_volts = row.volts,
         .start = startOf(context.system.unknown_count, lanes, 0, row, outcome),
         .given = row.start == .initial,
+        .charged = row.charged,
         .trace = row.trace,
         .crossings = row.crossings,
         .lanes = context.window,
@@ -332,7 +350,7 @@ fn Batch(comptime T: type) type {
         /// Newton iterations each lane has run.
         iterations: []u32,
         /// Lanes that start from voltages the caller gave, and the scratch
-        /// their first step's balance works in; empty where there are none.
+        /// a step's balance works in; empty where no step is asked for it.
         given: []bool,
         room: []f64,
         /// The key of the batch's factor, which stands while no lane's step
@@ -422,7 +440,7 @@ fn Batch(comptime T: type) type {
             self.cache = try .init(own, count);
             // Last, and from `gpa`: a factor may allocate as the loop runs.
             self.numeric = try .init(gpa, context.linear, count);
-            self.room = if (std.mem.findScalar(bool, self.given, true) == null) &.{} else try own.alloc(f64, nonlinear.balance.roomOf(context));
+            self.room = if (context.circuit.isLinear() and std.mem.findScalar(bool, self.given, true) == null) &.{} else try own.alloc(f64, nonlinear.balance.roomOf(context));
             @memset(self.iterations, 0);
             @memset(self.stamped, std.math.nan(f64));
             @memset(unknown_planes[0 .. 2 * (plane + count)], 0);
@@ -441,9 +459,8 @@ fn Batch(comptime T: type) type {
         /// operating point's row, or its initial values), the charges there
         /// (`evaluate`), the past of both quantities at rest there, and the
         /// side of each watched node.
-        fn start(self: *Self, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) void {
-            const n: usize = context.system.unknown_count;
-            const count, const site, const unknowns = .{ self.lane_count, context.site, self.x[0 .. n * self.lane_count] };
+        fn start(self: *Self, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!void {
+            const n: usize, const count, const site = .{ context.system.unknown_count, self.lane_count, context.site };
             @memset(self.volts, 0);
             if (std.debug.runtime_safety) assert(std.mem.allEqual(f64, self.x, 0));
             assembly.linearize(.step_size, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
@@ -457,18 +474,21 @@ fn Batch(comptime T: type) type {
             for (0..count) |lane| if (table[lanes.parameterRow(lane)].start != .initial) outcome.remind(&self.stage, lane, lanes.prerequisite(lane, 0));
             if (given) assembly.seed_inner.seed(context.circuit, context.layout, &self.stage, self.x);
             // The run begins a trace beside its start, which is what it publishes.
-            for (0..count) |lane| assembly.loosen.loosen(context.circuit, startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), self.x, lane, count, table[lanes.parameterRow(lane)].trace);
-            defer for (0..count) |lane| assembly.loosen.loosen(context.circuit, startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome), self.x, lane, count, 0);
-            for (0..count) |lane| _ = self.watch.settle(lane, self.x, 0, self.lanes[lane].grid.step_max);
-            assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
+            const begun = self.interpolated;
+            for (self.theta, 0..) |*most, lane| most.* = table[lanes.parameterRow(lane)].trace;
+            try assembly.loosen.loosen(self.arena.allocator(), context.circuit, context.layout, &self.stage, self.x, self.theta, begun, context.pool, context.width, site);
+            for (0..count) |lane| _ = self.watch.settle(lane, begun, 0, self.lanes[lane].grid.step_max);
+            assembly.seedLimits(context.circuit, context.layout, &self.stage, begun, context.pool);
             // The start point is accepted: device state is committed there before its charges are read.
             @memset(self.flags[0], true);
-            assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
-            assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
-            T.charges(context.system, &self.stage, &self.planes, unknowns, self.dx, context.pool, context.width);
+            assembly.acceptStep(context.circuit, context.layout, &self.stage, begun, self.flags[0], context.pool, context.width, site);
+            assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, begun, context.pool, context.width, site);
+            for (self.flags[0], 0..) |*charged, lane| charged.* = table[lanes.parameterRow(lane)].charged;
+            assembly.startCharges(context.circuit, context.layout, &self.stage, self.flags[0], context.pool, context.width);
+            T.charges(context.system, &self.stage, &self.planes, begun[0..self.dx.len], self.dx, context.pool, context.width);
             self.charges.start(self.dx);
-            self.unknowns.start(unknowns);
-            self.bounding.start(context.circuit, &self.stage, self.x, context.pool, context.width);
+            self.unknowns.start(begun[0..self.dx.len]);
+            self.bounding.start(context.circuit, &self.stage, begun, context.pool, context.width);
             if (self.stage.kept) |*kept| @memset(kept.evaluations, 0);
         }
 
@@ -483,9 +503,9 @@ fn Batch(comptime T: type) type {
             self.clock.attempt(weights);
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
-            // A run from given voltages whose first steps failed begins anew (`State.anew`) with its devices limited from zero volts, and not from where those
+            // A run from given voltages whose first steps failed begins anew (`State.patient`) with its devices limited from zero volts, and not from where those
             // put them, a junction far forward. The iterate keeps the given volts, and with them the state of a latch.
-            for (self.clock.column(.anew), self.clock.column(.accepted), 0..) |anew, accepted, lane| if (anew and accepted == 0) assembly.zeroLimits(&self.stage, lane);
+            for (self.clock.column(.patient), self.clock.column(.accepted), self.given, 0..) |patient, accepted, given, lane| if (patient and given and accepted == 0) assembly.zeroLimits(&self.stage, lane);
             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
             self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
@@ -529,27 +549,27 @@ fn Batch(comptime T: type) type {
         }
 
         /// Newton on every running lane of the attempt, each limited to
-        /// `itl4`. In a linear circuit a step is one linear solve: a second
+        /// `clock.iterations`. In a linear circuit a step is one linear solve: a second
         /// iteration then only tests the factor, and runs on a new exact one; a
         /// held one's answers are each tested on the matrix by the solve itself.
         fn solve(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
             const unknowns = self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count];
             const site = context.site;
-            for (self.state.verdicts, self.clock.column(.status), 0..) |*verdict, status, lane| {
-                verdict.* = .converged;
-                if (status == .running) self.state.restart(lane, if (self.clock.column(.anew)[lane] and self.clock.column(.accepted)[lane] == 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4);
-            }
+            @memset(self.state.verdicts, .converged);
+            for (self.clock.column(.status), self.clock.column(.patient), 0..) |status, patient, lane| if (status == .running) self.state.restart(lane, clock.iterations(patient, context.accuracy));
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &self.stage, .planes = &self.planes };
             const linear = context.circuit.isLinear();
+            if (!linear) for (self.flags[0], self.clock.column(.step), self.clock.column(.unsolved)) |*carries, taken, unsolved| { carries.* = taken <= unsolved; };
             const renewed = !linear or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] });
             // The updated point is moved by the last iteration, so both run where it is published. And in the first step from given
             // voltages, whose balance is read from the residual of an iteration's start (`refuseUnbalanced`): alone it is those voltages'.
             const options: nonlinear.newton.Options = if ((self.room.len == 0 or std.mem.min(u32, self.clock.column(.accepted)) > 0) and (if (renewed) linear and self.numeric.member == .held_factor else self.cache.confirmed) and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
-            for (0..if (self.room.len > 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4) |iteration| {
+            for (0..@max(context.accuracy.itl1, context.accuracy.itl4)) |iteration| {
                 if (!self.state.running()) break;
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
+                if (!linear and std.mem.findScalar(bool, self.flags[0], true) != null) assembly.carryCharges(context.circuit, context.layout, &self.stage, .stored, self.flags[0]);
                 T.assembleTransient(context.system, &self.stage, &self.planes, unknowns, step, context.pool, context.width, site);
 
                 // The matrix of a linear circuit is `G + w C`: its factor stands while
@@ -575,25 +595,24 @@ fn Batch(comptime T: type) type {
                     self.state.iterations[lane] += 1;
                 };
                 nonlinear.newton.accept(&self.state, unknowns, self.dx, context.system.voltage, options, context.pool, context.width);
-                if (self.room.len > 0) self.refuseUnbalanced(context, @intCast(iteration + 1));
+                if (self.room.len > 0) for (self.state.verdicts, self.state.iterations, 0..) |verdict, taken, lane| if (verdict == .converged and taken == iteration + 1) self.refuseUnbalanced(context, lane);
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
             }
             if (renewed) self.cache.confirmed = std.mem.max(u16, self.state.iterations) <= 2 and std.mem.findScalar(nonlinear.newton.Verdict, self.state.verdicts, .failed) == null;
             for (self.iterations, self.state.iterations, self.clock.column(.status)) |*total, taken, status| total.* += if (status == .running) taken else 0;
         }
 
-        /// Takes back what converged in iteration `iteration` without
-        /// balancing, in a lane's first step from given voltages (DECISIONS
-        /// C12): the devices are limited from those there, and no solve made
-        /// them. Every later step starts from a point that balanced. Such a
-        /// lane passed ngspice's test and may go on to `itl1`: a shorter step
+        /// Takes back `lane`, which has just converged, where its currents do not
+        /// balance: in its first step from given voltages (DECISIONS
+        /// C12), for the devices are limited from those there, and no solve made
+        /// them; and wherever some node stands so high that Newton's test lets a junction
+        /// pass on its way (T23). The first passed ngspice's test and may go on to `itl1`: a shorter step
         /// would start from the same voltages.
-        fn refuseUnbalanced(self: *Self, context: Context(T), iteration: u16) void {
-            for (self.state.verdicts, self.state.iterations, self.given, self.clock.column(.accepted), 0..) |verdict, taken, given, accepted, lane| {
-                if (!given or accepted > 0 or verdict != .converged or taken != iteration) continue;
+        noinline fn refuseUnbalanced(self: *Self, context: Context(T), lane: usize) void {
+            if (self.given[lane] and self.clock.column(.accepted)[lane] == 0) {
                 self.state.limits[lane] = @max(context.accuracy.itl1, context.accuracy.itl4);
-                nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.padded(), .residual = self.planes.residual }, &self.state, self.dx, lane);
-            }
+            } else if (!nonlinear.balance.isLoose(context, self.x, lane, self.lane_count)) return;
+            nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.padded(), .residual = self.planes.residual }, &self.state, self.dx, lane);
         }
 
         /// The new point's charges and rates, the devices' own and theirs, and each lane's bound,
@@ -636,7 +655,8 @@ fn Batch(comptime T: type) type {
         /// every such lane: the residual within SPICE's tolerances cuts the
         /// step at the crossing, which becomes the step's new point;
         /// otherwise the step is rejected and its retry aimed at the
-        /// crossing (decision 6.12, `events.locate.decide`).
+        /// crossing (decision 6.12, `events.locate.decide`), or at half the way
+        /// to it where the step had been sent there and ends past it (T26).
         fn locate(self: *Self, context: Context(T)) void {
             // A batch that watches nothing has no stage here.
             if (self.watch.sides.len == 0) return;
@@ -646,8 +666,8 @@ fn Batch(comptime T: type) type {
             for (self.outcomes, self.theta, 0..) |outcome, *theta, lane| {
                 theta.* = 0;
                 self.flags[2][lane] = false;
-                if (self.crossings[lane].len == 0 or !outcome.converged or self.clock.column(.target)[lane] == self.clock.column(.aimed)[lane]) continue;
-                theta.* = self.watch.earliest(self.interpolant(), lane, self.lanes[lane].grid.merge / self.clock.column(.step)[lane]) orelse continue;
+                if (self.crossings[lane].len == 0 or !outcome.converged) continue;
+                theta.* = self.watch.earliest(self.interpolant(), lane, self.lanes[lane].grid.merge / self.clock.column(.step)[lane], self.clock.column(.target)[lane] == self.clock.column(.aimed)[lane]) orelse continue;
                 self.flags[2][lane] = true;
                 found += 1;
             }
@@ -722,23 +742,6 @@ fn Batch(comptime T: type) type {
             for (self.results) |result| moved += result.planesMoved();
             probe.end(committed, site.io, site.ledger, site.worker, site.query, .commit_snapshot, moved * context.system.unknown_count * @sizeOf(f64));
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
-        }
-
-        /// The node that moved most from one to the next of the three points lane `lane`'s past still has; not one that a source ties to ground, which moves and has its value.
-        fn mover(self: *const Self, circuit: *const Circuit, lane: usize) ?core.UnknownId {
-            const at, const sources = .{ self.unknowns.at, circuit.voltage_sources };
-            var most: f64 = 0;
-            var found: ?core.UnknownId = null;
-            for (0..circuit.nodeCount()) |node| {
-                const own = laneIndex(node, lane, self.lane_count);
-                const step = @max(@abs(at[1][own] - at[2][own]), @abs(at[2][own] - at[3][own]));
-                if (step <= most) continue;
-                const is_given = for (sources.plus, sources.minus) |plus, minus| {
-                    if ((if (minus == core.circuit.ground) plus else if (plus == core.circuit.ground) minus else continue) == core.circuit.NodeId.from(node)) break true;
-                } else false;
-                if (!is_given) most, found = .{ step, .from(node) };
-            }
-            return found;
         }
 
         /// Appends each lane flagged accepted in `results` (every lane when

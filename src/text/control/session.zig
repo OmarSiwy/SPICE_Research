@@ -71,6 +71,8 @@ pub const Asker = struct {
     asks: std.ArrayList(Ask) = .empty,
     /// The row of the card at hand.
     control: u32 = 0,
+    /// Whether every transient starts from given volts (`passes.Pass.starts_given`).
+    starts_given: bool = false,
     /// Of a point of a search the frequencies of each card (`passes.Trial.rows`).
     rows: []const []const u32 = &.{},
     nodesets: std.ArrayList(Nodeset) = .empty,
@@ -260,7 +262,7 @@ pub const Asker = struct {
         const end = try evaluator.value(cursor);
         var rest: [2]f64 = .{ 0, 0 };
         var count: usize = 0;
-        var given = false;
+        var given = asker.starts_given;
         while (cursor.item()) |item| {
             if (std.ascii.isAlphabetic(cursor.peek())) {
                 const word = cursor.name();
@@ -290,7 +292,7 @@ pub const Asker = struct {
             for (asker.built.flows) |flow| values[flow.unknown.index()] = flow.value;
             const charges = asker.built.charges;
             if (charges.len > 0 and !try starts.settle(asker.arena, &asker.built.circuit, charges, values)) return asker.refuse(.unsettled, control.card, "no volts were found that give the nodes the charge of the capacitors' 'ic', as with hundreds in series of very unlike sizes: give the nodes with .ic", .{});
-            row.start = .{ .initial = values };
+            row.start, row.charged = .{ .{ .initial = values }, charges.len > 0 };
         } else if (asker.initial.items.len != 0) {
             const held = try starts.last(asker.arena, asker.initial.items);
             row.start = .{ .operating_point = @intCast(asker.op.items.len) };
@@ -495,7 +497,7 @@ pub const Nodeset = starts.Nodeset;
 /// query its card, and what the `.ic` cards hold. Its tables live in the evaluator's arena; it borrows
 /// the circuit and `machine`. `shown_from` is `Deck.shown_from`.
 pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine, pass: Pass, shown_from: u32) Error!struct { run.Session, []const Ask, []const Nodeset } {
-    var asker: Asker = .{ .evaluator = evaluator, .asked = asked, .built = built, .arena = evaluator.arena, .whole = pass.control == outlines.none, .rows = if (pass.trial) |trial| trial.rows else &.{} };
+    var asker: Asker = .{ .evaluator = evaluator, .asked = asked, .built = built, .arena = evaluator.arena, .whole = pass.control == outlines.none, .starts_given = pass.starts_given, .rows = if (pass.trial) |trial| trial.rows else &.{} };
     const controls = evaluator.outline.controls.items;
     for (built.stands) |one| {
         try (if (one.is_held) &asker.initial else &asker.nodesets).append(asker.arena, one.given);

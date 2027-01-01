@@ -8,6 +8,7 @@
 //! Contents:
 //! - `pub const Told = struct`: a loop whose current an operating point has by its flux.
 //! - `pub fn of(gpa: Allocator, circuit: *const Circuit, steered: bool) Allocator.Error![]Kept`
+//! - `pub fn leftBy(loops: []const Kept, context: anytype, volts: []const f64, lane: usize, lanes: usize) ?Missing`
 //! - `pub fn told(records: []const Record) ?Told`
 
 const std = @import("std");
@@ -17,6 +18,8 @@ const core = @import("core");
 const device = @import("device");
 const rootOf = @import("adrift.zig").rootOf;
 const Kept = @import("charged.zig").Kept;
+const laneIndex = core.lanes.laneIndex;
+const Missing = @import("nonlinear").balance.Missing;
 const Record = @import("nonlinear").continuation.Record;
 const Circuit = core.circuit.Circuit;
 
@@ -100,6 +103,23 @@ pub fn of(gpa: Allocator, circuit: *const Circuit, steered: bool) Allocator.Erro
         }
     };
     return found.toOwnedSlice(gpa);
+}
+
+/// The loop of `loops`, closed by sources that nothing steers, in which those leave volts at their values `volts` in `lane` of `lanes`, by its closing coil, and
+/// how many volts: no current takes them up. Null where they cancel in each.
+pub fn leftBy(loops: []const Kept, context: anytype, volts: []const f64, lane: usize, lanes: usize) ?Missing {
+    const sources: usize = context.circuit.nodeCount();
+    var sum: f64 = 0;
+    var size: f64 = 0;
+    return for (loops, 1..) |one, next| {
+        if (one.row >= sources and one.row - sources < volts.len / lanes) {
+            sum += one.of(volts[laneIndex(one.row - sources, lane, lanes)]);
+            size += @abs(volts[laneIndex(one.row - sources, lane, lanes)]);
+        }
+        if (next < loops.len and loops[next].into == one.into) continue;
+        if (@abs(sum) > context.accuracy.vntol + 1e-12 * size) break .{ .unknown = one.into, .amount = @floatCast(sum) };
+        sum, size = .{ 0, 0 };
+    } else null;
 }
 
 /// The loop that the user of `records` is told of, one with a current before one without; null where no point needed any.

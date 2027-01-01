@@ -65,15 +65,15 @@ pub fn pass(window: anytype, context: anytype, lane: anytype, round: u32) void {
     lane.swept.raise(site.io, round);
 }
 
-/// Whether the first step from given voltages balances its currents at the
-/// lane's iterate (DECISIONS C12): the devices are limited from those
-/// voltages there, and no solve made them.
+/// Whether the currents balance at the lane's iterate, `lane.history` being what its past gives of the rows' rates. Asked of the
+/// first step from given voltages (DECISIONS C12), for the devices are limited from those there and no solve made them, and of every
+/// step beside volts at which Newton's test lets a junction pass on its way (T23), as `tran.zig` does.
 pub fn balanced(window: anytype, context: anytype, lane: anytype, turn: *const Turn) bool {
     const n: usize = context.system.unknown_count;
     const residual = window.room[0..n];
     sweep.rightSide(context.pool, context.width, lane.planes.residual, turn.weights.current, lane.planes.charge, lane.history, residual);
     for (residual) |*sum| sum.* = -sum.*;
-    return nonlinear.balance.missing(window.room[n..], context, .{ .lanes = 1, .x = turn.point.x, .planes = &lane.planes, .cells = lane.stage.cells, .residual = residual }, 0) == null;
+    return nonlinear.balance.stands(window.room[n..], context, .{ .lanes = 1, .x = turn.point.x, .planes = &lane.planes, .cells = lane.stage.padded(), .residual = residual }, 0);
 }
 
 // ---- private ----
@@ -121,9 +121,10 @@ fn update(window: anytype, context: anytype, lane: anytype, turn: *Turn) sweep.M
 fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: sweep.Moved) bool {
     const site = context.site;
     const passed = moved.within and !lane.limited[0] and lane.iterates >= 2;
-    const converged = passed and (window.room.len == 0 or turn.attempt.accepted > 0 or balanced(window, context, lane, turn));
-    // One that passed and does not balance goes on: a shorter step would start from the same voltages.
-    const limit = if (passed) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4;
+    const begins = window.given and turn.attempt.accepted == 0;
+    const converged = passed and (!(begins or nonlinear.balance.isLoose(context, turn.point.x, 0, 1)) or balanced(window, context, lane, turn));
+    // A first step that passed and does not balance goes on: a shorter one would start from the same voltages.
+    const limit = clock.iterations(turn.attempt.patient or (passed and begins), context.accuracy);
     if (!converged and !lane.singular and lane.led < limit) return false;
     // It began on guesses, and Newton wandered from there: once from the published points, as a step solved alone, before its length is at fault.
     turn.over = !converged and lane.iterates > lane.led;

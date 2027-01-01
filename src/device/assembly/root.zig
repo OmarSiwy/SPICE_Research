@@ -37,7 +37,7 @@
 //! - `pub const inner`: its inner nodes, taken out of the matrix inside it.
 //! - `pub const seed_inner`: those a start leaves at zero, at the volts of their terminals (`seed_inner.zig`).
 //! - `pub const loosen`: a start with a trace beside every free node, so that a point that does not hold is left (`loosen.zig`).
-//! - `pub const carryCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
+//! - `pub const carryCharges`, `pub const startCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn zeroLimits(stage: *Stage, lane: usize) void`
 //! - `pub fn seedJunctions(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
@@ -93,6 +93,8 @@ pub const longestStep = @import("lines.zig").longestStep;
 pub const StepCharges = step_charges.StepCharges;
 /// The staged charges of limiting batches back at the iterate, and every batch's at a step from it.
 pub const carryCharges = moved_charges.carryCharges;
+/// Those of a start at volts that capacitors alone were given, without what no current could have left in a junction.
+pub const startCharges = moved_charges.startCharges;
 pub const moveCharges = moved_charges.moveCharges;
 /// The transistors' own blocks of the Newton matrix: which batches have them.
 pub const Blocked = blocks.Blocked;

@@ -18,13 +18,13 @@
 //! - `pub const Totals = struct`: what the rounds did.
 //!
 //! `Loop` shows `solve.zig` and `judge.zig` its fields; the first `launch`, `wait` and `record`, which writes down the points that came; the other `branches`, `know` and `balances`: what a step's
-//! sources carry, are kept as, and whether the first step's currents balance.
+//! sources carry, are kept as, and whether a step's currents balance.
 
 const std = @import("std");
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
-const integrate = @import("integrate");
+const assembly = @import("assembly");
 const matrix = @import("matrix");
 const grid = @import("../grid.zig");
 const passing = @import("../pass.zig");
@@ -132,6 +132,8 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         fed: []f64,
         source_x: []f64,
         out: []f64,
+        /// By row of the matrix, what the past gives of a step's rates (`balances`).
+        behind: []f64,
         /// The applications and the start of a round, as recorded for the inverses in use and the steps there are.
         records: [basis_max]Queue.Record,
         opening: Queue.Record,
@@ -207,6 +209,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.fed = try loop.queue.staging(f64, loop.made.source_of_part.len * lanes);
             loop.source_x = try loop.queue.staging(f64, sources * lanes);
             loop.out = try loop.queue.staging(f64, view.unknowns * lanes);
+            loop.behind = try loop.queue.staging(f64, view.matrix_rows);
         }
 
         fn deinit(loop: *Self) void {
@@ -258,6 +261,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.round.worst = @splat(0);
             loop.round.bound = @splat(@splat(std.math.inf(f64)));
             loop.round.limited = @splat(0);
+            loop.round.loose = @splat(0);
             loop.round.size = @splat(1);
         }
 
@@ -420,7 +424,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             try loop.launch(kernels.Sites, groupsOf(view.sites, lanes_max), .{ .view = view.* });
             try queue.download(f64, &loop.round.worst, &far.worst);
             for (&loop.round.bound, &far.bound) |*bound, *there| try queue.download(f64, bound, there);
-            try queue.download(u32, &loop.round.limited, &far.limited);
+            inline for (.{ "limited", "loose" }) |field| try queue.download(u32, &@field(loop.round, field), &@field(far, field));
             try queue.download(f64, loop.fed, view.fed);
             try loop.wait();
             @memset(loop.round.worst[loop.round.live..loop.count], std.math.inf(f64));
@@ -454,26 +458,30 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             for (0..loop.split().sources.len) |s| loop.known[s * lanes + at] = .{ loop.source_x[s * lanes + k], loop.branch[s * slots_max + slot] };
         }
 
-        /// Whether the first step from given voltages balances its currents at its iterate, which comes up for it: the
-        /// window's own test, on its lane (`pass.zig`, DECISIONS C12).
+        /// Whether step `k`, every step before which is published, balances its currents at its iterate, which comes up for it with
+        /// what the past gives: the window's own test, on its lane (`pass.zig`, DECISIONS C12 and T23), the devices at that very point.
         pub fn balances(loop: *Self, step: *judging.Step, k: usize) Error!bool {
             const window = loop.window;
             const lane = &window.lanes[0];
-            loop.round.published[0] = step.slot;
-            loop.know(step.slot, k, 0);
-            loop.published = 1;
+            // It comes up behind those the round has published, as it will again where it is one of them.
+            const at = loop.published;
+            loop.round.published[at] = step.slot;
+            loop.know(step.slot, k, at);
+            loop.published = at + 1;
             try loop.fetch();
-            loop.published = 0;
+            loop.published = at;
+            try loop.launch(kernels.Behind, groupsOf(loop.view.matrix_rows, 1), .{ .view = loop.view, .index = @intCast(k) });
+            try loop.queue.download(f64, loop.behind, loop.view.static);
             try loop.wait();
             const turn = &step.turn;
             turn.live = true;
             turn.front = true;
             turn.point = lane.points[0];
-            turn.past = @splat(&window.origin_point);
-            loop.write(turn.point.x[0..loop.made.row_of.len], 0);
+            loop.write(turn.point.x[0..loop.made.row_of.len], at);
             lane.sourcesAt(window.context, turn.attempt.target);
-            const origin = &window.origin_point;
-            integrate.companion.history(window.context.pool, window.context.width, turn.onPast(), .{ origin.carried, origin.carried, origin.rate }, lane.history);
+            for (lane.history, loop.made.row_of) |*sum, row| sum.* = if (row < loop.view.unknowns) loop.behind[row] else 0;
+            for (loop.behind[loop.view.unknowns..], loop.made.source_of_part) |sum, source| lane.history[loop.split().sources[source].node] += sum;
+            assembly.seedLimits(window.context.circuit, window.context.layout, &lane.stage, turn.point.x, window.context.pool);
             lane.assemble(window.context, &window.charges, turn);
             return passing.balanced(window, window.context, lane, turn);
         }

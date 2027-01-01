@@ -102,11 +102,13 @@ To start from volts of your own you have three ways:
 
 - **`.ic` and a plain `.tran`.** The nodes you name are held at those volts while everything else settles around them, and are let go when the transient starts. The way to write a memory cell, and to push an oscillator off its balance. Nodes that only capacitors hold stand beside them as in an `.op`, where they divide the volts from no charge. A node that a source holds stays the source's: naming it with the same volts does nothing, with others it is refused.
 - **`.nodeset` and a plain `.tran`.** Only a hint of where to look for the operating point. A latch starts on the side you name, at rest.
-- **`.ic` and `uic`.** No operating point at all: what you do not name starts at 0 V. For a circuit that has none. Here `c1 a b 1n ic=2` starts with the charge of 2 V and `l1 a b 1m ic=1m` with 1 mA in it, and so in a subcircuit or with `ic={v0}`.
+- **`.ic` and `uic`.** No operating point at all: what you do not name starts at 0 V. For a circuit that has none. One that never rests begins so by itself, and is told ([refusals](9-refusals.md)). Here `c1 a b 1n ic=2` starts with the charge of 2 V and `l1 a b 1m ic=1m` with 1 mA in it, and so in a subcircuit or with `ic={v0}`.
 
 Each capacitor starts with the charge of its own `ic`, 0 V where its card says nothing, and in the first instant those on one node share it, as in ngspice: 1 nF at `ic=2` beside 1 nF without starts at 1 V. If you want 2 V there, say `ic=2` on both, or put the node into the `.ic`, which speaks for all that say nothing. A gate or a junction on that node is charged to its volts here from the start; in ngspice it begins at 0 V and takes its share. So beside gates larger than itself a capacitor's `ic` means two different starts in the two programs; put the node into the `.ic`, and they start alike. Without `uic` an `ic=` does nothing, and the program says so.
 
 `.op`, `.dc` and `.ac` do not use an `.ic`.
+
+**An oscillator needs no push.** Its operating point is a balance that does not hold, and a run begins a ten-trillionth of a volt beside it, in transistors and formulas alike: it swings once that has grown, after some thirty of its time constants. An `.ic` on one node spares you the wait. A formula that stands at the edge of where it has a value, a root at 0 V or a comparison of two equal volts, is left where it is.
 
 ## .noise
 
@@ -335,7 +337,7 @@ Transient Noise Analysis: 1 point
 | `vntol`, `abstol` | 1e-6 V, 1e-12 A | the absolute errors allowed |
 | `gmin` | 1e-12 S | the least conductance of a junction |
 | `method=gear` | `trap` | damps the ringing that the trapezoidal rule leaves on hard edges |
-| `itl1`, `itl2`, `itl4` | 100, 50, 10 | iterations for an operating point, a sweep's point, a time step |
+| `itl1`, `itl2`, `itl4` | 100, 50, 10 | iterations for an operating point, a sweep's point, a time step; a run that would stop for them goes back to its longest step that failed and gives each `itl1` |
 | `trtol`, `chgtol` | 7, 1e-14 | how the time step is chosen |
 | `temp` | 27 | the circuit's temperature; `.temp 85` is the same, and `.temp -40 27 85` runs the deck at each |
 | `tnom` | 27 | the temperature the models were measured at, for every card that does not say its own `tnom`. Four go by themselves: HiSIM2, 27 as in ngspice; PSP103 and JUNCAP, `tr` and `trj`, 21; MEXTRAM, `tref`, 25; and so does a model called by its author's name, `hicuml2va` or `bsimcmg_va` |

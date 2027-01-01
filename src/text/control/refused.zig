@@ -7,9 +7,11 @@
 //! - `pub fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void`
 //! - `pub fn sayDelay(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void`
 //! - `pub fn saySteps(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void`
+//! - `pub fn shortedOf(job: *const Job, report: *const run.Report) ?starts.Coil`
 //! - `pub fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!bool`
 //! - `pub fn sayRound(deck: *const Deck, notes: *Notes, job: *const Job, current: u32) Allocator.Error!void`
 //! - `pub fn stopOf(arena: Allocator, job: *const Job, at: u32) Allocator.Error!?[]const u8`
+//! - `pub fn missedAt(arena: Allocator, job: *const Job, climb: anytype) Allocator.Error![]const u8`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -88,14 +90,21 @@ pub fn stopOf(arena: Allocator, job: *const Job, at: u32) Allocator.Error!?[]con
     return try arena.print("the model of {s}, {t}, calls '$fatal' or has no value", .{ who.items, device.modelOfKernel(device.kindOf(batch)) });
 }
 
+/// The coil that is left with volts across it at rest, where that is why an analysis of `job` has no operating point: it closes a loop of coils and sources. Another
+/// coil's row may be the one that misses most where a climb gave up, and says nothing of why.
+pub fn shortedOf(job: *const Job, report: *const run.Report) ?starts.Coil {
+    const loop = report.loop orelse return null;
+    return for (report.statuses, report.waited, report.continuation) |status, waited, climb| {
+        if (status == .complete) continue;
+        const missing = (if (waited) |needed| needed.unbalanced else climb.unbalanced) orelse continue;
+        if (missing.unknown == loop.coil.index()) break starts.coilOf(job.built, missing.unknown);
+    } else null;
+}
+
 /// Names the coil that is left with volts across it at rest, where that is why an analysis of `job` has no operating point, or that closes a loop, where a period was
 /// not found beside it: one a user can mend. Whether it is.
 pub fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!bool {
-    const coil = for (report.statuses, report.waited, report.continuation) |status, waited, climb| {
-        if (status == .complete) continue;
-        const missing = (if (waited) |needed| needed.unbalanced else climb.unbalanced) orelse continue;
-        break starts.coilOf(job.built, missing.unknown) orelse continue;
-    } else {
+    const coil = shortedOf(job, report) orelse {
         const loop = report.loop orelse return false;
         const coil = starts.coilOf(job.built, loop.coil.index()) orelse return false;
         for (report.statuses, job.asks) |status, asked| if (status == .failed) switch (deck.outline.controls.items[asked.control].kind) {
@@ -118,4 +127,14 @@ pub fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const
 pub fn sayRound(deck: *const Deck, notes: *Notes, job: *const Job, current: u32) Allocator.Error!void {
     const coil = starts.coilOf(job.built, current) orelse return;
     try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "{s} closes a loop of coils and sources alone, and at rest nothing says what current goes round it: here the one that leaves the loop without a flux, as when every source rises from zero. Its resistance in series decides it", .{coil.name});
+}
+
+/// Where a climb that found no operating point gave up (its `stopped` and `unbalanced`), for the end of a sentence; empty where every row balances there.
+pub fn missedAt(arena: Allocator, job: *const Job, climb: anytype) Allocator.Error![]const u8 {
+    if (try stopOf(arena, job, climb.stopped)) |stop| return arena.print(": {s} at a point on the way", .{stop});
+    const missing = climb.unbalanced orelse return "";
+    if (missing.unknown >= job.built.circuit.nodeCount()) return ": the last point tried does not balance inside a device or at a source";
+    const name = job.built.circuit.nodeName(.from(missing.unknown));
+    if (!std.math.isFinite(missing.amount)) return std.fmt.allocPrint(arena, ": the last point tried has no number at {s}", .{name});
+    return std.fmt.allocPrint(arena, ": at the last point tried {e:.2} A at {s} have nowhere to go", .{ @abs(missing.amount), name });
 }

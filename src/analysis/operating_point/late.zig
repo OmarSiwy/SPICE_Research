@@ -536,11 +536,18 @@ fn climbHolding(gpa: Allocator, context: anytype, alone: anytype, nodes: []const
 }
 
 /// Climbs from the beginning with `lane`, which failed, and the loops of the circuit, also those that a steered source closes where `steered` (`loops.of`): each
-/// closing coil has 1 ohm in series there (`Batch.loops`). False, and nothing done, where those are no more than the batch had.
+/// closing coil has 1 ohm in series there (`Batch.loops`). A loop in which plain sources leave volts ends the lane without a climb. False, and nothing done, where
+/// those are no more than the batch had.
 fn climbRound(gpa: Allocator, context: anytype, batch: anytype, lane: usize, steered: bool) Allocator.Error!bool {
     const found = try loops.of(gpa, context.circuit, steered);
     defer gpa.free(found);
     if (found.len <= batch.loops.len) return false;
+    if (!steered) if (loops.leftBy(found, context, batch.volts, lane, batch.lane_count)) |left| {
+        batch.ladder.refuseSettled(lane);
+        batch.ladder.records[lane].unbalanced = left;
+        batch.ladder.records[lane].loop = left.unknown;
+        return true;
+    };
     for (0..batch.x.len / batch.lane_count) |unknown| batch.x[laneIndex(unknown, lane, batch.lane_count)] = 0;
     try heeded.solveAlone(gpa, context, batch, lane, found);
     // A sweep's next point has them from its first iteration.
@@ -570,6 +577,7 @@ fn goRound(comptime T: type, gpa: Allocator, context: anytype, batch: anytype, l
         for (batch.loops) |one| if (one.row == one.into and @abs(alone.x[one.row]) > most) {
             most = @abs(alone.x[one.row]);
             batch.ladder.records[lane].unbalanced = .{ .unknown = one.row, .amount = @floatCast(alone.x[one.row]) };
+            batch.ladder.records[lane].loop = one.row;
         };
         return;
     }

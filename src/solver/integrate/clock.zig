@@ -11,7 +11,8 @@
 //! and moves every running lane of a batch by the same two functions. An
 //! event located inside a step its grid accepts either cuts the step there
 //! or rejects it and aims the next attempt at the event
-//! (`events.locate.Decision`).
+//! (`events.locate.Decision`); one that was sent there and ends past it
+//! goes half of the way (docs/DECISIONS.md T26).
 //! Lanes are independent: a lane's grid depends on its own values only.
 //! Cites: ngspice `dctran.c` (the order, the first step, landing on a
 //! breakpoint, the cut after a Newton failure) through the `spice-engine`
@@ -41,6 +42,7 @@
 //!     - `pub fn settle(clock: *Clock, outcomes: []const Outcome, results: []Result) void`
 //! - `pub inline fn propose(lane: Lane, all: []const f64, state: State) struct { State, StepWeights }`
 //! - `pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result }`
+//! - `pub inline fn iterations(patient: bool, accuracy: core.Accuracy) u16`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -83,7 +85,7 @@ pub const Lane = struct {
     method: coefficients.Method,
     /// A breakpoint of the run and of no source (`events.breakpoints.Run`); past the end for none.
     corner: f64 = std.math.inf(f64),
-    /// Whether it starts from voltages no solve made: its first step is then short (`first_given`), and where that fails it begins once more (`State.anew`).
+    /// Whether it starts from voltages no solve made: its first step is then short (`first_given`), and where that fails it begins once more (`State.patient`).
     /// A window of steps does not say so: begun anew there, a trigger ended at false volts.
     given: bool = false,
 };
@@ -183,11 +185,17 @@ pub const State = struct {
     /// A time the next attempt must end on (an event located inside a
     /// rejected step), or NaN.
     aimed: f64 = std.math.nan(f64),
+    /// Where in itself the last step that was sent to an event and ended past it met it, as a share; 0 once a step stands.
+    missed: f64 = 0,
     /// The time of an event the last verdict completed: a step cut at it,
     /// or an aimed step that landed on it; NaN otherwise.
     event_time: f64 = std.math.nan(f64),
-    /// Whether the run began once more, its first steps having failed: its first solve then forgets where the devices were given to stand.
-    anew: bool = false,
+    /// The longest step that Newton left unsolved, until one as long stands; 0 for none. In an attempt no longer than it Newton has the stored charges of
+    /// limited devices at its iterate (`assembly.carryCharges`).
+    unsolved: f64 = 0,
+    /// Whether the run would have ended, and went back to that step, or began once more, its first steps from given voltages having failed: until a step stands, Newton may
+    /// take as many iterations as at an operating point (`iterations`), and such a first step forgets where the devices were given to stand.
+    patient: bool = false,
     /// The step the next attempt starts from, before any clip; the attempt keeps it until its verdict.
     proposed: f64,
     /// The last accepted step, and the one before it (ngspice's `CKTdeltaOld`).
@@ -312,6 +320,10 @@ const first_given = 1e-11;
 /// A first step of fewer of the grid's shortest steps leaves the next one, which the error test may want shorter, no room.
 const room = 100.0;
 
+/// Two steps from one point, one under half as long as the other, that meet an event at shares of themselves this near jump over it at their start. What falls
+/// through a resistance differs by more, until the longer step is a thousand of its time constants.
+const jumps_within = 1e-3;
+
 /// The attempt `state` takes from its proposed step, and its weights. The
 /// step is at most the lane's longest, clipped onto the next of
 /// `all` breakpoints (the lane's, its end last) or onto the time it is aimed at. The weights are backward
@@ -357,6 +369,12 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     return .{ next, result };
 }
 
+/// The most Newton iterations an attempt may take: `itl4`, which ends a step too long for its error before that error is made; one that is `patient`
+/// (`State`) `itl1`, as ngspice gives every step 100 (docs/DECISIONS.md T22).
+pub inline fn iterations(patient: bool, accuracy: core.Accuracy) u16 {
+    return if (patient) @max(accuracy.itl1, accuracy.itl4) else accuracy.itl4;
+}
+
 // ---- private ----
 
 /// `verdict` where the state stands.
@@ -397,29 +415,43 @@ inline fn decide(lane: *const Lane, breakpoints: []const f64, next: *State, outc
             next.lands = true;
             unclipped = step;
             next.event_time = next.target;
+            next.aimed = std.math.nan(f64);
         },
         .reject_and_clip => |theta| {
-            judged = .{ .accept = false, .next = theta * step, .order = judged.order };
-            next.aimed = state.time + theta * step;
+            // One that was sent here and is past the event was aimed by a dense output too long to go by: half of the way, and the event is
+            // looked for anew from there. Not where the longer one met it at the same share: a node that jumps is past its level after any step.
+            const sent = state.target == state.aimed;
+            const shorter = if (sent) theta * step / 2 else theta * step;
+            if (!sent or (@abs(theta - state.missed) > jumps_within and shorter > lane.grid.step_min)) {
+                judged = .{ .accept = false, .next = shorter, .order = judged.order };
+                next.aimed = if (sent) std.math.nan(f64) else state.time + shorter;
+                next.missed = if (sent) theta else state.missed;
+            }
         },
     };
     next.order = judged.order;
     if (!judged.accept) {
         next.rejected += 1;
+        if (!outcome.converged) next.unsolved = @max(state.unsolved, step);
         // An event may have sent back a step that stood.
         const refused = gridAt(lane.*, breakpoints[state.passed..], state.time, !outcome.converged);
-        if (first and lane.given and !state.anew and judged.next < room * refused.step_min) {
-            const rejected = next.rejected;
+        if (first and lane.given and !state.patient and judged.next < room * refused.step_min) {
+            const rejected, const unsolved = .{ next.rejected, next.unsolved };
             next.* = .init(lane.*, breakpoints[0]);
-            next.anew = true;
-            next.rejected = rejected;
+            next.rejected, next.unsolved, next.patient = .{ rejected, unsolved, true };
         } else if (policy.floor(judged.next, step, refused)) |shorter| {
             next.proposed = shorter;
+        } else if (!outcome.converged and !state.patient) {
+            next.patient = true;
+            next.proposed = next.unsolved;
         } else next.status = .failed;
         return .rejected;
     }
     next.time = next.target;
+    if (next.step >= state.unsolved) next.unsolved = 0;
+    next.patient = false;
     next.accepted += 1;
+    next.missed = 0;
     next.taken_before = state.taken;
     next.taken = next.step;
     next.proposed = @min(judged.next, lane.grid.step_max);
@@ -464,6 +496,50 @@ fn gridAt(lane: Lane, breakpoints: []const f64, time: f64, failed: bool) policy.
 // ---- tests ----
 
 const testing = std.testing;
+
+test "a step is no longer than one that Newton left until one as long stands" {
+    // Oracle: by hand. ngspice's first step of a run to 10 s is 1 ms, a cut is an eighth and a step that stands is doubled: left at 1 ms, the next are 1/8, 1/4 and 1/2 of it, and the fourth, as long again, ends it.
+    const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .trapezoid };
+    var state: State = .init(lane, 10);
+    state.accepted = 1;
+    for ([_]bool{ false, true, true, true, true, true }, [_]f64{ 1e-3, 1.25e-4, 2.5e-4, 5e-4, 1e-3, 2e-3 }, [_]f64{ 0, 1e-3, 1e-3, 1e-3, 1e-3, 0 }) |solved, wanted, before| {
+        state, _ = propose(lane, &.{10}, state);
+        try testing.expectApproxEqRel(wanted, state.step, 1e-12);
+        try testing.expectEqual(before, state.unsolved);
+        state, _ = verdict(lane, &.{10}, state, .{ .converged = solved, .bound = 1, .promoted = 1 });
+    }
+}
+
+test "a run that Newton would end goes back to the longest step it left and takes more iterations from there, once" {
+    // Oracle: by hand. ngspice's first step of a run to 10 s is 1 ms and its cut an eighth, so from there to 2e-11 s there are ten lengths, 1e-3 / 8^k and the shortest itself. Nothing is solved:
+    // each is tried with ten iterations, and once more with a hundred, and the run has ended. Where the second try of a length is solved the next step has ten again.
+    const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .trapezoid };
+    const unsolved: Outcome = .{ .converged = false, .bound = 0, .promoted = 0 };
+    for ([_]bool{ false, true }) |helps| {
+        var state: State = .init(lane, 10);
+        var tried: [2]u32 = .{ 0, 0 };
+        while (state.status == .running and state.accepted == 0) {
+            state, _ = propose(lane, &.{10}, state);
+            const patient = state.patient;
+            tried[@intFromBool(patient)] += 1;
+            if (patient and tried[1] == 1) try testing.expectEqual(1e-3, state.step);
+            // No longer than one that was left.
+            try testing.expectEqual(tried[0] + tried[1] > 1, state.step <= state.unsolved);
+            state, _ = verdict(lane, &.{10}, state, if (helps and tried[1] == 3) .{ .converged = true, .bound = 1, .promoted = 1 } else unsolved);
+        }
+        try testing.expectEqual([2]u32{ 10, if (helps) 3 else 10 }, tried);
+        try testing.expectEqual(if (helps) Status.running else Status.failed, state.status);
+        if (!helps) continue;
+        // One as long that stands ends it.
+        try testing.expect(!state.patient);
+        while (state.taken < 1e-3) {
+            try testing.expectEqual(1e-3, state.unsolved);
+            state, _ = propose(lane, &.{10}, state);
+            state, _ = verdict(lane, &.{10}, state, .{ .converged = true, .bound = 1, .promoted = 1 });
+        }
+        try testing.expectEqual(0, state.unsolved);
+    }
+}
 
 test "a lane lands on each breakpoint exactly, restarts at order 1 a tenth short, and ends on its end" {
     // Oracle: dctran.c's rules worked by hand. One lane to 10 s with a breakpoint at
@@ -524,9 +600,43 @@ test "a step sent back to an event lands on it: order 1 and a tenth of the step 
     try testing.expect(clock.column(.proposed)[0] <= 0.1);
 }
 
+test "a step sent to an event and past it goes half of the way, but not to where a node jumps nor under the shortest step" {
+    // Oracle: by hand (docs/DECISIONS.md T26). A step of 1 s finds an event at 0.8 of it. The retry of 0.8 s is past it too, at half of its way: the next takes
+    // 0.2 s and is sent nowhere. That one finds it at 0.5 and is sent 0.1 s, past it at a share of a fifth, so that 0.01 s is tried; and where the share is a half
+    // again but for a thousandth of it, the node jumps, and the step stands as one that landed. So does one of 1.5 shortest steps, for there is no half of it.
+    const lane: Lane = .{ .end = 100, .print_step = 1, .grid = .of(1), .kind = .ngspice, .method = .trapezoid };
+    const at = struct {
+        fn at(share: f64) Outcome {
+            return .{ .converged = true, .bound = 1e9, .promoted = 1e9, .event = .{ .reject_and_clip = share } };
+        }
+    }.at;
+    for ([_]bool{ false, true }) |jumps| {
+        var state: State = .init(lane, 100);
+        state.accepted = 1;
+        state.proposed = 1;
+        const shares = [_]f64{ 0.8, 0.5, 0.5, if (jumps) 0.5005 else 0.2 };
+        for (shares, [_]f64{ 1, 0.8, 0.2, 0.1 }, 0..) |share, wanted, k| {
+            state, _ = propose(lane, &.{100}, state);
+            try testing.expectApproxEqRel(wanted, state.step, 1e-12);
+            state, const result = verdict(lane, &.{100}, state, at(share));
+            try testing.expectEqual(if (jumps and k == 3) Result.accepted else Result.rejected, result);
+        }
+        try testing.expectEqual(@intFromBool(jumps), state.events);
+        if (jumps) try testing.expectEqual(0, state.missed) else try testing.expectApproxEqRel(0.01, state.proposed, 1e-12);
+    }
+    var state: State = .init(lane, 100);
+    state.accepted = 1;
+    state.proposed = 3e-11;
+    for ([_]Result{ .rejected, .accepted }) |wanted| {
+        state, _ = propose(lane, &.{100}, state);
+        state, const result = verdict(lane, &.{100}, state, at(0.5));
+        try testing.expectEqual(wanted, result);
+    }
+}
+
 test "a lane that keeps failing Newton fails under the shortest step; its neighbour is untouched" {
     // Oracle: each failure divides the step by 8 (dctran.c); from 1e-3 s the step falls
-    // under delmin = 1e-11 * 2 after 9 failures, is tried once at delmin, then fails.
+    // under delmin = 1e-11 * 2 after 9 failures and is tried once at delmin; all ten once more (T22), then it fails. Its neighbour is at its end by then.
     const gpa = testing.allocator;
     const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .gear2 };
     var clock: Clock = try .init(gpa, &.{ lane, lane }, &.{ 10, 10 }, &.{ 0, 1, 2 });
@@ -543,7 +653,8 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
     }
     try testing.expectEqual(Status.failed, clock.column(.status)[0]);
     try testing.expectEqual(@as(u32, 0), clock.column(.accepted)[0]);
-    try testing.expect(clock.column(.accepted)[1] >= attempts);
+    try testing.expectEqual(20, attempts);
+    try testing.expectEqual(Status.done, clock.column(.status)[1]);
 }
 
 test "a step at the shortest length stands where the error alone refuses it, and fails where Newton does" {
@@ -612,7 +723,7 @@ test "in a young run from given volts a step the error refuses is shortened befo
 test "between near corners a step is split below the shortest, by the error to a tenth of their distance and for Newton further" {
     // Oracle: by hand. Of a run of 50 s the shortest step is 1e-11 s. Behind a corner at 25 s with the next 5e-11 s on, the step is a
     // tenth of that, 5e-12, and Newton fails on it: an eighth each time, 6.25e-13, 7.8e-14, then a thousandth of the distance,
-    // 5e-14, and there the run ends. Where Newton succeeds and the error asks for a tenth of the next step, 1e-11, that comes to 5e-12
+    // 5e-14, and there the run ends, after the same lengths once more (T22). Where Newton succeeds and the error asks for a tenth of the next step, 1e-11, that comes to 5e-12
     // again, and there it stands. With the next corner 3e-10 s on, thirty of the shortest, it is 3e-11 and then 1e-11, the last.
     const lane: Lane = .{ .end = 50, .print_step = 1, .grid = .of(1), .kind = .ngspice, .method = .gear2 };
     for ([_]struct { f64, []const f64 }{ .{ 25 + 5e-11, &.{ 5e-12, 6.25e-13, 7.8125e-14, 5e-14 } }, .{ 25 + 3e-10, &.{ 3e-11, 1e-11 } } }) |case| {
@@ -627,13 +738,13 @@ test "between near corners a step is split below the shortest, by the error to a
         state, _ = propose(lane, &corners, state);
         state, _ = verdict(lane, &corners, state, .{ .converged = true, .bound = 1, .promoted = 1 });
         try testing.expectEqual(25, state.time);
-        for (tries) |wanted| {
+        for (0..2) |_| for (tries) |wanted| {
             try testing.expectEqual(Status.running, state.status);
             state, _ = propose(lane, &corners, state);
             // The time tells 3.6e-15 s apart there, and the distance of the corners is a rounding off.
             try testing.expectApproxEqRel(wanted, state.step, 1e-3);
             state, _ = verdict(lane, &corners, state, .{ .converged = false, .bound = 0, .promoted = 0 });
-        }
+        };
         try testing.expectEqual(Status.failed, state.status);
         if (tries.len == 2) continue;
         state = .init(lane, 25);
@@ -684,10 +795,10 @@ test "a step refused before a breakpoint is never tried as long again" {
             try testing.expect(state.step < before);
             before = state.step;
             state, const result = verdict(lane, &.{ 1e-10, 20 }, state, .{ .converged = converged, .bound = 0.7 * state.step, .promoted = 0 });
-            if (result == .accepted or state.status == .failed) break;
+            if (result == .accepted or state.patient) break;
         }
-        // At the shortest step, 4e-12 s, the one Newton solved stands (SC20) and the other ends the run.
-        try testing.expectEqual(if (converged) Status.running else Status.failed, state.status);
+        // At the shortest step, 4e-12 s, the one Newton solved stands (SC20) and the other goes back, which it does once (T22).
+        try testing.expectEqual(!converged, state.patient);
         try testing.expectEqual(lane.grid.step_min, before);
     }
 }

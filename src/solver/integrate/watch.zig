@@ -23,7 +23,7 @@
 //!     - `pub fn deinit(watch: *Watch, gpa: Allocator) void`
 //!     - `pub fn settle(watch: *Watch, lane: usize, x: []const f64, time: f64, longest: f64) bool`
 //!     - `pub fn restless(watch: Watch, lane: usize) ?u32`
-//!     - `pub fn earliest(watch: Watch, ends: dense_output.Ends, lane: usize, minimum: f64) ?f64`
+//!     - `pub fn earliest(watch: Watch, ends: dense_output.Ends, lane: usize, minimum: f64, sent: bool) ?f64`
 //! - `pub fn passes(static: []const f64, dynamic: []const f64, voltage: []const bool, accuracy: core.Accuracy, lane: usize) bool`
 
 const std = @import("std");
@@ -135,8 +135,9 @@ pub const Watch = struct {
     /// interpolant `ends`; null when none did. A crossing at or before
     /// `minimum` (the grid's resolution, as a share of the step) is the last
     /// step's located event read back an ulp short by the interpolant: its
-    /// side settles at this step's end, and a later crossing still counts.
-    pub fn earliest(watch: Watch, ends: dense_output.Ends, lane: usize, minimum: f64) ?f64 {
+    /// side settles at this step's end, and a later crossing still counts. A step
+    /// that was `sent` to a level is there where it crosses in its last hundredth (`arrives`).
+    pub fn earliest(watch: Watch, ends: dense_output.Ends, lane: usize, minimum: f64, sent: bool) ?f64 {
         const count = watch.lists.len;
         assert(ends.step.len == count);
         assert(minimum >= 0);
@@ -155,13 +156,17 @@ pub const Watch = struct {
             const slopes = [2]f64{ cubic[1] / (new - old), (cubic[1] + 2 * cubic[2] + 3 * cubic[3]) / (new - old) };
             const bends = @min(slopes[0], slopes[1]) < 0 or @max(slopes[0], slopes[1]) > 3;
             const at = if (crossing.band > 0 and bends) (level - old) / (new - old) else events.locate.earliest(cubic) orelse continue;
-            if (at <= minimum) continue;
+            if (at <= minimum or (sent and at > arrives)) continue;
             first = if (first) |earlier| @min(earlier, at) else at;
         }
         if (first) |at| assert(at > 0 and at <= 1);
         return first;
     }
 };
+
+/// The share of a step that was sent to a level from which on it counts as ended there. What is past the level is then at most a hundredth of what
+/// the node moved in the step, and so is what a period that is counted from there is off.
+const arrives = 0.99;
 
 /// The side of `threshold` that `value` lies on; on it counts as above.
 pub fn sideOf(value: f64, threshold: f64) Side {
@@ -208,11 +213,11 @@ test "a crossing is located only where a node ended its step across its level, a
     _ = watch.settle(0, &start, 0, 1);
     _ = watch.settle(1, &start, 0, 1);
     const ends: dense_output.Ends = .{ .x_old = &.{ 0, 0.1 }, .x_new = &.{ 1, 0.2 }, .rate_old = &.{ 1, 0.1 }, .rate_new = &.{ 1, 0.1 }, .step = &.{ 1, 1 } };
-    try testing.expectApproxEqAbs(@as(f64, 0.5), watch.earliest(ends, 0, 0).?, 1e-15);
-    try testing.expectEqual(@as(?f64, null), watch.earliest(ends, 1, 0));
+    try testing.expectApproxEqAbs(@as(f64, 0.5), watch.earliest(ends, 0, 0, false).?, 1e-15);
+    try testing.expectEqual(@as(?f64, null), watch.earliest(ends, 1, 0, false));
     // Once lane 0 settles above both levels, the same step locates nothing.
     _ = watch.settle(0, &.{ 1, 0.2 }, 0, 1);
-    try testing.expectEqual(@as(?f64, null), watch.earliest(ends, 0, 0));
+    try testing.expectEqual(@as(?f64, null), watch.earliest(ends, 0, 0, false));
 }
 
 test "a crossing at the step's start, an ulp short of the last cut, is passed over for a later one" {
@@ -226,8 +231,8 @@ test "a crossing at the step's start, an ulp short of the last cut, is passed ov
     defer watch.deinit(gpa);
     _ = watch.settle(0, &.{0.9 + 1e-15}, 0, 1);
     const ends: dense_output.Ends = .{ .x_old = &.{0.9 + 1e-15}, .x_new = &.{0.7}, .rate_old = &.{-0.2}, .rate_new = &.{-0.2}, .step = &.{1} };
-    try testing.expectApproxEqAbs(@as(f64, 0.5), watch.earliest(ends, 0, 1e-12).?, 1e-12);
-    try testing.expect(watch.earliest(ends, 0, 0).? < 1e-12);
+    try testing.expectApproxEqAbs(@as(f64, 0.5), watch.earliest(ends, 0, 1e-12, false).?, 1e-12);
+    try testing.expect(watch.earliest(ends, 0, 0, false).? < 1e-12);
 }
 
 test "a node with a band is past its level until it has fallen through the band, and may turn back on landing" {
@@ -244,7 +249,7 @@ test "a node with a band is past its level until it has fallen through the band,
     for ([_]struct { f64, f64, ?f64, f64 }{ .{ 2.5, 3.5, 0.5, 3.5 }, .{ 3.5, 2.5, null, 2.5 }, .{ 2.5, 1.5, 0.5, landed }, .{ landed, 4, 0.5, 4 } }) |case| {
         const from, const to, const wanted, const ends = case;
         for ([_]f64{ 1, 1e6 }) |bend| {
-            const found = watch.earliest(.{ .x_old = &.{from}, .x_new = &.{to}, .rate_old = &.{to - from}, .rate_new = &.{bend * (to - from)}, .step = &.{1} }, 0, 0);
+            const found = watch.earliest(.{ .x_old = &.{from}, .x_new = &.{to}, .rate_old = &.{to - from}, .rate_new = &.{bend * (to - from)}, .step = &.{1} }, 0, 0, false);
             if (wanted) |theta| try testing.expectApproxEqAbs(theta, found.?, 1e-6) else try testing.expectEqual(null, found);
         }
         _ = watch.settle(0, &.{ends}, 0, 1);

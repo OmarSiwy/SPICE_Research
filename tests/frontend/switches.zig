@@ -2,9 +2,9 @@
 //! one stands at rest, when it turns in each kind of band, an oscillator made
 //! of one against its closed form, and what is refused.
 //! Skips where the build has no `ideal_switch` (`-Dmodels=all` has).
-//! Cites: ngspice 47 `swload.c`, `cswload.c`; docs/DECISIONS.md NL12.
+//! Cites: ngspice 47 `swload.c`, `cswload.c`; docs/DECISIONS.md NL12, T26.
 //!
-//! Contents: tests only.
+//! Contents: tests, and `prepare`, by which a session says how many steps a transient takes at a time.
 
 const std = @import("std");
 const testing = std.testing;
@@ -12,6 +12,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
 const frontend = @import("frontend");
+const run = @import("run");
 const asks = @import("asked.zig");
 
 /// The columns of `result` as rows of a point.
@@ -33,6 +34,31 @@ const Points = struct {
         var point: usize = 0;
         while (point + 1 < points.result.npoints and points.value(point + 1, 0) <= time) point += 1;
         return points.value(point, at) < 0.5;
+    }
+
+    /// How many turns lie between the rises of `name` through `level`, and the mean time of one; the first begins where the run does and is not counted.
+    fn rises(points: Points, name: []const u8, level: f64) !struct { f64, f64 } {
+        const at = try points.column(name);
+        var first: f64 = 0;
+        var latest: f64 = 0;
+        var count: f64 = -1;
+        for (1..points.result.npoints) |point| {
+            const from, const to = .{ points.value(point - 1, at), points.value(point, at) };
+            if (!(from < level and to >= level)) continue;
+            latest = points.value(point - 1, 0) + (level - from) / (to - from) * (points.value(point, 0) - points.value(point - 1, 0));
+            count += 1;
+            if (count == 0) first = latest;
+        }
+        return .{ count, (latest - first) / count };
+    }
+};
+
+/// Has every transient go `steps` steps at a time.
+const Together = struct {
+    steps: u16,
+
+    pub fn prepare(together: Together, session: *run.Session) void {
+        session.overrides.window = together.steps;
     }
 };
 
@@ -120,23 +146,31 @@ test "an oscillator made of a switch keeps the period of its closed form" {
     defer arena.deinit();
     const answers = try answer(arena.allocator(), "relaxation\nv1 in 0 5\nr1 in c 1k\nc1 c 0 1n\ns1 c 0 c 0 sm\n.model sm sw(vt=2.5 vh=1 ron=10)\n.tran 10n 20u uic\n");
     const points: Points = .{ .result = answers.results[0] };
-    const at = try points.column("v(c)");
-    var first: f64 = 0;
-    var latest: f64 = 0;
-    var count: f64 = -1;
-    for (1..points.result.npoints) |point| {
-        const from = points.value(point - 1, at);
-        const to = points.value(point, at);
-        if (!(from < 2.5 and to >= 2.5)) continue;
-        latest = points.value(point - 1, 0) + (2.5 - from) / (to - from) * (points.value(point, 0) - points.value(point - 1, 0));
-        count += 1;
-        // The first rise starts at 0 V, and every one after it at 1.5 V.
-        if (count == 0) first = latest;
-    }
     const low = 5.0 * 10.0 / 1010.0;
     const period = 1e-6 * @log(3.5 / 1.5) + 1e-9 * 1e4 / 1010.0 * @log((3.5 - low) / (1.5 - low));
+    const count, const mean = try points.rises("v(c)", 2.5);
     try testing.expectEqual(22, count);
-    try testing.expectApproxEqRel(period, (latest - first) / count, 1e-4);
+    try testing.expectApproxEqRel(period, mean, 1e-4);
+}
+
+test "a switch that empties its capacitor in a hundredth of a step lets go at its level, in the loop and in a window of steps" {
+    // Oracle: by hand, as above: from 1.5 to 3.5 V over 100 kohm, and back over the switch toward 5 V by both resistances. At 0.1, 1 and 10 ohm the way back
+    // is 1 to 100 ns of a step of 10 us (docs/DECISIONS.md T26; the program before was 37%, 14% and 0.4% long). A window has the loop take a device with a memory,
+    // and had not seen that this one has: its level is above every volt the run begins with.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    if (!@hasField(device.Kind, "ideal_switch")) return error.SkipZigTest;
+    inline for (.{ 0.1, 1.0, 10.0 }) |on| for ([_]u16{ 1, 4 }) |steps| {
+        const text = std.fmt.comptimePrint("fast\nv1 in 0 5\nr1 in c 100k\nc1 c 0 10n\ns1 c 0 c 0 sm\n.model sm sw(vt=2.5 vh=1 ron={d})\n.tran 10u 20m uic\n", .{on});
+        const points: Points = .{ .result = (try asks.answerAs(arena.allocator(), &notes, 1, text, Together{ .steps = steps })).results[0] };
+        const low = 5.0 * on / (1e5 + on);
+        const period = 1e-3 * @log(3.5 / 1.5) + 1e-8 * on * 1e5 / (1e5 + on) * @log((3.5 - low) / (1.5 - low));
+        const count, const mean = try points.rises("v(c)", 2.5);
+        try testing.expectEqual(22, count);
+        try testing.expectApproxEqRel(period, mean, 1e-3);
+    };
 }
 
 test "a W that is ON starts closed without an operating point, and an S does not" {

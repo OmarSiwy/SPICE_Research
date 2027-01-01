@@ -23,6 +23,7 @@ const groups_module = @import("groups.zig");
 const periodic = @import("periodic.zig");
 const hidden = @import("netlist").place.hidden;
 const refused = @import("refused.zig");
+const restless = @import("restless.zig");
 const settle = @import("settle.zig");
 const Answers = @import("answers.zig").Answers;
 const Asked = groups_module.Asked;
@@ -341,7 +342,7 @@ fn inTurn(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, passes: 
 }
 
 /// Runs the session of `job`; what it took of a card's memory, zeros where none did any of it.
-fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job, answers: *Answers) Error!exec.Room {
+fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job, answers: *Answers) Error!exec.Room {
     const gpa = setting.memory.allocator();
     // How a card's periods are found is the card's to say.
     const steady = job.session.overrides.steady;
@@ -355,12 +356,20 @@ fn solve(deck: *const Deck, setting: Setting, notes: *Notes, setup: anytype, job
     // The report's own tables go with the pass: `add` copies what stays.
     var passing: std.heap.ArenaAllocator = .init(gpa);
     defer passing.deinit();
-    if (job.pass.step == 0) try saySilent(deck, notes, job, try run.omittedNoise(passing.allocator(), job.session));
+    if (job.pass.step == 0 and !job.pass.starts_given) try saySilent(deck, notes, job, try run.omittedNoise(passing.allocator(), job.session));
     var session = if (setting.nominal) |nominal| nominal.placed(job, setting.leads) else job.session;
     var left: run.Kept = .{ .gpa = gpa };
     defer left.deinit();
     if (begun.isAsked(job.asks) and session.keep == null and session.beside == null) session.keep = &left;
     const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, session);
+    if (try restless.startOf(deck, setting, job, &report)) |found| {
+        var again = found;
+        defer again.deinit();
+        try restless.say(deck, notes, job, &report);
+        var alone = setting;
+        alone.nominal, alone.leads = .{ null, false };
+        return solve(deck, alone, notes, setup, &again, answers);
+    }
     try begun.settle(gpa, passing.allocator(), setting.io, setting.pool, job.asks, session, &report);
     if (report.gave_way) |why| try refused.sayCard(deck, notes, job, why);
     try refused.sayHeld(deck, notes, job, &report);
@@ -420,25 +429,15 @@ fn sayRough(deck: *const Deck, notes: *Notes, job: *const Job, report: *const ru
             else
                 try notes.warn(files, .unsettled, control.card, "no period was found with {d} harmonics, the most there are: ask for a '.pss'", .{given});
         }
-        if (status == .failed and !looped and (control.kind == .op or control.kind == .dc)) try notes.warn(files, .unsettled, control.card, "no operating point was found{s}", .{try missedAt(notes.arena.allocator(), job, climb)});
+        if (status == .failed and !looped and (control.kind == .op or control.kind == .dc)) try notes.warn(files, .unsettled, control.card, "no operating point was found{s}", .{try refused.missedAt(notes.arena.allocator(), job, climb)});
         const needed = waited orelse continue;
         if (needed.query.analysis == comptime run.tagOf("op")) {
-            if (!looped) try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}{s}", .{ try missedAt(notes.arena.allocator(), job, needed), if (control.kind == .tran) ". With 'uic' on this card it starts without one, from the volts of the .ic cards and 0 V elsewhere" else "" });
+            if (!looped) try notes.warn(files, .unsettled, control.card, "it starts from the circuit at rest, and no operating point was found{s}{s}", .{ try refused.missedAt(notes.arena.allocator(), job, needed), if (control.kind == .tran) ". With 'uic' on this card it starts without one, from the volts of the .ic cards and 0 V elsewhere" else "" });
         } else if (needed.query.analysis == comptime run.tagOf("pss")) switch (control.kind) {
             .pac, .pnoise => try notes.warn(files, .unsettled, control.card, "the period this is about was not found, with up to {d} harmonics, the most there are", .{periodic.harmonics_max}),
             else => try notes.warn(files, .unsettled, control.card, "the period of the '.hb' this stands on was not found", .{}),
         };
     }
-}
-
-/// Where a climb that found no operating point gave up (its `stopped` and `unbalanced`), for the end of a sentence; empty where every row balances there.
-fn missedAt(arena: Allocator, job: *const Job, climb: anytype) Allocator.Error![]const u8 {
-    if (try refused.stopOf(arena, job, climb.stopped)) |stop| return arena.print(": {s} at a point on the way", .{stop});
-    const missing = climb.unbalanced orelse return "";
-    if (missing.unknown >= job.built.circuit.nodeCount()) return ": the last point tried does not balance inside a device or at a source";
-    const name = job.built.circuit.nodeName(.from(missing.unknown));
-    if (!std.math.isFinite(missing.amount)) return std.fmt.allocPrint(arena, ": the last point tried has no number at {s}", .{name});
-    return std.fmt.allocPrint(arena, ": at the last point tried {e:.2} A at {s} have nowhere to go", .{ @abs(missing.amount), name });
 }
 
 /// Says of a small signal or a noise about a period at which frequency it ended before its sweep did, and of the noise of a transient at which moment.
