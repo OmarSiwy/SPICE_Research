@@ -87,6 +87,8 @@ pub const Outline = struct {
     models: std.ArrayList(Model) = .empty,
     controls: std.ArrayList(Control) = .empty,
     globals: std.ArrayList(Key) = .empty,
+    /// Whether every node and current is kept whatever the deck's own `.save` cards name: one stands in a body.
+    keeps_all: bool = false,
     /// The modules that the deck brings (`.hdl`), by their names: a `.model` whose type is one of them is of it, whatever else is called so.
     modules: std.AutoHashMapUnmanaged(Key, Module) = .empty,
     /// The most nodes an N names: of the built-in models, or of a module that has more.

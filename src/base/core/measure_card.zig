@@ -8,7 +8,9 @@
 //! - `pub const MeasureAnalysis = enum(u8) { ac, dc, tran, noise }`
 //! - `pub const MeasureFunc = enum(u8)`
 //! - `pub const MeasureOp = union(enum)`
+//! - `pub const MeasureCall = struct`
 //! - `pub const MeasureVector = struct`
+//! - `pub const measure_stack`
 //! - `pub const MeasureRef = struct`, `MeasureRef.Field = enum(u8)`
 //! - `pub const measure_unset: i32`, `pub const measure_last: i32`, `pub const measure_no_at: f64`
 //! - `pub const MeasureClause = struct`
@@ -25,8 +27,14 @@ pub const MeasureFunc = enum(u8) { trig_targ, find, when, avg, min, max, min_at,
 
 /// One postfix op of a `PARAM=` measure or a `par('expr')` waveform: a
 /// constant, the result of the `measure`-th card, a result vector by label
-/// (`v(out)`, `i(v1)`; waveforms only), or an arithmetic operator.
-pub const MeasureOp = union(enum) { num: f64, measure: u32, vector: MeasureVector, neg, add, sub, mul, div, pow };
+/// (`v(out)`, `i(v1)`; waveforms only), one of four operations on the two values before it, or a call on what stands there.
+pub const MeasureOp = union(enum) { num: f64, measure: u32, vector: MeasureVector, add, sub, mul, div, call: MeasureCall };
+
+/// What a formula computes with the last `takes` values, one or more: whoever read it knows the function, and the output layer no name.
+pub const MeasureCall = struct { of: *const fn (given: []const f64) f64, takes: u8 };
+
+/// The most values that wait for a call in a formula.
+pub const measure_stack = 32;
 
 /// A vector of a formula by its label, less `minus` where that names one: the difference is taken before the part of a
 /// small signal is. `part` is a `MeasureClause.vectype`, 0 for the clause's own. An empty `name` is ground.

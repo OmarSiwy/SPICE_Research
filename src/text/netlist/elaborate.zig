@@ -86,9 +86,10 @@ pub const Placed = struct {
     controls: []const u32 = &.{},
 };
 
-/// A node of the reader's own that formulas follow. Its volts are the amperes of row `row` of the elements of `letter`, `placed` an H of
-/// gain 1; or with no letter what a part of a formula comes to, for which the card of the whole had no room.
-pub const Inner = struct { letter: u8 = 0, row: u32 = 0, placed: Placed, place: Place };
+/// A node that formulas follow and no element of the body is at, for the most part the reader's own. Its volts are the amperes of row `row` of
+/// the elements of `letter`, `placed` an H of gain 1; or with no letter what a part of a formula comes to, for which the card of the whole had
+/// no room. `inside`: what stands inside a call, by its path from here: the element whose current it is, or with no letter the node itself.
+pub const Inner = struct { letter: u8 = 0, row: u32 = 0, inside: Key = 0, placed: Placed = .{ .card = outlines.none, .parallel = 1 }, place: Place };
 
 /// Row `row` of a body's capacitors (`c`) or coils (`l`) starts at `value`, volts or amperes: its `ic`.
 pub const Start = struct { letter: u8, row: u32, value: f64 };

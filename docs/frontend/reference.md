@@ -111,10 +111,10 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.meas ... name when q=x\|q [rise= fall= cross= td=]` | |
 | `.meas ... name avg\|rms\|min\|max\|min_at\|max_at\|pp\|integ q [from= to=]` | |
 | `.meas ... name deriv q at=x` | |
-| `.meas ... name param='expression'` | of earlier results and parameters |
-| any `x`, `[from= to= td=]` | a number, an expression, or one of earlier results |
+| `.meas ... name param='expression'` | of earlier results and parameters, with every function and operator of a `.param` |
+| any `x`, `[from= to= td=]` | a number, an expression, or one of earlier results but those of a `param=` |
 
-`q` is `v(a)`, `v(a,b)`, `i(source)`, `par('expression')`, for `ac` also `vm vdb vp vr vi`, and for `noise` `inoise_spectrum`, `onoise_spectrum` or another column's name. `find inoise_total` and `find onoise_total` need no `at=`; with one it is the total up to there.
+`q` is `v(a)`, `v(a,b)`, `i(source)`, `par('expression')` of these, and of `time` in a `.tran`, for `ac` also `vm vdb vp vr vi`, and for `noise` `inoise_spectrum`, `onoise_spectrum` or another column's name. `find inoise_total` and `find onoise_total` need no `at=`; with one it is the total up to there.
 
 Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .csparam`, and options about printing.
 
@@ -123,7 +123,7 @@ Read and ignored: `.end .title .print .plot .graph .width .protect .unprotect .c
 | Name | |
 |---|---|
 | `v(node)`, `v(x1.node)` | a voltage, inside a call with its path |
-| `i(v1)`, `i(l1)`, `i(e1)`, `i(h1)` | the current that enters the first node |
+| `i(v1)`, `i(l1)`, `i(e1)`, `i(h1)`, `i(x1.v1)` | the current that enters the first node; a card may say `i(v.x1.v1)` too |
 | `time`, `frequency` | the axis of `.tran`, and of `.ac` and `.noise` |
 | `v(v-sweep)`, `i(i-sweep)`, `temp-sweep`, `res-sweep`, the parameter's name | the axis of a `.dc` |
 | `onoise_spectrum`, `inoise_spectrum`; `onoise_total`, `inoise_total` | `.noise` |

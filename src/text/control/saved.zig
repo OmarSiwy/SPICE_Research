@@ -35,7 +35,7 @@ pub const Saved = struct { column: []const u8, place: @import("reader").cursor.P
 pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, bool } {
     var list: std.ArrayList(Saved) = .empty;
     var inside: std.StringHashMapUnmanaged(void) = .empty;
-    var all = false;
+    var all = evaluator.outline.keeps_all;
     var names_some = false;
     for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .probe or control.kind == .print or control.kind == .measure) {
         var cursor = evaluator.outline.files.at(control.rest);
@@ -76,7 +76,7 @@ pub fn read(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, boo
             if (name.len == 0) return evaluator.refuse(.form, place, "a name to save is missing", .{});
             if (!enclosed and word[0] == '/' or word[0] == '*') continue;
             while (name.len != 0) {
-                try list.append(arena, .{ .column = try plots.columnOf(arena, letter, name), .place = place });
+                try list.append(arena, .{ .column = try plots.columnOf(evaluator, arena, letter, name), .place = place });
                 name = if (enclosed and cursor.take(',')) cursor.word() else "";
             }
             if (enclosed and !cursor.take(')')) return evaluator.refuse(.form, place, "a '(' without its ')'", .{});
@@ -258,7 +258,7 @@ fn probed(evaluator: *Evaluator, arena: Allocator, cursor: *Cursor, list: *std.A
     };
     const is_read = is_output and named[count - 1].len != 0 and cursor.take(')') and (cursor.at == place.at + written.len or cursor.text[cursor.at] == ',');
     if (is_read) {
-        for (named[0..count]) |name| try list.append(arena, .{ .column = try plots.columnOf(arena, std.ascii.toLower(word[0]), name), .place = place, .is_probe = true });
+        for (named[0..count]) |name| try list.append(arena, .{ .column = try plots.columnOf(evaluator, arena, std.ascii.toLower(word[0]), name), .place = place, .is_probe = true });
         return;
     }
     if (word.len != written.len or !isAnalysis(word)) {
@@ -297,7 +297,7 @@ fn sayUnkept(evaluator: *Evaluator, arena: Allocator, saved: []const Saved) Allo
             // `i(`, `v(`, and of a small signal `vm(` to `vdb(`; `int(` is a function.
             if (!cursor.take('(') or !(letter == 'v' and word.len - from <= 3 or letter == 'i' and word.len - from == 1)) continue;
             const one = cursor.called();
-            const column = try plots.columnOf(arena, letter, one.word);
+            const column = try plots.columnOf(evaluator, arena, letter, one.word);
             if (one.word.len == 0 or names.isGround(names.of(one.word)) or asked.get(column) != null) continue;
             try evaluator.notes.warn(files, .ignored, one.at, "'{s}' of this card is not in the file: beside a .save only what that names is kept", .{column});
             break;

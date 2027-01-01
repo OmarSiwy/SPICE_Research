@@ -82,6 +82,8 @@ test "a module of the deck's own is an element by its name, by a .model, in a bo
         .{ "n1 out 0 VA_RES R=3k\n", &.{0.75} },
         .{ "n1 out 0 va_res m=2\n", &.{1.0 / 3.0} },
         .{ "n1 out 0 mine\n.model mine va_res(r=3k)\n", &.{0.75} },
+        // A word that makers write on a card is left out and told, by the module's own name.
+        .{ "n1 out 0 mine\n.model mine va_res(r=3k mfg=Acme)\n", &.{0.75} },
         // A card of the module's own name is the one that holds, wherever it stands: ngspice's decks are written so.
         .{ ".model va_res va_res r=3k\nn1 out 0 va_res\n", &.{0.75} },
         .{ "x1 out half w=500\n.subckt half a w=1k\nn1 a 0 twice\n.model twice va_res r={2*w}\n.ends\n", &.{0.5} },

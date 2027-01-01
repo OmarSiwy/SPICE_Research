@@ -366,11 +366,12 @@ Transient Noise Analysis: 1 point
 | `tnom` | 27 | the temperature the models were measured at, for every card that does not say its own `tnom`. Four go by themselves: HiSIM2, 27 as in ngspice; PSP103 and JUNCAP, `tr` and `trj`, 21; MEXTRAM, `tref`, 25; and so does a model called by its author's name, `hicuml2va` or `bsimcmg_va` |
 | `scale` | 1 | multiplies transistor sizes |
 | `rshunt`, `gshunt`, `cshunt` | none | a resistance, conductance or capacitance from every node to ground. They load the circuit in every analysis, make no noise and stand in no list. ngspice reads `gshunt` and does nothing with it, and one built without XSPICE passes `rshunt` over |
+| `seed` | none | draws the statistical functions, once for the deck without an `.mc`; with one it is the seed of its runs ([Monte Carlo](8-test-benches.md#monte-carlo)) |
 | `delmax` | none | the longest step of a transient that names none |
 | `fold=0` | 1 | runs every element, also where a circuit has equal parts ([below](#equal-parts)) |
 | `evaluate=cpu`, `cuda`, `hip` | the quicker | runs transients on the processor, or on a graphics card ([below](#graphics-cards)) |
 
-Options about printing are ignored. Any other is named in a warning.
+Options about printing are ignored, and so is `noopac`, which changes no answer. Nine of ngspice's would change the answer, and a deck with one is refused: `defw defl defad defas` (write the sizes on the transistors), `rseries diode_rser diode_cj0 ramptime badmos3`. Any other is named in a warning.
 
 `method`, `xmu` and `maxord` say how a `.tran` takes its steps; `.pss` and `.hb` have a rule of their own.
 

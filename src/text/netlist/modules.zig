@@ -12,6 +12,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const device = @import("device");
 const cards_module = @import("cards.zig");
+const left_out = @import("left_out.zig");
 const names = @import("reader").names;
 const absolute_zero = @import("settings.zig").absolute_zero;
 const Cards = cards_module.Cards;
@@ -44,13 +45,20 @@ pub fn modelOf(cards: *Cards, evaluator: *Evaluator, found: Found) Error!?*const
     defer evaluator.giveBack(before);
     const from = evaluator.notedCount();
     var list: std.ArrayList(device.Parameter) = .empty;
+    var words: std.ArrayList(left_out.Worded) = .empty;
     while (cursor.item()) |item| {
         if (item.key == 0) return evaluator.refuse(.form, item.place, "a value without a name", .{});
         const name = writtenAt(outline.files.at(item.place));
+        if (left_out.wordAt(evaluator, cursor)) |at| {
+            try words.append(cards.arena, .{ .name = name, .at = at });
+            cursor.skipUnbroken();
+            continue;
+        }
         try list.append(cards.arena, .{ .name = name, .value = try evaluator.value(&cursor) });
         evaluator.becomes(.{ .parameter = name }, 0);
     }
     const made = try cards.own(module.kind, 'n', list.items, card);
+    if (words.items.len > 0) try left_out.tell(cards, evaluator, made, words.items);
     if (Reached.behind(evaluator)) |reached| try reached.toModel(from, made, 0);
     // One that moves is no other of the same values: its first entry is its own.
     if (made.is_moved) made.hash ^= from + 1;

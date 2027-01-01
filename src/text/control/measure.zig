@@ -1,6 +1,6 @@
 //! The `.meas` cards of a deck: their text in; the cards the core's output
 //! layer evaluates and prints out. A result named by an earlier card may be
-//! computed with in a later one's `param`.
+//! computed with in a later one's `param`. Formulas are the evaluator's.
 //! Cites: ngspice 47 `frontend/com_measure2.c` (`measure_parse_trigtarg`,
 //! `_find`, `_when`, `_stdParams`; a window left out is the whole run, and a
 //! level left out is never crossed); `core.measure_card`, what each field is. HSPICE's `goal`, `weight` and `minval`.
@@ -21,7 +21,7 @@ const names = @import("reader").names;
 const Control = @import("reader").outline.Control;
 const Cursor = @import("reader").cursor.Cursor;
 const Evaluator = @import("reader").expression.Evaluator;
-const sign_note = @import("reader").expression.sign_note;
+const Measured = @import("reader").measured.Measured;
 const Notes = @import("reader").notes.Notes;
 const Place = @import("reader").cursor.Place;
 const Clause = core.MeasureClause;
@@ -62,9 +62,6 @@ const functions: std.StaticStringMap(core.MeasureFunc) = .initComptime(.{
     .{ "integral", .integ }, .{ "deriv", .deriv },     .{ "derivative", .deriv }, .{ "param", .param },
 });
 
-/// How tightly the operations of a `param` bind.
-const Binding = enum(u8) { power, product, sum };
-
 const Reader = struct {
     evaluator: *Evaluator,
     arena: Allocator,
@@ -92,7 +89,7 @@ const Reader = struct {
         switch (function) {
             .param => {
                 if (item.key == 0) return reader.refuse(item.place, "it is 'param=expression'", .{});
-                made.expr = try reader.expression(cursor, false);
+                made.expr = try reader.expression(cursor, .param);
             },
             .trig_targ => {
                 try reader.clause(cursor, &made.first, .value);
@@ -143,6 +140,7 @@ const Reader = struct {
     /// neither. `level`: the quantity is held against something.
     fn clause(reader: *Reader, cursor: *Cursor, into: *Clause, what: enum { value, level }) Error!void {
         const evaluator = reader.evaluator;
+        const before_it = cursor.*;
         if (try reader.quantity(cursor)) |read| {
             into.vec, into.ops, into.vectype = read;
             if (what == .level) {
@@ -153,7 +151,13 @@ const Reader = struct {
                     if (reader.over == .ac and part != into.vectype and into.ops2.len == 0) into.ops2 = try reader.arena.dupe(Op, &.{.{ .vector = .{ .name = into.vec2, .part = if (part == 0) 'r' else part } }});
                 } else try reader.set(cursor, into, .val);
             }
-        } else if (what == .level) return reader.refuse(cursor.place(), "it is 'quantity=level'", .{});
+        } else {
+            const at = cursor.nextPlace();
+            const word = cursor.word();
+            if (word.len > 0 and cursor.peek() == '(') return reader.refuse(at, "'{s}(' is no quantity: 'v(', 'i(', 'par(', or of a small signal 'vm(', 'vdb(', 'vp(', 'vr(', 'vi('", .{word});
+            cursor.* = before_it;
+            if (what == .level) return reader.refuse(at, "it is 'quantity=level'", .{});
+        }
         while (true) {
             if (try reader.aim(cursor)) continue;
             const before = cursor.*;
@@ -216,169 +220,99 @@ const Reader = struct {
     /// Sets `field` of a clause to the value at the cursor: a number now, or, of
     /// an expression that names earlier measurements, when they are known.
     fn set(reader: *Reader, cursor: *Cursor, into: *Clause, field: core.MeasureRef.Field) Error!void {
-        if (!reader.namesMeasure(cursor.*)) {
-            const value = try reader.evaluator.value(cursor);
-            switch (field) {
-                inline else => |known| @field(into, @tagName(known)) = value,
-            }
-            return;
-        }
-        const told = [1]core.MeasureRef{.{ .field = field, .expr = try reader.expression(cursor, false) }};
-        into.refs = try std.mem.concat(reader.arena, core.MeasureRef, &.{ into.refs, &told });
-    }
-
-    /// Whether the value at `cursor` names an earlier measurement.
-    fn namesMeasure(reader: *const Reader, cursor: Cursor) bool {
-        var end = cursor;
-        end.skipValue();
-        var words = std.mem.tokenizeAny(u8, cursor.text[cursor.at..end.at], " \t\r\n'\"{}()+-*/^,=");
-        while (words.next()) |word| for (reader.measures.items) |measure| {
-            if (std.ascii.eqlIgnoreCase(measure.name, word)) return true;
-        };
-        return false;
+        const told = [1]core.MeasureRef{.{ .field = field, .expr = try reader.expression(cursor, .value) }};
+        if (told[0].expr.len == 1 and told[0].expr[0] == .num) switch (field) {
+            inline else => |known| @field(into, @tagName(known)) = told[0].expr[0].num,
+        } else into.refs = try std.mem.concat(reader.arena, core.MeasureRef, &.{ into.refs, &told });
     }
 
     const Quantity = struct { []const u8, []const Op, u8 };
 
     /// `v(a)`, `v(a,b)`, `i(source)`, `vdb(a)` of a small signal, `@device[value]`, `par('expression')`, or a name with a `#`
-    /// alone; or a noise's column, `inoise_spectrum`; null when none is next.
+    /// alone; or a noise's column, `inoise_spectrum`; null, the cursor where it was, when none is next.
     fn quantity(reader: *Reader, cursor: *Cursor) Error!?Quantity {
-        const at = cursor.nextPlace();
         const before = cursor.*;
-        if (cursor.insideName()) |name| return .{ try std.ascii.allocLowerString(reader.arena, name), &.{}, 0 };
         const word = cursor.word();
-        if (word.len == 0 or cursor.peek() != '(') {
-            // `v1#branch` is a source's current, `y1#branch1` a column so called, all else a voltage: `t1#i1`, a node `a_12#`.
-            if (std.mem.findScalar(u8, word, '#')) |mark| {
-                const end = try std.ascii.allocLowerString(reader.arena, word[mark..]);
-                const name = if (std.mem.eql(u8, end, "#branch"))
-                    try plots.columnOf(reader.arena, 'i', word[0..mark])
-                else if (std.mem.startsWith(u8, end, "#branch"))
-                    try std.ascii.allocLowerString(reader.arena, word)
-                else
-                    try plots.columnOf(reader.arena, 'v', word);
-                return .{ name, &.{}, 0 };
-            }
-            if (reader.over == .noise and (std.ascii.startsWithIgnoreCase(word, "onoise") or std.ascii.startsWithIgnoreCase(word, "inoise"))) {
-                // The curves have the sum of the squares from the band's start to each frequency, and a total is its root.
-                for (plots.total_columns) |pair| if (std.ascii.eqlIgnoreCase(word, pair[1])) return .{ "par", try reader.arena.dupe(Op, &.{ .{ .vector = .{ .name = pair[0] } }, .{ .num = 0.5 }, .pow }), 0 };
-                return .{ try std.ascii.allocLowerString(reader.arena, word), &.{}, 0 };
-            }
-            cursor.* = before;
-            return null;
-        }
-        if (std.ascii.eqlIgnoreCase(word, "par")) {
-            _ = cursor.take('(');
-            const ops = try reader.expression(cursor, true);
+        if (reader.over == .noise) for (plots.total_columns) |pair| if (std.ascii.eqlIgnoreCase(word, pair[1])) {
+            // The curves have the sum of the squares from the band's start to each frequency, and a total is its root.
+            return .{ "par", try reader.arena.dupe(Op, &.{ .{ .vector = .{ .name = pair[0] } }, .{ .call = .{ .of = root, .takes = 1 } } }), 0 };
+        };
+        if (std.ascii.eqlIgnoreCase(word, "par") and cursor.take('(')) {
+            const ops = try reader.expression(cursor, .wave);
             if (!cursor.take(')')) return reader.refuse(cursor.place(), "a 'par(' without its ')'", .{});
             return .{ "par", ops, 0 };
         }
-        const op = try reader.probe(cursor, at, word);
+        // `@m1[gm]` is a word to the cursor, and a formula's reader stands before it.
+        const is_inside = word.len > 0 and word[0] == '@';
+        if (is_inside) cursor.* = before;
+        const op = try outputAt(reader, cursor, if (is_inside) "" else word) orelse {
+            cursor.* = before;
+            return null;
+        };
         // One vector is read as it is; a difference is computed point by point.
         if (op == .vector and op.vector.name.len > 0 and op.vector.minus.len == 0) return .{ op.vector.name, &.{}, op.vector.part };
         return .{ "par", try reader.arena.dupe(Op, &.{op}), 0 };
     }
 
-    /// `v(name)`, `v(name,name)`, `i(source)` or a part of one, of which `word` stands before the parenthesis that the cursor is at.
-    fn probe(reader: *Reader, cursor: *Cursor, at: Place, word: []const u8) Error!Op {
-        const letter = std.ascii.toLower(word[0]);
-        const one, const other = try plots.outputNames(reader.evaluator, cursor, at, letter);
-        const part: u8 = if (word.len == 1) (if (reader.over == .ac) 'r' else 0) else for ([_][]const u8{ "m", "db", "p", "ph", "r", "i" }) |known| {
-            if (reader.over == .ac and std.ascii.eqlIgnoreCase(word[1..], known)) break known[0];
-        } else return reader.refuse(at, "'{s}(' is no quantity: 'v(', 'i(', or of a small signal 'vm(', 'vdb(', 'vp(', 'vr(', 'vi('", .{word});
-        const vector: core.MeasureVector = .{ .name = try reader.side(letter, one.word), .minus = try reader.side(letter, other.word), .part = part };
-        return if (vector.name.len + vector.minus.len == 0) .{ .num = 0 } else .{ .vector = vector };
+    /// The quantity that begins with `word`, which the cursor stands behind: one of `quantity`'s, or the time of a transient; null for
+    /// all else.
+    fn outputAt(asker: *anyopaque, cursor: *Cursor, word: []const u8) Error!?Op {
+        const reader: *Reader = @ptrCast(@alignCast(asker));
+        const arena = reader.arena;
+        var at = cursor.place();
+        at.at -= @intCast(word.len);
+        if (word.len == 0) return if (cursor.insideName()) |name| .{ .vector = .{ .name = try std.ascii.allocLowerString(arena, name) } } else null;
+        if (cursor.peek() == '(') {
+            const part = reader.partOf(word) orelse return null;
+            const letter = std.ascii.toLower(word[0]);
+            const one, const other = try plots.outputNames(reader.evaluator, cursor, at, letter);
+            const vector: core.MeasureVector = .{ .name = try reader.side(letter, one.word), .minus = try reader.side(letter, other.word), .part = part };
+            return if (vector.name.len + vector.minus.len == 0) .{ .num = 0 } else .{ .vector = vector };
+        }
+        // `v1#branch` is a source's current, `y1#branch1` a column so called, all else a voltage: `t1#i1`, a node `a_12#`.
+        if (std.mem.findScalar(u8, word, '#')) |mark| {
+            const end = try std.ascii.allocLowerString(arena, word[mark..]);
+            if (std.mem.eql(u8, end, "#branch")) return .{ .vector = .{ .name = try plots.columnOf(reader.evaluator, arena, 'i', word[0..mark]) } };
+            if (!std.mem.startsWith(u8, end, "#branch")) return .{ .vector = .{ .name = try plots.columnOf(reader.evaluator, arena, 'v', word) } };
+        } else if (reader.over == .tran) {
+            if (!std.ascii.eqlIgnoreCase(word, "time")) return null;
+        } else if (reader.over != .noise or !std.ascii.startsWithIgnoreCase(word, "onoise") and !std.ascii.startsWithIgnoreCase(word, "inoise")) return null;
+        return .{ .vector = .{ .name = try std.ascii.allocLowerString(arena, word) } };
+    }
+
+    /// The earlier measurement `word`; null for all else.
+    fn resultAt(asker: *anyopaque, cursor: *Cursor, word: []const u8) Error!?Op {
+        const reader: *Reader = @ptrCast(@alignCast(asker));
+        for (reader.measures.items, 0..) |measure, row| if (std.ascii.eqlIgnoreCase(measure.name, word)) return .{ .measure = @intCast(row) };
+        // `v(` and `i(` the evaluator knows itself.
+        if (word.len > 1 and cursor.peek() == '(' and reader.partOf(word) != null) return reader.refuse(cursor.place(), "'{s}(' is a curve, and this is worked out once: give what you want of it a .meas of its own and name that", .{word});
+        return null;
+    }
+
+    /// Which part of a quantity `word` before a bracket asks for, as a clause has it: `v`, `i`, of a small signal `vm`, `vdb`, `vp`, `vr`,
+    /// `vi` too. Null where it is no quantity.
+    fn partOf(reader: *const Reader, word: []const u8) ?u8 {
+        if (std.mem.findScalar(u8, "vViI", word[0]) == null) return null;
+        if (word.len == 1) return if (reader.over == .ac) 'r' else 0;
+        if (reader.over == .ac) for ([_][]const u8{ "m", "db", "p", "ph", "r", "i" }) |known| if (std.ascii.eqlIgnoreCase(word[1..], known)) return known[0];
+        return null;
     }
 
     /// The column of one side of a pair, a node or a source; nothing for ground and for what is not there.
     fn side(reader: *Reader, letter: u8, name: []const u8) Allocator.Error![]const u8 {
-        return if (name.len == 0 or letter == 'v' and names.isGround(names.of(name))) "" else plots.columnOf(reader.arena, letter, name);
+        return if (name.len == 0 or letter == 'v' and names.isGround(names.of(name))) "" else plots.columnOf(reader.evaluator, reader.arena, letter, name);
     }
 
-    /// An expression as operations in postfix order, in quotes, braces or bare.
-    /// `probes`: it computes with quantities, else with earlier measurements.
-    fn expression(reader: *Reader, cursor: *Cursor, probes: bool) Error![]const Op {
-        var ops: std.ArrayList(Op) = .empty;
-        const close: u8 = switch (cursor.peek()) {
-            '\'' => '\'',
-            '"' => '"',
-            '{' => '}',
-            else => 0,
+    /// An expression as operations in postfix order, in quotes, braces or bare: of a `par()`, which computes with quantities at every
+    /// sample, or of earlier measurements, as a card's `param=` or as the value of a key.
+    fn expression(reader: *Reader, cursor: *Cursor, what: enum { wave, param, value }) Error![]const Op {
+        const place = cursor.nextPlace();
+        var written: Measured = .{ .asker = reader, .leafAt = if (what == .wave) outputAt else resultAt, .by_source = what == .wave };
+        const value = try reader.evaluator.measuredOf(cursor, &written, what != .value);
+        return written.postfix(reader.arena, value) catch |err| switch (err) {
+            error.OutOfMemory => error.OutOfMemory,
+            error.TooLong => reader.refuse(place, "this formula is too long, its functions written out: give a part of it a .meas of its own", .{}),
         };
-        cursor.at += @intFromBool(close != 0);
-        try reader.operations(cursor, probes, .sum, 0, &ops);
-        if (close != 0 and !cursor.take(close)) return reader.refuse(cursor.place(), "the expression goes on where it cannot: it has + - * / ^, numbers and names", .{});
-        return ops.items;
-    }
-
-    fn operations(reader: *Reader, cursor: *Cursor, probes: bool, loosest: Binding, depth: u32, ops: *std.ArrayList(Op)) Error!void {
-        if (depth > 100) return reader.refuse(cursor.place(), "an expression nested too deep", .{});
-        const first = ops.items.len;
-        try reader.operand(cursor, probes, depth, ops);
-        while (true) {
-            const binding: Binding, const op: Op = switch (cursor.peek()) {
-                '+' => .{ .sum, .add },
-                '-' => .{ .sum, .sub },
-                '*' => if (cursor.text[cursor.at + 1] == '*') .{ .power, .pow } else .{ .product, .mul },
-                '/' => .{ .product, .div },
-                '^' => .{ .power, .pow },
-                else => return,
-            };
-            if (@backingInt(binding) > @backingInt(loosest)) return;
-            cursor.at += if (op == .pow and cursor.text[cursor.at] == '*') 2 else 1;
-            // A parameter's power is of the size, `|x|^y`: `(x*x)^(y/2)`, but where `x` is no less than zero as it stands.
-            const base = ops.items[first..];
-            const is_sized = binding == .power and !probes and base[base.len - 1] != .pow and (base[0] != .num or base.len > 1 or base[0].num < 0);
-            if (is_sized) {
-                if (base.len > 1000) return reader.refuse(cursor.place(), "powers of so long an expression inside each other", .{});
-                try ops.appendSlice(reader.arena, try reader.arena.dupe(Op, base));
-                try ops.append(reader.arena, .mul);
-            }
-            if (binding == .power) try reader.operand(cursor, probes, depth + 1, ops) else try reader.operations(cursor, probes, @fromBackingInt(@backingInt(binding) - 1), depth + 1, ops);
-            if (is_sized) try ops.appendSlice(reader.arena, &.{ .{ .num = 2 }, .div });
-            try ops.append(reader.arena, op);
-        }
-    }
-
-    fn operand(reader: *Reader, cursor: *Cursor, probes: bool, depth: u32, ops: *std.ArrayList(Op)) Error!void {
-        if (depth > 100) return reader.refuse(cursor.place(), "an expression nested too deep", .{});
-        switch (cursor.peek()) {
-            // A minus is of the power behind it, as in a parameter; ngspice computes a `par()` so, and a `param=` otherwise.
-            '-' => {
-                const sign = cursor.place();
-                const before = std.mem.trimEnd(u8, cursor.text[0..cursor.at], " \t");
-                cursor.at += 1;
-                try reader.operations(cursor, probes, .power, depth + 1, ops);
-                if (!probes and ops.getLast() == .pow and std.mem.findScalar(u8, "+-*/^", before[before.len - 1]) != null)
-                    try reader.evaluator.notes.once(&reader.evaluator.outline.files, .expression, sign, sign_note);
-                return ops.append(reader.arena, .neg);
-            },
-            '(' => {
-                cursor.at += 1;
-                try reader.operations(cursor, probes, .sum, depth + 1, ops);
-                if (!cursor.take(')')) return reader.refuse(cursor.place(), "a '(' without its ')'", .{});
-                return;
-            },
-            else => {},
-        }
-        const place = cursor.place();
-        if (probes) if (cursor.insideName()) |name| return ops.append(reader.arena, .{ .vector = .{ .name = try std.ascii.allocLowerString(reader.arena, name) } });
-        const start = cursor.at;
-        while (std.ascii.isAlphanumeric(cursor.text[cursor.at]) or cursor.text[cursor.at] == '_' or cursor.text[cursor.at] == '.') cursor.at += 1;
-        const word = cursor.text[start..cursor.at];
-        if (word.len > 0 and std.ascii.isAlphabetic(word[0])) {
-            if (probes and cursor.text[cursor.at] == '(') return ops.append(reader.arena, try reader.probe(cursor, place, word));
-            for (reader.measures.items, 0..) |measure, row| if (std.ascii.eqlIgnoreCase(measure.name, word)) {
-                return ops.append(reader.arena, .{ .measure = @intCast(row) });
-            };
-        }
-        cursor.at = start;
-        // A number or a parameter of the deck: one operand, whose operators are read here.
-        const value = if (word.len > 0 and std.ascii.isAlphabetic(word[0])) value: {
-            cursor.at += @intCast(word.len);
-            break :value try reader.evaluator.parameter(names.of(word), place);
-        } else @import("reader").number.read(cursor.text, &cursor.at) orelse return reader.refuse(place, "a value is missing", .{});
-        return ops.append(reader.arena, .{ .num = value });
     }
 
     fn refuse(reader: *Reader, place: Place, comptime format: []const u8, arguments: anytype) Error {
@@ -418,6 +352,10 @@ pub fn withGoals(evaluator: *Evaluator, arena: Allocator) Error!struct { []const
 }
 
 // ---- private ----
+
+fn root(given: []const f64) f64 {
+    return @sqrt(given[0]);
+}
 
 /// Whether a clause is of a noise's total.
 fn isTotal(clause: Clause) bool {

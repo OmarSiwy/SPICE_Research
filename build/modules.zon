@@ -81,7 +81,7 @@
         .{ .name = "advise", .path = "src/session/advise/root.zig", .imports = .{ "core", "probe", "exec", "events", "integrate", "device", "assembly", "registry", "circuits", "bench_cards", "plan", "forecast", "calibrate", "run" } },
         // The netlist reader, a front end like any other, which nothing above it is: it asks the modules it imports for what any front end may.
         // Its text: lines, expressions, numbers. The number test's oracle is C's `pow`, so it links libc.
-        .{ .name = "reader", .path = "src/text/reader/root.zig", .imports = .{ "exec", "device" }, .link_libc = true },
+        .{ .name = "reader", .path = "src/text/reader/root.zig", .imports = .{ "core", "exec", "device" }, .link_libc = true },
         // Its cards and models to a circuit.
         .{ .name = "netlist", .path = "src/text/netlist/root.zig", .imports = .{ "core", "exec", "device", "output", "run", "reader" } },
         // What is asked of the circuit: analyses, sweeps, searches, measurements. The front end's root.
@@ -191,6 +191,10 @@
         .{ .path = "frontend/given.zig" },
         // Steps of a transient that a shorter one does not make easier: junctions that store their current alone, and what has to jump.
         .{ .path = "frontend/hard_steps.zig" },
+        // Formulas of measurements and of waves, against the same ones in a parameter and in a source.
+        .{ .path = "frontend/measured.zig" },
+        // Words of a deck that ESpice and ngspice both read, a deck each, and what is said of those that one of them has.
+        .{ .path = "frontend/words.zig" },
         // A module of Verilog-A that the deck brings: compiled, kept, opened, run, refused.
         .{ .path = "frontend/modules.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.

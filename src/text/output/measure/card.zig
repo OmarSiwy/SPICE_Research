@@ -39,7 +39,7 @@ const Results = struct {
         return switch (op) {
             .num => |x| x,
             .measure => |k| if (k < s.values.len) s.values[k] else nan,
-            .vector, .neg, .add, .sub, .mul, .div, .pow => nan,
+            .vector, .add, .sub, .mul, .div, .call => nan,
         };
     }
 };
@@ -138,6 +138,8 @@ pub fn resolve(c: Clause, values: []const f64) error{OutOfInterval}!Clause {
 /// Returns a PARAM expression folded over the results in `values`; NaN when
 /// a result it reads is missing or it reads a vector.
 pub fn paramValue(ops: []const core.MeasureOp, values: []const f64) f64 {
+    // A comparison or a `max` would make a number of a result that has none.
+    for (ops) |op| if (op == .measure and (op.measure >= values.len or std.math.isNan(values[op.measure]))) return nan;
     return columns.fold(ops, Results{ .values = values });
 }
 
@@ -179,12 +181,19 @@ test "par() waveforms resolve their vectors, past the cached eight too" {
     try std.testing.expect(std.math.isNan(values[2]));
 }
 
-test "malformed PARAM postfix reads NaN" {
+test "malformed PARAM postfix reads NaN, and so does one of a result that has no value" {
+    // Oracle: by hand. The greater of 1 and nothing is not 1.
+    const greatest: core.MeasureOp = .{ .call = .{ .takes = 2, .of = struct {
+        fn of(given: []const f64) f64 {
+            return @max(given[0], given[1]);
+        }
+    }.of } };
     try std.testing.expect(std.math.isNan(paramValue(&.{.add}, &.{})));
-    try std.testing.expect(std.math.isNan(paramValue(&.{.neg}, &.{})));
+    try std.testing.expect(std.math.isNan(paramValue(&.{ .{ .num = 1 }, greatest }, &.{})));
     try std.testing.expect(std.math.isNan(paramValue(&.{ .{ .num = 1 }, .{ .num = 2 } }, &.{})));
     try std.testing.expect(std.math.isNan(paramValue(&.{.{ .measure = 7 }}, &.{1})));
-    const deep: [33]core.MeasureOp = @splat(.{ .num = 1 });
+    try std.testing.expect(std.math.isNan(paramValue(&.{ .{ .num = 1 }, .{ .measure = 0 }, greatest }, &.{nan})));
+    const deep: [core.measure_stack + 1]core.MeasureOp = @splat(.{ .num = 1 });
     try std.testing.expect(std.math.isNan(paramValue(&deep, &.{})));
-    try std.testing.expectEqual(-6, paramValue(&.{ .{ .num = 2 }, .{ .measure = 0 }, .pow, .neg, .{ .num = 2 }, .sub }, &.{2}));
+    try std.testing.expectEqual(7, paramValue(&.{ .{ .num = 2 }, .{ .measure = 0 }, .add, .{ .num = 3 }, greatest, .{ .num = 2 }, .add }, &.{3}));
 }
