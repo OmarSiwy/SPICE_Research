@@ -180,15 +180,17 @@ fn sheet(comptime loose: bool, room: []f64, context: anytype, point: anytype, la
     // Per instance, the largest current of its terminals and inner nodes.
     const largest = memory[3 * n ..];
 
+    // What several nodes of a device bring to a wire together is no current of the device.
+    const wire_of: []const u32 = if (system.summed) |rested| rested.wires.wire_of else &.{};
     for (met, sums, 0..) |*size, *sum, row| {
+        const of_devices = system.voltage[row] and (wire_of.len == 0 or wire_of[row] == std.math.maxInt(u32));
         sum.* = point.planes.offset[laneIndex(row, lane, lanes)];
         size.* = @abs(sum.*);
         for (currents.terms[currents.segment_starts[row]..currents.segment_starts[row + 1]]) |term| {
             const current = point.cells[laneIndex(term.cell, lane, lanes)];
             sum.* += if (term.negate) -current else current;
             size.* += @abs(current);
-            // What several nodes of a device bring to a wire together is no current of the device.
-            if (system.voltage[row] and term.cell < layout.cell_count) {
+            if (of_devices) {
                 const most = &largest[instanceOf(layout, term.cell)];
                 most.* = @max(most.*, @abs(current));
             }
