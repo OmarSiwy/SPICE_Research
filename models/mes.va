@@ -92,7 +92,8 @@ module mes(d, g, s);
         // arg = 3*vtc/(v*e), I = -Is*(1+arg^3) + gmin*v below -3*vtc.
         // The exp-argument's clamp, at 80 or at the volts of 1e13 A where IS is
         // tiny, keeps unlimited evaluations finite.
-        far = min(300.0, max(80.0, 30.0 - ln(max(is, 1.0e-130))));
+        far = 80.0;
+        if (is > 0.0 && is < 1.9e-22) far = min(300.0, 30.0 - ln(is));
         if (vgs <= -3.0 * vtc) begin
             arg = 3.0 * vtc / (vgs * 2.718281828459045);
             igs = -is * (1.0 + arg * arg * arg) + gmin / area * vgs;

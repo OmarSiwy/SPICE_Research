@@ -136,10 +136,12 @@ module mos9(d, g, s, b);
     analog function real jcur;
         input v, isat, vth, gm;
         real v, isat, vth, gm;
-        real arg, u;
+        real arg, u, far;
         begin
             if (v > -3.0 * vth) begin
-                u = min(v / vth, min(300.0, max(80.0, 30.0 - ln(max(isat, 1.0e-130)))));
+                far = 80.0;
+                if (isat > 0.0 && isat < 1.9e-22) far = min(300.0, 30.0 - ln(isat));
+                u = min(v / vth, far);
                 jcur = isat * (exp(u) * (1.0 + (v / vth - u)) - 1.0) + gm * v;
             end else begin
                 arg = 3.0 * vth / (v * 2.718281828459045);

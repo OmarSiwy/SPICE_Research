@@ -197,7 +197,8 @@ module hfet2(d, g, s);
         // leaves these exps unguarded (it relies on pnjlim/fetlim); the min is
         // an overflow ceiling well past the bias range the limiter admits, at 80
         // or at the volts of 1e13 A where JS is tiny.
-        far = min(300.0, max(80.0, 30.0 - ln(max(jslw, 1.0e-130))));
+        far = 80.0;
+        if (jslw > 0.0 && jslw < 1.9e-22) far = min(300.0, 30.0 - ln(jslw));
         igs = jslw * (exp(min(vgsr / vtn, far)) - 1.0)
             + ggrlw * vgsr * exp(min(-vgsr * del / vth, 80.0));
         igd = jslw * (exp(min(vgdr / vtn, far)) - 1.0)

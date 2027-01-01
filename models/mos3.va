@@ -134,10 +134,12 @@ module mos3(d, g, s, b);
     analog function real jcur;
         input v, isat, vtx, gm;
         real v, isat, vtx, gm;
-        real arg, u;
+        real arg, u, far;
         begin
             if (v > -3.0 * vtx) begin
-                u = min(v / vtx, min(300.0, max(80.0, 30.0 - ln(max(isat, 1.0e-130)))));
+                far = 80.0;
+                if (isat > 0.0 && isat < 1.9e-22) far = min(300.0, 30.0 - ln(isat));
+                u = min(v / vtx, far);
                 jcur = isat * (exp(u) * (1.0 + (v / vtx - u)) - 1.0) + gm * v;
             end else begin
                 arg = 3.0 * vtx / (v * 2.718281828459045);

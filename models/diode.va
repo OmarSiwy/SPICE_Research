@@ -170,7 +170,10 @@ module diode(a, c);
     analog function real far;
         input isat;
         real isat;
-        far = min(300.0, max(80.0, 30.0 - ln(max(isat, 1.0e-130))));
+        begin
+            far = 80.0;
+            if (isat > 0.0 && isat < 1.9e-22) far = min(300.0, 30.0 - ln(isat));
+        end
     endfunction
 
     // Operating-point variables (LRM §3.2.1) under dio.c's names (#236):

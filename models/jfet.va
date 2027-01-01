@@ -86,7 +86,8 @@ module jfet(d, g, s);
         real v, isat, nvtx, gm0, arg, far;
         begin
             arg = v / nvtx;
-            far = min(300.0, max(80.0, 30.0 - ln(max(isat, 1.0e-130))));
+            far = 80.0;
+            if (isat > 0.0 && isat < 1.9e-22) far = min(300.0, 30.0 - ln(isat));
             if (arg < -3.0) begin
                 arg = 3.0 / (arg * 2.718281828459045);
                 gatei = -isat * (1.0 + arg * arg * arg) + gm0 * v;

@@ -26,6 +26,8 @@
 //  Above fc*p a junction with aje or ajs over 0 has a constant capacitance, as vbicload.c:2347 has it and as ajc has it here; release 1.3 lets it
 //  grow with the voltage (qj_z), 2.43 pF for 1.56 at 0.6 V with cje=1p and aje=0.5. With aje and ajs at 0 or under, as by default, nothing is changed.
 //  1 January 2027: a cold start has the base-emitter junctions alone at the critical voltage, bci and bcp at minus it, bcx and bep at 0 (vbicload.c:247-251); all were at plus it.
+//  1 January 2027: a device is as cold and as hot as its circuit, from -250 to 1000 degrees, the widest that tminclip and tmaxclip take. ngspice's VBIC has
+//  no such bounds, and the release's defaults of -100 and 500 had it answer at 77 K as at 173, without a word (docs/DECISIONS.md M30).
 //  1 January 2027: nen, ncn and ncnp need not be over nei, nci and ncip, and is, me, mc, ms, afn and bfn may be 0, as vbicsetup.c takes them;
 //  the release's ranges refused cards that ngspice's examples hold (docs/DECISIONS.md M28).
 //  1 January 2027, against ngspice 47 on purpose: the thermal noise of rbp stands across rbp. vbicnoise.c:122 puts it between the emitter's two nodes,
@@ -881,8 +883,8 @@ branch (xf2)          c_xf2;
 //
 
 `MPRcc( tnom      ,  $simparam("tnom")     ,"degC"      ,-250.0,1000.0, "nominal (reference) temperature")
-`MPRcc( tminclip  ,-100.0     ,"degC"      ,-250.0,  27.0, "clip minimum temperature")
-`MPRcc( tmaxclip  , 500.0     ,"degC"      ,  27.0,1000.0, "clip maximum temperature")
+`MPRcc( tminclip  ,-250.0     ,"degC"      ,-250.0,  27.0, "clip minimum temperature")
+`MPRcc( tmaxclip  ,1000.0     ,"degC"      ,  27.0,1000.0, "clip maximum temperature")
 
 //
 //  Parameter definitions

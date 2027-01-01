@@ -191,7 +191,7 @@ module gummel_poon(c, b, e, s);
     analog function real pnj;
         input v, isat, vtn;
         real v, isat, vtn;
-        real u, e;
+        real u, e, far;
         begin
             // Exponent tangent-continued above 80, or above the volts at 1e13 A
             // where isat is tiny (silicon carbide, or the cold), not flat-clamped:
@@ -199,7 +199,9 @@ module gummel_poon(c, b, e, s);
             // dI/dV = 0, which leaves stacked junctions without a restoring
             // force. The tangent keeps the slope.
             if (v >= -3.0 * vtn) begin
-                u = min(v / vtn, min(300.0, max(80.0, 30.0 - ln(max(isat, 1.0e-130)))));
+                far = 80.0;
+                if (isat > 0.0 && isat < 1.9e-22) far = min(300.0, 30.0 - ln(isat));
+                u = min(v / vtn, far);
                 e = exp(u);
                 pnj = isat * (e * (1.0 + (v / vtn - u)) - 1.0);
             end else begin
@@ -210,13 +212,13 @@ module gummel_poon(c, b, e, s);
     endfunction
 
     // K(v) = sqrt(1 + gamma*exp(v/vt)) of the epitaxial layer, the exponent
-    // tangent-continued as in pnj.
+    // tangent-continued above 80 as in pnj.
     analog function real kull;
         input v, g, vtk;
         real v, g, vtk;
         real u;
         begin
-            u = min(v / vtk, min(300.0, max(80.0, 30.0 - ln(max(g, 1.0e-130)))));
+            u = min(v / vtk, 80.0);
             kull = sqrt(1.0 + g * exp(u) * (1.0 + (v / vtk - u)));
         end
     endfunction
