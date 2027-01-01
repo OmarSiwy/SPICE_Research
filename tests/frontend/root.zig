@@ -1980,11 +1980,42 @@ test "under uic every node starts at zero, and a source's first step goes throug
         const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "uic\n", case[0] }));
         try testing.expectEqual(.complete, told.statuses[0]);
         try testing.expectApproxEqAbs(case[1], try last(told.results[0], "v(out)"), 1e-3);
-        // The row at zero has what an .ic holds and else what the first step finds: no source is seen to rise there.
-        for (told.results[0].varnames, 0..) |name, column| if (std.mem.eql(u8, name, "v(in)")) {
-            try testing.expectEqual(told.results[0].data[told.results[0].varnames.len + column], told.results[0].data[column]);
-        };
+        // The source is at its value at time zero: nothing is seen to rise there.
+        try testing.expectApproxEqRel(1, (try asks.at(told.results[0], "v(in)", 0)).re, 1e-14);
     }
+}
+
+test "under uic the row at time zero is the circuit just after it, however fast that is" {
+    // Oracle: by hand. What a capacitor holds and a coil carries does not jump at time zero, a source's volts are there, and the rest follows from both:
+    // also where a time constant, 1 ps in the second, is a tenth of the run's first step. A source that jumps onto capacitors in a row divides over
+    // them, and what remains then flows through the resistor: `C1 v / R (C1 + C2)`, and no impulse. What the line through two steps of 1 fs leaves
+    // out is `3 (1 fs / 1 ps)^2` of the swing.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, []const []const u8, []const f64 }{
+        .{ "v1 a 0 2\nr1 a b 100\nc1 b 0 1p ic=0\n", &.{ "v(a)", "v(b)", "i(v1)" }, &.{ 2, 0, -0.02 } },
+        .{ "v1 a 0 2\nr1 a b 1\nc1 b 0 1p\n", &.{ "v(a)", "v(b)", "i(v1)" }, &.{ 2, 0, -2 } },
+        .{ "v1 a 0 2\nr1 a b 10\nc1 b 0 1p ic=1\n", &.{ "v(b)", "i(v1)" }, &.{ 1, -0.1 } },
+        .{ "v1 a 0 2\nr1 a b 1k\nr2 b c 1k\nc1 c 0 1p\n.ic v(c)=0.5\n", &.{ "v(b)", "v(c)", "i(v1)" }, &.{ 1.25, 0.5, -0.75e-3 } },
+        .{ "v1 a 0 2\nr1 a b 10\nl1 b 0 1n ic=0.1\n", &.{ "v(b)", "i(l1)" }, &.{ 1, 0.1 } },
+        .{ "v1 a 0 1\nc1 a b 1p\nc2 b 0 1p\nr1 b 0 1k\n", &.{ "v(b)", "i(v1)" }, &.{ 0.5, -0.25e-3 } },
+        .{ "v1 a 0 pulse(0 1 0 1n 1n 5n 20n)\nr1 a b 1k\nc1 b 0 1p\n", &.{ "v(a)", "v(b)" }, &.{ 0, 0 } },
+        .{ "i1 0 a 1m\nr1 a 0 1k\nc1 a 0 1p ic=0.25\nd1 a b dd\nr2 b 0 1k\n.model dd d is=1e-14\n", &.{"v(a)"}, &.{0.25} },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const text = try std.mem.concat(arena.allocator(), u8, &.{ "uic\n", case[0], ".tran 10n 1u uic\n" });
+        const told = (try answer(arena.allocator(), text)).results[0];
+        try testing.expectEqual(0, told.data[0]);
+        for (case[1], case[2]) |name, value| try testing.expectApproxEqAbs(value, (try asks.at(told, name, 0)).re, @max(1e-5 * @abs(value), 1e-5));
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const many = (try asks.answerBy(arena.allocator(), &notes, 4, text)).results[0];
+        try testing.expectEqualSlices(f64, told.data[0..told.varnames.len], many.data[0..told.varnames.len]);
+    }
+    // One of two transients, beside an analysis at rest, and of a few columns.
+    const told = try answer(arena.allocator(), "uic\nv1 a 0 2 ac 1\nr1 a b 100\nc1 b 0 1p\n.tran 10n 1u\n.ac lin 1 1k 1k\n.tran 10n 2u uic\n.save i(v1) v(b)\n");
+    try testing.expectApproxEqRel(2, (try asks.at(told.results[0], "v(b)", 0)).re, 1e-6);
+    try testing.expectApproxEqRel(-0.02, (try asks.at(told.results[2], "i(v1)", 0)).re, 1e-5);
 }
 
 test "under uic a junction that the given volts put far forward does not hold the run at its start" {

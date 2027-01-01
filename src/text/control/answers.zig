@@ -141,7 +141,7 @@ pub const Answers = struct {
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
             // The runs of one card's ports follow each other, and the last has them all behind it.
             if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
-            var named = try shown(arena, &job.built.names, if (ask.held) |held| try plots.begun(arena, result, job.session.parameters.tran[job.session.queries[query].params].kept, held) else result, ask.without, ask.parts);
+            var named = try shown(arena, &job.built.names, result, ask.without, ask.parts);
             if (ask.ports.len > 0) {
                 const parameters = try ports.withParameters(arena, ask.ports, report.results[query + 1 - ask.ports.len ..][0..ask.ports.len], named);
                 const ohms = try arena.alloc(f64, ask.ports.len);

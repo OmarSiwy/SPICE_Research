@@ -10,7 +10,6 @@
 //! - `pub fn writtenAt(text: []const u8) struct { []const u8, bool }`
 //! - `pub fn picked(arena: Allocator, result: Result, columns: []const usize) Allocator.Error!Result`
 //! - `pub fn turn(result: Result, degrees: f64) void`
-//! - `pub fn begun(arena: Allocator, result: Result, kept: []const core.UnknownId, held: []const session.Nodeset) Allocator.Error!Result`
 //! - `pub fn printed(result: Result, from: f64) Result`
 //! - `pub fn totals(arena: Allocator, spectrum: Result) Allocator.Error!?Result`
 
@@ -19,7 +18,6 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const Result = core.Result;
-const session = @import("session.zig");
 const Called = @import("reader").cursor.Called;
 const Cursor = @import("reader").cursor.Cursor;
 const Place = @import("reader").cursor.Place;
@@ -106,25 +104,6 @@ pub fn turn(result: Result, degrees: f64) void {
         const re, const im = data[2 * at ..][0..2].*;
         data[2 * at ..][0..2].* = .{ re * @cos(angle) - im * @sin(angle), re * @sin(angle) + im * @cos(angle) };
     }
-}
-
-/// A transient whose nodes started where they were told, all others at zero:
-/// its row at time zero with the values of `held`, and for the rest those of
-/// its first step, to which the sources have jumped by then. A measurement
-/// would take the jump for an edge, and ngspice prints no such row. `kept`
-/// are the unknowns it has columns of, none for all.
-pub fn begun(arena: Allocator, result: Result, kept: []const core.UnknownId, held: []const session.Nodeset) Allocator.Error!Result {
-    if (result.npoints < 2) return result;
-    const stride = result.varnames.len;
-    const data = try arena.dupe(f64, result.data);
-    for (data[1..stride], data[stride + 1 ..][0 .. stride - 1]) |*first, next| first.* = next;
-    for (held) |one| {
-        const column = if (kept.len == 0) one.node.index() else std.mem.findScalar(core.UnknownId, kept, .from(one.node.index())) orelse continue;
-        data[1 + column] = one.volts;
-    }
-    var copy = result;
-    copy.data = data;
-    return copy;
 }
 
 /// `result` from the first point at `from` on.

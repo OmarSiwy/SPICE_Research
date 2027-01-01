@@ -53,10 +53,10 @@ const Control = outlines.Control;
 /// sweep is called; what the names of columns nobody asked for start with;
 /// whether every point of its result is one the circuit was solved at; and of
 /// a run that drives one port the circuit's ports, in the order of their runs;
-/// what the core's result becomes; whether its period was an unknown; what
-/// the nodes of a transient were told to start at, null for one that starts from rest;
+/// what the core's result becomes; whether its period was an unknown;
+/// whether a transient starts from given volts and not from rest;
 /// and which parts of a noise are given, null for all.
-pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, held: ?[]const Nodeset = null, parts: ?naming.Asked = null };
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{}, shape: periodic.Shape = .as_it_is, oscillates: bool = false, starts_given: bool = false, parts: ?naming.Asked = null };
 
 /// Turns analysis cards into rows and queries.
 pub const Asker = struct {
@@ -300,8 +300,7 @@ pub const Asker = struct {
         try asker.tran.append(asker.arena, row);
         try asker.query("tran", asker.tran.items.len - 1);
         asker.last().from = from;
-        // Beside a capacitor's own an .ic is where the search began, and no node is held at it.
-        if (given) asker.last().held = if (asker.built.charges.len == 0) asker.initial.items else &.{};
+        asker.last().starts_given = given;
     }
 
     /// `Params.kept` of the deck's transients: the nodes and sources that its `.save`, `.four`, `.fft` and `.meas` cards name. Every unknown where they ask for
