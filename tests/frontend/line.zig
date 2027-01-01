@@ -346,3 +346,21 @@ test "every analysis the guide names has the line, and the others name it" {
         try testing.expect(std.mem.find(u8, others.rows.items[0].text, "lines: t1") != null);
     }
 }
+
+test "a packet of picoseconds comes out of a line whole in a run of seconds" {
+    // Oracle: by hand. A matched line hands on half of a source's volts, whose area is then 50 V ps: 1 mS of it onto 50 fF is 1 V. The first was lost, for no two points of a line's record lay nearer than ten of the run's shortest steps; the other
+    // two gave 688 and 16,588 V, called complete: taking the delay off the time of the step that ends where the packet arrives left one rounding past its foot, microvolts of its edge that stood for the 11 ms before.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][2][]const u8{
+        .{ "3.9421823608931716 0 3.942182360894269 9.11132069 3.9421823609041469 9.11132069 3.9421823609052442 0", "t1 x 0 y 0 z0=50 td=0.5\n.tran 0.2 10 uic\n" },
+        .{ "1.9871107056122606 0 1.9871107056349193 1.32398883 1.9871107056877899 1.32398883 1.9871107057104487 0", "t1 x 0 y 0 z0=50 td=0.1\n.tran 0.05 10 uic\n" },
+        .{ "0.10795930058619235 0 0.10795930058643395 41.3901791 0.10795930058860838 41.3901791 0.10795930058884998 0", "t1 x 0 y 0 z0=50 td=0.03\n.tran 0.005 1 uic\n" },
+    }) |packet| {
+        errdefer std.debug.print("{s}\n", .{packet[0]});
+        const told = try asks.answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ "packet\nv1 s 0 pwl(0 0 ", packet[0], ")\nrs s x 50\nrl y 0 50\ng1 0 b y 0 1m\nc1 b 0 50f\nr1 b 0 1e18\n.ic v(b)=0\n", packet[1] }));
+        try testing.expectEqual(.complete, told.statuses[0]);
+        const wave = told.results[0];
+        try testing.expectApproxEqAbs(1, wave.data[wave.data.len - wave.varnames.len + try columnOf(wave, "v(b)")], 0.01);
+    }
+}

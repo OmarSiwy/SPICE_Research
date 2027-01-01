@@ -360,9 +360,9 @@ fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job
     if (begun.isAsked(job.asks) and session.keep == null and session.beside == null) session.keep = &left;
     const report = try run.run(gpa, passing.allocator(), setting.io, setting.pool, null, session);
     if (try restless.startOf(deck, setting, job, &report)) |found| {
-        var again = found;
+        var again = found.job;
         defer again.deinit();
-        try restless.say(deck, notes, job, &report);
+        try restless.say(deck, notes, job, &report, found.rests);
         var alone = setting;
         alone.nominal, alone.leads = .{ null, false };
         return solve(deck, alone, notes, setup, &again, answers);
@@ -379,6 +379,7 @@ fn solve(deck: *Deck, setting: Setting, notes: *Notes, setup: anytype, job: *Job
     try settle.tell(deck, notes, job, tried, &report);
     try sayUnsolved(deck, notes, job, &report);
     try sayRootless(deck, notes, job, &report);
+    try refused.sayForward(deck, notes, job, &report);
     try sayStopped(deck, notes, job, &report);
     try sayShort(deck, notes, job, &report);
     if (report.adrift.len != 0) try sayAdrift(deck, notes, job, report.adrift, report.adrift_by_path);

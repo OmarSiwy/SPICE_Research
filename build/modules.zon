@@ -185,6 +185,8 @@
         .{ .path = "frontend/search.zig" },
         // Start values of elements, held against closed forms and ngspice.
         .{ .path = "frontend/starts.zig" },
+        // Starts in volts, held against each other by every way to step a transient: the loop, a window, a card.
+        .{ .path = "frontend/given.zig" },
         // Steps of a transient that a shorter one does not make easier: junctions that store their current alone, and what has to jump.
         .{ .path = "frontend/hard_steps.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
@@ -300,7 +302,7 @@
     .ptx = .{
         "div.rn.f64", ".entry window_rows(", ".entry window_entries(", ".entry window_system(", ".entry window_dots(",
         ".entry window_update(", ".entry window_right(", ".entry window_held(", ".entry window_correct(", ".entry window_apply(",
-        ".entry window_solution(", ".entry window_close(", ".entry window_sites(", ".entry window_place(", ".entry window_publish(",
+        ".entry window_solution(", ".entry window_close(", ".entry window_leaps(", ".entry window_sites(", ".entry window_place(", ".entry window_publish(",
     },
 
     // Files that must fail to compile. The case passes only when one error
