@@ -7,10 +7,10 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
-| in (sharper-steps): a deck that names no `trtol` gets steps of our own | 32 of 375 circuits over 1% of a swing for 78; large ones 1.05 of the work, typed ones 1.17 | DECISIONS SC28; `research/sharper-steps` |
+| in (sharper-steps): a deck that names no `trtol` gets steps of our own | 30 of 375 circuits over 1% of a swing for 78; large ones 1.065 of the work, typed ones 1.18 | DECISIONS SC28; `research/sharper-steps` |
 | in: a step that Newton solves only where the run would have ended stands, whatever its error, and is told | a ladder of diodes ends at 11 of 12 settings, with `trtol=1` before at none | DECISIONS SC29 |
 | found: ngspice's rule of giving out the point before Newton's last update loses charge at every step | a node between two shut junctions 21% of it in a thousand periods in ngspice 47, 9.5% here before; 1e-8 with the update, which a deck's steps now take | DECISIONS SC28; `tests/frontend/default_steps.zig` |
-| found: why a guess by three points hurts rings | the trapezoid leaves a fast node going to and fro, which a parabola foretells sevenfold: a comparator's period 8% short, @COMP@ once such unknowns are taken to go back to where they were | r5t-C5; `tests/frontend/default_steps.zig` |
+| found: why a guess by three points hurts rings | the trapezoid leaves a fast node going to and fro, which a parabola foretells sevenfold: a comparator's period 8% short, 0.5% once such unknowns are taken to go back to where they were | r5t-C5; `tests/frontend/default_steps.zig` |
 | out: a trapezoid fitted to one rate, the error from two currents, the error through the step's matrix, a charge judged by its swing, Newton left early, the second step from the corner again | each measured on 370 circuits or on ten: no less work at equal error, and the first two lose circuits that are right | sh-fit, sh-near, sh-felt, sh-swing, sh-leave, sh-again |
 | out: steps that grow four times, and the next step by the bound's own powers, behind a tighter test | 0.985 of the work with 7 circuits out of their 1%; 0.999 | `research/sharper-steps` |
 | in (period-cards): `.pxf` and `.hbxf`, what reaches an output from every node, source and sideband, by one transposed solve a frequency of `.pac`'s matrix | a mixer's 15 transfers are `.hbac`'s, one source at a time, within 1e-9 of the largest; 5 decks more pass | DECISIONS P28 |

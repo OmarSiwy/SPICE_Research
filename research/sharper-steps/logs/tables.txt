@@ -50,28 +50,35 @@ told=1 trtol=1.5 curve=1 once=1 moved=1 chgt   30  18   9     |              0.5
 told=1 trtol=3 near=1 cure=1 curve=1 once=1    31  21  12     |              0.43/ 0.59  0.19/ 0.16  0.29/ 0.32 |            1.076      1.276      1.093 |   0   3   8 | 3.0 e_supplies/cockcroft-walton@plain
 told=1 curve=1 once=1                          74  33  13     |              0.92/ 1.00  1.01/ 1.00  0.89/ 0.99 |            0.959      1.017      1.011 |   0   5   5 | 1.2 b_relaxation/opamp-astable-741@plain
 
-== once
-judged: {'typed': 184, 'converters': 86, 'bipolars': 100} of {'typed': 184, 'converters': 86, 'bipolars': 100}
-arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
-told=1                                         74  36  13     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
-told=1 trtol=1                                 31  14   9     |              0.40/ 0.55  0.19/ 0.20  0.35/ 0.41 |            1.161      1.368      1.106 |   0   1   3 | 3.2 j_coils/double-tuned@plain
-told=1 trtol=1 curve=1                         26  14   9     |              0.39/ 0.51  0.18/ 0.20  0.23/ 0.26 |            1.160      1.388      1.120 |   0   1   1 | 3.3 j_coils/double-tuned@plain
-told=1 trtol=1 once=1                          32  14   9     |              0.40/ 0.55  0.20/ 0.23  0.35/ 0.41 |            1.162      1.319      1.088 |   0   2   4 | 174.1 j_coils/rlc-series-step@plain
-told=1 trtol=1 once=1 curve=1                  27  15   9     |              0.39/ 0.52  0.19/ 0.23  0.23/ 0.26 |            1.165      1.341      1.093 |   0   2   2 | 53276.7 n_stiff/nanoseconds-in-a-second@plain
-told=1 trtol=1 once=3 curve=1                  29  14   9     |              0.39/ 0.51  0.18/ 0.20  0.23/ 0.25 |            1.161      1.338      1.085 |   0   2   2 | 60465.4 n_stiff/nanoseconds-in-a-second@plain
-
-== p1
-judged: {'other': 195, 'typed': 188, 'converters': 87, 'bipolars': 100} of {'other': 253, 'typed': 222, 'converters': 120, 'bipolars': 100}
-arm                                          over 1,2,5%      | error left:       other       typed  converters    bipolars | work:      other      typed converters   bipolars | lost, out of 1%, farther | most work
-base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
-                                               29  19  13     |              0.48/ 0.48  0.42/ 0.57  0.24/ 0.24  0.16/ 0.19 |            1.070      1.162      1.394      1.126 |   1   0   1 | 14.3 e_supplies/centre-tap@plain
-trtol=7                                        78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.006      1.003      1.002      1.003 |   0   0   0 | 1.0 s_measures/measure-from-beyond-end@plain
-
 == p2
 judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
 arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
 base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
                                                32  19  13     |              0.43/ 0.57  0.23/ 0.24  0.18/ 0.22 |            1.169      1.366      1.128 |   1   0   1 | 11.1 e_supplies/centre-tap@plain
+
+== p3
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               32  19  13     |              0.43/ 0.57  0.22/ 0.24  0.18/ 0.23 |            1.172      1.361      1.128 |   0   1   2 | 13.1 e_supplies/centre-tap@plain
+
+== p4
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               31  19  13     |              0.42/ 0.57  0.23/ 0.24  0.13/ 0.13 |            1.291      1.492      1.325 |   0   0   0 | 14.7 e_supplies/centre-tap@plain
+
+== p5
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               30  19  13     |              0.42/ 0.57  0.23/ 0.24  0.13/ 0.13 |            1.246      1.425      1.283 |   0   0   0 | 13.6 e_supplies/centre-tap@plain
+
+== p6
+judged: {'typed': 188, 'converters': 87, 'bipolars': 100} of {'typed': 222, 'converters': 120, 'bipolars': 100}
+arm                                          over 1,2,5%      | error left:       typed  converters    bipolars | work:      typed converters   bipolars | lost, out of 1%, farther | most work
+base                                           78  40  17     |              1.00/ 1.00  1.00/ 1.00  1.00/ 1.00 |            1.000      1.000      1.000 |   0   0   0 | 1.0 t_high_voltage/voltage-tripler-mains@plain
+                                               30  19  13     |              0.42/ 0.57  0.23/ 0.24  0.13/ 0.13 |            1.182      1.361      1.151 |   0   0   0 | 13.5 e_supplies/centre-tap@plain
 
 == large circuits, by instructions at one thread
 -- 104-bigone
@@ -87,14 +94,6 @@ trtol=1                                      work 1.198 of 94, over 1.5: 13, mos
 trtol=1 chgtol=7e-14                         work 1.059 of 94, over 1.5: 4, most 1.78 g1310; error left 0.835 of 92, lost []
 trtol=2 near=1 cure=1                        work 1.194 of 94, over 1.5: 11, most 2.59 chain_1k_psp; error left 0.682 of 92, lost []
 trtol=2 near=1 cure=1 chgtol=3.5e-14         work 1.114 of 94, over 1.5: 6, most 2.03 g1310; error left 0.806 of 92, lost []
--- 10775-bigonce
-base                                         work 1.000 of 94, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
-trtol=7                                      work 1.007 of 94, over 1.5: 0, most 1.04 rc; error left 1.000 of 92, lost []
-trtol=7 once=1                               work 0.983 of 94, over 1.5: 0, most 1.05 rc; error left 1.006 of 92, lost []
-trtol=7 curve=1                              work 0.992 of 94, over 1.5: 0, most 1.11 ring_pss_1k; error left 0.982 of 92, lost []
-trtol=7 curve=1 once=1                       work 0.966 of 94, over 1.5: 0, most 1.10 ring_pss_1k; error left 0.984 of 92, lost []
-trtol=1.5 once=1 curve=1 chgtol=5e-14        work 1.001 of 94, over 1.5: 0, most 1.49 colpitts; error left 0.861 of 92, lost []
-trtol=1.5 once=1 curve=1                     work 1.091 of 94, over 1.5: 8, most 2.40 chain_1k_psp; error left 0.716 of 92, lost []
 -- 203-bignine
 base                                         work 1.000 of 94, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
 trtol=7                                      work 1.008 of 94, over 1.5: 0, most 1.05 rc; error left 1.000 of 92, lost []
@@ -103,10 +102,18 @@ trtol=1.2 curve=1 chgtol=5e-14               work 1.040 of 94, over 1.5: 3, most
 trtol=1.2 curve=1 chgtol=3e-14               work 1.066 of 94, over 1.5: 3, most 1.80 g1310; error left 0.797 of 92, lost []
 trtol=1.2 curve=1 chgtol=2e-14               work 1.093 of 94, over 1.5: 6, most 1.93 ring_pss_1k; error left 0.763 of 92, lost []
 trtol=1.2 curve=1 chgtol=3e-14 moved=2       work 1.081 of 94, over 1.5: 6, most 1.84 g1310; error left 0.797 of 92, lost []
--- 303-bigp1
-base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
-                                             work 1.044 of 103, over 1.5: 4, most 1.63 rich3; error left 0.828 of 92, lost []
-trtol=7                                      work 1.001 of 103, over 1.5: 0, most 1.01 rc; error left 1.000 of 92, lost []
 -- 403-bigp2
 base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
                                              work 1.051 of 103, over 1.5: 5, most 1.64 g1310; error left 0.827 of 92, lost []
+-- 412-bigp3
+base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+                                             work 1.054 of 103, over 1.5: 6, most 1.65 g1310; error left 0.831 of 92, lost []
+-- 431-bigp4
+base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+                                             work 1.148 of 103, over 1.5: 7, most 1.91 g1310; error left 0.833 of 92, lost []
+-- 441-bigp5
+base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+                                             work 1.091 of 103, over 1.5: 6, most 1.76 g1310; error left 0.833 of 92, lost []
+-- 450-p6
+base                                         work 1.000 of 103, over 1.5: 0, most 1.00 v_ring_0v6; error left 1.000 of 92, lost []
+                                             work 1.065 of 103, over 1.5: 6, most 1.68 g1310; error left 0.833 of 92, lost []

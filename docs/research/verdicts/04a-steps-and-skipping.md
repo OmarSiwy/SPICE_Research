@@ -631,7 +631,7 @@ that of a folded netlist: `sram_10k` 39.3 times, for its 10,221 elements are rea
 
 - **What it is.** ngspice's rules with the error held six times tighter and its floor raised as much, a first iterate through three points, and the point after Newton's last update. What a deck gets that does not name `trtol`.
 - **Reasoning.** ngspice's error constant leaves out what makes a divided difference a derivative, six at order 2, and `trtol` 7 comes on top. It did not show on transistor chains, where the longest step holds the grid, and that is what the research had judged by; of what people type a fifth was wrong by over 1%.
-- **Number.** Over 1% of a swing 32 of 375 circuits for 78. Of the error left, where it was over 1%, 0.43 on typed circuits, 0.23 on converters, 0.18 on bipolars, at 1.17, 1.37 and 1.13 of the work; 103 large circuits 1.05 of the work at 0.83 of the error, where `trtol=1` takes 1.19.
+- **Number.** Over 1% of a swing 30 of 375 circuits for 78. Of the error left, where it was over 1%, 0.42 on typed circuits, 0.23 on converters, 0.13 on bipolars, at 1.18, 1.36 and 1.15 of the work; 103 large circuits 1.065 of the work at 0.83 of the error, where `trtol=1` takes 1.19.
 - **On a card.** The same test and the same steps. The guess through three points stays the loop's: in a window a step begins at points still under iteration ([r5t-C5](03-operating-point-and-newton.md#r5t-c5-quadratic-prediction-taken-in-the-loop-for-the-steps-of-our-own)).
 - **Lesson.** A set of circuits that one thing holds says nothing of what the others hang on. *Do:* judge a default by what people type, beside what we are proud of.
 - **Independent in it.** Every charge and every unknown: lanes.
