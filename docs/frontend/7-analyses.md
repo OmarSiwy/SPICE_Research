@@ -286,7 +286,7 @@ Oscillation Frequency: 1 point
   period                   3.055035e-9
 ```
 
-It is let go from rest with that node pushed aside, or as the deck's `.ic` has it, the nodes you name held while everything else settles, and runs for forty of the guessed periods before the exact search. A ring of five of SkyWater's transistors was found from a fifth of its frequency to five times it. If the node does not swing by then, the card is refused.
+It is let go from rest with that node pushed aside, or as the deck's `.ic` has it, the nodes you name held while everything else settles, and runs for forty of the guessed periods before the exact search, and on, up to four hundred, while its swing still grows. A ring of five of SkyWater's transistors was found from a fifth of its frequency to five times it. If the node does not swing by then, the card is refused.
 
 A deck has either `.pss` or `.hb`, not both, and one tone.
 

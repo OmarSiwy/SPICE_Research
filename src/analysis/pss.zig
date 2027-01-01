@@ -123,6 +123,9 @@ const steps_checked = 1024;
 /// at last from the cold start once more, for a converter that rings has less far to go from rest than from the middle of its rise.
 const warmer = [_]u16{ 10, 30, 0 };
 
+/// How long an oscillator is looked at for its next turn, in the turns it took last.
+const turn_span = 1.25;
+
 /// How often a move of the start is halved that led to a period with a step unsolved, where there is patience.
 const halvings_max = 12;
 
@@ -384,7 +387,8 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     var flow = try flowOf(T, gpa, context, lanes, table, steps, true);
     defer flow.deinit(gpa);
     if (patient) flow.limit = patience(context.accuracy);
-    try warmUp(T, gpa, context, lanes, table, starts, periods, steps, settle);
+    const first = table[lanes.parameterRow(0)];
+    if (patient and first.oscillator != null) try runOn(T, gpa, context, lanes, table, starts, &periods[0], first.oscillator.?, settle) else try warmUp(T, gpa, context, lanes, table, starts, periods, steps, settle);
     for (0..count) |lane| {
         const row = table[lanes.parameterRow(lane)];
         if (row.oscillator) |phase| starts[laneIndex(phase.entry.index(), lane, count)] = phase.level;
@@ -580,6 +584,29 @@ fn warmUp(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
             };
             for (0..n) |unknown| starts[laneIndex(unknown, lane, count)] = flow.point(pick)[laneIndex(unknown, lane, count)];
         }
+    }
+}
+
+/// The one oscillator of `lanes`, run on for `many` turns on its own steps from `start`: each ends where its phase unknown rises through the level again, which is
+/// its period then. A period measured by a transient whose steps were long for the edges of a long ring is some per cent off, and Newton goes astray from there.
+fn runOn(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, start: []f64, length: *f64, phase: Oscillator, many: u16) Allocator.Error!void {
+    if (many == 0) return;
+    const steps = table[lanes.parameterRow(0)].steps;
+    const entry = phase.entry.index();
+    var flow = try flowOf(T, gpa, context, lanes, table, steps, false);
+    defer flow.deinit(gpa);
+    flow.limit = patience(context.accuracy);
+    for (0..many) |_| {
+        const span = turn_span * length.*;
+        try flow.period(gpa, context, start, &.{span});
+        for (@max(1, steps / 2)..steps + 1) |step| {
+            const before, const after = .{ flow.point(step - 1), flow.point(step) };
+            if (!(before[entry] < phase.level and after[entry] >= phase.level)) continue;
+            const share = (phase.level - before[entry]) / (after[entry] - before[entry]);
+            length.* = span * (@as(f64, @floatFromInt(step - 1)) + share) / @as(f64, @floatFromInt(steps));
+            for (start, before, after) |*value, one, two| value.* = one + share * (two - one);
+            break;
+        } else return;
     }
 }
 

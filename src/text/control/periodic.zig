@@ -79,8 +79,10 @@ const harmonics_under = 32;
 const run_up = 40;
 const run_up_points = 64;
 
-/// The runs that a guess of a far too long period gets, each by the period the last one saw.
-const runs_up = 3;
+/// The runs that an oscillator gets while it still grows, or whose guess was of a far too long period, each by the period the last one saw; and by how much its
+/// swing may be larger ten periods later for it to have grown up.
+const runs_up = 10;
+const growing_most = 1.05;
 
 /// How far a node at rest is pushed: a tenth of its level, and no less volts than this.
 const push_min = 0.1;
@@ -307,14 +309,16 @@ fn swings(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked:
         const wave = try runAlone(gpa, scratch, io, pool, &alone, "tran", folded) orelse return false;
         const column = 1 + entry;
         const stride = wave.varnames.len;
-        // The second half has done with the start.
+        // The second half has done with the start. Whether it swings as far in its first half as in its last says whether it still grows.
         const half = wave.npoints / 2;
-        var low = std.math.inf(f64);
-        var high = -std.math.inf(f64);
+        var ends: [2][2]f64 = @splat(.{ std.math.inf(f64), -std.math.inf(f64) });
         for (half..wave.npoints) |point| {
-            low = @min(low, wave.data[point * stride + column]);
-            high = @max(high, wave.data[point * stride + column]);
+            const value = wave.data[point * stride + column];
+            const own = &ends[@intFromBool(point >= half + (wave.npoints - half) / 2)];
+            own.* = .{ @min(own[0], value), @max(own[1], value) };
         }
+        const low, const high = .{ @min(ends[0][0], ends[1][0]), @max(ends[0][1], ends[1][1]) };
+        const grows = ends[1][1] - ends[1][0] > growing_most * (ends[0][1] - ends[0][0]);
         const level = (low + high) / 2;
         var passes: [2]f64 = undefined;
         var found: usize = 0;
@@ -335,8 +339,8 @@ fn swings(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, asked:
         row.oscillator.?.level = level;
         row.period = passes[0] - passes[1];
         row.start = .{ .initial = values };
-        // Steps made for a guess that is far too long are too long for what swings: it runs on by the period that was seen.
-        if (row.period > guessed / 3) break;
+        // Steps made for a guess that is far too long are too long for what swings: it runs on by the period that was seen, and so does what still grows.
+        if (row.period > guessed / 3 and !grows) break;
     }
     return true;
 }

@@ -513,6 +513,34 @@ test "a ring has the same period from a guess of a quarter of its frequency as f
     try testing.expectApproxEqRel(periods[0], periods[1], 1e-6);
 }
 
+test "a ring of nineteen stages has its period by three steps an edge, as by eight" {
+    // Oracle: the finer steps, whose search needs no second start. The transient that measures a period takes 64 steps in each, which fall beside the edges of a long ring, 38 in
+    // one period: measured by the card's own steps the coarser search arrives too. Three steps an edge are 2% of the period off.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const ring = try asks.longRing(arena.allocator(), 19);
+    var periods: [2]f64 = undefined;
+    for (&periods, [_][]const u8{ "56", "300" }) |*period, steps| {
+        errdefer std.debug.print("{s} steps\n", .{steps});
+        const orbit = (try answer(arena.allocator(), try arena.allocator().print("{s}.pss v(x0) 50meg {s}\n", .{ ring, steps }))).results[0];
+        period.* = (try at(orbit, "time", orbit.npoints - 1)).re;
+    }
+    try testing.expectApproxEqRel(periods[1], periods[0], 3e-2);
+}
+
+test "a tank that takes two hundred periods to grow up has its period" {
+    // Oracle: closed form of van der Pol's tank, `i = -g1 v + g3 v^3` over a loss of `1/R`: it swings by `sqrt(4 (g1 - 1/R) / (3 g3))`, 1 V, at `1 / (2 pi sqrt(L C))`, 1 MHz,
+    // and grows by `(g1 - 1/R) / 2 C`, a third of itself in ten periods. Pushed by 0.1 V it swings by 0.3 V after the forty that an oscillator is given.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const tank = "tank\nl1 t 0 25.330296u\nc1 t 0 1n\nr1 t 0 10k\nb1 t 0 i='-1.6e-4*v(t)+8e-5*v(t)*v(t)*v(t)'\n";
+    const balance = (try answer(arena.allocator(), tank ++ ".hb v(t) 1meg 7\n")).results[0];
+    try testing.expectApproxEqRel(@as(f64, 1e6), (try at(balance, "frequency", 1)).re, 1e-4);
+    try testing.expectApproxEqRel(@as(f64, 1), (try at(balance, "v(t)", 1)).magnitude(), 1e-3);
+    const orbit = (try answer(arena.allocator(), tank ++ ".pss v(t) 1meg 512\n")).results[0];
+    try testing.expectApproxEqRel(@as(f64, 1e-6), (try at(orbit, "time", 512)).re, 1e-4);
+}
+
 test "about a circuit that does not bend, small signals and noise are those of rest" {
     // Oracle: `.ac` and `.noise` of the same deck. The tone is there and changes nothing.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
