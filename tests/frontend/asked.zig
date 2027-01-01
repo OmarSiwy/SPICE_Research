@@ -13,6 +13,7 @@
 //! - `pub fn columnOf(result: core.Result, name: []const u8) !usize`
 //! - `pub fn at(result: core.Result, name: []const u8, point: usize) !std.math.Complex(f64)`
 //! - `pub fn valueAt(wave: core.Result, name: []const u8, time: f64) !f64`
+//! - `pub fn longRing(arena: Allocator, stages: usize) ![]const u8`
 
 const std = @import("std");
 const testing = std.testing;
@@ -84,4 +85,14 @@ pub fn valueAt(wave: core.Result, name: []const u8, time: f64) !f64 {
         if (here[0] >= time) return before[column] + (here[column] - before[column]) * (time - before[0]) / (here[0] - before[0]);
     }
     return error.TooShort;
+}
+
+/// A ring of `stages` inverters, let go with every stage but the last at a level: one edge runs round, so that a period has twice as many as stages.
+pub fn longRing(arena: Allocator, stages: usize) ![]const u8 {
+    var text: std.ArrayList(u8) = .empty;
+    try text.appendSlice(arena, "ring\n.model n nmos level=1 vto=0.5 kp=200u lambda=0.05\n.model p pmos level=1 vto=-0.5 kp=80u lambda=0.05\nvdd v 0 1.8\n.ic");
+    for (0..stages) |stage| try text.print(arena, " v(x{d})={d}", .{ stage, if (stage % 2 == 0) 1.8 else @as(f64, 0) });
+    for (0..stages) |stage| try text.print(arena, "\nmn{0d} x{1d} x{0d} 0 0 n w=2u l=1u\nmp{0d} x{1d} x{0d} v v p w=5u l=1u\nc{0d} x{0d} 0 100f", .{ stage, (stage + 1) % stages });
+    try text.append(arena, '\n');
+    return text.items;
 }
