@@ -237,7 +237,7 @@ fn linksOf(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const Li
     // The two terminals of a model that a current of its own goes between: an output in volts, an ammeter, a coil.
     for ([_]struct { []const u8, u8 }{ .{ "vcvs", 0 }, .{ "ccvs", 0 }, .{ "ccvs", 2 }, .{ "cccs", 2 }, .{ "lrs", 0 } }) |row| {
         for (circuit.batches, 0..) |batch, at| {
-            if (!std.mem.eql(u8, @tagName(device.kindOf(batch)), row[0])) continue;
+            if (!std.mem.eql(u8, device.nameOf(device.kindOf(batch)), row[0])) continue;
             const is_coil = row[0][0] == 'l';
             for (batch.terminal(row[1]), batch.terminal(row[1] + 1), 0..) |a, b, instance| {
                 try links.append(arena, .{ .ends = .{ a, b }, .batch = if (is_coil) @intCast(at) else no_batch, .instance = @intCast(instance) });

@@ -276,7 +276,7 @@ fn once(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.a
 /// `run` writes. Errors: `OutOfMemory`.
 fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!bool {
     const row = table[lanes.parameterRow(0)];
-    if ((context.window == 1 and context.backend == .cpu) or lanes.count() != 1 or context.bypass != .none or row.grid != .ngspice or context.system.delays.len > 0) return false;
+    if ((context.window == 1 and context.backend == .cpu) or lanes.count() != 1 or context.bypass != .none or row.grid != .ngspice or context.system.delays.len > 0 or context.layout.clocks.len > 0) return false;
     const id = lanes.rows[0].index();
     const ran = try windowed.run(T, gpa, context, .{
         .lane = laneOf(row, context.circuit),
@@ -544,6 +544,7 @@ fn Batch(comptime T: type) type {
         fn stampSources(self: *Self, context: Context(T), times: []const f64) void {
             const sources = context.circuit.voltage_sources;
             waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, times, self.held, self.held_volts, self.volts);
+            self.stage.tellTime(context.layout, times);
             T.stampSources(context.system, &self.planes, self.base, self.volts);
             if (self.lines.arrive(times, self.base, self.planes.offset, self.jacobian_step)) self.planes.laid_stands = false;
         }

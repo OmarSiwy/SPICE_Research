@@ -1,0 +1,369 @@
+//! Suite: a module of Verilog-A that the deck brings (`.hdl`), from its source to the answer: what it computes, by closed
+//! forms, in each analysis and on several workers; whose its names are; what is refused, and who is said to refuse; and
+//! what is kept between two uses. The two programs that a first use needs are the build's own (`build.zig`).
+//! Cites: Verilog-AMS LRM 2023, 4.5.4, 4.6.1, 9.10, 9.14, 9.15; docs/DECISIONS.md NL45.
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const core = @import("core");
+const exec = @import("exec");
+const frontend = @import("frontend");
+const asks = @import("asked.zig");
+const answerWith = asks.answerWith;
+const answerBy = asks.answerBy;
+const columnOf = asks.columnOf;
+
+extern "c" fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;
+
+/// A folder with sources of modules, and the deck beside them.
+const Bench = struct {
+    folder: std.testing.TmpDir,
+    arena: std.heap.ArenaAllocator,
+    path: []const u8,
+
+    fn init() !Bench {
+        var bench: Bench = .{ .folder = testing.tmpDir(.{}), .arena = .init(testing.allocator), .path = "" };
+        bench.path = try bench.folder.dir.realPathFileAlloc(testing.io, ".", bench.arena.allocator());
+        return bench;
+    }
+
+    fn deinit(bench: *Bench) void {
+        bench.arena.deinit();
+        bench.folder.cleanup();
+    }
+
+    /// Writes module `name` of the ports `ports`, its `declared` and its `analog` block, as `<name>.va`; the card that brings it.
+    fn module(bench: *Bench, name: []const u8, ports: []const u8, declared: []const u8, analog: []const u8) ![]const u8 {
+        const arena = bench.arena.allocator();
+        const text = try arena.print("`include \"disciplines.vams\"\nmodule {s}({s});\n  inout {1s}; electrical {1s};\n  {2s}\n  analog begin\n    {3s}\n  end\nendmodule\n", .{ name, ports, declared, analog });
+        const file = try arena.print("{s}.va", .{name});
+        try bench.folder.dir.writeFile(testing.io, .{ .sub_path = file, .data = text });
+        return arena.print(".hdl \"{s}/{s}\"\n", .{ bench.path, file });
+    }
+
+    /// Asserts that `deck` is refused, and that what is said of it has every one of `words`.
+    fn refused(bench: *Bench, deck: []const u8, words: []const []const u8) !void {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        try testing.expectError(error.Refused, answerWith(bench.arena.allocator(), &notes, deck));
+        for (words) |word| {
+            for (notes.rows.items) |note| {
+                if (std.mem.find(u8, note.text, word) != null) break;
+            } else {
+                for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
+                std.debug.print("nothing says '{s}'\n", .{word});
+                return error.Unsaid;
+            }
+        }
+    }
+};
+
+// ---- private ----
+
+/// The value of `name` in the only row of `result`.
+fn only(result: core.Result, name: []const u8) !f64 {
+    try testing.expectEqual(@as(usize, 1), result.npoints);
+    return result.data[try columnOf(result, name)];
+}
+
+// ---- tests ----
+
+test "a module of the deck's own is an element by its name, by a .model, in a body and over a .step" {
+    // Oracle: Ohm's law, by hand.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const card = try bench.module("va_res", "p, n", "parameter real r = 1k from (0:inf);", "I(p, n) <+ V(p, n) / r;");
+    const divider = "v1 in 0 1\nr1 in out 1k\n";
+    for ([_]struct { []const u8, []const f64 }{
+        .{ "n1 out 0 va_res\n", &.{0.5} },
+        .{ "n1 out 0 VA_RES R=3k\n", &.{0.75} },
+        .{ "n1 out 0 va_res m=2\n", &.{1.0 / 3.0} },
+        .{ "n1 out 0 mine\n.model mine va_res(r=3k)\n", &.{0.75} },
+        // A card of the module's own name is the one that holds, wherever it stands: ngspice's decks are written so.
+        .{ ".model va_res va_res r=3k\nn1 out 0 va_res\n", &.{0.75} },
+        .{ "x1 out half w=500\n.subckt half a w=1k\nn1 a 0 twice\n.model twice va_res r={2*w}\n.ends\n", &.{0.5} },
+        .{ "x1 out 0 cell m=3\n.subckt cell a b\nn1 a b va_res r=3k\n.ends\n", &.{0.5} },
+        .{ ".param w=1k\n.step param w list 500 1k 2k\nn1 out 0 twice\nn2 out 0 twice\n.model twice va_res r={2*w}\n", &.{ 1.0 / 3.0, 0.5, 2.0 / 3.0 } },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        for ([_][]const u8{ card, try arena.print(".include '{s}/va_res.va'\n", .{bench.path}) }) |way| {
+            const told = try asks.answer(arena, try arena.print("bench\n{s}{s}{s}.op\n.end\n", .{ way, divider, case[0] }));
+            try testing.expectEqual(case[1].len, told.results.len);
+            for (told.results, case[1]) |result, due| try testing.expectApproxEqRel(due, try only(result, "v(out)"), 1e-9);
+        }
+    }
+}
+
+test "a module's names are its own, whatever a model of the build is called and a card of ngspice's has" {
+    // Oracle: Ohm's law, by hand. A resistor called `diode` is a resistor. The parameters have the names that a card of ngspice's own models has
+    // another meaning for, or another spelling, each of them a power of ten of the conductance.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const same = try bench.module("diode", "a, c", "", "I(a, c) <+ V(a, c) / 1k;");
+    const told = try asks.answer(arena, try arena.print("bench\n{s}v1 in 0 1\nr1 in x 1k\nn1 x 0 diode\nr2 in y 1k\nd2 y 0 built\n.model built d is=1e-14\n.op\n", .{same}));
+    try testing.expectApproxEqRel(0.5, try only(told.results[0], "v(x)"), 1e-9);
+    try testing.expect(try only(told.results[0], "v(y)") > 0.55);
+
+    const names = [_][]const u8{ "type", "level", "version", "vt0", "m", "ic", "temp", "l", "nf" };
+    var declared: std.ArrayList(u8) = .empty;
+    var sum: std.ArrayList(u8) = .empty;
+    var given: std.ArrayList(u8) = .empty;
+    for (names, 1..) |name, digit| {
+        try declared.print(arena, "parameter real {s} = 0; ", .{name});
+        try sum.print(arena, " + {s} * 1e{d}", .{ name, names.len - digit });
+        try given.print(arena, " {s}={d}", .{ name, digit });
+    }
+    const all = try bench.module("named", "a, c", declared.items, try arena.print("I(a, c) <+ 0.0{s};", .{sum.items}));
+    for ([_][]const u8{ "named", "mine\n.model mine named" }) |way| {
+        const element = try arena.print("n1 0 x {s}{s}", .{ way, given.items });
+        const asked = try asks.answer(arena, try arena.print("bench\n{s}.option scale=1u\nr1 x 0 1\n{s}\n.op\n", .{ all, element }));
+        try testing.expectApproxEqRel(123456789.0, try only(asked.results[0], "v(x)"), 1e-9);
+    }
+}
+
+test "a module is told the time, the temperature and the tolerances of the deck" {
+    // Oracle: LRM 9.10 ($abstime, in seconds), 9.14 ($temperature, in kelvin) and 9.15 ($simparam), by hand; 1 ohm turns amperes into volts.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const clock = try bench.module("va_clock", "p, n", "", "V(p, n) <+ $abstime;");
+    const own = try bench.module("va_asks", "p, n", "parameter real which = 0;",
+        \\I(n, p) <+ which == 0 ? $temperature : which == 1 ? $simparam("gmin") * 1e9 : which == 2 ? $simparam("reltol") :
+        \\  which == 3 ? $simparam("abstol") * 1e9 : which == 4 ? $simparam("vntol") : which == 5 ? $simparam("tnom") : $simparam("nobody", 7);
+    );
+    for ([_][]const u8{ "", ".param k=1\n.step param k list 1 2 3\n" }) |steps| {
+        const told = try asks.answer(arena, try arena.print("bench\n{s}{s}n1 a 0 va_clock\nr1 a b 1k\nc1 b 0 1n\n.tran 10n 1u\n", .{ clock, steps }));
+        for (told.results) |wave| for (0..wave.npoints) |point| {
+            const row = wave.data[point * wave.varnames.len ..][0..wave.varnames.len];
+            try testing.expectApproxEqAbs(row[0], row[try columnOf(wave, "v(a)")], 1e-15);
+        };
+    }
+    for ([_]f64{ 273.15 + 50, 1e-2, 2e-3, 1e-1, 2e-4, 30, 7 }, 0..) |due, which| {
+        const told = try asks.answer(arena, try arena.print("bench\n{s}.option reltol=2e-3 abstol=1e-10 vntol=2e-4 gmin=1e-11 tnom=30\nn1 a 0 va_asks which={d}\nr1 a 0 1\n.temp 50\n.op\n", .{ own, which }));
+        try testing.expectApproxEqRel(due, try only(told.results[0], "v(a)"), 1e-9);
+    }
+    const warm = try asks.answer(arena, try arena.print("bench\n{s}n1 a 0 va_asks dtemp=10\nn2 b 0 va_asks temp=100\nr1 a 0 1\nr2 b 0 1\n.op\n", .{own}));
+    try testing.expectApproxEqRel(310.15, try only(warm.results[0], "v(a)"), 1e-9);
+    try testing.expectApproxEqRel(373.15, try only(warm.results[0], "v(b)"), 1e-9);
+}
+
+test "a module has the same answers at one worker and at several, in every analysis" {
+    // Oracle: closed forms for the small signal (1 / (1 + j w R C)) and the noise (4 k T R behind a divider that halves it); and the run on one worker for
+    // every byte of the others.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const res = try bench.module("loud", "p, n", "parameter real r = 1k; parameter real c = 1n;", "I(p, n) <+ V(p, n) / r + c * ddt(V(p, n)) + white_noise(4 * 1.380649e-23 * $temperature / r, \"thermal\");");
+    const bent = try bench.module("bent", "p, n", "parameter real is = 1e-14;", "I(p, n) <+ is * (limexp(V(p, n) / 0.02585) - 1);");
+    const body = "v1 in 0 dc 0 ac 1 sin(0 2 1meg)\nr1 in a 1k\nn1 a 0 loud r={rr}\nn2 in b loud c=0\nn3 b 0 bent\nc3 b 0 10p\n.param rr=1k\n";
+    for ([_][]const u8{
+        ".step param rr list 500 1k 2k 4k 8k\n.tran 10n 3u\n",
+        ".param dr=agauss(0,100,3)\nn4 a 0 loud r={1k+dr} c=0\n.op\n.mc 9\n",
+        ".ac dec 5 1k 100meg\n",
+        ".noise v(a) v1 dec 5 1k 10k\n",
+        ".hb 1meg nharms=15\n",
+        ".dc v1 -1 1 0.1\n",
+    }, 0..) |cards, which| {
+        errdefer std.debug.print("{s}\n", .{cards});
+        const deck = try arena.print("bench\n{s}{s}{s}{s}", .{ res, bent, body, cards });
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        errdefer for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
+        const one = try answerBy(arena, &notes, 1, deck);
+        for (one.statuses) |status| try testing.expectEqual(.complete, status);
+        for ([_]u32{ 4, 16 }) |workers| {
+            const several = try answerBy(arena, &notes, workers, deck);
+            try testing.expectEqual(one.results.len, several.results.len);
+            for (one.results, several.results) |a, b| try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(a.data), std.mem.sliceAsBytes(b.data));
+        }
+        const first = one.results[0];
+        if (which == 2) for (0..first.npoints) |point| {
+            const at = first.data[2 * point * first.varnames.len ..];
+            // 1k into 1k beside 1n: a half, and the corner at twice 1 / (R C).
+            const turn = std.math.Complex(f64).init(2, 2 * std.math.pi * at[0] * 1e-6).reciprocal();
+            const place = 2 * try columnOf(first, "v(a)");
+            try testing.expectApproxEqAbs(turn.re, at[place], 1e-9);
+            try testing.expectApproxEqAbs(turn.im, at[place + 1], 1e-9);
+        };
+        // Two resistors of 1k side by side, at 27 degrees: 4 k T 500 ohms, where the 1n is none yet.
+        if (which == 3) try testing.expectApproxEqRel(@sqrt(4 * 1.380649e-23 * 300.15 * 500.0), first.data[try columnOf(first, "onoise_spectrum")], 1e-4);
+    }
+}
+
+test "what a device of a module would leave out or be told wrongly is refused by name, and who refuses it is said" {
+    // Oracle: the decks, by hand: each asks for something that VerA's device does not do, or not in this analysis.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const rest = "v1 a 0 1\nr1 a b 1k\n";
+    const cases = [_]struct { []const u8, []const u8, []const u8, []const u8, []const []const u8 }{
+        .{ "edged", "real seen;", "@(cross(V(p, n) - 0.5, 1)) seen = seen + 1; I(p, n) <+ V(p, n) * seen;", ".op", &.{ "VerA refuses it", "edged.va:6:", "VA0908", "`cross`" } },
+        .{ "late", "", "I(p, n) <+ absdelay(V(p, n), 1n);", ".op", &.{ "VerA refuses it", "VA0908", "`absdelay`" } },
+        .{ "corner", "", "@(timer(1n)) ; I(p, n) <+ V(p, n);", ".tran 1n 10n", &.{ "this program refuses it", "VerA leaves a part of it out", "VA0910", "`timer`" } },
+        .{ "knots", "", "I(p, n) <+ V(p, n) / 1k + noise_table('{1, 1e-18, 1k, 2e-18}, \"t\");", ".noise v(b) v1 dec 1 1 1k", &.{ "this program refuses it", "noise of module knots", "VA0911", "`noise_table`" } },
+        .{ "which", "", "I(p, n) <+ V(p, n) * (analysis(\"tran\") ? 1 : 2);", ".op", &.{ "this program refuses it", "analysis(\"tran\")" } },
+        .{ "broken", "", "I(p, n) <+ V(p, n) /;", ".op", &.{ "VerA refuses it", "broken.va:6:", "error[" } },
+        .{ "clock", "", "V(p, n) <+ sin(6.283185307179586e6 * $abstime);", ".pss 1meg", &.{} },
+        .{ "tied", "", "V(p, n) <+ 0;", ".op", &.{ "this program builds none", "module tied joins its nodes 1 and 2 by a wire" } },
+        .{ "sunk", "parameter real r = 0;", "if (r == 0) V(p) <+ 0; else I(p) <+ V(p) / r; I(n) <+ V(n);", ".op", &.{ "this program builds no wire", "module sunk holds its node 1 at ground" } },
+        .{ "latch", "real high;", "if (V(p, n) > 0.5) high = 1; I(p, n) <+ V(p, n) * high;", ".dc v1 0 1 0.1", &.{} },
+    };
+    for (cases) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        const card = try bench.module(case[0], "p, n", case[1], case[2]);
+        const deck = try arena.print("bench\n{s}{s}n1 b 0 {s}\n{s}\n", .{ card, rest, case[0], case[3] });
+        if (case[4].len > 0) {
+            try bench.refused(deck, case[4]);
+            continue;
+        }
+        // The analysis is refused by the engine, which names the module.
+        const told = try asks.answer(arena, deck);
+        const refusal = told.refusal orelse return error.NotRefused;
+        try testing.expectEqual(.module, std.meta.activeTag(refusal));
+    }
+    // Without a noise in the deck the same module misses none.
+    const quiet = try asks.answer(arena, try arena.print("bench\n.hdl \"{s}/knots.va\"\n{s}n1 b 0 knots\n.op\n", .{ bench.path, rest }));
+    try testing.expectApproxEqRel(0.5, try only(quiet.results[0], "v(b)"), 1e-9);
+    try bench.refused(try arena.print("bench\n.hdl \"{s}/nothing.va\"\n.op\n", .{bench.path}), &.{ "VerA refuses it", "nothing.va" });
+    try bench.refused("bench\n.include gate.v\n.op\n", &.{ "this program refuses it", "Verilog design" });
+    try bench.refused("bench\n.osdi_include \"x.osdi\"\nv1 b 0 1\n.op\n", &.{"'.osdi_include' is no card this reader knows: bring the source"});
+    try bench.refused("bench\nn1 b 0 nobody r=5\nv1 b 0 1\n.op\n", &.{"no word of this element is a .model, nor a module"});
+    const ports = try bench.module("asked", "p, n", "", "I(p) <+ $port_connected(n) ? V(p) : 2 * V(p); I(n) <+ V(n);");
+    try bench.refused(try arena.print("bench\n{s}{s}n1 b asked\n.op\n", .{ ports, rest }), &.{ "this program refuses it", "$port_connected" });
+    const pair = try bench.module("pair", "p, n", "parameter real r = 1k from (0:inf);", "I(p, n) <+ V(p, n) / r;");
+    try bench.refused(try arena.print("bench\n{s}{s}n1 b 0 a pair\n.op\n", .{ pair, rest }), &.{"module pair has 2 nodes and this element names 3"});
+    try bench.refused(try arena.print("bench\n{s}{s}n1 b 0 pair rr=1\n.op\n", .{ pair, rest }), &.{"'rr' is no parameter of module pair"});
+    try bench.refused(try arena.print("bench\n{s}{s}n1 b 0 pair r=-1\n.op\n", .{ pair, rest }), &.{ "module pair refuses this element's card", "r=-1" });
+    try bench.refused(try arena.print("bench\n{s}{s}n1 b 0 pair 5\n.op\n", .{ pair, rest }), &.{"a value without a name behind 'module pair'"});
+}
+
+test "a module keeps a transient off a card, and its own values have the time of their point" {
+    // Oracle: the deck, which asks for a card; LRM 9.10, by hand.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const card = try bench.module("told", "p, n", "(* desc = \"t\", units = \"s\" *) real at; (* desc = \"g\", units = \"S\" *) real g;", "at = 2 * $abstime; g = 1m; I(p, n) <+ V(p, n) * g;");
+    const body = "v1 a 0 1\nr1 a b 1k\nc1 b 0 1n\nn1 b 0 told\n.tran 10n 1u\n";
+    const asked = try asks.answer(arena, try arena.print("bench\n.option evaluate=cuda\n{s}{s}", .{ card, body }));
+    try testing.expectEqual(.module, std.meta.activeTag((asked.refusal orelse return error.NotRefused).off_card));
+    const wave = (try asks.answer(arena, try arena.print("bench\n{s}{s}.save v(b) @n1[at] @n1[g]\n", .{ card, body }))).results[0];
+    for (0..wave.npoints) |point| {
+        const row = wave.data[point * wave.varnames.len ..][0..wave.varnames.len];
+        try testing.expectEqual(2 * row[0], row[try columnOf(wave, "@n1[at]")]);
+        try testing.expectApproxEqRel(1e-3, row[try columnOf(wave, "@n1[g]")], 1e-12);
+    }
+    // One that remembers has none: a point by itself does not say what it was.
+    const keeps = try bench.module("keeps", "p, n", "real high; (* desc = \"g\", units = \"S\" *) real g;", "if (V(p, n) > 0.5) high = 1; g = 1m + high * 1m; I(p, n) <+ V(p, n) * g;");
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = (try answerWith(arena, &notes, try arena.print("bench\n{s}v1 b 0 pwl(0 0 1u 1 2u 0)\nn1 b 0 keeps\n.tran 10n 2u\n.save v(b) i(v1) @n1[g]\n", .{keeps}))).results[0];
+    try testing.expectEqual(@as(usize, 3), told.varnames.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "remembers something of the points before") != null);
+    // And it does remember: 1 mS on the way up to a half, 2 mS from there on.
+    for (0..told.npoints) |point| {
+        const row = told.data[point * 3 ..][0..3];
+        if (@abs(row[0] - 0.5e-6) < 1e-8) continue;
+        try testing.expectApproxEqAbs(@as(f64, if (row[0] < 0.5e-6) -1e-3 else -2e-3) * row[1], row[2], 1e-12);
+    }
+}
+
+test "a module that stops a run is named with its element" {
+    // Oracle: the module, which calls $fatal above 0.5 V, where the divider has it.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const card = try bench.module("fuse", "p, n", "", "I(p, n) <+ V(p, n) / 1k; if (V(p, n) > 0.5) $fatal(0, \"blown\");");
+    for ([_][]const u8{ "v1 a 0 2\n.op", "v1 a 0 pwl(0 0 1u 2)\n.tran 10n 1u" }) |cards| {
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const told = try answerWith(arena, &notes, try arena.print("bench\n{s}r1 a b 1k\nx1 b cell\n.subckt cell p\nnfuse p 0 fuse\n.ends\n{s}\n", .{ card, cards }));
+        try testing.expect(told.statuses[0] != .complete);
+        for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, "the model of x1.nfuse, module fuse, calls '$fatal'") != null) break;
+        } else {
+            for (notes.rows.items) |note| std.debug.print("{d}: {s}\n", .{ note.line, note.text });
+            return error.Unnamed;
+        }
+    }
+}
+
+test "a compiled module is used again until its source changes, and is opened only where nobody else may write it" {
+    // Oracle: the source's own resistance at each use; the files in the cache folder, counted; and its permissions, set here.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const before = std.mem.span(std.c.getenv("XDG_CACHE_HOME") orelse return error.NoCacheFolder);
+    const kept = try arena.print("{s}", .{before});
+    const own = try arena.printSentinel("{s}/own", .{bench.path}, 0);
+    _ = setenv("XDG_CACHE_HOME", own, 1);
+    defer _ = setenv("XDG_CACHE_HOME", (arena.printSentinel("{s}", .{kept}, 0) catch unreachable).ptr, 1);
+
+    const compiled = struct {
+        fn compiled(io: std.Io, folder: std.Io.Dir) !usize {
+            var cache = try folder.openDir(io, "own/circuit-spice/hdl", .{ .iterate = true });
+            defer cache.close(io);
+            var found: usize = 0;
+            var entries = cache.iterate();
+            while (try entries.next(io)) |entry| {
+                found += @intFromBool(std.mem.endsWith(u8, entry.name, ".so"));
+                // Nothing of the making is left.
+                try testing.expect(entry.kind == .file);
+            }
+            return found;
+        }
+    }.compiled;
+    for ([_]struct { []const u8, f64, usize }{
+        .{ "I(p, n) <+ V(p, n) / 1k;", 0.5, 1 }, .{ "I(p, n) <+ V(p, n) / 1k;", 0.5, 1 }, .{ "I(p, n) <+ V(p, n) / 3k;", 0.75, 2 }, .{ "I(p, n) <+ V(p, n) / 1k;", 0.5, 2 },
+    }) |use| {
+        const card = try bench.module("changing", "p, n", "", use[0]);
+        const told = try asks.answer(arena, try arena.print("bench\n{s}v1 a 0 1\nr1 a b 1k\nn1 b 0 changing\n.op\n", .{card}));
+        try testing.expectApproxEqRel(use[1], try only(told.results[0], "v(b)"), 1e-9);
+        try testing.expectEqual(use[2], try compiled(testing.io, bench.folder.dir));
+    }
+    const deck = try arena.print("bench\n.hdl \"{s}/changing.va\"\nv1 a 0 1\nr1 a b 1k\nn1 b 0 changing\n.op\n", .{bench.path});
+    var cache = try bench.folder.dir.openDir(testing.io, "own/circuit-spice/hdl", .{ .iterate = true });
+    defer cache.close(testing.io);
+    var entries = cache.iterate();
+    while (try entries.next(testing.io)) |entry| if (std.mem.endsWith(u8, entry.name, ".so")) try cache.setFilePermissions(testing.io, entry.name, .fromMode(0o722), .{});
+    try bench.refused(deck, &.{"is not yours alone to write"});
+    try cache.setPermissions(testing.io, .fromMode(0o777));
+    try bench.refused(deck, &.{"has to be yours and closed to everybody else"});
+}
+
+test "two first uses at once both end, and a program that is not there is named with how to get both" {
+    // Oracle: the source's own resistance in every one of them; the message, read by hand.
+    var bench: Bench = try .init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    // No run before had this one: its comment is the time.
+    const now: std.Io.Timestamp = .now(testing.io, .real);
+    const card = try bench.module("at_once", "p, n", try arena.print("parameter real r = 1k; parameter real unused = {d};", .{now.nanoseconds}), "I(p, n) <+ V(p, n) / r;");
+    const Use = struct {
+        deck: []const u8,
+        answers: [4]f64 = @splat(0),
+
+        fn one(use: *@This(), nth: u32, worker: u32) void {
+            _ = worker;
+            var own: std.heap.ArenaAllocator = .init(testing.allocator);
+            defer own.deinit();
+            const told = asks.answer(own.allocator(), use.deck) catch return;
+            use.answers[nth] = only(told.results[0], "v(b)") catch return;
+        }
+    };
+    var use: Use = .{ .deck = try arena.print("bench\n{s}v1 a 0 1\nr1 a b 1k\nn1 b 0 at_once\n.op\n", .{card}) };
+    var pool: exec.Pool = try .init(testing.allocator, testing.io, 4);
+    defer pool.deinit(testing.allocator);
+    pool.run(use.answers.len, &use, Use.one);
+    for (use.answers) |value| try testing.expectApproxEqRel(0.5, value, 1e-9);
+
+    for ([_][:0]const u8{ "VERA", "ZIG" }) |variable| {
+        const before = try arena.printSentinel("{s}", .{std.mem.span(std.c.getenv(variable) orelse return error.NoProgram)}, 0);
+        _ = setenv(variable, "/nowhere/program", 1);
+        defer _ = setenv(variable, before, 1);
+        try bench.refused(use.deck, &.{ try arena.print("{s}=/nowhere/program names no program", .{variable}), "github.com/Scouren/VerA", "pip install ziglang==0.17.1" });
+    }
+}

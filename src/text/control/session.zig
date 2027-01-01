@@ -584,7 +584,7 @@ fn driveOf(built: *const Built, row: usize) @FieldType(Row("tf"), "drive") {
 
 /// Whether `batch` is of the model called `model`.
 fn isOf(batch: core.circuit.Batch, model: []const u8) bool {
-    return std.mem.eql(u8, @tagName(device.modelOfKernel(device.kindOf(batch))), model);
+    return std.mem.eql(u8, device.nameOf(device.modelOfKernel(device.kindOf(batch))), model);
 }
 
 /// Whether a card of this kind asks for an analysis; one of a Monte Carlo's scatter asks of its runs alone.

@@ -11,14 +11,19 @@
 //! card is prepared for its model; `prepare` then asks the model's kernels
 //! in order, and the first that admits the card fills its table behind the
 //! card's words, so the words alone say what evaluates them (`served`).
+//! A deck may bring models of its own (`bring`): a library that the front end opened while the
+//! program ran, behind all of the build's, without a kernel and without a promise.
 //! Cites: docs/DECISIONS.md M4, M8 and ML1 to ML4; docs/DEVICE_INTERFACE.md section 9.
 //!
 //! Contents:
 //! - `pub const Parameter = struct`: one named card or instance value.
 //! - `pub const CardError = error`: why a card or an instance value is refused.
+//! - `pub const Brought = struct`: a model that a deck brought; `pub const mark`, `pub const most`.
 //! - `pub const count`: the production models of the build and their kernels.
 //! - `pub const names`: their names, in `device.Kind` order.
 //! - `pub const Merges = struct`: what a card leaves of a model's unknowns.
+//! - `pub fn bring(model: Brought) error{ LibraryMismatch, TooMany }!u16`: takes one in.
+//! - `pub fn nameOf(index: u16) [:0]const u8`
 //! - `pub fn entries(index: u16) *const abi.Evaluations`: the library's evaluation entries of one of them.
 //! - `pub fn baseOf(index: u16) u16`: the model a kernel serves cards of, or the model itself.
 //! - `pub fn propertiesOf(index: u16) *const Properties`: what its model promises.
@@ -90,6 +95,19 @@ pub const Merges = struct {
     }
 };
 
+/// A model that a deck brought: its entries, found in a library that was opened while the program runs. `name` is what the core calls it, `module `
+/// and the model's own behind it: no model of the build is called so, whatever a deck calls its own. What it points at outlives the program's use of it.
+pub const Brought = struct {
+    name: [:0]const u8,
+    evaluations: abi.Evaluations,
+    cards: abi.Cards,
+    inside: abi.Inside,
+
+    /// What opens every `name`, and the most of them that the decks of one process bring.
+    pub const mark = "module ";
+    pub const most = 256;
+};
+
 /// The production models of the build and, after them, their kernels.
 pub const count = production.names.len + production.kernels.len;
 /// Their names, in `device.Kind` order.
@@ -137,6 +155,15 @@ const promised: [model_count]Properties = list: {
     break :list list;
 };
 
+/// The models that decks of this process have brought, behind those of the build and their kernels. Filled while a deck is read, before any circuit
+/// names them, and never emptied: a library that was opened stays open.
+// ponytail: one list a process, under the caller's lock; a row is let go with its deck if a program ever reads hundreds of them.
+var brought: [Brought.most]Brought = undefined;
+var brought_count: u16 = 0;
+
+/// What one of them promises: nothing, for nobody has judged it.
+const unjudged: Properties = .{};
+
 /// The model whose cards a kernel serves, and how it admits one.
 const Kernel = struct { model: u16, admission: abi.Admission };
 
@@ -153,17 +180,37 @@ const kernels: [production.kernels.len]Kernel = list: {
     break :list list;
 };
 
+/// Takes in `model`, which a deck brought, and returns its index: behind the models of the build and their kernels. Errors: `LibraryMismatch` where
+/// its layout is not this core's, `TooMany` past `Brought.most`.
+/// One caller at a time, and before anybody is told of the index. Asserts that its name opens with `Brought.mark`.
+pub fn bring(model: Brought) error{ LibraryMismatch, TooMany }!u16 {
+    assert(model.name.len > Brought.mark.len and model.name[Brought.mark.len - 1] == ' ');
+    if (brought_count == Brought.most) return error.TooMany;
+    brought[brought_count] = model;
+    brought_count += 1;
+    errdefer brought_count -= 1;
+    const index: u16 = @intCast(count + brought_count - 1);
+    try check(index, layout(index));
+    return index;
+}
+
+/// What production model or kernel `index` is called.
+/// Asserts that it exists.
+pub fn nameOf(index: u16) [:0]const u8 {
+    return if (index < count) names[index] else broughtAt(index).name;
+}
+
 /// The model kernel `index` serves cards of; `index` for a model.
 /// Asserts that it exists.
 pub fn baseOf(index: u16) u16 {
-    assert(index < count);
-    return if (index < model_count) index else kernelAt(index).model;
+    return if (isModel(index)) index else kernelAt(index).model;
 }
 
 /// What the model that production model or kernel `index` is, or serves, promises beside its layout: its line of `build/properties.zig`.
 /// Asserts that it exists.
 pub fn propertiesOf(index: u16) *const Properties {
-    return &promised[baseOf(index)];
+    const model = baseOf(index);
+    return if (model < model_count) &promised[model] else &unjudged;
 }
 
 /// The words of a prepared card of model `index`: the library's own, one
@@ -171,7 +218,7 @@ pub fn propertiesOf(index: u16) *const Properties {
 /// among the model's kernels or what the model prepares for itself.
 /// Asserts that `index` is a model.
 pub fn cardWords(index: u16) usize {
-    assert(index < model_count);
+    assert(isModel(index));
     var room = ownRoom(index);
     for (kernels, model_count..) |kernel, at| {
         if (kernel.model == index) room = @max(room, layout(@intCast(at)).word_count);
@@ -203,15 +250,13 @@ pub fn served(index: u16, card: []const f64) u16 {
 /// The library's evaluation entries of production model or kernel `index`.
 /// Asserts that it exists.
 pub fn entries(index: u16) *const abi.Evaluations {
-    assert(index < count);
-    return &table[index];
+    return if (index < count) &table[index] else &broughtAt(index).evaluations;
 }
 
 /// What production model or kernel `index` declares.
 /// Asserts that the model exists.
 pub fn layout(index: u16) *const abi.Layout {
-    assert(index < count);
-    return table[index].layout;
+    return entries(index).layout;
 }
 
 /// Checks `record` as the layout of model `index` against this core: the
@@ -221,9 +266,9 @@ pub fn layout(index: u16) *const abi.Layout {
 /// `error.LibraryMismatch` names the failure.
 /// Asserts that the model exists.
 pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void {
-    assert(index < count);
     if (record.version != abi.version or record.layout_bytes != @sizeOf(abi.Layout) or record.chunk_bytes != @sizeOf(abi.Chunk)) return error.LibraryMismatch;
-    if (!std.mem.eql(u8, std.mem.span(record.name), names[index])) return error.LibraryMismatch;
+    const own = nameOf(index);
+    if (!std.mem.eql(u8, std.mem.span(record.name), if (index < count) own else own[Brought.mark.len..])) return error.LibraryMismatch;
     if (record.unknown_count > 64 or record.terminal_count > record.unknown_count) return error.LibraryMismatch;
     if (record.linearize_count < @as(u32, record.row_count) + record.site_count) return error.LibraryMismatch;
     // What is said of a model's charge sites by their numbers has to be so of this library's, and which node they return to has to be known.
@@ -264,7 +309,7 @@ pub fn begin(index: u16, card: []f64, parameters: []const Parameter) CardError!v
     try check(index, layout(index));
     assert(card.len == cardWords(index));
     @memset(card, 0);
-    cards[index].initialize(card.ptr);
+    cardsOf(index).initialize(card.ptr);
     try set(index, card, parameters);
 }
 
@@ -272,7 +317,7 @@ pub fn begin(index: u16, card: []f64, parameters: []const Parameter) CardError!v
 pub fn finish(index: u16, card: []f64, geometry: []const Parameter) CardError!void {
     assert(card.len == cardWords(index));
     try set(index, card, geometry);
-    try refused(cards[index].finish(card.ptr));
+    try refused(cardsOf(index).finish(card.ptr));
     for (kernels, model_count..) |kernel, at| {
         if (kernel.model == index and try admits(@intCast(at), card)) return;
     }
@@ -299,7 +344,7 @@ pub fn example(index: u16, card: []f64) CardError!void {
 /// Asserts that it exists.
 pub fn value(index: u16, card: []const f64, name: []const u8) CardError!f64 {
     var read: f64 = undefined;
-    try refused(cards[baseOf(index)].value(card.ptr, name.ptr, name.len, &read));
+    try refused(cardsOf(baseOf(index)).value(card.ptr, name.ptr, name.len, &read));
     return read;
 }
 
@@ -308,7 +353,7 @@ pub fn value(index: u16, card: []const f64, name: []const u8) CardError!f64 {
 pub fn same(index: u16, a: []const f64, b: []const f64) bool {
     const model = baseOf(index);
     assert(a.len > layout(model).word_count and b.len == a.len);
-    return cards[model].same(a.ptr, b.ptr);
+    return cardsOf(model).same(a.ptr, b.ptr);
 }
 
 /// Makes the prepared `card`, which model or kernel `index` evaluates, the
@@ -343,14 +388,14 @@ pub fn setGmin(index: u16, card: []f64, siemens: f64) CardError!void {
 pub fn withoutKernel(index: u16, card: []f64) void {
     assert(card.len > @as(usize, layout(index).word_count) + ownRoom(index));
     @memset(card[layout(index).word_count..], 0);
-    cards[index].prepare(card.ptr);
+    cardsOf(index).prepare(card.ptr);
 }
 
 /// Writes into `fields` the instance values of model or kernel `index`:
 /// VerA's defaults, then `parameters` by name.
 /// Asserts that `fields` holds the layout's `field_count` values.
 pub fn instance(index: u16, fields: []f64, parameters: []const Parameter) CardError!void {
-    const model = &cards[baseOf(index)];
+    const model = cardsOf(baseOf(index));
     assert(fields.len == layout(index).field_count);
     @memcpy(fields, layout(index).field_defaults[0..fields.len]);
     for (parameters) |parameter| try refused(model.instance(fields.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
@@ -365,7 +410,7 @@ pub fn instance(index: u16, fields: []f64, parameters: []const Parameter) CardEr
 pub fn merges(index: u16, card: []const f64, buffer: []u8) Merges {
     assert(buffer.len == layout(index).unknown_count);
     var held: u64 = 0;
-    if (index < model_count) held = cards[index].collapse(card.ptr, buffer.ptr) else for (buffer, 0..) |*root, unknown| {
+    if (isModel(index)) held = cardsOf(index).collapse(card.ptr, buffer.ptr) else for (buffer, 0..) |*root, unknown| {
         root.* = @intCast(unknown);
     }
     if (std.debug.runtime_safety) for (buffer, 0..) |root, unknown| {
@@ -381,7 +426,7 @@ pub fn merges(index: u16, card: []const f64, buffer: []u8) Merges {
 
 /// The values the model of `index`, a model or a kernel, names of itself, as its source spells them.
 pub fn insideOf(index: u16) []const [*:0]const u8 {
-    const names_of = insides[baseOf(index)].names;
+    const names_of = insideEntries(baseOf(index)).names;
     return names_of.list[0..names_of.count];
 }
 
@@ -391,13 +436,35 @@ pub fn insideOf(index: u16) []const [*:0]const u8 {
 /// Asserts that `index` is a model and no kernel.
 pub fn inside(index: u16, card: []const f64, inputs: []const [*]const f64, outputs: []const [*]f64, count_of_points: usize) void {
     const record = layout(index);
-    assert(index < model_count);
+    assert(isModel(index));
     assert(inputs.len == @as(usize, record.unknown_count) + record.field_count + record.state_count);
     assert(outputs.len == insideOf(index).len);
-    insides[index].values(&.{ .inputs = inputs.ptr, .outputs = outputs.ptr, .card = card.ptr, .first = 0, .end = count_of_points });
+    insideEntries(index).values(&.{ .inputs = inputs.ptr, .outputs = outputs.ptr, .card = card.ptr, .first = 0, .end = count_of_points });
 }
 
 // ---- private ----
+
+/// Model `index` of those that decks brought.
+/// Asserts that it exists.
+fn broughtAt(index: u16) *const Brought {
+    assert(index >= count and index < count + brought_count);
+    return &brought[index - count];
+}
+
+/// Whether `index` is a model, not a kernel of one.
+/// Asserts that it exists.
+fn isModel(index: u16) bool {
+    assert(index < count + brought_count);
+    return index < model_count or index >= count;
+}
+
+fn cardsOf(index: u16) *const abi.Cards {
+    return if (index < model_count) &cards[index] else &broughtAt(index).cards;
+}
+
+fn insideEntries(index: u16) *const abi.Inside {
+    return if (index < model_count) &insides[index] else &broughtAt(index).inside;
+}
 
 /// The words that model `index` prepares for its own evaluations.
 fn ownRoom(index: u16) u32 {
@@ -412,7 +479,7 @@ fn kernelAt(index: u16) *const Kernel {
 
 /// Sets `parameters` of `card` in their order. A name with a `$` is the simulator's own, which a model need not ask for.
 fn set(index: u16, card: []f64, parameters: []const Parameter) CardError!void {
-    const model = &cards[index];
+    const model = cardsOf(index);
     for (parameters) |parameter| {
         const own = if (std.mem.eql(u8, parameter.name, "$temperature")) parameter.name else std.mem.cutPrefix(u8, parameter.name, "$") orelse {
             try refused(model.set(card.ptr, parameter.name.ptr, parameter.name.len, parameter.value));
@@ -434,7 +501,7 @@ fn move(index: u16, card: []f64, parameters: []const Parameter, gmin: ?f64) Card
     const was: ?Merges = if (index == model) merges(model, card, before[0..unknowns]) else null;
     try set(model, card, parameters);
     if (gmin) |siemens| try set(model, card, &.{.{ .name = "$gmin", .value = siemens }});
-    try refused(cards[model].finish(card.ptr));
+    try refused(cardsOf(model).finish(card.ptr));
     for (parameters, 1..) |parameter, behind| {
         const is_last = for (parameters[behind..]) |later| {
             if (std.ascii.eqlIgnoreCase(later.name, parameter.name)) break false;
@@ -442,7 +509,7 @@ fn move(index: u16, card: []f64, parameters: []const Parameter, gmin: ?f64) Card
         if (is_last and try value(index, card, parameter.name) != parameter.value) return error.Overridden;
     }
     if (was) |given| {
-        cards[model].prepare(card.ptr);
+        cardsOf(model).prepare(card.ptr);
         if (!given.eql(merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
     } else if (!try admits(index, card)) return error.ShapeParameter;
 }

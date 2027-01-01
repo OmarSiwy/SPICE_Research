@@ -7,6 +7,9 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in (own-verilog): `.hdl "x.va"`, a module of the deck's own, written by VerA, made a library by Zig, opened | one more model behind those of the build: bodies, `.step`, `.mc` and every analysis take it as it is | DECISIONS NL45, [verdict](verdicts/10d-device-contract.md#own-module-a-module-of-the-decks-own-compiled-and-opened-while-the-program-runs-taken) |
+| fault, mended before it was in: a module that joins two of its terminals by a wire, `V(a, b) <+ 0`, or one with ground | the merge holds within a device, and the wire was lost in silence, 1 V for 0.5: refused by name; to build it takes a wire whose count hangs on where a call puts its ports | DECISIONS NL45 |
+| out: a lock a library for two first uses at once, the plan's word | not needed: `zig cc` of one text hung because two shared a cache, and each has one of its own; the last name is given by a rename | DECISIONS NL45 |
 | fault, mended (switch-land): a switch that empties its capacitor within a step let go under its level, silently (T25's "open") | a step sent to a level and past it by over a hundredth of itself goes half of the way and looks anew: 892 of 900 drawn oscillators within 1% for 756, none lost; 0 of 1,097 decks moved, `typed.switches` +0.24% | DECISIONS T26, research/events/landed.py |
 | the same, sent once more to the level where its dense output has it (SC18's second half) | out: 5 of 300 stay wrong for 1, one more is lost | DECISIONS T26 |
 | the same step at the order of the one it replaces | out: without the mend 61 of 300 wrong for 45; with it no better on them, edges 5 times nearer on a chain of 1 fF, one converter of 100 further | DECISIONS T26 |

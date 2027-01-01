@@ -19,6 +19,7 @@ Where a new thing goes, what it must define, and what must not change. One page;
 | A bench case | one file, `bench/<name>.zig` | none | the build |
 | A device written by hand | one file in `src/device/model/models/` and one entry of `hand_written` in `src/device/model/models.zig` | that list | `device.validate` |
 | A production model | one `.va` file in `models/`; a line of `upstream` in `build/models.zig` where its module is not named as its file; `-Dmodels=` with its name, or `all` | none in the core; for a deck to reach it, a row in the tables of `src/text/netlist/models.zig`; to run at full speed, its line in `build/properties.zig` (below) | the model library's checks |
+| A model for one deck alone | nothing here: the deck brings its `.va` with `.hdl` ([the guide](frontend/5-models.md#your-own-verilog-a)) | none | VerA |
 | A transistor kernel for a card | `.on_card = true` on its shape in `build/shapes.zig`: a straight-line kernel without state or inner nodes; of another compiler's texts `card/` and `card-amdgcn/<kernel>_window.ll` in the folder (docs/MODEL_COMPILER.md, section 4) | none | `tests/card_oracle.zig` |
 | A linear solver | a member of the closed union in `src/solver/linear/root.zig` | its switches; the compiler lists them | the shared residual tests |
 | An integrator | there is one, `src/solver/integrate/coefficients.zig`; a second needs a case it wins at equal error (DECISIONS SC15) | the clock's grid | observed order on RC and RLC |

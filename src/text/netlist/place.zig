@@ -14,6 +14,7 @@
 //!     - `pub fn device(placer: *Placer, placed: elaborate.Placed, terminals: []const NodeId, place: Place, named: bool) Error!void`
 //!     - `pub fn own(placer: *Placer, place: Place) Allocator.Error!NodeId`, `pub fn inPath(placer: *Placer, name: []const u8) Allocator.Error![]const u8`
 //!     - `pub fn nameAt(placer: *Placer, place: Place) Allocator.Error![]const u8`
+//!     - `pub fn fault(placer: *Placer, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void`
 //! - `pub const Nodes = struct`: the nodes of one call.
 //!     - `pub fn of(nodes: Nodes, at: u32) NodeId`, `pub fn numbered(nodes: Nodes, node: u32) NodeId`
 //!     - `pub fn pair(nodes: Nodes, at: u32) [2]NodeId`
@@ -334,10 +335,10 @@ pub const Placer = struct {
             if (count > written) terminals[written] = if (placer.cards[placed.card].grounded >> @intCast(written) & 1 == 1) core.circuit.ground else try placer.own(place);
             // An N may name it all the same: ngspice leaves such a node to the others on it.
             if (letter == 'n') {
-                const card = &placer.cards[placed.card];
+                try @import("modules.zig").refuseTied(placer, placed, terminals[0..count], place);
                 const is_named = terminals[count - 1] != core.circuit.ground;
-                card.tie(terminals[0..count]);
-                if (is_named and terminals[count - 1] == core.circuit.ground) for (models.cold_readers) |kind| if (std.mem.eql(u8, kind, @tagName(card.kind)))
+                placer.cards[placed.card].tie(terminals[0..count]);
+                if (is_named and terminals[count - 1] == core.circuit.ground) for (models.cold_readers) |kind| if (std.mem.eql(u8, kind, engine.nameOf(placer.cards[placed.card].kind)))
                     try placer.fault(.unsupported, place, "a card of {s} without self-heating takes its temperature from the node it names in ngspice, and here it cannot: write 0 for that node, or heat the card by 'shmod' and 'rth0'", .{kind});
             }
             if (letter == 's') try placer.putSwitch(placed, terminals[0..2].*, terminals[2..4].*, place) else try placer.device(placed, terminals[0..count], place, letter == 'e');
@@ -406,7 +407,8 @@ pub const Placer = struct {
 
     /// One element of a card; `named`: a result names a current of it.
     pub fn device(placer: *Placer, placed: elaborate.Placed, terminals: []const NodeId, place: Place, named: bool) Error!void {
-        if (named or placer.elaborator.settings.names) try placer.lists[placed.card].append(placer.elaborator.kept, try placer.nameAt(place));
+        // A module of the deck's own that stops a run is told by its element.
+        if (named or placer.elaborator.settings.names or engine.isBrought(placer.cards[placed.card].kind)) try placer.lists[placed.card].append(placer.elaborator.kept, try placer.nameAt(place));
         // The number of devices is the one value an element has beside its card.
         const several = [1]engine.Parameter{.{ .name = "mfactor", .value = placed.parallel }};
         placer.cards[placed.card].instance(placer.builder, terminals, several[0..@intFromBool(placed.parallel != 1)]) catch |err|
@@ -429,7 +431,7 @@ pub const Placer = struct {
         return placer.elaborator.kept.dupe(u8, try placer.inPath(placer.elaborator.outline.files.wordAt(place)));
     }
 
-    fn fault(placer: *Placer, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void {
+    pub fn fault(placer: *Placer, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void {
         return placer.elaborator.evaluator.notes.fault(&placer.elaborator.outline.files, code, place, format, arguments);
     }
 };

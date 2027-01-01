@@ -223,8 +223,9 @@ pub fn polarityOf(name: []const u8) ?[]const u8 {
 }
 
 /// What model `model` calls the parameter ngspice also spells `written`; null
-/// for a name with one spelling. ngspice's tables give both one number.
+/// for a name with one spelling, and for a module of the deck's own, whose names are its own. ngspice's tables give both one number.
 pub fn synonymOf(model: []const u8, written: []const u8) ?[]const u8 {
+    if (std.mem.startsWith(u8, model, device.Brought.mark)) return null;
     for (synonyms) |row| {
         if (std.mem.findScalar(u8, row[0], '*') == null and !std.mem.eql(u8, row[0], model)) continue;
         var pairs = std.mem.tokenizeScalar(u8, row[1], ' ');

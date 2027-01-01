@@ -53,6 +53,9 @@ pub const Refusal = union(enum) {
     /// The analysis carries no device's position from one point of time to the next (a period, a
     /// transient's noise), and this model of the circuit, a switch or a digital one, has one.
     position: device.Kind,
+    /// This module, which the deck brought, asks for the time or remembers something of the points before, and the analysis does not go from one
+    /// to the next: what it is nobody here knows, so it is neither of the three above.
+    module: device.Kind,
     /// A row's point holds this node at other volts than a source gives it, whose current would carry the difference.
     held: operating_point.held.Clash,
     /// A row asks for more of this than the core has room for.
@@ -81,7 +84,10 @@ pub const Refusal = union(enum) {
     /// The first model of `circuit` that an analysis without a path would
     /// get wrong; null for none. `gpa` holds a card meanwhile.
     pub fn ofPath(gpa: Allocator, circuit: *const Circuit, path: Path) Allocator.Error!?Refusal {
+        const walks = !path.strays and !path.sweeps and !path.drops_positions;
         for (circuit.batches, 0..) |batch, index| {
+            const kind = device.kindOf(batch);
+            if (!walks and device.isBrought(kind) and (device.layoutOf(kind).state_count > 0 or !path.sweeps and device.timeField(kind) != null)) return .{ .module = kind };
             if (path.delays and device.kindOf(batch) == .line) return .{ .delay = .from(index) };
             if (path.drops_positions and device.holdsPosition(batch)) return .{ .position = device.kindOf(batch) };
             if (path.sweeps and try device.hasHysteresis(gpa, batch)) return .{ .hysteresis = device.kindOf(batch) };

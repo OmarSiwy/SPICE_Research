@@ -83,7 +83,7 @@ pub fn stopOf(arena: Allocator, job: *const Job, at: u32) Allocator.Error!?[]con
             try who.print(arena, " {s}", .{if (node == core.circuit.ground) "0" else circuit.nodeName(node)});
         }
     }
-    return try arena.print("the model of {s}, {t}, calls '$fatal' or has no value", .{ who.items, device.modelOfKernel(device.kindOf(batch)) });
+    return try arena.print("the model of {s}, {s}, calls '$fatal' or has no value", .{ who.items, device.nameOf(device.modelOfKernel(device.kindOf(batch))) });
 }
 
 /// Where a climb that found no operating point gave up (its `stopped` and `unbalanced`), for the end of a sentence; empty where every row balances there.

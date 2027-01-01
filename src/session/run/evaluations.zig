@@ -33,24 +33,24 @@ pub const Path = enum {
 
 /// The instances of each device kind of one circuit. Plain data, no allocation.
 pub const Evaluations = struct {
-    instances: std.EnumArray(device.Kind, u64),
+    instances: [device.kinds_max]u64,
     on_card: bool = false,
 
     /// Counts the instances of every device batch of `circuit`, which ran on a card where `on_card`.
     pub fn of(circuit: *const Circuit, on_card: bool) Evaluations {
-        var evaluations: Evaluations = .{ .instances = .initFill(0), .on_card = on_card };
-        for (circuit.batches) |batch| evaluations.instances.getPtr(device.kindOf(batch)).* += batch.instance_count;
+        var evaluations: Evaluations = .{ .instances = @splat(0), .on_card = on_card };
+        for (circuit.batches) |batch| evaluations.instances[batch.kind] += batch.instance_count;
         return evaluations;
     }
 
     /// Writes one line per device kind the circuit has: `prefix`, then
     /// `evaluation <model> <path> <instances> <kind>`.
     pub fn print(evaluations: Evaluations, writer: *std.Io.Writer, prefix: []const u8) std.Io.Writer.Error!void {
-        for (std.enums.values(device.Kind)) |kind| {
-            const instances = evaluations.instances.get(kind);
+        for (evaluations.instances, 0..) |instances, tag| {
             if (instances == 0) continue;
+            const kind: device.Kind = @fromBackingInt(@intCast(tag));
             const path: Path = if (evaluations.on_card and window.card.hasImage(kind)) .card else pathOf(kind);
-            try writer.print("{s}evaluation {t} {t} {d} {t}\n", .{ prefix, device.modelOfKernel(kind), path, instances, kind });
+            try writer.print("{s}evaluation {s} {t} {d} {s}\n", .{ prefix, device.nameOf(device.modelOfKernel(kind)), path, instances, device.nameOf(kind) });
         }
     }
 };

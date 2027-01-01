@@ -37,6 +37,7 @@ elements and cards, in any order
 | `Qname c b e [s] model [area] [m=]` | |
 | `Mname d g s b model [w= l= m= nf= ad= as= pd= ps= nrd= nrs= sa= sb= sd= ...]` | `vdmos`: no `b` |
 | `Jname d g s model [area] [m=]`, `Zname d g s model [area] [m=]` | |
+| `Nname nodes... module\|model [parameter=value ...] [m=] [temp=\|dtemp=]` | of a module that an `.hdl` brings, or a built-in by its module's name |
 | `Xname nodes... subcircuit [key=value ...] [m=]` | |
 
 ## Shapes
@@ -57,6 +58,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.model name type [(] key=value ... [)]` | `name.1`, `name.2` are bins |
 | `.global node ...` | |
 | `.include "file"` | |
+| `.hdl "module.va"` | [a module of Verilog-A](5-models.md#your-own-verilog-a); `.include` of a `.va`, `.vams` or `.veriloga` does the same |
 | `.lib "file" section`; in the file `.lib section` ... `.endl` | |
 | `.if (condition)` `.elseif (condition)` `.else` `.endif` | in a subcircuit each call's to answer |
 
