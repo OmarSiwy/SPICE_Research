@@ -236,6 +236,9 @@ pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void 
     if (index < model_count and stores.first + stores.count > record.site_count) return error.LibraryMismatch;
     if (record.return_row != abi.no_row and record.return_row >= record.unknown_count) return error.LibraryMismatch;
     if (record.reference != abi.no_row and (record.reference >= record.unknown_count or record.floating >> @intCast(record.reference) & 1 == 0)) return error.LibraryMismatch;
+    // A state that nobody is said to read would be read in silence by an analysis that has none.
+    if ((record.state_count == 0) != (record.remembers == .none)) return error.LibraryMismatch;
+    if (record.jumped != abi.no_state and record.jumped >= record.state_count) return error.LibraryMismatch;
     for (record.outputs[0..record.linearize_count], 0..) |output, position| {
         const rows: u8 = if (output.plane == .f or output.plane == .g) record.unknown_count else record.site_count;
         if (output.row >= rows or output.column >= record.unknown_count) return error.LibraryMismatch;

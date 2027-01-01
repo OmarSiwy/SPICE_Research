@@ -759,7 +759,7 @@ test "every production model's layout passes the start check, and a record that 
     @memcpy(outputs[0..real.linearize_count], real.outputs[0..real.linearize_count]);
     var stamps: [64]abi.QStamp = undefined;
     @memcpy(stamps[0..real.q_stamp_count], real.q_stamps[0..real.q_stamp_count]);
-    const Mutation = enum { version, older, layout_bytes, chunk_bytes, name, output_row, stamp_site, first_output, return_row, no_return };
+    const Mutation = enum { version, older, layout_bytes, chunk_bytes, name, output_row, stamp_site, first_output, return_row, no_return, unsaid_state, jumped };
     for (std.enums.values(Mutation)) |mutation| {
         var record = real;
         record.outputs = &outputs;
@@ -778,6 +778,8 @@ test "every production model's layout passes the start check, and a record that 
             .return_row => record.return_row = real.unknown_count,
             // ngspice bounds BSIM4's step by every node but the one its charges return to: which that is has to be said, never guessed.
             .no_return => record.return_row = abi.no_row,
+            .unsaid_state => record.state_count, record.remembers = .{ 1, .none },
+            .jumped => record.jumped = real.state_count,
         }
         testing.expectError(error.LibraryMismatch, device.checkLayout(index, &record)) catch |failure| {
             std.debug.print("mutation {s} passed the start check\n", .{@tagName(mutation)});

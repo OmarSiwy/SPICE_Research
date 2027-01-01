@@ -7,6 +7,7 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in (abi-15): the interface to models at version 15; the sources without the waveforms and timers that no evaluation reached; `copies` and `remembers` by VerA's record | @@LOG@@ | DECISIONS ML24 |
 | in (period-cards): `.pxf` and `.hbxf`, what reaches an output from every node, source and sideband, by one transposed solve a frequency of `.pac`'s matrix | a mixer's 15 transfers are `.hbac`'s, one source at a time, within 1e-9 of the largest; 5 decks more pass | DECISIONS P28 |
 | in (period-cards): `.ptdnoise`, the noise at a moment of the period, by one transposed solve a frequency where a solve a sideband was ESpice's way | a pumped diode within 2e-4 of the closed form, a clocked capacitor kT/C within 1e-4 at five moments in a fine sweep; 2 decks more pass | DECISIONS P27 |
 | in (period-cards): a solver a period in place of one a run, so that `.pss` stands beside `.hb`, `.pac` and `.pnoise` | each card's answer is that of a deck of its own to the bit | DECISIONS P26 |
