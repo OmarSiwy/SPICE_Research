@@ -325,7 +325,7 @@ fn graphsOf(gpa: Allocator, circuit: *const Circuit, pool: *exec.Pool, site: ass
     defer gpa.free(points);
     if (at) |point| {
         for (points, 0..) |*volts, place| volts.* = point[place / probe_count];
-    } else assembly.drawn.volts(circuit, probe_count, points);
+    } else assembly.drawn.volts(assembly.drawn.spanOf(circuit), probe_count, points);
     assembly.seedLimits(circuit, layout, &stage, points, pool);
     for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| assembly.linearize(plane, circuit, layout, &stage, points, pool, .w1, site);
 

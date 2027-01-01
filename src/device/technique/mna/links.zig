@@ -46,6 +46,9 @@ const held_siemens = 1e10;
 /// Where an ideal source stands among the siemens: its row has ones.
 const branch_siemens = 1;
 
+/// The span of drawn volts: a junction forward by more passes more than any resistance does.
+const shut_volts = 0.1;
+
 /// A sum this small beside its terms is their rounding.
 const nothing = 1e-13;
 /// A device whose currents sum to more than this of the largest has one that leaves it unseen.
@@ -282,7 +285,7 @@ pub fn look(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, 
         for (into, 0..) |*value, at| value.* = from[at / probes];
     };
     const points = try arena.alloc(f64, probes * @as(usize, layout.entry_count));
-    if (asked.at) |at| @memcpy(points, at) else assembly.drawn.volts(circuit, probes, points);
+    if (asked.at) |at| @memcpy(points, at) else assembly.drawn.volts(shut_volts, probes, points);
     assembly.seedLimits(circuit, layout, &stage, points, pool);
     for ([_]core.circuit.ValuePlane{ .step_size, .iteration }) |plane| assembly.linearize(plane, circuit, layout, &stage, points, pool, width, site);
 

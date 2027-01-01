@@ -54,7 +54,7 @@ test "wires are what resistors, sources and closed channels hold together, one i
         .{ .nodes = &.{ "a", "b" } }, .{ .nodes = &.{ "c", "d" } }, .{ .nodes = &.{ "a", "b", "c", "d" } }, .{ .nodes = &.{ "g", "h" } }, .{ .nodes = &.{"k"} },
     }), struct {
         fn ask(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, layout: *assembly.Layout, pool: *exec.Pool, site: assembly.Site, want: []const Want) !void {
-            const wires: Wires = try .of(arena, circuit, layout.*, pool, .w4, site, .{});
+            const wires: Wires = try .of(arena, testing.allocator, circuit, layout.*, pool, .w4, site, .{});
             // Of the two wires inside the larger one gives that its row.
             try testing.expectEqual(want.len - 1, wires.list.len);
             var found: usize = 0;
@@ -67,7 +67,7 @@ test "wires are what resistors, sources and closed channels hold together, one i
             try testing.expectEqual(wires.list.len, found);
             for (wires.list, 0..) |wire, index| try testing.expectEqual(index, wires.wire_of[wire.row]);
             // In a transient by steps of 1 ns the capacitor is no weak hold, and a source no resistor.
-            const stepped: Wires = try .of(arena, circuit, layout.*, pool, .w4, site, .{ .per_second = 1e9 });
+            const stepped: Wires = try .of(arena, testing.allocator, circuit, layout.*, pool, .w4, site, .{ .per_second = 1e9 });
             try testing.expectEqual(2, stepped.list.len);
         }
     }.ask);
@@ -82,7 +82,7 @@ test "the row of a wire is the sum of its nodes' rows, currents, charges and slo
     try with(cards, {}, struct {
         fn ask(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, layout: *assembly.Layout, pool: *exec.Pool, site: assembly.Site, _: void) !void {
             const wires = try arena.create(Wires);
-            wires.* = try .of(arena, circuit, layout.*, pool, .w4, site, .{});
+            wires.* = try .of(arena, testing.allocator, circuit, layout.*, pool, .w4, site, .{});
             try testing.expect(wires.list.len >= 2);
             const lanes = 3;
             const n: usize = circuit.unknown_count;
@@ -153,7 +153,7 @@ test "what solves the transposed system with wires is the circuit's own adjoint 
     try with("adjoint\nv1 v 0 1\nr1 w0 w1 0.1\nr2 w1 w2 20\nr3 w2 v 100meg\nr4 u0 u1 0.1\nr5 u1 w0 10g\nr6 u1 0 10g\n.op\n", {}, struct {
         fn ask(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, layout: *assembly.Layout, pool: *exec.Pool, site: assembly.Site, _: void) !void {
             const wires = try arena.create(Wires);
-            wires.* = try .of(arena, circuit, layout.*, pool, .w4, site, .{});
+            wires.* = try .of(arena, testing.allocator, circuit, layout.*, pool, .w4, site, .{});
             try testing.expectEqual(2, wires.list.len);
             const n: usize = circuit.unknown_count;
             const x = try arena.alloc(f64, n + 1);

@@ -16,7 +16,7 @@
 //! - `pub const Stamps = struct`, `pub const Cells = struct`: what linear elements and what devices give the rows.
 //! - `pub const Share = struct`: a device's sum that is taken over its rows inside a wire or from those outside.
 //! - `pub const Wires = struct`
-//!     - `pub fn of(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, pool: *exec.Pool, width: exec.Width, site: assembly.Site, asked: Asked) Allocator.Error!Wires`
+//!     - `pub fn of(arena: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, pool: *exec.Pool, width: exec.Width, site: assembly.Site, asked: Asked) Allocator.Error!Wires`
 //!     - `pub fn holds(wires: *const Wires, other: *const Wires) bool`
 //!     - `pub fn isOn(wires: *const Wires, wire: Wire, unknown: u32) bool`
 //!     - `pub fn fill(wires: *const Wires, cells: []f64, lanes: u32) void`
@@ -85,18 +85,21 @@ pub const Wires = struct {
     share_terms: []const Term,
     first_share: u32,
 
-    /// The wires of `circuit` as it is `asked`, none where none is so weakly held. `layout` has no batch closed over its inner nodes. Everything lives in
-    /// `arena`. Errors: `OutOfMemory`. Asserts the sizes.
-    pub fn of(arena: Allocator, circuit: *const Circuit, layout: assembly.Layout, pool: *exec.Pool, width: exec.Width, site: assembly.Site, asked: Asked) Allocator.Error!Wires {
+    /// The wires of `circuit` as it is `asked`, none where none is so weakly held. `layout` has no batch closed over its inner nodes. They live in `arena`,
+    /// scratch in `gpa`. Errors: `OutOfMemory`. Asserts the sizes.
+    pub fn of(arena: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, pool: *exec.Pool, width: exec.Width, site: assembly.Site, asked: Asked) Allocator.Error!Wires {
         assert(!layout.closed);
         const n = circuit.unknown_count;
         const known = try core.classes.knownOf(arena, circuit);
-        const looked = try links_of.look(arena, circuit, layout, known, pool, width, site, asked);
-        var clusters: Clusters = try .init(arena, circuit, looked, asked.per_second);
-        for (looked.links) |link| try clusters.join(arena, link);
+        var scratch_state: std.heap.ArenaAllocator = .init(gpa);
+        defer scratch_state.deinit();
+        const scratch = scratch_state.allocator();
+        const looked = try links_of.look(scratch, circuit, layout, known, pool, width, site, asked);
+        var clusters: Clusters = try .init(scratch, circuit, looked, asked.per_second);
+        for (looked.links) |link| try clusters.join(scratch, link);
         for (0..circuit.nodeCount()) |node| {
             const root = core.classes.find(clusters.parent, @intCast(node));
-            if (root != core.classes.find(clusters.parent, n)) try clusters.close(arena, root, 0);
+            if (root != core.classes.find(clusters.parent, n)) try clusters.close(scratch, root, 0);
         }
 
         var wires: Wires = .{ .list = &.{}, .order = &.{}, .position = &.{}, .wire_of = &.{}, .known = known, .stamps = @splat(.{}), .cells = .initFill(.initFill(.{})), .shares = &.{}, .share_terms = &.{}, .first_share = layout.cell_count + 1 + layout.block_cell_count };
@@ -270,25 +273,12 @@ const On = struct {
                 const slope = looked.stage.cells[(first + number * stride) * looked.probes];
                 if (output.row == unknown) itself += slope else if (kind == beside) {
                     // Of a current that stands in its row alone, by what that is.
-                    if (on.record.flows >> @intCast(output.row) & 1 != 0) itself -= slope * on.shareOf(outputs, looked, @intCast(unknown), output.row, first, stride);
+                    if (on.record.flows >> @intCast(output.row) & 1 != 0) itself -= slope * shareOf(outputs, looked, @intCast(unknown), output.row, first, stride);
                 }
                 carried += slope * @as(f64, @floatFromInt(on.weights[output.row]));
             };
             if (itself != 0 and @abs(carried) == @abs(itself)) on.weights[unknown] = if (carried == itself) -1 else 1;
         };
-    }
-
-    /// How much of `current`, over what its own row has of it, stands in `row`.
-    fn shareOf(on: *const On, outputs: []const device.abi.Output, looked: links_of.Looked, row: u8, current: u8, first: u32, stride: u32) f64 {
-        var carried: f64 = 0;
-        var itself: f64 = 0;
-        for (outputs, 0..) |output, number| if (output.plane == .g and output.column == current) {
-            const slope = looked.stage.cells[(first + number * stride) * looked.probes];
-            if (output.row == row) carried += slope;
-            if (output.row == current) itself += slope;
-        };
-        _ = on;
-        return if (itself == 0) 0 else carried / itself;
     }
 
     fn add(on: *On, output: device.abi.Output, cell: u32) Allocator.Error!void {
@@ -473,6 +463,18 @@ fn sumOf(terms: []const Term, cells: []const f64, lane: usize, lanes: u32) [2]f6
         size += @abs(value);
     }
     return .{ sum, size };
+}
+
+/// How much of `current`, over what its own row has of it, stands in `row` of the device whose cells begin at `first`.
+fn shareOf(outputs: []const device.abi.Output, looked: links_of.Looked, row: u8, current: u8, first: u32, stride: u32) f64 {
+    var carried: f64 = 0;
+    var itself: f64 = 0;
+    for (outputs, 0..) |output, number| if (output.plane == .g and output.column == current) {
+        const slope = looked.stage.cells[(first + number * stride) * looked.probes];
+        if (output.row == row) carried += slope;
+        if (output.row == current) itself += slope;
+    };
+    return if (itself == 0) 0 else carried / itself;
 }
 
 fn indexOf(node: core.circuit.NodeId) u32 {

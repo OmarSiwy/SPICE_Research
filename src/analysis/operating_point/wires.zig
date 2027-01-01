@@ -50,7 +50,7 @@ pub fn solve(comptime T: type, gpa: Allocator, context: anytype, batch: anytype,
     for (0..turns_max) |_| {
         const wires = try arena.create(T.Wires);
         layout.share_cell_count = 0;
-        wires.* = try .of(arena, context.circuit, layout, context.pool, context.width, context.site, .{ .at = if (found) x else null, .like = &lone.stage, .held = held });
+        wires.* = try .of(arena, gpa, context.circuit, layout, context.pool, context.width, context.site, .{ .at = if (found) x else null, .like = &lone.stage, .held = held });
         if (wires.list.len == 0 or last != null and last.?.holds(wires)) break;
         last = wires;
         layout.share_cell_count = @intCast(wires.shares.len);

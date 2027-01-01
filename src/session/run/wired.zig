@@ -53,7 +53,7 @@ pub fn topologyOf(comptime A: type, gpa: Allocator, arena: Allocator, circuit: *
     var open = layout.opened();
     open.dropBlocks();
     const wires = try arena.create(technique.Wires);
-    wires.* = try .of(arena, circuit, open, pool, .w4, site, asked);
+    wires.* = try .of(arena, gpa, circuit, open, pool, .w4, site, asked);
     if (wires.list.len == 0) return null;
     return Topology.initSummed(gpa, pool, circuit, layout, wires) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
