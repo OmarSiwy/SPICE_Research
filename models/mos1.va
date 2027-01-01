@@ -14,6 +14,7 @@
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 // 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
 // not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+// The same day: it takes a 0 by which a card switches a term off (AF), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Order: bias-independent defaulting, temperature and geometry first, then the
 // V()-dependent chain. gm/gds/gmbs and the junction/Meyer conductances are not
@@ -74,7 +75,7 @@ module mos1(d, g, s, b);
 
     // ---- noise (mos1noi.c) ---------------------------------------------
     parameter real    kf     = 0.0 from [0:inf);     // flicker coefficient
-    parameter real    af     = 1.0 from (0:inf);     // flicker exponent
+    parameter real    af     = 1.0 from [0:inf);     // flicker exponent
     parameter integer nlev   = 2 from [0:3];         // noise model selection
     parameter real    gdsnoi = 1.0 from [0:inf);     // channel shot noise coefficient (NLEV=3)
     parameter real    temp   = 27.0;                 // instance temperature, overrides $temperature [degC]

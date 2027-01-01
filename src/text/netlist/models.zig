@@ -10,6 +10,7 @@
 //! - `pub const Type = struct`: what a `.model`'s type says.
 //! - `pub const saturation_least`: the least saturation current of a diode.
 //! - `pub const of_release`: what a silent card is worth in ngspice's release of a model, by model.
+//! - `pub const bounded`: the models that hold their temperature between two of their own.
 //! - `pub const nominal`: the models that do not ask for `.options tnom` themselves.
 //! - `pub const carriers`: the words that say an n-channel from a p-channel.
 //! - `pub const cold_readers`: the models that read their temperature's node when cold.
@@ -54,6 +55,18 @@ pub const of_release = [_]struct { model: []const u8, name: []const u8, value: f
     .{ .model = "hisim2_va", .name = "cvbk", .value = 0 },
     // Whatever `.option tnom` says.
     .{ .model = "hisim2_va", .name = "tnom", .value = 27 },
+    // VBIC is 1.2 there, which has no bounds of its temperature; 1.3, here, has -100 and 500 degrees. These are the widest it takes.
+    .{ .model = "vbic13_4t", .name = "tminclip", .value = bounded[0].least },
+    .{ .model = "vbic13_4t", .name = "tmaxclip", .value = bounded[0].most },
+};
+
+/// The models whose text holds the temperature of a device between two of its own, in degrees Celsius, and answers as at the nearer one beyond.
+pub const bounded = [_]struct { model: []const u8, least: f64, most: f64 }{
+    .{ .model = "vbic13_4t", .least = -250, .most = 1000 },
+    .{ .model = "hicumL2_va", .least = -200, .most = 326.85 },
+    .{ .model = "hicumL0", .least = -100, .most = 326.85 },
+    .{ .model = "asmesd", .least = -100, .most = 1026.85 },
+    .{ .model = "asmesd_dio", .least = -100, .most = 1026.85 },
 };
 
 /// The models whose text has 27 degrees for a card that says no `tnom`, where the deck's `.options tnom` is meant, as by every other
@@ -170,6 +183,31 @@ const synonyms = [_][2][]const u8{
     .{ "*", "vt0=vto" },
 };
 
+/// What stands in the place of a card's value: the least or the most there is, so many times it, its size without a sign, or for a 1 what is beside it.
+const Correction = union(enum) { least: f64, most: f64, times: f64, magnitude, beside: f64 };
+
+/// What ngspice's set-up puts in the place of a card's value before it works with it, or what its units are, by models and parameter.
+const corrected = [_]struct { models: []const []const u8, name: []const u8, how: Correction }{
+    .{ .models = &.{"diode"}, .name = "xom", .how = .{ .times = 1e-10 } },
+    .{ .models = &.{"diode"}, .name = "xoi", .how = .{ .times = 1e-10 } },
+    // `diosetup.c:230`, `vdmosset.c:251`.
+    .{ .models = &.{ "diode", "vdmos" }, .name = "is", .how = .{ .least = saturation_least } },
+    // A current that breaks down too low is raised to what flows there anyway, zero too; the engine's takes none that is zero.
+    .{ .models = &.{"diode"}, .name = "ibv", .how = .{ .least = saturation_least } },
+    // `vdmostemp.c:140`: makers write a p channel's with its sign.
+    .{ .models = &.{"vdmos"}, .name = "bv", .how = .magnitude },
+    // `bjtsetup.c:335`.
+    .{ .models = &.{"gummel_poon"}, .name = "nkf", .how = .{ .most = 1 } },
+    // `bjttemp.c:59`; `jfettemp.c:64`, `jfet2temp.c:70`. The others' C divides by 1 - fc, and a 1 says that the junction's law holds up to its potential.
+    .{ .models = &.{ "gummel_poon", "diode", "vdmos", "mos1", "mos2", "mos3", "mos6", "mos9" }, .name = "fc", .how = .{ .most = 0.9999 } },
+    .{ .models = &.{"diode"}, .name = "fcs", .how = .{ .most = 0.9999 } },
+    .{ .models = &.{ "jfet", "jfet2" }, .name = "fc", .how = .{ .most = 0.95 } },
+    // A grading of 1 has a logarithm for its charge, where C and the engine's text divide by 0: a millionth beside it has the same one.
+    .{ .models = &.{ "diode", "vdmos" }, .name = "m", .how = .{ .beside = 0.999999 } },
+    .{ .models = &.{ "vdmos", "mos1", "mos2", "mos3", "mos6", "mos9" }, .name = "mj", .how = .{ .beside = 0.999999 } },
+    .{ .models = &.{ "diode", "mos1", "mos2", "mos3", "mos6", "mos9" }, .name = "mjsw", .how = .{ .beside = 0.999999 } },
+};
+
 /// Per model what ngspice 47's reads and the engine's has no parameter for:
 /// `research/frontend/missing.py` finds them and fails where this list and
 /// the engine's models differ; the names it leaves out, each with its reason,
@@ -248,20 +286,29 @@ pub fn isMissing(model: []const u8, written: []const u8) bool {
     return false;
 }
 
-/// Turns a card's values into the units its engine model reads: a diode's
-/// oxides from angstrom into metres, and its saturation current up to ngspice's least (`diosetup.c`, `epsmin`); BSIM4's concentrations from one per cubic metre into one per cubic
+/// Turns a card's values into the units its engine model reads, and into those that ngspice's set-up puts in their place (`corrected`):
+/// a diode's oxides from angstrom into metres; a body diode's breakdown into a positive one; BSIM4's concentrations from one per cubic metre into one per cubic
 /// centimetre where they are too large to be that; and its mobility in square
 /// centimetres into square metres, its dependences on length and width with
 /// it. ngspice does so to the mobility at hand, which is above one exactly
 /// where the card's is. `version` is the card's: before 4.8
 /// ngspice's limit for two of the concentrations is ten times higher.
 pub fn inUnits(name: []const u8, version: f64, parameters: []device.Parameter) void {
-    if (std.mem.eql(u8, name, "diode")) for (parameters) |*parameter| {
-        if (std.ascii.eqlIgnoreCase(parameter.name, "xom") or std.ascii.eqlIgnoreCase(parameter.name, "xoi")) parameter.value *= 1e-10;
-        if (std.ascii.eqlIgnoreCase(parameter.name, "is")) parameter.value = @max(parameter.value, saturation_least);
-        // ngspice raises a current that breaks down too low to what flows there anyway, zero too; the engine's takes none that is zero.
-        if (std.ascii.eqlIgnoreCase(parameter.name, "ibv")) parameter.value = if (parameter.value == 0) saturation_least else parameter.value;
-    };
+    for (corrected) |row| {
+        for (row.models) |model| {
+            if (std.mem.eql(u8, model, name)) break;
+        } else continue;
+        for (parameters) |*parameter| {
+            if (!std.ascii.eqlIgnoreCase(parameter.name, row.name)) continue;
+            parameter.value = switch (row.how) {
+                .least => |least| @max(parameter.value, least),
+                .most => |most| @min(parameter.value, most),
+                .times => |factor| parameter.value * factor,
+                .magnitude => @abs(parameter.value),
+                .beside => |one| if (parameter.value == 1) one else parameter.value,
+            };
+        }
+    }
     if (!std.mem.eql(u8, name, "bsim4va")) return;
     const early: f64 = if (version < 4.75) 1.000001e24 else 1e23;
     const concentrations = [_]struct { []const u8, f64 }{ .{ "ndep", 1e20 }, .{ "nsd", early }, .{ "ngate", early } };

@@ -12,6 +12,7 @@
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 // 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
 // not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+// The same day: it takes a 0 by which a card switches a term off (KP, UO, AF), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Laid out section for section like mos1.va; the parameter set and the drain
 // current section are what differ.
@@ -38,7 +39,7 @@ module mos3(d, g, s, b);
     parameter integer tpg      = 1 from [-1:1];            // gate: +1 opp, -1 same, 0 aluminium
     parameter real    vto    = 0.0;                      // zero-bias threshold [V]
     aliasparam vt0 = vto;                    // ngspice mos3.c:115 IOPR spelling
-    parameter real    kp     = 2.07189e-5 from (0:inf);  // transconductance [A/V^2]
+    parameter real    kp     = 2.07189e-5 from [0:inf);  // transconductance [A/V^2]
     parameter real    gamma  = 0.0 from [0:inf);         // body effect [sqrt(V)]
     parameter real    phi    = 0.6 from (0:inf);         // surface potential [V]
     parameter real    nsub   = 0.0 from [0:inf);         // substrate doping [cm^-3]
@@ -48,7 +49,7 @@ module mos3(d, g, s, b);
     parameter real    delta  = 0.0;                      // narrow-width factor
     parameter real    theta  = 0.0;                      // mobility degradation [1/V]
     parameter real    kappa  = 0.2;                      // channel-length modulation
-    parameter real    u0     = 600.0 from (0:inf);       // low-field mobility [cm^2/Vs]
+    parameter real    u0     = 600.0 from [0:inf);       // low-field mobility [cm^2/Vs]
     aliasparam uo = u0;
     parameter real    vmax   = 0.0 from [0:inf);         // max drift velocity [m/s]
     parameter real    xj     = 0.0 from [0:inf);         // junction depth [m]
@@ -98,7 +99,7 @@ module mos3(d, g, s, b);
 
     // ---- noise ---------------------------------------------------------
     parameter real    kf = 0.0 from [0:inf);  // flicker coefficient
-    parameter real    af = 1.0 from (0:inf);  // flicker exponent
+    parameter real    af = 1.0 from [0:inf);  // flicker exponent
     parameter integer nlev = 2 from [0:3];    // noise model selection
     parameter real    gdsnoi = 1.0 from [0:inf);  // channel shot noise coefficient (NLEV=3)
 

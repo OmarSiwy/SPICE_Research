@@ -11,6 +11,7 @@
 // not grow with AREA.
 // 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
 // not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+// The same day: it takes a 0 by which a card switches a term off (AF, EG), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Topology (jfetload.c): D--RD--dp, S--RS--sp, gate junction diodes g--dp and
 // g--sp, channel current dp--sp, normal/inverse mode swap on sign(vds).
@@ -55,7 +56,7 @@ module jfet(d, g, s);
     // (jfettemp.c:83-88).
     parameter real temp    = -273.15;             // degC absolute override
     parameter real dtemp   = 0.0;                 // degC instance offset
-    parameter real eg      = 1.11 from (0:inf);   // eV  bandgap for IS(T)
+    parameter real eg      = 1.11 from [0:inf);   // eV  bandgap for IS(T)
     parameter real xti     = 3.0  from [0:inf);   // -   IS(T) exponent
     parameter real vtotc   = 0.0;                 // V/degC threshold drift
     parameter real tcv     = 0.0;                 // V/degC threshold drift (minus sign)
@@ -63,7 +64,7 @@ module jfet(d, g, s);
     parameter real bex     = 0.0;                 // -   beta(T) mobility exponent
     // ---- noise (jfetnoi.c) ---------------------------------------------------
     parameter real kf      = 0.0 from [0:inf);    // -   flicker coefficient
-    parameter real af      = 1.0 from (0:inf);    // -   flicker exponent
+    parameter real af      = 1.0 from [0:inf);    // -   flicker exponent
     parameter integer nlev = 0   from [0:3];      // -   channel-thermal form
     parameter real gdsnoi  = 1.0 from [0:inf);    // -   NLEV=3 channel factor
     // ---- geometry ------------------------------------------------------------

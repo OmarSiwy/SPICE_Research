@@ -19,6 +19,7 @@
 //
 // 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
 // not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+// The same day: it takes a 0 by which a card switches a term off (EG, NKF, AF; and an MJE, MJC or MJS of 1 and more, which is cut to 0.999 below), as bjttemp.c does; it was refused (docs/DECISIONS.md M28).
 //
 // A cold start has the base-emitter junction at its critical voltage and the
 // base-collector one at 0 V (bjtload.c:253), since 1 January 2027; both were at
@@ -61,7 +62,7 @@ module gummel_poon(c, b, e, s);
     parameter real ikr  = 0.0   from [0:inf);   // A   reverse knee current (0 = inf)
     parameter real isc  = 0.0   from [0:inf);   // A   BC leakage saturation current; over 1e-4 a multiple of is
     parameter real nc   = 2.0   from (0:inf);   //     BC leakage emission coeff
-    parameter real nkf  = 0.5   from (0:1];     //     high-injection rolloff exponent
+    parameter real nkf  = 0.5   from [0:1];     //     high-injection rolloff exponent
     parameter real rb   = 0.0   from [0:inf);   // Ohm zero-bias base resistance
     parameter real irb  = 0.0   from [0:inf);   // A   current where rb halves (0 = off)
     parameter real rbm  = 0.0   from [0:inf);   // Ohm minimum base resistance (0 = rb)
@@ -78,7 +79,7 @@ module gummel_poon(c, b, e, s);
     parameter real d     = 0.87;                //      temperature exponent of vo; of a pnp 0.52
     parameter real cje  = 0.0   from [0:inf);   // F   zero-bias BE depletion cap
     parameter real pe   = 0.75  from (0:inf);   // V   BE built-in potential
-    parameter real mje  = 0.33  from [0:1);     //     BE grading coefficient
+    parameter real mje  = 0.33  from [0:inf);     //     BE grading coefficient
     parameter real tf   = 0.0   from [0:inf);   // s   forward transit time
     parameter real xtf  = 0.0   from [0:inf);   //     tf bias dependence coeff
     parameter real vtf  = 0.0   from [0:inf);   // V   tf dependence on vbc (0 = off)
@@ -86,16 +87,16 @@ module gummel_poon(c, b, e, s);
     parameter real ptf  = 0.0;                  // deg excess phase at 1/(2 pi tf)
     parameter real cjc  = 0.0   from [0:inf);   // F   zero-bias BC depletion cap
     parameter real pc   = 0.75  from (0:inf);   // V   BC built-in potential
-    parameter real mjc  = 0.33  from [0:1);     //     BC grading coefficient
+    parameter real mjc  = 0.33  from [0:inf);     //     BC grading coefficient
     parameter real xcjc = 1.0   from [0:1];     //     fraction of cjc on b' (0 = all on ext base)
     parameter real tr   = 0.0   from [0:inf);   // s   reverse transit time
     parameter real cjs  = 0.0   from [0:inf);   // F   zero-bias substrate cap
     parameter real ps   = 0.75  from (0:inf);   // V   substrate built-in potential
-    parameter real mjs  = 0.0   from [0:1);     //     substrate grading coefficient
+    parameter real mjs  = 0.0   from [0:inf);     //     substrate grading coefficient
     parameter real iss  = 0.0   from [0:inf);   // A   substrate saturation current
     parameter real ns   = 1.0   from (0:inf);   //     substrate emission coeff
     parameter real fc   = 0.5   from [0:1);     //     forward-bias cap switchover
-    parameter real eg   = 1.11  from (0:inf);   // eV  activation energy
+    parameter real eg   = 1.11  from [0:inf);   // eV  activation energy
     parameter real xti  = 3.0;                  //     is temperature exponent
     parameter real xtb  = 0.0;                  //     beta temperature exponent
     // degC, like the card TNOM/TREF (bjtmpar.c:41-43 adds CONSTCtoK).
@@ -172,7 +173,7 @@ module gummel_poon(c, b, e, s);
     aliasparam tre  = tre1;
     // noise (bjtnoise.c): flicker on b'-e', KF*|IB|^AF/f
     parameter real kf = 0.0 from [0:inf);       //     flicker noise coefficient
-    parameter real af = 1.0 from (0:inf);       //     flicker noise exponent
+    parameter real af = 1.0 from [0:inf);       //     flicker noise exponent
     // instance card
     parameter real area  = 1.0 from (0:inf);    //     emitter (BE junction) area
     // areab/areac default to area when not given (bjtsetup.c:429-434).

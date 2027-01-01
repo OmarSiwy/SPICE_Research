@@ -40,6 +40,7 @@
 // 25 December 2026, against dioload.c:578: gmin counts once a device, whatever its M; it was there M times.
 // 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
 // not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+// The same day: it takes a 0 by which a card switches a term off (M, MJSW, FC, FCS, NR), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Self-heating is the variant diode_t (ports a, c, tj), this file with the
 // SELFHEATING macro defined (build.zig model_variants), which the netlist reader
@@ -74,13 +75,13 @@ module diode(a, c);
     parameter real rs   = 0.0    from [0:inf);  // ohm  series resistance
     parameter real ikf  = 0.0    from [0:inf);  // A    high-injection knee (0 = off)
     parameter real isr  = 0.0    from [0:inf);  // A    recombination sat current (0 = off)
-    parameter real nr   = 2.0    from (0:inf);  //      recombination emission coefficient
+    parameter real nr   = 2.0    from [0:inf);  //      recombination emission coefficient
     parameter real bv   = 0.0    from [0:inf);  // V    reverse breakdown knee (0 = off)
     parameter real ibv  = 1e-3   from (0:inf);  // A    current magnitude at bv
     parameter real cjo  = 0.0    from [0:inf);  // F    zero-bias junction capacitance
     parameter real vj   = 1.0    from (0:inf);  // V    junction potential
-    parameter real m    = 0.5    from (0:inf);  //      grading coefficient (card key `m`)
-    parameter real fc   = 0.5    from (0:1);    //      forward-bias depletion coefficient
+    parameter real m    = 0.5    from [0:inf);  //      grading coefficient (card key `m`)
+    parameter real fc   = 0.5    from [0:1);    //      forward-bias depletion coefficient
     parameter real gmin = $simparam("gmin") from [0:inf); // S  junction shunt, .options gmin
     parameter real tt   = 0.0    from [0:inf);  // s    transit time (diffusion charge)
     parameter real ikr  = 0.0    from [0:inf);  // A    reverse knee (0 = off)
@@ -118,8 +119,8 @@ module diode(a, c);
     aliasparam cjsw = cjp;
     parameter real php  = 1.0    from (0:inf);   // V    sidewall junction potential
     aliasparam vjsw = php;
-    parameter real mjsw = 0.33   from (0:inf);   //      sidewall grading
-    parameter real fcs  = 0.5    from (0:1);     //      sidewall forward-bias coefficient
+    parameter real mjsw = 0.33   from [0:inf);   //      sidewall grading
+    parameter real fcs  = 0.5    from [0:1);     //      sidewall forward-bias coefficient
     parameter real ctp  = 0.0;                   // 1/K  CJP linear temp coeff (TLEVC=1)
     parameter real tphp = 0.0;                   // V/K  PHP linear temp coeff (TLEVC=1)
 

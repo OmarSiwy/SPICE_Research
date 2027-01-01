@@ -497,6 +497,10 @@ pub const Elaborator = struct {
         // The engine's defaults are left unsaid, so that most cards have a value less to compare.
         const degrees = own orelse settings.temperature + warmer;
         if (!(degrees > absolute_zero)) return elaborator.refuse(.value, place, "a temperature of {d} degrees Celsius", .{degrees});
+        // Inside the narrowest of these bounds no transistor pays for the look.
+        if (degrees < -100 or degrees > 326.85) for (models.bounded) |row| if (std.mem.eql(u8, row.model, @tagName(kind)) and (degrees < row.least or degrees > row.most)) {
+            try evaluator.notes.warn(&elaborator.outline.files, .ignored, model.place, "this model holds its temperature between {d} and {d} degrees Celsius: colder or hotter, as here, it answers as at that end", .{ row.least, row.most });
+        };
         const surroundings = [_]struct { []const u8, f64, f64 }{
             .{ "$temperature", degrees - absolute_zero, 27 - absolute_zero },
             .{ "$tnom", settings.nominal, 27 },

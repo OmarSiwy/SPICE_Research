@@ -26,6 +26,8 @@
 //  Above fc*p a junction with aje or ajs over 0 has a constant capacitance, as vbicload.c:2347 has it and as ajc has it here; release 1.3 lets it
 //  grow with the voltage (qj_z), 2.43 pF for 1.56 at 0.6 V with cje=1p and aje=0.5. With aje and ajs at 0 or under, as by default, nothing is changed.
 //  1 January 2027: a cold start has the base-emitter junctions alone at the critical voltage, bci and bcp at minus it, bcx and bep at 0 (vbicload.c:247-251); all were at plus it.
+//  1 January 2027: nen, ncn and ncnp need not be over nei, nci and ncip, and is, me, mc, ms, afn and bfn may be 0, as vbicsetup.c takes them;
+//  the release's ranges refused cards that ngspice's examples hold (docs/DECISIONS.md M28).
 //  1 January 2027, against ngspice 47 on purpose: the thermal noise of rbp stands across rbp. vbicnoise.c:122 puts it between the emitter's two nodes,
 //  where the 0.1 ohm of a card that gives no rbp is 100 times as loud as an re of 10 ohm, and this file had that line too.
 //
@@ -905,7 +907,7 @@ branch (xf2)          c_xf2;
 //  Main transistor and parasitic transistor transport current parameters
 //
 
-`MPRoo( is        ,   1.0e-16 ,"A"         ,   0.0,   inf, "transport saturation current")
+`MPRco( is        ,   1.0e-16 ,"A"         ,   0.0,   inf, "transport saturation current")
 `MPRoo( isrr      ,   1.0     ,""          ,   0.0,   inf, "ratio of is(reverse) to is(forward)")
 `MPRoo( nf        ,   1.0     ,""          ,   0.0,   inf, "fwd emission coefficient (ideality factor)")
 `MPRoo( nr        ,   1.0     ,""          ,   0.0,   inf, "rev emission coefficient (ideality factor)")
@@ -922,12 +924,12 @@ branch (xf2)          c_xf2;
 `MPRco( cbeo      ,   0.0     ,"F"         ,   0.0,   inf, "extrinsic b-e overlap capacitance")
 `MPRco( cje       ,   0.0     ,"F"         ,   0.0,   inf, "zero-bias b-e depletion capacitance")
 `MPRoo( pe        ,   0.75    ,"V"         ,   0.0,   inf, "b-e built-in potential")
-`MPRoo( me        ,   0.33    ,""          ,   0.0,   1.0, "b-e grading coefficient")
+`MPRco( me        ,   0.33    ,""          ,   0.0,   1.0, "b-e grading coefficient")
 `MPRnb( aje       ,  -0.5     ,""                        , "b-e capacitance smoothing factor")
 `MPRco( cbco      ,   0.0     ,"F"         ,   0.0,   inf, "extrinsic b-c overlap capacitance")
 `MPRco( cjc       ,   0.0     ,"F"         ,   0.0,   inf, "zero-bias b-c depletion capacitance")
 `MPRoo( pc        ,   0.75    ,"V"         ,   0.0,   inf, "b-c built-in potential")
-`MPRoo( mc        ,   0.33    ,""          ,   0.0,   1.0, "b-c grading coefficient")
+`MPRco( mc        ,   0.33    ,""          ,   0.0,   1.0, "b-c grading coefficient")
 `MPRnb( ajc       ,  -0.5     ,""                        , "b-c capacitance smoothing factor")
 `MPRco( vrt       ,   0.0     ,"V"         ,   0.0,   inf, "reach-through voltage for Cbc limiting")
 `MPRoo( art       ,   0.1     ,""          ,   0.0,   inf, "smoothing parameter for reach-through")
@@ -935,7 +937,7 @@ branch (xf2)          c_xf2;
 `MPRco( cjep      ,   0.0     ,"F"         ,   0.0,   inf, "zero-bias extrinsic b-c depletion capacitance")
 `MPRco( cjcp      ,   0.0     ,"F"         ,   0.0,   inf, "zero-bias extrinsic c-s depletion capacitance")
 `MPRoo( ps        ,   0.75    ,"V"         ,   0.0,   inf, "c-s built-in potential")
-`MPRoo( ms        ,   0.33    ,""          ,   0.0,   1.0, "c-s grading coefficient")
+`MPRco( ms        ,   0.33    ,""          ,   0.0,   1.0, "c-s grading coefficient")
 `MPRnb( ajs       ,  -0.5     ,""                        , "c-s capacitance smoothing factor")
 `MPRco( ccso      ,   0.0     ,"F"         ,   0.0,   inf, "extrinsic c-s overlap capacitance")
 
@@ -948,17 +950,17 @@ branch (xf2)          c_xf2;
 `MPRoo( nei       ,   1.0     ,""          ,   0.0,   inf, "ideal b-e emission coefficient")
 `MPRcc( qnibeir   ,   0.0     ,""          ,   0.0,   1.0, "ideal b-e quasi-neutral base recombination parameter")
 `MPRco( iben      ,   0.0     ,"A"         ,   0.0,   inf, "non-ideal b-e saturation current")
-`MPRoo( nen       ,   2.0     ,""          ,   nei,   inf, "non-ideal b-e emission coefficient")
+`MPRoo( nen       ,   2.0     ,""          ,   0.0,   inf, "non-ideal b-e emission coefficient")
 `MPRco( ibci      ,   1.0e-16 ,"A"         ,   0.0,   inf, "ideal b-c saturation current")
 `MPRoo( nci       ,   1.0     ,""          ,   0.0,   inf, "ideal b-c emission coefficient")
 `MPRco( ibcn      ,   0.0     ,"A"         ,   0.0,   inf, "non-ideal b-c saturation current")
-`MPRoo( ncn       ,   2.0     ,""          ,   nci,   inf, "non-ideal b-c emission coefficient")
+`MPRoo( ncn       ,   2.0     ,""          ,   0.0,   inf, "non-ideal b-c emission coefficient")
 `MPRco( ibeip     ,   0.0     ,"A"         ,   0.0,   inf, "ideal parasitic b-e saturation current")
 `MPRco( ibenp     ,   0.0     ,"A"         ,   0.0,   inf, "non-ideal parasitic b-e saturation current")
 `MPRco( ibcip     ,   0.0     ,"A"         ,   0.0,   inf, "ideal parasitic b-c saturation current")
 `MPRoo( ncip      ,   1.0     ,""          ,   0.0,   inf, "ideal parasitic b-c emission coefficient")
 `MPRco( ibcnp     ,   0.0     ,"A"         ,   0.0,   inf, "non-ideal parasitic b-c saturation current")
-`MPRoo( ncnp      ,   2.0     ,""          ,  ncip,   inf, "non-ideal parasitic b-c emission coefficient")
+`MPRoo( ncnp      ,   2.0     ,""          ,   0.0,   inf, "non-ideal parasitic b-c emission coefficient")
 
 //
 //  Early voltages, knee currents, transit time, and excess phase parameters
@@ -1008,8 +1010,8 @@ branch (xf2)          c_xf2;
 //
 
 `MPRco( kfn       ,   0.0     ,""          ,   0.0,   inf, "b-e flicker noise constant")
-`MPRoo( afn       ,   1.0     ,""          ,   0.0,   inf, "b-e flicker noise current exponent")
-`MPRoo( bfn       ,   1.0     ,""          ,   0.0,   inf, "b-e flicker noise 1/f exponent")
+`MPRco( afn       ,   1.0     ,""          ,   0.0,   inf, "b-e flicker noise current exponent")
+`MPRco( bfn       ,   1.0     ,""          ,   0.0,   inf, "b-e flicker noise 1/f exponent")
 
 //
 //  Self-heating model parameters

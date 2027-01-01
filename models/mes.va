@@ -11,6 +11,7 @@
 // gave back 544 where both are 579.5. 31 December 2026: the flicker noise of M devices is that of as many side by side (mesnoise.c:97).
 // 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
 // not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+// The same day: it takes a 0 by which a card switches a term off (IS, AF), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Topology as in mesload.c: D--RD--di, S--RS--si, gate junctions g--di and
 // g--si, channel current di--si with the normal/inverse swap on sign(vds).
@@ -42,13 +43,13 @@ module mes(d, g, s);
     parameter real cgs    = 0.0     from [0:inf);   // zero-bias G-S cap [F]
     parameter real cgd    = 0.0     from [0:inf);   // zero-bias G-D cap [F]
     parameter real pb     = 1.0     from (0:inf);   // gate junction potential [V]
-    parameter real is     = 1.0e-14 from (0:inf);   // gate saturation current [A]
+    parameter real is     = 1.0e-14 from [0:inf);   // gate saturation current [A]
     // `fc` is on the ngspice mes card but mesload.c never reads
     // MESdepletionCapCoeff (the Statz qgg charge has no FC extension).
     // Declared so .model lines naming it parse.
-    parameter real fc     = 0.5     from (0:1);     // forward-bias cap coeff
+    parameter real fc     = 0.5;                    // forward-bias cap coeff
     parameter real kf     = 0.0     from [0:inf);   // flicker noise coefficient
-    parameter real af     = 1.0     from (0:inf);   // flicker noise exponent
+    parameter real af     = 1.0     from [0:inf);   // flicker noise exponent
     parameter real area   = 1.0     from (0:inf);   // instance area multiplier
     parameter real m      = 1.0     from (0:inf);   // instance parallel multiplier
     parameter real gmin   = $simparam("gmin") from [0:inf);   // shunt across each junction

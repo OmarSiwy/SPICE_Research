@@ -16,6 +16,7 @@
 // The same day: the flicker noise of M devices is that of as many side by side (mos9noi.c:97).
 // 1 January 2027: a junction's exponential goes on to 1e13 A where its saturation current is tiny (silicon carbide; any in the cold),
 // not to 80 kT/q alone, where such a one carries nothing yet; C has no limit there (docs/DECISIONS.md M26).
+// The same day: it takes a 0 by which a card switches a term off (AF), as ngspice does; it was refused (docs/DECISIONS.md M28).
 //
 // Laid out section for section like mos1.va; the drain-current block is the
 // mos3.va channel chain with the mos9load.c deltas.
@@ -89,7 +90,7 @@ module mos9(d, g, s, b);
 
     // ---- noise ------------------------------------------------------------
     parameter real    kf     = 0.0 from [0:inf);         // flicker noise coefficient
-    parameter real    af     = 1.0 from (0:inf);         // flicker noise exponent
+    parameter real    af     = 1.0 from [0:inf);         // flicker noise exponent
 
     // ---- temperature ------------------------------------------------------
     parameter real    tnom   = $simparam("tnom");        // parameter extraction temp [degC]
