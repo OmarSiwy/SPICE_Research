@@ -309,9 +309,9 @@ pass	hbnoise/lti_rc_hspice.sp
 pass	hbnoise/multiplier_1.sp	
 pass	hbnoise/multiplier_2.sp	
 refused	hbnoise/multitone_multiplier.sp	a circuit driven by more than one tone is not built
-refused	hbxf/multitone_rc.sp	'.hbxf' is no card this reader knows
-refused	hbxf/rc.sp	'.hbxf' is no card this reader knows
-refused	hbxf/two_poles_hspice.sp	'.hbxf' is no card this reader knows
+refused	hbxf/multitone_rc.sp	a circuit driven by more than one tone is not built
+pass	hbxf/rc.sp	
+pass	hbxf/two_poles_hspice.sp	
 refused	hdl/a09_absdelay_accepted_only.sp	'a09_absdelay_accepted_only.assets/a09_delayed_ramp.va' is not brought in: VerA refuses it: a09_absdelay_accepted_only.assets/a09_delayed_ramp.va:20:20: error[VA0908]: module `a09_delayed_ramp` cannot
 refused	hdl/a09_abstime_per_attempt.sp	'a09_abstime_per_attempt.assets/a09_cross_rejector.va' is not brought in: VerA refuses it: a09_abstime_per_attempt.assets/a09_cross_rejector.va:22:11: error[VA0908]: module `a09_cross_rejector` cannot
 refused	hdl/a09_analog_initial_once.sp	'a09_analog_initial_once.assets/a09_initial_once.va' is not brought in: VerA refuses it: a09_analog_initial_once.assets/a09_initial_once.va:16:5: error[VA0908]: module `a09_initial_once` cannot be a d
@@ -405,7 +405,7 @@ refused	hspice/meas_lstb_ngspice.sp	'.lstb' is no card this reader knows
 refused	hspice/meas_match.sp	'.variation' is no card this reader knows
 refused	hspice/meas_match_ngspice.sp	'.variation' is no card this reader knows
 refused	hspice/meas_ptdnoise.sp	'.sn' is no card this reader knows
-refused	hspice/meas_ptdnoise_ngspice.sp	'.ptdnoise' is no card this reader knows
+refused	hspice/meas_ptdnoise_ngspice.sp	a measurement is over 'tran', 'ac', 'dc' or 'noise'
 refused	hspice/net_one_port.sp	'.net' is no card this reader knows
 refused	hspice/net_one_port_ngspice.sp	'.net' is no card this reader knows
 refused	hspice/net_tpad_y.sp	'.net' is no card this reader knows
@@ -425,9 +425,9 @@ refused	hspice/port_series_z0.sp	the engine has no 'P' element
 refused	hspice/power.sp	'.power' is no card this reader knows
 pass	hspice/power_ngspice.sp	
 refused	hspice/ptdnoise_diode.sp	'.sn' is no card this reader knows
-refused	hspice/ptdnoise_diode_ngspice.sp	'.ptdnoise' is no card this reader knows
+pass	hspice/ptdnoise_diode_ngspice.sp	
 refused	hspice/ptdnoise_time_sweep.sp	'.sn' is no card this reader knows
-refused	hspice/ptdnoise_time_sweep_ngspice.sp	'.ptdnoise' is no card this reader knows
+pass	hspice/ptdnoise_time_sweep_ngspice.sp	
 pass	hspice/pz_source.sp	
 other	hspice/resistor_default_tnom.sp	Operating Point: i(v1)[0] = -0.000505050505, not -0.0005, 505 tolerances off; ngspice 47 answers this deck as we do
 refused	hspice/s_element.sp	this card ends before its nodes and what follows them
@@ -739,9 +739,9 @@ pass	pss/rc_offset.sp
 pass	pss/rc_slow_settling.sp	
 pass	pss/ring_oscillator.sp	
 pass	pss/ring_oscillator_krylov.sp	
-refused	pxf/divider.sp	'.pxf' is no card this reader knows
-refused	pxf/rc.sp	'.pxf' is no card this reader knows
-refused	pxf/two_poles.sp	'.pxf' is no card this reader knows
+pass	pxf/divider.sp	
+pass	pxf/rc.sp	
+pass	pxf/two_poles.sp	
 pass	pz/bench_pz_filt_multistage.sp	
 refused	pz/bench_pz_pz2.sp	the input is a voltage: '.pz in 0 out 0 vol pz'
 refused	pz/bench_pz_pzt.sp	the input is a voltage: '.pz in 0 out 0 vol pz'

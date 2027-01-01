@@ -132,6 +132,8 @@ pub const Steps = struct {
     moved: ?core.UnknownId = null,
     /// Of a run that failed, the first device whose model stops at the last point tried, counted through the batches in their order; `maxInt` for none, and of a window of steps.
     stopped: u32 = std.math.maxInt(u32),
+    /// The first device, counted so too, that stands so far forward at the start that its charge is of a current that no part has (`assembly.startCharges`); `maxInt` for none.
+    forward: u32 = std.math.maxInt(u32),
     /// Newton iterations over every attempt; each factors once unless its factor stands.
     iterations: u32 = 0,
     /// Newton iterations that had to follow one another: every one, or the

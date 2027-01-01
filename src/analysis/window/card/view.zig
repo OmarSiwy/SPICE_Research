@@ -10,6 +10,7 @@
 //!
 //! Contents:
 //! - `pub const lanes_max`, `basis_max`, `parts`, `slots_max`, `piece_lanes`, `group_pieces`, `group_rows`: the sizes the kernels are written for.
+//! - `pub const leap`, `sharper`: what nothing foretold.
 //! - `pub const none`: no row, no entry.
 //! - `pub fn groupsOf(rows: usize, threads: usize) u32`: the groups of a launch.
 //! - `pub const Round`, `Piece`, `Product`, `Term`, `View`, `Call`: `extern struct`s, what a launch reads.
@@ -30,6 +31,10 @@ pub const parts = 64;
 pub const slots_max = lanes_max + 3;
 /// The steps one stage of the held solve takes: every other one.
 pub const piece_lanes = lanes_max / 2;
+/// How far an unknown goes in a step that leaps (`sweep.leaps`, `kernels.Leaps`), in volts: under what a latch of any supply goes, or a junction that turns on.
+pub const leap = 0.5;
+/// And how many times as far as in the step before it: what swings on, however high, is foretold.
+pub const sharper = 4.0;
 /// Pieces of rows a group takes in a held product.
 pub const group_pieces = exec.group.size / piece_lanes;
 /// Rows a group of `lanes_max` threads a row takes.
@@ -67,6 +72,8 @@ pub const Round = extern struct {
     bound: [2][lanes_max]f64,
     limited: [lanes_max]u32,
     loose: [lanes_max]u32,
+    /// The card's: whether a step leaps (`kernels.Leaps`).
+    leaps: [lanes_max]u32,
     /// The largest residual of a step or of one before it, in tolerances, at least 1: what the solve weighs the step's rows by.
     size: [lanes_max]f32,
 };

@@ -97,7 +97,7 @@ const Trial = struct {
             };
         }
         var alone = asked;
-        alone.overrides = .{ .steady = asked.overrides.steady };
+        alone.overrides = .{};
         alone.queries = queries.items;
         alone.parameters.pss = asked.parameters.pss[orbit..][0..1];
         alone.parameters.pac = signals.items;
@@ -174,7 +174,7 @@ const Trial = struct {
     }
 };
 
-/// Gives each period that a `.pac` or a `.pnoise` of `job` has for itself the harmonics its answers need, and says of a
+/// Gives each period that a `.pac`, a `.pxf`, a `.pnoise` or a `.ptdnoise` of `job` has for itself the harmonics its answers need, and says of a
 /// typed number whether it is enough. A period that no number finds, or an analysis that is refused, is left to the run,
 /// which says why. The rows live in the job's arena, and what it returns, for `tell` once the sweeps have run.
 pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, job: *Job, folded: *?run.Sizes) (Allocator.Error || run.Error)![]const Asked {
@@ -187,7 +187,7 @@ pub fn settle(gpa: Allocator, io: std.Io, pool: *exec.Pool, deck: *const Deck, j
         const trial: Trial = try .about(gpa, passing.allocator(), io, pool, job, folded, @intCast(index));
         if (trial.asks.len == 0 or orbit.oscillator != null) continue;
         const kind = deck.outline.controls.items[job.asks[trial.asks[0]].control].kind;
-        const is_free = kind == .pac or kind == .pnoise;
+        const is_free = kind == .pac or kind == .pnoise or kind == .ptdnoise or kind == .pxf;
         const first = orbit.harmonics;
         // Of a typed number whose period is not kept the run says so, and how much more of them would move it is no question.
         var here = try trial.with(first, !is_free);
@@ -326,8 +326,9 @@ fn addWords(deck: *const Deck, job: *Job, known: *std.ArrayList(Asked), trial: T
         };
         const by = most.by;
         const control = deck.outline.controls.items[row];
-        const is_noise = control.kind == .pnoise or control.kind == .hbnoise;
-        const what, const of = if (is_noise) .{ "the noise", "itself" } else .{ try arena.print("a sideband of v({s})", .{job.built.circuit.nodeName(.from(most.node))}), "the largest" };
+        const is_noise = control.kind == .pnoise or control.kind == .hbnoise or control.kind == .ptdnoise;
+        const is_transfer = control.kind == .pxf or control.kind == .hbxf;
+        const what, const of = if (is_noise) .{ "the noise", "itself" } else .{ try arena.print("{s}({s})", .{ if (is_transfer) "a transfer from v" else "a sideband of v", job.built.circuit.nodeName(.from(most.node)) }), "the largest" };
         const is_open = by > @as(f64, if (is_noise) open_noise else settled);
         const word = if (without > 0 and by >= settled)
             try arena.print("solved with {d} harmonics, and with {d} no period is found: nothing says how far {s} is off", .{ given, without, what })

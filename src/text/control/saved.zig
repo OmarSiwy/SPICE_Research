@@ -181,6 +181,14 @@ pub fn kept(arena: Allocator, result: Result, saved: []Saved, all: bool) Allocat
     for (result.varnames, 0..) |name, column| {
         const at: u32 = @intCast(column);
         if (asked.get(name)) |row| try hits.append(arena, .{ row, at });
+        // What reaches an output from a node or a source that is asked for: `pxf_h0(out)`, `pxf_h0(vdd#branch)`.
+        if (std.mem.startsWith(u8, name, "pxf_h")) {
+            const from = name[std.mem.findScalar(u8, name, '(').? + 1 .. name.len - 1];
+            const source = std.mem.cutSuffix(u8, from, "#branch");
+            bare.clearRetainingCapacity();
+            try bare.print(arena, "{c}({s})", .{ @as(u8, if (source == null) 'v' else 'i'), source orelse from });
+            if (asked.get(bare.items)) |row| try hits.append(arena, .{ row, at });
+        }
         // A voltage and a current end so, and are neither of the two below.
         if (std.mem.endsWith(u8, name, ")")) continue;
         // A name read as a node's voltage, of a column that is no voltage: `s_1_1`, `onoise_spectrum`.

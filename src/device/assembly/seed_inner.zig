@@ -10,7 +10,7 @@
 //!
 //! Contents:
 //! - `pub fn ask(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) bool`
-//! - `pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f64) void`
+//! - `pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f64, asked: bool, begins: []const Begin) void`
 //! - `pub const Begin = struct`: an integral and where it starts.
 //! - `pub fn integrals(arena: Allocator, circuit: *const Circuit, layout: Layout, stage: *Stage, start: []const f64, given: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) Allocator.Error![]const Begin`
 
@@ -49,11 +49,12 @@ pub fn ask(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f6
 }
 
 /// Moves the inner nodes of every device that has them all at zero in `x` to the volts of the terminals they lie
-/// behind, and leaves every other unknown. `x` is laid out as `linearize`'s; `stage` is as `ask` left it. Allocates nothing.
-pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f64) void {
+/// behind, where `ask` answered `asked`, then writes `begins`, what `integrals` found, and leaves every other unknown.
+/// `x` is laid out as `linearize`'s; `stage` is as `ask` left it. Allocates nothing.
+pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f64, asked: bool, begins: []const Begin) void {
     const lanes = stage.lane_count;
     assert(x.len == @as(usize, layout.entry_count) * lanes);
-    for (circuit.parts) |part| {
+    if (asked) for (circuit.parts) |part| {
         const batch = circuit.batches[part.batch];
         const offsets = layout.offsets[part.batch];
         if (batch.plane != .iteration or batch.first_internal == .none or part.count == 0) continue;
@@ -70,7 +71,8 @@ pub fn seed(circuit: *const Circuit, layout: Layout, stage: *const Stage, x: []f
                 x[at[unknown]] = x[at[terminal]];
             };
         }
-    }
+    };
+    for (begins) |one| x[one.at] = one.value;
 }
 
 /// The integrals of the lanes that are `given` their `start`, and where each begins: at what its own row makes of it at rest, where the model is told

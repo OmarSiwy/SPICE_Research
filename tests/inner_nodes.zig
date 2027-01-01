@@ -377,7 +377,7 @@ test "every inner node of every model starts at the terminal it lies behind, or 
             const unknown = own.unknownOf(@intCast(terminal), 0);
             if (unknown != .none) x[unknown.index()] = @floatFromInt(terminal + 1);
         }
-        assembly.seed_inner.seed(&circuit, layout, &stage, x);
+        assembly.seed_inner.seed(&circuit, layout, &stage, x, true, &.{});
         var starts: [device.contract.unknowns_max]u8 = undefined;
         var count: usize = 0;
         for (0..own.internal_count) |node| if (own.ownsInternal(@intCast(node)) and record.flows >> @intCast(own.terminal_count + node) & 1 == 0) {

@@ -35,6 +35,7 @@
 //! - `pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether the batch's card has one.
 //! - `pub fn hasHysteresis(batch: Batch) bool`: whether it is of switches that remember.
 //! - `pub fn holdsPosition(batch: Batch) bool`: whether it is of digital primitives or switches.
+//! - `pub fn leastEmission(batch: Batch) f64`: how many times kT/q its sharpest junction comes back by an iteration, 1 at the most.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) Merges`: the unknowns a card merges or grounds.
 //! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
@@ -342,6 +343,20 @@ pub fn hasHysteresis(gpa: Allocator, batch: Batch) Allocator.Error!bool {
 pub fn holdsPosition(batch: Batch) bool {
     const kind = kindOf(batch);
     return models.propertiesOf(kind).remembers == .position or models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0;
+}
+
+/// The least of 1 and the emission coefficients on the cards of `batch` (`Properties.emits_by`). Scalar: once a run, for a handful of cards.
+pub fn leastEmission(batch: Batch) f64 {
+    const kind = kindOf(batch);
+    const names = models.propertiesOf(kind).emits_by;
+    var least: f64 = 1;
+    if (names.len == 0) return least;
+    var room: [circuit.held_words_max]f64 = undefined;
+    for (batch.parts) |part| {
+        const words = part.words(&room);
+        for (names) |name| least = @min(least, library.value(models.productionOf(kind).?, words, name) catch continue);
+    }
+    return least;
 }
 
 /// The card of `batch` as the hand-written model's own struct.
