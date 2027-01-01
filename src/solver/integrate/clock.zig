@@ -43,6 +43,7 @@
 //!     - `pub fn settle(clock: *Clock, outcomes: []const Outcome, results: []Result) void`
 //! - `pub inline fn propose(lane: Lane, all: []const f64, state: State) struct { State, StepWeights }`
 //! - `pub fn alongLine(attempt: State) f64`
+//! - `pub fn goesOn(attempt: State) bool`
 //! - `pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result }`
 //! - `pub inline fn iterations(patient: bool, accuracy: core.Accuracy) u16`
 
@@ -387,6 +388,12 @@ pub inline fn propose(lane: Lane, all: []const f64, state: State) struct { State
 /// The first iterate's factor of `attempt` along a line on any grid: what a step takes that begins at points still under iteration, as in a window of steps.
 pub fn alongLine(attempt: State) f64 {
     return if (attempt.accepted == 0 or attempt.unguessed) 0 else attempt.step / attempt.taken;
+}
+
+/// Whether `attempt` goes on from where the steps before it led and nothing was begun anew: it is of order 2, two steps past the last corner or event, no step
+/// that Newton left or lost before, and not a run's last resort. Its first iteration may then be its last (docs/DECISIONS.md SC30).
+pub fn goesOn(attempt: State) bool {
+    return attempt.order == 2 and attempt.smooth == 2 and attempt.step > attempt.unsolved and !attempt.unguessed and !attempt.patient;
 }
 
 /// Where `outcome` leaves `state`, whose attempt it ended, and what became
@@ -920,6 +927,36 @@ test "on our grid a guess lies on the parabola through three points that no corn
             since = if (state.time == 4) 0 else since + 1;
         }
         try testing.expectEqual(kind == .own, parabolas > 20);
+    }
+}
+
+test "an attempt goes on from the steps before it but behind a corner, an event, a failure or a loss" {
+    // Oracle: by hand, the list of docs/DECISIONS.md SC30, one thing wrong at a time.
+    const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .own, .method = .trapezoid };
+    var state: State = .init(lane, 4);
+    var counted: [2]u32 = .{ 0, 0 };
+    var since: u32 = 0;
+    while (state.time < 6) {
+        state, _ = propose(lane, &.{ 4, 10 }, state);
+        try testing.expectEqual(since >= 2, goesOn(state));
+        counted[@intFromBool(goesOn(state))] += 1;
+        state, _ = verdict(lane, &.{ 4, 10 }, state, .{ .converged = true, .bound = 1.5 * state.step, .promoted = 1.5 * state.step });
+        since = if (state.time == 4) 0 else since + 1;
+    }
+    // Two behind the start and two behind the corner do not.
+    try testing.expectEqual(4, counted[0]);
+    const good = state;
+    try testing.expect(goesOn(good));
+    for (0..5) |wrong| {
+        state = good;
+        switch (wrong) {
+            0 => state.order = 1,
+            1 => state.smooth = 1,
+            2 => state.unguessed = true,
+            3 => state.patient = true,
+            else => state.unsolved = state.step,
+        }
+        try testing.expect(!goesOn(state));
     }
 }
 

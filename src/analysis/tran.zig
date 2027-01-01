@@ -559,12 +559,13 @@ fn Batch(comptime T: type) type {
         /// iteration then only tests the factor, and runs on a new exact one; a
         /// held one's answers are each tested on the matrix by the solve itself.
         fn solve(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
-            const unknowns, const site = .{ self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count], context.site };
+            const unknowns, const site, const linear = .{ self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count], context.site, context.circuit.isLinear() };
             @memset(self.state.verdicts, .converged);
             for (self.clock.column(.status), self.clock.column(.patient), 0..) |status, patient, lane| if (status == .running) self.state.restart(lane, clock.iterations(patient, context.accuracy));
+            // On our grid a step that goes on from the ones before it may end at its first iteration, by the test of every later one (SC30). Not beside replay, nor where a balance is asked.
+            for (self.state.first_may, self.lanes, self.published, 0..) |*may, asks, published, lane| may.* = asks.kind == .own and published == .updated and self.stage.kept == null and clock.goesOn(self.clock.states.get(lane)) and !nonlinear.balance.isLoose(context, self.x, lane, self.lane_count);
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &self.stage, .planes = &self.planes };
-            const linear = context.circuit.isLinear();
             if (!linear) for (self.flags[0], self.clock.column(.step), self.clock.column(.unsolved)) |*carries, taken, unsolved| { carries.* = taken <= unsolved; };
             const renewed = !linear or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] });
             // The updated point is moved by the last iteration, so both run where it is published. And in the first step from given
@@ -591,6 +592,7 @@ fn Batch(comptime T: type) type {
                 const converged = probe.begin(site.io, site.ledger);
                 const iterating: u64 = std.mem.countScalar(nonlinear.newton.Verdict, self.state.verdicts, .active);
                 assembly.limitedLanes(context.circuit, context.layout, &self.stage, self.state.limited);
+                if (iteration == 0) for (self.state.first_may, 0..) |*may, lane| { may.* = may.* and !self.watch.turns(lane, self.x, self.dx); };
                 if (iteration + 2 == context.accuracy.itl4) try self.stage.foretold.keep(self.arena.allocator(), &self.stage, self.x);
                 // The last iteration allowed: a lane whose devices stand where they were foretold and that is left with rounding alone stands where it was
                 // linearised. Not by the rounding alone, which beside a micro-ohm hides all the current of a circuit whose Newton swings by kilovolts.
