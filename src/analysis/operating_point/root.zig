@@ -462,6 +462,7 @@ pub fn Batch(comptime T: type) type {
             };
             try late.climb(T, gpa, context, batch);
             try heeded.turn(T, gpa, context, batch);
+            try @import("risen.zig").settle(T, gpa, context, batch);
             batch.nameSmallPivots(context);
             assert(!batch.state.running());
         }

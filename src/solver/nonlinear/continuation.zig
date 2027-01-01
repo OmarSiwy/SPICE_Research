@@ -47,6 +47,7 @@
 //!     - `pub fn settle(ladder: *Ladder, lane: usize, iterations: u32) void`
 //!     - `pub fn warmStart(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn coldStart(ladder: *Ladder, lane: usize) u16`
+//!     - `pub fn steppedStart(ladder: *Ladder, lane: usize) ?u16`
 //!     - `pub fn lastStart(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn copyLane(ladder: *Ladder, lane: usize, other: *const Ladder, other_lane: usize) void`
 //!     - `pub fn waits(ladder: Ladder, lane: usize) bool`
@@ -241,6 +242,16 @@ pub const Ladder = struct {
         ladder.rungs[lane] = 0;
         ladder.records[lane] = .{};
         return ladder.options.itl1;
+    }
+
+    /// Starts `lane`, whose climb has ended, on source stepping from zero and on no other rung; its record cleared. Returns the limit of the solve it starts, or
+    /// null, and nothing done, where `srcsteps` is 0. The caller sets a zero iterate and a zero previous point for its devices. Asserts what `coldStart` does.
+    pub fn steppedStart(ladder: *Ladder, lane: usize) ?u16 {
+        if (ladder.options.srcsteps == 0) return null;
+        _ = ladder.coldStart(lane);
+        _ = ladder.startSource(lane);
+        ladder.loading_lanes += 1;
+        return ladder.options.itl2;
     }
 
     /// Puts `lane`, whose every rung failed, on plain Newton from zero once more and returns that solve's iteration limit. Its record goes on.

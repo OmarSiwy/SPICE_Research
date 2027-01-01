@@ -45,6 +45,8 @@ A nodeset only starts the search there. It cannot change the answer of a circuit
 
 A latch has a third answer, halfway between its states, where any push makes it fall. ngspice gives it without a word; here a warning counts such cells and names a node of one, and a `.nodeset` or `.ic` chooses. A `.nodeset` counts however the point was found (ngspice forgets it once it has to step `gmin`); where the circuit does not keep it a warning names the node. In large FinFET designs it also saves time: where every latch has a node with a `.nodeset` or an `.ic`, the operating point is found stage by stage and not by stepping `gmin`. An `.ic` holds a node until a transient begins. A latch built of ideal sources by formula is not seen.
 
+Two transistors that hold each other on, an SCR made of an npn and a pnp, have two states as well, and here the program chooses: you are told off, which is where a supply that rises leaves them, unless something at rest feeds the gate. ngspice tells on, off or a point between, as its search ends. A `.nodeset` on one of the two bases chooses on, `.nodeset v(g)=0.7`. Seen are bipolars of which each collector is at the other's base, or behind one resistor; not a pair of MOS transistors, and not the loop of a current reference, two mirrors on each other, which is told on.
+
 ## .dc
 
 `.dc name start stop step`. The name may be

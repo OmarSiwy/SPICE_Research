@@ -84,6 +84,37 @@ test "an .ic holds its node beside nodes that capacitors alone hold, and they st
     }
 }
 
+test "a thyristor of two transistors is off until something triggers it, and a mirror's loop is on" {
+    // Oracle: ngspice 47 in a transient whose supply rises from 0 in 10 ms and holds: each of these at its end, and by hand what is off has no current in its load. Then a gate pulse,
+    // behind which the same program has 0.867514 V. The third is off by a resistor in the loop and a supply of 48 V, whose load would drive 3 V onto the gate; the fourth a gate that is fed at
+    // rest; the fifth a current reference, two mirrors on each other, which that supply starts by its junctions' charge, and is told on as before. A `.nodeset` still chooses the other state.
+    if (!@hasField(@import("device").Kind, "gummel_poon")) return error.SkipZigTest;
+    const models = ".model qn npn(is=14.34f bf=255.9 vaf=74.03 cjc=7p cje=22p tf=0.4n tr=47n)\n.model qp pnp(is=650.6e-18 bf=231.7 vaf=115.7 cjc=15p cje=20p tf=0.6n tr=111n)\n";
+    const scr = "vin in 0 12\nrl in a 100\nqp g x a qp\nqn x g 0 qn\nr1 a x 10k\nr2 g 0 10k\n";
+    for ([_]struct { []const u8, []const u8, f64, f64 }{
+        .{ scr, "v(a)", 12, 1e-3 },
+        .{ scr ++ ".nodeset v(g)=0.7\n", "v(a)", 0.86752, 1e-4 },
+        .{ "vin in 0 48\nrl in a 47\nqp g x a qp\nqn y g 0 qn\nr1 a x 470\nrx x y 100\n", "v(a)", 48, 1e-2 },
+        .{ scr ++ "vg t 0 5\nrt t g 10k\n", "v(a)", 0.86752, 1e-4 },
+        .{ "vcc vcc 0 5\nq1 a a vcc qp\nq2 b a vcc qp\nq3 b b 0 qn\nq4 a b e qn 8\nre e 0 1k\n", "v(b)", 0.57132, 1e-4 },
+    }) |case| for ([_][]const u8{ ".op\n", ".tran 1n 2n\n" }) |card| {
+        errdefer std.debug.print("{s}{s}", .{ case[0], card });
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const wave = try answer(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "thyristor\n", case[0], models, card }));
+        try testing.expectApproxEqAbs(case[2], (try asks.at(wave, case[1], 0)).re, case[3]);
+    };
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const wave = try answer(arena.allocator(), &notes, "fired\n" ++ scr ++ "vg gs 0 pulse(0 5 1m 1u 1u 10u 100m)\nrg gs g 10k\n" ++ models ++ ".tran 10u 3m\n");
+    try testing.expectApproxEqAbs(12, try at(wave, "v(a)", 0.9e-3), 1e-3);
+    try testing.expectApproxEqAbs(0.86751, try at(wave, "v(a)", 2e-3), 1e-4);
+}
+
 test "a capacitor starts at its volts and a coil at its current" {
     // Oracle: the closed form exp(-t / tau) where there is one resistor and one that stores; else ngspice 47 with steps of
     // 1 ns and reltol=1e-6, which is within 6e-4 of the closed forms at 1 ns, its first step being by backward Euler.

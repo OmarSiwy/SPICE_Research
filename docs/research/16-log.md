@@ -18,6 +18,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault, mended (rest-points): a thyristor of two transistors was on before its trigger | where a pair conducts that holds itself on, source stepping from zero says what a rising supply leaves: 600 of 600 drawn for 228, no reference, latch, trigger or cell moves a digit | DECISIONS C25 |
+| rest-points: source stepping as the first rung of every climb | out: leaves references off that a ramp starts, 2 of 20, and picks no better than Newton of latches of one kind of transistor | DECISIONS C25 |
 | fault, mended (rest-points): a transformer straight on its source, or any loop of coils and sources, had no operating point | the loop's flux in the place of a row, as an island's charge: 785 of 785 drawn circuits with a rest run, 589 judged by the closed form; no circuit that had a point moves | DECISIONS C23 |
 | fault, mended (rest-points): an `.ic` anywhere and a node between capacitors elsewhere: no start | such a node has its charge beside held ones too: 350 of 350 drawn decks start, 339 had not; ngspice drops the `.ic` in silence | DECISIONS C24 |
 | rest-points: nothing in the coil that closes the loop | out: in two equal coils 1 mA and 0, by the order of the cards | DECISIONS C23 |

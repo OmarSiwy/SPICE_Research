@@ -25,6 +25,7 @@
 //!     - `pub fn deinit(devices: *DeviceGmin, gpa: Allocator) void`
 //!     - `pub fn set(devices: *DeviceGmin, siemens: f64) void`
 //! - `pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void`
+//! - `pub fn goRound(comptime T: type, gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!void`
 //! - `pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly.Stage, volts: []const f64, x: []f64, islands: Islands, begins: Begins) Allocator.Error!bool`
 
 const std = @import("std");
@@ -498,6 +499,33 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     return false;
 }
 
+/// Gives every loop of `batch` the current that leaves it without a flux, at the point of `lane`, where the coil that closes it has none (DECISIONS C23). The
+/// lane fails where volts are left across such a coil, or its loops' fluxes do not say what flows. Errors: `OutOfMemory`.
+pub fn goRound(comptime T: type, gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!void {
+    const lanes = batch.lane_count;
+    var alone = try heeded.loneOf(gpa, context, batch, lane);
+    defer alone.deinit(gpa);
+    for (alone.x, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
+    const of = try gpa.alloc(u32, context.circuit.unknown_count);
+    defer gpa.free(of);
+    @memset(of, adrift.no_island);
+    if (!try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, .{ .of = of, .loops = batch.loops, .held = alone.anchors.items }, .at_rest)) {
+        batch.state.verdicts[lane] = .failed;
+        batch.ladder.refuseSettled(lane);
+        // Through the ohm before a closing coil flow as many amperes as volts are left across it.
+        var most = context.accuracy.vntol;
+        for (batch.loops) |one| if (one.row == one.into and @abs(alone.x[one.row]) > most) {
+            most = @abs(alone.x[one.row]);
+            batch.ladder.records[lane].unbalanced = .{ .unknown = one.row, .amount = @floatCast(alone.x[one.row]) };
+            batch.ladder.records[lane].loop = one.row;
+        };
+        return;
+    }
+    for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
+    for (alone.stage.state.committed, 0..) |value, entry| batch.stage.state.committed[laneIndex(entry, lane, lanes)] = value;
+    noteLoops(context, batch, lane);
+}
+
 // ---- private ----
 
 /// Whether lane `lane` of `batch` stands on a pivot, taken or left for another row, that rounding alone can have made. Where some node has no DC path that is no
@@ -557,33 +585,6 @@ fn climbRound(gpa: Allocator, context: anytype, batch: anytype, lane: usize, ste
         batch.loops = try gpa.dupe(charged.Kept, found);
     }
     return true;
-}
-
-/// Gives every loop of `batch` the current that leaves it without a flux, at the point of `lane`, where the coil that closes it has none (DECISIONS C23). The
-/// lane fails where volts are left across such a coil, or its loops' fluxes do not say what flows. Errors: `OutOfMemory`.
-fn goRound(comptime T: type, gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!void {
-    const lanes = batch.lane_count;
-    var alone = try heeded.loneOf(gpa, context, batch, lane);
-    defer alone.deinit(gpa);
-    for (alone.x, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
-    const of = try gpa.alloc(u32, context.circuit.unknown_count);
-    defer gpa.free(of);
-    @memset(of, adrift.no_island);
-    if (!try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, .{ .of = of, .loops = batch.loops, .held = alone.anchors.items }, .at_rest)) {
-        batch.state.verdicts[lane] = .failed;
-        batch.ladder.refuseSettled(lane);
-        // Through the ohm before a closing coil flow as many amperes as volts are left across it.
-        var most = context.accuracy.vntol;
-        for (batch.loops) |one| if (one.row == one.into and @abs(alone.x[one.row]) > most) {
-            most = @abs(alone.x[one.row]);
-            batch.ladder.records[lane].unbalanced = .{ .unknown = one.row, .amount = @floatCast(alone.x[one.row]) };
-            batch.ladder.records[lane].loop = one.row;
-        };
-        return;
-    }
-    for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
-    for (alone.stage.state.committed, 0..) |value, entry| batch.stage.state.committed[laneIndex(entry, lane, lanes)] = value;
-    noteLoops(context, batch, lane);
 }
 
 /// Notes in the record of `lane` which coil closes the loop with the most current anywhere in it at its point, and whether it has any: nothing goes round a

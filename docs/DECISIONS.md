@@ -5780,6 +5780,29 @@ What clause 6 says of a circuit without an island stays: a point that no rung fi
 *The line.* 100 drawn decks (`find/rest-points/ics.py`), an `.ic` on one to four nodes, one or two rows of capacitors with resistors and coils between them, and a gate, a latch, a bipolar stage or a diode on them or beside, and 250 more. Every named node stands at its volts within 3e-12 of them; of 114 linear ones every other node within 1e-12 of the closed form; of 236 with devices
 within 5e-4 of where ngspice 47's own transient ends with sources of volts in the place of the `.ic`, every source raised in 10 ms, but for four that this transient does not end. 339 had no start before; the other 11 keep their bytes, and so do 1,204 of 1,204 decks of the corpus and others. The runs behind them are the closed form's within 0.1%, but for 14 linear ones that ring faster than their steps: ten times as many steps bring those a hundred times nearer.
 T25 began such a deck from 0 V in its first form, a crystal beside an `.ic`, and was kept from it; it has its point now, and T25 does not see it.
+**C25. A thyristor of two transistors stands off until something triggers it.** (1 January 2027; found by `in-time` and `at-rest`. The lines stood before the code.)
+*What went wrong.* An npn and a pnp, each collector on the other's base, hold each other on once they conduct and stay shut until something makes them: two operating points, and a third between them that no time holds. Plain Newton begins with every junction at its edge and comes to the first, so an SCR, a crowbar or a latch-up of wells was on before its gate pulse, 0.87 V for 12. Its supply's rise in time, here and in ngspice 47, leaves it off. ngspice's own `.op` tells on, off or the point between, as its rungs fall.
+*The question came first: what picks the state that a rising supply reaches?* Source stepping from zero is that rise without its charges: each solve begins where the one before ended, so it follows a state for as long as there is one. Before any code, 20 draws of each of ten kinds and 60 more of three (`find/rest-points/states.py`), the ramp of 10 ms by both programs the judge: of thyristors, crowbars and other such pairs it gave the ramp's state in 180 of 180, where `.op` had 50.
+It is no better rule everywhere. Of 20 current references, two mirrors on each other, a ramp starts all, by its junctions' charge or its leaks, and so does plain Newton; stepped sources left one off and found no point of another. Of latches, cells and triggers of one kind of transistor it picked no better than Newton. So it is no first rung of the ladder.
+*The rule* (`src/analysis/operating_point/risen.zig`). At the point that the ladder has found, a pair is looked for that conducts: a bipolar (`Properties.bipolar`) whose base stands over its emitter and one whose base stands under it, each collector on the other's base or one resistor away from it. Where there is one the circuit is solved once more from zero by source stepping alone, and told at that point if some node is elsewhere by over 0.2 V and no cell of it stands between two states (C15).
+- *Not where another transistor lies on such a base with its own base and collector joined:* that is a mirror, and the pair the loop of a reference, which its maker wants on.
+- *Not where the deck names one of the pair's nodes,* by a `.nodeset` or an `.ic`: `.nodeset v(g)=0.7` is how a user asks for the state that conducts.
+- *Where the stepping finds no point* the ladder's stays. A thyristor whose gate is fed at rest, or whose zener conducts, has no other point, and is told on.
+- *The first point of a sweep* is found so, and the later ones from the one before, as always: a `.dc` of the gate's current fires it on the way.
+*The line,* both ramps judging, `.op` by main before it and with it; what the two ramps do not agree on is not judged:
+| 100 draws of each | judged | as the ramp, main | with it | moved | moved elsewhere than the ramp |
+|---|---|---|---|---|---|
+| thyristors | 100 | 6 | 100 | 94 | 0 |
+| crowbars: a zener, a gate resistor, a resistor in the loop | 100 | 3 | 100 | 97 | 0 |
+| a gate that is fed at rest, from nothing to more than enough | 100 | 26 | 100 | 74 | 0 |
+| power switches that hold themselves | 100 | 49 | 100 | 51 | 0 |
+| regulators with a pnp pass transistor and a second loop that starts them | 100 | 67 | 100 | 33 | 0 |
+| Sziklai pairs, limiters, amplifiers | 100 | 77 | 100 | 23 | 0 |
+| references: bipolar mirrors; Brokaw's; an amplifier by formula; CMOS | 339 | 251 | 251 | 0 | 0 |
+| latches, triggers, memory cells | 285 | 125 | 125 | 0 | 0 |
+
+The rows that nothing moves keep every digit, and stand elsewhere than the ramp, where they do, as before. `in-time`'s own sixty thyristors: 60 stand where a ramp of 10 ms leaves them, for 1. Of 1,228 decks that had an answer, of the corpus, the 475 of `in-time` and the finders', nine move, each with such a pair, and each now stands where a slow supply leaves it with every other source held, in both programs. In the other 1,219 no byte moves. The `.op` of such a pair takes 1.05 million instructions for 0.73.
+*Not covered:* a pair of MOS transistors, or of one with a bipolar; a loop through two resistors or a diode; a pair beside nodes that no direct current reaches, where the stepping finds no point; and a latch of wells in a layout whose resistances are meshes. Those are told as before.
 
 **SC22. A switch that turns without rest ends the run, by its name.** (The line, written before any code, 26 December 2026.)
 A switch from a node to ground that senses that node, `vt=0.3 vh=0.2`, fed over 2 kohm: at 0.5 V it closes, closed it has 0.09 V there, under the 0.1 V at which it opens, and open 0.5 V again. No position is an answer, however
