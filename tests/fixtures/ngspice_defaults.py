@@ -186,10 +186,10 @@ CARDS = {
     # Junctions whose saturation current is tiny, by silicon carbide's band gap or by the cold: they conduct at 100 and 180 kT/q, where the model went on as a straight line from 80.
     "bipolar_silicon_carbide": ("gummel_poon", "q", ("npn", "pnp"), "is=9.8e-48 eg=3.23 bf=93 br=0.55 ikf=5000 ise=1e-26 ne=2 cje=1.3e-9 cjc=4e-10 vje=3 vjc=3.1", "", [(c, b) for c in (0.1, 5.0) for b in (2.0, 2.6, 2.9)] + [(-2.9, 0.0)], ""),
     "bipolar_nitrogen": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 bf=100 ise=1e-15 ne=1.6 iss=1e-16 cje=4e-14 tf=5e-11", "temp=-196", [(c, b) for c in (0.1, 3.0) for b in (0.9, 1.0, 1.04)], ""),
-    "diode_nitrogen": ("diode", "d", ("d",), "is=1e-14 bv=3.3 ibv=1e-3 isr=1e-18 jsw=1e-15 ns=1.1 cjo=1e-13 tt=1e-9", "pj=2", [(volts, 0.0) for volts in (-3.32, -3.3, -3.25, 0.9, 1.0, 1.03)], ""),
+    "diode_nitrogen": ("diode", "d", ("d",), "is=1e-14 bv=3.3 ibv=1e-3 isr=1e-18 jsw=1e-15 ns=1.1 cjo=1e-13 tt=1e-9", "pj=2 temp=-196", [(volts, 0.0) for volts in (-3.32, -3.3, -3.25, 0.9, 1.0, 1.03)], ""),
     "jfet_nitrogen": ("jfet", "j", ("njf", "pjf"), "is=1e-14 vto=-2 beta=1e-3", "temp=-196", [(0.0, 0.9), (0.0, 1.0), (2.0, 0.95)], ""),
     "mes_silicon_carbide": ("mes", "z", ("nmf", "pmf"), "level=1 is=1e-48 vto=-2 beta=1e-3", "", [(0.0, 2.5), (0.0, 2.7), (5.0, 2.6)], ""),
-    "hfet1_gallium_nitride": ("hfet1", "z", ("nhfet",), "level=5 gatemod=1 phib=1.2 rd=5 rs=5", "l=1e-6 w=2e-5 temp=-150", [(0.1, 3.6), (0.1, 3.8), (1.0, 3.7)], ""),
+    "hfet1_gallium_nitride": ("hfet1", "z", ("nhfet",), "level=5 gatemod=1 phib=1.2 rd=5 rs=5", "l=1e-6 w=2e-5 temp=-150", [(0.1, 7.6), (0.1, 8.0), (1.0, 8.0)], ""),
     "hfet2_tiny_gate": ("hfet2", "z", ("nhfet",), "level=6 js=1e-34", "l=1e-6 w=2e-5", [(0.1, 11.5), (0.1, 12.5), (1.0, 12.5)], ""),
     "mos1_silicon_carbide": ("mos1", "m", ("nmos", "pmos"), "level=1 vto=0.7 kp=3e-5 is=1e-48", "w=2e-5 l=2e-6", TINY_BODY, ""),
     "mos3_silicon_carbide": ("mos3", "m", ("nmos", "pmos"), "level=3 vto=0.7 kp=3e-5 is=1e-48", "w=2e-5 l=2e-6", TINY_BODY, ""),
