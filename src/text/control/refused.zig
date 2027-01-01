@@ -7,6 +7,7 @@
 //! - `pub fn sayHeld(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void`
 //! - `pub fn sayDelay(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void`
 //! - `pub fn saySteps(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Error!void`
+//! - `pub fn sayForward(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void`
 //! - `pub fn shortedOf(job: *const Job, report: *const run.Report) ?starts.Coil`
 //! - `pub fn sayLoop(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!bool`
 //! - `pub fn sayRound(deck: *const Deck, notes: *Notes, job: *const Job, current: u32) Allocator.Error!void`
@@ -70,24 +71,30 @@ pub fn saySteps(deck: *const Deck, notes: *Notes, job: *const Job, report: *cons
     };
 }
 
+/// Says of a transient from given volts that they put a junction so far forward that it starts with the charge of a current that no part has (`Steps.forward`), and how to give them without.
+pub fn sayForward(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
+    for (report.steps, job.asks, job.session.queries) |steps, asked, query| {
+        const control = deck.outline.controls.items[asked.control];
+        if (control.kind != .tran) continue;
+        const row = job.session.parameters.tran[query.params];
+        if (row.start != .initial or row.charged) continue;
+        const batch, const instance = deviceAt(&job.built.circuit, steps.forward) orelse continue;
+        const arena = notes.arena.allocator();
+        var volts: std.ArrayList(u8) = .empty;
+        for (0..job.built.circuit.batches[batch].terminal_count) |terminal| {
+            const node = job.built.circuit.batches[batch].terminal(@intCast(terminal))[instance];
+            if (node == core.circuit.ground) continue;
+            try volts.print(arena, "{s}v({s}) at {d:.4} V", .{ if (volts.items.len > 0) ", " else "", std.mem.trimStart(u8, job.built.circuit.nodeName(node), &.{hidden}), row.start.initial[node.index()] });
+        }
+        try notes.warn(&deck.outline.files, .unsettled, control.card, "{s} begins far forward, with {s}: it starts with the charge of a current that no part has, and what follows is off until that is gone. Give the volts to the capacitor that holds them, by its own 'ic=' and not by an .ic, and it starts without", .{ try nameOf(arena, job, batch, instance), volts.items });
+    }
+}
+
 /// That the model of a device, `at` counted through the batches in their order, stops: by its name, or by its nodes where no analysis asked for names; null
 /// past the last one.
 pub fn stopOf(arena: Allocator, job: *const Job, at: u32) Allocator.Error!?[]const u8 {
-    const circuit = &job.built.circuit;
-    var left = at;
-    const batch, const names = for (circuit.batches, job.built.names.devices) |batch, names| {
-        if (left < batch.instance_count) break .{ batch, names };
-        left -= batch.instance_count;
-    } else return null;
-    var who: std.ArrayList(u8) = .empty;
-    if (names.len > 0) try who.appendSlice(arena, std.mem.trimStart(u8, names[left], &.{hidden})) else {
-        try who.appendSlice(arena, "the device at");
-        for (0..batch.terminal_count) |terminal| {
-            const node = batch.terminal(@intCast(terminal))[left];
-            try who.print(arena, " {s}", .{if (node == core.circuit.ground) "0" else circuit.nodeName(node)});
-        }
-    }
-    return try arena.print("the model of {s}, {t}, calls '$fatal' or has no value", .{ who.items, device.modelOfKernel(device.kindOf(batch)) });
+    const batch, const instance = deviceAt(&job.built.circuit, at) orelse return null;
+    return try arena.print("the model of {s}, {t}, calls '$fatal' or has no value", .{ try nameOf(arena, job, batch, instance), device.modelOfKernel(device.kindOf(job.built.circuit.batches[batch])) });
 }
 
 /// The coil that is left with volts across it at rest, where that is why an analysis of `job` has no operating point: it closes a loop of coils and sources. Another
@@ -137,4 +144,29 @@ pub fn missedAt(arena: Allocator, job: *const Job, climb: anytype) Allocator.Err
     const name = job.built.circuit.nodeName(.from(missing.unknown));
     if (!std.math.isFinite(missing.amount)) return std.fmt.allocPrint(arena, ": the last point tried has no number at {s}", .{name});
     return std.fmt.allocPrint(arena, ": at the last point tried {e:.2} A at {s} have nowhere to go", .{ @abs(missing.amount), name });
+}
+
+// ---- private ----
+
+/// The batch and the instance of the device `at`, counted through the batches in their order; null past the last one.
+fn deviceAt(circuit: *const core.circuit.Circuit, at: u32) ?struct { usize, u32 } {
+    var left = at;
+    return for (circuit.batches, 0..) |batch, index| {
+        if (left < batch.instance_count) break .{ index, left };
+        left -= batch.instance_count;
+    } else null;
+}
+
+/// The name of a device, or its nodes where no analysis asked for names.
+fn nameOf(arena: Allocator, job: *const Job, index: usize, instance: u32) Allocator.Error![]const u8 {
+    const names = job.built.names.devices[index];
+    if (names.len > 0) return std.mem.trimStart(u8, names[instance], &.{hidden});
+    const batch = job.built.circuit.batches[index];
+    var who: std.ArrayList(u8) = .empty;
+    try who.appendSlice(arena, "the device at");
+    for (0..batch.terminal_count) |terminal| {
+        const node = batch.terminal(@intCast(terminal))[instance];
+        try who.print(arena, " {s}", .{if (node == core.circuit.ground) "0" else job.built.circuit.nodeName(node)});
+    }
+    return who.items;
 }

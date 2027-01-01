@@ -31,6 +31,7 @@
 //! - `pub fn derive(pool: *exec.Pool, d: []const f64, samples: u32, values: []const f64, out: []f64, sign: f64) void`: `D` applied.
 //! - `pub fn deriveEntry(d: []const f64, from: []const f64, into: []f64, sign: f64) void`: to one entry's samples.
 //! - `pub fn mean(values: []const f64, samples: u32, out: []f64) void`
+//! - `pub fn interpolation(turns: f64, out: []f64) void`: what each sample weighs in the wave between them.
 //! - `pub fn forwardReal(pool: *exec.Pool, roots: Roots, x: []const f64, out: Split([]f64)) void`
 //! - `pub fn inverseReal(pool: *exec.Pool, roots: Roots, in: Split([]const f64), out: []f64) void`
 //! - `pub fn forward(pool: *exec.Pool, roots: Roots, x: Split([]const f64), out: Split([]f64)) void`
@@ -201,6 +202,22 @@ pub fn mean(values: []const f64, samples: u32, out: []f64) void {
         var sum: f64 = 0;
         for (values[slot * samples ..][0..samples]) |value| sum += value;
         average.* = sum / @as(f64, @floatFromInt(samples));
+    }
+}
+
+/// What each sample weighs in the value of the trigonometric interpolant at `turns` of the period, whole ones
+/// forgotten: `sin(pi u) / (S sin(pi u / S))`, `u` the samples between the two by the shorter way round, with the tangent
+/// for the last sine at an even `S`. Allocates nothing. Asserts a finite time.
+pub fn interpolation(turns: f64, out: []f64) void {
+    assert(std.math.isFinite(turns));
+    const s: f64 = @floatFromInt(out.len);
+    const place = s * (turns - @floor(turns));
+    for (out, 0..) |*weight, n| {
+        const way = place - @as(f64, @floatFromInt(n));
+        // Round the period exactly, for next to a sample both sines are as small as the rounding of a whole turn.
+        const u = if (2 * way > s) way - s else if (2 * way < -s) way + s else way;
+        const angle = std.math.pi * u / s;
+        weight.* = if (u == 0) 1 else @sin(std.math.pi * u) / (s * if (out.len % 2 == 1) @sin(angle) else @tan(angle));
     }
 }
 
@@ -449,6 +466,19 @@ test mean {
     var averages: [2]f64 = undefined;
     mean(&.{ 1, 2, 3, 4, 5, 6 }, 3, &averages);
     try testing.expectEqualSlices(f64, &.{ 2, 5 }, &averages);
+}
+
+test "the interpolant has every harmonic the samples resolve at any time, and at a sample that sample" {
+    // Oracle: the wave itself, cos(k t + 0.3) below the Nyquist harmonic, at times between the samples, next to one, at one and periods later.
+    inline for (.{ 7, 8, 65 }) |samples| for ([_]f64{ 0, 0.25, 0.7391, 3.0 / 8.0, 2.0 / 7.0, 2.0 / 7.0 + 1e-14, 1 - 1e-16, 1 - 1e-13, 5.25 }) |turns| {
+        var weights: [samples]f64 = undefined;
+        interpolation(turns, &weights);
+        for (0..(samples - 1) / 2 + 1) |k| {
+            var sum: f64 = 0;
+            for (weights, 0..) |weight, n| sum += weight * @cos(2 * std.math.pi * @as(f64, @floatFromInt(k * n)) / samples + 0.3);
+            try testing.expectApproxEqAbs(@cos(2 * std.math.pi * @as(f64, @floatFromInt(k)) * turns + 0.3), sum, 1e-12);
+        }
+    };
 }
 
 test "every transform and the derivative are the plain sums, to the bit" {

@@ -120,7 +120,7 @@ pub fn Shelf(comptime Queue: type) type {
         const Self = @This();
 
         /// The inverse a step of weight `weight` is solved behind. They stand a factor `apart` from one another, the
-        /// longest step's among them: most steps of a layout are that long. `window` has evaluated its start.
+        /// longest step's among them: most steps of a layout are that long. `window` has evaluated its start. Errors: the queue's, `OutOfMemory`, `Full`, and `Inseparable` where there is no such factor.
         pub fn of(shelf: *Self, window: anytype, team: *exec.Pool, weight: f64) !u32 {
             const longest = 2 / window.track.lane.grid.step_max;
             const nearest = longest * std.math.pow(f64, apart, @round(std.math.log(f64, apart, weight / longest)));
@@ -138,6 +138,8 @@ pub fn Shelf(comptime Queue: type) type {
             defer numeric.deinit(shelf.gpa);
             const linearised: @TypeOf(window.*).Technique.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &lane.stage, .planes = &lane.planes };
             _ = try held.factor(symbolic, &numeric, .{ .jacobian = lane.planes.jacobian[0..symbolic.structure.slot_count], .jacobian_step = &.{}, .weights = &.{nearest}, .passive = linearised.passive() }, .{}, shelf.gpa, team, .w4);
+            // Nodes so tied that single precision loses a pivot have no such factor: the processor then solves exactly, which a card cannot.
+            if (numeric.lanes[0].shelf.using == .exact) return error.Inseparable;
             const sweeps = numeric.lanes[0].shelf.sweeps();
             var made: Inverse = try .init(shelf.gpa, team, symbolic.structure, sweeps.lists);
             defer made.deinit(shelf.gpa);

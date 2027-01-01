@@ -3,8 +3,8 @@
 //! autonomous circuit the phase condition) and the accuracy options in; per
 //! lane one period of the steady state out: its points with their times
 //! (the period is the last point's time), the state at t = 0 as the row's
-//! values, whether it converged and its iterations. Two solvers, the plan's
-//! choice (`plan.Steady`): shooting, Newton on `x(T) - x(0) = 0` with the
+//! values, whether it converged and its iterations. Two solvers, the row's
+//! choice or the plan's (`plan.Steady`): shooting, Newton on `x(T) - x(0) = 0` with the
 //! fixed-grid trapezoid as the flow and each update from a few products with
 //! its map (`periodic.Flow`, `steady.shooting`), the lanes stepping
 //! together; harmonic balance, Newton on the collocation residual of one
@@ -25,7 +25,7 @@
 //! - `pub const name`, `pub const requires`, `pub const drops_positions`, `pub const family`
 //! - `pub const iterations_estimate`: the planner's guess of a row's Newton iterations.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
-//! - `pub const Steady = enum(u8)`: the plan's solver.
+//! - `pub const Steady = enum(u8)`: the two solvers.
 //! - `pub const Start = union(enum)`: where a lane's first guess comes from.
 //! - `pub const Oscillator = struct`: the phase condition of an autonomous circuit.
 //! - `pub const Params = struct`: one periodic steady state.
@@ -97,6 +97,8 @@ pub const Oscillator = struct { entry: core.UnknownId, level: f64 };
 pub const Params = struct {
     /// The period in seconds: the drive's, or an oscillator's first guess.
     period: f64,
+    /// Which solver finds it; null for the plan's.
+    solver: ?Steady = null,
     /// Steps of the shooting flow's fixed grid per period.
     steps: u32 = 100,
     /// Harmonics `K` of harmonic balance; its period has `2K + 1` samples.
@@ -155,7 +157,7 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
     };
 }
 
-/// What one lane batch runs on, as a transient's, and the plan's solver.
+/// What one lane batch runs on, as a transient's, and the solver of the rows that name none.
 pub fn Context(comptime T: type) type {
     return struct {
         circuit: *const Circuit,
@@ -170,8 +172,8 @@ pub fn Context(comptime T: type) type {
     };
 }
 
-/// Runs one lane batch of periodic steady states on `technique` with the
-/// plan's solver: lane `l` is session row `lanes.rows[l]` at its row of
+/// Runs one lane batch of periodic steady states on `technique`, each row with
+/// its own solver or the plan's: lane `l` is session row `lanes.rows[l]` at its row of
 /// `table`. Writes into that row of `outcome` one period's points (time,
 /// then the unknowns; the last at the period, equal to the first), the
 /// state at t = 0, whether it converged, its Newton iterations (shooting:
@@ -195,34 +197,35 @@ pub fn run(
         if (row.oscillator) |phase| assert(phase.entry.index() < n);
         if (row.start == .initial) assert(row.start.initial.len == n);
     }
-    switch (context.steady) {
-        // Lanes that go through a period together take the same steps: those that ask for others go by themselves.
-        .shooting => {
-            var first: usize = 0;
-            while (first < lanes.count()) {
-                const row = table[lanes.parameterRow(first)];
-                var end = first + 1;
+    var first: usize = 0;
+    while (first < lanes.count()) {
+        const row = table[lanes.parameterRow(first)];
+        var end = first + 1;
+        switch (row.solver orelse context.steady) {
+            // Lanes that go through a period together take the same steps: those that ask for others go by themselves.
+            .shooting => {
                 while (end < lanes.count()) : (end += 1) {
-                    if (table[lanes.parameterRow(end)].steps != row.steps) break;
+                    const other = table[lanes.parameterRow(end)];
+                    if ((other.solver orelse context.steady) != .shooting or other.steps != row.steps) break;
                 }
                 var together = lanes;
                 together.rows = lanes.rows[first..end];
                 try shoot(T, gpa, context, together, table, outcome);
-                first = end;
-            }
-        },
-        .harmonic_balance => for (0..lanes.count()) |lane| try balance(T, gpa, context, lanes, lane, table, outcome),
+            },
+            .harmonic_balance => try balance(T, gpa, context, lanes, first, table, outcome),
+        }
+        first = end;
     }
 }
 
 /// More harmonics than a period's samples have room for, where harmonic balance solves it.
 pub fn excess(context: anytype, lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) ?registry.analysis.Excess {
     _ = outcome;
-    if (context.steady != .harmonic_balance) return null;
     const most = (steady.spectral.samples_max - 1) / 2;
     for (0..lanes.count()) |lane| {
-        const asked = table[lanes.parameterRow(lane)].harmonics;
-        if (asked > most) return .{ .what = .harmonics, .asked = asked, .most = most };
+        const row = table[lanes.parameterRow(lane)];
+        const asked = row.harmonics;
+        if ((row.solver orelse context.steady) == .harmonic_balance and asked > most) return .{ .what = .harmonics, .asked = asked, .most = most };
     }
     return null;
 }
