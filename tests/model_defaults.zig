@@ -46,6 +46,11 @@ const solved: core.Accuracy = .{ .reltol = 1e-9, .abstol = 1e-18, .vntol = 1e-12
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
+/// The n and the p channel of an inverter at level 4: what both say, and each of its own.
+const inverter_both = [_]device.Parameter{ .{ .name = "phi", .value = 0.75 }, .{ .name = "k2", .value = 0.03 }, .{ .name = "u0", .value = 0.05 }, .{ .name = "u1", .value = 0.1 }, .{ .name = "n0", .value = 1.3 }, .{ .name = "tox", .value = 0.02 }, .{ .name = "vdd", .value = 5 }, .{ .name = "l", .value = 1.5e-6 } };
+const inverter_n = inverter_both ++ [_]device.Parameter{ .{ .name = "vfb", .value = -0.8 }, .{ .name = "k1", .value = 0.8 }, .{ .name = "muz", .value = 500 }, .{ .name = "mus", .value = 600 }, .{ .name = "w", .value = 5e-6 } };
+const inverter_p = inverter_both ++ [_]device.Parameter{ .{ .name = "type", .value = -1 }, .{ .name = "vfb", .value = -0.3 }, .{ .name = "k1", .value = 0.5 }, .{ .name = "muz", .value = 200 }, .{ .name = "mus", .value = 250 }, .{ .name = "w", .value = 1e-5 } };
+
 // ---- private ----
 
 fn columnOf(result: core.Result, name: []const u8) usize {
@@ -428,5 +433,90 @@ test "a BSIM1 transistor at rest has the capacitances of a drain over its source
         for ([_]f64{ -5.62410828789e-05, 1.084791943285e-04, -9.85673181760e-05, 4.632920672648e-05 }, 0..) |theirs, terminal| {
             try testing.expectApproxEqRel(theirs, report.results[0].data[2 * (first + terminal) + 1], 1e-6);
         }
+    }
+}
+
+test "a chain of BSIM1 inverters stands at its supply and at ground, wherever its input" {
+    // Oracle: what a gate is: with its input at a rail no current goes through it, so each output is the supply or ground but for what
+    // 1e-12 S of leak drops over a channel. With b1eval.c's step at rest in the file no point of it was found (DECISIONS M23).
+    const kind = std.meta.stringToEnum(device.Kind, "bsim1") orelse return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const n = try device.prepare(gpa, kind, &inverter_n, &.{.{ .name = "rsh", .value = 30 }});
+    defer gpa.free(n);
+    const p = try device.prepare(gpa, kind, &inverter_p, &.{.{ .name = "rsh", .value = 80 }});
+    defer gpa.free(p);
+    const stages = 3;
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + stages, .name_bytes = 2 * (2 + stages), .voltage_sources = 2, .batches = 2 });
+    errdefer b.deinit();
+    const supply = b.node("v");
+    var ends: [stages + 1]NodeId = undefined;
+    for (&ends, [_][]const u8{ "i", "o1", "o2", "o3" }) |*end, name| end.* = b.node(name);
+    b.voltageSource(ends[0], ground, 0);
+    b.voltageSource(supply, ground, 5);
+    const pull = try device.productionCard(&b, kind, n, stages);
+    const push = try device.productionCard(&b, kind, p, stages);
+    for (ends[0..stages], ends[1..]) |in, out| {
+        try pull.instance(&b, &.{ out, in, ground, ground }, &.{});
+        try push.instance(&b, &.{ out, in, supply, supply }, &.{});
+    }
+    var circuit = try b.finish();
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = &.{.{ .analysis = run.tagOf("dc"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .dc = &.{.{ .swept = .{ .source = .from(0) }, .start = 0, .stop = 5, .step = 0.25 }} },
+        .accuracy = .{ .reltol = 1e-6, .abstol = 1e-13, .vntol = 1e-8 },
+        .machine = &machine,
+    });
+    try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    const swept = report.results[0];
+    for ([_]usize{ 0, swept.npoints - 1 }, [_]f64{ 5, 0 }) |point, first| for ([_][]const u8{ "v(o1)", "v(o2)", "v(o3)" }, 0..) |name, stage| {
+        const volts = swept.data[point * swept.varnames.len + columnOf(swept, name)];
+        try testing.expectApproxEqAbs(if (stage % 2 == 0) first else 5 - first, volts, 1e-6);
+    };
+}
+
+test "a BSIM1 channel with its gate on is ngspice's from a tenth of a millivolt on, and half a percent under it at a microvolt" {
+    // Oracle: ngspice 47's currents at 3 V on the gate and 1 V under the source at the body, and the law of the departure: what
+    // `b1eval.c` lets jump at 0 V, less its own square under 1e-7 V (DECISIONS M23).
+    const kind = std.meta.stringToEnum(device.Kind, "bsim1") orelse return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const card = try device.prepare(gpa, kind, &inverter_n, &.{.{ .name = "$gmin", .value = 1e-18 }});
+    defer gpa.free(card);
+    const volts = [_]f64{ 1e-7, 1e-6, 1e-4, 1e-3, 0.1, 2 };
+    const theirs = [_]f64{ 8.66316923267e-07, 8.66797227753e-07, 9.19629231930e-07, 1.39978478349e-06, 5.27209445929e-05, 4.59717877876e-04 };
+    const off = [_]f64{ 1 - @sqrt(0.5), 4.97e-3, 1e-6, 1e-6, 1e-6, 1e-6 };
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + volts.len, .name_bytes = 2 * (2 + volts.len), .voltage_sources = 2 + volts.len, .batches = 1 });
+    errdefer b.deinit();
+    const gate = b.node("g");
+    const body = b.node("b");
+    const batch = try device.productionCard(&b, kind, card, volts.len);
+    for (volts, [_][]const u8{ "d0", "d1", "d2", "d3", "d4", "d5" }) |drain_volts, name| {
+        const drain = b.node(name);
+        b.voltageSource(drain, ground, drain_volts);
+        try batch.instance(&b, &.{ drain, gate, ground, body }, &.{});
+    }
+    b.voltageSource(gate, ground, 3);
+    b.voltageSource(body, ground, -1);
+    var circuit = try b.finish();
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, .parameters = .{ .op = &.{.{}} }, .accuracy = solved, .machine = &machine });
+    try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    const first = columnOf(report.results[0], "i(v0)");
+    for (theirs, off, report.results[0].data[first..][0..volts.len]) |amperes, share, drawn| {
+        errdefer std.debug.print("{e} A for {e}, {e} under it\n", .{ -drawn, amperes, 1 + drawn / amperes });
+        if (share == 1e-6) try testing.expectApproxEqRel(amperes, -drawn, share) else try testing.expectApproxEqAbs(share, 1 + drawn / amperes, 0.01 * share);
     }
 }

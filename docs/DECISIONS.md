@@ -2301,7 +2301,7 @@ against rounding, `if (vdseff > vds) vdseff = vds`, gave the effective voltage t
 clamp against rounding goes to a formula of the same slope, as BSIM3's now does, or is an `if` that leaves the equal case to the curve, and what is turned round is multiplied by a sign that is 1 or -1. `research/models/ties.py` lists every form that can tie, some 940; BSIM2's was the only sign of its kind, and which of the others is met at rest only a run says.
 *A step has no slope:* with a weak inversion (N0 under 200) BSIM1's current rises by some microamperes within 1e-16 V, and at exactly 0 V the difference makes 1e19 S and more of it, a dead short in `.ac`, where a nanovolt on the channel has 256 ohms. `b1eval.c` writes another conductance by hand, "modified to prevent blow up at Vds=0", whatever the volts. A
 model's text here can give another slope only where it gives another current: a branch at 0 V alone would leave it to a rounding whether a circuit at rest sees the short, so it stays, and the guide says so (the lead's word, 26 December 2026). Of 80 random cards the 40 without a weak inversion have ngspice's impedance at rest, and of the 40 with one 30 have another. *Held by* twelve cards at rest and a picoampere to either side,
-six of them against ngspice 47 too, red before.
+six of them against ngspice 47 too, red before. (Since 31 December the step has a width, M23.)
 *BSIM1's charges* (`b1eval.c`) have four regions; the file had saturation's alone, in accumulation, under the threshold and in the triode region too, the forward formula for a junction in reverse, and its leak once where ngspice has it twice: 33 of its card's 72 rows off.
 *MESA's units:* a card gives PHIB and PHIB1 in electron-volts and four temperatures in Celsius, and `mesamparam.c` converts them; the file took joules and kelvin, so any card that named its barrier had no gate current.
 *Reversed.* The random cards had a quarter of their biases reversed, and the fixture none; now every bias of a card is run with drain and source exchanged as well, and each terminal's current compared for itself. The MOS levels agree in both directions. Found so: the JFET's gate current under -3 N Vt (`jfetload.c:228`), up to 0.4% off,
@@ -2594,6 +2594,23 @@ With the drain at that level too, four sides meet. The file takes ngspice's, a d
 would leave it to a rounding which side a circuit at rest has (M13).
 *Not taken: the sign of a cold start.* BSIM1 and BSIM2 begin a p channel at `type vt0`, and `vt0` has the sign of that frame already: it begins half a volt or so on the far side of 0, off. `b1ld.c:156` and `b2ld.c:157` do the same. With the sign once a p circuit is its n mirror image, iteration for iteration, and takes more of them: 1,319 for 1,138
 at level 4 and 1,281 for 1,117 at level 5 on 200 circuits each, 422 for 413 and 420 for 419 on 40 CMOS ones. On 300 cascodes each, where some take hundreds, 64,182 for 65,689 and 2,553 for 3,470. The same circuits have an answer either way, so nothing is gained on those that are easy and it stays ngspice's.
+
+**M23. BSIM1's weak inversion comes within 1e-7 V of drain voltage and not within 1e-16, so that its CMOS gates have an operating point.** (The owner's yes, 31 December 2026, to a departure from ngspice's C under a microvolt, M13's third kind. He was shown a bound on the exponent; this is another form of it, the smaller departure of those below.)
+*What C has:* with the gate on, `b1eval.c`'s weak inversion `Ilimit Iexp / (Ilimit + Iexp)` is all there, some tenths of a microampere a square, as soon as the drain is 1e-16 V over the source. That is less than the last bit of 5 V, so no drain voltage a double can hold carries the leak of a transistor that is off: an inverter with its input at 0 or 5 V ended
+`NOT COMPLETE`, and of 30 drawn circuits of 3 to 12 gates none had a point. ngspice ends 0.9 mV above the supply, or finds nothing.
+*Here* that current is divided by sqrt(1 + (1e-7 V s)^2), where s is the slope of its rise over `Ilimit`: all but 1 where the gate is under its threshold, and a slope of `Ilimit / 1e-7 V` at rest where it is on.
+*How far it is from C:* against ngspice 47 at 9 gate, 30 drain and 4 body voltages on three cards, at most 1.03 uA of 1.04, at 1 nV; 29% of the current at 1e-7 V, 0.5% at a microvolt, under 1e-6 from 0.1 mV on and 1e-12 from 0.1 V on.
+| what holds the rise | off at 1 uV | under 1e-6 from | 30 drawn circuits | 100 more | the 100 at SPICE's tolerances |
+|---|---|---|---|---|---|
+| its exponent at 80, as before | | | 0 | | |
+| its exponent at 15, as first proposed | 0.6% | 5 mV | 30 | 99 | 71 |
+| its exponent at 16 | 0.2% | 2 mV | 30 | 97 | 61 |
+| a root of 2e-8 V | 0.02% | 20 uV | 30 | 96 | 76 |
+| **a root of 1e-7 V** | 0.5% | 0.1 mV | 30 | 100 | 82 |
+| a root of 1e-6 V | 29% | 1 mV | 30 | 100 | 79 |
+The root is closer to C than the bound on the exponent from a microvolt on, a hundred times at 0.1 mV and a thousand at 1 mV, and further off below, where both have lost the step; and it finds more points. The 30 also ten, a hundred and a thousand times as wide, at 3.3 and at 12 V: 179 of 180.
+*At SPICE's own tolerances* 18 of 100 drawn circuits still have none, and say so; with `reltol=1e-6` one. The point is there, and it is Newton that stops before it: on either side of that rise the slope says nothing of it. Levels 1, 3, 5 and 8 and level 4 without weak inversion have all 100.
+*At rest* `.ac` and `.noise` see 0.1 ohm where they saw 4e-27, and ngspice writes 1.6 kohm by hand; ten microvolts on the channel has 1.6 kohm in all three.
 
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
 `build/models.zig` compiles each chosen model as one object, rooted at a
