@@ -188,7 +188,9 @@ fn publish(window: anytype, context: anytype, lane: anytype, turn: *Turn, outcom
     _ = window.watch.settle(0, point.updated, point.time, window.track.lane.grid.step_max);
     turn.heard.settled = point;
     turn.heard.last_promoted = outcome.promoted;
-    window.waveform.append(window.gpa, point.time, point.updated[0..n], 0, 1) catch window.out_of_memory.store(true, .release);
+    if (window.waveform.append(window.gpa, point.time, point.updated[0..n], 0, 1)) |has_room| {
+        if (!has_room) turn.after.status = .failed;
+    } else |_| window.out_of_memory.store(true, .release);
     if (!std.math.isNan(turn.after.event_time)) window.waveform.events.append(window.gpa, turn.after.event_time) catch window.out_of_memory.store(true, .release);
     window.last = point;
     lane.keep(turn.round);

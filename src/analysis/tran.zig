@@ -206,7 +206,7 @@ pub fn run(gpa: Allocator, context: Context(technique), lanes: registry.analysis
     // before anything has left its start begins once more at that start itself.
     for (lanes.rows, 0..) |*row, lane| {
         const index, const id, const n: usize = .{ lanes.parameterRow(lane), row.index(), context.system.unknown_count };
-        if (outcome.converged[id] or table[index].trace == 0 or outcome.waveforms[id].points.items.len == 0) continue;
+        if (outcome.converged[id] or table[index].trace == 0 or outcome.waveforms[id].points.items.len == 0 or outcome.waveforms[id].lacks != .nothing) continue;
         for (outcome.values[id * n ..][0..context.circuit.nodeCount()], startOf(n, lanes, lane, table[index], outcome)[0..context.circuit.nodeCount()]) |ended, began| {
             if (!(@abs(ended - began) <= context.accuracy.vntol)) break;
         } else {
@@ -754,7 +754,7 @@ fn Batch(comptime T: type) type {
             for (lanes.rows, 0..) |row, lane| {
                 if (results.len > 0 and results[lane] != .accepted) continue;
                 const waveform_of = &outcome.waveforms[row.index()];
-                try waveform_of.append(gpa, self.clock.column(.time)[lane], self.x[0..self.dx.len], lane, self.lane_count);
+                if (!try waveform_of.append(gpa, self.clock.column(.time)[lane], self.x[0..self.dx.len], lane, self.lane_count)) self.clock.column(.status)[lane] = .failed;
                 if (!std.math.isNan(self.clock.column(.event_time)[lane])) try waveform_of.events.append(gpa, self.clock.column(.event_time)[lane]);
                 bytes += (if (waveform_of.kept.len > 0) waveform_of.kept.len + 1 else self.dx.len / self.lane_count + 1) * @sizeOf(f64);
             }

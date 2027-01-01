@@ -1,6 +1,6 @@
 //! Whether what a deck asks for has room, before it runs: its first job and its passes in; a refusal where the fewest points it can come to are more than there
 //! is, a warning where they may be, or nothing. Every point lies in memory until it is written. ngspice says beforehand what a run needs, and so says what to do
-//! about it while nothing is lost yet.
+//! about it while nothing is lost yet; a run that comes to more points than its card says ends by itself (`Waveform.grow`).
 //! Cites: docs/DECISIONS.md KM11; ngspice 47 `frontend/outitf.c` ("memory required").
 //!
 //! Contents:
@@ -100,7 +100,7 @@ pub fn check(deck: *Deck, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machi
     const free = try arena.print("{d:.1} GB of memory are free, which has them {s}", .{ gigabytes(memory), if (runs > 1) "and two copies of one run" else "three times on their way" });
     const help = if (is_wave) needs_less else "Fewer points need less";
     if (surely > memory) return notes.refuse(files, .value, of.card, "no room: {s}, and {s}. {s}", .{ what, free, help });
-    try notes.warn(files, .unsettled, of.card, "this may run out of memory: {s}{s}, and {s} at the least. {s}", .{ what, if (is_wave) ", often four times as many" else "", free, help });
+    try notes.warn(files, .unsettled, of.card, "this may run out of memory: {s}{s}, and {s} at the least. {s}{s}", .{ what, if (is_wave) ", often four times as many" else "", free, if (is_wave) "Then it ends where it stands and keeps its points. " else "", help });
 }
 
 // ---- private ----

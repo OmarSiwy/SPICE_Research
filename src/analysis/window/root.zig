@@ -216,7 +216,7 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
 
     if (!try window.start(&problem)) return .{ .refused = .device_state };
     const begun = window.origin_point.x[0..n];
-    try waveform.append(gpa, 0, problem.start, 0, 1);
+    _ = try waveform.append(gpa, 0, problem.start, 0, 1);
     switch (context.backend) {
         .cpu => if (builtin.is_test and card_on_host != null) return onCard(.cpu, &window, context.pool, problem.lanes, context.worth, begun, last) else context.pool.run(window.owners, &window, Window(T).own),
         inline else => |backend| return onCard(backend, &window, context.pool, problem.lanes, context.worth, begun, last),

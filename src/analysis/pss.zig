@@ -392,7 +392,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
         const waveform = &outcome.waveforms[row_index];
         for (0..steps + 1) |step| {
             const time = periods[lane] * @as(f64, @floatFromInt(step)) / @as(f64, @floatFromInt(steps));
-            try waveform.append(gpa, time, flow.point(step), lane, count);
+            _ = try waveform.append(gpa, time, flow.point(step), lane, count);
         }
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * (steps + 1) * (n + 1) * @sizeOf(f64));
@@ -471,7 +471,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
     const waveform = &outcome.waveforms[row_index];
     for (0..samples + 1) |sample| {
         const time = result.period * @as(f64, @floatFromInt(sample)) / @as(f64, @floatFromInt(samples));
-        try waveform.append(gpa, time, values, sample % samples, samples);
+        _ = try waveform.append(gpa, time, values, sample % samples, samples);
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, (samples + 1) * (n + 1) * @sizeOf(f64));
 }

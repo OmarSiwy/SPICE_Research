@@ -24,6 +24,7 @@ const periodic = @import("periodic.zig");
 const hidden = @import("netlist").place.hidden;
 const refused = @import("refused.zig");
 const restless = @import("restless.zig");
+const room = @import("room.zig");
 const settle = @import("settle.zig");
 const Answers = @import("answers.zig").Answers;
 const Asked = groups_module.Asked;
@@ -525,6 +526,10 @@ fn sayStopped(deck: *const Deck, notes: *Notes, job: *const Job, report: *const 
         const control = deck.outline.controls.items[asked.control];
         const columns = result.varnames.len;
         if (control.kind != .tran or status != .failed or refusal != null) continue;
+        if (steps.lacks != .nothing and result.npoints > 0) {
+            try notes.warn(&deck.outline.files, .unsettled, control.card, "the run ends at {e:.6} s, for no room is left in memory: its {d} points are kept. {s}", .{ result.data[(result.npoints - 1) * columns], result.npoints, room.needs_less });
+            continue;
+        }
         if (try refused.stopOf(notes.arena.allocator(), job, steps.stopped)) |stop| {
             const reached = if (result.npoints == 0) 0 else result.data[(result.npoints - 1) * columns];
             try notes.warn(&deck.outline.files, .unsettled, control.card, "{s} behind {e:.6} s: the run ends there", .{ stop, reached });

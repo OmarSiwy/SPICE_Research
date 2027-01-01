@@ -1,15 +1,48 @@
 //! Suite: whether what a deck asks for has room. A netlist in; what is said before it runs out.
 //! Cites: docs/DECISIONS.md KM11.
 //!
-//! Contents: tests only.
+//! Contents: tests only, and `prepare`, as `simulate` asks for it.
 
 const std = @import("std");
 const testing = std.testing;
+const Allocator = std.mem.Allocator;
 const exec = @import("exec");
 const frontend = @import("frontend");
-const machine = @import("asked.zig").machine;
+const run = @import("run");
+const asked = @import("asked.zig");
+const machine = asked.machine;
 
 const circuit = "room\n.param t=1u\nv1 a 0 1 ac 1\nv2 c 0 1\nr1 a b 1k\nr2 b c 1k\nc1 b 0 1n\n";
+
+/// A system that has nothing to spare the first time it is asked for more than `longest` bytes in one piece, which is for the points of a run that is long enough.
+const Short = struct {
+    longest: usize,
+    has_refused: bool = false,
+
+    fn allocator(short: *Short) Allocator {
+        return .{ .ptr = short, .vtable = &.{ .alloc = alloc, .resize = Allocator.noResize, .remap = Allocator.noRemap, .free = free } };
+    }
+
+    fn alloc(context: *anyopaque, len: usize, alignment: std.mem.Alignment, address: usize) ?[*]u8 {
+        const short: *Short = @ptrCast(@alignCast(context));
+        if (len <= short.longest or short.has_refused) return testing.allocator.rawAlloc(len, alignment, address);
+        short.has_refused = true;
+        return null;
+    }
+
+    fn free(_: *anyopaque, bytes: []u8, alignment: std.mem.Alignment, address: usize) void {
+        testing.allocator.rawFree(bytes, alignment, address);
+    }
+};
+
+/// Runs so many steps at once; null leaves it to the planner.
+const Pinned = struct {
+    window: ?u32,
+
+    pub fn prepare(setup: Pinned, session: *run.Session) void {
+        session.overrides.window = setup.window;
+    }
+};
 
 // ---- private ----
 
@@ -65,5 +98,41 @@ test "what fits is run, and what may not is a warning alone" {
         try checked(&notes, row[0]);
         try testing.expectEqual(row[1], notes.rows.items.len);
         try testing.expectEqual(0, notes.refusals);
+    }
+}
+
+test "a transient that has no room left ends by itself, its points kept and its time told, and so does a window of steps" {
+    // Oracle: the same deck with room, whose first points these are, bit for bit; and by hand: 10,000 points of 66 numbers are 5.3 MB, and the list of them
+    // that grows past 4 is refused.
+    const gpa = testing.allocator;
+    var text: std.Io.Writer.Allocating = .init(gpa);
+    defer text.deinit();
+    try text.writer.writeAll(circuit);
+    for (0..60) |which| try text.writer.print("rx{d} b x{d} 1k\ncx{d} x{d} 0 1p\n", .{ which, which, which, which });
+    try text.writer.writeAll(".tran 1n 10u\n");
+    for ([_]?u32{ null, 4 }) |window| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(gpa);
+        defer notes.deinit();
+        const whole = (try asked.answerAs(arena.allocator(), &notes, 1, text.written(), Pinned{ .window = window })).results[0];
+        try testing.expectEqual(66, whole.varnames.len);
+        try testing.expect(whole.npoints > 10_000);
+
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text.written());
+        defer deck.deinit();
+        var short: Short = .{ .longest = 4 << 20 };
+        var memory: run.Memory = .init(short.allocator(), testing.io);
+        defer memory.deinit();
+        const answers = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Pinned{ .window = window });
+        const cut = answers.results[0];
+        try testing.expectEqual(.failed, answers.statuses[0]);
+        try testing.expect(cut.npoints > 1000 and cut.npoints < 10_000);
+        try testing.expectEqualSlices(u64, @ptrCast(whole.data[0..cut.data.len]), @ptrCast(cut.data));
+        try testing.expectEqual(1, notes.rows.items.len);
+        const told = try arena.allocator().print("the run ends at {e:.6} s, for no room is left in memory: its {d} points are kept.", .{ cut.data[(cut.npoints - 1) * 66], cut.npoints });
+        try testing.expect(std.mem.startsWith(u8, notes.rows.items[0].text, told));
     }
 }

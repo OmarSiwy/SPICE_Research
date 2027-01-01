@@ -266,10 +266,7 @@ const Spine = struct {
 
     fn deinit(spine: *Spine, gpa: Allocator) void {
         spine.solo.deinit(gpa);
-        for (spine.rows.items(.waveform)) |*row| {
-            row.points.deinit(gpa);
-            row.events.deinit(gpa);
-        }
+        for (spine.rows.items(.waveform)) |*row| row.deinit(gpa);
     }
 
     /// The symbolic step of the circuit, before any batch: the device layout, the technique's
@@ -498,6 +495,7 @@ const Spine = struct {
                 // A number a caller names may be more than the core has room for, which a release would not notice.
                 if (@hasDecl(A, "excess")) if (A.excess(context, lanes, rows, outcome)) |found| return .{ .excess = found };
                 A.run(spine.gpa, context, lanes, rows, outcome) catch return .out_of_memory;
+                for (view.lanes) |lane| outcome.end(lane);
                 // Every transient publishes its start, but one that a card did not run.
                 const waveform = spine.rows.items(.waveform)[first.index()];
                 if (@hasField(@TypeOf(context), "backend") and waveform.points.items.len == 0) return .{ .card = waveform.lacked };
@@ -601,7 +599,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     const held = planes.allocator();
     var table: std.MultiArrayList(Row) = .empty;
     try table.ensureTotalCapacity(held, row_count);
-    for (0..row_count) |_| table.appendAssumeCapacity(.{});
+    for (0..row_count) |_| table.appendAssumeCapacity(.{ .waveform = .{ .io = io } });
     // Kept where the caller says, or freed with the run; one that another run kept is only read, but for the values.
     var own: ?Topology = null;
     defer if (session.beside == null) if (own) |*topology| topology.deinit(gpa);
