@@ -257,7 +257,7 @@ pub const Deck = struct {
         if (pass.part == .resting or pass.control != outlines.none) asked.settings.clock = null;
         elaborator.settings = asked.settings;
         elaborator.cards.noise = asked.settings.noise;
-        elaborator.cards.gmin = asked.settings.gmin;
+        elaborator.cards.gmin, elaborator.cards.nominal = .{ asked.settings.gmin, asked.settings.nominal };
         try elaborator.run();
         defer elaborator.cards.release(gpa);
         const waking = if (elaborator.cards.rows.items.len >= crewed and pool.workerCount() < deck.crew) deck.crew else 0;

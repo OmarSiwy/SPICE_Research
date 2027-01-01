@@ -366,7 +366,7 @@ pub const Reached = struct {
         var elaborator = reached.elaborator.?;
         elaborator.arena, elaborator.kept = .{ arena, arena };
         elaborator.evaluator = evaluator.*;
-        elaborator.cards = .{ .arena = arena, .noise = elaborator.cards.noise, .gmin = elaborator.cards.gmin };
+        elaborator.cards = .{ .arena = arena, .noise = elaborator.cards.noise, .gmin = elaborator.cards.gmin, .nominal = elaborator.cards.nominal };
         elaborator.inner = .empty;
         const placed = try behaviour.elementAt(&elaborator, of.template, of.letter, of.place, of.parallel);
         if (!std.mem.eql(u32, placed.controls, of.placed.controls)) return null;

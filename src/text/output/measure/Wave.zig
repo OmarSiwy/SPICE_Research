@@ -102,10 +102,11 @@ pub fn slopeAt(w: Wave, c: Clause, at: f64) Error!f64 {
 
 /// Returns MIN/MAX (value, where) or AVG (trapezoidal mean, last scale
 /// read) over the window, without interpolating its ends (ngspice
-/// measure_minMaxAvg).
+/// measure_minMaxAvg); of a run without a point there is none, where of a window without one ngspice's 0 is told.
 pub fn extremum(w: Wave, c: Clause, op: scan.Extremum.Op) Error!scan.Stat {
     const x = w.scale();
     const y = try w.waveform(c.vec, c.ops, c.vectype);
+    if (w.len() == 0) return .{ .value = nan, .at = nan };
     var s: scan.Extremum = .{ .c = c, .dc = w.analysis == .dc, .op = op };
     for (0..w.len()) |i| if (s.feed(x.get(i), y.get(i))) break;
     return s.stat();

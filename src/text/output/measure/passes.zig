@@ -180,7 +180,7 @@ pub const Extremum = struct {
         return false;
     }
 
-    /// The value so far. An average of no samples is 0; of one, 0/0.
+    /// The value so far. An average of a window with no samples is 0; of one, 0/0.
     pub fn stat(s: Extremum) Stat {
         return if (s.op == .avg) .{ .value = s.m / (if (s.first) s.span else 1), .at = s.xv } else .{ .value = s.m, .at = s.m_at };
     }

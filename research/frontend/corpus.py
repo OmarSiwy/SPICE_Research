@@ -170,6 +170,24 @@ def judge(want, plot, theirs=None):
     return None
 
 
+def swings(plot, told):
+    """What is wrong with the period or the swing of a wave in a window of time, or None: the mean time between rises through a level, on the line between points."""
+    col = column(plot[1], told["column"]) if plot else None
+    if col is None:
+        return f"no column {told['column']}"
+    low, high = told["time_window"]
+    wave = [(plot[2].at(row, 0).real, plot[2].at(row, col).real) for row in range(len(plot[2]))]
+    rises = [t + (u - t) * (told["level"] - v) / (w - v) for (t, v), (u, w) in zip(wave, wave[1:]) if v < told["level"] <= w]
+    rises = [t for t in rises if low <= t <= high]
+    if len(rises) < 2:
+        return f"{told['column']} does not swing through {told['level']}"
+    period, inside = (rises[-1] - rises[0]) / (len(rises) - 1), [v for t, v in wave if low <= t <= high]
+    for name, got in (("period", period), ("swing", max(inside) - min(inside))):
+        if not abs(got / told[name] - 1) <= told[f"{name}_rtol"]:
+            return f"{told['column']}: {name} = {got:.9g}, not {told[name]}"
+    return None
+
+
 def far(got, wanted, told):
     """How many of its tolerances `got` is off, for `moved` to read."""
     allowed = told["atol"] + told["rtol"] * abs(wanted)
@@ -257,7 +275,7 @@ def verdict(spice, deck):
             wrong = judge(want, found)
             if wrong:
                 # A quantity inside a device: the reader said it does not give it.
-                told = wrong.startswith("no column @") and "is not given" in done.stderr
+                told = (wrong.startswith("no column @") or want["name"] == "Sensitivity Analysis" and wrong.startswith("no column ")) and "is not given" in done.stderr
                 return "refused" if told else "wrong", f"{want['name']}: {wrong}"
         for check in expect.get("checks", []):
             if check["kind"] == "pole_zero_sets":
@@ -297,6 +315,19 @@ def verdict(spice, deck):
                 if [p[2].values for p in every] != [p[2].values for p in plots_of(open(raw, "rb").read())]:
                     return "wrong", "a second run has other numbers"
                 continue
+            if check["kind"] == "axis_bounds":
+                table = next((p[2] for p in every if p[0].lower() == check["plot"].lower()), None)
+                if not table or not check["minimum"] <= table.at(0, 0).real <= table.at(len(table) - 1, 0).real <= check["maximum"] * (1 + 1e-9):
+                    return "wrong", f"{check['axis']} leaves {check['minimum']} to {check['maximum']}"
+                continue
+            if check["kind"] == "oscillation":
+                off = swings(next((p for p in every if p[0].lower() == check["plot"].lower()), None), check)
+                if off:
+                    return "wrong", off
+                continue
+            if check["kind"] == "stderr_line":
+                # What ESpice says of its own way; the curve above is judged.
+                continue
             if check["kind"] != "measure":
                 return "unjudged", check["kind"]
             line = next((line for line in done.stdout.splitlines() if line.lower().split("=")[0].strip() == check["name"].lower()), None)
@@ -318,8 +349,11 @@ TOTAL = "ngspice's total at 3 points a decade; at 1,000 it is ours"
 SUMS = "3 points a decade: at 2,000 both programs have one total; at 3 the output's is 4.5% off here and 1.2% there, the input's 0.4% and 29%"
 VTL = "ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current"
 STEPS = "the kept answer is ngspice's at its own steps, 86 to 194 mV from its own fine run at the worst; ours is 54 mV from that and from its own, which are 1.8 mV apart (docs/DECISIONS.md T18)"
-TXL = ("over the whole wave, not at this first sample alone, the kept answer of ngspice 44 is 0.48 V from ours at v(2) and 0.56 V at v(3); 47 is within 0.06 V of 44. TXL is no line at such a loss: "
-       "this one, 0.72 neper, behind 200 ohm of a 1 V source settles at 1.042 V in 47; the telegraph equations and LTRA say 0.9993, and so does ours (docs/DECISIONS.md T18)")
+TXL = ("over the whole wave, not at this first sample alone, the kept answer of ngspice 44 is 0.48 V from ours at v(2) and 0.56 V at v(3); 47 is within 0.06 V of 44. TXL is no line at such a loss, 0.72 neper: "
+       "the same line by ngspice 47's own LTRA card is 1.0 mV from ours in steps of 10 ps, its TXL card 0.48 V; and behind 200 ohm of a 1 V source it goes to 1.06 V at 25 ns before it comes to 1 (docs/DECISIONS.md T18)")
+ROOM = "HSPICE's rule, temperatures from 25 degrees where the deck has no tnom"
+STEPPED = "ESpice's own limit, no rule: ours runs a .tran to each end that the .step gives, at 0.6319 and 0.8646 V of an RC as by hand"
+EDGE = "the kept answer is ngspice's at its own steps, further than ours from a careful run of either program"
 OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the manual (7.2.2, IBVeff = IBV AREAeff) and ngspice's source since e828574, whose build says 2.684085039 as ours; 47 says 2.666334846, 45 the corpus' 2.356824272 (docs/DECISIONS.md M13)",
         "phasenoise/acphasenoise_rc_ngspice.sp": "the deck's answer has Boltzmann's constant of 2014, 1.38064852e-23, as ngspice; ours is the exact 1.380649e-23 of 2019, whose root is 1.74e-7 more, and so is our noise",
         "regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
@@ -327,11 +361,22 @@ OURS = {"dc/diode_area_sidewall.sp": "IBV counts per area at level 1 too, by the
         "noise/device_vbic_noise_scale.sp": "ngspice's total at 25 points a decade; at 1,000 it is ours", **{f"noise/device_bsim4_noise{deck}.sp": TOTAL for deck in ("", "_triode", "_tnoimod1", "_ad_body_bias", "_ad_multiplicity3", "_ad_n_forward", "_ad_n_reverse",
                                                                     "_ad_near_zero_forward", "_ad_near_zero_reverse", "_ad_nf4", "_ad_p_forward", "_ad_p_reverse", "_ad_tnoimod0")},
         **{f"noise/device_bsim4_noise_ad_velocity{deck}.sp": f"{VTL}; and {TOTAL}" for deck in ("", "_lc_explicit", "_lc_zero")},
+        "noise/contributions.sp": "ngspice's totals at 2 points a decade, 4e-4 from what both programs give at 1,000, where ours are 2e-4 from it, the parts and the whole alike (docs/DECISIONS.md NL44)",
         "noise/behavioural_resistor_noiseless.sp": "ngspice's rule, that a resistor whose value names a voltage makes no noise; ours has a resistor's (docs/DECISIONS.md NL15)",
         "tran/behavioural_capacitor.sp": "ngspice divides a capacitor by formula by its temperature factor and multiplies a plain one; ours multiplies both (docs/DECISIONS.md NL19)",
         "tran/bench_tline_ltra1_1_line.sp": STEPS, "tran/bench_tline_ltra2_2_line.sp": STEPS, "tran/bench_tline_txl1_1_line.sp": TXL, "tran/bench_tline_txl2_3_line.sp": TXL,
         "tran/txl_tran_card_length_ignored.sp": "0.5 exp(-0.01/100), by hand: the line has 0.01 ohm, which ngspice's TXL throws away",
         "hspice/behavioural_resistor.sp": "HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; ngspice 47 counts from 27 and says -1.827257196e-03 A on this deck, as ours",
+        "hspice/temp_list.sp": f"{ROOM}; ngspice 47 asked for one temperature at a time says the same to 1e-15, and with tnom=25 ours is the kept answer to 1e-15",
+        "hspice/tran_segments.sp": "HSPICE's rule, that a second pair on a .tran is its next stretch; in ngspice 47 and here the third number is where the output begins, here 1 ns, and the fourth the longest step, so that no row stands at the first sample, 1 ns",
+        "invalid/hspice_unquoted_expression.sp": "HSPICE's rule, no expression without quotes; ours reads one after `key=` (docs/frontend/2-language.md) and says 2 kohm",
+        "invalid/netlist_swept_param_on_analysis.sp": STEPPED, "invalid/netlist_swept_param_on_analysis_order.sp": STEPPED,
+        "tf/tiny_input_conductance.sp": "1e30 ohm by hand; ngspice says 1e20 for whatever is above it",
+        "dc/device_jfet2_temp.sp": "the kept answer is ngspice's at reltol=1e-3, whose Newton ends 8.8e-5 short there; at reltol=1e-9 ngspice 47 is within 2.5e-12 of ours",
+        "noise/device_bsim4_noise_rsh_nrd.sp": f"Boltzmann's constant of 2014 in ngspice's load resistor: with the resistor quiet, or warmer by the ratio of the two, the spectra are alike to 4e-15; and {TOTAL}",
+        "stress/scaling_inverter_chain_4k.sp": "the kept answer is ngspice's at its own steps, by which the wave passes stage 347 1.2% late in both programs, so that both are 1.8 V off on an edge; the careful runs of the two are 0.04 mV apart",
+        "tran/device_hfet_inverter.sp": f"{EDGE}: 0.50 V at the worst, ours 0.45, and the careful runs of the two programs 0.5 mV apart",
+        "tran/device_mos6_inverter.sp": f"{EDGE}: 175 mV at the worst, ours 141, and the careful runs of the two programs 0.02 mV apart",
         "invalid/hspice_brace_behavioural.sp": "HSPICE's rule, no braces after vol=; ngspice 47 takes them and says 2 V on this deck, as ours"}
 
 

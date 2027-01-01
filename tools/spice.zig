@@ -58,7 +58,7 @@ const long = 2_000_000;
 const short = 10_000;
 /// Up to so many devices others would wait for each other longer than they work, however long the run.
 const handful = 30;
-/// The most columns printed of a plot of one point; of more poles and zeros the nearest to the origin are.
+/// The most columns printed of a plot of one point; of more poles and zeros the nearest to the origin are, of a noise's totals the whole's two.
 const printed_max = 400;
 const nearest_printed = 40;
 /// Up to so many unknowns a `.pz` is solved dense, over it by windows, each of which a thread takes.
@@ -318,6 +318,9 @@ fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, 
                 std.mem.sort(usize, columns, result.data, nearerZero);
                 printed = columns[0..nearest_printed];
                 try writer.print("; the {d} nearest to zero:", .{nearest_printed});
+            } else if (std.mem.startsWith(u8, result.plotname, "Integrated Noise")) {
+                printed = columns[0..2];
+                try writer.writeAll("; those of the whole:");
             }
             try writer.writeByte('\n');
         }

@@ -152,8 +152,9 @@ pub const Cards = struct {
     arena: Allocator,
     /// Whether the deck asks for a noise: `models.noisy` is read only then.
     noise: bool = false,
-    /// The option's, for a model that asks its card for it.
+    /// The options', for a model that asks its card for them.
     gmin: f64 = 1e-12,
+    nominal: f64 = 27,
     rows: std.ArrayList(Card) = .empty,
     /// The prepared words of every row, one card behind the other: `prepare` asks for them, and the circuit takes them.
     words: []f64 = &.{},
@@ -279,6 +280,10 @@ pub const Cards = struct {
             // ngspice's own HiSIM2 has the option's `gmin` across its junctions; the engine's asks its card for it.
             if (kind.name == null and std.mem.eql(u8, name, "hisim2_va") and made.worth("gmin") == null) {
                 try list.append(cards.arena, .{ .name = "gmin", .value = cards.gmin });
+                made.parameters = list.items;
+            }
+            if (kind.name == null and cards.nominal != 27 and passive.isIn(&models.nominal, name) and made.worth("tnom") == null and made.worth("tref") == null) {
+                try list.append(cards.arena, .{ .name = "tnom", .value = cards.nominal });
                 made.parameters = list.items;
             }
             // A type that says no sign leaves it to the model.
