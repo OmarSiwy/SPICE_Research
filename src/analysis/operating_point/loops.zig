@@ -8,6 +8,7 @@
 //! Contents:
 //! - `pub const Told = struct`: a loop whose current an operating point has by its flux.
 //! - `pub fn of(gpa: Allocator, circuit: *const Circuit, steered: bool) Allocator.Error![]Kept`
+//! - `pub fn howMany(loops: []const Kept) usize`
 //! - `pub fn leftBy(loops: []const Kept, context: anytype, volts: []const f64, lane: usize, lanes: usize) ?Missing`
 //! - `pub fn told(records: []const Record) ?Told`
 
@@ -105,6 +106,13 @@ pub fn of(gpa: Allocator, circuit: *const Circuit, steered: bool) Allocator.Erro
     return found.toOwnedSlice(gpa);
 }
 
+/// How many there are in the list that `of` gives: each begins with its closing coil.
+pub fn howMany(loops: []const Kept) usize {
+    var closing: usize = 0;
+    for (loops) |one| closing += @intFromBool(one.row == one.into);
+    return closing;
+}
+
 /// The loop of `loops`, closed by sources that nothing steers, in which those leave volts at their values `volts` in `lane` of `lanes`, by its closing coil, and
 /// how many volts: no current takes them up. Null where they cancel in each.
 pub fn leftBy(loops: []const Kept, context: anytype, volts: []const f64, lane: usize, lanes: usize) ?Missing {
@@ -197,6 +205,7 @@ test "each coil that closes a loop has what is on its way round, what it meets f
     defer circuit.deinit();
     const found = try of(gpa, &circuit, false);
     defer gpa.free(found);
+    try std.testing.expectEqual(3, howMany(found));
     // The source's current is the unknown before the coils'.
     const first = circuit.batches[0].internal(0, 0).index() - 1;
     const wanted = [_]struct { u32, u32, bool }{ .{ 1, 1, false }, .{ 0, 1, true }, .{ 4, 4, false }, .{ 2, 4, false }, .{ 3, 4, false }, .{ 5, 5, false }, .{ 2, 5, true } };

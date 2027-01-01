@@ -569,7 +569,7 @@ fn climbHolding(gpa: Allocator, context: anytype, alone: anytype, nodes: []const
 fn climbRound(gpa: Allocator, context: anytype, batch: anytype, lane: usize, steered: bool) Allocator.Error!bool {
     const found = try loops.of(gpa, context.circuit, steered);
     defer gpa.free(found);
-    if (found.len <= batch.loops.len) return false;
+    if (loops.howMany(found) <= loops.howMany(batch.loops)) return false;
     if (!steered) if (loops.leftBy(found, context, batch.volts, lane, batch.lane_count)) |left| {
         batch.ladder.refuseSettled(lane);
         batch.ladder.records[lane].unbalanced = left;
