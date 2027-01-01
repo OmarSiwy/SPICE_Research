@@ -103,6 +103,17 @@ test "small signals at a wire that a leak holds are those of the leak and its ca
     try testing.expectApproxEqAbs(0, slopes[1], 1e-15);
 }
 
+test "two ports see a wire between them as the node it is" {
+    // Oracle: by hand, the admittances of a T of a leak of 1 nS to the first port and 1 pF each to the second and to ground, at 10 Hz. By the wire's milli-ohm the second port's conductance
+    // is a last digit beside the capacitors' 126 pS.
+    const g, const b = .{ 1e-9, 2 * std.math.pi * 10 * 1e-12 };
+    const through = g * b / std.math.hypot(g, 2 * b);
+    const into = b * std.math.hypot(g, b) / std.math.hypot(g, 2 * b);
+    const cards = "v1 in 0 dc 0 ac 1 portnum 1 z0 50\nv2 out 0 dc 0 ac 0 portnum 2 z0 50\nrl in w0 1g\nr1 w0 w1 1u\nc1 w1 out 1p\nc2 w1 0 1p\n.sp lin 1 10 10\n";
+    const seen = (try last(&.{ "y_1_2", "y_2_1", "y_2_2" }, cards, 1)).?;
+    for ([_]f64{ through, through, into }, seen) |want, got| try testing.expectApproxEqRel(want, got, 1e-5);
+}
+
 test "a run keeps the charge of a wire whose resistors are all that is strong in it" {
     // Oracle: by hand. 1 fF behind 1 micro-ohm at 5 V, which a switch to those 5 V leaves, 1e15 ohm when it is open; and every source still, a wire on one capacitor: 5 V both.
     // Each step put 1 V times the last digit of 1e6 S into 1 fF: 443 and 6.98 V, complete.

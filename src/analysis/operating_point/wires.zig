@@ -14,6 +14,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const assembly = @import("assembly");
+const newton = @import("nonlinear").newton;
 const sparse_lu = @import("sparse_lu");
 const adrift = @import("adrift.zig");
 const heeded = @import("heeded.zig");
@@ -97,10 +98,15 @@ pub fn solve(comptime T: type, gpa: Allocator, context: anytype, batch: anytype,
         while (alone.state.running()) try alone.iterate(gpa, other);
         try late.climb(T, gpa, other, &alone);
         if (alone.state.verdicts[0] != .converged) return;
+        // Where nothing has moved its links are those it was found with.
+        const stays = found and for (x[0..n], alone.x[0..n], system.voltage) |old, new, is_voltage| {
+            if (is_voltage and !newton.rowWithin(core.lanes.Lanes(f64, 1), old, new, context.accuracy.vntol, context.accuracy.reltol)) break false;
+        } else true;
         found = true;
         @memcpy(x, alone.x);
         try alone.judge(gpa, other, 0);
         keep(batch, lane, &alone, wires, &system, nodes);
+        if (stays) break;
     }
 }
 
