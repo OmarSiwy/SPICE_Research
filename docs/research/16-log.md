@@ -7,6 +7,11 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| in (sharper-steps): a deck that names no `trtol` gets steps of our own | 32 of 375 circuits over 1% of a swing for 78; large ones 1.05 of the work, typed ones 1.17 | DECISIONS SC26; `research/sharper-steps` |
+| in: a step that Newton solves only where the run would have ended stands, whatever its error, and is told | a ladder of diodes ends at 11 of 12 settings, with `trtol=1` before at none | DECISIONS SC27 |
+| found: why a guess by three points hurts rings | the trapezoid leaves a fast node going to and fro, which a parabola foretells sevenfold: a comparator's period 8% short, 0.4% once such unknowns begin where they stand | r5t-C5; `tests/frontend/default_steps.zig` |
+| out: a trapezoid fitted to one rate, the error from two currents, the error through the step's matrix, a charge judged by its swing, Newton left early, the second step from the corner again | each measured on 370 circuits or on ten: no less work at equal error, and the first two lose circuits that are right | sh-fit, sh-near, sh-felt, sh-swing, sh-leave, sh-again |
+| out: steps that grow four times, and the next step by the bound's own powers, behind a tighter test | 0.985 of the work with 7 circuits out of their 1%; 0.999 | `research/sharper-steps` |
 | fault, mended (switch-land): a switch that empties its capacitor within a step let go under its level, silently (T25's "open") | a step sent to a level and past it by over a hundredth of itself goes half of the way and looks anew: 892 of 900 drawn oscillators within 1% for 756, none lost; 0 of 1,097 decks moved, `typed.switches` +0.24% | DECISIONS T26, research/events/landed.py |
 | the same, sent once more to the level where its dense output has it (SC18's second half) | out: 5 of 300 stay wrong for 1, one more is lost | DECISIONS T26 |
 | the same step at the order of the one it replaces | out: without the mend 61 of 300 wrong for 45; with it no better on them, edges 5 times nearer on a chain of 1 fF, one converter of 100 further | DECISIONS T26 |

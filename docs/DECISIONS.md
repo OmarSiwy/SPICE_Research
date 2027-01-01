@@ -5336,7 +5336,7 @@ oracle for iterations is ngspice's count. Two cases exceed it: `ring_1k`
 last digits cause them: with the continuation start `ring_1k` had none and
 `ring_10k` one, which is unexplained.
 
-**SC5. ngspice's grid is the default; who wants less error shortens the longest step, and on SRAM and power circuits may take `trtol`.** (Settled 23 December 2026, SC12; the advice judged again the same day, `research/kinds/README.md`, verdict 6. It said `trtol` alone.)
+**SC5. ngspice's grid is the default; who wants less error shortens the longest step, and on SRAM and power circuits may take `trtol`.** (Of the library and of a deck that names `trtol`; a deck that does not has SC26's. Settled 23 December 2026, SC12; the advice judged again the same day, `research/kinds/README.md`, verdict 6. It said `trtol` alone.)
 With ngspice's grid the core makes ngspice's error (SC13, SC14, RB3 and the kinds' README say where not). The old proof, "to 0.1 mV on the twelve busy cases", was one run each against 45.2.
 For more care, on 80 circuits of nine kinds: what is left of the default's rms error, and the Newton iterations it takes, rejected steps included.
 
@@ -5539,7 +5539,7 @@ level, an exact symmetry of a circuit with no clock: never an iteration more,
 0.05 to 0.35 uV left, 40 lines, and Newton's test as blind as before.
 *For any error left after a tight last step:* look at its shape first.
 
-**SC12. ngspice's steps stay the default; steps of our own may become a second value of `grid`, if they earn it.** (23 December 2026. The owner left the choice to the lead: "make the best long-term decision".)
+**SC12. ngspice's steps stay the default; steps of our own may become a second value of `grid`, if they earn it.** (They did: SC26, 1 January 2027, for decks that name no `trtol`. 23 December 2026. The owner left the choice to the lead: "make the best long-term decision".)
 The question came from `third`: on ngspice's steps the third-order current only lowers the error; its speed comes from a longest step
 stretched past ngspice's, which gives up the comparison step by step.
 *Why not the default:* that comparison finds our bugs, and "the same steps, the same error" is the claim a reader can check. It holds in ngspice's mode only

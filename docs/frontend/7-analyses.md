@@ -340,7 +340,8 @@ Transient Noise Analysis: 1 point
 | `gmin` | 1e-12 S | the least conductance of a junction |
 | `method=gear` | `trap` | damps the ringing that the trapezoidal rule leaves on hard edges |
 | `itl1`, `itl2`, `itl4` | 100, 50, 10 | iterations for an operating point, a sweep's point, a time step; a run that would stop for them goes back to its longest step that failed and gives each `itl1` |
-| `trtol`, `chgtol` | 7, 1e-14 | how the time step is chosen |
+| `trtol` | none | asks for ngspice's own time steps and is the factor of their error test: `trtol=7` to compare with ngspice point by point ([below](#how-the-time-step-is-chosen)) |
+| `chgtol` | 1e-14 C | the charge under which a step's error is no longer held to `reltol` |
 | `temp` | 27 | the circuit's temperature; `.temp 85` is the same, and `.temp -40 27 85` runs the deck at each |
 | `tnom` | 27 | the temperature the models were measured at, for every card that does not say its own `tnom`. Four go by themselves: HiSIM2, 27 as in ngspice; PSP103 and JUNCAP, `tr` and `trj`, 21; MEXTRAM, `tref`, 25; and so does a model called by its author's name, `hicuml2va` or `bsimcmg_va` |
 | `scale` | 1 | multiplies transistor sizes |
@@ -350,6 +351,32 @@ Transient Noise Analysis: 1 point
 | `evaluate=cpu`, `cuda`, `hip` | the quicker | runs transients on the processor, or on a graphics card ([below](#graphics-cards)) |
 
 Options about printing are ignored. Any other is named in a warning.
+
+### How the time step is chosen
+
+A transient takes the longest step that its own error allows, up to the longest the `.tran` card allows. ngspice judges that error by a rule from SPICE 2 that counts it about six times too small, and then lets seven times as much pass. So at the defaults about one in five of the circuits that people type is off by more than 1% of its swing there. Here a step is held to about six times less, unless the deck names `trtol`.
+
+This half-wave rectifier shows it. No part of it can lift `out` above the 10 V of its source, and by hand the peak is 9.29 V:
+
+```spice
+half-wave rectifier
+vin in 0 sin(0 10 60)
+d1 in out dmod
+c1 out 0 47u
+rl out 0 1k
+.model dmod d
+.tran 1m 100m
+.meas tran peak max v(out)
+.end
+```
+
+```text
+peak                =  9.608829e+00 at=  3.752088e-02
+```
+
+With `.option trtol=7` the peak is 10.35 V, and ngspice 47 says 10.18. The longest step is 1 ms here, a seventeenth of a period; `.tran 0.1m 100m` gives 9.28 V. What a shorter step does not mend is rarely the step: try `reltol=1e-4` then.
+
+A card with `trtol` in it, whatever the number, gets ngspice's steps. Name it to compare two runs point by point, or to have the points of an earlier version.
 
 Every element follows the temperature, and so does its noise. An element with `temp=60` has a temperature of its own, one with `dtemp=10` is ten degrees warmer than the circuit.
 

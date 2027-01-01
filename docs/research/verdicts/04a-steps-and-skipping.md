@@ -328,7 +328,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### ce-certify No linear system when every device replays: OPEN, the owner decides
 
-**2026-12-28, tried in the core for the first time: no longer small, and near a patent.** With [ground-row](#ground-row-a-transistors-row-at-ground-has-no-budget-in-replay-taken-for-bsim4-alone) 880 of an amplifier's 1,007 steps end so: `four_amplifier_10000` 6.37 to 5.34 G instructions, with the parabola of [r5t-C5](03-operating-point-and-newton.md#r5t-c5-quadratic-prediction-open-judged-again-with-ground-row) 6.13 to 4.99, and at half the steps 3.20 to 2.65; on the 47 circuits that replay 0.969 to 0.957. The error is the same to four digits with and without it on fourteen circuits, as its proof says.
+**2026-12-28, tried in the core for the first time: no longer small, and near a patent.** With [ground-row](#ground-row-a-transistors-row-at-ground-has-no-budget-in-replay-taken-for-bsim4-alone) 880 of an amplifier's 1,007 steps end so: `four_amplifier_10000` 6.37 to 5.34 G instructions, with the parabola of [r5t-C5](03-operating-point-and-newton.md#r5t-c5-quadratic-prediction-taken-in-the-loop-for-the-steps-of-our-own) 6.13 to 4.99, and at half the steps 3.20 to 2.65; on the 47 circuits that replay 0.969 to 0.957. The error is the same to four digits with and without it on fourteen circuits, as its proof says.
 *A fault on the way, worth a test:* the first trial ended a step where no *replaying* transistor woke and forgot the devices that are evaluated whole. A charge pump and a load switch with level 1 transistors were 4.4 and 3.5 times worse and 47 runs of 60 failed, which the other 80 circuits did not show. The proof says *every device*: where a batch is evaluated whole beside those that replay it must not be used.
 *The patent,* by the rule of chapter 14, its elements beside ours and no conclusion. US 9,002,692 B2 (Synopsys), shown "Active", expiring 2033-11-18, on 28 December 2026; claim 1: a Newton-Raphson iteration selectively applied to a unit of the design; second order effects determined "to define a linearity value"; the iteration performed "when the linearity value is greater than a linearity threshold and convergence of the simulation is not achieved". Claims 2 and 10 compute the value from an equivalent resistive network, compare it, and go on to the transient where no iteration is needed. Ours: each transistor's remainder, estimated from the change of its slopes, against its budget says whether that transistor is evaluated, which is built (RB1 to RB6); here, where none passes its budget, no further iteration runs. The words of 22 December below, "it uses no second-order estimate", are true of the last step of the reasoning and not of the budget it stands on.
 
@@ -342,7 +342,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 - **What it is.** Replay gives each row of a transistor a share of ngspice's tolerance at its node, `theta (reltol |V| + vntol)`. Ground is at 0 V, so a row there gets `vntol` alone, 1 uV, a thousandth of what a row at a supply of 1 V gets; and no current moves ground, so its budget protects nothing. It has none now: the weight of that row is zero.
 - **How it was found.** `.four` on amplifiers: two iterations a step, all transistors evaluated in both. In the second they had moved by 0.15 mV at the drain, and of the four rows the one at the source, which is ground, asked for the evaluation at 24 times its budget, where the drain's used 0.65 of its own.
-- **Result, 28 December 2026.** `four_amplifier_10000` 8.80 to **6.37 G** instructions, its evaluations 4.01 to 2.23 million; all transistors unlike 67.96 to 41.83 (a program that has them one by one). On the 47 of 102 circuits that replay by themselves 0.969 on the mean over kinds: amplifiers 0.93, samplers 0.92, logic, wires and memories 0.97, rings 0.99, layouts 1.00; none of the 102 over 1.0005. At half the steps the guess is worse and 0.99 is left, until the guess is better too: [r5t-C5](03-operating-point-and-newton.md#r5t-c5-quadratic-prediction-open-judged-again-with-ground-row).
+- **Result, 28 December 2026.** `four_amplifier_10000` 8.80 to **6.37 G** instructions, its evaluations 4.01 to 2.23 million; all transistors unlike 67.96 to 41.83 (a program that has them one by one). On the 47 of 102 circuits that replay by themselves 0.969 on the mean over kinds: amplifiers 0.93, samplers 0.92, logic, wires and memories 0.97, rings 0.99, layouts 1.00; none of the 102 over 1.0005. At half the steps the guess is worse and 0.99 is left, until the guess is better too: [r5t-C5](03-operating-point-and-newton.md#r5t-c5-quadratic-prediction-taken-in-the-loop-for-the-steps-of-our-own).
 - **With [ce-certify](#ce-certify-no-linear-system-when-every-device-replays-open-the-owner-decides)** the second iteration has nothing left to compute: 5.34 G, and 0.957 on the 47. That part waits for the owner, for a patent; this one does not end anything sooner.
 - **Class: no worse.** 102 circuits in pairs at 60 settings, 82 of them judged (the others under the judge's floor, set aside by it, or failing under its pins with and without this), the early end on: 1.0002 of plain replay's error in rms and 1.0001 at worst on the mean of 46 families, no circuit over 1.02; without the early end the same to four digits on fourteen circuits. Five circuits of 600 to 700 transistors all unlike: 0.999 to 1.001. FinFETs, which replay does not take, keep their bytes (`asap7_500`). The same bytes at 1, 3, 4 and 8 threads.
 - **Built, judged and not taken, 29 December 2026** ([lines](../../../research/tran/KILL.md), 9). 0.961 of the instructions on nine kinds, the total error 1.0002 of today's over 46 families, no cell of thirteen undecided circuits on another side. But the added error, asked to stay under 0.34 of its limit, is 0.40 to 0.58 on a chain of FinFETs with its wires, 1.2 to 2.1 uV, where today's rule has 0.05 to 0.10, and over on three FinFET memories and samplers. On BSIM4 it is at most 0.19.
@@ -626,3 +626,62 @@ that of a folded netlist: `sram_10k` 39.3 times, for its 10,221 elements are rea
 - **What would reopen it.** A floor that knows a resonator, whose own swing is what it adds up; not another value of this one.
 - **Independent in it.** Every transistor: lanes, cores.
 - **Evidence.** measured. [README](../../../research/tran/README.md), [lines](../../../research/tran/KILL.md), `logs/wake-*`.
+
+### sh-own Steps of our own for a deck that names no trtol: TAKEN
+
+- **What it is.** ngspice's rules with the error held six times tighter and its floor raised as much, a first iterate through three points, and the point after Newton's last update where that moved something. What a deck gets that does not name `trtol`.
+- **Reasoning.** ngspice's error constant leaves out what makes a divided difference a derivative, six at order 2, and `trtol` 7 comes on top. It did not show on transistor chains, where the longest step holds the grid, and that is what the research had judged by; of what people type a fifth was wrong by over 1%.
+- **Number.** Over 1% of a swing 32 of 375 circuits for 78. Of the error left, where it was over 1%, 0.43 on typed circuits, 0.23 on converters, 0.18 on bipolars, at 1.17, 1.37 and 1.13 of the work; 103 large circuits 1.05 of the work at 0.83 of the error, where `trtol=1` takes 1.19.
+- **On a card.** The same test and the same steps. The guess through three points stays the loop's: in a window a step begins at points still under iteration ([r5t-C5](03-operating-point-and-newton.md#r5t-c5-quadratic-prediction-taken-in-the-loop-for-the-steps-of-our-own)).
+- **Lesson.** A set of circuits that one thing holds says nothing of what the others hang on. *Do:* judge a default by what people type, beside what we are proud of.
+- **Independent in it.** Every charge and every unknown: lanes.
+- **Improve or reopen.** On small circuits what is left is the trapezoid's own; only a better formula takes fewer points there.
+- **Evidence.** measured in core. [sharper-steps](../../../research/sharper-steps/README.md).
+
+### sh-fit A trapezoid fitted to what moves: DISCARDED
+
+- **What it is.** Both charge weights of the trapezoid times `1 + r h^2 / 12`, `r` the ratio of third to first derivative of the circuit's charges, one number for all, fitted to the last steps. Exact for one exponential and for one sine; its swing neither grows nor dies for any `r`; charge is kept to the digit, since the number is one for all. Fitting a formula to an exponential is Liniger and Willoughby's (SIAM Journal on Numerical Analysis 7, 1970).
+- **Why it is out.** Circuits have many rates at once. Two tuned coils 19 to 3.2% off at the same steps, but of 370 circuits 27 leave their 1%, and on the mean 0.87, 1.05 and 0.95 of the error is left at 1.05 of the work. A number a row would keep a group's charge only as well as it fits.
+- **On a card.** The same formula; the fit is a sum over all charges between two steps.
+- **Independent in it.** The sum: lanes.
+- **Evidence.** measured in core behind a patch. [sharper-steps](../../../research/sharper-steps/README.md).
+
+### sh-near The step's error from two currents and three charges: DISCARDED
+
+- **What it is.** The third derivative from the currents at both ends of the step and the charges of the one before, which looks half as far back as the third divided difference.
+- **Why it is out.** It sees a fast stretch's error sooner, and then does not forget: the currents of a node too fast for the step go to and fro undamped, and it takes that for curvature for good. A follower takes 3.0 times the work, a peak detector 4.8. With such steps told apart (where the plain difference sees nothing) and the next one damped by Gear's or by backward Euler's formula it is level with `trtol=1` on the mean, and 5 to 8 circuits leave their 1%, three oscillators stop.
+- **On a card.** The same steps.
+- **Independent in it.** Every charge: lanes.
+- **Evidence.** measured in core behind a patch. [sharper-steps](../../../research/sharper-steps/README.md).
+
+### sh-felt The step's error as the circuit feels it: DISCARDED
+
+- **What it is.** The current that the trapezoid leaves out is sent through the step's own matrix and each node's answer held against its tolerance. A node that a conductance holds forgets a wrong charge within the step and need not be exact.
+- **Why it is out.** One more solve a step, and at the error of `trtol=1` 1.1 to 1.9 times its work on ten circuits. Few nodes of what people type forget so soon; those that do hold no steps.
+- **On a card.** Argued: one more wait a step.
+- **Independent in it.** Nothing from step to step.
+- **Evidence.** measured in core behind a patch. [sharper-steps](../../../research/sharper-steps/README.md).
+
+### sh-swing A charge judged by how far it has swung: DISCARDED
+
+- **What it is.** The tolerance of a charge from the distance between its least and its most so far, and not from its size, for a node at 300 V with 1 V of ripple.
+- **Why it is out.** 0.98, 1.00 and 0.96 of the error at 1.02 of the work; beside a tighter test nothing. In what people type a swing is mostly as large as its level.
+- **On a card.** The same steps.
+- **Independent in it.** Every charge: lanes.
+- **Evidence.** measured in core behind a patch. [sharper-steps](../../../research/sharper-steps/README.md).
+
+### sh-leave Newton left early in a step that the error will refuse: DISCARDED
+
+- **What it is.** A refused step's iterations are lost, so the step's bound is asked after the first or second of them, and where it refuses by half and more the step is cut at once.
+- **Why it is out.** 0.96 to 1.05 of the work. An iterate that has not converged says nothing of the step's error: the cut goes too far down, and one converter is 2.6% off for 0.4%.
+- **On a card.** Argued: in a window a step has been iterated several times when it is judged.
+- **Independent in it.** Nothing.
+- **Evidence.** measured in core behind a patch. [sharper-steps](../../../research/sharper-steps/README.md).
+
+### sh-again The second step behind a corner begun at the corner again: DISCARDED
+
+- **What it is.** Backward Euler's first point behind a corner is given out, but the second step starts at the corner once more and uses it as a stage of a formula of second order, so that its error is not carried on.
+- **Why it is out.** 0.98, 0.99 and 1.05 of the error at 1.01 of the work: the first step is a tenth of the one before, and its error is not what stays.
+- **On a card.** The same steps.
+- **Independent in it.** Nothing.
+- **Evidence.** measured in core behind a patch. [sharper-steps](../../../research/sharper-steps/README.md).
