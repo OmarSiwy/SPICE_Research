@@ -376,7 +376,7 @@ pub const Cards = struct {
                     }
                     card.model = try cards.trim(gpa, card.model, evaluator);
                     again = true;
-                } else try evaluator.notes.fault(files, .card, card.place, "{t} refuses this element's card: {t}, {s}", .{ card.model.kind.?, failure, try cards.culprit(gpa, card, failure) });
+                } else try evaluator.notes.fault(files, .card, card.place, "{t} refuses this element's card: {t}, {s}", .{ card.model.kind.?, failure, try models.culprit(cards.arena, gpa, card.model.kind.?, try std.mem.concat(cards.arena, device.Parameter, &.{ card.geometry, card.model.parameters }), failure) });
             }
             try evaluator.notes.settled();
             if (!again) return;
@@ -499,19 +499,6 @@ pub const Cards = struct {
     /// length, width or both, `lvth0` of `vth0`: a limit of a bin is none.
     fn isBinning(cards: *Cards, gpa: Allocator, kind: device.Kind, name: []const u8) Allocator.Error!bool {
         return name.len > 1 and std.mem.findScalar(u8, "lwp", std.ascii.toLower(name[0])) != null and try cards.has(gpa, kind, name[1..]);
-    }
-
-    /// The parameter that alone draws `failure` from the card's model, as `name=value`; else what is known.
-    fn culprit(cards: *Cards, gpa: Allocator, card: *const Card, failure: anyerror) Allocator.Error![]const u8 {
-        for ([_][]const device.Parameter{ card.geometry, card.model.parameters }) |list| for (list) |parameter| {
-            const words = device.prepare(gpa, card.model.kind.?, &.{parameter}, &.{}) catch |err| {
-                if (err == error.OutOfMemory) return error.OutOfMemory;
-                if (err == failure) return cards.arena.print("{s}={e}", .{ parameter.name, parameter.value });
-                continue;
-            };
-            gpa.free(words);
-        };
-        return "no parameter alone, but all together";
     }
 };
 
