@@ -160,10 +160,10 @@ pub fn propertiesOf(kind: Kind) *const Properties {
     return library.propertiesOf(productionOf(kind) orelse return &.{});
 }
 
-/// Who reads what the model of `kind`, or the one that kernel serves, keeps from one accepted point to the next: its record's word, but where somebody has shown
-/// more of it than a compiler can (`Properties.aside`).
+/// Who reads what the model of `kind`, or the kernel, keeps from one accepted point to the next: its record's word, but where somebody has shown
+/// more of the model than a compiler can (`Properties.aside`).
 pub fn memoryOf(kind: Kind) abi.Memory {
-    const said = layoutOf(modelOfKernel(kind)).remembers;
+    const said = layoutOf(kind).remembers;
     return if (said != .none and propertiesOf(kind).aside) .aside else said;
 }
 

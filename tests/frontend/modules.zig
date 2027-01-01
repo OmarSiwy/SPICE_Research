@@ -342,6 +342,14 @@ test "a module is told which analysis it is in" {
         const parts: usize = if (wave.is_complex) 2 else 1;
         for (0..wave.npoints) |point| try testing.expectApproxEqRel(case[1], wave.data[parts * (point * wave.varnames.len + try columnOf(wave, "v(b)"))], 1e-9);
     }
+    // And what it names of itself is what it was there.
+    const named = try bench.module("names", "p, n", "(* desc = \"g\", units = \"S\" *) real g;", "g = (analysis(\"tran\") ? 2m : 1m) + (analysis(\"static\") ? 1m : 0); I(p, n) <+ V(p, n) * g;");
+    const wave = (try asks.answer(arena, try arena.print("bench\n{s}v1 b 0 1\nn1 b 0 names\n.tran 1n 10n\n.save i(v1) @n1[g]\n", .{named}))).results[0];
+    for (0..wave.npoints) |point| {
+        const row = wave.data[point * wave.varnames.len ..][0..wave.varnames.len];
+        try testing.expectApproxEqRel(@as(f64, if (row[0] == 0) 3e-3 else 2e-3), row[try columnOf(wave, "@n1[g]")], 1e-12);
+        try testing.expectApproxEqRel(-row[try columnOf(wave, "@n1[g]")], row[try columnOf(wave, "i(v1)")], 1e-9);
+    }
 }
 
 test "a point that a module rejects is none, in a deck and beside a point that it takes" {

@@ -50,6 +50,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const circuit = @import("core").circuit;
+const abi = @import("model_abi");
 const contract = @import("contract.zig");
 const models = @import("models.zig");
 const library = @import("library.zig");
@@ -466,8 +467,16 @@ pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: 
         for (column, 0..) |*value, point| value.* = if (at == .none) 0 else points.data[point * points.stride + points.first + at.index()];
     }
     for (0..record.field_count) |field| @memset(columns[(unknowns + field) * count ..][0..count], batch.field(@intCast(field))[instance]);
-    if (points.timed) if (models.timeField(kindOf(batch))) |field| for (columns[(unknowns + field) * count ..][0..count], 0..) |*value, point| {
-        value.* = points.data[point * points.stride];
+    // What the run told the model there: that it is a transient, at rest where that begins, and the time.
+    if (points.timed) for ([_][]const u8{ "$analysis", "$static", "$abstime" }, 0..) |name, which| if (models.fieldOf(kindOf(batch), name)) |field| {
+        for (columns[(unknowns + field) * count ..][0..count], 0..) |*value, point| {
+            const time = points.data[point * points.stride];
+            value.* = switch (which) {
+                0 => @floatFromInt(@backingInt(abi.Analysis.tran)),
+                1 => if (time == 0) 1 else 0,
+                else => time,
+            };
+        }
     };
     for (record.state_defaults[0..record.state_count], unknowns + record.field_count..) |value, at| @memset(columns[at * count ..][0..count], value);
     library.inside(model, card_of, inputs, outputs, count);
