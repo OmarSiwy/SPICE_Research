@@ -37,10 +37,13 @@ const device = @import("device");
 const exec = @import("exec");
 const adrift = @import("adrift.zig");
 const charged = @import("charged.zig");
+const heeded = @import("heeded.zig");
+const loops = @import("loops.zig");
 const unwired = @import("unwired.zig");
 const assembly = @import("assembly");
 const linear = @import("linear");
 const newton = @import("nonlinear").newton;
+const Anchor = @import("root.zig").Anchor;
 const sparse_lu = @import("sparse_lu");
 const Batch = core.circuit.Batch;
 const Circuit = core.circuit.Circuit;
@@ -51,8 +54,9 @@ const laneIndex = core.lanes.laneIndex;
 pub const Begins = enum { as_it_is, raised, at_rest, as_a_start };
 
 /// The nodes that stand by their charge (`adrift.of`), per unknown the island it is in (`adrift.islandsOf`), and whether they are that whatever the volts or
-/// only at the point they were asked at, where a current may have reached them on the way.
-pub const Islands = struct { nodes: []const core.UnknownId = &.{}, of: []const u32 = &.{}, always: bool = false };
+/// only at the point they were asked at, where a current may have reached them on the way; the loops whose current stands by its flux (`loops.zig`), and the
+/// conductances that hold a node from outside.
+pub const Islands = struct { nodes: []const core.UnknownId = &.{}, of: []const u32 = &.{}, always: bool = false, loops: []const charged.Kept = &.{}, held: []const Anchor = &.{} };
 
 /// A circuit that shares everything with another but its production models'
 /// cards, which read a `gmin` of its own.
@@ -146,16 +150,24 @@ const start_steps_max = 256;
 pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void {
     assert(!batch.state.running());
     const lanes = batch.lane_count;
-    if (for (batch.state.verdicts, 0..) |verdict, lane| {
+    const stand = for (batch.state.verdicts, 0..) |verdict, lane| {
         if (verdict != .converged or isRounded(batch, lane)) break false;
-    } else true) return;
-    const nodes = for (batch.anchors.items) |anchor| {
-        if (!anchor.isHeld()) break &.{};
-    } else try adrift.of(gpa, context.circuit, context.pool, context.site, null);
+    } else true;
+    if (stand and batch.loops.len == 0) return;
+    // A climb around islands that are held for it is one step of finding them: it looks for no more, or it would begin itself again.
+    const is_step = for (batch.anchors.items) |anchor| {
+        if (!anchor.isHeld()) break true;
+    } else false;
+    const nodes = if (stand or is_step) &.{} else try adrift.of(gpa, context.circuit, context.pool, context.site, null);
     defer gpa.free(nodes);
     for (0..lanes) |lane| {
         const converged = batch.state.verdicts[lane] == .converged;
-        if (converged and (nodes.len == 0 or !isRounded(batch, lane))) continue;
+        // Beside a loop of coils and sources the matrix is singular on every rung: nothing is tried without the loop's flux.
+        if (!converged and !is_step and try climbRound(gpa, context, batch, lane, false)) continue;
+        if (converged and (nodes.len == 0 or !isRounded(batch, lane))) {
+            if (batch.loops.len > 0) try goRound(T, gpa, context, batch, lane);
+            continue;
+        }
         var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
         defer alone.deinit(gpa);
         alone.own_fields[0] = batch.own_fields[lane];
@@ -165,7 +177,9 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         for (batch.anchors.items) |anchor| if (anchor.isHeld() and anchor.lane == lane) {
             try alone.anchors.append(gpa, .{ .node = anchor.node, .volts = anchor.volts, .siemens = anchor.siemens });
         };
-        const holds = alone.anchors.items.len > 0;
+        const held = try gpa.dupe(Anchor, alone.anchors.items);
+        defer gpa.free(held);
+        alone.loops = try gpa.dupe(charged.Kept, batch.loops);
         alone.ladder.copyLane(0, &batch.ladder, lane);
         alone.state.verdicts[0] = .failed;
         @memset(alone.x, 0);
@@ -196,7 +210,7 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         defer gpa.free(island_of);
         var felt = nodes.len > 0 and (try adrift.atDevice(gpa, context.circuit, nodes, .curve) != null or try adrift.areFelt(gpa, context.circuit, island_of, context.pool, context.site, null));
         // Nothing comes to rest in time around a node that is held (DECISIONS C16).
-        if (alone.state.verdicts[0] != .converged and !holds and nodes.len == 0) {
+        if (alone.state.verdicts[0] != .converged and held.len == 0 and nodes.len == 0) {
             // What the devices remember before any time has passed.
             const unknowing = try gpa.dupe(f64, alone.stage.state.committed);
             defer gpa.free(unknowing);
@@ -219,21 +233,20 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                     alone.ladder.refuseSettled(0);
                 }
             }
-            // What holds a node elsewhere may be nothing here, and then its charge says where it stands (DECISIONS C18). Not of a
-            // climb around islands that are held for it: that is one step of finding them, and it would begin itself again.
-            if (alone.state.verdicts[0] != .converged and batch.anchors.items.len == 0) {
+            // What holds a node elsewhere may be nothing here, and then its charge says where it stands (DECISIONS C18).
+            if (alone.state.verdicts[0] != .converged and !is_step) {
                 strays = try adrift.of(gpa, context.circuit, context.pool, context.site, alone.x);
                 if (strays.len > 0) island_of = try adrift.islandsOf(gpa, context.circuit, context.system.voltage, context.pool, context.site, alone.x);
                 felt = strays.len > 0 and try adrift.areFelt(gpa, context.circuit, island_of, context.pool, context.site, alone.x);
             }
         }
         const islands = if (nodes.len > 0) nodes else strays;
-        if (alone.state.verdicts[0] != .converged and !holds and islands.len > 0) {
+        if (alone.state.verdicts[0] != .converged and held.len == 0 and islands.len > 0) {
             // From zero, so that the nodes without a DC path start without charge; where a gate's
             // charge is summed along the path the sources are raised, for the slow rise is that
             // path (DECISIONS C14). No solve of the resting circuit can confirm the point.
             const raised = try adrift.atDevice(gpa, context.circuit, islands, .memory) != null;
-            const afloat: Islands = .{ .nodes = islands, .of = island_of, .always = nodes.len > 0 };
+            const afloat: Islands = .{ .nodes = islands, .of = island_of, .always = nodes.len > 0, .loops = alone.loops };
             var climbed = false;
             // A point that rounding alone gave them is the rest's: its state stays, and they are let go from there (DECISIONS C17).
             if (converged) for (alone.x, 0..) |*value, unknown| {
@@ -247,12 +260,12 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             // The settling of a layout is its wires': where it is mostly those, the circuit without them settles, and this one ends where that one stands (DECISIONS C21).
             if (!rests and !raised and afloat.always and !context.circuit.isLinear() and try unwired.start(T, gpa, context, &alone.stage, alone.volts, alone.x)) {
                 alone.ladder.refuseSettled(0);
-                alone.anchors.clearRetainingCapacity();
+                alone.anchors.shrinkRetainingCapacity(held.len);
                 rests = try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, afloat, .at_rest) and try isDecided(T, gpa, context, &alone);
             }
             if (!rests) {
                 alone.ladder.refuseSettled(0);
-                alone.anchors.clearRetainingCapacity();
+                alone.anchors.shrinkRetainingCapacity(held.len);
                 @memset(alone.x, 0);
                 rests = try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, afloat, if (raised) .raised else .as_it_is);
             }
@@ -265,15 +278,16 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             if (rests and strays.len > 0) alone.ladder.records[0].stray = strays[0].index();
             alone.state.verdicts[0] = if (rests) .converged else .failed;
             if (rests and !climbed) alone.ladder.acceptSettled(0);
-            if (!rests) alone.ladder.records[0].converged_on = null;
-            alone.anchors.clearRetainingCapacity();
+            if (!rests) alone.ladder.records[0].converged_on = null else noteLoops(context, &alone, 0);
+            alone.anchors.shrinkRetainingCapacity(held.len);
         }
-        if (alone.state.verdicts[0] == .failed and !holds and islands.len == 0) {
+        if (alone.state.verdicts[0] == .failed and held.len == 0 and islands.len == 0) {
             // Nothing found it. What is told of a failure is told of the climb's end.
             const ended = try gpa.dupe(f64, alone.x);
             defer gpa.free(ended);
             if (!try startLast(gpa, context, &alone)) @memcpy(alone.x, ended);
         }
+        if (alone.state.verdicts[0] == .converged and alone.loops.len > 0 and islands.len == 0) try goRound(T, gpa, context, &alone, 0);
         // No Newton step ended at a settled point, nor where a climb gave up: its matrix is assembled there.
         assembleAt(T, context, &alone);
         if (alone.state.verdicts[0] == .converged) try alone.judge(gpa, context, 0) else alone.ladder.records[0].unbalanced = try alone.missing(gpa, context, 0);
@@ -282,6 +296,8 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
         batch.state.verdicts[lane] = alone.state.verdicts[0];
         for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
         for (alone.stage.state.committed, 0..) |value, entry| batch.stage.state.committed[laneIndex(entry, lane, lanes)] = value;
+        // A source that something steers may leave the matrix of a loop regular: asked last, so no circuit that has its point without this gets another.
+        if (batch.state.verdicts[lane] != .converged and !is_step) _ = try climbRound(gpa, context, batch, lane, true);
     }
 }
 
@@ -351,10 +367,10 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
     const began = try gpa.dupe(f64, charge);
     defer gpa.free(began);
 
-    // Without time where it can be: a linear circuit has one point with these charges, or none.
+    // Without time where it can be: a linear circuit has one point with these charges and fluxes, or none.
     const resting: charged.Own(T) = .{ .layout = layout, .system = &system, .stage = &stage, .planes = &planes };
-    if (islands.nodes.len > 0 and (circuit.isLinear() or begins == .at_rest)) {
-        return try charged.rest(T, gpa, context, resting, island_of, charge, x) == .rests and !turns(circuit, layout, &stage, x, pool, width, site) and remembered(circuit, layout, own, stage);
+    if (islands.nodes.len + islands.loops.len > 0 and (circuit.isLinear() or begins == .at_rest)) {
+        return try charged.rest(T, gpa, context, resting, islands, charge, x) == .rests and !turns(circuit, layout, &stage, x, pool, width, site) and remembered(circuit, layout, own, stage);
     }
 
     var options: newton.Options = .of(context.accuracy);
@@ -435,7 +451,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, own: *assembly
         };
         // In so short a time a slow node has not moved either: what rests is found without time from here, or the steps go on.
         if (balances) @memcpy(stood, x);
-        if (balances) switch (try charged.rest(T, gpa, context, resting, island_of, charge, x)) {
+        if (balances) switch (try charged.rest(T, gpa, context, resting, islands, charge, x)) {
             // Nothing confirms it, so it is believed when no node can still be on its way.
             .unsure => if (h >= step_last) return remembered(circuit, layout, own, stage) else {
                 asked_from = step_last;
@@ -498,7 +514,7 @@ fn isDecided(comptime T: type, gpa: Allocator, context: anytype, alone: anytype)
 /// Climbs once more from zero, with the one lane of `alone`, with 1 S from each of `nodes` to ground: no direct current reaches them, so that holds them at
 /// 0 V and moves nothing else (DECISIONS C14). Returns whether it converged; the caller lets them go. Asserts a lane that failed.
 fn climbHolding(gpa: Allocator, context: anytype, alone: anytype, nodes: []const core.UnknownId) Allocator.Error!bool {
-    assert(alone.lane_count == 1 and alone.anchors.items.len == 0);
+    assert(alone.lane_count == 1);
     for (nodes) |node| try alone.anchors.append(gpa, .{ .node = node });
     alone.stands = false;
     @memset(alone.x, 0);
@@ -506,6 +522,61 @@ fn climbHolding(gpa: Allocator, context: anytype, alone: anytype, nodes: []const
     assembly.seedJunctions(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
     try alone.solve(gpa, context);
     return alone.state.verdicts[0] == .converged or (!alone.ladder.waits(0) and try startLast(gpa, context, alone));
+}
+
+/// Climbs from the beginning with `lane`, which failed, and the loops of the circuit, also those that a steered source closes where `steered` (`loops.of`): each
+/// closing coil has 1 ohm in series there (`Batch.loops`). False, and nothing done, where those are no more than the batch had.
+fn climbRound(gpa: Allocator, context: anytype, batch: anytype, lane: usize, steered: bool) Allocator.Error!bool {
+    const found = try loops.of(gpa, context.circuit, steered);
+    defer gpa.free(found);
+    if (found.len <= batch.loops.len) return false;
+    for (0..batch.x.len / batch.lane_count) |unknown| batch.x[laneIndex(unknown, lane, batch.lane_count)] = 0;
+    try heeded.solveAlone(gpa, context, batch, lane, found);
+    // A sweep's next point has them from its first iteration.
+    if (batch.lane_count == 1) {
+        gpa.free(batch.loops);
+        batch.loops = &.{};
+        batch.loops = try gpa.dupe(charged.Kept, found);
+    }
+    return true;
+}
+
+/// Gives every loop of `batch` the current that leaves it without a flux, at the point of `lane`, where the coil that closes it has none (DECISIONS C23). The
+/// lane fails where volts are left across such a coil, or its loops' fluxes do not say what flows. Errors: `OutOfMemory`.
+fn goRound(comptime T: type, gpa: Allocator, context: anytype, batch: anytype, lane: usize) Allocator.Error!void {
+    const lanes = batch.lane_count;
+    var alone = try heeded.loneOf(gpa, context, batch, lane);
+    defer alone.deinit(gpa);
+    for (alone.x, 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, lanes)];
+    const of = try gpa.alloc(u32, context.circuit.unknown_count);
+    defer gpa.free(of);
+    @memset(of, adrift.no_island);
+    if (!try settle(T, gpa, context, &alone.stage, alone.volts, alone.x, .{ .of = of, .loops = batch.loops, .held = alone.anchors.items }, .at_rest)) {
+        batch.state.verdicts[lane] = .failed;
+        batch.ladder.refuseSettled(lane);
+        // Through the ohm before a closing coil flow as many amperes as volts are left across it.
+        var most = context.accuracy.vntol;
+        for (batch.loops) |one| if (one.row == one.into and @abs(alone.x[one.row]) > most) {
+            most = @abs(alone.x[one.row]);
+            batch.ladder.records[lane].unbalanced = .{ .unknown = one.row, .amount = @floatCast(alone.x[one.row]) };
+        };
+        return;
+    }
+    for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
+    for (alone.stage.state.committed, 0..) |value, entry| batch.stage.state.committed[laneIndex(entry, lane, lanes)] = value;
+    noteLoops(context, batch, lane);
+}
+
+/// Notes in the record of `lane` which coil closes the loop with the most current anywhere in it at its point, and whether it has any: nothing goes round a
+/// transformer that rests on its source.
+fn noteLoops(context: anytype, batch: anytype, lane: usize) void {
+    const record = &batch.ladder.records[lane];
+    var most: f64 = -1;
+    for (batch.loops) |one| {
+        const amperes = @abs(batch.x[laneIndex(one.row, lane, batch.lane_count)]);
+        if (amperes > most) most, record.loop = .{ amperes, one.into };
+    }
+    record.goes_round = most > context.accuracy.abstol / context.accuracy.reltol;
 }
 
 /// Plain Newton once more from zero with the one lane of `alone`, which failed on every rung; it may now stop where rounding alone is left (DECISIONS SC18): last,

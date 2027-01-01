@@ -28,6 +28,7 @@
 //! - `pub const Point = struct`: one operating point.
 //! - `pub const Anchor = struct`: a node on a conductance to a voltage through every rung.
 //!     - `pub fn isHeld(anchor: Anchor) bool`
+//!     - `pub fn load(anchor: Anchor, pattern: core.pattern.Pattern, entry_of: ?[]const u32, planes: homotopy.Planes, share: f64) void`
 //! - `pub fn Context(comptime T: type) type`: what one lane batch runs on.
 //! - `pub const Initialiser = enum`: where Newton starts.
 //! - `pub const Estimator = enum`: one factor per lane, or B4's shared nominal factor.
@@ -37,6 +38,7 @@
 //! - `pub const adrift`: the nodes no DC current reaches (`adrift.zig`).
 //! - `pub const Closed`: the resting matrix with their charges in it (`charged.zig`).
 //! - `pub const Resting`: a small signal's factor at rest beside such nodes (`resting.zig`).
+//! - `pub const loops`: the loops of coils and sources (`loops.zig`).
 //! - `pub fn Batch(comptime T: type) type`: the working planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, context: Context(T), lane_count: u32) Allocator.Error!Self`
 //!     - `pub fn deinit(batch: *Self, gpa: Allocator) void`
@@ -66,12 +68,15 @@ const newton = @import("nonlinear").newton;
 const continuation = @import("nonlinear").continuation;
 const homotopy = @import("nonlinear").homotopy;
 const waves = @import("waves.zig");
+const charged = @import("charged.zig");
 const late = @import("late.zig");
 const heeded = @import("heeded.zig");
 /// The nodes no DC current reaches (`adrift.zig`).
 pub const adrift = @import("adrift.zig");
 /// `G` with the charge of each island of such nodes in the place of one of its rows (`charged.zig`).
 pub const Closed = @import("charged.zig").Closed;
+/// The loops of coils and sources, in which nothing says what current goes round at rest (`loops.zig`).
+pub const loops = @import("loops.zig");
 /// The factor of a resting circuit beside such nodes (`resting.zig`).
 pub const Resting = @import("resting.zig").Resting;
 /// Which of the nodes a point asks to be held need it (`held.zig`).
@@ -128,6 +133,14 @@ pub const Anchor = struct {
     /// Whether its point holds it, so that its currents need not balance.
     pub fn isHeld(anchor: Anchor) bool {
         return anchor.siemens == homotopy.hold_siemens;
+    }
+
+    /// Adds it to its lane of `planes`, with `share` of its volts; `entry_of` says where a slot of `pattern` lies in the matrix, if not at its own number.
+    pub fn load(anchor: Anchor, pattern: core.pattern.Pattern, entry_of: ?[]const u32, planes: homotopy.Planes, share: f64) void {
+        const slot = homotopy.diagonalSlot(pattern, anchor.node.index()) orelse return;
+        const row = laneIndex(anchor.node.index(), anchor.lane, planes.lane_count);
+        planes.jacobian[laneIndex(if (entry_of) |entries| entries[slot] else slot, anchor.lane, planes.lane_count)] += anchor.siemens;
+        planes.residual[row] += anchor.siemens * (planes.x[row] - share * anchor.volts);
     }
 };
 
@@ -218,6 +231,9 @@ pub fn Batch(comptime T: type) type {
         own_fields: []bool,
         /// The nodes held through the whole climb.
         anchors: std.ArrayList(Anchor) = .empty,
+        /// The loops of coils and sources, once a climb has failed for them: each coil that closes one has 1 ohm in series from then on, in which no current
+        /// flows where the loop has a point, and what goes round is found behind it (`late.zig`, DECISIONS C23).
+        loops: []const charged.Kept = &.{},
         /// The nodes that the points give volts for, for the start of a batch of one lane.
         names: std.ArrayList(waves.Name) = .empty,
         /// Lanes that left B4's shared factor, when the context names it.
@@ -277,6 +293,7 @@ pub fn Batch(comptime T: type) type {
         /// Frees every plane with the `gpa` they were allocated from.
         pub fn deinit(batch: *Self, gpa: Allocator) void {
             batch.anchors.deinit(gpa);
+            gpa.free(batch.loops);
             batch.names.deinit(gpa);
             batch.holds.deinit(gpa);
             batch.targets.deinit(gpa);
@@ -376,15 +393,12 @@ pub fn Batch(comptime T: type) type {
             // A rung scales the sources after the assembly, so any of them may move.
             batch.planes.form = if (context.system.reduced == null) .whole else if (batch.ladder.loading()) .reduced_with_columns else .reduced;
             T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
-            for (batch.anchors.items) |anchor| if (homotopy.diagonalSlot(context.system.conductance.pattern, anchor.node.index())) |slot| {
-                const entry = if (context.linear.split) |split| split.entry_of[slot] else slot;
-                const row = laneIndex(anchor.node.index(), anchor.lane, lanes);
-                batch.planes.jacobian[laneIndex(entry, anchor.lane, lanes)] += anchor.siemens;
-                batch.planes.residual[row] += anchor.siemens * (unknowns[row] - batch.ladder.scale[anchor.lane] * anchor.volts);
-            };
+            const planes: homotopy.Planes = .{ .lane_count = lanes, .jacobian = batch.planes.jacobian, .residual = batch.planes.residual, .x = unknowns, .volts = batch.volts };
+            const entry_of = if (context.linear.split) |split| split.entry_of else null;
+            for (batch.anchors.items) |anchor| anchor.load(context.system.conductance.pattern, entry_of, planes, batch.ladder.scale[anchor.lane]);
+            for (batch.loops) |one| if (one.row == one.into) for (0..lanes) |lane| Anchor.load(.{ .node = .from(one.row), .lane = @intCast(lane) }, context.system.conductance.pattern, entry_of, planes, 1);
             if (batch.ladder.loading()) {
                 const loaded = probe.begin(site.io, site.ledger);
-                const planes: homotopy.Planes = .{ .lane_count = lanes, .jacobian = batch.planes.jacobian, .residual = batch.planes.residual, .x = unknowns, .volts = batch.volts };
                 const entries = homotopy.load(batch.targets, batch.holds, &batch.ladder, planes, context.pool, context.width);
                 probe.end(loaded, site.io, site.ledger, site.worker, site.query, .assemble, entries);
             }

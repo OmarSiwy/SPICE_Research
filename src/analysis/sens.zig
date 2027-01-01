@@ -191,10 +191,11 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
     const factored = probe.begin(site.io, site.ledger);
     const pairs = try sparse_lu.factor(context.linear.member.sparse_lu.symbolic, &numeric, linearized.conductance(), .of(context.accuracy), gpa, context.pool, context.width);
     probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
-    // Beside nodes that only capacitors hold `G` has no factor, or one of its rounding.
+    // Beside nodes that only capacitors hold, or a loop of coils, `G` has no factor, or one of its rounding.
     const record = outcome.continuation[rested.index()];
     var resting: operating_point.Resting = undefined;
-    const afloat = (numeric.singular[0] or record.adrift or record.stray != null) and try resting.init(gpa, context, linearized, 0);
+    const has_loop = record.loop != std.math.maxInt(u32);
+    const afloat = (numeric.singular[0] or record.adrift or record.stray != null or has_loop) and try resting.init(gpa, context, linearized, 0, has_loop);
     defer if (afloat) resting.deinit(gpa);
     if (numeric.singular[0] and !afloat) return false;
     // ponytail: the alternating response beside an island ends without an answer; it wants dx/dp by the island's charge as well.

@@ -7,6 +7,8 @@ The words: **in** (built, in `main`), **out** (measured and not taken), **fault*
 
 | What | Result | Where |
 |---|---|---|
+| fault, mended (rest-points): a transformer straight on its source, or any loop of coils and sources, had no operating point | the loop's flux in the place of a row, as an island's charge: 785 of 785 drawn circuits with a rest run, 589 judged by the closed form; no circuit that had a point moves | DECISIONS C23 |
+| rest-points: nothing in the coil that closes the loop | out: in two equal coils 1 mA and 0, by the order of the cards | DECISIONS C23 |
 | fault, mended (reader-mends): `.pz` lost every zero of a circuit that has one at no frequency, or told that one as rounding of either sign | the roots at the origin go by elimination as those at infinity do: 102 lost of 600 drawn networks, now none; of 6,000 judged by rational arithmetic 4,084 and 5,915 right; a block of 100 unknowns in 0.92 of its instructions, one of ten 1.14 | DECISIONS SS17 |
 | out: near a root at the origin the shift that has no factor for the origin itself, 8 lines | mends the 102, and leaves one zero in twelve as rounding, 1e-8 rad/s or up to 0.4 where two stand there, which may be a zero in the right half plane | DECISIONS SS17 |
 | out: the bounds on rounding of the elimination at infinity for that at the origin | along a hundred conductances they grow by a third a step, and 43 of 300 drawn lines with a leak of 1e-12 S lost their slow root to 0 | DECISIONS SS17 |
