@@ -44,7 +44,7 @@ fn divider(kind: device.Kind, shape: core.circuit.waveform.Shape, cards: []const
 fn answers(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, workers: u32, queries: []const core.Query, parameters: run.Parameters) !run.Report {
     var pool: exec.Pool = try .init(testing.allocator, testing.io, workers);
     defer pool.deinit(testing.allocator);
-    var ledger: probe.Ledger = try .init(testing.allocator, workers, @intCast(queries.len));
+    var ledger: probe.Ledger = try .init(testing.allocator, workers, @intCast(queries.len * run.rows_per_query));
     defer ledger.deinit(testing.allocator);
     return run.run(testing.allocator, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = queries, .parameters = parameters, .machine = &machine });
 }
