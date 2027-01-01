@@ -58,12 +58,12 @@ pub fn looseOver(accuracy: core.Accuracy) f64 {
 }
 
 /// Whether some node of `lane` stands over `looseOver`, in a circuit that is not linear: a time step's point is then accepted only where it `stands`, all of it,
-/// for a junction of a few volts beside the rest is as far on. Asks the whole plane first, all lanes and currents of it, whole vectors at a time: in nearly every
-/// circuit nothing there is so large. Asserts the plane's size.
+/// for a junction of a few volts beside the rest is as far on. A lane alone asks all its unknowns first, the currents too, whole vectors at a time: in nearly every
+/// circuit nothing there is so large. Lanes side by side do not, or each would ask the plane of all. Asserts the plane's size.
 pub fn isLoose(context: anytype, x: []const f64, lane: usize, lanes: u32) bool {
     const over = looseOver(context.accuracy);
     const voltage = context.system.voltage;
-    if (!passes(x[0 .. voltage.len * lanes], over)) return false;
+    if (lanes == 1 and !passes(x[0..voltage.len], over)) return false;
     return for (voltage, 0..) |is_voltage, unknown| {
         if (is_voltage and @abs(x[laneIndex(unknown, lane, lanes)]) > over) break !context.circuit.isLinear();
     } else false;

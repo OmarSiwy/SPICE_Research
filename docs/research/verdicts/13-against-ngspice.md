@@ -89,13 +89,14 @@
 - **On a card.** The same steps, the same launches.
 - **Best number.** 0.84 of the rms error over 57 cases (measured, testbed). **Where:** `src/base/events/breakpoints.zig`; [pairs.txt](../../../research/vs-ngspice/logs/release-47/pairs.txt), [decks.txt](../../../research/vs-ngspice/logs/release-47/decks.txt), [cost.txt](../../../research/vs-ngspice/logs/release-47/cost.txt).
 
-### NG-Currents Newton goes on until every device's own current has settled: OPEN
+### NG-Currents Newton goes on until every device's own current has settled: DISCARDED
 
 - **What it is.** Each ngspice model compares its new current with what its last linear model foretold, and flags itself when they part by more than the tolerance. `NIconvTest` looked at a return value that was always "fine"; since release 47 (0638aaa16) it looks at the flag.
 - **What it does.** On `ring_100`, `logic_100`, `sram_100`, `logic_1k` and `sram_1k`, all BSIM4, nothing: the head with the test undone has the same iterations (`rivals`' builds). On a chain of level 1 MOS 942 iterations for 940, and a step 0.07 ps shorter.
+- **Tried on 31 December 2026** (a build with the test in every iteration, `foretold.zig`), on the decks where it would matter, junctions beside more than 26 V. 1.67 times the instructions on 415 drawn converters, one swing three times what it should be; of 100 coils let go into a zener or a rectifier 6 stop and 7 are wrong where ngspice is right. The balance of the rows, asked of the point that would be accepted, gets them all for 1.03 (DECISIONS T20). The test asks whether the last step was foretold, and an exponential on its way comes down by steps that are; the balance asks whether the point stands.
 - **In the core.** Not there, so that chain's points are a known gap (`settled_device_currents`); its count of points, its rejections and its capped values still hold.
 - **Against a false operating point.** Weighed for the -330 kV of [C12-balance](03-operating-point-and-newton.md#c12-balance-balance-of-currents-at-an-accepted-operating-point-taken) and not taken for it: a balance of the currents once at the end also sees a wrong matrix, and an iteration pays nothing. Not tried on that circuit.
-- **What would decide it.** A BSIM4 or diode deck where the two builds of ngspice part, and what it does to the error there. The core has the linear model at hand wherever replay keeps it.
+- **What would reopen it.** A deck where the rows balance and a device's own current is still off.
 - **On a card.** One reduction more over the devices, in the launch that evaluates them.
 - **Best number.** 2 of 940 iterations (measured on ngspice). **Where:** none.
 

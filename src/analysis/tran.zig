@@ -572,7 +572,6 @@ fn Batch(comptime T: type) type {
                 if (iteration + 1 == context.accuracy.itl4) for (self.state.verdicts, self.state.limited, 0..) |*verdict, limited, lane| {
                     if (verdict.* != .active or limited or !self.stage.foretold.holds(context.circuit, context.layout, &self.stage, self.x, context.system.voltage, context.accuracy, lane) or !T.isRounding(context.system, &self.planes, self.stage.padded(), unknowns, step, context.accuracy.vntol, lane, self.interpolated[0..context.system.unknown_count])) continue;
                     verdict.* = .converged;
-                    self.flags[1][lane] = false;
                     self.state.iterations[lane] += 1;
                 };
                 nonlinear.newton.accept(&self.state, unknowns, self.dx, context.system.voltage, options, context.pool, context.width);
@@ -587,12 +586,12 @@ fn Batch(comptime T: type) type {
         /// balance: in its first step from given voltages (DECISIONS
         /// C12), for the devices are limited from those there, and no solve made
         /// them; and wherever some node stands so high that Newton's test lets a junction
-        /// pass on its way (T20), but for a lane whose devices were asked already (SC18: `flags[1]` is down). The first passed
-        /// ngspice's test and may go on to `itl1`: a shorter step would start from the same voltages.
+        /// pass on its way (T20). The first passed ngspice's test and may go on to `itl1`: a shorter step
+        /// would start from the same voltages.
         noinline fn refuseUnbalanced(self: *Self, context: Context(T), lane: usize) void {
             if (self.given[lane] and self.clock.column(.accepted)[lane] == 0) {
                 self.state.limits[lane] = @max(context.accuracy.itl1, context.accuracy.itl4);
-            } else if (!self.flags[1][lane] or !nonlinear.balance.isLoose(context, self.x, lane, self.lane_count)) return;
+            } else if (!nonlinear.balance.isLoose(context, self.x, lane, self.lane_count)) return;
             nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.padded(), .residual = self.planes.residual }, &self.state, self.dx, lane);
         }
 
