@@ -1561,6 +1561,27 @@ test "an output between two nodes is one, whatever is asked of it" {
     try testing.expectApproxEqRel(@sqrt(variance), try last(run_to.results[run_to.results.len - 1], "onoise"), 1e-3);
 }
 
+test "a sensitivity names the elements whose cards it leaves out" {
+    // Oracle: what stands in the deck: a diode, a switch and sources and resistors by formula have no column; what has one is not named, nor are
+    // the reader's own elements behind a current source, a switch and a coupling.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { []const u8, ?[]const u8 }{
+        .{ "d1 b 0 dd\n.model dd d is=1e-14\n", " d1" },
+        .{ "x1 b 0 pair\n.subckt pair p q\nd1 p q dd\nd2 q p dd\n.ends\n.model dd d is=1e-14\n", " x1.d1, x1.d2" },
+        .{ "b1 b 0 i='v(b)*v(b)*1u'\nr3 b 0 r='1k*(1+v(b)*v(b))'\ns1 b 0 a 0 sm\n.model sm sw vt=5 ron=1 roff=1meg\n", " r3, s1, b1" },
+        .{ "i1 0 b 1m\ne1 c 0 b 0 2\nl1 c d 1m\nr5 d g 1k\nl2 g 0 1m\nk1 l1 l2 0.5\ng1 b 0 a 0 1m\nh1 h 0 v1 2\nf1 b 0 v1 2\nr4 h 0 1k\nc1 b 0 1n\n", null },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        _ = try answerWith(arena.allocator(), &notes, try std.mem.concat(arena.allocator(), u8, &.{ "left out\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\n", case[0], ".sens v(b)\n" }));
+        errdefer for (notes.rows.items) |note| std.debug.print("{s}\n", .{note.text});
+        try testing.expectEqual(@intFromBool(case[1] != null), notes.rows.items.len);
+        if (case[1]) |named| try testing.expectEqualStrings(try arena.allocator().print("the sensitivity to what the card of{s} says is not given: none of a transistor, a diode, a switch or a formula is built", .{named}), notes.rows.items[0].text);
+    }
+}
+
 test "a transfer and a sensitivity beside a node that only capacitors hold, and of its own level" {
     // Oracle: by hand. The divider of r1 and r2 is as without the wire: 0.5, 500 ohm, 2 kohm, and by its resistors
     // -/+ v r / (r1 + r2)^2. A wire between c1 and c2 keeps its charge, so a slow change moves it by c1 / (c1 + c2) = 3/4;

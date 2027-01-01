@@ -36,6 +36,7 @@ const ports_module = @import("netlist").ports;
 const search = @import("search.zig");
 const spectra = @import("spectra.zig");
 const starts = @import("netlist").starts;
+const varied = @import("varied.zig");
 const Built = place.Built;
 const Code = @import("reader").notes.Code;
 const Cursor = @import("reader").cursor.Cursor;
@@ -151,10 +152,9 @@ pub const Asker = struct {
             .sens => {
                 const output, const against = try asker.quantity(cursor);
                 if (cursor.peek() != 0) return asker.refuse(.unsupported, cursor.place(), "the sensitivity of a small signal is not built", .{});
-                const gains = try gainsOf(arena, asker.built);
+                const gains = try varied.gainsOf(arena, asker.built);
                 if (small_signal.parameters.count(&asker.built.circuit, gains) == 0) return asker.refuse(.form, control.card, "nothing in this circuit can be varied: a sensitivity is by the value of an R, C, L, V, I, E, F, G or H", .{});
-                // What has charges is a transistor or a diode; the linear sources and the coils have none.
-                for (asker.built.circuit.batches) |batch| if (device.productionOf(device.kindOf(batch)) != null and device.layoutOf(device.kindOf(batch)).site_count > 0) break try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "the sensitivity to what a transistor's or a diode's card says is not given", .{});
+                if (try varied.leftOut(arena, asker.built)) |named| try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "the sensitivity to what the card of{s} says is not given: none of a transistor, a diode, a switch or a formula is built", .{named});
                 try asker.sens.append(arena, .{ .output = output, .against = against, .devices = gains });
                 try asker.query("sens", asker.sens.items.len - 1);
             },
@@ -583,25 +583,6 @@ fn driveOf(built: *const Built, row: usize) @FieldType(Row("tf"), "drive") {
 /// Whether `batch` is of the model called `model`.
 fn isOf(batch: core.circuit.Batch, model: []const u8) bool {
     return std.mem.eql(u8, @tagName(device.modelOfKernel(device.kindOf(batch))), model);
-}
-
-/// The gains of the deck's linear E, F, G and H: parameters of cards, which a sensitivity gives to those that name them.
-fn gainsOf(arena: Allocator, built: *const Built) Allocator.Error!@FieldType(Row("sens"), "devices") {
-    var gains: std.ArrayList(std.meta.Child(@FieldType(Row("sens"), "devices"))) = .empty;
-    for (built.circuit.batches, built.names.devices, 0..) |batch, called, row| {
-        for ([_][]const u8{ "vcvs", "vccs", "cccs", "ccvs" }) |linear| {
-            if (isOf(batch, linear)) break;
-        } else continue;
-        // One of no gain has no size that says how far to move it, and any step is exact.
-        const none = (device.parameterOf(batch, "gain") catch unreachable) == 0;
-        for (called, 0..) |name, instance| {
-            const leaf = name[if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0];
-            // The reader made the others: a current source's, a switch's, a coupling's.
-            if (std.mem.findScalar(u8, "efgh", leaf) == null) continue;
-            try gains.append(arena, .{ .batch = @intCast(row), .name = "gain", .instance = @intCast(instance), .step = if (none) 1 else null });
-        }
-    }
-    return gains.items;
 }
 
 /// Whether a card of this kind asks for an analysis; one of a Monte Carlo's scatter asks of its runs alone.
