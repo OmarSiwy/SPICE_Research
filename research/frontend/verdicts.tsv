@@ -38,7 +38,7 @@ pass	ac/floating_ac_source.sp
 pass	ac/hfet2_zero_vds_gds.sp	
 pass	ac/hicum2_collapsed_resistors.sp	
 refused	ac/inductor_coil_geometry.sp	'nt' of a model of type l is not built
-failed	ac/kinduc_k_exact.sp	AC Analysis: NOT COMPLETE (cancelled), 0 points
+pass	ac/kinduc_k_exact.sp	
 pass	ac/kinduc_tempco.sp	
 pass	ac/lane_tail_15.sp	
 pass	ac/lane_tail_16.sp	
