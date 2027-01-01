@@ -1947,6 +1947,14 @@ What is left to the careful run is the step's own error (`trtol`). The last colu
 *Not taken:* MOS transistors' body junctions (`njs`, `njd`), which a large circuit has a card each of and nobody lets conduct beside such volts; the balance for every step from 0 V on, which T23 measured.
 *Held by* `tests/frontend/hard_steps.zig` (the ring, -33.9 V without it) and `tests/card_window.zig` (a clamp at 5 V with `n=0.05`, which a card had 3.9 mV off its law, and 0.07 now).
 
+**T28. A circuit whose point is not found and that comes to rest in time begins there, and is told.** (1 January 2027; it closes the first of T25's "refused".)
+*What went wrong.* A monostable whose latch is a formula, `v(c)>3.333 ? 1 : v(q)`, has a rest that Newton does not find from zero. ngspice runs it, by its own way on in time; here it had no run but by `uic`, and begun from 0 V its first pulse is missing. One of 475 circuits as people type them.
+*The rule.* T25 lets such a circuit go, its sources held as they stand at time zero, and looks whether it goes round. That look saw it rest and threw the rest away. The run begins there now (`restless.letGo`): every unknown of that look's last point, the coils' currents among them, is the start. The pulse is 1.0974 ms as by hand, 10k 100n ln(4.995 / 1.667).
+*Not beside an `.ic`:* it holds its node until the run begins, and a circuit let go does not stand there. Such a deck is refused as before. *Nor what a switch with a band remembers:* the run begins with every switch where its volts put it, and one that rests inside its band may begin in its other position. The sigma-delta of T25 neither rests nor goes round; `uic` runs it.
+*Where it sat:* in the simulator, in its search and not in a model: the formula is right at every volt.
+*Costs* nothing where a point is found. The look keeps every unknown and not the nodes alone, so the largest circuit it is made of is smaller by its branches and inner nodes.
+*Held by* `tests/frontend/starts.zig` (the pulse, and the same with an `.ic` refused). 240 drawn faults are refused in the same words as before (`restless.py fault`), and no deck of the corpus moves.
+
 **C19. The level of an island is its charge, found without time; and what nobody feels does not move the rest.** (26 December 2026.)
 *What went wrong* (found by `rivals`). C13 took for rest the first point of its settling that balances and stands still. Its first steps are 10 ns, and in those a slow node has not moved either: 4 V through 10 megohm onto 1 uF, with 1 ohm in series, stood at 4.3e-7 V as soon as some other node of the circuit hung on capacitors alone, exit 0 and no word.
 Of 1,500 drawn linear circuits (`research/stranger/transient/islands.py`, the truth by exact fractions) 55 of 628 with an island were wrong, 36 not found, and 108 of 258 without any point were told one.

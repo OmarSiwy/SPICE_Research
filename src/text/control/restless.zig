@@ -1,13 +1,15 @@
-//! Circuits without an operating point, because they never rest: a transient that waited for one that was not found, and its circuit, in;
-//! whether it goes round for ever, out. A capacitor that a switch empties has no point at which its currents balance: open it charges to where the
+//! Circuits whose operating point is not found, because they never rest or because a latch hides it: a transient that waited for one, and its circuit, in;
+//! the same transient with a beginning of its own, out. A capacitor that a switch empties has no point at which its currents balance: open it charges to where the
 //! switch closes, closed it empties to where that opens. No search tells this from a fault, or from a point that is there and hard to find; time does.
 //! Let go from the volts a `uic` would give it, with every source held where it stands at first, a circuit that rests somewhere comes to rest, a node
-//! that nothing holds runs away, and what no matrix decides is not solved. What comes back, every node of it, turn after turn, does so for ever.
-//! Cites: docs/DECISIONS.md T25; ngspice 47 `optran.c`, which starts such a run where its own search broke off.
+//! that nothing holds runs away, and what no matrix decides is not solved. What comes back, every node of it, turn after turn, does so for ever. And what came to rest there has the point
+//! that was looked for.
+//! Cites: docs/DECISIONS.md T25, T28; ngspice 47 `optran.c`, which starts such a run where its own search broke off.
 //!
 //! Contents:
-//! - `pub fn startOf(deck: *Deck, setting: Setting, job: *const Job, report: *const run.Report) (Notes.Error || run.Error)!?Job`
-//! - `pub fn say(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void`
+//! - `pub const Found = struct`: a job whose transients have a beginning.
+//! - `pub fn startOf(deck: *Deck, setting: Setting, job: *const Job, report: *const run.Report) (Notes.Error || run.Error)!?Found`
+//! - `pub fn say(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report, rests: []const bool) Allocator.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -25,7 +27,10 @@ const Notes = @import("reader").notes.Notes;
 const Row = @import("session.zig").Row;
 const Setting = @import("runs.zig").Setting;
 
-/// The most numbers a look may keep, every node at every point at the longest steps: a gigabyte. One that would keep more is not made.
+/// A job whose transients have a beginning of their own, and per query whether that is where its circuit came to rest. The caller must `deinit` the job, in whose arena the rest lies.
+pub const Found = struct { job: Job, rests: []const bool };
+
+/// The most numbers a look may keep, every unknown at every point at the longest steps: a gigabyte. One that would keep more is not made.
 /// ponytail: the ends of each part, gathered as the run goes, if a large circuit ever asks.
 const kept_max = 1 << 27;
 /// How many times as long as the card says a run may have to be before it shows enough turns.
@@ -70,9 +75,8 @@ const Part = struct {
 };
 
 /// `job` as it is where its transients start as with `uic`, for a `report` in which some waited for an operating point that was not found, and the circuit of
-/// each goes round. Null for any other report and circuit: one that was refused, one without a switch or a formula, and one with a loop of coils, which says why there is no point.
-/// The caller must `deinit` it.
-pub fn startOf(deck: *Deck, setting: Setting, job: *const Job, report: *const run.Report) (Notes.Error || run.Error)!?Job {
+/// each goes round; or where it comes to rest, if it does and no `.ic` holds a node until the run begins. Null for any other report and circuit: one that was refused, one without a switch or a formula, and one with a loop of coils, which says why there is no point.
+pub fn startOf(deck: *Deck, setting: Setting, job: *const Job, report: *const run.Report) (Notes.Error || run.Error)!?Found {
     const gpa = setting.memory.allocator();
     const op, const tran = comptime .{ run.tagOf("op"), run.tagOf("tran") };
     for (report.waited, report.refusals, job.session.queries) |waited, refusal, query| {
@@ -93,27 +97,43 @@ pub fn startOf(deck: *Deck, setting: Setting, job: *const Job, report: *const ru
     pass.starts_given = true;
     var again = deck.build(gpa, setting.pool, &unheard, setting.machine, pass) catch |err| return if (err == error.Refused) null else err;
     errdefer again.deinit();
-    for (report.waited, again.session.queries) |waited, query| if (waited != null and query.analysis == tran) {
-        if (try goesRound(gpa, setting.io, setting.pool, again.session, query.params)) continue;
+    const rests = try again.arena.allocator().alloc(bool, report.waited.len);
+    @memset(rests, false);
+    const rows = try again.arena.allocator().dupe(Row("tran"), again.session.parameters.tran);
+    for (report.waited, again.session.queries, rests) |waited, query, *stands| if (waited != null and query.analysis == tran) {
+        switch (try letGo(gpa, again.arena.allocator(), setting.io, setting.pool, again.session, query.params)) {
+            .returns => continue,
+            .rests => |point| if (job.initial.len == 0) {
+                const row = &rows[query.params];
+                row.start, row.charged, stands.* = .{ .{ .initial = point }, false, true };
+                continue;
+            },
+            .unsaid => {},
+        }
         again.deinit();
         return null;
     };
-    return again;
+    again.session.parameters.tran = rows;
+    return .{ .job = again, .rests = rests };
 }
 
-/// Says of the transients that waited for an operating point where they begin instead, for their circuit never rests: what `startOf` found.
-pub fn say(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report) Allocator.Error!void {
-    for (report.waited, job.asks) |waited, asked| {
+/// Says of the transients that waited for an operating point where they begin instead, for their circuit never rests, or `rests`: what `startOf` found.
+pub fn say(deck: *const Deck, notes: *Notes, job: *const Job, report: *const run.Report, rests: []const bool) Allocator.Error!void {
+    for (report.waited, job.asks, rests) |waited, asked, stands| {
         const control = deck.outline.controls.items[asked.control];
-        if (control.kind == .tran) if (waited) |needed| try notes.warn(&deck.outline.files, .unsettled, control.card, "no operating point was found{s}, and with its sources held as they stand at first this circuit never rests: it goes round and round. So it begins as with 'uic' on this card, from the .ic cards and the 'ic' of capacitors and coils and 0 V elsewhere, and its first turn is the way from there", .{try refused.missedAt(notes.arena.allocator(), job, needed)});
+        if (control.kind != .tran) continue;
+        const missed = try refused.missedAt(notes.arena.allocator(), job, waited orelse continue);
+        if (stands) {
+            try notes.warn(&deck.outline.files, .unsettled, control.card, "no operating point was found{s}, but let go from 0 V, its sources held as they stand at first, this circuit comes to rest: it begins there. If it can rest in several states a .nodeset or an .ic chooses", .{missed});
+        } else try notes.warn(&deck.outline.files, .unsettled, control.card, "no operating point was found{s}, and with its sources held as they stand at first this circuit never rests: it goes round and round. So it begins as with 'uic' on this card, from the .ic cards and the 'ic' of capacitors and coils and 0 V elsewhere, and its first turn is the way from there", .{missed});
     }
 }
 
 // ---- private ----
 
-/// Whether the circuit of `asked` goes round, as transient `row` of it starts it, which has given volts: with every source at its value at time zero it
-/// goes between the same volts again and again, every node of it. False where that run does not get to its end.
-fn goesRound(gpa: Allocator, io: std.Io, pool: *exec.Pool, asked: run.Session, row: u32) run.Error!bool {
+/// What becomes of the circuit of `asked`, as transient `row` of it starts it, which has given volts, with every source at its value at time zero: it
+/// goes between the same volts again and again, every node of it, or comes to rest, at the unknowns returned in `kept`. Unsaid where that run does not get to its end.
+fn letGo(gpa: Allocator, kept: Allocator, io: std.Io, pool: *exec.Pool, asked: run.Session, row: u32) run.Error!union(enum) { returns, rests: []const f64, unsaid } {
     var passing: std.heap.ArenaAllocator = .init(gpa);
     defer passing.deinit();
     const arena = passing.allocator();
@@ -129,26 +149,24 @@ fn goesRound(gpa: Allocator, io: std.Io, pool: *exec.Pool, asked: run.Session, r
     alone.overrides.evaluate = null;
     var transient: Row("tran") = asked.parameters.tran[row];
     assert(transient.start == .initial);
-    const nodes = try arena.alloc(core.UnknownId, circuit.nodeCount());
-    for (nodes, 0..) |*node, at| node.* = .from(at);
-    transient.kept = nodes;
+    transient.kept = &.{};
     if (transient.step_max == 0) transient.step_max = @min(transient.print_step, transient.end / 50);
     for (0..2) |_| {
-        if (!(transient.end / transient.step_max * @as(f64, @floatFromInt(nodes.len)) <= kept_max)) return false;
+        if (!(transient.end / transient.step_max * @as(f64, @floatFromInt(circuit.unknown_count)) <= kept_max)) return .unsaid;
         alone.parameters.tran = &.{transient};
         var folded: ?run.Sizes = null;
-        const wave = try periodic.runAlone(gpa, arena, io, pool, &alone, "tran", &folded) orelse return false;
-        switch (judge(wave)) {
-            .returns => return true,
-            .rests => return false,
+        const wave = try periodic.runAlone(gpa, arena, io, pool, &alone, "tran", &folded) orelse return .unsaid;
+        switch (judge(wave, circuit.nodeCount())) {
+            .returns => return .returns,
+            .rests => return .{ .rests = try kept.dupe(f64, wave.data[wave.data.len - circuit.unknown_count ..]) },
             .unsaid => transient.end *= longer,
         }
     }
-    return false;
+    return .unsaid;
 }
 
-/// What the columns behind the time do in the last three of `parts` of `wave`: go between the same volts again and again, rest, or neither yet.
-fn judge(wave: core.Result) enum { returns, rests, unsaid } {
+/// What the `nodes` columns behind the time do in the last three of `parts` of `wave`: go between the same volts again and again, rest, or neither yet.
+fn judge(wave: core.Result, nodes: usize) enum { returns, rests, unsaid } {
     const stride = wave.varnames.len;
     const end = wave.data[(wave.npoints - 1) * stride];
     var begins: [4]usize = undefined;
@@ -158,7 +176,7 @@ fn judge(wave: core.Result) enum { returns, rests, unsaid } {
     var returns = true;
     var turns = false;
     var most: [3]f64 = @splat(0);
-    for (1..stride) |column| {
+    for (1..nodes + 1) |column| {
         var of: [3]Part = undefined;
         for (&of, begins[0..3], begins[1..]) |*part, first, last| part.* = .in(wave, column, first, last + 1);
         // The node that goes furthest comes back within the part, or the part has no whole turn.
@@ -187,10 +205,10 @@ test judge {
         }
     };
     var data: [3000]f64 = undefined;
-    try std.testing.expectEqual(.returns, judge(Wave.of(&data, 20, 0, 0, 0)));
-    try std.testing.expectEqual(.unsaid, judge(Wave.of(&data, 20, 0, 1e-3, 0)));
-    try std.testing.expectEqual(.returns, judge(Wave.of(&data, 20, 0, 0, 1)));
-    try std.testing.expectEqual(.unsaid, judge(Wave.of(&data, 20, parts * @log(2.0), 0, 0)));
-    try std.testing.expectEqual(.rests, judge(Wave.of(&data, 0, 0, 0, 0)));
-    try std.testing.expectEqual(.unsaid, judge(Wave.of(&data, 2, 0, 0, 0)));
+    try std.testing.expectEqual(.returns, judge(Wave.of(&data, 20, 0, 0, 0), 2));
+    try std.testing.expectEqual(.unsaid, judge(Wave.of(&data, 20, 0, 1e-3, 0), 2));
+    try std.testing.expectEqual(.returns, judge(Wave.of(&data, 20, 0, 0, 1), 2));
+    try std.testing.expectEqual(.unsaid, judge(Wave.of(&data, 20, parts * @log(2.0), 0, 0), 2));
+    try std.testing.expectEqual(.rests, judge(Wave.of(&data, 0, 0, 0, 0), 2));
+    try std.testing.expectEqual(.unsaid, judge(Wave.of(&data, 2, 0, 0, 0), 2));
 }

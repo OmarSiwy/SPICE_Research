@@ -426,6 +426,37 @@ test "a circuit that never rests begins as with uic and is told, by a switch, a 
     }
 }
 
+test "a circuit that comes to rest in time begins there where no operating point was found, and is told" {
+    // Oracle: by hand. A latch written as a formula keeps a switch off until a pulse sets it, and a capacitor then charges through 10 kohm from 4.995 mV to where the switch stops it: the pulse is 10k 100n ln(4.995 / 1.667). Newton does not find the latch from zero;
+    // begun as with `uic`, which is what the refusal said, the first pulse is missing, for the latch is not set at 0 V.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const latch = "monostable\nvcc vcc 0 5\nvt set 0 pulse(0 1 100u 10n 10n 1u 5m)\nr1 vcc c 10k\nc1 c 0 100n\nb1 s 0 v=v(set)>0.5 ? 0 : (v(c)>3.333 ? 1 : v(q))\nrq s q 100\ncq q 0 100p\ns1 c 0 q 0 dis\n.model dis sw(vt=0.5 vh=0.1 ron=10 roff=100meg)\n.tran 10u 4m\n";
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    const told = try asks.answerWith(arena.allocator(), &notes, latch);
+    try testing.expectEqual(.complete, told.statuses[0]);
+    try testing.expectEqual(1, notes.rows.items.len);
+    try testing.expect(std.mem.find(u8, notes.rows.items[0].text, "comes to rest") != null);
+    const wave = told.results[0];
+    const column, const width = .{ try asks.columnOf(wave, "v(q)"), wave.varnames.len };
+    var turned: [2]f64 = undefined;
+    var turns: u32 = 0;
+    for (1..wave.npoints) |point| {
+        const before, const here = .{ wave.data[(point - 1) * width ..][0..width], wave.data[point * width ..][0..width] };
+        if ((before[column] > 0.5) == (here[column] > 0.5)) continue;
+        if (turns < 2) turned[turns] = before[0] + (here[0] - before[0]) * (0.5 - before[column]) / (here[column] - before[column]);
+        turns += 1;
+    }
+    try testing.expectEqual(2, turns);
+    try testing.expectApproxEqRel(1e-3 * @log(4.995 / 1.667), turned[1] - turned[0], 1e-3);
+    // An .ic holds its node until the run begins, and where this one came to rest it does not stand there.
+    var held: frontend.Notes = .init(testing.allocator);
+    defer held.deinit();
+    const refused = try asks.answerWith(arena.allocator(), &held, latch ++ ".ic v(c)=2\n");
+    try testing.expectEqual(.cancelled, refused.statuses[0]);
+}
+
 test "what has no operating point for another reason is told so as before, beside an oscillator too" {
     // Oracle: by hand. A current into a node that only a capacitor holds raises it for ever, by a microvolt a turn or by a volt; a coil across a source takes ever more current. A run as with `uic` would
     // hide each of them.
