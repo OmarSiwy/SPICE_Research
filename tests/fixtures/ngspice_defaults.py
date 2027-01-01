@@ -195,6 +195,17 @@ CARDS = {
     "mos3_silicon_carbide": ("mos3", "m", ("nmos", "pmos"), "level=3 vto=0.7 kp=3e-5 is=1e-48", "w=2e-5 l=2e-6", TINY_BODY, ""),
     "mos6_silicon_carbide": ("mos6", "m", ("nmos", "pmos"), "level=6 vto=0.7 kc=4e-5 is=1e-48", "w=2e-5 l=2e-6", TINY_BODY, ""),
     "mos9_silicon_carbide": ("mos9", "m", ("nmos", "pmos"), "level=9 vto=0.7 kp=3e-5 is=1e-48", "w=2e-5 l=2e-6", TINY_BODY, ""),
+    # A 0 by which a card switches a term off, and laws whose exponents meet: ngspice's own examples hold both.
+    "diode_switched_off": ("diode", "d", ("d",), "is=1e-14 nr=0 cjo=1e-12 m=0 fc=0 cjp=2e-12 mjsw=0 fcs=0", "pj=2", DIODE, ""),
+    "bipolar_switched_off": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 eg=0 ikf=1e-3 nkf=0 af=0 cje=1e-12 mje=1.2 cjc=1e-12 mjc=1 cjs=1e-12 mjs=3", "", BIPOLAR, ""),
+    "jfet_switched_off": ("jfet", "j", ("njf", "pjf"), "eg=0 af=0 cgs=1e-12", "", JFET, ""),
+    "jfet2_switched_off": ("jfet2", "j", ("njf", "pjf"), "level=2 beta=0 af=0 cgs=1e-12", "", JFET, ""),
+    "mes_switched_off": ("mes", "z", ("nmf", "pmf"), "level=1 is=0 fc=0 af=0 cgs=1e-12", "", [(d, g) for d in (0.5, 3.0) for g in (-1.5, 0.0, 0.4)], ""),
+    "mos2_switched_off": ("mos2", "m", ("nmos", "pmos"), "level=2 tox=2e-8 uo=0 neff=0 af=0", "w=2e-5 l=2e-6", MOS, ""),
+    "mos3_switched_off": ("mos3", "m", ("nmos", "pmos"), "level=3 tox=2e-8 kp=0 uo=0 af=0", "w=2e-5 l=2e-6", MOS, ""),
+    "vdmos_switched_off": ("vdmos", "mv", ("vdmos nchan", "vdmos pchan"), "kp=20 mtriode=0 a=0 m=0 fc=0 nbv=0 af=0", "", [(d, g) for d in (-0.5, 0.2, 8.0) for g in (2.0, 7.0)], ""),
+    "vbic_switched_off": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=0 me=0 mc=0 ms=0 afn=0 bfn=0 cje=1e-12 cjc=1e-12 cjcp=1e-12", "", BIPOLAR, ""),
+    "vbic_exponents_meet": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=1e-16 iben=1e-17 nen=1 ibcn=1e-17 ncn=1 ibcnp=1e-17 ncnp=1 ibeip=1e-18 ibcip=1e-18 isp=1e-17", "", BIPOLAR, ""),
     "bsim3_silicon_carbide": ("bsim3", "m", ("nmos", "pmos"), "level=49 version=3.3.0 js=1e-36", "w=1e-5 l=1e-6 ad=1e-11 as=1e-11 pd=2.2e-5 ps=2.2e-5", TINY_BODY, ""),
 }
 TERMINALS = {"q": 4, "m": 4, "mv": 3, "d": 2, "j": 3, "z": 3}

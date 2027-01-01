@@ -198,10 +198,10 @@ const corrected = [_]struct { models: []const []const u8, name: []const u8, how:
     .{ .models = &.{"vdmos"}, .name = "bv", .how = .magnitude },
     // `bjtsetup.c:335`.
     .{ .models = &.{"gummel_poon"}, .name = "nkf", .how = .{ .most = 1 } },
-    // `bjttemp.c:59`; `jfettemp.c:64`, `jfet2temp.c:70`. The others' C divides by 1 - fc, and a 1 says that the junction's law holds up to its potential.
-    .{ .models = &.{ "gummel_poon", "diode", "vdmos", "mos1", "mos2", "mos3", "mos6", "mos9" }, .name = "fc", .how = .{ .most = 0.9999 } },
+    // `bjttemp.c:59`; `jfettemp.c:64`, `jfet2temp.c:70`, `vdmosset.c`. The others' C divides by 1 - fc, and a 1 says that the junction's law holds up to its potential.
+    .{ .models = &.{ "gummel_poon", "diode", "mos1", "mos2", "mos3", "mos6", "mos9" }, .name = "fc", .how = .{ .most = 0.9999 } },
     .{ .models = &.{"diode"}, .name = "fcs", .how = .{ .most = 0.9999 } },
-    .{ .models = &.{ "jfet", "jfet2" }, .name = "fc", .how = .{ .most = 0.95 } },
+    .{ .models = &.{ "jfet", "jfet2", "vdmos" }, .name = "fc", .how = .{ .most = 0.95 } },
     // A grading of 1 has a logarithm for its charge, where C and the engine's text divide by 0: a millionth beside it has the same one.
     .{ .models = &.{ "diode", "vdmos" }, .name = "m", .how = .{ .beside = 0.999999 } },
     .{ .models = &.{ "vdmos", "mos1", "mos2", "mos3", "mos6", "mos9" }, .name = "mj", .how = .{ .beside = 0.999999 } },

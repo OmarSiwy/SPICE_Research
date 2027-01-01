@@ -171,6 +171,8 @@
         .{ .path = "frontend/lasting.zig" },
         // Options and cards that say a thing ngspice's or ESpice's way, against closed forms.
         .{ .path = "frontend/cards.zig" },
+        // Cards whose values ngspice's set-up corrects, or whose version, release or temperature asks for another law, against ngspice.
+        .{ .path = "frontend/corrected.zig" },
         // Coupled coils of a netlist.
         .{ .path = "frontend/coils.zig" },
         // Lines without loss of a netlist.
